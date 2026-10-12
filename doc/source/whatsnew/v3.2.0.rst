@@ -35,6 +35,7 @@ Other enhancements
 - :meth:`.DataFrameGroupBy.cumsum`, :meth:`.DataFrameGroupBy.cumprod`, :meth:`.DataFrameGroupBy.cummin`, and :meth:`.DataFrameGroupBy.cummax` (and the :class:`.SeriesGroupBy` methods) now work on string, object, and pyarrow date and time data where the corresponding :class:`Series` method does, instead of raising ``TypeError`` (:issue:`49758`)
 - :meth:`.DataFrameGroupBy.ohlc`, :meth:`.SeriesGroupBy.ohlc` and :meth:`.Resampler.ohlc` now accept a ``numeric_only`` argument (:issue:`56946`)
 - :meth:`.DataFrameGroupBy.plot` now titles each group's figure with its group key, unless ``title`` or ``ax`` is passed (:issue:`12452`)
+- :func:`read_html` now accepts a ``dtype`` argument, matching :func:`read_csv` (:issue:`39804`)
 - :meth:`.DataFrameGroupBy.rank` and :meth:`.SeriesGroupBy.rank` now accept a ``numeric_only`` argument, matching :meth:`DataFrame.rank` (:issue:`44438`)
 - :meth:`.Styler.to_latex` with ``clines="all;data"`` or ``"skip-last;data"`` now adds clines between the groups of a hidden index instead of none (:issue:`59877`)
 - :meth:`DataFrame.nlargest`, :meth:`DataFrame.nsmallest`, :meth:`Series.nlargest` and :meth:`Series.nsmallest` now work on non-numeric data such as strings, objects, intervals, and ordered categoricals instead of raising ``TypeError`` (:issue:`61166`)
