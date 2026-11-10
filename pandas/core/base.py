@@ -14,8 +14,11 @@ from typing import (
     final,
     overload,
 )
+import warnings
 
 import numpy as np
+
+from pandas._config import using_python_scalars
 
 from pandas._libs import lib
 from pandas._typing import (
@@ -28,15 +31,26 @@ from pandas._typing import (
 )
 from pandas.compat import PYPY
 from pandas.compat.numpy import function as nv
-from pandas.errors import AbstractMethodError
+from pandas.errors import (
+    AbstractMethodError,
+    Pandas4Warning,
+)
 from pandas.util._decorators import cache_readonly
+from pandas.util._exceptions import find_stack_level
 
-from pandas.core.dtypes.cast import can_hold_element
+from pandas.core.dtypes.cast import (
+    can_hold_element,
+    maybe_unbox_numpy_scalar,
+)
 from pandas.core.dtypes.common import (
     is_object_dtype,
     is_scalar,
 )
-from pandas.core.dtypes.dtypes import ExtensionDtype
+from pandas.core.dtypes.dtypes import (
+    ArrowDtype,
+    BaseMaskedDtype,
+    ExtensionDtype,
+)
 from pandas.core.dtypes.generic import (
     ABCDataFrame,
     ABCIndex,
@@ -213,7 +227,19 @@ class SelectionMixin(Generic[NDFrameT]):
         if self._selection is not None:
             raise IndexError(f"Column(s) {self._selection} already selected")
 
-        if isinstance(key, (list, tuple, ABCSeries, ABCIndex, np.ndarray)):
+        # a tuple column key (e.g. MultiIndex) selects like DataFrame.__getitem__
+        if isinstance(key, tuple) and not (
+            self.obj.ndim == 2 and len(key) > 0 and key in self.obj.columns
+        ):
+            warnings.warn(
+                "Passing a tuple to __getitem__ is deprecated and "
+                "will raise a KeyError in a future version. Use a list instead.",
+                Pandas4Warning,
+                stacklevel=find_stack_level(),
+            )
+            key = list(key)
+
+        if isinstance(key, (list, ABCSeries, ABCIndex, np.ndarray)):
             if len(self.obj.columns.intersection(key)) != len(set(key)):
                 bad_keys = list(set(key).difference(self.obj.columns))
                 raise KeyError(f"Columns not found: {str(bad_keys)[1:-1]}")
@@ -602,9 +628,8 @@ class IndexOpsMixin(OpsMixin):
             The dtype to pass to :meth:`numpy.asarray`.
         copy : bool, default False
             Whether to ensure that the returned value is not a view on
-            another array. Note that ``copy=False`` does not *ensure* that
-            ``to_numpy()`` is no-copy. Rather, ``copy=True`` ensure that
-            a copy is made, even if not strictly necessary.
+            another array. ``copy=False`` avoids a copy when possible but
+            does not guarantee a view.
         na_value : Any, optional
             The value to use for missing values. The default value depends
             on `dtype` and the type of the array.
@@ -772,7 +797,7 @@ class IndexOpsMixin(OpsMixin):
 
         >>> idx = pd.Index([np.nan, np.nan])
         >>> idx
-        Index([nan, nan], dtype='float64')
+        Index([NaN, NaN], dtype='float64')
         >>> idx.empty
         False
         """
@@ -831,9 +856,9 @@ class IndexOpsMixin(OpsMixin):
         dtype: float64
 
         >>> s.argmax()
-        np.int64(2)
+        2
         >>> s.argmin()
-        np.int64(0)
+        0
 
         The maximum cereal calories is the third element and
         the minimum cereal calories is the first element,
@@ -844,12 +869,14 @@ class IndexOpsMixin(OpsMixin):
         skipna = nv.validate_argmax_with_skipna(skipna, args, kwargs)
 
         if isinstance(delegate, ExtensionArray):
-            return delegate.argmax(skipna=skipna)
+            result = delegate.argmax(skipna=skipna)
         else:
-            result = nanops.nanargmax(delegate, skipna=skipna)
-            # error: Incompatible return value type (got "Union[int, ndarray]", expected
-            # "int")
-            return result  # type: ignore[return-value]
+            # error: Incompatible types in assignment (expression has type
+            # "int | ndarray", variable has type "int")
+            result = nanops.nanargmax(  # type: ignore[assignment]
+                delegate, skipna=skipna
+            )
+        return maybe_unbox_numpy_scalar(result)
 
     def argmin(
         self, axis: AxisInt | None = None, skipna: bool = True, *args, **kwargs
@@ -904,9 +931,9 @@ class IndexOpsMixin(OpsMixin):
         dtype: float64
 
         >>> s.argmax()
-        np.int64(2)
+        2
         >>> s.argmin()
-        np.int64(0)
+        0
 
         The maximum cereal calories is the third element and
         the minimum cereal calories is the first element,
@@ -917,14 +944,16 @@ class IndexOpsMixin(OpsMixin):
         skipna = nv.validate_argmax_with_skipna(skipna, args, kwargs)
 
         if isinstance(delegate, ExtensionArray):
-            return delegate.argmin(skipna=skipna)
+            result = delegate.argmin(skipna=skipna)
         else:
-            result = nanops.nanargmin(delegate, skipna=skipna)
-            # error: Incompatible return value type (got "Union[int, ndarray]", expected
-            # "int")
-            return result  # type: ignore[return-value]
+            # error: Incompatible types in assignment (expression has type
+            # "int | ndarray", variable has type "int")
+            result = nanops.nanargmin(  # type: ignore[assignment]
+                delegate, skipna=skipna
+            )
+        return maybe_unbox_numpy_scalar(result)
 
-    def tolist(self) -> list:
+    def tolist(self) -> list[Any]:
         """
         Return a list of the values.
 
@@ -963,7 +992,7 @@ class IndexOpsMixin(OpsMixin):
 
     to_list = tolist
 
-    def __iter__(self) -> Iterator:
+    def __iter__(self) -> Iterator[Any]:
         """
         Return an iterator of the values.
 
@@ -990,11 +1019,19 @@ class IndexOpsMixin(OpsMixin):
         3
         """
         # We are explicitly making element iterators.
-        if not isinstance(self._values, np.ndarray):
+        values = self._values
+        if not isinstance(values, np.ndarray):
             # Check type instead of dtype to catch DTA/TDA
-            return iter(self._values)
+            if using_python_scalars() and values.dtype.kind != "O":
+                if isinstance(values.dtype, BaseMaskedDtype):
+                    return iter(values.tolist())
+                if values.dtype.kind not in "mM" and not isinstance(
+                    values.dtype, ArrowDtype
+                ):
+                    return map(maybe_unbox_numpy_scalar, values)
+            return iter(values)
         else:
-            return map(self._values.item, range(self._values.size))
+            return map(values.item, range(values.size))
 
     @cache_readonly
     def hasnans(self) -> bool:
@@ -1598,7 +1635,7 @@ class IndexOpsMixin(OpsMixin):
         dtype: int64
 
         >>> ser.searchsorted(4)
-        np.int64(3)
+        3
 
         >>> ser.searchsorted([0, 4])
         array([0, 3])
@@ -1617,7 +1654,7 @@ class IndexOpsMixin(OpsMixin):
         dtype: datetime64[us]
 
         >>> ser.searchsorted("3/14/2000")
-        np.int64(3)
+        3
 
         >>> ser = pd.Categorical(
         ...     ["apple", "bread", "bread", "cheese", "milk"], ordered=True
@@ -1655,14 +1692,15 @@ class IndexOpsMixin(OpsMixin):
         values = self._values
         if not isinstance(values, np.ndarray):
             # Going through EA.searchsorted directly improves performance GH#38083
-            return values.searchsorted(value, side=side, sorter=sorter)
-
-        return algorithms.searchsorted(
-            values,
-            value,
-            side=side,
-            sorter=sorter,
-        )
+            result = values.searchsorted(value, side=side, sorter=sorter)
+        else:
+            result = algorithms.searchsorted(
+                values,
+                value,
+                side=side,
+                sorter=sorter,
+            )
+        return maybe_unbox_numpy_scalar(result)
 
     def drop_duplicates(self, *, keep: DropKeep = "first") -> Self:
         duplicated = self._duplicated(keep=keep)
@@ -1680,6 +1718,11 @@ class IndexOpsMixin(OpsMixin):
         res_name = ops.get_op_result_name(self, other)
 
         lvalues = self._values
+        if not isinstance(lvalues, ExtensionArray) or isinstance(other, range):
+            # For EA-backed values the warning is emitted by the EA's own
+            # _arith_method; the exception is ``range``, which is converted to
+            # an ndarray below before it reaches the EA (GH#62423).
+            ops.maybe_warn_listlike(other)
         rvalues = extract_array(other, extract_numpy=True, extract_range=True)
         rvalues = ops.maybe_prepare_scalar_for_op(rvalues, lvalues.shape)
         rvalues = ensure_wrapped_if_datetimelike(rvalues)

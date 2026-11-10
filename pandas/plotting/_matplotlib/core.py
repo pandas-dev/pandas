@@ -8,8 +8,12 @@ from collections.abc import (
     Hashable,
     Iterable,
     Iterator,
+    Mapping,
     Sequence,
 )
+from datetime import timedelta
+from decimal import Decimal
+from functools import partial
 from typing import (
     TYPE_CHECKING,
     Any,
@@ -23,6 +27,7 @@ import matplotlib as mpl
 import numpy as np
 
 from pandas._libs import lib
+from pandas._libs.tslibs.dtypes import FreqGroup
 from pandas.errors import AbstractMethodError
 from pandas.util._decorators import cache_readonly
 from pandas.util._exceptions import find_stack_level
@@ -30,6 +35,7 @@ from pandas.util._exceptions import find_stack_level
 from pandas.core.dtypes.common import (
     is_any_real_numeric_dtype,
     is_bool,
+    is_bool_dtype,
     is_float,
     is_float_dtype,
     is_hashable,
@@ -42,6 +48,7 @@ from pandas.core.dtypes.common import (
 )
 from pandas.core.dtypes.dtypes import (
     CategoricalDtype,
+    CategoricalDtypeType,
     ExtensionDtype,
 )
 from pandas.core.dtypes.generic import (
@@ -51,6 +58,7 @@ from pandas.core.dtypes.generic import (
     ABCMultiIndex,
     ABCPeriodIndex,
     ABCSeries,
+    ABCTimedeltaIndex,
 )
 from pandas.core.dtypes.missing import isna
 
@@ -60,14 +68,17 @@ from pandas.io.formats.printing import pprint_thing
 from pandas.plotting._matplotlib import tools
 from pandas.plotting._matplotlib.converter import (
     PeriodConverter,
+    TimeSeries_TimedeltaFormatter,
+    plottable_types,
     register_pandas_matplotlib_converters,
 )
 from pandas.plotting._matplotlib.groupby import reconstruct_data_with_by
 from pandas.plotting._matplotlib.misc import unpack_single_str_list
 from pandas.plotting._matplotlib.style import get_standard_colors
 from pandas.plotting._matplotlib.timeseries import (
-    decorate_axes,
+    adopt_period_converter,
     format_dateaxis,
+    get_period_offset,
     maybe_convert_index,
     prepare_ts_data,
     use_dynamic_x,
@@ -80,7 +91,6 @@ from pandas.plotting._matplotlib.tools import (
     get_xlim,
     handle_shared_axes,
 )
-from pandas.tseries.frequencies import to_offset
 
 if TYPE_CHECKING:
     from matplotlib.artist import Artist
@@ -88,6 +98,7 @@ if TYPE_CHECKING:
     from matplotlib.axis import Axis
     from matplotlib.figure import Figure
 
+    from pandas._libs.tslibs import BaseOffset
     from pandas._typing import (
         IndexLabel,
         NDFrameT,
@@ -161,16 +172,16 @@ class MPLPlot(ABC):
         xlabel: Hashable | None = None,
         ylabel: Hashable | None = None,
         fontsize: int | None = None,
-        secondary_y: bool | tuple | list | np.ndarray = False,
+        secondary_y: bool | tuple[Hashable, ...] | list[Hashable] | np.ndarray = False,
         colormap=None,
         table: bool = False,
         layout=None,
         include_bool: bool = False,
         column: IndexLabel | None = None,
         *,
-        logx: bool | None | Literal["sym"] = False,
-        logy: bool | None | Literal["sym"] = False,
-        loglog: bool | None | Literal["sym"] = False,
+        logx: bool | Literal["sym"] | None = False,
+        logy: bool | Literal["sym"] | None = False,
+        loglog: bool | Literal["sym"] | None = False,
         mark_right: bool = True,
         stacked: bool = False,
         label: Hashable | None = None,
@@ -238,8 +249,15 @@ class MPLPlot(ABC):
             self._rot_set = False
             self.rot = self._default_rot
 
+        # Axes.grid ignores the axes.grid.axis/which rcParams, see GH#17725
+        self._grid_kwargs: dict[str, Any] = {}
         if grid is None:
             grid = False if secondary_y else mpl.rcParams["axes.grid"]
+            if grid:
+                self._grid_kwargs = {
+                    "axis": mpl.rcParams["axes.grid.axis"],
+                    "which": mpl.rcParams["axes.grid.which"],
+                }
 
         self.grid = grid
         self.legend = legend
@@ -250,6 +268,9 @@ class MPLPlot(ABC):
         self.logy = type(self)._validate_log_kwd("logy", logy)
         self.loglog = type(self)._validate_log_kwd("loglog", loglog)
         self.label = label
+        if is_list_like(style, allow_sets=False) and not isinstance(style, Mapping):
+            # e.g. tuple or ndarray, used positionally like a list GH#46289
+            style = list(style)
         self.style = style
         self.mark_right = mark_right
         self.stacked = stacked
@@ -327,8 +348,8 @@ class MPLPlot(ABC):
     def _validate_log_kwd(
         cls,
         kwd: str,
-        value: bool | None | Literal["sym"],
-    ) -> bool | None | Literal["sym"]:
+        value: bool | Literal["sym"] | None,
+    ) -> bool | Literal["sym"] | None:
         if (
             value is None
             or isinstance(value, bool)
@@ -460,8 +481,14 @@ class MPLPlot(ABC):
             # support series.plot(color='green')
             color = [color]
 
-        if isinstance(color, tuple) and self.nseries == 1 and len(color) in (3, 4):
-            # support RGB and RGBA tuples in series plot
+        if (
+            isinstance(color, tuple)
+            and self.nseries == 1
+            and len(color) in (3, 4)
+            and not all(map(mpl.colors.is_color_like, color))
+        ):
+            # support RGB and RGBA tuples in series plot; a tuple of colors
+            # is a sequence of colors, GH#18449
             color = [color]
 
         if colormap is not None:
@@ -496,7 +523,7 @@ class MPLPlot(ABC):
             # This was originally written to use values.values before EAs
             #  were implemented; adding np.asarray(...) to keep consistent
             #  typing.
-            yield col, np.asarray(values.values)
+            yield col, np.asarray(values._values)
 
     def _get_nseries(self, data: Series | DataFrame) -> int:
         # When `by` is explicitly assigned, grouped data size will be defined, and
@@ -532,7 +559,14 @@ class MPLPlot(ABC):
     @staticmethod
     def _has_plotted_object(ax: Axes) -> bool:
         """check whether ax has data"""
-        return len(ax.lines) != 0 or len(ax.artists) != 0 or len(ax.containers) != 0
+        return (
+            len(ax.lines) != 0
+            or len(ax.artists) != 0
+            or len(ax.containers) != 0
+            # scatter and area plots draw their data into a collection rather
+            # than into lines
+            or len(ax.collections) != 0
+        )
 
     @final
     def _maybe_right_yaxis(self, ax: Axes, axes_num: int) -> Axes:
@@ -655,8 +689,14 @@ class MPLPlot(ABC):
             return data
 
         # GH32073: cast to float if values contain nulled integers
-        if (is_integer_dtype(data.dtype) or is_float_dtype(data.dtype)) and isinstance(
-            data.dtype, ExtensionDtype
+        # Same for Decimal EAs (e.g. pyarrow decimal), as box/kde/area can't
+        # mix Decimal with float
+        dtype = data.dtype
+        if isinstance(dtype, ExtensionDtype) and (
+            is_integer_dtype(dtype)
+            or is_float_dtype(dtype)
+            or is_bool_dtype(dtype)
+            or issubclass(dtype.type, Decimal)
         ):
             return data.to_numpy(dtype="float", na_value=np.nan)
 
@@ -695,24 +735,43 @@ class MPLPlot(ABC):
         # GH16953, infer_objects is needed as fallback, for ``Series``
         # with ``dtype == object``
         data = data.infer_objects()
-        include_type = [np.number, "datetime", "datetimetz", "timedelta"]
+        include_type = plottable_types()
 
         # GH23719, allow plotting boolean
         if self.include_bool is True:
-            include_type.append(np.bool_)
+            include_type.extend([bool, np.bool_])
 
         # GH22799, exclude datetime-like type for boxplot
-        exclude_type = None
+        exclude_type: list[type] = []
         if self._kind == "box":
             # TODO: change after solving issue 27881
             include_type = [np.number]
-            exclude_type = ["timedelta"]
+            exclude_type = [np.timedelta64]
+        elif self._kind == "hist":
+            # GH#43941 match the frame path, which skips timedelta columns
+            exclude_type = [np.timedelta64, timedelta]
 
-        # GH 18755, include object and category type for scatter plot
+        # GH 18755, include numpy object and category type for scatter plot
         if self._kind == "scatter":
-            include_type.extend(["object", "category", "string"])
+            include_type.extend([np.object_, CategoricalDtypeType, str, bytes])
 
-        numeric_data = data.select_dtypes(include=include_type, exclude=exclude_type)
+        # GH 64535 Utilize mgr subset instead of DataFrame select_dtypes
+        def dtype_predicate(dtype, types) -> bool:
+            type_ = dtype.type
+            return issubclass(type_, tuple(types)) or (
+                np.number in types
+                and getattr(dtype, "_is_numeric", False)
+                and not is_bool_dtype(dtype)
+            )
+
+        def predicate_for_plottability(blk_vals) -> bool:
+            dtype = blk_vals.dtype
+            is_included = dtype_predicate(dtype, include_type)
+            is_excluded = dtype_predicate(dtype, exclude_type)
+            return is_included and not is_excluded
+
+        mgr = data._mgr._get_data_subset(predicate_for_plottability)
+        numeric_data = data._constructor_from_mgr(mgr, axes=mgr.axes)
 
         is_empty = numeric_data.shape[-1] == 0
         # no non-numeric frames or series allowed
@@ -801,7 +860,7 @@ class MPLPlot(ABC):
             if self.ylabel is not None:
                 ax.set_ylabel(pprint_thing(self.ylabel))
 
-            ax.grid(self.grid)
+            ax.grid(self.grid, **self._grid_kwargs)
 
         if self.title:
             if self.subplots:
@@ -897,7 +956,6 @@ class MPLPlot(ABC):
         if not self.subplots:
             if leg is not None:
                 title = leg.get_title().get_text()
-                # Replace leg.legend_handles because it misses marker info
                 handles = leg.legend_handles
                 labels = [x.get_text() for x in leg.get_texts()]
 
@@ -968,6 +1026,10 @@ class MPLPlot(ABC):
                 x = index._mpl_repr()
             elif isinstance(index, ABCDatetimeIndex) or is_datetype:
                 x = index._mpl_repr()
+            elif isinstance(index, ABCTimedeltaIndex) and not self._is_ts_plot():
+                # GH#19965 plot at the actual offsets rather than positionally,
+                # in the index's unit as the dynamic path does
+                x = np.where(index.isna(), np.nan, index.asi8.astype(np.float64))
             else:
                 self._need_to_set_index = True
                 x = list(range(len(index)))
@@ -994,9 +1056,12 @@ class MPLPlot(ABC):
                 kwds["xerr"] = np.array(kwds.get("xerr"))
             if "yerr" in kwds:
                 kwds["yerr"] = np.array(kwds.get("yerr"))
+            # errorbar takes the format string as ``fmt``; an explicit
+            # ``fmt`` takes precedence, GH#7023
+            if style is not None:
+                kwds.setdefault("fmt", style)
             return ax.errorbar(x, y, **kwds)
         else:
-            # prevent style kwarg from going to errorbar, where it is unsupported
             args = (x, y, style) if style is not None else (x, y)
             return ax.plot(*args, **kwds)
 
@@ -1164,7 +1229,7 @@ class MPLPlot(ABC):
 
         # errors are a column in the dataframe
         elif isinstance(err, str):
-            evalues = data[err].values
+            evalues = data[err]._values
             data = data[data.columns.drop(err)]
             err = np.atleast_2d(evalues)
             err = np.tile(err, (nseries, 1))
@@ -1354,12 +1419,13 @@ class ScatterPlot(PlanePlot):
         x_data = data[x]
         s = Series(index=x_data)
         if use_dynamic_x(ax, s.index):
-            _was_dt_like = isinstance(s.index, (ABCDatetimeIndex, ABCPeriodIndex))
-            s = maybe_convert_index(ax, s)
-            if _was_dt_like and is_integer_dtype(s.index):
-                decorate_axes(ax, to_offset("B"))
-            freq, s = prepare_ts_data(s, ax, self.kwds)
+            timestamps = s.index if isinstance(s.index, ABCDatetimeIndex) else None
+            s, index_freq = maybe_convert_index(ax, s)
+            freq, s, _ = prepare_ts_data(s, ax, self.kwds, index_freq, timestamps)
             x_data = s.index
+        elif isinstance(s.index, (ABCDatetimeIndex, ABCPeriodIndex)):
+            # GH#40470
+            adopt_period_converter(ax)
 
         c_is_column = is_hashable(c) and c in self.data.columns
 
@@ -1393,8 +1459,11 @@ class ScatterPlot(PlanePlot):
             )
 
         scatter = ax.scatter(
-            x_data.values,
-            data[y].values,
+            # matplotlib cannot consume ExtensionArrays directly; np.asarray
+            #  gives it either a plain ndarray or objects (e.g. Timestamp,
+            #  Period) that its unit converters understand.
+            np.asarray(x_data._values),
+            np.asarray(data[y]._values),
             c=c_values,
             label=label,
             cmap=cmap,
@@ -1424,7 +1493,12 @@ class ScatterPlot(PlanePlot):
         if len(errors_x) > 0 or len(errors_y) > 0:
             err_kwds = dict(errors_x, **errors_y)
             err_kwds["ecolor"] = scatter.get_facecolor()[0]
-            ax.errorbar(data[x].values, data[y].values, linestyle="none", **err_kwds)
+            ax.errorbar(
+                np.asarray(data[x]._values),
+                np.asarray(data[y]._values),
+                linestyle="none",
+                **err_kwds,
+            )
 
     def _get_c_values(self, color, color_by_categorical: bool, c_is_column: bool):
         c = self.c
@@ -1437,7 +1511,7 @@ class ScatterPlot(PlanePlot):
         elif color_by_categorical:
             c_values = self.data[c].cat.codes
         elif c_is_column:
-            c_values = self.data[c].values
+            c_values = self.data[c]._values
         else:
             c_values = c
         return c_values
@@ -1530,9 +1604,15 @@ class HexBinPlot(PlanePlot):
         if C is None:
             c_values = None
         else:
-            c_values = data[C].values
+            c_values = np.asarray(data[C]._values)
 
-        ax.hexbin(data[x].values, data[y].values, C=c_values, cmap=cmap, **self.kwds)
+        ax.hexbin(
+            np.asarray(data[x]._values),
+            np.asarray(data[y]._values),
+            C=c_values,
+            cmap=cmap,
+            **self.kwds,
+        )
         if cb:
             self._plot_colorbar(ax, fig=fig)
 
@@ -1557,26 +1637,19 @@ class LinePlot(MPLPlot):
             self.data = self.data.fillna(value=0)
 
     def _make_plot(self, fig: Figure) -> None:
-        if self._is_ts_plot():
+        is_ts = self._is_ts_plot()
+        if is_ts:
             ax0 = self._get_ax(0)
-            data = maybe_convert_index(ax0, self.data)
-            # For BDay, maybe_convert_index produces a plain int64 index (to
-            # avoid the deprecated Period[B]).  The int64 index carries no freq
-            # attribute, so pre-populate ax.freq via decorate_axes now; the
-            # per-column prepare_ts_data → maybe_resample calls need it.
-            if is_integer_dtype(data.index) and isinstance(
-                self.data.index, (ABCDatetimeIndex, ABCPeriodIndex)
-            ):
-                decorate_axes(ax0, to_offset("B"))
+            data, index_freq = maybe_convert_index(ax0, self.data)
 
-            x = data.index  # dummy, not used
-            plotf = self._ts_plot
+            x = self.data.index
+            plotf = partial(self._ts_plot, index_freq=index_freq)
             it = data.items()
         else:
             x = self._get_xticks()
             # error: Incompatible types in assignment (expression has type
-            # "Callable[[Any, Any, Any, Any, Any, Any, KwArg(Any)], Any]", variable has
-            # type "Callable[[Any, Any, Any, Any, KwArg(Any)], Any]")
+            # "Callable[[Axes, Any, ndarray[tuple[Any, ...], dtype[Any]], Any,
+            # Any, Any, KwArg(Any)], Any]", variable has type "partial[Any]")
             plotf = self._plot  # type: ignore[assignment]
             # error: Incompatible types in assignment (expression has type
             # "Iterator[tuple[Hashable, ndarray[Any, Any]]]", variable has
@@ -1587,8 +1660,23 @@ class LinePlot(MPLPlot):
         is_errorbar = com.any_not_none(*self.errors.values())
 
         colors = self._get_colors()
+        # Collect unique ts axes so date-axis formatting + xlim run once per
+        # axis at the end, not once per column (GH#61398).
+        ts_axes: list[Axes] = []
+        seen_ax_ids: set[int] = set()
+        # Index actually drawn on each ts axes, keyed by id(ax); see _ts_plot.
+        self._ts_index: dict[int, Index] = {}
+        # datetimes on a sharex/twinx sibling of a ts axes must be converted
+        # to its period ordinals (GH#40470)
+        adopt = (
+            not is_ts
+            and self.use_index
+            and isinstance(self.data.index, (ABCDatetimeIndex, ABCPeriodIndex))
+        )
         for i, (label, y) in enumerate(it):
             ax = self._get_ax(i)
+            if adopt:
+                adopt_period_converter(ax)
             kwds = self.kwds.copy()
             if self.color is not None:
                 kwds["color"] = self.color
@@ -1620,11 +1708,30 @@ class LinePlot(MPLPlot):
             )
             self._append_legend_handles_labels(newlines[0], label)
 
-            if self._is_ts_plot():
-                # reset of xlim should be used for ts data
-                # TODO: GH28021, should find a way to change view limit on xaxis
+            if is_ts and id(ax) not in seen_ax_ids:
+                ts_axes.append(ax)
+                seen_ax_ids.add(id(ax))
+
+        if is_ts:
+            # TODO: GH28021, should find a way to change view limit on xaxis
+            for ax in ts_axes:
+                index = self._ts_index[id(ax)]
+                # TODO #54485
+                format_dateaxis(ax, ax.freq, index)  # type: ignore[attr-defined]
                 lines = get_all_lines(ax)
                 left, right = get_xlim(lines)
+                # don't cut off data on sharex siblings; siblings at another
+                # freq hold x-values in other units, GH#14074
+                for sibling in ax.get_shared_x_axes().get_siblings(ax):
+                    sibling_freq = getattr(sibling, "freq", None)
+                    if (
+                        sibling is not ax
+                        and sibling_freq == ax.freq  # type: ignore[attr-defined]
+                        # set by ax.clear(), which leaves a stale dataLim
+                        and not sibling.ignore_existing_data_limits
+                    ):
+                        sib_left, sib_right = sibling.dataLim.intervalx
+                        left, right = min(left, sib_left), max(right, sib_right)
                 ax.set_xlim(left, right)
 
     # error: Signature of "_plot" incompatible with supertype "MPLPlot"
@@ -1649,19 +1756,37 @@ class LinePlot(MPLPlot):
         return lines
 
     @final
-    def _ts_plot(self, ax: Axes, x, data: Series, style=None, **kwds):
-        # accept x to be consistent with normal plot func,
-        # x is not passed to tsplot as it uses data.index as x coordinate
+    def _ts_plot(
+        self,
+        ax: Axes,
+        x,
+        data: Series,
+        style=None,
+        index_freq: str | None = None,
+        **kwds,
+    ):
+        # x is the unconverted index of data; data.index is used as x coordinate
         # column_num must be in kwds for stacking purpose
-        freq, data = prepare_ts_data(data, ax, kwds)
+        timestamps: Index | None = x if isinstance(x, ABCDatetimeIndex) else None
+        _freq, data, timestamps = prepare_ts_data(
+            data, ax, kwds, index_freq, timestamps
+        )
 
-        # TODO #54485
-        ax._plot_data.append((data, self._kind, kwds))  # type: ignore[attr-defined]
+        # prepare_ts_data set ax.freq and returned data re-expressed at that
+        # freq, so these two agree even when the series was re-expressed at
+        # the axes frequency.  The frame-level index would not (GH#64311).
+        self._ts_index[id(ax)] = data.index
 
-        lines = self._plot(ax, data.index, np.asarray(data.values), style=style, **kwds)
-        # set date formatter, locators and rescale limits
+        # cache the original timestamps so a replot at a finer freq places
+        # them correctly (GH#11574)
+        cached = data if timestamps is None else data.set_axis(timestamps)
         # TODO #54485
-        format_dateaxis(ax, ax.freq, data.index)  # type: ignore[arg-type, attr-defined]
+        ax._plot_data.append((cached, self._kind, kwds))  # type: ignore[attr-defined]
+
+        lines = self._plot(
+            ax, data.index, np.asarray(data._values), style=style, **kwds
+        )
+        # format_dateaxis and xlim are handled once per axis in _make_plot.
         return lines
 
     @final
@@ -1745,6 +1870,13 @@ class LinePlot(MPLPlot):
             # Any]"; expected "Sequence[float]"
             ax.xaxis.set_major_locator(mpl.ticker.FixedLocator(xticks))  # type: ignore[arg-type]
             ax.set_xticklabels(xticklabels)
+        elif (
+            self.use_index
+            and isinstance(data.index, ABCTimedeltaIndex)
+            and not self._is_ts_plot()
+        ):
+            # GH#19965 the dynamic path sets this in format_dateaxis
+            ax.xaxis.set_major_formatter(TimeSeries_TimedeltaFormatter(data.index.unit))
 
         # If the index is an irregular time series, then by default
         # we rotate the tick labels. The exception is if there are
@@ -1786,6 +1918,8 @@ class AreaPlot(LinePlot):
 
         if self.logy or self.loglog:
             raise ValueError("Log-y scales are not supported in area plot")
+        if isinstance(self.kwds.get("hatch"), dict):
+            raise TypeError("hatch must be a string or a list of strings, not a dict")
 
     # error: Signature of "_plot" incompatible with supertype "MPLPlot"
     @classmethod
@@ -1804,8 +1938,8 @@ class AreaPlot(LinePlot):
             cls._initialize_stacker(ax, stacking_id, len(y))
         y_values = cls._get_stacked_values(ax, stacking_id, y, kwds["label"])
 
+        line_kwds, fill_kwds = cls._split_line_fill_kwds(kwds)
         # need to remove label, because subplots uses mpl legend as it is
-        line_kwds = kwds.copy()
         line_kwds.pop("label")
         lines = MPLPlot._plot(ax, x, y_values, style=style, **line_kwds)
 
@@ -1824,20 +1958,59 @@ class AreaPlot(LinePlot):
         else:
             start = np.zeros(len(y))
 
-        if "color" not in kwds:
-            kwds["color"] = lines[0].get_color()
+        fill_kwds = mpl.cbook.normalize_kwargs(
+            fill_kwds, mpl.collections.PolyCollection
+        )
+        # one hatch per column, as in matplotlib's stackplot
+        if is_list_like(fill_kwds.get("hatch")):
+            hatches = list(fill_kwds["hatch"])
+            fill_kwds["hatch"] = hatches[(column_num or 0) % len(hatches)]
+        # Set face and edge separately so that a passed facecolor/edgecolor wins,
+        # and leave the edge unset under a hatch, which is drawn in the edge color.
+        color = fill_kwds.pop("color", lines[0].get_color())
+        fill_kwds.setdefault("facecolor", color)
+        if not fill_kwds.get("hatch"):
+            fill_kwds.setdefault("edgecolor", color)
 
-        rect = ax.fill_between(xdata, start, y_values, **kwds)
+        rect = ax.fill_between(xdata, start, y_values, **fill_kwds)
         cls._update_stacker(ax, stacking_id, y)
 
         # LinePlot expects list of artists
         res = [rect]
         return res
 
+    @staticmethod
+    def _split_line_fill_kwds(
+        kwds: dict[str, Any],
+    ) -> tuple[dict[str, Any], dict[str, Any]]:
+        """
+        Split kwds between the line and the fill, so that e.g. ``hatch`` or
+        ``marker`` do not raise on the artist that lacks them (GH#12354).
+        """
+        line_kwds: dict[str, Any] = {}
+        fill_kwds: dict[str, Any] = {}
+        for key, value in kwds.items():
+            on_line = hasattr(mpl.lines.Line2D, f"set_{key}")
+            on_fill = hasattr(mpl.collections.PolyCollection, f"set_{key}") or key in {
+                "where",
+                "interpolate",
+            }
+            # A kwarg both artists know, or neither (so matplotlib raises), goes to
+            # both. drawstyle goes to both too so that, like step, it keeps raising:
+            # the fill would not step with it, see GH#29451.
+            if on_line == on_fill or key in {"drawstyle", "ds"}:
+                line_kwds[key] = value
+                fill_kwds[key] = value
+            elif on_line:
+                line_kwds[key] = value
+            else:
+                fill_kwds[key] = value
+        return line_kwds, fill_kwds
+
     def _post_plot_logic(self, ax: Axes, data) -> None:
         LinePlot._post_plot_logic(self, ax, data)
 
-        is_shared_y = len(list(ax.get_shared_y_axes())) > 0
+        is_shared_y = len(ax.get_shared_y_axes().get_siblings(ax)) > 1
         # do not override the default axis behaviour in case of shared y axes
         if self.ylim is None and not is_shared_y:
             if (data >= 0).all().all():
@@ -1891,11 +2064,71 @@ class BarPlot(MPLPlot):
             self.tick_pos = np.array(
                 PeriodConverter.convert_from_freq(
                     self._get_xticks(),
-                    data.index.freq,
+                    self._ts_freq,
                 )
             )
+            if self._use_dynamic_dateaxis and not self._rot_set:
+                # date tick labels placed by the dynamic locator read like
+                # those of a line plot, so match the line-plot default
+                self.rot = 0
         else:
             self.tick_pos = np.arange(len(data))
+
+    @cache_readonly
+    def _ts_freq(self) -> BaseOffset:
+        freq = get_period_offset(self._get_ax(0), self.data.index)
+        # only evaluated when _is_ts_plot() is True, which resolves the freq
+        # the same way and is False unless it resolves to a period alias
+        assert freq is not None
+        return freq
+
+    @cache_readonly
+    def _use_dynamic_dateaxis(self) -> bool:
+        # GH#1918: use the same dynamic date tick labeling as line plots.
+        # Restricted to vertical bars because format_dateaxis decorates the
+        # x-axis, which for barh is the value axis.
+        if self.orientation != "vertical" or not isinstance(
+            self.data.index, (ABCDatetimeIndex, ABCPeriodIndex)
+        ):
+            return False
+        if not self._is_ts_plot():
+            return False
+        # Only reached after tick_pos has been set to the period ordinals.
+        # Matplotlib holds axis coordinates as float64, which represents
+        # integers exactly only up to 2**53; nanosecond ordinals are ~1.6e18,
+        # so the half-unit bar padding rounds away, the axis limits collapse to
+        # a single value, and the dynamic locator is then handed a view spanning
+        # ~1e17 periods to walk.  Keep the fixed ticks for those.
+        if not bool(np.abs(self.tick_pos).max(initial=0) <= 2**53):
+            return False
+        # The dynamic locator anchors its tick grid on int(vmin), i.e. on the
+        # period *before* the view when the limits are fractional -- and the
+        # half-unit padding either side of the bars makes them fractional.  The
+        # grid steps one period at a time from there, so it covers every bar
+        # only when the bars themselves are one ordinal apart; the leading tick
+        # is then the sole one outside the view, where it is never drawn.  Bars
+        # spaced further apart (a multiplied freq such as '2D' or '3B') would
+        # get a grid that steps between them, labeling timestamps that have no
+        # bar, so those keep the fixed ticks.  Checking the spacing rather than
+        # freq.n also covers 'nB', whose period alias drops the multiplier.
+        freq = self._ts_freq
+        spacing = np.diff(self.tick_pos)
+        if spacing.size and not (spacing == freq.n).all():
+            return False
+        if freq.n != 1:
+            # Only the daily-and-finer finder steps its grid by the frequency's
+            # multiplier.  The monthly, quarterly and annual finders walk every
+            # period and mark each one a minor tick, so a multiplied frequency
+            # there would label ticks that fall between the bars.
+            # error: "BaseOffset" has no attribute "_period_dtype_code"
+            code = freq._period_dtype_code  # type: ignore[attr-defined]
+            if FreqGroup.from_period_dtype_code(code) in (
+                FreqGroup.FR_MTH,
+                FreqGroup.FR_QTR,
+                FreqGroup.FR_ANN,
+            ):
+                return False
+        return True
 
     @cache_readonly
     def ax_pos(self) -> np.ndarray:
@@ -1950,10 +2183,18 @@ class BarPlot(MPLPlot):
         pos_prior = neg_prior = np.zeros(len(self.data))
         K = self.nseries
 
-        data = self.data.fillna(0)
+        # GH#39320 plot timedeltas as integers, as matplotlib draws them;
+        # it would otherwise add int bottoms to them, deprecated in numpy 2.5
+        data = self.data.apply(
+            lambda col: (
+                col.fillna(np.timedelta64(0, "ns")).astype(np.int64)
+                if lib.is_np_dtype(col.dtype, "m")
+                else col.fillna(0)
+            )
+        )
 
         _stacked_subplots_ind: dict[int, int] = {}
-        _stacked_subplots_offsets: list[tuple[np.ndarray, np.ndarray]] = []
+        _stacked_subplots_offsets: dict[int, tuple[np.ndarray, np.ndarray]] = {}
 
         self.subplots: list[Any]
 
@@ -1964,7 +2205,7 @@ class BarPlot(MPLPlot):
                         continue
                     for plot in sub_plot:
                         _stacked_subplots_ind[int(plot)] = i
-                    _stacked_subplots_offsets.append((pos_prior, neg_prior))
+                    _stacked_subplots_offsets[i] = (pos_prior, neg_prior)
 
         for i, (label, y) in enumerate(self._iter_data(data=data)):
             ax = self._get_ax(i)
@@ -2013,12 +2254,23 @@ class BarPlot(MPLPlot):
                 _stacked_subplots_offsets[offset_index] = (pos_new, neg_new)
 
             elif self.subplots:
-                w = self.bar_width / 2
+                if isinstance(self.subplots, list):
+                    subplot_columns = self.subplots[self._col_idx_to_axis_idx(i)]
+                    series_idx = subplot_columns.index(i)
+                    width = self.bar_width / len(subplot_columns)
+                else:
+                    series_idx = 0
+                    width = self.bar_width
+
+                if self._align == "edge":
+                    bar_position = self.ax_pos + self.bar_width / 2 + series_idx * width
+                else:
+                    bar_position = self.ax_pos + (series_idx + 0.5) * width
                 rect = self._plot(
                     ax,
-                    self.ax_pos + w,
+                    bar_position,
                     y,
-                    self.bar_width,
+                    width,
                     start=start,
                     label=label,
                     log=self.log,
@@ -2055,16 +2307,70 @@ class BarPlot(MPLPlot):
                 )
             self._append_legend_handles_labels(rect, label)
 
-    def _post_plot_logic(self, ax: Axes, data) -> None:
-        if self.use_index:
-            str_index = [pprint_thing(key) for key in data.index]
-        else:
-            str_index = [pprint_thing(key) for key in range(data.shape[0])]
+        if self._use_dynamic_dateaxis:
+            for ax in self.axes:
+                self._setup_date_axis(ax)
 
+    def _setup_date_axis(self, ax: Axes) -> None:
+        """
+        Put the freq, the period converter and the date locators on the x-axis.
+
+        Done here rather than in _post_plot_logic because _adorn_subplots()
+        runs in between: it maps any user-supplied xticks through whatever
+        converter the axis carries, and with sharex it hides the tick labels
+        of non-bottom axes, which locators installed afterwards would redraw.
+        """
+        # The freq is deliberately not set on the *axes* (nor is decorate_axes()
+        # called): that registers it as a resamplable time-series axes -- ax.freq
+        # plus an entry in ax._plot_data -- a protocol only line plots implement.
+        # A bar plot that joined it would be resampled by maybe_resample() when a
+        # line at another freq is added later, and since bar artists cannot be
+        # replayed by _replot_ax(), its ax.clear() would erase them.
+        xaxis = ax.get_xaxis()
+        if getattr(xaxis, "freq", None) is None:
+            # an axes decorated by an earlier plot already carries one; leaving
+            # it alone keeps date-valued calls resolving at the scale of the
+            # data already drawn there
+            # TODO #54485
+            xaxis.freq = self._ts_freq  # type: ignore[attr-defined]
+
+        # Convert DatetimeIndex to PeriodIndex (int64 business-day ordinals
+        # for BDay freq, avoiding deprecated Period[B]) to match the
+        # x-coordinates of the bars.
+        data, _ = maybe_convert_index(ax, self.data)
+        # the limits set in _post_plot_logic sit outside the bars, so tell
+        # the locator which ordinal its grid has to land on
+        format_dateaxis(ax, self._ts_freq, data.index, anchor=int(self.tick_pos[0]))
+
+    def _post_plot_logic(self, ax: Axes, data) -> None:
         s_edge = self.ax_pos[0] - 0.25 + self.lim_offset
         e_edge = self.ax_pos[-1] + 0.25 + self.bar_width + self.lim_offset
 
-        self._decorate_ticks(ax, self._get_index_name(), str_index, s_edge, e_edge)
+        # GH#1918: use the same dynamic date tick labeling as line plots
+        if self._use_dynamic_dateaxis:
+            ax.set_xlim((s_edge, e_edge))
+            if self.xticks is not None:
+                ax.set_xticks(np.array(self.xticks))
+            # otherwise leave tick placement to the dynamic locator installed
+            # by format_dateaxis, exactly as line plots do; pinning a tick at
+            # every bar would suppress the intermediate minor-tick labels
+
+            # set_xlim can create minor ticks that _post_plot_logic_common
+            # never saw, e.g. when a narrow user xlim left the view with none
+            type(self)._apply_axis_properties(
+                ax.xaxis, rot=self.rot, fontsize=self.fontsize
+            )
+
+            index_name = self._get_index_name()
+            if index_name is not None and self.use_index:
+                ax.set_xlabel(index_name)
+        else:
+            if self.use_index:
+                str_index = [pprint_thing(key) for key in data.index]
+            else:
+                str_index = [pprint_thing(key) for key in range(data.shape[0])]
+
+            self._decorate_ticks(ax, self._get_index_name(), str_index, s_edge, e_edge)
 
     def _decorate_ticks(
         self,
@@ -2156,8 +2462,8 @@ class PiePlot(MPLPlot):
     def _validate_log_kwd(
         cls,
         kwd: str,
-        value: bool | None | Literal["sym"],
-    ) -> bool | None | Literal["sym"]:
+        value: bool | Literal["sym"] | None,
+    ) -> bool | Literal["sym"] | None:
         super()._validate_log_kwd(kwd=kwd, value=value)
         if value is not False:
             warnings.warn(
@@ -2167,12 +2473,20 @@ class PiePlot(MPLPlot):
             )
         return False
 
-    def _validate_color_args(self, color, colormap) -> None:
-        # TODO: warn if color is passed and ignored?
-        return None
+    def _validate_color_args(self, color, colormap):
+        # GH#11228 honor "color" like other plot kinds
+        if color is lib.no_default or color is None:
+            return None
+        if "colors" in self.kwds:
+            raise TypeError("Only specify one of `color` and `colors`.")
+        if isinstance(color, dict):
+            # matplotlib would read the keys as colors
+            raise TypeError("pie plots do not support a dict for `color`.")
+        return color
 
     def _make_plot(self, fig: Figure) -> None:
-        colors = self._get_colors(num_colors=len(self.data), color_kwds="colors")
+        color_kwds = "colors" if self.color is None else "color"
+        colors = self._get_colors(num_colors=len(self.data), color_kwds=color_kwds)
         self.kwds.setdefault("colors", colors)
 
         for i, (label, y) in enumerate(self._iter_data(data=self.data)):
@@ -2198,14 +2512,14 @@ class PiePlot(MPLPlot):
                 ]
             else:
                 blabels = None
-            results = ax.pie(y, labels=blabels, **kwds)
+            # Any: pie returns a 2- or 3-tuple and matplotlib's return type
+            # for it differs across versions
+            results: Any = ax.pie(y, labels=blabels, **kwds)
 
             if kwds.get("autopct", None) is not None:
-                # error: Need more than 2 values to unpack (3 expected)
-                patches, texts, autotexts = results  # type: ignore[misc]
+                patches, texts, autotexts = results
             else:
-                # error: Too many values to unpack (2 expected, 3 provided)
-                patches, texts = results  # type: ignore[misc]
+                patches, texts = results
                 autotexts = []
 
             if self.fontsize is not None:

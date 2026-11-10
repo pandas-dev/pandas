@@ -1,6 +1,10 @@
 """Tests for Table Schema integration."""
 
 from collections import OrderedDict
+from datetime import (
+    timedelta,
+    timezone,
+)
 from io import StringIO
 import json
 
@@ -16,7 +20,6 @@ from pandas.core.dtypes.dtypes import (
 )
 
 import pandas as pd
-from pandas import DataFrame
 import pandas._testing as tm
 
 from pandas.io.json._table_schema import (
@@ -30,7 +33,7 @@ from pandas.io.json._table_schema import (
 
 @pytest.fixture
 def df_schema():
-    return DataFrame(
+    return pd.DataFrame(
         {
             "A": [1, 2, 3, 4],
             "B": ["a", "b", "c", "c"],
@@ -43,7 +46,7 @@ def df_schema():
 
 @pytest.fixture
 def df_table():
-    return DataFrame(
+    return pd.DataFrame(
         {
             "A": [1, 2, 3, 4],
             "B": ["a", "b", "c", "c"],
@@ -196,6 +199,11 @@ class TestTableSchemaType:
     def test_as_json_table_type_float_dtypes(self, float_dtype):
         assert as_json_table_type(float_dtype) == "number"
 
+    @pytest.mark.parametrize("complex_dtype", [complex, np.complex64, np.complex128])
+    def test_as_json_table_type_complex_dtypes(self, complex_dtype):
+        # GH#50782
+        assert as_json_table_type(complex_dtype) == "object"
+
     @pytest.mark.parametrize("bool_dtype", [bool, np.bool_])
     def test_as_json_table_type_bool_dtypes(self, bool_dtype):
         assert as_json_table_type(bool_dtype) == "boolean"
@@ -256,7 +264,7 @@ class TestTableOrient:
 
     def test_read_json_from_to_json_results(self):
         # GH32383
-        df = DataFrame(
+        df = pd.DataFrame(
             {
                 "_id": {"row_0": 0},
                 "category": {"row_0": "Goods"},
@@ -269,7 +277,7 @@ class TestTableOrient:
         )
 
         result1 = pd.read_json(StringIO(df.to_json()))
-        result2 = DataFrame.from_dict(json.loads(df.to_json()))
+        result2 = pd.DataFrame.from_dict(json.loads(df.to_json()))
         tm.assert_frame_equal(result1, df)
         tm.assert_frame_equal(result2, df)
 
@@ -499,6 +507,23 @@ class TestTableOrient:
         expected.update(extra_exp)
         assert result == expected
 
+    @pytest.mark.parametrize(
+        "offset,expected_tz",
+        [
+            (timedelta(hours=1), "UTC+01:00"),
+            (timedelta(hours=-5, minutes=-30), "UTC-05:30"),
+        ],
+    )
+    def test_convert_pandas_type_to_json_field_fixed_offset(self, offset, expected_tz):
+        # GH#39537 fixed-offset stdlib timezones were silently dropped from the
+        # schema instead of being serialized as a round-trippable "UTC+HH:MM"
+        data = pd.Series(
+            pd.to_datetime([1.0], utc=True).tz_convert(timezone(offset)),
+            name="values",
+        )
+        result = convert_pandas_type_to_json_field(data)
+        assert result == {"name": "values", "type": "datetime", "tz": expected_tz}
+
     def test_convert_pandas_type_to_json_period_range(self):
         arr = pd.period_range("2016", freq="Y-DEC", periods=4)
         result = convert_pandas_type_to_json_field(arr)
@@ -639,13 +664,13 @@ class TestTableOrient:
     )
     def test_warns_non_roundtrippable_names(self, idx):
         # GH 19130
-        df = DataFrame(index=idx)
+        df = pd.DataFrame(index=idx)
         df.index.name = "index"
         with tm.assert_produces_warning(UserWarning, match="not round-trippable"):
             set_default_names(df)
 
     def test_timestamp_in_columns(self):
-        df = DataFrame(
+        df = pd.DataFrame(
             [[1, 2]], columns=[pd.Timestamp("2016"), pd.Timedelta(10, unit="s")]
         )
         result = df.to_json(orient="table")
@@ -657,8 +682,8 @@ class TestTableOrient:
         "case",
         [
             pd.Series([1], index=pd.Index([1], name="a"), name="a"),
-            DataFrame({"A": [1]}, index=pd.Index([1], name="A")),
-            DataFrame(
+            pd.DataFrame({"A": [1]}, index=pd.Index([1], name="A")),
+            pd.DataFrame(
                 {"A": [1]},
                 index=pd.MultiIndex.from_arrays([["a"], [1]], names=["A", "a"]),
             ),
@@ -670,12 +695,31 @@ class TestTableOrient:
 
     def test_mi_falsey_name(self):
         # GH 16203
-        df = DataFrame(
+        df = pd.DataFrame(
             np.random.default_rng(2).standard_normal((4, 4)),
             index=pd.MultiIndex.from_product([("A", "B"), ("a", "b")]),
         )
         result = [x["name"] for x in build_table_schema(df)["fields"]]
         assert result == ["level_0", "level_1", 0, 1, 2, 3]
+
+    @pytest.mark.parametrize("name", [0, False, ""])
+    def test_falsy_series_name(self, name):
+        # GH#19129 only an unnamed Series gets the "values" placeholder
+        ser = pd.Series([1.0, 2.0], name=name)
+        result = json.loads(ser.to_json(orient="table"))
+        assert result["schema"]["fields"][1]["name"] == name
+
+    def test_mi_non_string_level_names(self):
+        # GH#19129
+        mi = pd.MultiIndex.from_tuples([(1, 2), (3, 4)], names=[0, "y"])
+        df = pd.DataFrame({"a": [1, 2]}, index=mi)
+        result = build_table_schema(df, version=False)
+        assert [x["name"] for x in result["fields"]] == [0, "y", "a"]
+        assert result["primaryKey"] == [0, "y"]
+
+        for obj in [df, df["a"]]:
+            result = json.loads(obj.to_json(orient="table"))
+            assert result["schema"]["primaryKey"] == [0, "y"]
 
 
 class TestTableOrientReader:
@@ -708,10 +752,19 @@ class TestTableOrientReader:
                     "2016-01-01", freq="D", periods=4, tz="US/Central", unit="ns"
                 )  # added in # GH 35973
             },
+            {
+                "fixed_offset": pd.date_range(
+                    "2016-01-01",
+                    freq="D",
+                    periods=4,
+                    tz=timezone(timedelta(hours=1)),
+                    unit="ns",
+                )  # GH#39537
+            },
         ],
     )
     def test_read_json_table_orient(self, index_nm, vals):
-        df = DataFrame(vals, index=pd.Index(range(4), name=index_nm))
+        df = pd.DataFrame(vals, index=pd.Index(range(4), name=index_nm))
         out = StringIO(df.to_json(orient="table"))
         result = pd.read_json(out, orient="table")
         tm.assert_frame_equal(df, result)
@@ -729,7 +782,7 @@ class TestTableOrientReader:
     )
     def test_read_json_table_orient_raises(self, index_nm):
         vals = {"timedeltas": pd.timedelta_range("1h", periods=4, freq="min")}
-        df = DataFrame(vals, index=pd.Index(range(4), name=index_nm))
+        df = pd.DataFrame(vals, index=pd.Index(range(4), name=index_nm))
         out = StringIO(df.to_json(orient="table"))
         with pytest.raises(NotImplementedError, match="can not yet read "):
             pd.read_json(out, orient="table")
@@ -766,7 +819,7 @@ class TestTableOrientReader:
         ],
     )
     def test_read_json_table_period_orient(self, index_nm, vals):
-        df = DataFrame(
+        df = pd.DataFrame(
             vals,
             index=pd.Index(
                 (pd.Period(f"2022Q{q}") for q in range(1, 5)), name=index_nm
@@ -813,13 +866,13 @@ class TestTableOrientReader:
     )
     def test_read_json_table_timezones_orient(self, idx, vals):
         # GH 35973
-        df = DataFrame(vals, index=idx)
+        df = pd.DataFrame(vals, index=idx)
         out = StringIO(df.to_json(orient="table"))
         result = pd.read_json(out, orient="table")
         tm.assert_frame_equal(df, result)
 
     def test_comprehensive(self):
-        df = DataFrame(
+        df = pd.DataFrame(
             {
                 "A": [1, 2, 3, 4],
                 "B": ["a", "b", "c", "c"],
@@ -846,7 +899,7 @@ class TestTableOrientReader:
     )
     def test_multiindex(self, index_names):
         # GH 18912
-        df = DataFrame(
+        df = pd.DataFrame(
             [["Arr", "alpha", [1, 2, 3, 4]], ["Bee", "Beta", [10, 20, 30, 40]]],
             index=[["A", "B"], ["Null", "Eins"]],
             columns=["Aussprache", "Griechisch", "Args"],
@@ -856,13 +909,95 @@ class TestTableOrientReader:
         result = pd.read_json(out, orient="table")
         tm.assert_frame_equal(df, result)
 
+    @pytest.mark.parametrize("dtype", ["complex64", "complex128"])
+    def test_read_json_table_orient_complex(self, dtype):
+        # GH#50782
+        arr = np.array([1.5 + 2j, complex(np.nan, np.nan), -3 - 4j], dtype)
+        df = pd.DataFrame(
+            {"a": arr, "b": [1, 2, 3]},
+            index=pd.Index(arr[::-1], name="idx"),
+        )
+
+        out = df.to_json(orient="table")
+
+        assert json.loads(out)["schema"]["fields"][1] == {
+            "name": "a",
+            "type": "object",
+            "extDtype": dtype,
+        }
+        result = pd.read_json(StringIO(out), orient="table")
+        tm.assert_frame_equal(result, df)
+
+    def test_read_json_table_orient_complex_partial_nan(self):
+        # GH#50782 assert_frame_equal treats every complex NA as equal
+        arr = np.array(
+            [
+                complex(np.nan, 1),
+                complex(3, np.nan),
+                complex(np.nan, np.nan),
+                0.1 + 0.2j,
+            ]
+        )
+        out = pd.DataFrame({"a": arr}).to_json(orient="table")
+        result = pd.read_json(StringIO(out), orient="table")["a"].to_numpy()
+        tm.assert_numpy_array_equal(result.real, arr.real)
+        tm.assert_numpy_array_equal(result.imag, arr.imag)
+
+    def test_read_json_table_orient_complex_empty(self):
+        # GH#50782
+        df = pd.DataFrame({"a": np.array([], dtype="complex128")})
+        out = df.to_json(orient="table")
+        result = pd.read_json(StringIO(out), orient="table")
+        tm.assert_series_equal(result["a"], df["a"], check_index_type=False)
+
+    @pytest.mark.parametrize("values", [[1.5 + 2j, np.nan], []])
+    def test_read_json_table_orient_complex_sparse(self, values):
+        # GH#50782
+        arr = pd.arrays.SparseArray(np.array(values, dtype=np.complex128))
+        df = pd.DataFrame({"a": arr})
+        out = df.to_json(orient="table")
+        result = pd.read_json(StringIO(out), orient="table")
+        tm.assert_series_equal(result["a"], df["a"], check_index_type=False)
+
+    def test_read_json_table_orient_number_field_complex_dtype(self):
+        # GH#50782 only an "object" field holds {"imag": ..., "real": ...}
+        out = (
+            '{"schema":{"fields":[{"name":"a","type":"number",'
+            '"extDtype":"complex128"}]},"data":[{"a":1.5}]}'
+        )
+        result = pd.read_json(StringIO(out), orient="table")
+        expected = pd.DataFrame({"a": [1.5 + 0j]})
+        tm.assert_frame_equal(result, expected)
+
+    def test_read_json_table_orient_object_field(self):
+        # GH#50782 a Table Schema "object" field without extDtype keeps the payload
+        out = (
+            '{"schema":{"fields":[{"name":"a","type":"object"}]},'
+            '"data":[{"a":{"b":1}}]}'
+        )
+        result = pd.read_json(StringIO(out), orient="table")
+        expected = pd.DataFrame({"a": [{"b": 1}]})
+        tm.assert_frame_equal(result, expected)
+
     def test_empty_frame_roundtrip(self):
         # GH 21287
-        df = DataFrame(columns=["a", "b", "c"])
+        df = pd.DataFrame(columns=["a", "b", "c"])
         expected = df.copy()
         out = StringIO(df.to_json(orient="table"))
         result = pd.read_json(out, orient="table")
         tm.assert_frame_equal(expected, result)
+
+    @pytest.mark.parametrize("null", [pd.NA, None, np.nan])
+    def test_all_null_object_column_roundtrip(self, null):
+        # GH#51375
+        df = pd.DataFrame({"x": [null, null], "y": [1.0, 2.0]})
+        df["x"] = df["x"].astype(object)
+        out = StringIO(df.to_json(orient="table"))
+        result = pd.read_json(out, orient="table")
+        expected = pd.DataFrame(
+            {"x": pd.Series([np.nan, np.nan], dtype=object), "y": [1.0, 2.0]}
+        )
+        tm.assert_frame_equal(result, expected)
 
     def test_read_json_orient_table_old_schema_version(self):
         df_json = """
@@ -882,17 +1017,153 @@ class TestTableOrientReader:
             ]
         }
         """
-        expected = DataFrame({"a": [1, 2.0, "s"]})
+        expected = pd.DataFrame({"a": [1, 2.0, "s"]})
         result = pd.read_json(StringIO(df_json), orient="table")
         tm.assert_frame_equal(expected, result)
+
+    @pytest.mark.parametrize(
+        "values",
+        [
+            # pandas<1.5 wrote tz-naive datetimes with a "Z" suffix
+            ["2022-09-12T11:42:33.330Z", "2022-09-13T00:00:00.000Z", None],
+            ["2022-09-12T13:42:33.330+02:00", "2022-09-13T01:00:00+01:00", None],
+        ],
+    )
+    def test_read_json_table_naive_field_with_offset(self, values):
+        # GH#52595
+        data = [{"idx": val, "a": val} for val in values]
+        df_json = json.dumps(
+            {
+                "schema": {
+                    "fields": [
+                        {"name": "idx", "type": "datetime"},
+                        {"name": "a", "type": "datetime"},
+                    ],
+                    "primaryKey": ["idx"],
+                    "pandas_version": "1.4.0",
+                },
+                "data": data,
+            }
+        )
+        result = pd.read_json(StringIO(df_json), orient="table")
+
+        dti = pd.DatetimeIndex(
+            ["2022-09-12 11:42:33.330", "2022-09-13 00:00:00", None], dtype="M8[ns]"
+        )
+        expected = pd.DataFrame({"a": dti}, index=dti.rename("idx"))
+        tm.assert_frame_equal(result, expected)
 
     @pytest.mark.parametrize("freq", ["M", "2M", "Q", "2Q", "Y", "2Y"])
     def test_read_json_table_orient_period_depr_freq(self, freq):
         # GH#9586
-        df = DataFrame(
+        df = pd.DataFrame(
             {"ints": [1, 2]},
             index=pd.PeriodIndex(["2020-01", "2021-06"], freq=freq),
         )
         out = StringIO(df.to_json(orient="table"))
         result = pd.read_json(out, orient="table")
         tm.assert_frame_equal(df, result)
+
+    @pytest.mark.parametrize(
+        "columns",
+        [[5, 6, 7, 8], [1.5, 2.5], [True, False], ["a", 7], pd.RangeIndex(2)],
+    )
+    def test_read_json_table_orient_non_string_columns(self, columns):
+        # GH#19129
+        df = pd.DataFrame(
+            np.arange(2 * len(columns), dtype=np.float64).reshape(2, len(columns)),
+            columns=columns,
+        )
+        out = StringIO(df.to_json(orient="table"))
+        result = pd.read_json(out, orient="table")
+        tm.assert_frame_equal(df, result)
+
+    def test_read_json_table_orient_colliding_labels_raises(self):
+        # GH#19129 the writer keys both columns as "5", losing one of them
+        df = pd.DataFrame([[1.0, 2.0]], columns=[5, "5"])
+        out = StringIO(df.to_json(orient="table"))
+        with pytest.raises(ValueError, match="both are keyed as"):
+            pd.read_json(out, orient="table")
+
+    def test_read_json_table_orient_perturbed_float_labels(self):
+        # GH#19129 the default parser reads the schema's 0.3 as 0.30000000000000004
+        df = pd.DataFrame([[1.0, 2.0]], columns=[0.3, 0.7])
+        data = df.to_json(orient="table")
+        with pytest.raises(ValueError, match="try precise_float=True"):
+            pd.read_json(StringIO(data), orient="table")
+
+        result = pd.read_json(StringIO(data), orient="table", precise_float=True)
+        tm.assert_frame_equal(result, df)
+
+        # to_json writes the schema name rounded to double_precision
+        df = pd.DataFrame([[1.0]], columns=[1 / 3])
+        data = df.to_json(orient="table")
+        with pytest.raises(ValueError, match="rounded by to_json's double_precision"):
+            pd.read_json(StringIO(data), orient="table", precise_float=True)
+
+    def test_read_json_table_orient_non_string_index_names(self):
+        # GH#19129
+        df = pd.DataFrame({"a": [1, 2]}, index=pd.Index([3, 4], name=5))
+        out = StringIO(df.to_json(orient="table"))
+        result = pd.read_json(out, orient="table")
+        tm.assert_frame_equal(df, result)
+
+        mi = pd.MultiIndex.from_tuples([(1, 2), (3, 4)], names=[5, "y"])
+        df = pd.DataFrame({"a": [1, 2]}, index=mi)
+        out = StringIO(df.to_json(orient="table"))
+        result = pd.read_json(out, orient="table")
+        tm.assert_frame_equal(df, result)
+
+    @pytest.mark.parametrize("name", [0, False, ""])
+    def test_read_json_table_orient_falsy_series_name(self, name):
+        # GH#19129
+        ser = pd.Series([1.0, 2.0], name=name)
+        out = StringIO(ser.to_json(orient="table"))
+        result = pd.read_json(out, orient="table")
+        tm.assert_frame_equal(ser.to_frame(), result)
+
+    @pytest.mark.parametrize("labels", [[1, 2], [5, "5"], [True, False]])
+    def test_read_json_table_orient_positional_records(self, labels):
+        # GH#19129 "data" holding arrays rather than objects is read by position
+        table = {
+            "schema": {
+                "fields": [{"name": label, "type": "integer"} for label in labels],
+            },
+            "data": [[3, 4], [5, 6]],
+        }
+        result = pd.read_json(StringIO(json.dumps(table)), orient="table")
+        expected = pd.DataFrame([[3, 4], [5, 6]], columns=labels)
+        tm.assert_frame_equal(result, expected)
+
+        table["schema"]["primaryKey"] = labels
+        result = pd.read_json(StringIO(json.dumps(table)), orient="table")
+        expected = expected.set_index(labels)
+        tm.assert_frame_equal(result, expected)
+
+    @pytest.mark.parametrize("pkey", ["idx", 0])
+    def test_read_json_table_orient_scalar_primary_key(self, pkey):
+        # GH#19129 the spec allows a single field name as well as a list
+        table = {
+            "schema": {
+                "fields": [
+                    {"name": pkey, "type": "integer"},
+                    {"name": "a", "type": "integer"},
+                ],
+                "primaryKey": pkey,
+            },
+            "data": [{str(pkey): 1, "a": 2}],
+        }
+        result = pd.read_json(StringIO(json.dumps(table)), orient="table")
+        expected = pd.DataFrame({"a": [2]}, index=pd.Index([1], name=pkey))
+        tm.assert_frame_equal(result, expected)
+
+    @pytest.mark.parametrize("name", ["idx", 0])
+    @pytest.mark.parametrize("values", [[1, 2], []])
+    def test_read_json_table_orient_no_columns(self, name, values):
+        # GH#19129 an empty column axis keeps the dtype of the field names
+        df = pd.DataFrame(index=pd.Index(values, dtype="int64", name=name))
+        out = StringIO(df.to_json(orient="table"))
+        result = pd.read_json(out, orient="table")
+        assert result.index.name == name
+        assert result.columns.empty
+        assert result.columns.dtype == pd.Index([name]).dtype

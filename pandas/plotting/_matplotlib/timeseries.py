@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+from datetime import date
 import functools
 from typing import (
     TYPE_CHECKING,
     Any,
+    cast,
 )
 
 import numpy as np
@@ -20,13 +22,17 @@ from pandas._libs.tslibs.dtypes import (
     FreqGroup,
 )
 
+from pandas.core.dtypes.common import is_integer_dtype
 from pandas.core.dtypes.generic import (
     ABCDatetimeIndex,
     ABCPeriodIndex,
     ABCTimedeltaIndex,
 )
 
-from pandas import Index
+from pandas import (
+    DatetimeIndex,
+    Index,
+)
 
 from pandas.io.formats.printing import pprint_thing
 from pandas.plotting._matplotlib.converter import (
@@ -34,6 +40,8 @@ from pandas.plotting._matplotlib.converter import (
     TimeSeries_DateFormatter,
     TimeSeries_DateLocator,
     TimeSeries_TimedeltaFormatter,
+    bday_count_array,
+    bday_offset_array,
     bday_to_datetime,
 )
 from pandas.tseries.frequencies import (
@@ -43,24 +51,85 @@ from pandas.tseries.frequencies import (
 )
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
     from datetime import timedelta
 
     from matplotlib.axes import Axes
+    from matplotlib.axis import Axis
 
     from pandas._typing import NDFrameT
 
-    from pandas import (
-        DatetimeIndex,
-        PeriodIndex,
-        Series,
-    )
+    from pandas import Series
 
 # ---------------------------------------------------------------------
 # Plotting functions and monkey patches
 
 
-def maybe_resample(series: Series, ax: Axes, kwargs: dict[str, Any]):
+def _asfreq_plotting(index: Index, freq: str | BaseOffset) -> Index:
+    """
+    Re-express a time-series plotting index at frequency ``freq``.
+
+    ``index`` is a DatetimeIndex, a PeriodIndex, or a plain int64 index of
+    business-day ordinals -- the representation used for BDay data to avoid the
+    deprecated Period[B].  Returns int64 business-day ordinals when ``freq`` is
+    business-daily, otherwise a PeriodIndex at ``freq``.
+    """
+    if isinstance(index, ABCDatetimeIndex):
+        # Convert timestamps directly rather than via a coarser Period, which
+        # would move e.g. month-end dates to the 1st (GH#11574).
+        source_freq = _get_index_freq(index)
+        index = index.tz_localize(None)
+        if _get_period_alias(freq) == "B":
+            # Avoid creating deprecated Period[B]; use numpy business-day
+            # arithmetic to map each timestamp to its business-day ordinal.
+            dates = _roll_to_bday(index, source_freq)
+            return Index(bday_count_array(dates), dtype=np.int64)
+        return index.to_period(freq)
+    if _get_period_alias(freq) == "B":
+        if is_integer_dtype(index):
+            # already business-day ordinals
+            return index
+        # PeriodIndex -> timestamps -> business-day ordinals
+        dti = index.to_timestamp()  # type: ignore[attr-defined]
+        return Index(bday_count_array(dti.values), dtype=np.int64)
+    if is_integer_dtype(index):
+        # business-day ordinals -> timestamps -> PeriodIndex at freq
+        dt64 = bday_offset_array(np.asarray(index, dtype=np.int64))
+        return DatetimeIndex(dt64).to_period(freq)
+    return index.asfreq(freq, how="S")  # type: ignore[attr-defined]
+
+
+def _roll_to_bday(index: DatetimeIndex, source_freq: BaseOffset | None) -> np.ndarray:
+    """
+    Move weekend dates to a business day, staying within their period at
+    ``source_freq`` where possible.
+
+    Rolls forward by default, but rolls back when only that keeps the date in
+    its own period, e.g. a Saturday month-end or a W-SUN date.
+    """
+    days = index.values.astype("datetime64[D]")
+    forward = np.busday_offset(days, 0, roll="forward")
+    alias = None if source_freq is None else _get_period_alias(source_freq)
+    if alias is None or (forward == days).all():
+        return forward
+    backward = np.busday_offset(days, 0, roll="backward")
+    periods = index.to_period(alias)
+    use_backward = (DatetimeIndex(forward).to_period(alias) != periods) & (
+        DatetimeIndex(backward).to_period(alias) == periods
+    )
+    return np.where(use_backward, backward, forward)
+
+
+def maybe_resample(
+    series: Series,
+    ax: Axes,
+    kwargs: dict[str, Any],
+    index_freq: str | None = None,
+    timestamps: Index | None = None,
+):
     # resample against axes freq if necessary
+    # timestamps is the DatetimeIndex series was converted from, if any; the
+    # returned timestamps line up with the returned series, or are None
 
     if "how" in kwargs:
         raise ValueError(
@@ -68,35 +137,39 @@ def maybe_resample(series: Series, ax: Axes, kwargs: dict[str, Any]):
             "multiple objects on shared axes, resample manually first."
         )
 
-    freq, ax_freq = _get_freq(ax, series)
+    freq, ax_freq = _get_freq(ax, series, index_freq)
 
     if freq is None:  # pragma: no cover
         raise ValueError("Cannot use dynamic axis without frequency info")
 
-    # Convert DatetimeIndex to PeriodIndex so the x-axis uses Period ordinals.
-    # For BDay freq this ensures consecutive business days get consecutive
-    # ordinals with no weekend gaps (GH#1482).
-    if isinstance(series.index, ABCDatetimeIndex):
-        series = series.to_period(freq=freq)
-
     if ax_freq is not None and freq != ax_freq:
         if is_superperiod(freq, ax_freq):  # upsample input
             series = series.copy(deep=False)
-            # error: "Index" has no attribute "asfreq"
-            series.index = series.index.asfreq(  # type: ignore[attr-defined]
-                ax_freq, how="s"
-            )
+            index = series.index if timestamps is None else timestamps
+            series.index = _asfreq_plotting(index, ax_freq)
             freq = ax_freq
         elif _is_sup(freq, ax_freq):  # one is weekly
             how = "last"
+            if timestamps is not None:
+                series = series.copy(deep=False)
+                series.index = _asfreq_plotting(timestamps, "D")
+            elif is_integer_dtype(series.index):
+                # business-day ordinals cannot be resampled; re-express them
+                # as daily Periods first (GH#66222)
+                series = series.copy(deep=False)
+                series.index = _asfreq_plotting(series.index, "D")
             series = getattr(series.resample("D"), how)().dropna()
             series = getattr(series.resample(ax_freq), how)().dropna()
             freq = ax_freq
+            if timestamps is not None:
+                # put each weekly bin on its last day, where the timestamps of
+                # weekly data fall
+                timestamps = series.index.asfreq("D", how="E").to_timestamp()  # type: ignore[attr-defined]
         elif is_subperiod(freq, ax_freq) or _is_sub(freq, ax_freq):
             _upsample_others(ax, freq, kwargs)
         else:  # pragma: no cover
             raise ValueError("Incompatible frequency conversion")
-    return freq, series
+    return freq, series, timestamps
 
 
 def _is_sub(f1: str, f2: str) -> bool:
@@ -148,11 +221,11 @@ def _replot_ax(ax: Axes, freq: BaseOffset):
     labels = []
     if data is not None:
         for series, plotf, kwds in data:
-            series = series.copy(deep=False)
-            idx = series.index.asfreq(freq, how="S")
-            series.index = idx
+            # keep the cached index as-is so a later replot also converts from
+            # the original timestamps
             # TODO #54485
             ax._plot_data.append((series, plotf, kwds))  # type: ignore[attr-defined]
+            index = _asfreq_plotting(series.index, freq)
 
             # for tsplot
             if isinstance(plotf, str):
@@ -160,7 +233,8 @@ def _replot_ax(ax: Axes, freq: BaseOffset):
 
                 plotf = PLOT_CLASSES[plotf]._plot
 
-            lines.append(plotf(ax, series.index._mpl_repr(), series.values, **kwds)[0])
+            values = np.asarray(series._values)
+            lines.append(plotf(ax, index._mpl_repr(), values, **kwds)[0])
             labels.append(pprint_thing(series.name))
 
     return lines, labels
@@ -228,12 +302,18 @@ def _get_period_alias(freq: timedelta | BaseOffset | str) -> str | None:
     return alias
 
 
-def _get_freq(ax: Axes, series: Series):
-    # get frequency from data
-    freq = getattr(series.index, "freq", None)
+def _get_freq(ax: Axes, series: Series, index_freq: str | None = None):
+    # index_freq is non-None when the caller already knows the frequency from
+    # maybe_convert_index; for BDay data that produces an int64 ordinal index
+    # (to avoid the deprecated Period[B]) which carries no freq of its own, so
+    # the frequency cannot be re-derived here.
+    freq: Any = index_freq
     if freq is None:
-        freq = getattr(series.index, "inferred_freq", None)
-        freq = to_offset(freq, is_period=True)
+        # get frequency from data
+        freq = getattr(series.index, "freq", None)
+        if freq is None:
+            freq = getattr(series.index, "_inferred_freq_str", None)
+            freq = to_offset(freq, is_period=True)
 
     ax_freq = _get_ax_freq(ax)
 
@@ -252,8 +332,15 @@ def use_dynamic_x(ax: Axes, index: Index) -> bool:
 
     if freq is None:  # convert irregular if axes has freq info
         freq = ax_freq
-    # do not use tsplot if irregular was plotted first
-    elif (ax_freq is None) and (len(ax.get_lines()) > 0):
+    # do not use tsplot if irregular was plotted first, also on a shared-x
+    # sibling (GH#40470); on a sibling only date lines count (GH#71436)
+    elif ax_freq is None and (
+        len(ax.get_lines()) > 0
+        or any(
+            _has_date_lines(shared_ax)
+            for shared_ax in ax.get_shared_x_axes().get_siblings(ax)
+        )
+    ):
         return False
 
     if freq is None:
@@ -276,25 +363,65 @@ def use_dynamic_x(ax: Axes, index: Index) -> bool:
             # Daily-or-coarser: any midnight timestamp is valid (e.g. month-end
             # dates plotted monthly). Avoids tz_localize() on DST gaps.
             return index[:1].is_normalized
-        period = Period(index[0], freq_str)
+        period = Period(index[0].tz_localize(None), freq_str)
         assert isinstance(period, Period)
-        return period.to_timestamp().tz_localize(index.tz) == index[0]
+        # GH#62936: compare wall-clock times. Localizing the period's timestamp
+        # back to index.tz raises when it is ambiguous or nonexistent (DST).
+        return period.to_timestamp() == index[0].tz_localize(None)
     return True
+
+
+def _has_date_lines(ax: Axes) -> bool:
+    # A line drawn at matplotlib date numbers keeps its dates as the original
+    # x data; period-ordinal lines, bar error caps and axhline are numeric.
+    for line in ax.get_lines():
+        xdata = cast("Sequence[Any]", line.get_xdata(orig=True))
+        if len(xdata) > 0 and isinstance(xdata[0], (date, np.datetime64)):
+            return True
+    return False
+
+
+def get_period_offset(ax: Axes, index: Index) -> BaseOffset | None:
+    """
+    Resolve the period frequency to plot `index` with on `ax`, or None.
+
+    The freq is resolved the same way :func:`use_dynamic_x` resolves it, since
+    that is what decides whether the dynamic date axis is used at all: the
+    index ``freq`` attribute may be unset even when the index is regular (the
+    freq is then inferred), and an already-decorated axes carries the freq of
+    whatever was plotted on it first.  The result is normalized to a period
+    offset, because an axes stores its freq as a period alias string.
+    """
+    freq = _get_index_freq(index)
+    if freq is None:
+        freq = _get_ax_freq(ax)
+    if freq is None:
+        return None
+
+    freq_str = _get_period_alias(freq)
+    if freq_str is None:
+        return None
+    freq_str = OFFSET_TO_PERIOD_FREQSTR.get(freq_str, freq_str)
+    return to_offset(freq_str, is_period=True)
 
 
 def _get_index_freq(index: Index) -> BaseOffset | None:
     freq = getattr(index, "freq", None)
     if freq is None:
-        freq = getattr(index, "inferred_freq", None)
+        freq = getattr(index, "_inferred_freq_str", None)
         freq = to_offset(freq)
     return freq
 
 
-def maybe_convert_index(ax: Axes, data: NDFrameT) -> NDFrameT:
+def maybe_convert_index(ax: Axes, data: NDFrameT) -> tuple[NDFrameT, str | None]:
     # Convert DatetimeIndex to ordinal-integer index for plotting, so the
     # x-axis uses consecutive integers rather than matplotlib date2num floats.
     # This ensures evenly-spaced points: for BDay freq, Fri→Mon is a 1-unit
     # step rather than a 3-unit gap.  See GH#1482.
+    # Also return the freq alias used for the conversion, or None if the index
+    # is not datetime-like: the int64 ordinal index produced for "B" carries
+    # no freq of its own, so callers cannot re-derive it from the result.
+    freq_str: str | None = None
     if isinstance(data.index, (ABCDatetimeIndex, ABCPeriodIndex)):
         freq = _get_index_freq(data.index)
 
@@ -307,19 +434,10 @@ def maybe_convert_index(ax: Axes, data: NDFrameT) -> NDFrameT:
         freq_str = _get_period_alias(freq)
 
         if isinstance(data.index, ABCDatetimeIndex):
-            if freq_str == "B":
-                # Avoid creating deprecated Period[B]; use numpy business-day
-                # arithmetic to map each timestamp to its business-day ordinal.
-                data = data.copy(deep=False)
-                data.index = Index(
-                    np.busday_count(
-                        np.datetime64("1970-01-01", "D"),
-                        data.index.tz_localize(None).values.astype("datetime64[D]"),
-                    ),
-                    dtype=np.int64,
-                )
-            else:
-                data = data.tz_localize(None).to_period(freq=freq_str)
+            # use_dynamic_x has already rejected a freq with no period alias
+            assert freq_str is not None
+            data = data.copy(deep=False)
+            data.index = _asfreq_plotting(data.index, freq_str)
         elif isinstance(data.index, ABCPeriodIndex):
             if freq_str == "B":
                 # Extract the existing Period[B] ordinals as plain int64 to
@@ -328,7 +446,7 @@ def maybe_convert_index(ax: Axes, data: NDFrameT) -> NDFrameT:
                 data.index = Index(data.index.asi8, dtype=np.int64)
             else:
                 data.index = data.index.asfreq(freq=freq_str, how="start")
-    return data
+    return data, freq_str
 
 
 # Patch methods for subplot.
@@ -343,8 +461,56 @@ def _format_coord(freq, t, y) -> str:
     return f"t = {time_period}  y = {y:8f}"
 
 
+def set_period_converter(ax: Axes) -> None:
+    """
+    Register PeriodConverter on the x-axis of ``ax``.
+
+    The x-axis holds plain int64 ordinals (Period ordinals for PeriodIndex
+    plots; business-day ordinals for BDay), so matplotlib's units machinery
+    never registers a converter of its own.  Setting it explicitly is what lets
+    ax.set_xlim("2020-01-01"), axvline(timestamp) and user-supplied datetime
+    xticks map to those ordinals via _get_datevalue().
+    """
+    xaxis = ax.get_xaxis()
+    if hasattr(xaxis, "set_converter"):
+        # matplotlib >= 3.10: only set if not already a PeriodConverter
+        if not isinstance(xaxis.get_converter(), PeriodConverter):
+            xaxis.set_converter(PeriodConverter())
+    else:
+        xaxis.converter = PeriodConverter()
+
+
+def adopt_period_converter(ax: Axes) -> None:
+    """
+    Give ``ax`` a PeriodConverter at a shared-x sibling's freq if it has none.
+
+    matplotlib does not share converters, so datetimes plotted on a sibling of a
+    time-series axes would otherwise land at date-numbers far outside the shared
+    limits (GH#40470).  Skipped once ``clear()`` has reset the shared tick
+    formatter, as the sibling's time-series setup no longer applies.
+    """
+    xaxis: Axis = ax.get_xaxis()
+    if xaxis.get_converter() is not None or not isinstance(
+        xaxis.get_major_formatter(), TimeSeries_DateFormatter
+    ):
+        return
+    for other in ax.get_shared_x_axes().get_siblings(ax):
+        other_xaxis = other.get_xaxis()
+        freq = getattr(other_xaxis, "freq", None)
+        if freq is not None and isinstance(
+            other_xaxis.get_converter(), PeriodConverter
+        ):
+            # TODO #54485
+            xaxis.freq = freq  # type: ignore[attr-defined]
+            set_period_converter(ax)
+            return
+
+
 def format_dateaxis(
-    subplot, freq: BaseOffset, index: DatetimeIndex | PeriodIndex
+    subplot,
+    freq: BaseOffset,
+    index: Index,
+    anchor: int | None = None,
 ) -> None:
     """
     Pretty-formats the date axis (x-axis).
@@ -353,6 +519,10 @@ def format_dateaxis(
     current underlying series.  As the dynamic mode is activated by
     default, changing the limits of the x axis will intelligently change
     the positions of the ticks.
+
+    ``anchor`` is an ordinal the tick grid has to land on; a bar plot passes
+    the ordinal of its first bar, since its axis limits sit half a period
+    below it.  Line plots leave it unset.
     """
     import matplotlib.pyplot as plt
 
@@ -364,19 +534,35 @@ def format_dateaxis(
         # (not a PeriodIndex) to avoid the deprecated Period[B].  The tick
         # locator and formatter both operate on those ordinals directly.
         majlocator = TimeSeries_DateLocator(
-            freq, dynamic_mode=True, minor_locator=False, plot_obj=subplot
+            freq,
+            dynamic_mode=True,
+            minor_locator=False,
+            plot_obj=subplot,
+            anchor=anchor,
         )
         minlocator = TimeSeries_DateLocator(
-            freq, dynamic_mode=True, minor_locator=True, plot_obj=subplot
+            freq,
+            dynamic_mode=True,
+            minor_locator=True,
+            plot_obj=subplot,
+            anchor=anchor,
         )
         subplot.xaxis.set_major_locator(majlocator)
         subplot.xaxis.set_minor_locator(minlocator)
 
         majformatter = TimeSeries_DateFormatter(
-            freq, dynamic_mode=True, minor_locator=False, plot_obj=subplot
+            freq,
+            dynamic_mode=True,
+            minor_locator=False,
+            plot_obj=subplot,
+            anchor=anchor,
         )
         minformatter = TimeSeries_DateFormatter(
-            freq, dynamic_mode=True, minor_locator=True, plot_obj=subplot
+            freq,
+            dynamic_mode=True,
+            minor_locator=True,
+            plot_obj=subplot,
+            anchor=anchor,
         )
         subplot.xaxis.set_major_formatter(majformatter)
         subplot.xaxis.set_minor_formatter(minformatter)
@@ -384,20 +570,7 @@ def format_dateaxis(
         # x and y coord info
         subplot.format_coord = functools.partial(_format_coord, freq)
 
-        # For BDay the x-axis holds plain int64 ordinals, so matplotlib's
-        # units machinery never registers a converter.  Set PeriodConverter
-        # explicitly so that post-plot ax.set_xlim(string, ...) /
-        # ax.set_xlim(datetime, ...) calls can map values to ordinals via
-        # _get_datevalue().  For PeriodIndex plots the converter is already
-        # stored by matplotlib; skip to avoid a RuntimeError on re-entry.
-        if _get_period_alias(freq) == "B":
-            if hasattr(subplot.xaxis, "set_converter"):
-                # matplotlib >= 3.10: only set if not already a PeriodConverter
-                existing = subplot.xaxis.get_converter()
-                if not isinstance(existing, PeriodConverter):
-                    subplot.xaxis.set_converter(PeriodConverter())
-            else:
-                subplot.xaxis.converter = PeriodConverter()
+        set_period_converter(subplot)
 
     elif isinstance(index, ABCTimedeltaIndex):
         subplot.xaxis.set_major_formatter(TimeSeries_TimedeltaFormatter(index.unit))
@@ -408,9 +581,13 @@ def format_dateaxis(
 
 
 def prepare_ts_data(
-    series: Series, ax: Axes, kwargs: dict[str, Any]
-) -> tuple[BaseOffset | str, Series]:
-    freq, data = maybe_resample(series, ax, kwargs)
+    series: Series,
+    ax: Axes,
+    kwargs: dict[str, Any],
+    index_freq: str | None = None,
+    timestamps: Index | None = None,
+) -> tuple[BaseOffset | str, Series, Index | None]:
+    freq, data, timestamps = maybe_resample(series, ax, kwargs, index_freq, timestamps)
 
     # Set ax with freq info
     decorate_axes(ax, freq)
@@ -420,4 +597,4 @@ def prepare_ts_data(
     if hasattr(ax, "right_ax"):
         decorate_axes(ax.right_ax, freq)
 
-    return freq, data
+    return freq, data, timestamps

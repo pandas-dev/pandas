@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 import operator
+import textwrap
 from typing import (
     TYPE_CHECKING,
     Self,
@@ -26,6 +27,7 @@ from pandas._libs.tslibs import (
     get_supported_dtype,
     iNaT,
     is_supported_dtype,
+    mul_overflowsafe,
     periods_per_second,
 )
 from pandas._libs.tslibs.conversion import cast_from_unit_vectorized
@@ -35,6 +37,7 @@ from pandas._libs.tslibs.fields import (
 )
 from pandas._libs.tslibs.timedeltas import (
     array_to_timedelta64,
+    contains_str,
     floordiv_object_array,
     ints_to_pytimedelta,
     parse_timedelta_unit,
@@ -46,8 +49,12 @@ from pandas.errors import (
     OutOfBoundsTimedelta,
 )
 from pandas.util._decorators import set_module
-from pandas.util._validators import validate_endpoints
+from pandas.util._validators import (
+    validate_endpoints,
+    validate_min_count,
+)
 
+from pandas.core.dtypes.astype import float_outside_int64
 from pandas.core.dtypes.common import (
     TD64NS_DTYPE,
     is_float_dtype,
@@ -71,7 +78,9 @@ from pandas.core import (
 from pandas.core.array_algos import datetimelike_accumulations
 from pandas.core.arrays import datetimelike as dtl
 from pandas.core.arrays._ranges import generate_regular_range
+from pandas.core.arrays.integer import IntegerArray
 import pandas.core.common as com
+from pandas.core.construction import extract_array
 from pandas.core.ops.common import unpack_zerodim_and_defer
 
 if TYPE_CHECKING:
@@ -82,13 +91,28 @@ if TYPE_CHECKING:
         DateTimeErrorChoices,
         DtypeObj,
         NpDtype,
-        npt,
         TimeUnit,
+        npt,
     )
 
     from pandas import DataFrame
 
-import textwrap
+
+def _exact_if_integral(other):
+    """
+    Return the exact int equivalent of an integral float, otherwise `other`.
+
+    GH#66551 float64 carries only a 53-bit mantissa, so applying a float operand
+    in floating point rounds results that int64 represents exactly.  An integral
+    float has an exact int equivalent, so the int path can be used instead.
+    inf and nan are not integral and so stay in float64.
+
+    Zero is left alone: it needs no exactness fix, and routing it to the int
+    path would turn division by 0.0 from NaT into a raise.
+    """
+    if lib.is_float(other) and other != 0 and other.is_integer():
+        return int(other)
+    return other
 
 
 def _field_accessor(name: str, alias: str, docstring: str):
@@ -247,10 +271,23 @@ class TimedeltaArray(dtl.TimelikeOps):
 
     @classmethod
     def _from_sequence(cls, data, *, dtype=None, copy: bool = False) -> Self:
-        unit = None
         if dtype:
             dtype = _validate_td64_dtype(dtype)
-            if lib.infer_dtype(data) == "integer":
+
+        data, copy = dtl.ensure_arraylike_for_datetimelike(
+            data, copy, cls_name="TimedeltaArray"
+        )
+
+        unit = None
+        if dtype is not None:
+            if data.dtype == object:
+                # GH#68639 the unit applies to the numeric entries, matching
+                #  to_timedelta(data, unit=...), except that a str alongside
+                #  them would make array_to_timedelta64 reject the unit
+                apply_unit = not contains_str(data)
+            else:
+                apply_unit = data.dtype.kind in "iuf"
+            if apply_unit:
                 unit = np.datetime_data(dtype)[0]
 
         data = sequence_to_td64ns(data, copy=copy, unit=unit)
@@ -313,7 +350,10 @@ class TimedeltaArray(dtl.TimelikeOps):
         if value is NaT:
             return np.timedelta64(value._value, self.unit)
         else:
-            return value.as_unit(self.unit, round_ok=False).asm8
+            #  error: Incompatible return value type (got "timedelta64[timedelta |
+            # int | None] | datetime64[date | int | None]",
+            # expected "timedelta64[timedelta | int | None]")
+            return value.as_unit(self.unit, round_ok=False).asm8  # type: ignore[return-value]
 
     def _scalar_from_string(self, value) -> Timedelta | NaTType:
         return Timedelta(value)
@@ -370,6 +410,7 @@ class TimedeltaArray(dtl.TimelikeOps):
         nv.validate_sum(
             (), {"dtype": dtype, "out": out, "keepdims": keepdims, "initial": initial}
         )
+        min_count = validate_min_count(min_count)
 
         result = nanops.nansum(
             self._ndarray, axis=axis, skipna=skipna, min_count=min_count
@@ -391,9 +432,7 @@ class TimedeltaArray(dtl.TimelikeOps):
         )
 
         result = nanops.nanstd(self._ndarray, axis=axis, skipna=skipna, ddof=ddof)
-        if axis is None or self.ndim == 1:
-            return self._box_func(result)
-        return self._from_backing_data(result)
+        return self._wrap_reduction_result(axis, result)
 
     # ----------------------------------------------------------------
     # Accumulations
@@ -438,6 +477,44 @@ class TimedeltaArray(dtl.TimelikeOps):
             f"cannot add the type {type(other).__name__} to a {type(self).__name__}"
         )
 
+    def _mul_float_overflowsafe(
+        self, other: float | np.floating | npt.NDArray[np.floating]
+    ) -> Self:
+        # GH#43178: detect float products that would silently saturate to
+        #  int64.max on the int64 cast below
+        i8 = self.asi8
+        self_mask = i8 == iNaT
+        if self_mask.any():
+            # zero out NaT positions so they don't trigger the bounds check
+            i8 = np.where(self_mask, 0, i8)
+        f_result = i8 * other
+        nan_mask = np.isnan(f_result)
+        non_nan = f_result[~nan_mask]
+        # Compare against 2**63, not i8max: i8max (2**63 - 1) rounds up to
+        #  2**63 in float64, so a product landing exactly on 2**63 would slip
+        #  past a ``> i8max`` check and saturate on the cast. Also catches +/-inf.
+        if non_nan.size and np.max(np.abs(non_nan), initial=0.0) >= 2.0**63:
+            raise OutOfBoundsTimedelta("Overflow in timedelta multiplication")
+        # NaN-to-int cast is platform-dependent; substitute 0 then re-mask as NaT
+        if nan_mask.any():
+            f_result = np.where(nan_mask, 0.0, f_result)
+        i8_result = f_result.astype("i8")
+        nat_out = self_mask | nan_mask
+        if nat_out.any():
+            i8_result[nat_out] = iNaT
+        result = i8_result.view(self._ndarray.dtype)
+        return type(self)._simple_new(result, dtype=result.dtype)
+
+    def _mul_int_overflowsafe(self, i8_other: npt.NDArray[np.int64]) -> Self:
+        # GH#43178: mul_overflowsafe raises the low-level OverflowError; surface
+        #  it as OutOfBoundsTimedelta to match pandas' other td64 overflow paths.
+        try:
+            i8_result = mul_overflowsafe(self.asi8, i8_other)
+        except OverflowError as err:
+            raise OutOfBoundsTimedelta("Overflow in int64 multiplication") from err
+        result = i8_result.view(self._ndarray.dtype)
+        return type(self)._simple_new(result, dtype=result.dtype)
+
     @unpack_zerodim_and_defer("__mul__")
     def __mul__(self, other) -> Self:
         if is_scalar(other):
@@ -446,7 +523,34 @@ class TimedeltaArray(dtl.TimelikeOps):
                     f"Cannot multiply '{self.dtype}' by bool, explicitly cast to "
                     "integers instead"
                 )
-            # numpy will accept float and int, raise TypeError for others
+            other = _exact_if_integral(other)
+            if lib.is_integer(other):
+                # GH#43178: detect int64 overflow rather than silently wrapping
+                #  in the i8 cast below (e.g. a multiplier outside int64 bounds).
+                # TODO(numpy>=2.5): numpy detects this natively (numpy GH-31378)
+                #  but raises OverflowError; once the numpy floor is >= 2.5, drop
+                #  mul_overflowsafe and re-wrap numpy's error as
+                #  OutOfBoundsTimedelta. The non-integral float path isn't
+                #  covered and stays.
+                other = int(other)
+                if other > lib.i8max or other < -lib.i8max - 1:
+                    raise OutOfBoundsTimedelta("Overflow in int64 multiplication")
+                i8_vals = self.asi8
+                if other != 0 and i8_vals.size:
+                    # The extreme elements bound all products, so checking them
+                    #  with exact Python-int arithmetic lets the common
+                    #  no-overflow case use a vectorized multiply. NaT
+                    #  (int64.min) always trips the bound, falling through to
+                    #  the NaT-aware cython loop.
+                    low_prod = int(i8_vals.min()) * other
+                    high_prod = int(i8_vals.max()) * other
+                    if max(abs(low_prod), abs(high_prod)) <= lib.i8max:
+                        result = (i8_vals * other).view(self._ndarray.dtype)
+                        return type(self)._simple_new(result, dtype=result.dtype)
+                return self._mul_int_overflowsafe(np.asarray(other, dtype="i8"))
+            if lib.is_float(other):
+                return self._mul_float_overflowsafe(other)
+            # numpy will raise TypeError for non-numeric scalar
             result = self._ndarray * other
             if result.dtype.kind != "m":
                 # numpy >= 2.1 may not raise a TypeError
@@ -478,11 +582,25 @@ class TimedeltaArray(dtl.TimelikeOps):
             #  are int or float scalars, so we will end up with
             #  timedelta64[ns]-dtyped result
             arr = self._ndarray
-            result = [arr[n] * other[n] for n in range(len(self))]
-            result = np.array(result)
-            return type(self)._simple_new(result, dtype=result.dtype)
+            obj_result = np.array([arr[n] * other[n] for n in range(len(self))])
+            return type(self)._simple_new(obj_result, dtype=obj_result.dtype)
 
-        # numpy will accept float or int dtype, raise TypeError for others
+        if other.dtype.kind in "iu":
+            # GH#43178: detect int64 overflow rather than silently wrapping.
+            #  Cast to int64 first: an unsigned multiplier above int64.max wraps
+            #  to negative, which we detect by sign. We check the sign rather
+            #  than ``other > i8max`` because comparing a broadcast unsigned
+            #  array to a Python int segfaults on numpy < 2.2 (hit via the
+            #  DataFrame blockwise path).
+            i8_other = other.astype("i8", copy=False)
+            if other.dtype.kind == "u" and (i8_other < 0).any():
+                raise OutOfBoundsTimedelta("Overflow in int64 multiplication")
+            return self._mul_int_overflowsafe(i8_other)
+
+        if other.dtype.kind == "f":
+            return self._mul_float_overflowsafe(other)
+
+        # numpy will raise TypeError for non-numeric dtype
         result = self._ndarray * other
         if result.dtype.kind != "m":
             # numpy >= 2.1 may not raise a TypeError
@@ -491,6 +609,36 @@ class TimedeltaArray(dtl.TimelikeOps):
         return type(self)._simple_new(result, dtype=result.dtype)
 
     __rmul__ = __mul__
+
+    def _check_float_div_overflow(
+        self, other: float | np.floating | npt.NDArray[np.floating]
+    ) -> None:
+        # GH#43178: numpy's timedelta64-by-float division silently saturates
+        #  when the quotient exceeds int64 bounds; detect that on the float64
+        #  quotient and raise instead. NaT dividends and zero/NaN divisors are
+        #  excluded: numpy returns NaT for those. A float64 quotient inside
+        #  (-2**63, 2**63) is at least an ulp (1024) away from the boundary,
+        #  so the floor in __floordiv__ cannot push it out of bounds.
+        i8 = self.asi8
+        other_arr = np.asarray(other)
+        if other_arr.ndim == 0 and i8.size:
+            divisor = other_arr.item()
+            if divisor == 0 or np.isnan(divisor):
+                # numpy returns all-NaT; nothing to check
+                return
+            # The extreme elements bound all quotients, so most cases resolve
+            #  without the full per-element check below. A NaT (int64.min)
+            #  dividend can only false-trip this bound, never pass an
+            #  overflowing quotient.
+            low_quot = i8.min() / divisor
+            high_quot = i8.max() / divisor
+            if max(abs(low_quot), abs(high_quot)) < 2.0**63:
+                return
+        with np.errstate(divide="ignore", invalid="ignore"):
+            f_quot = i8 / other_arr
+        exclude_mask = (i8 == iNaT) | np.isnan(f_quot) | (other_arr == 0)
+        if np.max(np.abs(f_quot), initial=0.0, where=~exclude_mask) >= 2.0**63:
+            raise OutOfBoundsTimedelta("Overflow in timedelta division")
 
     def _scalar_divlike_op(self, other, op):
         """
@@ -519,6 +667,10 @@ class TimedeltaArray(dtl.TimelikeOps):
                     f"Cannot divide {type(other).__name__} by {type(self).__name__}"
                 )
 
+            other = _exact_if_integral(other)
+            if lib.is_float(other):
+                # GH#43178: raise instead of silently saturating on overflow
+                self._check_float_div_overflow(other)
             result = op(self._ndarray, other)
             return type(self)._simple_new(result, dtype=result.dtype)
 
@@ -536,8 +688,13 @@ class TimedeltaArray(dtl.TimelikeOps):
         Shared logic for __truediv__, __floordiv__, and their reversed versions
         with timedelta64-dtype ndarray other.
         """
+        other_arr = np.asarray(other)
+        if other_arr.dtype.kind == "f" and op in [operator.truediv, operator.floordiv]:
+            # GH#43178: raise instead of silently saturating on overflow
+            self._check_float_div_overflow(other_arr)
+
         # Let numpy handle it
-        result = op(self._ndarray, np.asarray(other))
+        result = op(self._ndarray, other_arr)
 
         if (is_integer_dtype(other.dtype) or is_float_dtype(other.dtype)) and op in [
             operator.truediv,
@@ -735,7 +892,7 @@ class TimedeltaArray(dtl.TimelikeOps):
         2   2 days
         3   3 days
         4   4 days
-        dtype: timedelta64[s]
+        dtype: timedelta64[us]
 
         >>> s.dt.total_seconds()
         0         0.0
@@ -750,13 +907,42 @@ class TimedeltaArray(dtl.TimelikeOps):
         >>> idx = pd.to_timedelta(np.arange(5), unit="D")
         >>> idx
         TimedeltaIndex(['0 days', '1 days', '2 days', '3 days', '4 days'],
-                       dtype='timedelta64[s]', freq=None)
+                       dtype='timedelta64[us]', freq=None)
 
         >>> idx.total_seconds()
         Index([0.0, 86400.0, 172800.0, 259200.0, 345600.0], dtype='float64')
         """
         pps = periods_per_second(self._creso)
-        return self._maybe_mask_results(self.asi8 / pps, fill_value=None)
+        asi8 = self.asi8
+        # Divide the integer-second part and the sub-second residual
+        # separately, mirroring the same divmod split in the scalar
+        # `_Timedelta.total_seconds`, so the result matches it bit-for-bit
+        # (on IEEE-strict platforms; 32-bit x87 excess precision can differ
+        # in the last ulp). A single asi8 / pps division rounds at the tick
+        # magnitude and loses precision for values above 2**53.
+        floor_s, residual = np.divmod(asi8, pps)
+        result = floor_s + residual / pps
+        if (asi8 > 2**53).any() or (asi8 < -(2**53)).any():
+            # Only above 2**53 ticks can the float result round onto an
+            # integer-second boundary; the threshold is unit-independent
+            # because a collapse needs ulp(floor_s) > 2 / pps, i.e.
+            # |asi8| ~ floor_s * pps > 2**53. A sub-second residual puts the
+            # true value strictly inside (floor, floor + 1), so nudge off
+            # either boundary, otherwise bisect-style lookups (e.g. dateutil
+            # DST, GH#31043) misclassify the timestamp as on a transition.
+            # This mirrors the scalar guard in `_Timedelta.total_seconds`,
+            # including its bound: beyond 2**52 seconds float64s are spaced
+            # >= 1 second apart, so every representable value sits on a
+            # boundary and nudging would only add error.
+            fixable = (residual != 0) & (np.abs(floor_s) < 2**52)
+            floor_f = floor_s.astype(np.float64)
+            on_floor = fixable & (result == floor_f)
+            on_ceil = fixable & (result == floor_f + 1.0)
+            if on_floor.any():
+                result = np.where(on_floor, np.nextafter(result, result + 1.0), result)
+            if on_ceil.any():
+                result = np.where(on_ceil, np.nextafter(result, result - 1.0), result)
+        return self._maybe_mask_results(result, fill_value=None)
 
     def to_pytimedelta(self) -> npt.NDArray[np.object_]:
         """
@@ -787,7 +973,7 @@ class TimedeltaArray(dtl.TimelikeOps):
         >>> tdelta_idx = pd.to_timedelta([1, 2, 3], unit="D")
         >>> tdelta_idx
         TimedeltaIndex(['1 days', '2 days', '3 days'],
-                        dtype='timedelta64[s]', freq=None)
+                        dtype='timedelta64[us]', freq=None)
         >>> tdelta_idx.to_pytimedelta()
         array([datetime.timedelta(days=1), datetime.timedelta(days=2),
                datetime.timedelta(days=3)], dtype=object)
@@ -802,8 +988,7 @@ class TimedeltaArray(dtl.TimelikeOps):
         """
         return ints_to_pytimedelta(self._ndarray)
 
-    days_docstring = textwrap.dedent(
-        """Number of days for each element.
+    days_docstring = textwrap.dedent("""Number of days for each element.
 
     This attribute returns the number of whole days in each timedelta value.
     It represents the days component of the duration, not the total duration
@@ -824,7 +1009,7 @@ class TimedeltaArray(dtl.TimelikeOps):
     0   1 days
     1   2 days
     2   3 days
-    dtype: timedelta64[s]
+    dtype: timedelta64[us]
     >>> ser.dt.days
     0    1
     1    2
@@ -838,8 +1023,7 @@ class TimedeltaArray(dtl.TimelikeOps):
     TimedeltaIndex(['0 days', '10 days', '20 days'],
                     dtype='timedelta64[us]', freq=None)
     >>> tdelta_idx.days
-    Index([0, 10, 20], dtype='int64')"""
-    )
+    Index([0, 10, 20], dtype='int64')""")
     days = _field_accessor("days", "days", days_docstring)
 
     seconds_docstring = textwrap.dedent(
@@ -863,7 +1047,7 @@ class TimedeltaArray(dtl.TimelikeOps):
     0   0 days 00:00:01
     1   0 days 00:00:02
     2   0 days 00:00:03
-    dtype: timedelta64[s]
+    dtype: timedelta64[us]
     >>> ser.dt.seconds
     0    1
     1    2
@@ -875,7 +1059,7 @@ class TimedeltaArray(dtl.TimelikeOps):
     >>> tdelta_idx = pd.to_timedelta([1, 2, 3], unit='s')
     >>> tdelta_idx
     TimedeltaIndex(['0 days 00:00:01', '0 days 00:00:02', '0 days 00:00:03'],
-                   dtype='timedelta64[s]', freq=None)
+                   dtype='timedelta64[us]', freq=None)
     >>> tdelta_idx.seconds
     Index([1, 2, 3], dtype='int32')"""
     )
@@ -1075,6 +1259,21 @@ def sequence_to_td64ns(
     if unit is not None:
         unit = parse_timedelta_unit(unit)
 
+    data = extract_array(data, extract_numpy=True)
+
+    int_mask = None
+    if isinstance(data, IntegerArray):
+        # GH#66988 use the underlying int/uint ndarray + mask directly instead
+        #  of going through to_numpy() to convert to int64, which could overflow
+        #  for large uint64 data
+        int_mask = data._mask if data._hasna else None
+        data = data._data
+        if int_mask is not None:
+            # set to 0 to avoid OOB on masked values (setting iNaT only works for int64)
+            # will get converted to NaT later
+            data = data.copy()
+            data[int_mask] = 0
+
     data, copy = dtl.ensure_arraylike_for_datetimelike(
         data, copy, cls_name="TimedeltaArray"
     )
@@ -1092,8 +1291,16 @@ def sequence_to_td64ns(
         except OutOfBoundsTimedelta:
             if errors == "raise":
                 raise
-            data = _objects_to_td64ns(data.astype(object), unit=unit, errors=errors)
+            data = data.astype(object)
+            if int_mask is not None:
+                data[int_mask] = None
+            data = _objects_to_td64ns(data, unit=unit, errors=errors)
             copy_made = True
+        else:
+            if int_mask is not None:
+                data[int_mask] = iNaT
+                # copy was already made before calling ensure_arraylike_for_datetimelike
+                copy_made = True
         copy = copy and not copy_made
 
     elif is_float_dtype(data.dtype):
@@ -1106,18 +1313,16 @@ def sequence_to_td64ns(
             mask = np.isnan(data)
 
         if unit is not None and unit != "ns":
-            # if all non-NaN entries are round, treat these like ints and give
-            #  back the requested unit (or closest-supported)
+            # if all non-NaN entries are round, treat these like ints
+            # (which results in 'us' unit instead of 'ns')
             with np.errstate(invalid="ignore"):
                 int_data = data.astype(np.int64)
             # On ARM, float-to-int64 overflow saturates to INT64_MAX
             # instead of wrapping, which makes the data == int_data
             # check pass incorrectly for OOB values like float(2**63).
-            # Exclude values outside the int64 domain from the check.
-            i64 = np.iinfo(np.int64)
-            in_int64_range = (data >= np.float64(i64.min)) & (
-                data < np.float64(i64.max)
-            )
+            # Exclude values outside the int64 domain from the check; NaN is
+            # not outside it by that predicate, but mask already covers NaN.
+            in_int64_range = ~float_outside_int64(data)
             all_round = (mask | (in_int64_range & (data == int_data))).all()
             if all_round:
                 result = sequence_to_td64ns(
@@ -1128,14 +1333,26 @@ def sequence_to_td64ns(
 
         data = data.astype(np.float64, copy=False)
         try:
-            data = cast_from_unit_vectorized(data, unit or "ns")
+            converted = cast_from_unit_vectorized(data, unit or "ns")
         except OutOfBoundsDatetime as err:
-            raise OutOfBoundsTimedelta(*err.args) from err
-        data[mask] = iNaT
-        data = data.view("m8[ns]")
+            if errors == "raise":
+                raise OutOfBoundsTimedelta(*err.args) from err
+            # GH#66823 fall back to the element-wise path, which honors
+            #  errors="coerce", like the integer branch above does.
+            data = np.where(mask, np.nan, data)
+            data = _objects_to_td64ns(data.astype(object), unit=unit, errors=errors)
+        else:
+            converted[mask] = iNaT
+            data = converted.view("m8[ns]")
         copy = False
 
     elif lib.is_np_dtype(data.dtype, "m"):
+        if data.dtype.byteorder == ">":
+            # GH#68342 supported units are otherwise stored as-is; the swap also
+            #  has to precede the cast, whose finer->coarser branch views i8 raw
+            data = data.astype(data.dtype.newbyteorder("<"))
+            copy = False
+
         if not is_supported_dtype(data.dtype):
             # cast to closest supported unit, i.e. s or ns
             new_dtype = get_supported_dtype(data.dtype)
@@ -1190,9 +1407,8 @@ def _ints_to_td64ns(data, unit: str = "ns") -> tuple[np.ndarray, bool]:
         dtype_str = f"timedelta64[{unit}]"
         data = data.view(dtype_str)
 
-        new_dtype = get_supported_dtype(data.dtype)
-        if new_dtype != data.dtype:
-            data = astype_overflowsafe(data, dtype=new_dtype)
+        if unit != "us":
+            data = astype_overflowsafe(data, dtype=np.dtype("timedelta64[us]"))
 
             # the astype conversion makes a copy, so we can avoid re-copying later
             copy_made = True

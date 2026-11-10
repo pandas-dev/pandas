@@ -18,12 +18,12 @@ import numpy as np
 from pandas._libs import lib
 from pandas._libs.ops_dispatch import maybe_dispatch_ufunc_to_dunder_op
 
-from pandas.core.dtypes.cast import maybe_unbox_numpy_scalar
 from pandas.core.dtypes.generic import ABCNDFrame
 
 from pandas.core import roperator
 from pandas.core.construction import extract_array
 from pandas.core.ops.common import unpack_zerodim_and_defer
+from pandas.core.ops.invalid import disallow_datetimelike_logical_ufunc
 
 REDUCTION_ALIASES = {
     "maximum": "max",
@@ -72,26 +72,44 @@ class OpsMixin:
 
     @unpack_zerodim_and_defer("__and__")
     def __and__(self, other) -> Self:
+        """
+        Return elementwise ``self & other``.
+
+        Logical AND for boolean operands, bitwise AND for integer operands.
+        """
         return self._logical_method(other, operator.and_)
 
     @unpack_zerodim_and_defer("__rand__")
     def __rand__(self, other) -> Self:
+        """Return elementwise ``other & self``."""
         return self._logical_method(other, roperator.rand_)
 
     @unpack_zerodim_and_defer("__or__")
     def __or__(self, other) -> Self:
+        """
+        Return elementwise ``self | other``.
+
+        Logical OR for boolean operands, bitwise OR for integer operands.
+        """
         return self._logical_method(other, operator.or_)
 
     @unpack_zerodim_and_defer("__ror__")
     def __ror__(self, other) -> Self:
+        """Return elementwise ``other | self``."""
         return self._logical_method(other, roperator.ror_)
 
     @unpack_zerodim_and_defer("__xor__")
     def __xor__(self, other) -> Self:
+        """
+        Return elementwise ``self ^ other``.
+
+        Logical XOR for boolean operands, bitwise XOR for integer operands.
+        """
         return self._logical_method(other, operator.xor)
 
     @unpack_zerodim_and_defer("__rxor__")
     def __rxor__(self, other) -> Self:
+        """Return elementwise ``other ^ self``."""
         return self._logical_method(other, roperator.rxor)
 
     # -------------------------------------------------------------
@@ -274,6 +292,8 @@ def array_ufunc(self, ufunc: np.ufunc, method: str, *inputs: Any, **kwargs: Any)
 
     cls = type(self)
 
+    disallow_datetimelike_logical_ufunc(ufunc, inputs)
+
     kwargs = _standardize_out_kwarg(**kwargs)
 
     # for binary ops, use our custom dunder methods
@@ -319,18 +339,31 @@ def array_ufunc(self, ufunc: np.ufunc, method: str, *inputs: Any, **kwargs: Any)
             raise NotImplementedError(
                 f"Cannot apply ufunc {ufunc} to mixed DataFrame and Series inputs."
             )
-        axes = self.axes
-        for obj in alignable[1:]:
-            # this relies on the fact that we aren't handling mixed
-            # series / frame ufuncs.
-            for i, (ax1, ax2) in enumerate(zip(axes, obj.axes, strict=True)):
-                axes[i] = ax1.union(ax2)
+        if len(alignable) == 2:
+            # use align rather than union+reindex to support duplicate
+            #  labels, matching the dunder ops, see GH#54416
+            left, right = alignable[0].align(alignable[1], join="outer")
+            aligned = iter([left, right])
+            inputs = tuple(
+                next(aligned) if issubclass(t, NDFrame) else x
+                for x, t in zip(inputs, types, strict=True)
+            )
+            axes = left.axes
+        else:
+            axes = self.axes
+            for obj in alignable[1:]:
+                # this relies on the fact that we aren't handling mixed
+                # series / frame ufuncs.
+                for i, (ax1, ax2) in enumerate(zip(axes, obj.axes, strict=True)):
+                    axes[i] = ax1.union(ax2)
+            inputs = tuple(
+                x.reindex(**dict(zip(self._AXIS_ORDERS, axes, strict=True)))
+                if issubclass(t, NDFrame)
+                else x
+                for x, t in zip(inputs, types, strict=True)
+            )
 
         reconstruct_axes = dict(zip(self._AXIS_ORDERS, axes, strict=True))
-        inputs = tuple(
-            x.reindex(**reconstruct_axes) if issubclass(t, NDFrame) else x
-            for x, t in zip(inputs, types, strict=True)
-        )
     else:
         reconstruct_axes = dict(zip(self._AXIS_ORDERS, self.axes, strict=True))
 
@@ -349,7 +382,9 @@ def array_ufunc(self, ufunc: np.ufunc, method: str, *inputs: Any, **kwargs: Any)
         return _reconstruct(result)
 
     def _reconstruct(result):
-        if lib.is_scalar(result):
+        if lib.is_scalar(result) or not hasattr(result, "ndim"):
+            # e.g. a gufunc with signature "(n)->()" reducing object-dtype
+            #  data to an arbitrary Python object
             return result
 
         if result.ndim != self.ndim:
@@ -420,7 +455,7 @@ def array_ufunc(self, ufunc: np.ufunc, method: str, *inputs: Any, **kwargs: Any)
     return result
 
 
-def _standardize_out_kwarg(**kwargs) -> dict:
+def _standardize_out_kwarg(**kwargs) -> dict[str, Any]:
     """
     If kwargs contain "out1" and "out2", replace that with a tuple "out"
 
@@ -532,6 +567,4 @@ def dispatch_reduction_ufunc(self, ufunc: np.ufunc, method: str, *inputs, **kwar
 
     # By default, numpy's reductions do not skip NaNs, so we have to
     #  pass skipna=False
-    result = getattr(self, method_name)(skipna=False, **kwargs)
-    result = maybe_unbox_numpy_scalar(result)
-    return result
+    return getattr(self, method_name)(skipna=False, **kwargs)

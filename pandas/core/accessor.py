@@ -14,6 +14,7 @@ from typing import (
 )
 import warnings
 
+from pandas.errors import Pandas4Warning
 from pandas.util._decorators import (
     set_module,
 )
@@ -199,24 +200,44 @@ def delegate_names(
     return add_delegate_accessors
 
 
+@set_module("pandas.api.extensions")
 class Accessor:
     """
-    Custom property-like object.
+    Descriptor that exposes an accessor class as an attribute namespace.
 
-    A descriptor for accessors.
+    The ``register_*_accessor`` decorators use this to attach accessors.
+    Use it directly to add or override an accessor on a single class, such as
+    a subclass of :class:`DataFrame`, without changing any other class.
 
     Parameters
     ----------
     name : str
-        Namespace that will be accessed under, e.g. ``df.foo``.
-    accessor : cls
-        Class with the extension methods.
+        Name of the accessor. Should match the attribute name it is assigned to.
+    accessor : type
+        Class with the extension methods. Its ``__init__`` receives the
+        ``Series``, ``DataFrame`` or ``Index`` the attribute is accessed on.
+        A new instance is created on every attribute access.
 
-    Notes
-    -----
-    For accessor, The class's __init__ method assumes that one of
-    ``Series``, ``DataFrame`` or ``Index`` as the
-    single argument ``data``.
+    See Also
+    --------
+    register_dataframe_accessor : Register a custom accessor on DataFrame objects.
+    register_series_accessor : Register a custom accessor on Series objects.
+    register_index_accessor : Register a custom accessor on Index objects.
+
+    Examples
+    --------
+    Override ``plot`` on a DataFrame subclass only:
+
+    >>> class MyPlotAccessor:
+    ...     def __init__(self, pandas_obj):
+    ...         self._obj = pandas_obj
+    ...
+    ...     def __call__(self):
+    ...         return f"plotting {len(self._obj)} rows"
+    >>> class MyFrame(pd.DataFrame):
+    ...     plot = pd.api.extensions.Accessor("plot", MyPlotAccessor)
+    >>> MyFrame({"a": [1, 2]}).plot()
+    'plotting 2 rows'
     """
 
     def __init__(self, name: str, accessor) -> None:
@@ -230,9 +251,18 @@ class Accessor:
         return self._accessor(obj)
 
 
-# Alias kept for downstream libraries
-# TODO: Deprecate as name is now misleading
-CachedAccessor = Accessor
+def __getattr__(name: str):
+    if name == "CachedAccessor":
+        # Alias kept for downstream libraries
+        warnings.warn(
+            f"{name} is deprecated and will be removed in a future version. "
+            "Use pandas.api.extensions.Accessor instead.",
+            Pandas4Warning,
+            stacklevel=find_stack_level(),
+        )
+        return Accessor
+
+    raise AttributeError(f"module 'pandas.core.accessor' has no attribute '{name}'")
 
 
 def _register_accessor(
@@ -277,6 +307,9 @@ def _register_accessor(
 
       * Accessible using the @property decorator if no additional arguments are
         needed.
+
+    A new accessor instance is created on each attribute access, so state
+    stored on the accessor is not retained.
 
     """
 
@@ -339,6 +372,10 @@ def register_dataframe_accessor(name: str) -> Callable[[TypeT], TypeT]:
 
       * Accessible using the @property decorator if no additional arguments are
         needed.
+
+    A new accessor instance is created on each attribute access, so state
+    stored on the accessor is not retained. Store per-object metadata in
+    :attr:`DataFrame.attrs` instead.
 
     Examples
     --------
@@ -416,6 +453,10 @@ def register_series_accessor(name: str) -> Callable[[TypeT], TypeT]:
       * Accessible using the @property decorator if no additional arguments are
         needed.
 
+    A new accessor instance is created on each attribute access, so state
+    stored on the accessor is not retained. Store per-object metadata in
+    :attr:`Series.attrs` instead.
+
     Examples
     --------
     An accessor that only accepts integers could
@@ -487,6 +528,9 @@ def register_index_accessor(name: str) -> Callable[[TypeT], TypeT]:
 
       * Accessible using the @property decorator if no additional arguments are
         needed.
+
+    A new accessor instance is created on each attribute access, so state
+    stored on the accessor is not retained.
 
     Examples
     --------

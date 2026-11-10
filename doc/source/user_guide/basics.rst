@@ -221,7 +221,7 @@ Furthermore you can align a level of a MultiIndexed DataFrame with a Series.
 
 When operating with a plain Python list, pandas aligns it to the **columns**
 of the DataFrame (not the rows); to broadcast row-wise, pass ``axis=0`` to
-the explicit method, e.g. ``df.add([1, 2, 3], axis=0)``.
+the explicit method, e.g. ``df.add([1, 2, 3, 4], axis=0)``.
 
 Series and Index also support the :func:`divmod` builtin. This function takes
 the floor division and modulo operation at the same time returning a two-tuple
@@ -706,6 +706,55 @@ We can also pass infinite values to define the bins:
    factor = pd.cut(arr, [-np.inf, 0, np.inf])
    factor
 
+.. _basics.float_precision:
+
+Floating-point precision
+~~~~~~~~~~~~~~~~~~~~~~~~
+
+pandas stores real-valued data using 64-bit floating point by default.
+Floating-point numbers can represent only a finite set of values: a decimal
+number like ``0.03`` is stored as the nearest representable binary fraction,
+and the result of every arithmetic operation is rounded to the nearest
+representable value. As a consequence, computations that would give identical
+results in exact arithmetic can differ, typically around the 16th significant
+digit, depending on how they are carried out:
+
+.. ipython:: python
+
+   ser = pd.Series(0.03, index=range(60))
+   ser.head(20).mean() == ser.mean()
+
+Both means display as ``0.03`` by default, but they are not identical:
+
+.. ipython:: python
+
+   means = pd.Series([ser.head(20).mean(), ser.mean()])
+   with pd.option_context("display.precision", 20):
+       print(means)
+
+This is not specific to pandas: it is inherent to `IEEE 754
+<https://en.wikipedia.org/wiki/IEEE_754>`__ floating-point arithmetic, which
+is used by virtually all modern hardware and software. See the `Python
+tutorial <https://docs.python.org/3/tutorial/floatingpoint.html>`__ for an
+accessible introduction.
+
+For this reason, avoid relying on exact equality of *computed* floating-point
+values. In particular, using computed floats as labels — for example grouping
+on a column produced by a ``mean`` — can split what displays as a single
+value into multiple groups:
+
+.. ipython:: python
+
+   means.nunique()
+
+If you need to compare or group on computed floats, round them first with
+:meth:`~Series.round`, compare with :func:`numpy.isclose`, or bin the values
+with :func:`~pandas.cut`:
+
+.. ipython:: python
+
+   means.round(10).nunique()
+
 .. _basics.apply:
 
 Function application
@@ -852,6 +901,36 @@ statistics methods, takes an optional ``axis`` argument:
    df.apply(np.cumsum)
    df.apply(np.exp)
 
+.. warning::
+
+   For a general Python callable, :meth:`~DataFrame.apply` invokes it once per
+   column (or once per row with ``axis=1``) in a Python-level loop. It is a
+   tool for flexibility, not speed: when a vectorized equivalent exists, it
+   will generally be much faster. Every example above can be written more
+   directly without ``apply``:
+
+   .. ipython:: python
+
+      df.mean()            # df.apply(lambda x: np.mean(x))
+      df.mean(axis=1)      # df.apply(lambda x: np.mean(x), axis=1)
+      df.max() - df.min()  # df.apply(lambda x: x.max() - x.min())
+      df.cumsum()          # df.apply(np.cumsum)
+      np.exp(df)           # df.apply(np.exp)
+
+   The first four avoid the per-column loop and are several times faster on a
+   wide frame. The last is a NumPy ufunc, which ``apply`` recognizes and
+   applies to the whole frame at once, so the two are equally fast; the
+   direct spelling is simply clearer.
+
+   Before reaching for ``apply``, look for a vectorized alternative: a
+   DataFrame or Series method, an arithmetic or comparison operation
+   (see :ref:`basics.binop`), or an accessor method such as the
+   :ref:`vectorized string methods <text.string_methods>` under ``.str`` or
+   the :ref:`datetime properties <basics.dt_accessors>` under ``.dt``.
+   Reserve ``apply`` for logic with no vectorized equivalent, such as a
+   function from a third-party library that operates on one row or column
+   at a time.
+
 The :meth:`~DataFrame.apply` method will also dispatch on a string method name.
 
 .. ipython:: python
@@ -883,6 +962,9 @@ maximum value for each column occurred:
    )
    tsdf.apply(lambda x: x.idxmax())
 
+(In this case the built-in ``tsdf.idxmax()`` gives the same result more
+simply; ``apply`` is shown for illustration.)
+
 You may also pass additional arguments and keyword arguments to the :meth:`~DataFrame.apply`
 method.
 
@@ -908,6 +990,7 @@ Series operation on each column or row:
    tsdf
    tsdf.apply(pd.Series.interpolate)
 
+(Here too, ``tsdf.interpolate()`` is the idiomatic spelling.)
 
 Finally, :meth:`~DataFrame.apply` takes an argument ``raw`` which is False by default, which
 converts each row or column into a Series before applying the function. When
@@ -1249,10 +1332,10 @@ Aligning objects with each other with ``align``
 The :meth:`~Series.align` method is the fastest way to simultaneously align two objects. It
 supports a ``join`` argument (related to :ref:`joining and merging <merging>`):
 
-  - ``join='outer'``: take the union of the indexes (default)
-  - ``join='left'``: use the calling object's index
-  - ``join='right'``: use the passed object's index
-  - ``join='inner'``: intersect the indexes
+- ``join='outer'``: take the union of the indexes (default)
+- ``join='left'``: use the calling object's index
+- ``join='right'``: use the passed object's index
+- ``join='inner'``: intersect the indexes
 
 It returns a tuple with both of the reindexed Series:
 
@@ -1469,15 +1552,8 @@ Thus, for example, iterating over a DataFrame gives you the column names:
 pandas objects also have the dict-like :meth:`~DataFrame.items` method to
 iterate over the (key, value) pairs.
 
-To iterate over the rows of a DataFrame, you can use the following methods:
-
-* :meth:`~DataFrame.iterrows`: Iterate over the rows of a DataFrame as (index, Series) pairs.
-  This converts the rows to Series objects, which can change the dtypes and has some
-  performance implications.
-* :meth:`~DataFrame.itertuples`: Iterate over the rows of a DataFrame
-  as namedtuples of the values.  This is a lot faster than
-  :meth:`~DataFrame.iterrows`, and is in most cases preferable to use
-  to iterate over the values of a DataFrame.
+To iterate over the rows of a DataFrame, you can use :meth:`~DataFrame.itertuples`,
+which iterates over the rows as namedtuples of the values.
 
 .. warning::
 
@@ -1504,17 +1580,6 @@ To iterate over the rows of a DataFrame, you can use the following methods:
   data types, the iterator returns a copy and not a view, and writing
   to it will have no effect!
 
-  For example, in the following case setting the value has no effect:
-
-  .. ipython:: python
-
-    df = pd.DataFrame({"a": [1, 2, 3], "b": ["a", "b", "c"]})
-
-    for index, row in df.iterrows():
-        row["a"] = 10
-
-    df
-
 items
 ~~~~~
 
@@ -1528,59 +1593,13 @@ For example:
 
 .. ipython:: python
 
+   df = pd.DataFrame({"a": [1, 2, 3], "b": ["a", "b", "c"]})
+
    for label, ser in df.items():
        print(label)
        print(ser)
 
 .. _basics.iterrows:
-
-iterrows
-~~~~~~~~
-
-:meth:`~DataFrame.iterrows` allows you to iterate through the rows of a
-DataFrame as Series objects. It returns an iterator yielding each
-index value along with a Series containing the data in each row:
-
-.. ipython:: python
-
-   for row_index, row in df.iterrows():
-       print(row_index, row, sep="\n")
-
-.. note::
-
-   Because :meth:`~DataFrame.iterrows` returns a Series for each row,
-   it does **not** preserve dtypes across the rows (dtypes are
-   preserved across columns for DataFrames). For example,
-
-   .. ipython:: python
-
-      df_orig = pd.DataFrame([[1, 1.5]], columns=["int", "float"])
-      df_orig.dtypes
-      row = next(df_orig.iterrows())[1]
-      row
-
-   All values in ``row``, returned as a Series, are now upcasted
-   to floats, also the original integer value in column ``x``:
-
-   .. ipython:: python
-
-      row["int"].dtype
-      df_orig["int"].dtype
-
-   To preserve dtypes while iterating over the rows, it is better
-   to use :meth:`~DataFrame.itertuples` which returns namedtuples of the values
-   and which is generally much faster than :meth:`~DataFrame.iterrows`.
-
-For instance, a contrived way to transpose the DataFrame would be:
-
-.. ipython:: python
-
-   df2 = pd.DataFrame({"x": [1, 2, 3], "y": [4, 5, 6]})
-   print(df2)
-   print(df2.T)
-
-   df2_t = pd.DataFrame({idx: values for idx, values in df2.iterrows()})
-   print(df2_t)
 
 itertuples
 ~~~~~~~~~~
@@ -1599,8 +1618,7 @@ For instance:
 
 This method does not convert the row to a Series object; it merely
 returns the values inside a namedtuple. Therefore,
-:meth:`~DataFrame.itertuples` preserves the data type of the values
-and is generally faster than :meth:`~DataFrame.iterrows`.
+:meth:`~DataFrame.itertuples` preserves the data type of the values.
 
 .. note::
 
@@ -2367,7 +2385,7 @@ You can also pass the name of a dtype in the `NumPy dtype hierarchy
 
    df.select_dtypes(include=["bool"])
 
-:meth:`~pandas.DataFrame.select_dtypes` also works with generic dtypes as well.
+:meth:`~pandas.DataFrame.select_dtypes` also works with generic dtypes.
 
 For example, to select all numeric and boolean columns while excluding unsigned
 integers:

@@ -3,7 +3,7 @@ import re
 import numpy as np
 import pytest
 
-from pandas import DataFrame
+import pandas as pd
 import pandas._testing as tm
 from pandas.tests.plotting.common import (
     _check_axes_shape,
@@ -17,7 +17,7 @@ pytest.importorskip("matplotlib")
 
 @pytest.fixture
 def hist_df():
-    df = DataFrame(
+    df = pd.DataFrame(
         np.random.default_rng(2).standard_normal((30, 2)), columns=["A", "B"]
     )
     df["C"] = np.random.default_rng(2).choice(["a", "b", "c"], 30)
@@ -146,7 +146,8 @@ class TestHistWithBy:
     def test_hist_plot_layout_with_by(self, by, column, layout, axes_num, hist_df):
         # GH 15079
         # _check_plot_works adds an ax so catch warning. see GH #13188
-        with tm.assert_produces_warning(UserWarning, check_stacklevel=False):
+        msg = "the figure containing the passed axes is being cleared"
+        with tm.assert_produces_warning(UserWarning, check_stacklevel=False, match=msg):
             axes = _check_plot_works(
                 hist_df.plot.hist, column=column, by=by, layout=layout
             )
@@ -205,6 +206,26 @@ class TestHistWithBy:
         # GH 15079
         axes = hist_df.plot.hist(column="A", by="C", figsize=figsize)
         _check_axes_shape(axes, axes_num=3, figsize=figsize)
+
+    @pytest.mark.parametrize(
+        "bins", [[-3, -1, 1, 3], np.array([-3, -1, 1, 3]), range(-3, 4, 2)]
+    )
+    def test_hist_plot_by_with_bin_edges(self, bins, hist_df):
+        # GH#11483 explicit bin edges are used for every group
+        axes = hist_df.plot.hist(column="A", by="C", bins=bins)
+        assert len(axes) == 3
+        for ax in axes:
+            edges = [patch.get_x() for patch in ax.patches]
+            edges.append(ax.patches[-1].get_x() + ax.patches[-1].get_width())
+            tm.assert_almost_equal(np.array(edges), np.array([-3.0, -1, 1, 3]))
+
+    def test_hist_plot_by_with_bin_edges_per_group(self, hist_df):
+        bins = [np.array([-3, 0, 3]), np.array([-2, -1, 1, 2]), np.array([-1, 1])]
+        axes = hist_df.plot.hist(column="A", by="C", bins=bins)
+        for ax, expected in zip(axes, bins, strict=True):
+            edges = [patch.get_x() for patch in ax.patches]
+            edges.append(ax.patches[-1].get_x() + ax.patches[-1].get_width())
+            tm.assert_almost_equal(np.array(edges), expected.astype(float))
 
 
 class TestBoxWithBy:

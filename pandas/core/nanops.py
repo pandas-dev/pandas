@@ -5,6 +5,7 @@ import itertools
 from typing import (
     TYPE_CHECKING,
     Any,
+    Literal,
     cast,
 )
 import warnings
@@ -20,11 +21,12 @@ from pandas._libs import (
     lib,
 )
 import pandas._libs.algos as libalgos
+from pandas._libs.tslibs import OutOfBoundsTimedelta
 from pandas.compat._optional import import_optional_dependency
+from pandas.errors import Pandas4Warning
+from pandas.util._exceptions import find_stack_level
 
 from pandas.core.dtypes.common import (
-    ensure_float64,
-    is_complex,
     is_float,
     is_float_dtype,
     is_integer,
@@ -126,16 +128,14 @@ class bottleneck_switch:
                     if k not in kwds:
                         kwds[k] = v
 
-            if values.size == 0 and kwds.get("min_count") is None:
-                # We are empty, returning NA for our type
-                # Only applies for the default `min_count` of None
-                # since that affects how empty arrays are handled.
-                # TODO(GH-18976) update all the nanops methods to
-                # correctly handle empty inputs and remove this check.
-                # It *may* just be `var`
-                return _na_for_min_count(values, axis)
-
-            if _USE_BOTTLENECK and skipna and _bn_ok_dtype(values.dtype, bn_name):
+            # GH#18976 bottleneck's nanmin/nanmax raise on empty input; skip it
+            #  and let each nanops function return the NA for its own dtype.
+            if (
+                _USE_BOTTLENECK
+                and skipna
+                and values.size > 0
+                and _bn_ok_dtype(values.dtype, bn_name)
+            ):
                 if kwds.get("mask", None) is None:
                     # `mask` is not recognised by bottleneck, would raise
                     #  TypeError if called
@@ -172,7 +172,15 @@ def _bn_ok_dtype(dtype: DtypeObj, name: str) -> bool:
         # further we also want to preserve NaN when all elements
         # are NaN, unlike bottleneck/numpy which consider this
         # to be 0
-        return name not in ["nansum", "nanprod", "nanmean"]
+        # GH#41277 bottleneck has no float16 kernels; its numpy fallback
+        #  squares in float16 and overflows in nanvar/nanstd
+        if name in ["nansum", "nanprod", "nanmean"] or dtype == np.float16:
+            return False
+
+        # GH#70945 bottleneck accumulates float32 nanvar/nanstd in float32,
+        #  losing nearly all precision for large inputs
+        # crossref: https://github.com/pydata/bottleneck/issues/462
+        return not (name in ["nanvar", "nanstd"] and dtype == np.float32)
     return False
 
 
@@ -195,6 +203,9 @@ def _get_fill_value(
     """return the correct fill value for the dtype of the values"""
     if fill_value is not None:
         return fill_value
+    if dtype.kind == "b" and fill_value_typ is not None:
+        # putmask would cast either infinity to True
+        return np.bool_(fill_value_typ == "+inf")
     if _na_ok_dtype(dtype):
         if fill_value_typ is None:
             return np.nan
@@ -202,6 +213,15 @@ def _get_fill_value(
             return np.inf
         else:
             return -np.inf
+    elif dtype.kind == "u":
+        # Unsigned ints: use a uint64 sentinel so np.where keeps the values
+        # unsigned.  An int64 fill would force a uint64/int64 mix to promote to
+        # float64, losing precision for values above 2**53 and giving the wrong
+        # idxmin/idxmax/min/max (GH#64478).  u8max/0 also bracket the full
+        # uint64 range, unlike i8max which real values can exceed.
+        if fill_value_typ == "+inf":
+            return np.uint64(lib.u8max)
+        return np.uint64(0)
     elif fill_value_typ == "+inf":
         # need the max int here
         # Return as np.int64 so that np.where promotes the dtype
@@ -218,19 +238,14 @@ def _maybe_get_mask(
     """
     Compute a mask if and only if necessary.
 
-    This function will compute a mask iff it is necessary. Otherwise,
-    return the provided mask (potentially None) when a mask does not need to be
-    computed.
+    An explicit `mask` is returned unchanged; the values it marks need not be
+    NaN (a masked array stores fill values there).  Otherwise one is computed
+    with isna(), but only where it is needed: never for boolean or integer
+    values, which cannot store NaN, and under skipna=False only for
+    datetime64/timedelta64, whose NaT stops being detectable once `_get_values`
+    views it as i8 (GH#37392).
 
-    A mask is never necessary if the values array is of boolean or integer
-    dtypes, as these are incapable of storing NaNs. If passing a NaN-capable
-    dtype that is interpretable as either boolean or integer data (eg,
-    timedelta64), a mask must be provided.
-
-    If the skipna parameter is False, a new mask will not be computed.
-
-    The mask is computed using isna() by default. Setting invert=True selects
-    notna() as the masking function.
+    A caller that already holds that i8 view must pass its own mask.
 
     Parameters
     ----------
@@ -345,7 +360,7 @@ def _na_ok_dtype(dtype: DtypeObj) -> bool:
     return not issubclass(dtype.type, np.integer)
 
 
-def _wrap_results(result, dtype: np.dtype, fill_value=None):
+def _wrap_results(result, dtype: np.dtype, fill_value=None, result_mask=None):
     """wrap our results if needed"""
     if result is NaT:
         pass
@@ -370,18 +385,27 @@ def _wrap_results(result, dtype: np.dtype, fill_value=None):
             result = result.astype(dtype)
     elif dtype.kind == "m":
         if not isinstance(result, np.ndarray):
-            if result == fill_value or np.isnan(result):
+            if result_mask or result == fill_value or np.isnan(result):
                 unit = np.datetime_data(dtype)[0]
                 result = np.timedelta64("NaT", unit)  # type: ignore[call-overload]
 
             elif np.fabs(result) > lib.i8max:
-                # raise if we have a timedelta64[ns] which is too large
-                raise ValueError("overflow in timedelta operation")
+                # GH#43178: raise if the result is too large for the dtype's unit
+                raise OutOfBoundsTimedelta("overflow in timedelta operation")
             else:
                 # return a timedelta64 with the original unit
                 result = np.int64(result).astype(dtype, copy=False)
 
         else:
+            overflow = np.abs(result) > lib.i8max
+            if result_mask is not None:
+                # GH#43178: positions that will be set to NaT (skipna=False) are
+                #  exempt from the overflow check and must not trip the cast below
+                overflow &= ~result_mask
+                result = np.where(result_mask, 0, result)
+            if overflow.any():
+                # GH#43178: raise if any result is too large for the dtype's unit
+                raise OutOfBoundsTimedelta("overflow in timedelta operation")
             result = result.astype("m8[ns]").view(dtype)
 
     return result
@@ -411,7 +435,24 @@ def _datetimelike_compat(func: F) -> F:
         result = func(values, axis=axis, skipna=skipna, mask=mask, **kwargs)
 
         if datetimelike:
-            result = _wrap_results(result, orig_values.dtype, fill_value=iNaT)
+            if getattr(result, "dtype", None) == orig_values.dtype:
+                # GH#18976 empty input short-circuits to NA of the original
+                #  dtype; _wrap_results expects an i8 result and would compare
+                #  this against iNaT.
+                return result
+
+            result_mask = None
+            if not skipna:
+                assert mask is not None  # checked above
+                # positions with any NA reduce to NaT, so exempt them from the
+                # timedelta overflow guard in _wrap_results
+                if isinstance(result, np.ndarray):
+                    result_mask = mask.any(axis=axis)
+                else:
+                    result_mask = mask.any()
+            result = _wrap_results(
+                result, orig_values.dtype, fill_value=iNaT, result_mask=result_mask
+            )
             if not skipna:
                 assert mask is not None  # checked above
                 result = _mask_datetimelike_result(result, axis, mask, orig_values)
@@ -485,6 +526,149 @@ def maybe_operate_rowwise(func: F) -> F:
     return cast("F", newfunc)
 
 
+def _ensure_numeric(values: np.ndarray) -> np.ndarray:
+    """
+    Convert an object-dtype ndarray to the numeric dtype it represents.
+
+    Object-dtype input is normalized once, up front, so that every statistic
+    below can treat it exactly as it treats the equivalent float64/complex128
+    array.  Whatever a reduction does for ``np.float64`` input it now also does
+    for an object array of floats, and any object array that does not hold
+    numbers raises ``TypeError`` from here instead of from whichever ufunc
+    happened to touch it first.
+
+    Parameters
+    ----------
+    values : np.ndarray
+
+    Returns
+    -------
+    np.ndarray
+        `values` unchanged if it is not object-dtype, else the equivalent
+        float64 or complex128 array.
+
+    Raises
+    ------
+    TypeError
+        If the values are not numbers.
+    """
+    if values.dtype.kind in "SUT":
+        raise TypeError(f"Could not convert {values.dtype} values to numeric")
+    if values.dtype != object:
+        return values
+
+    # GH#44008, GH#36703 strings (and datetime64s) convert to a number without
+    #  complaint, so reject them before numpy gets the chance
+    non_numeric, has_nat = lib.first_non_numeric(values)
+    if non_numeric is not None:
+        raise TypeError(f"Could not convert {non_numeric!r} to numeric")
+
+    if has_nat:
+        # A datetime64/timedelta64 NaT is an NA, but numpy casts it to the
+        #  int64 sentinel rather than to NaN.  Swap in None, which every cast
+        #  below maps to the same NaN it maps pd.NaT to.  Any *non*-NaT
+        #  datetime64 was already rejected above, so every one left is an NA.
+        nat_mask = np.array(
+            [isinstance(val, (np.datetime64, np.timedelta64)) for val in values.ravel()]
+        )
+        values = values.copy()
+        values[nat_mask.reshape(values.shape)] = None
+
+    try:
+        with warnings.catch_warnings():
+            # numpy *scalars* have __float__ and so cast to float64 while
+            #  discarding the imaginary part; only Python complex refuses
+            #  outright.  Treat the warning as a failed cast either way, so a
+            #  complex payload falls through to complex128 below (GH#34671).
+            warnings.simplefilter("error", np.exceptions.ComplexWarning)
+            return values.astype(np.float64)
+    except (TypeError, ValueError, np.exceptions.ComplexWarning):
+        pass
+
+    mask = isna(values)
+    filled = values
+    if mask.any():
+        # None/NaT/pd.NA have no float(); retry with the NaN sentinel
+        filled = values.copy()
+        filled[mask] = np.nan
+        try:
+            with warnings.catch_warnings():
+                warnings.simplefilter("error", np.exceptions.ComplexWarning)
+                return filled.astype(np.float64)
+        except (TypeError, ValueError, np.exceptions.ComplexWarning):
+            pass
+
+    if mask.any():
+        # e.g. complex, which has no __float__.  Convert each NA on its own so
+        #  it lands where an object->complex128 cast would have put it: None
+        #  and the NAs numpy refuses outright on nan+nanj, np.nan on nan+0j.
+        filled[mask] = [_to_complex(val) for val in values[mask]]
+
+    try:
+        return filled.astype(np.complex128)
+    except (TypeError, ValueError) as err:
+        # GH#29941 e.g. Timestamps, or elements that are themselves list-like
+        raise TypeError(
+            f"Could not convert {_first_unconvertible(filled)!r} to numeric"
+        ) from err
+
+
+def _to_complex(val: Any) -> complex:
+    """
+    Convert `val` to a complex, mapping an NA that has no complex() to nan+nanj.
+    """
+    try:
+        return complex(val)
+    except (TypeError, ValueError):
+        return complex(np.nan, np.nan)
+
+
+def _complex_castable(val: Any) -> bool:
+    """
+    Whether numpy's object->complex128 cast can handle `val` on its own.
+    """
+    try:
+        complex(val)
+    except (TypeError, ValueError):
+        return False
+    return True
+
+
+def _first_unconvertible(values: np.ndarray) -> object:
+    """
+    Return the element responsible for a failed `_ensure_numeric` conversion.
+    """
+    for val in values.ravel():
+        if not _complex_castable(val):
+            return val
+    # numpy balked at something complex() accepts; report the values as a whole
+    return values
+
+
+def _ensure_numeric_input(func: F) -> F:
+    """
+    Normalize object-dtype values before the wrapped reduction sees them.
+    """
+
+    @functools.wraps(func)
+    def new_func(values: np.ndarray, **kwargs):
+        return func(_ensure_numeric(values), **kwargs)
+
+    return cast("F", new_func)
+
+
+def dt64_any_all_msg(how: str) -> str:
+    """
+    Message for the GH#34479 removal of any/all on datetime64 data.
+
+    Shared so that the reduction, groupby and sparse paths cannot drift apart.
+    """
+    return (
+        f"'{how}' with datetime64 dtypes is not supported. "
+        f"Use (obj != pd.Timestamp(0)).{how}() instead."
+    )
+
+
 def nanany(
     values: np.ndarray,
     *,
@@ -527,7 +711,7 @@ def nanany(
 
     if values.dtype.kind == "M":
         # GH#34479
-        raise TypeError("datetime64 type does not support operation 'any'")
+        raise TypeError(dt64_any_all_msg("any"))
 
     values, _ = _get_values(values, skipna, fill_value=False, mask=mask)
 
@@ -583,7 +767,7 @@ def nanall(
 
     if values.dtype.kind == "M":
         # GH#34479
-        raise TypeError("datetime64 type does not support operation 'all'")
+        raise TypeError(dt64_any_all_msg("all"))
 
     values, _ = _get_values(values, skipna, fill_value=True, mask=mask)
 
@@ -607,7 +791,7 @@ def nansum(
     skipna: bool = True,
     min_count: int = 0,
     mask: npt.NDArray[np.bool_] | None = None,
-) -> npt.NDArray[np.floating] | float | NaTType:
+) -> np.ndarray | np.int64 | float | NaTType:
     """
     Sum the elements along an axis ignoring NaNs
 
@@ -632,18 +816,130 @@ def nansum(
     np.float64(3.0)
     """
     dtype = values.dtype
-    values, mask = _get_values(values, skipna, fill_value=0, mask=mask)
+    if dtype == object and not skipna:
+        if mask is None:
+            mask = isna(values)
+        if mask.any():
+            # GH#4147: an object NA that supports addition propagates on its
+            # own and carries more type information than a bare nan would
+            # (pd.NA, Decimal("NaN"), NaT), so prefer it.  Step in only when it
+            # does not, e.g. None, or values that cannot be added at all.
+            try:
+                the_sum = values.sum(axis, dtype=_get_dtype_max(dtype))
+            except TypeError:
+                pass
+            else:
+                return _maybe_null_out(
+                    the_sum, axis, mask, values.shape, min_count=min_count
+                )
+            if values.ndim == 1 or axis is None:
+                # error: Incompatible return value type (got "Union[Scalar,
+                # ndarray]", expected "Union[ndarray, float, NaTType]")
+                return _na_for_min_count(values, axis)  # type: ignore[return-value]
+            values = _blank_object_na_slices(values, mask, axis, 0)
+            min_count = _na_min_count(values, axis, min_count)
+    else:
+        values, mask = _get_values(values, skipna, fill_value=0, mask=mask)
     dtype_sum = _get_dtype_max(dtype)
     if dtype.kind == "f":
         # GH#43929 float16 sum overflows easily; upcast like numpy does
         dtype_sum = np.dtype(np.float64) if dtype == np.float16 else dtype
     elif dtype.kind == "m":
-        dtype_sum = np.dtype(np.float64)
+        # GH#66551 float64 has a 53-bit mantissa, so accumulating i8 values there
+        #  silently rounds the result; sum in int64 instead.
+        the_sum = _sum_timedelta_i8(values, axis, mask, skipna, min_count)
+        return _maybe_null_out(
+            the_sum, axis, mask, values.shape, min_count=min_count, datetimelike=True
+        )
 
     the_sum = values.sum(axis, dtype=dtype_sum)
     the_sum = _maybe_null_out(the_sum, axis, mask, values.shape, min_count=min_count)
 
     return the_sum
+
+
+def _sum_timedelta_i8(
+    values: np.ndarray,
+    axis: AxisInt | None,
+    mask: npt.NDArray[np.bool_] | None,
+    skipna: bool,
+    min_count: int,
+) -> np.ndarray | np.int64:
+    """
+    Sum i8-viewed timedelta64 values exactly, raising on a result that does not
+    fit in int64.
+
+    int64 addition is modular, so an intermediate that leaves the range does not
+    corrupt the total; only the total itself has to be checked.  Values are
+    summed in blocks short enough that each block sum provably stays in range,
+    and the block sums are then combined in Python ints.
+
+    Parameters
+    ----------
+    values : ndarray[int64]
+    axis : int, optional
+    mask : ndarray[bool], optional
+    skipna : bool
+    min_count : int
+
+    Returns
+    -------
+    int64 scalar or ndarray[int64]
+
+    Raises
+    ------
+    OutOfBoundsTimedelta
+        If the exact sum is not representable as a timedelta64, i.e. it lands
+        outside (iNaT, i8max].
+    """
+    # Results that get discarded downstream are exempt from the bounds check:
+    #  positions that reduce to NaT under skipna=False, as in _wrap_results, and
+    #  positions that min_count nulls out in _maybe_null_out.
+    exempt: np.ndarray | np.bool_ = np.False_
+    if not skipna and mask is not None:
+        exempt = mask.any(axis=axis)
+    if min_count > 0:
+        if axis is not None and values.ndim > 1:
+            counts = values.shape[axis] - (0 if mask is None else mask.sum(axis))
+            exempt = exempt | (counts < min_count)
+        else:
+            exempt = exempt | check_below_min_count(values.shape, mask, min_count)
+
+    if not skipna and mask is not None and mask.any():
+        # These positions reduce to NaT regardless of what they sum to, so keep
+        #  their raw iNaT out of the accumulator.
+        values = np.where(mask, 0, values)
+
+    if values.size == 0:
+        return values.sum(axis, dtype=np.int64)
+
+    reduce_axis: AxisInt = 0
+    if axis is None:
+        values = values.ravel()
+    else:
+        reduce_axis = axis
+
+    length = values.shape[reduce_axis]
+    largest = max(abs(int(values.min())), abs(int(values.max())))
+    block = lib.i8max // largest if largest else length
+
+    if block >= length:
+        # Every partial sum is bounded by length * largest <= i8max, so the
+        #  int64 sum is exact and in range.
+        return values.sum(reduce_axis, dtype=np.int64)
+
+    starts = np.arange(0, length, block)
+    block_sums = np.add.reduceat(values, starts, axis=reduce_axis)
+    total = block_sums.sum(reduce_axis, dtype=object)
+
+    out_of_range = (total <= iNaT) | (total > lib.i8max)
+    if np.any(out_of_range & ~exempt):
+        raise OutOfBoundsTimedelta("overflow in timedelta operation")
+
+    if isinstance(total, np.ndarray):
+        # anything still out of range here is exempt, i.e. is discarded anyway
+        return np.where(out_of_range, 0, total).astype(np.int64)
+    return np.int64(0 if out_of_range else total)
 
 
 def _mask_datetimelike_result(
@@ -662,6 +958,7 @@ def _mask_datetimelike_result(
     return result
 
 
+@_ensure_numeric_input
 @bottleneck_switch()
 @_datetimelike_compat
 def nanmean(
@@ -695,9 +992,9 @@ def nanmean(
     >>> nanops.nanmean(s.values)
     np.float64(1.5)
     """
-    if values.dtype == object and len(values) > 1_000 and mask is None:
-        # GH#54754 if we are going to fail, try to fail-fast
-        nanmean(values[:1000], axis=axis, skipna=skipna)
+    if values.size == 0:
+        # GH#18976
+        return cast("float", _na_for_min_count(values, axis))
 
     dtype = values.dtype
     values, mask = _get_values(values, skipna, fill_value=0, mask=mask)
@@ -710,13 +1007,12 @@ def nanmean(
     elif dtype.kind in "iu":
         dtype_sum = np.dtype(np.float64)
     elif dtype.kind == "f":
-        # GH#43929 float16 sum overflows easily; upcast like numpy does
+        # GH#43929 upcast float16 sum and count, which lose precision or overflow
         dtype_sum = np.dtype(np.float64) if dtype == np.float16 else dtype
-        dtype_count = dtype
+        dtype_count = dtype_sum
 
     count = _get_counts(values.shape, mask, axis, dtype=dtype_count)
     the_sum = values.sum(axis, dtype=dtype_sum)
-    the_sum = _ensure_numeric(the_sum)
 
     if axis is not None and getattr(the_sum, "ndim", False):
         count = cast("np.ndarray", count)
@@ -732,6 +1028,31 @@ def nanmean(
     return the_mean
 
 
+def warn_complex_unordered() -> None:
+    # GH#43770 complex has no natural ordering; each caller raises TypeError
+    #  instead when this deprecation is enforced
+    warnings.warn(
+        "min, max, median, idxmin, clip, '<', and similar ordering operations are "
+        "deprecated on complex data and will raise a TypeError in a future "
+        "version, as complex numbers have no natural ordering. Use the real and "
+        "imaginary parts, or the absolute value, instead.",
+        Pandas4Warning,
+        stacklevel=find_stack_level(),
+    )
+
+
+def _deprecate_complex(func: F) -> F:
+    @functools.wraps(func)
+    def wrapper(values: np.ndarray, *args, **kwargs):
+        if values.dtype.kind == "c":
+            warn_complex_unordered()
+        return func(values, *args, **kwargs)
+
+    return cast("F", wrapper)
+
+
+@_ensure_numeric_input
+@_deprecate_complex
 @bottleneck_switch()
 def nanmedian(
     values: np.ndarray, *, axis: AxisInt | None = None, skipna: bool = True, mask=None
@@ -748,7 +1069,7 @@ def nanmedian(
     Returns
     -------
     result : float | ndarray
-        Unless input is a float array, in which case use the same
+        Unless input is a float or complex array, in which case use the same
         precision as the input array.
 
     Examples
@@ -773,7 +1094,10 @@ def nanmedian(
         else:
             _mask = ~_mask
         if not skipna and not _mask.all():
-            return np.nan
+            # x's own NaN: np.apply_along_axis below takes the result dtype
+            #  from the first slice, so a bare float would cast a later
+            #  complex slice to real
+            return x.dtype.type(np.nan)
         with warnings.catch_warnings():
             # Suppress RuntimeWarning about All-NaN slice
             warnings.filterwarnings(
@@ -785,17 +1109,10 @@ def nanmedian(
 
     dtype = values.dtype
     values, mask = _get_values(values, skipna, mask=mask, fill_value=None)
-    if values.dtype.kind != "f":
-        if values.dtype == object:
-            # GH#34671 avoid casting strings to numeric
-            inferred = lib.infer_dtype(values)
-            if inferred in ["string", "mixed"]:
-                raise TypeError(f"Cannot convert {values} to numeric")
-        try:
-            values = values.astype("f8")
-        except ValueError as err:
-            # e.g. "could not convert string to float: 'a'"
-            raise TypeError(str(err)) from err
+    if values.dtype.kind not in "fc":
+        # complex is left alone; np.nanmedian handles it, and casting it to f8
+        #  would silently drop the imaginary part
+        values = values.astype("f8")
     if not using_nan_sentinel and mask is not None:
         if not values.flags.writeable:
             values = values.copy()
@@ -823,7 +1140,10 @@ def nanmedian(
                         values.shape[0] == 1 and axis == 1
                     ):
                         # GH52788: fastpath when squeezable, nanmedian for 2D array slow
-                        res = np.nanmedian(np.squeeze(values), keepdims=True)
+                        # atleast_1d: see test_nanmedian_2d_matches_numpy (GH#68191)
+                        res = np.nanmedian(
+                            np.atleast_1d(np.squeeze(values)), keepdims=True
+                        )
                     else:
                         res = np.nanmedian(values, axis=axis)
 
@@ -889,8 +1209,8 @@ def _get_counts_nanvar(
 
     Returns
     -------
-    count : int, np.nan or np.ndarray
-    d : int, np.nan or np.ndarray
+    count : np.floating or np.ndarray
+    d : np.floating or np.ndarray
     """
     count = _get_counts(values_shape, mask, axis, dtype=dtype)
     d = count - dtype.type(ddof)
@@ -898,11 +1218,9 @@ def _get_counts_nanvar(
     # always return NaN, never inf
     if is_float(count):
         if count <= ddof:
-            # error: Incompatible types in assignment (expression has type
-            # "float", variable has type "Union[floating[Any], ndarray[Any,
-            # dtype[floating[Any]]]]")
-            count = np.nan  # type: ignore[assignment]
-            d = np.nan
+            # dtype's own NaN, not a bare float: nansem divides by sqrt(count),
+            #  which would widen a float32 result to float64
+            count = d = dtype.type(np.nan)
     else:
         # count is not narrowed by is_float check
         count = cast("np.ndarray", count)
@@ -913,6 +1231,7 @@ def _get_counts_nanvar(
     return count, d
 
 
+@_ensure_numeric_input
 @bottleneck_switch(ddof=1)
 def nanstd(
     values,
@@ -934,13 +1253,13 @@ def nanstd(
         Delta Degrees of Freedom. The divisor used in calculations is N - ddof,
         where N represents the number of elements.
     mask : ndarray[bool], optional
-        nan-mask if known
+        NA-mask if known
 
     Returns
     -------
     result : float
-        Unless input is a float array, in which case use the same
-        precision as the input array.
+        Unless input is a float array other than float16, in which case use
+        the same precision as the input array.
 
     Examples
     --------
@@ -953,6 +1272,10 @@ def nanstd(
         unit = np.datetime_data(values.dtype)[0]
         values = values.view(f"m8[{unit}]")
 
+    if values.size == 0:
+        # GH#18976
+        return cast("float", _na_for_min_count(values, axis))
+
     orig_dtype = values.dtype
     values, mask = _get_values(values, skipna, mask=mask)
 
@@ -960,6 +1283,7 @@ def nanstd(
     return _wrap_results(result, orig_dtype)
 
 
+@_ensure_numeric_input
 @disallow("M8", "m8")
 @bottleneck_switch(ddof=1)
 def nanvar(
@@ -982,13 +1306,13 @@ def nanvar(
         Delta Degrees of Freedom. The divisor used in calculations is N - ddof,
         where N represents the number of elements.
     mask : ndarray[bool], optional
-        nan-mask if known
+        NA-mask if known
 
     Returns
     -------
     result : float
-        Unless input is a float array, in which case use the same
-        precision as the input array.
+        Unless input is a float array other than float16, in which case use
+        the same precision as the input array.
 
     Examples
     --------
@@ -997,13 +1321,15 @@ def nanvar(
     >>> nanops.nanvar(s.values)
     1.0
     """
+    if values.size == 0:
+        # GH#18976
+        return cast("float", _na_for_min_count(values, axis))
     dtype = values.dtype
-    mask = _maybe_get_mask(values, skipna, mask)
-    if dtype.kind in "iu":
-        values = values.astype("f8")
-        if mask is not None:
-            values[mask] = np.nan
-    elif dtype.kind == "c":
+    if dtype.kind == "c":
+        if mask is None:
+            # Create mask to handle partial NaN
+            mask = np.isnan(values)
+
         # https://en.wikipedia.org/wiki/Complex_random_variable#Variance_and_pseudo-variance
         # The variance is equal to the sum of
         # the variances of the real and imaginary part of the complex random variable.
@@ -1011,38 +1337,35 @@ def nanvar(
             values.real, axis=axis, skipna=skipna, ddof=ddof, mask=mask
         ) + nanvar(values.imag, axis=axis, skipna=skipna, ddof=ddof, mask=mask)
 
-    if values.dtype.kind == "f":
-        count, d = _get_counts_nanvar(values.shape, mask, axis, ddof, values.dtype)
+    # GH#41277 float16 counts overflow, and float16 variances easily do too
+    keep_dtype = dtype.kind == "f" and dtype != np.float16
+
+    preferred_order: Literal["F", "C"] = "F" if axis == 0 else "C"
+    if values.dtype != np.float64:
+        values = values.astype(np.float64, order=preferred_order)
+
+    result: npt.NDArray[np.floating] | np.floating
+    if axis is None or (values.ndim == 1 and axis == 0):
+        order: Literal["F", "C"] = "F" if values.flags.f_contiguous else "C"
+        result_float = libalgos.scalar_var(
+            values.ravel(order),
+            skipna,
+            ddof,
+            mask.ravel(order) if mask is not None else None,
+        )
+        result = np.float64(result_float)
+    elif axis in {0, 1}:
+        result = libalgos.axis_var(values, axis, skipna, ddof, mask)
     else:
-        count, d = _get_counts_nanvar(values.shape, mask, axis, ddof)
+        raise ValueError("axis must be 0, 1 or None")
 
-    if skipna and mask is not None:
-        values = values.copy()
-        np.putmask(values, mask, 0)
-
-    # xref GH10242
-    # Compute variance via two-pass algorithm, which is stable against
-    # cancellation errors and relatively accurate for small numbers of
-    # observations.
-    #
-    # See https://en.wikipedia.org/wiki/Algorithms_for_calculating_variance
-    avg = _ensure_numeric(values.sum(axis=axis, dtype=np.float64)) / count
-    if axis is not None:
-        avg = np.expand_dims(avg, axis)
-
-    sqr = _ensure_numeric((avg - values) ** 2)
-    if mask is not None:
-        np.putmask(sqr, mask, 0)
-    result = sqr.sum(axis=axis, dtype=np.float64) / d
-
-    # Return variance as np.float64 (the datatype used in the accumulator),
-    # unless we were dealing with a float array, in which case use the same
-    # precision as the original values array.
-    if dtype.kind == "f":
+    # Return float64 (the accumulator dtype) unless input is a non-float16 float
+    if keep_dtype:
         result = result.astype(dtype, copy=False)
     return result
 
 
+@_ensure_numeric_input
 @disallow("M8", "m8")
 def nansem(
     values: np.ndarray,
@@ -1064,13 +1387,13 @@ def nansem(
         Delta Degrees of Freedom. The divisor used in calculations is N - ddof,
         where N represents the number of elements.
     mask : ndarray[bool], optional
-        nan-mask if known
+        NA-mask if known
 
     Returns
     -------
     result : float64
-        Unless input is a float array, in which case use the same
-        precision as the input array.
+        Unless input is a float array other than float16, in which case use
+        the same precision as the input array.
 
     Examples
     --------
@@ -1079,20 +1402,15 @@ def nansem(
     >>> nanops.nansem(s.values)
      np.float64(0.5773502691896258)
     """
-    # This checks if non-numeric-like data is passed with numeric_only=False
-    # and raises a TypeError otherwise
-    nanvar(values, axis=axis, skipna=skipna, ddof=ddof, mask=mask)
-
-    mask = _maybe_get_mask(values, skipna, mask)
+    preferred_order: Literal["F", "C"] = "F" if axis == 0 else "C"
     # Convert to bottleneck return a float
     if values.dtype.kind not in "fc":
-        values = values.astype("f8")
-
-    if not skipna and mask is not None and mask.any():
-        return np.nan
+        values = values.astype("f8", order=preferred_order)
+    mask = _maybe_get_mask(values, skipna, mask)
 
     dtype_count = np.dtype(np.float64)
-    if values.dtype.kind == "f":
+    if values.dtype.kind == "f" and values.dtype != np.float16:
+        # GH#41277 float16 counts overflow and nanvar returns float64 for them
         dtype_count = values.dtype
     count, _ = _get_counts_nanvar(values.shape, mask, axis, ddof, dtype_count)
     var = nanvar(values, axis=axis, skipna=skipna, ddof=ddof, mask=mask)
@@ -1100,7 +1418,104 @@ def nansem(
     return np.sqrt(var) / np.sqrt(count)
 
 
+def _blank_object_na_slices(
+    values: np.ndarray,
+    mask: npt.NDArray[np.bool_],
+    axis: AxisInt,
+    fill_value: Any,
+) -> np.ndarray:
+    """
+    Replace every reduction slice of an object-dtype array that holds an NA
+    with ``fill_value``.
+
+    For ``skipna=False`` those slices are nulled out afterwards, so their values
+    never reach the result and need not even support the operation being applied
+    (GH#4147).  A float NaN propagates through arithmetic and comparison on its
+    own; an object NA does not, and raises instead.
+
+    Only for reductions over an axis of a 2-D array.  When the reduction covers
+    the whole array the result is simply NA, and callers short-circuit instead.
+    """
+    any_na = np.expand_dims(mask.any(axis=axis), axis)
+    return np.where(any_na, fill_value, values)
+
+
+def _na_min_count(values: np.ndarray, axis: AxisInt, min_count: int) -> int:
+    """
+    ``min_count`` that nulls out any slice holding an NA, without weakening an
+    explicit larger ``min_count`` from the caller (GH#4147).
+    """
+    return max(min_count, values.shape[axis])
+
+
+def _fill_object_na(
+    values: np.ndarray,
+    mask: npt.NDArray[np.bool_],
+    axis: AxisInt | None,
+    fill_value: Any,
+) -> np.ndarray:
+    """
+    Replace NA entries in an object-dtype array with a valid value taken from
+    the same reduction slice.
+
+    GH#65500: the +/-inf fill used for other dtypes is not comparable with
+    arbitrary objects (Timestamps, strings, tuples) and raises.  Substituting a
+    value already present in the slice cannot change a min/max, and for
+    argmin/argmax a result landing on a filled position is corrected by
+    ``_maybe_fix_arg_at_na``.  Entirely-NA slices get ``fill_value``, since
+    their result is discarded by the caller either way.
+    """
+    if mask.all():
+        return np.full(values.shape, fill_value, dtype=object)
+    if values.ndim == 1 or axis is None:
+        fill = np.empty(1, dtype=object)
+        # wrap in an array so that e.g. tuple fill values
+        # are not broadcast by np.where
+        fill[0] = values[~mask][0]
+        return np.where(mask, fill, values)
+    indexer = np.expand_dims((~mask).argmax(axis=axis), axis)
+    fill = np.take_along_axis(values, indexer, axis=axis)
+    # argmax selects an NA entry for entirely-NA slices; fill
+    # those with +/-inf instead so the reduction does not warn
+    all_na = np.expand_dims(mask.all(axis=axis), axis)
+    fill = np.where(all_na, fill_value, fill)
+    return np.where(mask, fill, values)
+
+
+def _get_arg_values(
+    values: np.ndarray,
+    *,
+    fill_value_typ: str,
+    mask: npt.NDArray[np.bool_] | None,
+    skipna: bool,
+    axis: AxisInt | None = None,
+) -> tuple[np.ndarray, npt.NDArray[np.bool_] | None]:
+    """
+    Prepare values for nanargmin/nanargmax by filling NA entries so that the
+    comparison does not see them, and raise for ``skipna=False``.
+
+    Mirrors ``_get_values(values, True, ...)`` except for object dtype, where
+    the +/-inf fill is not comparable with arbitrary objects (GH#4147).  The
+    object fill is a same-slice value, which *can* win the comparison; a result
+    landing on it is corrected by ``_maybe_fix_arg_at_na``.
+    """
+    if values.dtype == object:
+        if mask is None:
+            mask = isna(values)
+        if not skipna and mask.any():
+            # _maybe_arg_null_out would raise this once the argmin/argmax is
+            # known, but the comparison must not run first: values in a slice
+            # holding an NA need not be comparable with each other (GH#4147)
+            raise ValueError("Encountered an NA value with skipna=False")
+        if mask.any():
+            fill_value = _get_fill_value(values.dtype, fill_value_typ=fill_value_typ)
+            values = _fill_object_na(values, mask, axis, fill_value)
+        return values, mask
+    return _get_values(values, True, fill_value_typ=fill_value_typ, mask=mask)
+
+
 def _nanminmax(meth, fill_value_typ):
+    @_deprecate_complex
     @bottleneck_switch(name=f"nan{meth}")
     @_datetimelike_compat
     def reduction(
@@ -1114,12 +1529,36 @@ def _nanminmax(meth, fill_value_typ):
             return _na_for_min_count(values, axis)
 
         dtype = values.dtype
-        values, mask = _get_values(
-            values, skipna, fill_value_typ=fill_value_typ, mask=mask
-        )
+        min_count = 1
+        if dtype == object:
+            # GH#65500: _get_values' +/-inf fill isn't comparable with arbitrary
+            # objects (Timestamps, strings) and raises; see _fill_object_na.
+            if mask is None:
+                mask = isna(values)
+            if mask.any():
+                fill_value = _get_fill_value(dtype, fill_value_typ=fill_value_typ)
+                if skipna:
+                    values = _fill_object_na(values, mask, axis, fill_value)
+                elif values.ndim == 1 or axis is None:
+                    # GH#4147: an object NA does not propagate through the
+                    # comparison the way a float NaN does, so null out every
+                    # slice that holds one, matching float64/str/dt64.
+                    return _na_for_min_count(values, axis)
+                else:
+                    values = _blank_object_na_slices(values, mask, axis, fill_value)
+                    min_count = _na_min_count(values, axis, min_count)
+        else:
+            values, mask = _get_values(
+                values, skipna, fill_value_typ=fill_value_typ, mask=mask
+            )
         result = getattr(values, meth)(axis)
         result = _maybe_null_out(
-            result, axis, mask, values.shape, datetimelike=dtype.kind in "mM"
+            result,
+            axis,
+            mask,
+            values.shape,
+            min_count=min_count,
+            datetimelike=dtype.kind in "mM",
         )
         return result
 
@@ -1130,6 +1569,7 @@ nanmin = _nanminmax("min", fill_value_typ="+inf")
 nanmax = _nanminmax("max", fill_value_typ="-inf")
 
 
+@_deprecate_complex
 def nanargmax(
     values: np.ndarray,
     *,
@@ -1168,14 +1608,18 @@ def nanargmax(
     >>> nanops.nanargmax(arr, axis=1)
     array([2, 2, 1, 1])
     """
-    values, mask = _get_values(values, True, fill_value_typ="-inf", mask=mask)
+    values, mask = _get_arg_values(
+        values, fill_value_typ="-inf", mask=mask, skipna=skipna, axis=axis
+    )
     result = values.argmax(axis)
-    # error: Argument 1 to "_maybe_arg_null_out" has incompatible type "Any |
+    # error: Argument 1 to "_maybe_fix_arg_at_na" has incompatible type "Any |
     # signedinteger[Any]"; expected "ndarray[Any, Any]"
-    result = _maybe_arg_null_out(result, axis, mask, skipna)  # type: ignore[arg-type]
+    result = _maybe_fix_arg_at_na(result, mask, axis)  # type: ignore[arg-type]
+    result = _maybe_arg_null_out(result, axis, mask, skipna)  # type: ignore[assignment]
     return result
 
 
+@_deprecate_complex
 def nanargmin(
     values: np.ndarray,
     *,
@@ -1214,15 +1658,19 @@ def nanargmin(
     >>> nanops.nanargmin(arr, axis=1)
     array([0, 0, 1, 1])
     """
-    values, mask = _get_values(values, True, fill_value_typ="+inf", mask=mask)
+    values, mask = _get_arg_values(
+        values, fill_value_typ="+inf", mask=mask, skipna=skipna, axis=axis
+    )
     result = values.argmin(axis)
-    # error: Argument 1 to "_maybe_arg_null_out" has incompatible type "Any |
+    # error: Argument 1 to "_maybe_fix_arg_at_na" has incompatible type "Any |
     # signedinteger[Any]"; expected "ndarray[Any, Any]"
-    result = _maybe_arg_null_out(result, axis, mask, skipna)  # type: ignore[arg-type]
+    result = _maybe_fix_arg_at_na(result, mask, axis)  # type: ignore[arg-type]
+    result = _maybe_arg_null_out(result, axis, mask, skipna)  # type: ignore[assignment]
     return result
 
 
-@disallow("M8", "m8")
+@_ensure_numeric_input
+@disallow("M8", "m8", "c8", "c16")
 @maybe_operate_rowwise
 def nanskew(
     values: np.ndarray,
@@ -1259,13 +1707,16 @@ def nanskew(
     >>> round(nanops.nanskew(s.values), 6)
     np.float64(1.732051)
     """
+    preferred_order: Literal["F", "C"] = "F" if axis == 0 else "C"
     dtype = values.dtype
-    values = ensure_float64(values)
+    if values.dtype != np.float64:
+        values = values.astype(np.float64, order=preferred_order)
 
     result: npt.NDArray[np.floating] | np.floating
     if axis is None or (values.ndim == 1 and axis == 0):
+        order: Literal["F", "C"] = "F" if values.flags.f_contiguous else "C"
         result_float = libalgos.scalar_skew(
-            values.ravel("K"), skipna, mask.ravel("K") if mask is not None else None
+            values.ravel(order), skipna, mask.ravel(order) if mask is not None else None
         )
         result = np.float64(result_float)
     elif axis in {0, 1}:
@@ -1279,7 +1730,8 @@ def nanskew(
     return result
 
 
-@disallow("M8", "m8")
+@_ensure_numeric_input
+@disallow("M8", "m8", "c8", "c16")
 @maybe_operate_rowwise
 def nankurt(
     values: np.ndarray,
@@ -1316,13 +1768,16 @@ def nankurt(
     >>> round(nanops.nankurt(s.values), 6)
     np.float64(-1.289256)
     """
+    preferred_order: Literal["F", "C"] = "F" if axis == 0 else "C"
     dtype = values.dtype
-    values = ensure_float64(values)
+    if values.dtype != np.float64:
+        values = values.astype(np.float64, order=preferred_order)
 
     result: npt.NDArray[np.floating] | np.floating
     if axis is None or (values.ndim == 1 and axis == 0):
+        order: Literal["F", "C"] = "F" if values.flags.f_contiguous else "C"
         result_float = libalgos.scalar_kurt(
-            values.ravel("K"), skipna, mask.ravel("K") if mask is not None else None
+            values.ravel(order), skipna, mask.ravel(order) if mask is not None else None
         )
         result = np.float64(result_float)
     elif axis in {0, 1}:
@@ -1370,7 +1825,26 @@ def nanprod(
     """
     mask = _maybe_get_mask(values, skipna, mask)
 
-    if skipna and mask is not None:
+    if values.dtype == object and not skipna:
+        # GH#4147: see nansum
+        if mask is None:
+            mask = isna(values)
+        if mask.any():
+            try:
+                result = values.prod(axis)
+            except TypeError:
+                pass
+            else:
+                return _maybe_null_out(  # type: ignore[return-value]
+                    result, axis, mask, values.shape, min_count=min_count
+                )
+            if values.ndim == 1 or axis is None:
+                # error: Incompatible return value type (got "Union[Scalar,
+                # ndarray]", expected "float")
+                return _na_for_min_count(values, axis)  # type: ignore[return-value]
+            values = _blank_object_na_slices(values, mask, axis, 1)
+            min_count = _na_min_count(values, axis, min_count)
+    elif skipna and mask is not None:
         values = values.copy()
         values[mask] = 1
     result = values.prod(axis)
@@ -1379,6 +1853,31 @@ def nanprod(
     return _maybe_null_out(  # type: ignore[return-value]
         result, axis, mask, values.shape, min_count=min_count
     )
+
+
+def _maybe_fix_arg_at_na(
+    result: np.ndarray,
+    mask: npt.NDArray[np.bool_] | None,
+    axis: AxisInt | None,
+) -> np.ndarray:
+    # helper function for nanargmin/nanargmax.  Masked positions carry either
+    # the +/-inf sentinel or, for object dtype, the value at the first unmasked
+    # position (GH#4147).  Either way an argmin/argmax landing on a masked
+    # position means the fill is the extremum, so the first unmasked position
+    # holds it and is the correct result (GH#64478)
+    if mask is None or not mask.any():
+        return result
+    if axis is None or mask.ndim == 1:
+        if mask.ravel()[result] and not mask.all():
+            # error: Incompatible return value type (got "signedinteger[_32Bit
+            # | _64Bit]", expected "ndarray[tuple[Any, ...], dtype[Any]]")
+            return (~mask).ravel().argmax()  # type: ignore[return-value]
+    else:
+        indexer = np.expand_dims(result, axis)
+        arg_is_na = np.take_along_axis(mask, indexer, axis).squeeze(axis)
+        if arg_is_na.any():
+            result = np.where(arg_is_na, (~mask).argmax(axis), result)
+    return result
 
 
 def _maybe_arg_null_out(
@@ -1445,21 +1944,21 @@ def _get_counts(
 
 
 def _maybe_null_out(
-    result: np.ndarray | float | NaTType,
+    result: np.ndarray | np.int64 | float | NaTType,
     axis: AxisInt | None,
     mask: npt.NDArray[np.bool_] | None,
     shape: tuple[int, ...],
     min_count: int = 1,
     datetimelike: bool = False,
-) -> np.ndarray | float | NaTType:
+) -> np.ndarray | np.int64 | float | NaTType:
     """
     Returns
     -------
     Dtype
         The product of all elements on a given axis. ( NaNs are treated as 1)
     """
-    if mask is None and min_count == 0:
-        # nothing to check; short-circuit
+    if min_count <= 0:
+        # min_count <= 0 never nulls out; short-circuit
         return result
 
     if axis is not None and isinstance(result, np.ndarray):
@@ -1527,14 +2026,6 @@ def check_below_min_count(
     return False
 
 
-def _zero_out_fperr(arg, tol: float | np.ndarray):
-    # #18044 reference this behavior to fix rolling skew/kurt issue
-    if isinstance(arg, np.ndarray):
-        return np.where(np.abs(arg) < tol, 0, arg)
-    else:
-        return arg.dtype.type(0) if np.abs(arg) < tol else arg
-
-
 @disallow("M8", "m8")
 def nancorr(
     a: np.ndarray,
@@ -1587,7 +2078,7 @@ def get_corr_func(
     elif method == "pearson":
 
         def func(a, b):
-            return np.corrcoef(a, b)[0, 1]
+            return _pearson_corr(a, b)
 
         return func
     elif callable(method):
@@ -1597,6 +2088,46 @@ def get_corr_func(
         f"Unknown method '{method}', expected one of "
         "'kendall', 'spearman', 'pearson', or callable"
     )
+
+
+def _pearson_corr(a: np.ndarray, b: np.ndarray) -> float:
+    if a.ndim != 1 or b.ndim != 1 or np.iscomplexobj(a) or np.iscomplexobj(b):
+        return np.corrcoef(a, b)[0, 1]
+
+    if len(a) < 2:
+        return np.nan
+
+    a = a.astype(np.float64, copy=False)
+    b = b.astype(np.float64, copy=False)
+
+    a = a - a.mean()
+    b = b - b.mean()
+    a_scale = max(a.max(), -a.min())
+    b_scale = max(b.max(), -b.min())
+
+    if a_scale == 0 or b_scale == 0:
+        return np.nan
+
+    # rescale only when ssq_a * ssq_b could overflow or underflow; the hard
+    # limit is ~1e77 (float64 max ** 0.25), 1e50 leaves headroom for nobs**2
+    if not 1e-50 < a_scale < 1e50:
+        a = a / a_scale
+    if not 1e-50 < b_scale < 1e50:
+        b = b / b_scale
+
+    # corrected two-pass: remove the rounding error left in the first mean,
+    # which can dominate nearly-constant data, see GH#59652
+    nobs = len(a)
+    a_sum = float(a.sum())
+    b_sum = float(b.sum())
+    ssq_a = float(np.dot(a, a)) - a_sum * a_sum / nobs
+    ssq_b = float(np.dot(b, b)) - b_sum * b_sum / nobs
+
+    if ssq_a <= 0 or ssq_b <= 0:
+        return np.nan
+
+    result = (float(np.dot(a, b)) - a_sum * b_sum / nobs) / np.sqrt(ssq_a * ssq_b)
+    return np.float64(min(max(result, -1.0), 1.0))
 
 
 @disallow("M8", "m8")
@@ -1627,42 +2158,6 @@ def nancov(
     return np.cov(a, b, ddof=ddof)[0, 1]
 
 
-def _ensure_numeric(x):
-    if isinstance(x, np.ndarray):
-        if x.dtype.kind in "biu":
-            x = x.astype(np.float64)
-        elif x.dtype == object:
-            inferred = lib.infer_dtype(x)
-            if inferred in ["string", "mixed"]:
-                # GH#44008, GH#36703 avoid casting e.g. strings to numeric
-                raise TypeError(f"Could not convert {x} to numeric")
-            try:
-                x = x.astype(np.complex128)
-            except (TypeError, ValueError):
-                try:
-                    x = x.astype(np.float64)
-                except ValueError as err:
-                    # GH#29941 we get here with object arrays containing strs
-                    raise TypeError(f"Could not convert {x} to numeric") from err
-            else:
-                if not np.any(np.imag(x)):
-                    x = x.real
-    elif not (is_float(x) or is_integer(x) or is_complex(x)):
-        if isinstance(x, str):
-            # GH#44008, GH#36703 avoid casting e.g. strings to numeric
-            raise TypeError(f"Could not convert string '{x}' to numeric")
-        try:
-            x = float(x)
-        except (TypeError, ValueError):
-            # e.g. "1+1j" or "foo"
-            try:
-                x = complex(x)
-            except ValueError as err:
-                # e.g. "foo"
-                raise TypeError(f"Could not convert {x} to numeric") from err
-    return x
-
-
 def na_accum_func(values: ArrayLike, accum_func, *, skipna: bool) -> ArrayLike:
     """
     Cumulative function with skipna support.
@@ -1686,6 +2181,12 @@ def na_accum_func(values: ArrayLike, accum_func, *, skipna: bool) -> ArrayLike:
 
     # This should go through ea interface
     assert values.dtype.kind not in "mM"
+
+    if values.dtype.kind == "c" and accum_func in [
+        np.minimum.accumulate,
+        np.maximum.accumulate,
+    ]:
+        warn_complex_unordered()
 
     # We will be applying this function to block values
     if skipna and not issubclass(values.dtype.type, (np.integer, np.bool_)):

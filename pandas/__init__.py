@@ -40,8 +40,8 @@ from pandas._config import (
     options,
 )
 
-# let init-time option registration happen
-import pandas.core.config_init  # pyright: ignore[reportUnusedImport] # noqa: F401
+# Register options immediately, even when imports are lazy.
+__import__("pandas.core.config_init")
 
 from pandas.core.api import (
     # dtype
@@ -100,6 +100,7 @@ from pandas.core.api import (
     factorize,
     unique,
     NamedAgg,
+    NamedFunc,
     array,
     Categorical,
     set_eng_float_format,
@@ -254,6 +255,7 @@ __all__ = [
     "MultiIndex",
     "NaT",
     "NamedAgg",
+    "NamedFunc",
     "Period",
     "PeriodDtype",
     "PeriodIndex",

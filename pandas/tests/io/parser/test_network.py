@@ -10,17 +10,11 @@ import re
 import numpy as np
 import pytest
 
-import pandas.util._test_decorators as td
-
-from pandas import DataFrame
+import pandas as pd
 import pandas._testing as tm
 
 from pandas.io.feather_format import read_feather
 from pandas.io.parsers import read_csv
-
-pytestmark = pytest.mark.filterwarnings(
-    "ignore:Passing a BlockManager to DataFrame:DeprecationWarning"
-)
 
 
 @pytest.mark.network
@@ -68,6 +62,17 @@ def test_url_encoding_csv(httpserver, datapath):
     assert df.loc[15, 1] == "Á köldum klaka (Cold Fever) (1994)"
 
 
+@pytest.mark.network
+@pytest.mark.single_cpu
+def test_url_non_ascii(httpserver):
+    # GH#21499 non-ASCII characters are percent-encoded, matching browsers
+    httpserver.serve_content(content="a\n1\n")
+    result = read_csv(httpserver.url + "/München%20Daten?q=é#ü")
+    tm.assert_frame_equal(result, pd.DataFrame({"a": [1]}))
+    raw_uri = httpserver.requests[-1].environ["RAW_URI"]
+    assert raw_uri == "/M%C3%BCnchen%20Daten?q=%C3%A9"
+
+
 @pytest.fixture
 def tips_df(datapath):
     """DataFrame with the tips dataset."""
@@ -76,7 +81,6 @@ def tips_df(datapath):
 
 @pytest.mark.single_cpu
 @pytest.mark.network
-@td.skip_if_not_us_locale()
 class TestS3:
     @pytest.mark.parametrize(
         "suffix, compression",
@@ -156,7 +160,7 @@ class TestS3:
                 # Read a couple of chunks and make sure we see them
                 # properly.
                 df = df_reader.get_chunk()
-                assert isinstance(df, DataFrame)
+                assert isinstance(df, pd.DataFrame)
                 assert not df.empty
                 true_df = tips_df.iloc[chunksize * i_chunk : chunksize * (i_chunk + 1)]
                 tm.assert_frame_equal(true_df, df)
@@ -199,7 +203,7 @@ class TestS3:
 
         with BytesIO(s3_object.get()["Body"].read()) as buffer:
             result = read_csv(buffer, encoding="utf8")
-        assert isinstance(result, DataFrame)
+        assert isinstance(result, pd.DataFrame)
         assert not result.empty
 
         expected = read_csv(tips_file)
@@ -208,7 +212,7 @@ class TestS3:
     @pytest.mark.single_cpu
     def test_read_csv_chunked_download(self, s3_bucket_public, s3so, caplog):
         # 8 MB, S3FS uses 5MB chunks
-        df = DataFrame(np.zeros((100000, 4)), columns=list("abcd"))
+        df = pd.DataFrame(np.zeros((100000, 4)), columns=list("abcd"))
         with BytesIO(df.to_csv().encode("utf-8")) as buf:
             s3_bucket_public.put_object(Key="large-file.csv", Body=buf)
             uri = f"{s3_bucket_public.name}/large-file.csv"

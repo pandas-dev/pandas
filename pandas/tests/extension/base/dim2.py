@@ -85,6 +85,16 @@ class Dim2CompatTests:
         expected = data.take([0, 0, -1]).reshape(-1, 1)
         tm.assert_extension_array_equal(result, expected)
 
+    def test_repeat_2d(self, data):
+        # GH#69153
+        result = data.reshape(1, -1).repeat(3, axis=0)
+        expected = data._concat_same_type([data] * 3).reshape(3, -1)
+        tm.assert_extension_array_equal(result, expected)
+
+        result = data.reshape(-1, 1).repeat(2, axis=1)
+        expected = data.repeat(2).reshape(-1, 2)
+        tm.assert_extension_array_equal(result, expected)
+
     def test_repr_2d(self, data):
         # this could fail in a corner case where an element contained the name
         res = repr(data.reshape(1, -1))
@@ -275,14 +285,10 @@ class Dim2CompatTests:
                 expected = expected.fillna(fill_value)
 
             tm.assert_extension_array_equal(result, expected)
-        elif method == "median":
-            # std and var are not dtype-preserving
-            expected = data
-            tm.assert_extension_array_equal(result, expected)
-        elif method in ["mean", "std", "var"]:
+        elif method in ["mean", "median", "std", "var"]:
             if is_integer_dtype(data) or is_bool_dtype(data):
                 data = data.astype("Float64")
-            if method == "mean":
+            if method in ["mean", "median"]:
                 tm.assert_extension_array_equal(result, data)
             else:
                 tm.assert_extension_array_equal(result, data - data)

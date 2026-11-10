@@ -535,6 +535,12 @@ class Apply:
     def time_apply_str_mean(self):
         self.df.apply("mean")
 
+    def time_apply_raw(self):
+        self.df.apply(lambda x: x.sum(), raw=True)
+
+    def time_apply_axis_1_raw(self):
+        self.df.apply(lambda x: x.sum(), axis=1, raw=True)
+
     def time_apply_pass_thru(self):
         self.df.apply(lambda x: x)
 
@@ -838,6 +844,16 @@ class Where:
 
     def time_where(self, inplace, dtype):
         self.df.where(self.mask, other=0.0, inplace=inplace)
+
+
+class WhereMisalignedCond:
+    def setup(self):
+        N = 100_000
+        self.df = DataFrame(np.random.randn(N, 10))
+        self.mask = (self.df < 0).iloc[: N // 2]
+
+    def time_where_misaligned(self):
+        self.df.where(self.mask, other=0.0)
 
 
 class FindValidIndex:

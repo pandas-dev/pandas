@@ -1,8 +1,10 @@
 import collections
 from functools import partial
+import operator
 import string
 import subprocess
 import sys
+import textwrap
 
 import numpy as np
 import pytest
@@ -10,7 +12,6 @@ import pytest
 from pandas.compat import WASM
 
 import pandas as pd
-from pandas import Series
 import pandas._testing as tm
 from pandas.core import ops
 import pandas.core.common as com
@@ -107,29 +108,29 @@ def test_all_not_none(args, expected):
 @pytest.mark.parametrize(
     "left, right, expected",
     [
-        (Series([1], name="x"), Series([2], name="x"), "x"),
-        (Series([1], name="x"), Series([2], name="y"), None),
-        (Series([1]), Series([2], name="x"), None),
-        (Series([1], name="x"), Series([2]), None),
-        (Series([1], name="x"), [2], "x"),
-        ([1], Series([2], name="y"), "y"),
+        (pd.Series([1], name="x"), pd.Series([2], name="x"), "x"),
+        (pd.Series([1], name="x"), pd.Series([2], name="y"), None),
+        (pd.Series([1]), pd.Series([2], name="x"), None),
+        (pd.Series([1], name="x"), pd.Series([2]), None),
+        (pd.Series([1], name="x"), [2], "x"),
+        ([1], pd.Series([2], name="y"), "y"),
         # matching NAs
-        (Series([1], name=np.nan), pd.Index([], name=np.nan), np.nan),
-        (Series([1], name=np.nan), pd.Index([], name=pd.NaT), None),
-        (Series([1], name=pd.NA), pd.Index([], name=pd.NA), pd.NA),
+        (pd.Series([1], name=np.nan), pd.Index([], name=np.nan), np.nan),
+        (pd.Series([1], name=np.nan), pd.Index([], name=pd.NaT), None),
+        (pd.Series([1], name=pd.NA), pd.Index([], name=pd.NA), pd.NA),
         # tuple name GH#39757
         (
-            Series([1], name=np.int64(1)),
+            pd.Series([1], name=np.int64(1)),
             pd.Index([], name=(np.int64(1), np.int64(2))),
             None,
         ),
         (
-            Series([1], name=(np.int64(1), np.int64(2))),
+            pd.Series([1], name=(np.int64(1), np.int64(2))),
             pd.Index([], name=(np.int64(1), np.int64(2))),
             (np.int64(1), np.int64(2)),
         ),
         pytest.param(
-            Series([1], name=(np.float64("nan"), np.int64(2))),
+            pd.Series([1], name=(np.float64("nan"), np.int64(2))),
             pd.Index([], name=(np.float64("nan"), np.int64(2))),
             (np.float64("nan"), np.int64(2)),
             marks=pytest.mark.xfail(
@@ -203,6 +204,41 @@ def test_serializable(obj, temp_file):
     assert type(obj) == type(unpickled)
 
 
+@pytest.mark.parametrize(
+    "values",
+    [
+        [(("a1", "a2"), ("b1", "b2"))],
+        [((1, 2), (3, 4)), ((5, 6), (7, 8))],
+        [(((1, 2), (3, 4)), ((5, 6), (7, 8)))],
+        (((1, 2), (3, 4)),),
+    ],
+)
+@pytest.mark.parametrize("dtype", [None, "object"])
+def test_asarray_tuplesafe_nested_tuples(values, dtype):
+    # GH#43780
+    result = com.asarray_tuplesafe(values, dtype=dtype)
+    expected = np.empty(len(values), dtype=object)
+    for i, val in enumerate(values):
+        expected[i] = val
+    tm.assert_numpy_array_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "values, dtype",
+    [
+        (np.zeros((1, 2, 2)), None),
+        (np.zeros((0, 2, 2)), None),
+        ([np.zeros((2, 2))], None),
+        ([[[1, 2], [3, 4]]], None),
+        ([((1, 2), (3, 4))], "float64"),
+    ],
+)
+def test_asarray_tuplesafe_nd_not_nested_tuples(values, dtype):
+    # GH#43780 other >2D inputs, and a non-object dtype, keep the N-D result
+    result = com.asarray_tuplesafe(values, dtype=dtype)
+    tm.assert_numpy_array_equal(result, np.asarray(values, dtype=dtype))
+
+
 class TestIsBoolIndexer:
     def test_non_bool_array_with_na(self):
         # in particular, this should not raise
@@ -240,11 +276,20 @@ class TestIsBoolIndexer:
         arr = pd.arrays.NumpyExtensionArray(np.array([scalar]))
         assert com.is_bool_indexer(arr) is isinstance(scalar, bool)
 
+    def test_tuple_of_tuples_label(self):
+        # GH#35434 indexing with a tuple-of-tuples label must not build a
+        #  ragged ndarray (warned on numpy<2, errors on numpy>=2)
+        tup = ("A", ("B", 2))
+        assert not com.is_bool_indexer([tup])
+
+        ser = pd.Series([42], index=[tup])
+        tm.assert_series_equal(ser[[tup]], ser)
+
 
 @pytest.mark.parametrize("with_exception", [True, False])
 def test_temp_setattr(with_exception):
     # GH#45954
-    ser = Series(dtype=object)
+    ser = pd.Series(dtype=object)
     ser.name = "first"
     # Raise a ValueError in either case to satisfy pytest.raises
     match = "Inside exception raised" if with_exception else "Outside exception raised"
@@ -271,3 +316,52 @@ def test_str_size():
     ]
     result = subprocess.check_output(call).decode()[-4:-1].strip("\n")
     assert int(result) == int(expected)
+
+
+@pytest.mark.skipif(WASM, reason="Can't start subprocesses in WASM")
+@pytest.mark.parametrize("lazy_imports", ["normal", "all"])
+def test_import_initializes_c_apis_and_options(lazy_imports):
+    # GH#71173
+    if lazy_imports == "all" and not hasattr(sys, "set_lazy_imports"):
+        pytest.skip("Python does not support lazy imports")
+
+    code = textwrap.dedent(
+        """
+        import importlib
+        import pandas as pd
+
+        importlib.import_module("pandas._libs")
+        assert "pandas" not in vars(pd)
+        assert "pandas" not in vars(pd._libs)
+        assert type(pd._pandas_datetime_CAPI).__name__ == "PyCapsule"
+        assert type(pd._pandas_parser_CAPI).__name__ == "PyCapsule"
+        assert isinstance(pd.get_option("display.max_rows"), int)
+        """
+    )
+    result = subprocess.run(
+        [sys.executable, "-X", f"lazy_imports={lazy_imports}", "-c", code],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+
+
+def test_is_setitem_syntax_in_caller_frame():
+    # GH#51315 only a subscript assignment in the calling frame can be
+    # chained assignment; a plain call (e.g. from Cython compiled code, which
+    # leaves no Python frame) cannot be
+    results = []
+
+    class Recorder:
+        def __setitem__(self, key, value):
+            results.append(com.is_setitem_syntax_in_caller_frame())
+
+    obj = Recorder()
+    obj[0] = 1
+    obj[0:1] = 1
+    obj.__setitem__(0, 1)
+    operator.setitem(obj, 0, 1)
+
+    assert results == [True, True, False, False]

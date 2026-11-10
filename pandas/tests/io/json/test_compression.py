@@ -6,8 +6,6 @@ import uuid
 
 import pytest
 
-import pandas.util._test_decorators as td
-
 import pandas as pd
 import pandas._testing as tm
 
@@ -39,7 +37,6 @@ def test_read_zipped_json(datapath):
     tm.assert_frame_equal(uncompressed_df, compressed_df)
 
 
-@td.skip_if_not_us_locale
 @pytest.mark.single_cpu
 @pytest.mark.network
 def test_with_s3_url(compression, s3_bucket_public, s3so, temp_file):
@@ -82,6 +79,22 @@ def test_write_unsupported_compression_type(temp_file):
     msg = "Unrecognized compression type: unsupported"
     with pytest.raises(ValueError, match=msg):
         df.to_json(temp_file, compression="unsupported")
+
+
+def test_to_json_compression_without_path():
+    # GH#32326
+    df = pd.DataFrame({"A": [1]})
+    msg = "compression has no effect when no path or buffer is given"
+    with tm.assert_produces_warning(RuntimeWarning, match=msg):
+        result = df.to_json(compression="gzip")
+    assert result == df.to_json()
+    with tm.assert_produces_warning(RuntimeWarning, match=msg):
+        df["A"].to_json(compression={"method": "gzip", "mtime": 1})
+    with tm.assert_produces_warning(None):
+        df.to_json(compression="infer")
+        df.to_json(compression=None)
+    with pytest.raises(ValueError, match="Unrecognized compression type: unsupported"):
+        df.to_json(compression="unsupported")
 
 
 def test_read_unsupported_compression_type(temp_file):

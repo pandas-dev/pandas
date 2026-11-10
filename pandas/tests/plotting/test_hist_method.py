@@ -5,13 +5,7 @@ import re
 import numpy as np
 import pytest
 
-from pandas import (
-    DataFrame,
-    Index,
-    Series,
-    date_range,
-    to_datetime,
-)
+import pandas as pd
 import pandas._testing as tm
 from pandas.tests.plotting.common import (
     _check_ax_scales,
@@ -34,9 +28,9 @@ from pandas.plotting._matplotlib.hist import _grouped_hist
 
 @pytest.fixture
 def ts():
-    return Series(
+    return pd.Series(
         np.arange(30, dtype=np.float64),
-        index=date_range("2020-01-01", periods=30, freq="B"),
+        index=pd.date_range("2020-01-01", periods=30, freq="B"),
         name="ts",
     )
 
@@ -49,8 +43,24 @@ class TestSeriesPlots:
     @pytest.mark.parametrize("kwargs", [{}, {"bins": 5}])
     def test_hist_legacy_kwargs_warning(self, ts, kwargs):
         # _check_plot_works adds an ax so catch warning. see GH #13188
-        with tm.assert_produces_warning(UserWarning, check_stacklevel=False):
+        msg = "the figure containing the passed axes is being cleared"
+        with tm.assert_produces_warning(UserWarning, check_stacklevel=False, match=msg):
             _check_plot_works(ts.hist, by=ts.index.month, **kwargs)
+
+    @pytest.mark.parametrize("by", [None, np.array(list("aabbaabbaa"))])
+    def test_hist_tz_aware(self, by):
+        # GH#64613 .hist() read Series.values, so it raised the lossy-.values
+        #  deprecation from inside pandas and binned in UTC rather than in the
+        #  data's own timezone
+        ser = pd.Series(pd.date_range("2020-01-01", periods=10, tz="US/Pacific"))
+
+        with tm.assert_produces_warning(None):
+            result = ser.hist(by=by)
+
+        axes = np.ravel(result)
+        expected = ser.groupby(by).min() if by is not None else pd.Series([ser.min()])
+        for ax, first in zip(axes, expected, strict=True):
+            assert ax.patches[0].get_x() == mpl.dates.date2num(first)
 
     def test_hist_legacy_ax(self, ts):
         fig, ax = mpl.pyplot.subplots(1, 1)
@@ -79,7 +89,7 @@ class TestSeriesPlots:
             ts.hist(by=ts.index, figure=fig)
 
     def test_hist_bins_legacy(self):
-        df = DataFrame(np.random.default_rng(2).standard_normal((10, 2)))
+        df = pd.DataFrame(np.random.default_rng(2).standard_normal((10, 2)))
         ax = df.hist(bins=2)[0][0]
         assert len(ax.patches) == 2
 
@@ -111,7 +121,8 @@ class TestSeriesPlots:
         # _check_plot_works adds an `ax` kwarg to the method call
         # so we get a warning about an axis being cleared, even
         # though we don't explicitly pass one, see GH #13188
-        with tm.assert_produces_warning(UserWarning, check_stacklevel=False):
+        msg = "the figure containing the passed axes is being cleared"
+        with tm.assert_produces_warning(UserWarning, check_stacklevel=False, match=msg):
             axes = _check_plot_works(df.height.hist, by=getattr(df, by), layout=layout)
         _check_axes_shape(axes, axes_num=axes_num, layout=res_layout)
 
@@ -122,8 +133,8 @@ class TestSeriesPlots:
         _check_axes_shape(axes, axes_num=4, layout=(4, 2), figsize=(12, 7))
 
     def test_hist_no_overlap(self):
-        x = Series(np.random.default_rng(2).standard_normal(2))
-        y = Series(np.random.default_rng(2).standard_normal(2))
+        x = pd.Series(np.random.default_rng(2).standard_normal(2))
+        y = pd.Series(np.random.default_rng(2).standard_normal(2))
         plt.subplot(121)
         x.hist()
         plt.subplot(122)
@@ -156,7 +167,7 @@ class TestSeriesPlots:
     )
     def test_histtype_argument(self, histtype, expected):
         # GH23992 Verify functioning of histtype argument
-        ser = Series(np.random.default_rng(2).integers(1, 10))
+        ser = pd.Series(np.random.default_rng(2).integers(1, 10))
         ax = ser.hist(histtype=histtype)
         _check_patches_all_filled(ax, filled=expected)
 
@@ -166,7 +177,9 @@ class TestSeriesPlots:
     def test_hist_with_legend(self, by, expected_axes_num, expected_layout):
         # GH 6279 - Series histogram can have a legend
         index = 5 * ["1"] + 5 * ["2"]
-        s = Series(np.random.default_rng(2).standard_normal(10), index=index, name="a")
+        s = pd.Series(
+            np.random.default_rng(2).standard_normal(10), index=index, name="a"
+        )
         s.index.name = "b"
 
         # Use default_axes=True when plotting method generate subplots itself
@@ -178,7 +191,9 @@ class TestSeriesPlots:
     def test_hist_with_legend_raises(self, by):
         # GH 6279 - Series histogram with legend and label raises
         index = 5 * ["1"] + 5 * ["2"]
-        s = Series(np.random.default_rng(2).standard_normal(10), index=index, name="a")
+        s = pd.Series(
+            np.random.default_rng(2).standard_normal(10), index=index, name="a"
+        )
         s.index.name = "b"
 
         with pytest.raises(ValueError, match="Cannot use both legend and label"):
@@ -238,18 +253,91 @@ class TestSeriesPlots:
         assert len(lines) == 1
         _check_colors(lines, ["r"])
 
+    @pytest.mark.parametrize(
+        "tz, dtype",
+        [
+            (None, None),
+            ("US/Eastern", None),
+            (None, "timestamp[us][pyarrow]"),
+            ("UTC", "timestamp[us, tz=UTC][pyarrow]"),
+        ],
+    )
+    def test_plot_hist_datetime(self, tz, dtype):
+        # GH#17372
+        ser = pd.Series(pd.date_range("2011-01-01", periods=72, freq="h", tz=tz))
+        if dtype is not None:
+            pytest.importorskip("pyarrow")
+            ser = ser.astype(dtype)
+        ser[5] = pd.NaT
+        _, ax = mpl.pyplot.subplots()
+        ax = ser.plot.hist(ax=ax)
+
+        expected, edges = np.histogram(mpl.dates.date2num(ser.dropna()))
+        assert [patch.get_height() for patch in ax.patches] == expected.tolist()
+        assert ax.patches[0].get_x() == edges[0]
+
+    def test_plot_hist_datetime_range(self):
+        # GH#17372
+        ser = pd.Series(pd.date_range("2011-01-01", periods=72, freq="h"))
+        bin_range = (pd.Timestamp("2011-01-01"), pd.Timestamp("2011-01-02"))
+        _, ax = mpl.pyplot.subplots()
+        ax = ser.plot.hist(bins=4, range=bin_range, ax=ax)
+
+        assert [patch.get_height() for patch in ax.patches] == [6, 6, 6, 7]
+
+    @pytest.mark.parametrize("method", ["hist", "plot.hist"])
+    @pytest.mark.parametrize("dtype", ["m8[ns]", "duration[ns][pyarrow]"])
+    def test_hist_timedelta_raises(self, method, dtype):
+        # GH#43941 used to segfault inside numpy
+        if "pyarrow" in dtype:
+            pytest.importorskip("pyarrow")
+        ser = pd.Series(pd.to_timedelta([None, "2 days", "1 day"])).astype(dtype)
+        func = ser.hist if method == "hist" else ser.plot.hist
+        with pytest.raises(TypeError, match="no numeric data to plot"):
+            func()
+
 
 class TestDataFramePlots:
+    def test_hist_df_tz_aware(self):
+        # GH#64613 .hist() read Series.values, so it raised the lossy-.values
+        #  deprecation from inside pandas and binned in UTC rather than in the
+        #  data's own timezone
+        df = pd.DataFrame(
+            {"a": pd.date_range("2020-01-01", periods=10, tz="US/Pacific")}
+        )
+
+        with tm.assert_produces_warning(None):
+            axes = df.hist()
+
+        ax = np.ravel(axes)[0]
+        assert ax.patches[0].get_x() == mpl.dates.date2num(df["a"].min())
+
+    @pytest.mark.parametrize("by", [None, "g"])
+    def test_plot_hist_datetime_columns(self, by):
+        # GH#17372
+        dti = pd.date_range("2011-01-01", periods=72, freq="h")
+        df = pd.DataFrame({"a": dti, "b": dti + pd.Timedelta(days=1), "g": 1})
+        _, ax = mpl.pyplot.subplots()
+        axes = df.plot.hist(column=["a", "b"], by=by, ax=ax)
+        ax = np.ravel(axes)[0]
+
+        values = mpl.dates.date2num(pd.concat([df["a"], df["b"]]))
+        expected = np.histogram(
+            mpl.dates.date2num(df["a"]), np.histogram_bin_edges(values)
+        )
+        assert [patch.get_height() for patch in ax.patches[:10]] == expected[0].tolist()
+
     @pytest.mark.slow
     def test_hist_df_legacy(self, hist_df):
-        with tm.assert_produces_warning(UserWarning, check_stacklevel=False):
+        msg = "the figure containing the passed axes is being cleared"
+        with tm.assert_produces_warning(UserWarning, check_stacklevel=False, match=msg):
             _check_plot_works(hist_df.hist)
 
     @pytest.mark.slow
     def test_hist_df_legacy_layout(self):
         # make sure layout is handled
-        df = DataFrame(np.random.default_rng(2).standard_normal((10, 2)))
-        df[2] = to_datetime(
+        df = pd.DataFrame(np.random.default_rng(2).standard_normal((10, 2)))
+        df[2] = pd.to_datetime(
             np.random.default_rng(2).integers(
                 812419200000000000,
                 819331200000000000,
@@ -257,7 +345,8 @@ class TestDataFramePlots:
                 dtype=np.int64,
             )
         )
-        with tm.assert_produces_warning(UserWarning, check_stacklevel=False):
+        msg = "the figure containing the passed axes is being cleared"
+        with tm.assert_produces_warning(UserWarning, check_stacklevel=False, match=msg):
             axes = _check_plot_works(df.hist, grid=False)
         _check_axes_shape(axes, axes_num=3, layout=(2, 2))
         assert not axes[1, 1].get_visible()
@@ -266,14 +355,14 @@ class TestDataFramePlots:
 
     @pytest.mark.slow
     def test_hist_df_legacy_layout2(self):
-        df = DataFrame(np.random.default_rng(2).standard_normal((10, 1)))
-        _check_plot_works(df.hist)
+        df = pd.DataFrame(np.random.default_rng(2).standard_normal((10, 1)))
+        _check_plot_works(df.hist, default_axes=True)
 
     @pytest.mark.slow
     def test_hist_df_legacy_layout3(self):
         # make sure layout is handled
-        df = DataFrame(np.random.default_rng(2).standard_normal((10, 5)))
-        df[5] = to_datetime(
+        df = pd.DataFrame(np.random.default_rng(2).standard_normal((10, 5)))
+        df[5] = pd.to_datetime(
             np.random.default_rng(2).integers(
                 812419200000000000,
                 819331200000000000,
@@ -281,7 +370,8 @@ class TestDataFramePlots:
                 dtype=np.int64,
             )
         )
-        with tm.assert_produces_warning(UserWarning, check_stacklevel=False):
+        msg = "the figure containing the passed axes is being cleared"
+        with tm.assert_produces_warning(UserWarning, check_stacklevel=False, match=msg):
             axes = _check_plot_works(df.hist, layout=(4, 2))
         _check_axes_shape(axes, axes_num=6, layout=(4, 2))
 
@@ -290,8 +380,8 @@ class TestDataFramePlots:
         "kwargs", [{"sharex": True, "sharey": True}, {"figsize": (8, 10)}, {"bins": 5}]
     )
     def test_hist_df_legacy_layout_kwargs(self, kwargs):
-        df = DataFrame(np.random.default_rng(2).standard_normal((10, 5)))
-        df[5] = to_datetime(
+        df = pd.DataFrame(np.random.default_rng(2).standard_normal((10, 5)))
+        df[5] = pd.to_datetime(
             np.random.default_rng(2).integers(
                 812419200000000000,
                 819331200000000000,
@@ -302,7 +392,8 @@ class TestDataFramePlots:
         # make sure sharex, sharey is handled
         # handle figsize arg
         # check bins argument
-        with tm.assert_produces_warning(UserWarning, check_stacklevel=False):
+        msg = "the figure containing the passed axes is being cleared"
+        with tm.assert_produces_warning(UserWarning, check_stacklevel=False, match=msg):
             _check_plot_works(df.hist, **kwargs)
 
     @pytest.mark.slow
@@ -316,7 +407,7 @@ class TestDataFramePlots:
 
     @pytest.mark.slow
     def test_hist_df_legacy_rectangles(self):
-        ser = Series(range(10))
+        ser = pd.Series(range(10))
         ax = ser.hist(cumulative=True, bins=4, density=True)
         # height of last bin (index 5) must be 1.0
         rects = [x for x in ax.get_children() if isinstance(x, mpl.patches.Rectangle)]
@@ -324,30 +415,30 @@ class TestDataFramePlots:
 
     @pytest.mark.slow
     def test_hist_df_legacy_scale(self):
-        ser = Series(range(10))
+        ser = pd.Series(range(10))
         ax = ser.hist(log=True)
         # scale of y must be 'log'
         _check_ax_scales(ax, yaxis="log")
 
     @pytest.mark.slow
     def test_hist_df_legacy_external_error(self):
-        ser = Series(range(10))
+        ser = pd.Series(range(10))
         # propagate attr exception from matplotlib.Axes.hist
         with tm.external_error_raised(AttributeError):
             ser.hist(foo="bar")
 
     def test_hist_non_numerical_or_datetime_raises(self):
         # gh-10444, GH32590
-        df = DataFrame(
+        df = pd.DataFrame(
             {
                 "a": np.random.default_rng(2).random(10),
                 "b": np.random.default_rng(2).integers(0, 10, 10),
-                "c": to_datetime(
+                "c": pd.to_datetime(
                     np.random.default_rng(2).integers(
                         1582800000000000000, 1583500000000000000, 10, dtype=np.int64
                     )
                 ),
-                "d": to_datetime(
+                "d": pd.to_datetime(
                     np.random.default_rng(2).integers(
                         1582800000000000000, 1583500000000000000, 10, dtype=np.int64
                     ),
@@ -376,8 +467,8 @@ class TestDataFramePlots:
         ),
     )
     def test_hist_layout(self, layout_test):
-        df = DataFrame(np.random.default_rng(2).standard_normal((10, 2)))
-        df[2] = to_datetime(
+        df = pd.DataFrame(np.random.default_rng(2).standard_normal((10, 2)))
+        df[2] = pd.to_datetime(
             np.random.default_rng(2).integers(
                 812419200000000000,
                 819331200000000000,
@@ -390,8 +481,8 @@ class TestDataFramePlots:
         _check_axes_shape(axes, axes_num=3, layout=expected)
 
     def test_hist_layout_error(self):
-        df = DataFrame(np.random.default_rng(2).standard_normal((10, 2)))
-        df[2] = to_datetime(
+        df = pd.DataFrame(np.random.default_rng(2).standard_normal((10, 2)))
+        df[2] = pd.to_datetime(
             np.random.default_rng(2).integers(
                 812419200000000000,
                 819331200000000000,
@@ -414,8 +505,8 @@ class TestDataFramePlots:
 
     # GH 9351
     def test_tight_layout(self):
-        df = DataFrame(np.random.default_rng(2).standard_normal((10, 2)))
-        df[2] = to_datetime(
+        df = pd.DataFrame(np.random.default_rng(2).standard_normal((10, 2)))
+        df[2] = pd.to_datetime(
             np.random.default_rng(2).integers(
                 812419200000000000,
                 819331200000000000,
@@ -429,7 +520,7 @@ class TestDataFramePlots:
 
     def test_hist_subplot_xrot(self):
         # GH 30288
-        df = DataFrame(
+        df = pd.DataFrame(
             {
                 "length": [1.5, 0.5, 1.2, 0.9, 3],
                 "animal": ["pig", "rabbit", "pig", "pig", "rabbit"],
@@ -456,7 +547,7 @@ class TestDataFramePlots:
     def test_hist_column_order_unchanged(self, column, expected):
         # GH29235
 
-        df = DataFrame(
+        df = pd.DataFrame(
             {
                 "width": [0.7, 0.2, 0.15, 0.2, 1.1],
                 "length": [1.5, 0.5, 1.2, 0.9, 3],
@@ -486,7 +577,7 @@ class TestDataFramePlots:
     )
     def test_histtype_argument(self, histtype, expected):
         # GH23992 Verify functioning of histtype argument
-        df = DataFrame(
+        df = pd.DataFrame(
             np.random.default_rng(2).integers(1, 10, size=(10, 2)), columns=["a", "b"]
         )
         ax = df.hist(histtype=histtype)
@@ -502,8 +593,8 @@ class TestDataFramePlots:
         if by is not None:
             expected_labels = [expected_labels] * 2
 
-        index = Index(5 * ["1"] + 5 * ["2"], name="c")
-        df = DataFrame(
+        index = pd.Index(5 * ["1"] + 5 * ["2"], name="c")
+        df = pd.DataFrame(
             np.random.default_rng(2).standard_normal((10, 2)),
             index=index,
             columns=["a", "b"],
@@ -528,8 +619,8 @@ class TestDataFramePlots:
     @pytest.mark.parametrize("column", [None, "b"])
     def test_hist_with_legend_raises(self, by, column):
         # GH 6279 - DataFrame histogram with legend and label raises
-        index = Index(5 * ["1"] + 5 * ["2"], name="c")
-        df = DataFrame(
+        index = pd.Index(5 * ["1"] + 5 * ["2"], name="c")
+        df = pd.DataFrame(
             np.random.default_rng(2).standard_normal((10, 2)),
             index=index,
             columns=["a", "b"],
@@ -539,14 +630,14 @@ class TestDataFramePlots:
             df.hist(legend=True, by=by, column=column, label="d")
 
     def test_hist_df_kwargs(self):
-        df = DataFrame(np.random.default_rng(2).standard_normal((10, 2)))
+        df = pd.DataFrame(np.random.default_rng(2).standard_normal((10, 2)))
         _, ax = mpl.pyplot.subplots()
         ax = df.plot.hist(bins=5, ax=ax)
         assert len(ax.patches) == 10
 
     def test_hist_df_with_nonnumerics(self):
         # GH 9853
-        df = DataFrame(
+        df = pd.DataFrame(
             np.random.default_rng(2).standard_normal((10, 4)),
             columns=["A", "B", "C", "D"],
         )
@@ -557,7 +648,7 @@ class TestDataFramePlots:
 
     def test_hist_df_with_nonnumerics_no_bins(self):
         # GH 9853
-        df = DataFrame(
+        df = pd.DataFrame(
             np.random.default_rng(2).standard_normal((10, 4)),
             columns=["A", "B", "C", "D"],
         )
@@ -568,7 +659,7 @@ class TestDataFramePlots:
 
     def test_hist_secondary_legend(self):
         # GH 9610
-        df = DataFrame(
+        df = pd.DataFrame(
             np.random.default_rng(2).standard_normal((10, 4)), columns=list("abcd")
         )
 
@@ -584,7 +675,7 @@ class TestDataFramePlots:
 
     def test_hist_secondary_secondary(self):
         # GH 9610
-        df = DataFrame(
+        df = pd.DataFrame(
             np.random.default_rng(2).standard_normal((10, 4)), columns=list("abcd")
         )
         # secondary -> secondary
@@ -599,7 +690,7 @@ class TestDataFramePlots:
 
     def test_hist_secondary_primary(self):
         # GH 9610
-        df = DataFrame(
+        df = pd.DataFrame(
             np.random.default_rng(2).standard_normal((10, 4)), columns=list("abcd")
         )
         # secondary -> primary
@@ -615,12 +706,14 @@ class TestDataFramePlots:
 
     def test_hist_with_nans_and_weights(self):
         # GH 48884
-        df = DataFrame(
+        df = pd.DataFrame(
             [[np.nan, 0.2, 0.3], [0.4, np.nan, np.nan], [0.7, 0.8, 0.9]],
             columns=list("abc"),
         )
         weights = np.array([0.25, 0.3, 0.45])
-        no_nan_df = DataFrame([[0.4, 0.2, 0.3], [0.7, 0.8, 0.9]], columns=list("abc"))
+        no_nan_df = pd.DataFrame(
+            [[0.4, 0.2, 0.3], [0.7, 0.8, 0.9]], columns=list("abc")
+        )
         no_nan_weights = np.array([[0.3, 0.25, 0.25], [0.45, 0.45, 0.45]])
 
         _, ax0 = mpl.pyplot.subplots()
@@ -646,8 +739,8 @@ class TestDataFramePlots:
 class TestDataFrameGroupByPlots:
     def test_grouped_hist_legacy(self):
         rs = np.random.default_rng(10)
-        df = DataFrame(rs.standard_normal((10, 1)), columns=["A"])
-        df["B"] = to_datetime(
+        df = pd.DataFrame(rs.standard_normal((10, 1)), columns=["A"])
+        df["B"] = pd.to_datetime(
             rs.integers(
                 812419200000000000,
                 819331200000000000,
@@ -663,8 +756,8 @@ class TestDataFrameGroupByPlots:
 
     def test_grouped_hist_legacy_axes_shape_no_col(self):
         rs = np.random.default_rng(10)
-        df = DataFrame(rs.standard_normal((10, 1)), columns=["A"])
-        df["B"] = to_datetime(
+        df = pd.DataFrame(rs.standard_normal((10, 1)), columns=["A"])
+        df["B"] = pd.to_datetime(
             rs.integers(
                 812419200000000000,
                 819331200000000000,
@@ -679,8 +772,8 @@ class TestDataFrameGroupByPlots:
 
     def test_grouped_hist_legacy_single_key(self):
         rs = np.random.default_rng(2)
-        df = DataFrame(rs.standard_normal((10, 1)), columns=["A"])
-        df["B"] = to_datetime(
+        df = pd.DataFrame(rs.standard_normal((10, 1)), columns=["A"])
+        df["B"] = pd.to_datetime(
             rs.integers(
                 812419200000000000,
                 819331200000000000,
@@ -697,8 +790,8 @@ class TestDataFrameGroupByPlots:
 
     def test_grouped_hist_legacy_grouped_hist_kwargs(self):
         rs = np.random.default_rng(2)
-        df = DataFrame(rs.standard_normal((10, 1)), columns=["A"])
-        df["B"] = to_datetime(
+        df = pd.DataFrame(rs.standard_normal((10, 1)), columns=["A"])
+        df["B"] = pd.to_datetime(
             rs.integers(
                 812419200000000000,
                 819331200000000000,
@@ -733,8 +826,8 @@ class TestDataFrameGroupByPlots:
 
     def test_grouped_hist_legacy_grouped_hist(self):
         rs = np.random.default_rng(2)
-        df = DataFrame(rs.standard_normal((10, 1)), columns=["A"])
-        df["B"] = to_datetime(
+        df = pd.DataFrame(rs.standard_normal((10, 1)), columns=["A"])
+        df["B"] = pd.to_datetime(
             rs.integers(
                 812419200000000000,
                 819331200000000000,
@@ -750,8 +843,8 @@ class TestDataFrameGroupByPlots:
 
     def test_grouped_hist_legacy_external_err(self):
         rs = np.random.default_rng(2)
-        df = DataFrame(rs.standard_normal((10, 1)), columns=["A"])
-        df["B"] = to_datetime(
+        df = pd.DataFrame(rs.standard_normal((10, 1)), columns=["A"])
+        df["B"] = pd.to_datetime(
             rs.integers(
                 812419200000000000,
                 819331200000000000,
@@ -767,8 +860,8 @@ class TestDataFrameGroupByPlots:
 
     def test_grouped_hist_legacy_figsize_err(self):
         rs = np.random.default_rng(2)
-        df = DataFrame(rs.standard_normal((10, 1)), columns=["A"])
-        df["B"] = to_datetime(
+        df = pd.DataFrame(rs.standard_normal((10, 1)), columns=["A"])
+        df["B"] = pd.to_datetime(
             rs.integers(
                 812419200000000000,
                 819331200000000000,
@@ -784,10 +877,12 @@ class TestDataFrameGroupByPlots:
 
     def test_grouped_hist_legacy2(self):
         n = 10
-        weight = Series(np.random.default_rng(2).normal(166, 20, size=n))
-        height = Series(np.random.default_rng(2).normal(60, 10, size=n))
+        weight = pd.Series(np.random.default_rng(2).normal(166, 20, size=n))
+        height = pd.Series(np.random.default_rng(2).normal(60, 10, size=n))
         gender_int = np.random.default_rng(2).choice([0, 1], size=n)
-        df_int = DataFrame({"height": height, "weight": weight, "gender": gender_int})
+        df_int = pd.DataFrame(
+            {"height": height, "weight": weight, "gender": gender_int}
+        )
         gb = df_int.groupby("gender")
         axes = gb.hist()
         assert len(axes) == 2
@@ -825,7 +920,8 @@ class TestDataFrameGroupByPlots:
     @pytest.mark.slow
     def test_grouped_hist_layout_warning(self, hist_df):
         df = hist_df
-        with tm.assert_produces_warning(UserWarning, check_stacklevel=False):
+        msg = "the figure containing the passed axes is being cleared"
+        with tm.assert_produces_warning(UserWarning, check_stacklevel=False, match=msg):
             axes = _check_plot_works(
                 df.hist, column="height", by=df.gender, layout=(2, 1)
             )
@@ -846,7 +942,8 @@ class TestDataFrameGroupByPlots:
     def test_grouped_hist_layout_by_warning(self, hist_df, kwargs):
         df = hist_df
         # GH 6769
-        with tm.assert_produces_warning(UserWarning, check_stacklevel=False):
+        msg = "the figure containing the passed axes is being cleared"
+        with tm.assert_produces_warning(UserWarning, check_stacklevel=False, match=msg):
             axes = _check_plot_works(df.hist, by="classroom", **kwargs)
         _check_axes_shape(axes, axes_num=3, layout=(2, 2))
 
@@ -882,6 +979,91 @@ class TestDataFrameGroupByPlots:
         _check_axes_shape(returned, axes_num=3, layout=(1, 3))
         tm.assert_numpy_array_equal(returned, axes[1])
         assert returned[0].figure is fig
+
+    @pytest.mark.parametrize(
+        "get_by",
+        [
+            lambda df: "a",
+            lambda df: ["a"],
+            lambda df: df["a"],
+            lambda df: pd.Grouper(key="a"),
+        ],
+    )
+    def test_grouped_hist_excludes_by_column(self, get_by):
+        # GH#41188 numeric grouping column should not be plotted
+        df = pd.DataFrame(
+            {
+                "x": np.random.default_rng(2).standard_normal(10),
+                "y": np.random.default_rng(3).standard_normal(10),
+                "a": [0, 1] * 5,
+            }
+        )
+        axes = df.hist(by=get_by(df), bins=5, legend=True)
+        _check_axes_shape(axes, axes_num=2, layout=(1, 2))
+        for ax in axes.ravel():
+            assert len(ax.patches) == 2 * 5
+        _check_legend_labels(axes, ["x", "y"])
+
+    def test_grouped_hist_excludes_by_column_multiindex_columns(self):
+        # GH#41188 "a" refers to the ("a", "") column
+        df = pd.DataFrame(
+            {
+                ("a", ""): [0, 1] * 5,
+                ("g", "x"): np.random.default_rng(2).standard_normal(10),
+                ("g", "y"): np.random.default_rng(3).standard_normal(10),
+            }
+        )
+        axes = df.hist(by="a", bins=5)
+        _check_axes_shape(axes, axes_num=2, layout=(1, 2))
+        for ax in axes.ravel():
+            assert len(ax.patches) == 2 * 5
+
+    @pytest.mark.parametrize("box", [pd.Series, pd.DataFrame])
+    @pytest.mark.parametrize(
+        "by, expected",
+        [
+            ([1, 0, 1, 0, 1, 0], [101010, 10001]),
+            # the row with a NaN key is dropped along with its weight
+            ([0, 1, 0, 1, np.nan, 1], [1, 101010]),
+        ],
+    )
+    def test_grouped_hist_weights(self, box, by, expected):
+        # GH#9540 weights aligned with the data are split by group
+        obj = box([1.0, 2.0, np.nan, 4.0, 5.0, 6.0])
+        weights = np.array([1, 10, 100, 1000, 10000, 100000])
+        axes = obj.hist(by=np.array(by), weights=weights, bins=3)
+        heights = [sum(p.get_height() for p in ax.patches) for ax in axes.ravel()]
+        assert heights == expected
+
+    @pytest.mark.parametrize(
+        "weights, expected",
+        [
+            # 1D weights are used for each column
+            ([1, 10, 100, 1000], [2 * 1, 2 * 1010]),
+            ([[1, 2], [10, 20], [100, 200], [1000, 2000]], [3, 3030]),
+        ],
+    )
+    def test_grouped_hist_weights_multiple_columns(self, weights, expected):
+        # GH#9540
+        df = pd.DataFrame({"a": [1.0, 2.0, np.nan, 4.0], "b": [5.0, 6.0, 7.0, 8.0]})
+        axes = df.hist(by=[0, 1, 0, 1], weights=np.array(weights), bins=2)
+        heights = [sum(p.get_height() for p in ax.patches) for ax in axes.ravel()]
+        assert heights == expected
+
+    def test_grouped_hist_weights_by_column_name(self):
+        # GH#9540
+        df = pd.DataFrame({"key": [1, 0, 1, 0], "a": [1.0, 2.0, np.nan, 4.0]})
+        weights = np.array([1, 10, 100, 1000])
+        axes = df.hist(by="key", weights=weights, bins=2)
+        heights = [sum(p.get_height() for p in ax.patches) for ax in axes.ravel()]
+        assert heights == [1010, 1]
+
+    def test_grouped_hist_weights_per_group(self):
+        # GH#9540 weights the length of each group, not of the data, are reused
+        ser = pd.Series([1.0, 2.0, 3.0, 4.0])
+        axes = ser.hist(by=[0, 0, 1, 1], weights=[1, 10], bins=2)
+        heights = [sum(p.get_height() for p in ax.patches) for ax in axes.ravel()]
+        assert heights == [11, 11]
 
     def test_grouped_hist_multiple_axes_error(self, hist_df):
         # GH 6970, GH 7069
@@ -939,7 +1121,7 @@ class TestDataFrameGroupByPlots:
     )
     def test_histtype_argument(self, histtype, expected):
         # GH23992 Verify functioning of histtype argument
-        df = DataFrame(
+        df = pd.DataFrame(
             np.random.default_rng(2).integers(1, 10, size=(10, 2)), columns=["a", "b"]
         )
         ax = df.hist(by="a", histtype=histtype)

@@ -205,7 +205,7 @@ produce either:
 * A :class:`DataFrame`, in the case of a :class:`MultiIndex` in the columns.
 
 If the columns have a :class:`MultiIndex`, you can choose which level to stack. The
-stacked level becomes the new lowest level in a :class:`MultiIndex` on the columns:
+stacked level becomes the new inner-most level of the row index:
 
 .. ipython:: python
 
@@ -236,16 +236,19 @@ the level numbers:
 
 .. image:: ../_static/reshaping_unstack_0.png
 
-Notice that the :meth:`~DataFrame.stack` and :meth:`~DataFrame.unstack` methods implicitly sort the index
-levels involved. Hence a call to :meth:`~DataFrame.stack` and then :meth:`~DataFrame.unstack`, or vice versa,
-will result in a **sorted** copy of the original :class:`DataFrame` or :class:`Series`:
+Notice that the :meth:`~DataFrame.unstack` method implicitly sorts the index levels involved,
+while :meth:`~DataFrame.stack` preserves the order of the stacked column level. Because
+:meth:`~DataFrame.unstack` sorts, a call to :meth:`~DataFrame.stack` and then
+:meth:`~DataFrame.unstack`, or vice versa, will result in a **sorted** copy of the original
+:class:`DataFrame` or :class:`Series`. Here "sorted" is with respect to the order of the
+:attr:`MultiIndex.levels`, which for a typical :class:`MultiIndex` matches sorting by value:
 
 .. ipython:: python
 
    index = pd.MultiIndex.from_product([[2, 1], ["a", "b"]])
    df = pd.DataFrame(np.random.randn(4), index=index, columns=["A"])
    df
-   all(df.unstack().stack() == df.sort_index())
+   df.unstack().stack().equals(df.sort_index())
 
 .. _reshaping.stack_multiple:
 
@@ -329,17 +332,17 @@ by supplying the ``var_name`` and ``value_name`` parameters.
 
 .. ipython:: python
 
-   cheese = pd.DataFrame(
+   df3 = pd.DataFrame(
        {
            "first": ["John", "Mary"],
            "last": ["Doe", "Bo"],
-           "height": [5.5, 6.0],
-           "weight": [130, 150],
+           "math": [72, 91],
+           "english": [85, 78],
        }
    )
-   cheese
-   cheese.melt(id_vars=["first", "last"])
-   cheese.melt(id_vars=["first", "last"], var_name="quantity")
+   df3
+   df3.melt(id_vars=["first", "last"])
+   df3.melt(id_vars=["first", "last"], var_name="subject", value_name="score")
 
 When transforming a DataFrame using :func:`~pandas.melt`, the index will be ignored.
 The original index values can be kept by setting the ``ignore_index`` parameter to ``False`` (default is ``True``).
@@ -348,18 +351,18 @@ The original index values can be kept by setting the ``ignore_index`` parameter 
 .. ipython:: python
 
    index = pd.MultiIndex.from_tuples([("person", "A"), ("person", "B")])
-   cheese = pd.DataFrame(
+   df3 = pd.DataFrame(
        {
            "first": ["John", "Mary"],
            "last": ["Doe", "Bo"],
-           "height": [5.5, 6.0],
-           "weight": [130, 150],
+           "math": [72, 91],
+           "english": [85, 78],
        },
        index=index,
    )
-   cheese
-   cheese.melt(id_vars=["first", "last"])
-   cheese.melt(id_vars=["first", "last"], ignore_index=False)
+   df3
+   df3.melt(id_vars=["first", "last"])
+   df3.melt(id_vars=["first", "last"], ignore_index=False)
 
 :func:`~pandas.wide_to_long` is similar to :func:`~pandas.melt` with more customization for
 column matching.
@@ -415,6 +418,16 @@ This function is often used along with discretization functions like :func:`~pan
    bins = [0, 0.2, 0.4, 0.6, 0.8, 1]
 
    pd.get_dummies(pd.cut(values, bins))
+
+A categorical input gets one column per category, including categories absent
+from the data. To get a consistent set of columns, e.g. between training and
+test data, set the categories first:
+
+.. ipython:: python
+
+    s = pd.Series(list("aca")).astype(pd.CategoricalDtype(["a", "b", "c"]))
+
+    pd.get_dummies(s)
 
 
 :func:`get_dummies` also accepts a :class:`DataFrame`. By default, ``object``, ``string``,
@@ -479,7 +492,7 @@ The values can be cast to a different type using the ``dtype`` argument.
     pd.get_dummies(df, dtype=np.float32).dtypes
 
 :func:`~pandas.from_dummies` converts the output of :func:`~pandas.get_dummies` back into
-a :class:`Series` of categorical values from indicator values.
+a :class:`DataFrame` of categorical values from indicator values.
 
 .. ipython:: python
 

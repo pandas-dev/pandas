@@ -175,14 +175,6 @@ class TestStringArray(base.ExtensionTests):
         expected = data_missing[[1]]
         tm.assert_extension_array_equal(result, expected)
 
-    def test_fillna_no_op_returns_copy(self, data):
-        data = data[~data.isna()]
-
-        valid = data[0]
-        result = data.fillna(valid)
-        assert result is not data
-        tm.assert_extension_array_equal(result, data)
-
     def _get_expected_exception(
         self, op_name: str, obj, other
     ) -> type[Exception] | tuple[type[Exception], ...] | None:
@@ -211,9 +203,9 @@ class TestStringArray(base.ExtensionTests):
         return None
 
     def _supports_reduction(self, ser: pd.Series, op_name: str) -> bool:
+        # Item "dtype[Any]" of "dtype[Any] | ExtensionDtype" has no attribute "na_value"
         return op_name in ["min", "max", "sum", "count"] or (
-            ser.dtype.na_value is np.nan  # type: ignore[union-attr]
-            and op_name in ("any", "all")
+            op_name in ("any", "all") and ser.dtype.na_value is np.nan  # type: ignore[union-attr]
         )
 
     def _supports_accumulation(self, ser: pd.Series, op_name: str) -> bool:
@@ -282,6 +274,12 @@ class TestStringArray(base.ExtensionTests):
             request.applymarker(mark)
         super().test_loc_setitem_with_expansion_retains_ea_dtype(data)
 
+    def test_plot_on_y_axis(self, plot_data):
+        # GH 64535
+        # Plotting str is supported by matplotlib, but not pandas at the moment
+        with pytest.raises(TypeError, match="no numeric data to plot"):
+            super().test_plot_on_y_axis(plot_data)
+
 
 class Test2DCompat(base.Dim2CompatTests):
     @pytest.fixture(autouse=True)
@@ -290,11 +288,15 @@ class Test2DCompat(base.Dim2CompatTests):
             pytest.skip(reason="2D support not implemented for ArrowStringArray")
 
 
-def test_searchsorted_with_na_raises(data_for_sorting, as_series):
-    # GH50447
+@pytest.mark.parametrize("na_position", ["first", "last"])
+def test_searchsorted_with_na_raises(data_for_sorting, as_series, na_position):
+    # GH50447, GH65837
     b, c, a = data_for_sorting
     arr = data_for_sorting.take([2, 0, 1])  # to get [a, b, c]
-    arr[-1] = pd.NA
+    if na_position == "last":
+        arr[-1] = pd.NA
+    else:
+        arr[0] = pd.NA
 
     if as_series:
         arr = pd.Series(arr)
@@ -305,3 +307,23 @@ def test_searchsorted_with_na_raises(data_for_sorting, as_series):
     )
     with pytest.raises(ValueError, match=msg):
         arr.searchsorted(b)
+
+
+@pytest.mark.parametrize("na_position", ["first", "last"])
+def test_searchsorted_with_na_and_sorter_raises(data_for_sorting, na_position):
+    # GH65837
+    b, c, a = data_for_sorting
+    arr = data_for_sorting.take([0, 2, 1])
+    arr[1] = pd.NA
+
+    if na_position == "last":
+        sorter = np.array([0, 2, 1])
+    else:
+        sorter = np.array([1, 0, 2])
+
+    msg = (
+        "searchsorted requires array to be sorted, "
+        "which is impossible with NAs present."
+    )
+    with pytest.raises(ValueError, match=msg):
+        arr.searchsorted(b, sorter=sorter)

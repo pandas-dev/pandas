@@ -4,6 +4,7 @@ import operator
 import re
 from typing import (
     TYPE_CHECKING,
+    Any,
     Self,
 )
 
@@ -16,17 +17,17 @@ from pandas._libs import (
 from pandas.compat import (
     HAS_PYARROW,
     PYARROW_MIN_VERSION,
-    pa_version_under16p0,
 )
+from pandas.compat.numpy import function as nv
 from pandas.util._decorators import set_module
 from pandas.util._validators import validate_na_arg
 
 from pandas.core.dtypes.cast import construct_1d_object_array_from_listlike
 from pandas.core.dtypes.common import (
+    is_array_like_deprecate_non_pandas,
     is_scalar,
     pandas_dtype,
 )
-from pandas.core.dtypes.inference import is_array_like
 from pandas.core.dtypes.missing import isna
 
 from pandas.core.arrays._arrow_string_mixins import ArrowStringArrayMixin
@@ -54,6 +55,7 @@ if TYPE_CHECKING:
 
     from pandas._typing import (
         ArrayLike,
+        AxisInt,
         Dtype,
         NpDtype,
         Scalar,
@@ -74,8 +76,10 @@ def _check_pyarrow_available() -> None:
         raise ImportError(msg)
 
 
-def _is_string_view(typ):
-    return not pa_version_under16p0 and pa.types.is_string_view(typ)
+# Matches a `\Z` that is an end-of-string assertion rather than an escaped
+# backslash followed by a literal "Z"; the captured group keeps any preceding
+# pairs of escaped backslashes intact.
+_unescaped_end_anchor = re.compile(r"(?<!\\)((?:\\\\)*)\\Z")
 
 
 # TODO: Inherit directly from BaseStringArrayMethods. Currently we inherit from
@@ -88,10 +92,7 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
     """
     Extension array for string data in a ``pyarrow.ChunkedArray``.
 
-    .. warning::
-
-       ArrowStringArray is considered experimental. The implementation and
-       parts of the API may change without warning.
+    This is the ``storage="pyarrow"`` implementation of :class:`StringDtype`.
 
     Parameters
     ----------
@@ -136,13 +137,13 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
         _check_pyarrow_available()
         if isinstance(values, (pa.Array, pa.ChunkedArray)) and (
             pa.types.is_string(values.type)
-            or _is_string_view(values.type)
+            or pa.types.is_string_view(values.type)
             or (
                 pa.types.is_dictionary(values.type)
                 and (
                     pa.types.is_string(values.type.value_type)
                     or pa.types.is_large_string(values.type.value_type)
-                    or _is_string_view(values.type.value_type)
+                    or pa.types.is_string_view(values.type.value_type)
                 )
             )
         ):
@@ -175,6 +176,7 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
             pa_array = pa.chunked_array([pa_array])
         obj._pa_array = pa_array
         obj._dtype = self._dtype
+        obj._cache = {}
         return obj
 
     def _cast_pointwise_result(self, values) -> ArrayLike:
@@ -183,9 +185,13 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
 
         try:
             arr = pa.array(values, from_pandas=True)
-        except (ValueError, TypeError):
+        except (ValueError, TypeError, OverflowError):
+            # OverflowError for e.g. 2**70; safe=True so
+            #  [nan, 2**64 - 1] stays object instead of rounding, GH#70233
             values = construct_1d_object_array_from_listlike(values)
-            return lib.maybe_convert_objects(values, convert_non_numeric=True)
+            return lib.maybe_convert_objects(
+                values, convert_non_numeric=True, safe=True
+            )
         if pa.types.is_string(arr.type) or pa.types.is_large_string(arr.type):
             return self._from_pyarrow_array(arr)
         if self.dtype.na_value is np.nan:
@@ -324,7 +330,21 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
 
     def _validate_setitem_value(self, value):
         """Maybe convert value to be pyarrow compatible."""
-        if is_scalar(value):
+        if isinstance(value, pa.Scalar):
+            # GH#71075 super() casts rather than checks, and pyarrow casts a
+            #  number or a bool to its string form
+            if not (
+                pa.types.is_string(value.type)
+                or pa.types.is_large_string(value.type)
+                or pa.types.is_string_view(value.type)
+                or pa.types.is_null(value.type)
+                or not value.is_valid
+            ):
+                raise TypeError(
+                    f"Invalid value '{value}' for dtype 'str'. Value should be a "
+                    f"string or missing value, got '{type(value).__name__}' instead."
+                )
+        elif is_scalar(value):
             if isna(value):
                 value = None
             elif not isinstance(value, str):
@@ -335,7 +355,7 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
         elif isinstance(value, type(self)):
             pass
         else:
-            if not is_array_like(value):
+            if not is_array_like_deprecate_non_pandas(value):
                 value = np.asarray(value, dtype=object)
             else:
                 value = np.asarray(value)
@@ -386,6 +406,7 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
 
     _str_isalnum = ArrowStringArrayMixin._str_isalnum
     _str_isalpha = ArrowStringArrayMixin._str_isalpha
+    _str_isascii = ArrowStringArrayMixin._str_isascii
     _str_isdecimal = ArrowStringArrayMixin._str_isdecimal
     _str_isdigit = ArrowStringArrayMixin._str_isdigit
     _str_islower = ArrowStringArrayMixin._str_islower
@@ -407,47 +428,25 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
     _str_removeprefix = ArrowStringArrayMixin._str_removeprefix
     _str_find = ArrowStringArrayMixin._str_find
     _str_get = ArrowStringArrayMixin._str_get
+    _str_getitem = ArrowStringArrayMixin._str_getitem
     _str_capitalize = ArrowStringArrayMixin._str_capitalize
     _str_title = ArrowStringArrayMixin._str_title
     _str_swapcase = ArrowStringArrayMixin._str_swapcase
     _str_slice_replace = ArrowStringArrayMixin._str_slice_replace
     _str_len = ArrowStringArrayMixin._str_len
     _str_slice = ArrowStringArrayMixin._str_slice
+    _str_zfill = ArrowStringArrayMixin._str_zfill
+    _str_normalize = ArrowStringArrayMixin._str_normalize
 
-    @staticmethod
-    def _is_re_pattern_with_flags(pat: str | re.Pattern) -> bool:
-        # check if `pat` is a compiled regex pattern with flags that are not
-        # supported by pyarrow
-        return (
-            isinstance(pat, re.Pattern)
-            and (pat.flags & ~(re.IGNORECASE | re.UNICODE)) != 0
-        )
-
-    @staticmethod
+    @classmethod
     def _preprocess_re_pattern(
-        pat: str | re.Pattern, case: bool, flags: int
+        cls, pat: str | re.Pattern[str], case: bool, flags: int = 0
     ) -> tuple[str, bool, int]:
-        if isinstance(pat, re.Pattern):
-            pattern = pat.pattern
-            # TODO flags passed separately by user are ignored
-            flags = pat.flags
-            # flags is not supported by pyarrow, but `case` is -> extract and remove
-            if flags & re.IGNORECASE:
-                case = False
-                flags = flags & ~re.IGNORECASE
-            # when creating a pattern with re.compile and a string, it automatically
-            # gets a UNICODE flag, while pyarrow assumes unicode for strings anyway
-            flags = flags & ~re.UNICODE
-        else:
-            pattern = pat
+        pattern, case, flags = cls._unwrap_re_pattern(pat, case, flags)
 
-        if (
-            pattern.endswith("\\Z")
-            # Second condition counts the number of `\` that patterns ends with
-            # prior to Z -> needs to be odd to end with an unescaped \Z
-            and (len(pattern) - len(pattern[:-1].rstrip("\\")) + 1) % 2 == 1
-        ):
-            pattern = pattern[:-2] + "\\z"
+        # RE2 spells the end-of-string anchor `\z`; Python's `\Z` is the same
+        # assertion and may appear anywhere in the pattern, not just at the end.
+        pattern = _unescaped_end_anchor.sub(r"\1\\z", pattern)
 
         return pattern, case, flags
 
@@ -462,33 +461,32 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
         if (
             flags
             or self._is_re_pattern_with_flags(pat)
-            or (regex and self._has_unsupported_regex(pat))
+            or (regex and self._needs_python_regex(pat))
+            # a compiled pattern is not a valid literal; defer to the object path
+            or (not regex and isinstance(pat, re.Pattern))
         ):
             return super()._str_contains(pat, case, flags, na, regex)
 
-        pat, case, flags = self._preprocess_re_pattern(pat, case, flags)
+        # with regex=False `pat` is matched literally, so must not be rewritten
+        if regex:
+            pat, case, flags = self._preprocess_re_pattern(pat, case, flags)
         return ArrowStringArrayMixin._str_contains(self, pat, case, flags, na, regex)
 
     def _str_match(
         self,
-        pat: str | re.Pattern,
+        pat: str | re.Pattern[str],
         case: bool = True,
-        flags: int = 0,
         na: Scalar | lib.NoDefault = lib.no_default,
     ):
-        if (
-            flags
-            or self._is_re_pattern_with_flags(pat)
-            or self._has_unsupported_regex(pat)
-        ):
-            return super()._str_match(pat, case, flags, na)
+        if self._is_re_pattern_with_flags(pat) or self._needs_python_regex(pat):
+            return super()._str_match(pat, case, na)
 
-        pat, case, flags = self._preprocess_re_pattern(pat, case, flags)
-        return ArrowStringArrayMixin._str_match(self, pat, case, flags, na)
+        pat, case, _ = self._preprocess_re_pattern(pat, case)
+        return ArrowStringArrayMixin._str_match(self, pat, case, na)
 
     def _str_fullmatch(
         self,
-        pat: str | re.Pattern,
+        pat: str | re.Pattern[str],
         case: bool = True,
         flags: int = 0,
         na: Scalar | lib.NoDefault = lib.no_default,
@@ -496,7 +494,7 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
         if (
             flags
             or self._is_re_pattern_with_flags(pat)
-            or self._has_unsupported_regex(pat)
+            or self._needs_python_regex(pat)
         ):
             return super()._str_fullmatch(pat, case, flags, na)
 
@@ -505,8 +503,8 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
 
     def _str_replace(
         self,
-        pat: str | re.Pattern,
-        repl: str | Callable,
+        pat: str | re.Pattern[str],
+        repl: str | Callable[..., Any],
         n: int = -1,
         case: bool = True,
         flags: int = 0,
@@ -521,7 +519,7 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
                 # https://docs.python.org/3/library/re.html
                 isinstance(repl, str) and r"\g<" in repl
             )
-            or (regex and self._has_unsupported_regex(pat))
+            or (regex and self._needs_python_regex(pat))
         ):
             return super()._str_replace(pat, repl, n, case, flags, regex)
 
@@ -538,13 +536,26 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
         else:
             return ArrowExtensionArray._str_repeat(self, repeats=repeats)
 
-    def _str_count(self, pat: str, flags: int = 0):
-        if flags or self._has_unsupported_regex(pat):
+    def _str_count(self, pat: str | re.Pattern[str], flags: int = 0):
+        if (
+            flags
+            or self._is_re_pattern_with_flags(pat)
+            or self._needs_python_regex(pat)
+        ):
             return super()._str_count(pat, flags)
 
-        pat, _, _ = self._preprocess_re_pattern(pat, True, 0)
-        result = pc.count_substring_regex(self._pa_array, pat)
+        pat, case, _ = self._preprocess_re_pattern(pat, True, 0)
+        result = pc.count_substring_regex(self._pa_array, pat, ignore_case=not case)
         return self._convert_int_result(result)
+
+    def _str_partition(self, sep: str, expand: bool):
+        if expand:
+            # rows of three strings, so a list array rather than Self
+            return ArrowExtensionArray(
+                ArrowStringArrayMixin._str_partition_expand(self, sep)
+            )
+        # expand=False wants tuples, which the object path produces directly
+        return ObjectStringArrayMixin._str_partition(self, sep, expand)
 
     def _str_get_dummies(self, sep: str = "|", dtype: NpDtype | None = None):
         if dtype is None:
@@ -585,8 +596,15 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
         return Float64Dtype().__from_arrow__(result)
 
     def _reduce(
-        self, name: str, *, skipna: bool = True, keepdims: bool = False, **kwargs
+        self,
+        name: str,
+        *,
+        skipna: bool = True,
+        keepdims: bool = False,
+        axis: AxisInt | None = 0,
+        **kwargs,
     ):
+        nv.validate_minmax_axis(axis, self.ndim)
         if self.dtype.na_value is np.nan and name in ["any", "all"]:
             if not skipna:
                 nas = pc.is_null(self._pa_array)

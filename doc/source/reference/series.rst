@@ -112,6 +112,13 @@ Binary operator functions
    Series.product
    Series.dot
 
+Unary operator functions
+-------------------------
+.. autosummary::
+   :toctree: api/
+
+   Series.__invert__
+
 Function application, GroupBy & window
 --------------------------------------
 .. autosummary::
@@ -293,6 +300,8 @@ Datetime, Timedelta, Period :ref:`dt <api.series.dt>`
 String                      :ref:`str <api.series.str>`
 Categorical                 :ref:`cat <api.series.cat>`
 Sparse                      :ref:`sparse <api.series.sparse>`
+PyArrow list                :ref:`list <api.series.list>`
+PyArrow struct              :ref:`struct <api.series.struct>`
 =========================== =================================
 
 .. _api.series.dt:
@@ -362,6 +371,7 @@ Datetime methods
    Series.dt.month_name
    Series.dt.day_name
    Series.dt.as_unit
+   Series.dt.shift
 
 Period properties
 ^^^^^^^^^^^^^^^^^
@@ -398,6 +408,7 @@ Timedelta methods
    Series.dt.to_pytimedelta
    Series.dt.total_seconds
    Series.dt.as_unit
+   Series.dt.shift
 
 
 .. _api.series.str:
@@ -499,6 +510,7 @@ the ``Series.cat`` accessor.
    Series.cat.set_categories
    Series.cat.as_ordered
    Series.cat.as_unordered
+   Series.cat.to_dense
 
 
 .. _api.series.sparse:

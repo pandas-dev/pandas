@@ -36,13 +36,11 @@ cnp.import_array()
 from decimal import InvalidOperation
 
 from dateutil.parser import DEFAULTPARSER
-from dateutil.tz import (
-    tzoffset,
-    tzutc as _dateutil_tzutc,
-)
+from dateutil.tz import tzoffset
 
 from pandas._config import get_option
 
+from pandas._libs.portable cimport getdigit_ascii
 from pandas._libs.tslibs.ccalendar cimport MONTH_TO_CAL_NUM
 from pandas._libs.tslibs.dtypes cimport (
     attrname_to_npy_unit,
@@ -66,9 +64,6 @@ import_pandas_datetime()
 
 from pandas._libs.tslibs.strptime import array_strptime
 
-
-cdef extern from "pandas/portable.h":
-    int getdigit_ascii(char c, int default) nogil
 
 cdef extern from "pandas/parser/tokenizer.h":
     double precise_xstrtod(const char *p, char **q, char decimal, char sci,
@@ -276,6 +271,7 @@ cdef datetime parse_datetime_string(
     bint yearfirst,
     NPY_DATETIMEUNIT* out_bestunit,
     int64_t* nanos,
+    bint* out_is_quarter=NULL,
 ):
     """
     Parse datetime string, only returns datetime.
@@ -314,6 +310,8 @@ cdef datetime parse_datetime_string(
         dt = _parse_dateabbr_string(
             date_string, _DEFAULT_DATETIME, None, out_bestunit, &is_quarter
         )
+        if out_is_quarter != NULL:
+            out_is_quarter[0] = is_quarter
         return dt
     except DateParseError:
         raise
@@ -335,7 +333,8 @@ cdef datetime parse_datetime_string(
 
 
 def parse_datetime_string_with_reso(
-    str date_string, str freq=None, dayfirst=None, yearfirst=None
+    str date_string, str freq=None, dayfirst=None, yearfirst=None,
+    bint warn_quarter=True,
 ):
     # NB: This will break with np.str_ (GH#45580) even though
     #  isinstance(npstrobj, str) evaluates to True, so caller must ensure
@@ -354,6 +353,8 @@ def parse_datetime_string_with_reso(
         If None uses default from print_config
     yearfirst : bool, default None
         If None uses default from print_config
+    warn_quarter : bool, default True
+        Whether to warn when parsing a quarterly string.
 
     Returns
     -------
@@ -431,6 +432,9 @@ def parse_datetime_string_with_reso(
     else:
         if is_quarter:
             reso = "quarter"
+            if warn_quarter:
+                # GH#50907
+                warn_quarter_deprecated(date_string, freq)
         else:
             reso = npy_unit_to_attrname[out_bestunit]
         return parsed, reso
@@ -644,6 +648,116 @@ cpdef quarter_to_myear(int year, int quarter, str freq):
     return year, month
 
 
+cdef void warn_quarter_deprecated(str date_string, str freq):
+    """
+    Warn that parsing `date_string` as a quarterly string is deprecated.
+
+    `freq` picks the quarter anchor (see quarter_to_myear), so an anchor other
+    than December has to be spelled out in the suggested replacement, which
+    would otherwise resolve to a different timestamp.
+    """
+    cdef:
+        str rule_month, period_call
+
+    from pandas.errors import Pandas4Warning
+
+    rule_month = get_rule_month(freq) if freq is not None else "DEC"
+    if rule_month == "DEC":
+        period_call = f"pd.Period('{date_string}')"
+    else:
+        period_call = f"pd.Period('{date_string}', freq='Q-{rule_month}')"
+
+    warnings.warn(
+        f"Parsing '{date_string}' as a quarterly string is deprecated "
+        f"and will be removed in a future version. Use "
+        f"{period_call}.to_timestamp(), or a PeriodIndex for indexing, "
+        f"instead.",
+        Pandas4Warning,
+        stacklevel=find_stack_level(),
+    )
+
+
+# Unit words that make dateutil spend a number's fraction on the next unit
+#  down, following it ("12,5h") or preceding it ("12h30,5").
+_HMS_WORDS = frozenset(word for group in DEFAULTPARSER.info.HMS for word in group)
+
+
+cdef bint _hms_label_at(str timestr, Py_ssize_t pos, int step):
+    """
+    Is the word next to timestr[pos], stepping outward by step, an _HMS_WORDS
+    one? A single whitespace character is skipped (GH#17265).
+    """
+    cdef:
+        Py_ssize_t end, length = len(timestr)
+
+    if 0 <= pos < length and timestr[pos].isspace():
+        pos += step
+    end = pos
+    while 0 <= end < length and timestr[end].isalpha():
+        end += step
+    if end == pos:
+        return False
+    if step > 0:
+        return timestr[pos:end].lower() in _HMS_WORDS
+    return timestr[end + 1:pos + 1].lower() in _HMS_WORDS
+
+
+cdef bint _has_decimal_comma_in_date(str timestr):
+    """
+    Check timestr for a comma that dateutil folds into a number and whose
+    fraction it then drops, e.g. "2013,11,04" -> 2013-04-01 and
+    "Nov 14,2013" -> year 1 (GH#17265).
+    """
+    cdef:
+        Py_ssize_t i, start, end, length = len(timestr)
+
+    if timestr.find(",") < 0:
+        return False
+
+    for i in range(2, length - 1):
+        if timestr[i] != "," or not timestr[i + 1].isdigit():
+            continue
+        # the digits the comma would join, timestr[start:i] and timestr[i+1:end]
+        start = i
+        while start > 0 and timestr[start - 1].isdigit():
+            start -= 1
+        end = i + 1
+        while end < length and timestr[end].isdigit():
+            end += 1
+
+        # does dateutil fold the comma in at all?
+        if i - start < 2:
+            # it needs two digits ahead of the comma, so e.g. "Nov 4,2013"
+            #  keeps the comma as punctuation
+            continue
+        if (
+            start >= 2
+            and timestr[start - 1] == "."
+            and (timestr[start - 2].isdigit() or timestr[start - 2].isalpha())
+        ):
+            # the digits continue a "Sep.12" style token, which the comma ends
+            #  rather than joins
+            continue
+        if end < length and timestr[end] == ".":
+            # the comma is not folded in either way: a trailing "." splits the
+            #  token ("Nov 14,2013."), digits after it make dateutil reject
+            continue
+
+        # it does; is the fraction spent or dropped?
+        if i - start == 6 or (start > 0 and timestr[start - 1] == ":"):
+            # spent on a time field, "01:02:03,456", "01:02,5" or "HHMMSS,fff"
+            continue
+        if _hms_label_at(timestr, end, 1) or (
+            # dateutil looks back across whitespace only from the final token
+            not (end < length and start > 0 and timestr[start - 1].isspace())
+            and _hms_label_at(timestr, start - 1, -1)
+        ):
+            # spent on the unit below the label, e.g. "12,5h" -> 12:30
+            continue
+        return True
+    return False
+
+
 cdef datetime dateutil_parse(
     str timestr,
     datetime default,
@@ -661,6 +775,13 @@ cdef datetime dateutil_parse(
         object res
         str reso = None
         dict repl = {}
+
+    if _has_decimal_comma_in_date(timestr):
+        raise DateParseError(
+            f'Unable to parse "{timestr}": a comma between digits is read as a '
+            "decimal separator, discarding the digits after it. Add a space "
+            "after each comma."
+        )
 
     try:
         res, _ = DEFAULTPARSER._parse(timestr, dayfirst=dayfirst, yearfirst=yearfirst)
@@ -706,17 +827,11 @@ cdef datetime dateutil_parse(
             "not supported"
         )
     if not ignoretz:
-        if res.tzname and res.tzname in time.tzname:
-            # GH#50791
-            if res.tzname != "UTC":
-                raise ValueError(
-                    f"Parsing '{res.tzname}' as tzlocal (dependent on system timezone) "
-                    "is no longer supported. Pass the 'tz' "
-                    "keyword or call tz_localize after construction instead",
-                )
+        if res.tzoffset == 0:
+            # GH#66827 dateutil resolves "UTC", "GMT", "Z" and "z" to a zero
+            #  offset regardless of the system timezone, so these are not
+            #  system-dependent even when they match time.tzname.
             ret = ret.replace(tzinfo=timezone.utc)
-        elif res.tzoffset == 0:
-            ret = ret.replace(tzinfo=_dateutil_tzutc())
         elif res.tzoffset:
             ret = ret.replace(tzinfo=tzoffset(res.tzname, res.tzoffset))
 
@@ -732,6 +847,13 @@ cdef datetime dateutil_parse(
                     f'Parsed string "{timestr}" gives an invalid tzoffset, '
                     "which must be between -timedelta(hours=24) and timedelta(hours=24)"
                 )
+        elif res.tzname and res.tzname in time.tzname:
+            # GH#50791
+            raise ValueError(
+                f"Parsing '{res.tzname}' as tzlocal (dependent on system timezone) "
+                "is no longer supported. Pass the 'tz' "
+                "keyword or call tz_localize after construction instead",
+            )
         elif res.tzname is not None:
             # e.g. "1994 Jan 15 05:16 FOO" where FOO is not recognized
             # GH#18702, # GH 50235 enforced in 3.0
@@ -1004,6 +1126,12 @@ def guess_datetime_format(dt_str: str, bint dayfirst=False) -> str | None:
                 # https://github.com/dateutil/dateutil/issues/188
                 return None
             tokens = tokens[:offset_index + 1 or None]
+
+        elif "GMT" in tokens:
+            # GH#68193 "GMT" resolves to a zero offset, whose strftime("%Z") is
+            #  "UTC", so it would not otherwise match %Z; "UTC" matches as-is
+            #  and "Z" is handled above.
+            tokens[tokens.index("GMT")] = parsed_datetime.strftime("%Z")
 
     format_guess = [None] * len(tokens)
     found_attrs = set()

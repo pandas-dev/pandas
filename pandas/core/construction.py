@@ -9,9 +9,11 @@ from __future__ import annotations
 
 from typing import (
     TYPE_CHECKING,
+    Any,
     cast,
     overload,
 )
+import warnings
 
 import numpy as np
 from numpy import ma
@@ -23,13 +25,14 @@ from pandas._libs.tslibs import (
     get_supported_dtype,
     is_supported_dtype,
 )
+from pandas.errors import Pandas4Warning
 from pandas.util._decorators import set_module
+from pandas.util._exceptions import find_stack_level
 
 from pandas.core.dtypes.base import ExtensionDtype
 from pandas.core.dtypes.cast import (
     construct_1d_arraylike_from_scalar,
     construct_1d_object_array_from_listlike,
-    ensure_dtype_can_hold_na,
     maybe_cast_to_datetime,
     maybe_cast_to_integer_array,
     maybe_promote,
@@ -40,14 +43,20 @@ from pandas.core.dtypes.common import (
     is_object_dtype,
     pandas_dtype,
 )
-from pandas.core.dtypes.dtypes import NumpyEADtype
+from pandas.core.dtypes.dtypes import (
+    BaseMaskedDtype,
+    NumpyEADtype,
+)
 from pandas.core.dtypes.generic import (
     ABCDataFrame,
     ABCExtensionArray,
     ABCIndex,
     ABCSeries,
 )
-from pandas.core.dtypes.missing import isna
+from pandas.core.dtypes.missing import (
+    isna,
+    na_value_for_dtype,
+)
 
 import pandas.core.common as com
 
@@ -200,8 +209,8 @@ def array(
 
     Finally, Pandas has arrays that mostly overlap with NumPy
 
-      * :class:`arrays.DatetimeArray`
-      * :class:`arrays.TimedeltaArray`
+    * :class:`arrays.DatetimeArray`
+    * :class:`arrays.TimedeltaArray`
 
     When data with a ``datetime64[ns]`` or ``timedelta64[ns]`` dtype is
     passed, pandas will always return a ``DatetimeArray`` or ``TimedeltaArray``
@@ -327,18 +336,50 @@ def array(
                 "Cannot construct an array from an ndarray with compound dtype. "
                 "Use DataFrame instead."
             )
-        elif data.mask is not np.False_ and ma.getmaskarray(data).any():
-            na_dtype = ensure_dtype_can_hold_na(data.dtype)
-            if na_dtype.char in "SU":
-                na_dtype = np.dtype("object")
-            data = cast("ma.MaskedArray", data.astype(na_dtype)).filled(np.nan)
-        else:
-            # No mask, convert to regular array
+        mask = ma.getmask(data)
+        if mask is ma.nomask:
+            # Avoid materializing an all-False mask.
             data = np.asarray(data)
+        else:
+            try:
+                masked_cls = BaseMaskedDtype.from_numpy_dtype(
+                    data.dtype
+                ).construct_array_type()
+            except (KeyError, NotImplementedError):
+                # No nullable masked dtype for this kind.
+                if data.dtype.char in "SU":
+                    data = lib.ensure_string_array(np.asarray(data.data))
+                    data[mask] = np.nan
+                else:
+                    # datetime64/timedelta64 use NaT; float16/complex/object NaN.
+                    # Argument to "filled" of "MaskedArray" has incompatible type...;
+                    # expected "complex | str | bytes | generic[Any] | None"
+                    data = data.filled(
+                        na_value_for_dtype(data.dtype, compat=False)  # type: ignore[arg-type]
+                    )
+            else:
+                # Argument 2 to "BaseMaskedArray" has incompatible type...;
+                # expected "ndarray[tuple[Any, ...], dtype[numpy.bool[builtins.bool]]]"
+                data = masked_cls(np.asarray(data.data), mask, copy=copy)  # type: ignore[arg-type]
 
     # this returns None for not-found dtypes.
     if dtype is not None:
         dtype = pandas_dtype(dtype)
+
+    if isinstance(data, np.ndarray) and data.dtype.names is not None:
+        warn_compound_dtype()
+    elif (
+        isinstance(dtype, np.dtype)
+        and dtype.kind == "V"
+        and getattr(data, "dtype", None) != dtype
+    ):
+        # GH#49388 the Series and DataFrame constructors already reject this dtype
+        warnings.warn(
+            "Passing a compound (structured or void) dtype to pd.array is "
+            "deprecated and will raise in a future version.",
+            Pandas4Warning,
+            stacklevel=find_stack_level(),
+        )
 
     if isinstance(data, ExtensionArray) and (dtype is None or data.dtype == dtype):
         # e.g. TimedeltaArray[s], avoid casting to NumpyExtensionArray
@@ -369,6 +410,8 @@ def array(
                 return NumpyExtensionArray._from_sequence(
                     data, dtype=result.dtype, copy=copy
                 )
+            # We know result is an ExtensionArray here, but mypy doesn't
+            assert isinstance(result, ExtensionArray)
             if result is data and copy:
                 return result.copy()
             return result
@@ -537,10 +580,29 @@ def ensure_wrapped_if_datetimelike(arr):
     return arr
 
 
+def warn_compound_dtype() -> None:
+    """
+    Deprecate holding an ndarray with a compound (structured) dtype, GH#49388.
+    """
+    warnings.warn(
+        "Constructing a pandas object from an ndarray with a compound "
+        "(structured) dtype is deprecated and will raise in a future version. "
+        "Use pd.DataFrame(arr) for one column per field, or arr.astype(object) "
+        "for tuples.",
+        Pandas4Warning,
+        stacklevel=find_stack_level(),
+    )
+
+
 def sanitize_masked_array(data: ma.MaskedArray) -> np.ndarray:
     """
-    Convert numpy MaskedArray to ensure mask is softened.
+    Convert numpy MaskedArray to a plain ndarray with the masked entries filled.
     """
+    if data.dtype.names is not None:
+        # GH#49388
+        raise ValueError(
+            "Cannot construct a pandas object from a masked array with compound dtype."
+        )
     mask = ma.getmaskarray(data)
     if mask.any():
         dtype, fill_value = maybe_promote(data.dtype, np.nan)
@@ -549,7 +611,7 @@ def sanitize_masked_array(data: ma.MaskedArray) -> np.ndarray:
         data[mask] = fill_value
     else:
         data = data.copy()
-    return data
+    return np.asarray(data)
 
 
 def sanitize_array(
@@ -589,6 +651,9 @@ def sanitize_array(
 
     # extract ndarray or ExtensionArray, ensure we have no NumpyExtensionArray
     data = extract_array(data, extract_numpy=True, extract_range=True)
+
+    if isinstance(data, np.ndarray) and data.dtype.names is not None:
+        warn_compound_dtype()
 
     if isinstance(data, np.ndarray) and data.ndim == 0:
         if dtype is None:
@@ -810,7 +875,7 @@ def _maybe_repeat(arr: ArrayLike, index: Index | None) -> ArrayLike:
 
 
 def _try_cast(
-    arr: list | np.ndarray,
+    arr: list[Any] | np.ndarray,
     dtype: np.dtype,
     copy: bool,
 ) -> ArrayLike:

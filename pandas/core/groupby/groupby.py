@@ -29,7 +29,6 @@ from typing import (
     Self,
     TypeAlias,
     TypeVar,
-    Union,
     cast,
     final,
     overload,
@@ -54,6 +53,8 @@ from pandas._typing import (
     NDFrameT,
     PositionalIndexer,
     RandomState,
+    RankMethod,
+    RankNaOption,
     npt,
 )
 from pandas.compat.numpy import function as nv
@@ -64,6 +65,7 @@ from pandas.errors import (
 )
 from pandas.util._decorators import cache_readonly
 from pandas.util._exceptions import find_stack_level
+from pandas.util._validators import validate_min_count
 
 from pandas.core.dtypes.cast import (
     coerce_indexer_dtype,
@@ -132,6 +134,8 @@ from pandas.core.util.numba_ import (
     prepare_function_arguments,
 )
 
+from pandas.io.formats.printing import pprint_thing
+
 if TYPE_CHECKING:
     from pandas._libs.tslibs import BaseOffset
     from pandas._libs.tslibs.timedeltas import Timedelta
@@ -147,9 +151,9 @@ if TYPE_CHECKING:
     from pandas.core.indexers.objects import BaseIndexer
     from pandas.core.resample import Resampler
     from pandas.core.window import (
-        ExpandingGroupby,
-        ExponentialMovingWindowGroupby,
-        RollingGroupby,
+        ExpandingGroupBy,
+        ExponentialMovingWindowGroupBy,
+        RollingGroupBy,
     )
 
 
@@ -159,22 +163,42 @@ class GroupByPlot(PandasObject):
     Class implementing the .plot attribute for groupby objects.
     """
 
-    def __init__(self, groupby: GroupBy) -> None:
+    def __init__(self, groupby: GroupBy[Any]) -> None:
         self._groupby = groupby
 
+    @staticmethod
+    def _set_default_title(
+        kwargs: dict[str, Any], group: NDFrame, key: Hashable
+    ) -> None:
+        # GH#12452: without ax, each DataFrame group gets its own figure; Series
+        #  groups share one axes, so a title there would just be overwritten
+        if group.ndim == 2 and kwargs.get("ax") is None:
+            kwargs.setdefault("title", pprint_thing(key))
+
     def __call__(self, *args, **kwargs):
-        def f(self):
-            return self.plot(*args, **kwargs)
+        def f(self, key):
+            local_kwargs = kwargs.copy()
+            # ax and title can also be passed positionally after x, y, kind
+            if len(args) <= 3:
+                GroupByPlot._set_default_title(local_kwargs, self, key)
+            return self.plot(*args, **local_kwargs)
 
         f.__name__ = "plot"
-        return self._groupby._python_apply_general(f, self._groupby._selected_obj)
+
+        return self._groupby._python_apply_plot(f)
 
     def __getattr__(self, name: str):
         def attr(*args, **kwargs):
-            def f(self):
-                return getattr(self.plot, name)(*args, **kwargs)
+            def f(self, key):
+                local_kwargs = kwargs.copy()
+                GroupByPlot._set_default_title(local_kwargs, self, key)
 
-            return self._groupby._python_apply_general(f, self._groupby._selected_obj)
+                if name == "scatter" and kwargs.get("legend"):
+                    local_kwargs.setdefault("label", key)
+
+                return getattr(self.plot, name)(*args, **local_kwargs)
+
+            return self._groupby._python_apply_plot(f)
 
         return attr
 
@@ -868,7 +892,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         """Compute the result of an operation by using GroupBy's apply."""
         f = getattr(type(self._obj_with_exclusions), name)
 
-        def curried(x):
+        def curried(x, key=None):
             return f(x, *args, **kwargs)
 
         # preserve the name so we can detect it when calling plot methods,
@@ -878,7 +902,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         # special case otherwise extra plots are created when catching the
         # exception below
         if name in base.plotting_methods:
-            return self._python_apply_general(curried, self._selected_obj)
+            return self._python_apply_plot(curried)
 
         is_transform = name in base.transformation_kernels
         result = self._python_apply_general(
@@ -906,10 +930,17 @@ class GroupBy(BaseGroupBy[NDFrameT]):
     ):
         from pandas.core.reshape.concat import concat
 
+        # GH#12824 apply may return None for a group to drop it
+        mask = np.array([value is not None for value in values], dtype=bool)
+        if not mask.all():
+            values = [value for value in values if value is not None]
+
         if self.group_keys and not is_transform:
             if self.as_index:
                 # possible MI return case
                 group_keys = self._grouper.result_index
+                if not mask.all():
+                    group_keys = group_keys[mask]
                 group_levels = self._grouper.levels
                 group_names = self._grouper.names
 
@@ -933,16 +964,13 @@ class GroupBy(BaseGroupBy[NDFrameT]):
                 mask = labels != -1
                 ax = ax[mask]
 
-            # this is a very unfortunate situation
             # we can't use reindex to restore the original order
-            # when the ax has duplicates
-            # so we resort to this
-            # GH 14776, 30667
-            # TODO: can we reuse e.g. _reindex_non_unique?
-            if ax.has_duplicates and not result.axes[0].equals(ax):
-                # e.g. test_category_order_transformer
-                target = algorithms.unique1d(ax._values)
-                indexer, _ = result.index.get_indexer_non_unique(target)
+            # when the ax has duplicates, so use the positions
+            # of the rows in the input instead
+            # GH 14776, 30667, 57906
+            if ax.has_duplicates:
+                # e.g. test_apply_with_duplicated_non_sorted_axis
+                indexer = np.argsort(self._grouper.result_ilocs)
                 result = result.take(indexer, axis=0)
             else:
                 result = result.reindex(ax, axis=0)
@@ -976,17 +1004,23 @@ class GroupBy(BaseGroupBy[NDFrameT]):
             result = result.set_axis(index, axis=0)
             return result
 
-        # row order is scrambled => sort the rows by position in original index
-        original_positions = Index(self._grouper.result_ilocs, copy=False)
-        result = result.set_axis(original_positions, axis=0)
-        result = result.sort_index(axis=0)
+        # row order is scrambled => invert the permutation given by result_ilocs;
+        # rows dropped due to dropna get -1 and are filled with NA
         if self._grouper.has_dropped_na:
-            # Add back in any missing rows due to dropna - index here is integral
-            # with values referring to the row of the input so can use RangeIndex
-            result = result.reindex(default_index(len(index)), axis=0)
-        result = result.set_axis(index, axis=0)
+            indexer = np.full(len(index), -1, dtype=np.intp)
+        else:
+            indexer = np.empty(len(index), dtype=np.intp)
+        result_ilocs = self._grouper.result_ilocs
+        indexer[result_ilocs] = np.arange(len(result_ilocs))
+        return result._reindex_with_indexers({0: (index, indexer)}, allow_dups=True)
 
-        return result
+    @final
+    @property
+    def _raises_on_label_collision(self) -> bool:
+        # GH#36507 with Series.groupby(..., as_index=False), a group label that
+        #  collides with a result column raises like reset_index; df.groupby()[col]
+        #  keeps its existing behavior
+        return self.obj.ndim == 1 and self._selection is None
 
     @final
     def _insert_inaxis_grouper(
@@ -997,9 +1031,16 @@ class GroupBy(BaseGroupBy[NDFrameT]):
 
         n_groupings = len(self._grouper.groupings)
 
+        def full_key(name: Hashable) -> Hashable:
+            # GH#17024 expanding MultiIndex columns with a partial key is
+            #  deprecated; pad the key to full length ourselves
+            if isinstance(result.columns, MultiIndex) and not isinstance(name, tuple):
+                return (name,) + ("",) * (result.columns.nlevels - 1)
+            return name
+
         if qs is not None:
             result.insert(
-                0, f"level_{n_groupings}", np.tile(qs, len(result) // len(qs))
+                0, full_key(f"level_{n_groupings}"), np.tile(qs, len(result) // len(qs))
             )
 
         # zip in reverse so we can always insert at loc 0
@@ -1012,20 +1053,25 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         ):
             if name is None:
                 # Behave the same as .reset_index() when a level is unnamed
-                name = (
-                    "index"
-                    if n_groupings == 1 and qs is None
-                    else f"level_{n_groupings - level - 1}"
-                )
+                if n_groupings == 1 and qs is None:
+                    name = "index"
+                    if self._raises_on_label_collision and name in result.columns:
+                        name = "level_0"
+                else:
+                    name = f"level_{n_groupings - level - 1}"
 
+            if self._raises_on_label_collision and name in result.columns:
+                raise ValueError(f"cannot insert {name}, already exists")
             # GH #28549
             # When using .apply(-), name will be in columns already
             if name not in result.columns:
                 # if in_axis:
                 if qs is None:
-                    result.insert(0, name, lev)
+                    result.insert(0, full_key(name), lev)
                 else:
-                    result.insert(0, name, Index(np.repeat(lev, len(qs)), copy=False))
+                    result.insert(
+                        0, full_key(name), Index(np.repeat(lev, len(qs)), copy=False)
+                    )
 
         return result
 
@@ -1069,7 +1115,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
     def _wrap_applied_output(
         self,
         data,
-        values: list,
+        values: list[Any],
         not_indexed_same: bool = False,
         is_transform: bool = False,
     ):
@@ -1107,7 +1153,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
 
     def _numba_agg_general(
         self,
-        func: Callable,
+        func: Callable[..., Any],
         dtype_mapping: dict[np.dtype, Any],
         engine_kwargs: dict[str, bool] | None,
         **aggregator_kwargs,
@@ -1297,6 +1343,11 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         behavior or errors and are not supported. See :ref:`gotchas.udf-mutation`
         for more details.
 
+        Each group passed to ``func`` has a ``name`` attribute set to the group
+        key (the value of the grouping for that group). This is useful for
+        identifying the current group, for example when grouping by an external
+        grouper rather than by a column of the object.
+
         Examples
         --------
         >>> df = pd.DataFrame({"A": "a a b".split(), "B": [1, 2, 3], "C": [4, 6, 5]})
@@ -1401,7 +1452,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
     @final
     def _python_apply_general(
         self,
-        f: Callable,
+        f: Callable[..., Any],
         data: DataFrame | Series,
         not_indexed_same: bool | None = None,
         is_transform: bool = False,
@@ -1440,26 +1491,27 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         )
 
     @final
-    def _agg_general(
-        self,
-        numeric_only: bool = False,
-        min_count: int = -1,
-        *,
-        alias: str,
-        npfunc: Callable | None = None,
-        **kwargs,
-    ):
-        result = self._cython_agg_general(
-            how=alias,
-            alt=npfunc,
-            numeric_only=numeric_only,
-            min_count=min_count,
-            **kwargs,
-        )
-        return result.__finalize__(self.obj, method="groupby")
+    def _python_apply_plot(self, f: Callable[..., Any]) -> NDFrameT:
+        """
+        Apply a plotting function f group-wise.
+
+        Each Series group gets its group key as the name, which plotting
+        methods use for legend labels. Unlike the general apply path, this
+        labels the group explicitly rather than relying on the name attribute
+        being pinned to the group key as a side effect (GH#41090).
+        """
+        data = self._selected_obj
+        values = []
+        for key, group in self._grouper.get_iterator(data):
+            if group.ndim == 1:
+                group.name = key
+            values.append(f(group, key))
+        # plotting functions return matplotlib objects, never something
+        #  indexed like the group, so this is always not_indexed_same
+        return self._wrap_applied_output(data, values, not_indexed_same=True)
 
     def _agg_py_fallback(
-        self, how: str, values: ArrayLike, ndim: int, alt: Callable
+        self, how: str, values: ArrayLike, ndim: int, alt: Callable[..., Any]
     ) -> ArrayLike:
         """
         Fallback to pure-python aggregation if _cython_operation raises
@@ -1485,7 +1537,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         #  should always be preserved by the implemented aggregations
         # TODO: Is this exactly right; see WrappedCythonOp get_result_dtype?
         try:
-            res_values = self._grouper.agg_series(ser, alt, preserve_dtype=True)
+            res_values = self._grouper.agg_series(ser, alt)
         except Exception as err:
             msg = f"agg function failed [how->{how},dtype->{ser.dtype}]"
             # preserve the kind of exception that raised
@@ -1509,7 +1561,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
     def _cython_agg_general(
         self,
         how: str,
-        alt: Callable | None = None,
+        alt: Callable[..., Any] | None = None,
         numeric_only: bool = False,
         min_count: int = -1,
         **kwargs,
@@ -1535,20 +1587,21 @@ class GroupBy(BaseGroupBy[NDFrameT]):
                 _how = how
             try:
                 result = self._grouper._cython_operation(
-                    "aggregate",
                     values,
                     _how,
                     axis=data.ndim - 1,
                     min_count=min_count,
                     **kwargs,
                 )
-            except NotImplementedError:
+            except NotImplementedError as err:
                 # generally if we have numeric_only=False
                 # and non-applicable functions
                 # try to python agg
                 # TODO: shouldn't min_count matter?
                 if alt is None or how in ["any", "all", "std", "sem"]:
-                    raise  # TODO: re-raise as TypeError?  should not be reached
+                    raise TypeError(
+                        f"{how} is not supported for {values.dtype} dtype"
+                    ) from err
             else:
                 if use_bool_fastpath and result.dtype.kind == "f":
                     fill = 0.0 if how == "any" else 1.0
@@ -1567,7 +1620,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
             # mypy expects how to be Literal["idxmin", "idxmax"].
             res = self._wrap_idxmax_idxmin(res, how=how, skipna=kwargs["skipna"])  # type: ignore[arg-type]
         out = self._wrap_aggregated_output(res)
-        return out
+        return out.__finalize__(self.obj, method="groupby")
 
     def _cython_transform(self, how: str, numeric_only: bool = False, **kwargs):
         raise AbstractMethodError(self)
@@ -1715,7 +1768,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
 
     @final
     @property
-    def _obj_1d_constructor(self) -> Callable:
+    def _obj_1d_constructor(self) -> Callable[..., Any]:
         # GH28330 preserve subclassed Series/DataFrames
         if isinstance(self.obj, DataFrame):
             return self.obj._constructor_sliced
@@ -2052,7 +2105,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
                 skipna=skipna,
             )
         else:
-            result = self._cython_agg_general(
+            return self._cython_agg_general(
                 "mean",
                 alt=lambda x: Series(x, copy=False).mean(
                     numeric_only=numeric_only, skipna=skipna
@@ -2060,7 +2113,6 @@ class GroupBy(BaseGroupBy[NDFrameT]):
                 numeric_only=numeric_only,
                 skipna=skipna,
             )
-            return result.__finalize__(self.obj, method="groupby")
 
     @final
     def median(self, numeric_only: bool = False, skipna: bool = True) -> NDFrameT:
@@ -2152,7 +2204,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         2023-02-01    4.0
         Freq: MS, dtype: float64
         """
-        result = self._cython_agg_general(
+        return self._cython_agg_general(
             "median",
             alt=lambda x: Series(x, copy=False).median(
                 numeric_only=numeric_only, skipna=skipna
@@ -2160,7 +2212,6 @@ class GroupBy(BaseGroupBy[NDFrameT]):
             numeric_only=numeric_only,
             skipna=skipna,
         )
-        return result.__finalize__(self.obj, method="groupby")
 
     @final
     def std(
@@ -2512,10 +2563,16 @@ class GroupBy(BaseGroupBy[NDFrameT]):
             columns = com.fill_missing_names(index.names)
             if name in columns:
                 raise ValueError(f"Column label '{name}' is duplicate of result column")
+            if self._raises_on_label_collision:
+                duplicated = Index(columns).duplicated()
+                if duplicated.any():
+                    dup_name = columns[duplicated.argmax()]
+                    raise ValueError(f"cannot insert {dup_name}, already exists")
             result_series.name = name
             result_series.index = index.set_names(range(len(columns)))
             result_frame = result_series.reset_index()
-            orig_dtype = self._grouper.groupings[0].obj.columns.dtype  # type: ignore[union-attr]
+            obj = self._grouper.groupings[0].obj
+            orig_dtype = obj.columns.dtype if isinstance(obj, DataFrame) else None
             cols = Index(columns, dtype=orig_dtype).insert(len(columns), name)
             result_frame.columns = cols
             result = result_frame
@@ -2695,7 +2752,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         Freq: MS, dtype: int64
         """
         result = self._grouper.size()
-        dtype_backend: None | Literal["pyarrow", "numpy_nullable"] = None
+        dtype_backend: Literal["pyarrow", "numpy_nullable"] | None = None
         if isinstance(self.obj, Series):
             if isinstance(self.obj.array, ArrowExtensionArray):
                 if isinstance(self.obj.array, ArrowStringArray):
@@ -2716,13 +2773,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
             result = self._obj_1d_constructor(result)
 
         if dtype_backend is not None:
-            result = result.convert_dtypes(
-                infer_objects=False,
-                convert_string=False,
-                convert_boolean=False,
-                convert_floating=False,
-                dtype_backend=dtype_backend,
-            )
+            result = result.convert_dtypes(dtype_backend=dtype_backend)
 
         if not self.as_index:
             result = result.rename("size").reset_index()
@@ -2824,6 +2875,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         1   10   7
         2   11  17
         """
+        min_count = validate_min_count(min_count)
         if maybe_use_numba(engine):
             from pandas.core._numba.kernels import grouped_sum
 
@@ -2835,19 +2887,18 @@ class GroupBy(BaseGroupBy[NDFrameT]):
                 skipna=skipna,
             )
         else:
-            # If we are grouping on categoricals we want unobserved categories to
-            # return zero, rather than the default of NaN which the reindexing in
-            # _agg_general() returns. GH #31422
-            with com.temp_setattr(self, "observed", True):
-                result = self._agg_general(
-                    numeric_only=numeric_only,
-                    min_count=min_count,
-                    alias="sum",
-                    npfunc=np.sum,
-                    skipna=skipna,
-                )
 
-            return result
+            def sum_compat(obj: NDFrameT):
+                # GH#18588: see min_compat below
+                return obj.sum(skipna=skipna)
+
+            return self._cython_agg_general(
+                "sum",
+                alt=sum_compat,
+                numeric_only=numeric_only,
+                min_count=min_count,
+                skipna=skipna,
+            )
 
     @final
     def prod(
@@ -2924,19 +2975,25 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         1   16   10
         2   30   72
         """
-        return self._agg_general(
+        min_count = validate_min_count(min_count)
+
+        def prod_compat(obj: NDFrameT):
+            # GH#18588: see min_compat below
+            return obj.prod(skipna=skipna)
+
+        return self._cython_agg_general(
+            "prod",
+            alt=prod_compat,
             numeric_only=numeric_only,
             min_count=min_count,
             skipna=skipna,
-            alias="prod",
-            npfunc=np.prod,
         )
 
     @final
     def min(
         self,
         numeric_only: bool = False,
-        min_count: int = -1,
+        min_count: int = 0,
         skipna: bool = True,
         engine: Literal["cython", "numba"] | None = None,
         engine_kwargs: dict[str, bool] | None = None,
@@ -2957,7 +3014,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
 
                 numeric_only no longer accepts ``None``.
 
-        min_count : int, default -1
+        min_count : int, default 0
             The required number of valid values to perform the operation. If fewer
             than ``min_count`` non-NA values are present the result will be NA.
 
@@ -3029,6 +3086,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         1   2  2
         2   5  8
         """
+        min_count = validate_min_count(min_count)
         if maybe_use_numba(engine):
             from pandas.core._numba.kernels import grouped_min_max
 
@@ -3041,19 +3099,26 @@ class GroupBy(BaseGroupBy[NDFrameT]):
                 skipna=skipna,
             )
         else:
-            return self._agg_general(
+
+            def min_compat(obj: NDFrameT):
+                # GH#18588: object/string dtypes have no cython group_min_max
+                # and reduce through this alt instead, so it has to apply
+                # skipna itself; np.min would always skip.
+                return obj.min(skipna=skipna)
+
+            return self._cython_agg_general(
+                "min",
+                alt=min_compat,
                 numeric_only=numeric_only,
                 min_count=min_count,
                 skipna=skipna,
-                alias="min",
-                npfunc=np.min,
             )
 
     @final
     def max(
         self,
         numeric_only: bool = False,
-        min_count: int = -1,
+        min_count: int = 0,
         skipna: bool = True,
         engine: Literal["cython", "numba"] | None = None,
         engine_kwargs: dict[str, bool] | None = None,
@@ -3074,7 +3139,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
 
                 numeric_only no longer accepts ``None``.
 
-        min_count : int, default -1
+        min_count : int, default 0
             The required number of valid values to perform the operation. If fewer
             than ``min_count`` non-NA values are present the result will be NA.
 
@@ -3146,6 +3211,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         1   8  5
         2   6  9
         """
+        min_count = validate_min_count(min_count)
         if maybe_use_numba(engine):
             from pandas.core._numba.kernels import grouped_min_max
 
@@ -3158,32 +3224,39 @@ class GroupBy(BaseGroupBy[NDFrameT]):
                 skipna=skipna,
             )
         else:
-            return self._agg_general(
+
+            def max_compat(obj: NDFrameT):
+                # GH#18588: see min_compat above
+                return obj.max(skipna=skipna)
+
+            return self._cython_agg_general(
+                "max",
+                alt=max_compat,
                 numeric_only=numeric_only,
                 min_count=min_count,
                 skipna=skipna,
-                alias="max",
-                npfunc=np.max,
             )
 
     @final
     def first(
-        self, numeric_only: bool = False, min_count: int = -1, skipna: bool = True
+        self, numeric_only: bool = False, min_count: int = 0, skipna: bool = True
     ) -> NDFrameT:
         """
         Compute the first entry of each column within each group.
 
-        Defaults to skipping NA elements.
+        NA values are skipped by default, so the result is the first non-NA
+        value per column — which may differ from the first row of the group.
+        Pass ``skipna=False`` to keep NAs.
 
         Parameters
         ----------
         numeric_only : bool, default False
             Include only float, int, boolean columns.
-        min_count : int, default -1
+        min_count : int, default 0
             The required number of valid values to perform the operation. If fewer
             than ``min_count`` valid values are present the result will be NA.
         skipna : bool, default True
-            Exclude NA/null values. If an entire group is NA, the result will be NA.
+            Exclude NA values. If an entire group is NA, the result will be NA.
 
             .. versionadded:: 2.2.1
 
@@ -3196,9 +3269,9 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         --------
         DataFrame.groupby : Apply a function groupby to each row or column of a
             DataFrame.
-        core.groupby.DataFrameGroupBy.last : Compute the last non-null entry
-            of each column.
-        core.groupby.DataFrameGroupBy.nth : Take the nth row from each group.
+        api.typing.DataFrameGroupBy.last : Compute the last entry of each
+            column within each group.
+        api.typing.DataFrameGroupBy.nth : Take the nth row from each group.
 
         Examples
         --------
@@ -3227,6 +3300,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         1  5.0  1
         3  6.0  3
         """
+        min_count = validate_min_count(min_count)
 
         def first_compat(obj: NDFrameT):
             def first(x: Series):
@@ -3243,48 +3317,50 @@ class GroupBy(BaseGroupBy[NDFrameT]):
             else:  # pragma: no cover
                 raise TypeError(type(obj))
 
-        return self._agg_general(
+        return self._cython_agg_general(
+            "first",
+            alt=first_compat,
             numeric_only=numeric_only,
             min_count=min_count,
-            alias="first",
-            npfunc=first_compat,
             skipna=skipna,
         )
 
     @final
     def last(
-        self, numeric_only: bool = False, min_count: int = -1, skipna: bool = True
+        self, numeric_only: bool = False, min_count: int = 0, skipna: bool = True
     ) -> NDFrameT:
         """
         Compute the last entry of each column within each group.
 
-        Defaults to skipping NA elements.
+        NA values are skipped by default, so the result is the last non-NA
+        value per column — which may differ from the last row of the group.
+        Pass ``skipna=False`` to keep NAs.
 
         Parameters
         ----------
         numeric_only : bool, default False
             Include only float, int, boolean columns. If None, will attempt to use
             everything, then use only numeric data.
-        min_count : int, default -1
+        min_count : int, default 0
             The required number of valid values to perform the operation. If fewer
             than ``min_count`` valid values are present the result will be NA.
         skipna : bool, default True
-            Exclude NA/null values. If an entire group is NA, the result will be NA.
+            Exclude NA values. If an entire group is NA, the result will be NA.
 
             .. versionadded:: 2.2.1
 
         Returns
         -------
         Series or DataFrame
-            Last of values within each group.
+            Last values within each group.
 
         See Also
         --------
         DataFrame.groupby : Apply a function groupby to each row or column of a
             DataFrame.
-        core.groupby.DataFrameGroupBy.first : Compute the first non-null entry
-            of each column.
-        core.groupby.DataFrameGroupBy.nth : Take the nth row from each group.
+        api.typing.DataFrameGroupBy.first : Compute the first entry of each
+            column within each group.
+        api.typing.DataFrameGroupBy.nth : Take the nth row from each group.
 
         Examples
         --------
@@ -3295,6 +3371,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         1  5.0  2
         3  6.0  3
         """
+        min_count = validate_min_count(min_count)
 
         def last_compat(obj: NDFrameT):
             def last(x: Series):
@@ -3311,11 +3388,11 @@ class GroupBy(BaseGroupBy[NDFrameT]):
             else:  # pragma: no cover
                 raise TypeError(type(obj))
 
-        return self._agg_general(
+        return self._cython_agg_general(
+            "last",
+            alt=last_compat,
             numeric_only=numeric_only,
             min_count=min_count,
-            alias="last",
-            npfunc=last_compat,
             skipna=skipna,
         )
 
@@ -3421,7 +3498,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
                 raise DataError("No numeric types to aggregate")
 
             res_values = self._grouper._cython_operation(
-                "aggregate", obj._values, "ohlc", axis=0, min_count=-1
+                obj._values, "ohlc", axis=0, min_count=-1
             )
 
             agg_names = ["open", "high", "low", "close"]
@@ -3441,245 +3518,6 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         include=None,
         exclude=None,
     ) -> NDFrameT:
-        """
-        Generate descriptive statistics.
-
-        Descriptive statistics include those that summarize the central
-        tendency, dispersion and shape of a
-        dataset's distribution, excluding ``NaN`` values.
-
-        Analyzes both numeric and object series, as well
-        as ``DataFrame`` column sets of mixed data types. The output
-        will vary depending on what is provided. Refer to the notes
-        below for more detail.
-
-        Parameters
-        ----------
-        percentiles : list-like of numbers, optional
-            The percentiles to include in the output. All should
-            fall between 0 and 1. The default, ``None``, will automatically
-            return the 25th, 50th, and 75th percentiles.
-        include : 'all', list-like of dtypes or None (default), optional
-            A white list of data types to include in the result. Ignored
-            for ``Series``. Here are the options:
-
-            - 'all' : All columns of the input will be included in the output.
-            - A list-like of dtypes : Limits the results to the
-              provided data types.
-              To limit the result to numeric types submit
-              ``numpy.number``. To limit it instead to object columns submit
-              the ``numpy.object`` data type. Strings
-              can also be used in the style of
-              ``select_dtypes`` (e.g. ``df.describe(include=['O'])``). To
-              select pandas categorical columns, use ``'category'``
-            - None (default) : The result will include all numeric columns.
-        exclude : list-like of dtypes or None (default), optional,
-            A black list of data types to omit from the result. Ignored
-            for ``Series``. Here are the options:
-
-            - A list-like of dtypes : Excludes the provided data types
-              from the result. To exclude numeric types submit
-              ``numpy.number``. To exclude object columns submit the data
-              type ``numpy.object``. Strings can also be used in the style of
-              ``select_dtypes`` (e.g. ``df.describe(exclude=['O'])``). To
-              exclude pandas categorical columns, use ``'category'``
-            - None (default) : The result will exclude nothing.
-
-        Returns
-        -------
-        Series or DataFrame
-            Summary statistics of the Series or Dataframe provided.
-
-        See Also
-        --------
-        DataFrame.count: Count number of non-NA/null observations.
-        DataFrame.max: Maximum of the values in the object.
-        DataFrame.min: Minimum of the values in the object.
-        DataFrame.mean: Mean of the values.
-        DataFrame.std: Standard deviation of the observations.
-        DataFrame.select_dtypes: Subset of a DataFrame including/excluding
-            columns based on their dtype.
-
-        Notes
-        -----
-        For numeric data, the result's index will include ``count``,
-        ``mean``, ``std``, ``min``, ``max`` as well as lower, ``50`` and
-        upper percentiles. By default the lower percentile is ``25`` and the
-        upper percentile is ``75``. The ``50`` percentile is the
-        same as the median.
-
-        For object data (e.g. strings), the result's index
-        will include ``count``, ``unique``, ``top``, and ``freq``. The ``top``
-        is the most common value. The ``freq`` is the most common value's
-        frequency.
-
-        If multiple object values have the highest count, then the
-        ``count`` and ``top`` results will be arbitrarily chosen from
-        among those with the highest count.
-
-        For mixed data types provided via a ``DataFrame``, the default is to
-        return only an analysis of numeric columns. If the DataFrame consists
-        only of object and categorical data without any numeric columns, the
-        default is to return an analysis of both the object and categorical
-        columns. If ``include='all'`` is provided as an option, the result
-        will include a union of attributes of each type.
-
-        The `include` and `exclude` parameters can be used to limit
-        which columns in a ``DataFrame`` are analyzed for the output.
-        The parameters are ignored when analyzing a ``Series``.
-
-        Examples
-        --------
-        Describing a numeric ``Series``.
-
-        >>> s = pd.Series([1, 2, 3])
-        >>> s.describe()
-        count    3.0
-        mean     2.0
-        std      1.0
-        min      1.0
-        25%      1.5
-        50%      2.0
-        75%      2.5
-        max      3.0
-        dtype: float64
-
-        Describing a categorical ``Series``.
-
-        >>> s = pd.Series(["a", "a", "b", "c"])
-        >>> s.describe()
-        count     4
-        unique    3
-        top       a
-        freq      2
-        dtype: object
-
-        Describing a timestamp ``Series``.
-
-        >>> s = pd.Series(
-        ...     [
-        ...         np.datetime64("2000-01-01"),
-        ...         np.datetime64("2010-01-01"),
-        ...         np.datetime64("2010-01-01"),
-        ...     ]
-        ... )
-        >>> s.describe()
-        count                      3
-        mean     2006-09-01 08:00:00
-        min      2000-01-01 00:00:00
-        25%      2004-12-31 12:00:00
-        50%      2010-01-01 00:00:00
-        75%      2010-01-01 00:00:00
-        max      2010-01-01 00:00:00
-        dtype: object
-
-        Describing a ``DataFrame``. By default only numeric fields
-        are returned.
-
-        >>> df = pd.DataFrame(
-        ...     {
-        ...         "categorical": pd.Categorical(["d", "e", "f"]),
-        ...         "numeric": [1, 2, 3],
-        ...         "object": ["a", "b", "c"],
-        ...     }
-        ... )
-        >>> df.describe()
-               numeric
-        count      3.0
-        mean       2.0
-        std        1.0
-        min        1.0
-        25%        1.5
-        50%        2.0
-        75%        2.5
-        max        3.0
-
-        Describing all columns of a ``DataFrame`` regardless of data type.
-
-        >>> df.describe(include="all")  # doctest: +SKIP
-               categorical  numeric object
-        count            3      3.0      3
-        unique           3      NaN      3
-        top              f      NaN      a
-        freq             1      NaN      1
-        mean           NaN      2.0    NaN
-        std            NaN      1.0    NaN
-        min            NaN      1.0    NaN
-        25%            NaN      1.5    NaN
-        50%            NaN      2.0    NaN
-        75%            NaN      2.5    NaN
-        max            NaN      3.0    NaN
-
-        Describing a column from a ``DataFrame`` by accessing it as
-        an attribute.
-
-        >>> df.numeric.describe()
-        count    3.0
-        mean     2.0
-        std      1.0
-        min      1.0
-        25%      1.5
-        50%      2.0
-        75%      2.5
-        max      3.0
-        Name: numeric, dtype: float64
-
-        Including only numeric columns in a ``DataFrame`` description.
-
-        >>> df.describe(include=[np.number])
-               numeric
-        count      3.0
-        mean       2.0
-        std        1.0
-        min        1.0
-        25%        1.5
-        50%        2.0
-        75%        2.5
-        max        3.0
-
-        Including only string columns in a ``DataFrame`` description.
-
-        >>> df.describe(include=[object])  # doctest: +SKIP
-               object
-        count       3
-        unique      3
-        top         a
-        freq        1
-
-        Including only categorical columns from a ``DataFrame`` description.
-
-        >>> df.describe(include=["category"])
-               categorical
-        count            3
-        unique           3
-        top              d
-        freq             1
-
-        Excluding numeric columns from a ``DataFrame`` description.
-
-        >>> df.describe(exclude=[np.number])  # doctest: +SKIP
-               categorical object
-        count            3      3
-        unique           3      3
-        top              f      a
-        freq             1      1
-
-        Excluding object columns from a ``DataFrame`` description.
-
-        >>> df.describe(exclude=[object])  # doctest: +SKIP
-               categorical  numeric
-        count            3      3.0
-        unique           3      NaN
-        top              f      NaN
-        freq             1      NaN
-        mean           NaN      2.0
-        std            NaN      1.0
-        min            NaN      1.0
-        25%            NaN      1.5
-        50%            NaN      2.0
-        75%            NaN      2.5
-        max            NaN      3.0
-        """
         obj = self._obj_with_exclusions
 
         if len(obj) == 0:
@@ -3877,7 +3715,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         on: str | None = None,
         closed: IntervalClosedType | None = None,
         method: str = "single",
-    ) -> RollingGroupby:
+    ) -> RollingGroupBy:
         """
         Return a rolling grouper, providing rolling functionality per group.
 
@@ -3896,6 +3734,9 @@ class GroupBy(BaseGroupBy[NDFrameT]):
             If a timedelta, str, or offset, the time period of each window. Each
             window will be a variable sized based on the observations included in
             the time-period. This is only valid for datetimelike indexes.
+            The offset must correspond to a fixed frequency (for example, ``'2D'``
+            or ``'1h'``); non-fixed frequencies such as ``'B'`` (business day) or
+            ``'ME'`` (month end) are not supported and raise ``ValueError``.
             To learn more about the offsets & frequency strings, please see
             :ref:`this link<timeseries.offset_aliases>`.
 
@@ -3933,8 +3774,11 @@ class GroupBy(BaseGroupBy[NDFrameT]):
             For a DataFrame, a column label or Index level on which
             to calculate the rolling window, rather than the DataFrame's index.
 
-            Provided integer column is ignored and excluded from result since
-            an integer index is not used to calculate the rolling window.
+            For integer ``window`` values, the window bounds are based on the number
+            of observations and are not calculated using the values of the
+            ``on`` column. The ``on`` column is excluded from the aggregation,
+            but is included in the result when its values differ from the
+            object's index.
 
         closed : str, default None
             Determines the inclusivity of points in the window
@@ -3965,7 +3809,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
 
         Returns
         -------
-        pandas.api.typing.RollingGroupby
+        pandas.api.typing.RollingGroupBy
             Return a new grouper with our rolling appended.
 
         See Also
@@ -4015,9 +3859,9 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         2 2  3    NaN
           3  4  0.705
         """
-        from pandas.core.window import RollingGroupby
+        from pandas.core.window import RollingGroupBy
 
-        return RollingGroupby(
+        return RollingGroupBy(
             self._selected_obj,
             window=window,
             min_periods=min_periods,
@@ -4035,7 +3879,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         self,
         min_periods: int = 1,
         method: str = "single",
-    ) -> ExpandingGroupby:
+    ) -> ExpandingGroupBy:
         """
         Return an expanding grouper, providing expanding functionality per group.
 
@@ -4057,7 +3901,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
 
         Returns
         -------
-        pandas.api.typing.ExpandingGroupby
+        pandas.api.typing.ExpandingGroupBy
             An object that supports expanding transformations over each group.
 
         See Also
@@ -4094,9 +3938,9 @@ class GroupBy(BaseGroupBy[NDFrameT]):
               4   45.0
               5   50.0
         """
-        from pandas.core.window import ExpandingGroupby
+        from pandas.core.window import ExpandingGroupBy
 
-        return ExpandingGroupby(
+        return ExpandingGroupBy(
             self._selected_obj,
             min_periods=min_periods,
             method=method,
@@ -4115,7 +3959,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         ignore_na: bool = False,
         times: np.ndarray | Series | None = None,
         method: str = "single",
-    ) -> ExponentialMovingWindowGroupby:
+    ) -> ExponentialMovingWindowGroupBy:
         """
         Return an ewm grouper, providing ewm functionality per group.
 
@@ -4158,7 +4002,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
 
         Returns
         -------
-        pandas.api.typing.ExponentialMovingWindowGroupby
+        pandas.api.typing.ExponentialMovingWindowGroupBy
             An object that supports exponentially weighted moving transformations over
             each group.
 
@@ -4196,9 +4040,9 @@ class GroupBy(BaseGroupBy[NDFrameT]):
               4  47.500000
               5  56.153846
         """
-        from pandas.core.window import ExponentialMovingWindowGroupby
+        from pandas.core.window import ExponentialMovingWindowGroupBy
 
-        return ExponentialMovingWindowGroupby(
+        return ExponentialMovingWindowGroupBy(
             self._selected_obj,
             com=com,
             span=span,
@@ -4473,8 +4317,10 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         """
         Take the nth row from each group if n is an int, otherwise a subset of rows.
 
-        Can be either a call or an index. dropna is not available with index notation.
-        Index notation accepts a comma separated list of integers and slices.
+        .. deprecated:: 3.1.0
+
+            Index notation (``g.nth[n]``) is deprecated in favor of calling
+            ``g.nth(n)`` and will be removed in a future version of pandas.
 
         If dropna, will take the nth non-null row, dropna is either
         'all' or 'any'; this is equivalent to calling dropna(how=dropna)
@@ -4521,20 +4367,6 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         1  1 2.0
         2  2 3.0
 
-        Index notation may also be used
-
-        >>> g.nth[0, 1]
-           A   B
-        0  1 NaN
-        1  1 2.0
-        2  2 3.0
-        4  2 5.0
-        >>> g.nth[:-1]
-           A   B
-        0  1 NaN
-        1  1 2.0
-        2  2 3.0
-
         Specifying `dropna` allows ignoring ``NaN`` values
 
         >>> g.nth(0, dropna="any")
@@ -4554,7 +4386,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
 
     def _nth(
         self,
-        n: PositionalIndexer | tuple,
+        n: PositionalIndexer | tuple[int | slice, ...],
         dropna: Literal["any", "all"] | None = None,
     ) -> NDFrameT:
         if not dropna:
@@ -4668,7 +4500,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
 
         if is_scalar(q):
             qs = np.array([q], dtype=np.float64)
-            pass_qs: None | np.ndarray = None
+            pass_qs: np.ndarray | None = None
         else:
             qs = np.asarray(q, dtype=np.float64)
             pass_qs = qs
@@ -4701,7 +4533,8 @@ class GroupBy(BaseGroupBy[NDFrameT]):
                 )
 
             # ndarray path
-            if is_object_dtype(values.dtype):
+            if is_object_dtype(values.dtype) or values.dtype.kind == "c":
+                # GH#43770 complex has no ordering, so no quantile
                 raise TypeError(
                     f"dtype '{values.dtype}' does not support operation 'quantile'"
                 )
@@ -4900,10 +4733,11 @@ class GroupBy(BaseGroupBy[NDFrameT]):
     @final
     def rank(
         self,
-        method: str = "average",
+        method: RankMethod = "average",
         ascending: bool = True,
-        na_option: str = "keep",
+        na_option: RankNaOption = "keep",
         pct: bool = False,
+        numeric_only: bool = False,
     ) -> NDFrameT:
         """
         Provide the rank of values within each group.
@@ -4927,6 +4761,10 @@ class GroupBy(BaseGroupBy[NDFrameT]):
             * bottom: smallest rank if descending.
         pct : bool, default False
             Compute percentage rank of data within each group.
+        numeric_only : bool, default False
+            Include only float, int, boolean columns.
+
+            .. versionadded:: 3.2.0
 
         Returns
         -------
@@ -4976,6 +4814,12 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         if na_option not in {"keep", "top", "bottom"}:
             msg = "na_option must be one of 'keep', 'top', or 'bottom'"
             raise ValueError(msg)
+        if numeric_only and self.obj.ndim == 1 and not is_numeric_dtype(self.obj.dtype):
+            # GH#44438 match Series.rank
+            raise TypeError(
+                f"Cannot use numeric_only=True with {type(self).__name__}.rank "
+                "and non-numeric dtypes."
+            )
 
         kwargs = {
             "ties_method": method,
@@ -4986,7 +4830,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
 
         return self._cython_transform(
             "rank",
-            numeric_only=False,
+            numeric_only=numeric_only,
             **kwargs,
         )
 
@@ -5434,7 +5278,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         goldfish    5.0  8.0
         """
         if is_list_like(periods):
-            periods = cast("Sequence", periods)
+            periods = cast("Sequence[int]", periods)
             if len(periods) == 0:
                 raise ValueError("If `periods` is an iterable, it cannot be empty.")
             from pandas.core.reshape.concat import concat
@@ -5456,7 +5300,6 @@ class GroupBy(BaseGroupBy[NDFrameT]):
                 raise TypeError(
                     f"Periods must be integer, but {period} is {type(period)}."
                 )
-            period = cast("int", period)
             if freq is not None:
                 f = lambda x: x.shift(
                     period,
@@ -5465,7 +5308,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
                     fill_value,
                 )
                 shifted = self._python_apply_general(
-                    f, self._selected_obj, is_transform=True
+                    f, self._obj_with_exclusions, is_transform=True
                 )
             else:
                 if fill_value is lib.no_default:
@@ -5490,7 +5333,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
                 shifted = shifted.add_suffix(
                     f"{suffix}_{period}" if suffix else f"_{period}"
                 )
-            shifted_dataframes.append(cast("Union[Series, DataFrame]", shifted))
+            shifted_dataframes.append(cast("Series | DataFrame", shifted))
 
         return (
             shifted_dataframes[0]
@@ -5672,24 +5515,20 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         if fill_method is not None:
             raise ValueError(f"fill_method must be None; got {fill_method=}.")
 
-        # TODO(GH#23918): Remove this conditional for SeriesGroupBy when
-        #  GH#23918 is fixed
+        # with freq, dividing by self.shift(freq=freq) would align labels
+        #  across groups, so compute per group
         if freq is not None:
             f = lambda x: x.pct_change(
                 periods=periods,
                 freq=freq,
                 axis=0,
             )
-            return self._python_apply_general(f, self._selected_obj, is_transform=True)
+            return self._python_apply_general(
+                f, self._obj_with_exclusions, is_transform=True
+            )
 
-        if fill_method is None:  # GH30463
-            op = "ffill"
-        else:
-            op = fill_method
-        filled = getattr(self, op)(limit=0)
-        fill_grp = filled.groupby(self._grouper.codes, group_keys=self.group_keys)
-        shifted = fill_grp.shift(periods=periods, freq=freq)
-        return (filled / shifted) - 1
+        shifted = self.shift(periods=periods)
+        return (self._obj_with_exclusions / shifted) - 1
 
     @final
     def head(self, n: int = 5) -> NDFrameT:
@@ -5976,10 +5815,10 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         elif not skipna and self._obj_with_exclusions.isna().any(axis=None):
             raise ValueError(f"{how} with skipna=False encountered an NA value.")
 
-        result = self._agg_general(
+        result = self._cython_agg_general(
+            how,
             numeric_only=numeric_only,
             min_count=1,
-            alias=how,
             skipna=skipna,
         )
         return result
@@ -6023,7 +5862,7 @@ def get_groupby(
     by: _KeysArgType | None = None,
     grouper: ops.BaseGrouper | None = None,
     group_keys: bool = True,
-) -> GroupBy:
+) -> GroupBy[Any]:
     """
     Class for grouping and aggregating relational data.
 
@@ -6038,14 +5877,6 @@ def get_groupby(
     Parameters
     ----------
     obj : pandas object
-    level : int, default None
-        Level of MultiIndex
-    groupings : list of Grouping objects
-        Most users should ignore this
-    exclusions : array-like, optional
-        List of columns to exclude
-    name : str
-        Most users should ignore this
 
     Returns
     -------

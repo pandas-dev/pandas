@@ -5,6 +5,7 @@ import re
 import textwrap
 from typing import (
     TYPE_CHECKING,
+    Any,
     Literal,
     cast,
 )
@@ -173,8 +174,8 @@ class ObjectStringArrayMixin:
 
     def _str_replace(
         self,
-        pat: str | re.Pattern,
-        repl: str | Callable,
+        pat: str | re.Pattern[str],
+        repl: str | Callable[..., Any],
         n: int = -1,
         case: bool = True,
         flags: int = 0,
@@ -231,24 +232,14 @@ class ObjectStringArrayMixin:
 
     def _str_match(
         self,
-        pat: str | re.Pattern,
+        pat: str | re.Pattern[str],
         case: bool = True,
-        flags: int = 0,
         na: Scalar | lib.NoDefault = lib.no_default,
     ):
-        if not case:
-            flags |= re.IGNORECASE
-
         if isinstance(pat, re.Pattern):
-            # We need to check that flags matches pat.flags.
-            # pat.flags will have re.U regardless, so we need to add it here
-            # before checking for a match
-            flags = flags | re.U
-
-            if flags != pat.flags:
-                raise ValueError("Cannot pass flags that do not match pat.flags")
             regex = pat
         else:
+            flags = re.IGNORECASE if not case else 0
             regex = re.compile(pat, flags=flags)
 
         f = lambda x: regex.match(x) is not None
@@ -256,7 +247,7 @@ class ObjectStringArrayMixin:
 
     def _str_fullmatch(
         self,
-        pat: str | re.Pattern,
+        pat: str | re.Pattern[str],
         case: bool = True,
         flags: int = 0,
         na: Scalar | lib.NoDefault = lib.no_default,
@@ -353,7 +344,7 @@ class ObjectStringArrayMixin:
 
     def _str_split(
         self,
-        pat: str | re.Pattern | None = None,
+        pat: str | re.Pattern[str] | None = None,
         n=-1,
         expand: bool = False,
         regex: bool | None = None,
@@ -363,7 +354,7 @@ class ObjectStringArrayMixin:
                 n = -1
             f = lambda x: x.split(pat, n)
         else:
-            new_pat: str | re.Pattern
+            new_pat: str | re.Pattern[str]
             if regex is True or isinstance(pat, re.Pattern):
                 new_pat = re.compile(pat)
             elif regex is False:
@@ -385,6 +376,9 @@ class ObjectStringArrayMixin:
         return self._str_map(f, dtype=object)
 
     def _str_rsplit(self, pat=None, n=-1):
+        if pat is not None and not isinstance(pat, str):
+            msg = f"expected a string object, not {type(pat).__name__}"
+            raise TypeError(msg)
         if n is None or n == 0:
             n = -1
         f = lambda x: x.rsplit(pat, n)
@@ -499,7 +493,9 @@ class ObjectStringArrayMixin:
     def _str_removesuffix(self, suffix: str):
         return self._str_map(lambda x: x.removesuffix(suffix))
 
-    def _str_extract(self, pat: str, flags: int = 0, expand: bool = True):
+    def _str_extract(
+        self, pat: str | re.Pattern[str], flags: int = 0, expand: bool = True
+    ):
         regex = re.compile(pat, flags=flags)
         na_value = self.dtype.na_value  # type: ignore[attr-defined]
 

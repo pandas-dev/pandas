@@ -21,14 +21,9 @@ from pandas.errors import Pandas4Warning
 import pandas.util._test_decorators as td
 
 import pandas as pd
-from pandas import (
-    DataFrame,
-    Index,
-    MultiIndex,
-    Series,
-    read_csv,
-)
 import pandas._testing as tm
+
+import pandas.io.excel._base as _excel_base
 
 read_ext_params = [".xls", ".xlsx", ".xlsm", ".xlsb", ".ods"]
 engine_params = [
@@ -58,7 +53,7 @@ engine_params = [
                 "ignore:The xlrd engine is deprecated:pandas.errors.Pandas4Warning"
             ),
             pytest.mark.filterwarnings(
-                "ignore:The pyxlsb engine is deprecated:pandas.errors.Pandas4Warning"
+                "ignore:The default engine for reading:pandas.errors.Pandas4Warning"
             ),
         ],
     ),
@@ -148,7 +143,7 @@ def df_ref(datapath):
     Obtain the reference data from read_csv with the Python engine.
     """
     filepath = datapath("io", "data", "csv", "test1.csv")
-    df_ref = read_csv(filepath, index_col=0, parse_dates=True, engine="python")
+    df_ref = pd.read_csv(filepath, index_col=0, parse_dates=True, engine="python")
     return df_ref
 
 
@@ -156,7 +151,7 @@ def get_exp_unit(read_ext: str, engine: str | None) -> str:
     return "us"
 
 
-def adjust_expected(expected: DataFrame, read_ext: str, engine: str | None) -> None:
+def adjust_expected(expected: pd.DataFrame, read_ext: str, engine: str | None) -> None:
     expected.index.name = None
     unit = get_exp_unit(read_ext, engine)
     # error: "Index" has no attribute "as_unit"
@@ -172,13 +167,36 @@ def xfail_datetimes_with_pyxlsb(engine, request):
         )
 
 
+@td.skip_if_no("openpyxl")
+@td.skip_if_no("python_calamine")
+@pytest.mark.parametrize("ext", ["xlsx", "xlsm"])
+def test_read_excel_default_engine_deprecated(datapath, ext):
+    # GH#56542 - the default xlsx/xlsm reader engine will change to calamine.
+    # xlsm files are format-sniffed as xlsx, so both get the 'xlsx' warning.
+    path = datapath("io", "data", "excel", f"test1.{ext}")
+
+    msg = "The default engine for reading 'xlsx' files will change"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        pd.read_excel(path)
+
+    # passing an explicit engine silences the warning
+    for engine in ("openpyxl", "calamine"):
+        with tm.assert_produces_warning(None):
+            pd.read_excel(path, engine=engine)
+
+    # setting the io.excel.xlsx.reader option silences the warning
+    with pd.option_context("io.excel.xlsx.reader", "openpyxl"):
+        with tm.assert_produces_warning(None):
+            pd.read_excel(path)
+
+
 class TestReaders:
     @pytest.mark.parametrize("col", [[True, None, False], [True], [True, False]])
     def test_read_excel_type_check(self, col, tmp_excel, read_ext):
         # GH 58159
         if read_ext in (".xlsb", ".xls"):
             pytest.skip(f"No engine for filetype: '{read_ext}'")
-        df = DataFrame({"bool_column": col}, dtype="boolean")
+        df = pd.DataFrame({"bool_column": col}, dtype="boolean")
         df.to_excel(tmp_excel, index=False)
         df2 = pd.read_excel(tmp_excel, dtype={"bool_column": "boolean"})
         tm.assert_frame_equal(df, df2)
@@ -188,7 +206,7 @@ class TestReaders:
         if read_ext in (".xlsb", ".xls"):
             pytest.skip(f"No engine for filetype: '{read_ext}'")
 
-        df1 = DataFrame(
+        df1 = pd.DataFrame(
             {
                 "a": [True, True],
                 "b": [1, True],
@@ -205,9 +223,9 @@ class TestReaders:
 
         tm.assert_frame_equal(df1, df2)
 
-        for idx, row in df2.iterrows():
+        for idx in range(len(df2)):
             for col in df2.columns:
-                val = row[col]
+                val = df2.iloc[idx][col]
                 exp_val = df1.iloc[idx][col]
                 # Check if values match
                 assert val == exp_val, (
@@ -223,7 +241,7 @@ class TestReaders:
         # GH 58159
         f_path = datapath("io", "data", "excel", "test_none_type.xlsx")
 
-        with pd.ExcelFile(f_path) as excel:
+        with pd.ExcelFile(f_path, engine="openpyxl") as excel:
             parsed = pd.read_excel(
                 excel,
                 sheet_name="Sheet1",
@@ -232,7 +250,7 @@ class TestReaders:
                 dtype="boolean",
                 engine="openpyxl",
             )
-        expected = DataFrame(
+        expected = pd.DataFrame(
             {"Test": [True, None, False, None, False, None, True]},
             dtype="boolean",
         )
@@ -248,7 +266,6 @@ class TestReaders:
         monkeypatch.chdir(datapath("io", "data", "excel"))
         monkeypatch.setattr(pd, "read_excel", func)
 
-    @pytest.mark.filterwarnings("ignore::pytest.PytestUnraisableExceptionWarning")
     def test_engine_used(self, read_ext, engine):
         # GH 38884
         expected_defaults = {
@@ -449,8 +466,8 @@ class TestReaders:
     def test_index_col_str(self, read_ext):
         # see gh-52716
         result = pd.read_excel("test1" + read_ext, sheet_name="Sheet3", index_col="A")
-        expected = DataFrame(
-            columns=["B", "C", "D", "E", "F"], index=Index([], name="A")
+        expected = pd.DataFrame(
+            columns=["B", "C", "D", "E", "F"], index=pd.Index([], name="A")
         )
         tm.assert_frame_equal(result, expected)
 
@@ -459,9 +476,9 @@ class TestReaders:
         result = pd.read_excel(
             "test1" + read_ext, sheet_name="Sheet3", index_col=["A", "B", "C"]
         )
-        expected = DataFrame(
+        expected = pd.DataFrame(
             columns=["D", "E", "F"],
-            index=MultiIndex(levels=[[]] * 3, codes=[[]] * 3, names=["A", "B", "C"]),
+            index=pd.MultiIndex(levels=[[]] * 3, codes=[[]] * 3, names=["A", "B", "C"]),
         )
         tm.assert_frame_equal(result, expected)
 
@@ -471,7 +488,7 @@ class TestReaders:
         result = pd.read_excel(
             "test1" + read_ext, sheet_name="Sheet4", index_col=index_col
         )
-        expected = DataFrame(
+        expected = pd.DataFrame(
             [["i1", "a", "x"], ["i2", "b", "y"]], columns=["Unnamed: 0", "col1", "col2"]
         )
         if index_col:
@@ -500,7 +517,7 @@ class TestReaders:
 
     def test_excel_stop_iterator(self, read_ext):
         parsed = pd.read_excel("test2" + read_ext, sheet_name="Sheet1")
-        expected = DataFrame([["aaaa", "bbbbb"]], columns=["Test", "Test1"])
+        expected = pd.DataFrame([["aaaa", "bbbbb"]], columns=["Test", "Test1"])
         tm.assert_frame_equal(parsed, expected)
 
     def test_excel_cell_error_na(self, request, engine, read_ext):
@@ -513,7 +530,7 @@ class TestReaders:
             )
 
         parsed = pd.read_excel("test3" + read_ext, sheet_name="Sheet1")
-        expected = DataFrame([[np.nan]], columns=["Test"])
+        expected = pd.DataFrame([[np.nan]], columns=["Test"])
         tm.assert_frame_equal(parsed, expected)
 
     def test_excel_table(self, request, engine, read_ext, df_ref):
@@ -539,14 +556,14 @@ class TestReaders:
         xfail_datetimes_with_pyxlsb(engine, request)
 
         unit = get_exp_unit(read_ext, engine)
-        expected = DataFrame.from_dict(
+        expected = pd.DataFrame.from_dict(
             {
                 "IntCol": [1, 2, -3, 4, 0],
                 "FloatCol": [1.25, 2.25, 1.83, 1.92, 0.0000000005],
                 "BoolCol": [True, False, True, True, False],
                 "StrCol": [1, 2, 3, 4, 5],
                 "Str2Col": ["a", 3, "c", "d", "e"],
-                "DateCol": Index(
+                "DateCol": pd.Index(
                     [
                         datetime(2013, 10, 30),
                         datetime(2013, 10, 31),
@@ -588,7 +605,7 @@ class TestReaders:
     def test_reader_converters(self, read_ext):
         basename = "test_converters"
 
-        expected = DataFrame.from_dict(
+        expected = pd.DataFrame.from_dict(
             {
                 "IntCol": [1, 2, -3, -1000, 0],
                 "FloatCol": [12.5, np.nan, 18.3, 19.2, 0.000000005],
@@ -616,7 +633,7 @@ class TestReaders:
         basename = "testdtype"
         actual = pd.read_excel(basename + read_ext)
 
-        expected = DataFrame(
+        expected = pd.DataFrame(
             {
                 "a": [1, 2, 3, 4],
                 "b": [2.5, 3.5, 4.5, 5.5],
@@ -633,7 +650,7 @@ class TestReaders:
 
         expected["a"] = expected["a"].astype("float64")
         expected["b"] = expected["b"].astype("float32")
-        expected["c"] = Series(["001", "002", "003", "004"], dtype="str")
+        expected["c"] = pd.Series(["001", "002", "003", "004"], dtype="str")
         tm.assert_frame_equal(actual, expected)
 
         msg = "Unable to convert column d to type int64"
@@ -655,10 +672,10 @@ class TestReaders:
             (
                 {"a": "float64", "b": "float32", "c": str, "d": str},
                 {
-                    "a": Series([1, 2, 3, 4], dtype="float64"),
-                    "b": Series([2.5, 3.5, 4.5, 5.5], dtype="float32"),
-                    "c": Series(["001", "002", "003", "004"], dtype="str"),
-                    "d": Series(["1", "2", np.nan, "4"], dtype="str"),
+                    "a": pd.Series([1, 2, 3, 4], dtype="float64"),
+                    "b": pd.Series([2.5, 3.5, 4.5, 5.5], dtype="float32"),
+                    "c": pd.Series(["001", "002", "003", "004"], dtype="str"),
+                    "d": pd.Series(["1", "2", np.nan, "4"], dtype="str"),
                 },
             ),
         ],
@@ -668,7 +685,7 @@ class TestReaders:
         basename = "testdtype"
 
         actual = pd.read_excel(basename + read_ext, dtype=dtype)
-        expected = DataFrame(expected)
+        expected = pd.DataFrame(expected)
         tm.assert_frame_equal(actual, expected)
 
     def test_dtype_backend(self, read_ext, dtype_backend, engine, tmp_excel):
@@ -676,18 +693,18 @@ class TestReaders:
         if read_ext in (".xlsb", ".xls"):
             pytest.skip(f"No engine for filetype: '{read_ext}'")
 
-        df = DataFrame(
+        df = pd.DataFrame(
             {
-                "a": Series([1, 3], dtype="Int64"),
-                "b": Series([2.5, 4.5], dtype="Float64"),
-                "c": Series([True, False], dtype="boolean"),
-                "d": Series(["a", "b"], dtype="string"),
-                "e": Series([pd.NA, 6], dtype="Int64"),
-                "f": Series([pd.NA, 7.5], dtype="Float64"),
-                "g": Series([pd.NA, True], dtype="boolean"),
-                "h": Series([pd.NA, "a"], dtype="string"),
-                "i": Series([pd.Timestamp("2019-12-31")] * 2),
-                "j": Series([pd.NA, pd.NA], dtype="Int64"),
+                "a": pd.Series([1, 3], dtype="Int64"),
+                "b": pd.Series([2.5, 4.5], dtype="Float64"),
+                "c": pd.Series([True, False], dtype="boolean"),
+                "d": pd.Series(["a", "b"], dtype="string"),
+                "e": pd.Series([pd.NA, 6], dtype="Int64"),
+                "f": pd.Series([pd.NA, 7.5], dtype="Float64"),
+                "g": pd.Series([pd.NA, True], dtype="boolean"),
+                "h": pd.Series([pd.NA, "a"], dtype="string"),
+                "i": pd.Series([pd.Timestamp("2019-12-31")] * 2),
+                "j": pd.Series([pd.NA, pd.NA], dtype="Int64"),
             }
         )
         df.to_excel(tmp_excel, sheet_name="test", index=False)
@@ -699,7 +716,7 @@ class TestReaders:
 
             from pandas.arrays import ArrowExtensionArray
 
-            expected = DataFrame(
+            expected = pd.DataFrame(
                 {
                     col: ArrowExtensionArray(pa.array(df[col], from_pandas=True))
                     for col in df.columns
@@ -727,7 +744,7 @@ class TestReaders:
         if read_ext in (".xlsb", ".xls"):
             pytest.skip(f"No engine for filetype: '{read_ext}'")
 
-        df = DataFrame({"a": [np.nan, 1.0], "b": [2.5, np.nan]})
+        df = pd.DataFrame({"a": [np.nan, 1.0], "b": [2.5, np.nan]})
         df.to_excel(tmp_excel, sheet_name="test", index=False)
         result = pd.read_excel(
             tmp_excel,
@@ -737,12 +754,78 @@ class TestReaders:
         )
         tm.assert_frame_equal(result, df)
 
+    @pytest.mark.parametrize("values", [[741528, "IPECL3"], ["IPECL3", 741528]])
+    def test_dtype_backend_pyarrow_mixed_types(self, read_ext, tmp_excel, values):
+        # GH#63830
+        if read_ext in (".xlsb", ".xls"):
+            pytest.skip(f"No engine for filetype: '{read_ext}'")
+        pytest.importorskip("pyarrow")
+
+        df = pd.DataFrame({"a": [1, 2], "b": values})
+        df.to_excel(tmp_excel, sheet_name="test", index=False)
+        result = pd.read_excel(tmp_excel, sheet_name="test", dtype_backend="pyarrow")
+        expected = pd.DataFrame(
+            {
+                "a": pd.Series([1, 2], dtype="int64[pyarrow]"),
+                "b": pd.Series(values, dtype=object),
+            }
+        )
+        tm.assert_frame_equal(result, expected)
+
+    def test_dtype_backend_numpy_nullable_mixed_types(self, read_ext, tmp_excel):
+        # GH#63830
+        if read_ext in (".xlsb", ".xls"):
+            pytest.skip(f"No engine for filetype: '{read_ext}'")
+
+        df = pd.DataFrame(
+            {
+                "m1": [1, "a"],
+                "m2": ["a", 1],
+            }
+        )
+        df.to_excel(tmp_excel, sheet_name="test", index=False)
+        result = pd.read_excel(
+            tmp_excel, sheet_name="test", dtype_backend="numpy_nullable"
+        )
+        expected = pd.DataFrame(
+            {
+                "m1": pd.Series([1, "a"], dtype=object),
+                "m2": pd.Series(["a", 1], dtype=object),
+            }
+        )
+        tm.assert_frame_equal(result, expected)
+
+    def test_dtype_backend_numpy_nullable_time(self, read_ext, tmp_excel):
+        # GH#63830
+        # A to_excel round-trip cannot test time preservation: the Excel
+        #  writer stringifies datetime.time, so the file would contain
+        #  strings, not time cells. Write real time cells instead.
+        if read_ext != ".xlsx":
+            pytest.skip("Real time cells only tested for .xlsx")
+        openpyxl = pytest.importorskip("openpyxl")
+
+        wb = openpyxl.Workbook()
+        ws = wb.active
+        ws.title = "test"
+        ws.append(["t"])
+        ws.append([time(1, 2)])
+        ws.append([time(3, 4)])
+        wb.save(tmp_excel)
+
+        result = pd.read_excel(
+            tmp_excel, sheet_name="test", dtype_backend="numpy_nullable"
+        )
+        expected = pd.DataFrame(
+            {"t": pd.Series([time(1, 2), time(3, 4)], dtype=object)}
+        )
+        tm.assert_frame_equal(result, expected)
+
     def test_dtype_backend_string(self, read_ext, string_storage, tmp_excel):
         # GH#36712
         if read_ext in (".xlsb", ".xls"):
             pytest.skip(f"No engine for filetype: '{read_ext}'")
 
-        df = DataFrame(
+        df = pd.DataFrame(
             {
                 "a": np.array(["a", "b"], dtype=np.object_),
                 "b": np.array(["x", pd.NA], dtype=np.object_),
@@ -755,15 +838,47 @@ class TestReaders:
                 tmp_excel, sheet_name="test", dtype_backend="numpy_nullable"
             )
 
-        expected = DataFrame(
+        expected = pd.DataFrame(
             {
-                "a": Series(["a", "b"], dtype=pd.StringDtype(string_storage)),
-                "b": Series(["x", None], dtype=pd.StringDtype(string_storage)),
+                "a": pd.Series(["a", "b"], dtype=pd.StringDtype(string_storage)),
+                "b": pd.Series(["x", None], dtype=pd.StringDtype(string_storage)),
             }
         )
         # the storage of the str columns' Index is also affected by the
         # string_storage setting -> ignore that for checking the result
         tm.assert_frame_equal(result, expected, check_column_type=False)
+
+    def test_dtype_category_infers_numeric_and_bool(self, read_ext, tmp_excel):
+        # GH#56044 read_excel shares read_csv's category inference, matching
+        #  the types these columns get without dtype="category"
+        if read_ext in (".xlsb", ".xls"):
+            pytest.skip(f"No engine for filetype: '{read_ext}'")
+
+        df = pd.DataFrame({"a": ["1", "2", "1"], "b": ["True", "False", "True"]})
+        df.to_excel(tmp_excel, sheet_name="test", index=False)
+
+        result = pd.read_excel(tmp_excel, sheet_name="test", dtype="category")
+
+        expected = pd.DataFrame(
+            {"a": pd.Categorical([1, 2, 1]), "b": pd.Categorical([True, False, True])}
+        )
+        tm.assert_frame_equal(result, expected)
+
+    def test_dtype_category_native_cells(self, read_ext, tmp_excel):
+        # GH#56044 as above for cells that are natively typed rather than
+        #  text, which reach the inference as Python ints/floats/bools
+        if read_ext in (".xlsb", ".xls"):
+            pytest.skip(f"No engine for filetype: '{read_ext}'")
+
+        df = pd.DataFrame(
+            {"a": [1, 2, 1], "b": [3.5, 4.5, 3.5], "c": [True, False, True]}
+        )
+        df.to_excel(tmp_excel, sheet_name="test", index=False)
+
+        result = pd.read_excel(tmp_excel, sheet_name="test", dtype="category")
+
+        expected = pd.DataFrame({col: pd.Categorical(vals) for col, vals in df.items()})
+        tm.assert_frame_equal(result, expected)
 
     @pytest.mark.parametrize("dtypes, exp_value", [({}, 1), ({"a.1": "int64"}, 1)])
     def test_dtype_mangle_dup_cols(self, read_ext, dtypes, exp_value):
@@ -773,10 +888,10 @@ class TestReaders:
         dtype_dict_copy = dtype_dict.copy()
         # GH#42462
         result = pd.read_excel(basename + read_ext, dtype=dtype_dict)
-        expected = DataFrame(
+        expected = pd.DataFrame(
             {
-                "a": Series([1], dtype=object),
-                "a.1": Series([exp_value], dtype=object if not dtypes else None),
+                "a": pd.Series([1], dtype=object),
+                "a.1": pd.Series([exp_value], dtype=object if not dtypes else None),
             }
         )
         assert dtype_dict == dtype_dict_copy, "dtype dict changed"
@@ -787,7 +902,7 @@ class TestReaders:
         basename = "test_spaces"
 
         actual = pd.read_excel(basename + read_ext)
-        expected = DataFrame(
+        expected = pd.DataFrame(
             {
                 "testcol": [
                     "this is great",
@@ -804,8 +919,8 @@ class TestReaders:
     @pytest.mark.parametrize(
         "basename,expected",
         [
-            ("gh-35802", DataFrame({"COLUMN": ["Test (1)"]})),
-            ("gh-36122", DataFrame(columns=["got 2nd sa"])),
+            ("gh-35802", pd.DataFrame({"COLUMN": ["Test (1)"]})),
+            ("gh-36122", pd.DataFrame(columns=["got 2nd sa"])),
         ],
     )
     def test_read_excel_ods_nested_xml(self, engine, read_ext, basename, expected):
@@ -855,10 +970,10 @@ class TestReaders:
     # GH6403
     def test_read_excel_blank(self, read_ext):
         actual = pd.read_excel("blank" + read_ext, sheet_name="Sheet1")
-        tm.assert_frame_equal(actual, DataFrame())
+        tm.assert_frame_equal(actual, pd.DataFrame())
 
     def test_read_excel_blank_with_header(self, read_ext):
-        expected = DataFrame(columns=["col_1", "col_2"])
+        expected = pd.DataFrame(columns=["col_1", "col_2"])
         actual = pd.read_excel("blank_with_header" + read_ext, sheet_name="Sheet1")
         tm.assert_frame_equal(actual, expected)
 
@@ -869,12 +984,11 @@ class TestReaders:
         with pytest.raises(ZeroDivisionError, match=r" \(sheet: Sheet1\)$"):
             pd.read_excel("test1" + read_ext, usecols=lambda x: 1 / 0, sheet_name=None)
 
-    @pytest.mark.filterwarnings("ignore:Cell A4 is marked:UserWarning:openpyxl")
     def test_date_conversion_overflow(self, request, engine, read_ext):
         # GH 10001 : pandas.ExcelFile ignore parse_dates=False
         xfail_datetimes_with_pyxlsb(engine, request)
 
-        expected = DataFrame(
+        expected = pd.DataFrame(
             [
                 [pd.Timestamp("2016-03-12"), "Marc Johnson"],
                 [pd.Timestamp("2016-03-16"), "Jack Black"],
@@ -932,7 +1046,9 @@ class TestReaders:
     )
     def test_bad_sheetname_raises(self, read_ext, sheet_name):
         # GH 39250
-        msg = "Worksheet index 3 is invalid|Worksheet named 'Sheet4' not found"
+        msg = "|".join(
+            ["Worksheet index 3 is invalid", "Worksheet named 'Sheet4' not found"]
+        )
         with pytest.raises(ValueError, match=msg):
             pd.read_excel("blank" + read_ext, sheet_name=sheet_name)
 
@@ -984,7 +1100,6 @@ class TestReaders:
         local_table = pd.read_excel("test1" + read_ext)
         tm.assert_frame_equal(url_table, local_table)
 
-    @td.skip_if_not_us_locale
     @pytest.mark.single_cpu
     def test_read_from_s3_url(self, read_ext, s3_bucket_public, s3so):
         with open("test1" + read_ext, "rb") as f:
@@ -1058,7 +1173,7 @@ class TestReaders:
             )
 
         # Test reading times with and without milliseconds. GH5945.
-        expected = DataFrame.from_dict(
+        expected = pd.DataFrame.from_dict(
             {
                 "Time": [
                     time(1, 2, 3),
@@ -1088,11 +1203,11 @@ class TestReaders:
 
         unit = get_exp_unit(read_ext, engine)
 
-        mi = MultiIndex.from_product([["foo", "bar"], ["a", "b"]])
+        mi = pd.MultiIndex.from_product([["foo", "bar"], ["a", "b"]])
         mi_file = "testmultiindex" + read_ext
 
         # "mi_column" sheet
-        expected = DataFrame(
+        expected = pd.DataFrame(
             [
                 [1, 2.5, pd.Timestamp("2015-01-01"), True],
                 [2, 3.5, pd.Timestamp("2015-01-02"), False],
@@ -1167,6 +1282,29 @@ class TestReaders:
         tm.assert_frame_equal(actual, expected)
 
     @pytest.mark.parametrize(
+        "sheet_name,index_col,skiprows",
+        [
+            ("mi_column", 0, None),
+            ("both", [0, 1], None),
+            ("both_name", [0, 1], None),
+            ("both_name_skiprows", [0, 1], 2),
+        ],
+    )
+    def test_read_excel_multiindex_header_not_increasing(
+        self, read_ext, sheet_name, index_col, skiprows
+    ):
+        # GH#47011
+        kwargs = {
+            "sheet_name": sheet_name,
+            "index_col": index_col,
+            "skiprows": skiprows,
+        }
+        mi_file = "testmultiindex" + read_ext
+        result = pd.read_excel(mi_file, header=[1, 0], **kwargs)
+        expected = pd.read_excel(mi_file, header=[0, 1], **kwargs).swaplevel(axis=1)
+        tm.assert_frame_equal(result, expected)
+
+    @pytest.mark.parametrize(
         "sheet_name,idx_lvl2",
         [
             ("both_name_blank_after_mi_name", [np.nan, "b", "a", "b"]),
@@ -1180,10 +1318,12 @@ class TestReaders:
         xfail_datetimes_with_pyxlsb(engine, request)
 
         mi_file = "testmultiindex" + read_ext
-        mi = MultiIndex.from_product([["foo", "bar"], ["a", "b"]], names=["c1", "c2"])
+        mi = pd.MultiIndex.from_product(
+            [["foo", "bar"], ["a", "b"]], names=["c1", "c2"]
+        )
 
         unit = get_exp_unit(read_ext, engine)
-        expected = DataFrame(
+        expected = pd.DataFrame(
             [
                 [1, 2.5, pd.Timestamp("2015-01-01"), True],
                 [2, 3.5, pd.Timestamp("2015-01-02"), False],
@@ -1191,7 +1331,7 @@ class TestReaders:
                 [4, 5.5, pd.Timestamp("2015-01-04"), True],
             ],
             columns=mi,
-            index=MultiIndex.from_arrays(
+            index=pd.MultiIndex.from_arrays(
                 (["foo", "foo", "bar", "bar"], idx_lvl2),
                 names=["ilvl1", "ilvl2"],
             ),
@@ -1212,8 +1352,22 @@ class TestReaders:
         mi_file = "testmultiindex" + read_ext
         result = pd.read_excel(mi_file, sheet_name="index_col_none", header=[0, 1])
 
-        exp_columns = MultiIndex.from_product([("A", "B"), ("key", "val")])
-        expected = DataFrame([[1, 2, 3, 4]] * 2, columns=exp_columns)
+        exp_columns = pd.MultiIndex.from_product([("A", "B"), ("key", "val")])
+        expected = pd.DataFrame([[1, 2, 3, 4]] * 2, columns=exp_columns)
+        tm.assert_frame_equal(result, expected)
+
+    def test_read_excel_multiindex_header_index_col_consumes_all_columns(
+        self, read_ext, engine, tmp_excel
+    ):
+        # GH#66372
+        if read_ext in (".xls", ".xlsb"):
+            pytest.skip(f"No engine for filetype: '{read_ext}'")
+
+        pd.DataFrame({"A": ["A1", "A2"]}).to_excel(tmp_excel, index=False, header=False)
+        result = pd.read_excel(tmp_excel, header=[0, 1], index_col=0, engine=engine)
+        expected = pd.DataFrame(
+            index=pd.Index([], dtype=object), columns=pd.Index([], dtype=object)
+        )
         tm.assert_frame_equal(result, expected)
 
     def test_excel_old_index_format(self, read_ext):
@@ -1235,7 +1389,7 @@ class TestReaders:
             dtype=object,
         )
         columns = ["C_l0_g0", "C_l0_g1", "C_l0_g2", "C_l0_g3", "C_l0_g4"]
-        mi = MultiIndex(
+        mi = pd.MultiIndex(
             levels=[
                 ["R0", "R_l0_g0", "R_l0_g1", "R_l0_g2", "R_l0_g3", "R_l0_g4"],
                 ["R1", "R_l1_g0", "R_l1_g1", "R_l1_g2", "R_l1_g3", "R_l1_g4"],
@@ -1243,11 +1397,11 @@ class TestReaders:
             codes=[[0, 1, 2, 3, 4, 5], [0, 1, 2, 3, 4, 5]],
             names=[None, None],
         )
-        si = Index(
+        si = pd.Index(
             ["R0", "R_l0_g0", "R_l0_g1", "R_l0_g2", "R_l0_g3", "R_l0_g4"], name=None
         )
 
-        expected = DataFrame(data, index=si, columns=columns)
+        expected = pd.DataFrame(data, index=si, columns=columns)
 
         actual = pd.read_excel(filename, sheet_name="single_names", index_col=0)
         tm.assert_frame_equal(actual, expected)
@@ -1269,7 +1423,7 @@ class TestReaders:
             ]
         )
         columns = ["C_l0_g0", "C_l0_g1", "C_l0_g2", "C_l0_g3", "C_l0_g4"]
-        mi = MultiIndex(
+        mi = pd.MultiIndex(
             levels=[
                 ["R_l0_g0", "R_l0_g1", "R_l0_g2", "R_l0_g3", "R_l0_g4"],
                 ["R_l1_g0", "R_l1_g1", "R_l1_g2", "R_l1_g3", "R_l1_g4"],
@@ -1277,9 +1431,11 @@ class TestReaders:
             codes=[[0, 1, 2, 3, 4], [0, 1, 2, 3, 4]],
             names=[None, None],
         )
-        si = Index(["R_l0_g0", "R_l0_g1", "R_l0_g2", "R_l0_g3", "R_l0_g4"], name=None)
+        si = pd.Index(
+            ["R_l0_g0", "R_l0_g1", "R_l0_g2", "R_l0_g3", "R_l0_g4"], name=None
+        )
 
-        expected = DataFrame(data, index=si, columns=columns)
+        expected = pd.DataFrame(data, index=si, columns=columns)
 
         actual = pd.read_excel(filename, sheet_name="single_no_names", index_col=0)
         tm.assert_frame_equal(actual, expected)
@@ -1305,7 +1461,7 @@ class TestReaders:
         actual = pd.read_excel(
             "testskiprows" + read_ext, sheet_name="skiprows_list", skiprows=[0, 2]
         )
-        expected = DataFrame(
+        expected = pd.DataFrame(
             [
                 [1, 2.5, pd.Timestamp("2015-01-01"), True],
                 [2, 3.5, pd.Timestamp("2015-01-02"), False],
@@ -1338,7 +1494,7 @@ class TestReaders:
             skiprows=3,
             names=["a", "b", "c", "d"],
         )
-        expected = DataFrame(
+        expected = pd.DataFrame(
             [
                 # [1, 2.5, pd.Timestamp("2015-01-01"), True],
                 [2, 3.5, pd.Timestamp("2015-01-02"), False],
@@ -1360,7 +1516,7 @@ class TestReaders:
             sheet_name="skiprows_list",
             skiprows=lambda x: x not in [1, 3, 5],
         )
-        expected = DataFrame(
+        expected = pd.DataFrame(
             [
                 [1, 2.5, pd.Timestamp("2015-01-01"), True],
                 # [2, 3.5, pd.Timestamp("2015-01-02"), False],
@@ -1372,10 +1528,12 @@ class TestReaders:
         expected["c"] = expected["c"].astype(f"M8[{unit}]")
         tm.assert_frame_equal(actual, expected)
 
-    def test_read_excel_skiprows_callable_all(self, read_ext):
+    def test_read_excel_skiprows_callable_all(self, read_ext, monkeypatch):
         # GH 64027
-        actual = pd.read_excel("test1" + read_ext, skiprows=lambda _: True, nrows=1)
-        expected = DataFrame()
+        with monkeypatch.context() as m:
+            m.setattr(_excel_base, "EXCEL_ROWS_MAX", 10)
+            actual = pd.read_excel("test1" + read_ext, skiprows=lambda _: True, nrows=1)
+        expected = pd.DataFrame()
         tm.assert_frame_equal(actual, expected)
 
     def test_read_excel_nrows(self, read_ext):
@@ -1404,6 +1562,7 @@ class TestReaders:
         "filename,sheet_name,header,index_col,skiprows",
         [
             ("testmultiindex", "mi_column", [0, 1], 0, None),
+            ("testmultiindex", "mi_column", [1, 0], 0, None),
             ("testmultiindex", "mi_index", None, [0, 1], None),
             ("testmultiindex", "both", [0, 1], [0, 1], None),
             ("testmultiindex", "mi_column_name", [0, 1], 0, None),
@@ -1444,10 +1603,10 @@ class TestReaders:
         # GH 31783
         file_name = "testmultiindex" + read_ext
         data = [("B", "B"), ("key", "val"), (3, 4), (3, 4)]
-        idx = MultiIndex.from_tuples(
+        idx = pd.MultiIndex.from_tuples(
             [("A", "A"), ("key", "val"), (1, 2), (1, 2)], names=(0, 1)
         )
-        expected = DataFrame(data, index=idx, columns=(2, 3))
+        expected = pd.DataFrame(data, index=idx, columns=(2, 3))
         result = pd.read_excel(
             file_name, sheet_name="index_col_none", index_col=[0, 1], header=None
         )
@@ -1457,16 +1616,16 @@ class TestReaders:
         # GH 39808
         file_name = "one_col_blank_line" + read_ext
         data = [0.5, np.nan, 1, 2]
-        expected = DataFrame(data, columns=["numbers"])
+        expected = pd.DataFrame(data, columns=["numbers"])
         result = pd.read_excel(file_name)
         tm.assert_frame_equal(result, expected)
 
     def test_multiheader_two_blank_lines(self, read_ext):
         # GH 40442
         file_name = "testmultiindex" + read_ext
-        columns = MultiIndex.from_tuples([("a", "A"), ("b", "B")])
+        columns = pd.MultiIndex.from_tuples([("a", "A"), ("b", "B")])
         data = [[np.nan, np.nan], [np.nan, np.nan], [1, 3], [2, 4]]
-        expected = DataFrame(data, columns=columns)
+        expected = pd.DataFrame(data, columns=columns)
         result = pd.read_excel(
             file_name, sheet_name="mi_column_empty_rows", header=[0, 1]
         )
@@ -1512,7 +1671,7 @@ class TestReaders:
     def test_euro_decimal_format(self, read_ext):
         # copied from read_csv
         result = pd.read_excel("test_decimal" + read_ext, decimal=",", skiprows=1)
-        expected = DataFrame(
+        expected = pd.DataFrame(
             [
                 [1, 1521.1541, 187101.9543, "ABC", "poi", 4.738797819],
                 [2, 121.12, 14897.76, "DEF", "uyt", 0.377320872],
@@ -1563,7 +1722,7 @@ class TestExcelFileRead:
             parsed = pd.read_excel(
                 excel, sheet_name="Sheet1", keep_default_na=False, na_values=["apple"]
             )
-        expected = DataFrame(
+        expected = pd.DataFrame(
             [["NA"], [1], ["NA"], [np.nan], ["rabbit"]], columns=["Test"]
         )
         tm.assert_frame_equal(parsed, expected)
@@ -1572,7 +1731,7 @@ class TestExcelFileRead:
             parsed = pd.read_excel(
                 excel, sheet_name="Sheet1", keep_default_na=True, na_values=["apple"]
             )
-        expected = DataFrame(
+        expected = pd.DataFrame(
             [[np.nan], [1], [np.nan], [np.nan], ["rabbit"]], columns=["Test"]
         )
         tm.assert_frame_equal(parsed, expected)
@@ -1582,7 +1741,7 @@ class TestExcelFileRead:
             parsed = pd.read_excel(
                 excel, sheet_name="Sheet1", keep_default_na=False, na_values=["apple"]
             )
-        expected = DataFrame(
+        expected = pd.DataFrame(
             [["1.#QNAN"], [1], ["nan"], [np.nan], ["rabbit"]], columns=["Test"]
         )
         tm.assert_frame_equal(parsed, expected)
@@ -1591,7 +1750,7 @@ class TestExcelFileRead:
             parsed = pd.read_excel(
                 excel, sheet_name="Sheet1", keep_default_na=True, na_values=["apple"]
             )
-        expected = DataFrame(
+        expected = pd.DataFrame(
             [[np.nan], [1], [np.nan], [np.nan], ["rabbit"]], columns=["Test"]
         )
         tm.assert_frame_equal(parsed, expected)
@@ -1618,8 +1777,15 @@ class TestExcelFileRead:
         else:
             expected = [[np.nan], [1], [np.nan], [np.nan], ["rabbit"]]
 
-        expected = DataFrame(expected, columns=["Test"])
+        expected = pd.DataFrame(expected, columns=["Test"])
         tm.assert_frame_equal(parsed, expected)
+
+    def test_excel_bool_kwarg_not_bool(self, read_ext):
+        # GH#68341 a non-bool was taken for its truthiness
+        msg = 'For argument "na_filter" expected type bool'
+        with pd.ExcelFile("test1" + read_ext) as excel:
+            with pytest.raises(ValueError, match=msg):
+                pd.read_excel(excel, sheet_name="Sheet1", na_filter="False")
 
     def test_excel_table_sheet_by_index(self, request, engine, read_ext, df_ref):
         xfail_datetimes_with_pyxlsb(engine, request)
@@ -1678,7 +1844,9 @@ class TestExcelFileRead:
     )
     def test_bad_sheetname_raises(self, read_ext, sheet_name):
         # GH 39250
-        msg = "Worksheet index 3 is invalid|Worksheet named 'Sheet4' not found"
+        msg = "|".join(
+            ["Worksheet index 3 is invalid", "Worksheet named 'Sheet4' not found"]
+        )
         depr_msg = "ExcelFile.parse is deprecated"
         with pytest.raises(ValueError, match=msg):
             with pd.ExcelFile("blank" + read_ext) as excel:
@@ -1728,18 +1896,26 @@ class TestExcelFileRead:
         expected = pd.read_excel("test1" + read_ext, engine=engine)
         tm.assert_frame_equal(result, expected)
 
+    @pytest.mark.filterwarnings(
+        "ignore:The default engine for reading:pandas.errors.Pandas4Warning"
+    )
     def test_read_excel_header_index_out_of_range(self, engine):
         # GH#43143
         with open("df_header_oob.xlsx", "rb") as f:
             with pytest.raises(ValueError, match="exceeds maximum"):
                 pd.read_excel(f, header=[0, 1])
 
+    @pytest.mark.filterwarnings(
+        "ignore:The default engine for reading:pandas.errors.Pandas4Warning"
+    )
     @pytest.mark.parametrize("filename", ["df_empty.xlsx", "df_equals.xlsx"])
     def test_header_with_index_col(self, filename):
         # GH 33476
-        idx = Index(["Z"], name="I2")
-        cols = MultiIndex.from_tuples([("A", "B"), ("A", "B.1")], names=["I11", "I12"])
-        expected = DataFrame([[1, 3]], index=idx, columns=cols, dtype="int64")
+        idx = pd.Index(["Z"], name="I2")
+        cols = pd.MultiIndex.from_tuples(
+            [("A", "B"), ("A", "B.1")], names=["I11", "I12"]
+        )
+        expected = pd.DataFrame([[1, 3]], index=idx, columns=cols, dtype="int64")
         result = pd.read_excel(
             filename, sheet_name="Sheet1", index_col=0, header=[0, 1]
         )
@@ -1756,14 +1932,14 @@ class TestExcelFileRead:
         unit = get_exp_unit(read_ext, engine)
 
         dti = pd.DatetimeIndex(["2020-02-29", "2020-03-01"], dtype=f"M8[{unit}]")
-        expected_column_index = MultiIndex.from_arrays(
+        expected_column_index = pd.MultiIndex.from_arrays(
             [dti[:1], dti[1:]],
             names=[
                 dti[0].to_pydatetime(),
                 dti[1].to_pydatetime(),
             ],
         )
-        expected = DataFrame([], index=[], columns=expected_column_index)
+        expected = pd.DataFrame([], index=[], columns=expected_column_index)
 
         tm.assert_frame_equal(expected, actual)
 
@@ -1802,7 +1978,8 @@ class TestExcelFileRead:
 
         Path(tmp_excel).write_text("corrupt", encoding="utf-8")
         expected_warning = Pandas4Warning if engine in {"xlrd", "pyxlsb"} else False
-        with tm.assert_produces_warning(expected_warning):
+        msg = f"The {engine} engine is deprecated"
+        with tm.assert_produces_warning(expected_warning, match=msg):
             try:
                 pd.ExcelFile(tmp_excel, engine=engine)
             except errors:
@@ -1817,3 +1994,33 @@ def test_pyxlsb_engine_deprecated(datapath):
         Pandas4Warning, match="pyxlsb engine is deprecated"
     ):
         pd.read_excel(path, engine="pyxlsb")
+
+
+@pytest.mark.filterwarnings(
+    "ignore:The (xlrd|pyxlsb) engine is deprecated:pandas.errors.Pandas4Warning"
+)
+@pytest.mark.parametrize(
+    "engine, module_name, read_ext, load",
+    [
+        ("xlrd", "xlrd", ".xls", lambda mod, path: mod.open_workbook(path)),
+        ("openpyxl", "openpyxl", ".xlsx", lambda mod, path: mod.load_workbook(path)),
+        ("odf", "odf.opendocument", ".ods", lambda mod, path: mod.load(path)),
+        ("pyxlsb", "pyxlsb", ".xlsb", lambda mod, path: mod.open_workbook(path)),
+        (
+            "calamine",
+            "python_calamine",
+            ".xlsx",
+            lambda mod, path: mod.CalamineWorkbook.from_path(path),
+        ),
+    ],
+)
+def test_read_workbook_infers_engine(datapath, engine, module_name, read_ext, load):
+    # GH#46352
+    module = pytest.importorskip(module_name)
+    path = datapath("io", "data", "excel", f"test1{read_ext}")
+    expected = pd.read_excel(path, engine=engine, index_col=0)
+
+    with pd.ExcelFile(load(module, path)) as xl:
+        assert xl.engine == engine
+    result = pd.read_excel(load(module, path), index_col=0)
+    tm.assert_frame_equal(result, expected)

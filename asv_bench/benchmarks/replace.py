@@ -6,6 +6,8 @@ import pandas as pd
 class FillNa:
     params = [True, False]
     param_names = ["inplace"]
+    # inplace=True can only run once as it mutates the data
+    number = 1
 
     def setup(self, inplace):
         N = 10**6
@@ -32,6 +34,10 @@ class ReplaceDict:
         self.s = pd.Series(np.random.randint(N, size=10**3))
 
     def time_replace_series(self, inplace):
+        self.s.replace(self.to_rep, inplace=inplace)
+
+    def peakmem_replace_series(self, inplace):
+        # GH#25816
         self.s.replace(self.to_rep, inplace=inplace)
 
 

@@ -65,7 +65,7 @@ def get_objs_combined_axis(
     intersect: bool = False,
     axis: Axis = 0,
     sort: bool | lib.NoDefault = True,
-) -> Index:
+) -> tuple[Index, bool]:
     """
     Extract combined index: return intersection or union (depending on the
     value of "intersect") of indexes on given axis, or None if all objects
@@ -87,9 +87,16 @@ def get_objs_combined_axis(
     Returns
     -------
     Index
+        The combined index.
+    bool
+        Whether all indexes are equal.
     """
     obs_idxes = [obj._get_axis(axis) for obj in objs]
-    return _get_combined_index(obs_idxes, intersect=intersect, sort=sort)
+    return _get_combined_index(
+        obs_idxes,
+        intersect=intersect,
+        sort=sort,
+    )
 
 
 def _get_distinct_objs(objs: list[Index]) -> list[Index]:
@@ -97,11 +104,11 @@ def _get_distinct_objs(objs: list[Index]) -> list[Index]:
     Return a list with distinct elements of "objs" (different ids).
     Preserves order.
     """
-    ids: set[int] = set()
+    ids = set()
     res = []
     for obj in objs:
-        if id(obj) not in ids:
-            ids.add(id(obj))
+        if obj._id not in ids:
+            ids.add(obj._id)
             res.append(obj)
     return res
 
@@ -110,7 +117,7 @@ def _get_combined_index(
     indexes: list[Index],
     intersect: bool = False,
     sort: bool | lib.NoDefault = False,
-) -> Index:
+) -> tuple[Index, bool]:
     """
     Return the union or intersection of indexes.
 
@@ -128,24 +135,35 @@ def _get_combined_index(
     Returns
     -------
     Index
+        The combined index.
+    bool
+        Whether all indexes are equal.
     """
     # TODO: handle index names!
     indexes = _get_distinct_objs(indexes)
     if len(indexes) == 0:
         index: Index = default_index(0)
+        all_equal = True
     elif len(indexes) == 1:
         index = indexes[0]
+        all_equal = True
     elif intersect:
         index = indexes[0]
         for other in indexes[1:]:
             index = index.intersection(other)
+        all_equal = False
     else:
-        index = union_indexes(indexes, sort=sort if sort is lib.no_default else False)
+        index, all_equal = union_indexes(
+            indexes,
+            sort=sort if sort is lib.no_default else False,
+        )
         index = ensure_index(index)
 
     if sort and sort is not lib.no_default:
         index = safe_sort_index(index)
-    return index
+        all_equal = False
+        index = _maybe_restore_freq(index, indexes)
+    return index, all_equal
 
 
 def safe_sort_index(index: Index) -> Index:
@@ -182,7 +200,10 @@ def safe_sort_index(index: Index) -> Index:
     return index
 
 
-def union_indexes(indexes, sort: bool | lib.NoDefault = True) -> Index:
+def union_indexes(
+    indexes,
+    sort: bool | lib.NoDefault = True,
+) -> tuple[Index, bool]:
     """
     Return the union of indexes.
 
@@ -198,7 +219,11 @@ def union_indexes(indexes, sort: bool | lib.NoDefault = True) -> Index:
     Returns
     -------
     Index
+        The union index.
+    bool
+        Whether all indexes are equal.
     """
+
     if len(indexes) == 0:
         raise AssertionError("Must have at least 1 Index to union")
     if len(indexes) == 1:
@@ -208,7 +233,7 @@ def union_indexes(indexes, sort: bool | lib.NoDefault = True) -> Index:
                 result = Index(result)
             else:
                 result = Index(sorted(result))
-        return result
+        return result, True
 
     indexes, kind = _sanitize_and_check(indexes)
 
@@ -246,10 +271,11 @@ def union_indexes(indexes, sort: bool | lib.NoDefault = True) -> Index:
 
         for other in indexes[1:]:
             result = result.union(other, sort=None if sort else False)
-        return result
+        return _maybe_restore_freq(result, indexes), False
 
     elif kind == "array":
-        if not all_indexes_same(indexes):
+        all_equal = all_indexes_same(indexes)
+        if not all_equal:
             dtype = find_common_type([idx.dtype for idx in indexes])
             inds = [ind.astype(dtype, copy=False) for ind in indexes]
             index = inds[0].unique()
@@ -265,7 +291,8 @@ def union_indexes(indexes, sort: bool | lib.NoDefault = True) -> Index:
         name = get_unanimous_names(*indexes)[0]
         if name != index.name:
             index = index.rename(name)
-        return index
+        return index, all_equal
+
     elif kind == "list":
         dtypes = [idx.dtype for idx in indexes if isinstance(idx, Index)]
         if dtypes:
@@ -273,12 +300,44 @@ def union_indexes(indexes, sort: bool | lib.NoDefault = True) -> Index:
         else:
             dtype = None
         all_lists = (idx.tolist() if isinstance(idx, Index) else idx for idx in indexes)
-        return Index(
+        result = Index(
             lib.fast_unique_multiple_list_gen(all_lists, sort=bool(sort)),
             dtype=dtype,
         )
+        return result, False
     else:
         raise ValueError(f"{kind=} must be 'special', 'array' or 'list'.")
+
+
+def _maybe_restore_freq(result: Index, indexes: list[Index]) -> Index:
+    """
+    Re-attach the ``freq`` shared by all ``indexes`` to ``result`` if it was lost.
+
+    Pairwise unions and sorting drop ``freq`` whenever an intermediate result
+    is not regular, and inference cannot recover an offset such as
+    ``CustomBusinessDay`` from the values alone, so the outcome depended on
+    the order of ``indexes`` (GH#64253).  Validate the shared freq against the
+    final values once instead.
+    """
+    if (
+        not isinstance(result, (DatetimeIndex, TimedeltaIndex))
+        or result.freq is not None
+        or not result.is_monotonic_increasing
+    ):
+        return result
+
+    freq = getattr(indexes[0], "freq", None)
+    if freq is None or not all(
+        isinstance(idx, (DatetimeIndex, TimedeltaIndex)) and idx.freq == freq
+        for idx in indexes
+    ):
+        return result
+
+    try:
+        type(result._data)._validate_frequency(result, freq)
+    except ValueError:
+        return result
+    return result._with_freq(freq)
 
 
 def _sanitize_and_check(indexes):

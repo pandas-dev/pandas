@@ -6,6 +6,7 @@ from functools import partial
 from itertools import islice
 from typing import (
     TYPE_CHECKING,
+    Any,
     TypeAlias,
     TypedDict,
     Union,
@@ -23,18 +24,28 @@ from pandas._libs import (
 from pandas._libs.tslibs import (
     NaT,
     OutOfBoundsDatetime,
+    OutOfBoundsTimedelta,
+    Timedelta,
     Timestamp,
     astype_overflowsafe,
-    get_supported_dtype,
+    iNaT,
     is_supported_dtype,
+    periods_per_second,
     timezones as libtimezones,
 )
-from pandas._libs.tslibs.conversion import cast_from_unit_vectorized
+from pandas._libs.tslibs.conversion import (
+    cast_from_unit_vectorized,
+    datetime_from_fields,
+)
+from pandas._libs.tslibs.dtypes import get_default_reso
 from pandas._libs.tslibs.parsing import (
     DateParseError,
     guess_datetime_format,
 )
-from pandas._libs.tslibs.strptime import array_strptime
+from pandas._libs.tslibs.strptime import (
+    array_strptime,
+    format_is_iso,
+)
 from pandas._typing import (
     AnyArrayLike,
     ArrayLike,
@@ -43,8 +54,10 @@ from pandas._typing import (
 from pandas.util._decorators import set_module
 from pandas.util._exceptions import find_stack_level
 
+from pandas.core.dtypes.astype import float_outside_int64
 from pandas.core.dtypes.common import (
     ensure_object,
+    is_bool_dtype,
     is_float,
     is_float_dtype,
     is_integer,
@@ -92,12 +105,15 @@ if TYPE_CHECKING:
         DataFrame,
         Series,
     )
-    from pandas.core.arrays import ArrowExtensionArray
+    from pandas.core.arrays import (
+        ArrowExtensionArray,
+        TimedeltaArray,
+    )
 
 # ---------------------------------------------------------------------
 # types used in annotations
 
-ArrayConvertible: TypeAlias = list | tuple | AnyArrayLike
+ArrayConvertible: TypeAlias = list[Any] | tuple[Any, ...] | AnyArrayLike
 Scalar: TypeAlias = float | str
 DatetimeScalar: TypeAlias = Scalar | date | np.datetime64
 
@@ -190,11 +206,16 @@ def should_cache(
     than 5000, then we check only the first 500 elements.
     All constants were chosen empirically by.
     """
-    # GH#65380 O(1) bail for input shapes where caching cannot help:
-    # numeric+unit, already-datetime dtypes, or explicit strptime format.
+    # GH#65380 O(1) bail for input shapes where caching cannot help: a
+    # numeric+unit cast, an already-datetime dtype, or an ISO 8601 format
+    # (parsed by the C parser rather than strptime) is a vectorized
+    # conversion, so deduplicating the input only adds overhead.
+    # NB: a non-ISO ``format`` is intentionally *not* a bail condition --
+    # strptime parsing of highly-duplicated strings is exactly where caching
+    # pays off (GH#65380 originally bailed on any format and regressed those).
     if unit is not None:
         return False
-    if format is not None and format != "mixed":
+    if format is not None and format_is_iso(format):
         return False
     arg_dtype = getattr(arg, "dtype", None)
     if (
@@ -239,7 +260,7 @@ def _maybe_cache(
     arg: ArrayConvertible,
     format: str | None,
     cache: bool,
-    convert_listlike: Callable,
+    convert_listlike: Callable[..., Any],
     unit: str | None = None,
 ) -> Series:
     """
@@ -339,7 +360,10 @@ def _convert_and_box_cache(
     """
     from pandas import Series
 
+    # map can give back the input's own container, e.g. a Categorical, or object
+    # dtype, so cast to what the uncached conversion produced (GH#28629)
     result = Series(arg, dtype=cache_array.index.dtype).map(cache_array)
+    result = result.astype(cache_array.dtype)
     return _box_as_indexlike(result._values, utc=False, name=name)
 
 
@@ -434,7 +458,9 @@ def _convert_listlike_datetimes(
     elif unit is not None:
         if format is not None:
             raise ValueError("cannot specify both format and unit")
-        return _to_datetime_with_unit(arg, unit, name, utc, errors)
+        return _to_datetime_with_unit(
+            arg, unit, name, utc, errors, dayfirst=dayfirst, yearfirst=yearfirst
+        )
     elif getattr(arg, "ndim", 1) > 1:
         raise TypeError(
             "arg must be a string, datetime, list, tuple, 1-d array, or Series"
@@ -449,6 +475,16 @@ def _convert_listlike_datetimes(
             npvalues = np.full(len(arg), np.datetime64("NaT", "ns"))
             return DatetimeIndex(npvalues, name=name)
         raise
+    except OutOfBoundsDatetime:
+        if errors == "raise":
+            raise
+        # GH#68926 coerce just the out-of-range entries; NaN maps to NaT
+        oob = float_outside_int64(np.asarray(arg))
+        if not oob.any():
+            # defensive
+            raise
+        arg = np.where(oob, np.nan, arg)
+        arg, _ = maybe_convert_dtype(arg, copy=False, tz=libtimezones.maybe_get_tz(tz))
 
     arg = ensure_object(arg)
 
@@ -465,7 +501,6 @@ def _convert_listlike_datetimes(
         yearfirst=yearfirst,
         utc=utc,
         errors=errors,
-        allow_object=True,
     )
 
     if tz_parsed is not None:
@@ -509,89 +544,127 @@ def _array_strptime_with_fallback(
     return Index(result, dtype=result.dtype, name=name, copy=False)
 
 
-def _to_datetime_with_unit(arg, unit, name, utc: bool, errors: str) -> Index:
+def _to_datetime_with_unit(
+    arg,
+    unit,
+    name,
+    utc: bool,
+    errors: str,
+    dayfirst,
+    yearfirst,
+) -> Index:
     """
     to_datetime specalized to the case where a 'unit' is passed.
     """
     arg = extract_array(arg, extract_numpy=True)
 
-    # GH#30050 pass an ndarray to tslib.array_to_datetime
-    # because it expects an ndarray argument
+    # convert to an ndarray because tslib.array_to_datetime expects an ndarray argument
     if isinstance(arg, IntegerArray):
-        arr = arg.astype(f"datetime64[{unit}]")
-        tz_parsed = None
+        mask = arg._mask if arg._hasna else None
+        arg = arg._data
+        if mask is not None:
+            # set to 0 to avoid OOB on masked values (setting iNaT only works for int64)
+            # will get converted to NaT later
+            arg = arg.copy()
+            arg[mask] = 0
     else:
+        mask = None
         arg = np.asarray(arg)
 
-        if arg.dtype.kind in "iu":
-            # Note we can't do "f" here because that could induce unwanted
-            #  rounding GH#14156, GH#20445
+    if arg.dtype.kind in "iu":
+        # Note we can't do "f" here because that could induce unwanted
+        #  rounding GH#14156, GH#20445
 
-            # GH#60677 unsigned integers > int64 max overflow silently
-            # when cast to datetime64 (which is backed by int64)
-            if arg.dtype == np.dtype("uint64"):
-                mask = arg > np.iinfo(np.int64).max
-                if mask.any():
-                    if errors == "raise":
-                        raise OutOfBoundsDatetime(
-                            f"cannot convert input with unit '{unit}'"
-                        )
+        # GH#60677 unsigned integers > int64 max overflow silently
+        # when cast to datetime64 (which is backed by int64)
+        if arg.dtype == np.dtype("uint64"):
+            mask_oob = arg > np.iinfo(np.int64).max
+            if mask_oob.any():
+                if errors == "raise":
+                    raise OutOfBoundsDatetime(
+                        f"cannot convert input with unit '{unit}'"
+                    )
 
-                    arg = arg.astype(object)
-                    return _to_datetime_with_unit(arg, unit, name, utc, errors)
-            arr = arg.astype(f"datetime64[{unit}]", copy=False)
-            dtype = get_supported_dtype(arr.dtype)
+                arg = arg.astype(object)
+                if mask is not None:
+                    arg[mask] = None
+                return _to_datetime_with_unit(
+                    arg, unit, name, utc, errors, dayfirst, yearfirst
+                )
+        arr = arg.astype(f"datetime64[{unit}]", copy=False)
+        if unit not in ["us", "ns"]:
+            out_unit = get_default_reso(unit)
             try:
-                arr = astype_overflowsafe(arr, dtype, copy=False)
+                arr = astype_overflowsafe(arr, np.dtype(f"M8[{out_unit}]"), copy=False)
             except OutOfBoundsDatetime:
                 if errors == "raise":
                     raise
                 arg = arg.astype(object)
-                return _to_datetime_with_unit(arg, unit, name, utc, errors)
-            tz_parsed = None
-
-        elif arg.dtype.kind == "f":
-            mask = np.isnan(arg)
-            with np.errstate(invalid="ignore"):
-                int_values = arg.astype(np.int64)
-            # On ARM, float-to-int64 overflow saturates to INT64_MAX
-            # instead of wrapping, which makes the arg == int_values
-            # check pass incorrectly for OOB values like float(2**63).
-            # Exclude values outside the int64 domain from the check.
-            i64 = np.iinfo(np.int64)
-            in_int64_range = (arg >= np.float64(i64.min)) & (arg < np.float64(i64.max))
-            if (mask | (in_int64_range & (arg == int_values))).all():
-                # With all-round-or-NaN entries, we give the requested unit
-                #  back like with integers
-                result = _to_datetime_with_unit(
-                    int_values, unit=unit, name=name, utc=utc, errors=errors
+                if mask is not None:
+                    arg[mask] = None
+                return _to_datetime_with_unit(
+                    arg, unit, name, utc, errors, dayfirst, yearfirst
                 )
-                result._data[mask] = NaT
-                return result
+        if mask is not None:
+            arr[mask] = iNaT
+        tz_parsed = None
 
-            arg = arg.astype("float64", copy=False)
-            with np.errstate(over="raise"):
-                try:
-                    arr = cast_from_unit_vectorized(arg, unit=unit)
-                except OutOfBoundsDatetime as err:
-                    if errors != "raise":
-                        return _to_datetime_with_unit(
-                            arg.astype(object), unit, name, utc, errors
-                        )
-                    raise OutOfBoundsDatetime(
-                        f"cannot convert input with unit '{unit}'"
-                    ) from err
-
-            arr = arr.view("M8[ns]")
-            tz_parsed = None
-        else:
-            arg = arg.astype(object, copy=False)
-            arr, tz_parsed = tslib.array_to_datetime(
-                arg,
+    elif arg.dtype.kind == "f":
+        mask = np.isnan(arg)
+        with np.errstate(invalid="ignore"):
+            int_values = arg.astype(np.int64)
+        # On ARM, float-to-int64 overflow saturates to INT64_MAX
+        # instead of wrapping, which makes the arg == int_values
+        # check pass incorrectly for OOB values like float(2**63).
+        # Exclude values outside the int64 domain from the check.
+        i64 = np.iinfo(np.int64)
+        in_int64_range = (arg >= np.float64(i64.min)) & (arg < np.float64(i64.max))
+        if (mask | (in_int64_range & (arg == int_values))).all():
+            # With all-round-or-NaN entries, we give the requested unit
+            #  back like with integers
+            result = _to_datetime_with_unit(
+                int_values,
+                unit=unit,
+                name=name,
                 utc=utc,
                 errors=errors,
-                unit_for_numerics=unit,
+                dayfirst=dayfirst,
+                yearfirst=yearfirst,
             )
+            result._data[mask] = NaT
+            return result
+
+        arg = arg.astype("float64", copy=False)
+        with np.errstate(over="raise"):
+            try:
+                arr = cast_from_unit_vectorized(arg, unit=unit)
+            except OutOfBoundsDatetime as err:
+                if errors != "raise":
+                    return _to_datetime_with_unit(
+                        arg.astype(object),
+                        unit,
+                        name,
+                        utc,
+                        errors,
+                        dayfirst,
+                        yearfirst,
+                    )
+                raise OutOfBoundsDatetime(
+                    f"cannot convert input with unit '{unit}'"
+                ) from err
+
+        arr = arr.view("M8[ns]")
+        tz_parsed = None
+    else:
+        arg = arg.astype(object, copy=False)
+        arr, tz_parsed = tslib.array_to_datetime(
+            arg,
+            utc=utc,
+            errors=errors,
+            dayfirst=dayfirst,
+            yearfirst=yearfirst,
+            unit_for_numerics=unit,
+        )
 
     result = DatetimeIndex(arr, name=name)
     if not isinstance(result, DatetimeIndex):
@@ -610,7 +683,7 @@ def _to_datetime_with_unit(arg, unit, name, utc: bool, errors: str) -> Index:
     return result
 
 
-def _adjust_to_origin(arg, origin, unit):
+def _adjust_to_origin(arg, origin, unit, errors: DateTimeErrorChoices = "raise"):
     """
     Helper function for to_datetime.
     Adjust input argument to the specified origin
@@ -623,6 +696,9 @@ def _adjust_to_origin(arg, origin, unit):
         origin offset for the arg
     unit : str
         passed unit from to_datetime, must be 'D'
+    errors : {'raise', 'coerce'}, default 'raise'
+        under ``"coerce"``, values for which ``origin + value`` overflows
+        datetime64 become ``NaT`` instead of raising.
 
     Returns
     -------
@@ -672,8 +748,54 @@ def _adjust_to_origin(arg, origin, unit):
 
         if offset.tz is not None:
             raise ValueError(f"origin offset {offset} must be tz-naive")
-        arg = offset + extract_array(to_timedelta(arg, unit=unit))
+        tda = extract_array(to_timedelta(arg, unit=unit, errors=errors))
+        try:
+            arg = offset + tda
+        except (OutOfBoundsDatetime, OutOfBoundsTimedelta, OverflowError) as err:
+            # GH#63419 the timedeltas fit their own resolution, but
+            # offset + tda overflows datetime64
+            if errors == "raise":
+                if isinstance(err, OutOfBoundsDatetime):
+                    raise
+                raise OutOfBoundsDatetime(
+                    f"cannot add values to origin {origin} without overflow"
+                ) from err
+            if isinstance(tda, Timedelta):
+                arg = NaT
+            else:
+                arg = _coerce_origin_overflow(offset, tda)
     return arg
+
+
+def _coerce_origin_overflow(offset: Timestamp, tda: TimedeltaArray) -> DatetimeArray:
+    """
+    Redo ``offset + tda`` with entries that cannot be represented in the
+    resolution the addition would produce coerced to NaT.
+    """
+    res_unit = tda.unit if tda._creso >= offset._creso else offset.unit
+    pps_res = periods_per_second(max(tda._creso, offset._creso))
+    # exact conversion factors as Python ints to avoid intermediate overflow
+    td_factor = pps_res // periods_per_second(tda._creso)
+    off_factor = pps_res // periods_per_second(offset._creso)
+    offset_i8 = int(offset._value) * off_factor
+
+    i8max = np.iinfo(np.int64).max
+    if not -i8max <= offset_i8 <= i8max:
+        # the origin itself is not representable in the result resolution,
+        # so no entry can be computed
+        nat_vals = np.full(len(tda), iNaT).view(f"M8[{res_unit}]")
+        return DatetimeArray._simple_new(nat_vals, dtype=nat_vals.dtype)
+
+    # valid iff the sum stays within [-i8max, i8max] (-2**63 is the NaT
+    # sentinel) and the timedelta itself is castable to the result unit
+    hi = min((i8max - offset_i8) // td_factor, i8max // td_factor)
+    lo = max(-((i8max + offset_i8) // td_factor), -(i8max // td_factor))
+
+    i8vals = tda.asi8
+    mask = (i8vals < lo) | (i8vals > hi)
+    new_vals = np.where(mask, iNaT, i8vals).view(tda.dtype)
+    tda = type(tda)._simple_new(new_vals, dtype=tda.dtype)
+    return offset + tda
 
 
 @overload
@@ -708,7 +830,7 @@ def to_datetime(
 
 @overload
 def to_datetime(
-    arg: list | tuple | Index | ArrayLike,
+    arg: list[Any] | tuple[Any, ...] | Index | ArrayLike,
     errors: DateTimeErrorChoices = ...,
     dayfirst: bool = ...,
     yearfirst: bool = ...,
@@ -804,6 +926,13 @@ def to_datetime(
           time string (not necessarily in exactly the same format);
         - "mixed", to infer the format for each element individually. This is risky,
           and you should probably use it along with `dayfirst`.
+
+        .. deprecated:: 3.1.0
+
+            Passing integer or float values together with ``format`` is
+            deprecated; cast them to strings first. In a future version numeric
+            values will be interpreted as epochs via ``unit`` instead, and
+            ``format`` will only apply to string input.
 
         .. note::
 
@@ -1067,31 +1196,29 @@ def to_datetime(
     DatetimeIndex(['2018-10-26 12:00:00+00:00', '2020-01-01 18:00:00+00:00'],
                   dtype='datetime64[us, UTC]', freq=None)
     """
+    if errors not in ("raise", "coerce"):
+        raise ValueError("errors must be one of 'raise', or 'coerce'.")
     if exact is not lib.no_default and format in {"mixed", "ISO8601"}:
         raise ValueError("Cannot use 'exact' when 'format' is 'mixed' or 'ISO8601'")
     if arg is None:
         return NaT
 
     if origin != "unix":
-        from pandas import Series
-
+        # Capture name/index before _adjust_to_origin replaces arg with a
+        # DatetimeArray (or Timestamp scalar) for non-julian origins.
         arg_name = getattr(arg, "name", None)
-        is_series = False
-        if isinstance(arg, Series):
-            arg_idx = getattr(arg, "index", None)
-            is_series = True
-        arg = _adjust_to_origin(arg, origin, unit)
+        arg_index = arg.index if isinstance(arg, ABCSeries) else None
+        is_series = isinstance(arg, ABCSeries)
+        arg = _adjust_to_origin(arg, origin, unit, errors=errors)
         if origin != "julian":
-            # GH#63419 _adjust_to_origin returned the final datetime result
+            # GH#63419 _adjust_to_origin already produced the final datetime
+            # result; localize and re-wrap into the input's container type.
             if utc:
-                if isinstance(arg, Timestamp):
-                    arg = arg.tz_localize("utc")
-                elif isinstance(arg, ABCSeries):
-                    arg = arg.dt.tz_localize("utc")
-                elif hasattr(arg, "tz_localize"):
-                    arg = arg.tz_localize("utc")  # type: ignore[union-attr]
+                arg = arg.tz_localize("utc")  # type: ignore[union-attr]
             if is_series:
-                return Series(arg, index=arg_idx, name=arg_name)
+                from pandas import Series
+
+                return Series(arg, index=arg_index, name=arg_name)
             if is_list_like(arg):
                 return DatetimeIndex(arg, name=arg_name)
             else:
@@ -1118,7 +1245,8 @@ def to_datetime(
     elif isinstance(arg, ABCSeries):
         cache_array = _maybe_cache(arg, format, cache, convert_listlike, unit)
         if not cache_array.empty:
-            result = arg.map(cache_array)
+            # see _convert_and_box_cache re: astype
+            result = arg.map(cache_array).astype(cache_array.dtype)
         else:
             values = convert_listlike(arg._values, format)
             result = arg._constructor(values, index=arg.index, name=arg.name)
@@ -1137,7 +1265,9 @@ def to_datetime(
             # ndarray[Any, Any], Series]"; expected "Union[List[Any], Tuple[Any, ...],
             # Union[Union[ExtensionArray, ndarray[Any, Any]], Index, Series], Series]"
             argc = cast(
-                "Union[list, tuple, ExtensionArray, np.ndarray, Series, Index]", arg
+                "list[Any] | tuple[Any, ...] | ExtensionArray | np.ndarray | Series "
+                "| Index",
+                arg,
             )
             cache_array = _maybe_cache(argc, format, cache, convert_listlike, unit)
         except OutOfBoundsDatetime:
@@ -1190,6 +1320,37 @@ _unit_map = {
 }
 
 
+def stringify_numeric_column(values: Series) -> Series:
+    """
+    Cast a numeric column to object-dtype strings so that to_datetime with a
+    ``format`` doesn't have to infer how to interpret numeric input. GH#55663
+
+    Floats that can't be represented as int64 (e.g. +/-inf) get their plain
+    ``str`` form, which fails to parse downstream: raise for errors="raise",
+    NaT for errors="coerce".
+    """
+    notna_mask = values.notna().to_numpy()
+    int_mask = notna_mask
+    if is_float_dtype(values.dtype):
+        iinfo = np.iinfo(np.int64)
+        # float64(iinfo.max) rounds up to 2**63, just out of range, so
+        # exclude the right endpoint
+        in_range = values.between(iinfo.min, iinfo.max, inclusive="left")
+        int_mask = notna_mask & in_range.to_numpy(dtype=bool, na_value=False)
+
+    result = np.full(len(values), np.nan, dtype=object)
+    oob_mask = notna_mask & ~int_mask
+    if oob_mask.any():
+        result[oob_mask] = np.asarray(values[oob_mask].astype(str), dtype=object)
+    if int_mask.any():
+        result[int_mask] = np.asarray(
+            values[int_mask].astype("int64").astype(str), dtype=object
+        )
+    return values._constructor(
+        result, index=values.index, name=values.name, dtype=object
+    )
+
+
 def _assemble_from_unit_mappings(
     arg, errors: DateTimeErrorChoices, utc: bool
 ) -> Series:
@@ -1213,6 +1374,7 @@ def _assemble_from_unit_mappings(
     """
     from pandas import (
         DataFrame,
+        Series,
         to_numeric,
         to_timedelta,
     )
@@ -1266,17 +1428,150 @@ def _assemble_from_unit_mappings(
             values = values.astype("int64")
         return values
 
-    values = (
-        coerce(arg[unit_rev["year"]]) * 10000
-        + coerce(arg[unit_rev["month"]]) * 100
-        + coerce(arg[unit_rev["day"]])
-    )
-    try:
-        values = to_datetime(values, format="%Y%m%d", errors=errors, utc=utc)
-    except (TypeError, ValueError) as err:
-        raise ValueError(f"cannot assemble the datetimes: {err}") from err
+    # Convert field values to int64 arrays, tracking rows where a
+    #  year/month/day column has NaN (e.g. from errors="coerce" parsing)
+    nan_mask = np.zeros(len(arg), dtype=bool)
 
-    units: list[UnitChoices] = ["h", "m", "s", "ms", "us", "ns"]
+    field_spec = [
+        ("year", 2000),
+        ("month", 1),
+        ("day", 1),
+        ("h", 0),
+        ("m", 0),
+        ("s", 0),
+    ]
+    i32info = np.iinfo(np.int32)
+    field_arrs = []
+    # hour/minute/second columns that cannot go through datetime_from_fields
+    #  (fractional e.g. hour=1.5, NaN, bool, or out-of-int32 values); added
+    #  via to_timedelta below, keeping the column-wise semantics of the
+    #  non-vectorized implementation
+    td_units: list[tuple[UnitChoices, AnyArrayLike]] = []
+    for field, default in field_spec:
+        col_name = unit_rev.get(field)
+        if col_name is None:
+            field_arrs.append(np.zeros(len(arg), dtype=np.int64))
+            continue
+        vals = coerce(arg[col_name])
+        arr = np.asarray(vals)
+
+        if field in ("h", "m", "s"):
+            # the npy_datetimestruct time fields are int32
+            if is_integer_dtype(arr.dtype):
+                fits_struct = len(arr) == 0 or (
+                    arr.min() >= i32info.min and arr.max() <= i32info.max
+                )
+            elif is_float_dtype(arr.dtype):
+                fits_struct = bool(
+                    (
+                        (arr == np.floor(arr))
+                        & (arr >= i32info.min)
+                        & (arr <= i32info.max)
+                    ).all()
+                )
+            else:
+                fits_struct = False
+            if fits_struct:
+                field_arrs.append(arr.astype(np.int64, copy=False))
+            else:
+                td_units.append((cast("UnitChoices", field), vals))
+                field_arrs.append(np.zeros(len(arg), dtype=np.int64))
+            continue
+
+        # year/month/day
+        if is_bool_dtype(vals.dtype):
+            if errors == "raise":
+                raise ValueError(
+                    f"cannot assemble the datetimes: column {col_name!r} has dtype bool"
+                )
+            nan_mask[:] = True
+            field_arrs.append(np.full(len(arg), default, dtype=np.int64))
+            continue
+        if not is_float_dtype(arr.dtype):
+            field_arrs.append(arr.astype(np.int64, copy=False))
+            continue
+        isnan = np.isnan(arr)
+        fractional = (~isnan) & (arr != np.floor(arr))
+        if fractional.any() and errors == "raise":
+            raise ValueError(
+                f"cannot assemble the datetimes: column {col_name!r} "
+                f"contains fractional values"
+            )
+        # +/-inf and values beyond int64 range cannot be cast meaningfully
+        out_of_range = (arr >= 2**63) | (arr < -(2**63))
+        if out_of_range.any() and errors == "raise":
+            raise ValueError(
+                f"cannot assemble the datetimes: column {col_name!r} "
+                f"contains out-of-bounds values"
+            )
+        bad = isnan | fractional | out_of_range
+        if bad.any():
+            nan_mask[bad] = True
+            arr = np.where(bad, default, arr)
+        field_arrs.append(arr.astype(np.int64))
+
+    # Construct datetime64[us] directly from fields, avoiding the
+    # object-dtype round-trip through format="%Y%m%d" string parsing.
+    # Rows with NaN in a year/month/day column get valid placeholders in
+    # every field and NaT at the end; the Cython function writes iNaT for
+    # invalid or out-of-bounds dates.
+    if nan_mask.any():
+        for idx, (_, default) in enumerate(field_spec):
+            field_arrs[idx] = np.where(nan_mask, default, field_arrs[idx])
+
+    year_arr, month_arr, day_arr, hour_arr, minute_arr, second_arr = field_arrs
+
+    usecs, first_invalid = datetime_from_fields(
+        year_arr,
+        month_arr,
+        day_arr,
+        hour_arr,
+        minute_arr,
+        second_arr,
+    )
+    if first_invalid >= 0 and errors == "raise":
+        bad_val = (
+            f"{year_arr[first_invalid]}-{month_arr[first_invalid]:02d}"
+            f"-{day_arr[first_invalid]:02d}"
+        )
+        if (
+            hour_arr[first_invalid]
+            or minute_arr[first_invalid]
+            or second_arr[first_invalid]
+        ):
+            bad_val += (
+                f" {hour_arr[first_invalid]:02d}:{minute_arr[first_invalid]:02d}"
+                f":{second_arr[first_invalid]:02d}"
+            )
+        raise ValueError(
+            f'cannot assemble the datetimes: invalid or out-of-bounds date "{bad_val}"'
+        )
+    # errors="coerce": invalid entries already have iNaT from Cython
+    if nan_mask.any():
+        usecs[nan_mask] = iNaT
+
+    dt64_values = usecs.view("M8[us]")
+
+    if utc:
+        dta = DatetimeArray._simple_new(
+            dt64_values, dtype=DatetimeTZDtype(tz="UTC", unit="us")
+        )
+        values = Series(dta, index=arg.index, copy=False)
+    else:
+        values = Series(dt64_values, index=arg.index, copy=False)
+
+    # Add hour/minute/second columns that couldn't go through the
+    #  vectorized path
+    for u, vals in td_units:
+        try:
+            values += to_timedelta(vals, unit=u, errors=errors)
+        except (TypeError, ValueError) as err:
+            raise ValueError(
+                f"cannot assemble the datetimes [{unit_rev[u]}]: {err}"
+            ) from err
+
+    # Add sub-second components as timedeltas
+    units: list[UnitChoices] = ["ms", "us", "ns"]
     for u in units:
         value = unit_rev.get(u)
         if value is not None and value in arg:

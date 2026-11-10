@@ -52,11 +52,15 @@ from pandas._libs.tslibs.ccalendar import (
 from pandas._libs.tslibs.dtypes import abbrev_to_npy_unit
 from pandas._libs.tslibs.offsets import RelativeDeltaOffset
 from pandas.compat.pyarrow import HAS_PYARROW
-from pandas.errors import PerformanceWarning
+from pandas.errors import (
+    Pandas4Warning,
+    PerformanceWarning,
+)
 from pandas.util._decorators import set_module
 from pandas.util._exceptions import find_stack_level
 from pandas.util._validators import validate_inclusive
 
+from pandas.core.dtypes.astype import raise_if_float_outside_int64
 from pandas.core.dtypes.common import (
     DT64NS_DTYPE,
     INT64_DTYPE,
@@ -244,7 +248,6 @@ class DatetimeArray(dtl.TimelikeOps, dtl.DatelikeOps):
         "hour",
         "minute",
         "second",
-        "weekday",
         "day_of_week",
         "day_of_year",
         "quarter",
@@ -253,11 +256,7 @@ class DatetimeArray(dtl.TimelikeOps, dtl.DatelikeOps):
         "nanosecond",
     ]
     _other_ops: list[str] = ["date", "time", "timetz"]
-    # GH#46768 - deprecated but still need to be accessible via .dt accessor
-    _deprecated_ops: list[str] = ["dayofweek", "dayofyear", "daysinmonth"]
-    _datetimelike_ops: list[str] = (
-        _field_ops + _bool_ops + _other_ops + _deprecated_ops + ["unit", "tz"]
-    )
+    _datetimelike_ops: list[str] = _field_ops + _bool_ops + _other_ops + ["unit", "tz"]
     _datetimelike_methods: list[str] = [
         "to_period",
         "tz_localize",
@@ -319,6 +318,12 @@ class DatetimeArray(dtl.TimelikeOps, dtl.DatelikeOps):
     @classmethod
     def _from_sequence(cls, scalars, *, dtype=None, copy: bool = False) -> Self:
         return cls._from_sequence_not_strict(scalars, dtype=dtype, copy=copy)
+
+    @classmethod
+    def _from_sequence_of_strings(
+        cls, strings, *, dtype: ExtensionDtype, copy: bool = False
+    ) -> Self:
+        return cls._from_sequence(strings, dtype=dtype, copy=copy)
 
     @classmethod
     def _from_sequence_not_strict(
@@ -801,8 +806,10 @@ class DatetimeArray(dtl.TimelikeOps, dtl.DatelikeOps):
             and isinstance(offset, RelativeDeltaOffset)
             and not offset._use_relativedelta
         ):
-            res_values = self._ndarray + offset._pd_timedelta
-            result = type(self)._simple_new(res_values, dtype=self.dtype)
+            # GH#64806 _add_timedeltalike_scalar casts to the finer of the two
+            # resolutions, so the result keeps offset._pd_timedelta's unit when
+            # that is finer than self's.
+            result = self._add_timedeltalike_scalar(offset._pd_timedelta)
             if offset.normalize:
                 result = result.normalize()
             return result
@@ -813,9 +820,10 @@ class DatetimeArray(dtl.TimelikeOps, dtl.DatelikeOps):
             values = self
 
         try:
-            res_values = offset._apply_array(values._ndarray)
+            res_values = offset._add_datetime_ndarray(values._ndarray)
             if res_values.dtype.kind == "i":
-                res_values = res_values.view(values.dtype)
+                # values is tz-naive here, so its dtype is the ndarray's
+                res_values = res_values.view(values._ndarray.dtype)
         except NotImplementedError:
             if config["mode"]["performance_warnings"]:
                 warnings.warn(
@@ -890,6 +898,9 @@ class DatetimeArray(dtl.TimelikeOps, dtl.DatelikeOps):
         DatetimeIndex.tz : A timezone that has a variable offset from UTC.
         DatetimeIndex.tz_localize : Localize tz-naive DatetimeIndex to a
             given time zone, or remove timezone from a tz-aware DatetimeIndex.
+        Series.dt.tz : A timezone that has a variable offset from UTC.
+        Series.dt.tz_localize : Localize tz-naive Series datetimes to a given
+            time zone, or remove timezone from tz-aware Series datetimes.
 
         Examples
         --------
@@ -1024,10 +1035,9 @@ default 'raise'
 
         >>> tz_aware = tz_naive.tz_localize(tz='US/Eastern')
         >>> tz_aware
-        DatetimeIndex(['2018-03-01 09:00:00-05:00',
-                       '2018-03-02 09:00:00-05:00',
+        DatetimeIndex(['2018-03-01 09:00:00-05:00', '2018-03-02 09:00:00-05:00',
                        '2018-03-03 09:00:00-05:00'],
-                      dtype='datetime64[us, US/Eastern]', freq=None)
+                      dtype='datetime64[us, US/Eastern]', freq='D')
 
         With ``tz=None`` we can remove the time zone information while
         preserving the wall time (no conversion to UTC):
@@ -1035,7 +1045,7 @@ default 'raise'
         >>> tz_aware.tz_localize(None)
         DatetimeIndex(['2018-03-01 09:00:00', '2018-03-02 09:00:00',
                        '2018-03-03 09:00:00'],
-                      dtype='datetime64[us]', freq=None)
+                      dtype='datetime64[us]', freq='D')
 
         Be careful with DST changes. When there is sequential data, pandas can
         infer the DST time:
@@ -1082,7 +1092,7 @@ default 'raise'
 
         >>> s.dt.tz_localize('Europe/Warsaw', nonexistent='shift_backward')
         0   2015-03-29 01:59:59.999999999+01:00
-        1   2015-03-29 03:30:00+02:00
+        1   2015-03-29 03:30:00.000000000+02:00
         dtype: datetime64[ns, Europe/Warsaw]
 
         >>> s.dt.tz_localize('Europe/Warsaw', nonexistent=pd.Timedelta('1h'))
@@ -1191,13 +1201,16 @@ default 'raise'
                        '2014-08-01 00:00:00+05:30'],
                        dtype='datetime64[us, Asia/Calcutta]', freq=None)
         """
-        new_values = normalize_i8_timestamps(self.asi8, self.tz, reso=self._creso)
-        dt64_values = new_values.view(self._ndarray.dtype)
-
-        dta = type(self)._simple_new(dt64_values, dtype=dt64_values.dtype)
+        dta = self._normalize_naive()
         if self.tz is not None:
             dta = dta.tz_localize(self.tz)
         return dta
+
+    def _normalize_naive(self) -> Self:
+        """Normalize times to midnight, ignoring the timezone."""
+        new_values = normalize_i8_timestamps(self.asi8, self.tz, reso=self._creso)
+        dt64_values = new_values.view(self._ndarray.dtype)
+        return type(self)._simple_new(dt64_values, dtype=dt64_values.dtype)
 
     def to_period(self, freq=None) -> PeriodArray:
         """
@@ -1207,9 +1220,9 @@ default 'raise'
 
         Parameters
         ----------
-        freq : str or Period, optional
-            One of pandas' :ref:`period aliases <timeseries.period_aliases>`
-            or a Period object. Will be inferred by default.
+        freq : str, optional
+            One of pandas' :ref:`period aliases <timeseries.period_aliases>`.
+            Will be inferred by default.
 
         Returns
         -------
@@ -1261,7 +1274,7 @@ default 'raise'
             )
 
         if freq is None:
-            freq = self.inferred_freq
+            freq = self._inferred_freq_str
 
             if freq is None:
                 raise ValueError(
@@ -1635,8 +1648,8 @@ default 'raise'
 
         values = self._local_timestamps()
         sarray = fields.build_isocalendar_sarray(values, reso=self._creso)
-        iso_calendar_df = DataFrame(
-            sarray, columns=["year", "week", "day"], dtype="UInt32"
+        iso_calendar_df = DataFrame(sarray, columns=["year", "week", "day"]).astype(
+            {"year": "Int32", "week": "UInt32", "day": "UInt32"}
         )
         if self._hasna:
             iso_calendar_df.iloc[self._isnan] = None
@@ -1940,14 +1953,12 @@ default 'raise'
         The day of the week with Monday=0, Sunday=6.
 
         .. deprecated:: 3.1.0
-            Use :attr:`DatetimeIndex.day_of_week` instead.
+            Use :attr:`DatetimeArray.day_of_week` instead.
         """
         # GH#12816
-        from pandas.errors import Pandas4Warning
-
         warnings.warn(
-            f"{type(self).__name__}.weekday is deprecated and will be removed "
-            "in a future version. Use DatetimeIndex.day_of_week or "
+            "DatetimeArray.weekday is deprecated and will be removed "
+            "in a future version. Use DatetimeArray.day_of_week or "
             "Series.dt.day_of_week instead.",
             Pandas4Warning,
             stacklevel=find_stack_level(),
@@ -1960,10 +1971,8 @@ default 'raise'
         The day of the week with Monday=0, Sunday=6.
 
         .. deprecated:: 3.1.0
-            Use :attr:`DatetimeIndex.day_of_week` instead.
+            Use :attr:`DatetimeArray.day_of_week` instead.
         """
-        from pandas.errors import Pandas4Warning
-
         warnings.warn(
             "DatetimeArray.dayofweek is deprecated and will be removed in a "
             "future version. Use DatetimeArray.day_of_week instead.",
@@ -2016,10 +2025,8 @@ default 'raise'
         The ordinal day of the year.
 
         .. deprecated:: 3.1.0
-            Use :attr:`DatetimeIndex.day_of_year` instead.
+            Use :attr:`DatetimeArray.day_of_year` instead.
         """
-        from pandas.errors import Pandas4Warning
-
         warnings.warn(
             "DatetimeArray.dayofyear is deprecated and will be removed in a "
             "future version. Use DatetimeArray.day_of_year instead.",
@@ -2041,7 +2048,6 @@ default 'raise'
 
         See Also
         --------
-        DatetimeIndex.snap : Snap time stamps to nearest occurring frequency.
         DatetimeIndex.time : Returns numpy array of datetime.time objects.
             The time part of the Timestamps.
 
@@ -2108,10 +2114,8 @@ default 'raise'
         The number of days in the month.
 
         .. deprecated:: 3.1.0
-            Use :attr:`DatetimeIndex.days_in_month` instead.
+            Use :attr:`DatetimeArray.days_in_month` instead.
         """
-        from pandas.errors import Pandas4Warning
-
         warnings.warn(
             "DatetimeArray.daysinmonth is deprecated and will be removed in a "
             "future version. Use DatetimeArray.days_in_month instead.",
@@ -2645,10 +2649,11 @@ def _sequence_to_dt64(
     Raises
     ------
     TypeError : PeriodDType data is passed
+    OutOfBoundsDatetime : float data outside the int64 domain is passed
     """
 
     # By this point we are assured to have either a numpy array or Index
-    data, copy = maybe_convert_dtype(data, copy, tz=tz)
+    data, copy = maybe_convert_dtype(data, copy, tz=tz, out_unit=out_unit)
     data_dtype = getattr(data, "dtype", None)
 
     out_dtype = DT64NS_DTYPE
@@ -2660,7 +2665,7 @@ def _sequence_to_dt64(
         #  also complex or categorical or other extension
         data = cast("np.ndarray", data)
         copy = False
-        if lib.infer_dtype(data, skipna=False) == "integer":
+        if lib.is_integer_array(data, skipna=False):
             # Much more performant than going through array_to_datetime
             data = data.astype(np.int64)
         elif tz is not None and ambiguous == "raise":
@@ -2678,7 +2683,6 @@ def _sequence_to_dt64(
                 data,
                 dayfirst=dayfirst,
                 yearfirst=yearfirst,
-                allow_object=False,
                 out_unit=out_unit,
             )
             copy = False
@@ -2786,7 +2790,6 @@ def objects_to_datetime64(
     yearfirst,
     utc: bool = False,
     errors: DateTimeErrorChoices = "raise",
-    allow_object: bool = False,
     out_unit: str | None = None,
 ) -> tuple[np.ndarray, tzinfo | None]:
     """
@@ -2800,9 +2803,6 @@ def objects_to_datetime64(
     utc : bool, default False
         Whether to convert/localize timestamps to UTC.
     errors : {'raise', 'coerce'}
-    allow_object : bool
-        Whether to return an object-dtype ndarray instead of raising if the
-        data contains more than one timezone.
     out_unit : str or None, default None
         None indicates we should do resolution inference.
 
@@ -2811,7 +2811,6 @@ def objects_to_datetime64(
     result : ndarray
         np.datetime64[out_unit] if returned values represent wall times or UTC
         timestamps.
-        object if mixed timezones
     inferred_tz : tzinfo or None
         If not None, then the datetime64 values in `result` denote UTC timestamps.
 
@@ -2840,22 +2839,14 @@ def objects_to_datetime64(
         return result, tz_parsed
     elif result.dtype.kind == "M":
         return result, tz_parsed
-    elif result.dtype == object:
-        # GH#23675 when called via `pd.to_datetime`, returning an object-dtype
-        #  array is allowed.  When called via `pd.DatetimeIndex`, we can
-        #  only accept datetime64 dtype, so raise TypeError if object-dtype
-        #  is returned, as that indicates the values can be recognized as
-        #  datetimes but they have conflicting timezones/awareness
-        if allow_object:
-            return result, tz_parsed
-        raise TypeError("DatetimeIndex has mixed timezones")
     else:  # pragma: no cover
-        # GH#23675 this TypeError should never be hit, whereas the TypeError
-        #  in the object-dtype branch above is reachable.
+        # this TypeError should never be hit
         raise TypeError(result)
 
 
-def maybe_convert_dtype(data, copy: bool, tz: tzinfo | None = None):
+def maybe_convert_dtype(
+    data, copy: bool, tz: tzinfo | None = None, out_unit: str | None = None
+):
     """
     Convert data based on dtype conventions, issuing
     errors where appropriate.
@@ -2865,6 +2856,8 @@ def maybe_convert_dtype(data, copy: bool, tz: tzinfo | None = None):
     data : np.ndarray or pd.Index
     copy : bool
     tz : tzinfo or None, default None
+    out_unit : str or None, default None
+        Resolution the float data is destined for; named in the error message.
 
     Returns
     -------
@@ -2874,12 +2867,15 @@ def maybe_convert_dtype(data, copy: bool, tz: tzinfo | None = None):
     Raises
     ------
     TypeError : PeriodDType data is passed
+    OutOfBoundsDatetime : float data outside the int64 domain is passed
     """
     if not hasattr(data, "dtype"):
         # e.g. collections.deque
         return data, copy
 
     if is_float_dtype(data.dtype):
+        out_dtype = DT64NS_DTYPE if out_unit is None else np.dtype(f"M8[{out_unit}]")
+        raise_if_float_outside_int64(np.asarray(data), out_dtype)
         # pre-2.0 we treated these as wall-times, inconsistent with ints
         # GH#23675, GH#45573 deprecated to treat symmetrically with integer dtypes.
         # Note: data.astype(np.int64) fails ARM tests, see
@@ -3172,21 +3168,31 @@ def _generate_range(
     """
     offset = to_offset(offset)
 
-    # Argument 1 to "Timestamp" has incompatible type "Optional[Timestamp]";
-    # expected "Union[integer[Any], float, str, date, datetime64]"
-    start = Timestamp(start)  # type: ignore[arg-type]
-    if start is not NaT:
+    start = Timestamp(start)
+    # error: Non-overlapping identity check (left operand type: "Timestamp",
+    # right operand type: "NaTType")
+    if start is not NaT:  # type: ignore[comparison-overlap]
         start = start.as_unit(unit)
     else:
         start = None
 
-    # Argument 1 to "Timestamp" has incompatible type "Optional[Timestamp]";
-    # expected "Union[integer[Any], float, str, date, datetime64]"
-    end = Timestamp(end)  # type: ignore[arg-type]
-    if end is not NaT:
+    end = Timestamp(end)
+    # error: Non-overlapping identity check (left operand type: "Timestamp",
+    # right operand type: "NaTType")
+    if end is not NaT:  # type: ignore[comparison-overlap]
         end = end.as_unit(unit)
     else:
         end = None
+
+    # GH#64834/GH#65011 When deriving start from (end, periods), roll end onto
+    # the offset first so we don't lose a period. For B/bh this is handled by
+    # the vectorized path, but anchored offsets (W, ME, MS, QS, ...) reach here.
+    # Without this, periods=1 also leaves freq pinned to an off-grid end.
+    if end is not None and periods is not None and not offset.is_on_offset(end):
+        if offset.n >= 0:
+            end = offset.rollback(end)  # type: ignore[assignment]
+        else:
+            end = offset.rollforward(end)  # type: ignore[assignment]
 
     if start and not offset.is_on_offset(start):
         # Incompatible types in assignment (expression has type "datetime",
@@ -3197,19 +3203,6 @@ def _generate_range(
             start = offset.rollforward(start)  # type: ignore[assignment]
         else:
             start = offset.rollback(start)  # type: ignore[assignment]
-
-    # GH#35342: For offsets that preserve start's time-of-day (e.g. MonthBegin,
-    # QuarterBegin), adjust end to use the same time so that the boundary
-    # comparison doesn't incorrectly exclude the last offset boundary.
-    if start is not None and end is not None:
-        start_tod: Timedelta = start - start.normalize()
-        if (
-            start_tod
-            # Check if the offset preserves start's time-of-day
-            and (offset._apply(start) - offset._apply(start).normalize()) == start_tod
-        ):
-            if (offset.n >= 0 and end >= start) or (offset.n < 0 and end <= start):
-                end = end.normalize() + start_tod
 
     # Unsupported operand types for < ("Timestamp" and "None")
     if periods is None and end < start and offset.n >= 0:  # type: ignore[operator]
@@ -3248,7 +3241,7 @@ def _generate_range(
                 break
 
             # faster than cur + offset
-            next_date = offset._apply(cur)
+            next_date = offset._add_datetime(cur)
             next_date = next_date.as_unit(unit)
             if next_date <= cur:
                 raise ValueError(f"Offset {offset} did not increment date")
@@ -3263,7 +3256,7 @@ def _generate_range(
                 break
 
             # faster than cur + offset
-            next_date = offset._apply(cur)
+            next_date = offset._add_datetime(cur)
             next_date = next_date.as_unit(unit)
             if next_date >= cur:
                 raise ValueError(f"Offset {offset} did not decrement date")

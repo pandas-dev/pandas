@@ -10,6 +10,7 @@ from typing import (
     TYPE_CHECKING,
     Any,
 )
+import warnings
 
 import numpy as np
 from numpy import ma
@@ -17,12 +18,18 @@ from numpy import ma
 from pandas._config import using_string_dtype
 
 from pandas._libs import lib
+from pandas.errors import Pandas4Warning
+from pandas.util._exceptions import find_stack_level
 
-from pandas.core.dtypes.astype import astype_is_view
+from pandas.core.dtypes.astype import (
+    astype_array,
+    astype_is_view,
+)
 from pandas.core.dtypes.cast import (
     construct_1d_arraylike_from_scalar,
     construct_1d_object_array_from_listlike,
     dict_compat,
+    find_common_type,
     maybe_cast_to_datetime,
 )
 from pandas.core.dtypes.common import (
@@ -33,6 +40,7 @@ from pandas.core.dtypes.common import (
     is_object_dtype,
     is_scalar,
 )
+from pandas.core.dtypes.concat import concat_compat
 from pandas.core.dtypes.dtypes import (
     BaseMaskedDtype,
     ExtensionDtype,
@@ -54,6 +62,7 @@ from pandas.core.construction import (
     extract_array,
     range_to_ndarray,
     sanitize_array,
+    warn_compound_dtype,
 )
 from pandas.core.indexes.api import (
     DatetimeIndex,
@@ -79,7 +88,9 @@ from pandas.core.internals.managers import (
 
 if TYPE_CHECKING:
     from collections.abc import (
+        Callable,
         Hashable,
+        Mapping,
         Sequence,
     )
 
@@ -190,6 +201,17 @@ def rec_array_to_mgr(
 # DataFrame Constructor Interface
 
 
+def _views_as_ea(arr, dtype: DtypeObj | None) -> bool:
+    """
+    Would casting ``arr`` to the extension ``dtype`` view its data?
+    """
+    return (
+        isinstance(dtype, ExtensionDtype)
+        and isinstance(arr, (np.ndarray, ABCSeries, ExtensionArray))
+        and astype_is_view(arr.dtype, dtype)
+    )
+
+
 def ndarray_to_mgr(
     values, index, columns, dtype: DtypeObj | None, copy: bool
 ) -> Manager:
@@ -227,13 +249,15 @@ def ndarray_to_mgr(
         else:
             values = [values]
 
-        # Handle copy semantics: already copy 1d-only EA. Other arrays will
-        # be copied when consolidating the blocks
+        # Copy 1d-only EAs and arrays the cast would view
         if copy:
             values = [
                 (x.copy(deep=True) if isinstance(x, Index) else x.copy())
-                if isinstance(x, (ExtensionArray, Index, ABCSeries))
-                and is_1d_only_ea_dtype(x.dtype)
+                if (
+                    isinstance(x, (ExtensionArray, Index, ABCSeries))
+                    and is_1d_only_ea_dtype(x.dtype)
+                )
+                or _views_as_ea(x, dtype)
                 else x
                 for x in values
             ]
@@ -290,6 +314,9 @@ def ndarray_to_mgr(
             copy=copy,
             allow_2d=True,
         )
+    elif isinstance(values, np.ndarray) and values.dtype.names is not None:
+        # GH#49388 e.g. a list of 0-dim structured arrays
+        warn_compound_dtype()
 
     # _prep_ndarraylike ensures that values.ndim == 2 at this point
     index, columns = _get_axes(
@@ -373,7 +400,7 @@ def _check_values_indices_shape_match(
 
 
 def dict_to_mgr(
-    data: dict,
+    data: dict[Hashable, Any],
     index,
     columns,
     *,
@@ -440,11 +467,11 @@ def dict_to_mgr(
 
     if copy:
         # We only need to copy arrays that will not get consolidated, i.e.
-        #  only EA arrays
+        #  only EA arrays and arrays an EA would view
         arrays = [
             (
                 x.copy()
-                if isinstance(x, ExtensionArray)
+                if isinstance(x, ExtensionArray) or _views_as_ea(x, dtype)
                 else (
                     x.copy(deep=True)
                     if (
@@ -461,7 +488,7 @@ def dict_to_mgr(
 
 
 def nested_data_to_arrays(
-    data: Sequence,
+    data: Sequence[Any],
     columns: Index | None,
     index: Index | None,
     dtype: DtypeObj | None,
@@ -565,7 +592,7 @@ def _homogenize(
         if isinstance(val, (ABCSeries, Index)):
             if dtype is not None:
                 val = val.astype(dtype)
-            if isinstance(val, ABCSeries) and val.index is not index:
+            if isinstance(val, ABCSeries) and val.index._id is not index._id:
                 # Forces alignment. No need to copy data since we
                 # are putting it into an ndarray later
                 val = val.reindex(index)
@@ -637,9 +664,9 @@ def _extract_index(data) -> Index:
         raise ValueError("If using all scalar values, you must pass an index")
 
     if have_series:
-        index = union_indexes(indexes)
+        index, _ = union_indexes(indexes)
     elif have_dicts:
-        index = union_indexes(indexes, sort=False)
+        index, _ = union_indexes(indexes, sort=False)
 
     if have_raw_arrays:
         if len(raw_lengths) > 1:
@@ -820,33 +847,74 @@ def to_arrays(
     elif isinstance(data[0], abc.Mapping):
         arr, columns = _list_of_dict_to_arrays(data, columns)
     elif isinstance(data[0], ABCSeries):
-        arr, columns = _list_of_series_to_arrays(data, columns)
+        return _list_of_series_to_arrays(data, columns, dtype)
     else:
+        # a str first row is split without warning, e.g. from_records(["ab", "cd"])
+        has_str_rows = not is_scalar(data[0]) and _warn_if_str_rows(
+            set(map(type, data))
+        )
+
         # last ditch effort
         # GH#23985, GH#49593: if all rows are arrays with a uniform
         # dtype, construct columns directly to preserve that dtype
-        # (e.g. timedelta64, pyarrow, Int64, Categorical)
+        # (e.g. timedelta64, pyarrow, Int64, Categorical). Only take this
+        # path for non-ragged rows; ragged rows fall through to the
+        # object/pad path below so they are padded to max width with NaN.
         row_dtypes = {row.dtype for row in data if hasattr(row, "dtype")}
-        if len(row_dtypes) == 1 and all(hasattr(row, "dtype") for row in data):
+        if (
+            len(row_dtypes) == 1
+            and all(hasattr(row, "dtype") for row in data)
+            and len({len(row) for row in data}) == 1
+        ):
             common_dtype = row_dtypes.pop()
             ncols = len(data[0])
+            constructor: Callable[..., ArrayLike]
+            if isinstance(common_dtype, np.dtype) and common_dtype.kind == "V":
+                # GH#49388 avoid pd.array's void-dtype warning; for structured
+                #  rows sanitize_array warns instead
+                constructor = np.array
+            else:
+                constructor = pd_array
             arrays = [
-                pd_array([row[col_idx] for row in data], dtype=common_dtype)
+                constructor([row[col_idx] for row in data], dtype=common_dtype)
                 for col_idx in range(ncols)
             ]
             columns = _validate_or_indexify_columns(arrays, columns)
             return arrays, columns
 
         data = [tuple(x) for x in data]
-        arr = _list_to_arrays(data)
+        arr = _list_to_arrays(data, check_ragged=not has_str_rows)
 
     content, columns = _finalize_columns_and_data(arr, columns, dtype)
     return content, columns
 
 
-def _list_to_arrays(data: list[tuple | list]) -> np.ndarray:
+def _list_to_arrays(
+    data: list[tuple[Any, ...] | list[Any]], check_ragged: bool = True
+) -> np.ndarray:
     # Returned np.ndarray has ndim = 2
     # Note: we already check len(data) > 0 before getting hre
+
+    # GH#65751 shorter sequences get padded with NaN out to the longest one,
+    #  which is deprecated.  A null scalar counts as length 1, mirroring the
+    #  handling in lib.to_object_array_tuples.
+    row_types = set(map(type, data))
+    if all(issubclass(typ, (list, tuple)) for typ in row_types):
+        lengths = set(map(len, data))
+    else:
+        if _warn_if_str_rows(row_types):
+            check_ragged = False
+        lengths = {1 if is_scalar(row) and isna(row) else len(row) for row in data}
+    if check_ragged and len(lengths) > 1:
+        warnings.warn(
+            "Constructing a DataFrame from a list of sequences with mismatched "
+            "lengths is deprecated and will raise in a future version. The "
+            "shorter sequences are currently padded with NaN; make all "
+            "sequences the same length before constructing instead.",
+            Pandas4Warning,
+            stacklevel=find_stack_level(),
+        )
+
     if isinstance(data[0], tuple):
         content = lib.to_object_array_tuples(data)
     else:
@@ -855,20 +923,36 @@ def _list_to_arrays(data: list[tuple | list]) -> np.ndarray:
     return content
 
 
-def _list_of_series_to_arrays(
-    data: list,
-    columns: Index | None,
-) -> tuple[np.ndarray, Index]:
-    # returned np.ndarray has ndim == 2
+def _warn_if_str_rows(row_types: set[type]) -> bool:
+    # GH#50461 called when the first row is list-like. Returns whether a str or
+    #  bytes row was found, in which case the caller skips the mismatched-lengths
+    #  warning since this deprecation already covers the call.
+    if not any(issubclass(typ, (str, bytes)) for typ in row_types):
+        return False
+    warnings.warn(
+        "Constructing a DataFrame with a str or bytes row after a list-like row "
+        "is deprecated and will raise in a future version. Such rows are "
+        "currently split into their elements; pass list(row) to split explicitly.",
+        Pandas4Warning,
+        stacklevel=find_stack_level(),
+    )
+    return True
 
+
+def _list_of_series_to_arrays(
+    data: list[Any],
+    columns: Index | None,
+    dtype: DtypeObj | None,
+) -> tuple[list[ArrayLike], Index]:
     if columns is None:
         # We know pass_data is non-empty because data[0] is a Series
         pass_data = [x for x in data if isinstance(x, (ABCSeries, ABCDataFrame))]
-        columns = get_objs_combined_axis(pass_data, sort=False)
+        columns, _ = get_objs_combined_axis(pass_data, sort=False)
 
     indexer_cache: dict[int, np.ndarray] = {}
 
-    aligned_values = []
+    values_list = []
+    indexers = []
     for s in data:
         index = getattr(s, "index", None)
         if index is None:
@@ -879,15 +963,39 @@ def _list_of_series_to_arrays(
         else:
             indexer = indexer_cache[id(index)] = index.get_indexer(columns)
 
-        values = extract_array(s, extract_numpy=True)
-        aligned_values.append(algorithms.take_nd(values, indexer))
+        values_list.append(extract_array(s, extract_numpy=True))
+        indexers.append(indexer)
 
-    content = np.vstack(aligned_values)
-    return content, columns
+    common_dtype = find_common_type([values.dtype for values in values_list])
+    if dtype is None and isinstance(common_dtype, ExtensionDtype):
+        # GH#56231 keep an EA common dtype, which np.vstack would lose.
+        #  Cast before the take so missing keys don't upcast int rows to float.
+        #  With a dtype, keep the constructor's casting (EA.astype can be lossy)
+        aligned_values = [
+            algorithms.take_nd(astype_array(values, common_dtype), indexer)
+            for values, indexer in zip(values_list, indexers, strict=True)
+        ]
+        flat = concat_compat(aligned_values)
+        nrows, ncols = len(aligned_values), len(columns)
+        # one take rather than one per column, which is slow for wide input
+        indexer = np.arange(nrows * ncols).reshape(nrows, ncols).T.ravel()
+        taken = flat.take(indexer)
+        arrays: list[ArrayLike] = [
+            taken[i * nrows : (i + 1) * nrows] for i in range(ncols)
+        ]
+        return arrays, columns
+
+    content = np.vstack(
+        [
+            algorithms.take_nd(values, indexer)
+            for values, indexer in zip(values_list, indexers, strict=True)
+        ]
+    )
+    return _finalize_columns_and_data(content, columns, dtype)
 
 
 def _list_of_dict_to_arrays(
-    data: list[dict],
+    data: list[Mapping[Hashable, Any]],
     columns: Index | None,
 ) -> tuple[np.ndarray, Index]:
     """
@@ -969,39 +1077,17 @@ def _validate_or_indexify_columns(
 
     Raises
     ------
-    1. AssertionError when content is not composed of list of lists, and if
-        length of columns is not equal to length of content.
-    2. ValueError when content is list of lists, but length of each sub-list
-        is not equal
-    3. ValueError when content is list of lists, but length of sub-list is
-        not equal to length of content
+    AssertionError
+        When the number of columns does not match the number of arrays in
+        content.
     """
     if columns is None:
         columns = default_index(len(content))
-    else:
-        # Add mask for data which is composed of list of lists
-        is_mi_list = isinstance(columns, list) and all(
-            isinstance(col, list) for col in columns
+    elif len(columns) != len(content):  # pragma: no cover
+        # caller's responsibility to check for this...
+        raise AssertionError(
+            f"{len(columns)} columns passed, passed data had {len(content)} columns"
         )
-
-        if not is_mi_list and len(columns) != len(content):  # pragma: no cover
-            # caller's responsibility to check for this...
-            raise AssertionError(
-                f"{len(columns)} columns passed, passed data had {len(content)} columns"
-            )
-        if is_mi_list:
-            # check if nested list column, length of each sub-list should be equal
-            if len({len(col) for col in columns}) > 1:
-                raise ValueError(
-                    "Length of columns passed for MultiIndex columns is different"
-                )
-
-            # if columns is not empty and length of sublist is not equal to content
-            if columns and len(columns[0]) != len(content):
-                raise ValueError(
-                    f"{len(columns[0])} columns passed, passed data had "
-                    f"{len(content)} columns"
-                )
     return columns
 
 

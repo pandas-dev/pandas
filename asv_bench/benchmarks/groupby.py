@@ -6,6 +6,7 @@ import numpy as np
 
 from pandas import (
     NA,
+    ArrowDtype,
     Categorical,
     DataFrame,
     Index,
@@ -261,6 +262,25 @@ class Int64:
 
     def time_overflow(self):
         self.df.groupby(self.cols).max()
+
+
+class SortHighCardinality:
+    # with many unique keys, sorting the uniques (safe_sort) dominates
+    # the sort=True groupby
+    param_names = ["sort"]
+    params = [True, False]
+
+    def setup(self, sort):
+        N = 10**6
+        self.df = DataFrame(
+            {
+                "key": np.random.randint(0, 2 * N, size=N),
+                "value": np.random.randn(N),
+            }
+        )
+
+    def time_sum(self, sort):
+        self.df.groupby("key", sort=sort)["value"].sum()
 
 
 class CountMultiDtype:
@@ -953,6 +973,16 @@ class Transform:
         self.df4 = self.df3.copy()
         self.df4["jim"] = self.df4["joe"]
 
+        n = 100_000
+        self.df_mixed = DataFrame(
+            {
+                "int": np.random.randint(0, 100, n),
+                "float1": np.random.randn(n),
+                "float2": np.random.randn(n),
+            },
+            index=np.random.randint(0, 1000, n),
+        )
+
     def time_transform_lambda_max(self):
         self.df.groupby(level="lev1").transform(lambda x: max(x))
 
@@ -964,6 +994,9 @@ class Transform:
 
     def time_transform_lambda_max_wide(self):
         self.df_wide.groupby(level=0).transform(lambda x: np.max(x, axis=0))
+
+    def time_transform_lambda_reduction_mixed_dtypes(self):
+        self.df_mixed.groupby(level=0).transform(lambda x: x.max() - x.min())
 
     def time_transform_multi_key1(self):
         self.df1.groupby(["jim", "joe"])["jolie"].transform("max")
@@ -1150,6 +1183,91 @@ class Resample:
         self.df_multiindex.groupby(level="groups").resample(
             "10s", level="timedeltas"
         ).mean()
+
+
+class GroupByAggregateArrowDtypes:
+    param_names = ["dtype", "method"]
+    params = [
+        [
+            "int32[pyarrow]",
+            "int64[pyarrow]",
+            "float32[pyarrow]",
+            "float64[pyarrow]",
+            "decimal128",
+            "string[pyarrow]",
+            "date32[pyarrow]",
+            "time64[us][pyarrow]",
+            "binary[pyarrow]",
+        ],
+        ["sum", "prod", "min", "max", "mean", "std", "var", "count"],
+    ]
+
+    # String, date, time and binary types only support min, max, count
+    _min_max_count_only = {
+        "string[pyarrow]",
+        "date32[pyarrow]",
+        "time64[us][pyarrow]",
+        "binary[pyarrow]",
+    }
+    _unsupported = {"sum", "prod", "mean", "std", "var"}
+
+    def setup(self, dtype, method):
+        import pyarrow as pa
+
+        from pandas.api.types import is_string_dtype
+
+        if dtype in self._min_max_count_only and method in self._unsupported:
+            raise NotImplementedError("skipped")
+
+        size = 100_000
+        ngroups = 1000
+
+        if dtype in ("int32[pyarrow]", "int64[pyarrow]"):
+            data = np.random.randint(0, 10_000, size)
+        elif dtype in ("float32[pyarrow]", "float64[pyarrow]"):
+            data = np.random.randn(size)
+        elif dtype == "decimal128":
+            from decimal import Decimal
+
+            data = [Decimal(str(round(x, 3))) for x in np.random.randn(size)]
+            dtype = ArrowDtype(pa.decimal128(10, 3))
+        elif dtype == "string[pyarrow]":
+            data = np.random.choice(list(ascii_letters), size)
+        elif dtype == "date32[pyarrow]":
+            data = pa.array(np.random.randint(0, 20_000, size), pa.int32())
+            data = data.cast(pa.date32())
+        elif dtype == "time64[us][pyarrow]":
+            data = pa.array(np.random.randint(0, 86_400_000_000, size))
+            data = data.cast(pa.time64("us"))
+        elif dtype == "binary[pyarrow]":
+            data = [x.encode() for x in np.random.choice(list(ascii_letters), size)]
+
+        ser = Series(data, dtype=dtype)
+        if not is_string_dtype(ser.dtype):
+            ser.iloc[::10] = NA
+        self.ser = ser
+        self.key = np.random.randint(0, ngroups, size)
+
+    def time_series_agg(self, dtype, method):
+        self.ser.groupby(self.key).agg(method)
+
+
+class GroupByArrowStringSum:
+    param_names = ["dtype", "ngroups"]
+    params = [["string[pyarrow]", "ArrowDtype"], [1, 1000, 50_000]]
+
+    def setup(self, dtype, ngroups):
+        import pyarrow as pa
+
+        if dtype == "ArrowDtype":
+            dtype = ArrowDtype(pa.string())
+        size = 100_000
+        data = np.random.choice(list(ascii_letters), size)
+        self.ser = Series(data, dtype=dtype)
+        self.key = np.random.randint(0, ngroups, size)
+
+    def time_sum(self, dtype, ngroups):
+        self.ser.groupby(self.key).sum()
 
 
 from .pandas_vb_common import setup  # noqa: F401 isort:skip

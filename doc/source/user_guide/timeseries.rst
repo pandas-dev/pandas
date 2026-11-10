@@ -88,7 +88,8 @@ Date offsets            ``DateOffset``     ``None``              ``None``       
 
 The default resolution for date times and time deltas is microsecond ("us"), though second ("s"),
 millisecond ("ms"), and nanosecond ("ns") are also supported. The resolution can be changed using
-:meth:`~Series.dt.as_unit`.
+:meth:`~Series.dt.as_unit`. Arithmetic keeps the resolution of its operands, see
+:ref:`Timedelta arithmetic <timedeltas.unit_preserving_arithmetic>`.
 
 For time series data, it's conventional to represent the time component in the index of a :class:`Series` or :class:`DataFrame`
 so manipulations can be performed with respect to the time element.
@@ -394,6 +395,15 @@ We subtract the epoch (midnight at January 1, 1970 UTC) and then floor divide by
 
    (stamps - pd.Timestamp("1970-01-01")) // pd.Timedelta("1s")
 
+.. note::
+
+   You may also see :meth:`Timestamp.timestamp` used for this conversion.
+   The explicit subtraction above is recommended because it is unambiguous
+   about treating a timezone-naive value as UTC: :meth:`Timestamp.timestamp`
+   treats a naive ``Timestamp`` as UTC, which does *not* match the standard
+   library ``datetime.datetime.timestamp``, where a naive value is
+   interpreted as local time.
+
 Another common way to perform this conversion is to convert directly to an integer dtype. Note that the exact integers this produces will depend on the specific unit
 or resolution of the datetime64 dtype:
 
@@ -583,7 +593,7 @@ The ``DatetimeIndex`` class contains many time series related optimizations:
 * Unioning of overlapping ``DatetimeIndex`` objects with the same frequency is
   very fast (important for fast data alignment).
 * Quick access to date fields via properties such as ``year``, ``month``, etc.
-* Regularization functions like ``snap`` and very fast ``asof`` logic.
+* Very fast ``asof`` logic.
 
 ``DatetimeIndex`` objects have all the basic functionality of regular ``Index``
 objects, and a smorgasbord of advanced time series specific methods for easy
@@ -798,6 +808,87 @@ With no defaults.
        )
    ]
 
+.. _timeseries.noninclusive_slicing:
+
+Non-inclusive slicing
+~~~~~~~~~~~~~~~~~~~~~
+
+As noted in the sections above, label-based slicing with a ``DatetimeIndex``
+**includes both endpoints**. This differs from standard Python sequence slicing
+where the stop endpoint is excluded.
+
+If you need to select data using open or half-open intervals (for example,
+``start < t < end`` or ``start <= t < end``), you can use boolean indexing:
+
+.. ipython:: python
+
+   ts_example = pd.Series(
+       range(5),
+       index=pd.date_range("2000-01-01", periods=5, freq="D"),
+   )
+   ts_example
+
+Select all entries strictly between ``"2000-01-02"`` and ``"2000-01-04"``
+(excluding both endpoints):
+
+.. ipython:: python
+
+   ts_example[(ts_example.index > "2000-01-02") & (ts_example.index < "2000-01-04")]
+
+Select entries with a half-open interval (include left, exclude right):
+
+.. ipython:: python
+
+   ts_example[(ts_example.index >= "2000-01-02") & (ts_example.index < "2000-01-04")]
+
+For large time series where boolean indexing may be less efficient, you can use
+:meth:`~pandas.Index.get_slice_bound` together with ``.iloc`` to achieve
+non-inclusive slicing on a sorted index:
+
+.. ipython:: python
+
+   lo = ts_example.index.get_slice_bound("2000-01-02", "right")
+   hi = ts_example.index.get_slice_bound("2000-01-04", "left")
+   ts_example.iloc[lo:hi]
+
+Here, ``side="right"`` returns the position just past ``"2000-01-02"``, and
+``side="left"`` returns the position of ``"2000-01-04"`` itself. Since ``.iloc``
+uses standard Python half-open slicing, the result excludes both endpoints.
+
+.. _timeseries.at_time:
+
+Selecting a time of day
+~~~~~~~~~~~~~~~~~~~~~~~
+
+Like :ref:`partial string indexing <timeseries.partialindexing>`, the methods
+:meth:`~DataFrame.at_time` and :meth:`~DataFrame.between_time` operate on the
+object's index, selecting rows by their time of day regardless of the date.
+:meth:`~DataFrame.at_time` selects all timestamps at a particular time:
+
+.. ipython:: python
+
+   rng_time = pd.date_range("2018-01-01", periods=10, freq="6h")
+   ts_time = pd.Series(range(10), index=rng_time)
+   ts_time
+   ts_time.at_time("12:00")
+
+:meth:`~DataFrame.between_time` selects the rows whose time of day falls
+between two times, including both endpoints by default; the ``inclusive``
+argument controls whether each endpoint is included:
+
+.. ipython:: python
+
+   ts_time.between_time("00:00", "12:00")
+   ts_time.between_time("00:00", "12:00", inclusive="left")
+
+Both methods also accept ``datetime.time`` objects:
+
+.. ipython:: python
+
+   import datetime
+
+   ts_time.at_time(datetime.time(12, 0))
+
 Truncating & fancy indexing
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -975,6 +1066,22 @@ business offsets operate on the weekdays.
    offset.rollforward(ts)
    # Date is brought to the closest offset date first and then the hour is added
    ts + offset
+
+Both methods roll *conditionally*: a date that is already a valid offset date is
+returned unchanged, so :meth:`rollforward` and :meth:`rollback` give the same
+answer there. Use :meth:`is_on_offset` to check whether a date is already valid,
+and add or subtract the offset to move unconditionally.
+
+.. ipython:: python
+
+   # The last business day of July 2021, so already a valid BMonthEnd date
+   ts = pd.Timestamp("2021-07-30")
+   offset = pd.offsets.BMonthEnd()
+   offset.is_on_offset(ts)
+   offset.rollback(ts)
+   offset.rollforward(ts)
+   # Subtract the offset to always move to the previous business month end
+   ts - offset
 
 These operations preserve time (hour, minute, etc) information by default.
 To reset time to midnight, use :meth:`normalize` before or after applying
@@ -1198,6 +1305,20 @@ results in ``ValueError``.
     pd.Timestamp("2014-08-01 09:00") + bh
     pd.Timestamp("2014-08-01 18:00") + bh
 
+Each business hour is 60 minutes of business time; any part of an hour that
+does not fit before closing continues from the next opening. If the business
+hours are not a whole number of hours long, a ``date_range`` therefore no
+longer lines up with the opening time after the first day.
+
+.. ipython:: python
+
+    bh = pd.offsets.BusinessHour(start="09:30", end="16:00")
+    pd.date_range("2014-08-01 09:30", periods=9, freq=bh)
+
+A 24-hour business day cannot be expressed with ``BusinessHour``. For hourly
+timestamps around the clock on weekdays only, filter an hourly range instead,
+e.g. ``dti[dti.day_of_week < 5]``.
+
 Passing ``start`` time later than ``end`` represents midnight business hour.
 In this case, business hour exceeds midnight and overlap to the next day.
 Valid business hours are distinguished by whether it started from valid ``BusinessDay``.
@@ -1411,34 +1532,61 @@ For some frequencies you can specify an anchoring suffix:
     "W\-THU", "weekly frequency, week ends on Thursday"
     "W\-FRI", "weekly frequency, week ends on Friday"
     "W\-SAT", "weekly frequency, week ends on Saturday"
-    "(B)Q(E)(S)\-DEC", "quarterly frequency, year ends in December. Same as 'QE'"
-    "(B)Q(E)(S)\-JAN", "quarterly frequency, year ends in January"
-    "(B)Q(E)(S)\-FEB", "quarterly frequency, year ends in February"
-    "(B)Q(E)(S)\-MAR", "quarterly frequency, year ends in March"
-    "(B)Q(E)(S)\-APR", "quarterly frequency, year ends in April"
-    "(B)Q(E)(S)\-MAY", "quarterly frequency, year ends in May"
-    "(B)Q(E)(S)\-JUN", "quarterly frequency, year ends in June"
-    "(B)Q(E)(S)\-JUL", "quarterly frequency, year ends in July"
-    "(B)Q(E)(S)\-AUG", "quarterly frequency, year ends in August"
-    "(B)Q(E)(S)\-SEP", "quarterly frequency, year ends in September"
-    "(B)Q(E)(S)\-OCT", "quarterly frequency, year ends in October"
-    "(B)Q(E)(S)\-NOV", "quarterly frequency, year ends in November"
-    "(B)Y(E)(S)\-DEC", "annual frequency, anchored end of December. Same as 'YE'"
-    "(B)Y(E)(S)\-JAN", "annual frequency, anchored end of January"
-    "(B)Y(E)(S)\-FEB", "annual frequency, anchored end of February"
-    "(B)Y(E)(S)\-MAR", "annual frequency, anchored end of March"
-    "(B)Y(E)(S)\-APR", "annual frequency, anchored end of April"
-    "(B)Y(E)(S)\-MAY", "annual frequency, anchored end of May"
-    "(B)Y(E)(S)\-JUN", "annual frequency, anchored end of June"
-    "(B)Y(E)(S)\-JUL", "annual frequency, anchored end of July"
-    "(B)Y(E)(S)\-AUG", "annual frequency, anchored end of August"
-    "(B)Y(E)(S)\-SEP", "annual frequency, anchored end of September"
-    "(B)Y(E)(S)\-OCT", "annual frequency, anchored end of October"
-    "(B)Y(E)(S)\-NOV", "annual frequency, anchored end of November"
+    "(B)QE\-DEC", "quarterly frequency, year ends in December. Same as 'QE'"
+    "(B)QE\-JAN", "quarterly frequency, year ends in January"
+    "(B)QE\-FEB", "quarterly frequency, year ends in February"
+    "(B)QE\-MAR", "quarterly frequency, year ends in March"
+    "(B)QE\-APR", "quarterly frequency, year ends in April"
+    "(B)QE\-MAY", "quarterly frequency, year ends in May"
+    "(B)QE\-JUN", "quarterly frequency, year ends in June"
+    "(B)QE\-JUL", "quarterly frequency, year ends in July"
+    "(B)QE\-AUG", "quarterly frequency, year ends in August"
+    "(B)QE\-SEP", "quarterly frequency, year ends in September"
+    "(B)QE\-OCT", "quarterly frequency, year ends in October"
+    "(B)QE\-NOV", "quarterly frequency, year ends in November"
+    "(B)QS\-JAN", "quarterly frequency, year starts in January. Same as 'QS'"
+    "(B)QS\-FEB", "quarterly frequency, year starts in February"
+    "(B)QS\-MAR", "quarterly frequency, year starts in March"
+    "(B)QS\-APR", "quarterly frequency, year starts in April"
+    "(B)QS\-MAY", "quarterly frequency, year starts in May"
+    "(B)QS\-JUN", "quarterly frequency, year starts in June"
+    "(B)QS\-JUL", "quarterly frequency, year starts in July"
+    "(B)QS\-AUG", "quarterly frequency, year starts in August"
+    "(B)QS\-SEP", "quarterly frequency, year starts in September"
+    "(B)QS\-OCT", "quarterly frequency, year starts in October"
+    "(B)QS\-NOV", "quarterly frequency, year starts in November"
+    "(B)QS\-DEC", "quarterly frequency, year starts in December"
+    "(B)YE\-DEC", "annual frequency, anchored end of December. Same as 'YE'"
+    "(B)YE\-JAN", "annual frequency, anchored end of January"
+    "(B)YE\-FEB", "annual frequency, anchored end of February"
+    "(B)YE\-MAR", "annual frequency, anchored end of March"
+    "(B)YE\-APR", "annual frequency, anchored end of April"
+    "(B)YE\-MAY", "annual frequency, anchored end of May"
+    "(B)YE\-JUN", "annual frequency, anchored end of June"
+    "(B)YE\-JUL", "annual frequency, anchored end of July"
+    "(B)YE\-AUG", "annual frequency, anchored end of August"
+    "(B)YE\-SEP", "annual frequency, anchored end of September"
+    "(B)YE\-OCT", "annual frequency, anchored end of October"
+    "(B)YE\-NOV", "annual frequency, anchored end of November"
+    "(B)YS\-JAN", "annual frequency, anchored start of January. Same as 'YS'"
+    "(B)YS\-FEB", "annual frequency, anchored start of February"
+    "(B)YS\-MAR", "annual frequency, anchored start of March"
+    "(B)YS\-APR", "annual frequency, anchored start of April"
+    "(B)YS\-MAY", "annual frequency, anchored start of May"
+    "(B)YS\-JUN", "annual frequency, anchored start of June"
+    "(B)YS\-JUL", "annual frequency, anchored start of July"
+    "(B)YS\-AUG", "annual frequency, anchored start of August"
+    "(B)YS\-SEP", "annual frequency, anchored start of September"
+    "(B)YS\-OCT", "annual frequency, anchored start of October"
+    "(B)YS\-NOV", "annual frequency, anchored start of November"
+    "(B)YS\-DEC", "annual frequency, anchored start of December"
 
 These can be used as arguments to ``date_range``, ``bdate_range``, constructors
 for ``DatetimeIndex``, as well as various other timeseries-related functions
 in pandas.
+
+For a calendar step that is not anchored, such as yearly from an arbitrary
+date, pass a :class:`DateOffset` like ``freq=pd.DateOffset(years=1)``.
 
 Anchored offset semantics
 ~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -1510,8 +1658,8 @@ or some other non-observed day.  Defined observance rules are:
     :header: "Rule", "Description"
     :widths: 15, 70
 
-    "next_workday", "move Saturday and Sunday to Monday"
-    "previous_workday", "move Saturday and Sunday to Friday"
+    "next_workday", "move to the next weekday, always advancing by at least one day"
+    "previous_workday", "move to the previous weekday, always moving back by at least one day"
     "nearest_workday", "move Saturday to Friday and Sunday to Monday"
     "before_nearest_workday", "apply ``nearest_workday`` and then move to previous workday before that day"
     "after_nearest_workday", "apply ``nearest_workday`` and then move to next workday after that day"
@@ -1682,7 +1830,8 @@ financial applications.
 on each of its groups. See some :ref:`cookbook examples <cookbook.resample>` for
 some advanced strategies.
 
-The ``resample()`` method can be used directly from ``DataFrameGroupBy`` objects,
+The ``resample()`` method can be used directly from
+:class:`~pandas.api.typing.DataFrameGroupBy` objects,
 see the :ref:`groupby docs <groupby.transform.window_resample>`.
 
 Basics
@@ -1721,6 +1870,18 @@ end of the interval is closed:
    ts.resample("5Min", closed="right").mean()
 
    ts.resample("5Min", closed="left").mean()
+
+For the end-anchored offsets 'ME', 'YE', 'QE', 'BME', 'BYE', 'BQE', and 'W',
+``closed="right"`` puts the whole last day of each period in its bin, while
+with ``closed="left"`` the bin edge is midnight at the start of that day, so
+timestamps on that day fall in the next bin:
+
+.. ipython:: python
+
+   idx = pd.date_range("2011-01-30", "2011-02-01", freq="12h")
+   ser = pd.Series(range(len(idx)), index=idx)
+   ser.resample("ME", closed="right").count()
+   ser.resample("ME", closed="left").count()
 
 Parameters like ``label`` are used to manipulate the resulting labels.
 ``label`` specifies whether the result is labeled with the beginning or
@@ -2046,6 +2207,21 @@ Because ``freq`` represents a span of ``Period``, it cannot be negative like "-3
    pd.Period("2012-1-1 19:00", freq="h")
 
    pd.Period("2012-1-1 19:00", freq="5h")
+
+A ``Period`` starts at the beginning of its frequency's base unit, so any finer
+time information is discarded: a ``"D"`` period always starts at midnight.
+To represent a day-long span starting at another time, use a multiple of a finer
+frequency such as ``"24h"``; to group timestamps into days starting at 08:00, use
+``resample("D", offset="8h")`` instead. ``pd.DateOffset`` objects such as
+``pd.DateOffset(days=1)`` are not supported as a ``Period`` frequency.
+
+.. ipython:: python
+
+   period = pd.Period("2012-1-1 08:00", freq="D")
+   period.start_time, period.end_time
+
+   period = pd.Period("2012-1-1 08:00", freq="24h")
+   period.start_time, period.end_time
 
 Adding and subtracting integers from periods shifts the period by its own
 frequency. Arithmetic is not allowed between ``Period`` with different ``freq`` (span).

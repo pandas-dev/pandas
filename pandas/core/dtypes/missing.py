@@ -7,11 +7,16 @@ from __future__ import annotations
 from decimal import Decimal
 from typing import (
     TYPE_CHECKING,
+    Any,
+    TypeVar,
+    cast,
     overload,
 )
 import warnings
 
 import numpy as np
+
+from pandas._config import is_nan_na
 
 from pandas._libs import lib
 import pandas._libs.missing as libmissing
@@ -22,13 +27,13 @@ from pandas._libs.tslibs import (
 from pandas.util._decorators import set_module
 
 from pandas.core.dtypes.common import (
-    DT64NS_DTYPE,
-    TD64NS_DTYPE,
     ensure_object,
     is_scalar,
     is_string_or_object_np_dtype,
 )
 from pandas.core.dtypes.dtypes import (
+    ArrowDtype,
+    BaseMaskedDtype,
     CategoricalDtype,
     DatetimeTZDtype,
     ExtensionDtype,
@@ -42,7 +47,6 @@ from pandas.core.dtypes.generic import (
     ABCMultiIndex,
     ABCSeries,
 )
-from pandas.core.dtypes.inference import is_list_like
 
 if TYPE_CHECKING:
     from re import Pattern
@@ -65,17 +69,19 @@ if TYPE_CHECKING:
 isposinf_scalar = libmissing.isposinf_scalar
 isneginf_scalar = libmissing.isneginf_scalar
 
+_ArrLikeT = TypeVar("_ArrLikeT", "Series", "Index", np.ndarray)
+
 _dtype_object = np.dtype("object")
 _dtype_str = np.dtype(str)
 
 
 @overload
-def isna(obj: Scalar | Pattern | NAType | NaTType) -> bool: ...
+def isna(obj: Scalar | Pattern[Any] | NAType | NaTType) -> bool: ...
 
 
 @overload
 def isna(
-    obj: ArrayLike | Index | list,
+    obj: ArrayLike | Index | list[Any],
 ) -> npt.NDArray[np.bool_]: ...
 
 
@@ -86,7 +92,7 @@ def isna(obj: NDFrameT) -> NDFrameT: ...
 # handle unions
 @overload
 def isna(
-    obj: NDFrameT | ArrayLike | Index | list,
+    obj: NDFrameT | ArrayLike | Index | list[Any],
 ) -> NDFrameT | npt.NDArray[np.bool_]: ...
 
 
@@ -177,7 +183,7 @@ def isna(obj: object) -> bool | npt.NDArray[np.bool_] | NDFrame:
 isnull = isna
 
 
-def _isna(obj):
+def _isna(obj: object) -> bool | npt.NDArray[np.bool_] | NDFrame:
     """
     Detect missing values, treating None, NaN or NA as null.
 
@@ -226,7 +232,7 @@ def _isna_array(values: ArrayLike) -> npt.NDArray[np.bool_] | NDFrame:
 
     Parameters
     ----------
-    obj: ndarray or ExtensionArray
+    values : ndarray or ExtensionArray
         The input array whose elements are to be checked.
 
     Returns
@@ -284,12 +290,12 @@ def _isna_recarray_dtype(values: np.ndarray) -> npt.NDArray[np.bool_]:
 
 
 @overload
-def notna(obj: Scalar | Pattern | NAType | NaTType) -> bool: ...
+def notna(obj: Scalar | Pattern[Any] | NAType | NaTType) -> bool: ...
 
 
 @overload
 def notna(
-    obj: ArrayLike | Index | list,
+    obj: ArrayLike | Index | list[Any],
 ) -> npt.NDArray[np.bool_]: ...
 
 
@@ -300,7 +306,7 @@ def notna(obj: NDFrameT) -> NDFrameT: ...
 # handle unions
 @overload
 def notna(
-    obj: NDFrameT | ArrayLike | Index | list,
+    obj: NDFrameT | ArrayLike | Index | list[Any],
 ) -> NDFrameT | npt.NDArray[np.bool_]: ...
 
 
@@ -395,8 +401,8 @@ notnull = notna
 
 
 def array_equivalent(
-    left,
-    right,
+    left: ArrayLike,
+    right: ArrayLike,
     strict_nan: bool = False,
     dtype_equal: bool = False,
 ) -> bool:
@@ -483,13 +489,15 @@ def array_equivalent(
 
 
 def _array_equivalent_float(left: np.ndarray, right: np.ndarray) -> bool:
-    if left.dtype.kind == "c":
-        if not (left.flags.c_contiguous and right.flags.c_contiguous):
-            return bool(((left == right) | (np.isnan(left) & np.isnan(right))).all())
-        # View complex as float pairs (complex128 -> float64, complex64 -> float32)
-        float_dtype = np.finfo(left.dtype).dtype
-        left = left.view(float_dtype)
-        right = right.view(float_dtype)
+    # lib.array_equivalent_float only accepts native float32/float64. Complex is
+    # compared with numpy: viewing it to float pairs would test the real and
+    # imaginary parts independently, breaking whole-element NA semantics -- a
+    # complex value is NA if either part is NaN (GH#66160). float16, longdouble,
+    # and byte-swapped floats also fall back to numpy (GH#65192).
+    if left.dtype.kind == "c" or not (
+        left.dtype.isnative and left.dtype.itemsize in (4, 8)
+    ):
+        return bool(((left == right) | (np.isnan(left) & np.isnan(right))).all())
     if left.ndim > 1:
         if left.flags.f_contiguous and right.flags.f_contiguous:
             # .T is a C-contiguous view of an F-contiguous array
@@ -571,29 +579,6 @@ def array_equals(left: ArrayLike, right: ArrayLike) -> bool:
         return array_equivalent(left, right, dtype_equal=True)
 
 
-def infer_fill_value(val):
-    """
-    infer the fill value for the nan/NaT from the provided
-    scalar/ndarray/list-like if we are a NaT, return the correct dtyped
-    element to provide proper block construction
-    """
-    if not is_list_like(val):
-        val = [val]
-    val = np.asarray(val)
-    if val.dtype.kind in "mM":
-        return np.array("NaT", dtype=val.dtype)
-    elif val.dtype == object:
-        dtype = lib.infer_dtype(ensure_object(val), skipna=False)
-        if dtype in ["datetime", "datetime64"]:
-            return np.array("NaT", dtype=DT64NS_DTYPE)
-        elif dtype in ["timedelta", "timedelta64"]:
-            return np.array("NaT", dtype=TD64NS_DTYPE)
-        return np.array(np.nan, dtype=object)
-    elif val.dtype.kind == "U":
-        return np.array(np.nan, dtype=val.dtype)
-    return np.nan
-
-
 def construct_1d_array_from_inferred_fill_value(
     value: object, length: int
 ) -> ArrayLike:
@@ -617,7 +602,7 @@ def maybe_fill(arr: np.ndarray) -> np.ndarray:
     return arr
 
 
-def na_value_for_dtype(dtype: DtypeObj, compat: bool = True):
+def na_value_for_dtype(dtype: DtypeObj, compat: bool = True) -> Scalar:
     """
     Return a dtype compat na value
 
@@ -647,7 +632,7 @@ def na_value_for_dtype(dtype: DtypeObj, compat: bool = True):
     """
 
     if isinstance(dtype, ExtensionDtype):
-        return dtype.na_value
+        return cast("Scalar", dtype.na_value)
     elif dtype.kind in "mM":
         unit = np.datetime_data(dtype)[0]
         return dtype.type("NaT", unit)
@@ -664,17 +649,17 @@ def na_value_for_dtype(dtype: DtypeObj, compat: bool = True):
     return np.nan
 
 
-def remove_na_arraylike(arr: Series | Index | np.ndarray):
+def remove_na_arraylike(arr: _ArrLikeT) -> _ArrLikeT:
     """
     Return array-like containing only true/non-NaN values, possibly empty.
     """
     if isinstance(arr.dtype, ExtensionDtype):
-        return arr[notna(arr)]
+        return arr[notna(arr)]  # pyright: ignore[reportReturnType]
     else:
-        return arr[notna(np.asarray(arr))]
+        return arr[notna(np.asarray(arr))]  # pyright: ignore[reportReturnType]
 
 
-def is_valid_na_for_dtype(obj, dtype: DtypeObj) -> bool:
+def is_valid_na_for_dtype(obj: object, dtype: DtypeObj) -> bool:
     """
     isna check that excludes incompatible dtypes
 
@@ -687,7 +672,14 @@ def is_valid_na_for_dtype(obj, dtype: DtypeObj) -> bool:
     -------
     bool
     """
-    if not lib.is_scalar(obj) or not isna(obj):
+    if not lib.is_scalar(obj) or not isna(obj):  # pyright: ignore[reportGeneralTypeIssues]
+        return False
+    elif (
+        lib.is_float(obj)
+        and isinstance(dtype, (BaseMaskedDtype, ArrowDtype))
+        and not is_nan_na()
+    ):
+        # under future.distinguish_nan_and_na a float NaN is a value, not NA
         return False
     elif dtype.kind == "M":
         if isinstance(dtype, np.dtype):
@@ -719,7 +711,8 @@ def is_valid_na_for_dtype(obj, dtype: DtypeObj) -> bool:
         return lib.is_float(obj) or obj is None or obj is libmissing.NA
 
     elif isinstance(dtype, CategoricalDtype):
-        return is_valid_na_for_dtype(obj, dtype.categories.dtype)
+        # NaN marks a missing entry whatever the dtype of the categories
+        return lib.is_float(obj) or is_valid_na_for_dtype(obj, dtype.categories.dtype)
 
     # fallback, default to allowing NaN, None, NA, NaT
     return not isinstance(obj, (np.datetime64, np.timedelta64, Decimal))

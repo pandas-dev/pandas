@@ -1,4 +1,5 @@
 cimport cython
+from cython cimport size_t
 from libc.math cimport (
     NAN,
     sqrt,
@@ -6,6 +7,7 @@ from libc.math cimport (
 from numpy cimport (
     float64_t,
     int64_t,
+    uint8_t,
 )
 
 from pandas._libs.dtypes cimport (
@@ -50,6 +52,22 @@ cdef inline void moments_add_value(
     mean[0] += delta_n
 
 
+cdef extern from "pandas/moments.h":
+    ctypedef struct Moments:
+        float64_t mean
+        float64_t m2
+        float64_t m3
+        float64_t m4
+        size_t n
+
+    Moments moments_reduce(
+            const double *values,
+            size_t n,
+            bint skipna,
+            const uint8_t *mask,
+            int max_moment) noexcept nogil
+
+
 @cython.cdivision(True)
 cdef inline float64_t calc_skew(
     int64_t nobs, float64_t m2, float64_t m3
@@ -65,6 +83,15 @@ cdef inline float64_t calc_skew(
     moments_ratio = m3 / (m2 * sqrt(m2))
     correction = (dnobs * sqrt(dnobs - 1.0)) / (dnobs - 2.0)
     return moments_ratio * correction
+
+
+@cython.cdivision(True)
+cdef inline float64_t calc_var(
+    int64_t nobs, float64_t m2, int64_t ddof,
+) noexcept nogil:
+    if nobs <= ddof:
+        return NAN
+    return m2 / <float64_t>(nobs - ddof)
 
 
 @cython.cdivision(True)

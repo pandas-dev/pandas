@@ -32,6 +32,7 @@ from pandas.errors import (
 from pandas.util._decorators import set_module
 from pandas.util._exceptions import find_stack_level
 
+from pandas.core.dtypes.cast import infer_dtype_from_scalar
 from pandas.core.dtypes.common import (
     ensure_int64,
     is_bool,
@@ -41,10 +42,7 @@ from pandas.core.dtypes.common import (
     is_numeric_dtype,
     is_scalar,
 )
-from pandas.core.dtypes.dtypes import (
-    CategoricalDtype,
-    IntervalDtype,
-)
+from pandas.core.dtypes.dtypes import CategoricalDtype
 from pandas.core.dtypes.inference import is_hashable
 from pandas.core.dtypes.missing import (
     isna,
@@ -80,10 +78,10 @@ from pandas.plotting import boxplot_frame_groupby
 if TYPE_CHECKING:
     from collections.abc import (
         Hashable,
+        Mapping,
         Sequence,
     )
 
-    from pandas._libs import Interval
     from pandas._typing import (
         ArrayLike,
         BlockManager,
@@ -191,6 +189,30 @@ class NamedAgg:
 
 @set_module("pandas.api.typing")
 class SeriesGroupBy(GroupBy[Series]):
+    """
+    Groupby object for a Series.
+
+    Returned by :meth:`Series.groupby <pandas.Series.groupby>` and by selecting
+    a single column of a :class:`~pandas.api.typing.DataFrameGroupBy`. This is
+    not meant to be instantiated directly.
+
+    See :ref:`api.groupby` for the available methods and :ref:`groupby` for
+    the user guide.
+
+    See Also
+    --------
+    pandas.Series.groupby : Group Series using a mapper or by a Series of columns.
+    pandas.api.typing.DataFrameGroupBy : Groupby object for a DataFrame.
+
+    Examples
+    --------
+    >>> ser = pd.Series([1, 2, 3], index=["a", "a", "b"])
+    >>> ser.groupby(level=0).sum()
+    a    3
+    b    3
+    dtype: int64
+    """
+
     def _wrap_agged_manager(self, mgr: Manager) -> Series:
         out = self.obj._constructor_from_mgr(mgr, axes=mgr.axes)
         out._name = self.obj.name
@@ -263,6 +285,10 @@ class SeriesGroupBy(GroupBy[Series]):
         Functions that mutate the passed object can produce unexpected
         behavior or errors and are not supported. See :ref:`gotchas.udf-mutation`
         for more details.
+
+        Each group passed to ``func`` has a ``name`` attribute set to the group
+        key (the value of the grouping for that group). This is useful for
+        identifying the current group, as in the examples below.
 
         Examples
         --------
@@ -541,7 +567,9 @@ class SeriesGroupBy(GroupBy[Series]):
             return res_df
 
         indexed_output = {key.position: val for key, val in results.items()}
-        output = self.obj._constructor_expanddim(indexed_output, index=None)
+        # GH#39609 with no funcs, index by the groups
+        index = None if results else self._grouper.result_index
+        output = self.obj._constructor_expanddim(indexed_output, index=index)
         output.columns = Index(key.label for key in results)
 
         return output
@@ -683,16 +711,14 @@ class SeriesGroupBy(GroupBy[Series]):
         Each group is endowed the attribute 'name' in case you need to know
         which group you are working on.
 
-        The current implementation imposes three requirements on f:
+        ``func`` is passed each group as a whole :class:`Series`. The current
+        implementation imposes two requirements on ``func``:
 
-        * f must return a value that either has the same shape as the input
-          subframe or can be broadcast to the shape of the input subframe.
-          For example, if `f` returns a scalar it will be broadcast to have the
-          same shape as the input subframe.
-        * if this is a DataFrame, f must support application column-by-column
-          in the subframe. If f also supports application to the entire subframe,
-          then a fast path is used starting from the second chunk.
-        * f must not mutate groups. Mutation is not supported and may
+        * ``func`` must return a value that either has the same shape as the input
+          group or can be broadcast to the shape of the input group.
+          For example, if ``func`` returns a scalar it will be broadcast to have
+          the same shape as the input group.
+        * ``func`` must not mutate groups. Mutation is not supported and may
           produce unexpected results. See :ref:`gotchas.udf-mutation` for more details.
 
         When using ``engine='numba'``, there will be no "fall back" behavior internally.
@@ -752,6 +778,14 @@ class SeriesGroupBy(GroupBy[Series]):
         Parrot     30
         Name: Max Speed, dtype: int64
         """
+
+        if isinstance(func, list):
+            raise NotImplementedError(
+                "Passing a list to SeriesGroupBy.transform is not yet supported "
+                "and is intended to be implemented in a future release. "
+                "See https://github.com/pandas-dev/pandas/issues/58318."
+            )
+
         return self._transform(
             func, *args, engine=engine, engine_kwargs=engine_kwargs, **kwargs
         )
@@ -760,9 +794,7 @@ class SeriesGroupBy(GroupBy[Series]):
         obj = self._obj_with_exclusions
 
         try:
-            result = self._grouper._cython_operation(
-                "transform", obj._values, how, 0, **kwargs
-            )
+            result = self._grouper._cython_operation(obj._values, how, 0, **kwargs)
         except NotImplementedError as err:
             # e.g. test_groupby_raises_string
             raise TypeError(f"{how} is not supported for {obj.dtype} dtype") from err
@@ -770,7 +802,7 @@ class SeriesGroupBy(GroupBy[Series]):
         return obj._constructor(result, index=self.obj.index, name=obj.name)
 
     def _transform_general(
-        self, func: Callable, engine, engine_kwargs, *args, **kwargs
+        self, func: Callable[..., Any], engine, engine_kwargs, *args, **kwargs
     ) -> Series:
         """
         Transform with a callable `func`.
@@ -780,7 +812,7 @@ class SeriesGroupBy(GroupBy[Series]):
                 func, *args, engine_kwargs=engine_kwargs, **kwargs
             )
         assert callable(func)
-        klass = type(self.obj)
+        klass = self.obj._constructor
 
         results = []
         for name, group in self._grouper.get_iterator(
@@ -951,105 +983,50 @@ class SeriesGroupBy(GroupBy[Series]):
 
     def describe(self, percentiles=None, include=None, exclude=None) -> Series:
         """
-        Generate descriptive statistics.
+        Generate descriptive statistics for each group.
 
-        Descriptive statistics include those that summarize the central
-        tendency, dispersion and shape of a
-        dataset's distribution, excluding ``NaN`` values.
-
-        Analyzes both numeric and object series, as well
-        as ``DataFrame`` column sets of mixed data types. The output
-        will vary depending on what is provided. Refer to the notes
-        below for more detail.
+        Within each group, summarize the central tendency, dispersion,
+        and shape of the Series's distribution, excluding ``NaN`` values.
+        The per-group statistics depend on the Series's dtype; see Notes.
 
         Parameters
         ----------
         percentiles : list-like of numbers, optional
-            The percentiles to include in the output. All should
-            fall between 0 and 1. The default, ``None``, will automatically
-            return the 25th, 50th, and 75th percentiles.
-        include : 'all', list-like of dtypes or None (default), optional
-            A white list of data types to include in the result. Ignored
-            for ``Series``. Here are the options:
-
-            - 'all' : All columns of the input will be included in the output.
-            - A list-like of dtypes : Limits the results to the
-              provided data types.
-              To limit the result to numeric types submit
-              ``numpy.number``. To limit it instead to object columns submit
-              the ``numpy.object`` data type. Strings
-              can also be used in the style of
-              ``select_dtypes`` (e.g. ``df.describe(include=['O'])``). To
-              select pandas categorical columns, use ``'category'``
-            - None (default) : The result will include all numeric columns.
-        exclude : list-like of dtypes or None (default), optional,
-            A black list of data types to omit from the result. Ignored
-            for ``Series``. Here are the options:
-
-            - A list-like of dtypes : Excludes the provided data types
-              from the result. To exclude numeric types submit
-              ``numpy.number``. To exclude object columns submit the data
-              type ``numpy.object``. Strings can also be used in the style of
-              ``select_dtypes`` (e.g. ``df.describe(exclude=['O'])``). To
-              exclude pandas categorical columns, use ``'category'``
-            - None (default) : The result will exclude nothing.
+            The percentiles to include in the output. All should fall
+            between 0 and 1. The default, ``None``, returns the 25th,
+            50th, and 75th percentiles.
+        include : None
+            Has no effect on a Series groupby. Deprecated and will be
+            removed in a future version.
+        exclude : None
+            Has no effect on a Series groupby. Deprecated and will be
+            removed in a future version.
 
         Returns
         -------
-        Series or DataFrame
-            Summary statistics of the Series or Dataframe provided.
+        DataFrame
+            One row per group; columns are the per-group statistics.
 
         See Also
         --------
-        DataFrame.count: Count number of non-NA/null observations.
-        DataFrame.max: Maximum of the values in the object.
-        DataFrame.min: Minimum of the values in the object.
-        DataFrame.mean: Mean of the values.
-        DataFrame.std: Standard deviation of the observations.
-        DataFrame.select_dtypes: Subset of a DataFrame including/excluding
-            columns based on their dtype.
+        Series.describe : Generate descriptive statistics of a Series.
+        DataFrameGroupBy.describe : Generate descriptive statistics for
+            each group of a DataFrame.
 
         Notes
         -----
-        For numeric data, the result's index will include ``count``,
-        ``mean``, ``std``, ``min``, ``max`` as well as lower, ``50`` and
-        upper percentiles. By default the lower percentile is ``25`` and the
-        upper percentile is ``75``. The ``50`` percentile is the
-        same as the median.
+        For numeric Series, the per-group columns are ``count``, ``mean``,
+        ``std``, ``min``, ``max``, and the requested percentiles. By
+        default the lower percentile is ``25`` and the upper is ``75``;
+        the ``50`` percentile is the same as the median.
 
-        For object data (e.g. strings), the result's index
-        will include ``count``, ``unique``, ``top``, and ``freq``. The ``top``
-        is the most common value. The ``freq`` is the most common value's
-        frequency.
-
-        If multiple object values have the highest count, then the
-        ``count`` and ``top`` results will be arbitrarily chosen from
-        among those with the highest count.
-
-        For mixed data types provided via a ``DataFrame``, the default is to
-        return only an analysis of numeric columns. If the DataFrame consists
-        only of object and categorical data without any numeric columns, the
-        default is to return an analysis of both the object and categorical
-        columns. If ``include='all'`` is provided as an option, the result
-        will include a union of attributes of each type.
-
-        The `include` and `exclude` parameters can be used to limit
-        which columns in a ``DataFrame`` are analyzed for the output.
-        The parameters are ignored when analyzing a ``Series``.
+        For object Series (e.g. strings), the per-group columns are
+        ``count``, ``unique``, ``top``, and ``freq``. The ``top`` is the
+        most common value within the group and ``freq`` is its count.
 
         Examples
         --------
-        Describing a numeric ``Series``.
-
         >>> s = pd.Series([1, 2, 3, 4])
-
-        >>> s
-        0    1
-        1    2
-        2    3
-        3    4
-        dtype: int64
-
         >>> s.groupby([1, 1, 2, 2]).describe()
            count  mean       std  min   25%  50%   75%  max
         1    2.0   1.5  0.707107  1.0  1.25  1.5  1.75  2.0
@@ -1165,9 +1142,7 @@ class SeriesGroupBy(GroupBy[Series]):
 
         index_names = [*self._grouper.names, self.obj.name]
 
-        if isinstance(val.dtype, CategoricalDtype) or (
-            bins is not None and not np.iterable(bins)
-        ):
+        if isinstance(val.dtype, CategoricalDtype) or not np.iterable(bins):
             # scalar bins cannot be done at top level
             # in a backward compatible way
             # GH38672 relates to categorical dtype
@@ -1186,30 +1161,13 @@ class SeriesGroupBy(GroupBy[Series]):
         mask = ids != -1
         ids, val = ids[mask], val[mask]
 
-        lab: Index | np.ndarray
-        if bins is None:
-            lab, lev = algorithms.factorize(val, sort=True)
-            llab = lambda lab, inc: lab[inc]
-        else:
-            # lab is a Categorical with categories an IntervalIndex
-            cat_ser = cut(Series(val, copy=False), bins, include_lowest=True)
-            cat_obj = cast("Categorical", cat_ser._values)
-            lev = cat_obj.categories
-            lab = lev.take(
-                cat_obj.codes,
-                allow_fill=True,
-                fill_value=lev._na_value,
-            )
-            llab = lambda lab, inc: lab[inc]._multiindex.codes[-1]
+        # lab holds the positions of each value's bin in lev, -1 for NA
+        cat_ser = cut(Series(val, copy=False), bins, include_lowest=True)
+        cat_obj = cast("Categorical", cat_ser._values)
+        lev = cat_obj.categories
+        lab = cat_obj.codes
 
-        if isinstance(lab.dtype, IntervalDtype):
-            # TODO: should we do this inside II?
-            lab_interval = cast("Interval", lab)
-
-            sorter = np.lexsort((lab_interval.left, lab_interval.right, ids))
-        else:
-            sorter = np.lexsort((lab, ids))
-
+        sorter = np.lexsort((lab, ids))
         ids, lab = ids[sorter], lab[sorter]
 
         # group boundaries are where group ids change
@@ -1219,7 +1177,7 @@ class SeriesGroupBy(GroupBy[Series]):
             idx = idchanges
 
         # new values are where sorted labels change
-        lchanges = llab(lab, slice(1, None)) != llab(lab, slice(None, -1))
+        lchanges = lab[1:] != lab[:-1]
         inc = np.r_[True, lchanges]
         if not len(val):
             inc = lchanges
@@ -1240,7 +1198,7 @@ class SeriesGroupBy(GroupBy[Series]):
                     use_na_sentinel=self._grouper.dropna,
                 )[0]
             ]
-        codes = [rep(level_codes) for level_codes in codes] + [llab(lab, inc)]
+        codes = [rep(level_codes) for level_codes in codes] + [lab[inc]]
         levels = [*self._grouper.levels, lev]
 
         if dropna:
@@ -1252,55 +1210,45 @@ class SeriesGroupBy(GroupBy[Series]):
 
         if normalize:
             out = out.astype("float")
+            # NA values stay in the denominator to match Series.value_counts
             d = np.diff(np.r_[idx, len(ids)])
+            acc = rep(d)
             if dropna:
-                m = ids[lab == -1]
-                np.add.at(d, m, -1)
-                acc = rep(d)[mask]
-            else:
-                acc = rep(d)
+                acc = acc[mask]
             out /= acc
 
-        if sort and bins is None:
-            cat = ids[inc][mask] if dropna else ids[inc]
-            sorter = np.lexsort((out if ascending else -out, cat))
-            out, codes[-1] = out[sorter], codes[-1][sorter]
+        # for compat. with libgroupby.value_counts need to ensure every
+        # bin is present at every index level, null filled with zeros
+        diff = np.zeros(len(out), dtype="bool")
+        for level_codes in codes[:-1]:
+            diff |= np.r_[True, level_codes[1:] != level_codes[:-1]]
 
-        if bins is not None:
-            # for compat. with libgroupby.value_counts need to ensure every
-            # bin is present at every index level, null filled with zeros
-            diff = np.zeros(len(out), dtype="bool")
-            for level_codes in codes[:-1]:
-                diff |= np.r_[True, level_codes[1:] != level_codes[:-1]]
+        ncat, nbin = diff.sum(), len(levels[-1])
+        left = [np.repeat(np.arange(ncat), nbin), np.tile(np.arange(nbin), ncat)]
+        right = [diff.cumsum() - 1, codes[-1]]
 
-            ncat, nbin = diff.sum(), len(levels[-1])
+        # error: Argument 1 to "get_join_indexers" has incompatible type
+        # "List[ndarray[Any, Any]]"; expected "List[Union[Union[ExtensionArray,
+        # ndarray[Any, Any]], Index, Series]]
+        _, idx = get_join_indexers(
+            left,  # type: ignore[arg-type]
+            right,
+            sort=False,
+            how="left",
+        )
+        if idx is not None:
+            out = np.where(idx != -1, out[idx], 0)
 
-            left = [np.repeat(np.arange(ncat), nbin), np.tile(np.arange(nbin), ncat)]
+        if sort:
+            sorter = np.lexsort((out if ascending else -out, left[0]))
+            out, left[-1] = out[sorter], left[-1][sorter]
 
-            right = [diff.cumsum() - 1, codes[-1]]
+        # build the multi-index w/ full levels
+        def build_codes(lev_codes: np.ndarray) -> np.ndarray:
+            return np.repeat(lev_codes[diff], nbin)
 
-            # error: Argument 1 to "get_join_indexers" has incompatible type
-            # "List[ndarray[Any, Any]]"; expected "List[Union[Union[ExtensionArray,
-            # ndarray[Any, Any]], Index, Series]]
-            _, idx = get_join_indexers(
-                left,  # type: ignore[arg-type]
-                right,
-                sort=False,
-                how="left",
-            )
-            if idx is not None:
-                out = np.where(idx != -1, out[idx], 0)
-
-            if sort:
-                sorter = np.lexsort((out if ascending else -out, left[0]))
-                out, left[-1] = out[sorter], left[-1][sorter]
-
-            # build the multi-index w/ full levels
-            def build_codes(lev_codes: np.ndarray) -> np.ndarray:
-                return np.repeat(lev_codes[diff], nbin)
-
-            codes = [build_codes(lev_codes) for lev_codes in codes[:-1]]
-            codes.append(left[-1])
+        codes = [build_codes(lev_codes) for lev_codes in codes[:-1]]
+        codes.append(left[-1])
 
         mi = MultiIndex(
             levels=levels, codes=codes, names=index_names, verify_integrity=False
@@ -1752,9 +1700,9 @@ class SeriesGroupBy(GroupBy[Series]):
         ValueError
             When there are no valid values for a group. Then can happen if:
 
-                * There is an unobserved group and ``observed=False``.
-                * All values for a group are NA.
-                * Some values for a group are NA and ``skipna=False``.
+            * There is an unobserved group and ``observed=False``.
+            * All values for a group are NA.
+            * Some values for a group are NA and ``skipna=False``.
 
         .. versionchanged:: 3.0.0
             Previously if all values for a group are NA or some values for a group are
@@ -1813,9 +1761,9 @@ class SeriesGroupBy(GroupBy[Series]):
         ValueError
             When there are no valid values for a group. Then can happen if:
 
-                * There is an unobserved group and ``observed=False``.
-                * All values for a group are NA.
-                * Some values for a group are NA and ``skipna=False``.
+            * There is an unobserved group and ``observed=False``.
+            * All values for a group are NA.
+            * Some values for a group are NA and ``skipna=False``.
 
         .. versionchanged:: 3.0.0
             Previously if all values for a group are NA or some values for a group are
@@ -2133,6 +2081,32 @@ class SeriesGroupBy(GroupBy[Series]):
 
 @set_module("pandas.api.typing")
 class DataFrameGroupBy(GroupBy[DataFrame]):
+    """
+    Groupby object for a DataFrame.
+
+    Returned by :meth:`DataFrame.groupby <pandas.DataFrame.groupby>`. Selecting
+    a single column returns a :class:`~pandas.api.typing.SeriesGroupBy`. This
+    is not meant to be instantiated directly.
+
+    See :ref:`api.groupby` for the available methods and :ref:`groupby` for
+    the user guide.
+
+    See Also
+    --------
+    pandas.DataFrame.groupby : Group DataFrame using a mapper or by a Series of
+        columns.
+    pandas.api.typing.SeriesGroupBy : Groupby object for a Series.
+
+    Examples
+    --------
+    >>> df = pd.DataFrame({"key": ["a", "a", "b"], "val": [1, 2, 3]})
+    >>> df.groupby("key").sum()
+         val
+    key
+    a      3
+    b      3
+    """
+
     def aggregate(
         self, func=None, *args, engine=None, engine_kwargs=None, **kwargs
     ) -> DataFrame:
@@ -2309,7 +2283,25 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
         1   1.0
         2   3.0
         """
-        relabeling, func, columns, order = reconstruct_func(func, **kwargs)
+        # This method can consume the un-normalized {column: aggfunc} form, but only
+        #  when the columns are unique: dict aggregation fans a single key out to
+        #  every matching column, while named aggregation must produce exactly one
+        #  output per keyword. The columns must also be unnamed, since the dict
+        #  form keeps columns.name and the normalized form drops it.
+        #  `func is None` is a precondition for relabeling at all, and short-circuits
+        #  materializing _obj_with_exclusions on the far more common plain-agg path.
+        allow_skip_normalization = func is None and (
+            self._obj_with_exclusions.columns.is_unique
+            and self._obj_with_exclusions.columns.name is None
+        )
+        named_agg = func is None
+        relabeling, func, columns, order = reconstruct_func(
+            func, allow_skip_normalization, **kwargs
+        )
+        if named_agg:
+            # kwargs held the spec; not keyed on relabeling, which
+            #  allow_skip_normalization can make False
+            kwargs = {}
         func = maybe_mangle_lambdas(func)
 
         if maybe_use_numba(engine):
@@ -2382,7 +2374,7 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
     def _wrap_applied_output(
         self,
         data: DataFrame,
-        values: list,
+        values: list[Any],
         not_indexed_same: bool = False,
         is_transform: bool = False,
     ):
@@ -2512,9 +2504,12 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
         )
 
         def arr_func(bvalues: ArrayLike) -> ArrayLike:
-            return self._grouper._cython_operation(
-                "transform", bvalues, how, 1, **kwargs
-            )
+            try:
+                return self._grouper._cython_operation(bvalues, how, 1, **kwargs)
+            except NotImplementedError as err:
+                raise TypeError(
+                    f"{how} is not supported for {bvalues.dtype} dtype"
+                ) from err
 
         res_mgr = mgr.apply(arr_func)
 
@@ -2571,16 +2566,20 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
         concatenated = concatenated.reindex(concat_index, axis=1)
         return self._set_result_index_ordered(concatenated)
 
-    def transform(self, func, *args, engine=None, engine_kwargs=None, **kwargs):
+    def transform(self, func=None, *args, engine=None, engine_kwargs=None, **kwargs):
         """
         Call function producing a same-indexed DataFrame on each group.
 
         Returns a DataFrame having the same indexes as the original object
         filled with the transformed values.
 
+        When ``func`` is a user-defined function, by default it operates on each
+        column of each group separately (each column is passed as a
+        :class:`Series`); see the Notes section below.
+
         Parameters
         ----------
-        func : function, str
+        func : function, str, list, or dict
             Function to apply to each group.
             See the Notes section below for requirements.
 
@@ -2589,8 +2588,15 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
             - String
             - Python function
             - Numba JIT function with ``engine='numba'`` specified.
+            - List of strings/functions: applied to every non-key column,
+              returning a MultiIndex-column DataFrame ``(column, func)``.
+            - Dict ``{column: func}`` or ``{name: NamedFunc(column, func)}``:
+              applied per-column as specified.
 
-            Only passing a single function is supported with this engine.
+            .. versionchanged:: 3.1.0
+                    Added support for list-like, dict, and :class:`NamedFunc` arguments.
+
+            Only passing a single function is supported with the numba engine.
             If the ``'numba'`` engine is chosen, the function must be
             a user defined function with ``values`` and ``index`` as the
             first and second arguments respectively in the function signature.
@@ -2599,6 +2605,7 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
 
             If a string is chosen, then it needs to be the name
             of the groupby method you want to use.
+
         *args
             Positional arguments to pass to func.
         engine : str, default None
@@ -2609,7 +2616,7 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
 
         engine_kwargs : dict, default None
             * For ``'cython'`` engine, there are no accepted ``engine_kwargs``
-            * For ``'numba'`` engine, the engine can accept  ``nogil``
+            * For ``'numba'`` engine, the engine can accept ``nogil``
               and ``parallel`` dictionary keys. The values must either be ``True`` or
               ``False``. The default ``engine_kwargs`` for the ``'numba'`` engine is
               ``{'nogil': False, 'parallel': False}`` and will be
@@ -2617,6 +2624,8 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
 
         **kwargs
             Keyword arguments to be passed into func.
+            When ``func=None``, ``**kwargs`` should be pairs of
+            ``output_name=NamedFunc(column, func)``.
 
         Returns
         -------
@@ -2639,16 +2648,17 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
         Each group is endowed the attribute 'name' in case you need to know
         which group you are working on.
 
-        The current implementation imposes three requirements on f:
+        The current implementation imposes three requirements on ``func``:
 
-        * f must return a value that either has the same shape as the input
+        * ``func`` must return a value that either has the same shape as the input
           subframe or can be broadcast to the shape of the input subframe.
-          For example, if `f` returns a scalar it will be broadcast to have the
-          same shape as the input subframe.
-        * if this is a DataFrame, f must support application column-by-column
-          in the subframe. If f also supports application to the entire subframe,
-          then a fast path is used starting from the second chunk.
-        * f must not mutate groups. Mutation is not supported and may
+          For example, if ``func`` returns a scalar it will be broadcast to have
+          the same shape as the input subframe.
+        * ``func`` is applied to each column of the group separately (each column
+          is passed as a :class:`Series`). If ``func`` also supports application to
+          the entire group :class:`DataFrame` and returns the same result, a faster
+          path operating on the whole group is used starting from the second group.
+        * ``func`` must not mutate groups. Mutation is not supported and may
           produce unexpected results. See :ref:`gotchas.udf-mutation` for more details.
 
         When using ``engine='numba'``, there will be no "fall back" behavior internally.
@@ -2690,13 +2700,13 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
         Broadcast result of the transformation
 
         >>> grouped.transform(lambda x: x.max() - x.min())
-             C    D
-        0  4.0  6.0
-        1  3.0  8.0
-        2  4.0  6.0
-        3  3.0  8.0
-        4  4.0  6.0
-        5  3.0  8.0
+           C    D
+        0  4  6.0
+        1  3  8.0
+        2  4  6.0
+        3  3  8.0
+        4  4  6.0
+        5  3  8.0
 
         >>> grouped.transform("mean")
                   C    D
@@ -2718,25 +2728,223 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
         3  5  9
         4  5  8
         5  5  9
+
+        List-like arguments
+
+        >>> df2 = pd.DataFrame({"col": list("aab"), "val": range(3), "other": range(3)})
+        >>> df2.groupby("col").transform(["sum", "min"])
+           val       other
+           sum min   sum min
+        0    1   0     1   0
+        1    1   0     1   0
+        2    2   2     2   2
+
+        Dictionary arguments
+
+        >>> df2.groupby("col").transform({"val": "sum", "other": "min"})
+           val  other
+        0    1      0
+        1    1      0
+        2    2      2
+
+        Named aggregation
+
+        >>> df2.groupby("col").transform(
+        ...     val_sum=pd.NamedAgg(column="val", aggfunc="sum"),
+        ...     other_min=pd.NamedAgg(column="other", aggfunc="min"),
+        ... )
+           val_sum  other_min
+        0        1          0
+        1        1          0
+        2        2          2
         """
-        return self._transform(
-            func, *args, engine=engine, engine_kwargs=engine_kwargs, **kwargs
+        # GH#58318 - extended to accept list, dict, and NamedAgg kwargs.
+
+        if func is None:
+            # Named-aggregation style:
+            #   .transform(val_sum=NamedAgg(column="val", aggfunc="sum"), ...)
+            return self._transform_multiple_funcs(
+                kwargs, *args, engine=engine, engine_kwargs=engine_kwargs
+            )
+        elif is_dict_like(func):
+            # e.g. .transform({"val": "sum"}) or {"name": NamedAgg(...)}
+            # Dict-of-lists is not yet supported.
+            for val in func.values():
+                if is_list_like(val):
+                    raise NotImplementedError(
+                        "Passing a dict of lists to DataFrameGroupBy.transform is "
+                        "not yet supported and is intended to be implemented in a "
+                        "future release. "
+                        "See https://github.com/pandas-dev/pandas/issues/58318"
+                    )
+            return self._transform_multiple_funcs(
+                func, *args, engine=engine, engine_kwargs=engine_kwargs, **kwargs
+            )
+        elif is_list_like(func):
+            # e.g. .transform(["sum", "min"])
+            func = maybe_mangle_lambdas(func)
+            return self._transform_multiple_funcs(
+                func, *args, engine=engine, engine_kwargs=engine_kwargs, **kwargs
+            )
+        else:
+            return self._transform(
+                func, *args, engine=engine, engine_kwargs=engine_kwargs, **kwargs
+            )
+
+    def _transform_multiple_funcs(
+        self,
+        func: Sequence[Any] | Mapping[Any, Any],
+        *args,
+        engine: str | None = None,
+        engine_kwargs: dict[str, bool] | None = None,
+        **kwargs,
+    ) -> DataFrame:
+        """
+        Handle list-like and dict dispatch for DataFrameGroupBy.transform.
+
+        Parameters
+        ----------
+        func : list-like or dict-like
+            - list of str/callable: applied to every non-key column, producing
+              a MultiIndex-column DataFrame (column, func_name).
+            - dict mapping output_name -> str/callable or NamedAgg.
+        """
+        from pandas.core.reshape.concat import concat
+
+        if is_dict_like(func):
+            # Also includes NamedAgg / NamedFunc
+            func = cast("Mapping[Hashable, Any]", func)
+            results: list[Series] = []
+            for name, agg in func.items():
+                if isinstance(agg, NamedAgg):
+                    column_name = agg.column
+                    agg_func = agg.aggfunc
+                elif isinstance(agg, tuple) and len(agg) == 2:
+                    # plain tuple (column, func) — same semantics as NamedAgg
+                    column_name = agg[0]
+                    agg_func = agg[1]
+                else:
+                    # plain {"col": "sum"} — column IS the key
+                    column_name = name
+                    agg_func = agg
+                result = self._transform_single_column(
+                    column_name,
+                    agg_func,
+                    *args,
+                    engine=engine,
+                    engine_kwargs=engine_kwargs,
+                    **kwargs,
+                )
+                result.name = name
+                results.append(result)
+            return concat(results, axis=1)
+
+        # list path
+        # Apply every func to every non-key column.
+        assert is_list_like(func)
+        results_list: list[Series] = []
+        col_order: list[tuple[Hashable, Any]] = []
+        for column in self._obj_with_exclusions.columns:
+            for agg_func in func:
+                col_result = self._transform_single_column(
+                    column,
+                    agg_func,
+                    *args,
+                    engine=engine,
+                    engine_kwargs=engine_kwargs,
+                    **kwargs,
+                )
+                col_result.name = (column, agg_func)
+                results_list.append(col_result)
+                col_order.append((column, agg_func))
+
+        # Use ignore_index=True then assign MultiIndex — avoids redundant work.
+        output = concat(results_list, ignore_index=True, axis=1)
+        arrays = [list(x) for x in zip(*col_order, strict=False)]
+        output.columns = MultiIndex.from_arrays(arrays)
+        return output
+
+    def _transform_single_column(
+        self,
+        column_name: Hashable,
+        agg_func: Callable[..., Any] | str,
+        *args,
+        engine: str | None = None,
+        engine_kwargs: dict[str, bool] | None = None,
+        **kwargs,
+    ) -> Series:
+        """
+        Apply a single transform function to one column via SeriesGroupBy.
+
+        Parameters
+        ----------
+        column_name : Hashable
+            Column label to select from the grouped DataFrame.
+        agg_func : callable or str
+            Transform function to apply to the selected column.
+        *args
+            Positional arguments to pass to ``agg_func``.
+        engine : str, default None
+            Passed through to ``SeriesGroupBy.transform``.
+        engine_kwargs : dict, default None
+            Passed through to ``SeriesGroupBy.transform``.
+        **kwargs
+            Keyword arguments to pass to ``agg_func``.
+
+        Returns
+        -------
+        Series
+            Transformed Series with the same index as the original DataFrame.
+        """
+        data = self._gotitem(column_name, ndim=1)
+        return data.transform(
+            agg_func, *args, engine=engine, engine_kwargs=engine_kwargs, **kwargs
         )
 
     def _define_paths(self, func, *args, **kwargs):
         if isinstance(func, str):
             fast_path = lambda group: getattr(group, func)(*args, **kwargs)
-            slow_path = lambda group: group.apply(
-                lambda x: getattr(x, func)(*args, **kwargs), axis=0
-            )
+            col_func = lambda x: getattr(x, func)(*args, **kwargs)
         else:
             fast_path = lambda group: func(group, *args, **kwargs)
-            slow_path = lambda group: group.apply(
-                lambda x: func(x, *args, **kwargs), axis=0
-            )
+            col_func = lambda x: func(x, *args, **kwargs)
+
+        def slow_path(group: DataFrame):
+            col_results = []
+
+            def record(column: Series):
+                col_results.append(col_func(column))
+                return col_results[-1]
+
+            res = group.apply(record, axis=0)
+            if (
+                isinstance(res, Series)
+                and len(col_results) == len(res)
+                and not any(is_list_like(val) for val in col_results)
+                and any(
+                    infer_dtype_from_scalar(val)[0] != res.dtype for val in col_results
+                )
+            ):
+                # apply cast the scalars to a common dtype, GH#42617
+                # None -> NaN, matching SeriesGroupBy.transform
+                res = group._constructor(
+                    {
+                        pos: np.nan if val is None else val
+                        for pos, val in enumerate(col_results)
+                    },
+                    index=group.index,
+                )
+                res.columns = group.columns
+            return res
+
         return fast_path, slow_path
 
-    def _choose_path(self, fast_path: Callable, slow_path: Callable, group: DataFrame):
+    def _choose_path(
+        self,
+        fast_path: Callable[..., Any],
+        slow_path: Callable[..., Any],
+        group: DataFrame,
+    ):
         path = slow_path
         res = slow_path(group)
 
@@ -3040,9 +3248,9 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
         ValueError
             When there are no valid values for a group. Then can happen if:
 
-                * There is an unobserved group and ``observed=False``.
-                * All values for a group are NA.
-                * Some values for a group are NA and ``skipna=False``.
+            * There is an unobserved group and ``observed=False``.
+            * All values for a group are NA.
+            * Some values for a group are NA and ``skipna=False``.
 
         .. versionchanged:: 3.0.0
             Previously if all values for a group are NA or some values for a group are
@@ -3115,9 +3323,9 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
         ValueError
             When there are no valid values for a group. Then can happen if:
 
-                * There is an unobserved group and ``observed=False``.
-                * All values for a group are NA.
-                * Some values for a group are NA and ``skipna=False``.
+            * There is an unobserved group and ``observed=False``.
+            * All values for a group are NA.
+            * Some values for a group are NA and ``skipna=False``.
 
         .. versionchanged:: 3.0.0
             Previously if all values for a group are NA or some values for a group are
@@ -3163,6 +3371,83 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
         return self._idxmax_idxmin("idxmin", numeric_only=numeric_only, skipna=skipna)
 
     boxplot = boxplot_frame_groupby
+
+    def describe(
+        self,
+        percentiles=None,
+        include=None,
+        exclude=None,
+    ) -> DataFrame:
+        """
+        Generate descriptive statistics for each group.
+
+        Within each group, summarize the central tendency, dispersion,
+        and shape of each analyzed column's distribution, excluding
+        ``NaN`` values. By default only numeric columns are analyzed;
+        pass ``include`` to also analyze non-numeric columns (or
+        ``exclude`` to omit columns by dtype).
+
+        Parameters
+        ----------
+        percentiles : list-like of numbers, optional
+            The percentiles to include in the output. All should fall
+            between 0 and 1. The default, ``None``, returns the 25th,
+            50th, and 75th percentiles.
+        include : 'all', list-like of dtypes or None (default), optional
+            Which column dtypes to include. Options:
+
+            - ``'all'`` : Include all columns, including non-numeric ones.
+            - list-like of dtypes : Limit the result to columns of the
+              given dtypes, in the style of
+              :meth:`DataFrame.select_dtypes` (e.g. ``include=[np.number]``
+              or ``include=["category"]``).
+            - ``None`` (default) : Include only numeric columns, falling
+              back to object and categorical columns if there are no
+              numeric columns.
+        exclude : list-like of dtypes or None (default), optional
+            Column dtypes to omit from the result, in the style of
+            :meth:`DataFrame.select_dtypes`. ``None`` (default) excludes
+            nothing.
+
+        Returns
+        -------
+        DataFrame
+            One row per group. The columns form a MultiIndex whose
+            outer level is the analyzed column and whose inner level is
+            the statistic name.
+
+        See Also
+        --------
+        DataFrame.describe : Generate descriptive statistics of a DataFrame.
+        SeriesGroupBy.describe : Generate descriptive statistics for each
+            group of a Series.
+        DataFrame.select_dtypes : Subset of a DataFrame including/excluding
+            columns based on their dtype.
+
+        Notes
+        -----
+        For numeric columns, the per-group statistics are ``count``,
+        ``mean``, ``std``, ``min``, ``max``, and the requested
+        percentiles. By default the lower percentile is ``25`` and the
+        upper is ``75``; the ``50`` percentile is the same as the median.
+
+        For object columns, the per-group statistics are ``count``,
+        ``unique``, ``top``, and ``freq``. The ``top`` is the most common
+        value within the group and ``freq`` is its count.
+
+        Examples
+        --------
+        >>> df = pd.DataFrame({"group": ["a", "a", "b", "b"], "value": [1, 2, 3, 4]})
+        >>> df.groupby("group").describe()
+              value
+              count mean       std  min   25%  50%   75%  max
+        group
+        a       2.0  1.5  0.707107  1.0  1.25  1.5  1.75  2.0
+        b       2.0  3.5  0.707107  3.0  3.25  3.5  3.75  4.0
+        """
+        return super().describe(
+            percentiles=percentiles, include=include, exclude=exclude
+        )
 
     def value_counts(
         self,
@@ -3593,6 +3878,10 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
 
         Uses the backend specified by the option ``plotting.backend``.
         By default, matplotlib is used.
+
+        .. versionchanged:: 3.2.0
+            Each group's plot is titled with its group key unless ``title``
+            or ``ax`` is passed.
 
         Returns
         -------

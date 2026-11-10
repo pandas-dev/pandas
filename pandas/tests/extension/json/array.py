@@ -143,6 +143,9 @@ class JSONArray(ExtensionArray):
         if isinstance(key, numbers.Integral):
             self.data[key] = value
         else:
+            if isinstance(key, slice):
+                key = range(*key.indices(len(self)))
+
             if not isinstance(value, (type(self), abc.Sequence)):
                 # broadcast value
                 value = itertools.cycle([value])
@@ -246,6 +249,7 @@ class JSONArray(ExtensionArray):
         # a 2-dim object.
         return type(self)([dict(x) for x in {tuple(d.items()) for d in self.data}])
 
+    # no axis keyword, to test third-party EAs that lack it (GH#47514)
     @classmethod
     def _concat_same_type(cls, to_concat):
         data = list(itertools.chain.from_iterable(x.data for x in to_concat))

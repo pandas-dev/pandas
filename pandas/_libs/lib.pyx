@@ -20,11 +20,6 @@ from cpython.datetime cimport (
     time,
     timedelta,
 )
-from cpython.exc cimport (
-    PyErr_Clear,
-    PyErr_ExceptionMatches,
-    PyErr_Occurred,
-)
 from cpython.iterator cimport PyIter_Check
 from cpython.number cimport PyNumber_Check
 from cpython.object cimport (
@@ -44,7 +39,10 @@ from cython cimport (
 )
 from libc.string cimport memcmp
 
-from pandas._config import using_string_dtype
+from pandas._config import (
+    is_nan_na,
+    using_string_dtype,
+)
 
 from pandas._libs.missing import check_na_tuples_nonequal
 from pandas.compat import PYARROW_INSTALLED
@@ -66,6 +64,8 @@ from numpy cimport (
     complex128_t,
     flatiter,
     float64_t,
+    int8_t,
+    int16_t,
     int32_t,
     int64_t,
     intp_t,
@@ -622,13 +622,17 @@ def has_only_ints_or_nan(const floating[:] arr) -> bool:
     cdef:
         floating val
         intp_t i
+        double i64_min = <double>INT64_MIN
+        double i64_max = <double>INT64_MAX
 
     for i in range(len(arr)):
         val = arr[i]
-        if (val != val) or (val == <int64_t>val):
+        if val != val:
             continue
-        else:
-            return False
+        # Check if val is integral and fits within int64_t
+        if i64_min <= val < i64_max and val == <int64_t>val:
+            continue
+        return False
     return True
 
 
@@ -712,13 +716,13 @@ def array_equivalent_object(ndarray left, ndarray right) -> bool:
     # left and right both have object dtype, but we cannot annotate that
     #  without limiting ndim.
     cdef:
-        Py_ssize_t i, n = left.size
+        Py_ssize_t _, n = left.size
         object x, y
         cnp.broadcast mi = cnp.PyArray_MultiIterNew2(left, right)
 
     # Caller is responsible for checking left.shape == right.shape
 
-    for i in range(n):
+    for _ in range(n):
         # Analogous to: x = left[i]
         x = <object>(<PyObject**>cnp.PyArray_MultiIter_DATA(mi, 0))[0]
         y = <object>(<PyObject**>cnp.PyArray_MultiIter_DATA(mi, 1))[0]
@@ -783,16 +787,27 @@ def is_range_indexer(const int6432_t[:] left, Py_ssize_t n) -> bool:
     """
     cdef:
         Py_ssize_t i
+        Py_ssize_t n4 = n & ~3
         bint ret = True
 
     if left.size != n:
         return False
 
     with nogil:
-        for i in range(n):
-            if left[i] != i:
+        for i in range(0, n4, 4):
+            if (
+                (left[i] != i)
+                | (left[i + 1] != i + 1)
+                | (left[i + 2] != i + 2)
+                | (left[i + 3] != i + 3)
+            ):
                 ret = False
                 break
+        if ret:
+            for i in range(n4, n):
+                if left[i] != i:
+                    ret = False
+                    break
     return ret
 
 
@@ -804,7 +819,12 @@ def is_sequence_range(const int6432_t[:] sequence, int64_t step) -> bool:
     """
     cdef:
         Py_ssize_t i, n = len(sequence)
-        int6432_t first_element
+        Py_ssize_t n4 = n & ~3
+        # GH#64148: accumulate in uint64; ``first + i * step`` overflows int64
+        # (UB) for ranges spanning more than INT64_MAX. int64 values are equal
+        # iff their uint64 bit patterns are, so the comparison stays exact.
+        uint64_t first
+        uint64_t step_u = <uint64_t>step
         bint ret = True
 
     if step == 0:
@@ -812,12 +832,67 @@ def is_sequence_range(const int6432_t[:] sequence, int64_t step) -> bool:
     if n == 0:
         return True
 
-    first_element = sequence[0]
+    first = <uint64_t>sequence[0]
+    # sequence[0] == first by construction, so the i=0 lane of the unrolled
+    # loop is trivially true -- skipping the explicit head loop costs one
+    # redundant compare on the first iteration.
     with nogil:
-        for i in range(1, n):
-            if sequence[i] != first_element + i * step:
+        for i in range(0, n4, 4):
+            if (
+                (<uint64_t>sequence[i] != first + <uint64_t>i * step_u)
+                | (<uint64_t>sequence[i + 1] != first + <uint64_t>(i + 1) * step_u)
+                | (<uint64_t>sequence[i + 2] != first + <uint64_t>(i + 2) * step_u)
+                | (<uint64_t>sequence[i + 3] != first + <uint64_t>(i + 3) * step_u)
+            ):
                 ret = False
                 break
+        if ret:
+            for i in range(n4, n):
+                if <uint64_t>sequence[i] != first + <uint64_t>i * step_u:
+                    ret = False
+                    break
+    return ret
+
+
+ctypedef fused signed_int_t:
+    int8_t
+    int16_t
+    int32_t
+    int64_t
+
+
+@cython.wraparound(False)
+@cython.boundscheck(False)
+def has_sentinel(const signed_int_t[:] arr, signed_int_t sentinel) -> bool:
+    """
+    Faster equivalent to `(arr == sentinel).any()` for integer indexers.
+    """
+    cdef:
+        Py_ssize_t i, n = arr.shape[0]
+        Py_ssize_t n8 = n & ~7  # round down to multiple of 8
+        bint ret = False
+
+    with nogil:
+        for i in range(0, n8, 8):
+            # Bitwise | (not `or`) so all 8 lanes evaluate unconditionally,
+            # letting the compiler emit vectorized comparisons.
+            if (
+                (arr[i] == sentinel)
+                | (arr[i + 1] == sentinel)
+                | (arr[i + 2] == sentinel)
+                | (arr[i + 3] == sentinel)
+                | (arr[i + 4] == sentinel)
+                | (arr[i + 5] == sentinel)
+                | (arr[i + 6] == sentinel)
+                | (arr[i + 7] == sentinel)
+            ):
+                ret = True
+                break
+        if not ret:
+            for i in range(n8, n):
+                if arr[i] == sentinel:
+                    ret = True
+                    break
     return ret
 
 
@@ -896,21 +971,26 @@ cpdef ndarray[object] ensure_string_array(
         bint already_copied = True
         ndarray[object] newarr
 
-    if hasattr(arr, "to_numpy"):
+    if (
+        hasattr(arr, "dtype")
+        and arr.dtype.kind in "mM"
+        # TODO: we should add a custom ArrowExtensionArray.astype implementation
+        # that handles astype(str) specifically, avoiding ending up here and
+        # then we can remove the below check for `_pa_array` (for ArrowEA)
+        and not hasattr(arr, "_pa_array")
+    ):
+        # dtype check to exclude DataFrame
+        # GH#41409 TODO: not a great place for this
+        out = np.asarray(arr.astype(str), dtype=object)
+        if convert_na_value and skipna:
+            if hasattr(arr, "isna"):
+                nans = arr.isna()
+            else:
+                nans = np.isnat(arr)
+            out[nans] = na_value
+        return out
 
-        if (
-            hasattr(arr, "dtype")
-            and arr.dtype.kind in "mM"
-            # TODO: we should add a custom ArrowExtensionArray.astype implementation
-            # that handles astype(str) specifically, avoiding ending up here and
-            # then we can remove the below check for `_pa_array` (for ArrowEA)
-            and not hasattr(arr, "_pa_array")
-        ):
-            # dtype check to exclude DataFrame
-            # GH#41409 TODO: not a great place for this
-            out = arr.astype(str).astype(object)
-            out[arr.isna()] = na_value
-            return out
+    if hasattr(arr, "to_numpy"):
         arr = arr.to_numpy(dtype=object)
     elif not util.is_array(arr):
         # GH#61155: Guarantee a 1-d result when array is a list of lists
@@ -959,6 +1039,9 @@ cpdef ndarray[object] ensure_string_array(
         return result
 
     newarr = np.asarray(arr, dtype=object)
+    if not newarr.flags.aligned:
+        newarr = newarr.copy()
+
     for i in range(n):
         val = newarr[i]
 
@@ -1167,65 +1250,6 @@ def generate_slices(const intp_t[:] labels, Py_ssize_t ngroups):
                     group_size = 0
 
     return np.asarray(starts), np.asarray(ends)
-
-
-def indices_fast(ndarray[intp_t, ndim=1] index, const int64_t[:] labels, list keys,
-                 list sorted_labels) -> dict:
-    """
-    Parameters
-    ----------
-    index : ndarray[intp]
-    labels : ndarray[int64]
-    keys : list
-    sorted_labels : list[ndarray[int64]]
-    """
-    cdef:
-        Py_ssize_t i, j, k, lab, cur, start, n = len(labels)
-        dict result = {}
-        object tup
-
-    k = len(keys)
-
-    # Start at the first non-null entry
-    j = 0
-    for j in range(0, n):
-        if labels[j] != -1:
-            break
-    else:
-        return result
-    cur = labels[j]
-    start = j
-
-    for i in range(j+1, n):
-        lab = labels[i]
-
-        if lab != cur:
-            if lab != -1:
-                if k == 1:
-                    # When k = 1 we do not want to return a tuple as key
-                    tup = keys[0][sorted_labels[0][i - 1]]
-                else:
-                    tup = PyTuple_New(k)
-                    for j in range(k):
-                        val = keys[j][sorted_labels[j][i - 1]]
-                        PyTuple_SET_ITEM(tup, j, val)
-                        Py_INCREF(val)
-                result[tup] = index[start:i]
-            start = i
-        cur = lab
-
-    if k == 1:
-        # When k = 1 we do not want to return a tuple as key
-        tup = keys[0][sorted_labels[0][n - 1]]
-    else:
-        tup = PyTuple_New(k)
-        for j in range(k):
-            val = keys[j][sorted_labels[j][n - 1]]
-            PyTuple_SET_ITEM(tup, j, val)
-            Py_INCREF(val)
-    result[tup] = index[start:]
-
-    return result
 
 
 # core.common import for fast inference checks
@@ -1696,6 +1720,7 @@ def infer_dtype(value: object, skipna: bool = True) -> str:
     - bytes
     - floating
     - integer
+    - integer-na
     - mixed-integer
     - mixed-integer-float
     - decimal
@@ -1709,7 +1734,9 @@ def infer_dtype(value: object, skipna: bool = True) -> str:
     - timedelta
     - time
     - period
+    - interval
     - mixed
+    - empty
     - unknown-array
 
     Raises
@@ -1731,6 +1758,9 @@ def infer_dtype(value: object, skipna: bool = True) -> str:
       specialized
     - 'mixed-integer-float' are floats and integers
     - 'mixed-integer' are integers mixed with non-integers
+    - 'integer-na' are integers mixed with NaN, returned only when skipna=False
+    - 'empty' is returned for inputs with no inferable values (e.g. an empty
+      input, or all-NA with skipna=True)
     - 'unknown-array' is the catchall for something that *is* an array (has
       a dtype attribute), but has a dtype unknown to pandas (e.g. external
       extension array)
@@ -1789,7 +1819,7 @@ def infer_dtype(value: object, skipna: bool = True) -> str:
     'categorical'
     """
     cdef:
-        Py_ssize_t i, n
+        Py_ssize_t _, n
         object val
         ndarray values
         bint seen_pdnat = False
@@ -1835,7 +1865,7 @@ def infer_dtype(value: object, skipna: bool = True) -> str:
     # Iterate until we find our first valid value. We will use this
     #  value to decide which of the is_foo_array functions to call.
     it = PyArray_IterNew(values)
-    for i in range(n):
+    for _ in range(n):
         # The PyArray_GETITEM and PyArray_ITER_NEXT are faster
         #  equivalents to `val = values[i]`
         val = PyArray_GETITEM(values, PyArray_ITER_DATA(it))
@@ -1931,7 +1961,7 @@ def infer_dtype(value: object, skipna: bool = True) -> str:
             return "interval"
 
     cnp.PyArray_ITER_RESET(it)
-    for i in range(n):
+    for _ in range(n):
         val = PyArray_GETITEM(values, PyArray_ITER_DATA(it))
         PyArray_ITER_NEXT(it)
 
@@ -1978,11 +2008,11 @@ cdef class Validator:
     @cython.boundscheck(False)
     cdef bint _validate(self, ndarray values) except -1:
         cdef:
-            Py_ssize_t i
+            Py_ssize_t _
             Py_ssize_t n = values.size
             flatiter it = PyArray_IterNew(values)
 
-        for i in range(n):
+        for _ in range(n):
             # The PyArray_GETITEM and PyArray_ITER_NEXT are faster
             #  equivalents to `val = values[i]`
             val = PyArray_GETITEM(values, PyArray_ITER_DATA(it))
@@ -1996,11 +2026,11 @@ cdef class Validator:
     @cython.boundscheck(False)
     cdef bint _validate_skipna(self, ndarray values) except -1:
         cdef:
-            Py_ssize_t i
+            Py_ssize_t _
             Py_ssize_t n = values.size
             flatiter it = PyArray_IterNew(values)
 
-        for i in range(n):
+        for _ in range(n):
             # The PyArray_GETITEM and PyArray_ITER_NEXT are faster
             #  equivalents to `val = values[i]`
             val = PyArray_GETITEM(values, PyArray_ITER_DATA(it))
@@ -2086,7 +2116,7 @@ cdef class IntegerFloatValidator(Validator):
         return cnp.PyDataType_ISINTEGER(self.dtype)
 
 
-cdef bint is_integer_float_array(ndarray values, bint skipna=True):
+cpdef bint is_integer_float_array(ndarray values, bint skipna=True):
     cdef:
         IntegerFloatValidator validator = IntegerFloatValidator(values.size,
                                                                 values.dtype,
@@ -2163,6 +2193,81 @@ cpdef bint is_string_array(ndarray values, bint skipna=False):
     return validator.validate(values)
 
 
+@cython.wraparound(False)
+@cython.boundscheck(False)
+def first_non_numeric(ndarray values):
+    """
+    Return the first element of an object-dtype array that numpy would convert
+    to a number even though it is not one, or None if there is no such element.
+
+    ``np.ndarray.astype(np.float64)`` happily turns ``"1"`` into ``1.0`` and
+    ``np.datetime64("2020-01-01")`` into ``18262.0``. Neither is ever what a
+    numeric reduction was asked for, so nanops rejects these up front rather
+    than silently computing a statistic of the wrong thing.
+
+    A ``datetime64``/``timedelta64`` NaT is missing-ness rather than a
+    datetime, so it is reported separately: reductions mask it out the way
+    they mask ``None`` and ``pd.NaT``, but numpy casts it to its ``int64``
+    sentinel rather than to NaN, so the caller has to fill it in first.
+
+    Parameters
+    ----------
+    values : ndarray[object]
+
+    Returns
+    -------
+    non_numeric : object or None
+        The offending element, for use in the error message.
+    has_nat : bool
+        Whether the values hold a ``datetime64``/``timedelta64`` NaT.
+
+    Examples
+    --------
+    >>> arr = np.array([1.0, "2", 3.0], dtype=object)
+    >>> first_non_numeric(arr)
+    ('2', False)
+    >>> first_non_numeric(np.array([1.0, 2.0], dtype=object))
+    (None, False)
+    >>> first_non_numeric(np.array([1.0, np.datetime64("NaT", "ns")], dtype=object))
+    (None, True)
+    """
+    cdef:
+        Py_ssize_t _i, n = cnp.PyArray_SIZE(values)
+        flatiter it = PyArray_IterNew(values)
+        object val
+        type val_type, prev_type = None
+        bint has_nat = False
+
+    for _i in range(n):
+        val = PyArray_GETITEM(values, PyArray_ITER_DATA(it))
+        PyArray_ITER_NEXT(it)
+
+        val_type = type(val)
+        if val_type is prev_type:
+            continue
+
+        if (
+            cnp.is_datetime64_object(val)
+            and cnp.get_datetime64_value(val) == NPY_NAT
+        ) or (
+            cnp.is_timedelta64_object(val)
+            and cnp.get_timedelta64_value(val) == NPY_NAT
+        ):
+            has_nat = True
+            continue
+
+        if (
+            cnp.is_datetime64_object(val)
+            or cnp.is_timedelta64_object(val)
+            or isinstance(val, (str, bytes))
+        ):
+            return val, has_nat
+
+        prev_type = val_type
+
+    return None, has_nat
+
+
 @cython.internal
 cdef class BytesValidator(Validator):
     cdef bint is_value_typed(self, object value) except -1:
@@ -2172,7 +2277,7 @@ cdef class BytesValidator(Validator):
         return self.dtype.type_num == cnp.NPY_STRING
 
 
-cdef bint is_bytes_array(ndarray values, bint skipna=False):
+cpdef bint is_bytes_array(ndarray values, bint skipna=False):
     cdef:
         BytesValidator validator = BytesValidator(values.size, values.dtype,
                                                   skipna=skipna)
@@ -2357,7 +2462,7 @@ cdef bint is_period_array(ndarray values, bint skipna=True):
     # values should be object-dtype, but ndarray[object] assumes 1D, while
     #  this _may_ be 2D.
     cdef:
-        Py_ssize_t i, N = values.size
+        Py_ssize_t _, N = values.size
         int dtype_code = -10000  # i.e. c_FreqGroup.FR_UND
         object val
         flatiter it
@@ -2366,7 +2471,7 @@ cdef bint is_period_array(ndarray values, bint skipna=True):
         return False
 
     it = PyArray_IterNew(values)
-    for i in range(N):
+    for _ in range(N):
         # The PyArray_GETITEM and PyArray_ITER_NEXT are faster
         #  equivalents to `val = values[i]`
         val = PyArray_GETITEM(values, PyArray_ITER_DATA(it))
@@ -2450,6 +2555,20 @@ cpdef bint is_interval_array(ndarray values):
     return True
 
 
+cdef tuple _empty_int_buffers(ndarray values):
+    """
+    Allocate the buffers `maybe_convert_numeric` fills in once it sees an integer.
+
+    Held off until then so that a column with no integers in it does not pay for
+    them; see the note in `maybe_convert_numeric` (GH#35051).
+    """
+    return (
+        cnp.PyArray_EMPTY(1, values.shape, cnp.NPY_INT64, 0),
+        cnp.PyArray_EMPTY(1, values.shape, cnp.NPY_UINT64, 0),
+        cnp.PyArray_EMPTY(1, values.shape, cnp.NPY_OBJECT, 0),
+    )
+
+
 @cython.boundscheck(False)
 @cython.wraparound(False)
 def maybe_convert_numeric(
@@ -2510,6 +2629,10 @@ def maybe_convert_numeric(
             pass
 
     # Otherwise, iterate and do full inference.
+    # `floats` is filled in by every branch below, so the other result buffers
+    # are only allocated once a value of the corresponding kind shows up.  A
+    # column of floats is the common case, and allocating the rest up front
+    # costs ~5x the memory of the array actually returned (GH#35051).
     cdef:
         int maybe_int
         Py_ssize_t i, n = values.size
@@ -2517,34 +2640,31 @@ def maybe_convert_numeric(
         ndarray[float64_t, ndim=1] floats = cnp.PyArray_EMPTY(
             1, values.shape, cnp.NPY_FLOAT64, 0
         )
-        ndarray[complex128_t, ndim=1] complexes = cnp.PyArray_EMPTY(
-            1, values.shape, cnp.NPY_COMPLEX128, 0
-        )
-        ndarray[int64_t, ndim=1] ints = cnp.PyArray_EMPTY(
-            1, values.shape, cnp.NPY_INT64, 0
-        )
-        ndarray[uint64_t, ndim=1] uints = cnp.PyArray_EMPTY(
-            1, values.shape, cnp.NPY_UINT64, 0
-        )
-        ndarray[object, ndim=1] pyints = cnp.PyArray_EMPTY(
-            1, values.shape, cnp.NPY_OBJECT, 0
-        )
-        ndarray[uint8_t, ndim=1] bools = cnp.PyArray_EMPTY(
-            1, values.shape, cnp.NPY_UINT8, 0
-        )
+        ndarray[complex128_t, ndim=1] complexes = None
+        ndarray[int64_t, ndim=1] ints = None
+        ndarray[uint64_t, ndim=1] uints = None
+        ndarray[object, ndim=1] pyints = None
+        ndarray[uint8_t, ndim=1] bools = None
         ndarray[uint8_t, ndim=1] mask = np.zeros(n, dtype="u1")
+        # tracked separately: testing the buffers against None on each
+        # iteration measurably slows the loop down
+        bint have_complexes = False
+        bint have_ints = False
+        bint have_bools = False
         float64_t fval
         bint allow_null_in_int = convert_to_masked_nullable
+        bint use_na_values = len(na_values) > 0
 
     for i in range(n):
         val = values[i]
+        val = item_from_zerodim(val)
         # We only want to disable NaNs showing as float if
         # a) convert_to_masked_nullable = True
         # b) no floats have been seen ( assuming an int shows up later )
         # However, if no ints present (all null array), we need to return floats
         allow_null_in_int = convert_to_masked_nullable and not seen.float_
 
-        if val.__hash__ is not None and val in na_values:
+        if use_na_values and val.__hash__ is not None and val in na_values:
             if allow_null_in_int:
                 seen.null_ = True
                 mask[i] = 1
@@ -2552,7 +2672,9 @@ def maybe_convert_numeric(
                 if convert_to_masked_nullable:
                     mask[i] = 1
                 seen.saw_null()
-            floats[i] = complexes[i] = NaN
+            floats[i] = NaN
+            if have_complexes:
+                complexes[i] = NaN
         elif util.is_float_object(val):
             fval = val
             if fval != fval:
@@ -2565,12 +2687,19 @@ def maybe_convert_numeric(
                     seen.float_ = True
             else:
                 seen.float_ = True
-            floats[i] = complexes[i] = fval
+            floats[i] = fval
+            if have_complexes:
+                complexes[i] = fval
         elif util.is_integer_object(val):
-            floats[i] = complexes[i] = val
+            floats[i] = val
+            if have_complexes:
+                complexes[i] = val
 
             val = int(val)
             seen.saw_int(val)
+            if not have_ints:
+                ints, uints, pyints = _empty_int_buffers(values)
+                have_ints = True
             pyints[i] = val
 
             if val >= 0:
@@ -2591,7 +2720,15 @@ def maybe_convert_numeric(
                     seen.overflow_ = True
 
         elif util.is_bool_object(val):
+            if not have_ints:
+                ints, uints, pyints = _empty_int_buffers(values)
+                have_ints = True
+            if not have_bools:
+                bools = cnp.PyArray_EMPTY(1, values.shape, cnp.NPY_UINT8, 0)
+                have_bools = True
             floats[i] = uints[i] = ints[i] = bools[i] = val
+            if have_complexes:
+                complexes[i] = val
             seen.bool_ = True
         elif val is None or val is C_NA:
             if allow_null_in_int:
@@ -2601,19 +2738,33 @@ def maybe_convert_numeric(
                 if convert_to_masked_nullable:
                     mask[i] = 1
                 seen.saw_null()
-            floats[i] = complexes[i] = NaN
+            floats[i] = NaN
+            if have_complexes:
+                complexes[i] = NaN
         elif hasattr(val, "__len__") and len(val) == 0:
             if convert_empty or seen.coerce_numeric:
                 seen.saw_null()
-                floats[i] = complexes[i] = NaN
+                floats[i] = NaN
+                if have_complexes:
+                    complexes[i] = NaN
                 mask[i] = 1
             else:
                 raise ValueError("Empty string encountered")
         elif util.is_complex_object(val):
+            if not have_complexes:
+                complexes = cnp.PyArray_EMPTY(
+                    1, values.shape, cnp.NPY_COMPLEX128, 0
+                )
+                # Every preceding branch stored its value in `floats`, so the
+                # already-seen entries carry over unchanged.
+                complexes[:i] = floats[:i]
+                have_complexes = True
             complexes[i] = val
             seen.complex_ = True
         elif is_decimal(val):
-            floats[i] = complexes[i] = val
+            floats[i] = val
+            if have_complexes:
+                complexes[i] = val
             seen.float_ = True
         else:
             try:
@@ -2621,7 +2772,9 @@ def maybe_convert_numeric(
 
                 if fval in na_values:
                     seen.saw_null()
-                    floats[i] = complexes[i] = NaN
+                    floats[i] = NaN
+                    if have_complexes:
+                        complexes[i] = NaN
                     mask[i] = 1
                 else:
                     if fval != fval:
@@ -2629,9 +2782,14 @@ def maybe_convert_numeric(
                         mask[i] = 1
 
                     floats[i] = fval
+                    if have_complexes:
+                        complexes[i] = fval
 
                 if maybe_int:
                     as_int = int(val)
+                    if not have_ints:
+                        ints, uints, pyints = _empty_int_buffers(values)
+                        have_ints = True
                     pyints[i] = as_int
 
                     if as_int in na_values:
@@ -2704,47 +2862,9 @@ def maybe_convert_numeric(
         return (bools.view(np.bool_), None)
     elif seen.uint_:
         return (uints, None)
+    if not have_ints:
+        ints = cnp.PyArray_EMPTY(1, values.shape, cnp.NPY_INT64, 0)
     return (ints, None)
-
-
-cdef extern from "Python.h":
-    # Declare without exception propagation so we can inspect the error
-    # ourselves. The cpython.object declaration uses `except? -1` which
-    # causes Cython to auto-raise before we can check the error type.
-    Py_hash_t _PyObject_Hash "PyObject_Hash"(object) noexcept
-
-
-@cython.boundscheck(False)
-@cython.wraparound(False)
-def check_all_hashable(ndarray[object] values) -> None:
-    """
-    Check that all elements in an object array are hashable.
-
-    Raises
-    ------
-    TypeError
-        If any element is not hashable.
-    """
-    cdef:
-        Py_ssize_t i, n = len(values)
-        object val
-
-    for i in range(n):
-        val = values[i]
-        if is_scalar(val):
-            # Scalars are always hashable, so skip the PyObject_Hash call.
-            # This is a fast path to avoid the overhead of hashing every
-            # element in the common case where all values are scalars.
-            continue
-        if _PyObject_Hash(val) == -1 and PyErr_Occurred():
-            if PyErr_ExceptionMatches(TypeError):
-                PyErr_Clear()
-                raise TypeError(
-                    f"unhashable type: '{type(val).__name__}'"
-                )
-            # Clear non-TypeError exceptions (e.g. ValueError from
-            # numpy timedelta64 without units)
-            PyErr_Clear()
 
 
 @cython.boundscheck(False)
@@ -2796,6 +2916,8 @@ def maybe_convert_objects(ndarray[object] objects,
         Seen seen = Seen()
         object val
         float64_t fnan = NaN
+        # under future.distinguish_nan_and_na a NaN is a value, not NA
+        bint nan_is_value = convert_to_nullable_dtype and not is_nan_na()
 
     if dtype_if_all_nat is not None:
         # in practice we don't expect to ever pass dtype_if_all_nat
@@ -2831,7 +2953,7 @@ def maybe_convert_objects(ndarray[object] objects,
             if not convert_non_numeric:
                 seen.object_ = True
                 break
-        elif util.is_nan(val):
+        elif util.is_nan(val) and not nan_is_value:
             seen.nan_ = True
             mask[i] = True
             if util.is_complex_object(val):
@@ -2861,16 +2983,38 @@ def maybe_convert_objects(ndarray[object] objects,
                 break
         elif util.is_integer_object(val):
             seen.int_ = True
-            floats[i] = <float64_t>val
-            complexes[i] = <double complex>val
-            if not seen.null_ or convert_to_nullable_dtype:
-                seen.saw_int(val)
-
-                if ((seen.uint_ and seen.sint_) or
-                        val > oUINT64_MAX or val < oINT64_MIN):
+            # GH#66519 flag signedness inline rather than via seen.saw_int, so
+            #  that the out-of-range bail-outs reuse its range comparisons. The
+            #  bail-outs must also precede the casts below, which raise
+            #  OverflowError once |val| exceeds the float64 range.
+            if val < 0:
+                if val < oINT64_MIN:
                     seen.object_ = True
                     break
+                seen.sint_ = True
+            elif val > oINT64_MAX:
+                if val > oUINT64_MAX:
+                    seen.object_ = True
+                    break
+                seen.uint_ = True
+            elif isinstance(val, cnp.signedinteger):
+                seen.sint_ = True
+            elif isinstance(val, cnp.unsignedinteger):
+                seen.uint_ = True
 
+            floats[i] = <float64_t>val
+            complexes[i] = <double complex>val
+
+            if seen.uint_ and seen.sint_:
+                # GH#66519 either the values straddle INT64_MAX, so no integer
+                #  dtype holds both, or numpy scalars of both signednesses were
+                #  mixed, which GH#47294 already resolves to object. Checked
+                #  outside the null gate below so a None before either value
+                #  cannot hide the conflict.
+                seen.object_ = True
+                break
+
+            if not seen.null_ or convert_to_nullable_dtype:
                 if seen.uint_:
                     uints[i] = val
                 elif seen.sint_:
@@ -3320,6 +3464,9 @@ def tuples_to_object_array(ndarray[object] tuples):
     result = np.empty((n, k), dtype=object)
     for i in range(n):
         tup = tuples[i]
+        if len(tup) != k:
+            # GH#50293
+            raise ValueError("All tuples must have the same length")
         for j in range(k):
             result[i, j] = tup[j]
 

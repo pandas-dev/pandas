@@ -4,11 +4,18 @@ on:
   push:
     branches:
       - main
-      - 3.0.x
+      - 3.1.x
   pull_request:
     branches:
       - main
-      - 3.0.x
+      - 3.1.x
+    paths-ignore:
+      - "doc/**"
+      - "web/**"
+      # code-scanning workflows; checked by zizmor in security.yml
+      - ".github/workflows/codeql.yml"
+      - ".github/workflows/scorecard.yml"
+      - ".github/workflows/security.yml"
 
 defaults:
   run:
@@ -30,9 +37,10 @@ jobs:
 
     steps:
     - name: Checkout
-      uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         fetch-depth: 0
+        persist-credentials: false
 
     - name: Create virtual environment with Pixi
       uses: ./.github/actions/setup-pixi
@@ -66,9 +74,10 @@ jobs:
 
     steps:
     - name: Checkout
-      uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         fetch-depth: 0
+        persist-credentials: false
 
     - name: Create virtual environment with Pixi
       uses: ./.github/actions/setup-pixi
@@ -99,9 +108,10 @@ jobs:
 
     steps:
     - name: Checkout
-      uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         fetch-depth: 0
+        persist-credentials: false
 
     - name: Create virtual environment with Pixi
       uses: ./.github/actions/setup-pixi
@@ -118,30 +128,3 @@ jobs:
 
     - name: Run ASV benchmarks
       run: pixi run --environment asv ci-asv
-
-  requirements-dev-text-installable:
-    name: Test install requirements-dev.txt
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: read
-
-    concurrency:
-      # https://github.community/t/concurrecy-not-work-for-push/183068/7
-      group: ${{ github.event_name == 'push' && github.run_number || github.ref }}-requirements-dev-text-installable
-      cancel-in-progress: true
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
-
-      - name: Setup Python
-        id: setup_python
-        uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6
-        with:
-          python-version: '3.11'
-          cache: 'pip'
-          pip-install: '-r requirements-dev.txt'
-          cache-dependency-path: 'requirements-dev.txt'
-
-      - name: Check Pip Cache Hit
-        run: echo ${{ steps.setup_python.outputs.cache-hit }}
