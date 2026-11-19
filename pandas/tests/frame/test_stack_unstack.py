@@ -3260,6 +3260,38 @@ def test_unstack_sort_unused_level_values():
     tm.assert_frame_equal(result, expected)
 
 
+@pytest.mark.parametrize("dtype", ["Int64", "category"])
+def test_stack_extension_big_ints_with_na(dtype):
+    # GH#22791 values that collide as float64 keep their identity
+    arr = pd.array([2**60 + 1, 2**60, None], dtype=dtype)
+    df = pd.DataFrame({"a": arr, "b": arr})
+    result = df.stack()
+    expected = pd.Series(
+        arr.take([0, 0, 1, 1, 2, 2]),
+        index=pd.MultiIndex.from_product([range(3), ["a", "b"]]),
+    )
+    tm.assert_series_equal(result, expected)
+
+
+@pytest.mark.filterwarnings("ignore:The previous implementation of stack is deprecated")
+def test_stack_differing_extension_dtypes(future_stack):
+    # GH#22791 values that collide as float64 keep their identity
+    df = pd.DataFrame(
+        {
+            "a": pd.array([2**60 + 1, None], dtype="Int64"),
+            "b": pd.array([1, 2], dtype="Int32"),
+        }
+    )
+    kwargs = {} if future_stack else {"dropna": False}
+    result = df.stack(future_stack=future_stack, **kwargs)
+    expected = pd.Series(
+        [2**60 + 1, 1, pd.NA, 2],
+        index=pd.MultiIndex.from_product([range(2), ["a", "b"]]),
+        dtype="Int64" if future_stack else object,
+    )
+    tm.assert_series_equal(result, expected)
+
+
 @pytest.mark.parametrize("dtype", ["Int64", "int64[pyarrow]"])
 @pytest.mark.parametrize("ncols", [1, 2])
 def test_stack_nullable_int_lossless(dtype, ncols):
