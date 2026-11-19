@@ -3181,3 +3181,16 @@ def test_unstack_sort_unused_level_values():
         columns=pd.Index([1, 5]),
     )
     tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize("dtype", ["Int64", "category"])
+def test_stack_extension_big_ints_with_na(dtype):
+    # GH#22791 values that collide as float64 keep their identity
+    arr = pd.array([2**60 + 1, 2**60, None], dtype=dtype)
+    df = pd.DataFrame({"a": arr, "b": arr})
+    result = df.stack()
+    expected = pd.Series(
+        arr.take([0, 0, 1, 1, 2, 2]),
+        index=pd.MultiIndex.from_product([range(3), ["a", "b"]]),
+    )
+    tm.assert_series_equal(result, expected)
