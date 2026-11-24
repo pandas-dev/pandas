@@ -42,7 +42,10 @@ from pandas.core.dtypes.common import (
     is_object_dtype,
     is_string_dtype,
 )
-from pandas.core.dtypes.dtypes import DatetimeTZDtype
+from pandas.core.dtypes.dtypes import (
+    ArrowDtype,
+    DatetimeTZDtype,
+)
 from pandas.core.dtypes.missing import isna
 
 from pandas.core.api import (
@@ -75,11 +78,14 @@ if TYPE_CHECKING:
         Select,
         TextClause,
     )
+    from sqlalchemy.types import TypeEngine
 
     from pandas._typing import (
         DtypeArg,
         DtypeBackend,
     )
+
+    from pandas.core.dtypes.base import ExtensionDtype
 
     from pandas import Index
 
@@ -659,6 +665,14 @@ class SQLTable(PandasObject):
                 elif dtype_backend is lib.no_default and col_type is float:
                     # floats support NA, can always convert!
                     self.frame[col_name] = df_col.astype(col_type)
+                elif dtype_backend is not lib.no_default and df_col.count() == 0:
+                    # GH#72296 an empty or all-NA column has no values to infer a
+                    # dtype from, so use the dtype a read with values would give
+                    backend_dtype = self._get_dtype_backend_dtype(
+                        sql_col.type, dtype_backend
+                    )
+                    if backend_dtype is not None:
+                        self.frame[col_name] = df_col.astype(backend_dtype)
                 elif (
                     using_string_dtype()
                     and is_string_dtype(col_type)
@@ -782,6 +796,44 @@ class SQLTable(PandasObject):
                 return StringDtype(na_value=np.nan)
 
         return object
+
+    def _get_dtype_backend_dtype(
+        self, sqltype: TypeEngine[Any], dtype_backend: DtypeBackend
+    ) -> str | ExtensionDtype | None:
+        """
+        The dtype a read with values gives for ``sqltype`` with ``dtype_backend``.
+
+        Only used for empty or all-NA columns, where there are no values to
+        infer it from. Returns None for SQL types that are not handled.
+        """
+        from sqlalchemy.types import (
+            Boolean,
+            Float,
+            Integer,
+            String,
+        )
+
+        if dtype_backend == "pyarrow":
+            pa = import_optional_dependency("pyarrow")
+            if isinstance(sqltype, Float):
+                return ArrowDtype(pa.float64())
+            elif isinstance(sqltype, Integer):
+                return ArrowDtype(pa.int64())
+            elif isinstance(sqltype, Boolean):
+                return ArrowDtype(pa.bool_())
+            elif isinstance(sqltype, String):
+                return ArrowDtype(pa.string())
+            return None
+
+        if isinstance(sqltype, Float):
+            return "Float64"
+        elif isinstance(sqltype, Integer):
+            return "Int64"
+        elif isinstance(sqltype, Boolean):
+            return "boolean"
+        elif isinstance(sqltype, String):
+            return StringDtype()
+        return None
 
 
 class PandasSQL(PandasObject, ABC):
