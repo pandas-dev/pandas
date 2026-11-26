@@ -1218,6 +1218,8 @@ def test_lxml_does_not_read_file_into_memory(tmp_path):
     # GH#59447 libxml2 < 2.12 fails on in-memory inputs over ~1GB when given an
     # encoding
     pytest.importorskip("lxml")
+    if tracemalloc.is_tracing():
+        pytest.skip("tracemalloc already active")
     path = tmp_path / "data.xml"
     padding = ("<pad>" + "x" * 1000 + "</pad>") * 5000
     path.write_text(

@@ -692,12 +692,12 @@ class _LxmlFrameParser(_XMLFrameParser):
         return new_doc
 
 
-_S = r"[ \t\r\n]"  # XML whitespace
+_WS = r"[ \t\r\n]"
 # the encoding of a well-formed XML declaration; libxml2 rejects any other
 _DECL_ENCODING = re.compile(
-    rf"""\A(<\?xml{_S}+version{_S}*={_S}*(["'])[^"']*\2)"""
-    rf"""({_S}+encoding{_S}*={_S}*(["'])[A-Za-z][A-Za-z0-9._-]*\4)"""
-    rf"""(?=({_S}+standalone{_S}*={_S}*(["'])(?:yes|no)\6)?{_S}*\?>)"""
+    rf"""\A(<\?xml{_WS}+version{_WS}*={_WS}*(["'])[^"']*\2)"""
+    rf"""({_WS}+encoding{_WS}*={_WS}*(["'])[A-Za-z][A-Za-z0-9._-]*\4)"""
+    rf"""(?=({_WS}+standalone{_WS}*={_WS}*(["'])(?:yes|no)\6)?{_WS}*\?>)"""
 )
 
 
