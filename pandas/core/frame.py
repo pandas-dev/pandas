@@ -1900,12 +1900,15 @@ class DataFrame(NDFrame, OpsMixin):
         """
         if dtype is not None:
             dtype = np.dtype(dtype)
-            if dtype.kind in "mM" and not any(
-                blk.is_extension for blk in self._mgr.blocks
-            ):
-                # extension blocks warn in their own to_numpy
-                warn_unitless_to_numpy_dtype(dtype)
-        result = self._mgr.as_array(dtype=dtype, copy=copy, na_value=na_value)
+        if warn_unitless_to_numpy_dtype(dtype):
+            # extension blocks would otherwise warn once each
+            with warnings.catch_warnings():
+                warnings.filterwarnings(
+                    "ignore", "Passing a unit-less dtype", Pandas4Warning
+                )
+                result = self._mgr.as_array(dtype=dtype, copy=copy, na_value=na_value)
+        else:
+            result = self._mgr.as_array(dtype=dtype, copy=copy, na_value=na_value)
         if result.dtype is not dtype:
             result = np.asarray(result, dtype=dtype)
 

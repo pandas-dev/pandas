@@ -683,13 +683,23 @@ def test_to_numpy_dataframe_single_block_no_mutate():
     tm.assert_frame_equal(result, expected)
 
 
-@pytest.mark.parametrize("kind", ["datetime64", "timedelta64"])
-@pytest.mark.parametrize("tz", [None, "US/Eastern"])
+@pytest.mark.parametrize(
+    "values, kind",
+    [
+        (pd.to_datetime(["2000-01-01 00:00:00.123456789", None]), "datetime64"),
+        (
+            pd.to_datetime(["2000-01-01 00:00:00.123456789", None]).tz_localize(
+                "US/Eastern"
+            ),
+            "datetime64",
+        ),
+        (pd.to_timedelta(["1 days 00:00:00.123456789", None]), "timedelta64"),
+    ],
+)
 @pytest.mark.parametrize("box", [pd.Series, pd.Index, pd.DataFrame, pd.array])
-def test_to_numpy_unitless_dtype_datetime(box, tz, unit, kind):
+def test_to_numpy_unitless_dtype_datetimelike(box, values, kind, unit):
     # GH#59772 tz-aware data raised with NaT and truncated to microseconds otherwise
-    dti = pd.to_datetime(["2000-01-01 00:00:00.123456789", None]).as_unit(unit)
-    obj = box(dti.tz_localize(tz))
+    obj = box(values.as_unit(unit))
     expected = obj.to_numpy(f"{kind}[{unit}]")
 
     msg = f"Passing a unit-less dtype '{kind}' to to_numpy is deprecated"
@@ -719,6 +729,24 @@ def test_to_numpy_unitless_dtype_deprecated(values_dtype, box, dtype):
     with tm.assert_produces_warning(Pandas4Warning, match=msg) as w:
         obj.to_numpy(dtype)
     assert len(w) == 1
+
+
+def test_to_numpy_unitless_dtype_deprecated_multiple_blocks():
+    # GH#59772 warns once, not once per extension block
+    df = pd.DataFrame({"a": [1, 2], "b": [3, 4]}, dtype="Int64")
+    msg = "Passing a unit-less dtype 'datetime64' to to_numpy"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg) as w:
+        df.to_numpy("datetime64")
+    assert len(w) == 1
+
+
+def test_masked_astype_unitless_dtype_no_warning():
+    # GH#59772 the deprecation covers to_numpy, not astype
+    arr = pd.array([1, 2], dtype="Int64")
+    with tm.assert_produces_warning(None):
+        result = arr.astype("timedelta64")
+    assert result.dtype == np.dtype("m8")
+    tm.assert_numpy_array_equal(result.view("i8"), np.array([1, 2]))
 
 
 class TestAsArray:
