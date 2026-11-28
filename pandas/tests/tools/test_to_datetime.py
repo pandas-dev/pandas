@@ -4841,7 +4841,11 @@ NAT_SENTINEL_PARSE_ROUTES = [
     ("21/09/1677 01:12:43.145224{}+01:00", "%d/%m/%Y %H:%M:%S.%f%z"),
     # array_strptime, _parse_with_format route, named tz
     #  (tz_localize_to_utc_single leg)
-    ("1677-09-21 01:12:43.145224{} Etc/GMT-1", "%Y-%m-%d %H:%M:%S.%f %Z"),
+    pytest.param(
+        "1677-09-21 01:12:43.145224{} Etc/GMT-1",
+        "%Y-%m-%d %H:%M:%S.%f %Z",
+        marks=td.skip_if_no_zoneinfo_twin,
+    ),
     # array_to_datetime -> convert_str_to_tsobject, explicitly
     ("1677-09-21 00:12:43.145224{}", "mixed"),
     ("1677-09-21 01:12:43.145224{}+01:00", "mixed"),
@@ -4874,10 +4878,11 @@ def test_to_datetime_nat_sentinel_neighbour(template, format):
     "value, format, wall",
     [
         ("1677-09-21 00:12:43.145224192", "ISO8601", "1677-09-21 00:12:43.145224192"),
-        (
+        pytest.param(
             "1677-09-21 01:12:43.145224192 Etc/GMT-1",
             "%Y-%m-%d %H:%M:%S.%f %Z",
             "1677-09-21 01:12:43.145224192",
+            marks=td.skip_if_no_zoneinfo_twin,
         ),
     ],
 )
