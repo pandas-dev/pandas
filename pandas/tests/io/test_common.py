@@ -413,7 +413,9 @@ def mmap_file(datapath):
 
 
 class TestMMapWrapper:
-    @pytest.mark.skipif(WASM, reason="limited file system access on WASM")
+    @pytest.mark.skipif(
+        WASM, reason="mmap does not reject an invalid file descriptor on WASM"
+    )
     def test_constructor_bad_file(self, mmap_file):
         non_file = StringIO("I am not a file")
         non_file.fileno = lambda: -1
