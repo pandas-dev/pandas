@@ -4841,18 +4841,23 @@ NAT_SENTINEL_PARSE_ROUTES = [
     ("21/09/1677 01:12:43.145224{}+01:00", "%d/%m/%Y %H:%M:%S.%f%z"),
     # array_strptime, _parse_with_format route, named tz
     #  (tz_localize_to_utc_single leg)
-    pytest.param(
-        "1677-09-21 01:12:43.145224{} Etc/GMT-1",
-        "%Y-%m-%d %H:%M:%S.%f %Z",
-        marks=td.skip_if_no_zoneinfo_twin,
-    ),
+    ("1677-09-21 01:12:43.145224{} Etc/GMT-1", "%Y-%m-%d %H:%M:%S.%f %Z"),
     # array_to_datetime -> convert_str_to_tsobject, explicitly
     ("1677-09-21 00:12:43.145224{}", "mixed"),
     ("1677-09-21 01:12:43.145224{}+01:00", "mixed"),
 ]
 
 
-@pytest.mark.parametrize("template, format", NAT_SENTINEL_PARSE_ROUTES)
+@pytest.mark.parametrize(
+    "template, format",
+    [
+        # the named tz route words its message differently without the twin
+        pytest.param(*route, marks=td.skip_if_no_zoneinfo_twin)
+        if route[1] is not None and "%Z" in route[1]
+        else route
+        for route in NAT_SENTINEL_PARSE_ROUTES
+    ],
+)
 def test_to_datetime_hits_nat_sentinel(template, format):
     # GH#66510 every parser leg must reject the sentinel rather than silently
     #  producing NaT

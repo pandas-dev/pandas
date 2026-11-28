@@ -1998,7 +1998,7 @@ class TestExcelFileRead:
         with pd.ExcelFile("chartsheet" + read_ext) as excel:
             assert excel.sheet_names == ["Sheet1"]
 
-    def test_corrupt_files_closed(self, engine, tmp_excel):
+    def test_corrupt_files_closed(self, engine, read_ext, tmp_path):
         # GH41778
         errors = (BadZipFile,)
         if engine is None:
@@ -2012,7 +2012,8 @@ class TestExcelFileRead:
 
             errors = (CalamineError,)
 
-        Path(tmp_excel).write_text("corrupt", encoding="utf-8")
+        tmp_excel = tmp_path / f"{uuid.uuid4()}{read_ext}"
+        tmp_excel.write_text("corrupt", encoding="utf-8")
         expected_warning = Pandas4Warning if engine in {"xlrd", "pyxlsb"} else False
         msg = f"The {engine} engine is deprecated"
         with tm.assert_produces_warning(expected_warning, match=msg):
