@@ -121,7 +121,6 @@ parentdir_prefix = "pandas-"
 dist = ['--include-subprojects']
 
 [tool.cibuildwheel]
-enable = ["pyodide-eol"]
 build-verbosity = 1
 config-settings = { compile-args = ["-v"] }
 environment = {LDFLAGS="-Wl,--strip-all"}
