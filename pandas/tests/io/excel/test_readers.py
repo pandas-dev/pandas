@@ -132,6 +132,9 @@ def read_ext(engine_and_read_ext):
 
 @pytest.fixture
 def tmp_excel(read_ext, tmp_path):
+    if read_ext == ".ods":
+        # the tests write the file with the odf engine before reading it
+        pytest.importorskip("odf")
     tmp = tmp_path / f"{uuid.uuid4()}{read_ext}"
     tmp.touch()
     return str(tmp)
