@@ -355,9 +355,7 @@ jobs:
       - name: Collect files
         run: |
           mkdir -p upload
-          # skip any wheel that contains 'pyodide'
-          find dist -name '*pyodide*.whl' -prune -o \
-                    -name '*.whl'   -exec mv {} upload/ \;
+          find dist -name '*.whl' -exec mv {} upload/ \;
           find dist -name '*.tar.gz' -exec mv {} upload/ \;
 
       - name: Publish to **PyPI** (Trusted Publishing)
