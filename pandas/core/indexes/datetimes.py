@@ -944,8 +944,8 @@ class DatetimeIndex(DatetimeTimedeltaMixin):
         Indicate whether each wall time is the second occurrence of a repeated time.
 
         When clocks are set back, e.g. at the end of daylight saving time, a span
-        of wall times occurs twice. Matches :attr:`Timestamp.fold`; False for NaT
-        and tz-naive data.
+        of wall times occurs twice. The elementwise :attr:`Timestamp.fold`, as bool;
+        False for NaT and tz-naive data.
 
         .. versionadded:: 3.2.0
 
