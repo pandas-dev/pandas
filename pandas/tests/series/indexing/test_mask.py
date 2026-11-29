@@ -67,3 +67,15 @@ def test_mask_inplace():
     rs = s.copy()
     rs.mask(cond, -s, inplace=True)
     tm.assert_series_equal(rs, s.mask(cond, -s))
+
+
+def test_mask_integer_self_cat_other():
+    # GH#72013
+    s = pd.Series([1, 0])
+    c = pd.Categorical([np.nan, 1])
+    cond = s == 0
+    result = s.mask(cond, c)
+
+    expected = pd.Series([1, 1], dtype="float64")
+
+    tm.assert_series_equal(result, expected)

@@ -564,3 +564,15 @@ def test_where_mask_masked_other_same_dtype(method, dtype):
     else:
         expected = make([None, None, 3, None])
     tm.assert_series_equal(result, expected)
+
+
+def test_where_integer_self_cat_other():
+    # GH#72013
+    s = pd.Series([1, 0])
+    c = pd.Categorical([np.nan, 1])
+    cond = s == 1
+    result = s.where(cond, c)
+
+    expected = pd.Series([1, 1], dtype="float64")
+
+    tm.assert_series_equal(result, expected)
