@@ -719,7 +719,7 @@ class _Utf8Reader:
         self.first = True
 
     def _read_text(self, size: int) -> str:
-        data = self.handle.read(size)
+        data: Any = self.handle.read(size)  # may be bytes, see below
         if not isinstance(data, bytes):
             return data
         # a reader returning bytes that get_handle could not tell from a text one
