@@ -746,7 +746,7 @@ def test_masked_astype_unitless_dtype_no_warning():
     with tm.assert_produces_warning(None):
         result = arr.astype("timedelta64")
     assert result.dtype == np.dtype("m8")
-    tm.assert_numpy_array_equal(result.view("i8"), np.array([1, 2]))
+    tm.assert_numpy_array_equal(result.view("i8"), np.array([1, 2], dtype=np.int64))
 
 
 class TestAsArray:
