@@ -146,10 +146,13 @@ test-extras = "all"
 test-requires = "pyodide-unix-timezones"
 # pytest-xdist cannot be used on Pyodide
 # OSError: [Errno 138] emscripten does not support processes
+#
 # nocacheprovider is needed to avoid cleaning up pytest cache failing with PermissionError
+#
 # pd.test() exits through sys.exit(), and that crashes Pyodide at shutdown
 # once the optional dependencies are imported, so pytest is run as a module.
-# It needs the installed path to find pandas' pytest config and conftest.py
+# See https://github.com/pyodide/pyodide/issues/6599.
+# It needs the installed path to find pandas' pytest config and conftest.py.
 test-command = [
   "python -c 'import pandas as pd; print(pd.__version__)'",
   """python -m pytest \
