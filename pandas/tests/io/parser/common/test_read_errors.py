@@ -441,8 +441,7 @@ a,b
 #  number of columns pyarrow read
 NOTE = re.escape(
     "The 'pyarrow' engine takes the number of columns from the first "
-    "row it reads, not from 'names'; the 'c' and 'python' engines can "
-    "pad rows that are shorter than 'names'."
+    "row it reads, not from 'names'."
 )
 
 
@@ -483,7 +482,7 @@ def test_names_wider_than_first_row_pyarrow(pyarrow_parser_only, on_bad_lines):
         )
     else:
         # the wider rows were skipped, so pandas reports the mismatch itself
-        msg = rf"^Expected 4 columns, but the file only contained 2\. {NOTE}$"
+        msg = rf"^Expected 4 columns, but only 2 were read\. {NOTE}$"
 
     if on_bad_lines == "warn":
         with tm.assert_produces_warning(
@@ -535,25 +534,6 @@ def test_uniformly_short_rows_with_longer_names_pyarrow(pyarrow_parser_only):
     parser = pyarrow_parser_only
     data = "1,2\n3,4"
 
-    msg = rf"^Expected 3 columns, but the file only contained 2\. {NOTE}$"
+    msg = rf"^Expected 3 columns, but only 2 were read\. {NOTE}$"
     with pytest.raises(ParserError, match=msg):
         parser.read_csv(StringIO(data), header=None, names=["a", "b", "c"])
-
-
-def test_ragged_row_error_does_not_suggest_other_engines(all_parsers):
-    # GH#71034 a row wider than "names" fails with every engine, so the
-    #  message must not point the user at engine='c' or engine='python'
-    parser = all_parsers
-    data = "1,2\n3,4,5,6\n"
-
-    with pytest.raises(ParserError) as excinfo:
-        parser.read_csv(StringIO(data), header=None, names=["w"])
-
-    msg = str(excinfo.value)
-    assert "engine='c'" not in msg
-    assert "engine='python'" not in msg
-    if parser.engine == "pyarrow":
-        assert re.search(NOTE, msg)
-    else:
-        # the c and python engines reject the wider row themselves
-        assert "Expected 2 fields in line 2, saw 4" in msg

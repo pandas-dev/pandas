@@ -51,13 +51,10 @@ if TYPE_CHECKING:
     from pandas import DataFrame
 
 
-# GH#71034 pyarrow takes the number of columns from the first row it reads,
-# not from "names", unlike the other engines, which pad rows that are shorter
-# than "names".
+# GH#71034
 _NAMES_COLUMN_COUNT_NOTE = (
     "The 'pyarrow' engine takes the number of columns from the first "
-    "row it reads, not from 'names'; the 'c' and 'python' engines can "
-    "pad rows that are shorter than 'names'."
+    "row it reads, not from 'names'."
 )
 
 
@@ -433,8 +430,8 @@ class ArrowParserWrapper(ParserBase):
                 # limitation instead of the confusing "Length mismatch" error
                 # that assigning the names afterwards would produce.
                 raise ParserError(
-                    f"Expected {len(self.names)} columns, but the file only "
-                    f"contained {num_cols}. {_NAMES_COLUMN_COUNT_NOTE}"
+                    f"Expected {len(self.names)} columns, but only "
+                    f"{num_cols} were read. {_NAMES_COLUMN_COUNT_NOTE}"
                 )
             if len(self.names) < num_cols:
                 # GH#65862 Leading columns not covered by names form the index,

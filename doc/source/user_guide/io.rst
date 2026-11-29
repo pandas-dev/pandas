@@ -1533,7 +1533,7 @@ three engines:
    "``converters``","yes","yes","no"
    "``quoting``, ``dialect``","yes","yes","no"
    "``na_filter``","yes","yes","no"
-   "Rows narrower or wider than the first row (ragged rows)","yes","yes","no"
+   "Rows narrower than the first row (ragged rows)","yes","yes","no"
 
 Where possible, pandas uses the C parser (specified as ``engine='c'``), but
 it may fall back to Python if C-unsupported options are specified: passing an
@@ -1553,7 +1553,7 @@ are wider -- therefore raises a ``ParserError`` when ``on_bad_lines='error'``,
 and a ``ParserError`` about the number of columns after skipping every
 mismatching row when ``on_bad_lines='skip'`` or ``on_bad_lines='warn'``. Such
 rows cannot be read with any engine, because the ``c`` and ``python`` engines
-also reject a row that is wider than the expected width (`GH#71034
+also reject a row that is wider than the first row (`GH#71034
 <https://github.com/pandas-dev/pandas/issues/71034>`__).
 
 .. _io.csv.parallel:
