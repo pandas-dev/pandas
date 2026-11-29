@@ -2340,6 +2340,16 @@ class TestMergeCategorical:
         )
         tm.assert_frame_equal(result, expected)
 
+    def test_outer_merge_integer_categorical_keys(self):
+        # GH#72013
+        df1 = pd.DataFrame({"k": pd.Categorical([0]), "v": [0]})
+        df2 = pd.DataFrame({"k": pd.Categorical([1]), "v": [0]})
+        result = df1.merge(df2, on="k", how="outer")
+
+        expected = pd.DataFrame({"k": [0, 1], "v_x": [0, np.nan], "v_y": [np.nan, 0]})
+
+        tm.assert_frame_equal(result, expected)
+
 
 class TestMergeOnIndexes:
     @pytest.mark.parametrize(
