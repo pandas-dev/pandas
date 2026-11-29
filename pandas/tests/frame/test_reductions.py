@@ -535,6 +535,17 @@ class TestDataFrameAnalytics:
             result = nanops.nanvar(arr, axis=0)
             assert not (result < 0).any()
 
+    @pytest.mark.parametrize("skipna", [True, False])
+    def test_var_axis1_mixed_bool_numeric(self, skipna):
+        # GH#55194
+        df = pd.DataFrame(
+            {"i": [1, 4], "f": [3.0, np.nan], "b": [False, True]},
+            index=[10, 20],
+        )
+        result = df.var(axis=1, skipna=skipna)
+        expected = pd.Series([7 / 3, 4.5 if skipna else np.nan], index=df.index)
+        tm.assert_series_equal(result, expected)
+
     @pytest.mark.parametrize("meth", ["sem", "var", "std", "mean", "median", "skew"])
     def test_numeric_only_flag(self, meth):
         # GH 9201

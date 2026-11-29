@@ -17193,6 +17193,18 @@ class DataFrame(NDFrame, OpsMixin):
                         min_count=kwds.get("min_count", 0),
                     )
                 dtype = find_common_type(df._blk_dtypes)
+                if (
+                    name == "var"
+                    and dtype == np.dtype(object)
+                    and all(
+                        isinstance(blk.dtype, np.dtype) and blk.dtype.kind in "biuf"
+                        for blk in blocks
+                    )
+                ):
+                    # GH#55194: transposing bools mixed with numbers produces
+                    # an object array, but nanvar computes in float64.
+                    result = func(df.to_numpy(dtype=np.float64))
+                    return df._constructor_sliced(result, index=df.index, copy=False)
                 if isinstance(dtype, ExtensionDtype):
                     # GH#54341: fastpath for EA-backed axis=1 reductions.
                     # Flatten the frame into a 1D EA and call _groupby_op
