@@ -4032,6 +4032,59 @@ def test_read_sql_invalid_dtype_backend_table(conn, request, func, dtype_backend
         getattr(pd, func)(table, conn, dtype_backend="numpy")
 
 
+@pytest.mark.parametrize("conn", sqlalchemy_connectable)
+@pytest.mark.parametrize("func", ["read_sql", "read_sql_table"])
+def test_read_sql_table_empty_dtype_backend(
+    conn,
+    request,
+    string_storage,
+    func,
+    dtype_backend,
+):
+    # GH#72296
+    conn = request.getfixturevalue(conn)
+    table = "test_empty_dtype_backend"
+    df = pd.DataFrame(
+        {
+            "a": pd.Series([], dtype="int64"),
+            "b": pd.Series([], dtype="float64"),
+            "c": pd.Series([], dtype="bool"),
+            "d": pd.Series([], dtype="str"),
+        }
+    )
+    df.to_sql(name=table, con=conn, index=False, if_exists="replace")
+
+    with pd.option_context("mode.string_storage", string_storage):
+        if dtype_backend == "pyarrow":
+            pa = pytest.importorskip("pyarrow")
+            expected = pd.DataFrame(
+                {
+                    "a": pd.Series([], dtype=pd.ArrowDtype(pa.int64())),
+                    "b": pd.Series([], dtype=pd.ArrowDtype(pa.float64())),
+                    "c": pd.Series([], dtype=pd.ArrowDtype(pa.bool_())),
+                    "d": pd.Series([], dtype=pd.ArrowDtype(pa.string())),
+                }
+            )
+        else:
+            expected = pd.DataFrame(
+                {
+                    "a": pd.Series([], dtype="Int64"),
+                    "b": pd.Series([], dtype="Float64"),
+                    "c": pd.Series([], dtype="boolean"),
+                    "d": pd.Series(
+                        [], dtype=pd.StringDtype(string_storage, na_value=pd.NA)
+                    ),
+                }
+            )
+        result = getattr(pd, func)(table, conn, dtype_backend=dtype_backend)
+        tm.assert_frame_equal(result, expected)
+
+        result_idx = getattr(pd, func)(
+            table, conn, index_col="a", dtype_backend=dtype_backend
+        )
+        tm.assert_frame_equal(result_idx, expected.set_index("a"))
+
+
 @pytest.fixture
 def dtype_backend_data() -> pd.DataFrame:
     return pd.DataFrame(
