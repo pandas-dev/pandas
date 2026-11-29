@@ -4042,6 +4042,7 @@ def test_read_sql_table_empty_dtype_backend(
     dtype_backend,
 ):
     # GH#72296
+    conn_name = conn
     conn = request.getfixturevalue(conn)
     table = "test_empty_dtype_backend"
     df = pd.DataFrame(
@@ -4065,6 +4066,8 @@ def test_read_sql_table_empty_dtype_backend(
                     "d": pd.Series([], dtype=pd.ArrowDtype(pa.string())),
                 }
             )
+            if "mysql" in conn_name:
+                expected = expected.astype({"c": "int64[pyarrow]"})
         else:
             expected = pd.DataFrame(
                 {
@@ -4076,6 +4079,8 @@ def test_read_sql_table_empty_dtype_backend(
                     ),
                 }
             )
+            if "mysql" in conn_name:
+                expected = expected.astype({"c": "Int64"})
         result = getattr(pd, func)(table, conn, dtype_backend=dtype_backend)
         tm.assert_frame_equal(result, expected)
 
