@@ -147,10 +147,17 @@ test-requires = "pyodide-unix-timezones"
 # pytest-xdist cannot be used on Pyodide
 # OSError: [Errno 138] emscripten does not support processes
 # nocacheprovider is needed to avoid cleaning up pytest cache failing with PermissionError
-test-command = """
-  python -c 'import pandas as pd; \
-  pd.test(extra_args=["-m not clipboard and not single_cpu and not slow and not network and not db", "--no-strict-data-files", "-p no:cacheprovider"]);' \
-  """
+# pd.test() exits through sys.exit(), and that crashes Pyodide at shutdown
+# once the optional dependencies are imported, so pytest is run as a module.
+# It needs the installed path to find pandas' pytest config and conftest.py
+test-command = [
+  "python -c 'import pandas as pd; print(pd.__version__)'",
+  """python -m pytest \
+  -m "not clipboard and not single_cpu and not slow and not network and not db" \
+  --no-strict-data-files -p no:cacheprovider \
+  "$(python -c 'import os, pandas; print(os.path.dirname(pandas.__file__))')" \
+  """,
+]
 
 [[tool.cibuildwheel.overrides]]
 select = "*-musllinux*"
