@@ -796,10 +796,18 @@ class SeriesGroupBy(GroupBy[Series]):
         try:
             result = self._grouper._cython_operation(obj._values, how, 0, **kwargs)
         except NotImplementedError as err:
-            # e.g. test_groupby_raises_string
-            raise TypeError(f"{how} is not supported for {obj.dtype} dtype") from err
+            # rank's kwargs (e.g. ties_method) don't map onto Series.rank
+            if how == "rank":
+                raise TypeError(
+                    f"{how} is not supported for {obj.dtype} dtype"
+                ) from err
+            # raises for numeric_only=True with a non-numeric dtype
+            self._get_data_to_aggregate(numeric_only=numeric_only, name=how)
+            result = self._transform_py_fallback(how, obj._values, **kwargs)
 
-        return obj._constructor(result, index=self.obj.index, name=obj.name)
+        return obj._constructor(
+            result, index=self.obj.index, name=obj.name, dtype=result.dtype
+        )
 
     def _transform_general(
         self, func: Callable[..., Any], engine, engine_kwargs, *args, **kwargs
@@ -1152,6 +1160,7 @@ class SeriesGroupBy(GroupBy[Series]):
                 sort=sort,
                 ascending=ascending,
                 bins=bins,
+                dropna=dropna,
             )
             ser.name = name
             ser.index.names = index_names
@@ -1166,6 +1175,12 @@ class SeriesGroupBy(GroupBy[Series]):
         cat_obj = cast("Categorical", cat_ser._values)
         lev = cat_obj.categories
         lab = cat_obj.codes
+
+        # with dropna=False, NAs and values outside the bins are counted in an
+        # extra last bin that becomes the NaN row, GH#25970
+        na_bin = len(lev) if not dropna and (lab == -1).any() else None
+        if na_bin is not None:
+            lab = np.where(lab == -1, na_bin, lab)
 
         sorter = np.lexsort((lab, ids))
         ids, lab = ids[sorter], lab[sorter]
@@ -1223,7 +1238,7 @@ class SeriesGroupBy(GroupBy[Series]):
         for level_codes in codes[:-1]:
             diff |= np.r_[True, level_codes[1:] != level_codes[:-1]]
 
-        ncat, nbin = diff.sum(), len(levels[-1])
+        ncat, nbin = diff.sum(), len(levels[-1]) + (na_bin is not None)
         left = [np.repeat(np.arange(ncat), nbin), np.tile(np.arange(nbin), ncat)]
         right = [diff.cumsum() - 1, codes[-1]]
 
@@ -1249,6 +1264,11 @@ class SeriesGroupBy(GroupBy[Series]):
 
         codes = [build_codes(lev_codes) for lev_codes in codes[:-1]]
         codes.append(left[-1])
+        if na_bin is not None:
+            # as in Series.value_counts, drop NaN rows with a zero count
+            keep = (codes[-1] != na_bin) | (out != 0)
+            out, codes = out[keep], [level_codes[keep] for level_codes in codes]
+            codes[-1] = np.where(codes[-1] == na_bin, -1, codes[-1])
 
         mi = MultiIndex(
             levels=levels, codes=codes, names=index_names, verify_integrity=False
@@ -2507,9 +2527,12 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
             try:
                 return self._grouper._cython_operation(bvalues, how, 1, **kwargs)
             except NotImplementedError as err:
-                raise TypeError(
-                    f"{how} is not supported for {bvalues.dtype} dtype"
-                ) from err
+                # rank's kwargs (e.g. ties_method) don't map onto Series.rank
+                if how == "rank":
+                    raise TypeError(
+                        f"{how} is not supported for {bvalues.dtype} dtype"
+                    ) from err
+                return self._transform_py_fallback(how, bvalues, **kwargs)
 
         res_mgr = mgr.apply(arr_func)
 
@@ -3135,10 +3158,12 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
     def _wrap_agged_manager(self, mgr: BlockManager) -> DataFrame:
         return self.obj._constructor_from_mgr(mgr, axes=mgr.axes)
 
-    def _apply_to_column_groupbys(self, func) -> DataFrame:
+    def _apply_to_column_groupbys(self, func, numeric_only: bool = False) -> DataFrame:
         from pandas.core.reshape.concat import concat
 
         obj = self._obj_with_exclusions
+        if numeric_only:
+            obj = obj._get_numeric_data()
         columns = obj.columns
         sgbs = (
             SeriesGroupBy(
