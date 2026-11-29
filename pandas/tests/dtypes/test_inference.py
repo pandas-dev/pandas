@@ -2260,3 +2260,16 @@ def test_find_result_type_cannot_hold_na(left_dtype):
 def test_find_result_type_datetime(right, result):
     left_dtype = np.dtype("datetime64[ns]")
     assert find_result_type(left_dtype, right) == result
+
+
+@pytest.mark.parametrize(
+    "values, expected",
+    [
+        ([1.0, True, 2.0, 3.0, 4], "mixed"),
+        ([1.0, True, 2.0, 3.0, 4.0], "mixed"),
+        ([1, True, 2, 3, 4], "mixed-integer"),
+    ],
+)
+def test_infer_dtype_mixed_bool_float_int(values, expected):
+    # GH#62033
+    assert lib.infer_dtype(values, skipna=False) == expected
