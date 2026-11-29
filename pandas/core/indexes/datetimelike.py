@@ -46,8 +46,6 @@ from pandas.compat.numpy import function as nv
 from pandas.errors import (
     InvalidIndexError,
     NullFrequencyError,
-    OutOfBoundsDatetime,
-    OutOfBoundsTimedelta,
     Pandas4Warning,
 )
 from pandas.util._decorators import (
@@ -97,8 +95,10 @@ if TYPE_CHECKING:
 
     from pandas._typing import (
         Axis,
+        AxisInt,
         Frequency,
         JoinHow,
+        NpDtype,
         TimeUnit,
         npt,
     )
@@ -115,7 +115,15 @@ class DatetimeIndexOpsMixin(NDArrayBackedExtensionIndex, ABC):
     _data: DatetimeArray | TimedeltaArray | PeriodArray
     _warn_quarter: bool = True
 
-    def mean(self, *, skipna: bool = True, axis: int | None = 0):
+    def mean(
+        self,
+        *,
+        axis: AxisInt | None = None,
+        dtype: NpDtype | None = None,
+        out: lib.NoDefault | None = None,
+        keepdims: bool = False,
+        skipna: bool = True,
+    ) -> Any:
         """
         Return the mean value of the Array.
 
@@ -124,10 +132,15 @@ class DatetimeIndexOpsMixin(NDArrayBackedExtensionIndex, ABC):
 
         Parameters
         ----------
+        axis : {None, 0}
+            Unused. Parameter needed for compatibility with numpy.
+        dtype, out : None
+            Not implemented; kept for compatibility with :func:`numpy.mean`,
+            which calls this method. Must be left at the default.
+        keepdims : bool, default False
+            Not implemented; must be left at the default.
         skipna : bool, default True
             Whether to ignore any NaT elements.
-        axis : int, optional, default 0
-            Axis for the function to be applied on.
 
         Returns
         -------
@@ -163,7 +176,9 @@ class DatetimeIndexOpsMixin(NDArrayBackedExtensionIndex, ABC):
         >>> tdelta_idx.mean()
         Timedelta('2 days 00:00:00')
         """
-        return self._data.mean(skipna=skipna, axis=axis)
+        nv.validate_mean((), {"dtype": dtype, "out": out, "keepdims": keepdims})
+        nv.validate_minmax_axis(axis)
+        return self._data.mean(skipna=skipna)
 
     @property
     def freq(self) -> BaseOffset | None:
@@ -386,18 +401,7 @@ class DatetimeIndexOpsMixin(NDArrayBackedExtensionIndex, ABC):
 
         if type(self) != type(other):
             return False
-        elif self.dtype == other.dtype:
-            return lib.array_equivalent_bytes(self.asi8, other.asi8)
-        elif (self.dtype.kind == "M" and self.tz == other.tz) or self.dtype.kind == "m":  # type: ignore[attr-defined]
-            # different units, otherwise matching
-            try:
-                # TODO: do this at the EA level?
-                left, right = self._data._ensure_matching_resos(other._data)  # type: ignore[union-attr]
-            except (OutOfBoundsDatetime, OutOfBoundsTimedelta):
-                return False
-            else:
-                return lib.array_equivalent_bytes(left.view("i8"), right.view("i8"))
-        return False
+        return self._data.equals(other._data)
 
     def __contains__(self, key: Any) -> bool:
         """

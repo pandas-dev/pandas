@@ -22,6 +22,7 @@ import functools
 from io import StringIO
 import itertools
 import operator
+import reprlib
 import sys
 from typing import (
     TYPE_CHECKING,
@@ -969,6 +970,7 @@ class DataFrame(NDFrame, OpsMixin):
             self._repr_fits_horizontal_() and self._repr_fits_vertical_()
         )
 
+    @reprlib.recursive_repr("...")  # GH#25833
     def __repr__(self) -> str:
         """
         Return a string representation for a particular DataFrame.
@@ -996,32 +998,14 @@ class DataFrame(NDFrame, OpsMixin):
             return f"<pre>{val}</pre>"
 
         if config["display"]["notebook_repr_html"]:
-            max_rows = config["display"]["max_rows"]
-            min_rows = config["display"]["min_rows"]
-            max_cols = config["display"]["max_columns"]
-            show_dimensions = config["display"]["show_dimensions"]
-            show_floats = config["display"]["float_format"]
-
-            formatter = fmt.DataFrameFormatter(
-                self,
-                columns=None,
-                col_space=None,
-                formatters=None,
-                float_format=show_floats,
-                sparsify=None,
-                justify=None,
-                index_names=True,
-                header=True,
-                index=True,
-                bold_rows=True,
-                escape=True,
-                max_rows=max_rows,
-                min_rows=min_rows,
-                max_cols=max_cols,
-                show_dimensions=show_dimensions,
-                decimal=".",
+            # go through to_html so subclass overrides apply here too, GH#30727
+            return self.to_html(
+                max_rows=config["display"]["max_rows"],
+                min_rows=config["display"]["min_rows"],
+                max_cols=config["display"]["max_columns"],
+                show_dimensions=config["display"]["show_dimensions"],
+                notebook=True,
             )
-            return fmt.DataFrameRenderer(formatter).to_html(notebook=True)
         else:
             return None
 
@@ -3177,6 +3161,7 @@ class DataFrame(NDFrame, OpsMixin):
         index_names: bool = ...,
         justify: str | None = ...,
         max_rows: int | None = ...,
+        min_rows: int | None = ...,
         max_cols: int | None = ...,
         show_dimensions: bool | str = ...,
         decimal: str = ...,
@@ -3206,6 +3191,7 @@ class DataFrame(NDFrame, OpsMixin):
         index_names: bool = ...,
         justify: str | None = ...,
         max_rows: int | None = ...,
+        min_rows: int | None = ...,
         max_cols: int | None = ...,
         show_dimensions: bool | str = ...,
         decimal: str = ...,
@@ -3234,6 +3220,7 @@ class DataFrame(NDFrame, OpsMixin):
         index_names: bool = True,
         justify: str | None = None,
         max_rows: int | None = None,
+        min_rows: int | None = None,
         max_cols: int | None = None,
         show_dimensions: bool | str = False,
         decimal: str = ".",
@@ -3302,6 +3289,11 @@ class DataFrame(NDFrame, OpsMixin):
             * unset.
         max_rows : int, optional
             Maximum number of rows to display in the console.
+        min_rows : int, optional
+            The number of rows to display in a truncated table (when number
+            of rows is above `max_rows`).
+
+            .. versionadded:: 3.2.0
         max_cols : int, optional
             Maximum number of columns to display in the console.
         show_dimensions : bool, default False
@@ -3429,6 +3421,7 @@ class DataFrame(NDFrame, OpsMixin):
             escape=escape,
             decimal=decimal,
             max_rows=max_rows,
+            min_rows=min_rows,
             max_cols=max_cols,
             show_dimensions=show_dimensions,
         )
@@ -4796,6 +4789,14 @@ class DataFrame(NDFrame, OpsMixin):
             raise TypeError(
                 "Must pass DataFrame or 2-d ndarray with boolean values only"
             )
+
+        if not key.size:
+            # an empty key may be object dtype, which the align below keeps
+            key = key.astype(bool)
+        # a label missing from key or an NA in it means "do not set" (GH#57083)
+        key = key.align(self, join="right", fill_value=False)[0]
+        if key._mgr.any_extension_types:
+            key = key.fillna(False)
 
         try:
             self._where(-key, value, inplace=True)
@@ -7774,17 +7775,20 @@ class DataFrame(NDFrame, OpsMixin):
         Set the DataFrame index using existing columns.
 
         Set the DataFrame index (row labels) using one or more existing
-        columns or arrays (of the correct length). The index can replace the
-        existing index or expand on it.
+        columns. The index can replace the existing index or expand on it.
 
         Parameters
         ----------
-        keys : label or array-like or list of labels/arrays
-            This parameter can be either a single column key, a single array of
-            the same length as the calling DataFrame, or a list containing an
-            arbitrary combination of column keys and arrays. Here, "array"
-            encompasses :class:`Series`, :class:`Index`, ``np.ndarray``, and
-            instances of :class:`~collections.abc.Iterator`.
+        keys : label or list of labels
+            A single column key or a list of column keys.
+
+            .. deprecated:: 3.2.0
+
+                Passing arrays (:class:`Series`, :class:`Index`, ``np.ndarray``,
+                nested ``list``, or :class:`~collections.abc.Iterator`) as or
+                within ``keys`` is deprecated. Use :meth:`DataFrame.set_axis` instead,
+                or add the array as a column with :meth:`DataFrame.assign` and
+                pass its label.
         drop : bool, default True
             Delete columns to be used as the new index.
         append : bool, default False
@@ -7820,6 +7824,7 @@ class DataFrame(NDFrame, OpsMixin):
         See Also
         --------
         DataFrame.reset_index : Opposite of set_index.
+        DataFrame.set_axis : Set the index from an array.
         DataFrame.reindex : Change to new indices or expand indices.
         DataFrame.reindex_like : Change to same indices as other DataFrame.
 
@@ -7827,8 +7832,7 @@ class DataFrame(NDFrame, OpsMixin):
         -----
         Columns and Series do not store a ``freq``, so a :class:`DatetimeIndex`
         or :class:`TimedeltaIndex` created from a column has ``freq=None``; set
-        ``.index.freq`` on the result to restore it. Passing the index directly
-        as ``keys`` keeps its ``freq``.
+        ``.index.freq`` on the result to restore it.
 
         Examples
         --------
@@ -7865,26 +7869,6 @@ class DataFrame(NDFrame, OpsMixin):
         2014  4     40
         2013  7     84
         2014  10    31
-
-        Create a MultiIndex using an Index and a column:
-
-        >>> df.set_index([pd.Index([1, 2, 3, 4]), "year"])
-                 month  sale
-           year
-        1  2012  1      55
-        2  2014  4      40
-        3  2013  7      84
-        4  2014  10     31
-
-        Create a MultiIndex using two Series:
-
-        >>> s = pd.Series([1, 2, 3, 4])
-        >>> df.set_index([s, s**2])
-              month  year  sale
-        1 1       1  2012    55
-        2 4       4  2014    40
-        3 9       7  2013    84
-        4 16     10  2014    31
 
         Append a column to the existing index:
 
@@ -7931,8 +7915,10 @@ class DataFrame(NDFrame, OpsMixin):
         )
 
         missing: list[Hashable] = []
+        has_arrays = False
         for col in keys:
             if isinstance(col, (Index, Series, np.ndarray, list, abc.Iterator)):
+                has_arrays = True
                 # arrays are fine as long as they are one-dimensional
                 # iterators get converted to list below
                 if getattr(col, "ndim", 1) != 1:
@@ -7951,6 +7937,18 @@ class DataFrame(NDFrame, OpsMixin):
 
         if missing:
             raise KeyError(f"None of {missing} are in the columns")
+
+        if has_arrays:
+            # GH#58631
+            warnings.warn(
+                "Passing arrays (Series, Index, np.ndarray, nested list, or "
+                "iterator) as 'keys' to DataFrame.set_index is deprecated and will "
+                "raise in a future version. Use DataFrame.set_axis to set the index "
+                "from an array, or add the array as a column with DataFrame.assign "
+                "and pass its label.",
+                Pandas4Warning,
+                stacklevel=find_stack_level(),
+            )
 
         if inplace:
             frame = self
@@ -9806,8 +9804,8 @@ class DataFrame(NDFrame, OpsMixin):
         Notes
         -----
         This function cannot be used with all column types. For example, when
-        specifying columns with `object` or `category` dtypes, ``TypeError`` is
-        raised.
+        specifying columns with complex or unordered `category` dtypes,
+        ``TypeError`` is raised.
 
         Examples
         --------
@@ -16659,6 +16657,12 @@ class DataFrame(NDFrame, OpsMixin):
         dogs   1.0   NaN
         cats   NaN   1.0
         """  # noqa: E501
+        if is_list_like(method) and not callable(method):
+            raise TypeError(
+                "method must be a string or a callable, got "
+                f"{type(method).__name__}. To correlate with another Series or "
+                "DataFrame, use DataFrame.corrwith."
+            )
         data = self._get_numeric_data() if numeric_only else self
         cols = data.columns
         idx = cols.copy()
@@ -17199,13 +17203,43 @@ class DataFrame(NDFrame, OpsMixin):
                     arr = concat_compat(list(df._iter_column_arrays()))
                     assert isinstance(arr, ExtensionArray)
                     nrows, ncols = df.shape
-                    row_index = np.tile(np.arange(nrows, dtype=np.intp), ncols)
                     if name in ("idxmin", "idxmax"):
                         if not skipna and arr.isna().any():
                             # Match the error raised by GroupBy._idxmax_idxmin
                             raise ValueError(
                                 f"{name} with skipna=False encountered an NA value."
                             )
+                    from pandas.core.arrays.arrow.array import ArrowExtensionArray
+
+                    masked = arr
+                    if isinstance(dtype, ArrowDtype) and dtype.kind in "iufb":
+                        assert isinstance(arr, ArrowExtensionArray)
+                        masked = arr._to_masked()
+                    if isinstance(masked, BaseMaskedArray):
+                        # arr holds the frame's columns one after another;
+                        # reshaping to (ncols, nrows) and transposing gives
+                        # an (nrows, ncols) array matching the frame, and
+                        # _groupby_op with ngroups=1 then reduces each
+                        # frame row as one group
+                        op_kwargs = dict(kwds)
+                        min_count = op_kwargs.pop("min_count", -1)
+                        res_values = (
+                            masked.reshape(ncols, nrows)
+                            .T._groupby_op(
+                                how=name,
+                                has_dropped_na=False,
+                                min_count=min_count,
+                                ngroups=1,
+                                ids=np.zeros(ncols, dtype=np.intp),
+                                skipna=skipna,
+                                **op_kwargs,
+                            )
+                            .reshape(-1)
+                        )
+                        if isinstance(arr, ArrowExtensionArray):
+                            res_values = arr._groupby_result_to_arrow(res_values)
+                        return Series(res_values, index=df.index)
+                    row_index = np.tile(np.arange(nrows, dtype=np.intp), ncols)
                     op_kwargs = dict(kwds)
                     min_count = op_kwargs.pop("min_count", -1)
                     try:
@@ -19929,14 +19963,19 @@ class DataFrame(NDFrame, OpsMixin):
         copy: bool | lib.NoDefault = lib.no_default,
     ) -> DataFrame:
         """
-        Cast PeriodIndex to DatetimeIndex of timestamps, at *beginning* of period.
+        Cast PeriodIndex to DatetimeIndex, by default at *beginning* of period.
 
         This can be changed to the *end* of the period, by specifying `how="e"`.
 
         Parameters
         ----------
-        freq : str, default frequency of PeriodIndex
-            Desired frequency.
+        freq : str or DateOffset, optional
+            Target frequency. By default the result is exactly the start (or end)
+            of each period. With ``how="start"``, the result is the start of
+            ``asfreq(freq, how="start")``, except that a ``freq`` coarser than
+            daily gives midnight on that period's last day, so
+            ``to_timestamp("M")`` gives month-end dates. With ``how="end"``,
+            ``freq`` only affects the resolution ('ns' gives nanosecond unit).
         how : {'start', 'end', 's', 'e'}, default 'start'
             Convention for converting period to timestamp; start of period
             vs. end. Case-insensitive.
@@ -19985,7 +20024,8 @@ class DataFrame(NDFrame, OpsMixin):
         >>> df1.index
         DatetimeIndex(['2023-01-01', '2024-01-01'], dtype='datetime64[us]', freq=None)
 
-        Using `freq` which is the offset that the Timestamps will have
+        With ``freq="M"``, each timestamp is the last day of the period's first
+        month
 
         >>> df2 = pd.DataFrame(data=d, index=idx)
         >>> df2 = df2.to_timestamp(freq="M")
