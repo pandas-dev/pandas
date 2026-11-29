@@ -237,8 +237,8 @@ def infer_column_type(col: Index | Series) -> tuple[Index | Series, str]:
     """
     Infer the type of the values in ``col``, ignoring missing values.
 
-    A categorical column is mapped like its non-timedelta categories, so those
-    are returned in place of ``col`` for any further dtype checks.
+    A categorical column is mapped like its categories (unless they are empty or
+    timedelta), so those are returned in place of ``col`` for further dtype checks.
     """
     # empty categories (e.g. all-NA) may have an arbitrary default dtype;
     # timedelta categories are written as Timedelta objects, not as integers

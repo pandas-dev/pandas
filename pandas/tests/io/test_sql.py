@@ -2753,10 +2753,14 @@ def test_sqlalchemy_categorical_mapping(conn, request, values, expected):
 
 @pytest.mark.parametrize("conn", sqlalchemy_connectable)
 @pytest.mark.parametrize("integer", ["uint64", "UInt64"])
-def test_sqlalchemy_integer_overload_mapping(conn, request, integer):
+@pytest.mark.parametrize("categorical", [False, True])
+def test_sqlalchemy_integer_overload_mapping(conn, request, integer, categorical):
     conn = request.getfixturevalue(conn)
     # GH35076 Map pandas integer to optimal SQLAlchemy integer type
     df = pd.DataFrame([0, 1], columns=["a"], dtype=integer)
+    if categorical:
+        # GH#43783 a categorical is mapped like its categories
+        df = df.astype("category")
     with sql.SQLDatabase(conn) as db:
         with pytest.raises(
             ValueError, match="Unsigned 64 bit integer datatype is not supported"
