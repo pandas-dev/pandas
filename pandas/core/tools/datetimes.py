@@ -931,12 +931,12 @@ def to_datetime(
 
         When ``format`` is not specified, the format is inferred from the first
         non-null element (if it is a string) and applied to every element.
-        Elements that do not match the inferred format raise a ``ValueError``, or
-        become :const:`NaT` when ``errors="coerce"``. For example, ISO 8601
-        strings that mix values with and without fractional seconds cannot be
-        parsed this way; use ``format="ISO8601"`` instead. If the format cannot
-        be inferred, a warning is emitted and each element is parsed
-        individually.
+        With ``errors="coerce"``, elements that do not match become
+        :const:`NaT`; otherwise, a ``ValueError`` is raised. For example, ISO
+        8601 strings that mix values with and without fractional seconds cannot
+        be parsed this way; use ``format="ISO8601"`` instead. If the format
+        cannot be inferred, each element is parsed individually, and a warning
+        may be emitted.
 
         .. deprecated:: 3.1.0
 
@@ -1120,8 +1120,9 @@ def to_datetime(
     **Inferring the format**
 
     When ``format`` is not specified, the format is inferred from the first
-    non-null element and applied to every element. A string that does not match
-    raises a ``ValueError``, or becomes :const:`NaT` when ``errors="coerce"``.
+    non-null element (if it is a string) and applied to every element. With
+    ``errors="coerce"``, elements that do not match become :const:`NaT`;
+    otherwise, a ``ValueError`` is raised.
 
     A common failure is a mix of ISO 8601 strings where some include fractional
     seconds and others do not:
