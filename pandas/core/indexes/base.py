@@ -217,7 +217,6 @@ if TYPE_CHECKING:
         JoinHow,
         Level,
         NaPosition,
-        NpDtype,
         ReindexMethod,
         Shape,
         SliceType,
@@ -8395,10 +8394,8 @@ class Index(IndexOpsMixin, PandasObject):
 
         Returns ``lib.no_default`` when the caller should compute its own result.
         """
-        if numpy_kwargs["out"] is lib.no_default:
-            # numpy always passes ``out``, so this is a direct call
-            numpy_kwargs["out"] = None
-        else:
+        if "out" in numpy_kwargs:
+            # numpy always passes ``out``, so this may be np.<name>(index)
             result = self._deprecated_numpy_reduction(
                 name, axis, numpy_kwargs, **op_kwargs
             )
@@ -8491,12 +8488,9 @@ class Index(IndexOpsMixin, PandasObject):
         self,
         *,
         axis: AxisInt | None = None,
-        dtype: NpDtype | None = None,
-        out: lib.NoDefault | None = lib.no_default,
-        initial: None = None,
-        keepdims: bool = False,
         skipna: bool = True,
         min_count: int = 0,
+        **kwargs: Any,
     ) -> Any:
         """
         Return the sum of the values in the Index.
@@ -8507,16 +8501,13 @@ class Index(IndexOpsMixin, PandasObject):
         ----------
         axis : {None, 0}
             Unused. Parameter needed for compatibility with numpy.
-        dtype, out, initial : None
-            Not implemented; kept for compatibility with :func:`numpy.sum`,
-            which calls this method. Must be left at the default.
-        keepdims : bool, default False
-            Not implemented; must be left at the default.
         skipna : bool, default True
             Exclude NA/null values when computing the result.
         min_count : int, default 0
             The required number of valid values to perform the operation. If fewer
             than ``min_count`` non-NA values are present the result will be NA.
+        **kwargs
+            Additional keywords for compatibility with numpy.
 
         Returns
         -------
@@ -8540,7 +8531,7 @@ class Index(IndexOpsMixin, PandasObject):
             "sum",
             nv.validate_sum,
             axis,
-            {"dtype": dtype, "out": out, "keepdims": keepdims, "initial": initial},
+            kwargs,
         )
         if result is not lib.no_default:
             return result
@@ -8552,12 +8543,9 @@ class Index(IndexOpsMixin, PandasObject):
         self,
         *,
         axis: AxisInt | None = None,
-        dtype: NpDtype | None = None,
-        out: lib.NoDefault | None = lib.no_default,
-        initial: None = None,
-        keepdims: bool = False,
         skipna: bool = True,
         min_count: int = 0,
+        **kwargs: Any,
     ) -> Any:
         """
         Return the product of the values in the Index.
@@ -8568,16 +8556,13 @@ class Index(IndexOpsMixin, PandasObject):
         ----------
         axis : {None, 0}
             Unused. Parameter needed for compatibility with numpy.
-        dtype, out, initial : None
-            Not implemented; kept for compatibility with :func:`numpy.prod`,
-            which calls this method. Must be left at the default.
-        keepdims : bool, default False
-            Not implemented; must be left at the default.
         skipna : bool, default True
             Exclude NA/null values when computing the result.
         min_count : int, default 0
             The required number of valid values to perform the operation. If fewer
             than ``min_count`` non-NA values are present the result will be NA.
+        **kwargs
+            Additional keywords for compatibility with numpy.
 
         Returns
         -------
@@ -8598,7 +8583,7 @@ class Index(IndexOpsMixin, PandasObject):
             "prod",
             nv.validate_prod,
             axis,
-            {"dtype": dtype, "out": out, "keepdims": keepdims, "initial": initial},
+            kwargs,
         )
         if result is not lib.no_default:
             return result
@@ -8610,10 +8595,8 @@ class Index(IndexOpsMixin, PandasObject):
         self,
         *,
         axis: AxisInt | None = None,
-        dtype: NpDtype | None = None,
-        out: lib.NoDefault | None = lib.no_default,
-        keepdims: bool = False,
         skipna: bool = True,
+        **kwargs: Any,
     ) -> Any:
         """
         Return the mean of the values in the Index.
@@ -8624,13 +8607,10 @@ class Index(IndexOpsMixin, PandasObject):
         ----------
         axis : {None, 0}
             Unused. Parameter needed for compatibility with numpy.
-        dtype, out : None
-            Not implemented; kept for compatibility with :func:`numpy.mean`,
-            which calls this method. Must be left at the default.
-        keepdims : bool, default False
-            Not implemented; must be left at the default.
         skipna : bool, default True
             Exclude NA/null values when computing the result.
+        **kwargs
+            Additional keywords for compatibility with numpy.
 
         Returns
         -------
@@ -8651,7 +8631,7 @@ class Index(IndexOpsMixin, PandasObject):
             "mean",
             nv.validate_mean,
             axis,
-            {"dtype": dtype, "out": out, "keepdims": keepdims},
+            kwargs,
         )
         if result is not lib.no_default:
             return result
@@ -8703,11 +8683,9 @@ class Index(IndexOpsMixin, PandasObject):
         self,
         *,
         axis: AxisInt | None = None,
-        dtype: NpDtype | None = None,
-        out: lib.NoDefault | None = lib.no_default,
-        keepdims: bool = False,
         ddof: int = 1,
         skipna: bool = True,
+        **kwargs: Any,
     ) -> Any:
         """
         Return the sample standard deviation of the values in the Index.
@@ -8718,16 +8696,13 @@ class Index(IndexOpsMixin, PandasObject):
         ----------
         axis : {None, 0}
             Unused. Parameter needed for compatibility with numpy.
-        dtype, out : None
-            Not implemented; kept for compatibility with :func:`numpy.std`,
-            which calls this method. Must be left at the default.
-        keepdims : bool, default False
-            Not implemented; must be left at the default.
         ddof : int, default 1
             Delta Degrees of Freedom. The divisor used in calculations is
             ``N - ddof``, where ``N`` represents the number of elements.
         skipna : bool, default True
             Exclude NA/null values when computing the result.
+        **kwargs
+            Additional keywords for compatibility with numpy.
 
         Returns
         -------
@@ -8748,7 +8723,7 @@ class Index(IndexOpsMixin, PandasObject):
             "std",
             nv.validate_stat_ddof_func,
             axis,
-            {"dtype": dtype, "out": out, "keepdims": keepdims},
+            kwargs,
             ddof=ddof,
         )
         if result is not lib.no_default:
@@ -8760,11 +8735,9 @@ class Index(IndexOpsMixin, PandasObject):
         self,
         *,
         axis: AxisInt | None = None,
-        dtype: NpDtype | None = None,
-        out: lib.NoDefault | None = lib.no_default,
-        keepdims: bool = False,
         ddof: int = 1,
         skipna: bool = True,
+        **kwargs: Any,
     ) -> Any:
         """
         Return the unbiased variance of the values in the Index.
@@ -8775,16 +8748,13 @@ class Index(IndexOpsMixin, PandasObject):
         ----------
         axis : {None, 0}
             Unused. Parameter needed for compatibility with numpy.
-        dtype, out : None
-            Not implemented; kept for compatibility with :func:`numpy.var`,
-            which calls this method. Must be left at the default.
-        keepdims : bool, default False
-            Not implemented; must be left at the default.
         ddof : int, default 1
             Delta Degrees of Freedom. The divisor used in calculations is
             ``N - ddof``, where ``N`` represents the number of elements.
         skipna : bool, default True
             Exclude NA/null values when computing the result.
+        **kwargs
+            Additional keywords for compatibility with numpy.
 
         Returns
         -------
@@ -8805,7 +8775,7 @@ class Index(IndexOpsMixin, PandasObject):
             "var",
             nv.validate_stat_ddof_func,
             axis,
-            {"dtype": dtype, "out": out, "keepdims": keepdims},
+            kwargs,
             ddof=ddof,
         )
         if result is not lib.no_default:

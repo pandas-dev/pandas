@@ -98,7 +98,6 @@ if TYPE_CHECKING:
         AxisInt,
         Frequency,
         JoinHow,
-        NpDtype,
         TimeUnit,
         npt,
     )
@@ -119,10 +118,8 @@ class DatetimeIndexOpsMixin(NDArrayBackedExtensionIndex, ABC):
         self,
         *,
         axis: AxisInt | None = None,
-        dtype: NpDtype | None = None,
-        out: lib.NoDefault | None = None,
-        keepdims: bool = False,
         skipna: bool = True,
+        **kwargs: Any,
     ) -> Any:
         """
         Return the mean value of the Array.
@@ -134,13 +131,10 @@ class DatetimeIndexOpsMixin(NDArrayBackedExtensionIndex, ABC):
         ----------
         axis : {None, 0}
             Unused. Parameter needed for compatibility with numpy.
-        dtype, out : None
-            Not implemented; kept for compatibility with :func:`numpy.mean`,
-            which calls this method. Must be left at the default.
-        keepdims : bool, default False
-            Not implemented; must be left at the default.
         skipna : bool, default True
             Whether to ignore any NaT elements.
+        **kwargs
+            Additional keywords for compatibility with numpy.
 
         Returns
         -------
@@ -176,7 +170,7 @@ class DatetimeIndexOpsMixin(NDArrayBackedExtensionIndex, ABC):
         >>> tdelta_idx.mean()
         Timedelta('2 days 00:00:00')
         """
-        nv.validate_mean((), {"dtype": dtype, "out": out, "keepdims": keepdims})
+        nv.validate_mean((), kwargs)
         nv.validate_minmax_axis(axis)
         return self._data.mean(skipna=skipna)
 
