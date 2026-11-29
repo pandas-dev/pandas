@@ -1,5 +1,9 @@
+import contextlib
+
 import numpy as np
 import pytest
+
+from pandas.compat.numpy import np_version_gt2_2
 
 import pandas as pd
 import pandas._testing as tm
@@ -79,7 +83,15 @@ class TestToNumpy:
         tm.assert_numpy_array_equal(np.asarray(df, dtype=object), expected)
 
         expected = np.array([["1", "3", "5.5"], ["<NA>", "4", "6.5"]], dtype="U4")
-        tm.assert_numpy_array_equal(np.asarray(df, dtype="U4"), expected)
+        # numpy<2.2 on x86 spuriously warns casting object floats to str
+        ctx = (
+            contextlib.nullcontext()
+            if np_version_gt2_2
+            else np.errstate(invalid="ignore")
+        )
+        with ctx:
+            result = np.asarray(df, dtype="U4")
+        tm.assert_numpy_array_equal(result, expected)
 
         # like a Series, raise instead of filling in the NA
         for dtype in ["int64", "bool"]:
