@@ -1254,7 +1254,7 @@ class TestiLocBaseIndependent:
         tm.assert_frame_equal(df, expected)
 
     # a list row key keeps the value on the 2-D check; a scalar one is
-    #  handled before it, GH#72444
+    #  handled before it, GH#72446
     @pytest.mark.parametrize("row", [0, [0]], ids=["scalar", "list"])
     @pytest.mark.parametrize("indexer", ["loc", "iloc"])
     def test_setitem_split_path_list_of_0d_arrays(self, indexer, row):

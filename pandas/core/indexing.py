@@ -2816,7 +2816,7 @@ class _iLocIndexer(_LocationIndexer):
                 and getattr(value, "ndim", 1) == 1
             ):
                 # One row: one element per column even if the elements are
-                #  nested, matching the single-block path. GH#72444
+                #  nested, matching the single-block path. GH#72446
                 for loc, v in zip(ilocs, value, strict=True):
                     self._setitem_single_column(loc, v, pi)
 

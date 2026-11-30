@@ -1251,7 +1251,7 @@ def test_setitem_2d_value_wrong_shape_multi_column(value, indexer_li):
 #  split path
 @pytest.mark.parametrize("mixed", [True, False], ids=["mixed", "object"])
 def test_setitem_nested_values_scalar_row_column_list(value, mixed, indexer_li):
-    # GH#72444 under a scalar row key each element goes to one column,
+    # GH#72446 under a scalar row key each element goes to one column,
     #  whatever the frame's block layout; the split path used to transpose
     #  or unpack the value into the cells
     data = {
@@ -1284,7 +1284,7 @@ def test_setitem_nested_values_scalar_row_column_list(value, mixed, indexer_li):
 )
 @pytest.mark.parametrize("mixed", [True, False], ids=["mixed", "object"])
 def test_setitem_2d_value_scalar_row_column_list_raises(value, mixed, indexer_li):
-    # GH#72444 a value with more than one row can't fill a single row, and the
+    # GH#72446 a value with more than one row can't fill a single row, and the
     #  split path used to write it into the cells column by column
     data = {
         "a": np.array([None] * 3, dtype=object),
