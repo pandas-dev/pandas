@@ -570,7 +570,7 @@ greater than 5, calculate the ratio, and plot:
 
 .. ipython:: python
 
-   @savefig basics_assign.png
+   @savefig basics_assign.svg
    (
        iris.query("SepalLength > 5")
        .assign(
