@@ -348,20 +348,13 @@ jobs:
       - name: Download all artifacts
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          path: dist          # everything lands in ./dist/**
-
-      # TODO: This step can be probably be achieved by the step above
-      # by specifying merge-multiple: true, and a glob pattern
-      - name: Collect files
-        run: |
-          mkdir -p upload
-          find dist -name '*.whl' -exec mv {} upload/ \;
-          find dist -name '*.tar.gz' -exec mv {} upload/ \;
+          path: dist
+          merge-multiple: true
 
       - name: Publish to **PyPI** (Trusted Publishing)
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
-          packages-dir: upload
+          packages-dir: dist
           skip-existing: true
 
   create_release:
