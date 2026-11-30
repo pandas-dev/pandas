@@ -2811,6 +2811,16 @@ class _iLocIndexer(_LocationIndexer):
                 #  2-D check to match the single-block path. GH#69152
                 self._setitem_single_column(ilocs[0], value, pi)
 
+            elif (
+                is_scalar(pi)
+                and isinstance(value, (list, tuple))
+                and len(value) == len(ilocs) > 1
+            ):
+                # One value per column of a single row, even if the values are
+                #  nested; precedes the 2-D check to match the single-block path.
+                for loc, v in zip(ilocs, value, strict=True):
+                    self._setitem_single_column(loc, v, pi)
+
             elif _is_2d_value_for_columns(value, len(ilocs)):
                 self._setitem_with_indexer_2d_value(indexer, value)
 
@@ -3713,7 +3723,8 @@ def _is_2d_value_for_columns(value, ncols: int) -> bool:
 
     A list of tuples aimed at a single column is per-cell values unless the
     tuples are length-1 (GH#37629). With more columns it takes the 2-D path
-    whatever the tuple width, which rejects a mismatched one. GH#65264
+    whatever the tuple width, which rejects a mismatched one (GH#65264); one
+    tuple per column for a scalar row key is handled before this is called.
     """
     if not _is_2d_value(value):
         return False

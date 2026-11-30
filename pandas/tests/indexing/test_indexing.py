@@ -1220,18 +1220,8 @@ def test_setitem_2d_value_wrong_shape_multi_column(value, indexer_li):
         indexer_li(df)[:, key] = value
 
 
-@pytest.mark.parametrize(
-    "value",
-    [
-        [(1, 2, 3), (4, 5, 6)],
-        [[1, 2, 3], [4, 5, 6]],
-        np.array([[1, 2, 3], [4, 5, 6]]),
-    ],
-    ids=["tuples", "lists", "ndarray"],
-)
-def test_setitem_2d_value_scalar_row_multi_column(value, indexer_li):
-    # GH#65264 one nested value per column under a scalar row key is a 2D value
-    #  on the split path, so a row that is not len(key) long has to raise
+def test_setitem_2d_ndarray_scalar_row_multi_column(indexer_li):
+    # GH#65264 a 2D ndarray under a scalar row key must have one column per key
     df = pd.DataFrame(
         {
             "a": np.array([None] * 3, dtype=object),
@@ -1243,7 +1233,7 @@ def test_setitem_2d_value_scalar_row_multi_column(value, indexer_li):
 
     msg = "Must have equal len keys and value when setting with an ndarray"
     with pytest.raises(ValueError, match=msg):
-        indexer_li(df)[0, key] = value
+        indexer_li(df)[0, key] = np.array([[1, 2, 3], [4, 5, 6]])
 
 
 @pytest.mark.parametrize(
