@@ -2273,3 +2273,5 @@ def test_find_result_type_datetime(right, result):
 def test_infer_dtype_mixed_bool_float_int(values, expected):
     # GH#62033
     assert lib.infer_dtype(values, skipna=False) == expected
+
+    
