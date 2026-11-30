@@ -1827,6 +1827,11 @@ def infer_dtype(value: object, skipna: bool = True) -> str:
         ndarray values
         bint seen_pdnat = False
         bint seen_val = False
+
+        bint contains_int = False
+        bint contains_bool = False
+        bint contains_float = False
+
         flatiter it
 
     if util.is_array(value):
@@ -1876,6 +1881,7 @@ def infer_dtype(value: object, skipna: bool = True) -> str:
 
         # do not use checknull to keep
         # np.datetime64('nat') and np.timedelta64('nat')
+        # includes logic for detecting ints, bools, floats
         if val is None or util.is_nan(val) or val is C_NA:
             pass
         elif val is NaT:
@@ -1910,7 +1916,6 @@ def infer_dtype(value: object, skipna: bool = True) -> str:
                 return "integer-na"
             else:
                 return "mixed-integer-float"
-        return "mixed-integer"
 
     elif PyDateTime_Check(val):
         if is_datetime_array(values, skipna=skipna):
@@ -1967,9 +1972,19 @@ def infer_dtype(value: object, skipna: bool = True) -> str:
     for _ in range(n):
         val = PyArray_GETITEM(values, PyArray_ITER_DATA(it))
         PyArray_ITER_NEXT(it)
-
+        
         if util.is_integer_object(val):
-            return "mixed-integer"
+            contains_int = True
+        elif util.is_bool_object(val):
+            contains_bool = True
+        elif util.is_float_object(val) and not util.is_nan(val):
+            contains_float = True
+
+        if contains_int and contains_bool and contains_float:
+            return "mixed"
+    
+    if contains_int:
+        return "mixed-integer"
 
     return "mixed"
 
