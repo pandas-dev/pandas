@@ -1988,7 +1988,6 @@ def infer_dtype(value: object, skipna: bool = True) -> str:
 
     return "mixed"
 
-
 cdef bint is_timedelta(object o):
     return PyDelta_Check(o) or cnp.is_timedelta64_object(o)
 
