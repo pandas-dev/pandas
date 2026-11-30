@@ -1776,7 +1776,7 @@ class TestDataFramePlots:
     def test_plot_y_includes_x(self, y, labels):
         # GH#22088 a column may be plotted against itself
         df = pd.DataFrame({"A": [1, 2, 3], "B": [3, 1, 2]})
-        expected = df.set_index(df["A"])[labels].plot()
+        expected = df.set_index("A", drop=False)[labels].plot()
         _check_data(df.plot(x="A", y=y), expected)
 
     @pytest.mark.parametrize("err", ["xerr", "yerr"])
@@ -1784,7 +1784,9 @@ class TestDataFramePlots:
         # GH#22088
         df = pd.DataFrame({"A": [1, 2, 3], "B": [3, 1, 2]})
         result = df.plot(x="A", y="B", **{err: "A"})
-        expected = df.set_index(df["A"]).plot(y="B", **{err: df["A"].to_numpy()})
+        expected = df.set_index("A", drop=False).plot(
+            y="B", **{err: df["A"].to_numpy()}
+        )
         tm.assert_numpy_array_equal(
             np.asarray(result.collections[0].get_segments()),
             np.asarray(expected.collections[0].get_segments()),
