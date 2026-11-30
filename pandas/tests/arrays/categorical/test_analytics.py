@@ -336,7 +336,7 @@ class TestCategoricalAnalytics:
 
     def test_quantile_empty(self):
         # make sure we have correct itemsize on resulting codes
-        cat = pd.Categorical(["A", "B"])
+        cat = pd.Categorical(["A", "B"], ordered=True)
         idx = pd.Index([0.0, 0.5])
         result = cat[:0]._quantile(idx, interpolation="linear")
         assert result._codes.dtype == np.int8

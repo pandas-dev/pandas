@@ -410,3 +410,15 @@ def test_quantile_categorical_inexact_q(nulls):
     result = ser.quantile(qs)
     expected = pd.Series(categories, dtype=dtype, index=qs)
     tm.assert_series_equal(result, expected)
+
+
+@pytest.mark.parametrize("nulls", [[], [np.nan]], ids=["no-na", "nan"])
+def test_quantile_categorical_unordered_raises(nulls):
+    # GH#52099 unordered categories have no order to take a quantile of,
+    #  consistent with min/max
+    ser = pd.Series([*nulls, "a", "b", "c"], dtype="category")
+    msg = "Categorical is not ordered for operation quantile"
+    with pytest.raises(TypeError, match=msg):
+        ser.quantile(0.5)
+    with pytest.raises(TypeError, match=msg):
+        ser.quantile([0, 0.5, 1], interpolation="nearest")

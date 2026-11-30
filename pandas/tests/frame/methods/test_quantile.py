@@ -999,3 +999,16 @@ def test_quantile_categorical():
 
     with pytest.raises(TypeError, match="Cannot interpolate between categories"):
         df.quantile(0.25, numeric_only=False)
+
+
+def test_quantile_categorical_unordered_raises():
+    # GH#52099
+    df = pd.DataFrame({"A": [1, 2, 3], "B": pd.Categorical(["a", "b", "c"])})
+    msg = "Categorical is not ordered for operation quantile"
+    with pytest.raises(TypeError, match=msg):
+        df.quantile(0.5, numeric_only=False)
+
+    # numeric_only=True skips the categorical column
+    result = df.quantile(0.5, numeric_only=True)
+    expected = pd.Series([2.0], index=["A"], name=0.5)
+    tm.assert_series_equal(result, expected)

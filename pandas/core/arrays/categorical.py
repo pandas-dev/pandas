@@ -566,6 +566,7 @@ class Categorical(NDArrayBackedExtensionArray, PandasObject, ObjectStringArrayMi
     ) -> Self:
         # The quantile is computed on the codes. A non-integer result points
         #  between two categories, which do not have a value in between.
+        self.check_for_ordered("quantile")
         codes = self._ndarray
         mask = np.asarray(self.isna())
         res_codes = quantile_with_mask(
