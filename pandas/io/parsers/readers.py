@@ -2681,7 +2681,7 @@ def read_fwf(
         Additional keyword arguments accepted by :func:`read_csv`.
         For example, ``comment`` specifies a character indicating that the
         remainder of a line should not be parsed. Full-line comments are
-        ignored, including when the comment character occurs outside the
+        ignored. This includes when the comment character occurs outside the
         specified or inferred column widths.
 
     Returns
