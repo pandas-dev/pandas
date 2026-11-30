@@ -68,7 +68,7 @@ class TestEquals:
 
         # different index
         different_index = -index
-        different = df2.set_index(different_index)
+        different = df2.set_axis(different_index)
         assert not df1.equals(different)
 
         # different columns
@@ -78,7 +78,7 @@ class TestEquals:
 
         # DatetimeIndex
         index = pd.date_range("2000-1-1", periods=10, freq="min")
-        df1 = df1.set_index(index)
+        df1 = df1.set_axis(index)
         df2 = df1.copy()
         assert df1.equals(df2)
 
@@ -94,6 +94,14 @@ class TestEquals:
         df3 = df1.set_index(["floats"], append=True)
         df2 = df1.set_index(["floats"], append=True)
         assert df3.equals(df2)
+
+    def test_equals_mismatched_datetimelike_resolution(self):
+        # GH#55694
+        dti = pd.date_range("2016-01-01", periods=3)
+        df1 = pd.DataFrame({"a": dti, "b": dti - dti[0], "c": dti})
+        df2 = df1.astype({"a": "M8[s]", "b": "m8[s]", "c": "M8[s]"})
+        assert df1.equals(df2)
+        assert df2.equals(df1)
 
     def test_equals_categorical_categories_order(self):
         cat1 = pd.Categorical(["a", "b", "a"], categories=["a", "b"])
