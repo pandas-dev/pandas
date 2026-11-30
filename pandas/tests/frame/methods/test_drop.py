@@ -1,3 +1,4 @@
+import enum
 import re
 
 import numpy as np
@@ -56,6 +57,24 @@ def test_drop_with_non_unique_datetime_index_and_invalid_keys():
 
     with pytest.raises(KeyError, match="not found in axis"):
         df.drop(["a", "b"])  # Dropping with labels not exist in the index
+
+
+def test_drop_strenum_class_is_single_label():
+    # GH#11740 like any other class, a StrEnum class is one label
+    class Cols(enum.StrEnum):
+        A = "a"
+        B = "b"
+
+    df = pd.DataFrame({"a": [1], "b": [2], "c": [3]})
+    with pytest.raises(KeyError, match="not found in axis"):
+        df.drop(columns=Cols)
+
+    result = df.drop(columns=list(Cols))
+    tm.assert_frame_equal(result, df[["c"]])
+
+    df = pd.DataFrame([[1, 2]], columns=pd.Index(["a", Cols], dtype=object))
+    result = df.drop(columns=Cols)
+    tm.assert_frame_equal(result, df[["a"]])
 
 
 class TestDataFrameDrop:
@@ -147,7 +166,7 @@ class TestDataFrameDrop:
         tm.assert_frame_equal(nu_df.drop("b", axis="columns"), nu_df["a"])
         tm.assert_frame_equal(nu_df.drop([]), nu_df)  # GH 16398
 
-        nu_df = nu_df.set_index(pd.Index(["X", "Y", "X"]))
+        nu_df = nu_df.set_axis(pd.Index(["X", "Y", "X"]))
         nu_df.columns = list("abc")
         tm.assert_frame_equal(nu_df.drop("X", axis="rows"), nu_df.loc[["Y"], :])
         tm.assert_frame_equal(nu_df.drop(["X", "Y"], axis=0), nu_df.loc[[], :])
