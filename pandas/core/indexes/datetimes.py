@@ -965,7 +965,7 @@ class DatetimeIndex(DatetimeTimedeltaMixin):
         """
         return self._data.to_pydatetime()
 
-    def std(
+    def std(  # type: ignore[override]
         self,
         axis=None,
         dtype=None,
