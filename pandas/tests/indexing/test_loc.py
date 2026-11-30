@@ -3583,7 +3583,7 @@ def test_setitem_int_row_listlike_cols_nested_value(
     # GH#65241 the GH#44103 fix forced the split path for a scalar row plus
     #  list-like columns on any single-block frame; on non-extension blocks
     #  that transposed nested values and raised on ragged ones.
-    # GH#72444 a multi-block frame, which always takes the split path, did too
+    # GH#72445 a multi-block frame, which always takes the split path, did too
     if single_block:
         df = pd.DataFrame({"a": [1, "x"], "b": [2, "y"]}, dtype=object)
         assert df._mgr.is_single_block and not df._mgr.blocks[0].is_extension
@@ -3611,7 +3611,7 @@ def test_setitem_int_row_single_col_nested_value(indexer_name, col_key):
 
 @pytest.mark.parametrize("indexer_name", ["loc", "iloc"])
 def test_setitem_int_row_nested_value_mixed_dtypes(indexer_name):
-    # GH#72444 row-only key on a mixed-dtype frame
+    # GH#72445 row-only key on a mixed-dtype frame
     df = pd.DataFrame({"a": [1, "x"], "b": [1.5, 2.5]})
 
     getattr(df, indexer_name)[0] = [(1, 2), 3.5]
@@ -3623,7 +3623,7 @@ def test_setitem_int_row_nested_value_mixed_dtypes(indexer_name):
 @pytest.mark.parametrize("indexer_name, col_key", [("loc", ["a"]), ("iloc", [0])])
 @pytest.mark.parametrize("value", [((7,),), ([7],)])
 def test_setitem_int_row_single_numeric_col_nested_value(indexer_name, col_key, value):
-    # GH#72444 a one-column target keeps the 2-D reading: 7, not (7,)
+    # GH#72445 a one-column target keeps the 2-D reading: 7, not (7,)
     df = pd.DataFrame({"a": [1.5, 2.5], "b": ["x", "y"]})
 
     getattr(df, indexer_name)[0, col_key] = value
