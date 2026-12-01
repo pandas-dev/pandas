@@ -1866,7 +1866,7 @@ class DatetimeIndex(DatetimeTimedeltaMixin):
         Freq: D, Name: week, dtype: UInt32
         """
         df = self._data.isocalendar()
-        return df.set_axis(self)
+        return df.set_index(self)
 
     # --------------------------------------------------------------------
     # Constructors
