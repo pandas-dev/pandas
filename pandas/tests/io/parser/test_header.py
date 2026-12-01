@@ -849,11 +849,7 @@ b,j,y
 def test_names_deprecated(all_parsers):
     # GH#72210
     parser = all_parsers
-    msg = "The 'names' argument is deprecated"
-    if parser.engine == "pyarrow":
-        msg += r".*by column position\.$"
-    else:
-        msg += ".*use 'ncols'"
+    msg = "The 'names' argument is deprecated.*'Handling \"bad\" lines' in the IO"
     expected = pd.DataFrame({"a": [1], "b": [2]})
 
     result = parser.read_csv_check_warnings(
@@ -885,12 +881,11 @@ def test_names_deprecated(all_parsers):
             {"header": None, "dtype": {0: str}},
             "Pass header=None and set the labels",
         ),
-        # an explicit header gets no ncols suggestion, as ncols needs header=None
         (
             "x,y\n1,2\n3,4",
             {"header": 0, "dtype": {"a": str}},
             {"header": 0, "dtype": {0: str}},
-            r"version\. Set the labels.*by column position\.$",
+            r"version\. Set the labels.*by column position\.",
         ),
     ],
 )
@@ -913,7 +908,7 @@ def test_names_deprecated_recipe(all_parsers, data, kwargs, advised, msg, reques
 
 def test_read_fwf_names_deprecated():
     # GH#72210
-    # read_fwf rejects ncols, so the message does not suggest it
+    # the bad-lines section pads csv rows, which does not apply to fixed widths
     msg = r"The 'names' argument is deprecated.*by column position\.$"
     with tm.assert_produces_warning(Pandas4Warning, match=msg):
         result = pd.read_fwf(StringIO("1 2"), names=["a", "b"])

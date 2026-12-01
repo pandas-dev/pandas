@@ -180,13 +180,8 @@ if TYPE_CHECKING:
         storage_options: StorageOptions | None
         dtype_backend: DtypeBackend | lib.NoDefault
 
-    class _read_csv_shared(_read_shared[HashableT, HashableT2], total=False):
-        # read_fwf rejects ncols
-        ncols: int | None
-
 else:
     _read_shared = dict
-    _read_csv_shared = dict
 
 
 class _C_Parser_Defaults(TypedDict):
@@ -441,27 +436,12 @@ def _read(
             f"version. {recipe}, e.g. `df.columns = names`, keying options such "
             "as dtype or usecols by column position."
         )
-        # ncols needs header=None and is not supported by these engines
-        if (header_inferred or header is None) and kwds.get("engine") not in (
-            "pyarrow",
-            "python-fwf",
-        ):
-            msg += " To read rows with differing numbers of fields, use 'ncols'."
-        warnings.warn(msg, Pandas4Warning, stacklevel=find_stack_level())
-
-    ncols = kwds.pop("ncols", None)
-    if ncols is not None:
-        if names is not None and names is not lib.no_default:
-            raise ValueError("Cannot specify both 'names' and 'ncols'.")
-        if kwds.get("header", "infer") is not None:
-            raise ValueError("'ncols' requires header=None.")
-        if kwds.get("engine") == "pyarrow":
-            raise ValueError(
-                "The 'ncols' option is not supported with the 'pyarrow' engine"
+        if kwds.get("engine") != "python-fwf":
+            msg += (
+                " To read rows with more fields than the first row, see "
+                "'Handling \"bad\" lines' in the IO user guide."
             )
-        ncols = validate_integer("ncols", ncols, 1)
-        # range(ncols) pads short rows, as names would
-        kwds["names"] = range(ncols)
+        warnings.warn(msg, Pandas4Warning, stacklevel=find_stack_level())
 
     # For large local uncompressed files with the C engine, attempt parallel reading.
     # Each worker gets its own view of the mmapped file and its own TextReader so
@@ -487,14 +467,6 @@ def _read(
 
     # Create the parser.
     parser = TextFileReader(filepath_or_buffer, **kwds)
-
-    if ncols is not None and parser._engine._implicit_index:
-        # names=range(ncols) would make the extra leading fields an index
-        parser.close()
-        raise ParserError(
-            f"Expected {ncols} fields in the first row, saw more. "
-            "Pass a larger 'ncols'."
-        )
 
     if chunksize or iterator:
         return parser
@@ -1410,7 +1382,7 @@ def read_csv(
     *,
     iterator: Literal[True],
     chunksize: int | None = ...,
-    **kwds: Unpack[_read_csv_shared[HashableT, HashableT2]],
+    **kwds: Unpack[_read_shared[HashableT, HashableT2]],
 ) -> TextFileReader: ...
 
 
@@ -1420,7 +1392,7 @@ def read_csv(
     *,
     iterator: bool = ...,
     chunksize: int,
-    **kwds: Unpack[_read_csv_shared[HashableT, HashableT2]],
+    **kwds: Unpack[_read_shared[HashableT, HashableT2]],
 ) -> TextFileReader: ...
 
 
@@ -1430,7 +1402,7 @@ def read_csv(
     *,
     iterator: Literal[False] = ...,
     chunksize: None = ...,
-    **kwds: Unpack[_read_csv_shared[HashableT, HashableT2]],
+    **kwds: Unpack[_read_shared[HashableT, HashableT2]],
 ) -> DataFrame: ...
 
 
@@ -1440,7 +1412,7 @@ def read_csv(
     *,
     iterator: bool = ...,
     chunksize: int | None = ...,
-    **kwds: Unpack[_read_csv_shared[HashableT, HashableT2]],
+    **kwds: Unpack[_read_shared[HashableT, HashableT2]],
 ) -> DataFrame | TextFileReader: ...
 
 
@@ -1453,7 +1425,6 @@ def read_csv(
     # Column and Index Locations and Names
     header: int | Sequence[int] | Literal["infer"] | None = "infer",
     names: Sequence[Hashable] | lib.NoDefault | None = lib.no_default,
-    ncols: int | None = None,
     index_col: IndexLabel | Literal[False] | None = None,
     usecols: UsecolsArgType[HashableT2] = None,
     # General Parsing Configuration
@@ -1579,14 +1550,8 @@ def read_csv(
             Set the labels on the result instead, e.g. ``df.columns = names``,
             passing ``header=None`` if the data has no header row and keying
             options such as ``dtype`` or ``usecols`` by column position. To read
-            rows with differing numbers of fields, use ``ncols``.
+            rows with more fields than the first row, see :ref:`io.bad_lines`.
 
-    ncols : int, optional
-        Number of fields in each row; shorter rows are padded with missing
-        values. Requires ``header=None``; the columns are labelled ``0`` to
-        ``ncols - 1``.
-
-        .. versionadded:: 3.2.0
     index_col : Hashable, Sequence of Hashable or False, optional
         Column(s) to use as row label(s), denoted either by column labels or column
         indices.  If a sequence of labels or indices is given,
@@ -2042,7 +2007,7 @@ def read_table(
     *,
     iterator: Literal[True],
     chunksize: int | None = ...,
-    **kwds: Unpack[_read_csv_shared[HashableT, HashableT2]],
+    **kwds: Unpack[_read_shared[HashableT, HashableT2]],
 ) -> TextFileReader: ...
 
 
@@ -2052,7 +2017,7 @@ def read_table(
     *,
     iterator: bool = ...,
     chunksize: int,
-    **kwds: Unpack[_read_csv_shared[HashableT, HashableT2]],
+    **kwds: Unpack[_read_shared[HashableT, HashableT2]],
 ) -> TextFileReader: ...
 
 
@@ -2062,7 +2027,7 @@ def read_table(
     *,
     iterator: Literal[False] = ...,
     chunksize: None = ...,
-    **kwds: Unpack[_read_csv_shared[HashableT, HashableT2]],
+    **kwds: Unpack[_read_shared[HashableT, HashableT2]],
 ) -> DataFrame: ...
 
 
@@ -2072,7 +2037,7 @@ def read_table(
     *,
     iterator: bool = ...,
     chunksize: int | None = ...,
-    **kwds: Unpack[_read_csv_shared[HashableT, HashableT2]],
+    **kwds: Unpack[_read_shared[HashableT, HashableT2]],
 ) -> DataFrame | TextFileReader: ...
 
 
@@ -2085,7 +2050,6 @@ def read_table(
     # Column and Index Locations and Names
     header: int | Sequence[int] | Literal["infer"] | None = "infer",
     names: Sequence[Hashable] | lib.NoDefault | None = lib.no_default,
-    ncols: int | None = None,
     index_col: IndexLabel | Literal[False] | None = None,
     usecols: UsecolsArgType[HashableT2] = None,
     # General Parsing Configuration
@@ -2211,14 +2175,8 @@ def read_table(
             Set the labels on the result instead, e.g. ``df.columns = names``,
             passing ``header=None`` if the data has no header row and keying
             options such as ``dtype`` or ``usecols`` by column position. To read
-            rows with differing numbers of fields, use ``ncols``.
+            rows with more fields than the first row, see :ref:`io.bad_lines`.
 
-    ncols : int, optional
-        Number of fields in each row; shorter rows are padded with missing
-        values. Requires ``header=None``; the columns are labelled ``0`` to
-        ``ncols - 1``.
-
-        .. versionadded:: 3.2.0
     index_col : Hashable, Sequence of Hashable or False, optional
         Column(s) to use as row label(s), denoted either by column labels or column
         indices.  If a sequence of labels or indices is given,
@@ -2778,8 +2736,7 @@ def read_fwf(
     >>> pd.read_fwf("data.csv")  # doctest: +SKIP
     """
     for key in kwds:
-        # read_fwf pads short rows without ncols
-        if key not in _READ_CSV_KWARGS or key == "ncols":
+        if key not in _READ_CSV_KWARGS:
             raise TypeError(f"read_fwf() got an unexpected keyword argument '{key}'")
 
     # Check input arguments.
