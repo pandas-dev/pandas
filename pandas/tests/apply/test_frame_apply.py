@@ -431,7 +431,11 @@ def test_apply_broadcast_series_lambda_func(int_frame_const_col):
 @pytest.mark.parametrize(
     "values, expected_axis0, expected_axis1",
     [
-        (["s", "t"], {"X": ["s", "t"], "Y": ["s", "t"]}, {"X": ["s", "s"], "Y": ["t", "t"]}),
+        (
+            ["s", "t"],
+            {"X": ["s", "t"], "Y": ["s", "t"]},
+            {"X": ["s", "s"], "Y": ["t", "t"]},
+        ),
         ("s", {"X": ["s", "s"], "Y": ["s", "s"]}, {"X": ["s", "s"], "Y": ["s", "s"]}),
         (
             [3.999, 2],
