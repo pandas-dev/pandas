@@ -1420,6 +1420,18 @@ class PlotAccessor(PandasObject):
 
                 data = data[y]
 
+                if (
+                    label_kw
+                    and kind in ("line", "bar", "barh", "area")
+                    and any(
+                        isinstance(kwargs[kw], (ABCDataFrame, dict))
+                        for kw in ("xerr", "yerr")
+                    )
+                ):
+                    kwargs["_errorbar_columns"] = (
+                        [data.name] if isinstance(data, ABCSeries) else data.columns
+                    )
+
                 if isinstance(data, ABCSeries):
                     label_name = label_kw or y
                     data.name = label_name
