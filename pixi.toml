@@ -240,7 +240,7 @@ args = [{ arg = "werror", default = "true", choices = ["true", "false"] }]
 #   pyatomic_gcc.h __atomic_fetch_add_8 -Werror=stringop-overflow; remove once Cython >=3.2
 cmd = """\
 python -m pip install --verbose --editable . --no-build-isolation --no-deps \
---config-settings builddir=build/$PIXI_ENVIRONMENT_NAME \
+--config-settings build-dir=build/$PIXI_ENVIRONMENT_NAME \
 {% if werror == 'true' and pixi.environment.name not in ['py314-freethreading', 'minimum-versions'] %}-Csetup-args=--werror{% endif %} \
 {% if pixi.is_win and pixi.environment.name != 'mingw' %}-Csetup-args=--vsenv{% endif %} \
 {% if pixi.environment.name == 'py315' and not pixi.is_win %}-Csetup-args=-Dcpp_args=-Wno-missing-field-initializers{% endif %}"""
