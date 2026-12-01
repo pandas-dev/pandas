@@ -227,6 +227,16 @@ class TestHistWithBy:
             edges.append(ax.patches[-1].get_x() + ax.patches[-1].get_width())
             tm.assert_almost_equal(np.array(edges), expected.astype(float))
 
+    def test_hist_plot_by_with_str_bins(self, hist_df):
+        # GH#29484 a numpy binning rule is applied to each group
+        axes = hist_df.plot.hist(column="A", by="C", bins="sturges")
+        groups = hist_df.groupby("C")["A"]
+        for ax, (_, values) in zip(axes, groups, strict=True):
+            edges = [patch.get_x() for patch in ax.patches]
+            edges.append(ax.patches[-1].get_x() + ax.patches[-1].get_width())
+            expected = np.histogram_bin_edges(values, bins="sturges")
+            tm.assert_almost_equal(np.array(edges), expected)
+
 
 class TestBoxWithBy:
     @pytest.mark.parametrize(
