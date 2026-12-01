@@ -578,6 +578,24 @@ class TestUnique:
         tm.assert_numpy_array_equal(codes, exp_codes)
         tm.assert_index_equal(uniques, mi[:0])
 
+    @pytest.mark.parametrize("sort", [True, False])
+    def test_factorize_multiindex_extension_dtypes(self, sort):
+        # GH#62337
+        # slice off the first row so 9/"z" are unused level values
+        mi = pd.MultiIndex.from_arrays(
+            [
+                pd.array([9, 2, 1, 2, None, 1], dtype="Int32"),
+                pd.array(["z", "b", "a", "b", "c", "a"], dtype="string"),
+            ],
+            names=["x", "y"],
+        )[1:]
+        codes, uniques = mi.factorize(sort=sort)
+        for i in range(mi.nlevels):
+            assert uniques.levels[i].dtype == mi.levels[i].dtype
+        tm.assert_index_equal(uniques.take(codes), mi.set_names([None, None]))
+        assert 9 not in uniques.levels[0]
+        assert "z" not in uniques.levels[1]
+
     def test_dtype_preservation(self, any_numpy_dtype):
         # GH 15442
         if any_numpy_dtype in (tm.BYTES_DTYPES + tm.STRING_DTYPES):

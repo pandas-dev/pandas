@@ -1563,7 +1563,14 @@ class IndexOpsMixin(OpsMixin):
                 # GH#57517
                 uniques = self[:0]
             else:
-                uniques = self._constructor(uniques)
+                # Take each unique from its first occurrence so the levels keep
+                # their dtypes (GH#62337); names are dropped, as for Index.
+                _, first = np.unique(codes, return_index=True)
+                uniques = (
+                    self.take(first)
+                    .remove_unused_levels()
+                    .set_names([None] * self.nlevels)
+                )
         else:
             from pandas import Index
 
