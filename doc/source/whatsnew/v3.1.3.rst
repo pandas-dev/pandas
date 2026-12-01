@@ -13,7 +13,7 @@ including other versions of pandas.
 
 Fixed regressions
 ~~~~~~~~~~~~~~~~~
-- Fixed a regression in :meth:`Series.map` with a ``dict`` subclass defining ``__missing__``, such as :class:`collections.defaultdict`, not matching ``NA`` in nullable and PyArrow numeric dtypes to a ``np.nan`` key, unlike a plain ``dict`` (:issue:`72094`)
+- Fixed a regression in :meth:`Series.map` with a ``dict`` subclass defining ``__missing__``, such as :class:`collections.defaultdict`, not matching ``NA`` in nullable and PyArrow integer and float dtypes to a ``np.nan`` key, unlike a plain ``dict`` (:issue:`72094`)
 
 .. ---------------------------------------------------------------------------
 .. _whatsnew_313.bugs:
