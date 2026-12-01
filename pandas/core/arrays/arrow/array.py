@@ -3493,10 +3493,11 @@ class ArrowExtensionArray(
                 raise ValueError("Length of indexer and values mismatch")
             if len(indices) == 0:
                 return
-            # GH#58530 wrong item assignment by repeated key
-            _, argsort = np.unique(indices, return_index=True)
-            indices = indices[argsort]
-            value = value.take(argsort)
+            # GH#58530 dedup repeated keys; keep the last value like numpy, GH#53996
+            _, rev_pos = np.unique(indices[::-1], return_index=True)
+            last_pos = len(indices) - 1 - rev_pos
+            indices = indices[last_pos]
+            value = value.take(last_pos)
             mask = np.zeros(len(self), dtype=np.bool_)
             mask[indices] = True
             data = self._replace_with_mask(self._pa_array, mask, value)
