@@ -58,6 +58,7 @@ from pandas.io.parsers.base_parser import (
     evaluate_callable_usecols,
     get_na_values,
     parser_defaults,
+    sniff_delimiter,
     validate_parse_dates_presence,
 )
 
@@ -253,8 +254,7 @@ class PythonParser(ParserBase):
 
                 self.pos += 1
                 self.line_pos += 1
-                sniffed = csv.Sniffer().sniff(line)
-                dia.delimiter = sniffed.delimiter
+                dia.delimiter = sniff_delimiter(line)
 
                 # Note: encoding is irrelevant here
                 line_rdr = csv.reader(StringIO(line), dialect=dia)

@@ -989,6 +989,20 @@ def is_index_col(col) -> bool:
     return col is not None and col is not False
 
 
+def sniff_delimiter(line: str) -> str:
+    """
+    Detect the ``sep=None`` separator from a single row with ``csv.Sniffer``.
+
+    The sniffer returns some character even for a one-column row, so a letter,
+    digit or quote is rejected and a single column is read instead (GH#53035).
+    """
+    delimiter = csv.Sniffer().sniff(line).delimiter
+    if delimiter.isalnum() or delimiter in ('"', "'"):
+        # ASCII unit separator, which text rarely contains; "," would split "1,5"
+        return "\x1f"
+    return delimiter
+
+
 def validate_parse_dates_presence(
     parse_dates: bool | list[Hashable], columns: Sequence[Hashable]
 ) -> set[Hashable]:

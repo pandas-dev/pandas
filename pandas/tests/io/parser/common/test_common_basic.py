@@ -893,6 +893,41 @@ def test_read_csv_delimiter_and_sep_no_default(all_parsers, delimiter):
         parser.read_csv(f, sep=" ", delimiter=delimiter)
 
 
+@skip_pyarrow  # pyarrow does not support sep=None
+@pytest.mark.parametrize(
+    "data, column",
+    [
+        ("HEADER\nfoo\nbar\n", "HEADER"),
+        ("2023\nfoo\nbar\n", "2023"),
+        ('"Name"\nfoo\nbar\n', "Name"),
+        ("'Name'\nfoo\nbar\n", "'Name'"),
+    ],
+)
+def test_sniff_delimiter_one_column(all_parsers, data, column):
+    # GH#17333, GH#53035 a letter, digit or quote is not taken as the separator
+    parser = all_parsers
+    result = parser.read_csv(StringIO(data), sep=None)
+    expected = pd.DataFrame({column: ["foo", "bar"]})
+    tm.assert_frame_equal(result, expected)
+
+
+@skip_pyarrow  # pyarrow does not support sep=None
+@pytest.mark.parametrize(
+    "data, kwargs, values",
+    [
+        ("x\nhello, world\nfoo\n", {}, ["hello, world", "foo"]),
+        ("x\n1,5\n2,25\n", {"decimal": ","}, [1.5, 2.25]),
+        ("x\n1,000\n2,000\n", {"thousands": ","}, [1000, 2000]),
+    ],
+)
+def test_sniff_delimiter_one_column_commas(all_parsers, data, kwargs, values):
+    # GH#53035 the single column is not split on ","
+    parser = all_parsers
+    result = parser.read_csv(StringIO(data), sep=None, **kwargs)
+    expected = pd.DataFrame({"x": values})
+    tm.assert_frame_equal(result, expected)
+
+
 @pytest.mark.parametrize("key", ["sep", "delimiter"])
 @pytest.mark.parametrize(
     "sep, lineterminator",
