@@ -906,11 +906,76 @@ def test_loc_getitem_index_differently_ordered_slice_none():
     )
     result = df.loc[(slice(None), [2, 1]), :]
     expected = pd.DataFrame(
-        [[3, 4], [7, 8], [1, 2], [5, 6]],
-        index=[["a", "b", "a", "b"], [2, 2, 1, 1]],
+        [[3, 4], [1, 2], [7, 8], [5, 6]],
+        index=[["a", "a", "b", "b"], [2, 1, 2, 1]],
         columns=["a", "b"],
     )
     tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize("labels", [["d", "e"], ["e", "d"]])
+@pytest.mark.parametrize(
+    "mi",
+    [
+        pd.MultiIndex.from_product([["a", "b"], ["c", "d", "e", "f"]]),
+        pd.MultiIndex.from_product([["a", "b"], ["f", "d", "e", "c"]]),
+        pd.MultiIndex.from_product([["b", "a"], ["c", "d", "e", "f"]]),
+        pd.MultiIndex(
+            levels=[["b", "a"], ["c", "d", "e", "f"]],
+            codes=[[1, 1, 1, 1, 0, 0, 0, 0], [0, 1, 2, 3, 0, 1, 2, 3]],
+        ),
+    ],
+    ids=["sorted", "inner-unsorted", "outer-unsorted", "codes-unsorted"],
+)
+def test_loc_getitem_slice_none_list_orders_within_outer_groups(mi, labels):
+    # GH#63187 the list orders the rows within each outer group, whether or
+    #  not the index is lexsorted and whatever the order of the list
+    ser = pd.Series(range(8), index=mi)
+    first, second = mi.get_level_values(0).unique()
+    result = ser.loc[:, labels]
+    expected = ser.loc[[(first, x) for x in labels] + [(second, x) for x in labels]]
+    tm.assert_series_equal(result, expected)
+
+
+def test_loc_getitem_slice_none_list_outer_groups_order_of_appearance():
+    # GH#63187 outer groups come in their order of first appearance
+    mi = pd.MultiIndex.from_arrays([["b", "b", "a", "a", "b"], [1, 2, 1, 2, 1]])
+    ser = pd.Series(range(5), index=mi)
+    result = ser.loc[:, [2, 1]]
+    expected = ser.iloc[[1, 0, 4, 3, 2]]
+    tm.assert_series_equal(result, expected)
+
+    # a single label groups the rows the same way
+    result = ser.loc[:, [1]]
+    expected = ser.iloc[[0, 4, 2]]
+    tm.assert_series_equal(result, expected)
+
+
+def test_loc_setitem_slice_none_list_orders_within_outer_groups():
+    # GH#63187 values are set in the order the same key selects
+    mi = pd.MultiIndex.from_product([["a", "b"], [1, 2]])
+    ser = pd.Series(0, index=mi)
+    ser.loc[:, [2, 1]] = [10, 20, 30, 40]
+    expected = pd.Series([20, 10, 40, 30], index=mi)
+    tm.assert_series_equal(ser, expected)
+
+
+def test_loc_getitem_two_slice_none_list_orders_within_groups():
+    # GH#63187 groups of the first two levels come in their order of appearance
+    mi = pd.MultiIndex.from_tuples(
+        [
+            ("a", "x", 1),
+            ("a", "x", 2),
+            ("b", "y", 1),
+            ("b", "y", 2),
+            ("a", "z", 1),
+            ("a", "z", 2),
+        ]
+    )
+    ser = pd.Series(range(6), index=mi)
+    result = ser.loc[:, :, [2, 1]]
+    expected = ser.iloc[[1, 0, 3, 2, 5, 4]]
+    tm.assert_series_equal(result, expected)
 
 
 @pytest.mark.parametrize("indexer", [[1, 2, 7, 6, 2, 3, 8, 7], [1, 2, 7, 6, 3, 8]])
@@ -926,7 +991,7 @@ def test_loc_getitem_index_differently_ordered_slice_none_duplicates(indexer):
     result = df.loc[(slice(None), indexer), :]
     expected = pd.DataFrame(
         [1] * 8,
-        index=[[1, 1, 2, 1, 2, 1, 2, 2], [1, 2, 2, 7, 7, 6, 3, 8]],
+        index=[[1, 1, 1, 1, 2, 2, 2, 2], [1, 2, 7, 6, 2, 7, 3, 8]],
         columns=["a"],
     )
     tm.assert_frame_equal(result, expected)
