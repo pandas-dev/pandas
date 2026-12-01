@@ -3028,7 +3028,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
 
         See Also
         --------
-        core.window.Rolling.quantile : Calculate the rolling quantile.
+        api.typing.Rolling.quantile : Calculate the rolling quantile.
         numpy.percentile : Returns the q-th percentile(s) of the array elements.
 
         Examples
@@ -10215,7 +10215,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
 
         See Also
         --------
-        core.window.expanding.Expanding.min : Similar functionality
+        api.typing.Expanding.min : Similar functionality
             but ignores ``NaN`` values.
         Series.min : Return the minimum value of the Series.
         Series.cummax : Return cumulative maximum.
@@ -10279,7 +10279,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
 
         See Also
         --------
-        core.window.expanding.Expanding.max : Similar functionality
+        api.typing.Expanding.max : Similar functionality
             but ignores ``NaN`` values.
         Series.max : Return the maximum over a Series.
         Series.cummin : Return cumulative minimum.
@@ -10342,7 +10342,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
 
         See Also
         --------
-        core.window.expanding.Expanding.sum : Similar functionality
+        api.typing.Expanding.sum : Similar functionality
             but ignores ``NaN`` values.
         Series.sum : Return the sum over Series.
         Series.cummax : Return cumulative maximum.
