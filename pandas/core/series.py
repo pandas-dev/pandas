@@ -5281,14 +5281,15 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         Parameters
         ----------
         func : function, str, list or dict
-            Function to use for aggregating the data. If a function, must either
-            work when passed a Series or when passed to Series.apply.
+            Function to use for aggregating the data.
 
             Accepted combinations are:
 
-            - function
-            - string function name
-            - list of functions and/or function names, e.g. ``[np.sum, 'mean']``
+            - function: called once with the whole Series; its result is
+              returned as-is.
+            - string: the name of a Series method, e.g. ``"mean"`` for
+              :meth:`Series.mean`, or failing that of a NumPy function.
+            - list of functions and/or function names, e.g. ``[np.sum, "mean"]``
             - dict of axis labels -> functions, function names or list of such.
         axis : {0 or 'index'}
             Unused. Parameter needed for compatibility with DataFrame.
@@ -5302,8 +5303,8 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         scalar, Series or DataFrame
             The return can be:
 
-            * scalar : when Series.agg is called with single function
-            * Series : when DataFrame.agg is called with a single function
+            * scalar : when Series.agg is called with a single reducing function
+            * Series : when DataFrame.agg is called with a single reducing function
             * DataFrame : when DataFrame.agg is called with several functions
 
         See Also
@@ -5325,8 +5326,6 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         Functions that mutate the passed object can produce unexpected
         behavior or errors and are not supported. See :ref:`gotchas.udf-mutation`
         for more details.
-
-        A passed user-defined-function will be passed a Series for evaluation.
 
         If ``func`` defines an index relabeling, ``axis`` must be ``0`` or ``index``.
 
