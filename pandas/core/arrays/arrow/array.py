@@ -1794,12 +1794,18 @@ class ArrowExtensionArray(
         return self._pa_array.is_null().to_numpy()
 
     @overload
-    def any(self, *, skipna: Literal[True] = ..., **kwargs) -> bool: ...
+    def any(
+        self, *, skipna: Literal[True] = ..., axis: AxisInt | None = ..., **kwargs
+    ) -> bool: ...
 
     @overload
-    def any(self, *, skipna: bool, **kwargs) -> bool | NAType: ...
+    def any(
+        self, *, skipna: bool, axis: AxisInt | None = ..., **kwargs
+    ) -> bool | NAType: ...
 
-    def any(self, *, skipna: bool = True, **kwargs) -> bool | NAType:
+    def any(
+        self, *, skipna: bool = True, axis: AxisInt | None = 0, **kwargs
+    ) -> bool | NAType:
         """
         Return whether any element is truthy.
 
@@ -1855,15 +1861,22 @@ class ArrowExtensionArray(
         >>> pd.array([0, 0, pd.NA], dtype="boolean[pyarrow]").any(skipna=False)
         <NA>
         """
-        return self._reduce("any", skipna=skipna, **kwargs)
+        nv.validate_any((), kwargs)
+        return self._reduce("any", skipna=skipna, axis=axis)
 
     @overload
-    def all(self, *, skipna: Literal[True] = ..., **kwargs) -> bool: ...
+    def all(
+        self, *, skipna: Literal[True] = ..., axis: AxisInt | None = ..., **kwargs
+    ) -> bool: ...
 
     @overload
-    def all(self, *, skipna: bool, **kwargs) -> bool | NAType: ...
+    def all(
+        self, *, skipna: bool, axis: AxisInt | None = ..., **kwargs
+    ) -> bool | NAType: ...
 
-    def all(self, *, skipna: bool = True, **kwargs) -> bool | NAType:
+    def all(
+        self, *, skipna: bool = True, axis: AxisInt | None = 0, **kwargs
+    ) -> bool | NAType:
         """
         Return whether all elements are truthy.
 
@@ -1919,7 +1932,8 @@ class ArrowExtensionArray(
         >>> pd.array([1, 0, pd.NA], dtype="boolean[pyarrow]").all(skipna=False)
         False
         """
-        return self._reduce("all", skipna=skipna, **kwargs)
+        nv.validate_all((), kwargs)
+        return self._reduce("all", skipna=skipna, axis=axis)
 
     def argsort(
         self,
