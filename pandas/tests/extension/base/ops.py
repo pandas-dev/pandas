@@ -73,12 +73,15 @@ class BaseOpsUtil:
     # see comment on check_opname
     @final
     def _combine(self, obj, other, op):
-        if isinstance(obj, pd.DataFrame):
-            if len(obj.columns) != 1:
-                raise NotImplementedError
-            expected = obj.iloc[:, 0].combine(other, op).to_frame()
-        else:
-            expected = obj.combine(other, op)
+        # The vectorized ops follow NumPy semantics (e.g. integer overflow
+        # wraps), so the pointwise reference must pass NumPy scalars to op.
+        with pd.option_context("future.python_scalars", False):
+            if isinstance(obj, pd.DataFrame):
+                if len(obj.columns) != 1:
+                    raise NotImplementedError
+                expected = obj.iloc[:, 0].combine(other, op).to_frame()
+            else:
+                expected = obj.combine(other, op)
         return expected
 
     # see comment on check_opname
@@ -253,7 +256,7 @@ class BaseComparisonOpsTests(BaseOpsUtil):
         if op.__name__ in ["eq", "ne"]:
             # comparison should match point-wise comparisons
             result = op(ser, other)
-            expected = ser.combine(other, op)
+            expected = self._combine(ser, other, op)
             expected = self._cast_pointwise_result(op.__name__, ser, other, expected)
             tm.assert_series_equal(result, expected)
             self._check_frame_op_axis0(ser, other, op.__name__, result)
@@ -269,7 +272,7 @@ class BaseComparisonOpsTests(BaseOpsUtil):
 
             if exc is None:
                 # Didn't error, then should match pointwise behavior
-                expected = ser.combine(other, op)
+                expected = self._combine(ser, other, op)
                 expected = self._cast_pointwise_result(
                     op.__name__, ser, other, expected
                 )
@@ -279,7 +282,7 @@ class BaseComparisonOpsTests(BaseOpsUtil):
                 self._check_frame_op_axis0(ser, other, op.__name__, result)
             else:
                 with pytest.raises(type(exc)):
-                    ser.combine(other, op)
+                    self._combine(ser, other, op)
 
     def test_compare_scalar(self, data, comparison_op):
         ser = pd.Series(data)

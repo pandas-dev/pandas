@@ -30,7 +30,10 @@ import warnings
 
 import numpy as np
 
-from pandas._config import get_option
+from pandas._config import (
+    get_option,
+    using_python_scalars,
+)
 
 from pandas._libs import (
     lib,
@@ -3841,7 +3844,20 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         dtype: int64
         """
         if fill_value is None:
-            fill_value = na_value_for_dtype(self.dtype, compat=False)
+            fill_value = maybe_unbox_numpy_scalar(
+                na_value_for_dtype(self.dtype, compat=False)
+            )
+
+        def values_for_func(obj: Series) -> list[object] | ArrayLike:
+            # Converting long double values to float/complex would lose
+            # precision and change the result dtype, so they are passed as
+            # Series.map does.
+            if using_python_scalars() and obj.dtype.type not in (
+                np.longdouble,
+                np.clongdouble,
+            ):
+                return list(obj)
+            return obj._values
 
         if isinstance(other, Series):
             if (
@@ -3865,8 +3881,8 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
                 rindexer = other.index._pairwise_indexer(new_index).tolist()
             new_name = ops.get_op_result_name(self, other)
             new_values = np.empty(len(new_index), dtype=object)
-            lvalues = self._values
-            rvalues = other._values
+            lvalues = values_for_func(self)
+            rvalues = values_for_func(other)
             with np.errstate(all="ignore"):
                 for i, (li, ri) in enumerate(zip(lindexer, rindexer, strict=True)):
                     lv = lvalues[li] if li != -1 else fill_value
@@ -3878,7 +3894,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             new_index = self.index
             new_values = np.empty(len(new_index), dtype=object)
             with np.errstate(all="ignore"):
-                new_values[:] = [func(lv, other) for lv in self._values]
+                new_values[:] = [func(lv, other) for lv in values_for_func(self)]
             new_name = self.name
 
         res_values = self.array._cast_pointwise_result(new_values)
