@@ -73,6 +73,7 @@ from pandas.core.indexes.timedeltas import (
     TimedeltaIndex,
     timedelta_range,
 )
+from pandas.core.missing import validate_limit_area
 from pandas.core.reshape.concat import concat
 
 from pandas.tseries.frequencies import (
@@ -114,6 +115,53 @@ if TYPE_CHECKING:
     )
     from pandas.core.arrays import ArrowExtensionArray
     from pandas.core.generic import NDFrame
+
+
+def _apply_limit_area(
+    result: NDFrameT,
+    obj: NDFrameT,
+    src_index: Index,
+    res_index: Index,
+    limit_area: Literal["inside", "outside"],
+) -> NDFrameT:
+    """
+    Restrict filled values in an upsampled result according to ``limit_area``.
+    """
+    if len(result) == 0 or len(obj) == 0:
+        return result
+
+    is_filled = ~res_index.isin(src_index)
+    if not is_filled.any():
+        return result
+
+    def _mask_for_valid(valid: npt.NDArray[np.bool_]) -> npt.NDArray[np.bool_]:
+        first_pos = int(valid.argmax())
+        last_pos = len(valid) - 1 - int(valid[::-1].argmax())
+        lo = src_index[first_pos]
+        hi = src_index[last_pos]
+        if limit_area == "inside":
+            return is_filled & ((res_index < lo) | (res_index > hi))
+        return is_filled & (res_index >= lo) & (res_index <= hi)
+
+    if isinstance(obj, ABCSeries):
+        valid = obj.notna().to_numpy()
+        if not valid.any():
+            return result
+        to_mask = _mask_for_valid(valid)
+        if to_mask.any():
+            result = result.mask(to_mask)
+        return result
+
+    valid_2d = obj.notna().to_numpy()
+    to_mask_2d = np.zeros(result.shape, dtype=bool)
+    for col_idx in range(valid_2d.shape[1]):
+        valid = valid_2d[:, col_idx]
+        if valid.any():
+            to_mask_2d[:, col_idx] = _mask_for_valid(valid)
+
+    if to_mask_2d.any():
+        result = result.mask(to_mask_2d)
+    return result
 
 
 @set_module("pandas.api.typing")
@@ -502,7 +550,13 @@ class Resampler(BaseGroupBy[Any], PandasObject):
     def _downsample(self, how, **kwargs):
         raise AbstractMethodError(self)
 
-    def _upsample(self, f, limit: int | None = None, fill_value=None):
+    def _upsample(
+        self,
+        f,
+        limit: int | None = None,
+        fill_value=None,
+        limit_area: Literal["inside", "outside"] | None = None,
+    ):
         raise AbstractMethodError(self)
 
     def _gotitem(self, key, ndim: int, subset=None):
@@ -612,7 +666,11 @@ class Resampler(BaseGroupBy[Any], PandasObject):
         return result
 
     @final
-    def ffill(self, limit: int | None = None):
+    def ffill(
+        self,
+        limit: int | None = None,
+        limit_area: Literal["inside", "outside"] | None = None,
+    ):
         """
         Forward fill the values.
 
@@ -625,6 +683,16 @@ class Resampler(BaseGroupBy[Any], PandasObject):
         ----------
         limit : int, optional
             Limit of how many values to fill.
+        limit_area : {`None`, 'inside', 'outside'}, default None
+            Restrict which NaNs are filled based on their position relative to
+            the valid values.
+
+            * ``None``: No fill restriction.
+            * 'inside': Only fill NaNs surrounded by valid values
+              (interpolate).
+            * 'outside': Only fill NaNs outside valid values (extrapolate).
+
+            .. versionadded:: 3.2.0
 
         Returns
         -------
@@ -687,8 +755,23 @@ class Resampler(BaseGroupBy[Any], PandasObject):
         2023-02-12    NaN
         2023-02-19    4.0
         Freq: W-SUN, dtype: float64
+
+        With upsampling and ``limit_area='inside'`` (do not extrapolate past
+        the last valid observation):
+
+        >>> ser.resample("W").ffill(limit_area="inside")
+        2023-01-01    1.0
+        2023-01-08    1.0
+        2023-01-15    2.0
+        2023-01-22    2.0
+        2023-01-29    2.0
+        2023-02-05    3.0
+        2023-02-12    3.0
+        2023-02-19    NaN
+        Freq: W-SUN, dtype: float64
         """
-        return self._upsample("ffill", limit=limit)
+        limit_area = validate_limit_area(limit_area)
+        return self._upsample("ffill", limit=limit, limit_area=limit_area)
 
     @final
     def nearest(self, limit: int | None = None):
@@ -749,7 +832,11 @@ class Resampler(BaseGroupBy[Any], PandasObject):
         return self._upsample("nearest", limit=limit)
 
     @final
-    def bfill(self, limit: int | None = None):
+    def bfill(
+        self,
+        limit: int | None = None,
+        limit_area: Literal["inside", "outside"] | None = None,
+    ):
         """
         Backward fill the new missing values in the resampled data.
 
@@ -764,6 +851,16 @@ class Resampler(BaseGroupBy[Any], PandasObject):
         ----------
         limit : int, optional
             Limit of how many values to fill.
+        limit_area : {`None`, 'inside', 'outside'}, default None
+            Restrict which NaNs are filled based on their position relative to
+            the valid values.
+
+            * ``None``: No fill restriction.
+            * 'inside': Only fill NaNs surrounded by valid values
+              (interpolate).
+            * 'outside': Only fill NaNs outside valid values (extrapolate).
+
+            .. versionadded:: 3.2.0
 
         Returns
         -------
@@ -848,7 +945,8 @@ class Resampler(BaseGroupBy[Any], PandasObject):
         2018-01-01 01:45:00  6.0  5.0
         2018-01-01 02:00:00  6.0  5.0
         """
-        return self._upsample("bfill", limit=limit)
+        limit_area = validate_limit_area(limit_area)
+        return self._upsample("bfill", limit=limit, limit_area=limit_area)
 
     @final
     def interpolate(
@@ -2182,7 +2280,13 @@ class DatetimeIndexResampler(Resampler):
             binner = binner[:-1]
         return binner
 
-    def _upsample(self, method, limit: int | None = None, fill_value=None):
+    def _upsample(
+        self,
+        method,
+        limit: int | None = None,
+        fill_value=None,
+        limit_area: Literal["inside", "outside"] | None = None,
+    ):
         """
         Parameters
         ----------
@@ -2192,6 +2296,9 @@ class DatetimeIndexResampler(Resampler):
             Maximum size gap to fill when reindexing
         fill_value : scalar, default None
             Value to use for missing values
+        limit_area : {'inside', 'outside'}, default None
+            Restrict which NaNs are filled based on their position relative to
+            the valid values.
         """
         if self._from_selection:
             raise ValueError(
@@ -2220,6 +2327,8 @@ class DatetimeIndexResampler(Resampler):
             result = obj.reindex(
                 res_index, method=method, limit=limit, fill_value=fill_value
             )
+            if limit_area is not None:
+                result = _apply_limit_area(result, obj, obj.index, res_index, limit_area)
 
         return self._wrap_result(result)
 
@@ -2311,7 +2420,13 @@ class PeriodIndexResampler(DatetimeIndexResampler):
 
         return self._groupby_and_aggregate(how, **kwargs)
 
-    def _upsample(self, method, limit: int | None = None, fill_value=None):
+    def _upsample(
+        self,
+        method,
+        limit: int | None = None,
+        fill_value=None,
+        limit_area: Literal["inside", "outside"] | None = None,
+    ):
         """
         Parameters
         ----------
@@ -2321,6 +2436,9 @@ class PeriodIndexResampler(DatetimeIndexResampler):
             Maximum size gap to fill when reindexing.
         fill_value : scalar, default None
             Value to use for missing values.
+        limit_area : {'inside', 'outside'}, default None
+            Restrict which NaNs are filled based on their position relative to
+            the valid values.
         """
         ax = self.ax
         obj = self.obj
@@ -2338,6 +2456,8 @@ class PeriodIndexResampler(DatetimeIndexResampler):
             indexer,
             new_index,
         )
+        if limit_area is not None:
+            new_obj = _apply_limit_area(new_obj, obj, memb, new_index, limit_area)
         return self._wrap_result(new_obj)
 
 

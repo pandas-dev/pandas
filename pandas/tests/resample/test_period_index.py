@@ -1148,3 +1148,42 @@ def test_resample_frequency_invalid_freq(frame_or_series, freq):
     obj = frame_or_series(range(5), index=period_range("2020-01-01", periods=5))
     with pytest.raises(ValueError, match=msg):
         obj.resample(freq)
+
+
+@pytest.mark.parametrize(
+    "method, limit_area, expected_values",
+    [
+        (
+            "ffill",
+            "inside",
+            [1.0, 1.0, 1.0, 1.0, 2.0, np.nan, np.nan, np.nan],
+        ),
+        (
+            "ffill",
+            "outside",
+            [1.0, np.nan, np.nan, np.nan, 2.0, 2.0, 2.0, 2.0],
+        ),
+        (
+            "bfill",
+            "inside",
+            [1.0, 2.0, 2.0, 2.0, 2.0, np.nan, np.nan, np.nan],
+        ),
+        (
+            "bfill",
+            "outside",
+            [1.0, np.nan, np.nan, np.nan, 2.0, np.nan, np.nan, np.nan],
+        ),
+    ],
+)
+def test_period_resample_ffill_bfill_limit_area(method, limit_area, expected_values):
+    # GH#56532
+    pi = period_range("2020", periods=2, freq="Y")
+    ser = pd.Series([1.0, 2.0], index=pi)
+    result = getattr(ser.resample("Q", convention="start"), method)(
+        limit_area=limit_area
+    )
+    expected = pd.Series(
+        expected_values,
+        index=period_range("2020Q1", periods=8, freq="Q"),
+    )
+    tm.assert_series_equal(result, expected)

@@ -2540,3 +2540,161 @@ def test_resample_easter():
         ),
     )
     tm.assert_series_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "method, limit_area, expected_values",
+    [
+        ("ffill", None, [np.nan, np.nan, 1.0, 1.0, np.nan, np.nan, 2.0, 2.0, np.nan]),
+        (
+            "ffill",
+            "inside",
+            [np.nan, np.nan, 1.0, 1.0, np.nan, np.nan, 2.0, np.nan, np.nan],
+        ),
+        (
+            "ffill",
+            "outside",
+            [np.nan, np.nan, 1.0, np.nan, np.nan, np.nan, 2.0, 2.0, np.nan],
+        ),
+        ("bfill", None, [np.nan, 1.0, 1.0, np.nan, np.nan, 2.0, 2.0, np.nan, np.nan]),
+        (
+            "bfill",
+            "inside",
+            [np.nan, np.nan, 1.0, np.nan, np.nan, 2.0, 2.0, np.nan, np.nan],
+        ),
+        (
+            "bfill",
+            "outside",
+            [np.nan, 1.0, 1.0, np.nan, np.nan, np.nan, 2.0, np.nan, np.nan],
+        ),
+    ],
+)
+def test_resample_ffill_bfill_limit_area_series(method, limit_area, expected_values):
+    # GH#56532
+    ser = pd.Series(
+        [np.nan, 1.0, np.nan, 2.0, np.nan],
+        index=date_range("2020-01-01", periods=5, freq="2D"),
+    )
+    result = getattr(ser.resample("D"), method)(limit_area=limit_area)
+    expected = pd.Series(
+        expected_values,
+        index=date_range("2020-01-01", periods=9, freq="D"),
+    )
+    tm.assert_series_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "method, limit_area, expected_a, expected_b",
+    [
+        (
+            "ffill",
+            "inside",
+            [1.0, 1.0, 2.0, np.nan, np.nan],
+            [np.nan, np.nan, 3.0, 3.0, 4.0],
+        ),
+        (
+            "ffill",
+            "outside",
+            [1.0, np.nan, 2.0, 2.0, np.nan],
+            [np.nan, np.nan, 3.0, np.nan, 4.0],
+        ),
+        (
+            "bfill",
+            "inside",
+            [1.0, 2.0, 2.0, np.nan, np.nan],
+            [np.nan, np.nan, 3.0, 4.0, 4.0],
+        ),
+        (
+            "bfill",
+            "outside",
+            [1.0, np.nan, 2.0, np.nan, np.nan],
+            [np.nan, 3.0, 3.0, np.nan, 4.0],
+        ),
+    ],
+)
+def test_resample_ffill_bfill_limit_area_dataframe(
+    method, limit_area, expected_a, expected_b
+):
+    # GH#56532
+    df = pd.DataFrame(
+        {"a": [1.0, 2.0, np.nan], "b": [np.nan, 3.0, 4.0]},
+        index=date_range("2020-01-01", periods=3, freq="h"),
+    )
+    result = getattr(df.resample("30min"), method)(limit_area=limit_area)
+    expected = pd.DataFrame(
+        {"a": expected_a, "b": expected_b},
+        index=date_range("2020-01-01", periods=5, freq="30min"),
+    )
+    tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "limit_area, expected_values",
+    [
+        ("inside", [1.0, 1.0, np.nan, 2.0, np.nan, np.nan, np.nan]),
+        ("outside", [1.0, np.nan, np.nan, 2.0, 2.0, np.nan, np.nan]),
+    ],
+)
+def test_resample_ffill_limit_area_with_limit(limit_area, expected_values):
+    # GH#56532
+    ser = pd.Series(
+        [1.0, 2.0, np.nan],
+        index=date_range("2020-01-01", periods=3, freq="3D"),
+    )
+    result = ser.resample("D").ffill(limit=1, limit_area=limit_area)
+    expected = pd.Series(
+        expected_values,
+        index=date_range("2020-01-01", periods=7, freq="D"),
+    )
+    tm.assert_series_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "limit_area, expected_values",
+    [
+        ("inside", [1.0, 1.0, 2.0, 2.0, 2.0, 3.0, 3.0, np.nan]),
+        ("outside", [1.0, np.nan, 2.0, np.nan, np.nan, np.nan, np.nan, 4.0]),
+    ],
+)
+def test_resample_ffill_limit_area_extrapolate_grid(limit_area, expected_values):
+    # GH#56532
+    ser = pd.Series(
+        [1, 2, 3, 4],
+        index=DatetimeIndex(["2023-01-01", "2023-01-15", "2023-02-01", "2023-02-15"]),
+    )
+    result = ser.resample("W").ffill(limit_area=limit_area)
+    expected = pd.Series(
+        expected_values,
+        index=date_range("2023-01-01", periods=8, freq="W"),
+    )
+    tm.assert_series_equal(result, expected)
+
+
+@pytest.mark.parametrize("method", ["ffill", "bfill"])
+@pytest.mark.parametrize("freq", ["D", "2D"])
+def test_resample_ffill_bfill_limit_area_invalid(method, freq):
+    # GH#56532
+    ser = pd.Series([1.0, 2.0], index=date_range("2020-01-01", periods=2, freq="2D"))
+    msg = "Invalid limit_area: expecting one of \\['inside', 'outside'\\], got invalid."
+    with pytest.raises(ValueError, match=msg):
+        getattr(ser.resample(freq), method)(limit_area="invalid")
+
+
+@pytest.mark.parametrize("method", ["ffill", "bfill"])
+@pytest.mark.parametrize("limit_area", ["inside", "outside"])
+def test_resample_ffill_bfill_limit_area_all_na_and_empty(method, limit_area):
+    # GH#56532
+    ser_na = pd.Series(
+        [np.nan, np.nan], index=date_range("2020-01-01", periods=2, freq="2D")
+    )
+    result = getattr(ser_na.resample("D"), method)(limit_area=limit_area)
+    expected = pd.Series(
+        [np.nan, np.nan, np.nan], index=date_range("2020-01-01", periods=3, freq="D")
+    )
+    tm.assert_series_equal(result, expected)
+
+    ser_empty = pd.Series([], dtype=float, index=DatetimeIndex([], freq="2D"))
+    result_empty = getattr(ser_empty.resample("D"), method)(limit_area=limit_area)
+    tm.assert_series_equal(
+        result_empty, pd.Series([], dtype=float, index=DatetimeIndex([], freq="D"))
+    )

@@ -788,3 +788,32 @@ def test_groupby_resample_agg_dict_as_index_false():
     result = gb.agg({"b": "min"})
     expected = gb.min()
     tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "method, limit_area, expected_values",
+    [
+        ("ffill", "inside", [1.0, 1.0, 2.0, np.nan, np.nan]),
+        ("ffill", "outside", [1.0, np.nan, 2.0, 2.0, np.nan]),
+        ("bfill", "inside", [1.0, 2.0, 2.0, np.nan, np.nan]),
+        ("bfill", "outside", [1.0, np.nan, 2.0, np.nan, np.nan]),
+    ],
+)
+def test_groupby_resample_ffill_bfill_limit_area(method, limit_area, expected_values):
+    # GH#56532
+    df = pd.DataFrame(
+        {"group": ["a", "a", "a"], "val": [1.0, 2.0, np.nan]},
+        index=date_range("2020-01-01", periods=3, freq="2D"),
+    )
+    result = getattr(df.groupby("group")["val"].resample("D"), method)(
+        limit_area=limit_area
+    )
+    expected = pd.Series(
+        expected_values,
+        index=pd.MultiIndex.from_arrays(
+            [["a"] * 5, date_range("2020-01-01", periods=5, freq="D")],
+            names=["group", None],
+        ),
+        name="val",
+    )
+    tm.assert_series_equal(result, expected)
