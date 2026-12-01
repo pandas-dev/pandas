@@ -1242,17 +1242,27 @@ def _unbox_argument(
         Function from ``formatters``, ``float_format`` or the
         ``display.float_format`` option, called with one element of ``values``.
     values : np.ndarray or ExtensionArray
-        The data being formatted. Elements of object-dtype data are passed to
-        ``func`` unchanged.
+        The data being formatted. Elements of data whose dtype has kind ``"O"``
+        are passed to ``func`` unchanged.
 
     Returns
     -------
     callable
         Function that unboxes NumPy scalars before calling ``func``.
     """
+    kind = values.dtype.kind
+    if kind == "O":
+        return func
 
-    def wrapper(value: Any) -> str:
-        return func(maybe_unbox_numpy_scalar(value, object_with_dtype=values))
+    if kind in "mM":
+
+        def wrapper(value: Any) -> str:
+            return func(maybe_unbox_numpy_scalar(value))
+
+    else:
+        # Cheaper than maybe_unbox_numpy_scalar
+        def wrapper(value: Any) -> str:
+            return func(value.item() if isinstance(value, np.generic) else value)
 
     return wrapper
 
