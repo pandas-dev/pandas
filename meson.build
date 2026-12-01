@@ -10,7 +10,7 @@ project(
         '--print',
         check: true,
     ).stdout().strip(),
-    license: 'BSD-3',
+    license: 'BSD-3-Clause',
     meson_version: '>=1.7.0',
     default_options: [
         'buildtype=release',

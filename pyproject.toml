@@ -13,13 +13,12 @@ build-backend = "mesonpy"
 
 [project]
 name = 'pandas'
-dynamic = ['version']
+dynamic = ['version', 'license']
 description = 'Powerful data structures for data analysis, time series, and statistics'
 readme = 'README.md'
 authors = [
   { name = 'The Pandas Development Team', email='pandas-dev@python.org' },
 ]
-license = 'BSD-3-Clause'
 license-files = [
   "LICENSE", # BSD-3-Clause
   "LICENSES/BOTTLENECK_LICENCE", # BSD-2-Clause
