@@ -68,8 +68,6 @@ def compare_op(series, other, op):
 
     cython_or_numpy = op(left, right)
 
-    # Not Series.combine, which passes Python scalars under
-    # future.python_scalars: the vectorized ops follow NumPy semantics.
     if isinstance(right, pd.Series):
         left, right = left.align(right)
         rvalues = right._values

@@ -78,9 +78,6 @@ class BaseOpsUtil:
                 raise NotImplementedError
             return self._combine(obj.iloc[:, 0], other, op).to_frame()
 
-        # Not Series.combine, which passes Python scalars under
-        # future.python_scalars: the vectorized ops follow the semantics of
-        # the array's scalars (e.g. NumPy integer overflow wraps).
         if isinstance(other, pd.Series):
             obj, other = obj.align(other)
             rvalues = other._values
