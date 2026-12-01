@@ -52,3 +52,15 @@ class TestSeriesToDict:
             assert type(result[0]) is np.complex128
         else:
             assert type(result[0]) is complex
+
+    def test_to_dict_object_dtype_stored_values(self, using_python_scalars):
+        # GH#64266
+        ser = pd.Series([np.int8(1), pd.NA], dtype=object)
+        result = ser.to_dict()
+        if using_python_scalars:
+            # values stored in object dtype are returned unchanged
+            assert type(result[0]) is np.int8
+            assert result[1] is pd.NA
+        else:
+            assert type(result[0]) is int
+            assert result[1] is None

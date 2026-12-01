@@ -197,9 +197,11 @@ def maybe_box_native_object(value: Scalar | NAType | None) -> Scalar | NAType | 
     """
     Like ``maybe_box_native``, but return NumPy scalars unchanged.
 
-    For values of data whose dtype has kind ``"O"`` under
-    ``future.python_scalars``: such data stores arbitrary user objects, so a
-    NumPy scalar in it is a stored value rather than a boxing artifact.
+    For values of an ExtensionArray whose dtype has kind ``"O"`` (e.g. a
+    Categorical with object categories) under ``future.python_scalars``: such
+    data stores arbitrary user objects, so a NumPy scalar in it is a stored
+    value rather than a boxing artifact. ``NA`` is still converted to ``None``,
+    as it can be the array's missing value indicator (e.g. ``StringDtype``).
 
     Parameters
     ----------

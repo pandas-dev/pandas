@@ -188,17 +188,21 @@ def to_dict(
     if orient == "dict":
         return into_c((k, v.to_dict(into=into)) for k, v in df.items())
 
+    python_scalars = using_python_scalars()
+    # Under future.python_scalars, values stored in object dtype are returned
+    # unchanged, so those columns are not boxed.
     box_native_indices = [
         i
         for i, col_dtype in enumerate(df.dtypes.values)
-        if col_dtype == np.dtype(object) or isinstance(col_dtype, ExtensionDtype)
+        if (col_dtype == np.dtype(object) and not python_scalars)
+        or isinstance(col_dtype, ExtensionDtype)
     ]
 
     are_all_object_dtype_cols = len(box_native_indices) == len(df.dtypes)
 
     # Under future.python_scalars, itertuples only gives NumPy scalars for
     # columns whose dtype has kind "O", where they are stored values.
-    box = maybe_box_native_object if using_python_scalars() else maybe_box_native
+    box = maybe_box_native_object if python_scalars else maybe_box_native
 
     if orient == "list":
         object_dtype_indices_as_set: set[int] = set(box_native_indices)
@@ -210,7 +214,9 @@ def to_dict(
         )
 
         def column_values(i: int, box_na_value: Any, ser: Series) -> list[Any]:
-            if using_python_scalars() and ser.dtype.kind == "O":
+            if python_scalars and ser.dtype == np.dtype(object):
+                return ser._values.tolist()
+            if python_scalars and ser.dtype.kind == "O":
                 # to_numpy on a Categorical with e.g. integer categories gives
                 # NumPy scalars, where iterating it gives Python scalars
                 values = (
@@ -244,14 +250,22 @@ def to_dict(
         )
 
     elif orient == "tight":
+        if python_scalars:
+            data = list(
+                create_data_for_split(
+                    df, are_all_object_dtype_cols, box_native_indices, box
+                )
+            )
+        else:
+            data = [
+                list(map(maybe_box_native, t))
+                for t in df.itertuples(index=False, name=None)
+            ]
         return into_c(
             ((("index", df.index.tolist()),) if index else ())
             + (
                 ("columns", df.columns.tolist()),
-                (
-                    "data",
-                    [list(map(box, t)) for t in df.itertuples(index=False, name=None)],
-                ),
+                ("data", data),
             )
             + ((("index_names", list(df.index.names)),) if index else ())
             + (("column_names", list(df.columns.names)),)

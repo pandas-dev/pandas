@@ -2020,10 +2020,14 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         # GH16122
         into_c = com.standardize_mapping(into)
 
-        if is_object_dtype(self.dtype) or isinstance(self.dtype, ExtensionDtype):
+        python_scalars = using_python_scalars()
+        if python_scalars and self.dtype == np.dtype(object):
+            # values stored in object dtype are returned unchanged
+            return into_c(self.items())
+        elif is_object_dtype(self.dtype) or isinstance(self.dtype, ExtensionDtype):
             box = (
                 maybe_box_native_object
-                if using_python_scalars() and self.dtype.kind == "O"
+                if python_scalars and self.dtype.kind == "O"
                 else maybe_box_native
             )
             return into_c((k, box(v)) for k, v in self.items())

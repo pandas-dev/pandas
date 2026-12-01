@@ -536,6 +536,34 @@ class TestDataFrameToDict:
         result = df.to_dict(orient=orient)
         assert result == expected
 
+    @pytest.mark.parametrize(
+        "orient,item_getter",
+        [
+            ("dict", lambda d, idx: d["a"][idx]),
+            ("list", lambda d, idx: d["a"][idx]),
+            ("split", lambda d, idx: d["data"][idx][0]),
+            ("tight", lambda d, idx: d["data"][idx][0]),
+            ("records", lambda d, idx: d[idx]["a"]),
+            ("index", lambda d, idx: d[idx]["a"]),
+        ],
+    )
+    @pytest.mark.parametrize("all_object", [True, False])
+    def test_to_dict_object_dtype_stored_values(
+        self, orient, item_getter, all_object, using_python_scalars
+    ):
+        # GH#64266
+        df = pd.DataFrame({"a": pd.Series([np.int8(1), pd.NA], dtype=object)})
+        if not all_object:
+            df["b"] = [1, 2]
+        result = df.to_dict(orient=orient)
+        if using_python_scalars:
+            # values stored in object dtype are returned unchanged
+            assert type(item_getter(result, 0)) is np.int8
+            assert item_getter(result, 1) is pd.NA
+        else:
+            assert type(item_getter(result, 0)) is int
+            assert item_getter(result, 1) is None
+
     def test_to_dict_masked_native_python(self):
         # GH#34665
         df = pd.DataFrame({"a": pd.Series([1, 2], dtype="Int64"), "B": 1})
