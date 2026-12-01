@@ -1382,3 +1382,72 @@ def test_to_string_ansi_escapes_aligned(east_asian_width):
         for obj, plain in [(colored, df), (colored.iloc[:, 0], df["a"])]:
             result = re.sub(r"\x1b\[\d+m", "", obj.to_string())
             assert result == plain.to_string()
+
+
+@pytest.mark.parametrize("method", ["to_string", "to_html"])
+@pytest.mark.parametrize(
+    "dtype, value, python_type",
+    [
+        ("int64", 1, int),
+        ("float64", 1.5, float),
+        ("complex128", 1 + 2j, complex),
+        ("Int64", 1, int),
+        ("Sparse[int64]", 1, int),
+        ("longdouble", 1.5, np.longdouble),
+    ],
+)
+def test_formatters_python_scalars(
+    method, dtype, value, python_type, using_python_scalars
+):
+    # GH#64266
+    df = pd.DataFrame({"a": pd.Series([value], dtype=dtype)})
+    args = []
+    getattr(df, method)(formatters={"a": lambda x: args.append(x) or str(x)})
+    assert args == [value]
+    if using_python_scalars:
+        assert type(args[0]) is python_type
+
+
+@pytest.mark.parametrize("method", ["to_string", "to_html", "repr"])
+@pytest.mark.parametrize(
+    "dtype, value, python_type",
+    [
+        ("float64", 1.5, float),
+        ("complex128", 1 + 2j, complex),
+        ("Sparse[float64]", 1.5, float),
+        ("longdouble", 1.5, np.longdouble),
+    ],
+)
+def test_float_format_python_scalars(
+    method, dtype, value, python_type, using_python_scalars
+):
+    # GH#64266
+    df = pd.DataFrame({"a": pd.Series([value], dtype=dtype)})
+    args = []
+
+    def float_format(x):
+        args.append(x)
+        return str(x)
+
+    if method == "repr":
+        with pd.option_context("display.float_format", float_format):
+            repr(df)
+    else:
+        getattr(df, method)(float_format=float_format)
+    assert args == [value]
+    if using_python_scalars:
+        assert type(args[0]) is python_type
+
+
+def test_formatters_object_dtype_preserves_numpy_scalars():
+    # GH#64266
+    val = np.float32(1.5)
+    df = pd.DataFrame({"a": pd.Series([val], dtype=object)})
+    args = []
+    df.to_string(
+        formatters={"a": lambda x: args.append(x) or str(x)},
+        float_format=lambda x: args.append(x) or str(x),
+    )
+    df.to_string(float_format=lambda x: args.append(x) or str(x))
+    assert len(args) == 2
+    assert all(arg is val for arg in args)
