@@ -2017,17 +2017,17 @@ def map_array(
             # Plain dicts go through an Index lookup, which matches NA to a
             # nan key for numeric dtypes when NaN and NA are interchangeable.
             # Mirror that here so dict and defaultdict agree (GH #72094).
-            is_numeric = arr.dtype.kind in "iuf"
-            na_matches_nan = is_nan_na() and is_numeric
+            # Checked once up front, as __missing__ may insert keys during lookup.
+            na_matches_nan = (
+                is_nan_na()
+                and arr.dtype.kind in "iuf"
+                and NA not in dict_with_default
+                and np.nan in dict_with_default
+            )
 
             def lookup(x):
-                if isinstance(x, float) and np.isnan(x):
-                    x = np.nan
-                elif (
-                    x is NA
-                    and na_matches_nan
-                    and NA not in dict_with_default
-                    and np.nan in dict_with_default
+                if (isinstance(x, float) and np.isnan(x)) or (
+                    na_matches_nan and x is NA
                 ):
                     x = np.nan
                 return dict_with_default[x]

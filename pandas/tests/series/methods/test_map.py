@@ -397,6 +397,17 @@ def test_map_defaultdict_na_does_not_match_nan_key_distinguish_nan_and_na():
     tm.assert_series_equal(result, expected)
 
 
+@pytest.mark.parametrize("values", [[np.nan, None], [None, np.nan]])
+def test_map_defaultdict_na_does_not_match_inserted_nan_key(values):
+    # GH#72094 looking up NaN inserts a nan key, which a later NA must not match
+    pa = pytest.importorskip("pyarrow")
+    ser = pd.Series(pd.arrays.ArrowExtensionArray(pa.array(values, type=pa.float64())))
+    mapper = defaultdict(lambda: len(mapper))  # each new key gets the next id
+    result = ser.map(mapper)
+    expected = pd.Series([0, 1], dtype="int64[pyarrow]")
+    tm.assert_series_equal(result, expected)
+
+
 @pytest.mark.parametrize("arg_func", [dict, pd.Series])
 def test_map_dict_ignore_na(arg_func):
     # GH#47527
