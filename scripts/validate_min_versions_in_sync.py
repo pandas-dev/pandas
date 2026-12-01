@@ -95,7 +95,8 @@ def _expand_extra(
 ) -> frozenset[str]:
     dependencies: set[str] = set()
     for dependency in optional_dependencies[extra]:
-        dependency = dependency.strip()
+        # drop the environment marker, if any
+        dependency = dependency.split(";", maxsplit=1)[0].strip()
         if dependency.startswith("pandas["):
             nested_extras = dependency.removeprefix("pandas[").removesuffix("]")
             for nested_extra in nested_extras.split(","):

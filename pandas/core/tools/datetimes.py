@@ -1117,26 +1117,24 @@ def to_datetime(
     DatetimeIndex(['1960-01-02', '1960-01-03', '1960-01-04'],
                   dtype='datetime64[us]', freq=None)
 
+    .. _to_datetime_format_inference_examples:
+
     **Inferring the format**
 
-    When ``format`` is not specified, the format is inferred from the first
-    non-null element (if it is a string) and applied to every element. With
-    ``errors="coerce"``, elements that do not match become :const:`NaT`;
-    otherwise, a ``ValueError`` is raised.
+    Elements in a different format from the first one raise a ``ValueError``:
 
-    A common failure is a mix of ISO 8601 strings where some include fractional
-    seconds and others do not:
+    >>> pd.to_datetime(
+    ...     ["2018-10-26 12:00:00.500", "2018-10-26 12:00:01"]
+    ... )  # doctest: +SKIP
+    ValueError: time data "2018-10-26 12:00:01" doesn't match format
+    "%Y-%m-%d %H:%M:%S.%f". You might want to try: ...
 
-    >>> values = ["2025-01-01 17:45:05.123456", "2025-01-01 17:45:05"]
-    >>> pd.to_datetime(values)  # doctest: +SKIP
-    ValueError: time data "2025-01-01 17:45:05" doesn't match format
-    "%Y-%m-%d %H:%M:%S.%f"
+    Use ``format="ISO8601"`` instead:
 
-    Pass ``format="ISO8601"`` to parse ISO 8601 strings that are not all in
-    exactly the same format:
-
-    >>> pd.to_datetime(values, format="ISO8601")
-    DatetimeIndex(['2025-01-01 17:45:05.123456', '2025-01-01 17:45:05'],
+    >>> pd.to_datetime(
+    ...     ["2018-10-26 12:00:00.500", "2018-10-26 12:00:01"], format="ISO8601"
+    ... )
+    DatetimeIndex(['2018-10-26 12:00:00.500000', '2018-10-26 12:00:01'],
                   dtype='datetime64[us]', freq=None)
 
     **Differences with strptime behavior**
