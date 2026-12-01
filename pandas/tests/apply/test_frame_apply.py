@@ -7,7 +7,10 @@ import pytest
 from pandas.compat import is_platform_arm
 from pandas.errors import Pandas4Warning
 
-from pandas.core.dtypes.dtypes import CategoricalDtype
+from pandas.core.dtypes.dtypes import (
+    CategoricalDtype,
+    ExtensionDtype,
+)
 
 import pandas as pd
 import pandas._testing as tm
@@ -176,7 +179,7 @@ def test_apply_axis1_arrow_heterogeneous_dtypes():
     tm.assert_series_equal(row_dtypes, pd.Series([pd.ArrowDtype(pa.float64())] * 3))
 
     result = df.apply(lambda x: x.sum(), axis=1)
-    expected = pd.Series([2.5, 4.5, 6.5])
+    expected = pd.Series([2.5, 4.5, 6.5], dtype="float64[pyarrow]")
     tm.assert_series_equal(result, expected)
 
 
@@ -192,7 +195,7 @@ def test_apply_axis1_masked_heterogeneous_dtypes():
     tm.assert_series_equal(row_dtypes, pd.Series([pd.Float64Dtype()] * 3))
 
     result = df.apply(lambda x: x.sum(), axis=1)
-    expected = pd.Series([2.5, 4.5, 6.5])
+    expected = pd.Series([2.5, 4.5, 6.5], dtype="Float64")
     tm.assert_series_equal(result, expected)
 
 
@@ -2532,6 +2535,11 @@ def test_apply_ea_dtype_falls_back_when_cast_raises():
     result = df.apply(lambda x: 5)
     tm.assert_series_equal(result, pd.Series([5], index=["A"]))
 
+    # GH#63317 likewise with columns of differing dtypes
+    df["B"] = [1.0, 2.0]
+    result = df.apply(lambda x: 5)
+    tm.assert_series_equal(result, pd.Series([5, 5], index=["A", "B"]))
+
 
 def test_apply_ea_dtype_falls_back_for_non_ea_result():
     # GH#61812 a cast that declines to produce an extension dtype leaves the
@@ -2570,10 +2578,55 @@ def test_apply_sparse_not_retained():
     tm.assert_series_equal(result, expected)
 
 
-def test_agg_callable_mixed_dtypes_infers():
-    # GH#61812 with no single input dtype there is nothing to retain, so the
-    #  result is inferred from the scalars as before
-    df = pd.DataFrame({"A": pd.array([1, 2], dtype="Int64"), "B": [3.0, 4.0]})
-    result = df.agg(lambda x: x.mean())
-    expected = pd.Series([1.5, 3.5], index=["A", "B"])
-    tm.assert_series_equal(result, expected)
+@pytest.mark.parametrize(
+    "dtype_a, dtype_b",
+    [
+        ("Int64", "float64"),
+        ("Int64", "Float64"),
+        ("int64[pyarrow]", "double[pyarrow]"),
+        ("int64[pyarrow]", "float64"),
+        ("Int16", "Float32"),
+        ("int16[pyarrow]", "float[pyarrow]"),
+        ("int64", "uint64[pyarrow]"),
+    ],
+)
+@pytest.mark.parametrize("method", ["mean", "max"])
+@pytest.mark.parametrize("axis", [0, 1])
+def test_apply_callable_mixed_dtypes_retains_common_dtype(
+    dtype_a, dtype_b, method, axis
+):
+    # GH#63317 a frame of differing dtypes retains an extension dtype,
+    #  matching the reduction method
+    if "pyarrow" in dtype_a + dtype_b:
+        pytest.importorskip("pyarrow")
+    df = pd.DataFrame(
+        {
+            "A": pd.array([1, 2, 2], dtype=dtype_a),
+            "B": pd.array([3, 4, 6], dtype=dtype_b),
+        }
+    )
+    expected = getattr(df, method)(axis=axis)
+    assert isinstance(expected.dtype, ExtensionDtype)
+
+    def func(x):
+        return getattr(x, method)()
+
+    tm.assert_series_equal(df.agg(func, axis=axis), expected, check_exact=True)
+    tm.assert_series_equal(df.apply(func, axis=axis), expected, check_exact=True)
+
+
+def test_apply_callable_interleaved_dtypes():
+    # GH#63317 a Float32 column's result is not rounded to float32 when the
+    #  combined dtype is Float64
+    df = pd.DataFrame(
+        {
+            "A": pd.array([1], dtype="Int64"),
+            "B": [2.5],
+            "C": pd.array([3], dtype="Int64"),
+            "D": pd.array([4.5], dtype="Float32"),
+        }
+    )
+    values = {"A": 0.1, "B": 0.2, "C": 0.3, "D": 0.4}
+    result = df.apply(lambda x: values[x.name])
+    expected = pd.Series([0.1, 0.2, 0.3, 0.4], index=list("ABCD"), dtype="Float64")
+    tm.assert_series_equal(result, expected, check_exact=True)
