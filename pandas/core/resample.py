@@ -895,7 +895,7 @@ class Resampler(BaseGroupBy[Any], PandasObject):
             * 'from_derivatives': Refers to
               `scipy.interpolate.BPoly.from_derivatives`.
 
-        axis : {0 or 'index', 1 or 'columns', None}, default None
+        axis : {0 or 'index', 1 or 'columns'}, default 0
             Axis to interpolate along. For `Series` this parameter is unused
             and defaults to 0.
         limit : int, optional
