@@ -2018,11 +2018,12 @@ def map_array(
             # nan key for numeric dtypes when NaN and NA are interchangeable.
             # Mirror that here so dict and defaultdict agree (GH #72094).
             # Checked once up front, as __missing__ may insert keys during lookup.
+            keys = dict_with_default.keys()
             na_matches_nan = (
                 is_nan_na()
                 and arr.dtype.kind in "iuf"
-                and NA not in dict_with_default
-                and np.nan in dict_with_default
+                and NA not in keys
+                and np.nan in keys
             )
 
             def lookup(x):
