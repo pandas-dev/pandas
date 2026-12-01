@@ -101,13 +101,8 @@ names : array-like, default ``None``
   .. deprecated:: 3.2.0
      Set the labels on the result instead, e.g. ``df.columns = names``,
      passing ``header=None`` if the data has no header row and keying
-     options such as ``dtype`` or ``usecols`` by column position.
-
-ncols : int, default ``None``
-  Number of fields in each row; shorter rows are padded with ``NaN``.
-  Requires ``header=None``. See :ref:`io.bad_lines`.
-
-  .. versionadded:: 3.2.0
+     options such as ``dtype`` or ``usecols`` by column position. To read
+     rows with more fields than the first row, see :ref:`io.bad_lines`.
 index_col : int, str, sequence of int / str, or False, optional, default ``None``
   Column(s) to use as the row labels of the ``DataFrame``, either given as
   string name or column index. If a sequence of int / str is given, a
@@ -1173,14 +1168,21 @@ data that appear in some lines but not others:
 
    pd.read_csv(StringIO(data), usecols=[0, 1, 2])
 
-In case you want to keep all data including the lines with too many fields, you can
-pass ``header=None`` and a sufficient ``ncols``. Lines with fewer fields are filled
-with ``NaN``.
+To keep all the data, including the lines with too many fields, pad the
+shorter lines to the widest one before parsing. The added header cells are
+blank, so their columns are labelled like other unnamed columns:
 
 .. ipython:: python
 
-   data = "1,2,3\n4,5,6,7\n8,9,10"
-   pd.read_csv(StringIO(data), header=None, ncols=4)
+   import csv
+
+   data = "a,b,c\n1,2,3\n4,5,6,7\n8,9,10"
+   rows = list(csv.reader(StringIO(data)))
+   width = max(map(len, rows))
+   padded = StringIO()
+   csv.writer(padded).writerows(row + [""] * (width - len(row)) for row in rows)
+   padded.seek(0)
+   pd.read_csv(padded)
 
 .. _io.dialect:
 
