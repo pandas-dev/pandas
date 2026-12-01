@@ -501,6 +501,26 @@ class TestSeriesFlexComparison:
         expected = pd.Series(values, index=list("abcd"))
         tm.assert_series_equal(result, expected)
 
+    @pytest.mark.parametrize("na_value", [pd.NA, None])
+    def test_comparison_flex_object_with_na(self, comparison_op, na_value):
+        # GH#36941
+        left = pd.Series([1, 2, na_value, na_value], dtype=object)
+        right = pd.Series([1, na_value, 3, na_value], dtype=object)
+        result = getattr(left, comparison_op.__name__)(right)
+        expected = comparison_op(left, right)
+        tm.assert_series_equal(result, expected)
+
+    def test_comparison_flex_object_with_na_fill_value(self, comparison_op):
+        # GH#36941 fill_value only fills where one side is missing
+        left = pd.Series([1, 2, pd.NA, pd.NA], dtype=object)
+        right = pd.Series([1, pd.NA, 3, pd.NA], dtype=object)
+        result = getattr(left, comparison_op.__name__)(right, fill_value=0)
+        expected = comparison_op(
+            pd.Series([1, 2, 0, pd.NA], dtype=object),
+            pd.Series([1, 0, 3, pd.NA], dtype=object),
+        )
+        tm.assert_series_equal(result, expected)
+
     def test_eq_objects(self) -> None:
         # GH#62191 Test eq with Enum and List elements
 
