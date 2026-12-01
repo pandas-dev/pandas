@@ -4355,6 +4355,7 @@ def _wrap_transform_general_frame(
         assert isinstance(res_frame, DataFrame)
         return res_frame
     elif isinstance(res, DataFrame) and not res.index.is_(group.index):
-        return res._align_frame(group)[0]
+        # columns are aligned after concatenating all groups
+        return res.reindex(index=group.index)
     else:
         return res
