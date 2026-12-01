@@ -2328,7 +2328,9 @@ class DatetimeIndexResampler(Resampler):
                 res_index, method=method, limit=limit, fill_value=fill_value
             )
             if limit_area is not None:
-                result = _apply_limit_area(result, obj, obj.index, res_index, limit_area)
+                result = _apply_limit_area(
+                    result, obj, obj.index, res_index, limit_area
+                )
 
         return self._wrap_result(result)
 
