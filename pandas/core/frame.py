@@ -19832,7 +19832,7 @@ class DataFrame(NDFrame, OpsMixin):
 
         See Also
         --------
-        api.typing.Rolling.quantile: Rolling quantile.
+        api.typing.Rolling.quantile : Rolling quantile.
         numpy.percentile: Numpy function to compute the percentile.
 
         Examples
