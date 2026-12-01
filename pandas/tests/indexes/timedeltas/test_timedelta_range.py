@@ -202,6 +202,17 @@ class TestTimedeltas:
         )
         assert len(result) == expected_len
 
+    def test_timedelta_range_linspace_exact_far_from_zero(self):
+        # GH#72490 values beyond 2**53 ns must not lose precision
+        start = pd.Timedelta(days=1000) + pd.Timedelta(1, unit="ns")
+        result = pd.timedelta_range(
+            start, start + pd.Timedelta(14, unit="ns"), periods=3, unit="ns"
+        )
+        expected = pd.TimedeltaIndex(
+            [start + pd.Timedelta(n, unit="ns") for n in [0, 7, 14]]
+        ).as_unit("ns")
+        tm.assert_index_equal(result, expected)
+
     @pytest.mark.parametrize(
         "closed, inclusive", [(None, "both"), ("left", "left"), ("right", "right")]
     )
