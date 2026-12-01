@@ -30,17 +30,25 @@ class TestSeriesToDict:
             {"a": np.uint64(64), "b": 10, "c": "ABC"},
         ),
     )
-    def test_to_dict_return_types(self, input):
+    def test_to_dict_return_types(self, input, using_python_scalars):
         # GH25969
-
-        d = pd.Series(input).to_dict()
-        assert isinstance(d["a"], int)
-        assert isinstance(d["b"], int)
+        ser = pd.Series(input)
+        d = ser.to_dict()
+        if using_python_scalars and ser.dtype == object:
+            # NumPy scalars stored in object dtype are returned unchanged
+            assert type(d["a"]) is type(input["a"])
+        else:
+            assert type(d["a"]) is int
+        assert type(d["b"]) is int
 
     @pytest.mark.parametrize("dtype", [object, "Sparse[complex128]"])
-    def test_to_dict_complex_native(self, dtype):
+    def test_to_dict_complex_native(self, dtype, using_python_scalars):
         # GH#27616
         ser = pd.Series([np.complex128(1 + 2j)], dtype=dtype)
         result = ser.to_dict()
         assert result == {0: 1 + 2j}
-        assert type(result[0]) is complex
+        if using_python_scalars and dtype is object:
+            # NumPy scalars stored in object dtype are returned unchanged
+            assert type(result[0]) is np.complex128
+        else:
+            assert type(result[0]) is complex

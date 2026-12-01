@@ -193,6 +193,27 @@ def maybe_box_native(value: Scalar | NAType | None) -> Scalar | NAType | None:
     return value
 
 
+def maybe_box_native_object(value: Scalar | NAType | None) -> Scalar | NAType | None:
+    """
+    Like ``maybe_box_native``, but return NumPy scalars unchanged.
+
+    For values of data whose dtype has kind ``"O"`` under
+    ``future.python_scalars``: such data stores arbitrary user objects, so a
+    NumPy scalar in it is a stored value rather than a boxing artifact.
+
+    Parameters
+    ----------
+    value : scalar
+
+    Returns
+    -------
+    scalar
+    """
+    if isinstance(value, np.generic):
+        return value
+    return maybe_box_native(value)
+
+
 def _maybe_unbox_datetimelike(value: Scalar, dtype: DtypeObj) -> Scalar:
     """
     Convert a Timedelta or Timestamp to timedelta64 or datetime64 for setting

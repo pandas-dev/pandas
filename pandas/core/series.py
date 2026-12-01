@@ -30,7 +30,10 @@ import warnings
 
 import numpy as np
 
-from pandas._config import get_option
+from pandas._config import (
+    get_option,
+    using_python_scalars,
+)
 
 from pandas._libs import (
     lib,
@@ -74,6 +77,7 @@ from pandas.core.dtypes.cast import (
     find_common_type,
     infer_dtype_from,
     maybe_box_native,
+    maybe_box_native_object,
     maybe_unbox_numpy_scalar,
 )
 from pandas.core.dtypes.common import (
@@ -2017,7 +2021,12 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         into_c = com.standardize_mapping(into)
 
         if is_object_dtype(self.dtype) or isinstance(self.dtype, ExtensionDtype):
-            return into_c((k, maybe_box_native(v)) for k, v in self.items())
+            box = (
+                maybe_box_native_object
+                if using_python_scalars() and self.dtype.kind == "O"
+                else maybe_box_native
+            )
+            return into_c((k, box(v)) for k, v in self.items())
         else:
             # Not an object dtype => all types will be the same so let the default
             # indexer return native python type

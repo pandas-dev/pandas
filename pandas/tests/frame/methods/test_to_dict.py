@@ -432,7 +432,9 @@ class TestDataFrameToDict:
             ),
         ),
     )
-    def test_to_dict_returns_native_types(self, orient, data, expected_types):
+    def test_to_dict_returns_native_types(
+        self, orient, data, expected_types, using_python_scalars
+    ):
         # GH 46751
         # Tests we get back native types for all orient types
         df = pd.DataFrame(data)
@@ -470,7 +472,15 @@ class TestDataFrameToDict:
 
         for i, key, value in assertion_iterator:
             assert value == data[key][i]
-            assert type(value) is expected_types[key][i]
+            expected_type = expected_types[key][i]
+            if (
+                using_python_scalars
+                and df[key].dtype == object
+                and isinstance(data[key][i], np.generic)
+            ):
+                # NumPy scalars stored in object dtype are returned unchanged
+                expected_type = type(data[key][i])
+            assert type(value) is expected_type
 
     @pytest.mark.parametrize("orient", ["dict", "list", "series", "records", "index"])
     def test_to_dict_index_false_error(self, orient):
