@@ -2032,6 +2032,16 @@ class TestDataFramePlots:
         _check_legend_labels(ax, labels=["A", "B"])
         _check_has_errorbars(ax, xerr=2)
 
+    def test_errorbar_with_custom_label_and_named_error_column(self):
+        # GH#33369
+        df = pd.DataFrame({"a": [1, 2], "errs": [0.5, 0.5], "b": [3, 4]})
+        yerr = {"a": [0.25, 0.25], "b": [0.75, 0.75]}
+
+        ax = df.plot(y=["a", "errs", "b"], label=["A", "E", "B"], xerr="E", yerr=yerr)
+
+        _check_legend_labels(ax, labels=["A", "B"])
+        _check_has_errorbars(ax, xerr=2, yerr=2)
+
     @pytest.mark.slow
     def test_errorbar_plot_bar(self):
         d = {"x": np.arange(12), "y": np.arange(12, 0, -1)}

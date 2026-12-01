@@ -1422,7 +1422,7 @@ class PlotAccessor(PandasObject):
 
                 if (
                     label_kw
-                    and kind in ("line", "bar", "barh", "area")
+                    and kind in ("line", "bar", "barh")
                     and any(
                         isinstance(kwargs[kw], (ABCDataFrame, dict))
                         for kw in ("xerr", "yerr")
