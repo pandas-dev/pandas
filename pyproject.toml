@@ -82,29 +82,29 @@ matplotlib = "pandas:plotting._matplotlib"
 [project.optional-dependencies]
 test = ['pytest>=8.3.4', 'pytest-xdist>=3.6.1']
 pyarrow = ['pyarrow>=16.0.0']
-performance = ['bottleneck>=1.5.0', 'numba>=0.61.2', 'numexpr>=2.14.2']
+performance = ['bottleneck>=1.5.0', "numba>=0.61.2; sys_platform != 'emscripten'", "numexpr>=2.14.2; sys_platform != 'emscripten'"]
 computation = ['scipy>=1.16.1', 'xarray>=2025.7.1']
 fss = ['fsspec>=2025.7.0']
 aws = ['s3fs>=2025.7.0']
-gcp = ['gcsfs>=2025.7.0']
-excel = ['odfpy>=1.4.1', 'openpyxl>=3.1.5', 'python-calamine>=0.4.0', 'pyxlsb>=1.0.10', 'xlrd>=2.0.2', 'xlsxwriter>=3.2.5']
+gcp = ["gcsfs>=2025.7.0; sys_platform != 'emscripten'"]
+excel = ["odfpy>=1.4.1; sys_platform != 'emscripten'", 'openpyxl>=3.1.5', 'python-calamine>=0.4.0', 'pyxlsb>=1.0.10', 'xlrd>=2.0.2', 'xlsxwriter>=3.2.5']
 parquet = ['pandas[pyarrow]']
 feather = ['pandas[pyarrow]']
 iceberg = ['pyiceberg>=0.9.1']
-hdf5 = ['tables>=3.10.2']
-spss = ['pyreadstat>=1.3.0']
-postgresql = ['SQLAlchemy>=2.0.42', 'psycopg2>=2.9.10', 'adbc-driver-postgresql>=1.7.0']
+hdf5 = ["tables>=3.10.2; sys_platform != 'emscripten'"]
+spss = ["pyreadstat>=1.3.0; sys_platform != 'emscripten'"]
+postgresql = ['SQLAlchemy>=2.0.42', "psycopg2>=2.9.10; sys_platform != 'emscripten'", "adbc-driver-postgresql>=1.7.0; sys_platform != 'emscripten'"]
 mysql = ['SQLAlchemy>=2.0.42', 'pymysql>=1.1.1']
-sql-other = ['SQLAlchemy>=2.0.42', 'adbc-driver-postgresql>=1.7.0', 'adbc-driver-sqlite>=1.7.0']
+sql-other = ['SQLAlchemy>=2.0.42', "adbc-driver-postgresql>=1.7.0; sys_platform != 'emscripten'", "adbc-driver-sqlite>=1.7.0; sys_platform != 'emscripten'"]
 html = ['beautifulsoup4>=4.13.4', 'html5lib>=1.1', 'lxml>=6.0.0']
 xml = ['lxml>=6.0.0']
 plot = ['matplotlib>=3.10.5']
 output-formatting = ['jinja2>=3.1.6', 'tabulate>=0.10.0']
-clipboard = ['PyQt5>=5.15.11', 'qtpy>=2.4.3']
+clipboard = ["PyQt5>=5.15.11; sys_platform != 'emscripten'", 'qtpy>=2.4.3']
 compression = ['zstandard>=0.23.0']
 timezone = ['pytz>=2020.1']
 all = ['pandas[test,pyarrow,performance,computation,fss,aws,gcp,excel,parquet,feather,iceberg,hdf5,spss,postgresql,mysql,sql-other,html,xml,plot,output-formatting,clipboard,compression,timezone]',
-       'fastparquet>=2024.11.0']
+       "fastparquet>=2024.11.0; sys_platform != 'emscripten'"]
 
 # See the docstring in versioneer.py for instructions. Note that you must
 # re-run 'versioneer.py setup' after changing this section, and commit the
@@ -121,7 +121,6 @@ parentdir_prefix = "pandas-"
 dist = ['--include-subprojects']
 
 [tool.cibuildwheel]
-enable = ["pyodide-eol"]
 build-verbosity = 1
 config-settings = { compile-args = ["-v"] }
 environment = {LDFLAGS="-Wl,--strip-all"}
@@ -142,13 +141,26 @@ environment = {}
 environment = {CFLAGS="-g0"}
 
 [tool.cibuildwheel.pyodide]
+test-extras = "all"
+# pyarrow imports it on Pyodide, but its wheel does not declare it
+test-requires = "pyodide-unix-timezones"
 # pytest-xdist cannot be used on Pyodide
 # OSError: [Errno 138] emscripten does not support processes
+#
 # nocacheprovider is needed to avoid cleaning up pytest cache failing with PermissionError
-test-command = """
-  python -c 'import pandas as pd; \
-  pd.test(extra_args=["-m not clipboard and not single_cpu and not slow and not network and not db", "--no-strict-data-files", "-p no:cacheprovider"]);' \
-  """
+#
+# pd.test() exits through sys.exit(), and that crashes Pyodide at shutdown
+# once the optional dependencies are imported, so pytest is run as a module.
+# See https://github.com/pyodide/pyodide/issues/6599.
+# It needs the installed path to find pandas' pytest config and conftest.py.
+test-command = [
+  "python -c 'import pandas as pd; print(pd.__version__)'",
+  """python -m pytest \
+  -m "not clipboard and not single_cpu and not slow and not network and not db" \
+  --no-strict-data-files -p no:cacheprovider \
+  "$(python -c 'import os, pandas; print(os.path.dirname(pandas.__file__))')" \
+  """,
+]
 
 [[tool.cibuildwheel.overrides]]
 select = "*-musllinux*"
