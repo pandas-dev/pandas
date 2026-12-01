@@ -523,6 +523,54 @@ def test_on_bad_lines_callable_not_expected_length(python_parser_only):
     tm.assert_frame_equal(result, expected)
 
 
+def _truncate_positional(bad_line, expected_fields):
+    return bad_line[:expected_fields]
+
+
+def _truncate_keyword_only(bad_line, *, expected_fields):
+    return bad_line[:expected_fields]
+
+
+@pytest.mark.parametrize(
+    "bad_line_func", [_truncate_positional, _truncate_keyword_only]
+)
+def test_on_bad_lines_callable_expected_fields(python_parser_only, bad_line_func):
+    # GH#60999
+    parser = python_parser_only
+    data = "a,b,c\n1,2,3\n4,5,6,7\n8,9,10,11,12\n"
+    with tm.assert_produces_warning(None):
+        result = parser.read_csv(StringIO(data), on_bad_lines=bad_line_func)
+    expected = pd.DataFrame({"a": [1, 4, 8], "b": [2, 5, 9], "c": [3, 6, 10]})
+    tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "data, kwargs, expected_fields, warn",
+    [
+        ("a,b\nx,1,2\ny,3,4,5\n", {}, 3, None),  # implicit index
+        ("a,b,c\n1,2,3\n4,5,6,7\n", {"index_col": 0}, 3, None),
+        ("a,b,c\n1,2,3,4\n5,6,7,8,9\n", {"index_col": False}, 4, ParserWarning),
+    ],
+)
+def test_on_bad_lines_callable_expected_fields_value(
+    python_parser_only, data, kwargs, expected_fields, warn
+):
+    # GH#60999 expected_fields counts index columns and a wide first row
+    parser = python_parser_only
+    seen = []
+
+    def bad_line_func(bad_line, expected_fields):
+        seen.append(expected_fields)
+        return bad_line[:expected_fields]
+
+    # index_col=False with a wide first row warns regardless of on_bad_lines
+    with tm.assert_produces_warning(
+        warn, match="Length of header", check_stacklevel=False
+    ):
+        parser.read_csv(StringIO(data), on_bad_lines=bad_line_func, **kwargs)
+    assert seen == [expected_fields]
+
+
 def test_on_bad_lines_callable_returns_none(python_parser_only):
     # GH 5686
     parser = python_parser_only

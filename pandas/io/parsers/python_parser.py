@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections import abc
 import csv
+import inspect
 from io import StringIO
 import re
 from typing import (
@@ -88,6 +89,16 @@ if TYPE_CHECKING:
 # of a file (stream). Unfortunately, this marker screws up parsing,
 # so we need to remove it if we see it.
 _BOM = "\ufeff"
+
+
+def _accepts_expected_fields(func: Callable[..., object]) -> bool:
+    """Whether an on_bad_lines callable takes an ``expected_fields`` argument."""
+    try:
+        params = inspect.signature(func).parameters
+    except (TypeError, ValueError):
+        # some builtins have no inspectable signature
+        return False
+    return "expected_fields" in params
 
 
 class PythonParser(ParserBase):
@@ -1236,6 +1247,12 @@ class PythonParser(ParserBase):
             footers = self.skipfooter if self.skipfooter else 0
             bad_lines = []
 
+            bad_line_kwargs = {}
+            if callable(self.on_bad_lines) and _accepts_expected_fields(
+                self.on_bad_lines
+            ):
+                bad_line_kwargs["expected_fields"] = expected_len
+
             iter_content = enumerate(content)
             content_len = len(content)
             content = []
@@ -1244,7 +1261,7 @@ class PythonParser(ParserBase):
                 actual_len = len(_content)
                 if actual_len > expected_len:
                     if callable(self.on_bad_lines):
-                        new_l = self.on_bad_lines(_content)
+                        new_l = self.on_bad_lines(_content, **bad_line_kwargs)
                         if new_l is not None:
                             new_l = cast("list[Scalar]", new_l)
                             if len(new_l) > expected_len:
