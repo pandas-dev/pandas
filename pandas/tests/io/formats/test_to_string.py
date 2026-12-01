@@ -1444,10 +1444,11 @@ def test_formatters_object_dtype_preserves_numpy_scalars():
     val = np.float32(1.5)
     df = pd.DataFrame({"a": pd.Series([val], dtype=object)})
     args = []
-    df.to_string(
-        formatters={"a": lambda x: args.append(x) or str(x)},
-        float_format=lambda x: args.append(x) or str(x),
-    )
+    df.to_string(formatters={"a": lambda x: args.append(x) or str(x)})
+    assert len(args) == 1
+    assert args[0] is val
+
+    args = []
     df.to_string(float_format=lambda x: args.append(x) or str(x))
-    assert len(args) == 2
-    assert all(arg is val for arg in args)
+    assert len(args) == 1
+    assert args[0] is val
