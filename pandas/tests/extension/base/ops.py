@@ -73,16 +73,26 @@ class BaseOpsUtil:
     # see comment on check_opname
     @final
     def _combine(self, obj, other, op):
-        # The vectorized ops follow NumPy semantics (e.g. integer overflow
-        # wraps), so the pointwise reference must pass NumPy scalars to op.
-        with pd.option_context("future.python_scalars", False):
-            if isinstance(obj, pd.DataFrame):
-                if len(obj.columns) != 1:
-                    raise NotImplementedError
-                expected = obj.iloc[:, 0].combine(other, op).to_frame()
-            else:
-                expected = obj.combine(other, op)
-        return expected
+        if isinstance(obj, pd.DataFrame):
+            if len(obj.columns) != 1:
+                raise NotImplementedError
+            return self._combine(obj.iloc[:, 0], other, op).to_frame()
+
+        # Not Series.combine, which passes Python scalars under
+        # future.python_scalars: the vectorized ops follow the semantics of
+        # the array's scalars (e.g. NumPy integer overflow wraps).
+        if isinstance(other, pd.Series):
+            obj, other = obj.align(other)
+            rvalues = other._values
+            name = obj.name if obj.name == other.name else None
+        else:
+            rvalues = [other] * len(obj)
+            name = obj.name
+        values = np.empty(len(obj), dtype=object)
+        with np.errstate(all="ignore"):
+            values[:] = [op(a, b) for a, b in zip(obj._values, rvalues, strict=True)]
+        result = obj.array._cast_pointwise_result(values)
+        return pd.Series(result, index=obj.index, name=name)
 
     # see comment on check_opname
     @final

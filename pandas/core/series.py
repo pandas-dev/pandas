@@ -3850,8 +3850,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
 
         def values_for_func(obj: Series) -> list[object] | ArrayLike:
             # Converting long double values to float/complex would lose
-            # precision and change the result dtype, so they are passed as
-            # Series.map does.
+            # precision and change the result dtype.
             if using_python_scalars() and obj.dtype.type not in (
                 np.longdouble,
                 np.clongdouble,

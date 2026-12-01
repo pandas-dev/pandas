@@ -67,10 +67,19 @@ def compare_op(series, other, op):
     right = np.abs(other) if op in (ops.rpow, operator.pow) else other
 
     cython_or_numpy = op(left, right)
-    # The vectorized ops follow NumPy semantics (e.g. float division by zero
-    # gives inf), so the pointwise reference must pass NumPy scalars to op.
-    with pd.option_context("future.python_scalars", False):
-        python = left.combine(right, op)
+
+    # Not Series.combine, which passes Python scalars under
+    # future.python_scalars: the vectorized ops follow NumPy semantics.
+    if isinstance(right, pd.Series):
+        left, right = left.align(right)
+        rvalues = right._values
+        name = left.name if left.name == right.name else None
+    else:
+        rvalues = [right] * len(left)
+        name = left.name
+    with np.errstate(all="ignore"):
+        values = [op(a, b) for a, b in zip(left._values, rvalues, strict=True)]
+    python = pd.Series(values, index=left.index, name=name)
     if isinstance(other, pd.Series) and not other.index.equals(series.index):
         python.index = python.index._with_freq(None)
     tm.assert_series_equal(cython_or_numpy, python)
