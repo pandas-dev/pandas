@@ -35,7 +35,6 @@ class TestSeriesToDict:
         ser = pd.Series(input)
         d = ser.to_dict()
         if using_python_scalars and ser.dtype == object:
-            # NumPy scalars stored in object dtype are returned unchanged
             assert type(d["a"]) is type(input["a"])
         else:
             assert type(d["a"]) is int
@@ -48,7 +47,6 @@ class TestSeriesToDict:
         result = ser.to_dict()
         assert result == {0: 1 + 2j}
         if using_python_scalars and dtype is object:
-            # NumPy scalars stored in object dtype are returned unchanged
             assert type(result[0]) is np.complex128
         else:
             assert type(result[0]) is complex
@@ -58,7 +56,6 @@ class TestSeriesToDict:
         ser = pd.Series([np.int8(1), pd.NA], dtype=object)
         result = ser.to_dict()
         if using_python_scalars:
-            # values stored in object dtype are returned unchanged
             assert type(result[0]) is np.int8
             assert result[1] is pd.NA
         else:

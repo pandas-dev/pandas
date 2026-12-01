@@ -42,7 +42,7 @@ if TYPE_CHECKING:
     )
 
 
-def na_to_none(value: Any) -> Any:
+def na_to_none(value: object) -> object:
     """
     Convert ``NA`` to ``None`` and return any other value unchanged.
 
@@ -207,8 +207,6 @@ def to_dict(
         return into_c((k, v.to_dict(into=into)) for k, v in df.items())
 
     python_scalars = using_python_scalars()
-    # Under future.python_scalars, values stored in object dtype are returned
-    # unchanged, so those columns are not boxed.
     box_native_indices = [
         i
         for i, col_dtype in enumerate(df.dtypes.values)
@@ -231,7 +229,7 @@ def to_dict(
             for col_dtype in df.dtypes.values
         )
 
-        def column_values(i: int, box_na_value: Any, ser: Series) -> list[Any]:
+        def column_values(i: int, box_na_value: object, ser: Series) -> list[object]:
             if python_scalars and ser.dtype == np.dtype(object):
                 return ser._values.tolist()
             if python_scalars and ser.dtype.kind == "O":

@@ -2021,7 +2021,6 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
 
         python_scalars = using_python_scalars()
         if python_scalars and self.dtype == np.dtype(object):
-            # values stored in object dtype are returned unchanged
             return into_c(self.items())
         elif is_object_dtype(self.dtype) or isinstance(self.dtype, ExtensionDtype):
             from pandas.core.methods.to_dict import na_to_none

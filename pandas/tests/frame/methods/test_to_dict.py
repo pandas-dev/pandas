@@ -478,7 +478,6 @@ class TestDataFrameToDict:
                 and df[key].dtype == object
                 and isinstance(data[key][i], np.generic)
             ):
-                # NumPy scalars stored in object dtype are returned unchanged
                 expected_type = type(data[key][i])
             assert type(value) is expected_type
 
@@ -557,7 +556,6 @@ class TestDataFrameToDict:
             df["b"] = [1, 2]
         result = df.to_dict(orient=orient)
         if using_python_scalars:
-            # values stored in object dtype are returned unchanged
             assert type(item_getter(result, 0)) is np.int8
             assert item_getter(result, 1) is pd.NA
         else:
