@@ -77,7 +77,6 @@ from pandas.core.dtypes.cast import (
     find_common_type,
     infer_dtype_from,
     maybe_box_native,
-    maybe_box_native_object,
     maybe_unbox_numpy_scalar,
 )
 from pandas.core.dtypes.common import (
@@ -2025,8 +2024,10 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             # values stored in object dtype are returned unchanged
             return into_c(self.items())
         elif is_object_dtype(self.dtype) or isinstance(self.dtype, ExtensionDtype):
+            from pandas.core.methods.to_dict import na_to_none
+
             box = (
-                maybe_box_native_object
+                na_to_none
                 if python_scalars and self.dtype.kind == "O"
                 else maybe_box_native
             )

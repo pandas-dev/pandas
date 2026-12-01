@@ -18,10 +18,7 @@ from pandas._libs import (
 )
 from pandas.util._exceptions import find_stack_level
 
-from pandas.core.dtypes.cast import (
-    maybe_box_native,
-    maybe_box_native_object,
-)
+from pandas.core.dtypes.cast import maybe_box_native
 from pandas.core.dtypes.dtypes import (
     BaseMaskedDtype,
     CategoricalDtype,
@@ -43,6 +40,27 @@ if TYPE_CHECKING:
         DataFrame,
         Series,
     )
+
+
+def na_to_none(value: Any) -> Any:
+    """
+    Convert ``NA`` to ``None`` and return any other value unchanged.
+
+    Used by ``to_dict`` under ``future.python_scalars`` for an ExtensionArray
+    whose dtype has kind ``"O"``. Such data can store arbitrary objects, e.g.
+    NumPy scalars in a Categorical with object categories, which are returned
+    as stored, while ``NA`` is the array's missing value indicator for e.g.
+    ``StringDtype``.
+
+    Parameters
+    ----------
+    value : object
+
+    Returns
+    -------
+    object
+    """
+    return None if value is libmissing.NA else value
 
 
 def create_data_for_split(
@@ -202,7 +220,7 @@ def to_dict(
 
     # Under future.python_scalars, itertuples only gives NumPy scalars for
     # columns whose dtype has kind "O", where they are stored values.
-    box = maybe_box_native_object if python_scalars else maybe_box_native
+    box = na_to_none if python_scalars else maybe_box_native
 
     if orient == "list":
         object_dtype_indices_as_set: set[int] = set(box_native_indices)
@@ -222,7 +240,7 @@ def to_dict(
                 values = (
                     ser if isinstance(ser.dtype, CategoricalDtype) else ser.to_numpy()
                 )
-                return list(map(maybe_box_native_object, values))
+                return list(map(na_to_none, values))
             if i in object_dtype_indices_as_set:
                 return list(map(maybe_box_native, ser.to_numpy(na_value=box_na_value)))
             return list(map(maybe_box_native, ser.to_numpy()))
