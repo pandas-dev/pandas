@@ -311,7 +311,7 @@ class Expression:
     ) -> Expression:
         def func(df: DataFrame) -> Any:
             parsed_inputs = _parse_args(df, *inputs)
-            parsed_kwargs = _parse_kwargs(df, *kwargs)
+            parsed_kwargs = _parse_kwargs(df, **kwargs)
             return ufunc(*parsed_inputs, **parsed_kwargs)
 
         args_str = _pretty_print_args_kwargs(*inputs, **kwargs)
