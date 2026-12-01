@@ -153,8 +153,12 @@ def test_pickles(datapath):
                         expected_unit = "us"
                     for col in expected.columns:
                         expected[col] = expected[col].dt.as_unit(expected_unit)
-                if typ == "index" and dt == "int" and "windows" in legacy_pickle:
-                    expected = expected.astype(np.int32)
+                if typ == "index" and dt == "int":
+                    # the pickled dtype is the platform int of the machine
+                    #  that wrote the file
+                    expected = expected.astype(
+                        np.int32 if "windows" in legacy_pickle else np.int64
+                    )
 
                 if typ == "series" and dt == "ts":
                     # GH 7748
