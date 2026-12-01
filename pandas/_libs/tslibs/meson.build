@@ -26,7 +26,7 @@ foreach ext_name, ext_dict : tslibs_sources
     py.extension_module(
         ext_name,
         ext_dict.get('sources'),
-        include_directories: [inc_np, inc_pd],
+        include_directories: [inc_pd],
         dependencies: ext_dict.get('deps', []),
         subdir: 'pandas/_libs/tslibs',
         install: true,

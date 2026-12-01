@@ -11,7 +11,7 @@ project(
         check: true,
     ).stdout().strip(),
     license: 'BSD-3',
-    meson_version: '>=1.2.3',
+    meson_version: '>=1.7.0',
     default_options: [
         'buildtype=release',
         'c_std=c17',
@@ -36,6 +36,7 @@ add_project_arguments(
     '-DCYTHON_USE_TYPE_SPECS=1',
     language: ['c', 'cpp'],
 )
+add_project_dependencies(dependency('numpy'), language: ['c', 'cpp'])
 
 cc = meson.get_compiler('c')
 cxx = meson.get_compiler('cpp')

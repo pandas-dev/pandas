@@ -2,7 +2,7 @@ py.extension_module(
     'aggregations',
     ['aggregations.pyx'],
     cpp_args: cython_cpp_args,
-    include_directories: [inc_np, inc_pd],
+    include_directories: [inc_pd],
     subdir: 'pandas/_libs/window',
     override_options: ['cython_language=cpp'],
     install: true,
@@ -11,7 +11,7 @@ py.extension_module(
 py.extension_module(
     'indexers',
     ['indexers.pyx'],
-    include_directories: [inc_np, inc_pd],
+    include_directories: [inc_pd],
     subdir: 'pandas/_libs/window',
     install: true,
 )

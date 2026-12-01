@@ -162,7 +162,7 @@ foreach ext_name, ext_dict : libs_sources
         ext_dict.get('sources'),
         cython_args: cython_args,
         c_args: ext_dict.get('c_args', []),
-        include_directories: [inc_np, inc_pd],
+        include_directories: [inc_pd],
         dependencies: ext_dict.get('deps', []),
         subdir: 'pandas/_libs',
         install: true,
