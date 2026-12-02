@@ -901,13 +901,26 @@ def test_read_csv_delimiter_and_sep_no_default(all_parsers, delimiter):
         ("2023\nfoo\nbar\n", "2023"),
         ('"Name"\nfoo\nbar\n', "Name"),
         ("'Name'\nfoo\nbar\n", "'Name'"),
+        ("HEADER\r\nfoo\r\nbar\r\n", "HEADER"),
+        ("Temp\u00b0C\nfoo\nbar\n", "Temp\u00b0C"),
     ],
 )
 def test_sniff_delimiter_one_column(all_parsers, data, column):
-    # GH#17333, GH#53035 a letter, digit or quote is not taken as the separator
+    # GH#17333, GH#53035 letters, digits and quotes are not separators
     parser = all_parsers
     result = parser.read_csv(StringIO(data), sep=None)
     expected = pd.DataFrame({column: ["foo", "bar"]})
+    tm.assert_frame_equal(result, expected)
+
+
+@skip_pyarrow  # pyarrow does not support sep=None
+@pytest.mark.parametrize("sep", ["|", "^", "#"])
+def test_sniff_delimiter_outnumbered_by_letters(all_parsers, sep):
+    # GH#53035
+    parser = all_parsers
+    data = f"name{sep}value\n1{sep}2\n3{sep}4\n"
+    result = parser.read_csv(StringIO(data), sep=None)
+    expected = pd.DataFrame({"name": [1, 3], "value": [2, 4]})
     tm.assert_frame_equal(result, expected)
 
 

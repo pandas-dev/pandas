@@ -993,14 +993,18 @@ def sniff_delimiter(line: str) -> str:
     """
     Detect the ``sep=None`` separator from a single row with ``csv.Sniffer``.
 
-    The sniffer returns some character even for a one-column row, so a letter,
-    digit or quote is rejected and a single column is read instead (GH#53035).
+    Letters, digits and quotes are never picked, and a row with no other
+    separator is read as a single column (GH#53035).
     """
-    delimiter = csv.Sniffer().sniff(line).delimiter
-    if delimiter.isalnum() or delimiter in ('"', "'"):
+    if not line.strip("\r\n"):
+        # the python engine does not skip blank lines; keep the sniffer's error
+        raise csv.Error("Could not determine delimiter")
+    candidates = {char for char in line if not char.isalnum()} - set("\"'\r\n")
+    try:
+        return csv.Sniffer().sniff(line, delimiters="".join(candidates)).delimiter
+    except csv.Error:
         # ASCII unit separator, which text rarely contains; "," would split "1,5"
         return "\x1f"
-    return delimiter
 
 
 def validate_parse_dates_presence(

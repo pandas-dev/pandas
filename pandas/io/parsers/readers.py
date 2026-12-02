@@ -1480,8 +1480,9 @@ def read_csv(
     sep : str, default ','
         Character or regex pattern to treat as the delimiter. ``sep=None`` detects
         the separator from the first valid row of the file with Python's builtin
-        sniffer tool, ``csv.Sniffer``, reading a single column if it detects a
-        letter, digit or quote character; the pyarrow engine does not support it.
+        sniffer tool, ``csv.Sniffer``, never picking a letter, digit or quote and
+        reading a single column if no separator is found; the pyarrow engine
+        does not support it.
         In addition, separators longer than 1 character and different from
         ``'\\s+'`` will be interpreted as regular expressions and will force
         the use of the Python parsing engine. Note that regex delimiters are prone
@@ -2098,8 +2099,9 @@ def read_table(
     sep : str, default '\\t' (tab-stop)
         Character or regex pattern to treat as the delimiter. ``sep=None`` detects
         the separator from the first valid row of the file with Python's builtin
-        sniffer tool, ``csv.Sniffer``, reading a single column if it detects a
-        letter, digit or quote character; the pyarrow engine does not support it.
+        sniffer tool, ``csv.Sniffer``, never picking a letter, digit or quote and
+        reading a single column if no separator is found; the pyarrow engine
+        does not support it.
         In addition, separators longer than 1 character and different from
         ``'\\s+'`` will be interpreted as regular expressions and will force
         the use of the Python parsing engine. Note that regex delimiters are prone
