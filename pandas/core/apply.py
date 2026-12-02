@@ -1449,7 +1449,7 @@ class FrameApply(NDFrameApply):
 
         For rows, the results are cast with the columns' common dtype, which each
         row has. For columns, they take the common dtype of each column's result
-        cast with that column's dtype, as the reductions combine theirs.
+        cast with that column's dtype, as ``DataFrame.mean(axis=0)`` does.
         """
         dtypes = self.obj._mgr.get_dtypes()
         if not any(isinstance(dtype, ExtensionDtype) for dtype in dtypes):
