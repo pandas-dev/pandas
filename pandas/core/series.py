@@ -7542,8 +7542,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
 
         name = ops.get_op_result_name(self, other)
 
-        out = this._construct_result(result, name, other)
-        return cast("Series", out)
+        return this._construct_result(result, name, other)
 
     @overload
     def _construct_result(
