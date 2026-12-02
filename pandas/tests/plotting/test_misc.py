@@ -301,13 +301,21 @@ class TestDataFramePlots:
 
     @pytest.mark.parametrize("share", [True, "row"])
     def test_scatter_matrix_grid_shared_axes(self, share):
-        # GH#50818 hiding the diagonal's y-gridlines must not touch the y-ticks
-        # it shares with the rest of its row
+        # GH#50818 hiding the diagonal's y-gridlines must not hide those of the
+        # subplots sharing its y-axis
         df = pd.DataFrame(np.random.default_rng(2).standard_normal((10, 3)))
         _, ax = mpl.pyplot.subplots(3, 3, sharex=share, sharey=share)
         axes = pd.plotting.scatter_matrix(df, ax=ax, grid=True)
         for i in range(3):
-            assert len(axes[i, 0].get_yticks()) > 0
+            for j in range(3):
+                yaxis = axes[i, j].yaxis
+                lines = yaxis.get_gridlines()
+                has_grid = (
+                    yaxis.get_visible()
+                    and len(lines) > 0
+                    and all(line.get_visible() for line in lines)
+                )
+                assert has_grid is (i != j or i == 0)
 
     def test_scatter_matrix_inner_ticks_hidden_on_all_sides(self):
         # GH#50818 inner axes stay visible for their gridlines, so their ticks
