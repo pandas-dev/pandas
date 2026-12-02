@@ -1348,6 +1348,42 @@ class TestEWM:
         )
         tm.assert_frame_equal(result, expected)
 
+    @pytest.mark.parametrize(
+        "method, expected_vals",
+        [
+            ["corr", [1.0, 1.0, 1.0, 1.0]],
+            ["cov", [0.5, 0.928571, 1.385714, 1.809677]],
+        ],
+    )
+    def test_pairwise_methods_other_diff_size_no_extra_rows(
+        self, method, expected_vals
+    ):
+        # GH 44861
+        df = pd.DataFrame(
+            {
+                "value": range(9),
+                "idx1": [1] * 5 + [2] * 4,
+                "idx2": [1, 2, 3, 4, 5, 1, 2, 3, 4],
+            }
+        ).set_index(["idx1", "idx2"])
+        other = pd.DataFrame({"value": range(5), "idx2": [1, 2, 3, 4, 5]}).set_index(
+            "idx2"
+        )
+        result = getattr(df.groupby(level=0).ewm(com=1.0), method)(other)
+        expected = pd.DataFrame(
+            [np.nan, *expected_vals, np.nan, *expected_vals[:3]],
+            columns=["value"],
+            index=pd.MultiIndex.from_arrays(
+                [
+                    [1] * 5 + [2] * 4,
+                    [1] * 5 + [2] * 4,
+                    [1, 2, 3, 4, 5, 1, 2, 3, 4],
+                ],
+                names=["idx1", "idx1", "idx2"],
+            ),
+        )
+        tm.assert_frame_equal(result, expected)
+
     def test_times(self, times_frame):
         # GH 40951
         halflife = "23 days"
