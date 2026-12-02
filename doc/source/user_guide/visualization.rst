@@ -1071,9 +1071,9 @@ Bootstrap plot
 ~~~~~~~~~~~~~~
 
 Bootstrap plots are used to visually assess the uncertainty of a statistic, such
-as mean, median, midrange, etc. A random subset of a specified size is selected
-from a data set, the statistic in question is computed for this subset and the
-process is repeated a specified number of times. Resulting plots and histograms
+as mean, median, midrange, etc. A random sample of a specified size is drawn,
+with replacement, from a data set, the statistic in question is computed for this
+sample and the process is repeated a specified number of times. Resulting plots and histograms
 are what constitutes the bootstrap plot.
 
 .. ipython:: python
