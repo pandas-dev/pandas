@@ -237,17 +237,128 @@ class TestDataFrameDiff:
         ],
     )
     def test_diff_axis1_bool(self, periods, expected):
-        # GH#52579 bool uses xor, columns without a counterpart are float NaN
+        # GH#52579 bool uses xor; columns without a counterpart are object NaN,
+        #  as in mixed frames
         df = pd.DataFrame({"a": [True, False], "b": [False, False], "c": [True, True]})
         result = df.diff(periods=periods, axis=1)
-        tm.assert_frame_equal(result, pd.DataFrame(expected))
+        expected = pd.DataFrame(expected)
+        expected = expected.astype(
+            {k: object for k in expected if expected[k].isna().all()}
+        )
+        tm.assert_frame_equal(result, expected)
 
     def test_diff_axis1_bool_column_labels(self):
         # GH#52579 unsorted and duplicate column labels keep their order
         df = pd.DataFrame([[True, False, True]], columns=["z", "a", "a"])
         result = df.diff(axis=1)
-        expected = pd.DataFrame({0: [np.nan], 1: [True], 2: [True]})
+        expected = pd.DataFrame(
+            {0: pd.Series([np.nan], dtype=object), 1: [True], 2: [True]}
+        )
         expected.columns = ["z", "a", "a"]
+        tm.assert_frame_equal(result, expected)
+
+    @pytest.mark.parametrize(
+        "periods, expected",
+        [
+            (
+                1,
+                {
+                    "a": [None, None, None],
+                    "b": [True, False, None],
+                    "c": [True, None, False],
+                },
+            ),
+            (
+                -1,
+                {
+                    "a": [True, False, None],
+                    "b": [True, None, False],
+                    "c": [None, None, None],
+                },
+            ),
+            (
+                3,
+                {
+                    "a": [None, None, None],
+                    "b": [None, None, None],
+                    "c": [None, None, None],
+                },
+            ),
+        ],
+    )
+    def test_diff_axis1_nullable_boolean(self, periods, expected):
+        # nullable boolean uses xor with NA propagation, like axis=0
+        df = pd.DataFrame(
+            {
+                "a": [True, False, None],
+                "b": [False, False, True],
+                "c": [True, None, True],
+            },
+            dtype="boolean",
+        )
+        result = df.diff(periods=periods, axis=1)
+        tm.assert_frame_equal(result, pd.DataFrame(expected, dtype="boolean"))
+
+    @pytest.mark.parametrize(
+        "periods, expected",
+        [
+            (
+                1,
+                {
+                    "a": pd.Series([np.nan, np.nan], dtype=object),
+                    "b": pd.array([False, None], dtype="boolean"),
+                },
+            ),
+            (
+                -1,
+                {
+                    "a": pd.array([False, None], dtype="boolean"),
+                    "b": pd.array([None, None], dtype="boolean"),
+                },
+            ),
+        ],
+    )
+    def test_diff_axis1_bool_and_nullable_boolean(self, periods, expected):
+        # numpy bool next to nullable boolean: xor gives nullable boolean
+        df = pd.DataFrame(
+            {"a": [True, False], "b": pd.array([True, None], dtype="boolean")}
+        )
+        result = df.diff(periods=periods, axis=1)
+        tm.assert_frame_equal(result, pd.DataFrame(expected))
+
+    def test_diff_axis1_mixed_bool(self):
+        # bool columns next to each other use xor, other pairs subtract as before
+        df = pd.DataFrame(
+            {
+                "a": [True, False],
+                "b": [1, 2],
+                "c": [False, True],
+                "d": [True, True],
+                "e": [0.5, 1.5],
+            }
+        )
+        result = df.diff(axis=1)
+        expected = pd.DataFrame(
+            {
+                "a": pd.Series([np.nan, np.nan], dtype=object),
+                "b": [0, 2],
+                "c": [-1, -1],
+                "d": [True, False],
+                "e": [-0.5, 0.5],
+            }
+        )
+        tm.assert_frame_equal(result, expected)
+
+        result = df.diff(periods=-2, axis=1)
+        expected = pd.DataFrame(
+            {
+                "a": [True, True],
+                "b": [0, 1],
+                "c": [-0.5, -0.5],
+                "d": [np.nan, np.nan],
+                "e": [np.nan, np.nan],
+            }
+        )
         tm.assert_frame_equal(result, expected)
 
     def test_diff_sparse(self):
