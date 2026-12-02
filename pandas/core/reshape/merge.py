@@ -462,34 +462,46 @@ def _groupby_and_merge(
     if not isinstance(by, (list, tuple)):
         by = [by]
 
-    lby = left.groupby(by, sort=False)
+    lby = left.groupby(by, sort=False, dropna=False)
     rby: groupby.DataFrameGroupBy | groupby.SeriesGroupBy | None = None
 
     # if we can groupby the rhs
     # then we can get vastly better perf
     if all(item in right.columns for item in by):
-        rby = right.groupby(by, sort=False)
+        rby = right.groupby(by, sort=False, dropna=False)
+        right_group_keys = rby._grouper.result_index
+        right_indexer = right_group_keys.get_indexer(lby._grouper.result_index)
+        right_ids = rby.ngroup().to_numpy()
+        right_ilocs = np.argsort(right_ids, kind="stable")
+        right_sorted_ids = right_ids[right_ilocs]
 
-    for key, lhs in lby._grouper.get_iterator(lby._selected_obj):
+    for i, (key, lhs) in enumerate(lby._grouper.get_iterator(lby._selected_obj)):
         if rby is None:
             rhs = right
         else:
-            try:
-                rhs = right.take(rby.indices[key])
-            except KeyError:
-                # key doesn't exist in left
+            if right_indexer[i] == -1:
+                # key doesn't exist in right
                 lcols = lhs.columns.tolist()
                 cols = lcols + [r for r in right.columns if r not in set(lcols)]
                 merged = lhs.reindex(columns=cols)
                 merged.index = range(len(merged))
                 pieces.append(merged)
                 continue
+            start = right_sorted_ids.searchsorted(right_indexer[i])
+            end = right_sorted_ids.searchsorted(right_indexer[i], side="right")
+            rhs = right.take(right_ilocs[start:end])
 
         merged = merge_pieces(lhs, rhs)
 
         # make sure join keys are in the merged
         # TODO, should merge_pieces do this?
-        merged[by] = key
+        key_values = (key,) if len(by) == 1 else key
+        for col, val in zip(by, key_values, strict=True):
+            merged[col] = Series(
+                [val] * len(merged),
+                index=merged.index,
+                dtype=lhs[col].dtype,
+            )
 
         pieces.append(merged)
 
