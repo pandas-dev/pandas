@@ -267,7 +267,9 @@ def read_excel(
 
         .. deprecated:: 3.2.0
             Set the labels on the result instead, e.g. ``df.columns = names``,
-            keying options such as ``dtype`` or ``usecols`` by column position.
+            keying options such as ``dtype`` or ``usecols`` by column position
+            or by the file's own header labels. Labels for index columns go on
+            ``df.index.names``.
 
     index_col : int, str, list of int, default None
         Column (0-indexed) to use as the row labels of the DataFrame.
@@ -544,7 +546,7 @@ def read_excel(
             "The 'names' argument is deprecated and will be removed in a future "
             "version. Set the labels on the result instead, e.g. "
             "`df.columns = names`, keying options such as dtype or usecols by "
-            "column position.",
+            "column position or by the file's own header labels.",
             Pandas4Warning,
             stacklevel=find_stack_level(),
         )
