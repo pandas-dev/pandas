@@ -10,10 +10,6 @@ from typing import TYPE_CHECKING
 
 from pandas._config.config import _global_config as config
 
-from pandas.core.dtypes.common import (
-    is_object_dtype,
-    is_string_dtype,
-)
 from pandas.io.formats import format as fmt
 from pandas.io.formats.printing import (
     get_adjustment,
@@ -140,6 +136,11 @@ class _BaseInfo(ABC):
 
     @property
     def size_qualifier(self) -> str:
+        from pandas.core.dtypes.common import (
+            is_object_dtype,
+            is_string_dtype,
+        )
+
         size_qualifier = ""
         if self.memory_usage:
             if self.memory_usage != "deep":
