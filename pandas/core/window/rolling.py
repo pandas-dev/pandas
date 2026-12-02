@@ -784,13 +784,15 @@ class BaseWindowGroupBy(BaseWindow):
             # len(other) != len(any group), so must reindex (expand) the result
             # from flex_binary_moment to a "transform"-like result
             # per groupby combination
-            old_result_len = len(result)
-            result = concat(
-                [
-                    result.take(gb_indices).reindex(result.index)
-                    for gb_indices in self._grouper.indices.values()
-                ]
-            )
+            # GH 44861: expand each group only to the index it would have if
+            # aligned with ``other`` on its own, not to the index of every group
+            group_results = []
+            for gb_indices in self._grouper.indices.values():
+                group_result = result.take(gb_indices)
+                group_index = group_result.index.join(other.index, how="outer")
+                group_results.append(group_result.reindex(group_index))
+            group_lengths = [len(group_result) for group_result in group_results]
+            result = concat(group_results)
 
             gb_pairs = (
                 com.maybe_make_list(pair) for pair in self._grouper.indices.keys()
@@ -799,7 +801,7 @@ class BaseWindowGroupBy(BaseWindow):
             groupby_levels = []
             # e.g. [[1, 2], [4, 5]] as [[1, 4], [2, 5]]
             for gb_level_pair in map(list, zip(*gb_pairs, strict=True)):
-                labels = np.repeat(np.array(gb_level_pair), old_result_len)
+                labels = np.repeat(np.array(gb_level_pair), group_lengths)
                 codes, levels = factorize(labels)
                 groupby_codes.append(codes)
                 groupby_levels.append(levels)

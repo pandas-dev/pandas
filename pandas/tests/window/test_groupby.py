@@ -155,6 +155,40 @@ class TestRolling:
         )
         tm.assert_frame_equal(result, expected)
 
+    @pytest.mark.parametrize("other_is_series", [True, False])
+    @pytest.mark.parametrize("f, expected_val", [["corr", 1], ["cov", 0.5]])
+    def test_rolling_corr_cov_other_diff_size_no_extra_rows(
+        self, f, expected_val, other_is_series
+    ):
+        # GH 44861
+        df = pd.DataFrame(
+            {
+                "value": range(9),
+                "idx1": [1] * 5 + [2] * 4,
+                "idx2": [1, 2, 3, 4, 5, 1, 2, 3, 4],
+            }
+        ).set_index(["idx1", "idx2"])
+        other = pd.DataFrame({"value": range(5), "idx2": [1, 2, 3, 4, 5]}).set_index(
+            "idx2"
+        )
+        if other_is_series:
+            other = other["value"]
+        result = getattr(df.groupby(level=0).rolling(2), f)(other)
+        expected_data = [np.nan] + [expected_val] * 4 + [np.nan] + [expected_val] * 3
+        expected = pd.DataFrame(
+            expected_data,
+            columns=["value"],
+            index=pd.MultiIndex.from_arrays(
+                [
+                    [1] * 5 + [2] * 4,
+                    [1] * 5 + [2] * 4,
+                    [1, 2, 3, 4, 5, 1, 2, 3, 4],
+                ],
+                names=["idx1", "idx1", "idx2"],
+            ),
+        )
+        tm.assert_frame_equal(result, expected)
+
     @pytest.mark.parametrize("f", ["corr", "cov"])
     def test_rolling_corr_cov_other_diff_size_as_groups(self, f, roll_frame):
         g = roll_frame.groupby("A")
@@ -1150,6 +1184,37 @@ class TestExpanding:
 
         expected = g.apply(func_1)
         tm.assert_series_equal(result, expected)
+
+    @pytest.mark.parametrize(
+        "f, expected_vals",
+        [["corr", [1.0, 1.0, 1.0, 1.0]], ["cov", [0.5, 1.0, 5 / 3, 2.5]]],
+    )
+    def test_expanding_corr_cov_other_diff_size_no_extra_rows(self, f, expected_vals):
+        # GH 44861
+        df = pd.DataFrame(
+            {
+                "value": range(9),
+                "idx1": [1] * 5 + [2] * 4,
+                "idx2": [1, 2, 3, 4, 5, 1, 2, 3, 4],
+            }
+        ).set_index(["idx1", "idx2"])
+        other = pd.DataFrame({"value": range(5), "idx2": [1, 2, 3, 4, 5]}).set_index(
+            "idx2"
+        )
+        result = getattr(df.groupby(level=0).expanding(), f)(other)
+        expected = pd.DataFrame(
+            [np.nan, *expected_vals, np.nan, *expected_vals[:3]],
+            columns=["value"],
+            index=pd.MultiIndex.from_arrays(
+                [
+                    [1] * 5 + [2] * 4,
+                    [1] * 5 + [2] * 4,
+                    [1, 2, 3, 4, 5, 1, 2, 3, 4],
+                ],
+                names=["idx1", "idx1", "idx2"],
+            ),
+        )
+        tm.assert_frame_equal(result, expected)
 
     def test_expanding_apply(self, raw, frame):
         g = frame.groupby("A", group_keys=False)
