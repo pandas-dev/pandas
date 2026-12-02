@@ -188,3 +188,36 @@ def test_mode_dropna_false_mode_na(data):
     expected = pd.Series([data[0], None], dtype=data.dtype)
     result = expected.mode(dropna=False)
     tm.assert_series_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "values, dtype, expected",
+    [
+        ([True, False], "bool[pyarrow]", (False, True)),
+        ([True, True], "bool[pyarrow]", (True, True)),
+        ([False, False], "bool[pyarrow]", (False, False)),
+        ([True, False, pd.NA], "boolean[pyarrow]", (False, True)),
+        ([pd.NA, pd.NA], "boolean[pyarrow]", (True, False)),
+        ([], "bool[pyarrow]", (True, False)),
+        ([1, 0], "int64[pyarrow]", (False, True)),
+        ([1.0, 0.0], "float64[pyarrow]", (False, True)),
+    ],
+)
+def test_np_all_any(values, dtype, expected):
+    # GH#72444
+    arr = pd.array(values, dtype=dtype)
+    assert np.all(arr) == expected[0]
+    assert np.any(arr) == expected[1]
+    # The keyword arguments numpy passes are accepted and ignored
+    assert arr.all(axis=None, out=None, keepdims=False) == expected[0]
+    assert arr.any(axis=None, out=None, keepdims=False) == expected[1]
+
+
+def test_all_any_invalid_kwargs():
+    # GH#72444
+    arr = pd.array([True, False], dtype="bool[pyarrow]")
+    msg = "the 'out' parameter is not supported"
+    with pytest.raises(ValueError, match=msg):
+        arr.all(out=np.empty((), dtype=bool))
+    with pytest.raises(ValueError, match=msg):
+        arr.any(out=np.empty((), dtype=bool))
