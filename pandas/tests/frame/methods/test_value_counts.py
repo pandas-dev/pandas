@@ -112,6 +112,57 @@ def test_data_frame_value_counts_empty_normalize():
     tm.assert_series_equal(result, expected)
 
 
+def test_value_counts_observed():
+    df = pd.DataFrame(
+        {
+            "color": pd.Categorical(
+                ["Red", "Blue", "Red"],
+                categories=["Red", "Blue"],
+            ),
+            "size": pd.Categorical(
+                ["Small", "Small", "Large"],
+                categories=["Small", "Large"],
+            ),
+        }
+    )
+
+    expected_index = pd.MultiIndex.from_arrays(
+        [
+            pd.Categorical(
+                ["Red", "Blue", "Red"],
+                categories=["Red", "Blue"],
+            ),
+            pd.Categorical(
+                ["Small", "Small", "Large"],
+                categories=["Small", "Large"],
+            ),
+        ],
+        names=["color", "size"],
+    )
+
+    result = df.value_counts(sort=False, observed=True)
+    expected = pd.Series([1, 1, 1], index=expected_index, name="count")
+    tm.assert_series_equal(result, expected)
+
+    expected_index = pd.MultiIndex.from_arrays(
+        [
+            pd.Categorical(
+                ["Red", "Red", "Blue", "Blue"],
+                categories=["Red", "Blue"],
+            ),
+            pd.Categorical(
+                ["Small", "Large", "Small", "Large"],
+                categories=["Small", "Large"],
+            ),
+        ],
+        names=["color", "size"],
+    )
+
+    result = df.value_counts(sort=False, observed=False)
+    expected = pd.Series([1, 1, 1, 0], index=expected_index, name="count")
+    tm.assert_series_equal(result, expected)
+
+
 def test_data_frame_value_counts_dropna_true(nulls_fixture):
     # GH 41334
     df = pd.DataFrame(

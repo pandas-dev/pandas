@@ -193,11 +193,12 @@ def test_series_groupby_value_counts_one_row(columns):
     tm.assert_series_equal(result, expected)
 
 
-def test_series_groupby_value_counts_on_categorical():
+@pytest.mark.parametrize("observed", [False, True])
+def test_series_groupby_value_counts_on_categorical(observed):
     # GH38672
 
     s = pd.Series(pd.Categorical(["a"], categories=["a", "b"]))
-    result = s.groupby([0]).value_counts()
+    result = s.groupby([0]).value_counts(observed=observed)
 
     expected = pd.Series(
         data=[1, 0],
@@ -217,6 +218,8 @@ def test_series_groupby_value_counts_on_categorical():
     #    b    0
     # dtype: int64
 
+    if observed:
+        expected = expected.iloc[:1]
     tm.assert_series_equal(result, expected)
 
 
@@ -885,6 +888,7 @@ def test_categorical_multiple_groupers(
 
 
 @pytest.mark.parametrize("observed", [False, True])
+@pytest.mark.parametrize("value_counts_observed", [False, True])
 @pytest.mark.parametrize(
     "normalize, name, expected_data",
     [
@@ -896,13 +900,18 @@ def test_categorical_multiple_groupers(
         (
             True,
             "proportion",
-            # NaN values corresponds to non-observed groups
             np.array([0.5, 0.25, 0.25, 0.0, 0.0, 0.0, 0.5, 0.5, 0.0, 0.0, 0.0, 0.0]),
         ),
     ],
 )
 def test_categorical_non_groupers(
-    education_df, as_index, observed, normalize, name, expected_data
+    education_df,
+    as_index,
+    observed,
+    value_counts_observed,
+    normalize,
+    name,
+    expected_data,
 ):
     # GH#46357 Test non-observed categories are included in the result,
     # regardless of `observed`
@@ -912,8 +921,7 @@ def test_categorical_non_groupers(
     education_df["education"] = education_df["education"].astype("category")
 
     gp = education_df.groupby("country", as_index=as_index, observed=observed)
-    result = gp.value_counts(normalize=normalize)
-
+    result = gp.value_counts(normalize=normalize, observed=value_counts_observed)
     expected_index = [
         ("FR", "male", "low"),
         ("FR", "male", "medium"),
@@ -936,6 +944,8 @@ def test_categorical_non_groupers(
         ),
         name=name,
     )
+    if value_counts_observed:
+        expected_series = expected_series[expected_series != 0]
     for i in range(1, 3):
         expected_series.index = expected_series.index.set_levels(
             pd.CategoricalIndex(expected_series.index.levels[i]), level=i
