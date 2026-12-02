@@ -169,9 +169,8 @@ class TestGroupbyAggPyArrowNative:
         # the same path
         ser = pd.Series(["a", "c", None, "b", None, None], dtype=dtype)
         result = ser.groupby([0, 1, 2, 0, 1, 2]).sum(**kwargs)
-        tm.assert_series_equal(
-            result, pd.Series(expected, index=[0, 1, 2], dtype=dtype)
-        )
+        index = pd.Index([0, 1, 2], dtype=np.intp)
+        tm.assert_series_equal(result, pd.Series(expected, index=index, dtype=dtype))
 
         df = pd.DataFrame({"x": ser.iloc[:3].array, "y": ser.iloc[3:].array})
         result = df.sum(axis=1, **kwargs)
@@ -580,7 +579,8 @@ class TestGroupbyAggPyArrowNative:
         # GH#66626 an all-NA result keeps the column's dtype
         ser = pd.Series([values[0], None, values[1], None], dtype=ArrowDtype(pa_type))
         result = getattr(ser.groupby([0, 0, 1, 1]), how)(skipna=False)
-        expected = pd.Series([None, None], index=[0, 1], dtype=ArrowDtype(pa_type))
+        index = pd.Index([0, 1], dtype=np.intp)
+        expected = pd.Series([None, None], index=index, dtype=ArrowDtype(pa_type))
         tm.assert_series_equal(result, expected)
 
     @pytest.mark.parametrize("how", ["min", "max"])
@@ -593,7 +593,7 @@ class TestGroupbyAggPyArrowNative:
         result = getattr(ser.groupby([0, 0, 1, 1]), how)(min_count=2)
         expected = pd.Series(
             [None, values[2] if how == "max" else values[3]],
-            index=[0, 1],
+            index=pd.Index([0, 1], dtype=np.intp),
             dtype=ArrowDtype(pa_type),
         )
         tm.assert_series_equal(result, expected)
@@ -657,7 +657,8 @@ class TestGroupbyAggPyArrowNative:
         expected = pd.Series(
             ArrowExtensionArray(
                 pa.array([1 if how == "min" else 2, None]).cast(pa.time64("ns"))
-            )
+            ),
+            index=pd.Index([0, 1], dtype=np.intp),
         )
         tm.assert_series_equal(result, expected)
 

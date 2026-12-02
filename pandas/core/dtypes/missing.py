@@ -42,10 +42,12 @@ from pandas.core.dtypes.dtypes import (
 )
 from pandas.core.dtypes.generic import (
     ABCDataFrame,
+    ABCDatetimeArray,
     ABCExtensionArray,
     ABCIndex,
     ABCMultiIndex,
     ABCSeries,
+    ABCTimedeltaArray,
 )
 
 if TYPE_CHECKING:
@@ -554,16 +556,8 @@ def _array_equivalent_object(
         right_remaining = right
 
     for left_value, right_value in zip(left_remaining, right_remaining, strict=True):
-        if left_value is NaT and right_value is not NaT:
-            return False
-
-        elif left_value is libmissing.NA and right_value is not libmissing.NA:
-            return False
-
-        elif (lib.is_float(left_value) or lib.is_complex(left_value)) and np.isnan(
-            left_value
-        ):
-            # includes numpy float32 and complex NaNs, GH#55492
+        if libmissing.checknull(left_value):
+            # e.g. NaT vs NaT must match
             if not libmissing.is_matching_na(left_value, right_value):
                 return False
         else:
@@ -588,7 +582,10 @@ def array_equals(left: ArrayLike, right: ArrayLike) -> bool:
     """
     ExtensionArray-compatible implementation of array_equivalent.
     """
-    if left.dtype != right.dtype:
+    if isinstance(left, (ABCDatetimeArray, ABCTimedeltaArray)):
+        # GH#55694 these treat values differing only in resolution as equal
+        return left.equals(right)
+    elif left.dtype != right.dtype:
         return False
     elif isinstance(left, ABCExtensionArray):
         return left.equals(right)

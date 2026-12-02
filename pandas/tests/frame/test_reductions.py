@@ -2921,6 +2921,37 @@ def test_reduction_axis_none_object_dtype_preserves_numpy_scalars():
 
 
 @pytest.mark.parametrize(
+    "method",
+    [
+        "min",
+        "max",
+        "sum",
+        "prod",
+        "mean",
+        "median",
+        "std",
+        "var",
+        "sem",
+        "skew",
+        "kurt",
+    ],
+)
+@pytest.mark.parametrize(
+    "dtype", ["Int64", "Float64", "boolean", "Sparse[int64]", "Sparse[float64]"]
+)
+def test_reduction_axis_none_ea_python_scalars(method, dtype, using_python_scalars):
+    # GH#64266
+    df = pd.DataFrame({"a": [1, 0, 1], "b": [1, 1, 0]}, dtype=dtype)
+    result = getattr(df, method)(axis=None)
+    ser = pd.concat([df["a"], df["b"]], ignore_index=True)
+    expected = getattr(ser, method)()
+    assert type(result) is type(expected)
+    assert result == expected
+    if using_python_scalars:
+        assert not isinstance(result, np.generic)
+
+
+@pytest.mark.parametrize(
     "kernel",
     [
         "corr",
@@ -3044,6 +3075,34 @@ def test_numeric_ea_axis_1(
         if not skipna and method == "all":
             # GH#65710 Kleene "all" on (truthy, NA) row returns NA
             expected.iloc[2] = pd.NA
+    tm.assert_series_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "dtype, expected_dtype",
+    [
+        ("Int8", "Int64"),
+        ("UInt8", "UInt64"),
+        pytest.param("int8[pyarrow]", "int64[pyarrow]", marks=td.skip_if_no("pyarrow")),
+    ],
+)
+@pytest.mark.parametrize("method", ["sum", "prod"])
+def test_numeric_ea_axis_1_overflow(method, dtype, expected_dtype):
+    # The result keeps the input dtype only when every value fits in it
+    df = pd.DataFrame(
+        {
+            "a": pd.array([100, 1, 1], dtype=dtype),
+            "b": pd.array([100, 1, None], dtype=dtype),
+            "c": pd.array([100, 1, 1], dtype=dtype),
+        }
+    )
+    result = getattr(df, method)(axis=1)
+    expected_values = [300, 3, 2] if method == "sum" else [1_000_000, 1, 1]
+    expected = pd.Series(expected_values, dtype=expected_dtype)
+    tm.assert_series_equal(result, expected)
+
+    result = getattr(df.iloc[1:], method)(axis=1)
+    expected = pd.Series(expected_values[1:], index=[1, 2], dtype=dtype)
     tm.assert_series_equal(result, expected)
 
 

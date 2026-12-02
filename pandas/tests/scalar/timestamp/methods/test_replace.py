@@ -101,7 +101,6 @@ class TestTimestampReplace:
         with pytest.raises(ValueError, match=msg):
             ts.replace(hour=0.1)
 
-    @pytest.mark.skipif(WASM, reason="tzset is not available on WASM")
     def test_replace_tzinfo_equiv_tz_localize_none(self):
         # GH#14621, GH#7825
         # assert conversion to naive is the same as replacing tzinfo with None

@@ -962,7 +962,7 @@ We can also visually compare the original and transformed data sets.
 
    compare = pd.DataFrame({"Original": ts, "Transformed": transformed})
 
-   @savefig groupby_transform_plot.png
+   @savefig groupby_transform_plot.svg
    compare.plot()
 
 Transformation functions that have lower dimension outputs are broadcast to
@@ -1591,7 +1591,7 @@ We can easily visualize this with a boxplot:
 .. ipython:: python
    :okwarning:
 
-   @savefig groupby_boxplot.png
+   @savefig groupby_boxplot.svg
    df.groupby("g").boxplot()
 
 The result of calling ``boxplot`` is a dictionary whose keys are the values

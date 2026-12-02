@@ -16,7 +16,6 @@ import numpy as np
 import pytest
 
 from pandas.compat import (
-    WASM,
     is_platform_windows,
 )
 import pandas.util._test_decorators as td
@@ -162,7 +161,6 @@ class TestReadHtml:
         # Compare the errno symbolically; WASM numbers them differently.
         assert excinfo.value.errno in (errno.ENOENT, errno.EINVAL)
 
-    @pytest.mark.skipif(WASM, reason="limited file system access on WASM")
     @pytest.mark.skipif(
         is_platform_windows(),
         reason="Windows reports a directory as a permission error",
@@ -1290,6 +1288,39 @@ class TestReadHtml:
 
         expected = pd.DataFrame({"a": ["0.763", "0.244"]})
 
+        tm.assert_frame_equal(result, expected)
+
+    @pytest.mark.parametrize(
+        "dtype, expected",
+        [
+            (
+                {"id": str, "val": str, "n": "Int64"},
+                {"val": ["1,000", "2.5"], "n": pd.array([1, None], dtype="Int64")},
+            ),
+            (
+                {0: str, 1: str, 2: "Int64"},
+                {"val": ["1,000", "2.5"], "n": pd.array([1, None], dtype="Int64")},
+            ),
+            (str, {"val": ["1,000", "2.5"], "n": pd.Series(["1", np.nan], dtype=str)}),
+        ],
+    )
+    def test_dtype(self, flavor_read_html, dtype, expected):
+        # GH#39804 a str dtype skips thousands parsing
+        html = """<table>
+            <thead><tr><th>id</th><th>val</th><th>n</th></tr></thead>
+            <tbody>
+              <tr><td>007</td><td>1,000</td><td>1</td></tr>
+              <tr><td>010</td><td>2.5</td><td></td></tr>
+            </tbody>
+          </table>"""
+        result = flavor_read_html(StringIO(html), dtype=dtype)[0]
+        expected = pd.DataFrame(
+            {
+                "id": pd.array(["007", "010"], dtype=str),
+                "val": pd.array(expected["val"], dtype=str),
+                "n": expected["n"],
+            }
+        )
         tm.assert_frame_equal(result, expected)
 
     def test_na_values(self, flavor_read_html):

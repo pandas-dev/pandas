@@ -276,6 +276,19 @@ option, see the Python `datetime documentation`_.
 
 .. _datetime documentation: https://docs.python.org/3/library/datetime.html#strftime-and-strptime-behavior
 
+If no ``format`` is passed and the first non-null element is a string, pandas
+tries to infer the format from that element and, if it can, uses it to parse all
+elements (see :ref:`io.dayfirst`). With ``errors="coerce"``, elements that do not
+match the inferred format become ``NaT``; otherwise, a ``ValueError`` is raised.
+A common case is ISO8601 strings with and without fractional seconds, since
+:meth:`datetime.datetime.isoformat` omits the fractional part when the
+microsecond is 0. Pass ``format="ISO8601"`` to parse any ISO8601 strings, or
+``format="mixed"`` to infer the format of each element individually.
+
+.. ipython:: python
+
+    pd.to_datetime(["2010-11-12 00:00:00.500", "2010-11-12 00:00:01"], format="ISO8601")
+
 Assembling datetime from multiple DataFrame columns
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -1398,6 +1411,15 @@ You can use keyword arguments supported by either ``BusinessHour`` and ``CustomB
 
     # Monday is skipped because it's a holiday, business hour starts from 10:00
     dt + bhour_mon * 2
+
+.. _timeseries.custom_offsets:
+
+Writing your own offset
+~~~~~~~~~~~~~~~~~~~~~~~
+
+To define an offset none of the built-in ones cover, subclass
+:class:`~pandas.tseries.offsets.BaseOffset`. Its docstring lists the methods to
+override and gives an example.
 
 .. _timeseries.offset_aliases:
 

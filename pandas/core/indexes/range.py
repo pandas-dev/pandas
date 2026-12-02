@@ -1004,7 +1004,9 @@ class RangeIndex(Index):
         new_start = min_fitting_element(tmp_start, new_step, int_low)
         new_range = range(new_start, int_high, new_step)
 
-        if (self.step < 0 and other.step < 0) is not (new_range.step < 0):
+        if sort is False and self.step < 0 and other.step < 0:
+            # preserve the decreasing order of the operands, as the non-range
+            #  fallback does; sort=None/True return the ascending result
             new_range = new_range[::-1]
 
         return self._simple_new(new_range)

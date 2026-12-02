@@ -48,7 +48,7 @@ The ``plot`` method on Series and DataFrame is just a simple wrapper around
    ts = pd.Series(np.random.randn(1000), index=pd.date_range("1/1/2000", periods=1000))
    ts = ts.cumsum()
 
-   @savefig series_plot_basic.png
+   @savefig series_plot_basic.svg
    ts.plot();
 
 If the index consists of dates, it calls :meth:`gcf().autofmt_xdate() <matplotlib.figure.Figure.autofmt_xdate>`
@@ -68,7 +68,7 @@ On DataFrame, :meth:`~DataFrame.plot` is a convenience to plot all of the column
    df = df.cumsum()
 
    plt.figure();
-   @savefig frame_plot_basic.png
+   @savefig frame_plot_basic.svg
    df.plot();
 
 You can plot one column versus another using the ``x`` and ``y`` keywords in
@@ -86,7 +86,7 @@ You can plot one column versus another using the ``x`` and ``y`` keywords in
    df3 = pd.DataFrame(np.random.randn(1000, 2), columns=["B", "C"]).cumsum()
    df3["A"] = pd.Series(list(range(len(df))))
 
-   @savefig df_plot_xy.png
+   @savefig df_plot_xy.svg
    df3.plot(x="A", y="B");
 
 .. note::
@@ -123,7 +123,7 @@ For example, a bar plot can be created the following way:
 
    plt.figure();
 
-   @savefig bar_plot_ex.png
+   @savefig bar_plot_ex.svg
    df.iloc[5].plot(kind="bar");
 
 You can also create these other plots using the methods ``DataFrame.plot.<kind>`` instead of providing the ``kind`` keyword argument. This makes it easier to discover plot methods and the specific arguments they use:
@@ -166,7 +166,7 @@ For labeled, non-time series data, you may wish to produce a bar plot:
 
    plt.figure();
 
-   @savefig bar_plot_ex.png
+   @savefig bar_plot_ex.svg
    df.iloc[5].plot.bar();
    plt.axhline(0, color="k");
 
@@ -184,7 +184,7 @@ bar plot:
 
    df2 = pd.DataFrame(np.random.rand(10, 4), columns=["a", "b", "c", "d"])
 
-   @savefig bar_plot_multi_ex.png
+   @savefig bar_plot_multi_ex.svg
    df2.plot.bar();
 
 To produce a stacked bar plot, pass ``stacked=True``:
@@ -197,7 +197,7 @@ To produce a stacked bar plot, pass ``stacked=True``:
 
 .. ipython:: python
 
-   @savefig bar_plot_stacked_ex.png
+   @savefig bar_plot_stacked_ex.svg
    df2.plot.bar(stacked=True);
 
 To get horizontal bar plots, use the ``barh`` method:
@@ -210,7 +210,7 @@ To get horizontal bar plots, use the ``barh`` method:
 
 .. ipython:: python
 
-   @savefig barh_plot_stacked_ex.png
+   @savefig barh_plot_stacked_ex.svg
    df2.plot.barh(stacked=True);
 
 .. _visualization.hist:
@@ -233,7 +233,7 @@ Histograms can be drawn by using the :meth:`DataFrame.plot.hist` and :meth:`Seri
 
    plt.figure();
 
-   @savefig hist_new.png
+   @savefig hist_new.svg
    df4.plot.hist(alpha=0.5);
 
 
@@ -249,7 +249,7 @@ using the ``bins`` keyword.
 
    plt.figure();
 
-   @savefig hist_new_stacked.png
+   @savefig hist_new_stacked.svg
    df4.plot.hist(stacked=True, bins=20);
 
 .. ipython:: python
@@ -265,7 +265,7 @@ horizontal and cumulative histograms can be drawn by
 
    plt.figure();
 
-   @savefig hist_new_kwargs.png
+   @savefig hist_new_kwargs.svg
    df4["a"].plot.hist(orientation="horizontal", cumulative=True);
 
 .. ipython:: python
@@ -283,7 +283,7 @@ The existing interface ``DataFrame.hist`` to plot histogram still can be used.
 
    plt.figure();
 
-   @savefig hist_plot_ex.png
+   @savefig hist_plot_ex.svg
    df["A"].diff().hist();
 
 .. ipython:: python
@@ -298,7 +298,7 @@ subplots:
 
    plt.figure();
 
-   @savefig frame_hist_ex.png
+   @savefig frame_hist_ex.svg
    df.diff().hist(color="k", alpha=0.5, bins=50);
 
 
@@ -315,7 +315,7 @@ The ``by`` keyword can be specified to plot grouped histograms:
 
    data = pd.Series(np.random.randn(1000))
 
-   @savefig grouped_hist.png
+   @savefig grouped_hist.svg
    data.hist(by=np.random.randint(0, 4, 1000), figsize=(6, 4));
 
 .. ipython:: python
@@ -337,7 +337,7 @@ In addition, the ``by`` keyword can also be specified in :meth:`DataFrame.plot.h
        },
    )
 
-   @savefig grouped_hist_by.png
+   @savefig grouped_hist_by.svg
    data.plot.hist(by=["a", "b"], figsize=(10, 5));
 
 .. ipython:: python
@@ -366,7 +366,7 @@ a uniform random variable on [0,1).
 
    df = pd.DataFrame(np.random.rand(10, 5), columns=["A", "B", "C", "D", "E"])
 
-   @savefig box_plot_new.png
+   @savefig box_plot_new.svg
    df.plot.box();
 
 Boxplot can be colorized by passing ``color`` keyword. You can pass a ``dict``
@@ -391,7 +391,7 @@ more complicated colorization, you can get each drawn artists by passing
        "caps": "Gray",
    }
 
-   @savefig box_new_colorize.png
+   @savefig box_new_colorize.svg
    df.plot.box(color=color, sym="r+");
 
 .. ipython:: python
@@ -405,7 +405,7 @@ For example, horizontal and custom-positioned boxplot can be drawn by
 
 .. ipython:: python
 
-   @savefig box_new_kwargs.png
+   @savefig box_new_kwargs.svg
    df.plot.box(vert=False, positions=[1, 4, 5, 6, 8]);
 
 
@@ -427,7 +427,7 @@ The existing interface ``DataFrame.boxplot`` to plot boxplot still can be used.
    df = pd.DataFrame(np.random.rand(10, 5))
    plt.figure();
 
-   @savefig box_plot_ex.png
+   @savefig box_plot_ex.svg
    bp = df.boxplot()
 
 You can create a stratified boxplot using the ``by`` keyword argument to create
@@ -447,7 +447,7 @@ groupings.  For instance,
 
    plt.figure();
 
-   @savefig box_plot_ex2.png
+   @savefig box_plot_ex2.svg
    bp = df.boxplot(by="X")
 
 You can also pass a subset of columns to plot, as well as group by multiple
@@ -468,7 +468,7 @@ columns:
 
    plt.figure();
 
-   @savefig box_plot_ex3.png
+   @savefig box_plot_ex3.svg
    bp = df.boxplot(column=["Col1", "Col2"], by=["X", "Y"])
 
 .. ipython:: python
@@ -492,7 +492,7 @@ You could also create groupings with :meth:`DataFrame.plot.box`, for instance:
 
    plt.figure();
 
-   @savefig box_plot_ex4.png
+   @savefig box_plot_ex4.svg
    bp = df.plot.box(column=["Col1", "Col2"], by="X")
 
 .. ipython:: python
@@ -529,7 +529,7 @@ keyword, will affect the output type as well:
    df_box["g"] = np.random.choice(["A", "B"], size=50)
    df_box.loc[df_box["g"] == "B", 1] += 3
 
-   @savefig boxplot_groupby.png
+   @savefig boxplot_groupby.svg
    bp = df_box.boxplot(by="g")
 
 .. ipython:: python
@@ -544,7 +544,7 @@ then by the numeric columns.
 .. ipython:: python
    :okwarning:
 
-   @savefig groupby_boxplot_vis.png
+   @savefig groupby_boxplot_vis.svg
    bp = df_box.groupby("g").boxplot()
 
 .. ipython:: python
@@ -572,7 +572,7 @@ When input data contains ``NaN``, it will be automatically filled by 0. If you w
 
    df = pd.DataFrame(np.random.rand(10, 4), columns=["a", "b", "c", "d"])
 
-   @savefig area_plot_stacked.png
+   @savefig area_plot_stacked.svg
    df.plot.area();
 
 To produce an unstacked plot, pass ``stacked=False``. Alpha value is set to 0.5 unless otherwise specified:
@@ -585,7 +585,7 @@ To produce an unstacked plot, pass ``stacked=False``. Alpha value is set to 0.5 
 
 .. ipython:: python
 
-   @savefig area_plot_unstacked.png
+   @savefig area_plot_unstacked.svg
    df.plot.area(stacked=False);
 
 .. _visualization.scatter:
@@ -611,7 +611,7 @@ These can be specified by the ``x`` and ``y`` keywords.
        ["setosa"] * 20 + ["versicolor"] * 20 + ["virginica"] * 10
    )
 
-   @savefig scatter_plot.png
+   @savefig scatter_plot.svg
    df.plot.scatter(x="a", y="b");
 
 To plot multiple column groups in a single axes, repeat ``plot`` method specifying target ``ax``.
@@ -621,7 +621,7 @@ It is recommended to specify ``color`` and ``label`` keywords to distinguish eac
    :okwarning:
 
    ax = df.plot.scatter(x="a", y="b", color="DarkBlue", label="Group 1")
-   @savefig scatter_plot_repeated.png
+   @savefig scatter_plot_repeated.svg
    df.plot.scatter(x="c", y="d", color="DarkGreen", label="Group 2", ax=ax);
 
 .. ipython:: python
@@ -634,7 +634,7 @@ each point:
 
 .. ipython:: python
 
-   @savefig scatter_plot_colored.png
+   @savefig scatter_plot_colored.svg
    df.plot.scatter(x="a", y="b", c="c", s=50);
 
 
@@ -647,7 +647,7 @@ If a categorical column is passed to ``c``, then a discrete colorbar will be pro
 
 .. ipython:: python
 
-   @savefig scatter_plot_categorical.png
+   @savefig scatter_plot_categorical.svg
    df.plot.scatter(x="a", y="b", c="species", cmap="viridis", s=50);
 
 
@@ -662,7 +662,7 @@ bubble chart using a column of the ``DataFrame`` as the bubble size.
 
 .. ipython:: python
 
-   @savefig scatter_plot_bubble.png
+   @savefig scatter_plot_bubble.svg
    df.plot.scatter(x="a", y="b", s=df["c"] * 200);
 
 .. ipython:: python
@@ -693,7 +693,7 @@ too dense to plot each point individually.
    df = pd.DataFrame(np.random.randn(1000, 2), columns=["a", "b"])
    df["b"] = df["b"] + np.arange(1000)
 
-   @savefig hexbin_plot.png
+   @savefig hexbin_plot.svg
    df.plot.hexbin(x="a", y="b", gridsize=25);
 
 
@@ -722,7 +722,7 @@ given by column ``z``. The bins are aggregated with NumPy's ``max`` function.
    df["b"] = df["b"] + np.arange(1000)
    df["z"] = np.random.uniform(0, 3, 1000)
 
-   @savefig hexbin_plot_agg.png
+   @savefig hexbin_plot_agg.svg
    df.plot.hexbin(x="a", y="b", C="z", reduce_C_function=np.max, gridsize=25);
 
 .. ipython:: python
@@ -753,7 +753,7 @@ A ``ValueError`` will be raised if there are any negative values in your data.
 
    series = pd.Series(3 * np.random.rand(4), index=["a", "b", "c", "d"], name="series")
 
-   @savefig series_pie_plot.png
+   @savefig series_pie_plot.svg
    series.plot.pie(figsize=(6, 6));
 
 .. ipython:: python
@@ -784,7 +784,7 @@ drawn in each pie plots by default; specify ``legend=False`` to hide it.
        3 * np.random.rand(4, 2), index=["a", "b", "c", "d"], columns=["x", "y"]
    )
 
-   @savefig df_pie_plot.png
+   @savefig df_pie_plot.svg
    df.plot.pie(subplots=True, figsize=(8, 4));
 
 .. ipython:: python
@@ -811,7 +811,7 @@ Also, other keywords supported by :func:`matplotlib.pyplot.pie` can be used.
 
 .. ipython:: python
 
-   @savefig series_pie_plot_options.png
+   @savefig series_pie_plot_options.svg
    series.plot.pie(
        labels=["AA", "BB", "CC", "DD"],
        colors=["r", "g", "b", "c"],
@@ -833,7 +833,7 @@ If you pass values whose sum total is less than 1.0 they will be rescaled so tha
 
    series = pd.Series([0.1] * 4, index=["a", "b", "c", "d"], name="series2")
 
-   @savefig series_pie_plot_semi.png
+   @savefig series_pie_plot_semi.svg
    series.plot.pie(figsize=(6, 6));
 
 See the `matplotlib pie documentation <https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.pie.html>`__ for more.
@@ -908,7 +908,7 @@ You can create a scatter plot matrix using the
 
    df = pd.DataFrame(np.random.randn(1000, 4), columns=["a", "b", "c", "d"])
 
-   @savefig scatter_matrix_kde.png
+   @savefig scatter_matrix_kde.svg
    scatter_matrix(df, alpha=0.2, figsize=(6, 6), diagonal="kde");
 
 .. ipython:: python
@@ -933,7 +933,7 @@ You can create density plots using the :meth:`Series.plot.kde` and :meth:`DataFr
 
    ser = pd.Series(np.random.randn(1000))
 
-   @savefig kde_plot.png
+   @savefig kde_plot.svg
    ser.plot.kde();
 
 .. ipython:: python
@@ -963,7 +963,7 @@ of the same class will usually be closer together and form larger structures.
 
    plt.figure();
 
-   @savefig andrews_curves.png
+   @savefig andrews_curves.svg
    andrews_curves(data, "Name");
 
 .. _visualization.parallel_coordinates:
@@ -987,7 +987,7 @@ represents one data point. Points that tend to cluster will appear closer togeth
 
    plt.figure();
 
-   @savefig parallel_coordinates.png
+   @savefig parallel_coordinates.svg
    parallel_coordinates(data, "Name");
 
 .. ipython:: python
@@ -1020,7 +1020,7 @@ be passed, and when ``lag=1`` the plot is essentially ``data[:-1]`` vs.
    spacing = np.linspace(-99 * np.pi, 99 * np.pi, num=1000)
    data = pd.Series(0.1 * np.random.rand(1000) + 0.9 * np.sin(spacing))
 
-   @savefig lag_plot.png
+   @savefig lag_plot.svg
    lag_plot(data);
 
 .. ipython:: python
@@ -1057,7 +1057,7 @@ autocorrelation plots.
    spacing = np.linspace(-9 * np.pi, 9 * np.pi, num=1000)
    data = pd.Series(0.7 * np.random.rand(1000) + 0.3 * np.sin(spacing))
 
-   @savefig autocorrelation_plot.png
+   @savefig autocorrelation_plot.svg
    autocorrelation_plot(data);
 
 .. ipython:: python
@@ -1089,7 +1089,7 @@ are what constitutes the bootstrap plot.
 
    data = pd.Series(np.random.rand(1000))
 
-   @savefig bootstrap_plot.png
+   @savefig bootstrap_plot.svg
    bootstrap_plot(data, size=50, samples=500, color="grey");
 
 .. ipython:: python
@@ -1125,7 +1125,7 @@ for more information.
 
    plt.figure();
 
-   @savefig radviz.png
+   @savefig radviz.svg
    radviz(data, "Name");
 
 .. ipython:: python
@@ -1159,7 +1159,7 @@ layout and formatting of the returned plot:
 .. ipython:: python
 
    plt.figure();
-   @savefig series_plot_basic2.png
+   @savefig series_plot_basic2.svg
    ts.plot(style="k--", label="Series");
 
 .. ipython:: python
@@ -1190,7 +1190,7 @@ shown by default.
    df = pd.DataFrame(np.random.randn(1000, 4), index=ts.index, columns=list("ABCD"))
    df = df.cumsum()
 
-   @savefig frame_plot_basic_noleg.png
+   @savefig frame_plot_basic_noleg.svg
    df.plot(legend=False);
 
 .. ipython:: python
@@ -1210,7 +1210,7 @@ it empty for ylabel.
 
    df.plot();
 
-   @savefig plot_xlabel_ylabel.png
+   @savefig plot_xlabel_ylabel.svg
    df.plot(xlabel="new x", ylabel="new y");
 
 .. ipython:: python
@@ -1235,7 +1235,7 @@ You may pass ``logy`` to get a log-scale Y axis.
    ts = pd.Series(np.random.randn(1000), index=pd.date_range("1/1/2000", periods=1000))
    ts = np.exp(ts.cumsum())
 
-   @savefig series_plot_logy.png
+   @savefig series_plot_logy.svg
    ts.plot(logy=True);
 
 .. ipython:: python
@@ -1259,7 +1259,7 @@ To plot data on a secondary y-axis, use the ``secondary_y`` keyword:
 
    df["A"].plot();
 
-   @savefig series_plot_secondary_y.png
+   @savefig series_plot_secondary_y.svg
    df["B"].plot(secondary_y=True, style="g");
 
 .. ipython:: python
@@ -1275,7 +1275,7 @@ keyword:
    plt.figure();
    ax = df.plot(secondary_y=["A", "B"])
    ax.set_ylabel("CD scale");
-   @savefig frame_plot_secondary_y.png
+   @savefig frame_plot_secondary_y.svg
    ax.right_ax.set_ylabel("AB scale");
 
 .. ipython:: python
@@ -1291,7 +1291,7 @@ with "(right)" in the legend. To turn off the automatic marking, use the
 
    plt.figure();
 
-   @savefig frame_plot_secondary_y_no_right.png
+   @savefig frame_plot_secondary_y_no_right.svg
    df.plot(secondary_y=["A", "B"], mark_right=False);
 
 .. ipython:: python
@@ -1333,7 +1333,7 @@ Here is the default behavior, notice how the x-axis tick labeling is performed:
 
    plt.figure();
 
-   @savefig ser_plot_suppress.png
+   @savefig ser_plot_suppress.svg
    df["A"].plot();
 
 .. ipython:: python
@@ -1347,7 +1347,7 @@ Using the ``x_compat`` parameter, you can suppress this behavior:
 
    plt.figure();
 
-   @savefig ser_plot_suppress_parm.png
+   @savefig ser_plot_suppress_parm.svg
    df["A"].plot(x_compat=True);
 
 .. ipython:: python
@@ -1362,7 +1362,7 @@ in ``pandas.plotting.plot_params`` can be used in a ``with`` statement:
 
    plt.figure();
 
-   @savefig ser_plot_suppress_context.png
+   @savefig ser_plot_suppress_context.svg
    with pd.plotting.plot_params.use("x_compat", True):
        df["A"].plot(color="r")
        df["B"].plot(color="g")
@@ -1390,7 +1390,7 @@ with the ``subplots`` keyword:
 
 .. ipython:: python
 
-   @savefig frame_plot_subplots.png
+   @savefig frame_plot_subplots.svg
    df.plot(subplots=True, figsize=(6, 6));
 
 .. ipython:: python
@@ -1413,7 +1413,7 @@ or columns needed, given the other.
 
 .. ipython:: python
 
-   @savefig frame_plot_subplots_layout.png
+   @savefig frame_plot_subplots_layout.svg
    df.plot(subplots=True, layout=(2, 3), figsize=(6, 6), sharex=False);
 
 .. ipython:: python
@@ -1451,7 +1451,7 @@ otherwise you will see a warning.
    target2 = [axes[3][0], axes[2][1], axes[1][2], axes[0][3]]
 
    df.plot(subplots=True, ax=target1, legend=False, sharex=False, sharey=False);
-   @savefig frame_plot_subplots_multi_ax.png
+   @savefig frame_plot_subplots_multi_ax.svg
    (-df).plot(subplots=True, ax=target2, legend=False, sharex=False, sharey=False);
 
 .. ipython:: python
@@ -1486,7 +1486,7 @@ Another option is passing an ``ax`` argument to :meth:`Series.plot` to plot on a
    df["C"].plot(ax=axes[1, 0]);
    axes[1, 0].set_title("C");
    df["D"].plot(ax=axes[1, 1]);
-   @savefig series_plot_multi.png
+   @savefig series_plot_multi.svg
    axes[1, 1].set_title("D");
 
 .. ipython:: python
@@ -1538,7 +1538,7 @@ Here is an example of one way to easily plot group means with standard deviation
 
    # Plot
    fig, ax = plt.subplots()
-   @savefig errorbar_example.png
+   @savefig errorbar_example.svg
    means.plot.bar(yerr=errors, ax=ax, capsize=4, rot=0);
 
 .. ipython:: python
@@ -1560,7 +1560,7 @@ Here is an example of one way to plot the min/max range using asymmetrical error
 
    # Plot
    fig, ax = plt.subplots()
-   @savefig errorbar_asymmetrical_example.png
+   @savefig errorbar_asymmetrical_example.svg
    means.plot.bar(yerr=errors, ax=ax, capsize=4, rot=0);
 
 .. ipython:: python
@@ -1582,7 +1582,7 @@ Plotting with matplotlib table is now supported in  :meth:`DataFrame.plot` and :
    df = pd.DataFrame(np.random.rand(5, 3), columns=["a", "b", "c"])
    ax.xaxis.tick_top()  # Display x-axis ticks on top.
 
-   @savefig line_plot_table_true.png
+   @savefig line_plot_table_true.svg
    df.plot(table=True, ax=ax);
 
 .. ipython:: python
@@ -1600,7 +1600,7 @@ as seen in the example below.
    fig, ax = plt.subplots(1, 1, figsize=(7, 6.75))
    ax.xaxis.tick_top()  # Display x-axis ticks on top.
 
-   @savefig line_plot_table_data.png
+   @savefig line_plot_table_data.svg
    df.plot(table=np.round(df.T, 2), ax=ax);
 
 .. ipython:: python
@@ -1621,7 +1621,7 @@ matplotlib `table <https://matplotlib.org/stable/api/_as_gen/matplotlib.axes.Axe
 
    table(ax, np.round(df.describe(), 2), loc="upper right", colWidths=[0.2, 0.2, 0.2]);
 
-   @savefig line_plot_table_describe.png
+   @savefig line_plot_table_describe.svg
    df.plot(ax=ax, ylim=(0, 2), legend=None);
 
 .. ipython:: python
@@ -1659,7 +1659,7 @@ To use the cubehelix colormap, we can pass ``colormap='cubehelix'``.
 
    plt.figure();
 
-   @savefig cubehelix.png
+   @savefig cubehelix.svg
    df.plot(colormap="cubehelix");
 
 .. ipython:: python
@@ -1675,7 +1675,7 @@ Alternatively, we can pass the colormap itself:
 
    plt.figure();
 
-   @savefig cubehelix_cm.png
+   @savefig cubehelix_cm.svg
    df.plot(colormap=cm.cubehelix);
 
 .. ipython:: python
@@ -1693,7 +1693,7 @@ Colormaps can also be used other plot types, like bar charts:
 
    plt.figure();
 
-   @savefig greens.png
+   @savefig greens.svg
    dd.plot.bar(colormap="Greens");
 
 .. ipython:: python
@@ -1707,7 +1707,7 @@ Parallel coordinates charts:
 
    plt.figure();
 
-   @savefig parallel_gist_rainbow.png
+   @savefig parallel_gist_rainbow.svg
    parallel_coordinates(data, "Name", colormap="gist_rainbow");
 
 .. ipython:: python
@@ -1721,7 +1721,7 @@ Andrews curves charts:
 
    plt.figure();
 
-   @savefig andrews_curve_winter.png
+   @savefig andrews_curve_winter.svg
    andrews_curves(data, "Name", colormap="winter");
 
 .. ipython:: python
@@ -1758,7 +1758,7 @@ when plotting a large number of points.
 
    plt.plot(price.index, price, "k");
    plt.plot(ma.index, ma, "b");
-   @savefig bollinger.png
+   @savefig bollinger.svg
    plt.fill_between(mstd.index, ma - 2 * mstd, ma + 2 * mstd, color="b", alpha=0.2);
 
 .. ipython:: python

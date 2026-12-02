@@ -103,7 +103,7 @@ jobs:
         python: ["cp311", "cp312", "cp313", "cp314", "cp314t", "cp315", "cp315t"]
         include:
           - buildplat: [ubuntu-24.04, pyodide_wasm32]
-            python: cp312
+            python: cp314
 
     steps:
       - name: Download sdist
@@ -124,7 +124,7 @@ jobs:
       # Check [all] extra for 1 wheel
       - name: Set up uv for extras resolution
         if: matrix.python == 'cp311' && matrix.buildplat[1] == 'manylinux_x86_64'
-        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           enable-cache: false
 
@@ -348,22 +348,13 @@ jobs:
       - name: Download all artifacts
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          path: dist          # everything lands in ./dist/**
-
-      # TODO: This step can be probably be achieved by the step above
-      # by specifying merge-multiple: true, and a glob pattern
-      - name: Collect files
-        run: |
-          mkdir -p upload
-          # skip any wheel that contains 'pyodide'
-          find dist -name '*pyodide*.whl' -prune -o \
-                    -name '*.whl'   -exec mv {} upload/ \;
-          find dist -name '*.tar.gz' -exec mv {} upload/ \;
+          path: dist
+          merge-multiple: true
 
       - name: Publish to **PyPI** (Trusted Publishing)
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
-          packages-dir: upload
+          packages-dir: dist
           skip-existing: true
 
   create_release:

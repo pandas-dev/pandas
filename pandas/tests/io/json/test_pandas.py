@@ -842,6 +842,26 @@ class TestPandasContainer:
         result = pd.read_json(StringIO(df.to_json()), precise_float=True)
         tm.assert_frame_equal(result, df)
 
+    @pytest.mark.parametrize("typ", ["frame", "series"])
+    def test_read_json_floats_closest_value(self, typ):
+        # GH#62464
+        strs = [
+            "4.56",
+            "0.1",
+            "1.7976931348623157e308",
+            "2.2250738585072011e-308",
+            "1e-320",
+            "1e400",
+            "-1e-400",
+            "3.14159265358979323846264338327950288",
+        ]
+        data = "[" + ",".join(strs) + "]"
+        result = pd.read_json(StringIO(data), typ=typ)
+        expected = pd.Series([float(x) for x in strs])
+        if typ == "frame":
+            expected = expected.to_frame(0)
+        tm.assert_equal(result, expected, check_exact=True)
+
     def test_typ(self):
         s = pd.Series(range(6), index=["a", "b", "c", "d", "e", "f"], dtype="int64")
         result = pd.read_json(StringIO(s.to_json()), typ="series")
@@ -2808,6 +2828,37 @@ def test_to_json_iso_utcoffset_raises(dt_cls, box):
     obj = box(dt_cls(2020, 1, 1, tzinfo=_RaisingTZ()))
     with pytest.raises(RuntimeError, match="boom"):
         obj.to_json(date_format="iso")
+
+
+class _RaisingArray:
+    ndim = 1
+
+    def __array__(self, dtype=None, copy=None):
+        raise RuntimeError("boom")
+
+
+def _raise_boom(self):
+    raise RuntimeError("boom")
+
+
+@pytest.mark.parametrize("orient", ["split", "records", "index", "columns", "values"])
+@pytest.mark.parametrize("values_for_json", [_raise_boom, lambda self: _RaisingArray()])
+def test_to_json_column_values_raise(monkeypatch, orient, values_for_json):
+    # GH#49756 an error while collecting the column arrays segfaulted
+    df = pd.DataFrame({"a": [1, 2], "b": pd.array([1, 2], dtype="Int64"), "c": [3, 4]})
+    monkeypatch.setattr(pd.arrays.IntegerArray, "_values_for_json", values_for_json)
+    with pytest.raises(RuntimeError, match="boom"):
+        df.to_json(orient=orient)
+
+
+@pytest.mark.parametrize("attr", ["year", "hour"])
+def test_to_json_datetime_subclass_non_int_field(attr):
+    # GH#49756 a non-integer field was silently written as -1
+    cls = type("BadField", (datetime.datetime,), {attr: property(lambda self: "x")})
+    ser = pd.Series([cls(2020, 1, 1)], dtype=object)
+    msg = "'str' object cannot be interpreted as an integer"
+    with pytest.raises(TypeError, match=msg):
+        ser.to_json(date_format="iso")
 
 
 @pytest.mark.parametrize("other", ['"notadate"', "true"])
