@@ -4017,12 +4017,9 @@ def test_read_sql_dtype_backend_table(
 
 
 @pytest.mark.parametrize("conn", sqlalchemy_connectable)
-@pytest.mark.parametrize("dtype_backend", ["numpy_nullable", "pyarrow"])
 @pytest.mark.parametrize("all_na", [False, True], ids=["empty", "all_na"])
 def test_read_sql_table_no_values_dtype_backend(conn, request, dtype_backend, all_na):
     # GH#72296 an empty table or all-NA columns keep the dtypes of the schema
-    if dtype_backend == "pyarrow":
-        pytest.importorskip("pyarrow")
     conn = request.getfixturevalue(conn)
     df = pd.DataFrame(
         {
