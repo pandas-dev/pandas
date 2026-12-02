@@ -1148,7 +1148,7 @@ class IndexOpsMixin(OpsMixin):
         observed : bool, default False
             If True, only include observed categories in the result.
             If False, include all categories, including unobserved categories.
-            
+
         Returns
         -------
         Series
