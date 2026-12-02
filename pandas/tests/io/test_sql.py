@@ -4020,6 +4020,7 @@ def test_read_sql_dtype_backend_table(
 @pytest.mark.parametrize("all_na", [False, True], ids=["empty", "all_na"])
 def test_read_sql_table_no_values_dtype_backend(conn, request, dtype_backend, all_na):
     # GH#72296 an empty table or all-NA columns keep the dtypes of the schema
+    conn_name = conn
     conn = request.getfixturevalue(conn)
     df = pd.DataFrame(
         {
@@ -4041,10 +4042,12 @@ def test_read_sql_table_no_values_dtype_backend(conn, request, dtype_backend, al
     assert result.isna().all(axis=None)
     tm.assert_series_equal(result.dtypes, expected.dtypes)
     if dtype_backend == "numpy_nullable":
+        # MySQL stores BOOLEAN as TINYINT(1), which reads back as Int64
+        bool_dtype = pd.Int64Dtype() if "mysql" in conn_name else pd.BooleanDtype()
         assert list(result.dtypes) == [
             pd.Int64Dtype(),
             pd.Float64Dtype(),
-            pd.BooleanDtype(),
+            bool_dtype,
             pd.StringDtype(),
         ]
 
