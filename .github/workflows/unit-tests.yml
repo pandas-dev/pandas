@@ -569,9 +569,17 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - build: cp314-pyodide_wasm32
+          - build: cp315-pyodide_wasm32
+            # Temporarily pinned until a cibuildwheel release uses 315.0.0a3 or later for cp315
+            pyodide_version: 315.0.0a3
     concurrency:
       # https://github.community/t/concurrecy-not-work-for-push/183068/7
-      group: ${{ github.event_name == 'push' && github.run_number || github.ref }}-wasm
+      group: ${{ github.event_name == 'push' && github.run_number || github.ref }}-wasm-${{ matrix.build }}
       cancel-in-progress: true
     steps:
       - name: Checkout pandas Repo
@@ -583,4 +591,6 @@ jobs:
       - name: Build and test pandas for Pyodide
         uses: pypa/cibuildwheel@f9b966cfadf4109556cadc5bb39ddb72d0ce664e # v4.3.5
         with:
-          only: cp314-pyodide_wasm32
+          only: ${{ matrix.build }}
+        env:
+          CIBW_PYODIDE_VERSION: ${{ matrix.pyodide_version }}
