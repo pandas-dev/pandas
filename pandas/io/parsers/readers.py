@@ -426,13 +426,14 @@ def _read(
         # GH#72210
         header = kwds.get("header", "infer")
         header_inferred = isinstance(header, str) and header == "infer"
+        keys = "by column position"
         if header_inferred:
             # without names, header="infer" reads the first row as the header
             recipe = "Pass header=None and set the labels on the result instead"
-            keys = "by column position"
         else:
             recipe = "Set the labels on the result instead"
-            keys = "by column position or by the file's own header labels"
+            if header is not None:
+                keys += " or by the file's own header labels"
         msg = (
             "The 'names' argument is deprecated and will be removed in a future "
             f"version. {recipe}, e.g. `df.columns = names`, keying options such "
