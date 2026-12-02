@@ -1268,12 +1268,16 @@ def test_setitem_2d_value_one_column_broadcasts(
         [(1, 2, 3), (4, 5, 6)],
         [[1, 2, 3], [4, 5, 6]],
         np.array([[1, 2, 3], [4, 5, 6]]),
+        [(1,), (2,)],
+        [[1], [2]],
+        np.array([[1], [2]]),
     ],
-    ids=["tuples", "lists", "ndarray"],
+    ids=["tuples", "lists", "ndarray", "tuples-1", "lists-1", "ndarray-1"],
 )
 def test_setitem_2d_value_scalar_row_multi_column(value, indexer_li):
     # GH#65264 one nested value per column under a scalar row key is a 2D value
-    #  on the split path, so a row that is not len(key) long has to raise
+    #  on the split path, so it raises unless its shape fits the selection;
+    #  a one-column value must not broadcast two rows into one, GH#72447
     df = pd.DataFrame(
         {
             "a": np.array([None] * 3, dtype=object),

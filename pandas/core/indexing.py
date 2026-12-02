@@ -2876,6 +2876,11 @@ class _iLocIndexer(_LocationIndexer):
         width = len(value[0]) if isinstance(value, list) else value.shape[1]
         if width not in (1, len(ilocs)):
             raise ValueError(msg)
+        if width == 1 and len(ilocs) > 1:
+            # broadcast only a single row or one row per selected row
+            nrows = length_of_indexer(pi, self.obj.index)
+            if len(value) not in (1, nrows):
+                raise ValueError(msg)
         if isinstance(value, list):
             rows = []
             for row in value:
