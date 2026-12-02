@@ -203,10 +203,15 @@ def test_read_excel_names_deprecated(tmp_path):
     # GH#72210
     path = tmp_path / "names.xlsx"
     pd.DataFrame([[1, 2]]).to_excel(path, header=False, index=False)
-    msg = "The 'names' argument is deprecated"
+    msg = r"The 'names' argument is deprecated.*by column position\.$"
     with tm.assert_produces_warning(Pandas4Warning, match=msg):
         result = pd.read_excel(path, header=None, names=["x", "y"], engine="openpyxl")
     tm.assert_frame_equal(result, pd.DataFrame({"x": [1], "y": [2]}))
+
+    msg = r"The 'names' argument is deprecated.*own header labels\.$"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        result = pd.read_excel(path, names=["x", "y"], engine="openpyxl")
+    tm.assert_frame_equal(result, pd.DataFrame(columns=["x", "y"], dtype=object))
 
 
 class TestReaders:

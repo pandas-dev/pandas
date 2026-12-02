@@ -522,11 +522,13 @@ def read_excel(
     check_dtype_backend(dtype_backend)
     if names is not None:
         # GH#72210
+        keys = "by column position"
+        if header is not None:
+            keys += " or by the file's own header labels"
         warnings.warn(
             "The 'names' argument is deprecated and will be removed in a future "
             "version. Set the labels on the result instead, e.g. "
-            "`df.columns = names`, keying options such as dtype or usecols by "
-            "column position or by the file's own header labels.",
+            f"`df.columns = names`, keying options such as dtype or usecols {keys}.",
             Pandas4Warning,
             stacklevel=find_stack_level(),
         )

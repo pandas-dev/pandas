@@ -882,6 +882,12 @@ def test_names_deprecated(all_parsers):
             r"Pass header=None and set the labels.*by column position\. ",
         ),
         (
+            "1,2\n3,4",
+            {"header": None, "dtype": {"a": str}},
+            {"header": None, "dtype": {0: str}},
+            r"version\. Set the labels.*by column position\. ",
+        ),
+        (
             "x,y\n1,2\n3,4",
             {"header": 0, "dtype": {"a": str}},
             {"header": 0, "dtype": {0: str}},
