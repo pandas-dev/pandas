@@ -1262,6 +1262,16 @@ def test_setitem_2d_value_one_column_broadcasts(
     tm.assert_frame_equal(df, expected_df)
 
 
+def test_setitem_2d_value_one_column_partial_rows(indexer_li):
+    # GH#72447 a one-column value needs one row per selected row, not per frame row
+    df = pd.DataFrame({"a": ["x", "y", "z"], "b": [1, 2, 3], "c": [4, 5, 6]})
+    key = ["b", "c"] if indexer_li is tm.loc else [1, 2]
+
+    indexer_li(df)[np.array([True, False, True]), key] = [[7], [8]]
+    expected = pd.DataFrame({"a": ["x", "y", "z"], "b": [7, 2, 8], "c": [7, 5, 8]})
+    tm.assert_frame_equal(df, expected)
+
+
 @pytest.mark.parametrize(
     "value",
     [
