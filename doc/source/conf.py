@@ -388,7 +388,6 @@ numpydoc_validation_exclude = {
     r"pandas\.Index\.groupby$",
     r"pandas\.Index\.round$",
     r"pandas\.Index\.sortlevel$",
-    r"pandas\.Index\.to_flat_index$",
     r"pandas\.Index\.transpose$",
     # Series attributes processed by autodoc but not in api.rst
     r"pandas\.Series\.axes$",
@@ -455,8 +454,17 @@ try_examples_preamble = "import tzdata\nimport pandas as pd\nimport numpy as np"
 # the ipynb suffix and break nbsphinx pages (e.g. style.ipynb labels)
 jupyterlite_bind_ipynb_suffix = False
 
-# https://sphinx-toggleprompt.readthedocs.io/en/stable/#offset
-toggleprompt_offset_right = 35
+# Strip input prompts when copying code cells so only code (not prompts or
+# outputs) is copied. Pattern covers the stock Python REPL and IPython prompts
+# (e.g. `In [1]:` with `...:` continuations; the ipython directive adds a dot
+# per digit of the cell number, pasted sessions pad with spaces). When prompt
+# lines are detected, only those lines are copied, which excludes outputs
+# automatically. A `... ` line made only of dots and spaces is treated as the
+# ellipsis row of a truncated repr, not a doctest continuation. Old whatsnew
+# pages also write prompts as `In[1]:` and `In [1]`.
+# See https://sphinx-copybutton.readthedocs.io/en/latest/use.html
+copybutton_prompt_text = r">>> |\.\.\. (?![\s.]*$)|In ?\[\d*\]:? ?| *\.{3,}: "
+copybutton_prompt_is_regexp = True
 
 # Add any paths that contain templates here, relative to this directory.
 templates_path = ["../_templates"]

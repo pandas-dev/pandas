@@ -207,8 +207,12 @@ nrows : int, default ``None``
   Number of rows of file to read. Useful for reading pieces of large files.
 low_memory : boolean, default ``True``
   Internally process the file in chunks, resulting in lower memory use
-  while parsing, but possibly mixed type inference.  To ensure no mixed
-  types either set ``False``, or specify the type with the ``dtype`` parameter.
+  while parsing. A column whose chunks infer different types is re-read in
+  one pass, so the result matches ``low_memory=False``, using at least as much
+  memory and reading the source again (a second download for a remote file);
+  where it cannot be re-read, its chunks are concatenated instead,
+  which can silently lose precision or mix types with a ``DtypeWarning``.
+  Specify the type with the ``dtype`` parameter to avoid both.
   Note that the entire file is read into a single ``DataFrame`` regardless,
   use the ``chunksize`` or ``iterator`` parameter to return the data in chunks.
   (Only valid with C parser)
@@ -1967,7 +1971,7 @@ is ``None``. To explicitly force ``Series`` parsing, pass ``typ=series``
      Pass ``dtype=False`` to disable type conversion, or parse date columns with :func:`~pandas.to_datetime` after reading.
 
 
-* ``precise_float`` : boolean, default ``False``. Set to enable usage of higher precision (strtod) function when decoding string to double values. Default (``False``) is to use fast but less precise builtin functionality.
+* ``precise_float`` : boolean, default ``True``. Parse floating point values to the closest representable value. Set to ``False`` to use the less precise method that was the default before pandas 3.2.
 * ``date_unit`` : string, the timestamp unit to detect if converting dates. Default
   None. By default the timestamp precision will be detected, if this is not desired
   then pass one of 's', 'ms', 'us' or 'ns' to force timestamp precision to
@@ -2901,7 +2905,7 @@ Biomedical and Life Science Journals:
    >>> df = pd.read_xml(
    ...    "s3://pmc-oa-opendata/oa_comm/xml/all/PMC1236943.xml",
    ...    xpath=".//journal-meta",
-   ...)
+   ... )
    >>> df
          journal-id  journal-title  issn  publisher
    0 Cardiovasc Ultrasound Cardiovascular Ultrasound 1476-7120 NaN
@@ -3153,7 +3157,7 @@ of reading in Wikipedia's very large (12 GB+) latest article data dump.
     ...         "/path/to/downloaded/enwikisource-latest-pages-articles.xml",
     ...         iterparse = {"page": ["title", "ns", "id"]}
     ...     )
-    ...     df
+    In [2]: df
     Out[2]:
                                                          title   ns        id
     0                                       Gettysburg Address    0     21450
@@ -6486,6 +6490,12 @@ Read a SAS7BDAT file:
 .. code-block:: python
 
     df = pd.read_sas("sas_data.sas7bdat")
+
+Read only some of the columns, skipping the others during parsing:
+
+.. code-block:: python
+
+    df = pd.read_sas("sas_data.sas7bdat", columns=["id", "date"])
 
 Obtain an iterator and read an XPORT file 100,000 lines at a time:
 

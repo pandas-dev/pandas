@@ -26,6 +26,7 @@ from pandas.compat import (
     is_platform_windows,
 )
 from pandas.errors import OutOfBoundsDatetime
+import pandas.util._test_decorators as td
 
 import pandas as pd
 import pandas._testing as tm
@@ -184,6 +185,7 @@ def test_maybe_get_tz_invalid_types():
         timezones.maybe_get_tz(pd.Timestamp("2021-01-01", tz="UTC"))
 
 
+@td.skip_if_no_zoneinfo_twin
 @pytest.mark.parametrize("tz_name", ["UTC", "GMT", "Etc/GMT+1", "Etc/GMT-5"])
 def test_zoneinfo_fixed_offset(tz_name):
     # GH#64363
@@ -375,6 +377,7 @@ def test_zoneinfo_boundary_at_last_cached_transition(tz_name):
     tm.assert_equal(result.to_pydatetime(), np.array(expected_tz, dtype="O"))
 
 
+@td.skip_if_no_zoneinfo_twin
 @pytest.mark.parametrize(
     "tz_name",
     ["America/New_York", "America/Santiago", "Australia/Melbourne", "Europe/Brussels"],
@@ -738,6 +741,7 @@ def test_dateutil_tzfile_matches_zoneinfo(make_tz, unit):
 
 
 @_skip_if_dateutil_lt_3
+@td.skip_if_no_zoneinfo_twin
 def test_dateutil_tzfile_fast_path_detection():
     # GH#71459 is_fixed_offset needs the zoneinfo twin, which dateutil>=3
     #  zones get only from a key that matches their data
@@ -765,6 +769,7 @@ def test_dateutil_tzfile_get_timezone_uses_key():
     assert timezones.get_timezone(mislabeled) == "dateutil/mislabeled"
 
 
+@td.skip_if_no_zoneinfo_twin
 def test_zoneinfo_fast_path_detection():
     # GH#64379 is_fixed_offset needs the pure-python twin, so it shows which
     #  ZoneInfo objects keep the cached transition fast path.
@@ -843,6 +848,7 @@ def _write_big_bang_tzif(path):
     path.write_bytes(data)
 
 
+@td.skip_if_no_zoneinfo_twin
 def test_zoneinfo_big_bang_transition(tmp_path):
     # GH#67066 - the "big bang" transition wrapped into the middle of the cached
     # transition array, so 1883-1918 dates came out as LMT instead of EST.
@@ -867,6 +873,7 @@ def test_zoneinfo_big_bang_transition(tmp_path):
         zoneinfo.reset_tzpath()
 
 
+@td.skip_if_no_zoneinfo_twin
 def test_zoneinfo_posix_rule_transitions_cached():
     # GH#67826 - the POSIX-rule transitions must survive validation on 32-bit,
     # where the platform time_t overflows past 2038. A no-op on 64-bit.

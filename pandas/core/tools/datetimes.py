@@ -929,6 +929,17 @@ def to_datetime(
         - "mixed", to infer the format for each element individually. This is risky,
           and you should probably use it along with `dayfirst`.
 
+        If ``format`` is not given and the first non-null element is a string,
+        pandas tries to infer the format from that element and, if it can, uses it
+        to parse all elements. With ``errors="coerce"``, elements that do not
+        match the inferred format become :const:`NaT`; otherwise, a ``ValueError``
+        is raised. A common case is ISO8601 strings with and without fractional
+        seconds, since :meth:`datetime.datetime.isoformat` omits the fractional
+        part when the microsecond is 0; pass ``format="ISO8601"`` for such input.
+        If the format cannot be inferred, each element is parsed individually
+        (with a ``UserWarning`` if there is more than one non-null element). See
+        :ref:`Examples <to_datetime_format_inference_examples>`.
+
         .. deprecated:: 3.1.0
 
             Passing integer or float values together with ``format`` is
@@ -1106,6 +1117,26 @@ def to_datetime(
 
     >>> pd.to_datetime([1, 2, 3], unit="D", origin=pd.Timestamp("1960-01-01"))
     DatetimeIndex(['1960-01-02', '1960-01-03', '1960-01-04'],
+                  dtype='datetime64[us]', freq=None)
+
+    .. _to_datetime_format_inference_examples:
+
+    **Inferring the format**
+
+    Elements in a different format from the first one raise a ``ValueError``:
+
+    >>> pd.to_datetime(
+    ...     ["2018-10-26 12:00:00.500", "2018-10-26 12:00:01"]
+    ... )  # doctest: +SKIP
+    ValueError: time data "2018-10-26 12:00:01" doesn't match format
+    "%Y-%m-%d %H:%M:%S.%f". You might want to try: ...
+
+    Use ``format="ISO8601"`` instead:
+
+    >>> pd.to_datetime(
+    ...     ["2018-10-26 12:00:00.500", "2018-10-26 12:00:01"], format="ISO8601"
+    ... )
+    DatetimeIndex(['2018-10-26 12:00:00.500000', '2018-10-26 12:00:01'],
                   dtype='datetime64[us]', freq=None)
 
     **Differences with strptime behavior**
