@@ -1585,6 +1585,13 @@ class NumpyEADtype(ExtensionDtype):
     def _is_boolean(self) -> bool:
         return self.kind == "b"
 
+    @property
+    def _can_hold_na(self) -> bool:
+        # GH#72442: NumPy dtypes of kind "b", "i", "u", "S", "U" or "V"
+        #  cannot hold NA values, so e.g. an int64 NumpyExtensionArray
+        #  cannot hold pd.NA
+        return self.kind not in "biuSUV"
+
     @classmethod
     def construct_from_string(cls, string: str) -> NumpyEADtype:
         try:

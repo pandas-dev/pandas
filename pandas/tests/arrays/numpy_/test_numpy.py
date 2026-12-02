@@ -8,6 +8,7 @@ import pytest
 
 from pandas.errors import Pandas4Warning
 
+from pandas.core.dtypes.cast import ensure_dtype_can_hold_na
 from pandas.core.dtypes.dtypes import NumpyEADtype
 
 import pandas as pd
@@ -77,6 +78,32 @@ def test_is_numeric(dtype, expected):
 def test_is_boolean(dtype, expected):
     dtype = NumpyEADtype(dtype)
     assert dtype._is_boolean is expected
+
+
+@pytest.mark.parametrize(
+    "dtype, expected",
+    [
+        ("bool", False),
+        ("int64", False),
+        ("uint64", False),
+        ("float64", True),
+        ("complex128", True),
+        ("datetime64[ns]", True),
+        ("timedelta64[ns]", True),
+        ("object", True),
+        ("str", False),
+        ("bytes", False),
+        ("void", False),
+    ],
+)
+def test_can_hold_na(dtype, expected):
+    # GH#72442
+    dtype = NumpyEADtype(dtype)
+    assert dtype._can_hold_na is expected
+    if expected:
+        assert ensure_dtype_can_hold_na(dtype) is dtype
+    else:
+        assert ensure_dtype_can_hold_na(dtype) == np.dtype(object)
 
 
 def test_repr():
