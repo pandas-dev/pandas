@@ -818,8 +818,8 @@ def _daily_finder(
             info_fmt[day_start] = "%H:%M:%S\n%d-%b"
             info_fmt[year_start] = "%H:%M:%S\n%d-%b\n%Y"
 
-        # skip levels finer than the data's own step (e.g. minutes for hourly
-        #  data): they find no breaks, so no tick gets a label, GH#31548
+        # skip second/minute levels with no break in view (e.g. minutes for
+        #  hourly data): no tick would get a label, GH#31548
         if span < periodsperday / 400 and _period_break_mask(dates_, "second").any():
             if span < periodsperday / 12000:
                 _second_finder(1)
