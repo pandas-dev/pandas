@@ -5290,7 +5290,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             - string: the name of a Series method, e.g. ``"mean"`` for
               :meth:`Series.mean`, or failing that of a NumPy function.
             - list of functions and/or function names, e.g. ``[np.sum, "mean"]``
-            - dict of axis labels -> functions, function names or list of such.
+            - dict of output labels -> functions or function names.
         axis : {0 or 'index'}
             Unused. Parameter needed for compatibility with DataFrame.
         *args
@@ -5303,9 +5303,9 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         scalar, Series or DataFrame
             The return can be:
 
-            * scalar : when Series.agg is called with a single reducing function
-            * Series : when DataFrame.agg is called with a single reducing function
-            * DataFrame : when DataFrame.agg is called with several functions
+            * scalar : when called with a single reducing function
+            * Series : when called with a list or dict of reducing functions
+            * DataFrame : when called with a list of non-reducing functions
 
         See Also
         --------
