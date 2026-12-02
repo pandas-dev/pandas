@@ -3504,7 +3504,6 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
         observed : bool, default False
             If True, only show observed values for categorical groupers.
             If False, also show unobserved categorical values.
-
         Returns
         -------
         Series or DataFrame
