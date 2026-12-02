@@ -198,6 +198,22 @@ def test_str_output(xml_books, parser, from_file_expected):
     assert output == from_file_expected
 
 
+@pytest.mark.parametrize("encoding", ["utf-8", "ISO-8859-1"])
+def test_text_buffer_output(parser, encoding):
+    # GH#72508
+    df = pd.DataFrame({"name": ["Zürich", "naïve"]})
+
+    text_buffer = StringIO()
+    df.to_xml(text_buffer, parser=parser, encoding=encoding)
+    bytes_buffer = BytesIO()
+    df.to_xml(bytes_buffer, parser=parser, encoding=encoding)
+
+    assert text_buffer.getvalue() == bytes_buffer.getvalue().decode(encoding)
+    assert text_buffer.getvalue().rstrip() == df.to_xml(
+        parser=parser, encoding=encoding
+    )
+
+
 def test_wrong_file_path(parser, geom_df):
     path = "/my/fake/path/output.xml"
 

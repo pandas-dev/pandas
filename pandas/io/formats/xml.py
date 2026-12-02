@@ -345,7 +345,18 @@ class _BaseXMLFormatter:
     def write_output(self) -> str | None:
         xml_doc = self._build_tree()
 
-        if self.path_or_buffer is not None:
+        if isinstance(self.path_or_buffer, io.TextIOBase):
+            # text buffers take the decoded document, as in to_csv and to_json
+            with get_handle(
+                self.path_or_buffer,
+                "w",
+                compression=self.compression,
+                storage_options=self.storage_options,
+            ) as text_handles:
+                text_handles.handle.write(xml_doc.decode(self.encoding))
+            return None
+
+        elif self.path_or_buffer is not None:
             with get_handle(
                 self.path_or_buffer,
                 "wb",
