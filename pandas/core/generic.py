@@ -8029,27 +8029,12 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         1  new  Bar
         2  bar  BAR
 
-        Compare the behavior of ``s.replace({'a': None})`` and
-        ``s.replace('a', None)`` to understand the peculiarities
-        of the `to_replace` parameter:
-
-        >>> s = pd.Series([10, "a", "a", "b", "a"])
-
         When one uses a dict as the `to_replace` value, it is like the
         value(s) in the dict are equal to the `value` parameter.
         ``s.replace({'a': None})`` replaces ``'a'`` with ``None``:
 
+        >>> s = pd.Series([10, "a", "a", "b", "a"])
         >>> s.replace({"a": None})
-        0      10
-        1    None
-        2    None
-        3       b
-        4    None
-        dtype: object
-
-        If ``None`` is explicitly passed for ``value``, it will be respected:
-
-        >>> s.replace("a", None)
         0      10
         1    None
         2    None
