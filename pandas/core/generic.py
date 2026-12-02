@@ -1479,9 +1479,14 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
     @final
     def __bool__(self) -> NoReturn:
+        if isinstance(self, ABCDataFrame):
+            suggestions = "a.empty, a.any(axis=None) or a.all(axis=None)"
+        else:
+            suggestions = "a.empty, a.item(), a.any() or a.all()"
+
         raise ValueError(
             f"The truth value of a {type(self).__name__} is ambiguous. "
-            "Use a.empty, a.item(), a.any() or a.all(). "
+            f"Use {suggestions}. "
             "If you are combining conditions, use '&', '|' and '~' instead of "
             "'and', 'or' and 'not'."
         )

@@ -593,6 +593,7 @@ Styler
 
 Other
 ^^^^^
+- Bug in the ambiguous truth value error for :class:`DataFrame` suggesting unavailable or non-scalar alternatives. The error now suggests reductions with ``axis=None`` (:issue:`72510`)
 - Bug in :func:`api.interchange.from_dataframe` with ``allow_copy=False`` always raising ``RuntimeError`` for objects supporting the Arrow PyCapsule Interface, even when a zero-copy conversion is possible (:issue:`71189`)
 - Bug in :func:`describe_option` suggesting an empty replacement option for deprecated options that have no replacement (:issue:`72035`)
 - Bug in :func:`eval` with a multi-line expression and a ``target`` raising ``UndefinedVariableError`` when a line after the first referenced a variable (:issue:`31952`)
