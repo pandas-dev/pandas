@@ -371,7 +371,7 @@ class BaseGroupBy(PandasObject, SelectionMixin[NDFrameT], GroupByIndexingMixin):
         toucan  1  5  6
         eagle   7  8  9
         >>> df.groupby(by=["a"]).indices
-        {np.int64(1): array([0, 1]), np.int64(7): array([2])}
+        {1: array([0, 1]), 7: array([2])}
 
         For Resampler:
 
