@@ -7002,7 +7002,7 @@ class Index(IndexOpsMixin, PandasObject):
                     # only keep names if the number of levels is unchanged, GH#24800
                     if self.nlevels == result.nlevels:
                         result.names = self.names
-                elif self.name:
+                elif self.name is not None:
                     result.names = [self.name] * result.nlevels
                 return result
 

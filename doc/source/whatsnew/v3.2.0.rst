@@ -373,6 +373,7 @@ Missing
 
 MultiIndex
 ^^^^^^^^^^
+- Bug in :meth:`Index.map` dropping an index name such as ``0`` or ``""`` when mapping to tuples and returning a :class:`MultiIndex` (:issue:`72509`)
 - Bug in :class:`MultiIndex` constructor and :meth:`MultiIndex.set_codes` silently converting ``NaN`` or non-integer float codes to valid codes instead of raising ``ValueError`` (:issue:`26210`)
 - Bug in :meth:`DataFrame.dropna` raising ``KeyError`` when ``subset`` contained a partial key of a :class:`MultiIndex` (:issue:`17737`)
 - Bug in :meth:`DataFrame.loc` and :meth:`Series.loc` raising ``KeyError`` (or ``AssertionError`` for a :class:`MultiIndex` key) when indexing a :class:`MultiIndex` with a list of tuples shorter than the number of levels; these now select all rows matching each partial key (:issue:`16083`)
