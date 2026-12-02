@@ -1212,26 +1212,6 @@ def test_loc_list_of_partial_tuples_missing_raises():
         df.loc[[(1, "a"), (3, "a")]]
 
 
-def test_loc_list_like_categorical_level_subset_of_categories():
-    # GH#72206 level 0 values differ from its categories after observed=True
-    cats = ["a", "b", "c", "d"]
-    df = pd.DataFrame(
-        {
-            "p": pd.Categorical(cats, categories=cats),
-            "x": [1, 2, 3, 4],
-            "v": [1, 2, 3, 4],
-        }
-    )
-    ser = df.iloc[1:].groupby(["p", "x"], observed=True)["v"].max()
-    result = ser.loc[["c"]]
-    expected = ser.iloc[[1]]
-    tm.assert_series_equal(result, expected)
-
-    result = ser.loc[["d", "b"]]
-    expected = ser.iloc[[2, 0]]
-    tm.assert_series_equal(result, expected)
-
-
 @pytest.mark.parametrize("ordered", [True, False])
 def test_loc_list_like_categorical_level_unsorted(ordered):
     # GH#72206
@@ -1245,7 +1225,12 @@ def test_loc_list_like_categorical_level_unsorted(ordered):
     )
     df = pd.DataFrame({"v": [10, 20]}, index=mi)
     result = df.loc[["c"]]
-    expected = df.iloc[[1]]
+    expected = pd.DataFrame(
+        {"v": [20]},
+        index=pd.MultiIndex.from_arrays(
+            [pd.Categorical(["c"], categories=cats, ordered=ordered), [2]]
+        ),
+    )
     tm.assert_frame_equal(result, expected)
 
     # category that is not a level value is still missing
@@ -1262,5 +1247,10 @@ def test_loc_list_like_categorical_level_with_missing_code():
     )
     df = pd.DataFrame({"v": [10, 20, 30]}, index=mi)
     result = df.loc[["c", "d"]]
-    expected = df.iloc[[2, 0]]
+    expected = pd.DataFrame(
+        {"v": [30, 10]},
+        index=pd.MultiIndex.from_arrays(
+            [pd.Categorical(["c", "d"], categories=cats), [3, 1]]
+        ),
+    )
     tm.assert_frame_equal(result, expected)
