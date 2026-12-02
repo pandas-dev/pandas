@@ -879,7 +879,7 @@ def test_names_deprecated(all_parsers):
             "1,2\n3,4",
             {"dtype": {"a": str}},
             {"header": None, "dtype": {0: str}},
-            "Pass header=None and set the labels",
+            r"Pass header=None and set the labels.*by column position\. ",
         ),
         (
             "x,y\n1,2\n3,4",
@@ -932,7 +932,7 @@ def test_names_deprecated_recipe_index_col(all_parsers):
 def test_read_fwf_names_deprecated():
     # GH#72210
     # the bad-lines section pads csv rows, which does not apply to fixed widths
-    msg = r"The 'names' argument is deprecated.*own header labels\.$"
+    msg = r"The 'names' argument is deprecated.*by column position\.$"
     with tm.assert_produces_warning(Pandas4Warning, match=msg):
         result = pd.read_fwf(StringIO("1 2"), names=["a", "b"])
     tm.assert_frame_equal(result, pd.DataFrame({"a": [1], "b": [2]}))
