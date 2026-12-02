@@ -2427,6 +2427,9 @@ def test_api_categorical(conn, request):
 )
 def test_api_column_type_from_values(conn, request, values, expected):
     # GH#43783 the SQL column type is inferred from the values, not TEXT
+    if isinstance(values, FloatAttrArray) and "psycopg2" in conn:
+        # psycopg2 writes numpy 2 scalars by their repr, e.g. np.float64(1.5)
+        pytest.skip("psycopg2 cannot store the np.float64 scalars this EA yields")
     conn = request.getfixturevalue(conn)
     if sql.has_table("test_column_type", conn):
         with sql.SQLDatabase(conn, need_transaction=True) as pandasSQL:
