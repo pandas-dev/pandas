@@ -2883,6 +2883,8 @@ class _iLocIndexer(_LocationIndexer):
             value = np.asarray(value)
 
         msg = "Must have equal len keys and value when setting with an ndarray"
+        if is_scalar(pi) and len(value) != 1:
+            raise ValueError(msg)
         if isinstance(value, list):
             nkeys = len(ilocs)
             rows = []

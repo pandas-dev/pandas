@@ -3574,6 +3574,9 @@ class TestLocListlike:
         ([1, 2], [3, 4]),
         ([1, 2], [3, 4, 5]),
         [(1, 2), 5],
+        [(1, 2, 3), (4, 5, 6)],
+        ((1, 2), (3, 4)),
+        [np.array([1, 2]), np.array([3, 4])],
     ],
 )
 @pytest.mark.parametrize("single_block", [True, False])
