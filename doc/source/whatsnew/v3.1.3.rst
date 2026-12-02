@@ -28,7 +28,7 @@ Fixed regressions
 Bug fixes
 ~~~~~~~~~
 - Fixed :meth:`Index.get_indexer`, :meth:`Series.reindex` and :meth:`Index.join` raising when an unsigned integer index is aligned with a nullable or pyarrow integer index that is empty or contains missing values (:issue:`72633`)
-
+- Fixed bug in :meth:`DataFrame.to_sql` warning that ``timedelta64`` columns are written as nanoseconds when they are written as integers in the unit of the column, such as microseconds for ``timedelta64[us]`` (:issue:`71941`)
 
 .. ---------------------------------------------------------------------------
 .. _whatsnew_313.contributors:
