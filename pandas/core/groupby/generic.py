@@ -3502,7 +3502,9 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
         dropna : bool, default True
             Don't include counts of rows that contain NA values.
         observed : bool, default False
-            Include only observed values for categorical columns being counted.
+            If True, only show observed values for categorical groupers.
+            If False, also show unobserved categorical values.
+
         Returns
         -------
         Series or DataFrame
