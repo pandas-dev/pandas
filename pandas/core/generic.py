@@ -7292,6 +7292,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             axis = 0
         axis = self._get_axis_number(axis)
         method = clean_fill_method(method)
+        limit_area = missing.validate_limit_area(limit_area)
 
         if axis == 1:
             if not self._mgr.is_single_block and inplace:

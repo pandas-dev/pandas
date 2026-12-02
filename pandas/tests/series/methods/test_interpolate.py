@@ -404,7 +404,7 @@ class TestSeriesInterpolateData:
         s = pd.Series([np.nan, np.nan, 3, np.nan, np.nan, np.nan, 7, np.nan, np.nan])
 
         expected = pd.Series([np.nan, np.nan, 3.0, 4.0, 5.0, 6.0, 7.0, np.nan, np.nan])
-        result = s.interpolate(method="linear", limit_area="inside")
+        result = s.interpolate(method="linear", limit_area="INSIDE")
         tm.assert_series_equal(result, expected)
 
         expected = pd.Series(

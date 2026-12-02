@@ -884,6 +884,35 @@ def test_ffill_bfill_limit_area(data, expected_data, method, kwargs):
     tm.assert_frame_equal(result, expected)
 
 
+@pytest.mark.parametrize("method", ["ffill", "bfill"])
+@pytest.mark.parametrize(
+    "limit_area, data",
+    [
+        ("bogus", [1.0, np.nan, 3.0]),
+        ("", []),
+        ("INSIDE", [1.0, np.nan, 3.0]),
+        ("OutSide", [1.0, np.nan, 3.0]),
+        (1, [1]),
+        (True, [1.0, np.nan, 3.0]),
+    ],
+)
+def test_ffill_bfill_invalid_limit_area(frame_or_series, method, limit_area, data):
+    # GH#72530
+    obj = frame_or_series(data)
+    msg = r"Invalid limit_area: expecting one of \['inside', 'outside'\]"
+    with pytest.raises(ValueError, match=msg):
+        getattr(obj, method)(limit_area=limit_area)
+
+
+@pytest.mark.parametrize("method", ["ffill", "bfill"])
+def test_ffill_bfill_invalid_limit_area_axis_1_inplace(method):
+    # GH#72530
+    df = pd.DataFrame({"a": [1.0], "b": [np.nan], "c": [3]})
+    msg = r"Invalid limit_area: expecting one of \['inside', 'outside'\]"
+    with pytest.raises(ValueError, match=msg):
+        getattr(df, method)(axis=1, inplace=True, limit_area="bogus")
+
+
 @pytest.mark.parametrize("test_frame", [True, False])
 @pytest.mark.parametrize("dtype", ["float", "object"])
 def test_fillna_with_none_object(test_frame, dtype):
