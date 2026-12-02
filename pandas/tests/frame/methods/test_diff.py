@@ -287,7 +287,7 @@ class TestDataFrameDiff:
         ],
     )
     def test_diff_axis1_nullable_boolean(self, periods, expected):
-        # nullable boolean uses xor with NA propagation, like axis=0
+        # GH#72326 nullable boolean uses xor with NA propagation, like axis=0
         df = pd.DataFrame(
             {
                 "a": [True, False, None],
@@ -319,7 +319,7 @@ class TestDataFrameDiff:
         ],
     )
     def test_diff_axis1_bool_and_nullable_boolean(self, periods, expected):
-        # numpy bool next to nullable boolean: xor gives nullable boolean
+        # GH#72326 numpy bool next to nullable boolean gives nullable boolean
         df = pd.DataFrame(
             {"a": [True, False], "b": pd.array([True, None], dtype="boolean")}
         )
@@ -327,7 +327,7 @@ class TestDataFrameDiff:
         tm.assert_frame_equal(result, pd.DataFrame(expected))
 
     def test_diff_axis1_mixed_bool(self):
-        # bool columns next to each other use xor, other pairs subtract as before
+        # GH#72326 adjacent bool columns use xor, other pairs subtract as before
         df = pd.DataFrame(
             {
                 "a": [True, False],
