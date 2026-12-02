@@ -101,8 +101,10 @@ names : array-like, default ``None``
   .. deprecated:: 3.2.0
      Set the labels on the result instead, e.g. ``df.columns = names``,
      passing ``header=None`` if the data has no header row and keying
-     options such as ``dtype`` or ``usecols`` by column position. To read
-     rows with more fields than the first row, see :ref:`io.bad_lines`.
+     options such as ``dtype`` or ``usecols`` by column position or by the
+     file's own header labels. Labels for index columns go on
+     ``df.index.names``. To read rows with more fields than the first row,
+     see :ref:`io.bad_lines`.
 index_col : int, str, sequence of int / str, or False, optional, default ``None``
   Column(s) to use as the row labels of the ``DataFrame``, either given as
   string name or column index. If a sequence of int / str is given, a

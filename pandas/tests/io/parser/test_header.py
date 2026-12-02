@@ -885,14 +885,20 @@ def test_names_deprecated(all_parsers):
             "x,y\n1,2\n3,4",
             {"header": 0, "dtype": {"a": str}},
             {"header": 0, "dtype": {0: str}},
-            r"version\. Set the labels.*by column position\.",
+            r"version\. Set the labels.*own header labels\.",
+        ),
+        (
+            "x,y\n1,2\n3,4",
+            {"header": 0, "dtype": {"a": str}},
+            {"header": 0, "dtype": {"x": str}},
+            r"version\. Set the labels.*own header labels\.",
         ),
     ],
 )
 def test_names_deprecated_recipe(all_parsers, data, kwargs, advised, msg, request):
     # GH#72210 following the warning's advice gives the same result
     parser = all_parsers
-    if parser.engine == "pyarrow" and advised["header"] == 0:
+    if parser.engine == "pyarrow" and advised == {"header": 0, "dtype": {0: str}}:
         request.applymarker(
             pytest.mark.xfail(
                 reason="pyarrow ignores positional dtype keys", strict=True
@@ -906,10 +912,27 @@ def test_names_deprecated_recipe(all_parsers, data, kwargs, advised, msg, reques
     tm.assert_frame_equal(result, expected)
 
 
+def test_names_deprecated_recipe_index_col(all_parsers):
+    # GH#72210 names also labels the index, so the recipe sets index.names
+    parser = all_parsers
+    data = "i,1,2\nj,3,4"
+    expected = parser.read_csv_check_warnings(
+        Pandas4Warning,
+        "The 'names' argument is deprecated",
+        StringIO(data),
+        names=["idx", "a", "b"],
+        index_col=0,
+    )
+    result = parser.read_csv(StringIO(data), header=None, index_col=0)
+    result.index.names = ["idx"]
+    result.columns = ["a", "b"]
+    tm.assert_frame_equal(result, expected)
+
+
 def test_read_fwf_names_deprecated():
     # GH#72210
     # the bad-lines section pads csv rows, which does not apply to fixed widths
-    msg = r"The 'names' argument is deprecated.*by column position\.$"
+    msg = r"The 'names' argument is deprecated.*own header labels\.$"
     with tm.assert_produces_warning(Pandas4Warning, match=msg):
         result = pd.read_fwf(StringIO("1 2"), names=["a", "b"])
     tm.assert_frame_equal(result, pd.DataFrame({"a": [1], "b": [2]}))

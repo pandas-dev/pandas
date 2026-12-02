@@ -433,7 +433,8 @@ def _read(
         msg = (
             "The 'names' argument is deprecated and will be removed in a future "
             f"version. {recipe}, e.g. `df.columns = names`, keying options such "
-            "as dtype or usecols by column position."
+            "as dtype or usecols by column position or by the file's own "
+            "header labels."
         )
         if kwds.get("engine") != "python-fwf":
             msg += (
@@ -1546,8 +1547,10 @@ def read_csv(
         .. deprecated:: 3.2.0
             Set the labels on the result instead, e.g. ``df.columns = names``,
             passing ``header=None`` if the data has no header row and keying
-            options such as ``dtype`` or ``usecols`` by column position. To read
-            rows with more fields than the first row, see :ref:`io.bad_lines`.
+            options such as ``dtype`` or ``usecols`` by column position or by
+            the file's own header labels. Labels for index columns go on
+            ``df.index.names``. To read rows with more fields than the first
+            row, see :ref:`io.bad_lines`.
 
     index_col : Hashable, Sequence of Hashable or False, optional
         Column(s) to use as row label(s), denoted either by column labels or column
@@ -2169,8 +2172,10 @@ def read_table(
         .. deprecated:: 3.2.0
             Set the labels on the result instead, e.g. ``df.columns = names``,
             passing ``header=None`` if the data has no header row and keying
-            options such as ``dtype`` or ``usecols`` by column position. To read
-            rows with more fields than the first row, see :ref:`io.bad_lines`.
+            options such as ``dtype`` or ``usecols`` by column position or by
+            the file's own header labels. Labels for index columns go on
+            ``df.index.names``. To read rows with more fields than the first
+            row, see :ref:`io.bad_lines`.
 
     index_col : Hashable, Sequence of Hashable or False, optional
         Column(s) to use as row label(s), denoted either by column labels or column
