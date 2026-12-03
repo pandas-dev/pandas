@@ -2173,7 +2173,13 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
         --------
         numpy.all
         """
-        nv.validate_all((), {"axis": axis, "keepdims": keepdims, **kwargs})
+        nv.validate_all((), {"keepdims": keepdims, **kwargs})
+        # GH68959 only supports axis=None or axis=0/-1 for 1D arrays
+        if not (axis is None or (axis in [0, -1] and self.ndim == 1)):
+            raise ValueError(
+                "the 'axis' parameter is not supported in the pandas implementation "
+                "of all() for SparseArray"
+            )
         skipna = validate_bool_kwarg(skipna, "skipna")
 
         if self.dtype.subtype.kind == "M":
@@ -2232,7 +2238,13 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
         --------
         numpy.any
         """
-        nv.validate_any((), {"axis": axis, "keepdims": keepdims, **kwargs})
+        nv.validate_any((), {"keepdims": keepdims, **kwargs})
+        # GH68959 only supports axis=None or axis=0/-1 for 1D arrays
+        if not (axis is None or (axis in [0, -1] and self.ndim == 1)):
+            raise ValueError(
+                "the 'axis' parameter is not supported in the pandas implementation "
+                "of any() for SparseArray"
+            )
         skipna = validate_bool_kwarg(skipna, "skipna")
 
         if self.dtype.subtype.kind == "M":
@@ -2289,7 +2301,13 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
         -------
         scalar
         """
-        nv.validate_sum((), {"axis": axis, "keepdims": keepdims, **kwargs})
+        nv.validate_sum((), {"keepdims": keepdims, **kwargs})
+        # GH68959 only supports axis=None or axis=0/-1 for 1D arrays
+        if not (axis is None or (axis in [0, -1] and self.ndim == 1)):
+            raise ValueError(
+                "the 'axis' parameter is not supported in the pandas implementation "
+                "of sum() for SparseArray"
+            )
         skipna = validate_bool_kwarg(skipna, "skipna")
         min_count = validate_min_count(min_count)
 
@@ -2459,7 +2477,13 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
         -------
         scalar
         """
-        nv.validate_mean((), {"axis": axis, "keepdims": keepdims, **kwargs})
+        nv.validate_mean((), {"keepdims": keepdims, **kwargs})
+        # GH68959 only supports axis=None or axis=0/-1 for 1D arrays
+        if not (axis is None or (axis in [0, -1] and self.ndim == 1)):
+            raise ValueError(
+                "the 'axis' parameter is not supported in the pandas implementation "
+                "of mean() for SparseArray"
+            )
         skipna = validate_bool_kwarg(skipna, "skipna")
         valid_vals = self._valid_sp_values
         sp_sum = valid_vals.sum()
@@ -2763,7 +2787,7 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
         -------
         scalar
         """
-        nv.validate_max((), {"axis": axis, "keepdims": keepdims, **kwargs})
+        nv.validate_max((), {"keepdims": keepdims, **kwargs})
         nv.validate_minmax_axis(axis, self.ndim)
         return self._min_max("max", skipna=skipna)
 
@@ -2793,7 +2817,7 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
         -------
         scalar
         """
-        nv.validate_min((), {"axis": axis, "keepdims": keepdims, **kwargs})
+        nv.validate_min((), {"keepdims": keepdims, **kwargs})
         nv.validate_minmax_axis(axis, self.ndim)
         return self._min_max("min", skipna=skipna)
 
