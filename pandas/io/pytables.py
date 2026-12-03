@@ -332,6 +332,7 @@ def to_hdf(
     data_columns: Literal[True] | list[str] | None = None,
     errors: str = "strict",
     encoding: str = "UTF-8",
+    *,
     nan_rep: str | lib.NoDefault | None = lib.no_default,
 ) -> None:
     """store this object, close it if we opened it"""
@@ -1368,6 +1369,7 @@ class HDFStore:
         errors: str = "strict",
         track_times: bool | lib.NoDefault = lib.no_default,
         dropna: bool | lib.NoDefault = lib.no_default,
+        *,
         nan_rep: str | lib.NoDefault | None = lib.no_default,
     ) -> None:
         """
@@ -1611,6 +1613,7 @@ class HDFStore:
         data_columns: Literal[True] | list[str] | None = None,
         encoding=None,
         errors: str = "strict",
+        *,
         nan_rep: str | lib.NoDefault | None = lib.no_default,
     ) -> None:
         """
