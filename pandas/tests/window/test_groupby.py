@@ -39,6 +39,38 @@ def roll_frame():
     return pd.DataFrame({"A": [1] * 20 + [2] * 12 + [3] * 8, "B": np.arange(40)})
 
 
+@pytest.fixture(params=[False, True], ids=["other_frame", "other_series"])
+def diff_size_frame_and_other(request):
+    """Frame whose groups don't all have the same length as ``other`` (GH 44861)."""
+    df = pd.DataFrame(
+        {
+            "value": range(9),
+            "idx1": [1] * 5 + [2] * 4,
+            "idx2": [1, 2, 3, 4, 5, 1, 2, 3, 4],
+        }
+    ).set_index(["idx1", "idx2"])
+    other = pd.DataFrame({"value": range(5), "idx2": [1, 2, 3, 4, 5]}).set_index("idx2")
+    if request.param:
+        other = other["value"]
+    return df, other
+
+
+def diff_size_expected(expected_vals):
+    """Expected result for ``diff_size_frame_and_other``: no rows from other groups."""
+    return pd.DataFrame(
+        [np.nan, *expected_vals, np.nan, *expected_vals[:3]],
+        columns=["value"],
+        index=pd.MultiIndex.from_arrays(
+            [
+                [1] * 5 + [2] * 4,
+                [1] * 5 + [2] * 4,
+                [1, 2, 3, 4, 5, 1, 2, 3, 4],
+            ],
+            names=["idx1", "idx1", "idx2"],
+        ),
+    )
+
+
 class TestRolling:
     def test_groupby_unsupported_argument(self, roll_frame):
         msg = r"groupby\(\) got an unexpected keyword argument 'foo'"
@@ -155,38 +187,14 @@ class TestRolling:
         )
         tm.assert_frame_equal(result, expected)
 
-    @pytest.mark.parametrize("other_is_series", [True, False])
-    @pytest.mark.parametrize("f, expected_val", [["corr", 1], ["cov", 0.5]])
+    @pytest.mark.parametrize("f, expected_val", [["corr", 1.0], ["cov", 0.5]])
     def test_rolling_corr_cov_other_diff_size_no_extra_rows(
-        self, f, expected_val, other_is_series
+        self, f, expected_val, diff_size_frame_and_other
     ):
         # GH 44861
-        df = pd.DataFrame(
-            {
-                "value": range(9),
-                "idx1": [1] * 5 + [2] * 4,
-                "idx2": [1, 2, 3, 4, 5, 1, 2, 3, 4],
-            }
-        ).set_index(["idx1", "idx2"])
-        other = pd.DataFrame({"value": range(5), "idx2": [1, 2, 3, 4, 5]}).set_index(
-            "idx2"
-        )
-        if other_is_series:
-            other = other["value"]
+        df, other = diff_size_frame_and_other
         result = getattr(df.groupby(level=0).rolling(2), f)(other)
-        expected_data = [np.nan] + [expected_val] * 4 + [np.nan] + [expected_val] * 3
-        expected = pd.DataFrame(
-            expected_data,
-            columns=["value"],
-            index=pd.MultiIndex.from_arrays(
-                [
-                    [1] * 5 + [2] * 4,
-                    [1] * 5 + [2] * 4,
-                    [1, 2, 3, 4, 5, 1, 2, 3, 4],
-                ],
-                names=["idx1", "idx1", "idx2"],
-            ),
-        )
+        expected = diff_size_expected([expected_val] * 4)
         tm.assert_frame_equal(result, expected)
 
     @pytest.mark.parametrize("f", ["corr", "cov"])
@@ -1189,31 +1197,13 @@ class TestExpanding:
         "f, expected_vals",
         [["corr", [1.0, 1.0, 1.0, 1.0]], ["cov", [0.5, 1.0, 5 / 3, 2.5]]],
     )
-    def test_expanding_corr_cov_other_diff_size_no_extra_rows(self, f, expected_vals):
+    def test_expanding_corr_cov_other_diff_size_no_extra_rows(
+        self, f, expected_vals, diff_size_frame_and_other
+    ):
         # GH 44861
-        df = pd.DataFrame(
-            {
-                "value": range(9),
-                "idx1": [1] * 5 + [2] * 4,
-                "idx2": [1, 2, 3, 4, 5, 1, 2, 3, 4],
-            }
-        ).set_index(["idx1", "idx2"])
-        other = pd.DataFrame({"value": range(5), "idx2": [1, 2, 3, 4, 5]}).set_index(
-            "idx2"
-        )
+        df, other = diff_size_frame_and_other
         result = getattr(df.groupby(level=0).expanding(), f)(other)
-        expected = pd.DataFrame(
-            [np.nan, *expected_vals, np.nan, *expected_vals[:3]],
-            columns=["value"],
-            index=pd.MultiIndex.from_arrays(
-                [
-                    [1] * 5 + [2] * 4,
-                    [1] * 5 + [2] * 4,
-                    [1, 2, 3, 4, 5, 1, 2, 3, 4],
-                ],
-                names=["idx1", "idx1", "idx2"],
-            ),
-        )
+        expected = diff_size_expected(expected_vals)
         tm.assert_frame_equal(result, expected)
 
     def test_expanding_apply(self, raw, frame):
@@ -1356,32 +1346,12 @@ class TestEWM:
         ],
     )
     def test_pairwise_methods_other_diff_size_no_extra_rows(
-        self, method, expected_vals
+        self, method, expected_vals, diff_size_frame_and_other
     ):
         # GH 44861
-        df = pd.DataFrame(
-            {
-                "value": range(9),
-                "idx1": [1] * 5 + [2] * 4,
-                "idx2": [1, 2, 3, 4, 5, 1, 2, 3, 4],
-            }
-        ).set_index(["idx1", "idx2"])
-        other = pd.DataFrame({"value": range(5), "idx2": [1, 2, 3, 4, 5]}).set_index(
-            "idx2"
-        )
+        df, other = diff_size_frame_and_other
         result = getattr(df.groupby(level=0).ewm(com=1.0), method)(other)
-        expected = pd.DataFrame(
-            [np.nan, *expected_vals, np.nan, *expected_vals[:3]],
-            columns=["value"],
-            index=pd.MultiIndex.from_arrays(
-                [
-                    [1] * 5 + [2] * 4,
-                    [1] * 5 + [2] * 4,
-                    [1, 2, 3, 4, 5, 1, 2, 3, 4],
-                ],
-                names=["idx1", "idx1", "idx2"],
-            ),
-        )
+        expected = diff_size_expected(expected_vals)
         tm.assert_frame_equal(result, expected)
 
     def test_times(self, times_frame):
