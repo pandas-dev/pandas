@@ -1449,7 +1449,7 @@ def test_read_zero_rows_after_eof():
 def test_read_zero_rows_before_eof():
     # Github: #72550-BUG TEST
     fname = "pandas/tests/io/sas/data/test7.sas7bdat"
-    with pd.read_sas(fname, iterator=True, encoding=None) as reader:    
+    with pd.read_sas(fname, iterator=True, encoding=None) as reader:
         result = reader.read(0)
         assert result.empty
 
