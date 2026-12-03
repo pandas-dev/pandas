@@ -211,18 +211,28 @@ class TestRolling:
     def test_rolling_cov_other_diff_size_keeps_row_order(self):
         # GH 44861
         df = pd.DataFrame(
-            {"g": ["a", "a", "a", "b", "b"], "v": [1.0, 4, 2, 8, 3]},
-            index=[30, 20, 10, 50, 40],
-        )
-        result = df.groupby("g")["v"].rolling(2).cov(df["v"])
-        expected = pd.Series(
-            [np.nan, 4.5, 2.0, np.nan, np.nan, np.nan, np.nan, np.nan, np.nan, 12.5],
-            index=pd.MultiIndex.from_product(
-                [["a", "b"], [30, 20, 10, 50, 40]], names=["g", None]
+            {
+                "value": [0.0, 1, 3, 6, 10, 1, 4, 9, 16],
+                "idx1": [1] * 5 + [2] * 4,
+                "idx2": [5, 4, 3, 2, 1, 4, 3, 2, 1],
+            }
+        ).set_index(["idx1", "idx2"])
+        other = pd.DataFrame(
+            {"value": [2.0, 7, 1, 8, 2], "idx2": [1, 2, 3, 4, 5]}
+        ).set_index("idx2")
+        result = df.groupby(level=0).rolling(2).cov(other)
+        expected = pd.DataFrame(
+            {"value": [np.nan, 3.0, -7.0, 9.0, -10.0, np.nan, -10.5, 15.0, -17.5]},
+            index=pd.MultiIndex.from_arrays(
+                [
+                    [1] * 5 + [2] * 4,
+                    [1] * 5 + [2] * 4,
+                    [5, 4, 3, 2, 1, 4, 3, 2, 1],
+                ],
+                names=["idx1", "idx1", "idx2"],
             ),
-            name="v",
         )
-        tm.assert_series_equal(result, expected)
+        tm.assert_frame_equal(result, expected)
 
     @pytest.mark.parametrize("f", ["corr", "cov"])
     def test_rolling_corr_cov_other_diff_size_as_groups(self, f, roll_frame):
