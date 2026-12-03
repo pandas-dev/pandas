@@ -1618,6 +1618,9 @@ class TestReadHtml:
             ("euc-jp", "日本"),
             ("iso-2022-jp", "日本"),
             ("utf-16le", "日本"),
+            ("utf_8", "café"),
+            ("u8", "café"),
+            ("koi8_r", "привет"),
         ],
     )
     def test_encoding_name_normalized(self, flavor_read_html, tmp_path, encoding, text):
