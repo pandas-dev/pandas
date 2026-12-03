@@ -121,6 +121,8 @@ bar2,12,13,14,15
             ("https://example.com/data.csv.gz?sig=abc#fragment", "gzip"),
             ("https://example.com/data.csv.bz2?download=1", "bz2"),
             ("s3://bucket/data.csv.zip?versionId=123", "zip"),
+            ("memory://archive.zip", "zip"),
+            ("memory://archive.zip?sig=abc", "zip"),
             ("https://example.com/data.csv?sig=abc", None),
         ],
     )
