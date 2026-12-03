@@ -151,6 +151,7 @@ from pandas.core.window import (
     Window,
 )
 
+from pandas.io.common import resolve_deprecated_errors
 from pandas.io.formats.format import (
     DataFrameFormatter,
     DataFrameRenderer,
@@ -2715,8 +2716,9 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         nan_rep=None,
         dropna: bool | lib.NoDefault | None = lib.no_default,
         data_columns: Literal[True] | list[str] | None = None,
-        errors: OpenFileErrors = "strict",
+        errors: OpenFileErrors | lib.NoDefault = lib.no_default,
         encoding: str = "UTF-8",
+        encoding_errors: OpenFileErrors | lib.NoDefault = lib.no_default,
     ) -> None:
         """
         Write the contained data to an HDF5 file using HDFStore.
@@ -2820,8 +2822,17 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             Specifies how encoding and decoding errors are to be handled.
             See the errors argument for :func:`open` for a full list
             of options.
+
+            .. deprecated:: 3.2.0
+               Use ``encoding_errors`` instead.
         encoding : str, default "UTF-8"
             Set character encoding.
+        encoding_errors : str, default 'strict'
+            Specifies how encoding and decoding errors are to be handled.
+            See the errors argument for :func:`open` for a full list
+            of options.
+
+            .. versionadded:: 3.2.0
 
         See Also
         --------
@@ -2860,6 +2871,9 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         """
         from pandas.io import pytables
 
+        resolved_errors = resolve_deprecated_errors(
+            errors, encoding_errors, f"{type(self).__name__}.to_hdf"
+        )
         # Argument 3 to "to_hdf" has incompatible type "NDFrame"; expected
         # "Union[DataFrame, Series]" [arg-type]
         pytables.to_hdf(
@@ -2876,7 +2890,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             nan_rep=nan_rep,
             dropna=dropna,
             data_columns=data_columns,
-            errors=errors,
+            encoding_errors=resolved_errors,
             encoding=encoding,
         )
 
@@ -3854,6 +3868,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         index_label: IndexLabel | None = ...,
         mode: str = ...,
         encoding: str | None = ...,
+        encoding_errors: OpenFileErrors | lib.NoDefault = ...,
         compression: CompressionOptions = ...,
         quoting: int | None = ...,
         quotechar: str = ...,
@@ -3863,7 +3878,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         doublequote: bool = ...,
         escapechar: str | None = ...,
         decimal: str = ...,
-        errors: OpenFileErrors = ...,
+        errors: OpenFileErrors | lib.NoDefault = ...,
         storage_options: StorageOptions = ...,
     ) -> str: ...
 
@@ -3881,6 +3896,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         index_label: IndexLabel | None = ...,
         mode: str = ...,
         encoding: str | None = ...,
+        encoding_errors: OpenFileErrors | lib.NoDefault = ...,
         compression: CompressionOptions = ...,
         quoting: int | None = ...,
         quotechar: str = ...,
@@ -3890,7 +3906,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         doublequote: bool = ...,
         escapechar: str | None = ...,
         decimal: str = ...,
-        errors: OpenFileErrors = ...,
+        errors: OpenFileErrors | lib.NoDefault = ...,
         storage_options: StorageOptions = ...,
     ) -> None: ...
 
@@ -3908,6 +3924,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         index_label: IndexLabel | None = None,
         mode: str = "w",
         encoding: str | None = None,
+        encoding_errors: OpenFileErrors | lib.NoDefault = lib.no_default,
         compression: CompressionOptions = "infer",
         quoting: int | None = None,
         quotechar: str = '"',
@@ -3917,7 +3934,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         doublequote: bool = True,
         escapechar: str | None = None,
         decimal: str = ".",
-        errors: OpenFileErrors = "strict",
+        errors: OpenFileErrors | lib.NoDefault = lib.no_default,
         storage_options: StorageOptions | None = None,
     ) -> str | None:
         r"""
@@ -3968,6 +3985,12 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             A string representing the encoding to use in the output file,
             defaults to 'utf-8'. `encoding` is not supported if `path_or_buf`
             is a non-binary file object.
+        encoding_errors : str, default 'strict'
+            Specifies how encoding and decoding errors are to be handled.
+            See the errors argument for :func:`open` for a full list
+            of options.
+
+            .. versionadded:: 3.2.0
 
         compression : str or dict, default 'infer'
             For on-the-fly compression of the output data. If 'infer' and
@@ -4018,6 +4041,9 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             Specifies how encoding and decoding errors are to be handled.
             See the errors argument for :func:`open` for a full list
             of options.
+
+            .. deprecated:: 3.2.0
+               Use ``encoding_errors`` instead.
 
         storage_options : dict, optional
             Extra options that make sense for a particular storage connection, e.g.
@@ -4081,6 +4107,9 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
         >>> df.to_csv("out2.csv", float_format="{:.2e}".format)  # doctest: +SKIP
         """
+        resolved_errors = resolve_deprecated_errors(
+            errors, encoding_errors, f"{type(self).__name__}.to_csv"
+        )
         df = self if isinstance(self, ABCDataFrame) else self.to_frame()
 
         formatter = DataFrameFormatter(
@@ -4097,7 +4126,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             lineterminator=lineterminator,
             sep=sep,
             encoding=encoding,
-            errors=errors,
+            errors=resolved_errors,
             compression=compression,
             quoting=quoting,
             columns=columns,
