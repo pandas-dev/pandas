@@ -2885,7 +2885,7 @@ def bdate_range(
     tz : str or None
         Time zone name for returning localized DatetimeIndex, for example
         Asia/Beijing.
-    normalize : bool, default False
+    normalize : bool, default True
         Normalize start/end dates to midnight before generating date range.
     name : Hashable, default None
         Name of the resulting DatetimeIndex.
