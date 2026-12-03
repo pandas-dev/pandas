@@ -18,7 +18,10 @@ from pandas._libs import (
 )
 from pandas.util._exceptions import find_stack_level
 
-from pandas.core.dtypes.cast import maybe_box_native
+from pandas.core.dtypes.cast import (
+    maybe_box_native,
+    na_to_none,
+)
 from pandas.core.dtypes.dtypes import (
     BaseMaskedDtype,
     CategoricalDtype,
@@ -40,27 +43,6 @@ if TYPE_CHECKING:
         DataFrame,
         Series,
     )
-
-
-def na_to_none(value: object) -> object:
-    """
-    Convert ``NA`` to ``None`` and return any other value unchanged.
-
-    Used by ``to_dict`` under ``future.python_scalars`` for an ExtensionArray
-    whose dtype has kind ``"O"``. Such data can store arbitrary objects, e.g.
-    NumPy scalars in a Categorical with object categories, which are returned
-    as stored, while ``NA`` is the array's missing value indicator for e.g.
-    ``StringDtype``.
-
-    Parameters
-    ----------
-    value : object
-
-    Returns
-    -------
-    object
-    """
-    return None if value is libmissing.NA else value
 
 
 def create_data_for_split(
