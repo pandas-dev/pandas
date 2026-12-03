@@ -42,6 +42,7 @@ from pandas.core.dtypes.common import (
     is_bool,
     is_bool_dtype,
     is_float_dtype,
+    is_hashable,
     is_integer,
     is_integer_dtype,
     is_list_like,
@@ -1622,7 +1623,7 @@ class _MergeOperation:
                         #  the latter of which will raise
                         rk = cast("Hashable", rk)
                         if rk is not None:
-                            right_keys.append(right._get_label_or_level_values(rk))
+                            right_keys.append(_get_merge_key_values(right, rk, "right"))
                             join_names.append(rk)
                         else:
                             # work-around for merge_asof(right_index=True)
@@ -1634,7 +1635,7 @@ class _MergeOperation:
                         #  the latter of which will raise
                         rk = cast("Hashable", rk)
                         if rk is not None:
-                            right_keys.append(right._get_label_or_level_values(rk))
+                            right_keys.append(_get_merge_key_values(right, rk, "right"))
                         else:
                             # work-around for merge_asof(right_index=True)
                             right_keys.append(right.index._values)
@@ -1647,7 +1648,7 @@ class _MergeOperation:
                         # Then we're either Hashable or a wrong-length arraylike,
                         #  the latter of which will raise
                         lk = cast("Hashable", lk)
-                        left_keys.append(left._get_label_or_level_values(lk))
+                        left_keys.append(_get_merge_key_values(left, lk, "left"))
                         join_names.append(lk)
                     else:
                         # work-around for merge_asof(left_index=True)
@@ -1664,7 +1665,7 @@ class _MergeOperation:
                     # Then we're either Hashable or a wrong-length arraylike,
                     #  the latter of which will raise
                     k = cast("Hashable", k)
-                    left_keys.append(left._get_label_or_level_values(k))
+                    left_keys.append(_get_merge_key_values(left, k, "left"))
                     join_names.append(k)
             if isinstance(self.right.index, MultiIndex):
                 right_keys = [
@@ -1684,7 +1685,7 @@ class _MergeOperation:
                     # Then we're either Hashable or a wrong-length arraylike,
                     #  the latter of which will raise
                     k = cast("Hashable", k)
-                    right_keys.append(right._get_label_or_level_values(k))
+                    right_keys.append(_get_merge_key_values(right, k, "right"))
                     join_names.append(k)
             if isinstance(self.left.index, MultiIndex):
                 left_keys = [
@@ -3305,6 +3306,23 @@ def _should_fill(lname, rname) -> bool:
 
 def _any(x) -> bool:
     return x is not None and com.any_not_none(*x)
+
+
+def _get_merge_key_values(obj: DataFrame, key: Hashable, side: str) -> ArrayLike:
+    try:
+        return obj._get_label_or_level_values(key)
+    except KeyError as err:
+        if not is_hashable(key):
+            raise
+
+        msg = (
+            f"{key!r} not found in {side} DataFrame. "
+            f"Available columns: {obj.columns.tolist()}"
+        )
+        levels = [name for name in obj.index.names if name is not None]
+        if levels:
+            msg += f", index levels: {levels}"
+        raise KeyError(msg) from err
 
 
 def _validate_operand(obj: DataFrame | Series) -> DataFrame:
