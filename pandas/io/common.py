@@ -676,7 +676,10 @@ def infer_compression(
             # Cannot infer compression of a buffer, assume no compression
             return None
 
-        # Infer compression from the filename/URL extension
+        # Infer compression from the filename/URL extension. URLs may carry a
+        # query string or fragment, so only the path component is matched.
+        if is_url(filepath_or_buffer) or is_fsspec_url(filepath_or_buffer):
+            filepath_or_buffer = urlsplit(filepath_or_buffer).path
         for extension, compression in extension_to_compression.items():
             if filepath_or_buffer.lower().endswith(extension):
                 return compression
