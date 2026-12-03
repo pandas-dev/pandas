@@ -2616,6 +2616,26 @@ def test_not_reflect_all_tables(sqlite_conn):
         sql.read_sql_query("SELECT * FROM other_table", conn)
 
 
+@pytest.mark.parametrize("replace", [False, True])
+def test_sql_table_with_unavailable_foreign_key_target(sqlite_conn, replace):
+    # GH 53339: reading or replacing child should only need its own metadata.
+    with sqlite_conn.begin():
+        sqlite_conn.exec_driver_sql("CREATE TABLE parent (id INTEGER PRIMARY KEY)")
+        sqlite_conn.exec_driver_sql(
+            "CREATE TABLE child (value INTEGER, pid INTEGER REFERENCES parent(id))"
+        )
+        sqlite_conn.exec_driver_sql("INSERT INTO child (value) VALUES (1)")
+        sqlite_conn.exec_driver_sql("DROP TABLE parent")
+        try:
+            expected = pd.DataFrame({"value": [2 if replace else 1]})
+            if replace:
+                expected.to_sql("child", sqlite_conn, if_exists="replace", index=False)
+            result = read_sql_table("child", sqlite_conn, columns=["value"])
+            tm.assert_frame_equal(result, expected)
+        finally:
+            sqlite_conn.exec_driver_sql("DROP TABLE IF EXISTS child")
+
+
 @pytest.mark.parametrize("conn", all_connectable)
 def test_warning_case_insensitive_table_name(conn, request, test_frame1):
     conn_name = conn

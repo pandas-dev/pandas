@@ -286,7 +286,6 @@ class SQLDatabase(PandasSQL):
         SQLDatabase.read_query
 
         """
-        self.meta.reflect(bind=self.con, only=[table_name], views=True)
         table = SQLTable(table_name, self, index=index_col, schema=schema)
         if chunksize is not None:
             self.returns_generator = True
@@ -615,7 +614,13 @@ class SQLDatabase(PandasSQL):
         )
 
         schema = schema or self.meta.schema
-        tbl = Table(table_name, self.meta, autoload_with=self.con, schema=schema)
+        tbl = Table(
+            table_name,
+            self.meta,
+            autoload_with=self.con,
+            schema=schema,
+            resolve_fks=False,
+        )
         for column in tbl.columns:
             # Float is not a Numeric subclass in SQLAlchemy>=2.1
             if isinstance(column.type, (Numeric, Float)):
@@ -625,9 +630,6 @@ class SQLDatabase(PandasSQL):
     def drop_table(self, table_name: str, schema: str | None = None) -> None:
         schema = schema or self.meta.schema
         if self.has_table(table_name, schema):
-            self.meta.reflect(
-                bind=self.con, only=[table_name], schema=schema, views=True
-            )
             with self.run_transaction():
                 self.get_table(table_name, schema).drop(bind=self.con)
             self.meta.clear()
