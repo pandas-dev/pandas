@@ -120,29 +120,6 @@ class TestSAS7BDAT:
             d2 = rdr.read(rdr.row_count + 20)
         tm.assert_frame_equal(d1, d2)
 
-    # def test_read_zero_rows_after_eof(self, dirpath):
-    #     # Github: #72550-BUG TEST
-    #     fname = os.path.join(dirpath, f"test7.sas7bdat")
-    #     with pd.read_sas(fname, iterator=True) as reader:
-    #         reader.read()
-
-    #         result = reader.read(1)
-    #         assert result.empty
-
-    #         result = reader.read(0)
-    #         assert result.empty
-
-    # def test_read_zero_rows_before_eof(self, dirpath):
-    #     # Github: #72550-BUG TEST
-    #     fname = os.path.join(dirpath, f"test7.sas7bdat")
-    #     with pd.read_sas(fname, iterator=True) as reader:    
-    #         result = reader.read(0)
-    #         assert result.empty
-
-    #         result = reader.read(1)
-    #         assert len(result) == 1
-
-
 def test_encoding_options(datapath):
     fname = datapath("io", "sas", "data", "test1.sas7bdat")
     df1 = pd.read_sas(fname, encoding=None)
