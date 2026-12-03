@@ -89,7 +89,7 @@ Each of these aliases listed in the table below can be found by importing them f
    * - .. type:: FromDictOrient
      - Argument type for ``orient`` in :meth:`DataFrame.from_dict() <pandas.DataFrame.from_dict>`
    * - .. type:: HTMLFlavors
-     - Argument type for ``flavor`` in :meth:`pandas.read_html`
+     - Argument type for ``engine`` in :meth:`pandas.read_html`
    * - .. type:: IgnoreRaise
      - Argument type for ``errors`` in multiple methods
    * - .. type:: IndexLabel
@@ -179,4 +179,4 @@ Each of these aliases listed in the table below can be found by importing them f
    * - .. type:: WriteExcelBuffer
      - Additional argument type corresponding to buffers for :meth:`DataFrame's <pandas.DataFrame.to_excel>`, :meth:`Series' <pandas.Series.to_excel>`  and :meth:`Styler's <pandas.io.formats.style.Styler.to_excel>` ``to_excel()`` methods
    * - .. type:: XMLParsers
-     - Argument type for ``parser`` in :meth:`DataFrame.to_xml() <pandas.DataFrame.to_xml>` and :meth:`pandas.read_xml`
+     - Argument type for ``engine`` in :meth:`DataFrame.to_xml() <pandas.DataFrame.to_xml>` and :meth:`pandas.read_xml`
