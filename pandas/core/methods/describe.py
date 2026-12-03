@@ -31,8 +31,7 @@ from pandas.core.dtypes.dtypes import (
     DatetimeTZDtype,
     ExtensionDtype,
 )
-
-from pandas.core.dtypes.missing import isna 
+from pandas.core.dtypes.missing import isna
 
 from pandas.core.arrays.floating import Float64Dtype
 from pandas.core.reshape.concat import concat
