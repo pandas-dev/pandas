@@ -521,7 +521,7 @@ def test_string_column_explicit_nan_rep_is_still_table_wide(temp_hdfstore):
 
 @pytest.mark.parametrize("method", ["to_hdf", "put", "append"])
 def test_nan_rep_deprecated_alias(temp_hdfstore, method):
-    # GH#72533
+    # GH#72544
     df = pd.DataFrame({"A": ["_NA_", "x"]}, dtype=object)
 
     def write(key, **kwargs):
