@@ -197,6 +197,17 @@ class TestRolling:
         expected = diff_size_expected([expected_val] * 4)
         tm.assert_frame_equal(result, expected)
 
+    @pytest.mark.parametrize("diff_size_frame_and_other", [True], indirect=True)
+    @pytest.mark.parametrize("f, expected_val", [["corr", 1.0], ["cov", 0.5]])
+    def test_rolling_corr_cov_series_other_diff_size_pairwise(
+        self, f, expected_val, diff_size_frame_and_other
+    ):
+        # GH 44861: ``pairwise`` has no effect when ``other`` is a Series
+        df, other = diff_size_frame_and_other
+        result = getattr(df.groupby(level=0).rolling(2), f)(other, pairwise=True)
+        expected = diff_size_expected([expected_val] * 4)
+        tm.assert_frame_equal(result, expected)
+
     def test_rolling_cov_other_diff_size_keeps_row_order(self):
         # GH 44861
         df = pd.DataFrame(

@@ -787,14 +787,25 @@ class BaseWindowGroupBy(BaseWindow):
             # GH 44861: expand each group only to the labels it would have if
             # aligned with ``other`` on its own, not to the labels of every group,
             # keeping the row order of ``result``
+            if pairwise and target.ndim == 2 and other.ndim == 2:
+                # pairwise results have a row per (label, column); keep expanding
+                # every group to all of them, as before GH 44861
+                from_other = np.ones(len(result), dtype=bool)
+            else:
+                # labels that aligning with ``other`` adds to a group's own labels
+                # (none when ``other`` aligns on one level of a MultiIndex)
+                from_other = result.index.isin(
+                    result.index[:0].join(other.index, how="outer")
+                )
+            keep_all = from_other.all()
             group_results = []
             for gb_indices in self._grouper.indices.values():
                 group_result = result.take(gb_indices)
-                if pairwise:
+                if keep_all:
                     group_index = result.index
                 else:
-                    joined = group_result.index.join(other.index, how="outer")
-                    group_index = result.index[result.index.isin(joined)]
+                    mask = from_other | result.index.isin(group_result.index)
+                    group_index = result.index[mask]
                 group_results.append(group_result.reindex(group_index))
             group_lengths = [len(group_result) for group_result in group_results]
             result = concat(group_results)
