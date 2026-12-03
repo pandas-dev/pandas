@@ -784,12 +784,17 @@ class BaseWindowGroupBy(BaseWindow):
             # len(other) != len(any group), so must reindex (expand) the result
             # from flex_binary_moment to a "transform"-like result
             # per groupby combination
-            # GH 44861: expand each group only to the index it would have if
-            # aligned with ``other`` on its own, not to the index of every group
+            # GH 44861: expand each group only to the labels it would have if
+            # aligned with ``other`` on its own, not to the labels of every group,
+            # keeping the row order of ``result``
             group_results = []
             for gb_indices in self._grouper.indices.values():
                 group_result = result.take(gb_indices)
-                group_index = group_result.index.join(other.index, how="outer")
+                if pairwise:
+                    group_index = result.index
+                else:
+                    joined = group_result.index.join(other.index, how="outer")
+                    group_index = result.index[result.index.isin(joined)]
                 group_results.append(group_result.reindex(group_index))
             group_lengths = [len(group_result) for group_result in group_results]
             result = concat(group_results)

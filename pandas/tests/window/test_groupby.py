@@ -197,6 +197,22 @@ class TestRolling:
         expected = diff_size_expected([expected_val] * 4)
         tm.assert_frame_equal(result, expected)
 
+    def test_rolling_cov_other_diff_size_keeps_row_order(self):
+        # GH 44861
+        df = pd.DataFrame(
+            {"g": ["a", "a", "a", "b", "b"], "v": [1.0, 4, 2, 8, 3]},
+            index=[30, 20, 10, 50, 40],
+        )
+        result = df.groupby("g")["v"].rolling(2).cov(df["v"])
+        expected = pd.Series(
+            [np.nan, 4.5, 2.0, np.nan, np.nan, np.nan, np.nan, np.nan, np.nan, 12.5],
+            index=pd.MultiIndex.from_product(
+                [["a", "b"], [30, 20, 10, 50, 40]], names=["g", None]
+            ),
+            name="v",
+        )
+        tm.assert_series_equal(result, expected)
+
     @pytest.mark.parametrize("f", ["corr", "cov"])
     def test_rolling_corr_cov_other_diff_size_as_groups(self, f, roll_frame):
         g = roll_frame.groupby("A")
