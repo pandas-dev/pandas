@@ -298,3 +298,33 @@ class TestFromDict:
             columns=["alpha"],
         )
         tm.assert_frame_equal(result, expected)
+
+    @pytest.mark.parametrize(
+        "data, orient, kwargs",
+        [
+            ({"x": {"a": 1, "b": 2.5}, "y": {"a": None, "b": 3.5}}, "index", {}),
+            ({"x": [1, 2.5], "y": [None, 3.5]}, "index", {"columns": ["a", "b"]}),
+            ({"a": {"x": 1, "y": None}, "b": {"x": 2.5, "y": 3.5}}, "columns", {}),
+            (
+                {
+                    "index": ["x", "y"],
+                    "columns": ["a", "b"],
+                    "data": [[1, 2.5], [None, 3.5]],
+                    "index_names": [None],
+                    "column_names": [None],
+                },
+                "tight",
+                {},
+            ),
+        ],
+    )
+    def test_from_dict_dtype_dict(self, data, orient, kwargs):
+        # GH#71142 keys are column labels for every orient; "x" is a row label
+        result = pd.DataFrame.from_dict(
+            data, orient=orient, dtype={"a": "Int64", "x": "int8"}, **kwargs
+        )
+        expected = pd.DataFrame(
+            {"a": pd.array([1, None], dtype="Int64"), "b": [2.5, 3.5]},
+            index=["x", "y"],
+        )
+        tm.assert_frame_equal(result, expected)

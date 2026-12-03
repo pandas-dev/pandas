@@ -12,7 +12,6 @@ from collections import (
 from typing import (
     TYPE_CHECKING,
     Any,
-    overload,
 )
 import warnings
 
@@ -408,7 +407,7 @@ def ndarray_to_mgr(
 
     if dtype_map is not None:
         block_values = _cast_from_values(
-            block_values, values, _resolve_dtypes(dtype_map, columns), copy, refs
+            block_values, values, _resolve_dtypes(dtype_map, columns), refs
         )
 
     return create_block_manager_from_blocks(
@@ -420,12 +419,13 @@ def _cast_from_values(
     blocks: list[Block],
     values: ArrayLike,
     col_dtypes: list[DtypeObj | None],
-    copy: bool,
     refs: BlockValuesRefs | None,
 ) -> list[Block]:
     """
     Cast each column with a dtype in ``col_dtypes`` from ``values`` (one row per
     column), as ``dtype=col_dtype`` would, rather than from the inferred block.
+
+    ``values`` is already a copy if the caller passed ``copy=True``.
     """
     new_blocks: list[Block] = []
     for blk in blocks:
@@ -434,7 +434,7 @@ def _cast_from_values(
                 new_blocks.append(sub)
             elif is_1d_only_ea_dtype(col_dtype):
                 for loc in sub.mgr_locs:
-                    arr = sanitize_array(values[loc], None, dtype=col_dtype, copy=copy)
+                    arr = sanitize_array(values[loc], None, dtype=col_dtype, copy=False)
                     new_blocks.append(
                         new_block(
                             arr,
@@ -448,7 +448,7 @@ def _cast_from_values(
                     values[sub.mgr_locs.indexer],
                     None,
                     dtype=col_dtype,
-                    copy=copy,
+                    copy=False,
                     allow_2d=True,
                 )
                 new_blocks.append(
@@ -550,26 +550,14 @@ def scalar_to_mgr(
     return arrays_to_mgr(arrays, columns, index, verify_integrity=False)
 
 
-@overload
-def _resolve_dtypes(
-    dtype: Mapping[Hashable, DtypeObj | None], columns: Index
-) -> list[DtypeObj | None]: ...
-
-
-@overload
 def _resolve_dtypes(
     dtype: DtypeObj | Mapping[Hashable, DtypeObj | None] | None, columns: Index
-) -> DtypeObj | list[DtypeObj | None] | None: ...
-
-
-def _resolve_dtypes(
-    dtype: DtypeObj | Mapping[Hashable, DtypeObj | None] | None, columns: Index
-) -> DtypeObj | list[DtypeObj | None] | None:
+) -> list[DtypeObj | None]:
     """
-    Look up each column's dtype when ``dtype`` maps column labels to dtypes.
+    Get each column's dtype, looking it up by label when ``dtype`` is a mapping.
     """
     if not isinstance(dtype, abc.Mapping):
-        return dtype
+        return [dtype] * len(columns)
     default = None
     if isinstance(dtype, defaultdict) and dtype.default_factory is not None:
         default = dtype.default_factory()
@@ -613,8 +601,6 @@ def dict_to_mgr(
     if columns is not None:
         columns = ensure_index(columns)
         col_dtypes = _resolve_dtypes(dtype, columns)
-        if not isinstance(col_dtypes, list):
-            col_dtypes = [col_dtypes] * len(columns)
         arrays = [
             # e.g. test_dataframe_from_dict_of_series
             np.nan
@@ -670,8 +656,6 @@ def dict_to_mgr(
         # We only need to copy arrays that will not get consolidated, i.e.
         #  only EA arrays and arrays an EA would view
         arr_dtypes = _resolve_dtypes(dtype, columns)
-        if not isinstance(arr_dtypes, list):
-            arr_dtypes = [arr_dtypes] * len(arrays)
         arrays = [
             (
                 x.copy()
@@ -785,14 +769,13 @@ def _ensure_2d(values: np.ndarray) -> np.ndarray:
 
 
 def _homogenize(
-    data, index: Index, dtype: DtypeObj | list[DtypeObj | None] | None
+    data, index: Index, dtypes: list[DtypeObj | None]
 ) -> tuple[list[ArrayLike], list[Any]]:
     oindex = None
     homogenized = []
     # if the original array-like in `data` is a Series, keep track of this Series' refs
     refs: list[Any] = []
 
-    dtypes = dtype if isinstance(dtype, list) else [dtype] * len(data)
     for val, val_dtype in zip(data, dtypes, strict=True):
         if isinstance(val, (ABCSeries, Index)):
             if val_dtype is not None:

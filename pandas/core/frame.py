@@ -1732,7 +1732,7 @@ class DataFrame(NDFrame, OpsMixin):
         cls,
         data: dict[Any, Any],
         orient: FromDictOrient = "columns",
-        dtype: Dtype | None = None,
+        dtype: DtypeArg | None = None,
         columns: Axes | None = None,
     ) -> DataFrame:
         """
@@ -1756,8 +1756,9 @@ class DataFrame(NDFrame, OpsMixin):
             If 'tight', assume a dict with keys ['index', 'columns', 'data',
             'index_names', 'column_names'].
 
-        dtype : dtype, default None
-            Data type to force after DataFrame construction, otherwise infer.
+        dtype : dtype or dict of {Hashable: dtype}, default None
+            Data type to force, otherwise infer. A dict maps column labels to
+            dtypes, as in the :class:`DataFrame` constructor.
         columns : list, default None
             Column labels to use when ``orient='index'``. Raises a ValueError
             if used with ``orient='columns'`` or ``orient='tight'``.
