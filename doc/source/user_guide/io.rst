@@ -4409,9 +4409,9 @@ at appending longer strings will raise a ``ValueError``.
 Passing ``min_itemsize={`values`: size}`` as a parameter to append
 will set a larger minimum for the string columns. Storing ``floats,
 strings, ints, bools, datetime64`` are currently supported. For string
-columns, passing ``nan_rep`` to append will change the representation used
+columns, passing ``na_rep`` to append will change the representation used
 on disk for missing values (which converts to/from ``np.nan``); see
-:ref:`nan_rep <io.hdf5-nan-rep>` below.
+:ref:`na_rep <io.hdf5-nan-rep>` below.
 
 .. ipython:: python
 
@@ -5212,7 +5212,7 @@ Passing a ``min_itemsize`` dict will cause all passed columns to be created as *
 
 .. _io.hdf5-nan-rep:
 
-**nan_rep**
+**na_rep**
 
 String columns serialize a missing value as a sentinel string. By default that
 sentinel is chosen so it collides with no value in the column, so a literal
@@ -5226,15 +5226,18 @@ sentinel is chosen so it collides with no value in the column, so a literal
    store.append("dfss", dfss)
    store.select("dfss")
 
-Pass ``nan_rep`` to pin the on-disk representation instead, for example so that
-another reader of the file recognizes it. A value equal to the ``nan_rep`` you
+Pass ``na_rep`` to pin the on-disk representation instead, for example so that
+another reader of the file recognizes it. A value equal to the ``na_rep`` you
 passed is then read back as a missing value, so pick one your data cannot
 contain.
 
 .. ipython:: python
 
-   store.append("dfss2", dfss, nan_rep="nan")
+   store.append("dfss2", dfss, na_rep="nan")
    store.select("dfss2")
+
+.. versionchanged:: 3.2.0
+   ``nan_rep`` was renamed to ``na_rep``, matching :meth:`DataFrame.to_csv`.
 
 
 Performance
