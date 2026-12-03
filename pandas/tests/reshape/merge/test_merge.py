@@ -2440,6 +2440,69 @@ def test_merge_index_types(index):
 
 
 @pytest.mark.parametrize(
+    "kwargs, key, side",
+    [
+        ({"on": "b"}, "b", "right"),
+        ({"on": "c"}, "c", "left"),
+        ({"on": "missing"}, "missing", "right"),
+        ({"left_on": "missing", "right_on": "c"}, "missing", "left"),
+        ({"left_on": "a", "right_on": "missing"}, "missing", "right"),
+        ({"on": ["a", "missing"]}, "missing", "right"),
+        ({"left_on": "missing", "right_index": True}, "missing", "left"),
+        ({"left_index": True, "right_on": "missing"}, "missing", "right"),
+    ],
+)
+def test_merge_missing_key_reports_side(kwargs, key, side):
+    # GH#71819
+    left = pd.DataFrame({"a": [1, 2], "b": [3, 4]})
+    right = pd.DataFrame({"a": [1, 2], "c": [5, 6]})
+
+    with pytest.raises(
+        KeyError, match=rf"{key!r} not found in {side} DataFrame"
+    ) as exc:
+        left.merge(right, **kwargs)
+    columns = left.columns if side == "left" else right.columns
+    assert f"Available columns: {columns.tolist()}" in str(exc.value)
+
+
+def test_merge_missing_key_reports_named_index_level():
+    # GH#71819
+    left = pd.DataFrame({"a": [1, 2]}, index=pd.Index([1, 2], name="level"))
+    right = pd.DataFrame({"a": [1, 2]})
+
+    with pytest.raises(KeyError, match="index levels: \\['level'\\]"):
+        left.merge(right, left_on="missing", right_on="a")
+
+
+def test_merge_wrong_length_array_keys_preserve_errors():
+    # GH#71819
+    left = pd.DataFrame({"a": [1, 2, 3]})
+    right = pd.DataFrame({"a": [1, 2, 3, 4, 5]})
+
+    with pytest.raises(KeyError):
+        left.merge(right, left_on="a", right_on=np.array([1, 2]))
+    with pytest.raises(ValueError, match="truth value of an array"):
+        left.merge(right, left_on=np.array([1, 2]), right_on="a")
+
+
+def test_merge_valid_array_keys():
+    # GH#71819
+    left = pd.DataFrame({"a": [1, 2, 3]})
+    right = pd.DataFrame({"a": [1, 2, 3, 4, 5]})
+
+    result = left.merge(right, left_on="a", right_on=np.array([1, 2, 3, 4, 5]))
+    assert len(result) == 3
+    result = left.merge(right, left_on=np.array([1, 2, 3]), right_on="a")
+    assert len(result) == 3
+    result = left.merge(
+        right,
+        left_on=np.array([1, 2, 3]),
+        right_on=np.array([1, 2, 3, 4, 5]),
+    )
+    assert len(result) == 3
+
+
+@pytest.mark.parametrize(
     "on,left_on,right_on,left_index,right_index,nm",
     [
         (["outer", "inner"], None, None, False, False, "B"),

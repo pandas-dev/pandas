@@ -140,7 +140,7 @@ class TestJoin:
         assert np.isnan(joined["three"]["c"])
 
         # merge column not p resent
-        with pytest.raises(KeyError, match="^'E'$"):
+        with pytest.raises(KeyError, match="'E' not found in left DataFrame"):
             target.join(source, on="E")
 
         # overlap
