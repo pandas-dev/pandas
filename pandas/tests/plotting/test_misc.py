@@ -235,6 +235,42 @@ class TestDataFramePlots:
         _check_text_labels(axes0_labels, expected)
         _check_ticks_props(axes, xlabelsize=8, xrot=90, ylabelsize=8, yrot=0)
 
+    @pytest.mark.parametrize("kwarg", ["c", "s", "edgecolors"])
+    def test_scatter_matrix_nan_with_per_point_kwarg(self, kwarg):
+        # GH#34470
+        df = pd.DataFrame({"a": [1.0, np.nan, 3.0, 4.0], "b": [5.0, 6.0, np.nan, 8.0]})
+        values = np.array([0.1, 0.2, 0.3, 0.4])
+        if kwarg == "edgecolors":
+            # red channel of per-point RGBA
+            values = [(val, 0.0, 0.0, 1.0) for val in values]
+
+        axes = pd.plotting.scatter_matrix(df, **{kwarg: values})
+
+        # x is "b", y is "a"; only rows 0 and 3 have both
+        coll = axes[0, 1].collections[0]
+        offsets = coll.get_offsets()
+        drawn = ~np.ma.getmaskarray(offsets).any(axis=1)
+        tm.assert_numpy_array_equal(
+            np.ma.getdata(offsets)[drawn], np.array([[5.0, 1.0], [8.0, 4.0]])
+        )
+        if kwarg == "edgecolors":
+            per_point = coll.get_edgecolors()[:, 0]
+        else:
+            per_point = coll.get_array() if kwarg == "c" else coll.get_sizes()
+        tm.assert_numpy_array_equal(
+            np.ma.getdata(per_point)[drawn], np.array([0.1, 0.4])
+        )
+
+    def test_scatter_matrix_nan_with_hist_weights(self):
+        # GH#34470
+        df = pd.DataFrame({"a": [1.0, np.nan, 3.0, 4.0], "b": [5.0, 6.0, 7.0, 8.0]})
+        weights = np.array([1.0, 10.0, 100.0, 1000.0])
+
+        axes = pd.plotting.scatter_matrix(df, hist_kwds={"weights": weights, "bins": 3})
+
+        heights = [patch.get_height() for patch in axes[0, 0].patches]
+        assert heights == [1.0, 0.0, 1100.0]
+
     @pytest.mark.slow
     def test_andrews_curves_no_warning(self, iris):
         # Ensure no UserWarning when making plot
