@@ -234,6 +234,15 @@ class TestRolling:
         )
         tm.assert_frame_equal(result, expected)
 
+    def test_rolling_cov_other_diff_size_keeps_other_labels(self):
+        # GH 44861
+        df = pd.DataFrame({"A": [1] * 4 + [2] * 3, "B": np.arange(7.0) ** 2})
+        other = pd.Series([1.0, 5, 2, 8, 3], index=[0, 1, 2, 5, 6], name="B")
+        g = df.groupby("A")
+        result = g.rolling(2).B.cov(other)
+        expected = g.B.apply(lambda x: x.rolling(2).cov(other))
+        tm.assert_series_equal(result, expected)
+
     @pytest.mark.parametrize("f", ["corr", "cov"])
     def test_rolling_corr_cov_other_diff_size_as_groups(self, f, roll_frame):
         g = roll_frame.groupby("A")

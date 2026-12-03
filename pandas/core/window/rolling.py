@@ -788,8 +788,8 @@ class BaseWindowGroupBy(BaseWindow):
             # aligned with ``other`` on its own, not to the labels of every group,
             # keeping the row order of ``result``
             if pairwise and target.ndim == 2 and other.ndim == 2:
-                # pairwise results have a row per (label, column); keep expanding
-                # every group to all of them, as before GH 44861
+                # pairwise results repeat each label once per column, so the
+                # label mask below does not apply; expand every group to all rows
                 from_other = np.ones(len(result), dtype=bool)
             else:
                 # labels that aligning with ``other`` adds to a group's own labels
