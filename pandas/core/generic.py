@@ -7878,7 +7878,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
         Raises
         ------
-        AssertionError
+        ValueError
             * If `regex` is not a ``bool`` and `to_replace` is not
               ``None``.
 
