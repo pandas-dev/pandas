@@ -1774,11 +1774,16 @@ class DatelikeOps(DatetimeLikeArrayMixin):
     Common ops for DatetimeIndex/PeriodIndex, but not TimedeltaIndex.
     """
 
-    def strftime(self, date_format: str) -> npt.NDArray[np.object_]:
+    def strftime(
+        self,
+        format: str | lib.NoDefault = lib.no_default,
+        *,
+        date_format: str | lib.NoDefault = lib.no_default,
+    ) -> npt.NDArray[np.object_]:
         """
-        Format the values as strings using the specified date_format.
+        Format the values as strings using the specified format.
 
-        The date_format supports the same string format as the python standard
+        The format supports the same string format as the python standard
         library. Details of the string format can be found in `python string format
         doc <https://docs.python.org/3/library/datetime.html
         #strftime-and-strptime-behavior>`__.
@@ -1793,8 +1798,13 @@ class DatelikeOps(DatetimeLikeArrayMixin):
 
         Parameters
         ----------
+        format : str
+            Date format string (e.g. "%Y-%m-%d").
         date_format : str
             Date format string (e.g. "%Y-%m-%d").
+
+            .. deprecated:: 3.2.0
+               Use ``format`` instead.
 
         Returns
         -------
@@ -1819,7 +1829,19 @@ class DatelikeOps(DatetimeLikeArrayMixin):
         2    March 10, 2018, 09:00:02 AM
         dtype: str
         """
-        result = self._format_native_types(date_format=date_format, na_rep=np.nan)
+        if date_format is not lib.no_default:
+            if format is not lib.no_default:
+                raise TypeError("Cannot pass both 'format' and 'date_format'.")
+            warnings.warn(
+                "The 'date_format' keyword in strftime is deprecated and will be "
+                "removed in a future version. Use 'format' instead.",
+                Pandas4Warning,
+                stacklevel=find_stack_level(),
+            )
+            format = date_format
+        elif format is lib.no_default:
+            raise TypeError("strftime() missing required argument: 'format'")
+        result = self._format_native_types(date_format=format, na_rep=np.nan)
         if using_string_dtype():
             from pandas import StringDtype
 

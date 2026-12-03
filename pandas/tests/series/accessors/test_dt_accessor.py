@@ -1189,3 +1189,29 @@ def test_dt_shift_period_freq_raises():
     ser = pd.Series(pd.period_range("2020-01", periods=3, freq="M"))
     with pytest.raises(TypeError, match="not supported for Series.dt.shift"):
         ser.dt.shift(1, freq="M")
+
+
+@pytest.mark.parametrize(
+    "values",
+    [
+        pd.date_range("2020-01-01", periods=2, tz="US/Eastern"),
+        pd.period_range("2020-01-01", periods=2, freq="D"),
+    ],
+)
+@pytest.mark.parametrize("box", [pd.Index, pd.array, pd.Series])
+def test_strftime_date_format_keyword_deprecated(values, box):
+    # GH#72533
+    obj = box(values)
+    if box is pd.Series:
+        obj = obj.dt
+    expected = obj.strftime("%Y-%m-%d")
+    msg = "The 'date_format' keyword in strftime is deprecated"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        result = obj.strftime(date_format="%Y-%m-%d")
+    tm.assert_equal(result, expected)
+    tm.assert_equal(obj.strftime(format="%Y-%m-%d"), expected)
+
+    with pytest.raises(TypeError, match="Cannot pass both 'format' and"):
+        obj.strftime("%Y", date_format="%Y")
+    with pytest.raises(TypeError, match="missing required argument: 'format'"):
+        obj.strftime()

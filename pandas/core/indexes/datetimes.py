@@ -1022,11 +1022,16 @@ class DatetimeIndex(DatetimeTimedeltaMixin):
     # --------------------------------------------------------------------
     # methods that dispatch to DatetimeArray and wrap result
 
-    def strftime(self, date_format) -> Index:
+    def strftime(
+        self,
+        format: str | lib.NoDefault = lib.no_default,
+        *,
+        date_format: str | lib.NoDefault = lib.no_default,
+    ) -> Index:
         """
-        Convert to Index using specified date_format.
+        Convert to Index using specified format.
 
-        Return an Index of formatted strings specified by date_format, which
+        Return an Index of formatted strings specified by format, which
         supports the same string format as the python standard library. Details
         of the string format can be found in `python string format
         doc <https://docs.python.org/3/library/datetime.html#strftime-and-strptime-behavior>`__.
@@ -1040,8 +1045,13 @@ class DatetimeIndex(DatetimeTimedeltaMixin):
 
         Parameters
         ----------
+        format : str
+            Date format string (e.g. "%Y-%m-%d").
         date_format : str
             Date format string (e.g. "%Y-%m-%d").
+
+            .. deprecated:: 3.2.0
+               Use ``format`` instead.
 
         Returns
         -------
@@ -1065,7 +1075,7 @@ class DatetimeIndex(DatetimeTimedeltaMixin):
                'March 10, 2018, 09:00:02 AM'],
                     dtype='str')
         """
-        arr = self._data.strftime(date_format)
+        arr = self._data.strftime(format, date_format=date_format)
         return Index(arr, name=self.name, dtype=arr.dtype, copy=False)
 
     def month_name(self, locale=None) -> Index:
