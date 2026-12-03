@@ -1200,7 +1200,7 @@ def test_dt_shift_period_freq_raises():
 )
 @pytest.mark.parametrize("box", [pd.Index, pd.array, pd.Series])
 def test_strftime_date_format_keyword_deprecated(values, box):
-    # GH#72533
+    # GH#72542
     obj = box(values)
     if box is pd.Series:
         obj = obj.dt

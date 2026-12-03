@@ -1469,7 +1469,7 @@ def test_strftime_all_nat_skips_format_validation():
 
 
 def test_strftime_fmt_keyword_deprecated():
-    # GH#72533
+    # GH#72542
     per = pd.Period("2020-01-01", freq="D")
     msg = "The 'fmt' keyword in Period.strftime is deprecated"
     with tm.assert_produces_warning(Pandas4Warning, match=msg):
