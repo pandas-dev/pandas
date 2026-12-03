@@ -18,23 +18,21 @@ def test_compression_roundtrip(compression, temp_file):
     )
 
     df.to_json(temp_file, compression=compression, double_precision=None)
-    tm.assert_frame_equal(
-        df, pd.read_json(temp_file, compression=compression, precise_float=True)
-    )
+    tm.assert_frame_equal(df, pd.read_json(temp_file, compression=compression))
 
     # explicitly ensure file was compressed.
     with tm.decompress_file(temp_file, compression) as fh:
         result = fh.read().decode("utf8")
         data = StringIO(result)
-    tm.assert_frame_equal(df, pd.read_json(data, precise_float=True))
+    tm.assert_frame_equal(df, pd.read_json(data))
 
 
 def test_read_zipped_json(datapath):
     uncompressed_path = datapath("io", "json", "data", "tsframe_v012.json")
-    uncompressed_df = pd.read_json(uncompressed_path, precise_float=True)
+    uncompressed_df = pd.read_json(uncompressed_path)
 
     compressed_path = datapath("io", "json", "data", "tsframe_v012.json.zip")
-    compressed_df = pd.read_json(compressed_path, compression="zip", precise_float=True)
+    compressed_df = pd.read_json(compressed_path, compression="zip")
 
     tm.assert_frame_equal(uncompressed_df, compressed_df)
 
@@ -81,6 +79,22 @@ def test_write_unsupported_compression_type(temp_file):
     msg = "Unrecognized compression type: unsupported"
     with pytest.raises(ValueError, match=msg):
         df.to_json(temp_file, compression="unsupported")
+
+
+def test_to_json_compression_without_path():
+    # GH#32326
+    df = pd.DataFrame({"A": [1]})
+    msg = "compression has no effect when no path or buffer is given"
+    with tm.assert_produces_warning(RuntimeWarning, match=msg):
+        result = df.to_json(compression="gzip")
+    assert result == df.to_json()
+    with tm.assert_produces_warning(RuntimeWarning, match=msg):
+        df["A"].to_json(compression={"method": "gzip", "mtime": 1})
+    with tm.assert_produces_warning(None):
+        df.to_json(compression="infer")
+        df.to_json(compression=None)
+    with pytest.raises(ValueError, match="Unrecognized compression type: unsupported"):
+        df.to_json(compression="unsupported")
 
 
 def test_read_unsupported_compression_type(temp_file):

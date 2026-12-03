@@ -76,7 +76,7 @@ takes a list or dict of homogeneously-typed objects and concatenates them.
 .. ipython:: python
    :suppress:
 
-   @savefig merging_concat_basic.png
+   @savefig merging_concat_basic.svg
    p.plot(frames, result, labels=["df1", "df2", "df3"], vertical=True);
    plt.close("all");
 
@@ -126,7 +126,7 @@ The ``join`` keyword specifies how to handle axis values that don't exist in the
 .. ipython:: python
    :suppress:
 
-   @savefig merging_concat_axis1.png
+   @savefig merging_concat_axis1.svg
    p.plot([df1, df4], result, labels=["df1", "df4"], vertical=False);
    plt.close("all");
 
@@ -140,7 +140,7 @@ The ``join`` keyword specifies how to handle axis values that don't exist in the
 .. ipython:: python
    :suppress:
 
-   @savefig merging_concat_axis1_inner.png
+   @savefig merging_concat_axis1_inner.svg
    p.plot([df1, df4], result, labels=["df1", "df4"], vertical=False);
    plt.close("all");
 
@@ -155,7 +155,7 @@ To perform an effective "left" join using the *exact index* from the original
 .. ipython:: python
    :suppress:
 
-   @savefig merging_concat_axis1_join_axes.png
+   @savefig merging_concat_axis1_join_axes.svg
    p.plot([df1, df4], result, labels=["df1", "df4"], vertical=False);
    plt.close("all");
 
@@ -175,7 +175,7 @@ ignores overlapping indexes.
 .. ipython:: python
    :suppress:
 
-   @savefig merging_concat_ignore_index.png
+   @savefig merging_concat_ignore_index.svg
    p.plot([df1, df4], result, labels=["df1", "df4"], vertical=True);
    plt.close("all");
 
@@ -197,7 +197,7 @@ the name of the :class:`Series`.
 .. ipython:: python
    :suppress:
 
-   @savefig merging_concat_mixed_ndim.png
+   @savefig merging_concat_mixed_ndim.svg
    p.plot([df1, s1], result, labels=["df1", "s1"], vertical=False);
    plt.close("all");
 
@@ -212,7 +212,7 @@ Unnamed :class:`Series` will be numbered consecutively.
 .. ipython:: python
    :suppress:
 
-   @savefig merging_concat_unnamed_series.png
+   @savefig merging_concat_unnamed_series.svg
    p.plot([df1, s2], result, labels=["df1", "s2"], vertical=False);
    plt.close("all");
 
@@ -226,7 +226,7 @@ Unnamed :class:`Series` will be numbered consecutively.
 .. ipython:: python
    :suppress:
 
-   @savefig merging_concat_series_ignore_index.png
+   @savefig merging_concat_series_ignore_index.svg
    p.plot([df1, s1], result, labels=["df1", "s1"], vertical=False);
    plt.close("all");
 
@@ -245,7 +245,7 @@ a :class:`MultiIndex`) associate specific keys with each original :class:`DataFr
 .. ipython:: python
    :suppress:
 
-   @savefig merging_concat_keys.png
+   @savefig merging_concat_keys.svg
    p.plot(frames, result, labels=["df1", "df2", "df3"], vertical=True)
    plt.close("all");
 
@@ -273,7 +273,7 @@ for the ``keys`` argument unless other ``keys`` argument is specified:
 .. ipython:: python
    :suppress:
 
-   @savefig merging_concat_dict.png
+   @savefig merging_concat_dict.svg
    p.plot([df1, df2, df3], result, labels=["df1", "df2", "df3"], vertical=True);
    plt.close("all");
 
@@ -285,7 +285,7 @@ for the ``keys`` argument unless other ``keys`` argument is specified:
 .. ipython:: python
    :suppress:
 
-   @savefig merging_concat_dict_keys.png
+   @savefig merging_concat_dict_keys.svg
    p.plot([df1, df2, df3], result, labels=["df1", "df2", "df3"], vertical=True);
    plt.close("all");
 
@@ -308,7 +308,7 @@ the index of the :class:`DataFrame` pieces:
 .. ipython:: python
    :suppress:
 
-   @savefig merging_concat_dict_keys_names.png
+   @savefig merging_concat_dict_keys_names.svg
    p.plot([df1, df2, df3], result, labels=["df1", "df2", "df3"], vertical=True);
    plt.close("all");
 
@@ -333,9 +333,21 @@ If you have a :class:`Series` that you want to append as a single row to a :clas
 .. ipython:: python
    :suppress:
 
-   @savefig merging_append_series_as_row.png
+   @savefig merging_append_series_as_row.svg
    p.plot([df1, s2], result, labels=["df1", "s2"], vertical=True);
    plt.close("all");
+
+Adding a row copies the existing data, so adding many rows one at a time in a
+loop is slow. Collect the new rows first, for example as a list of dicts, and
+add them in a single step:
+
+.. ipython:: python
+
+   rows = [
+       {"A": "X0", "B": "X1", "C": "X2", "D": "X3"},
+       {"A": "Y0", "B": "Y1", "C": "Y2", "D": "Y3"},
+   ]
+   pd.concat([df1, pd.DataFrame(rows)], ignore_index=True)
 
 .. _merging.join:
 
@@ -390,7 +402,7 @@ product** of the associated data.
 .. ipython:: python
    :suppress:
 
-   @savefig merging_merge_on_key.png
+   @savefig merging_merge_on_key.svg
    p.plot([left, right], result, labels=["left", "right"], vertical=False);
    plt.close("all");
 
@@ -433,7 +445,7 @@ either the left or right tables, the values in the joined table will be
 .. ipython:: python
    :suppress:
 
-   @savefig merging_merge_on_key_left.png
+   @savefig merging_merge_on_key_left.svg
    p.plot([left, right], result, labels=["left", "right"], vertical=False);
    plt.close("all");
 
@@ -445,7 +457,7 @@ either the left or right tables, the values in the joined table will be
 .. ipython:: python
    :suppress:
 
-   @savefig merging_merge_on_key_right.png
+   @savefig merging_merge_on_key_right.svg
    p.plot([left, right], result, labels=["left", "right"], vertical=False);
 
 .. ipython:: python
@@ -456,7 +468,7 @@ either the left or right tables, the values in the joined table will be
 .. ipython:: python
    :suppress:
 
-   @savefig merging_merge_on_key_outer.png
+   @savefig merging_merge_on_key_outer.svg
    p.plot([left, right], result, labels=["left", "right"], vertical=False);
    plt.close("all");
 
@@ -468,7 +480,7 @@ either the left or right tables, the values in the joined table will be
 .. ipython:: python
    :suppress:
 
-   @savefig merging_merge_on_key_inner.png
+   @savefig merging_merge_on_key_inner.svg
    p.plot([left, right], result, labels=["left", "right"], vertical=False);
    plt.close("all");
 
@@ -480,7 +492,7 @@ either the left or right tables, the values in the joined table will be
 .. ipython:: python
    :suppress:
 
-   @savefig merging_merge_cross.png
+   @savefig merging_merge_cross.svg
    p.plot([left, right], result, labels=["left", "right"], vertical=False);
    plt.close("all");
 
@@ -519,7 +531,7 @@ Performing an outer join with duplicate join keys in :class:`DataFrame`:
 .. ipython:: python
    :suppress:
 
-   @savefig merging_merge_on_key_dup.png
+   @savefig merging_merge_on_key_dup.svg
    p.plot([left, right], result, labels=["left", "right"], vertical=False);
    plt.close("all");
 
@@ -602,7 +614,7 @@ columns:
 .. ipython:: python
    :suppress:
 
-   @savefig merging_merge_overlapped.png
+   @savefig merging_merge_overlapped.svg
    p.plot([left, right], result, labels=["left", "right"], vertical=False);
    plt.close("all");
 
@@ -614,7 +626,7 @@ columns:
 .. ipython:: python
    :suppress:
 
-   @savefig merging_merge_overlapped_suffix.png
+   @savefig merging_merge_overlapped_suffix.svg
    p.plot([left, right], result, labels=["left", "right"], vertical=False);
    plt.close("all");
 
@@ -641,7 +653,7 @@ potentially differently-indexed :class:`DataFrame` into a single result
 .. ipython:: python
    :suppress:
 
-   @savefig merging_join.png
+   @savefig merging_join.svg
    p.plot([left, right], result, labels=["left", "right"], vertical=False);
    plt.close("all");
 
@@ -653,7 +665,7 @@ potentially differently-indexed :class:`DataFrame` into a single result
 .. ipython:: python
    :suppress:
 
-   @savefig merging_join_outer.png
+   @savefig merging_join_outer.svg
    p.plot([left, right], result, labels=["left", "right"], vertical=False);
    plt.close("all");
 
@@ -665,7 +677,7 @@ potentially differently-indexed :class:`DataFrame` into a single result
 .. ipython:: python
    :suppress:
 
-   @savefig merging_join_inner.png
+   @savefig merging_join_inner.svg
    p.plot([left, right], result, labels=["left", "right"], vertical=False);
    plt.close("all");
 
@@ -691,7 +703,7 @@ aligned.
 .. ipython:: python
    :suppress:
 
-   @savefig merging_join_key_columns.png
+   @savefig merging_join_key_columns.svg
    p.plot([left, right], result, labels=["left", "right"], vertical=False);
    plt.close("all");
 
@@ -705,7 +717,7 @@ aligned.
 .. ipython:: python
    :suppress:
 
-   @savefig merging_merge_key_columns.png
+   @savefig merging_merge_key_columns.svg
    p.plot([left, right], result, labels=["left", "right"], vertical=False);
    plt.close("all");
 
@@ -736,7 +748,7 @@ To join on multiple keys, the passed :class:`DataFrame` must have a :class:`Mult
 .. ipython:: python
    :suppress:
 
-   @savefig merging_join_multikeys.png
+   @savefig merging_join_multikeys.svg
    p.plot([left, right], result, labels=["left", "right"], vertical=False);
    plt.close("all");
 
@@ -754,7 +766,7 @@ calling :class:`DataFrame`. Other join types can be specified with ``how``.
 .. ipython:: python
    :suppress:
 
-   @savefig merging_join_multikeys_inner.png
+   @savefig merging_join_multikeys_inner.svg
    p.plot([left, right], result, labels=["left", "right"], vertical=False);
    plt.close("all");
 
@@ -789,7 +801,7 @@ The ``name`` of the :class:`Index` will match the level name of the :class:`Mult
 .. ipython:: python
    :suppress:
 
-   @savefig merging_join_multiindex_inner.png
+   @savefig merging_join_multiindex_inner.svg
    p.plot([left, right], result, labels=["left", "right"], vertical=False);
    plt.close("all");
 
@@ -841,7 +853,7 @@ in the join and is a subset of the indices in the left argument.
 .. ipython:: python
    :suppress:
 
-   @savefig merging_merge_two_multiindex.png
+   @savefig merging_merge_two_multiindex.svg
    p.plot([left, right], result, labels=["left", "right"], vertical=False);
    plt.close("all");
 
@@ -885,7 +897,7 @@ resetting indexes.
 .. ipython:: python
    :suppress:
 
-   @savefig merge_on_index_and_column.png
+   @savefig merge_on_index_and_column.svg
    p.plot([left, right], result, labels=["left", "right"], vertical=False);
    plt.close("all");
 
@@ -918,7 +930,7 @@ to join them together on their indexes.
 .. ipython:: python
    :suppress:
 
-   @savefig merging_join_multi_df.png
+   @savefig merging_join_multi_df.svg
    p.plot(
        [left, right, right2],
        result,
@@ -948,7 +960,7 @@ location.
 .. ipython:: python
    :suppress:
 
-   @savefig merging_combine_first.png
+   @savefig merging_combine_first.svg
    p.plot([df1, df2], result, labels=["df1", "df2"], vertical=False);
    plt.close("all");
 

@@ -68,6 +68,7 @@ from pandas.io.common import (
     get_handle,
     is_potential_multi_index,
     stringify_path,
+    warn_unused_compression,
 )
 from pandas.io.json._normalize import convert_to_line_delimits
 from pandas.io.json._table_schema import (
@@ -204,7 +205,8 @@ def to_json(
 
     obj_type_name = type(obj).__name__
     if orient == "table" and isinstance(obj, Series):
-        obj = obj.to_frame(name=obj.name or "values")
+        # GH#19129 only a None name is a missing name; 0 and False are labels
+        obj = obj.to_frame(name="values" if obj.name is None else obj.name)
 
     if date_format == "epoch":
         # for epoch (numeric) format, convert datetime-likes to the desired
@@ -282,6 +284,7 @@ def to_json(
         ) as handles:
             handles.handle.write(s)
     else:
+        warn_unused_compression(compression)
         return s
     return None
 
@@ -493,6 +496,7 @@ def _validate_pyarrow_engine_options(
     convert_axes,
     convert_dates,
     keep_default_dates,
+    precise_float,
     date_unit,
     encoding,
     encoding_errors,
@@ -525,6 +529,8 @@ def _validate_pyarrow_engine_options(
         raise_unsupported("convert_dates")
     if keep_default_dates is not True and keep_default_dates is not lib.no_default:
         raise_unsupported("keep_default_dates")
+    if precise_float is not True:
+        raise_unsupported("precise_float")
     if date_unit is not None:
         raise_unsupported("date_unit")
     if storage_options is not None:
@@ -565,7 +571,7 @@ def read_json(
     convert_axes: bool | None = ...,
     convert_dates: bool | list[str] | lib.NoDefault = ...,
     keep_default_dates: bool | lib.NoDefault = ...,
-    precise_float: bool | lib.NoDefault = ...,
+    precise_float: bool = ...,
     date_unit: str | None = ...,
     encoding: str | None = ...,
     encoding_errors: str | None = ...,
@@ -589,7 +595,7 @@ def read_json(
     convert_axes: bool | None = ...,
     convert_dates: bool | list[str] | lib.NoDefault = ...,
     keep_default_dates: bool | lib.NoDefault = ...,
-    precise_float: bool | lib.NoDefault = ...,
+    precise_float: bool = ...,
     date_unit: str | None = ...,
     encoding: str | None = ...,
     encoding_errors: str | None = ...,
@@ -613,7 +619,7 @@ def read_json(
     convert_axes: bool | None = ...,
     convert_dates: bool | list[str] | lib.NoDefault = ...,
     keep_default_dates: bool | lib.NoDefault = ...,
-    precise_float: bool | lib.NoDefault = ...,
+    precise_float: bool = ...,
     date_unit: str | None = ...,
     encoding: str | None = ...,
     encoding_errors: str | None = ...,
@@ -637,7 +643,7 @@ def read_json(
     convert_axes: bool | None = ...,
     convert_dates: bool | list[str] | lib.NoDefault = ...,
     keep_default_dates: bool | lib.NoDefault = ...,
-    precise_float: bool | lib.NoDefault = ...,
+    precise_float: bool = ...,
     date_unit: str | None = ...,
     encoding: str | None = ...,
     encoding_errors: str | None = ...,
@@ -661,7 +667,7 @@ def read_json(
     convert_axes: bool | None = None,
     convert_dates: bool | list[str] | lib.NoDefault = lib.no_default,
     keep_default_dates: bool | lib.NoDefault = lib.no_default,
-    precise_float: bool | lib.NoDefault = lib.no_default,
+    precise_float: bool = True,
     date_unit: str | None = None,
     encoding: str | None = None,
     encoding_errors: str | None = "strict",
@@ -672,7 +678,7 @@ def read_json(
     storage_options: StorageOptions | None = None,
     dtype_backend: DtypeBackend | lib.NoDefault = lib.no_default,
     engine: JSONEngine = "ujson",
-) -> DataFrame | Series | JsonReader:
+) -> DataFrame | Series | JsonReader[Any]:
     """
     Convert a JSON string to pandas object.
 
@@ -788,15 +794,13 @@ def read_json(
             Pass ``dtype=False`` to disable type conversion, or parse date
             columns with :func:`~pandas.to_datetime` after reading.
 
-    precise_float : bool, default False
-        Set to parse floating point values with full precision, i.e. to the
-        closest representable value. Default (False) is to use a less precise
-        method.
+    precise_float : bool, default True
+        Parse floating point values to the closest representable value. Set to
+        False to use the less precise method that was the default before
+        pandas 3.2.
 
-        .. deprecated:: 3.1.0
-            Passing ``precise_float=False`` is deprecated. In a future version,
-            the default will change to True and False will no longer be
-            accepted.
+        .. versionchanged:: 3.2.0
+            The default changed from False to True.
 
     date_unit : str, default None
         The timestamp unit to detect if converting dates. The default behaviour
@@ -817,7 +821,7 @@ def read_json(
     chunksize : int, optional
         Return JsonReader object for iteration.
         See the `line-delimited json docs
-        <https://pandas.pydata.org/pandas-docs/stable/user_guide/io.html#line-delimited-json>`_
+        <https://pandas.pydata.org/docs/user_guide/io.html#line-delimited-json>`_
         for more information on ``chunksize``.
         This can only be passed if `lines=True`.
         If this is None, the file will be read into memory all at once.
@@ -871,7 +875,7 @@ def read_json(
         Parser engine to use. The ``"pyarrow"`` engine is only available when
         ``lines=True``, and only supports ``typ="frame"`` with default parsing
         options; passing an option it cannot apply (for example ``convert_dates``,
-        ``date_unit``, ``encoding``, or a non-``ArrowDtype``
+        ``date_unit``, ``precise_float``, ``encoding``, or a non-``ArrowDtype``
         ``dtype``) raises ``ValueError``.
 
         .. versionadded:: 2.0
@@ -974,6 +978,7 @@ def read_json(
             convert_axes=convert_axes,
             convert_dates=convert_dates,
             keep_default_dates=keep_default_dates,
+            precise_float=precise_float,
             date_unit=date_unit,
             encoding=encoding,
             encoding_errors=encoding_errors,
@@ -1002,21 +1007,6 @@ def read_json(
         )
     else:
         keep_default_dates = True
-
-    if precise_float is False:
-        # GH#62464
-        warnings.warn(
-            "Passing precise_float=False to read_json is deprecated. In a future "
-            "version, floating point values will always be parsed with full "
-            "precision. Specify `precise_float=True` to opt-in to the future "
-            "behaviour.",
-            Pandas4Warning,
-            stacklevel=find_stack_level(),
-        )
-    elif precise_float is lib.no_default:
-        # Parse with the current default and warn if any floating point values
-        #  are parsed
-        precise_float = None
 
     if dtype is None and orient != "table":
         # error: Incompatible types in assignment (expression has type "bool", variable
@@ -1056,7 +1046,7 @@ def read_json(
 
 
 @set_module("pandas.api.typing")
-class JsonReader(abc.Iterator, Generic[FrameSeriesStrT]):
+class JsonReader(abc.Iterator[DataFrame | Series], Generic[FrameSeriesStrT]):
     """
     JsonReader provides an interface for reading in a JSON file.
 
@@ -1096,8 +1086,7 @@ class JsonReader(abc.Iterator, Generic[FrameSeriesStrT]):
         the default datelike columns. See :func:`~pandas.read_json` for the
         criteria used to determine whether a column label is datelike.
     precise_float : bool
-        Set to enable usage of higher precision (strtod) function when
-        decoding string to double values.
+        Parse floating point values to the closest representable value.
     date_unit : str or None
         The timestamp unit to detect if converting dates. The default
         behaviour is to try and detect the correct precision, but if this
@@ -1164,7 +1153,7 @@ class JsonReader(abc.Iterator, Generic[FrameSeriesStrT]):
         convert_axes: bool | None,
         convert_dates,
         keep_default_dates: bool,
-        precise_float: bool | None,
+        precise_float: bool,
         date_unit,
         encoding,
         lines: bool,
@@ -1183,7 +1172,6 @@ class JsonReader(abc.Iterator, Generic[FrameSeriesStrT]):
         self.convert_dates = convert_dates
         self.keep_default_dates = keep_default_dates
         self.precise_float = precise_float
-        self._warned_float_parsed = False
         self.date_unit = date_unit
         self.encoding = encoding
         self.engine = engine
@@ -1379,27 +1367,14 @@ class JsonReader(abc.Iterator, Generic[FrameSeriesStrT]):
             "date_unit": self.date_unit,
             "dtype_backend": self.dtype_backend,
         }
-        parser: Parser
         if typ == "frame":
-            parser = FrameParser(json, **kwargs)
+            return FrameParser(json, **kwargs).parse()
         elif typ == "series":
             if not isinstance(dtype, bool):
                 kwargs["dtype"] = dtype
-            parser = SeriesParser(json, **kwargs)
+            return SeriesParser(json, **kwargs).parse()
         else:
             raise ValueError(f"{typ=} must be 'frame' or 'series'.")
-        obj = parser.parse()
-        if parser.float_parsed and not self._warned_float_parsed:
-            # GH#62464
-            self._warned_float_parsed = True
-            warnings.warn(
-                "In a future version, read_json will parse floating point values "
-                "with full precision. Specify `precise_float=True` to opt-in to "
-                "the future behaviour and silence this warning.",
-                Pandas4Warning,
-                stacklevel=find_stack_level(),
-            )
-        return obj
 
     def close(self) -> None:
         """
@@ -1510,7 +1485,7 @@ class Parser:
         convert_axes: bool = True,
         convert_dates: bool | list[str] = True,
         keep_default_dates: bool = False,
-        precise_float: bool | None = False,
+        precise_float: bool = True,
         date_unit=None,
         dtype_backend: DtypeBackend | lib.NoDefault = lib.no_default,
     ) -> None:
@@ -1532,7 +1507,6 @@ class Parser:
             self.min_stamp = self._MIN_STAMPS["s"]
 
         self.precise_float = precise_float
-        self.float_parsed = False
         self.convert_axes = convert_axes
         self.convert_dates = convert_dates
         self.date_unit = date_unit
@@ -1540,7 +1514,7 @@ class Parser:
         self.dtype_backend = dtype_backend
 
     @final
-    def check_keys_split(self, decoded: dict) -> None:
+    def check_keys_split(self, decoded: dict[str, Any]) -> None:
         """
         Checks that dict has only the appropriate keys for orient='split'.
         """
@@ -1550,18 +1524,6 @@ class Parser:
             raise ValueError(f"JSON data had unexpected key(s): {bad_keys_joined}")
 
     @final
-    def _loads(self, json: str) -> Any:
-        """
-        Decode ``json``. When ``precise_float`` is None, parse with the current
-        default and record whether any floating point values were parsed.
-        """
-        if self.precise_float is not None:
-            return ujson_loads(json, precise_float=self.precise_float)
-        data, self.float_parsed = ujson_loads(
-            json, precise_float=False, report_float_parsed=True
-        )
-        return data
-
     def parse(self) -> DataFrame | Series:
         obj = self._parse()
 
@@ -1612,7 +1574,8 @@ class Parser:
         # don't try to coerce, unless a force conversion
         if use_dtypes:
             if not self.dtype:
-                if all(notna(data)):
+                # fillna would discard the non-NaN part of a complex value
+                if data.dtype.kind == "c" or all(notna(data)):
                     return data, False
 
                 filled = data.fillna(np.nan)
@@ -1651,7 +1614,7 @@ class Parser:
             try:
                 data = data.astype("float64")
                 converted = True
-            except (TypeError, ValueError):
+            except (TypeError, ValueError, OverflowError):
                 pass
 
         if data.dtype.kind == "f" and data.dtype != "float64":
@@ -1851,7 +1814,7 @@ class SeriesParser(Parser):
     _split_keys = ("name", "index", "data")
 
     def _parse(self) -> Series:
-        data = self._loads(self.json)
+        data = ujson_loads(self.json, precise_float=self.precise_float)
 
         if self.orient == "split":
             decoded = {str(k): v for k, v in data.items()}
@@ -1861,7 +1824,10 @@ class SeriesParser(Parser):
             return Series(data)
 
     def _try_convert_types(self, obj: Series) -> Series:
-        obj, _ = self._try_convert_data("data", obj, convert_dates=self.convert_dates)
+        # unlike frame columns, there is no name to suggest dates, and
+        #  all-missing values are no evidence of them (GH#35464)
+        convert_dates = False if obj.isna().all() else self.convert_dates
+        obj, _ = self._try_convert_data("data", obj, convert_dates=convert_dates)
         return obj
 
 
@@ -1874,7 +1840,10 @@ class FrameParser(Parser):
         orient = self.orient
 
         if orient == "split":
-            decoded = {str(k): v for k, v in self._loads(json).items()}
+            decoded = {
+                str(k): v
+                for k, v in ujson_loads(json, precise_float=self.precise_float).items()
+            }
             self.check_keys_split(decoded)
             orig_names = [
                 (tuple(col) if isinstance(col, list) else col)
@@ -1887,15 +1856,17 @@ class FrameParser(Parser):
             return DataFrame(dtype=None, **decoded)
         elif orient == "index":
             return DataFrame.from_dict(
-                self._loads(json),
+                ujson_loads(json, precise_float=self.precise_float),
                 dtype=None,
                 orient="index",
             )
         elif orient == "table":
-            return parse_table_schema(self._loads(json))
+            return parse_table_schema(json, precise_float=self.precise_float)
         else:
             # includes orient == "columns"
-            return DataFrame(self._loads(json), dtype=None)
+            return DataFrame(
+                ujson_loads(json, precise_float=self.precise_float), dtype=None
+            )
 
     def _try_convert_types(self, obj: DataFrame) -> DataFrame:
         arrays = []

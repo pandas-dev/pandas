@@ -115,7 +115,6 @@ def _offset(request):
     return request.param
 
 
-@pytest.mark.skipif(WASM, reason="OverflowError received on WASM")
 def test_apply_out_of_range(request, tz_naive_fixture, _offset):
     tz = tz_naive_fixture
 
@@ -142,7 +141,8 @@ def test_apply_out_of_range(request, tz_naive_fixture, _offset):
 
         if (
             isinstance(tz, tzlocal)
-            and ((not IS64) or WASM)
+            and not IS64
+            and not WASM
             and _offset is not DateOffset
         ):
             # If we hit OutOfBoundsDatetime on non-64 bit machines
@@ -429,6 +429,23 @@ def test_add_unsupported_type_raises(_offset, other):
     msg = "unsupported operand type"
     with pytest.raises(TypeError, match=msg):
         off + other
+
+
+@pytest.mark.parametrize("nat", [pd.NaT, np.datetime64("NaT", "ns"), "NaT"])
+@pytest.mark.parametrize("method", ["rollback", "rollforward"])
+@pytest.mark.parametrize("offset", [BusinessHour(), CustomBusinessHour()])
+def test_roll_nat(offset, method, nat):
+    # GH#70226
+    assert getattr(offset, method)(nat) is pd.NaT
+
+
+def test_add_datetime64_nat(_offset):
+    # GH#70226
+    off = _get_offset(_offset)
+    nat = np.datetime64("NaT", "ns")
+    assert off + nat is pd.NaT
+    assert nat + off is pd.NaT
+    assert nat - off is pd.NaT
 
 
 def test_add_period_defers_to_period():

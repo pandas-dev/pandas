@@ -140,9 +140,7 @@ class TestPandasContainer:
             json = StringIO(df.to_json(orient=orient, double_precision=None))
         depr_msg = "The 'convert_dates' keyword in read_json is deprecated"
         with tm.assert_produces_warning(Pandas4Warning, match=depr_msg):
-            result = pd.read_json(
-                json, orient=orient, convert_dates=["x"], precise_float=True
-            )
+            result = pd.read_json(json, orient=orient, convert_dates=["x"])
         if orient == "values":
             expected = pd.DataFrame(data)
             if expected.iloc[:, 0].dtype == "datetime64[us]":
@@ -175,11 +173,7 @@ class TestPandasContainer:
     def test_roundtrip_simple(self, orient, convert_axes, dtype, float_frame):
         data = StringIO(float_frame.to_json(orient=orient, double_precision=None))
         result = pd.read_json(
-            data,
-            orient=orient,
-            convert_axes=convert_axes,
-            dtype=dtype,
-            precise_float=True,
+            data, orient=orient, convert_axes=convert_axes, dtype=dtype
         )
 
         expected = float_frame
@@ -208,11 +202,7 @@ class TestPandasContainer:
 
         data = StringIO(df.to_json(orient=orient, double_precision=None))
         result = pd.read_json(
-            data,
-            orient=orient,
-            convert_axes=convert_axes,
-            dtype=dtype,
-            precise_float=True,
+            data, orient=orient, convert_axes=convert_axes, dtype=dtype
         )
 
         expected = df.copy()
@@ -255,9 +245,7 @@ class TestPandasContainer:
         data["sort"] = np.arange(30, dtype="int64")
         categorical_frame = pd.DataFrame(data, index=pd.CategoricalIndex(cat, name="E"))
         data = StringIO(categorical_frame.to_json(orient=orient, double_precision=None))
-        result = pd.read_json(
-            data, orient=orient, convert_axes=convert_axes, precise_float=True
-        )
+        result = pd.read_json(data, orient=orient, convert_axes=convert_axes)
 
         expected = categorical_frame.copy()
         expected.index = expected.index.astype(
@@ -298,9 +286,7 @@ class TestPandasContainer:
             data = StringIO(
                 datetime_frame.to_json(orient=orient, double_precision=None)
             )
-        result = pd.read_json(
-            data, orient=orient, convert_axes=convert_axes, precise_float=True
-        )
+        result = pd.read_json(data, orient=orient, convert_axes=convert_axes)
 
         if not convert_axes:  # one off for ts handling
             # DTI gets converted to epoch values
@@ -325,9 +311,7 @@ class TestPandasContainer:
         df = pd.DataFrame(data=values, index=index)
 
         data = StringIO(df.to_json(orient=orient, double_precision=None))
-        result = pd.read_json(
-            data, orient=orient, convert_axes=convert_axes, precise_float=True
-        )
+        result = pd.read_json(data, orient=orient, convert_axes=convert_axes)
 
         expected = df.copy()
         expected = expected.assign(**expected.select_dtypes("number").astype(np.int64))
@@ -403,7 +387,6 @@ class TestPandasContainer:
             orient=orient,
             convert_axes=convert_axes,
             dtype=dtype,
-            precise_float=True,
         )
         assert np.isnan(result.iloc[0, 2])
 
@@ -413,7 +396,6 @@ class TestPandasContainer:
             orient=orient,
             convert_axes=convert_axes,
             dtype=dtype,
-            precise_float=True,
         )
         assert np.isnan(result.iloc[0, 2])
 
@@ -435,7 +417,7 @@ class TestPandasContainer:
         df.loc[0, 2] = inf
 
         data = StringIO(df.to_json(double_precision=None))
-        result = pd.read_json(data, dtype=dtype, precise_float=True)
+        result = pd.read_json(data, dtype=dtype)
         assert np.isnan(result.iloc[0, 2])
 
     @pytest.mark.skipif(not IS64, reason="not compliant on 32-bit, xref #15865")
@@ -459,6 +441,19 @@ class TestPandasContainer:
         with tm.assert_produces_warning(Pandas4Warning, match=depr_msg):
             encoded = df.to_json(double_precision=precision)
         assert encoded == f'{{"a_float":{{"0":{expected_val}}}}}'
+
+    @pytest.mark.parametrize("precise_float", [True, False])
+    @pytest.mark.parametrize("orient", ["table", "split", "columns"])
+    def test_frame_float_max_roundtrip(self, orient, precise_float):
+        # GH#21454
+        df = pd.DataFrame({"A": [np.finfo(np.float64).max, -1.7976931348e308]})
+        msg = "In a future version, DataFrame.to_json will write floating point"
+        with tm.assert_produces_warning(Pandas4Warning, match=msg):
+            data = StringIO(df.to_json(orient=orient))
+        result = pd.read_json(data, orient=orient, precise_float=precise_float)
+        # the fewest digits from double_precision=10 up that stay finite
+        expected = pd.DataFrame({"A": [1.79769313486e308, -1.7976931348e308]})
+        tm.assert_frame_equal(result, expected, check_exact=precise_float)
 
     @pytest.mark.parametrize("precision", [10, 3])
     def test_to_json_double_precision_deprecated(self, precision):
@@ -504,7 +499,7 @@ class TestPandasContainer:
             {"a": [0.2617993877991494, 0.11111111111111112, 1.2345678901234567e-16]}
         )
         data = StringIO(df.to_json(orient=orient, double_precision=None))
-        result = pd.read_json(data, orient=orient, precise_float=True)
+        result = pd.read_json(data, orient=orient)
         tm.assert_numpy_array_equal(result.iloc[:, 0].to_numpy(), df["a"].to_numpy())
 
     @pytest.mark.parametrize(
@@ -589,23 +584,17 @@ class TestPandasContainer:
 
         for orient in ["split", "index", "columns"]:
             inp = StringIO(df.to_json(orient=orient, double_precision=None))
-            left = pd.read_json(
-                inp, orient=orient, convert_axes=False, precise_float=True
-            )
+            left = pd.read_json(inp, orient=orient, convert_axes=False)
             tm.assert_frame_equal(left, right)
 
         right.index = pd.RangeIndex(len(df))
         inp = StringIO(df.to_json(orient="records", double_precision=None))
-        left = pd.read_json(
-            inp, orient="records", convert_axes=False, precise_float=True
-        )
+        left = pd.read_json(inp, orient="records", convert_axes=False)
         tm.assert_frame_equal(left, right)
 
         right.columns = pd.RangeIndex(df.shape[1])
         inp = StringIO(df.to_json(orient="values", double_precision=None))
-        left = pd.read_json(
-            inp, orient="values", convert_axes=False, precise_float=True
-        )
+        left = pd.read_json(inp, orient="values", convert_axes=False)
         tm.assert_frame_equal(left, right)
 
     def test_v12_compat(self, datapath):
@@ -628,12 +617,12 @@ class TestPandasContainer:
 
         dirpath = datapath("io", "json", "data")
         v12_json = os.path.join(dirpath, "tsframe_v012.json")
-        result = pd.read_json(v12_json, precise_float=True)
+        result = pd.read_json(v12_json)
         expected = df.copy()
         tm.assert_frame_equal(result, expected)
 
         v12_iso_json = os.path.join(dirpath, "tsframe_iso_v012.json")
-        result_iso = pd.read_json(v12_iso_json, precise_float=True)
+        result_iso = pd.read_json(v12_iso_json)
         expected_iso = df.drop(["modified"], axis=1)
         expected_iso["date"] = expected_iso["date"].dt.as_unit("us")
         expected_iso.index = expected_iso.index.as_unit("us")
@@ -722,7 +711,7 @@ class TestPandasContainer:
             np.str_ if not using_infer_string else "str"
         )
         data = StringIO(df_mixed.to_json(orient="split", double_precision=None))
-        df_roundtrip = pd.read_json(data, orient="split", precise_float=True)
+        df_roundtrip = pd.read_json(data, orient="split")
         tm.assert_frame_equal(
             df_mixed,
             df_roundtrip,
@@ -798,7 +787,7 @@ class TestPandasContainer:
 
     def test_series_roundtrip_simple(self, orient, string_series, using_infer_string):
         data = StringIO(string_series.to_json(orient=orient, double_precision=None))
-        result = pd.read_json(data, typ="series", orient=orient, precise_float=True)
+        result = pd.read_json(data, typ="series", orient=orient)
 
         expected = string_series
         if using_infer_string and orient in ("split", "index", "columns"):
@@ -853,7 +842,7 @@ class TestPandasContainer:
             data = StringIO(
                 datetime_series.to_json(orient=orient, double_precision=None)
             )
-        result = pd.read_json(data, typ="series", orient=orient, precise_float=True)
+        result = pd.read_json(data, typ="series", orient=orient)
 
         if orient in ("values", "records"):
             expected = expected.reset_index(drop=True)
@@ -894,7 +883,6 @@ class TestPandasContainer:
             StringIO(s.to_json(double_precision=None)),
             typ="series",
             dtype=np.int64,
-            precise_float=True,
         )
         expected = pd.Series([4] * 3)
         tm.assert_series_equal(result, expected)
@@ -919,6 +907,33 @@ class TestPandasContainer:
         result = pd.read_json(data, typ="series", dtype=dtype)
         tm.assert_series_equal(result, expected)
 
+    def test_series_all_null_not_datetime(self):
+        # GH#35464
+        result = pd.read_json(StringIO('{"a": null}'), typ="series")
+        expected = pd.Series([np.nan], index=["a"])
+        tm.assert_series_equal(result, expected)
+
+    @td.skip_if_no("pyarrow")
+    def test_series_all_null_not_datetime_pyarrow(self):
+        # GH#35464
+        result = pd.read_json(
+            StringIO('{"a": null}'), typ="series", dtype_backend="pyarrow"
+        )
+        expected = pd.Series([None], index=["a"], dtype="null[pyarrow]")
+        tm.assert_series_equal(result, expected)
+
+    def test_series_all_nan_roundtrip(self, orient):
+        # GH#35464
+        ser = pd.Series([np.nan, np.nan], name="a")
+        data = StringIO(ser.to_json(orient=orient))
+        result = pd.read_json(data, typ="series", orient=orient)
+        expected = ser
+        if orient in ("values", "records"):
+            expected = expected.reset_index(drop=True)
+        if orient != "split":
+            expected = expected.rename(None)
+        tm.assert_series_equal(result, expected)
+
     def test_frame_from_json_precise_float(self):
         df = pd.DataFrame([[4.56, 4.56, 4.56], [4.56, 4.56, 4.56]])
         result = pd.read_json(
@@ -926,60 +941,25 @@ class TestPandasContainer:
         )
         tm.assert_frame_equal(result, df, check_exact=True)
 
-    def test_read_json_precise_float_false_deprecated(self):
+    @pytest.mark.parametrize("typ", ["frame", "series"])
+    def test_read_json_floats_closest_value(self, typ):
         # GH#62464
-        json = '{"a":{"0":4.56,"1":1.5}}'
-        depr_msg = "Passing precise_float=False to read_json is deprecated"
-        with tm.assert_produces_warning(Pandas4Warning, match=depr_msg):
-            result = pd.read_json(StringIO(json), precise_float=False)
-        expected = pd.DataFrame({"a": [4.5600000000000005, 1.5]})
-        tm.assert_frame_equal(result, expected, check_exact=True)
-
-    @pytest.mark.parametrize(
-        "orient", ["split", "records", "index", "columns", "values", "table"]
-    )
-    def test_read_json_default_float_parse_warns(self, orient):
-        # GH#62464
-        df = pd.DataFrame({"a": [4.56, 1.5]})
-        json = df.to_json(orient=orient, double_precision=None)
-        msg = "In a future version, read_json will parse floating point values"
-        with tm.assert_produces_warning(Pandas4Warning, match=msg):
-            result = pd.read_json(StringIO(json), orient=orient)
-        depr_msg = "Passing precise_float=False to read_json is deprecated"
-        with tm.assert_produces_warning(Pandas4Warning, match=depr_msg):
-            expected = pd.read_json(StringIO(json), orient=orient, precise_float=False)
-        tm.assert_frame_equal(result, expected, check_exact=True)
-
-    def test_read_json_series_default_float_parse_warns(self):
-        # GH#62464
-        msg = "In a future version, read_json will parse floating point values"
-        with tm.assert_produces_warning(Pandas4Warning, match=msg):
-            result = pd.read_json(StringIO('{"0":4.56,"1":1.5}'), typ="series")
-        expected = pd.Series([4.5600000000000005, 1.5])
-        tm.assert_series_equal(result, expected, check_index_type=False)
-
-    def test_read_json_default_float_parse_warns_exact_values(self):
-        # GH#62464 values that parse the same either way still warn
-        msg = "In a future version, read_json will parse floating point values"
-        with tm.assert_produces_warning(Pandas4Warning, match=msg):
-            result = pd.read_json(StringIO('{"a":{"0":1.5,"1":0.25,"2":-0.0}}'))
-        expected = pd.DataFrame({"a": [1.5, 0.25, -0.0]})
-        tm.assert_frame_equal(result, expected, check_exact=True)
-
-    def test_read_json_default_no_floats_no_warning(self):
-        # GH#62464
-        result = pd.read_json(StringIO('{"a":{"0":1,"1":2},"b":{"0":"x","1":null}}'))
-        expected = pd.DataFrame({"a": [1, 2], "b": ["x", None]})
-        tm.assert_frame_equal(result, expected)
-
-    def test_read_json_default_float_parse_warns_once(self):
-        # GH#62464
-        json = '{"a":4.56}\n{"a":7.89}\n{"a":1.23}\n'
-        msg = "In a future version, read_json will parse floating point values"
-        with tm.assert_produces_warning(Pandas4Warning, match=msg) as record:
-            with pd.read_json(StringIO(json), lines=True, chunksize=1) as reader:
-                list(reader)
-        assert len(record) == 1
+        strs = [
+            "4.56",
+            "0.1",
+            "1.7976931348623157e308",
+            "2.2250738585072011e-308",
+            "1e-320",
+            "1e400",
+            "-1e-400",
+            "3.14159265358979323846264338327950288",
+        ]
+        data = "[" + ",".join(strs) + "]"
+        result = pd.read_json(StringIO(data), typ=typ)
+        expected = pd.Series([float(x) for x in strs])
+        if typ == "frame":
+            expected = expected.to_frame(0)
+        tm.assert_equal(result, expected, check_exact=True)
 
     def test_typ(self):
         s = pd.Series(range(6), index=["a", "b", "c", "d", "e", "f"], dtype="int64")
@@ -1001,21 +981,21 @@ class TestPandasContainer:
             warn = Pandas4Warning if df is datetime_frame else None
             with tm.assert_produces_warning(warn, match=msg):
                 df.to_json(temp_file, double_precision=None)
-            pd.read_json(temp_file, precise_float=True)
+            pd.read_json(temp_file)
 
     def test_axis_dates(self, datetime_series, datetime_frame):
         msg = "The default formatting of datetime/timedelta values will change"
         # frame
         with tm.assert_produces_warning(Pandas4Warning, match=msg):
             json = StringIO(datetime_frame.to_json(double_precision=None))
-        result = pd.read_json(json, precise_float=True)
+        result = pd.read_json(json)
         expected = datetime_frame.copy()
         tm.assert_frame_equal(result, expected)
 
         # series
         with tm.assert_produces_warning(Pandas4Warning, match=msg):
             json = StringIO(datetime_series.to_json(double_precision=None))
-        result = pd.read_json(json, typ="series", precise_float=True)
+        result = pd.read_json(json, typ="series")
         expected = datetime_series.copy()
         tm.assert_series_equal(result, expected, check_names=False)
         assert result.name is None
@@ -1028,7 +1008,7 @@ class TestPandasContainer:
         msg = "The default formatting of datetime/timedelta values will change"
         with tm.assert_produces_warning(Pandas4Warning, match=msg):
             json = StringIO(df.to_json(double_precision=None))
-        result = pd.read_json(json, precise_float=True)
+        result = pd.read_json(json)
         expected = df.copy()
         tm.assert_frame_equal(result, expected)
 
@@ -1038,7 +1018,7 @@ class TestPandasContainer:
 
         depr_msg = "The 'convert_dates' keyword in read_json is deprecated"
         with tm.assert_produces_warning(Pandas4Warning, match=depr_msg):
-            result = pd.read_json(json, convert_dates=False, precise_float=True)
+            result = pd.read_json(json, convert_dates=False)
         expected = df.copy()
         expected["date"] = expected["date"].dt.as_unit("ns").astype("int64")
         expected["foo"] = expected["foo"].astype("int64")
@@ -1049,7 +1029,7 @@ class TestPandasContainer:
         ts = pd.Series(pd.Timestamp("20130101"), index=datetime_series.index)
         with tm.assert_produces_warning(Pandas4Warning, match=msg):
             json = StringIO(ts.to_json(double_precision=None))
-        result = pd.read_json(json, typ="series", precise_float=True)
+        result = pd.read_json(json, typ="series")
         expected = ts.copy()
         tm.assert_series_equal(result, expected)
 
@@ -1142,7 +1122,7 @@ class TestPandasContainer:
             json = df.to_json(date_format="iso", double_precision=None)
         assert f'"{date}"' in json
 
-        result = pd.read_json(StringIO(json), precise_float=True)
+        result = pd.read_json(StringIO(json))
         expected = df.copy()
         if date_unit == "ns":
             expected.index = expected.index.as_unit("ns")
@@ -1207,7 +1187,7 @@ class TestPandasContainer:
             )
 
         # force date unit
-        result = pd.read_json(StringIO(json), date_unit=unit, precise_float=True)
+        result = pd.read_json(StringIO(json), date_unit=unit)
         expected = df.copy()
         out_unit = unit if unit == "ns" else "us"
         expected["date"] = expected["date"].dt.as_unit(out_unit)
@@ -1215,7 +1195,7 @@ class TestPandasContainer:
         tm.assert_frame_equal(result, expected)
 
         # detect date unit
-        result = pd.read_json(StringIO(json), date_unit=None, precise_float=True)
+        result = pd.read_json(StringIO(json), date_unit=None)
         tm.assert_frame_equal(result, expected)
 
     @pytest.mark.parametrize(
@@ -1465,9 +1445,7 @@ class TestPandasContainer:
         msg = "The default formatting of datetime/timedelta values will change"
         with tm.assert_produces_warning(Pandas4Warning, match=msg):
             json = StringIO(dfj2.to_json(double_precision=None))
-        result = pd.read_json(
-            json, dtype={"ints": np.int64, "bools": np.bool_}, precise_float=True
-        )
+        result = pd.read_json(json, dtype={"ints": np.int64, "bools": np.bool_})
         tm.assert_frame_equal(result, result)
 
     def test_round_trip_exception(self, datapath):
@@ -1476,7 +1454,7 @@ class TestPandasContainer:
         df = pd.read_csv(path)
         s = df.to_json(double_precision=None)
 
-        result = pd.read_json(StringIO(s), precise_float=True)
+        result = pd.read_json(StringIO(s))
         res = result.reindex(index=df.index, columns=df.columns)
         res = res.fillna(np.nan)
         tm.assert_frame_equal(res, df)
@@ -1633,6 +1611,17 @@ class TestPandasContainer:
         index = pd.Index([obj], dtype=object)
         ser = pd.Series([1], index=index)
         with pytest.raises(AttributeError, match="_creso"):
+            ser.to_json(date_format="iso")
+
+    def test_to_json_iso_datetime_conversion_failure_raises(self):
+        # GH#69461 PyDateTimeToIso returned NULL without setting errorMsg,
+        # which segfaulted instead of propagating the Python exception
+        class BadTZ(datetime.tzinfo):
+            def utcoffset(self, dt):
+                raise RuntimeError("boom")
+
+        ser = pd.Series([datetime.datetime(2020, 1, 1, tzinfo=BadTZ())], dtype=object)
+        with pytest.raises(RuntimeError, match="boom"):
             ser.to_json(date_format="iso")
 
     def test_default_handler(self):
@@ -1874,6 +1863,49 @@ class TestPandasContainer:
         )
         assert result == expected
 
+    @pytest.mark.parametrize("tz", [None, "UTC", "US/Eastern"])
+    def test_timestamp_nanoseconds_preserved(self, tz):
+        # GH#53473 Timestamps serialized as objects (including tz-aware
+        # DataFrame columns) used to drop their sub-microsecond part
+        dti = pd.DatetimeIndex(["2023-01-01 00:00:00.333333333"]).tz_localize(tz)
+        suffix = "" if tz is None else "Z"
+        utc_hour = "05" if tz == "US/Eastern" else "00"
+        iso = f"2023-01-01T{utc_hour}:00:00.333333333{suffix}"
+        epoch = dti.as_unit("ns").asi8[0]
+
+        for df in [pd.DataFrame({"a": dti}), pd.DataFrame({"a": dti.astype(object)})]:
+            result = df.to_json(date_format="iso", date_unit="ns")
+            assert result == f'{{"a":{{"0":"{iso}"}}}}'
+            with tm.assert_produces_warning(Pandas4Warning, match="'epoch' date"):
+                result = df.to_json(date_format="epoch", date_unit="ns")
+            assert result == f'{{"a":{{"0":{epoch}}}}}'
+
+        df = pd.DataFrame({"a": [1]}, index=dti.astype(object))
+        result = df.to_json(date_format="iso", date_unit="ns")
+        assert result == f'{{"a":{{"{iso}":1}}}}'
+
+    @pytest.mark.parametrize(
+        "value, units",
+        [
+            (pd.Timestamp("1960-06-15 12:34:56.123456789", tz="UTC"), "s ms us ns"),
+            (datetime.datetime(1960, 6, 15, 12, 34, 56, 123456), "s ms us ns"),
+            # outside the nanosecond bounds
+            (datetime.datetime(3000, 1, 1), "s ms us"),
+        ],
+    )
+    def test_datetime_object_epoch_matches_datetime64(self, value, units):
+        # GH#53473 object datetimes round like datetime64 values (toward
+        # negative infinity) and are not scaled through nanoseconds
+        ser = pd.Series([value])
+        obj_ser = pd.Series([value], dtype=object)
+        msg = "'epoch' date"
+        for unit in units.split():
+            with tm.assert_produces_warning(Pandas4Warning, match=msg):
+                expected = ser.to_json(date_format="epoch", date_unit=unit)
+            with tm.assert_produces_warning(Pandas4Warning, match=msg):
+                result = obj_ser.to_json(date_format="epoch", date_unit=unit)
+            assert result == expected
+
     def test_read_inline_jsonl(self):
         # GH9180
 
@@ -1952,17 +1984,39 @@ class TestPandasContainer:
         expected = '{"0":{"articleId":' + str(bigNum) + "}}"
         assert json == expected
 
-    @pytest.mark.parametrize("bigNum", [-(2**63) - 1, 2**64])
-    def test_read_json_large_numbers(self, bigNum):
-        # GH20599, 26068
-        json = StringIO('{"articleId":' + str(bigNum) + "}")
-        msg = "|".join(["Value is too small", "Value is too big"])
-        with pytest.raises(ValueError, match=msg):
-            pd.read_json(json)
+    def test_read_json_int_beyond_float_range(self):
+        # GH#20599
+        big_num = 10**400
+        json = '{"0":{"articleId":' + str(big_num) + "}}"
+        result = pd.read_json(StringIO(json))
+        expected = pd.DataFrame(big_num, dtype=object, index=["articleId"], columns=[0])
+        tm.assert_frame_equal(result, expected)
 
-        json = StringIO('{"0":{"articleId":' + str(bigNum) + "}}")
-        with pytest.raises(ValueError, match=msg):
-            pd.read_json(json)
+    @pytest.mark.parametrize("bigNum", [-(2**63) - 1, 2**64, 5 * 2**63])
+    def test_read_json_large_numbers(self, bigNum):
+        # GH#20599, GH#26068
+        json = '{"0":{"articleId":' + str(bigNum) + "}}"
+        result = pd.read_json(StringIO(json), dtype=False)
+        expected = pd.DataFrame(bigNum, dtype=object, index=["articleId"], columns=[0])
+        tm.assert_frame_equal(result, expected)
+
+        result = pd.read_json(StringIO(json))
+        expected = pd.DataFrame(float(bigNum), index=["articleId"], columns=[0])
+        tm.assert_frame_equal(result, expected)
+
+    @pytest.mark.parametrize("value", [str(2**64), f'"{2**64}"'])
+    def test_read_json_large_numbers_explicit_dtype_raises(self, value):
+        # GH#20599 an explicit dtype that cannot hold the value is not ignored
+        json = '{"a":{"0":' + value + ',"1":1}}'
+        msg = "|".join(
+            [
+                "Python int too large to convert to C long",
+                # windows, 32bit linux builds
+                "int too big to convert",
+            ]
+        )
+        with pytest.raises(OverflowError, match=msg):
+            pd.read_json(StringIO(json), dtype={"a": "int64"})
 
     def test_read_json_large_numbers2(self):
         # GH18842
@@ -2046,14 +2100,14 @@ class TestPandasContainer:
         expected = pd.DataFrame([[1, 2], [3, 4]], index=index, columns=columns)
         dfjson = expected.to_json(orient="table", double_precision=None)
 
-        result = pd.read_json(StringIO(dfjson), orient="table", precise_float=True)
+        result = pd.read_json(StringIO(dfjson), orient="table")
         tm.assert_frame_equal(result, expected)
 
     def test_from_json_to_json_table_dtypes(self):
         # GH21345
         expected = pd.DataFrame({"a": [1, 2], "b": [3.0, 4.0], "c": ["5", "6"]})
         dfjson = expected.to_json(orient="table", double_precision=None)
-        result = pd.read_json(StringIO(dfjson), orient="table", precise_float=True)
+        result = pd.read_json(StringIO(dfjson), orient="table")
         tm.assert_frame_equal(result, expected)
 
     @pytest.mark.parametrize("orient", ["split", "records", "index", "columns"])
@@ -2091,7 +2145,6 @@ class TestPandasContainer:
                 "Category": "category",
                 "Datetime": "datetime64[ns]",
             },
-            precise_float=True,
         )
         tm.assert_frame_equal(result, expected)
 
@@ -2109,7 +2162,7 @@ class TestPandasContainer:
         dfjson = df.to_json(orient="table", double_precision=None)
         msg = "cannot pass both dtype and orient='table'"
         with pytest.raises(ValueError, match=msg):
-            pd.read_json(dfjson, orient="table", dtype=dtype, precise_float=True)
+            pd.read_json(dfjson, orient="table", dtype=dtype)
 
     @pytest.mark.parametrize("orient", ["index", "columns", "records", "values"])
     def test_read_json_table_empty_axes_dtype(self, orient):
@@ -2126,7 +2179,7 @@ class TestPandasContainer:
         dfjson = df.to_json(orient="table", double_precision=None)
         msg = "cannot pass both convert_axes and orient='table'"
         with pytest.raises(ValueError, match=msg):
-            pd.read_json(dfjson, orient="table", convert_axes=True, precise_float=True)
+            pd.read_json(dfjson, orient="table", convert_axes=True)
 
     @pytest.mark.parametrize(
         "data, expected",
@@ -2655,10 +2708,7 @@ class TestPandasContainer:
         out = df.to_json(orient=orient, double_precision=None)
         with pd.option_context("mode.string_storage", string_storage):
             result = pd.read_json(
-                StringIO(out),
-                dtype_backend=dtype_backend,
-                orient=orient,
-                precise_float=True,
+                StringIO(out), dtype_backend=dtype_backend, orient=orient
             )
 
         if dtype_backend == "pyarrow":
@@ -2855,6 +2905,63 @@ def test_to_json_unsupported_object_gh36211():
     msg = "Unable to serialize object to JSON: encountered an unsupported object type"
     with pytest.raises(ValueError, match=msg):
         df.to_json()
+
+
+class _RaisingTZ(datetime.tzinfo):
+    def utcoffset(self, dt):
+        raise RuntimeError("boom")
+
+
+class _DatetimeSubclass(datetime.datetime):
+    pass
+
+
+@pytest.mark.parametrize("dt_cls", [datetime.datetime, _DatetimeSubclass])
+@pytest.mark.parametrize(
+    "box",
+    [
+        lambda val: pd.Series([{"a": val}], dtype=object),
+        lambda val: pd.DataFrame({"a": pd.Series([val], dtype=object)}),
+        lambda val: pd.Series([1], index=pd.Index([val], dtype=object)),
+        lambda val: pd.DataFrame([[1]], columns=pd.Index([val], dtype=object)),
+    ],
+)
+def test_to_json_iso_utcoffset_raises(dt_cls, box):
+    # GH#69461 an error raised by utcoffset should propagate
+    obj = box(dt_cls(2020, 1, 1, tzinfo=_RaisingTZ()))
+    with pytest.raises(RuntimeError, match="boom"):
+        obj.to_json(date_format="iso")
+
+
+class _RaisingArray:
+    ndim = 1
+
+    def __array__(self, dtype=None, copy=None):
+        raise RuntimeError("boom")
+
+
+def _raise_boom(self):
+    raise RuntimeError("boom")
+
+
+@pytest.mark.parametrize("orient", ["split", "records", "index", "columns", "values"])
+@pytest.mark.parametrize("values_for_json", [_raise_boom, lambda self: _RaisingArray()])
+def test_to_json_column_values_raise(monkeypatch, orient, values_for_json):
+    # GH#49756 an error while collecting the column arrays segfaulted
+    df = pd.DataFrame({"a": [1, 2], "b": pd.array([1, 2], dtype="Int64"), "c": [3, 4]})
+    monkeypatch.setattr(pd.arrays.IntegerArray, "_values_for_json", values_for_json)
+    with pytest.raises(RuntimeError, match="boom"):
+        df.to_json(orient=orient)
+
+
+@pytest.mark.parametrize("attr", ["year", "hour"])
+def test_to_json_datetime_subclass_non_int_field(attr):
+    # GH#49756 a non-integer field was silently written as -1
+    cls = type("BadField", (datetime.datetime,), {attr: property(lambda self: "x")})
+    ser = pd.Series([cls(2020, 1, 1)], dtype=object)
+    msg = "'str' object cannot be interpreted as an integer"
+    with pytest.raises(TypeError, match=msg):
+        ser.to_json(date_format="iso")
 
 
 @pytest.mark.parametrize("other", ['"notadate"', "true"])

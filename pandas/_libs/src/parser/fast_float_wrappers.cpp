@@ -10,25 +10,15 @@ extern "C" {
 
 int fast_float_strtod(const char *start, const char *end, double *value,
                       const char **endptr, char decimal) {
-  fast_float::parse_options options{fast_float::chars_format::general, decimal};
+  fast_float::parse_options options{
+      fast_float::chars_format::general |
+          fast_float::chars_format::allow_leading_plus,
+      decimal};
   auto result = fast_float::from_chars_advanced(start, end, *value, options);
   // No error or overflow/underflow are valid
   if (result.ec == std::errc() || result.ec == std::errc::result_out_of_range) {
     *endptr = result.ptr;
     return 0;
-  }
-  return -1;
-}
-
-int fast_float_json_strtod(const char *start, const char *end, double *value,
-                           const char **endptr) {
-  auto result = fast_float::from_chars(start, end, *value);
-  *endptr = result.ptr;
-  if (result.ec == std::errc()) {
-    return 0;
-  }
-  if (result.ec == std::errc::result_out_of_range) {
-    return 1;
   }
   return -1;
 }

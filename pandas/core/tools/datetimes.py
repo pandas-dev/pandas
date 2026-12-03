@@ -6,6 +6,7 @@ from functools import partial
 from itertools import islice
 from typing import (
     TYPE_CHECKING,
+    Any,
     TypeAlias,
     TypedDict,
     Union,
@@ -53,6 +54,7 @@ from pandas._typing import (
 from pandas.util._decorators import set_module
 from pandas.util._exceptions import find_stack_level
 
+from pandas.core.dtypes.astype import float_outside_int64
 from pandas.core.dtypes.common import (
     ensure_object,
     is_bool_dtype,
@@ -111,7 +113,7 @@ if TYPE_CHECKING:
 # ---------------------------------------------------------------------
 # types used in annotations
 
-ArrayConvertible: TypeAlias = list | tuple | AnyArrayLike
+ArrayConvertible: TypeAlias = list[Any] | tuple[Any, ...] | AnyArrayLike
 Scalar: TypeAlias = float | str
 DatetimeScalar: TypeAlias = Scalar | date | np.datetime64
 
@@ -258,7 +260,7 @@ def _maybe_cache(
     arg: ArrayConvertible,
     format: str | None,
     cache: bool,
-    convert_listlike: Callable,
+    convert_listlike: Callable[..., Any],
     unit: str | None = None,
 ) -> Series:
     """
@@ -473,6 +475,16 @@ def _convert_listlike_datetimes(
             npvalues = np.full(len(arg), np.datetime64("NaT", "ns"))
             return DatetimeIndex(npvalues, name=name)
         raise
+    except OutOfBoundsDatetime:
+        if errors == "raise":
+            raise
+        # GH#68926 coerce just the out-of-range entries; NaN maps to NaT
+        oob = float_outside_int64(np.asarray(arg))
+        if not oob.any():
+            # defensive
+            raise
+        arg = np.where(oob, np.nan, arg)
+        arg, _ = maybe_convert_dtype(arg, copy=False, tz=libtimezones.maybe_get_tz(tz))
 
     arg = ensure_object(arg)
 
@@ -751,6 +763,8 @@ def _adjust_to_origin(arg, origin, unit, errors: DateTimeErrorChoices = "raise")
             if isinstance(tda, Timedelta):
                 arg = NaT
             else:
+                # adding to NaT cannot overflow
+                assert isinstance(offset, Timestamp)
                 arg = _coerce_origin_overflow(offset, tda)
     return arg
 
@@ -818,7 +832,7 @@ def to_datetime(
 
 @overload
 def to_datetime(
-    arg: list | tuple | Index | ArrayLike,
+    arg: list[Any] | tuple[Any, ...] | Index | ArrayLike,
     errors: DateTimeErrorChoices = ...,
     dayfirst: bool = ...,
     yearfirst: bool = ...,
@@ -899,7 +913,7 @@ def to_datetime(
 
         See also: pandas general documentation about `timezone conversion and
         localization
-        <https://pandas.pydata.org/pandas-docs/stable/user_guide/timeseries.html
+        <https://pandas.pydata.org/docs/user_guide/timeseries.html
         #time-zone-handling>`_.
 
     format : str, default None
@@ -914,6 +928,17 @@ def to_datetime(
           time string (not necessarily in exactly the same format);
         - "mixed", to infer the format for each element individually. This is risky,
           and you should probably use it along with `dayfirst`.
+
+        If ``format`` is not given and the first non-null element is a string,
+        pandas tries to infer the format from that element and, if it can, uses it
+        to parse all elements. With ``errors="coerce"``, elements that do not
+        match the inferred format become :const:`NaT`; otherwise, a ``ValueError``
+        is raised. A common case is ISO8601 strings with and without fractional
+        seconds, since :meth:`datetime.datetime.isoformat` omits the fractional
+        part when the microsecond is 0; pass ``format="ISO8601"`` for such input.
+        If the format cannot be inferred, each element is parsed individually
+        (with a ``UserWarning`` if there is more than one non-null element). See
+        :ref:`Examples <to_datetime_format_inference_examples>`.
 
         .. deprecated:: 3.1.0
 
@@ -1054,7 +1079,7 @@ def to_datetime(
 
     - when any input element is before :const:`Timestamp.min` or after
       :const:`Timestamp.max`, see `timestamp limitations
-      <https://pandas.pydata.org/pandas-docs/stable/user_guide/timeseries.html
+      <https://pandas.pydata.org/docs/user_guide/timeseries.html
       #timeseries-timestamp-limits>`_.
 
     - when ``utc=False`` (default) and the input is an array-like or
@@ -1092,6 +1117,26 @@ def to_datetime(
 
     >>> pd.to_datetime([1, 2, 3], unit="D", origin=pd.Timestamp("1960-01-01"))
     DatetimeIndex(['1960-01-02', '1960-01-03', '1960-01-04'],
+                  dtype='datetime64[us]', freq=None)
+
+    .. _to_datetime_format_inference_examples:
+
+    **Inferring the format**
+
+    Elements in a different format from the first one raise a ``ValueError``:
+
+    >>> pd.to_datetime(
+    ...     ["2018-10-26 12:00:00.500", "2018-10-26 12:00:01"]
+    ... )  # doctest: +SKIP
+    ValueError: time data "2018-10-26 12:00:01" doesn't match format
+    "%Y-%m-%d %H:%M:%S.%f". You might want to try: ...
+
+    Use ``format="ISO8601"`` instead:
+
+    >>> pd.to_datetime(
+    ...     ["2018-10-26 12:00:00.500", "2018-10-26 12:00:01"], format="ISO8601"
+    ... )
+    DatetimeIndex(['2018-10-26 12:00:00.500000', '2018-10-26 12:00:01'],
                   dtype='datetime64[us]', freq=None)
 
     **Differences with strptime behavior**
@@ -1253,7 +1298,9 @@ def to_datetime(
             # ndarray[Any, Any], Series]"; expected "Union[List[Any], Tuple[Any, ...],
             # Union[Union[ExtensionArray, ndarray[Any, Any]], Index, Series], Series]"
             argc = cast(
-                "list | tuple | ExtensionArray | np.ndarray | Series | Index", arg
+                "list[Any] | tuple[Any, ...] | ExtensionArray | np.ndarray | Series "
+                "| Index",
+                arg,
             )
             cache_array = _maybe_cache(argc, format, cache, convert_listlike, unit)
         except OutOfBoundsDatetime:

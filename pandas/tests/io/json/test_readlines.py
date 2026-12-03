@@ -627,13 +627,10 @@ def test_pyarrow_engine_date_unit(pyarrow_jsonl):
         pd.read_json(pyarrow_jsonl, lines=True, engine="pyarrow", date_unit="ms")
 
 
-def test_pyarrow_engine_precise_float(temp_file):
-    # GH#62464 the pyarrow engine always parses floats with full precision
-    pytest.importorskip("pyarrow.json")
-    Path(temp_file).write_text('{"a": 4.56}\n{"a": 0.1}\n', encoding="utf-8")
-    result = pd.read_json(temp_file, lines=True, engine="pyarrow", precise_float=True)
-    expected = pd.DataFrame({"a": [4.56, 0.1]})
-    tm.assert_frame_equal(result, expected, check_exact=True)
+def test_pyarrow_engine_precise_float(pyarrow_jsonl):
+    msg = "The 'precise_float' option is not supported with the 'pyarrow' engine"
+    with pytest.raises(ValueError, match=msg):
+        pd.read_json(pyarrow_jsonl, lines=True, engine="pyarrow", precise_float=False)
 
 
 @pytest.mark.parametrize("convert_axes", [True, False])
@@ -723,7 +720,7 @@ def test_pyarrow_engine_allows_default_options(pyarrow_jsonl, encoding):
             typ="frame",
             convert_dates=True,
             keep_default_dates=True,
-            precise_float=False,
+            precise_float=True,
             date_unit=None,
             encoding=encoding,
             encoding_errors="strict",

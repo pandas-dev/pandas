@@ -12,6 +12,7 @@ import re
 from re import Pattern
 from typing import (
     TYPE_CHECKING,
+    Any,
     Literal,
     cast,
 )
@@ -43,12 +44,16 @@ from pandas.io.parsers import TextParser
 
 if TYPE_CHECKING:
     from collections.abc import (
+        Callable,
+        Hashable,
         Iterable,
+        Mapping,
         Sequence,
     )
 
     from pandas._typing import (
         BaseBuffer,
+        DtypeArg,
         DtypeBackend,
         FilePath,
         HTMLFlavors,
@@ -64,7 +69,7 @@ if TYPE_CHECKING:
 _RE_WHITESPACE = re.compile(r"[\r\n]+|\s{2,}")
 
 
-def _remove_whitespace(s: str, regex: Pattern = _RE_WHITESPACE) -> str:
+def _remove_whitespace(s: str, regex: Pattern[str] = _RE_WHITESPACE) -> str:
     """
     Replace extra whitespace inside of a string with a single space.
 
@@ -202,7 +207,7 @@ class _HtmlFrameParser:
     def __init__(
         self,
         io: FilePath | ReadBuffer[str] | ReadBuffer[bytes],
-        match: str | Pattern,
+        match: str | Pattern[str],
         attrs: dict[str, str] | None,
         encoding: str,
         displayed_only: bool,
@@ -457,9 +462,12 @@ class _HtmlFrameParser:
         self,
         rows,
         section: Literal["header", "footer", "body"],
-        remainder: list[tuple[int, str | tuple, int]] | None = None,
+        remainder: list[tuple[int, str | tuple[str, str | None], int]] | None = None,
         overflow: bool = True,
-    ) -> tuple[list[list], list[tuple[int, str | tuple, int]]]:
+    ) -> tuple[
+        list[list[str | tuple[str, str | None]]],
+        list[tuple[int, str | tuple[str, str | None], int]],
+    ]:
         """
         Given a list of <tr>s, return a list of text rows.
 
@@ -489,7 +497,7 @@ class _HtmlFrameParser:
         to subsequent cells.
         """
         all_texts = []  # list of rows, each a list of str
-        text: str | tuple
+        text: str | tuple[str, str | None]
         remainder = remainder if remainder is not None else []
 
         for tr in rows:
@@ -595,7 +603,6 @@ class _BeautifulSoupHtml5LibFrameParser(_HtmlFrameParser):
             raise ValueError("No tables found")
 
         result = []
-        unique_tables = set()
         tables = self._handle_hidden_tables(tables, "attrs")
 
         for table in tables:
@@ -606,9 +613,8 @@ class _BeautifulSoupHtml5LibFrameParser(_HtmlFrameParser):
                 for elem in table.find_all(style=re.compile(r"display:\s*none")):
                     elem.decompose()
 
-            if table not in unique_tables and table.find(string=match) is not None:
+            if table.find(string=match) is not None:
                 result.append(table)
-            unique_tables.add(table)
         if not result:
             raise ValueError(f"No tables found matching pattern {match.pattern!r}")
         return result
@@ -847,13 +853,25 @@ def _expand_elements(body) -> None:
         body[ind] += empty * (lens_max - length)
 
 
+def _is_index_names_row(row, index_col) -> bool:
+    """
+    Whether ``row`` has text only in the ``index_col`` positions.
+    """
+    if lib.is_integer(index_col):
+        positions = {index_col}
+    elif is_list_like(index_col):
+        positions = set(index_col)
+    else:
+        return False
+    filled = {i for i, text in enumerate(row) if text}
+    return bool(filled) and filled <= positions
+
+
 def _data_to_frame(**kwargs):
     head, body, foot = kwargs.pop("data")
     header = kwargs.pop("header")
     kwargs["skiprows"] = _get_skiprows(kwargs["skiprows"])
     if head:
-        body = head + body
-
         # Infer header when there is a <thead> or top <th>-only rows
         if header is None:
             if len(head) == 1:
@@ -861,6 +879,25 @@ def _data_to_frame(**kwargs):
             else:
                 # ignore all-empty-text rows
                 header = [i for i, row in enumerate(head) if any(text for text in row)]
+                last = len(head) - 1
+                if header[-2:] == [last - 1, last] and _is_index_names_row(
+                    head[-1], kwargs["index_col"]
+                ):
+                    # The last row holds the index names written by to_html
+                    # (GH#8897). TextParser reads it as index names below several
+                    # column levels; with one level, fold the columns row into it,
+                    # which keeps the row count so skiprows still lines up.
+                    if len(header) == 2:
+                        merged = list(head[-2])
+                        for i, name in enumerate(head[-1][: len(merged)]):
+                            if name:
+                                merged[i] = name
+                        head[-1] = merged
+                        header = last
+                    else:
+                        header.pop()
+
+        body = head + body
 
     if foot:
         body += foot
@@ -961,9 +998,15 @@ def _parse(
     flavor = _validate_flavor(flavor)
     compiled_match = re.compile(match)  # you can pass a compiled regex here
 
-    retained = None
+    retained: Exception | None = None
     for flav in flavor:
-        parser = _parser_dispatch(flav)
+        try:
+            parser = _parser_dispatch(flav)
+        except ImportError as caught:
+            # GH#30281
+            if retained is None:
+                retained = caught
+            continue
         p = parser(
             io,
             compiled_match,
@@ -1022,7 +1065,7 @@ def _parse(
 def read_html(
     io: FilePath | ReadBuffer[str],
     *,
-    match: str | Pattern = ".+",
+    match: str | Pattern[str] = ".+",
     flavor: HTMLFlavors | Sequence[HTMLFlavors] | None = None,
     header: int | Sequence[int] | None = None,
     index_col: int | Sequence[int] | None = None,
@@ -1032,7 +1075,8 @@ def read_html(
     thousands: str | None = ",",
     encoding: str | None = None,
     decimal: str = ".",
-    converters: dict | None = None,
+    dtype: DtypeArg | None = None,
+    converters: Mapping[Hashable, Callable[..., Any]] | None = None,
     na_values: Iterable[object] | None = None,
     keep_default_na: bool = True,
     displayed_only: bool = True,
@@ -1125,6 +1169,14 @@ def read_html(
     decimal : str, default '.'
         Character to recognize as decimal point (e.g. use ',' for European
         data).
+
+    dtype : dtype or dict of {Hashable : dtype}, optional
+        Data type(s) to apply to either the whole table or individual columns,
+        e.g. ``{"a": np.float64, "b": np.int32, "c": "Int64"}``. Use ``str``
+        to preserve values such as leading zeros. If ``converters`` are
+        specified, they will be applied INSTEAD of ``dtype`` conversion.
+
+        .. versionadded:: 3.2.0
 
     converters : dict, default None
         Dict of functions for converting values in certain columns. Keys can
@@ -1243,6 +1295,7 @@ def read_html(
         attrs=attrs,
         encoding=encoding,
         decimal=decimal,
+        dtype=dtype,
         converters=converters,
         na_values=na_values,
         keep_default_na=keep_default_na,

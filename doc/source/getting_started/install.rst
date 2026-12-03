@@ -187,7 +187,7 @@ Installable with ``pip install "pandas[performance]"``
 ===================================================== ================== ================== ===================================================================================================================================================================================
 Dependency                                            Minimum Version    pip extra          Notes
 ===================================================== ================== ================== ===================================================================================================================================================================================
-`numexpr <https://github.com/pydata/numexpr>`__       2.11.0             performance        Accelerates certain numerical operations by using multiple cores as well as smart chunking and caching to achieve large speedups
+`numexpr <https://github.com/pydata/numexpr>`__       2.14.2             performance        Accelerates certain numerical operations by using multiple cores as well as smart chunking and caching to achieve large speedups
 `bottleneck <https://github.com/pydata/bottleneck>`__ 1.5.0              performance        Accelerates certain types of ``nan`` by using specialized cython routines to achieve large speedup.
 `numba <https://github.com/numba/numba>`__            0.61.2             performance        Alternative execution engine for operations that accept ``engine="numba"`` using a JIT compiler that translates Python functions to optimized machine code using the LLVM compiler.
 ===================================================== ================== ================== ===================================================================================================================================================================================
@@ -202,7 +202,7 @@ Dependency                                                 Minimum Version    pi
 ========================================================== ================== ================== =======================================================
 `matplotlib <https://github.com/matplotlib/matplotlib>`__  3.10.5             plot               Plotting library
 `Jinja2 <https://github.com/pallets/jinja>`__              3.1.6              output-formatting  Conditional formatting with DataFrame.style
-`tabulate <https://github.com/astanin/python-tabulate>`__  0.9.0              output-formatting  Printing in Markdown-friendly format (see `tabulate`_)
+`tabulate <https://github.com/astanin/python-tabulate>`__  0.10.0             output-formatting  Printing in Markdown-friendly format (see `tabulate`_)
 ========================================================== ================== ================== =======================================================
 
 Computation
@@ -229,7 +229,7 @@ Dependency                                                         Minimum Versi
 ================================================================== ================== =============== =============================================================
 `xlrd <https://github.com/python-excel/xlrd>`__                    2.0.2              excel           Reading for xls files (deprecated; use python-calamine)
 `xlsxwriter <https://github.com/jmcnamara/XlsxWriter>`__           3.2.5              excel           Writing for xlsx files
-`openpyxl <https://github.com/theorchard/openpyxl>`__              3.1.5              excel           Reading / writing for Excel 2010 xlsx/xlsm/xltx/xltm files
+`openpyxl <https://openpyxl.readthedocs.io/en/stable/>`__          3.1.5              excel           Reading / writing for Excel 2010 xlsx/xlsm/xltx/xltm files
 `pyxlsb <https://github.com/willtrnr/pyxlsb>`__                    1.0.10             excel           Reading for xlsb files (deprecated; use python-calamine)
 `python-calamine <https://github.com/dimastbk/python-calamine>`__  0.4.0              excel           Reading for xls/xlsx/xlsm/xlsb/xla/xlam/ods files
 `odfpy <https://github.com/eea/odfpy>`__                           1.4.1              excel           Reading / writing for OpenDocument 1.2 files
@@ -353,7 +353,7 @@ Dependency                                                                      
 
 .. note::
 
-   Depending on operating system, system-level packages may need to installed.
+   Depending on operating system, system-level packages may need to be installed.
    For clipboard to operate on Linux one of the CLI tools ``xclip`` or ``xsel`` must be installed on your system.
 
 

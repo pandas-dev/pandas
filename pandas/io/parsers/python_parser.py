@@ -41,6 +41,7 @@ from pandas.core.dtypes.dtypes import (
 
 from pandas.core import algorithms
 from pandas.core.arrays import (
+    BooleanArray,
     Categorical,
     ExtensionArray,
 )
@@ -62,6 +63,7 @@ from pandas.io.parsers.base_parser import (
 
 if TYPE_CHECKING:
     from collections.abc import (
+        Callable,
         Hashable,
         Iterator,
         Mapping,
@@ -94,14 +96,14 @@ class PythonParser(ParserBase):
     _first_row_len: int
     _header_row_len: int
 
-    def __init__(self, f: ReadCsvBuffer[str] | list, **kwds) -> None:
+    def __init__(self, f: ReadCsvBuffer[str] | list[list[Scalar]], **kwds) -> None:
         """
         Workhorse function for processing nested list into DataFrame
         """
         super().__init__(kwds)
 
         self.data: Iterator[list[str]] | list[list[Scalar]] = []
-        self.buf: list = []
+        self.buf: list[list[Any]] = []
         # Line number of each line pushed onto self.buf. Every site that shrinks
         # self.buf drops entries from the front, so it stays a suffix of this list.
         self.buf_pos: list[int] = []
@@ -112,6 +114,7 @@ class PythonParser(ParserBase):
 
         self.skiprows = kwds["skiprows"]
 
+        self.skipfunc: Callable[[int], object]
         if callable(self.skiprows):
             self.skipfunc = self.skiprows
         else:
@@ -187,7 +190,7 @@ class PythonParser(ParserBase):
             raise ValueError("Only length-1 decimal markers supported")
 
     @cache_readonly
-    def num(self) -> re.Pattern:
+    def num(self) -> re.Pattern[str]:
         decimal = re.escape(self.decimal)
         if self.thousands is None:
             regex = rf"^[\-\+]?[0-9]*({decimal}[0-9]*)?([0-9]?(E|e)\-?[0-9]+)?$"
@@ -276,15 +279,15 @@ class PythonParser(ParserBase):
 
         return reader
 
-    def read(
-        self, rows: int | None = None
+    def _read_arrays(
+        self, nrows: int | None = None
     ) -> tuple[
         Index | None,
         Sequence[Hashable] | MultiIndex,
         Mapping[Hashable, ArrayLike | Series],
     ]:
         try:
-            content = self._get_lines(rows)
+            content = self._get_lines(nrows)
         except StopIteration:
             if self._first_chunk:
                 content = []
@@ -356,19 +359,6 @@ class PythonParser(ParserBase):
             name: alldata[i + offset] for i, name in enumerate(names) if i < len_alldata
         }, names
 
-    # legacy
-    def get_chunk(
-        self, size: int | None = None
-    ) -> tuple[
-        Index | None,
-        Sequence[Hashable] | MultiIndex,
-        Mapping[Hashable, ArrayLike | Series],
-    ]:
-        if size is None:
-            # error: "PythonParser" has no attribute "chunksize"
-            size = self.chunksize  # type: ignore[attr-defined]
-        return self.read(rows=size)
-
     def _convert_data(
         self,
         data: Mapping[Hashable, np.ndarray],
@@ -407,7 +397,7 @@ class PythonParser(ParserBase):
     @final
     def _convert_to_ndarrays(
         self,
-        dct: Mapping,
+        dct: Mapping[Hashable, Any],
         na_values,
         na_fvalues,
         converters=None,
@@ -553,6 +543,36 @@ class PythonParser(ParserBase):
                         false_values=self.false_values,  # pyright: ignore[reportCallIssue]
                         none_values=self.na_values,  # pyright: ignore[reportCallIssue]
                     )
+                elif cast_type._is_boolean and (self.true_values or self.false_values):
+                    # GH#47534 these dtypes do not take true_values/false_values,
+                    #  so set those positions after parsing the rest
+                    true_set = set(self.true_values or ())
+                    # same precedence as BooleanDtype: any true spelling beats a
+                    #  user false one
+                    false_set = (
+                        set(self.false_values or ())
+                        - true_set
+                        - BooleanArray._TRUE_VALUES
+                    )
+                    is_true = np.array(
+                        [str(val) in true_set for val in values], dtype=bool
+                    )
+                    is_false = np.array(
+                        [str(val) in false_set for val in values], dtype=bool
+                    )
+                    strings = np.array(values, dtype=object)
+                    strings[is_true | is_false] = np.nan
+                    result = array_type._from_sequence_of_strings(
+                        strings, dtype=cast_type
+                    )
+                    if is_true.any() or is_false.any():
+                        # _from_sequence rather than __setitem__, which an EA
+                        #  need not implement
+                        scalars = result.astype(object)
+                        scalars[is_true] = True
+                        scalars[is_false] = False
+                        result = array_type._from_sequence(scalars, dtype=cast_type)
+                    return result
                 else:
                     return array_type._from_sequence_of_strings(values, dtype=cast_type)
             except NotImplementedError as err:
@@ -562,7 +582,12 @@ class PythonParser(ParserBase):
                 ) from err
 
         elif isinstance(values, ExtensionArray):
-            values = values.astype(cast_type, copy=False)
+            casted: ArrayLike = values.astype(cast_type, copy=False)
+            # with dtype_backend="pyarrow", _infer_types has already boxed the
+            #  column, so an explicit numpy integer dtype reaches this branch,
+            #  not the one below
+            _validate_integer_cast(values, casted, cast_type, column)
+            values = casted
         elif issubclass(cast_type.type, str):
             # TODO: why skipna=True here and False above? some tests depend
             #  on it here, but nothing fails if we change it above
@@ -572,11 +597,13 @@ class PythonParser(ParserBase):
             )
         else:
             try:
-                values = astype_array(values, cast_type, copy=True)
+                casted = astype_array(values, cast_type, copy=True)
             except ValueError as err:
                 raise ValueError(
                     f"Unable to convert column {column} to type {cast_type}"
                 ) from err
+            _validate_integer_cast(values, casted, cast_type, column)
+            values = casted
         return values
 
     @cache_readonly
@@ -605,17 +632,18 @@ class PythonParser(ParserBase):
             if isinstance(header, (list, tuple, np.ndarray)):
                 # we have a mi columns, so read an extra line
                 if have_mi_columns:
-                    header = [*list(header), header[-1] + 1]
+                    header = [*list(header), max(header) + 1]
             else:
                 header = [header]
 
             columns: list[list[Scalar | None]] = []
             for level, hr in enumerate(header):
                 try:
-                    line = self._buffered_line()
-
                     while self.line_pos <= hr:
-                        line = self._next_line()
+                        self._next_line()
+                    # header rows may be out of order (GH#47011); self.buf
+                    # holds every line read so far
+                    line = self.buf[hr]
 
                 except StopIteration as err:
                     if 0 < self.line_pos <= hr and (
@@ -1408,19 +1436,18 @@ class PythonParser(ParserBase):
                     self.dtype
                 ):
                     no_thousands_columns.add(i)
-                if (
-                    isinstance(self.dtype, dict)
-                    and col in self.dtype
-                    and (
-                        not is_numeric_dtype(self.dtype[col])
-                        or is_bool_dtype(self.dtype[col])
-                    )
-                ):
-                    no_thousands_columns.add(i)
+                if isinstance(self.dtype, dict):
+                    # label first, then position, matching the C parser
+                    key = col if col in self.dtype else i
+                    if key in self.dtype and (
+                        not is_numeric_dtype(self.dtype[key])
+                        or is_bool_dtype(self.dtype[key])
+                    ):
+                        no_thousands_columns.add(i)
         return no_thousands_columns
 
 
-class FixedWidthReader(abc.Iterator):
+class FixedWidthReader(abc.Iterator[list[str]]):
     """
     A reader of fixed-width lines.
     """
@@ -1431,16 +1458,16 @@ class FixedWidthReader(abc.Iterator):
         colspecs: list[tuple[int, int]] | Literal["infer"],
         delimiter: str | None,
         comment: str | None,
-        skiprows: set[int] | None = None,
+        skipfunc: Callable[[int], object] | None = None,
         infer_nrows: int = 100,
     ) -> None:
         self.f = f
-        self.buffer: Iterator | None = None
+        self.buffer: Iterator[str] | None = None
         self.delimiter = "\r\n" + delimiter if delimiter else "\n\r\t "
         self.comment = comment
         if colspecs == "infer":
             self.colspecs = self.detect_colspecs(
-                infer_nrows=infer_nrows, skiprows=skiprows
+                infer_nrows=infer_nrows, skipfunc=skipfunc
             )
         else:
             self.colspecs = colspecs
@@ -1463,7 +1490,9 @@ class FixedWidthReader(abc.Iterator):
                     "2 element tuple or list of integers"
                 )
 
-    def get_rows(self, infer_nrows: int, skiprows: set[int] | None = None) -> list[str]:
+    def get_rows(
+        self, infer_nrows: int, skipfunc: Callable[[int], object] | None = None
+    ) -> list[str]:
         """
         Read rows from self.f, skipping as specified.
 
@@ -1479,8 +1508,8 @@ class FixedWidthReader(abc.Iterator):
         infer_nrows : int
             Number of rows to read from self.f, not counting
             rows that are skipped.
-        skiprows: set, optional
-            Indices of rows to skip.
+        skipfunc : callable, optional
+            Returns True for the indices of rows to skip.
 
         Returns
         -------
@@ -1488,12 +1517,10 @@ class FixedWidthReader(abc.Iterator):
             A list containing the rows to read.
 
         """
-        if skiprows is None:
-            skiprows = set()
         buffer_rows = []
         detect_rows = []
         for i, row in enumerate(self.f):
-            if i not in skiprows:
+            if skipfunc is None or not skipfunc(i):
                 detect_rows.append(row)
             buffer_rows.append(row)
             if len(detect_rows) >= infer_nrows:
@@ -1502,12 +1529,12 @@ class FixedWidthReader(abc.Iterator):
         return detect_rows
 
     def detect_colspecs(
-        self, infer_nrows: int = 100, skiprows: set[int] | None = None
+        self, infer_nrows: int = 100, skipfunc: Callable[[int], object] | None = None
     ) -> list[tuple[int, int]]:
         # Regex escape the delimiters
         delimiters = "".join([rf"\{x}" for x in self.delimiter])
         pattern = re.compile(f"([^{delimiters}]+)")
-        rows = self.get_rows(infer_nrows, skiprows)
+        rows = self.get_rows(infer_nrows, skipfunc)
         if not rows:
             raise EmptyDataError("No rows from which to infer column width")
         max_len = max(map(len, rows))
@@ -1532,8 +1559,36 @@ class FixedWidthReader(abc.Iterator):
                 line = next(self.f)  # type: ignore[arg-type]
         else:
             line = next(self.f)  # type: ignore[arg-type]
+        if self.comment is not None and self.comment in line:
+            # GH#53922 a comment inside a column is handled by _check_comments;
+            #  text after one outside every column would otherwise be read as data.
+            bounds = [
+                slice(from_, to).indices(len(line))[:2] for from_, to in self.colspecs
+            ]
+            idx = self._find_comment_outside_colspecs(line, self.comment, bounds)
+            if idx is not None:
+                fields = [
+                    line[start : min(stop, idx)].strip(self.delimiter)
+                    for start, stop in bounds
+                ]
+                if not any(fields):
+                    # Pass on just the comment character so the line is dropped
+                    #  as a comment, not kept as blank or matched to na_values.
+                    return [self.comment]
+                return fields
         # Note: 'colspecs' is a sequence of half-open intervals.
         return [line[from_:to].strip(self.delimiter) for (from_, to) in self.colspecs]
+
+    @staticmethod
+    def _find_comment_outside_colspecs(
+        line: str, comment: str, bounds: list[tuple[int, int]]
+    ) -> int | None:
+        idx = line.find(comment)
+        while idx != -1:
+            if not any(start <= idx < stop for start, stop in bounds):
+                return idx
+            idx = line.find(comment, idx + 1)
+        return None
 
 
 class FixedWidthFieldParser(PythonParser):
@@ -1554,7 +1609,7 @@ class FixedWidthFieldParser(PythonParser):
             self.colspecs,
             self.delimiter,
             self.comment,
-            self.skiprows,
+            self.skipfunc,
             self.infer_nrows,
         )
 
@@ -1600,3 +1655,26 @@ def _validate_skipfooter_arg(skipfooter: int) -> int:
         raise ValueError("skipfooter cannot be negative")
 
     return skipfooter  # pyright: ignore[reportReturnType]
+
+
+def _validate_integer_cast(
+    original: ArrayLike, casted: ArrayLike, cast_type: np.dtype, column
+) -> None:
+    """
+    Raise if casting to an integer dtype wrapped around (GH#55232).
+    """
+    if cast_type.kind not in "iu" or original.dtype.kind not in "iuf":
+        return
+    values = np.asarray(original)
+    if np.can_cast(values.dtype, cast_type):
+        return
+    if values.dtype.kind == "f":
+        # discarding a float's fractional part is not wraparound and stays
+        #  allowed (see test_read_fwf.py::test_dtype)
+        values = np.trunc(values)
+    if (np.asarray(casted) != values).any():
+        raise ValueError(
+            f"cannot safely convert passed user dtype of "
+            f"{cast_type} for {values.dtype.name} dtyped data in "
+            f"column {column}"
+        )

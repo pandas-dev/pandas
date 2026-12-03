@@ -35,7 +35,9 @@ from pandas._libs.tslibs import (
     NaT,
     Timedelta,
     Timestamp,
+    get_supported_dtype,
     is_supported_dtype,
+    is_unitless,
 )
 from pandas.compat import PYPY
 from pandas.compat.numpy import function as nv
@@ -49,6 +51,7 @@ from pandas.util._decorators import (
 from pandas.util._exceptions import find_stack_level
 from pandas.util._validators import (
     validate_bool_kwarg,
+    validate_min_count,
 )
 
 from pandas.core.dtypes.astype import astype_array
@@ -107,6 +110,7 @@ from pandas.core.nanops import (
     check_below_min_count,
     dt64_any_all_msg,
     na_accum_func,
+    warn_complex_unordered,
 )
 from pandas.core.ops.array_ops import (
     arithmetic_op,
@@ -235,7 +239,7 @@ def _has_dense_fill(arr: SparseArray) -> bool:
 
 
 def _sparse_array_op(
-    left: SparseArray, right: SparseArray, op: Callable, name: str
+    left: SparseArray, right: SparseArray, op: Callable[..., Any], name: str
 ) -> SparseArray:
     """
     Perform a binary operation between two arrays.
@@ -354,7 +358,7 @@ def _sparse_array_op(
 
 
 def _dense_array_op(
-    left: SparseArray, right: SparseArray, op: Callable, name: str
+    left: SparseArray, right: SparseArray, op: Callable[..., Any], name: str
 ) -> SparseArray:
     """
     Densify both operands, run the non-sparse op, and re-sparsify on the fill value.
@@ -900,6 +904,13 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
             sanitize_array(data, index=None),  # type: ignore[arg-type]
             dtype=dtype,  # type: ignore[arg-type]
         )
+        if (
+            dtype is None
+            and lib.is_np_dtype(sparse_values.dtype, "mM")
+            and not is_supported_dtype(sparse_values.dtype)
+        ):
+            # GH#68522 cast as the constructor does; an unsupported dtype= still raises
+            sparse_values = np.asarray(ensure_wrapped_if_datetimelike(sparse_values))
         indices = np.asarray(indices, dtype=np.int32)
 
         if len(sparse_values) != len(indices):
@@ -908,6 +919,9 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
                 f"length of indices ({len(indices)})."
             )
 
+        if kind == "block":
+            # validate the indices, which get_blocks does not
+            IntIndex(length, indices)
         sparse_index = make_sparse_index(length, indices, kind)
 
         if fill_value is None:
@@ -1696,7 +1710,9 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
         return self._simple_new(values, self.sp_index, self.dtype)
 
     @classmethod
-    def _concat_same_type(cls, to_concat: Sequence[Self]) -> Self:
+    def _concat_same_type(cls, to_concat: Sequence[Self], axis: AxisInt = 0) -> Self:
+        if axis not in (0, -1):
+            raise ValueError(f"axis {axis} is out of bounds for array of dimension 1")
         fill_value = to_concat[0].fill_value
 
         values = []
@@ -2019,10 +2035,8 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
             # SparseDtype._check_fill_value guarantees that a non-NA
             #  fill_value fits in the subtype, so only an NA needs promoting.
             npdtype, fill_value = maybe_promote(npdtype, fill_value)
-        elif isinstance(fill_value, (Timestamp, Timedelta)):
-            # np.full would route these through the stdlib datetime protocol
-            #  and so truncate to microseconds
-            fill_value = fill_value.asm8
+        else:
+            fill_value = _unbox_for_fill(npdtype, fill_value)
         npvalues = np.full(self.shape, fill_value, dtype=npdtype)
         npvalues[self.sp_index.indices] = self.sp_values
         return npvalues
@@ -2271,6 +2285,7 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
         """
         nv.validate_sum(args, kwargs)
         skipna = validate_bool_kwarg(skipna, "skipna")
+        min_count = validate_min_count(min_count)
 
         if self.dtype.subtype.kind == "O" and not self._null_fill_value:
             # the fill_value * nsparse adjustment below assumes a commutative +,
@@ -2363,6 +2378,7 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
         """
         nv.validate_prod((), kwargs)
         skipna = validate_bool_kwarg(skipna, "skipna")
+        min_count = validate_min_count(min_count)
         return self._dense_reduce("prod", skipna=skipna, min_count=min_count)
 
     def cumsum(self, axis: AxisInt = 0, *args, **kwargs) -> SparseArray:
@@ -2734,6 +2750,8 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
         -------
         scalar
         """
+        if self.dtype.subtype.kind == "c":
+            warn_complex_unordered()
         valid_vals = self._valid_sp_values
         has_nonnull_fill_vals = not self._null_fill_value and self.sp_index.ngaps > 0
 
@@ -2760,6 +2778,8 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
         return maybe_box_datetimelike(result, self.dtype.subtype)
 
     def _argmin_argmax(self, kind: Literal["argmin", "argmax"]) -> int:
+        if self.dtype.subtype.kind == "c":
+            warn_complex_unordered()
         values = self._sparse_values
         index = self._sparse_index.indices
         mask = np.asarray(isna(values))
@@ -2815,6 +2835,12 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
     _HANDLED_TYPES = (np.ndarray, numbers.Number)
 
     def __array_ufunc__(self, ufunc: np.ufunc, method: str, *inputs, **kwargs):
+        result = arraylike.dispatch_where_only_ufunc(
+            self, ufunc, method, *inputs, **kwargs
+        )
+        if result is not NotImplemented:
+            return result
+
         # this path never reaches ExtensionArray.__array_ufunc__, and a datetimelike
         #  scalar is not in _HANDLED_TYPES, so this has to precede that loop
         ops.disallow_datetimelike_logical_ufunc(ufunc, inputs)
@@ -2900,9 +2926,20 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
         op_name = op.__name__
 
         if isinstance(other, SparseArray):
+            if len(self) != len(other):
+                raise ValueError(
+                    f"operands have mismatched length {len(self)} and {len(other)}"
+                )
             return _sparse_array_op(self, other, op, op_name)
 
         elif is_scalar(other):
+            if isinstance(other, (np.datetime64, np.timedelta64)):
+                # GH#64808 cast first; numpy's m8[D] arithmetic truncates 1.5 days
+                if is_unitless(other.dtype) and isna(other):
+                    # match the dense ops, see maybe_prepare_scalar_for_op
+                    other = other.astype(f"{other.dtype.kind}8[s]")
+                elif not is_supported_dtype(other.dtype):
+                    other = other.astype(get_supported_dtype(other.dtype))
             with np.errstate(all="ignore"):
                 fill = op(_get_fill(self), np.asarray(other))
                 result = op(self.sp_values, other)
@@ -2933,8 +2970,8 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
             other = np.asarray(other)
             with np.errstate(all="ignore"):
                 if len(self) != len(other):
-                    raise AssertionError(
-                        f"length mismatch: {len(self)} vs. {len(other)}"
+                    raise ValueError(
+                        f"operands have mismatched length {len(self)} and {len(other)}"
                     )
                 if not isinstance(other, SparseArray):
                     dtype = getattr(other, "dtype", None)
@@ -2946,6 +2983,18 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
             # GH#68579 defer to the masked operand's reflected comparison, which
             #  keeps its NA semantics; densifying here loses them.
             return NotImplemented
+
+        if isinstance(other, list):
+            other = np.asarray(other)
+        other_kind = getattr(getattr(other, "dtype", None), "kind", None)
+        # object operands already raise TypeError on complex
+        if (
+            op not in {operator.eq, operator.ne}
+            and other_kind != "O"
+            and (self.dtype.kind == "c" or other_kind == "c" or lib.is_complex(other))
+        ):
+            # GH#43770 complex has no natural ordering
+            warn_complex_unordered()
 
         return self._cmp_or_logical_op(other, op)
 
@@ -3114,7 +3163,7 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
     # resolve to the ExtensionArray version.
     __repr__ = ExtensionArray.__repr__
 
-    def _formatter(self, boxed: bool = False) -> Callable:
+    def _formatter(self, boxed: bool = False) -> Callable[[Any], str | None]:
         # Use str to avoid np.int64(...) wrapping in repr output.
         return str
 

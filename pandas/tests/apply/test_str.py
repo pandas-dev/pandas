@@ -54,7 +54,6 @@ def test_apply_np_reducer(op, how):
     tm.assert_series_equal(result, expected)
 
 
-@pytest.mark.skipif(WASM, reason="No fp exception support in wasm")
 @pytest.mark.parametrize(
     "op", ["abs", "ceil", "cos", "cumsum", "exp", "log", "sqrt", "square"]
 )
@@ -66,7 +65,7 @@ def test_apply_np_transformer(float_frame, op, how):
     #  trigger the warning here, but let's put one in just to be sure
     float_frame.iloc[0, 0] = -1.0
     warn = None
-    if op in ["log", "sqrt"]:
+    if op in ["log", "sqrt"] and not WASM:  # no fp exception support in wasm
         warn = RuntimeWarning
 
     msg = f"invalid value encountered in {op}"

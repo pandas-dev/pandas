@@ -37,6 +37,7 @@ from pandas.compat import (
     pickle_compat,
 )
 from pandas.compat._optional import import_optional_dependency
+from pandas.errors import Pandas4Warning
 
 import pandas as pd
 import pandas._testing as tm
@@ -44,6 +45,7 @@ from pandas.tests.io.generate_legacy_storage_files import create_pickle_data
 from pandas.util.version import Version
 
 import pandas.io.common as icom
+from pandas.io.pickle import to_pickle_internal
 from pandas.tseries.offsets import (
     Day,
     MonthEnd,
@@ -151,8 +153,12 @@ def test_pickles(datapath):
                         expected_unit = "us"
                     for col in expected.columns:
                         expected[col] = expected[col].dt.as_unit(expected_unit)
-                if typ == "index" and dt == "int" and "windows" in legacy_pickle:
-                    expected = expected.astype(np.int32)
+                if typ == "index" and dt == "int":
+                    # the pickled dtype is the platform int of the machine
+                    #  that wrote the file
+                    expected = expected.astype(
+                        np.int32 if "windows" in legacy_pickle else np.int64
+                    )
 
                 if typ == "series" and dt == "ts":
                     # GH 7748
@@ -201,7 +207,7 @@ def python_unpickler(path):
         return pickle.load(fh)
 
 
-def flatten(data: dict) -> list[tuple[str, Any]]:
+def flatten(data: dict[str, dict[str, Any]]) -> list[tuple[str, Any]]:
     """Flatten create_pickle_data"""
     return [
         (typ, example)
@@ -214,19 +220,21 @@ def flatten(data: dict) -> list[tuple[str, Any]]:
     "pickle_writer",
     [
         pytest.param(python_pickler, id="python"),
-        pytest.param(pd.to_pickle, id="pandas_proto_default"),
+        pytest.param(to_pickle_internal, id="pandas_proto_default"),
         pytest.param(
-            functools.partial(pd.to_pickle, protocol=pickle.HIGHEST_PROTOCOL),
+            functools.partial(to_pickle_internal, protocol=pickle.HIGHEST_PROTOCOL),
             id="pandas_proto_highest",
         ),
-        pytest.param(functools.partial(pd.to_pickle, protocol=4), id="pandas_proto_4"),
         pytest.param(
-            functools.partial(pd.to_pickle, protocol=5),
+            functools.partial(to_pickle_internal, protocol=4), id="pandas_proto_4"
+        ),
+        pytest.param(
+            functools.partial(to_pickle_internal, protocol=5),
             id="pandas_proto_5",
         ),
     ],
 )
-@pytest.mark.parametrize("writer", [pd.to_pickle, python_pickler])
+@pytest.mark.parametrize("writer", [to_pickle_internal, python_pickler])
 @pytest.mark.parametrize("typ, expected", flatten(create_pickle_data()))
 def test_round_trip_current(typ, expected, pickle_writer, writer, temp_file):
     path = temp_file
@@ -248,6 +256,17 @@ def test_round_trip_current(typ, expected, pickle_writer, writer, temp_file):
         result = pd.read_pickle(handle)
         handle.seek(0)  # shouldn't close file handle
     compare_element(result, expected, typ)
+
+
+def test_to_pickle_deprecated(temp_file):
+    # GH#48402
+    ser = pd.Series([1, 2, 3])
+    msg = "pandas.to_pickle is deprecated"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        pd.to_pickle(ser, temp_file)
+
+    result = pd.read_pickle(temp_file)
+    tm.assert_series_equal(result, ser)
 
 
 def test_pickle_path_pathlib(temp_file):
@@ -520,6 +539,27 @@ def test_pickle_timeseries_periodindex(temp_file):
 
 
 @pytest.mark.parametrize(
+    "constructor, populate_cache",
+    [
+        (lambda: pd.Series([1, 2], index=pd.to_datetime(["2014", "2021"])), repr),
+        (
+            lambda: pd.arrays.IntervalArray.from_breaks([0, 1, 2]),
+            lambda obj: obj._can_hold_na,
+        ),
+        (lambda: pd.array([1, None], dtype="Int64"), lambda obj: obj._can_hold_na),
+        (pd.Int64Dtype, lambda obj: obj.numpy_dtype),
+    ],
+    ids=["DatetimeIndex", "IntervalArray", "IntegerArray", "Int64Dtype"],
+)
+def test_pickle_excludes_cached_properties(constructor, populate_cache):
+    # GH#49170 pickles should not depend on which cached properties were accessed
+    expected = pickle.dumps(constructor())
+    obj = constructor()
+    populate_cache(obj)
+    assert pickle.dumps(obj) == expected
+
+
+@pytest.mark.parametrize(
     "name", [777, 777.0, "name", datetime.datetime(2001, 11, 11), (1, 2)]
 )
 def test_pickle_preserve_name(name, temp_file):
@@ -549,6 +589,46 @@ def test_pickle_preserves_block_ndim(temp_file):
 
     # GH#37631 OP issue was about indexing, underlying problem was pickle
     tm.assert_series_equal(res[[True]], ser)
+
+
+@pytest.mark.parametrize("indexer", [slice(None, 5), slice(None, None, 2)])
+def test_pickle_strided_block_out_of_band(indexer):
+    # GH#55781 numpy serializes only contiguous arrays out of band, so a
+    #  strided view such as df.iloc[:5] was copied into the pickle stream
+    df = pd.DataFrame(1.1 * np.arange(40).reshape((10, 4)))
+    subset = df.iloc[indexer]
+    assert not subset._mgr.blocks[0].values.flags.forc
+
+    buffers = []
+    data = pickle.dumps(subset, protocol=5, buffer_callback=buffers.append)
+
+    assert len(buffers) == 1
+    tm.assert_frame_equal(pickle.loads(data, buffers=buffers), subset)
+
+    # the same reduce tuple has to round-trip in band, which is what to_pickle does
+    tm.assert_frame_equal(pickle.loads(pickle.dumps(subset, protocol=5)), subset)
+
+
+@pytest.mark.parametrize("dtype", ["float64", "object"])
+@pytest.mark.parametrize("protocol", [4, 5])
+def test_pickle_strided_block_no_copy_when_unused(dtype, protocol):
+    # GH#55781 making the block contiguous costs a copy, so it is worth it
+    #  only where numpy would serialize it out of band
+    df = pd.DataFrame(np.arange(40).reshape((10, 4)).astype(dtype))
+    block = df.iloc[:5]._mgr.blocks[0]
+    assert not block.values.flags.forc
+
+    copied = block.__reduce_ex__(protocol)[1][0] is not block.values
+    assert copied == (protocol == 5 and dtype == "float64")
+
+
+def test_pickle_f_contiguous_block_not_copied():
+    # GH#55781 numpy already serializes an F-contiguous block out of band, so
+    #  making it C-contiguous would flip its layout for nothing
+    block = pd.DataFrame(np.zeros((10, 4))).T._mgr.blocks[0]
+    assert block.values.flags.f_contiguous
+
+    assert block.__reduce_ex__(5)[1][0] is block.values
 
 
 @pytest.mark.parametrize("protocol", [pickle.DEFAULT_PROTOCOL, pickle.HIGHEST_PROTOCOL])
@@ -651,7 +731,7 @@ def test_unpickle_keeps_instance_level_metadata():
     assert pickle.loads(pickle.dumps(result)).copy().myattr == "keepme"
 
 
-def _legacy_timestamp_pickle(args: tuple) -> bytes:
+def _legacy_timestamp_pickle(args: tuple[Any, ...]) -> bytes:
     # Emulate pandas<=1.2, whose Timestamp.__reduce__ returned
     #  (Timestamp, (value, freq, tz)).
     inner = pickle.dumps(args, protocol=0)

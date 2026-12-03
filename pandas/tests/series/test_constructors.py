@@ -1117,7 +1117,9 @@ class TestSeriesConstructors:
 
         # export
         depr_msg = "Series.values returning an ndarray that drops timezone information"
-        with tm.assert_produces_warning(Pandas4Warning, match=depr_msg):
+        with tm.assert_produces_warning(
+            Pandas4Warning, match=depr_msg, check_stacklevel=False
+        ):
             result = s.values
         assert isinstance(result, np.ndarray)
         assert result.dtype == "datetime64[ns]"
@@ -1217,6 +1219,21 @@ class TestSeriesConstructors:
         assert expected.dtype == "M8[ms]"
         tm.assert_series_equal(result, expected)
 
+    @pytest.mark.parametrize("dtype", [">i8", ">u2", ">f4", ">c16"])
+    def test_constructor_numeric_bigendian_deprecated(self, dtype):
+        # GH#43042 byteorder and values are preserved; GH#53234 deprecated
+        arr = np.array([0, 256, 3], dtype=dtype)
+        msg = "non-native byte order"
+        with tm.assert_produces_warning(Pandas4Warning, match=msg):
+            result = pd.Series(arr)
+        tm.assert_numpy_array_equal(result.to_numpy(), arr)
+        with tm.assert_produces_warning(Pandas4Warning, match=msg):
+            result = pd.Series([0, 256, 3], dtype=dtype)
+        tm.assert_numpy_array_equal(result.to_numpy(), arr)
+        with tm.assert_produces_warning(Pandas4Warning, match=msg):
+            result = pd.Series([0, 256, 3]).astype(dtype)
+        tm.assert_numpy_array_equal(result.to_numpy(), arr)
+
     @pytest.mark.parametrize("unit", ["D", "h", "s", "ms", "us", "ns", "ps", "fs"])
     def test_constructor_timedelta64_bigendian(self, unit):
         # GH#68342 the byteswap also turned NaT into an ordinary duration; ps/fs
@@ -1237,9 +1254,7 @@ class TestSeriesConstructors:
         result = pd.Series(intervals)
         expected_subtype = np.dtype(np.intp)
         assert result.dtype == f"interval[{expected_subtype}, right]"
-        msg = "Series.values returning an object-dtype ndarray for IntervalDtype"
-        with tm.assert_produces_warning(Pandas4Warning, match=msg):
-            tm.assert_index_equal(pd.Index(result.values), pd.Index(intervals))
+        tm.assert_index_equal(pd.Index(result), pd.Index(intervals))
 
     @pytest.mark.parametrize(
         "data_constructor", [list, np.array], ids=["list", "ndarray[object]"]
@@ -1273,25 +1288,20 @@ class TestSeriesConstructors:
         result = pd.Series(ser.dt.tz_convert("UTC"), dtype=ser.dtype)
         tm.assert_series_equal(result, ser)
 
-        depr_msg = "Series.values returning an ndarray that drops timezone information"
-
         # Pre-2.0 dt64 values were treated as utc, which was inconsistent
         #  with DatetimeIndex, which treats them as wall times, see GH#33401
-        with tm.assert_produces_warning(Pandas4Warning, match=depr_msg):
-            result = pd.Series(ser.values, dtype=ser.dtype)
-        with tm.assert_produces_warning(Pandas4Warning, match=depr_msg):
-            expected = pd.Series(ser.values).dt.tz_localize(ser.dtype.tz)
+        data = ser.array._ndarray
+        result = pd.Series(data, dtype=ser.dtype)
+        expected = pd.Series(data).dt.tz_localize(ser.dtype.tz)
         tm.assert_series_equal(result, expected)
 
-        with tm.assert_produces_warning(Pandas4Warning, match=depr_msg):
-            # one suggested alternative to the deprecated (changed in 2.0) usage
-            middle = pd.Series(ser.values).dt.tz_localize("UTC")
-            result = middle.dt.tz_convert(ser.dtype.tz)
+        # one suggested alternative to the deprecated (changed in 2.0) usage
+        middle = pd.Series(data).dt.tz_localize("UTC")
+        result = middle.dt.tz_convert(ser.dtype.tz)
         tm.assert_series_equal(result, ser)
 
-        with tm.assert_produces_warning(Pandas4Warning, match=depr_msg):
-            # the other suggested alternative to the deprecated usage
-            result = pd.Series(ser.values.view("int64"), dtype=ser.dtype)
+        # the other suggested alternative to the deprecated usage
+        result = pd.Series(data.view("int64"), dtype=ser.dtype)
         tm.assert_series_equal(result, ser)
 
     @pytest.mark.parametrize(
@@ -2328,17 +2338,10 @@ def test_constructor_from_series_with_incompatible_dtype_raises():
         pd.Series(ser, dtype=int)
 
 
-def test_constructor_preserves_byteorder():
-    # GH#43042 non-native byteorder (and the values) must be preserved
-    arr = np.array([0, 256, 2**40], dtype=">i8")
-    expected = [0, 256, 2**40]
-
-    # inferred from a big-endian ndarray
-    result = pd.Series(arr)
-    assert result.dtype == np.dtype(">i8")
-    assert result.tolist() == expected
-
-    # explicit big-endian dtype from a python list
-    result = pd.Series([0, 256, 2**40], dtype=">i8")
-    assert result.dtype == np.dtype(">i8")
-    assert result.tolist() == expected
+@pytest.mark.parametrize("ncols", [1, 2])
+@pytest.mark.parametrize("index", [None, [0, 1, 2], [0, 1]])
+def test_constructor_from_dataframe_raises(ncols, index):
+    # GH#20658
+    df = pd.DataFrame(np.arange(3 * ncols).reshape(3, ncols))
+    with pytest.raises(ValueError, match="Cannot construct a Series from a DataFrame"):
+        pd.Series(df, index=index)

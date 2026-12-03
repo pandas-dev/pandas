@@ -196,6 +196,7 @@ def pytest_collection_modifyitems(items, config) -> None:
             "Properties.freq",
             "A future version of pandas will return a BaseOffset",
         ),
+        ("DataFrame.iterrows", "DataFrame.iterrows is deprecated"),
     ]
 
     if is_doctest:
@@ -516,12 +517,12 @@ box_with_array2 = box_with_array
 
 
 @pytest.fixture
-def dict_subclass() -> type[dict]:
+def dict_subclass() -> type[dict[Any, Any]]:
     """
     Fixture for a dictionary subclass.
     """
 
-    class TestSubDict(dict):
+    class TestSubDict(dict[Any, Any]):
         def __init__(self, *args, **kwargs) -> None:
             dict.__init__(self, *args, **kwargs)
 
@@ -529,19 +530,19 @@ def dict_subclass() -> type[dict]:
 
 
 @pytest.fixture
-def non_dict_mapping_subclass() -> type[abc.Mapping]:
+def non_dict_mapping_subclass() -> type[abc.Mapping[Any, Any]]:
     """
     Fixture for a non-mapping dictionary subclass.
     """
 
-    class TestNonDictMapping(abc.Mapping):
+    class TestNonDictMapping(abc.Mapping[Any, Any]):
         def __init__(self, underlying_dict) -> None:
             self._data = underlying_dict
 
         def __getitem__(self, key):
             return self._data.__getitem__(key)
 
-        def __iter__(self) -> Iterator:
+        def __iter__(self) -> Iterator[Any]:
             return self._data.__iter__()
 
         def __len__(self) -> int:
@@ -1988,7 +1989,7 @@ def mpl_cleanup_context():
         mpl_units.registry.clear()
         mpl_units.registry.update(orig_units_registry)
         plt.close("all")
-        # https://matplotlib.org/stable/users/prev_whats_new/whats_new_3.6.0.html#garbage-collection-is-no-longer-run-on-figure-close  # noqa: E501
+        # https://matplotlib.org/stable/users/prev_whats_new/whats_new_3.6.0.html#garbage-collection-is-no-longer-run-on-figure-close
         gc.collect(1)
 
 

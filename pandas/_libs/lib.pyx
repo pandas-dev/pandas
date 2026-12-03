@@ -39,7 +39,10 @@ from cython cimport (
 )
 from libc.string cimport memcmp
 
-from pandas._config import using_string_dtype
+from pandas._config import (
+    is_nan_na,
+    using_string_dtype,
+)
 
 from pandas._libs.missing import check_na_tuples_nonequal
 from pandas.compat import PYARROW_INSTALLED
@@ -703,13 +706,57 @@ def maybe_booleans_to_slice(ndarray[uint8_t, ndim=1] mask):
         return slice(start, end)
 
 
-@cython.wraparound(False)
-@cython.boundscheck(False)
-def array_equivalent_object(ndarray left, ndarray right) -> bool:
+# Each nesting level costs far more C stack than a level of list.__eq__, so
+#  cap it explicitly; past the cap, keep the False that x == y returned.
+cdef int _MAX_SEQUENCE_DEPTH = 100
+
+
+cdef bint _sequences_equivalent(object x, object y, int depth):
+    # tuple/list == treats distinct NaN objects as unequal, so compare
+    #  elementwise with NaN-awareness, see GH#45945. strict_nan=True so None
+    #  inside a tuple does not start matching NaN.
+    cdef:
+        Py_ssize_t i, n
+        ndarray left, right
+
+    if not (
+        (isinstance(x, tuple) and isinstance(y, tuple))
+        or (isinstance(x, list) and isinstance(y, list))
+    ):
+        return False
+    n = len(x)
+    if len(y) != n or depth >= _MAX_SEQUENCE_DEPTH:
+        return False
+
+    left = np.empty(n, dtype=object)
+    right = np.empty(n, dtype=object)
+    for i in range(n):
+        # assign elementwise so nested sequences are stored as objects
+        left[i] = x[i]
+        right[i] = y[i]
+    try:
+        return _array_equivalent_object(left, right, True, depth + 1)
+    except (ValueError, TypeError):
+        # x == y already returned False; don't raise on a pair it never reached
+        return False
+
+
+def array_equivalent_object(ndarray left, ndarray right, bint strict_nan=False) -> bool:
     """
     Perform an element by element comparison on N-d object arrays
     taking into account nan positions.
+
+    If strict_nan, NaN and None are considered different, also inside
+    nested arrays.
     """
+    return _array_equivalent_object(left, right, strict_nan, 0)
+
+
+@cython.wraparound(False)
+@cython.boundscheck(False)
+cdef bint _array_equivalent_object(
+    ndarray left, ndarray right, bint strict_nan, int depth
+):
     # left and right both have object dtype, but we cannot annotate that
     #  without limiting ndim.
     cdef:
@@ -731,14 +778,14 @@ def array_equivalent_object(ndarray left, ndarray right) -> bool:
                 if x.shape != y.shape:
                     return False
                 if x.dtype == y.dtype == object:
-                    if not array_equivalent_object(x, y):
+                    if not _array_equivalent_object(x, y, strict_nan, depth):
                         return False
                 else:
                     # Circular import isn't great, but so it goes.
                     # TODO: could use np.array_equal?
                     from pandas.core.dtypes.missing import array_equivalent
 
-                    if not array_equivalent(x, y):
+                    if not array_equivalent(x, y, strict_nan=strict_nan):
                         return False
 
             elif PyArray_Check(x) or PyArray_Check(y):
@@ -747,7 +794,8 @@ def array_equivalent_object(ndarray left, ndarray right) -> bool:
                 return False
             elif not (
                 PyObject_RichCompareBool(x, y, Py_EQ)
-                or is_matching_na(x, y, nan_matches_none=True)
+                or is_matching_na(x, y, nan_matches_none=not strict_nan)
+                or _sequences_equivalent(x, y, depth)
             ):
                 return False
         except (ValueError, TypeError):
@@ -2274,7 +2322,7 @@ cdef class BytesValidator(Validator):
         return self.dtype.type_num == cnp.NPY_STRING
 
 
-cdef bint is_bytes_array(ndarray values, bint skipna=False):
+cpdef bint is_bytes_array(ndarray values, bint skipna=False):
     cdef:
         BytesValidator validator = BytesValidator(values.size, values.dtype,
                                                   skipna=skipna)
@@ -2650,16 +2698,18 @@ def maybe_convert_numeric(
         bint have_bools = False
         float64_t fval
         bint allow_null_in_int = convert_to_masked_nullable
+        bint use_na_values = len(na_values) > 0
 
     for i in range(n):
         val = values[i]
+        val = item_from_zerodim(val)
         # We only want to disable NaNs showing as float if
         # a) convert_to_masked_nullable = True
         # b) no floats have been seen ( assuming an int shows up later )
         # However, if no ints present (all null array), we need to return floats
         allow_null_in_int = convert_to_masked_nullable and not seen.float_
 
-        if val.__hash__ is not None and val in na_values:
+        if use_na_values and val.__hash__ is not None and val in na_values:
             if allow_null_in_int:
                 seen.null_ = True
                 mask[i] = 1
@@ -2911,6 +2961,8 @@ def maybe_convert_objects(ndarray[object] objects,
         Seen seen = Seen()
         object val
         float64_t fnan = NaN
+        # under future.distinguish_nan_and_na a NaN is a value, not NA
+        bint nan_is_value = convert_to_nullable_dtype and not is_nan_na()
 
     if dtype_if_all_nat is not None:
         # in practice we don't expect to ever pass dtype_if_all_nat
@@ -2946,7 +2998,7 @@ def maybe_convert_objects(ndarray[object] objects,
             if not convert_non_numeric:
                 seen.object_ = True
                 break
-        elif util.is_nan(val):
+        elif util.is_nan(val) and not nan_is_value:
             seen.nan_ = True
             mask[i] = True
             if util.is_complex_object(val):
@@ -3457,6 +3509,9 @@ def tuples_to_object_array(ndarray[object] tuples):
     result = np.empty((n, k), dtype=object)
     for i in range(n):
         tup = tuples[i]
+        if len(tup) != k:
+            # GH#50293
+            raise ValueError("All tuples must have the same length")
         for j in range(k):
             result[i, j] = tup[j]
 

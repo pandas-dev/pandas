@@ -14,8 +14,9 @@ def ujson_dumps(
     orient: str = ...,
     date_unit: str = ...,
     iso_dates: bool = ...,
-    default_handler: Callable[[Any], str | float | bool | list | dict | None]
-    | None = ...,
+    default_handler: (
+        Callable[[Any], str | float | bool | list[Any] | dict[Any, Any] | None] | None
+    ) = ...,
     indent: int = ...,
     report_float_written: Literal[False] = ...,
 ) -> str: ...
@@ -28,22 +29,17 @@ def ujson_dumps(
     orient: str = ...,
     date_unit: str = ...,
     iso_dates: bool = ...,
-    default_handler: Callable[[Any], str | float | bool | list | dict | None]
-    | None = ...,
+    default_handler: (
+        Callable[[Any], str | float | bool | list[Any] | dict[Any, Any] | None] | None
+    ) = ...,
     indent: int = ...,
     *,
     report_float_written: Literal[True],
 ) -> tuple[str, bool]: ...
-@overload
 def ujson_loads(
     s: str,
     precise_float: bool = ...,
-    report_float_parsed: Literal[False] = ...,
+    numpy: bool = ...,
+    dtype: None = ...,
+    labelled: bool = ...,
 ) -> Any: ...
-@overload
-def ujson_loads(
-    s: str,
-    precise_float: bool = ...,
-    *,
-    report_float_parsed: Literal[True],
-) -> tuple[Any, bool]: ...

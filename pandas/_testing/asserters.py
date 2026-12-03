@@ -190,7 +190,9 @@ def _check_isinstance(left: Any, right: Any, cls: type) -> None:
         )
 
 
-def assert_dict_equal(left: dict, right: dict, compare_keys: bool = True) -> None:
+def assert_dict_equal(
+    left: dict[Any, Any], right: dict[Any, Any], compare_keys: bool = True
+) -> None:
     _check_isinstance(left, right, dict)
     _testing.assert_dict_equal(left, right, compare_keys=compare_keys)
 
@@ -755,15 +757,17 @@ def raise_assert_detail(
         index_values = np.asarray(index_values)
 
     if isinstance(index_values, np.ndarray):
-        msg += f"\n[index]: {pprint_thing(index_values)}"
+        msg += f"\n[index]: {pprint_thing(index_values, use_display_precision=False)}"
 
+    # GH#71509 show values at full precision, so that differences smaller than
+    # display.precision are visible in the message
     if isinstance(left, np.ndarray):
-        left = pprint_thing(left)
+        left = pprint_thing(left, use_display_precision=False)
     elif isinstance(left, (CategoricalDtype, StringDtype, NumpyEADtype)):
         left = repr(left)
 
     if isinstance(right, np.ndarray):
-        right = pprint_thing(right)
+        right = pprint_thing(right, use_display_precision=False)
     elif isinstance(right, (CategoricalDtype, StringDtype, NumpyEADtype)):
         right = repr(right)
 
@@ -843,6 +847,10 @@ def assert_numpy_array_equal(
                 raise_assert_detail(
                     obj, f"{obj} shapes are different", left.shape, right.shape
                 )
+
+            # report e.g. a datetime unit mismatch as a dtype difference, GH#68459
+            if check_dtype:
+                assert_attr_equal("dtype", left, right, obj=obj)
 
             diff = 0.0
             # ravel so the count is over values, matching the `left.size` total
@@ -1239,13 +1247,19 @@ def assert_series_equal(
         else:
             # convert both to NumPy if not, check_dtype would raise earlier
             lv, rv = left_values, right_values
+            # GH#61473 match object dtype so pd.NA is not cast to nan
             if isinstance(left_values, ExtensionArray):
-                lv = left_values.to_numpy()
+                lv = left_values.to_numpy(
+                    dtype=object if right_values.dtype == object else None
+                )
             if isinstance(right_values, ExtensionArray):
-                rv = right_values.to_numpy()
+                rv = right_values.to_numpy(
+                    dtype=object if left_values.dtype == object else None
+                )
             assert_numpy_array_equal(
                 lv,
                 rv,
+                strict_nan=True,
                 check_dtype=check_dtype,
                 obj=str(obj),
                 class_obj=f"{obj} values",
@@ -1680,12 +1694,12 @@ def assert_sp_array_equal(left: Any, right: Any) -> None:
     assert_numpy_array_equal(left.to_dense(), right.to_dense())
 
 
-def assert_contains_all(iterable: Iterable, dic: Container) -> None:
+def assert_contains_all(iterable: Iterable[Any], dic: Container[Any]) -> None:
     for k in iterable:
         assert k in dic, f"Did not contain item: {k!r}"
 
 
-def assert_copy(iter1: Iterable, iter2: Iterable, **eql_kwargs: Any) -> None:
+def assert_copy(iter1: Iterable[Any], iter2: Iterable[Any], **eql_kwargs: Any) -> None:
     """
     iter1, iter2: iterables that produce elements
     comparable with assert_almost_equal

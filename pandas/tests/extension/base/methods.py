@@ -2,12 +2,14 @@ import inspect
 from io import StringIO
 import operator
 import re
+import warnings
 
 import numpy as np
 import pytest
 
 from pandas._libs._ujson import ujson_dumps
 from pandas._typing import Dtype
+from pandas.errors import PerformanceWarning
 
 from pandas.core.dtypes.common import (
     is_bool_dtype,
@@ -20,6 +22,20 @@ from pandas.core.dtypes.missing import na_value_for_dtype
 import pandas as pd
 import pandas._testing as tm
 from pandas.core.sorting import nargsort
+from pandas.tests.extension.base.base import skip_if_list_like
+
+# GH#24433 methods whose default implementation may cast to object, mapped to
+# the methods an EA must override (any one of) to avoid it; map is left out
+# since it is elementwise regardless, and isin/value_counts since they are only
+# slow without a fast __array__
+SLOW_DEFAULTS = {
+    "unique": ["unique"],
+    "factorize": ["factorize", "_values_for_factorize"],
+    "argsort": ["argsort", "_values_for_argsort"],
+    "argmin": ["argmin", "_values_for_argsort"],
+    "argmax": ["argmax", "_values_for_argsort"],
+    "searchsorted": ["searchsorted"],
+}
 
 
 class BaseMethodsTests:
@@ -35,6 +51,23 @@ class BaseMethodsTests:
         )
         assert res.dtype == np.uint64
         assert res.shape == data.shape
+
+    @pytest.mark.parametrize("method", list(SLOW_DEFAULTS))
+    def test_slow_defaults_overridden(self, data, method):
+        # GH#24433 warn EA authors about defaults that may cast to object
+        base_cls = pd.api.extensions.ExtensionArray
+        inherited = all(
+            getattr(type(data), meth) is getattr(base_cls, meth)
+            for meth in SLOW_DEFAULTS[method]
+        )
+        if inherited and pd.get_option("mode.performance_warnings"):
+            warnings.warn(
+                f"{type(data).__name__} uses the default ExtensionArray "
+                f"implementation of {method}, which may be slow. "
+                "See the ExtensionArray docstring for methods to override.",
+                PerformanceWarning,
+                stacklevel=1,
+            )
 
     def test_value_counts_default_dropna(self, data):
         # make sure we have consistent default dropna kwarg
@@ -55,6 +88,24 @@ class BaseMethodsTests:
         expected = pd.Series(other).value_counts(dropna=dropna).sort_index()
 
         tm.assert_series_equal(result, expected)
+
+    @pytest.mark.parametrize("dropna", [True, False])
+    @pytest.mark.parametrize("sort", [True, False])
+    def test_value_counts_sort(self, data_for_grouping, sort, dropna):
+        # GH#23074 sort=False preserves order of first appearance
+        # [B, NA, A, A, NA, A]
+        data = data_for_grouping.take([0, 2, 4, 5, 3, 4])
+        result = pd.Series(data).value_counts(sort=sort, dropna=dropna)
+
+        if dropna:
+            idx, counts = [0, 4], [1, 3]
+        else:
+            idx, counts = [0, 2, 4], [1, 2, 3]
+        if sort:
+            idx.reverse()
+            counts.reverse()
+        tm.assert_index_equal(result.index, pd.Index(data_for_grouping.take(idx)))
+        assert list(result) == counts
 
     def test_value_counts_with_normalize(self, data):
         # GH 33172
@@ -428,6 +479,7 @@ class BaseMethodsTests:
 
     def test_fillna_limit_frame(self, data_missing):
         # GH#58001
+        skip_if_list_like(data_missing[1])
         df = pd.DataFrame({"A": data_missing.take([0, 1, 0, 1])})
         expected = pd.DataFrame({"A": data_missing.take([1, 1, 0, 1])})
         result = df.fillna(value=data_missing[1], limit=1)
@@ -435,12 +487,14 @@ class BaseMethodsTests:
 
     def test_fillna_limit_series(self, data_missing):
         # GH#58001
+        skip_if_list_like(data_missing[1])
         ser = pd.Series(data_missing.take([0, 1, 0, 1]))
         expected = pd.Series(data_missing.take([1, 1, 0, 1]))
         result = ser.fillna(value=data_missing[1], limit=1)
         tm.assert_series_equal(result, expected)
 
     def test_fillna_copy_frame(self, data_missing):
+        skip_if_list_like(data_missing[1])
         arr = data_missing.take([1, 1])
         df = pd.DataFrame({"A": arr})
         df_orig = df.copy()
@@ -453,6 +507,7 @@ class BaseMethodsTests:
         tm.assert_frame_equal(df, df_orig)
 
     def test_fillna_copy_series(self, data_missing):
+        skip_if_list_like(data_missing[1])
         arr = data_missing.take([1, 1])
         ser = pd.Series(arr, copy=False)
         ser_orig = ser.copy()
@@ -709,12 +764,12 @@ class BaseMethodsTests:
         assert data_for_sorting.searchsorted(a, sorter=sorter) == 0
 
     def test_where_series(self, data, na_value, as_frame):
+        skip_if_list_like(na_value)
         assert data[0] != data[1]
         cls = type(data)
         a, b = data[:2]
 
-        orig = pd.Series(cls._from_sequence([a, a, b, b], dtype=data.dtype))
-        ser = orig.copy()
+        ser = pd.Series(cls._from_sequence([a, a, b, b], dtype=data.dtype))
         cond = np.array([True, True, False, False])
 
         if as_frame:
@@ -733,8 +788,12 @@ class BaseMethodsTests:
         ser.mask(~cond, inplace=True)
         tm.assert_equal(ser, expected)
 
-        # array other
-        ser = orig.copy()
+    def test_where_series_array_other(self, data, as_frame):
+        assert data[0] != data[1]
+        cls = type(data)
+        a, b = data[:2]
+
+        ser = pd.Series(cls._from_sequence([a, a, b, b], dtype=data.dtype))
         if as_frame:
             ser = ser.to_frame(name="a")
         cond = np.array([True, False, True, True])
@@ -750,6 +809,57 @@ class BaseMethodsTests:
 
         ser.mask(~cond, other, inplace=True)
         tm.assert_equal(ser, expected)
+
+    def test_where_series_listlike_other(self, data):
+        # GH#63842 a list 'other' is lined up against the mask without
+        #  casting to object
+        cls = type(data)
+        first, second = data[:2]
+        ser = pd.Series(
+            cls._from_sequence([first, first, second, second], dtype=data.dtype)
+        )
+        cond = np.array([True, False, True, False])
+
+        result = ser.where(cond, [second, second, first, first])
+        expected = pd.Series(
+            cls._from_sequence([first, second, second, first], dtype=data.dtype)
+        )
+        tm.assert_series_equal(result, expected)
+
+        # a length-1 'other' is broadcast, as it is for numpy dtypes
+        result = ser.where(cond, [first])
+        expected = pd.Series(
+            cls._from_sequence([first, first, second, first], dtype=data.dtype)
+        )
+        tm.assert_series_equal(result, expected)
+
+    def test_where_series_listlike_other_wrong_length(self, data):
+        # GH#63842 a length that is neither 1 nor len(self) cannot be lined up
+        cls = type(data)
+        first, second = data[:2]
+        ser = pd.Series(
+            cls._from_sequence([first, first, second, second], dtype=data.dtype)
+        )
+        cond = np.array([True, False, True, False])
+
+        msg = r"Length of values \(3\) does not match length of index \(4\)"
+        with pytest.raises(ValueError, match=msg):
+            ser.where(cond, [first, second, first])
+
+    def test_mask_listlike_other_inplace(self, data):
+        # GH#63842
+        cls = type(data)
+        first, second = data[:2]
+        ser = pd.Series(
+            cls._from_sequence([first, first, second, second], dtype=data.dtype)
+        )
+        cond = np.array([True, False, True, False])
+
+        ser.mask(~cond, [first], inplace=True)
+        expected = pd.Series(
+            cls._from_sequence([first, first, second, first], dtype=data.dtype)
+        )
+        tm.assert_series_equal(ser, expected)
 
     @pytest.mark.parametrize("repeats", [0, 1, 2, [1, 2, 3]])
     def test_repeat(self, data, repeats, as_series, use_numpy):
@@ -783,12 +893,13 @@ class BaseMethodsTests:
             else:
                 data.repeat(repeats, **kwargs)
 
-    def test_delete(self, data):
-        result = data.delete(0)
+    def test_delete(self, data, use_numpy):
+        # GH#26380 np.delete keeps the dtype
+        result = np.delete(data, 0) if use_numpy else data.delete(0)
         expected = data[1:]
         tm.assert_extension_array_equal(result, expected)
 
-        result = data.delete([1, 3])
+        result = np.delete(data, [1, 3]) if use_numpy else data.delete([1, 3])
         expected = data._concat_same_type([data[[0]], data[[2]], data[4:]])
         tm.assert_extension_array_equal(result, expected)
 
@@ -888,9 +999,7 @@ class BaseMethodsTests:
         # Test roundtrip through JSON
         ser = pd.Series(data)
         result: str = ser.to_json(double_precision=None)
-        ser_new = pd.read_json(
-            StringIO(result), typ="series", dtype=data.dtype, precise_float=True
-        )
+        ser_new = pd.read_json(StringIO(result), typ="series", dtype=data.dtype)
         tm.assert_series_equal(ser_new, ser)
 
     def test_round(self, data):

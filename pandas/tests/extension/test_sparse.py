@@ -95,6 +95,9 @@ def data_for_compare(request):
     return SparseArray([0, 0, np.nan, -2, -1, 4, 2, 3, 0, 0], fill_value=request.param)
 
 
+@pytest.mark.filterwarnings(
+    "ignore:SparseArray uses the default:pandas.errors.PerformanceWarning"
+)
 class TestSparseArray(base.ExtensionTests):
     def _honors_copy_keyword(self, data) -> bool:
         return False
@@ -114,6 +117,15 @@ class TestSparseArray(base.ExtensionTests):
     def _check_unsupported(self, data):
         if data.dtype == pd.SparseDtype(int, 0):
             pytest.skip("Can't store nan in int array.")
+
+    @pytest.mark.xfail(
+        reason="SparseArray.value_counts returns a dense index and puts the "
+        "fill_value first"
+    )
+    @pytest.mark.parametrize("dropna", [True, False])
+    @pytest.mark.parametrize("sort", [True, False])
+    def test_value_counts_sort(self, data_for_grouping, sort, dropna):
+        super().test_value_counts_sort(data_for_grouping, sort, dropna)
 
     def test_concat_mixed_dtypes(self, data):
         # https://github.com/pandas-dev/pandas/issues/20762
@@ -277,6 +289,10 @@ class TestSparseArray(base.ExtensionTests):
     def test_fillna_length_mismatch(self, data_missing):
         super().test_fillna_length_mismatch(data_missing)
 
+    @pytest.mark.xfail(reason="SparseArray does not support item assignment")
+    def test_mask_listlike_other_inplace(self, data):
+        super().test_mask_listlike_other_inplace(data)
+
     def test_where_series(self, data, na_value):
         assert data[0] != data[1]
         cls = type(data)
@@ -294,6 +310,11 @@ class TestSparseArray(base.ExtensionTests):
             cls._from_sequence([a, a, na_value, na_value], dtype=new_dtype)
         )
         tm.assert_series_equal(result, expected)
+
+    def test_where_series_array_other(self, data):
+        cls = type(data)
+        a, b = data[:2]
+        ser = pd.Series(cls._from_sequence([a, a, b, b], dtype=data.dtype))
 
         other = cls._from_sequence([a, b, a, b], dtype=data.dtype)
         cond = np.array([True, False, True, True])

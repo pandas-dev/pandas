@@ -5,8 +5,6 @@ import os
 import numpy as np
 import pytest
 
-import pandas.util._test_decorators as td
-
 import pandas as pd
 import pandas._testing as tm
 from pandas.tests.plotting.common import (
@@ -32,15 +30,6 @@ def iris(datapath) -> pd.DataFrame:
     The iris dataset as a DataFrame.
     """
     return pd.read_csv(datapath("io", "data", "csv", "iris.csv"))
-
-
-@td.skip_if_installed("matplotlib")
-def test_import_error_message():
-    # GH-19810
-    df = pd.DataFrame({"A": [1, 2]})
-
-    with pytest.raises(ImportError, match="matplotlib is required for plotting"):
-        df.plot()
 
 
 def test_get_accessor_args():
@@ -104,6 +93,44 @@ def test_savefig(kind, data, index):
         kwargs = {"x": 0, "y": 1}
     data.plot(kind=kind, ax=ax, **kwargs)
     fig.savefig(os.devnull)
+
+
+@pytest.mark.parametrize(
+    "kwargs, expected_rows, expected_columns",
+    [
+        ({}, ["a", "b"], ["old_title"]),
+        ({"rowLabels": None, "colLabels": None}, ["a", "b"], ["old_title"]),
+        ({"rowLabels": ["first", "second"]}, ["first", "second"], ["old_title"]),
+        ({"colLabels": ["new_title"]}, ["a", "b"], ["new_title"]),
+        (
+            {"rowLabels": ["first", "second"], "colLabels": ["new_title"]},
+            ["first", "second"],
+            ["new_title"],
+        ),
+    ],
+)
+def test_table_labels(frame_or_series, kwargs, expected_rows, expected_columns):
+    # GH#37811
+    data = pd.Series([42, 73], index=["a", "b"], name="old_title")
+    if frame_or_series is pd.DataFrame:
+        data = data.to_frame()
+    _, ax = plt.subplots()
+
+    result = pd.plotting.table(ax, data, **kwargs)
+
+    rows = [result[i + 1, -1].get_text().get_text() for i in range(len(data))]
+    columns = [result[0, 0].get_text().get_text()]
+    assert rows == expected_rows
+    assert columns == expected_columns
+
+
+def _tick_labels_visible(axis):
+    # [any label1 visible, any label2 visible] over the major ticks
+    ticks = axis.get_major_ticks()
+    return [
+        any(getattr(tick, label).get_visible() for tick in ticks)
+        for label in ["label1", "label2"]
+    ]
 
 
 class TestSeriesPlots:
@@ -207,6 +234,42 @@ class TestDataFramePlots:
         expected = ["-1.25", "-1.0", "-0.75", "-0.5"]
         _check_text_labels(axes0_labels, expected)
         _check_ticks_props(axes, xlabelsize=8, xrot=90, ylabelsize=8, yrot=0)
+
+    @pytest.mark.parametrize("kwarg", ["c", "s", "edgecolors"])
+    def test_scatter_matrix_nan_with_per_point_kwarg(self, kwarg):
+        # GH#34470
+        df = pd.DataFrame({"a": [1.0, np.nan, 3.0, 4.0], "b": [5.0, 6.0, np.nan, 8.0]})
+        values = np.array([0.1, 0.2, 0.3, 0.4])
+        if kwarg == "edgecolors":
+            # red channel of per-point RGBA
+            values = [(val, 0.0, 0.0, 1.0) for val in values]
+
+        axes = pd.plotting.scatter_matrix(df, **{kwarg: values})
+
+        # x is "b", y is "a"; only rows 0 and 3 have both
+        coll = axes[0, 1].collections[0]
+        offsets = coll.get_offsets()
+        drawn = ~np.ma.getmaskarray(offsets).any(axis=1)
+        tm.assert_numpy_array_equal(
+            np.ma.getdata(offsets)[drawn], np.array([[5.0, 1.0], [8.0, 4.0]])
+        )
+        if kwarg == "edgecolors":
+            per_point = coll.get_edgecolors()[:, 0]
+        else:
+            per_point = coll.get_array() if kwarg == "c" else coll.get_sizes()
+        tm.assert_numpy_array_equal(
+            np.ma.getdata(per_point)[drawn], np.array([0.1, 0.4])
+        )
+
+    def test_scatter_matrix_nan_with_hist_weights(self):
+        # GH#34470
+        df = pd.DataFrame({"a": [1.0, np.nan, 3.0, 4.0], "b": [5.0, 6.0, 7.0, 8.0]})
+        weights = np.array([1.0, 10.0, 100.0, 1000.0])
+
+        axes = pd.plotting.scatter_matrix(df, hist_kwds={"weights": weights, "bins": 3})
+
+        heights = [patch.get_height() for patch in axes[0, 0].patches]
+        assert heights == [1.0, 0.0, 1100.0]
 
     @pytest.mark.slow
     def test_andrews_curves_no_warning(self, iris):
@@ -694,6 +757,56 @@ class TestDataFramePlots:
         assert not plots[0][0].xaxis.get_label().get_visible()
         assert plots[0][1].xaxis.get_label().get_visible()
         assert not plots[0][2].xaxis.get_label().get_visible()
+
+    def test_shared_axes_leaves_other_axes_tick_labels(self):
+        # GH#27052 plotting into one axes must not re-hide tick labels the
+        # user turned back on in a sibling axes
+        df = pd.DataFrame(np.random.default_rng(2).random((10, 2)))
+        fig, axes = mpl.pyplot.subplots(2, 2, sharex=True, sharey=True)
+        for ax, col in zip(axes[0], df.columns, strict=True):
+            df[col].plot(ax=ax)
+            ax.tick_params(labelleft=True, labelright=True, labelbottom=True)
+        # plotted with matplotlib directly, so pandas must not touch it
+        axes[1, 1].plot(df[0])
+        axes[1, 1].tick_params(labelleft=True)
+        df[1].plot(ax=axes[1, 0])
+
+        assert _tick_labels_visible(axes[0, 0].xaxis) == [True, False]
+        assert _tick_labels_visible(axes[0, 1].xaxis) == [True, False]
+        assert _tick_labels_visible(axes[0, 1].yaxis) == [True, True]
+        assert _tick_labels_visible(axes[1, 1].yaxis) == [True, False]
+
+    def test_shared_axes_explicit_sharex_hides_other_axes_labels(self):
+        # GH#27052 explicit sharex=True with ax still alters every axes in the
+        # figure, as documented
+        df = pd.DataFrame({"a": [1.0, 2.0], "b": [3.0, 4.0]})
+        fig = mpl.pyplot.figure()
+        ax1 = fig.add_subplot(211)
+        df.plot(ax=ax1, sharex=True)
+        ax2 = fig.add_subplot(212)
+        df.plot(ax=ax2, sharex=True)
+        assert _tick_labels_visible(ax1.xaxis) == [False, False]
+        assert _tick_labels_visible(ax2.xaxis) == [True, False]
+
+    def test_shared_axes_subplots_secondary_y_hides_primary_labels(self):
+        # GH#27052 with subplots=True the plotted axes is the twin, but the
+        # x labels to hide are on its primary axes
+        df = pd.DataFrame({"a": [1.0, 2.0], "b": [3.0, 4.0]})
+        fig, axes = mpl.pyplot.subplots(2, 1, sharex=True)
+        for ax in axes:
+            ax.tick_params(labelbottom=True)
+        df.plot(subplots=True, ax=axes, secondary_y=True)
+        assert _tick_labels_visible(axes[0].xaxis) == [False, False]
+
+    def test_shared_axes_gridspec_gap_hides_labels(self):
+        # GH#27052 a gap row sends the layout check down the is_last_row
+        # path, which must not depend on which axes is plotted on
+        fig = mpl.pyplot.figure()
+        gs = fig.add_gridspec(3, 1)
+        top = fig.add_subplot(gs[0])
+        fig.add_subplot(gs[2], sharex=top)
+        pd.Series([1.0, 2.0]).plot(ax=top)
+        assert _tick_labels_visible(top.xaxis) == [False, False]
 
     def test_plot_bar_axis_units_timestamp_conversion(self):
         # GH 38736

@@ -509,9 +509,10 @@ def test_info_categorical():
     df.info(buf=buf)
 
 
-@pytest.mark.xfail(not IS64, reason="GH 36579: fail on 32-bit system")
-def test_info_int_columns(using_infer_string):
+def test_info_int_columns(using_infer_string, request):
     # GH#37245
+    if not IS64 and not (using_infer_string and HAS_PYARROW):
+        request.applymarker(pytest.mark.xfail(reason="GH 36579: fail on 32-bit system"))
     df = pd.DataFrame({1: [1, 2], 2: [2, 3]}, index=["A", "B"])
     buf = StringIO()
     df.info(show_counts=True, buf=buf)
@@ -600,3 +601,20 @@ def test_info_dtype_after_datetime_to_pydatetime():
         info_str = buf.getvalue()
     assert "object" in info_str
     assert "datetime64" not in info_str
+
+
+def test_info_east_asian_width():
+    # GH#46082
+    df = pd.DataFrame({"열이름": [1], "列名": [2], "column": [3]})
+    with pd.option_context("display.unicode.east_asian_width", True):
+        with StringIO() as buf:
+            df.info(buf=buf)
+            lines = buf.getvalue().splitlines()
+    expected = [
+        " #   Column  Non-Null Count  Dtype",
+        "---  ------  --------------  -----",
+        " 0   열이름  1 non-null      int64",
+        " 1   列名    1 non-null      int64",
+        " 2   column  1 non-null      int64",
+    ]
+    assert lines[3:8] == expected

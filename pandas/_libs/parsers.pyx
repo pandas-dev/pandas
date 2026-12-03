@@ -122,6 +122,7 @@ from pandas._libs.khash cimport (
     kh_strbox_t,
     kh_strview,
     kh_strview_t,
+    khash_set_alloc_fail_countdown,
     khiter_t,
 )
 
@@ -137,9 +138,10 @@ from pandas.core.dtypes.dtypes import (
     DatetimeTZDtype,
     ExtensionDtype,
 )
-from pandas.core.dtypes.inference import is_dict_like
 
 from pandas.core.arrays.boolean import BooleanDtype
+
+from pandas.io.common import mangle_dupe_names
 
 from pandas._libs.tslibs.dtypes cimport (
     get_supported_reso,
@@ -203,8 +205,9 @@ cdef extern from "pandas/parser/tokenizer.h":
         BLHM_SKIP
 
     ctypedef char* (*io_callback)(void *src, size_t nbytes, size_t *bytes_read,
-                                  int *status, const char *encoding_errors)
-    ctypedef void (*io_cleanup)(void *src)
+                                  int *status,
+                                  const char *encoding_errors) noexcept nogil
+    ctypedef void (*io_cleanup)(void *src) noexcept nogil
 
     ctypedef struct parser_t:
         void *source
@@ -227,7 +230,7 @@ cdef extern from "pandas/parser/tokenizer.h":
         int64_t *word_ends
         uint64_t words_len
         uint64_t words_cap
-        uint64_t max_words_cap   # maximum word cap encountered
+        uint64_t max_words_needed  # most word slots any reservation needed
 
         int64_t word_start       # position start of current field
 
@@ -315,7 +318,8 @@ cdef extern from "pandas/parser/pd_parser.h":
     void del_rd_source(void *src) nogil
 
     char* buffer_rd_bytes(void *source, size_t nbytes,
-                          size_t *bytes_read, int *status, const char *encoding_errors)
+                          size_t *bytes_read, int *status,
+                          const char *encoding_errors) nogil
 
     void uint_state_init(uint_state *self)
     int uint64_conflict(uint_state *self)
@@ -370,7 +374,7 @@ cdef double precise_xstrtod_wrapper(const char *p, char **q, char decimal,
 
 cdef char* buffer_rd_bytes_wrapper(void *source, size_t nbytes,
                                    size_t *bytes_read, int *status,
-                                   const char *encoding_errors) noexcept:
+                                   const char *encoding_errors) noexcept nogil:
     return buffer_rd_bytes(source, nbytes, bytes_read, status, encoding_errors)
 
 cdef void del_rd_source_wrapper(void *src) noexcept nogil:
@@ -430,6 +434,7 @@ cdef class TextReader:
         parser_t *parser
         object na_fvalues
         list true_values, false_values
+        set user_true_set, user_false_set
         object handle
         object orig_header
         bint na_filter, keep_default_na, has_usecols, has_mi_columns
@@ -449,6 +454,9 @@ cdef class TextReader:
         # depends on which rows the parser saw, so the parallel reader checks
         # this and falls back to a serial read (GH#66259).
         public bint na_left_literal
+        # When not None, only these field positions are converted; the rest
+        # are skipped.  Used to re-read diverged low_memory columns.
+        public object convert_only  # set[int] | None
         uint64_t parser_start  # this is modified after __init__
         const char *encoding_errors
         object _encoding_errors
@@ -536,7 +544,8 @@ cdef class TextReader:
                   float_precision=None,
                   bint skip_blank_lines=True,
                   encoding_errors=b"strict",
-                  dtype_backend="numpy"):
+                  dtype_backend="numpy",
+                  warning_sink=None):
 
         # set encoding for native Python and C library
         if isinstance(encoding_errors, str):
@@ -578,11 +587,15 @@ cdef class TextReader:
 
         if len(decimal) != 1:
             raise ValueError("Only length-1 decimal markers supported")
+        if ord(decimal) > 127:
+            raise ValueError("Only ASCII decimal markers supported")
         self.parser.decimal = <char>ord(decimal)
 
         if thousands is not None:
             if len(thousands) != 1:
                 raise ValueError("Only length-1 thousands markers supported")
+            if ord(thousands) > 127:
+                raise ValueError("Only ASCII thousands markers supported")
             self.parser.thousands = <char>ord(thousands)
 
         if escapechar is not None:
@@ -635,6 +648,11 @@ cdef class TextReader:
         self.na_values = na_values
         self.na_fvalues = na_fvalues
 
+        self.user_true_set = set(true_values or ())
+        # same precedence as BooleanDtype: any true spelling beats a user false one
+        self.user_false_set = (
+            set(false_values or ()) - self.user_true_set - BooleanArray._TRUE_VALUES
+        )
         self.true_values = _maybe_encode(true_values) + _true_values
         self.false_values = _maybe_encode(false_values) + _false_values
 
@@ -650,8 +668,9 @@ cdef class TextReader:
         self.block_workers = 0
         self._largest_str_batch = 0
         self.trim_after_read = True
-        self.warning_sink = None
+        self.warning_sink = warning_sink
         self.na_left_literal = False
+        self.convert_only = None
 
         # None by identity, not in the tuple; see tzconversion.pyx (GH#66939)
         if float_precision is None or float_precision in (
@@ -702,7 +721,7 @@ cdef class TextReader:
                     # need to artificially skip the final line
                     # which is still a header line
                     header = list(header)
-                    header.append(header[-1] + 1)
+                    header.append(max(header) + 1)
                     self.parser.header_end = header[-1]
                     self.has_mi_columns = 1
                 else:
@@ -869,13 +888,15 @@ cdef class TextReader:
 
         if self.parser.header_start >= 0:
 
-            # Header is in the file
+            # Header is in the file. Tokenize in file order, so the rows exempt
+            # from the field-count check do not depend on header order (GH#47011)
+            for hr in sorted(prelim_header):
+                if self.parser.lines < hr + 1:
+                    self._tokenize_rows(hr + 2)
+
             for level, hr in enumerate(prelim_header):
 
                 this_header = []
-
-                if self.parser.lines < hr + 1:
-                    self._tokenize_rows(hr + 2)
 
                 if self.parser.lines == 0:
                     field_count = 0
@@ -921,37 +942,9 @@ cdef class TextReader:
                     this_header.append(name)
 
                 if not self.has_mi_columns:
-                    # Ensure that regular columns are used before unnamed ones
-                    # to keep given names and mangle unnamed columns
-                    col_loop_order = [i for i in range(len(this_header))
-                                      if i not in unnamed_col_indices
-                                      ] + unnamed_col_indices
-                    counts = {}
-
-                    for i in col_loop_order:
-                        col = this_header[i]
-                        old_col = col
-                        cur_count = counts.get(col, 0)
-
-                        if cur_count > 0:
-                            while cur_count > 0:
-                                counts[old_col] = cur_count + 1
-                                col = f"{old_col}.{cur_count}"
-                                if col in this_header:
-                                    cur_count += 1
-                                else:
-                                    cur_count = counts.get(col, 0)
-
-                            if (
-                                self.dtype is not None
-                                and is_dict_like(self.dtype)
-                                and self.dtype.get(old_col) is not None
-                                and self.dtype.get(col) is None
-                            ):
-                                self.dtype.update({col: self.dtype.get(old_col)})
-
-                        this_header[i] = col
-                        counts[col] = cur_count + 1
+                    this_header = mangle_dupe_names(
+                        this_header, unnamed_col_indices, self.dtype
+                    )
 
                 if self.has_mi_columns:
 
@@ -1333,6 +1326,9 @@ cdef class TextReader:
                     continue
                 nused += 1
 
+            if self.convert_only is not None and i not in self.convert_only:
+                continue
+
             conv = self._get_converter(i, name)
             col_dtype = self._get_col_dtype(i, is_default_dict_dtype, name)
 
@@ -1491,7 +1487,10 @@ cdef class TextReader:
                     st.offset_limit = _STR_OFFSET_LIMIT
                     nstr += 1
                     continue
-                mask = np.zeros(lines, dtype=np.bool_)
+                # not np.zeros: its calloc releases the GIL, a contended
+                # re-acquire per column when many workers run.  Zeroed in
+                # the nogil sweep below.
+                mask = np.empty(lines, dtype=np.bool_)
                 st.na_mask = <uint8_t *>mask.data
                 if kind == BLOCK_KIND_INT64:
                     arr = np.empty(lines, dtype=np.int64)
@@ -1507,8 +1506,9 @@ cdef class TextReader:
             with nogil:
                 for k in range(n):
                     st = &states[k]
-                    if st.kind == BLOCK_KIND_STRING and _str_col_alloc(
-                            st, parser, start, lines):
+                    if st.kind != BLOCK_KIND_STRING:
+                        memset(st.na_mask, 0, lines)
+                    elif _str_col_alloc(st, parser, start, lines):
                         error = 1
                         break
                 blk = start
@@ -1684,6 +1684,19 @@ cdef class TextReader:
                         f"column {i} due to NA values"
                     )
 
+            if col_res.dtype == object and col_dtype.kind in "iuf":
+                # GH#59299 name the token our converters rejected; the cast below
+                # uses float()/int(), which ignore `decimal` and `thousands`.
+                bad_token = _first_unparseable_token(
+                    self.parser, i, start, end, na_filter, na_hashset,
+                    col_dtype.kind == "f", self.encoding_errors)
+                if bad_token is not None:
+                    if col_dtype.kind == "f":
+                        raise ValueError(
+                            f"could not convert string to float: {bad_token!r}")
+                    raise ValueError(
+                        f"invalid literal for int() with base 10: {bad_token!r}")
+
             # only allow safe casts, eg. with a nan you cannot safely cast to int
             try:
                 col_res = col_res.astype(col_dtype, casting="safe")
@@ -1749,6 +1762,8 @@ cdef class TextReader:
             return cat, na_count, None
 
         elif isinstance(dtype, ExtensionDtype):
+            user_bool = (dtype._is_boolean and not isinstance(dtype, BooleanDtype)
+                         and (self.user_true_set or self.user_false_set))
             if isinstance(dtype, BaseMaskedDtype) and dtype.kind in "iuf":
                 # Fast path for nullable Integer/Floating dtypes: parse straight
                 # from the C buffers via the nogil numeric converters, instead
@@ -1773,6 +1788,7 @@ cdef class TextReader:
                 # path (which raises the canonical error, or applies
                 # user-supplied none_values).
             elif (isinstance(dtype, ArrowDtype)
+                    and not user_bool
                     and HAS_PYARROW
                     and self.encoding_errors == b"strict"):
                 # Fast path for pyarrow-backed dtypes: build a pyarrow
@@ -1788,6 +1804,14 @@ cdef class TextReader:
 
             result, na_count = self._string_convert(i, start, end, na_filter,
                                                     na_hashset)
+            if user_bool:
+                # GH#47534 other boolean dtypes do not take true_values/false_values,
+                #  so set those positions after parsing the rest
+                is_true = np.array([val in self.user_true_set for val in result],
+                                   dtype=bool)
+                is_false = np.array([val in self.user_false_set for val in result],
+                                    dtype=bool)
+                result = np.where(is_true | is_false, np.nan, result)
 
             array_type = dtype.construct_array_type()
             try:
@@ -1808,6 +1832,13 @@ cdef class TextReader:
                     f"_from_sequence_of_strings in order "
                     f"to be used in parser methods")
 
+            if user_bool and (is_true.any() or is_false.any()):
+                # _from_sequence rather than __setitem__, which an EA need not
+                #  implement
+                scalars = result.astype(object)
+                scalars[is_true] = True
+                scalars[is_false] = False
+                result = array_type._from_sequence(scalars, dtype=dtype)
             return result, na_count, None
 
         elif dtype.kind in "iu":
@@ -1824,8 +1855,17 @@ cdef class TextReader:
                                               raise_on_invalid)
                 na_count = 0
 
-            if result is not None and dtype != "int64":
-                result = result.astype(dtype)
+            if result is not None and user_dtype and result.dtype != dtype:
+                # GH#55232 gated on user_dtype: inference must keep a uint64
+                #  result from the overflow fallback above, not wrap it into
+                #  the int64 it asked to try.
+                casted = result.astype(dtype)
+                if (casted != result).any():
+                    raise ValueError(
+                        f"cannot safely convert passed user dtype of "
+                        f"{dtype} for {result.dtype.name} dtyped data in "
+                        f"column {i}")
+                result = casted
 
             return result, na_count, na_mask
 
@@ -2243,12 +2283,14 @@ cdef class TextReader:
                 else:
                     return self.header[0][j]
             else:
-                return None
+                # No header and no names: label by position, as CParserWrapper
+                # does, so a callable usecols sees the same labels
+                return i
 
 # Factor out code common to TextReader.__dealloc__ and TextReader.close
 # It cannot be a class method, since calling self.close() in __dealloc__
 # which causes a class attribute lookup and violates best practices
-# https://cython.readthedocs.io/en/latest/src/userguide/special_methods.html#finalization-method-dealloc
+# https://cython.readthedocs.io/en/latest/src/userguide/special_methods.html#finalization-methods-dealloc-and-del
 cdef _close(TextReader reader):
     reader.is_closed = True
     # Drop the pre-loaded buffer reference deterministically so the caller
@@ -2459,6 +2501,8 @@ cdef _string_box_utf8(parser_t *parser, int64_t col,
             # The key carries its length, so two fields that differ only past an
             # embedded NUL no longer intern to the same object.
             k = kh_put_strbox(table, kh_strview(word, <size_t>word_len), &ret)
+            if ret < 0:
+                raise MemoryError()
 
             # in the hash table
             if ret == 0:
@@ -2857,6 +2901,8 @@ cdef _box_arena_utf8(bytes arena, const int64_t[::1] offsets,
                 # `_string_box_utf8`, where the decode is reachable.
                 pyval = PyUnicode_DecodeUTF8(word, word_len, encoding_errors)
                 k = kh_put_strbox(table, kh_strview(word, <size_t>word_len), &ret)
+                if ret < 0:
+                    raise MemoryError()
                 table.vals[k] = <PyObject *>pyval
 
             result[i] = pyval
@@ -2993,9 +3039,9 @@ cdef _datetime_box_utf8(parser_t *parser, int64_t col,
                         fallback = True
                         break
 
-                if fixed_ok:
-                    out_local = 0
-                else:
+                # parse_iso_8601_datetime only sets out_local on some paths
+                out_local = 0
+                if not fixed_ok:
                     ret = parse_iso_8601_datetime(
                         word, <int>word_len, 0,
                         &dts, &out_bestunit, &out_local, &out_tzoffset,
@@ -3619,6 +3665,8 @@ cdef _categorical_convert(parser_t *parser, int64_t col,
                 # not in the hash table
                 if k == table.n_buckets:
                     k = kh_put_str(table, key, &ret)
+                    if ret < 0:
+                        raise MemoryError()
                     table.vals[k] = current_category
                     current_category += 1
 
@@ -3809,6 +3857,50 @@ cdef int _probe_bool_flex(parser_t *parser, int64_t col,
             return 0
         return to_boolean(word, <int64_t>word_len, &tmp)
     return 0
+
+
+# -> str | None
+cdef _first_unparseable_token(parser_t *parser, int64_t col,
+                              int64_t line_start, int64_t line_end,
+                              bint na_filter,
+                              const kh_str_starts_t *na_hashset,
+                              bint is_float, const char *encoding_errors):
+    """
+    The first token in the column that the numeric converters reject, decoded,
+    or None if every token is parseable.
+    """
+    cdef:
+        int error
+        coliter_t it
+        const char *word = NULL
+        c_int64_t token_idx = 0
+        int64_t word_len
+        char *p_end
+        float64_t value
+
+    coliter_setup(&it, parser, col, line_start)
+    for _ in range(line_end - line_start):
+        word = coliter_next_with_idx(&it, &token_idx)
+        word_len = _token_len(parser, token_idx)
+        if na_filter and kh_get_str_starts_item(na_hashset, word,
+                                                <size_t>word_len):
+            continue
+        error = 0
+        if is_float:
+            parser.double_converter(word, &p_end, parser.decimal,
+                                    parser.sci, parser.thousands,
+                                    1, &error, NULL, word + word_len)
+            if error == 0 and p_end != word and p_end == word + word_len:
+                continue
+            if parse_special_float(word, word_len, &value) == 0:
+                continue
+        else:
+            str_to_int64(word, word_len, &error, parser.thousands)
+            # A token that only overflows int64 is still a valid integer; keep scanning.
+            if error == 0 or error == ERROR_OVERFLOW:
+                continue
+        return PyUnicode_DecodeUTF8(word, word_len, encoding_errors)
+    return None
 
 
 # -> tuple[ndarray[float64_t], int, ndarray[bool]] | tuple[None, None, None]
@@ -4347,12 +4439,16 @@ cdef kh_str_starts_t* kset_from_list(list values) except NULL:
         # contain an embedded NUL, and its length is what makes it comparable.
         PyBytes_AsStringAndSize(val, &buf, &buflen)
         kh_put_str_starts_item(table, buf, <size_t>buflen, &ret)
+        if ret < 0:
+            kh_destroy_str_starts(table)
+            raise MemoryError()
 
     if table.table.n_buckets <= 128:
         # Resize the hash table to make it almost empty, this
         # reduces amount of hash collisions on lookup thus
         # "key not in table" case is faster.
         # Note that this trades table memory footprint for lookup speed.
+        # If the allocation fails the table is left unchanged, which is fine.
         kh_resize_str_starts(table, table.table.n_buckets * 8)
 
     return table
@@ -4372,6 +4468,9 @@ cdef kh_float64_t* kset_float64_from_set(set values) except NULL:
         val = float(value)
 
         kh_put_float64(table, val, &ret)
+        if ret < 0:
+            kh_destroy_float64(table)
+            raise MemoryError()
 
     if table.n_buckets <= 128:
         # See reasoning in kset_from_list
@@ -4488,9 +4587,9 @@ cdef _apply_converter(object f, parser_t *parser, int64_t col,
 @cython.wraparound(False)
 @cython.boundscheck(False)
 cdef _sanitize_converted(ndarray[object] values, set na_set):
-    # GH#13302: na_values match the converter's output, as in the python
-    # engine. Unlike sanitize_objects this tolerates unhashable output, which
-    # only a converter can produce.
+    # GH#13302, GH#56848: na_values match the converter's output. Both
+    # _sanitize_converted and sanitize_objects tolerate unhashable output,
+    # which converters can produce.
     cdef:
         Py_ssize_t i
         object val
@@ -4541,17 +4640,29 @@ def sanitize_objects(ndarray[object] values, set na_values) -> int:
 
     for i in range(n):
         val = values[i]
-        if val in na_values:
-            values[i] = onan
-            na_count += 1
-        elif val in bool_set:
-            # GH60088: Skip memoization
-            # since 1 == 1.0 == True == np.True_
-            # and 0 == 0.0 == False == np.False_
-            values[i] = val
-        elif val in memo:
-            values[i] = memo[val]
-        else:
-            memo[val] = val
+        if type(val).__hash__ is None:
+            # GH#56848: unhashable output from converters cannot
+            # match na_values or be memoized
+            continue
+        try:
+            if val in na_values:
+                values[i] = onan
+                na_count += 1
+            elif val in bool_set:
+                # GH60088: Skip memoization
+                # since 1 == 1.0 == True == np.True_
+                # and 0 == 0.0 == False == np.False_
+                values[i] = val
+            elif val in memo:
+                values[i] = memo[val]
+            else:
+                memo[val] = val
+        except TypeError:
+            pass
 
     return na_count
+
+
+def _set_khash_alloc_fail_countdown(int countdown) -> int:
+    # for tests: fail the khash allocation in this module that takes this to 0
+    return khash_set_alloc_fail_countdown(countdown)
