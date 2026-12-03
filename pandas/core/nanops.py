@@ -479,7 +479,7 @@ def _na_for_min_count(values: np.ndarray, axis: AxisInt | None) -> Scalar | np.n
         For 2-D values, returns a 1-D array where each element is missing.
     """
     # we either return np.nan or pd.NaT
-    if values.dtype.kind in "iufcb":
+    if values.dtype.kind in "iufb":
         values = values.astype("float64")
     fill_value = na_value_for_dtype(values.dtype)
 
