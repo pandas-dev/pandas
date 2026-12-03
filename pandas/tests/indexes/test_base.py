@@ -606,6 +606,14 @@ class TestIndex:
         expected = MultiIndex.from_tuples([(i, i == 1) for i in index])
         tm.assert_index_equal(result, expected)
 
+    @pytest.mark.parametrize("name", [0, ""])
+    def test_map_with_tuples_preserves_falsy_name(self, name):
+        # GH#72509
+        index = Index([1, 2], name=name)
+        result = index.map(lambda x: (x, x))
+        expected = MultiIndex.from_tuples([(1, 1), (2, 2)], names=[name, name])
+        tm.assert_index_equal(result, expected)
+
     def test_map_with_tuples_mi(self):
         # Test that returning a single object from a MultiIndex
         #   returns an Index.
@@ -1995,6 +2003,31 @@ def test_is_monotonic_pyarrow_list_type():
     assert not idx.is_monotonic_decreasing
 
 
+@pytest.mark.parametrize("pa_type", ["date32", "time32", "decimal128", "string"])
+def test_is_monotonic_pyarrow_does_not_build_engine(pa_type):
+    # GH#72260 the engine holds these types as Python objects
+    pa = pytest.importorskip("pyarrow")
+    pa_type = {
+        "date32": pa.date32(),
+        "time32": pa.time32("s"),
+        "decimal128": pa.decimal128(10),
+        "string": pa.string(),
+    }[pa_type]
+    arr = pa.array([1, 2], type=pa.int32()).cast(pa_type)
+    idx = Index(pd.arrays.ArrowExtensionArray(arr))
+    assert idx.is_monotonic_increasing
+    assert not idx.is_monotonic_decreasing
+    assert "_engine" not in idx._cache
+
+
+def test_is_monotonic_string_uses_engine(string_dtype_no_object):
+    # GH#65919 the engine caches the result
+    idx = Index(["a", "b"], dtype=string_dtype_no_object)
+    assert idx.is_monotonic_increasing
+    assert not idx.is_monotonic_decreasing
+    assert "_engine" in idx._cache
+
+
 def test_index_equals_different_string_dtype(string_dtype_no_object):
     # GH 61099
     idx_obj = Index(["a", "b", "c"])
@@ -2090,7 +2123,7 @@ def test_get_level_values_integer_names():
 @pytest.mark.parametrize("wrap", [str, np.str_])
 @pytest.mark.parametrize("dtype", [object, "str"])
 def test_slice_locs_quarterly_string_bounds_no_deprecation_warning(dtype, wrap):
-    # GH#50907 slice_locs parses str bounds internally to compare UTC offsets;
+    # GH#50907 slice_locs parses str bounds internally for the GH#16785 check;
     # on a non-datetime Index nothing is being parsed as a datetime, so a
     # quarterly-looking label must not trigger the deprecation
     idx = Index(["2000Q1", "2000Q2", "2000Q3"], dtype=dtype)
@@ -2107,7 +2140,7 @@ def test_slice_locs_quarterly_string_bounds_no_deprecation_warning(dtype, wrap):
 @pytest.mark.parametrize("wrap", [str, np.str_])
 def test_slice_locs_quarterly_string_bound_utc_offset_check(wrap):
     # GH#50907 recognizing the quarterly bound without warning must not lose the
-    # GH#16785 offset comparison; a quarterly string is always naive. GH#45580
+    # GH#16785 naive-vs-aware check; a quarterly string is always naive. GH#45580
     # the bound may be an np.str_, which the opted-out parser rejects.
     idx = Index(["a", "b", "c"])
 
