@@ -1,4 +1,5 @@
 import datetime
+import decimal
 
 import numpy as np
 import pytest
@@ -289,9 +290,13 @@ class TestConvertDtypes:
             [[pd.Timestamp("2020-01-01 00:00:00.000000001")]],
             [[pd.Timedelta(1)], [pd.Timedelta(2)]],
             [{"a": pd.Timedelta(1)}],
+            [[datetime.date(2020, 1, 1)], [datetime.datetime(2020, 1, 1, 5)]],
+            [["a"], [b"b"]],
+            [[b"a"]],
+            [{"a": decimal.Decimal("1.5")}],
         ],
     )
-    def test_convert_dtypes_pyarrow_nested_datetimelike_stays_object(self, data):
+    def test_convert_dtypes_pyarrow_nested_non_json_scalars_stay_object(self, data):
         # GH#65034
         pytest.importorskip("pyarrow")
         ser = pd.Series(data)

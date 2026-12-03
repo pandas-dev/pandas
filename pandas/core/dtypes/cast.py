@@ -1092,10 +1092,9 @@ def convert_dtypes(
                 except (pa.ArrowInvalid, TypeError, OverflowError):
                     pa_type = to_pyarrow_type(base_dtype)
                 else:
-                    # pyarrow infers nested timestamps and durations at the
-                    # first value's tz and at microsecond resolution, dropping
-                    # other tzs and truncating nanoseconds
-                    if _contains_timestamp_or_duration(pa_type):
+                    # pyarrow silently coerces mixed or high-resolution scalars
+                    # (date/datetime, str/bytes, tz-aware or ns timestamps)
+                    if not _has_only_json_scalars(pa_type):
                         pa_type = to_pyarrow_type(base_dtype)
             else:
                 pa_type = to_pyarrow_type(base_dtype)
@@ -1109,14 +1108,20 @@ def convert_dtypes(
     return inferred_dtype
 
 
-def _contains_timestamp_or_duration(pa_type: pa.DataType) -> bool:
+def _has_only_json_scalars(pa_type: pa.DataType) -> bool:
     import pyarrow as pa
 
-    if pa.types.is_timestamp(pa_type) or pa.types.is_duration(pa_type):
-        return True
-    return any(
-        _contains_timestamp_or_duration(pa_type.field(i).type)
-        for i in range(pa_type.num_fields)
+    if pa.types.is_list(pa_type) or pa.types.is_struct(pa_type):
+        return all(
+            _has_only_json_scalars(pa_type.field(i).type)
+            for i in range(pa_type.num_fields)
+        )
+    return (
+        pa.types.is_null(pa_type)
+        or pa.types.is_boolean(pa_type)
+        or pa.types.is_integer(pa_type)
+        or pa.types.is_floating(pa_type)
+        or pa.types.is_string(pa_type)
     )
 
 
