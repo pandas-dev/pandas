@@ -53,6 +53,7 @@ from pandas.util._decorators import (
 )
 from pandas.util._exceptions import find_stack_level
 
+from pandas.core.dtypes.cast import maybe_unbox_numpy_scalar
 from pandas.core.dtypes.common import (
     is_integer,
     is_list_like,
@@ -577,7 +578,9 @@ class DatetimeIndexOpsMixin(NDArrayBackedExtensionIndex, ABC):
             #  (searchsorted requires ascending order)
             left = vals.searchsorted(unbox(t1), side="left")
             right = vals.searchsorted(unbox(t2), side="right")
-            return slice(left, right)
+            return slice(
+                maybe_unbox_numpy_scalar(left), maybe_unbox_numpy_scalar(right)
+            )
 
         elif self.is_monotonic_decreasing:
             if len(self) and (
@@ -592,7 +595,10 @@ class DatetimeIndexOpsMixin(NDArrayBackedExtensionIndex, ABC):
             nvals = len(vals)
             rev_left = reversed_vals.searchsorted(unbox(t1), side="left")
             rev_right = reversed_vals.searchsorted(unbox(t2), side="right")
-            return slice(nvals - rev_right, nvals - rev_left)
+            return slice(
+                maybe_unbox_numpy_scalar(nvals - rev_right),
+                maybe_unbox_numpy_scalar(nvals - rev_left),
+            )
 
         else:
             lhs_mask = vals >= unbox(t1)

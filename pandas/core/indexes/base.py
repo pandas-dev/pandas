@@ -7002,7 +7002,7 @@ class Index(IndexOpsMixin, PandasObject):
                     # only keep names if the number of levels is unchanged, GH#24800
                     if self.nlevels == result.nlevels:
                         result.names = self.names
-                elif self.name:
+                elif self.name is not None:
                     result.names = [self.name] * result.nlevels
                 return result
 
@@ -7036,10 +7036,12 @@ class Index(IndexOpsMixin, PandasObject):
 
         Parameters
         ----------
-        to_replace : str, regex, list, dict, Series, scalar, or None
+        to_replace : str, regex, list, dict, Series, scalar, or None, default None
             The value(s) to be replaced. If a dict is provided, `value` must be omitted.
-        value : scalar, dict, list, str, regex, default None
-            The value to replace occurrences of `to_replace` with.
+        value : scalar, dict, list, str, regex, or None, optional
+            The value to replace occurrences of `to_replace` with. If not given,
+            `to_replace` or `regex` must be dict-like; ``None`` is not the same
+            as omitting it.
         regex : bool or same types as `to_replace`, default False
             Whether to interpret `to_replace` and/or `value` as regular expressions.
 
