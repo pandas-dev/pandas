@@ -789,11 +789,12 @@ class _LxmlFrameParser(_HtmlFrameParser):
             parse,
         )
 
-        if self.encoding is None:
-            encoding = None
-        else:
-            encoding = codecs.lookup(self.encoding).name
-        parser = HTMLParser(recover=True, encoding=encoding)
+        try:
+            parser = HTMLParser(recover=True, encoding=self.encoding)
+        except LookupError:
+            parser = HTMLParser(
+                recover=True, encoding=codecs.lookup(self.encoding).name
+            )
 
         if is_url(self.io):
             with get_handle(self.io, "r", storage_options=self.storage_options) as f:
