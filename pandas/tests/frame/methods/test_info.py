@@ -312,7 +312,9 @@ def test_info_max_cols():
 @pytest.mark.parametrize(
     "series",
     [
-        pd.Series(np.array(["a", "b", "c"], dtype=object)),
+        # strings would be inferred as the default str dtype; use objects that
+        # cannot be converted to keep a literal object dtype
+        pd.Series(np.array([{"a": 1}, {"b": 2}, {"c": 3}], dtype=object)),
         pd.Series(pd.array(["a", "b", "c"], dtype=pd.StringDtype("python"))),
         pd.Series(
             pd.arrays.SparseArray(
