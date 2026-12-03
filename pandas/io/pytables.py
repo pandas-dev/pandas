@@ -302,7 +302,7 @@ def _tables():
 def _resolve_na_rep(
     na_rep: str | None, nan_rep: str | lib.NoDefault | None
 ) -> str | None:
-    # GH#72533 nan_rep is the deprecated spelling of na_rep
+    # GH#72544 nan_rep is the deprecated spelling of na_rep
     if nan_rep is lib.no_default:
         return na_rep
     if na_rep is not None:
