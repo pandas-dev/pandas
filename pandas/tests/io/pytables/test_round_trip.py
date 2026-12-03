@@ -73,7 +73,7 @@ def test_string_nan_in_index_table(temp_hdfstore):
     words = ["nan", "kai", "institute", "of", "technology"]
     ser = pd.Series(range(len(words)), index=words)
 
-    temp_hdfstore.append("s", ser, nan_rep="_nan_")
+    temp_hdfstore.append("s", ser, na_rep="_nan_")
     result = temp_hdfstore.select("s")
 
     tm.assert_series_equal(result, ser)
@@ -99,7 +99,7 @@ def test_string_column_literal_nan_and_real_nan(temp_hdfstore):
     # both a literal "nan" string and an actual NaN round-trip correctly.
     df = pd.DataFrame({"a": ["x", "nan", np.nan, "y"]}, index=["i1", "i2", "i3", "i4"])
 
-    temp_hdfstore.append("df", df, nan_rep="_NA_")
+    temp_hdfstore.append("df", df, na_rep="_NA_")
     result = temp_hdfstore.select("df")
 
     tm.assert_frame_equal(result, df)
@@ -513,10 +513,35 @@ def test_string_column_explicit_nan_rep_is_still_table_wide(temp_hdfstore):
     # equal to it is read back as missing. Only the default is collision-free.
     df = pd.DataFrame({"A": pd.Series(["_NA_", np.nan, "bbb"], dtype=str)})
 
-    temp_hdfstore.append("df", df, nan_rep="_NA_")
+    temp_hdfstore.append("df", df, na_rep="_NA_")
 
     expected = pd.DataFrame({"A": pd.Series([np.nan, np.nan, "bbb"], dtype=str)})
     tm.assert_frame_equal(temp_hdfstore.select("df"), expected)
+
+
+@pytest.mark.parametrize("method", ["to_hdf", "put", "append"])
+def test_nan_rep_deprecated_alias(temp_hdfstore, method):
+    # GH#72533
+    df = pd.DataFrame({"A": ["_NA_", "x"]}, dtype=object)
+
+    def write(key, **kwargs):
+        if method == "to_hdf":
+            df.to_hdf(temp_hdfstore, key=key, format="table", **kwargs)
+        elif method == "put":
+            temp_hdfstore.put(key, df, format="table", track_times=False, **kwargs)
+        else:
+            temp_hdfstore.append(key, df, **kwargs)
+
+    msg = "The 'nan_rep' keyword is deprecated"
+    with tm.assert_produces_warning(pd.errors.Pandas4Warning, match=msg):
+        write("old", nan_rep="_NA_")
+    write("new", na_rep="_NA_")
+    result = temp_hdfstore.select("old")
+    assert result["A"].isna().tolist() == [True, False]
+    tm.assert_frame_equal(result, temp_hdfstore.select("new"))
+
+    with pytest.raises(TypeError, match="Cannot pass both 'nan_rep' and 'na_rep'"):
+        write("both", na_rep="_NA_", nan_rep="_NA_")
 
 
 def test_string_columns_sharing_a_block_literal_nan(temp_h5_path):
@@ -718,7 +743,7 @@ def test_string_multiindex_level_with_explicit_nan_rep(temp_hdfstore):
     )
     ser = pd.Series(range(2), index=mi)
 
-    temp_hdfstore.append("t", ser, nan_rep="_NA_")
+    temp_hdfstore.append("t", ser, na_rep="_NA_")
 
     tm.assert_series_equal(temp_hdfstore.select("t"), ser)
 
