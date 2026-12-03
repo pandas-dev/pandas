@@ -356,7 +356,6 @@ numpydoc_validation_exclude = {
     r"pandas\.api\.extensions\.ExtensionDtype\.construct_array_type$",
     r"pandas\.api\.extensions\.ExtensionDtype\.construct_from_string$",
     r"pandas\.api\.extensions\.ExtensionDtype\.empty$",
-    r"pandas\.api\.extensions\.ExtensionDtype\.index_class$",
     r"pandas\.api\.extensions\.ExtensionDtype\.is_dtype$",
     r"pandas\.api\.extensions\.ExtensionDtype\.kind$",
     r"pandas\.api\.extensions\.ExtensionDtype\.na_value$",
