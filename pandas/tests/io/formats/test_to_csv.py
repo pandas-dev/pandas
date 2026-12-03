@@ -839,11 +839,13 @@ z
         msg = f"The 'errors' keyword in {box.__name__}.to_csv is deprecated"
         buf = io.BytesIO()
         with tm.assert_produces_warning(Pandas4Warning, match=msg):
-            obj.to_csv(buf, encoding="ascii", errors="replace")
+            obj.to_csv(buf, encoding="ascii", errors="replace", lineterminator="\n")
         assert buf.getvalue() == b",0\n0,?\n"
 
         buf2 = io.BytesIO()
-        obj.to_csv(buf2, encoding="ascii", encoding_errors="replace")
+        obj.to_csv(
+            buf2, encoding="ascii", encoding_errors="replace", lineterminator="\n"
+        )
         assert buf2.getvalue() == buf.getvalue()
 
         with pytest.raises(TypeError, match="Cannot pass both"):

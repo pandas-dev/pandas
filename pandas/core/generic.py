@@ -3,6 +3,7 @@ from __future__ import annotations
 
 __lazy_modules__ = (
     "json",
+    "pandas.io.common",
     "pandas.core.window",
     "pandas.core.methods.describe",
 )
