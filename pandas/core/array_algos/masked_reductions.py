@@ -224,14 +224,15 @@ def _na_if_nobs_le_ddof(
 ):
     """
     Like nanops, var/std with no more valid values than ``ddof`` are NA instead
-    of NumPy's inf. For a 2D reduction along ``axis``, this only fills those
-    entries with NaN; ``BaseMaskedArray._wrap_reduction_result`` masks them.
+    of NumPy's inf.
+
+    Only handles the scalar (1D / ``axis=None``) case. For a 2D reduction
+    along ``axis``, ``BaseMaskedArray._wrap_reduction_result`` masks those
+    entries.
     """
     if axis is None or mask.ndim == 1:
         if mask.size - mask.sum() <= ddof:
             return libmissing.NA
-    else:
-        result[mask.shape[axis] - mask.sum(axis=axis) <= ddof] = np.nan
     return result
 
 
