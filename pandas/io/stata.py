@@ -1946,7 +1946,7 @@ the string values returned are correct."""
             self._lbllist = lbllist  # type: ignore[assignment]
             self._column_selector_set = True
 
-        return data[columns]
+        return data[list(columns)]
 
     def _do_convert_categoricals(
         self,
