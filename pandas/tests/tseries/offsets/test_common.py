@@ -115,7 +115,6 @@ def _offset(request):
     return request.param
 
 
-@pytest.mark.skipif(WASM, reason="OverflowError received on WASM")
 def test_apply_out_of_range(request, tz_naive_fixture, _offset):
     tz = tz_naive_fixture
 
@@ -142,7 +141,8 @@ def test_apply_out_of_range(request, tz_naive_fixture, _offset):
 
         if (
             isinstance(tz, tzlocal)
-            and ((not IS64) or WASM)
+            and not IS64
+            and not WASM
             and _offset is not DateOffset
         ):
             # If we hit OutOfBoundsDatetime on non-64 bit machines

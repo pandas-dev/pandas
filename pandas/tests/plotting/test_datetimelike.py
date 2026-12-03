@@ -1077,8 +1077,8 @@ class TestTSPlot:
         # x-data is plain int64 business-day ordinals (not deprecated Period[B])
         idx1 = lines[0].get_xdata()
         idx2 = lines[1].get_xdata()
-        expected1 = np.array([conv.bday_count(ts) for ts in s1.index])
-        expected2 = np.array([conv.bday_count(ts) for ts in s2.index])
+        expected1 = np.array([conv.bday_count(ts) for ts in s1.index], dtype=np.int64)
+        expected2 = np.array([conv.bday_count(ts) for ts in s2.index], dtype=np.int64)
         tm.assert_numpy_array_equal(idx1, expected1)
         tm.assert_numpy_array_equal(idx2, expected2)
 
@@ -1136,8 +1136,8 @@ class TestTSPlot:
         # x-data is plain int64 business-day ordinals (not deprecated Period[B])
         idx1 = lines[0].get_xdata()
         idx2 = lines[1].get_xdata()
-        expected1 = np.array([conv.bday_count(ts) for ts in s1.index])
-        expected2 = np.array([conv.bday_count(ts) for ts in s2.index])
+        expected1 = np.array([conv.bday_count(ts) for ts in s1.index], dtype=np.int64)
+        expected2 = np.array([conv.bday_count(ts) for ts in s2.index], dtype=np.int64)
         tm.assert_numpy_array_equal(idx1, expected1)
         tm.assert_numpy_array_equal(idx2, expected2)
         left, right = ax2.get_xlim()
@@ -1171,7 +1171,7 @@ class TestTSPlot:
             columns=["a", "b"],
         )
         axes = df.plot(subplots=True, sharex=False)
-        expected = np.array([conv.bday_count(ts) for ts in idx])
+        expected = np.array([conv.bday_count(ts) for ts in idx], dtype=np.int64)
         for ax in axes:
             assert ax.freq == "B"
             tm.assert_numpy_array_equal(ax.get_lines()[0].get_xdata(), expected)
@@ -1223,11 +1223,12 @@ class TestTSPlot:
         # goes on the last business day (GH#11574); Periods have no date and
         # are placed at their start
         bme = date_range("2020-01-01", periods=12, freq="BME")
-        expected_m = np.array([conv.bday_count(ts) for ts in bme])
+        expected_m = np.array([conv.bday_count(ts) for ts in bme], dtype=np.int64)
         if period_index:
             mser.index = mser.index.to_period("M")
             expected_m = np.array(
-                [conv.bday_count(per.to_timestamp()) for per in mser.index]
+                [conv.bday_count(per.to_timestamp()) for per in mser.index],
+                dtype=np.int64,
             )
         bser = pd.Series(
             np.arange(10, dtype=np.float64),
@@ -1240,7 +1241,9 @@ class TestTSPlot:
         assert ax.freq == "B"
         line_m, line_b = ax.get_lines()
         tm.assert_numpy_array_equal(line_m.get_xdata(), expected_m)
-        expected_b = np.array([conv.bday_count(ts) for ts in bser.index])
+        expected_b = np.array(
+            [conv.bday_count(ts) for ts in bser.index], dtype=np.int64
+        )
         tm.assert_numpy_array_equal(line_b.get_xdata(), expected_b)
 
     def test_mixed_freq_weekly_on_bday_axis(self):
@@ -1260,7 +1263,7 @@ class TestTSPlot:
         assert ax.freq == "B"
         line_w = ax.get_lines()[1]
         fridays = date_range("2020-01-03", periods=4, freq="W-FRI")
-        expected = np.array([conv.bday_count(ts) for ts in fridays])
+        expected = np.array([conv.bday_count(ts) for ts in fridays], dtype=np.int64)
         tm.assert_numpy_array_equal(line_w.get_xdata(), expected)
 
     @pytest.mark.parametrize("freq", ["D", "h", "min", "s"])

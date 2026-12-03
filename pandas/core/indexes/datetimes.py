@@ -1866,7 +1866,7 @@ class DatetimeIndex(DatetimeTimedeltaMixin):
         Freq: D, Name: week, dtype: UInt32
         """
         df = self._data.isocalendar()
-        return df.set_axis(self)
+        return df.set_index(self)
 
     # --------------------------------------------------------------------
     # Constructors
@@ -2068,7 +2068,7 @@ class DatetimeIndex(DatetimeTimedeltaMixin):
         micros[self._isnan] = -1
         return micros
 
-    def snap(self, freq: Frequency = "S") -> DatetimeIndex:
+    def snap(self, freq: Frequency = "s") -> DatetimeIndex:
         """
         Snap time stamps to nearest occurring frequency.
 
@@ -2086,7 +2086,7 @@ class DatetimeIndex(DatetimeTimedeltaMixin):
 
         Parameters
         ----------
-        freq : str, Timedelta, datetime.timedelta, or DateOffset, default 'S'
+        freq : str, Timedelta, datetime.timedelta, or DateOffset, default 's'
             Frequency strings can have multiples, e.g. '5h'. See
             :ref:`here <timeseries.offset_aliases>` for a list of
             frequency aliases.
@@ -2885,7 +2885,7 @@ def bdate_range(
     tz : str or None
         Time zone name for returning localized DatetimeIndex, for example
         Asia/Beijing.
-    normalize : bool, default False
+    normalize : bool, default True
         Normalize start/end dates to midnight before generating date range.
     name : Hashable, default None
         Name of the resulting DatetimeIndex.
