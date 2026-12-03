@@ -46,8 +46,6 @@ from pandas.compat.numpy import function as nv
 from pandas.errors import (
     InvalidIndexError,
     NullFrequencyError,
-    OutOfBoundsDatetime,
-    OutOfBoundsTimedelta,
     Pandas4Warning,
 )
 from pandas.util._decorators import (
@@ -55,6 +53,7 @@ from pandas.util._decorators import (
 )
 from pandas.util._exceptions import find_stack_level
 
+from pandas.core.dtypes.cast import maybe_unbox_numpy_scalar
 from pandas.core.dtypes.common import (
     is_integer,
     is_list_like,
@@ -97,7 +96,10 @@ if TYPE_CHECKING:
 
     from pandas._typing import (
         Axis,
+        AxisInt,
+        Frequency,
         JoinHow,
+        NpDtype,
         TimeUnit,
         npt,
     )
@@ -114,7 +116,15 @@ class DatetimeIndexOpsMixin(NDArrayBackedExtensionIndex, ABC):
     _data: DatetimeArray | TimedeltaArray | PeriodArray
     _warn_quarter: bool = True
 
-    def mean(self, *, skipna: bool = True, axis: int | None = 0):
+    def mean(
+        self,
+        *,
+        axis: AxisInt | None = None,
+        dtype: NpDtype | None = None,
+        out: lib.NoDefault | None = None,
+        keepdims: bool = False,
+        skipna: bool = True,
+    ) -> Any:
         """
         Return the mean value of the Array.
 
@@ -123,10 +133,15 @@ class DatetimeIndexOpsMixin(NDArrayBackedExtensionIndex, ABC):
 
         Parameters
         ----------
+        axis : {None, 0}
+            Unused. Parameter needed for compatibility with numpy.
+        dtype, out : None
+            Not implemented; kept for compatibility with :func:`numpy.mean`,
+            which calls this method. Must be left at the default.
+        keepdims : bool, default False
+            Not implemented; must be left at the default.
         skipna : bool, default True
             Whether to ignore any NaT elements.
-        axis : int, optional, default 0
-            Axis for the function to be applied on.
 
         Returns
         -------
@@ -162,7 +177,9 @@ class DatetimeIndexOpsMixin(NDArrayBackedExtensionIndex, ABC):
         >>> tdelta_idx.mean()
         Timedelta('2 days 00:00:00')
         """
-        return self._data.mean(skipna=skipna, axis=axis)
+        nv.validate_mean((), {"dtype": dtype, "out": out, "keepdims": keepdims})
+        nv.validate_minmax_axis(axis)
+        return self._data.mean(skipna=skipna)
 
     @property
     def freq(self) -> BaseOffset | None:
@@ -385,18 +402,7 @@ class DatetimeIndexOpsMixin(NDArrayBackedExtensionIndex, ABC):
 
         if type(self) != type(other):
             return False
-        elif self.dtype == other.dtype:
-            return lib.array_equivalent_bytes(self.asi8, other.asi8)
-        elif (self.dtype.kind == "M" and self.tz == other.tz) or self.dtype.kind == "m":  # type: ignore[attr-defined]
-            # different units, otherwise matching
-            try:
-                # TODO: do this at the EA level?
-                left, right = self._data._ensure_matching_resos(other._data)  # type: ignore[union-attr]
-            except (OutOfBoundsDatetime, OutOfBoundsTimedelta):
-                return False
-            else:
-                return lib.array_equivalent_bytes(left.view("i8"), right.view("i8"))
-        return False
+        return self._data.equals(other._data)
 
     def __contains__(self, key: Any) -> bool:
         """
@@ -572,7 +578,9 @@ class DatetimeIndexOpsMixin(NDArrayBackedExtensionIndex, ABC):
             #  (searchsorted requires ascending order)
             left = vals.searchsorted(unbox(t1), side="left")
             right = vals.searchsorted(unbox(t2), side="right")
-            return slice(left, right)
+            return slice(
+                maybe_unbox_numpy_scalar(left), maybe_unbox_numpy_scalar(right)
+            )
 
         elif self.is_monotonic_decreasing:
             if len(self) and (
@@ -587,7 +595,10 @@ class DatetimeIndexOpsMixin(NDArrayBackedExtensionIndex, ABC):
             nvals = len(vals)
             rev_left = reversed_vals.searchsorted(unbox(t1), side="left")
             rev_right = reversed_vals.searchsorted(unbox(t2), side="right")
-            return slice(nvals - rev_right, nvals - rev_left)
+            return slice(
+                maybe_unbox_numpy_scalar(nvals - rev_right),
+                maybe_unbox_numpy_scalar(nvals - rev_left),
+            )
 
         else:
             lhs_mask = vals >= unbox(t1)
@@ -738,6 +749,66 @@ class DatetimeTimedeltaMixin(DatetimeIndexOpsMixin, ABC):
                 raise ValueError("Cannot set freq with ndim > 1")
 
         self._freq = value
+
+    def set_freq(self, freq: Frequency | None) -> Self:
+        """
+        Return a new Index with the given frequency.
+
+        The values are unchanged; only the ``freq`` attribute differs. Unlike
+        assigning to ``freq``, this does not modify the original Index.
+
+        .. versionadded:: 3.2.0
+
+        Parameters
+        ----------
+        freq : str, DateOffset or None
+            Frequency to set. It must conform to the values of the Index.
+            ``"infer"`` sets the frequency inferred from the values, or ``None``
+            if none can be inferred. ``None`` removes the frequency.
+
+        Returns
+        -------
+        DatetimeIndex or TimedeltaIndex
+            A new Index with ``freq`` set.
+
+        Raises
+        ------
+        ValueError
+            If ``freq`` is invalid or does not conform to the values of the Index.
+        TypeError
+            If the Index is an empty TimedeltaIndex and ``freq`` is not a fixed
+            frequency.
+
+        See Also
+        --------
+        DatetimeIndex.freq : Return the frequency object if it is set.
+        DatetimeIndex.inferred_freq : Return the frequency inferred from the values.
+
+        Examples
+        --------
+        >>> idx = pd.DatetimeIndex(["2020-01-01", "2020-01-03", "2020-01-05"])
+        >>> idx
+        DatetimeIndex(['2020-01-01', '2020-01-03', '2020-01-05'],
+                      dtype='datetime64[us]', freq=None)
+        >>> idx.set_freq("2D")
+        DatetimeIndex(['2020-01-01', '2020-01-03', '2020-01-05'],
+                      dtype='datetime64[us]', freq='2D')
+        >>> idx.set_freq("2D").set_freq(None)
+        DatetimeIndex(['2020-01-01', '2020-01-03', '2020-01-05'],
+                      dtype='datetime64[us]', freq=None)
+        >>> idx.set_freq("infer")
+        DatetimeIndex(['2020-01-01', '2020-01-03', '2020-01-05'],
+                      dtype='datetime64[us]', freq='2D')
+        """
+        result = self._view()
+        # don't share the cache, some cached attributes depend on freq
+        result._cache = {}
+        if freq == "infer":
+            # the inferred freq conforms by construction, so skip validation
+            result._freq = to_offset(self._inferred_freq_str)
+        else:
+            result.freq = freq
+        return result
 
     def astype(self, dtype, copy: bool = True):
         result = super().astype(dtype, copy=copy)

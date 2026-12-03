@@ -8,6 +8,7 @@ from io import (
 import os
 from pathlib import Path
 import re
+import sys
 import threading
 from urllib.error import URLError
 
@@ -15,7 +16,6 @@ import numpy as np
 import pytest
 
 from pandas.compat import (
-    WASM,
     is_platform_windows,
 )
 import pandas.util._test_decorators as td
@@ -68,6 +68,25 @@ def test_bs4_version_fails(monkeypatch, datapath):
         pd.read_html(datapath("io", "data", "html", "spam.html"), flavor="bs4")
 
 
+def test_default_flavor_falls_back_to_bs4_without_lxml(monkeypatch):
+    # GH#30281
+    pytest.importorskip("bs4")
+    pytest.importorskip("html5lib")
+    monkeypatch.setitem(sys.modules, "lxml.etree", None)
+    html = "<table><tr><td>1</td></tr></table>"
+
+    result = pd.read_html(StringIO(html))
+    expected = [pd.DataFrame([[1]])]
+    assert_framelist_equal(result, expected)
+
+    with pytest.raises(ImportError, match="lxml"):
+        pd.read_html(StringIO(html), flavor="lxml")
+
+    monkeypatch.setitem(sys.modules, "html5lib", None)
+    with pytest.raises(ImportError, match="lxml"):
+        pd.read_html(StringIO(html))
+
+
 def test_invalid_flavor():
     url = "google.com"
     flavor = "invalid flavor"
@@ -96,6 +115,19 @@ def test_same_ordering(datapath):
 )
 def flavor_read_html(request):
     return partial(pd.read_html, flavor=request.param)
+
+
+def test_duplicate_tables_are_returned(flavor_read_html):
+    # GH#49934 identical tables are distinct tables and should all be returned
+    html = (
+        "<html><body>"
+        "<table><tr><td>a</td></tr></table>"
+        "<table><tr><td>a</td></tr></table>"
+        "</body></html>"
+    )
+    result = flavor_read_html(StringIO(html))
+    assert len(result) == 2
+    tm.assert_frame_equal(result[0], result[1])
 
 
 class TestReadHtml:
@@ -129,7 +161,6 @@ class TestReadHtml:
         # Compare the errno symbolically; WASM numbers them differently.
         assert excinfo.value.errno in (errno.ENOENT, errno.EINVAL)
 
-    @pytest.mark.skipif(WASM, reason="limited file system access on WASM")
     @pytest.mark.skipif(
         is_platform_windows(),
         reason="Windows reports a directory as a permission error",
@@ -1259,6 +1290,39 @@ class TestReadHtml:
 
         tm.assert_frame_equal(result, expected)
 
+    @pytest.mark.parametrize(
+        "dtype, expected",
+        [
+            (
+                {"id": str, "val": str, "n": "Int64"},
+                {"val": ["1,000", "2.5"], "n": pd.array([1, None], dtype="Int64")},
+            ),
+            (
+                {0: str, 1: str, 2: "Int64"},
+                {"val": ["1,000", "2.5"], "n": pd.array([1, None], dtype="Int64")},
+            ),
+            (str, {"val": ["1,000", "2.5"], "n": pd.Series(["1", np.nan], dtype=str)}),
+        ],
+    )
+    def test_dtype(self, flavor_read_html, dtype, expected):
+        # GH#39804 a str dtype skips thousands parsing
+        html = """<table>
+            <thead><tr><th>id</th><th>val</th><th>n</th></tr></thead>
+            <tbody>
+              <tr><td>007</td><td>1,000</td><td>1</td></tr>
+              <tr><td>010</td><td>2.5</td><td></td></tr>
+            </tbody>
+          </table>"""
+        result = flavor_read_html(StringIO(html), dtype=dtype)[0]
+        expected = pd.DataFrame(
+            {
+                "id": pd.array(["007", "010"], dtype=str),
+                "val": pd.array(expected["val"], dtype=str),
+                "n": expected["n"],
+            }
+        )
+        tm.assert_frame_equal(result, expected)
+
     def test_na_values(self, flavor_read_html):
         # GH 13461
         result = flavor_read_html(
@@ -1379,6 +1443,34 @@ class TestReadHtml:
         html = expected_df.to_html(index=False)
         html_df = flavor_read_html(StringIO(html))[0]
         tm.assert_frame_equal(expected_df, html_df)
+
+    @pytest.mark.parametrize(
+        "index, columns",
+        [
+            (pd.Index(["a", "b"], name="idx"), pd.Index(["A", "B"])),
+            (
+                pd.MultiIndex.from_tuples([("a", 1), ("b", 2)], names=["i0", None]),
+                pd.Index(["A", "B"]),
+            ),
+            (
+                pd.Index(["a", "b"], name="idx"),
+                pd.MultiIndex.from_tuples([("X", "A"), ("Y", "B")], names=["c0", "c1"]),
+            ),
+        ],
+    )
+    def test_to_html_roundtrip_index_names(self, flavor_read_html, index, columns):
+        # GH#8897
+        df = pd.DataFrame([[0, 1], [2, 3]], index=index, columns=columns)
+        index_col = 0 if index.nlevels == 1 else list(range(index.nlevels))
+        result = flavor_read_html(StringIO(df.to_html()), index_col=index_col)[0]
+        tm.assert_frame_equal(result, df)
+
+        # skiprows counts the index-names row; skip the first data row
+        nrows = columns.nlevels + 1
+        result = flavor_read_html(
+            StringIO(df.to_html()), index_col=index_col, skiprows=[nrows]
+        )[0]
+        tm.assert_frame_equal(result, df.iloc[1:])
 
     def test_works_on_valid_markup(self, datapath, flavor_read_html):
         filename = datapath("io", "data", "html", "valid_markup.html")

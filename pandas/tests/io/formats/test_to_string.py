@@ -611,6 +611,32 @@ class TestDataFrameToString:
 
         assert df.to_string() == df_cat_cols.to_string()
 
+    @pytest.mark.parametrize("dtype", ["int64", "Int64", "float64", "object"])
+    def test_to_string_numeric_columns_alignment(self, dtype):
+        # GH#8300 labels of differing widths should not be padded
+        data = [[0, 1], [2, 3]]
+        columns = pd.Index([0, 10], dtype=dtype)
+        if dtype == "float64":
+            str_columns = ["0.0", "10.0"]
+        else:
+            str_columns = ["0", "10"]
+        df = pd.DataFrame(data, columns=columns)
+        expected = pd.DataFrame(data, columns=str_columns)
+
+        assert df.to_string() == expected.to_string()
+
+    @pytest.mark.parametrize("sparsify", [True, False])
+    def test_to_string_numeric_multiindex_columns_alignment(self, sparsify):
+        # GH#8300
+        data = [[1, 2]]
+        columns = pd.MultiIndex.from_arrays([[0, 0], [0, 100]])
+        str_columns = pd.MultiIndex.from_arrays([["0", "0"], ["0", "100"]])
+        df = pd.DataFrame(data, columns=columns)
+        expected = pd.DataFrame(data, columns=str_columns)
+
+        result = df.to_string(sparsify=sparsify)
+        assert result == expected.to_string(sparsify=sparsify)
+
     def test_repr_embedded_ndarray(self):
         arr = np.empty(10, dtype=[("err", object)])
         for i in range(len(arr)):
@@ -701,35 +727,35 @@ class TestDataFrameToString:
             (
                 10,
                 None,
-                " 0   1   2   3   4   ...  6   7   8   9   10\n"
-                "  0   0   0   0   0  ...   0   0   0   0   0\n"
-                "  0   0   0   0   0  ...   0   0   0   0   0\n"
-                "  0   0   0   0   0  ...   0   0   0   0   0\n"
-                "  0   0   0   0   0  ...   0   0   0   0   0",
+                " 0  1  2  3  4  ...  6  7  8  9  10\n"
+                " 0  0  0  0  0  ...  0  0  0  0   0\n"
+                " 0  0  0  0  0  ...  0  0  0  0   0\n"
+                " 0  0  0  0  0  ...  0  0  0  0   0\n"
+                " 0  0  0  0  0  ...  0  0  0  0   0",
             ),
             (
                 None,
                 2,
-                " 0   1   2   3   4   5   6   7   8   9   10\n"
-                "  0   0   0   0   0   0   0   0   0   0   0\n"
-                " ..  ..  ..  ..  ..  ..  ..  ..  ..  ..  ..\n"
-                "  0   0   0   0   0   0   0   0   0   0   0",
+                " 0  1  2  3  4  5  6  7  8  9  10\n"
+                " 0  0  0  0  0  0  0  0  0  0   0\n"
+                ".. .. .. .. .. .. .. .. .. ..  ..\n"
+                " 0  0  0  0  0  0  0  0  0  0   0",
             ),
             (
                 10,
                 2,
-                " 0   1   2   3   4   ...  6   7   8   9   10\n"
-                "  0   0   0   0   0  ...   0   0   0   0   0\n"
-                " ..  ..  ..  ..  ..  ...  ..  ..  ..  ..  ..\n"
-                "  0   0   0   0   0  ...   0   0   0   0   0",
+                " 0  1  2  3  4  ...  6  7  8  9  10\n"
+                " 0  0  0  0  0  ...  0  0  0  0   0\n"
+                ".. .. .. .. ..  ... .. .. .. ..  ..\n"
+                " 0  0  0  0  0  ...  0  0  0  0   0",
             ),
             (
                 9,
                 2,
-                " 0   1   2   3   ...  7   8   9   10\n"
-                "  0   0   0   0  ...   0   0   0   0\n"
-                " ..  ..  ..  ..  ...  ..  ..  ..  ..\n"
-                "  0   0   0   0  ...   0   0   0   0",
+                " 0  1  2  3  ...  7  8  9  10\n"
+                " 0  0  0  0  ...  0  0  0   0\n"
+                ".. .. .. ..  ... .. .. ..  ..\n"
+                " 0  0  0  0  ...  0  0  0   0",
             ),
             (
                 1,
@@ -1037,6 +1063,19 @@ class TestDataFrameToString:
         expected = "                   level3\n0  {'level2': ['level1']}"
         assert result == expected
 
+    def test_to_string_multiindex_sparsify_by_value(self):
+        # GH#10796 distinct values that format identically are not sparsified
+        mi = pd.MultiIndex.from_arrays([[1, "1"], ["a", "a"]])
+        df = pd.DataFrame({"C": [3, 4]}, index=mi)
+
+        result = df.to_string()
+        expected = "     C\n1 a  3\n1 a  4"
+        assert result == expected
+
+        result = df.T.to_string()
+        expected = "   1  1\n   a  a\nC  3  4"
+        assert result == expected
+
 
 class TestSeriesToString:
     def test_to_string_without_index(self):
@@ -1288,3 +1327,128 @@ class TestSeriesToString:
         # nat in summary
         result = str(s2.index)
         assert "NaT" in result
+
+
+@pytest.mark.parametrize(
+    "dtype",
+    [
+        "float64",
+        "Float64",
+        "object",
+        pytest.param("float64[pyarrow]", marks=td.skip_if_no("pyarrow")),
+    ],
+)
+@pytest.mark.parametrize("float_format", ["%.3e", "{:.3e}", "{:.3e}".format])
+def test_to_string_float_format_str(dtype, float_format):
+    # GH#53675
+    ser = pd.Series([1.1, -2.2], dtype=dtype)
+    assert ser.to_string(float_format=float_format) == "0    1.100e+00\n1   -2.200e+00"
+    df = ser.to_frame("a")
+    assert df.to_string(float_format=float_format) == (
+        "           a\n0  1.100e+00\n1 -2.200e+00"
+    )
+    assert "1.100e+00" in df.to_html(float_format=float_format)
+
+
+def test_to_string_float_format_str_mixed_object():
+    # GH#53675
+    ser = pd.Series([1.5, "a", 2 + 1j, np.nan], dtype=object)
+    result = ser.to_string(float_format="%.2f")
+    expected = dedent(
+        """\
+        0            1.50
+        1               a
+        2    (2.00+1.00j)
+        3             NaN"""
+    )
+    assert result == expected
+
+
+@pytest.mark.parametrize("east_asian_width", [True, False])
+def test_to_string_ansi_escapes_aligned(east_asian_width):
+    # GH#55122 escape sequences such as terminal colors should not widen columns
+    def color(text):
+        return f"\x1b[96m{text}\x1b[0m"
+
+    df = pd.DataFrame(
+        {"a": ["XXX", "XXX", "XXX"], "b": ["YYY", "YYY", "YYY"]},
+        index=["r0", "r1", "r2"],
+    )
+    colored = pd.DataFrame(
+        {color("a"): [color("XXX"), "XXX", "XXX"], "b": ["YYY", "YYY", "YYY"]},
+        index=[color("r0"), "r1", "r2"],
+    )
+    with pd.option_context("display.unicode.east_asian_width", east_asian_width):
+        for obj, plain in [(colored, df), (colored.iloc[:, 0], df["a"])]:
+            result = re.sub(r"\x1b\[\d+m", "", obj.to_string())
+            assert result == plain.to_string()
+
+
+@pytest.mark.parametrize("method", ["to_string", "to_html"])
+@pytest.mark.parametrize(
+    "dtype, value, python_type",
+    [
+        ("int64", 1, int),
+        ("float64", 1.5, float),
+        ("complex128", 1 + 2j, complex),
+        ("Int64", 1, int),
+        ("Sparse[int64]", 1, int),
+        ("longdouble", 1.5, np.longdouble),
+    ],
+)
+def test_formatters_python_scalars(
+    method, dtype, value, python_type, using_python_scalars
+):
+    # GH#64266
+    df = pd.DataFrame({"a": pd.Series([value], dtype=dtype)})
+    args = []
+    getattr(df, method)(formatters={"a": lambda x: args.append(x) or str(x)})
+    assert args == [value]
+    if using_python_scalars:
+        assert type(args[0]) is python_type
+
+
+@pytest.mark.parametrize("method", ["to_string", "to_html", "repr"])
+@pytest.mark.parametrize(
+    "dtype, value, python_type",
+    [
+        ("float64", 1.5, float),
+        ("complex128", 1 + 2j, complex),
+        ("Sparse[float64]", 1.5, float),
+        ("longdouble", 1.5, np.longdouble),
+    ],
+)
+def test_float_format_python_scalars(
+    method, dtype, value, python_type, using_python_scalars
+):
+    # GH#64266
+    df = pd.DataFrame({"a": pd.Series([value], dtype=dtype)})
+    args = []
+
+    def float_format(x):
+        args.append(x)
+        return str(x)
+
+    if method == "repr":
+        with pd.option_context("display.float_format", float_format):
+            repr(df)
+    else:
+        getattr(df, method)(float_format=float_format)
+    assert args == [value]
+    if using_python_scalars:
+        assert type(args[0]) is python_type
+
+
+def test_formatters_object_dtype_preserves_numpy_scalars():
+    # GH#64266
+    val = np.float32(1.5)
+    df = pd.DataFrame({"a": pd.Series([val], dtype=object)})
+    args = []
+    df.to_string(formatters={"a": lambda x: args.append(x) or str(x)})
+    assert len(args) == 1
+    assert args[0] is val
+
+    args = []
+    df.to_string(float_format=lambda x: args.append(x) or str(x))
+    assert len(args) == 1
+    assert args[0] is val

@@ -172,6 +172,39 @@ def test_getitem(test_frame):
     )
 
 
+def test_getitem_multiindex_tuple_key():
+    # GH#13914
+    df = pd.DataFrame(
+        [[1, 4], [2, 5], [3, 6]],
+        columns=pd.MultiIndex.from_tuples([("A", 1), ("A", 2)]),
+        index=date_range("2013-01-01", periods=3, freq="s"),
+    )
+    r = df.resample("2s")
+
+    with tm.assert_produces_warning(None):
+        result = r[("A", 1)].sum()
+    expected = df[("A", 1)].resample("2s").sum()
+    tm.assert_series_equal(result, expected)
+
+    # partial key matches DataFrame.__getitem__
+    result = r[("A",)].sum()
+    expected = df[("A",)].resample("2s").sum()
+    tm.assert_frame_equal(result, expected)
+
+    # empty tuple is not a label, so it stays deprecated
+    with tm.assert_produces_warning(Pandas4Warning, match="Passing a tuple"):
+        result = r[()].sum()
+    assert result.shape == (2, 0)
+
+    result = r.agg({("A", 1): "sum", ("A", 2): "mean"})
+    expected = pd.concat(
+        [df[("A", 1)].resample("2s").sum(), df[("A", 2)].resample("2s").mean()],
+        axis=1,
+    )
+    expected.columns = df.columns
+    tm.assert_frame_equal(result, expected)
+
+
 @pytest.mark.parametrize("key", [["D"], ["A", "D"]])
 def test_select_bad_cols(key, test_frame):
     g = test_frame.resample("h")
@@ -357,6 +390,18 @@ def test_agg_empty_func_series(func):
     tm.assert_frame_equal(result, expected)
 
 
+@pytest.mark.parametrize("spelling", ["dict", "list"])
+def test_agg_many_columns_result_not_fragmented(spelling):
+    # GH#61628 per-column agg results made reset_index warn about fragmentation
+    cols = [f"col_{i}" for i in range(101)]
+    index = date_range("2000-01-01", periods=4, freq="h")
+    df = pd.DataFrame(np.ones((4, 101)), columns=cols, index=index)
+    func = dict.fromkeys(cols, "sum") if spelling == "dict" else ["sum"]
+    result = df.resample("2h").agg(func)
+    with tm.assert_produces_warning(None):
+        result.reset_index()
+
+
 @pytest.mark.parametrize("func", [[], {}])
 def test_agg_empty_func_groupby(func):
     # GH#39609
@@ -377,6 +422,59 @@ def test_agg_empty_func_groupby(func):
 
     result = df.groupby("g")["a"].resample("D").agg(func)
     expected = pd.DataFrame(index=expected_index, columns=pd.Index([]))
+    tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize("groupby", [True, False])
+def test_agg_list_numeric_only(groupby):
+    # GH#53839
+    index = date_range("2020-01-01", periods=4, freq="h")
+    df = pd.DataFrame({"a": [1, 2, 3, 4], "s": ["w", "x", "y", "z"]}, index=index)
+    expected_index = date_range("2020-01-01", periods=2, freq="2h")
+    if groupby:
+        df["g"] = [1, 1, 2, 2]
+        df = df.groupby("g")
+        expected_index = pd.MultiIndex.from_arrays(
+            [[1, 2], expected_index], names=["g", None]
+        )
+    result = df.resample("2h").agg(["sum", "mean"], numeric_only=True)
+    expected = pd.DataFrame(
+        [[3, 1.5], [7, 3.5]],
+        index=expected_index,
+        columns=pd.MultiIndex.from_product([["a"], ["sum", "mean"]]),
+    )
+    tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize("groupby", [True, False])
+@pytest.mark.parametrize("kwargs", [{"numeric_only": True}, {}])
+def test_agg_list_no_columns_to_aggregate(kwargs, groupby):
+    # GH#53839
+    index = date_range("2020-01-01", periods=4, freq="h")
+    df = pd.DataFrame({"s": ["w", "x", "y", "z"]}, index=index)
+    if not kwargs:
+        df = df[[]]
+    expected_columns = pd.MultiIndex.from_arrays([df.columns[:0], pd.Index([])])
+    expected_index = date_range("2020-01-01", periods=2, freq="2h")
+    if groupby:
+        df["g"] = [1, 1, 2, 2]
+        df = df.groupby("g")
+        expected_index = pd.MultiIndex.from_arrays(
+            [[1, 2], expected_index], names=["g", None]
+        )
+    result = df.resample("2h").agg(["sum", "mean"], **kwargs)
+    expected = pd.DataFrame(index=expected_index, columns=expected_columns)
+    tm.assert_frame_equal(result, expected)
+
+
+def test_agg_dict_forwards_kwargs():
+    # GH#23889
+    df = pd.DataFrame(
+        {"A": [np.nan, np.nan, 1.0, 2.0]},
+        index=date_range("2020-01-01", periods=4, freq="s"),
+    )
+    result = df.resample("2s").agg({"A": "sum"}, min_count=1)
+    expected = df.resample("2s").sum(min_count=1)
     tm.assert_frame_equal(result, expected)
 
 
@@ -1100,3 +1198,14 @@ def test_asfreq_respects_origin_with_fixed_freq_all_seconds_equal():
 
     exp = pd.DataFrame({"value": [np.nan, np.nan, np.nan]}, index=exp_idx)
     tm.assert_frame_equal(result, exp)
+
+
+@pytest.mark.parametrize("periods", [4, 0])
+def test_resample_ohlc_numeric_only(periods):
+    # GH#56946
+    index = date_range("2020-01-01", periods=4, freq="12h")
+    df = pd.DataFrame({"str": list("abcd"), "num": [1.0, 3.0, 2.0, 5.0]}, index=index)
+    df = df.iloc[:periods]
+    result = df.resample("D").ohlc(numeric_only=True)
+    expected = df[["num"]].resample("D").ohlc()
+    tm.assert_frame_equal(result, expected)

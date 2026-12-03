@@ -67,7 +67,6 @@ endif
 m_dep = cc.find_library('m', required: false)
 fast_float = subproject('fast_float')
 fast_float_dep = fast_float.get_variable('fast_float_dep')
-xsimd_dep = dependency('xsimd', version: '>=14.2')
 
 subdir('simd')
 
@@ -161,7 +160,7 @@ libs_sources = {
             'src/vendored/ujson/lib/ultrajsonenc.c',
             'src/vendored/ujson/lib/ultrajsondec.c',
         ],
-        'deps': [m_dep],
+        'deps': [m_dep, tokenizer_dep],
         'c_args': strict_c_args,
     },
     'ops': {'sources': ['ops.pyx']},

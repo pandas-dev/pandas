@@ -153,8 +153,12 @@ def test_pickles(datapath):
                         expected_unit = "us"
                     for col in expected.columns:
                         expected[col] = expected[col].dt.as_unit(expected_unit)
-                if typ == "index" and dt == "int" and "windows" in legacy_pickle:
-                    expected = expected.astype(np.int32)
+                if typ == "index" and dt == "int":
+                    # the pickled dtype is the platform int of the machine
+                    #  that wrote the file
+                    expected = expected.astype(
+                        np.int32 if "windows" in legacy_pickle else np.int64
+                    )
 
                 if typ == "series" and dt == "ts":
                     # GH 7748
@@ -532,6 +536,27 @@ def test_pickle_timeseries_periodindex(temp_file):
     ts = pd.Series(np.random.default_rng(2).standard_normal(len(prng)), prng)
     new_ts = tm.round_trip_pickle(ts, temp_file)
     assert new_ts.index.freqstr == "M"
+
+
+@pytest.mark.parametrize(
+    "constructor, populate_cache",
+    [
+        (lambda: pd.Series([1, 2], index=pd.to_datetime(["2014", "2021"])), repr),
+        (
+            lambda: pd.arrays.IntervalArray.from_breaks([0, 1, 2]),
+            lambda obj: obj._can_hold_na,
+        ),
+        (lambda: pd.array([1, None], dtype="Int64"), lambda obj: obj._can_hold_na),
+        (pd.Int64Dtype, lambda obj: obj.numpy_dtype),
+    ],
+    ids=["DatetimeIndex", "IntervalArray", "IntegerArray", "Int64Dtype"],
+)
+def test_pickle_excludes_cached_properties(constructor, populate_cache):
+    # GH#49170 pickles should not depend on which cached properties were accessed
+    expected = pickle.dumps(constructor())
+    obj = constructor()
+    populate_cache(obj)
+    assert pickle.dumps(obj) == expected
 
 
 @pytest.mark.parametrize(

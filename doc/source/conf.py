@@ -131,6 +131,7 @@ from signature_overrides import apply_signature_overrides
 
 extensions = [
     "contributors",  # custom pandas extension
+    "rst_list_indentation",  # custom pandas extension
     "IPython.sphinxext.ipython_directive",
     "IPython.sphinxext.ipython_console_highlighting",
     "matplotlib.sphinxext.plot_directive",
@@ -173,6 +174,9 @@ else:
 # (e.g. '10min.rst' or 'pandas.DataFrame.head')
 source_path = os.path.dirname(os.path.abspath(__file__))
 pattern = os.environ.get("SPHINX_PATTERN")
+if pattern:
+    # Sphinx uses "/"-separated docnames, see GH#26574
+    pattern = pattern.replace(os.sep, "/")
 single_doc = pattern is not None and pattern not in ("-api", "whatsnew")
 include_api = pattern is None or pattern == "whatsnew"
 if pattern:
@@ -181,6 +185,7 @@ if pattern:
         for fname in fnames:
             if os.path.splitext(fname)[-1] in (".rst", ".ipynb"):
                 rel_fname = os.path.relpath(os.path.join(dirname, fname), source_path)
+                rel_fname = rel_fname.replace(os.sep, "/")
 
                 if rel_fname == "index.rst" and os.path.abspath(dirname) == source_path:
                     continue
@@ -193,8 +198,6 @@ if pattern:
                 ):
                     exclude_patterns.append(rel_fname)
                 elif single_doc and rel_fname != pattern:
-                    if "\\" in rel_fname:
-                        rel_fname = rel_fname.replace("\\", "/")
                     exclude_patterns.append(rel_fname)
 
 with open(os.path.join(source_path, "index.rst.template"), encoding="utf-8") as f:
@@ -384,7 +387,6 @@ numpydoc_validation_exclude = {
     r"pandas\.Index\.groupby$",
     r"pandas\.Index\.round$",
     r"pandas\.Index\.sortlevel$",
-    r"pandas\.Index\.to_flat_index$",
     r"pandas\.Index\.transpose$",
     # Series attributes processed by autodoc but not in api.rst
     r"pandas\.Series\.axes$",
@@ -431,8 +433,17 @@ random.seed(42)"""
 # nbsphinx do not use requirejs (breaks bootstrap)
 nbsphinx_requirejs_path = ""
 
-# https://sphinx-toggleprompt.readthedocs.io/en/stable/#offset
-toggleprompt_offset_right = 35
+# Strip input prompts when copying code cells so only code (not prompts or
+# outputs) is copied. Pattern covers the stock Python REPL and IPython prompts
+# (e.g. `In [1]:` with `...:` continuations; the ipython directive adds a dot
+# per digit of the cell number, pasted sessions pad with spaces). When prompt
+# lines are detected, only those lines are copied, which excludes outputs
+# automatically. A `... ` line made only of dots and spaces is treated as the
+# ellipsis row of a truncated repr, not a doctest continuation. Old whatsnew
+# pages also write prompts as `In[1]:` and `In [1]`.
+# See https://sphinx-copybutton.readthedocs.io/en/latest/use.html
+copybutton_prompt_text = r">>> |\.\.\. (?![\s.]*$)|In ?\[\d*\]:? ?| *\.{3,}: "
+copybutton_prompt_is_regexp = True
 
 # Add any paths that contain templates here, relative to this directory.
 templates_path = ["../_templates"]
@@ -1110,7 +1121,6 @@ linkcheck_ignore = [
             "https://nipunbatra.github.io/blog/visualisation/2013/05/01/aggregation-timeseries.html",
             "https://nbviewer.ipython.org/gist/metakermit/5720498",
             "https://numpy.org/doc/stable/user/basics.byteswapping.html",
-            "https://pandas.pydata.org/pandas-docs/stable/ecosystem.html",
             "https://sqlalchemy.readthedocs.io/en/latest/dialects/index.html",
             "https://support.sas.com/documentation/cdl/en/lrdict/64316/HTML/default/viewer.htm#a000245912.htm",
             "https://support.sas.com/documentation/cdl/en/lrdict/64316/HTML/default/viewer.htm#a000214639.htm",

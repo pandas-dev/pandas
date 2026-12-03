@@ -187,7 +187,7 @@ Installable with ``pip install "pandas[performance]"``
 ===================================================== ================== ================== ===================================================================================================================================================================================
 Dependency                                            Minimum Version    pip extra          Notes
 ===================================================== ================== ================== ===================================================================================================================================================================================
-`numexpr <https://github.com/pydata/numexpr>`__       2.11.0             performance        Accelerates certain numerical operations by using multiple cores as well as smart chunking and caching to achieve large speedups
+`numexpr <https://github.com/pydata/numexpr>`__       2.14.2             performance        Accelerates certain numerical operations by using multiple cores as well as smart chunking and caching to achieve large speedups
 `bottleneck <https://github.com/pydata/bottleneck>`__ 1.5.0              performance        Accelerates certain types of ``nan`` by using specialized cython routines to achieve large speedup.
 `numba <https://github.com/numba/numba>`__            0.61.2             performance        Alternative execution engine for operations that accept ``engine="numba"`` using a JIT compiler that translates Python functions to optimized machine code using the LLVM compiler.
 ===================================================== ================== ================== ===================================================================================================================================================================================
@@ -202,7 +202,7 @@ Dependency                                                 Minimum Version    pi
 ========================================================== ================== ================== =======================================================
 `matplotlib <https://github.com/matplotlib/matplotlib>`__  3.10.5             plot               Plotting library
 `Jinja2 <https://github.com/pallets/jinja>`__              3.1.6              output-formatting  Conditional formatting with DataFrame.style
-`tabulate <https://github.com/astanin/python-tabulate>`__  0.9.0              output-formatting  Printing in Markdown-friendly format (see `tabulate`_)
+`tabulate <https://github.com/astanin/python-tabulate>`__  0.10.0             output-formatting  Printing in Markdown-friendly format (see `tabulate`_)
 ========================================================== ================== ================== =======================================================
 
 Computation

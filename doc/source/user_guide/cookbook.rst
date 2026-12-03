@@ -890,9 +890,7 @@ Apply
    def SeriesFromSubList(aList):
        return pd.Series(aList)
 
-   df_orgz = pd.concat(
-       {ind: row.apply(SeriesFromSubList) for ind, row in df.iterrows()}
-   )
+   df_orgz = df.stack().apply(SeriesFromSubList)
    df_orgz
 
 `Rolling apply with a DataFrame returning a Series
@@ -1188,7 +1186,7 @@ The :ref:`Plotting <visualization>` docs.
        df["stratifying_var"], 4, labels=["0-25%", "25-50%", "50-75%", "75-100%"]
    )
 
-   @savefig quartile_boxplot.png
+   @savefig quartile_boxplot.svg
    df.boxplot(column="price", by="quartiles")
 
 Data in/out

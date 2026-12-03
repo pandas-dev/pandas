@@ -472,6 +472,9 @@ static const char *NpyDateTimeToIsoCallback(JSOBJ Py_UNUSED(unused),
   const int utc = ((PyObjectEncoder *)tc->encoder)->datetimeIsUTC;
   GET_TC(tc)->cStr =
       int64ToIso(GET_TC(tc)->longValue, valueUnit, base, utc, len);
+  if (GET_TC(tc)->cStr == NULL) {
+    ((JSONObjectEncoder *)tc->encoder)->errorMsg = "";
+  }
   return GET_TC(tc)->cStr;
 }
 
@@ -480,6 +483,9 @@ static const char *NpyTimeDeltaToIsoCallback(JSOBJ Py_UNUSED(unused),
                                              JSONTypeContext *tc, size_t *len) {
   NPY_DATETIMEUNIT valueUnit = ((PyObjectEncoder *)tc->encoder)->valueUnit;
   GET_TC(tc)->cStr = int64ToIsoDuration(GET_TC(tc)->longValue, valueUnit, len);
+  if (GET_TC(tc)->cStr == NULL) {
+    ((JSONObjectEncoder *)tc->encoder)->errorMsg = "";
+  }
   return GET_TC(tc)->cStr;
 }
 
@@ -494,6 +500,12 @@ static const char *PyDateTimeToIsoCallback(JSOBJ obj, JSONTypeContext *tc,
 
   NPY_DATETIMEUNIT base = ((PyObjectEncoder *)tc->encoder)->datetimeUnit;
   GET_TC(tc)->cStr = PyDateTimeToIso(obj, base, len);
+  if (GET_TC(tc)->cStr == NULL) {
+    /* PyDateTimeToIso already set a Python exception; tell the
+       encoder to stop instead of letting the caller dereference a
+       NULL string. */
+    ((JSONObjectEncoder *)tc->encoder)->errorMsg = "";
+  }
   return GET_TC(tc)->cStr;
 }
 
@@ -893,7 +905,8 @@ static void PdBlock_iterBegin(JSOBJ _obj, JSONTypeContext *tc) {
     return;
   }
 
-  blkCtxt->npyCtxts = PyObject_Malloc(sizeof(NpyArrContext *) * blkCtxt->ncols);
+  // zeroed so PdBlock_iterEnd can skip columns never reached on error
+  blkCtxt->npyCtxts = PyObject_Calloc(blkCtxt->ncols, sizeof(NpyArrContext *));
   if (!blkCtxt->npyCtxts) {
     PyErr_NoMemory();
     GET_TC(tc)->iterNext = NpyArr_iterNextNone;
@@ -917,6 +930,7 @@ static void PdBlock_iterBegin(JSOBJ _obj, JSONTypeContext *tc) {
     PyObject *values = PyObject_CallMethod(array, "__array__", NULL);
     if ((!values) || (!PyArray_CheckExact(values))) {
       // Didn't get a numpy array
+      Py_XDECREF(values);
       ((JSONObjectEncoder *)tc->encoder)->errorMsg = "";
       GET_TC(tc)->iterNext = NpyArr_iterNextNone;
       goto ARR_RET;
@@ -926,6 +940,11 @@ static void PdBlock_iterBegin(JSOBJ _obj, JSONTypeContext *tc) {
 
     // init a dedicated context for this column
     NpyArr_iterBegin(obj, tc);
+    if (!GET_TC(tc)->npyarr) {
+      Py_DECREF(values);
+      GET_TC(tc)->newObj = NULL;
+      goto ARR_RET;
+    }
 
     GET_TC(tc)->itemValue = NULL;
     ((PyObjectEncoder *)tc->encoder)->npyCtxtPassthru = NULL;
@@ -946,7 +965,7 @@ static void PdBlock_iterEnd(JSOBJ obj, JSONTypeContext *tc) {
   PdBlockContext *blkCtxt = GET_TC(tc)->pdblock;
 
   if (blkCtxt) {
-    for (int i = 0; i < blkCtxt->ncols; i++) {
+    for (int i = 0; blkCtxt->npyCtxts && i < blkCtxt->ncols; i++) {
       npyarr = blkCtxt->npyCtxts[i];
       if (npyarr) {
         if (npyarr->array) {
@@ -1565,6 +1584,12 @@ static char **NpyArr_encodeLabels(PyArrayObject *labels, PyObjectEncoder *enc,
         } else {
           // datetime.* objects don't follow above rules
           i8date = PyDateTimeToEpoch(item, NPY_FR_ns);
+          if (i8date == -1 && PyErr_Occurred()) {
+            Py_DECREF(item);
+            NpyArr_freeLabels(ret, num);
+            ret = 0;
+            break;
+          }
         }
       }
     }
