@@ -519,13 +519,13 @@ using various interpolation methods.
    ts.iloc[[1, 2, 5, 6, 9]] = np.nan
 
    ts
-   @savefig series_before_interpolate.png
+   @savefig series_before_interpolate.svg
    ts.plot()
 
 .. ipython:: python
 
    ts.interpolate()
-   @savefig series_interpolate.png
+   @savefig series_interpolate.svg
    ts.interpolate().plot()
 
 Interpolation relative to a :class:`Timestamp` in the :class:`DatetimeIndex`
@@ -595,7 +595,7 @@ Comparing several methods.
    methods = ["linear", "quadratic", "cubic"]
 
    df = pd.DataFrame({m: ser.interpolate(method=m) for m in methods})
-   @savefig compare_interpolations.png
+   @savefig compare_interpolations.svg
    df.plot()
 
 Interpolating new observations from expanding data with :meth:`Series.reindex`.
