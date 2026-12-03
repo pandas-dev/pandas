@@ -6,6 +6,7 @@ HTML IO.
 
 from __future__ import annotations
 
+import codecs
 from collections import abc
 import numbers
 import re
@@ -788,7 +789,11 @@ class _LxmlFrameParser(_HtmlFrameParser):
             parse,
         )
 
-        parser = HTMLParser(recover=True, encoding=self.encoding)
+        if self.encoding is None:
+            encoding = None
+        else:
+            encoding = codecs.lookup(self.encoding).name
+        parser = HTMLParser(recover=True, encoding=encoding)
 
         if is_url(self.io):
             with get_handle(self.io, "r", storage_options=self.storage_options) as f:

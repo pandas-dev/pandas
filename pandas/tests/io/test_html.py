@@ -1604,6 +1604,20 @@ class TestReadHtml:
                     pytest.skip()
             raise
 
+    @pytest.mark.filterwarnings(
+        "ignore:You provided Unicode markup but also provided a value for "
+        "from_encoding.*:UserWarning"
+    )
+    @pytest.mark.parametrize("encoding", ["latin-1", "latin1", "iso-8859-1", "cp1252"])
+    def test_encoding_name_normalized(self, flavor_read_html, tmp_path, encoding):
+        # GH#72551
+        path = tmp_path / "table.html"
+        html = "<table><tr><th>a</th></tr><tr><td>café</td></tr></table>"
+        path.write_bytes(html.encode(encoding))
+        result = flavor_read_html(path, encoding=encoding)[0]
+        expected = pd.DataFrame({"a": ["café"]})
+        tm.assert_frame_equal(result, expected)
+
     def test_parse_failure_unseekable(self, flavor_read_html):
         # Issue #17975
 
