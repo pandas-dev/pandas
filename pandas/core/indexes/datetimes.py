@@ -1024,9 +1024,9 @@ class DatetimeIndex(DatetimeTimedeltaMixin):
 
     def strftime(
         self,
-        format: str | lib.NoDefault = lib.no_default,
+        format: str | lib.NoDefault | None = lib.no_default,
         *,
-        date_format: str | lib.NoDefault = lib.no_default,
+        date_format: str | lib.NoDefault | None = lib.no_default,
     ) -> Index:
         """
         Convert to Index using specified format.
@@ -1045,9 +1045,10 @@ class DatetimeIndex(DatetimeTimedeltaMixin):
 
         Parameters
         ----------
-        format : str
-            Date format string (e.g. "%Y-%m-%d").
-        date_format : str
+        format : str or None
+            Date format string (e.g. "%Y-%m-%d"). If ``None``, use the default
+            format.
+        date_format : str or None
             Date format string (e.g. "%Y-%m-%d").
 
             .. deprecated:: 3.2.0
