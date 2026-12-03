@@ -406,3 +406,19 @@ def test_object_none_does_not_warn_complex(opname):
     obj = pd.Series([1.0, None, 2.0, 4.0], dtype=object)
     with tm.assert_produces_warning(None):
         getattr(obj, opname)()
+
+
+@pytest.mark.parametrize("opname", ["mean", "std"])
+def test_empty_complex_reduction_does_not_warn(opname):
+    # GH#72552 a reduction over an empty complex-dtype object goes through
+    # _na_for_min_count, which used to cast the values to float64 and warn
+    # that the imaginary part is discarded.  It should return NaN silently.
+    ser = pd.Series([], dtype="complex128")
+    with tm.assert_produces_warning(None):
+        result = getattr(ser, opname)()
+    assert np.isnan(result)
+
+    df = pd.DataFrame({"a": ser})
+    with tm.assert_produces_warning(None):
+        result = getattr(df, opname)()
+    assert np.isnan(result.iloc[0])
