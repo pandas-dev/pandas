@@ -200,10 +200,9 @@ def hist_frame(
         y labels rotated 90 degrees clockwise.
     ax : Matplotlib axes object, default None
         The axes to plot the histogram on.
-    sharex : bool, default True if ax is None else False
+    sharex : bool, default False
         In case subplots=True, share x axis and set some x axis labels to
-        invisible; defaults to True if ax is None otherwise False if an ax
-        is passed in.
+        invisible.
         Note that passing in both an ax and sharex=True will alter all x axis
         labels for all subplots in a figure.
     sharey : bool, default False
@@ -1399,7 +1398,8 @@ class PlotAccessor(PandasObject):
                     x = data_cols[x]
                 elif not isinstance(data[x], ABCSeries):
                     raise ValueError("x must be a label or position")
-                data = data.set_index(x)
+                # keep x as a column when y is given so y may include it (GH#22088)
+                data = data.set_index(x, drop=y is None)
             if y is not None:
                 # check if we have y as int or list of ints
                 int_ylist = is_list_like(y) and all(is_integer(c) for c in y)

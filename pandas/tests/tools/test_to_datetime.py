@@ -4848,7 +4848,16 @@ NAT_SENTINEL_PARSE_ROUTES = [
 ]
 
 
-@pytest.mark.parametrize("template, format", NAT_SENTINEL_PARSE_ROUTES)
+@pytest.mark.parametrize(
+    "template, format",
+    [
+        # the named tz route words its message differently without the twin
+        pytest.param(*route, marks=td.skip_if_no_zoneinfo_twin)
+        if route[1] is not None and "%Z" in route[1]
+        else route
+        for route in NAT_SENTINEL_PARSE_ROUTES
+    ],
+)
 def test_to_datetime_hits_nat_sentinel(template, format):
     # GH#66510 every parser leg must reject the sentinel rather than silently
     #  producing NaT
@@ -4874,10 +4883,11 @@ def test_to_datetime_nat_sentinel_neighbour(template, format):
     "value, format, wall",
     [
         ("1677-09-21 00:12:43.145224192", "ISO8601", "1677-09-21 00:12:43.145224192"),
-        (
+        pytest.param(
             "1677-09-21 01:12:43.145224192 Etc/GMT-1",
             "%Y-%m-%d %H:%M:%S.%f %Z",
             "1677-09-21 01:12:43.145224192",
+            marks=td.skip_if_no_zoneinfo_twin,
         ),
     ],
 )
