@@ -73,16 +73,15 @@ def scatter_matrix(
             ax = axes[i, j]
 
             if i == j:
-                values = df[a].values[mask[a].values]
-
                 # Deal with the diagonal by drawing a histogram there.
                 if diagonal == "hist":
-                    ax.hist(values, **hist_kwds)
+                    # matplotlib drops NaN rows along with per-row weights
+                    ax.hist(df[a], **hist_kwds)
 
                 elif diagonal in ("kde", "density"):
                     from scipy.stats import gaussian_kde
 
-                    y = values
+                    y = df[a].values[mask[a].values]
                     gkde = gaussian_kde(y)
                     ind = np.linspace(y.min(), y.max(), 1000)
                     ax.plot(ind, gkde.evaluate(ind), **density_kwds)
@@ -90,11 +89,9 @@ def scatter_matrix(
                 ax.set_xlim(boundaries_list[i])
 
             else:
-                common = (mask[a] & mask[b]).values
-
-                ax.scatter(
-                    df[b][common], df[a][common], marker=marker, alpha=alpha, **kwds
-                )
+                # Pass NaN rows through: matplotlib drops them along with the
+                # matching entries of per-point kwds like c and s, GH#34470
+                ax.scatter(df[b], df[a], marker=marker, alpha=alpha, **kwds)
 
                 ax.set_xlim(boundaries_list[j])
                 ax.set_ylim(boundaries_list[i])
