@@ -1031,7 +1031,7 @@ class SAS7BDATReader(SASReader):
             self.close()
             raise EmptyDataError("No columns to parse from file")
 
-        if nrows > 0 and self._current_row_in_file_index >= self.row_count:
+        if self._current_row_in_file_index >= self.row_count:
             return DataFrame()
 
         nrows = min(nrows, self.row_count - self._current_row_in_file_index)
