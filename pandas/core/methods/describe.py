@@ -32,6 +32,8 @@ from pandas.core.dtypes.dtypes import (
     ExtensionDtype,
 )
 
+from pandas.core.dtypes.missing import isna 
+
 from pandas.core.arrays.floating import Float64Dtype
 from pandas.core.reshape.concat import concat
 
@@ -266,6 +268,8 @@ def describe_numeric_1d(series: Series, percentiles: Sequence[float]) -> Series:
                 import pyarrow as pa
 
                 dtype = ArrowDtype(pa.float64())
+
+                d = [x if isna(x) else float(x) for x in d] 
         else:
             dtype = Float64Dtype()
             try:
