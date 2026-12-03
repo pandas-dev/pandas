@@ -834,7 +834,7 @@ z
 
     @pytest.mark.parametrize("box", [pd.Series, pd.DataFrame])
     def test_to_csv_errors_deprecated(self, box):
-        # GH#72533
+        # GH#72545
         obj = box(["é"])
         msg = f"The 'errors' keyword in {box.__name__}.to_csv is deprecated"
         buf = io.BytesIO()

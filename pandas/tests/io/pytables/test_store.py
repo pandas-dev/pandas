@@ -391,7 +391,7 @@ def test_to_hdf_errors(format, temp_h5_path, using_infer_string):
 @pytest.mark.parametrize("append", [False, True])
 @pytest.mark.parametrize("box", [pd.Series, pd.DataFrame])
 def test_to_hdf_errors_deprecated(box, append, temp_h5_path):
-    # GH#72533 surrogates raise unless the deprecated keyword takes effect
+    # GH#72545 surrogates raise unless the deprecated keyword takes effect
     obj = box(["\ud800foo"], dtype="object")
     msg = f"The 'errors' keyword in {box.__name__}.to_hdf is deprecated"
     with tm.assert_produces_warning(Pandas4Warning, match=msg):
@@ -416,7 +416,7 @@ def test_to_hdf_errors_deprecated(box, append, temp_h5_path):
 
 @pytest.mark.parametrize("method", ["put", "append"])
 def test_hdfstore_errors_deprecated(method, temp_hdfstore):
-    # GH#72533
+    # GH#72545
     df = pd.DataFrame({"a": ["\ud800foo"]}, dtype="object")
     kwargs = {"track_times": False} if method == "put" else {}
     msg = f"The 'errors' keyword in HDFStore.{method} is deprecated"
@@ -436,7 +436,7 @@ def test_hdfstore_errors_deprecated(method, temp_hdfstore):
 
 
 def test_read_hdf_errors_deprecated(temp_h5_path):
-    # GH#72533 the keyword was always ignored on read
+    # GH#72545 the keyword was always ignored on read
     ser = pd.Series(["\ud800foo"], dtype="object")
     ser.to_hdf(temp_h5_path, key="s", encoding_errors="surrogatepass")
     msg = "The 'errors' keyword in read_hdf is deprecated"
