@@ -4381,8 +4381,11 @@ class GroupBy(BaseGroupBy[NDFrameT]):
 
         See Also
         --------
-        Series.nth : Apply function nth to a Series.
-        DataFrame.nth : Apply function nth to each row or column of a DataFrame.
+        api.typing.DataFrameGroupBy.head : Return first n rows of each group.
+        api.typing.DataFrameGroupBy.first : Compute the first entry of each
+            column within each group.
+        api.typing.DataFrameGroupBy.last : Compute the last entry of each
+            column within each group.
 
         Examples
         --------
