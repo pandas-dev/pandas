@@ -11,14 +11,17 @@ from typing import (
     TYPE_CHECKING,
     Any,
 )
+import warnings
 
 from pandas._libs import lib
 from pandas.compat._optional import import_optional_dependency
 from pandas.errors import (
     AbstractMethodError,
+    Pandas4Warning,
     ParserError,
 )
 from pandas.util._decorators import set_module
+from pandas.util._exceptions import find_stack_level
 from pandas.util._validators import check_dtype_backend
 
 from pandas.core.dtypes.common import is_list_like
@@ -49,7 +52,7 @@ if TYPE_CHECKING:
         ReadBuffer,
         SequenceNotStr,
         StorageOptions,
-        XMLParsers,
+        XMLEngine,
     )
 
     from pandas import DataFrame
@@ -461,7 +464,7 @@ class _EtreeFrameParser(_XMLFrameParser):
 
         if self.stylesheet is not None:
             raise ValueError(
-                "To use stylesheet, you need lxml installed and selected as parser."
+                "To use stylesheet, you need lxml installed and selected as engine."
             )
 
         elems: list[Any] = []
@@ -785,7 +788,7 @@ def _parse(
     converters: ConvertersArg | None,
     parse_dates: ParseDatesArg | None,
     encoding: str | None,
-    parser: XMLParsers,
+    parser: XMLEngine,
     stylesheet: FilePath | ReadBuffer[bytes] | ReadBuffer[str] | None,
     iterparse: dict[str, list[str]] | None,
     compression: CompressionOptions,
@@ -831,7 +834,7 @@ def _parse(
                 storage_options,
             )
         else:
-            raise ImportError("lxml not found, please install or use the etree parser.")
+            raise ImportError("lxml not found, please install or use the etree engine.")
 
     elif parser == "etree":
         p = _EtreeFrameParser(
@@ -851,7 +854,7 @@ def _parse(
             storage_options,
         )
     else:
-        raise ValueError("Values for parser can only be lxml or etree.")
+        raise ValueError("Values for engine can only be lxml or etree.")
 
     data_dicts = p.parse_data()
 
@@ -863,6 +866,24 @@ def _parse(
         dtype_backend=dtype_backend,
         **kwargs,
     )
+
+
+def validate_xml_engine(
+    engine: XMLEngine | lib.NoDefault,
+    parser: XMLEngine | lib.NoDefault,
+    method: str,
+) -> XMLEngine:
+    if parser is lib.no_default:
+        return "lxml" if engine is lib.no_default else engine
+    if engine is not lib.no_default:
+        raise TypeError("Cannot specify both 'engine' and 'parser'.")
+    warnings.warn(
+        f"The 'parser' keyword in {method} is deprecated and will be removed "
+        "in a future version. Use 'engine' instead.",
+        Pandas4Warning,
+        stacklevel=find_stack_level(),
+    )
+    return parser
 
 
 @set_module("pandas")
@@ -879,7 +900,8 @@ def read_xml(
     parse_dates: ParseDatesArg | None = None,
     # encoding can not be None for lxml and StringIO input
     encoding: str | None = "utf-8",
-    parser: XMLParsers = "lxml",
+    engine: XMLEngine | lib.NoDefault = lib.no_default,
+    parser: XMLEngine | lib.NoDefault = lib.no_default,
     stylesheet: FilePath | ReadBuffer[bytes] | ReadBuffer[str] | None = None,
     iterparse: dict[str, list[str]] | None = None,
     compression: CompressionOptions = "infer",
@@ -965,16 +987,24 @@ def read_xml(
     encoding : str, optional, default 'utf-8'
         Encoding of XML document.
 
-    parser : {'lxml','etree'}, default 'lxml'
+    engine : {'lxml','etree'}, default 'lxml'
         Parser module to use for retrieval of data. Only 'lxml' and
         'etree' are supported. With 'lxml' more complex ``XPath`` searches
         and ability to use XSLT stylesheet are supported.
+
+        .. versionadded:: 3.2.0
+
+    parser : {'lxml','etree'}, optional
+        Alias of ``engine``.
+
+        .. deprecated:: 3.2.0
+            Use ``engine`` instead.
 
     stylesheet : str, path object or file-like object
         A URL, file-like object, or a string path containing an XSLT script.
         This stylesheet should flatten complex, deeply nested XML documents
         for easier parsing. To use this feature you must have ``lxml`` module
-        installed and specify 'lxml' as ``parser``. The ``xpath`` must
+        installed and specify 'lxml' as ``engine``. The ``xpath`` must
         reference nodes of transformed XML document generated after XSLT
         transformation and not the original XML document. Only XSLT 1.0
         scripts and not later versions is currently supported. This option
@@ -1209,6 +1239,7 @@ def read_xml(
     1      1  <NA>  4.5  False  b 2019-12-31
     """
     check_dtype_backend(dtype_backend)
+    engine = validate_xml_engine(engine, parser, "read_xml")
 
     return _parse(
         path_or_buffer=path_or_buffer,
@@ -1221,7 +1252,7 @@ def read_xml(
         converters=converters,
         parse_dates=parse_dates,
         encoding=encoding,
-        parser=parser,
+        parser=engine,
         stylesheet=stylesheet,
         iterparse=iterparse,
         compression=compression,

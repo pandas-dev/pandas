@@ -785,7 +785,7 @@ class AutoClosingBuffer(IOBase):
         (pd.read_csv, {"encoding": "latin1"}, "a,b\n1,\N{DEGREE SIGN}\n"),
         (pd.read_csv, {"engine": "python"}, "a,b\n1,x\n"),
         (pd.read_json, {}, '{"a":{"0":1},"b":{"0":"x"}}'),
-        (pd.read_xml, {"parser": "etree"}, "<data><row><a>1</a><b>x</b></row></data>"),
+        (pd.read_xml, {"engine": "etree"}, "<data><row><a>1</a><b>x</b></row></data>"),
     ],
 )
 def test_read_auto_closing_buffer(reader, kwargs, data):

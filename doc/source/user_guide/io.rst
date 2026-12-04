@@ -2546,13 +2546,13 @@ for example, the function expects a sequence of strings. You may use:
 
 .. code-block:: python
 
-   dfs = pd.read_html(url, "Metcalf Bank", index_col=0, flavor=["lxml"])
+   dfs = pd.read_html(url, "Metcalf Bank", index_col=0, engine=["lxml"])
 
-Or you could pass ``flavor='lxml'`` without a list:
+Or you could pass ``engine='lxml'`` without a list:
 
 .. code-block:: python
 
-   dfs = pd.read_html(url, "Metcalf Bank", index_col=0, flavor="lxml")
+   dfs = pd.read_html(url, "Metcalf Bank", index_col=0, engine="lxml")
 
 However, if you have bs4 and html5lib installed and pass ``None`` or ``['lxml',
 'bs4']`` then the parse will most likely succeed. Note that *as soon as a parse
@@ -2560,7 +2560,7 @@ succeeds, the function will return*.
 
 .. code-block:: python
 
-   dfs = pd.read_html(url, "Metcalf Bank", index_col=0, flavor=["lxml", "bs4"])
+   dfs = pd.read_html(url, "Metcalf Bank", index_col=0, engine=["lxml", "bs4"])
 
 Links can be extracted from cells along with the text using ``extract_links="all"``.
 
@@ -2912,7 +2912,7 @@ Biomedical and Life Science Journals:
          journal-id  journal-title  issn  publisher
    0 Cardiovasc Ultrasound Cardiovascular Ultrasound 1476-7120 NaN
 
-With `lxml`_ as default ``parser``, you access the full-featured XML library
+With `lxml`_ as default ``engine``, you access the full-featured XML library
 that extends Python's ElementTree API. One powerful tool is ability to query
 nodes selectively or conditionally with more expressive XPath:
 
