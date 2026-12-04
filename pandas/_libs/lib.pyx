@@ -1760,7 +1760,8 @@ def infer_dtype(value: object, skipna: bool = True) -> str:
     - 'mixed' is the catchall for anything that is not otherwise
       specialized
     - 'mixed-integer-float' are floats and integers
-    - 'mixed-integer' are integers mixed with non-integers
+    - 'mixed-integer' are integers mixed with non-integers, none of which
+      are floats (NaN is not counted as a float)
     - 'integer-na' are integers mixed with NaN, returned only when skipna=False
     - 'empty' is returned for inputs with no inferable values (e.g. an empty
       input, or all-NA with skipna=True)
@@ -1795,6 +1796,9 @@ def infer_dtype(value: object, skipna: bool = True) -> str:
     >>> infer_dtype(['a', 1])
     'mixed-integer'
 
+    >>> infer_dtype(['a', 1, 2.5])
+    'mixed'
+
     >>> from decimal import Decimal
     >>> infer_dtype([Decimal(1), Decimal(2.0)])
     'decimal'
@@ -1827,11 +1831,7 @@ def infer_dtype(value: object, skipna: bool = True) -> str:
         ndarray values
         bint seen_pdnat = False
         bint seen_val = False
-
-        bint contains_int = False
-        bint contains_bool = False
-        bint contains_float = False
-
+        bint seen_int = False
         flatiter it
 
     if util.is_array(value):
@@ -1881,7 +1881,6 @@ def infer_dtype(value: object, skipna: bool = True) -> str:
 
         # do not use checknull to keep
         # np.datetime64('nat') and np.timedelta64('nat')
-        # includes logic for detecting ints, bools, floats
         if val is None or util.is_nan(val) or val is C_NA:
             pass
         elif val is NaT:
@@ -1974,19 +1973,17 @@ def infer_dtype(value: object, skipna: bool = True) -> str:
         PyArray_ITER_NEXT(it)
 
         if util.is_integer_object(val):
-            contains_int = True
-        elif util.is_bool_object(val):
-            contains_bool = True
+            seen_int = True
         elif util.is_float_object(val) and not util.is_nan(val):
-            contains_float = True
-
-        if contains_int and contains_bool and contains_float:
+            # GH#62033 "mixed-integer" means there are no floats; NaN is a
+            #  missing value here, not a float (compare "integer-na")
             return "mixed"
 
-    if contains_int:
+    if seen_int:
         return "mixed-integer"
 
     return "mixed"
+
 
 cdef bint is_timedelta(object o):
     return PyDelta_Check(o) or cnp.is_timedelta64_object(o)
