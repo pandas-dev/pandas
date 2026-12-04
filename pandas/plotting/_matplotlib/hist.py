@@ -141,7 +141,7 @@ class HistPlot(LinePlot):
     def _plot(  # type: ignore[override]
         cls,
         ax: Axes,
-        y: np.ndarray,
+        y: np.ndarray | list[np.ndarray],
         style=None,
         bottom: int | np.ndarray = 0,
         column_num: int = 0,
@@ -214,9 +214,11 @@ class HistPlot(LinePlot):
             if self.weights is not None:
                 kwds["weights"] = type(self)._get_column_weights(self.weights, i, y)
 
-            y = reformat_hist_y_given_by(y, self.by)
+            hist_y = reformat_hist_y_given_by(y, self.by)
 
-            artists = self._plot(ax, y, column_num=i, stacking_id=stacking_id, **kwds)
+            artists = self._plot(
+                ax, hist_y, column_num=i, stacking_id=stacking_id, **kwds
+            )
 
             # when by is applied, show title for subplots to know which group it is
             if self.by is not None:

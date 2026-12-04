@@ -237,6 +237,23 @@ class TestHistWithBy:
             expected = np.histogram_bin_edges(values, bins="sturges")
             tm.assert_almost_equal(np.array(edges), expected)
 
+    @pytest.mark.parametrize("column", [None, ["x", "y"]])
+    def test_hist_plot_by_nan_counts_differ_between_columns(self, column):
+        # GH#52417 NaN in one column but not another within a group
+        df = pd.DataFrame(
+            {
+                "g": ["a", "a", "b", "b"],
+                "x": [1.0, np.nan, np.nan, np.nan],
+                "y": [1.0, 2.0, 1.0, 2.0],
+            }
+        )
+        axes = df.plot.hist(by="g", column=column, bins=[0.5, 1.5, 2.5])
+        heights = [
+            [[patch.get_height() for patch in container] for container in ax.containers]
+            for ax in axes
+        ]
+        assert heights == [[[1, 0], [1, 1]], [[0, 0], [1, 1]]]
+
 
 class TestBoxWithBy:
     @pytest.mark.parametrize(
