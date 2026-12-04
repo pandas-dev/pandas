@@ -1972,7 +1972,7 @@ def infer_dtype(value: object, skipna: bool = True) -> str:
     for _ in range(n):
         val = PyArray_GETITEM(values, PyArray_ITER_DATA(it))
         PyArray_ITER_NEXT(it)
-        
+
         if util.is_integer_object(val):
             contains_int = True
         elif util.is_bool_object(val):
@@ -1982,7 +1982,7 @@ def infer_dtype(value: object, skipna: bool = True) -> str:
 
         if contains_int and contains_bool and contains_float:
             return "mixed"
-    
+
     if contains_int:
         return "mixed-integer"
 
