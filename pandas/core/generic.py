@@ -2224,9 +2224,10 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         startcol : int, default 0
             Upper left cell column to dump data frame.
         engine : str, optional
-            Write engine to use, 'openpyxl' or 'xlsxwriter'. You can also set this
-            via the options ``io.excel.xlsx.writer`` or
-            ``io.excel.xlsm.writer``.
+            Write engine to use, 'openpyxl', 'xlsxwriter' or 'odf'. Use 'odf'
+            to write OpenDocument spreadsheets (.ods). You can also set this
+            via the options ``io.excel.xlsx.writer``, ``io.excel.xlsm.writer``
+            or ``io.excel.ods.writer``.
         merge_cells : bool or 'columns', default True
             If True, write MultiIndex index and columns as merged cells.
             If 'columns', merge MultiIndex column cells only.
@@ -2690,6 +2691,10 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                     Pandas4Warning,
                     stacklevel=find_stack_level(),
                 )
+        elif not isinstance(date_format, str) or date_format not in ("epoch", "iso"):
+            raise ValueError(
+                f"date_format must be None, 'epoch', or 'iso', got {date_format!r}"
+            )
         elif date_format == "epoch":
             # GH#57063
             warnings.warn(
