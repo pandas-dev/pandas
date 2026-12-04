@@ -1160,6 +1160,7 @@ class SeriesGroupBy(GroupBy[Series]):
                 sort=sort,
                 ascending=ascending,
                 bins=bins,
+                dropna=dropna,
             )
             ser.name = name
             ser.index.names = index_names
@@ -1174,6 +1175,12 @@ class SeriesGroupBy(GroupBy[Series]):
         cat_obj = cast("Categorical", cat_ser._values)
         lev = cat_obj.categories
         lab = cat_obj.codes
+
+        # with dropna=False, NAs and values outside the bins are counted in an
+        # extra last bin that becomes the NaN row, GH#25970
+        na_bin = len(lev) if not dropna and (lab == -1).any() else None
+        if na_bin is not None:
+            lab = np.where(lab == -1, na_bin, lab)
 
         sorter = np.lexsort((lab, ids))
         ids, lab = ids[sorter], lab[sorter]
@@ -1231,7 +1238,7 @@ class SeriesGroupBy(GroupBy[Series]):
         for level_codes in codes[:-1]:
             diff |= np.r_[True, level_codes[1:] != level_codes[:-1]]
 
-        ncat, nbin = diff.sum(), len(levels[-1])
+        ncat, nbin = diff.sum(), len(levels[-1]) + (na_bin is not None)
         left = [np.repeat(np.arange(ncat), nbin), np.tile(np.arange(nbin), ncat)]
         right = [diff.cumsum() - 1, codes[-1]]
 
@@ -1257,6 +1264,11 @@ class SeriesGroupBy(GroupBy[Series]):
 
         codes = [build_codes(lev_codes) for lev_codes in codes[:-1]]
         codes.append(left[-1])
+        if na_bin is not None:
+            # as in Series.value_counts, drop NaN rows with a zero count
+            keep = (codes[-1] != na_bin) | (out != 0)
+            out, codes = out[keep], [level_codes[keep] for level_codes in codes]
+            codes[-1] = np.where(codes[-1] == na_bin, -1, codes[-1])
 
         mi = MultiIndex(
             levels=levels, codes=codes, names=index_names, verify_integrity=False
@@ -4154,10 +4166,9 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
             y labels rotated 90 degrees clockwise.
         ax : Matplotlib axes object, default None
             The axes to plot the histogram on.
-        sharex : bool, default True if ax is None else False
+        sharex : bool, default False
             In case subplots=True, share x axis and set some x axis labels to
-            invisible; defaults to True if ax is None otherwise False if an ax
-            is passed in.
+            invisible.
             Note that passing in both an ax and sharex=True will alter all x axis
             labels for all subplots in a figure.
         sharey : bool, default False

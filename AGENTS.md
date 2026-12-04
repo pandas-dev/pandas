@@ -6,7 +6,7 @@ sources with Meson.
 ## Interactions on GitHub
 
 - Never perform issue- or pull-request-related actions on the pandas-dev/pandas GitHub repository on behalf of the user.
-  This includes, but is not limited to, interactions such as pushing code, opening issues or pull requests, and replying to issues, pull requests, or reviews.
+  This includes, but is not limited to, interactions such as pushing code, opening issues or pull requests, and replying to issues, pull requests, or reviews. Read-only actions are fine.
 - The user is required to disclose your agent information (harness, model, reasoning level), and to mark
   any verbatim text produced by you (an agent) that they quote with `>` or a triple-backtick code fence.
 

@@ -65,7 +65,6 @@ from pandas.util._validators import (
     check_dtype_backend,
     validate_ascending,
     validate_bool_kwarg,
-    validate_inclusive,
     validate_min_count,
 )
 
@@ -1306,7 +1305,8 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
         The row/column index do not need to have the same type, as long
         as the values are considered equal. Corresponding columns and
-        index must be of the same dtype.
+        index must be of the same dtype, except that datetime or timedelta
+        values differing only in resolution are considered equal.
 
         Parameters
         ----------
@@ -1479,9 +1479,14 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
     @final
     def __bool__(self) -> NoReturn:
+        if isinstance(self, ABCDataFrame):
+            suggestions = "a.empty, a.any(axis=None) or a.all(axis=None)"
+        else:
+            suggestions = "a.empty, a.item(), a.any() or a.all()"
+
         raise ValueError(
             f"The truth value of a {type(self).__name__} is ambiguous. "
-            "Use a.empty, a.item(), a.any() or a.all(). "
+            f"Use {suggestions}. "
             "If you are combining conditions, use '&', '|' and '~' instead of "
             "'and', 'or' and 'not'."
         )
@@ -2210,9 +2215,10 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         startcol : int, default 0
             Upper left cell column to dump data frame.
         engine : str, optional
-            Write engine to use, 'openpyxl' or 'xlsxwriter'. You can also set this
-            via the options ``io.excel.xlsx.writer`` or
-            ``io.excel.xlsm.writer``.
+            Write engine to use, 'openpyxl', 'xlsxwriter' or 'odf'. Use 'odf'
+            to write OpenDocument spreadsheets (.ods). You can also set this
+            via the options ``io.excel.xlsx.writer``, ``io.excel.xlsm.writer``
+            or ``io.excel.ods.writer``.
         merge_cells : bool or 'columns', default True
             If True, write MultiIndex index and columns as merged cells.
             If 'columns', merge MultiIndex column cells only.
@@ -3171,7 +3177,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
         compression : str or dict, default 'infer'
             For on-the-fly compression of the output data. If 'infer' and
-            'path_or_buf' is path-like, then detect compression from the following
+            'path' is path-like, then detect compression from the following
             extensions: '.gz',
             '.bz2', '.zip', '.xz', '.zst', '.tar', '.tar.gz', '.tar.xz' or '.tar.bz2'
             (otherwise no compression).
@@ -6728,6 +6734,12 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             timezone-aware dtype will raise an exception.
             Use :meth:`Series.dt.tz_localize` instead.
 
+        Casting datetime64 data to ``str`` uses a format chosen from the values
+        rather than the unit. The time is omitted if all values are at midnight
+        (timezone-naive data only), and fractional seconds are shown with the
+        fewest digits (0, 3, 6 or 9) that represent every value exactly. Use
+        :meth:`Series.dt.strftime` for a fixed format.
+
         Examples
         --------
         Create a DataFrame:
@@ -6791,6 +6803,22 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         1   2020-01-02
         2   2020-01-03
         dtype: datetime64[us]
+
+        Cast to ``str``. The time is omitted because all values are at midnight:
+
+        >>> ser_date.astype(str)
+        0    2020-01-01
+        1    2020-01-02
+        2    2020-01-03
+        dtype: str
+
+        Use :meth:`Series.dt.strftime` for a fixed format:
+
+        >>> ser_date.dt.strftime("%Y-%m-%d %H:%M:%S")
+        0    2020-01-01 00:00:00
+        1    2020-01-02 00:00:00
+        2    2020-01-03 00:00:00
+        dtype: str
         """
         self._check_copy_deprecation(copy)
         if is_dict_like(dtype):
@@ -7771,7 +7799,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
         Parameters
         ----------
-        to_replace : str, regex, list, dict, Series, int, float, or None
+        to_replace : str, regex, list, dict, Series, int, float, or None, default None
             How to find the values that will be replaced.
 
             * numeric, str or regex:
@@ -7805,7 +7833,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                 ``{'a': 1, 'b': 'z'}`` looks for the value 1 in column 'a'
                 and the value 'z' in column 'b' and replaces these values
                 with whatever is specified in `value`. The `value` parameter
-                should not be ``None`` in this case. You can treat this as a
+                must be given in this case. You can treat this as a
                 special case of passing two lists except that you are
                 specifying the column to search in.
               - For a DataFrame nested dictionaries, e.g.,
@@ -7820,12 +7848,14 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
               - This means that the `regex` argument must be a string,
                 compiled regular expression, or list, dict, ndarray or
-                Series of such elements. If `value` is also ``None`` then
-                this **must** be a nested dictionary or Series.
+                Series of such elements. If `value` is not given then
+                this **must** be a dictionary or Series.
 
             See the examples section for examples of each of these.
-        value : scalar, dict, list, str, regex, default None
+        value : scalar, dict, list, str, regex, or None, optional
             Value to replace any values matching `to_replace` with.
+            If not given, `to_replace` or `regex` must be dict-like;
+            ``None`` is not the same as omitting it.
             For a DataFrame a dict of values can be used to specify which
             value to use for each column (columns not in the dict will not be
             filled). Regular expressions, strings and lists or dicts of such
@@ -8027,17 +8057,11 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         1  new  Bar
         2  bar  BAR
 
-        Compare the behavior of ``s.replace({'a': None})`` and
-        ``s.replace('a', None)`` to understand the peculiarities
-        of the `to_replace` parameter:
-
-        >>> s = pd.Series([10, "a", "a", "b", "a"])
-
         When one uses a dict as the `to_replace` value, it is like the
         value(s) in the dict are equal to the `value` parameter.
-        ``s.replace({'a': None})`` is equivalent to
-        ``s.replace(to_replace={'a': None}, value=None)``:
+        ``s.replace({'a': None})`` replaces ``'a'`` with ``None``:
 
+        >>> s = pd.Series([10, "a", "a", "b", "a"])
         >>> s.replace({"a": None})
         0      10
         1    None
@@ -8046,18 +8070,8 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         4    None
         dtype: object
 
-        If ``None`` is explicitly passed for ``value``, it will be respected:
-
-        >>> s.replace("a", None)
-        0      10
-        1    None
-        2    None
-        3       b
-        4    None
-        dtype: object
-
-        When ``regex=True``, ``value`` is not ``None`` and `to_replace` is a string,
-        the replacement will be applied in all columns of the DataFrame.
+        When ``regex=True`` and `to_replace` is a string, the replacement will be
+        applied in all columns of the DataFrame.
 
         >>> df = pd.DataFrame(
         ...     {
@@ -8075,7 +8089,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         3  3  e  i
         4  4  e  j
 
-        If ``value`` is not ``None`` and `to_replace` is a dictionary, the dictionary
+        If ``value`` is given and `to_replace` is a dictionary, the dictionary
         keys will be the DataFrame columns that the replacement will be applied.
 
         >>> df.replace(to_replace={"B": "^[a-c]", "C": "^[h-j]"}, value="e", regex=True)
@@ -8308,7 +8322,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             * 'from_derivatives': Refers to
               `scipy.interpolate.BPoly.from_derivatives`.
 
-        axis : {0 or 'index', 1 or 'columns', None}, default None
+        axis : {0 or 'index', 1 or 'columns'}, default 0
             Axis to interpolate along. For `Series` this parameter is unused
             and defaults to 0.
         limit : int, optional
@@ -9465,13 +9479,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         if not isinstance(index, DatetimeIndex):
             raise TypeError("Index must be DatetimeIndex")
 
-        left_inclusive, right_inclusive = validate_inclusive(inclusive)
-        indexer = index.indexer_between_time(
-            start_time,
-            end_time,
-            include_start=left_inclusive,
-            include_end=right_inclusive,
-        )
+        indexer = index.indexer_between_time(start_time, end_time, inclusive=inclusive)
         return self.take(indexer, axis=axis)
 
     @final
@@ -10450,8 +10458,6 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         if axis is not None:
             axis = self._get_axis_number(axis)
 
-        fill_value = bool(inplace)
-
         # align the cond to same shape as myself
         cond = common.apply_if_callable(cond, self)
         if isinstance(cond, NDFrame):
@@ -10477,7 +10483,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                 #  fill_value via fillna to *both* objects, so it would alter
                 #  self.  Only safe for bool cond: for other dtypes a bool
                 #  fill_value is an incompatible reindex fill.
-                cond = cond.align(self, join="right", fill_value=fill_value)[0]
+                cond = cond.align(self, join="right", fill_value=False)[0]
             else:
                 cond = cond.align(self, join="right")[0]
         else:
@@ -10494,7 +10500,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                 # incompatible value; if cond is not boolean, the dtype
                 # check below will raise TypeError anyway.
                 warnings.filterwarnings("ignore", ".*fill value.*", Pandas4Warning)
-                cond = cond.fillna(fill_value)
+                cond = cond.fillna(False)
             cond = cond.infer_objects()
 
             msg = "Boolean array expected for the condition, not {dtype}"
@@ -10511,7 +10517,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                     if cond._mgr.any_extension_types:
                         # GH51574: avoid object ndarray conversion later on
                         cond = cond._constructor(
-                            cond.to_numpy(dtype=bool, na_value=fill_value),
+                            cond.to_numpy(dtype=bool, na_value=False),
                             **cond._construct_axes_dict(),
                         )
             else:
@@ -11052,7 +11058,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             If `freq` is specified as "infer" then it will be inferred from
             the freq or inferred_freq attributes of the index. If neither of
             those attributes exist, a ValueError is thrown.
-        axis : {0 or 'index', 1 or 'columns', None}, default None
+        axis : {0 or 'index', 1 or 'columns'}, default 0
             Shift direction. For `Series` this parameter is unused and defaults to 0.
         fill_value : object, optional
             The scalar value to use for newly introduced missing values.
