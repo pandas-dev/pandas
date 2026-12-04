@@ -600,7 +600,7 @@ def test_loc_scalar_key_expansion_zero_columns_warns():
     df = pd.DataFrame(index=pd.MultiIndex.from_tuples([], names=["x", "y"]))
     msg = "Setting a new row on a DataFrame with a MultiIndex"
     with tm.assert_produces_warning(Pandas4Warning, match=msg):
-        df.loc["all"] = [5, 6]
+        df.loc["all"] = 5
     assert df.index.tolist() == [("all", "")]
 
 
