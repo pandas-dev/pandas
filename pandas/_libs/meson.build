@@ -1,53 +1,25 @@
-_algos_take_helper = custom_target(
-    'algos_take_helper_pxi',
-    output: 'algos_take_helper.pxi',
-    input: 'algos_take_helper.pxi.in',
-    command: [py, tempita, '@INPUT@', '-o', '@OUTDIR@'],
-)
-_algos_common_helper = custom_target(
-    'algos_common_helper_pxi',
-    output: 'algos_common_helper.pxi',
-    input: 'algos_common_helper.pxi.in',
-    command: [py, tempita, '@INPUT@', '-o', '@OUTDIR@'],
-)
-_khash_primitive_helper = custom_target(
-    'khash_primitive_helper_pxi',
-    output: 'khash_for_primitive_helper.pxi',
-    input: 'khash_for_primitive_helper.pxi.in',
-    command: [py, tempita, '@INPUT@', '-o', '@OUTDIR@'],
-)
-_hashtable_class_helper = custom_target(
-    'hashtable_class_helper_pxi',
-    output: 'hashtable_class_helper.pxi',
-    input: 'hashtable_class_helper.pxi.in',
-    command: [py, tempita, '@INPUT@', '-o', '@OUTDIR@'],
-)
-_hashtable_func_helper = custom_target(
-    'hashtable_func_helper_pxi',
-    output: 'hashtable_func_helper.pxi',
-    input: 'hashtable_func_helper.pxi.in',
-    command: [py, tempita, '@INPUT@', '-o', '@OUTDIR@'],
-)
-_index_class_helper = custom_target(
-    'index_class_helper_pxi',
-    output: 'index_class_helper.pxi',
-    input: 'index_class_helper.pxi.in',
-    command: [py, tempita, '@INPUT@', '-o', '@OUTDIR@'],
-)
-_sparse_op_helper = custom_target(
-    'sparse_op_helper_pxi',
-    output: 'sparse_op_helper.pxi',
-    input: 'sparse_op_helper.pxi.in',
-    command: [py, tempita, '@INPUT@', '-o', '@OUTDIR@'],
-)
-_intervaltree_helper = custom_target(
-    'intervaltree_helper_pxi',
-    output: 'intervaltree.pxi',
-    input: 'intervaltree.pxi.in',
-    command: [py, tempita, '@INPUT@', '-o', '@OUTDIR@'],
-)
+pxi = {}
+foreach name : [
+    'algos_common_helper',
+    'algos_take_helper',
+    'hashtable_class_helper',
+    'hashtable_func_helper',
+    'index_class_helper',
+    'intervaltree',
+    'khash_for_primitive_helper',
+    'sparse_op_helper',
+]
+    pxi += {
+        name: custom_target(
+            name + '_pxi',
+            output: name + '.pxi',
+            input: name + '.pxi.in',
+            command: [py, tempita, '@INPUT@', '-o', '@OUTDIR@'],
+        ),
+    }
+endforeach
 _khash_primitive_helper_dep = declare_dependency(
-    sources: _khash_primitive_helper,
+    sources: pxi['khash_for_primitive_helper'],
 )
 
 # Extra UBSan checks for the hand-written C/C++ sources. These cannot be turned
@@ -97,7 +69,11 @@ libs_sources = {
     # Dict of extension name -> dict of {sources, include_dirs, and deps}
     # numpy include dir is implicitly included
     'algos': {
-        'sources': ['algos.pyx', _algos_common_helper, _algos_take_helper],
+        'sources': [
+            'algos.pyx',
+            pxi['algos_common_helper'],
+            pxi['algos_take_helper'],
+        ],
         'deps': [_khash_primitive_helper_dep, m_dep, moments_simd_dep],
     },
     'arrays': {'sources': ['arrays.pyx']},
@@ -106,23 +82,23 @@ libs_sources = {
     'hashtable': {
         'sources': [
             'hashtable.pyx',
-            _hashtable_class_helper,
-            _hashtable_func_helper,
+            pxi['hashtable_class_helper'],
+            pxi['hashtable_func_helper'],
         ],
         'deps': _khash_primitive_helper_dep,
     },
     'index': {
-        'sources': ['index.pyx', _index_class_helper],
+        'sources': ['index.pyx', pxi['index_class_helper']],
         'deps': _khash_primitive_helper_dep,
     },
     'indexing': {'sources': ['indexing.pyx']},
     'internals': {'sources': ['internals.pyx']},
     'interval': {
-        'sources': ['interval.pyx', _intervaltree_helper],
+        'sources': ['interval.pyx', pxi['intervaltree']],
         'deps': _khash_primitive_helper_dep,
     },
     'join': {
-        'sources': ['join.pyx', _khash_primitive_helper],
+        'sources': ['join.pyx'],
         'deps': _khash_primitive_helper_dep,
     },
     'lib': {
@@ -172,26 +148,16 @@ libs_sources = {
     'reshape': {'sources': ['reshape.pyx']},
     'sas': {'sources': ['sas.pyx']},
     'byteswap': {'sources': ['byteswap.pyx']},
-    'sparse': {'sources': ['sparse.pyx', _sparse_op_helper], 'deps': [m_dep]},
+    'sparse': {
+        'sources': ['sparse.pyx', pxi['sparse_op_helper']],
+        'deps': [m_dep],
+    },
     'tslib': {'sources': ['tslib.pyx']},
     'testing': {'sources': ['testing.pyx']},
     'writers': {'sources': ['writers.pyx']},
 }
 
-cython_args = [
-    '--include-dir',
-    meson.current_build_dir(),
-    '-X always_allow_keywords=true',
-]
-if get_option('buildtype') == 'debug'
-    cython_args += ['--gdb']
-endif
-
-# Use shared utility code to reduce wheel sizes
-# copied from https://github.com/scikit-learn/scikit-learn/pull/31151/files
-if cy.version().version_compare('>=3.1.0')
-    cython_args += ['--shared=pandas._libs._cyutility']
-endif
+cython_args = ['--include-dir', meson.current_build_dir()]
 
 foreach ext_name, ext_dict : libs_sources
     py.extension_module(
@@ -199,7 +165,7 @@ foreach ext_name, ext_dict : libs_sources
         ext_dict.get('sources'),
         cython_args: cython_args,
         c_args: ext_dict.get('c_args', []),
-        include_directories: [inc_np, inc_pd],
+        include_directories: [inc_pd],
         dependencies: ext_dict.get('deps', []),
         subdir: 'pandas/_libs',
         install: true,

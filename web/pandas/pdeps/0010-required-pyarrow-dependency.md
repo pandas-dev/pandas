@@ -219,5 +219,5 @@ before releasing a new pandas version.
 - 17 April 2023: Initial version
 - 8 May 2023: Changed proposal to make pyarrow required in pandas 3.0 instead of 2.1
 
-[^1] <https://pandas.pydata.org/docs/development/roadmap.html#apache-arrow-interoperability>
+[^1] <https://pandas.pydata.org/pandas-docs/version/2.0/development/roadmap.html#apache-arrow-interoperability>
 [^2] <https://arrow.apache.org/powered_by/>

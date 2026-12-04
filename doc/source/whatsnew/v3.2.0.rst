@@ -176,6 +176,7 @@ deprecation2
 
 Other deprecations
 ^^^^^^^^^^^^^^^^^^
+- Deprecated pinning the group key to the ``name`` attribute of the group passed to a user-defined function in :meth:`.SeriesGroupBy.apply`, :meth:`.SeriesGroupBy.transform`, :meth:`.DataFrameGroupBy.apply`, :meth:`.DataFrameGroupBy.transform`, :meth:`.DataFrameGroupBy.filter`, and the :class:`.Resampler` equivalents :meth:`.Resampler.apply`, :meth:`.Resampler.aggregate`, and :meth:`.Resampler.transform`. In a future version of pandas, the ``name`` attribute will no longer be set to the group key. When you need the key inside the function, iterate over the groupby object and combine the results yourself (:issue:`25457`, :issue:`41090`, :issue:`45894`)
 - Deprecated :func:`merge` and :meth:`DataFrame.join` producing duplicated columns when suffixed left and right column labels collide, e.g. ``suffixes=("_x", "_x")``; this will raise a :class:`~pandas.errors.MergeError` in a future version (:issue:`13659`)
 - Deprecated :meth:`DatetimeIndex.snap`; for non-fixed offsets use the offset's ``rollback`` and ``rollforward`` methods. For fixed frequencies ``snap`` returns the values unchanged; use :meth:`DatetimeIndex.round` if rounding was intended (:issue:`27098`)
 - Deprecated ``median``, ``min``, ``max``, ``idxmin``, ``idxmax``, ``argmin``, ``argmax``, ``cummin``, ``cummax``, ``clip``, and the comparisons ``<``, ``<=``, ``>``, ``>=`` on ``complex`` data; complex numbers have no natural ordering, so in a future version these will raise ``TypeError`` (:issue:`43770`, :issue:`70087`)
@@ -185,9 +186,11 @@ Other deprecations
 - Deprecated constructing :class:`DataFrame`, :class:`Index` and :class:`Series` (including via ``astype``) from numeric data with non-native byte order (e.g. ``">f4"`` on a little-endian machine); this will raise in a future version. Convert with ``arr.astype(arr.dtype.newbyteorder("="))`` first (:issue:`53234`)
 - Deprecated passing ``None`` entries in ``objs`` to :func:`concat`; filter them out before calling :func:`concat` instead (:issue:`57846`)
 - Deprecated passing ``secondary_y`` labels to :meth:`DataFrame.plot` that match no plotted column, e.g. ``df.plot(y=["a"], secondary_y=["b"])``; these were silently ignored and will raise in a future version (:issue:`13041`)
+- Deprecated passing a :class:`DataFrame` to :meth:`Series.isin` and :meth:`Index.isin`, which checks membership in the DataFrame's column labels; pass ``df.columns`` or a single column instead (:issue:`43460`)
 - Deprecated passing a list-like ``name`` to :meth:`Index.copy`; pass the label itself instead (:issue:`19171`)
 - Deprecated passing a negative ``min_count`` to :meth:`DataFrame.sum`, :meth:`DataFrame.prod`, :meth:`Series.sum`, :meth:`Series.prod`, :meth:`TimedeltaIndex.sum`, the ``sum`` and ``prod`` methods of pandas arrays, and the ``sum``, ``prod``, ``min``, ``max``, ``first``, and ``last`` methods of :class:`.DataFrameGroupBy`, :class:`.SeriesGroupBy`, and :class:`.Resampler`. Pass ``min_count=0`` instead, which behaves the same (:issue:`50022`)
 - Deprecated passing a unit-less ``"datetime64"`` or ``"timedelta64"`` dtype to :meth:`Series.to_numpy`, :meth:`Index.to_numpy`, :meth:`DataFrame.to_numpy`, and :meth:`.ExtensionArray.to_numpy`; this will raise in a future version, as :meth:`Series.astype` already does. Pass a dtype with a unit, e.g. ``"datetime64[ns]"``, instead (:issue:`59772`)
+- Deprecated passing additional keyword arguments to :meth:`.DataFrameGroupBy.resample` and :meth:`.SeriesGroupBy.resample`, such as ``how``, ``fill_method`` or ``limit``, which have no effect; this will raise in a future version (:issue:`54961`)
 - Deprecated setting an out-of-bounds numpy scalar into an array of a numpy-nullable integer dtype. The value is currently stored altered to fit (``np.int64(-1)`` becomes ``255`` in ``UInt8``); in a future version this will raise, as it already does for a Python integer. Cast the array to a dtype that can hold the value first (:issue:`48867`)
 - Deprecated the :class:`DataFrame` constructor, :meth:`DataFrame.from_dict` with ``orient="index"``, and :meth:`DataFrame.from_records` splitting a ``str`` or ``bytes`` row into its elements when the first row is list-like; in a future version this will raise ``TypeError``. Pass ``list(row)`` instead (:issue:`50461`)
 - Deprecated the ``cache_dates`` argument in :func:`read_csv`, :func:`read_table`, and :func:`read_fwf` (:issue:`68705`)
@@ -254,6 +257,7 @@ Datetimelike
 ^^^^^^^^^^^^
 - Bug in :class:`Timestamp` constructor, :func:`to_datetime`, and :func:`read_csv` with ``parse_dates`` where a comma used as a date separator was read as a decimal point, silently giving a wrong result (e.g. ``"2013,11,04"`` parsed as ``2013-04-01``); such strings now raise, and :func:`read_csv` leaves the column unparsed (:issue:`17265`)
 - Bug in :func:`infer_freq` returning ``None`` for a semi-monthly :class:`DatetimeIndex`, e.g. one built with ``freq="SME"`` or ``freq="SMS"`` (:issue:`45819`)
+- Bug in :func:`to_datetime` with ``format``, :meth:`DatetimeIndex.strftime`, :meth:`Series.dt.strftime`, :meth:`PeriodIndex.strftime`, and :meth:`DataFrame.to_csv` with ``date_format`` raising ``TypeError``, and :func:`read_csv` with ``date_format`` leaving the column unparsed, when the format is a ``numpy.str_`` (:issue:`72491`)
 - Bug in :meth:`DataFrame.astype`, :meth:`Series.astype`, :meth:`Index.astype`, :class:`DatetimeIndex`, :func:`array` and :func:`to_datetime` where ``float`` dtype data outside the ``int64`` range, such as ``inf``, silently became a valid-looking ``datetime64``/``timedelta64`` value or ``NaT``; these now raise ``OutOfBoundsDatetime``/``OutOfBoundsTimedelta`` (:issue:`68926`)
 - Bug in :meth:`DataFrame.to_csv` and ``astype(str)`` raising for some timezone-aware datetime data outside the range of :class:`datetime.datetime` (:issue:`44764`)
 - Bug in :meth:`DatetimeIndex.day_name` and :meth:`DatetimeIndex.month_name` with ``locale`` returning names starting with ``"İ"`` as ``"I"`` followed by a combining dot, or raising for some valid locale names (:issue:`22342`)
@@ -349,6 +353,7 @@ Indexing
 - Bug in :meth:`DataFrame.loc` and :meth:`DataFrame.iloc` raising an exception when assigning values using zero-dimensional NumPy array indexers (:issue:`70256`)
 - Bug in :meth:`DataFrame.loc` and :meth:`DataFrame.iloc` raising or flattening a 2D value (e.g. a list of lists) set into a single ``object`` cell of a mixed-dtype :class:`DataFrame` (:issue:`69152`)
 - Bug in :meth:`DataFrame.loc` and :meth:`DataFrame.iloc` setitem on a 1-column :class:`DataFrame` with an extension dtype raising when the column key is an all-``False`` boolean mask or an empty list-like (:issue:`70232`)
+- Bug in :meth:`DataFrame.loc` and :meth:`DataFrame.iloc` silently transposing, or raising for, a list of nested values set into one row of ``object`` columns of a mixed-dtype :class:`DataFrame`, e.g. ``df.loc[0, ["a", "b"]] = [(1, 2), (3, 4)]`` (:issue:`72446`)
 - Bug in :meth:`DataFrame.loc` and :meth:`DataFrame.iloc` where ``df.loc[:, "x"] = [1]`` on an empty :class:`DataFrame` silently did nothing, while longer values add rows to fit (:issue:`56203`)
 - Bug in :meth:`DataFrame.loc` and :meth:`Series.loc` raising ``KeyError`` for a ``True`` or ``False`` label present in an object-dtype :class:`Index` or the first level of a :class:`MultiIndex` (:issue:`50165`)
 - Bug in :meth:`DataFrame.loc` and :meth:`Series.loc` setitem with an integer slice raising ``TypeError`` where the same ``.loc`` getitem succeeds, e.g. on an index of :class:`decimal.Decimal` values (:issue:`70219`)
@@ -364,6 +369,7 @@ Indexing
 - Bug in comparison operators between an :class:`Index` and itself with a nullable or :class:`ArrowDtype` dtype returning a NumPy boolean array with ``False`` or ``True`` at missing positions instead of propagating ``NA``, inconsistent with comparing against a copy of the same :class:`Index` (:issue:`71022`)
 - Bug in hash-based operations on object-dtype data (e.g. :meth:`Series.isin`, :func:`factorize`, :meth:`Index.get_loc` on a unique :class:`Index`) inconsistently matching a key of a different type that compares equal to a value but hashes differently, such as ``"float64"`` and ``np.dtype("float64")``; these now never match, as with a ``dict`` (:issue:`43581`)
 - Bug in selecting, setting or dropping with a list of labels that are nested tuples, such as ``[(("a", "b"), ("c", "d"))]``, raising ``ValueError`` (:issue:`43780`)
+- Bug in setting a :class:`Series` with a boolean mask and a :class:`Series` value indexed like the selection, e.g. ``ser[mask] += 1``, losing precision for large integers or raising for :class:`IntervalDtype` (:issue:`18409`)
 
 Missing
 ^^^^^^^
@@ -403,6 +409,7 @@ I/O
 - :func:`read_csv` with ``engine="pyarrow"`` now raises ``ValueError`` for the unsupported ``encoding_errors`` with bytes or file input instead of silently ignoring it (:issue:`71298`)
 - Bug in :class:`DataFrame` repr and :meth:`DataFrame.to_string` where numeric column labels of differing widths were misaligned with their column's values (:issue:`8300`)
 - Bug in :class:`Series`, :class:`DataFrame` and :class:`Index` repr ignoring a custom ``__repr__`` on container subclasses (including namedtuples) (:issue:`18843`)
+- Bug in :func:`json_normalize` accepting invalid ``errors`` values instead of raising ``ValueError`` (:issue:`72530`)
 - Bug in :func:`json_normalize` where a ``meta`` path not following ``record_path`` raised ``KeyError`` or silently returned a same-named field from the wrong object (:issue:`60254`)
 - Bug in :func:`read_csv` and :func:`read_table` with ``sep=None`` taking a letter, digit or quote character as the separator, which split single-column files and misread headers such as ``name|value`` (:issue:`53035`)
 - Bug in :func:`read_csv` silently misparsing non-ASCII ``thousands`` and ``decimal`` markers with the C engine; these now fall back to the Python engine with a :class:`errors.ParserWarning`, or raise ``ValueError`` if ``engine="c"`` is explicitly specified (:issue:`71158`)
@@ -498,10 +505,12 @@ Plotting
 - Bug in :func:`plotting.scatter_matrix` ignoring ``grid=True``, and drawing ``rcParams["axes.grid"]`` gridlines only on the bottom row and left column (:issue:`50818`)
 - Bug in :func:`plotting.scatter_matrix` raising ``ValueError`` or misaligning per-point arguments such as ``c``, ``s`` or ``edgecolors`` (or ``weights`` in ``hist_kwds``) with the data when it has missing values (:issue:`34470`)
 - Bug in :func:`plotting.table` ignoring ``rowLabels`` and ``colLabels`` or raising a ``TypeError`` when they were passed (:issue:`37811`)
+- Bug in :meth:`.DataFrameGroupBy.plot` and :meth:`.DataFrameGroupBy.hist` plotting the grouping columns in every group, which could raise for ``kind="kde"`` or ``kind="pie"``; they are now left out unless the call refers to columns (e.g. ``x``, ``y`` or ``column``) (:issue:`22069`)
 - Bug in :meth:`DataFrame.boxplot` with ``column`` raising or putting an array's repr in the axis label and title when ``by`` was array-like, a :class:`Grouper` or a non-string column label; the grouping key's name is now used (:issue:`23007`)
 - Bug in :meth:`DataFrame.hist` and :meth:`Series.hist` raising ``ValueError`` when passing ``weights`` together with ``by`` (:issue:`9540`)
 - Bug in :meth:`DataFrame.hist` with ``by`` and no ``column`` plotting the numeric grouping column alongside the other columns (:issue:`41188`)
 - Bug in :meth:`DataFrame.plot.area` and :meth:`Series.plot.area` raising on ``timedelta64`` data (:issue:`52246`)
+- Bug in :meth:`DataFrame.plot.box` with a categorical ``by`` key labeling the boxes in sorted order instead of category order (:issue:`50427`)
 - Bug in :meth:`DataFrame.plot.hist` and :meth:`Series.plot.hist` not supporting a binning strategy such as ``"auto"`` for ``bins`` (:issue:`29484`)
 - Bug in :meth:`DataFrame.plot.hist` with ``by`` raising ``TypeError`` when ``bins`` was a sequence of bin edges (:issue:`11483`)
 - Bug in :meth:`DataFrame.plot.hist` with ``by`` raising ``ValueError`` when the plotted columns had different numbers of missing values within a group (:issue:`52417`)

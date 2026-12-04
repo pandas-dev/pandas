@@ -1,9 +1,9 @@
 [build-system]
 requires = [
     "meson-python>=0.19.0,<1",
-    "meson>=1.2.3,<2",
+    "meson>=1.7.0,<2",
     # Do not include alpha specifiers in Cython version pins
-    "Cython>3.1.0,<4",  # Note: sync with environment.yml and asv.conf.json
+    "Cython>=3.2.4,<4",  # Note: sync with environment.yml and asv.conf.json
     # Wheels built against 2.5.0 segfault on older numpy (GH#66086; numpy GH#31804).
     "numpy>=2.0.0,!=2.5.0",
     "versioneer"
@@ -13,13 +13,12 @@ build-backend = "mesonpy"
 
 [project]
 name = 'pandas'
-dynamic = ['version']
+dynamic = ['version', 'license']
 description = 'Powerful data structures for data analysis, time series, and statistics'
 readme = 'README.md'
 authors = [
   { name = 'The Pandas Development Team', email='pandas-dev@python.org' },
 ]
-license = 'BSD-3-Clause'
 license-files = [
   "LICENSE", # BSD-3-Clause
   "LICENSES/BOTTLENECK_LICENCE", # BSD-2-Clause
