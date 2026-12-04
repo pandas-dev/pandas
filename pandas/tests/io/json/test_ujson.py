@@ -1335,13 +1335,13 @@ def _traced_growth(func, n):
     # Under branch coverage, the first run of each pair of consecutive lines
     # (an arc) adds it to coverage's set of arcs for this file. When that set
     # grows it allocates a new table, which tracemalloc attributes to this file.
-    # The first pass records every arc used here, and only the second is
-    # measured.
-    for _ in range(2):
+    # A first pass with one call records every arc used here, and only the
+    # second pass is measured.
+    for count in (1, n):
         tracemalloc.start()
         try:
             before = tracemalloc.take_snapshot().filter_traces(this_file)
-            for _ in range(n):
+            for _ in range(count):
                 func()
             after = tracemalloc.take_snapshot().filter_traces(this_file)
         finally:
