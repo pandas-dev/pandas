@@ -290,6 +290,8 @@ to specific data types.
     Series.dt
     Series.sparse
     Series.interval
+    Series.list
+    Series.struct
     DataFrame.sparse
     Index.str
 
