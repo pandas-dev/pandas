@@ -1698,6 +1698,7 @@ class RangeIndex(Index):
         ascending: bool = False,
         bins: int | None = None,
         dropna: bool = True,
+        observed: bool = False,
     ) -> Series:
         from pandas import Series
 
@@ -1708,6 +1709,7 @@ class RangeIndex(Index):
                 ascending=ascending,
                 bins=bins,
                 dropna=dropna,
+                observed=observed,
             )
         name = "proportion" if normalize else "count"
         data: npt.NDArray[np.floating] | npt.NDArray[np.signedinteger] = np.ones(
