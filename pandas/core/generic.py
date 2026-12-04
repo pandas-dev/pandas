@@ -7883,10 +7883,6 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
         Raises
         ------
-        AssertionError
-            * If `regex` is not a ``bool`` and `to_replace` is not
-              ``None``.
-
         TypeError
             * If `to_replace` is not a scalar, array-like, ``dict``, or ``None``
             * If `to_replace` is a ``dict`` and `value` is not a ``list``,
@@ -7899,6 +7895,8 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
               value being replaced
 
         ValueError
+            * If `regex` is not a ``bool`` and `to_replace` is not
+              ``None``.
             * If a ``list`` or an ``ndarray`` is passed to `to_replace` and
               `value` but they are not the same length.
 
