@@ -346,6 +346,18 @@ class _BaseXMLFormatter:
         xml_doc = self._build_tree()
 
         if isinstance(self.path_or_buffer, io.TextIOBase):
+            # the document declares self.encoding, so the stream must match it
+            buffer_encoding = getattr(self.path_or_buffer, "encoding", None)
+            if (
+                buffer_encoding is not None
+                and codecs.lookup(buffer_encoding).name
+                != codecs.lookup(self.encoding).name
+            ):
+                raise ValueError(
+                    f"encoding='{self.encoding}' does not match the encoding of "
+                    f"the text buffer ('{buffer_encoding}'). Pass "
+                    f"encoding='{buffer_encoding}' or open the file in binary mode."
+                )
             # text buffers take the decoded document, as in to_csv and to_json
             with get_handle(
                 self.path_or_buffer,
