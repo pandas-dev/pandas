@@ -271,6 +271,7 @@ def to_numeric(
         if (
             dtype_backend is not lib.no_default
             and not isinstance(values_dtype, ArrowDtype)
+            and isinstance(values, np.ndarray)
             and values.dtype.kind == "f"
             and is_nan_na()
         ):
