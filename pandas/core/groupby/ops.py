@@ -20,6 +20,8 @@ import warnings
 
 import numpy as np
 
+from pandas._config import using_python_scalars
+
 from pandas._libs import (
     NaT,
     iNaT,
@@ -718,7 +720,9 @@ class BaseGrouper:
             result = self.groupings[0].indices
         else:
             result_index, ids = self.result_index_and_ids
-            values = result_index._values
+            values = (
+                list(result_index) if using_python_scalars() else result_index._values
+            )
             categories = Categorical.from_codes(
                 ids, categories=range(len(result_index))
             )

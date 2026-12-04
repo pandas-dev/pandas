@@ -65,7 +65,7 @@ class HistPlot(LinePlot):
     def __init__(
         self,
         data,
-        bins: int | np.ndarray | list[np.ndarray] = 10,
+        bins: int | str | np.ndarray | list[np.ndarray] = 10,
         bottom: int | np.ndarray = 0,
         *,
         range=None,
@@ -86,8 +86,15 @@ class HistPlot(LinePlot):
 
         self.bins = self._adjust_bins(bins)
 
-    def _adjust_bins(self, bins: int | np.ndarray | list[np.ndarray]):
-        if is_integer(bins):
+    def _adjust_bins(self, bins: int | str | np.ndarray | list[np.ndarray]):
+        # a str is a numpy binning rule like "auto", GH#29484
+        if isinstance(bins, str) and self.weights is not None:
+            # match numpy and Axes.hist rather than ignore the weights
+            raise TypeError(
+                "Automated estimation of the number of bins is not supported for "
+                "weighted data"
+            )
+        if is_integer(bins) or isinstance(bins, str):
             if self.by is not None:
                 by_modified = unpack_single_str_list(self.by)
                 grouped = self.data.groupby(by_modified)[self.columns]
@@ -134,7 +141,7 @@ class HistPlot(LinePlot):
     def _plot(  # type: ignore[override]
         cls,
         ax: Axes,
-        y: np.ndarray,
+        y: np.ndarray | list[np.ndarray],
         style=None,
         bottom: int | np.ndarray = 0,
         column_num: int = 0,
@@ -165,7 +172,9 @@ class HistPlot(LinePlot):
             else self.data
         )
         axis_bins = None
-        if self._kind == "hist" and is_integer(self.bins):
+        if self._kind == "hist" and (
+            is_integer(self.bins) or isinstance(self.bins, str)
+        ):
             # subplots without a shared x-axis each get their own bins
             axis_columns: dict[int, list[int]] = {}
             for col_idx in range(self.data.shape[1]):
@@ -205,9 +214,11 @@ class HistPlot(LinePlot):
             if self.weights is not None:
                 kwds["weights"] = type(self)._get_column_weights(self.weights, i, y)
 
-            y = reformat_hist_y_given_by(y, self.by)
+            hist_y = reformat_hist_y_given_by(y, self.by)
 
-            artists = self._plot(ax, y, column_num=i, stacking_id=stacking_id, **kwds)
+            artists = self._plot(
+                ax, hist_y, column_num=i, stacking_id=stacking_id, **kwds
+            )
 
             # when by is applied, show title for subplots to know which group it is
             if self.by is not None:
