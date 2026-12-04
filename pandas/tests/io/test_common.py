@@ -113,6 +113,23 @@ bar2,12,13,14,15
         compression = icom.infer_compression(path, compression="infer")
         assert compression == expected
 
+    @pytest.mark.parametrize(
+        "url, expected",
+        [
+            ("https://example.com/data.csv.gz", "gzip"),
+            ("https://example.com/data.csv.gz?sig=abc", "gzip"),
+            ("https://example.com/data.csv.gz?sig=abc#fragment", "gzip"),
+            ("https://example.com/data.csv.bz2?download=1", "bz2"),
+            ("s3://bucket/data.csv.zip?versionId=123", "zip"),
+            ("memory://archive.zip", "zip"),
+            ("memory://archive.zip?sig=abc", "zip"),
+            ("https://example.com/data.csv?sig=abc", None),
+        ],
+    )
+    def test_infer_compression_from_url_path(self, url, expected):
+        # GH#72546 query strings and fragments are not part of the extension
+        assert icom.infer_compression(url, compression="infer") == expected
+
     @pytest.mark.parametrize("path_type", [str, CustomFSPath, Path])
     def test_get_handle_with_path(self, path_type):
         with tempfile.TemporaryDirectory(dir=Path.home()) as tmp:
