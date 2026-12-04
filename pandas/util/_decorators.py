@@ -348,6 +348,55 @@ def deprecate_nonkeyword_arguments(
     return decorate
 
 
+def deprecate_first_arg_keyword(
+    klass: type[PandasChangeWarning], old_arg_name: str
+) -> Callable[[Callable[P, T]], Callable[P, T]]:
+    """
+    Decorator to deprecate passing a renamed positional-only first argument
+    by its old keyword name.
+
+    The renamed argument must be the last positional-only parameter, so this
+    works for both functions (``source, /``) and methods (``self, source, /``).
+
+    Parameters
+    ----------
+    klass : Warning
+        The warning class to use.
+    old_arg_name : str
+        The name the first argument had before it became positional-only.
+    """
+
+    def decorate(func: Callable[P, T]) -> Callable[P, T]:
+        params = inspect.signature(func).parameters
+        n_positional = sum(
+            param.kind == inspect.Parameter.POSITIONAL_ONLY for param in params.values()
+        )
+        is_method = next(iter(params), None) == "self"
+
+        @wraps(func)
+        def wrapper(*args: Any, **kwargs: Any) -> T:
+            if old_arg_name in kwargs:
+                name = func.__name__
+                if is_method and args:
+                    name = f"{type(args[0]).__name__}.{name}"
+                if len(args) >= n_positional:
+                    raise TypeError(
+                        f"{name}() got multiple values for argument {old_arg_name!r}"
+                    )
+                msg = (
+                    f"Passing {old_arg_name!r} as a keyword argument to {name} "
+                    f"is deprecated. {future_version_msg(klass.version())} it "
+                    "must be passed positionally."
+                )
+                warnings.warn(msg, klass, stacklevel=find_stack_level())
+                args = (*args, kwargs.pop(old_arg_name))
+            return func(*args, **kwargs)
+
+        return cast("Callable[P, T]", wrapper)
+
+    return decorate
+
+
 # Substitution and Appender are derived from matplotlib.docstring (1.1.0)
 # module https://matplotlib.org/users/license.html
 
