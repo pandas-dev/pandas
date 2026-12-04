@@ -99,10 +99,33 @@ def scatter_matrix(
             ax.set_xlabel(b)
             ax.set_ylabel(a)
 
+            # hide inner ticks and labels, not the axis: a hidden axis draws
+            # no gridlines (GH#50818)
             if j != 0:
-                ax.yaxis.set_visible(False)
+                ax.tick_params(
+                    axis="y",
+                    which="both",
+                    left=False,
+                    right=False,
+                    labelleft=False,
+                    labelright=False,
+                )
+                ax.yaxis.label.set_visible(False)
             if i != n - 1:
-                ax.xaxis.set_visible(False)
+                ax.tick_params(
+                    axis="x",
+                    which="both",
+                    bottom=False,
+                    top=False,
+                    labelbottom=False,
+                    labeltop=False,
+                )
+                ax.xaxis.label.set_visible(False)
+            if grid:
+                ax.grid(True)
+            if i == j and i != 0:
+                # hist/density y-ticks don't line up with the rest of the row
+                ax.yaxis.grid(False, which="both")
 
     if len(df.columns) > 1:
         lim1 = boundaries_list[0]

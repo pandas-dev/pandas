@@ -1479,9 +1479,14 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
     @final
     def __bool__(self) -> NoReturn:
+        if isinstance(self, ABCDataFrame):
+            suggestions = "a.empty, a.any(axis=None) or a.all(axis=None)"
+        else:
+            suggestions = "a.empty, a.item(), a.any() or a.all()"
+
         raise ValueError(
             f"The truth value of a {type(self).__name__} is ambiguous. "
-            "Use a.empty, a.item(), a.any() or a.all(). "
+            f"Use {suggestions}. "
             "If you are combining conditions, use '&', '|' and '~' instead of "
             "'and', 'or' and 'not'."
         )
@@ -2210,9 +2215,10 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         startcol : int, default 0
             Upper left cell column to dump data frame.
         engine : str, optional
-            Write engine to use, 'openpyxl' or 'xlsxwriter'. You can also set this
-            via the options ``io.excel.xlsx.writer`` or
-            ``io.excel.xlsm.writer``.
+            Write engine to use, 'openpyxl', 'xlsxwriter' or 'odf'. Use 'odf'
+            to write OpenDocument spreadsheets (.ods). You can also set this
+            via the options ``io.excel.xlsx.writer``, ``io.excel.xlsm.writer``
+            or ``io.excel.ods.writer``.
         merge_cells : bool or 'columns', default True
             If True, write MultiIndex index and columns as merged cells.
             If 'columns', merge MultiIndex column cells only.
