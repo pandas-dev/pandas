@@ -205,16 +205,22 @@ class MPLPlot(ABC):
                 raise ValueError("plotting requires unique column names")
             if column:
                 self.columns = com.maybe_make_list(column)
-            elif self.by is None:
-                self.columns = [
-                    col for col in data.columns if is_numeric_dtype(data[col])
-                ]
             else:
-                self.columns = [
-                    col
-                    for col in data.columns
-                    if col not in self.by and is_numeric_dtype(data[col])
+                candidates = [
+                    col for col in data.columns if self.by is None or col not in self.by
                 ]
+                self.columns = [
+                    col for col in candidates if is_numeric_dtype(data[col])
+                ]
+                if self._kind == "hist" and all(
+                    is_bool_dtype(data[col]) and not include_bool
+                    for col in self.columns
+                ):
+                    # GH#34204 like describe(), fall back to datetimes when
+                    #  nothing numeric would be plotted
+                    dt_cols = [col for col in candidates if data[col].dtype.kind == "M"]
+                    if dt_cols:
+                        self.columns = dt_cols
 
         # For `hist` plot, need to get grouped original data before `self.data` is
         # updated later
