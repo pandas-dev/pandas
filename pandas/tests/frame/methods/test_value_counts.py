@@ -1,3 +1,5 @@
+import inspect
+
 import numpy as np
 import pytest
 
@@ -196,6 +198,20 @@ def test_value_counts_with_missing_category():
     df = pd.DataFrame({"a": pd.Categorical([1, 2, 4], categories=[1, 2, 3, 4])})
     result = df.value_counts()
     expected = pd.Series(
+        [1, 1, 1],
+        index=pd.MultiIndex.from_arrays(
+            [pd.CategoricalIndex([1, 2, 4], categories=[1, 2, 3, 4], name="a")]
+        ),
+        name="count",
+    )
+    tm.assert_series_equal(result, expected)
+
+
+def test_value_counts_observed_false_with_missing_category():
+    # GH-54836
+    df = pd.DataFrame({"a": pd.Categorical([1, 2, 4], categories=[1, 2, 3, 4])})
+    result = df.value_counts(observed=False)
+    expected = pd.Series(
         [1, 1, 1, 0],
         index=pd.MultiIndex.from_arrays(
             [pd.CategoricalIndex([1, 2, 4, 3], categories=[1, 2, 3, 4], name="a")]
@@ -216,6 +232,35 @@ def test_value_counts_categorical_unobserved_combination():
     )
     result = df.value_counts()
     expected = pd.Series(
+        [2, 2, 1],
+        index=pd.MultiIndex.from_arrays(
+            [
+                pd.CategoricalIndex(
+                    ["female", "male", "male"],
+                    categories=["female", "male"],
+                    name="gender",
+                ),
+                pd.CategoricalIndex(
+                    ["BR", "US", "BR"], categories=["BR", "US"], name="country"
+                ),
+            ]
+        ),
+        name="count",
+    )
+    tm.assert_series_equal(result, expected)
+
+
+def test_value_counts_categorical_observed_false_unobserved_combination():
+    # GH#44001
+    df = pd.DataFrame(
+        {
+            "gender": ["male", "female", "male", "female", "male"],
+            "country": ["BR", "BR", "US", "BR", "US"],
+        },
+        dtype="category",
+    )
+    result = df.value_counts(observed=False)
+    expected = pd.Series(
         [2, 2, 1, 0],
         index=pd.MultiIndex.from_arrays(
             [
@@ -232,3 +277,33 @@ def test_value_counts_categorical_unobserved_combination():
         name="count",
     )
     tm.assert_series_equal(result, expected)
+
+
+def test_value_counts_observed():
+    # GH#43498, GH#46486 - 'observed' keyword for DataFrame.value_counts
+    df = pd.DataFrame(
+        {
+            "gender": ["male", "female", "male", "female", "male"],
+            "country": ["BR", "BR", "US", "BR", "US"],
+        },
+        dtype="category",
+    )
+    result = df.value_counts(observed=True)
+    expected = pd.Series(
+        [2, 2, 1],
+        index=pd.MultiIndex.from_arrays(
+            [
+                pd.CategoricalIndex(
+                    ["female", "male", "male"],
+                    categories=["female", "male"],
+                    name="gender",
+                ),
+                pd.CategoricalIndex(
+                    ["BR", "US", "BR"], categories=["BR", "US"], name="country"
+                ),
+            ]
+        ),
+        name="count",
+    )
+    tm.assert_series_equal(result, expected)
+    assert "observed" in inspect.signature(df.value_counts).parameters
