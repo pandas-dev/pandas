@@ -4557,7 +4557,9 @@ class MultiIndex(Index):
     ) -> npt.NDArray[np.intp]:
         """
         Reorder an indexer of a MultiIndex (self) so that the labels are in the
-        same order as given in seq
+        same order as given in seq. Ahead of a list-like, slice(None) keeps its
+        groups of labels in order of appearance and the list orders the rows
+        within each group.
 
         Parameters
         ----------
@@ -4575,7 +4577,12 @@ class MultiIndex(Index):
             if com.is_null_slice(k) or com.is_bool_indexer(k) or is_scalar(k):
                 pass
             elif is_list_like(k):
-                if len(k) <= 1:  # type: ignore[arg-type]
+                # GH#63187 after slice(None), even a single label groups the rows
+                single = len(k) <= 1  # type: ignore[arg-type]
+                if single and (
+                    self._is_lexsorted()
+                    or not any(com.is_null_slice(x) for x in seq[:i])
+                ):
                     pass
                 elif self._is_lexsorted():
                     # If the index is lexsorted and the list_like label
@@ -4609,6 +4616,9 @@ class MultiIndex(Index):
                 k = [k]
             if com.is_bool_indexer(k):
                 new_order = np.arange(n)[indexer]
+            elif is_list_like(k) and len(k) <= 1:  # type: ignore[arg-type]
+                # a single label cannot order the rows
+                new_order = np.ones(len(indexer), dtype=np.intp)
             elif is_list_like(k):
                 # Generate a map with all level codes as sorted initially
                 if not isinstance(k, (np.ndarray, ExtensionArray, Index, ABCSeries)):
@@ -4627,8 +4637,29 @@ class MultiIndex(Index):
                 # flip order for negative step
                 new_order = np.arange(n - 1, -1, -1)[indexer]
             elif isinstance(k, slice) and k.start is None and k.stop is None:
-                # slice(None) should not determine order GH#31330
-                new_order = np.ones((n,), dtype=np.intp)[indexer]
+                later = seq[i + 1 :]
+                if (
+                    later
+                    and not com.is_null_slice(later[0])
+                    and any(
+                        is_list_like(x) and not com.is_bool_indexer(x) for x in later
+                    )
+                ):
+                    # GH#63187 ahead of a list-like key, the last slice(None)
+                    #  keeps the groups of labels up to this level in their order
+                    #  of appearance, so the list orders the rows within each group
+                    ids = get_group_index(
+                        [codes[indexer] for codes in self.codes[: i + 1]],
+                        self.levshape[: i + 1],
+                        sort=False,
+                        xnull=False,
+                    )
+                    ids, uniques = algos.factorize(ids)
+                    # lexsort is much faster on a narrow integer key
+                    new_order = coerce_indexer_dtype(ids, uniques)
+                else:
+                    # slice(None) should not determine order GH#31330
+                    new_order = np.ones((n,), dtype=np.intp)[indexer]
             else:
                 # For all other case, use the same order as the level
                 new_order = np.arange(n)[indexer]
