@@ -3165,7 +3165,7 @@ def test_stack_na_label_lookup(na_in, labels):
 
 
 def test_unstack_sort_unused_level_values():
-    # GH#??? sort=True orders rows and columns by level order even when the
+    # GH#61245 sort=True orders rows and columns by level order even when the
     #  levels have values that no row uses
     mi = pd.MultiIndex(
         levels=[[1, 3, 5, 7], [1, 3, 5, 7]], codes=[[2, 2, 0], [2, 0, 2]]

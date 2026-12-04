@@ -300,7 +300,7 @@ def test_remove_unused_nan(level0, level1):
     "codes, expected_codes", [([2, 0, 2], [1, 0, 1]), ([2, -1, 0], [1, -1, 0])]
 )
 def test_remove_unused_levels_keeps_level_order(codes, expected_codes):
-    # GH#??? used values keep their order in the level, not the order in
+    # GH#61245 used values keep their order in the level, not the order in
     #  which they appear in the codes
     mi = pd.MultiIndex(levels=[[1, 3, 5, 7]], codes=[codes])
     result = mi.remove_unused_levels()
