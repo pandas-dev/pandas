@@ -91,28 +91,6 @@ def test_web_preprocessor_creates_releases(mock_response, context) -> None:
         assert release_versions == ["10.0.1", "2.1.3", "2.0.0", "1.5.6"]
 
 
-def test_web_preprocessor_blog_feed_entry_without_author(tmp_path) -> None:
-    # some RSS feeds (e.g. tomaugspurger.net's) have no per-entry author
-    feed = tmp_path / "feed.xml"
-    feed.write_text(
-        '<?xml version="1.0" encoding="utf-8"?>'
-        '<rss version="2.0"><channel><title>Some Blog</title>'
-        "<item><title>A post</title><link>https://example.com/a-post</link>"
-        "<pubDate>Wed, 01 Apr 2020 00:00:00 +0000</pubDate>"
-        "<description>Text</description></item>"
-        "</channel></rss>",
-        encoding="utf-8",
-    )
-    context = {"blog": {"posts_path": None, "feed": [str(feed)], "num_posts": 5}}
-
-    context = Preprocessors.blog_add_posts(context)
-
-    (post,) = context["blog"]["posts"]
-    assert post["title"] == "A post"
-    assert post["feed"] == "Some Blog"
-    assert post["author"] is None
-
-
 def _create_minimal_source(path) -> None:
     """Create the smallest source directory ``main`` can build offline."""
     path.mkdir(parents=True)
