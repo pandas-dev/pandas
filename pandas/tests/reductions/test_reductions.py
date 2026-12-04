@@ -749,6 +749,7 @@ class TestIndexReductions:
             ({"dtype": "float32"}, 3.0),
             ({"keepdims": True}, np.array([3.0])),
             ({"initial": 5}, 8.0),
+            ({"where": np.array([True, False])}, 1.0),
         ],
     )
     def test_numpy_reductions_numpy_kwargs_deprecated(self, kwargs, expected):
