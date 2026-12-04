@@ -1332,14 +1332,20 @@ def _traced_growth(func, n):
     # file (which is where it attributes the C encoder's allocations); other
     # threads and pytest internals would otherwise add noise
     this_file = (tracemalloc.Filter(True, __file__),)
-    tracemalloc.start()
-    try:
-        before = tracemalloc.take_snapshot().filter_traces(this_file)
-        for _ in range(n):
-            func()
-        after = tracemalloc.take_snapshot().filter_traces(this_file)
-    finally:
-        tracemalloc.stop()
+    # Under branch coverage, the first run of each pair of consecutive lines
+    # (an arc) adds it to coverage's set of arcs for this file. When that set
+    # grows it allocates a new table, which tracemalloc attributes to this file.
+    # The first pass records every arc used here, and only the second is
+    # measured.
+    for _ in range(2):
+        tracemalloc.start()
+        try:
+            before = tracemalloc.take_snapshot().filter_traces(this_file)
+            for _ in range(n):
+                func()
+            after = tracemalloc.take_snapshot().filter_traces(this_file)
+        finally:
+            tracemalloc.stop()
     return sum(stat.size_diff for stat in after.compare_to(before, "filename"))
 
 
