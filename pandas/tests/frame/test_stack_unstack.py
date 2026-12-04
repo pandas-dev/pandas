@@ -1597,6 +1597,24 @@ def test_unstack_unused_levels_sort(sort):
     tm.assert_index_equal(result.columns.levels[1], index.levels[0])
 
 
+@pytest.mark.parametrize("sort", [True, False])
+def test_unstack_overlapping_interval_level(sort):
+    # GH#64150 the unstacked level's columns are found by code, not by label,
+    #  which an IntervalIndex with overlapping intervals cannot look up.
+    intervals = pd.IntervalIndex.from_tuples([(0, 2), (1, 3)])
+    index = pd.MultiIndex.from_product([["x", "y"], intervals])
+    df = pd.DataFrame({"v": np.arange(4, dtype=np.int64)}, index=index)
+
+    result = df.unstack(sort=sort)
+
+    expected = pd.DataFrame(
+        [[0, 1], [2, 3]],
+        index=pd.Index(["x", "y"]),
+        columns=pd.MultiIndex.from_product([["v"], intervals]),
+    )
+    tm.assert_frame_equal(result, expected)
+
+
 def test_unstack_multiple_sort_false_multiple_remaining_levels():
     # GH#62816 _unstack_multiple routes through the same _Unstacker, so
     #  unstacking several levels at once and leaving two or more behind hit

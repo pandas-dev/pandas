@@ -143,6 +143,8 @@ class _Unstacker:
         self.removed_level_full = index.levels[self.level]
         self.unique_nan_index: int = -1
         self._level_code_map: npt.NDArray[np.intp] | None = None
+        # positions in self.index.levels[self.level] that removed_level holds
+        level_positions = np.arange(len(self.removed_level), dtype=np.intp)
         if not self.sort:
             unique_codes: np.ndarray = unique(self.index.codes[self.level])
             if self.has_nan:
@@ -153,6 +155,7 @@ class _Unstacker:
                 self.unique_nan_index = np.flatnonzero(nan_mask)[0]
 
             self.removed_level = self.removed_level.take(unique_codes)
+            level_positions = unique_codes
         elif any(lev.hasnans for lev in self.index.levels):
             # remove_unused_levels returns the index unpruned when a level holds
             #  NaN as a value (GH#37510) -- and only then -- so the unstacked
@@ -163,7 +166,21 @@ class _Unstacker:
             used[level_codes[level_codes != -1]] = True
             if not used.all():
                 self.removed_level = self.removed_level[used]
+                level_positions = np.flatnonzero(used)
                 self._level_code_map = np.cumsum(used, dtype=np.intp) - 1
+
+        if len(self.removed_level_full) != len(self.index.levels[self.level]):
+            # Map each code of the pruned level to the code of the same value in
+            #  the original level. Match row by row: remove_unused_levels may
+            #  also reorder the level (e.g. with NaN in a mixed-dtype level).
+            new_codes = self.index.codes[self.level]
+            orig_codes = index.codes[self.level]
+            mask = new_codes != -1
+            new_to_orig = np.empty(len(self.index.levels[self.level]), dtype=np.intp)
+            new_to_orig[new_codes[mask]] = orig_codes[mask]
+            level_positions = new_to_orig[level_positions]
+        # positions in removed_level_full, which keeps any unused level values
+        self._full_level_positions = ensure_platform_int(level_positions)
 
         if config["mode"]["performance_warnings"]:
             # GH#20601: warn when the mask built in _make_selectors would have
@@ -441,8 +458,9 @@ class _Unstacker:
     @cache_readonly
     def _repeater(self) -> np.ndarray:
         # For each column of the unstacked level, its position in
-        #  removed_level_full, which keeps any unused level values.
-        repeater = self.removed_level_full.get_indexer(self.removed_level)
+        #  removed_level_full. Map by codes, not labels: a level such as an
+        #  IntervalIndex with overlapping intervals can't look up its labels.
+        repeater = self._full_level_positions
         if self.has_nan:
             # NaN goes first when sorting, else where it first appeared.
             nan_index = 0 if self.sort else self.unique_nan_index
