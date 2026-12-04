@@ -6805,10 +6805,18 @@ class Index(IndexOpsMixin, PandasObject):
 
         elif self.dtype.kind == "u" and other.dtype.kind == "i":
             # GH#41873
-            if other.min() >= 0:  # type: ignore[operator]  # pyright: ignore[reportOperatorIssue]
+            # numpy uint can't hold the NAs of a masked/arrow target
+            if self._can_hold_na or not other.hasnans:
                 # lookup min as it may be cached
-                # TODO: may need itemsize check if we have non-64-bit Indexes
-                return self, other.astype(self.dtype)
+                other_min = other.min()
+                if isna(other_min):
+                    # empty or all-NA: no values to lose, but keep an empty numpy other
+                    can_cast = other._can_hold_na
+                else:
+                    # TODO: may need itemsize check if we have non-64-bit Indexes
+                    can_cast = other_min >= 0  # type: ignore[operator]  # pyright: ignore[reportOperatorIssue]
+                if can_cast:
+                    return self, other.astype(self.dtype)
 
         elif self._is_multi and not other._is_multi:
             try:
