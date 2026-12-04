@@ -252,13 +252,6 @@ typedef struct __JSONObjectEncoder {
   int floatWritten;
 
   /*
-  Write the shortest representation of a finite double that round-trips
-  exactly to out, which has room for at least 32 characters. Returns the number
-  of characters written, or -1 on error. Used when doublePrecision is
-  JSON_DOUBLE_SHORTEST. */
-  int (*formatShortestDouble)(double value, char *out);
-
-  /*
   If true output will be ASCII with all characters above 127 encoded as \uXXXX.
   If false output will be UTF-8 or what ever charset strings are brought as */
   int forceASCII;

@@ -67,6 +67,8 @@ endif
 m_dep = cc.find_library('m', required: false)
 fast_float = subproject('fast_float')
 fast_float_dep = fast_float.get_variable('fast_float_dep')
+dragonbox = subproject('dragonbox')
+dragonbox_dep = dragonbox.get_variable('dragonbox_dep')
 
 subdir('simd')
 
@@ -159,8 +161,9 @@ libs_sources = {
             'src/vendored/ujson/python/JSONtoObj.c',
             'src/vendored/ujson/lib/ultrajsonenc.c',
             'src/vendored/ujson/lib/ultrajsondec.c',
+            'src/dragonbox_wrappers.cpp',
         ],
-        'deps': [m_dep, tokenizer_dep],
+        'deps': [m_dep, tokenizer_dep, dragonbox_dep],
         'c_args': strict_c_args,
     },
     'ops': {'sources': ['ops.pyx']},

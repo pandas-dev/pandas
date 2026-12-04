@@ -1,0 +1,10 @@
+[wrap-file]
+directory = dragonbox-1.1.3
+
+source_url = https://github.com/jk-jeon/dragonbox/archive/refs/tags/1.1.3.tar.gz
+source_filename = dragonbox-1.1.3.tar.gz
+source_hash = 09d63b05e9c594ec423778ab59b7a5aa1d76fdd71d25c7048b0258c4ec9c3384
+patch_directory = dragonbox
+
+[provide]
+dependency_names = dragonbox
