@@ -308,6 +308,23 @@ def _tables():
 # interface to/from ###
 
 
+def _resolve_na_rep(
+    na_rep: str | None, nan_rep: str | lib.NoDefault | None
+) -> str | None:
+    # GH#72544 nan_rep is the deprecated spelling of na_rep
+    if nan_rep is lib.no_default:
+        return na_rep
+    if na_rep is not None:
+        raise TypeError("Cannot pass both 'nan_rep' and 'na_rep'.")
+    warnings.warn(
+        "The 'nan_rep' keyword is deprecated and will be removed in a future "
+        "version. Use 'na_rep' instead.",
+        Pandas4Warning,
+        stacklevel=find_stack_level(),
+    )
+    return nan_rep
+
+
 def to_hdf(
     path_or_buf: FilePath | HDFStore,
     key: str,
@@ -319,13 +336,16 @@ def to_hdf(
     format: str | None = None,
     index: bool = True,
     min_itemsize: int | dict[str, int] | None = None,
-    nan_rep=None,
+    na_rep: str | None = None,
     dropna: bool | lib.NoDefault | None = lib.no_default,
     data_columns: Literal[True] | list[str] | None = None,
     errors: str = "strict",
     encoding: str = "UTF-8",
+    *,
+    nan_rep: str | lib.NoDefault | None = lib.no_default,
 ) -> None:
     """store this object, close it if we opened it"""
+    na_rep = _resolve_na_rep(na_rep, nan_rep)
     if append:
         f = lambda store: store.append(
             key,
@@ -333,7 +353,7 @@ def to_hdf(
             format=format,
             index=index,
             min_itemsize=min_itemsize,
-            nan_rep=nan_rep,
+            na_rep=na_rep,
             dropna=dropna,
             data_columns=data_columns,
             errors=errors,
@@ -347,7 +367,7 @@ def to_hdf(
             format=format,
             index=index,
             min_itemsize=min_itemsize,
-            nan_rep=nan_rep,
+            na_rep=na_rep,
             data_columns=data_columns,
             errors=errors,
             encoding=encoding,
@@ -1352,12 +1372,14 @@ class HDFStore:
         complib=None,
         complevel: int | None = None,
         min_itemsize: int | dict[str, int] | None = None,
-        nan_rep=None,
+        na_rep: str | None = None,
         data_columns: Literal[True] | list[str] | None = None,
         encoding=None,
         errors: str = "strict",
         track_times: bool | lib.NoDefault = lib.no_default,
         dropna: bool | lib.NoDefault = lib.no_default,
+        *,
+        nan_rep: str | lib.NoDefault | None = lib.no_default,
     ) -> None:
         """
         Store object in HDFStore.
@@ -1402,12 +1424,14 @@ class HDFStore:
             If dict, specific columns reserve 'min_itemsize' bytes per stored value.
             Strings are stored as encoded bytes. Since some characters require multiple
             bytes, required size may be larger than string length.
-        nan_rep : str, optional
+        na_rep : str, optional
             String used on disk to represent missing values in string columns
             (``format="table"`` only).
             By default a sentinel that collides with no value in the column is
             used, so a literal ``"nan"`` round-trips unchanged; when this is
             passed, a value equal to it is read back as a missing value.
+
+            .. versionadded:: 3.2.0
         data_columns : list of columns or True, default None
             List of columns to create as data columns, or True to use all columns.
             See `here
@@ -1437,6 +1461,11 @@ class HDFStore:
                 The ``dropna`` keyword is deprecated and will be removed in a
                 future version. Use :meth:`DataFrame.dropna` before writing
                 instead.
+        nan_rep : str, optional
+            Alias of ``na_rep``.
+
+            .. deprecated:: 3.2.0
+                Use ``na_rep`` instead.
 
         See Also
         --------
@@ -1456,6 +1485,7 @@ class HDFStore:
         >>> store = pd.HDFStore("store.h5", "w")  # doctest: +SKIP
         >>> store.put("data", df)  # doctest: +SKIP
         """
+        na_rep = _resolve_na_rep(na_rep, nan_rep)
         if dropna is not lib.no_default:
             warnings.warn(
                 "The 'dropna' keyword in HDFStore.put is deprecated and "
@@ -1488,7 +1518,7 @@ class HDFStore:
             complib=complib,
             complevel=complevel,
             min_itemsize=min_itemsize,
-            nan_rep=nan_rep,
+            nan_rep=na_rep,
             data_columns=data_columns,
             encoding=encoding,
             errors=errors,
@@ -1585,13 +1615,15 @@ class HDFStore:
         complevel: int | None = None,
         columns=None,
         min_itemsize: int | dict[str, int] | None = None,
-        nan_rep=None,
+        na_rep: str | None = None,
         chunksize: int | None = None,
         expectedrows=None,
         dropna: bool | lib.NoDefault | None = lib.no_default,
         data_columns: Literal[True] | list[str] | None = None,
         encoding=None,
         errors: str = "strict",
+        *,
+        nan_rep: str | lib.NoDefault | None = lib.no_default,
     ) -> None:
         """
         Append to Table in file.
@@ -1637,13 +1669,15 @@ class HDFStore:
             If dict, specific columns reserve 'min_itemsize' bytes per stored value.
             Strings are stored as encoded bytes. Since some characters require multiple
             bytes, required size may be larger than string length.
-        nan_rep : str, optional
+        na_rep : str, optional
             String used on disk to represent missing values in string columns.
             By default a sentinel that collides with no value in the column is
             used, so a literal ``"nan"`` round-trips unchanged; when this is
             passed, a value equal to it is read back as a missing value.
             Only used when the table is created; ignored on later appends,
             which reuse whatever the table already stores.
+
+            .. versionadded:: 3.2.0
         chunksize : int, default 100000
             Number of rows to write in each chunk.
         expectedrows : int
@@ -1670,6 +1704,11 @@ class HDFStore:
             UnicodeEncodeError.  Other possible values are 'ignore', 'replace' and
             'xmlcharrefreplace' as well as any other name registered with
             codecs.register_error that can handle UnicodeEncodeErrors.
+        nan_rep : str, optional
+            Alias of ``na_rep``.
+
+            .. deprecated:: 3.2.0
+                Use ``na_rep`` instead.
 
         See Also
         --------
@@ -1702,6 +1741,7 @@ class HDFStore:
                 "columns is not a supported keyword in append, try data_columns"
             )
 
+        na_rep = _resolve_na_rep(na_rep, nan_rep)
         if dropna is not lib.no_default:
             warnings.warn(
                 "The 'dropna' keyword in HDFStore.append is deprecated and "
@@ -1726,7 +1766,7 @@ class HDFStore:
             complib=complib,
             complevel=complevel,
             min_itemsize=min_itemsize,
-            nan_rep=nan_rep,
+            nan_rep=na_rep,
             chunksize=chunksize,
             expectedrows=expectedrows,
             dropna=dropna,
@@ -4474,7 +4514,7 @@ class Table(Fixed):
             format="table",
             encoding=self.encoding,
             errors=self.errors,
-            nan_rep=self.nan_rep,
+            na_rep=self.nan_rep,
             track_times=False,
         )
 
