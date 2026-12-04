@@ -66,11 +66,13 @@ filepath_or_buffer : various
   :class:`~python:io.StringIO`).
 sep : str, defaults to ``','`` for :func:`read_csv`, ``\t`` for :func:`read_table`
   Delimiter to use. ``sep=None`` detects the separator from the first valid row
-  of the file with Python's builtin sniffer tool, :class:`python:csv.Sniffer`;
-  the pyarrow engine does not support it. In addition, separators longer than
-  1 character and different from ``'\s+'`` will be interpreted as regular
-  expressions and will force the use of the Python parsing engine. Note that regex
-  delimiters are prone to ignoring quoted data. Regex example: ``'\\r\\t'``.
+  of the file with Python's builtin sniffer tool, :class:`python:csv.Sniffer`,
+  never picking a letter, digit or quote and reading a single column if no
+  separator is found; the pyarrow engine does not support it. In addition,
+  separators longer than 1 character and different from ``'\s+'`` will be
+  interpreted as regular expressions and will force the use of the Python parsing
+  engine. Note that regex delimiters are prone to ignoring quoted data. Regex
+  example: ``'\\r\\t'``.
 delimiter : str, optional
   Alternative argument name for sep.
 
