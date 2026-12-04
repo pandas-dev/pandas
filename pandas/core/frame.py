@@ -17928,7 +17928,7 @@ class DataFrame(NDFrame, OpsMixin):
             For DataFrames, specifying ``axis=None`` will apply the aggregation
             across both axes.
 
-            .. versionadded:: 2.0.0
+            .. versionchanged:: 3.0.0
 
         skipna : bool, default True
             Exclude NA/null values when computing the result.
@@ -18030,7 +18030,7 @@ class DataFrame(NDFrame, OpsMixin):
             For DataFrames, specifying ``axis=None`` will apply the aggregation
             across both axes.
 
-            .. versionadded:: 2.0.0
+            .. versionchanged:: 3.0.0
 
         skipna : bool, default True
             Exclude NA/null values when computing the result.
@@ -18397,6 +18397,8 @@ class DataFrame(NDFrame, OpsMixin):
             For DataFrames, specifying ``axis=None`` will apply the aggregation
             across both axes.
 
+            .. versionchanged:: 3.0.0
+
         skipna : bool, default True
             Exclude NA/null values. If an entire row/column is NA, the result
             will be NA.
@@ -18515,6 +18517,8 @@ class DataFrame(NDFrame, OpsMixin):
             For DataFrames, specifying ``axis=None`` will apply the aggregation
             across both axes.
 
+            .. versionchanged:: 3.0.0
+
         skipna : bool, default True
             Exclude NA/null values. If an entire row/column is NA, the result
             will be NA.
@@ -18631,6 +18635,8 @@ class DataFrame(NDFrame, OpsMixin):
 
             For DataFrames, specifying ``axis=None`` will apply the aggregation
             across both axes.
+
+            .. versionchanged:: 3.0.0
 
         skipna : bool, default True
             Exclude NA/null values. If an entire row/column is NA, the result
