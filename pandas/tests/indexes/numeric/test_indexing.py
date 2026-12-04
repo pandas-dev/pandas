@@ -325,7 +325,7 @@ class TestGetIndexer:
     )
     @pytest.mark.parametrize("method, expected", [(None, [-1, 1]), ("pad", [1, 1])])
     def test_get_indexer_narrow_uint_out_of_range(self, dtype, method, expected):
-        # keys past the uint dtype's max must not wrap around, GH#72629
+        # keys past the uint dtype's max must not wrap around, GH#72630
         if dtype == "uint8[pyarrow]":
             pytest.importorskip("pyarrow")
         index = pd.Index([0, 1], dtype=dtype)

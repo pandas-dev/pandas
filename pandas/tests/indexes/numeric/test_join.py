@@ -369,7 +369,7 @@ class TestJoinUInt64Index:
 
 
 def test_join_narrow_uint_out_of_range():
-    # an int64 key past uint32's max must not wrap around to match, GH#72629
+    # an int64 key past uint32's max must not wrap around to match, GH#72630
     left = Index(np.array([1, 2], dtype="uint32"))
     right = Index([2, 2**32 + 2])
     result = left.join(right, how="inner")
