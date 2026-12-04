@@ -1647,9 +1647,13 @@ def test_null_group_str_transformer_series(dropna, transformation_func):
 )
 @pytest.mark.parametrize("keys", [["a1"], ["a1", "a2"]])
 @pytest.mark.parametrize("keys_in_index", [True, False])
-def test_transform_aligns(func, frame_or_series, expected_values, keys, keys_in_index):
+# unsorted index: GH#32344
+@pytest.mark.parametrize("index", [None, [4, 2, 0, 3, 1]])
+def test_transform_aligns(
+    func, frame_or_series, expected_values, keys, keys_in_index, index
+):
     # GH#45648 - transform should align with the input's index
-    df = pd.DataFrame({"a1": [1, 1, 3, 2, 2], "b": [5, 4, 3, 2, 1]})
+    df = pd.DataFrame({"a1": [1, 1, 3, 2, 2], "b": [5, 4, 3, 2, 1]}, index=index)
     if "a2" in keys:
         df["a2"] = df["a1"]
     if keys_in_index:
@@ -1664,6 +1668,27 @@ def test_transform_aligns(func, frame_or_series, expected_values, keys, keys_in_
     if frame_or_series is pd.Series:
         expected = expected["b"]
     tm.assert_equal(result, expected)
+
+
+def test_transform_aligns_shift_freq():
+    # GH#32344
+    df = pd.DataFrame(
+        {"a": [1, 1, 2, 2], "b": [1.0, 2.0, 3.0, 4.0]},
+        index=pd.date_range("2020-01-01", periods=4),
+    )
+    result = df.groupby("a").transform(lambda x: x.shift(1, freq="D"))
+    expected = pd.DataFrame({"b": [np.nan, 1.0, np.nan, 3.0]}, index=df.index)
+    tm.assert_frame_equal(result, expected)
+
+
+def test_transform_aligns_duplicate_labels_raises(frame_or_series):
+    # GH#32344
+    df = pd.DataFrame({"a": [2, 1, 2, 1], "b": [1, 2, 3, 4]})
+    gb = df.groupby("a")
+    if frame_or_series is pd.Series:
+        gb = gb["b"]
+    with pytest.raises(ValueError, match="duplicate labels"):
+        gb.transform(lambda x: pd.concat([x, x]))
 
 
 @pytest.mark.parametrize("keys", ["A", ["A", "B"]])
