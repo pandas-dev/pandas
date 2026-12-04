@@ -182,6 +182,7 @@ Other deprecations
 - Deprecated :meth:`DataFrame.iterrows`. Use :meth:`DataFrame.itertuples` instead (:issue:`43874`)
 - Deprecated ``pandas.to_pickle``, use the :meth:`DataFrame.to_pickle` or :meth:`Series.to_pickle` method instead (:issue:`48402`)
 - Deprecated constructing :class:`DataFrame`, :class:`Index` and :class:`Series` (including via ``astype``) from numeric data with non-native byte order (e.g. ``">f4"`` on a little-endian machine); this will raise in a future version. Convert with ``arr.astype(arr.dtype.newbyteorder("="))`` first (:issue:`53234`)
+- Deprecated logical operations (``&``, ``|``, ``^``) with float or complex dtypes, including floats introduced by alignment; in a future version these will raise ``TypeError``. Cast to bool first instead, e.g. ``ser.fillna(0).astype(bool)``; results can differ where a value is missing (:issue:`61881`)
 - Deprecated passing ``None`` entries in ``objs`` to :func:`concat`; filter them out before calling :func:`concat` instead (:issue:`57846`)
 - Deprecated passing ``secondary_y`` labels to :meth:`DataFrame.plot` that match no plotted column, e.g. ``df.plot(y=["a"], secondary_y=["b"])``; these were silently ignored and will raise in a future version (:issue:`13041`)
 - Deprecated passing a list-like ``name`` to :meth:`Index.copy`; pass the label itself instead (:issue:`19171`)
