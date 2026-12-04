@@ -195,12 +195,23 @@ class TestTimedeltas:
     def test_timedelta_range_inclusive_linspace_rounding(
         self, start, end, inclusive, expected_len
     ):
-        # GH#40245 float64 rounding moves the first or last linspace value off
-        #  start/end, which must still be excluded
+        # GH#40245 an excluded endpoint must be dropped even when float64
+        #  rounding moves the last linspace value off end (end - start > 2**53)
         result = pd.timedelta_range(
             start, end, periods=2, inclusive=inclusive, unit="ns"
         )
         assert len(result) == expected_len
+
+    def test_timedelta_range_linspace_exact_far_from_zero(self):
+        # GH#72490 values beyond 2**53 ns must not lose precision
+        start = pd.Timedelta(days=1000) + pd.Timedelta(1, unit="ns")
+        result = pd.timedelta_range(
+            start, start + pd.Timedelta(14, unit="ns"), periods=3, unit="ns"
+        )
+        expected = pd.TimedeltaIndex(
+            [start + pd.Timedelta(n, unit="ns") for n in [0, 7, 14]]
+        ).as_unit("ns")
+        tm.assert_index_equal(result, expected)
 
     @pytest.mark.parametrize(
         "closed, inclusive", [(None, "both"), ("left", "left"), ("right", "right")]
