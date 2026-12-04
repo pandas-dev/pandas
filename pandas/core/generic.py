@@ -11777,6 +11777,17 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         Series.shift : Shift the index by some number of periods.
         DataFrame.shift : Shift the index by some number of periods.
 
+        Notes
+        -----
+        The result is computed as ``current / prior - 1``. The prior value is
+        used as the divisor with its sign, not its absolute value. When the
+        prior value is negative, the sign of the result is therefore the
+        opposite of the direction of the change: an increase gives a negative
+        result and a decrease gives a positive one. To divide by the magnitude
+        of the prior value instead, use ``obj.diff() / obj.shift().abs()``,
+        passing the same ``periods`` and ``axis`` to both ``diff`` and
+        ``shift`` if they are not the defaults.
+
         Examples
         --------
         **Series**
@@ -11816,6 +11827,25 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         1    0.011111
         2    0.000000
         3   -0.065934
+        dtype: float64
+
+        The values below increase at every step, but the first result is
+        negative because the prior value (-68) is negative.
+
+        >>> s = pd.Series([-68, 5144, 10000])
+        >>> s.pct_change()
+        0          NaN
+        1   -76.647059
+        2     0.944012
+        dtype: float64
+
+        To measure the change relative to the magnitude of the prior value,
+        divide the difference by the absolute value of the prior value.
+
+        >>> s.diff() / s.shift().abs()
+        0          NaN
+        1    76.647059
+        2     0.944012
         dtype: float64
 
         **DataFrame**
