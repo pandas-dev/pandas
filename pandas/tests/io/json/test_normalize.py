@@ -152,6 +152,14 @@ class TestJSONNormalize:
         )
         tm.assert_frame_equal(result, expected)
 
+    @pytest.mark.parametrize("data", [[], [{"items": [{"x": 1}]}]])
+    @pytest.mark.parametrize("errors", ["warn", pd.NA])
+    def test_invalid_errors(self, data, errors):
+        # GH 72530
+        msg = "errors must be 'raise' or 'ignore'"
+        with pytest.raises(ValueError, match=msg):
+            pd.json_normalize(data, record_path="items", meta="name", errors=errors)
+
     def test_empty_array(self):
         result = pd.json_normalize([])
         expected = pd.DataFrame()

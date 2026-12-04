@@ -575,6 +575,8 @@ def json_normalize(
 
     Meta fields are prefixed with the given string.
     """
+    if not isinstance(errors, str) or errors not in ("raise", "ignore"):
+        raise ValueError(f"errors must be 'raise' or 'ignore', got {errors!r}")
     _validate_meta(meta)
 
     def _pull_field(
