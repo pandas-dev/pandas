@@ -2424,7 +2424,8 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             floating point values. The possible maximal value is 15.
             Passing double_precision greater than 15 will raise a ValueError.
             If None, floating point values are written with the shortest
-            representation that round-trips exactly.
+            representation that round-trips exactly; float16 values are
+            written with the shortest representation as float32.
 
             .. versionchanged:: 3.2.0
                 Added support for None.

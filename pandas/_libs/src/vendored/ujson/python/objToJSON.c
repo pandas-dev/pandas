@@ -138,8 +138,9 @@ typedef struct __PyObjectEncoder {
   int npyType;
   void *npyValue;
   // pass-through: whether the Python float being encoded came from a float32
-  // or float16 array
-  int itemIsFloat32;
+  // or float16 array, so it is written as float32. float16 is written as
+  // float32, the same as orjson.
+  int writeAsFloat32;
 
   // whether to encode datetime as ISO strings (0=epoch int, 1=ISO str)
   int datetimeIso;
@@ -708,9 +709,8 @@ static int NpyArr_iterNextItem(JSOBJ obj, JSONTypeContext *tc) {
     ((PyObjectEncoder *)tc->encoder)->npyCtxtPassthru = npyarr;
   } else {
     GET_TC(tc)->itemValue = PyArray_GETITEM(arrayobj, npyarr->dataptr);
-    // PyArray_GETITEM returns a Python float for a float32 or float16
-    // element. float16 is written as float32, the same as orjson.
-    ((PyObjectEncoder *)tc->encoder)->itemIsFloat32 =
+    // PyArray_GETITEM returns a Python float for a float32 or float16 element
+    ((PyObjectEncoder *)tc->encoder)->writeAsFloat32 =
         PyArray_TYPE(arrayobj) == NPY_FLOAT ||
         PyArray_TYPE(arrayobj) == NPY_HALF;
   }
@@ -1732,8 +1732,8 @@ static void Object_beginTypeContext(JSOBJ _obj, JSONTypeContext *tc) {
 
   PyObject *obj = (PyObject *)_obj;
   PyObjectEncoder *enc = (PyObjectEncoder *)tc->encoder;
-  const int isFloat32 = enc->itemIsFloat32;
-  enc->itemIsFloat32 = 0;
+  const int asFloat32 = enc->writeAsFloat32;
+  enc->writeAsFloat32 = 0;
 
   if (PyBool_Check(obj)) {
     tc->type = (obj == Py_True) ? JT_TRUE : JT_FALSE;
@@ -1813,7 +1813,7 @@ static void Object_beginTypeContext(JSOBJ _obj, JSONTypeContext *tc) {
       tc->type = JT_NULL;
     } else {
       pc->doubleValue = val;
-      tc->type = isFloat32 ? JT_FLOAT : JT_DOUBLE;
+      tc->type = asFloat32 ? JT_FLOAT : JT_DOUBLE;
     }
     return;
   } else if (PyBytes_Check(obj)) {
@@ -2427,7 +2427,7 @@ PyObject *objToJSON(PyObject *Py_UNUSED(self), PyObject *args,
       .blkCtxtPassthru = NULL,
       .npyType = -1,
       .npyValue = NULL,
-      .itemIsFloat32 = 0,
+      .writeAsFloat32 = 0,
       .datetimeIso = 0,
       .datetimeUnit = NPY_FR_ms,
       .valueUnit = NPY_FR_ns,
