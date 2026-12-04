@@ -148,9 +148,10 @@ class IntervalArray(IntervalMixin, ExtensionArray):
     data : array-like (1-dimensional)
         Array-like (ndarray, :class:`DatetimeArray`, :class:`TimedeltaArray`) containing
         Interval objects from which to build the IntervalArray.
-    closed : {'left', 'right', 'both', 'neither'}, default 'right'
+    closed : {'left', 'right', 'both', 'neither'}, optional
         Whether the intervals are closed on the left-side, right-side, both or
-        neither.
+        neither. If not given, taken from `dtype` or inferred from `data`,
+        defaulting to 'right'.
     dtype : dtype or None, default None
         If None, dtype will be inferred.
     copy : bool, default False

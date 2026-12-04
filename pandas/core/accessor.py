@@ -8,6 +8,7 @@ that can be mixed into or pinned onto other pandas classes.
 from __future__ import annotations
 
 import functools
+import inspect
 from typing import (
     TYPE_CHECKING,
     final,
@@ -114,10 +115,17 @@ class PandasDelegate:
             _getter.__name__ = name
             _setter.__name__ = name
 
+            delegate_attr = getattr(delegate, accessor_mapping(name))
+            # GH#53667 let inspect.unwrap (the docs' source link) reach the delegate;
+            # functions only, since inspect.signature raises on cython getsets
+            wrapped = getattr(delegate_attr, "fget", delegate_attr)
+            if inspect.isfunction(wrapped):
+                _getter.__wrapped__ = wrapped  # type: ignore[attr-defined]
+
             return property(
                 fget=_getter,
                 fset=_setter,
-                doc=getattr(delegate, accessor_mapping(name)).__doc__,
+                doc=delegate_attr.__doc__,
             )
 
         def _create_delegator_method(name: str):
@@ -207,16 +215,16 @@ class Accessor:
 
     The ``register_*_accessor`` decorators use this to attach accessors.
     Use it directly to add or override an accessor on a single class, such as
-    a subclass of :class:`DataFrame`, without changing any other class.
+    a :class:`DataFrame` subclass or :class:`pandas.api.typing.DataFrameGroupBy`.
 
     Parameters
     ----------
     name : str
         Name of the accessor. Should match the attribute name it is assigned to.
     accessor : type
-        Class with the extension methods. Its ``__init__`` receives the
-        ``Series``, ``DataFrame`` or ``Index`` the attribute is accessed on.
-        A new instance is created on every attribute access.
+        Class with the extension methods. Its ``__init__`` receives the object
+        the attribute is accessed on. A new instance is created on every
+        attribute access.
 
     See Also
     --------
