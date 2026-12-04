@@ -587,7 +587,7 @@ def test_day_of_year_and_is_leap_year_beyond_int32():
     "method, name", [("month_name", "June"), ("day_name", "Monday")]
 )
 def test_day_name_month_name_respects_string_storage(string_storage, method, name):
-    # month_name/day_name raised under mode.string_storage="python", see GH#72627
+    # month_name/day_name raised under mode.string_storage="python", see GH#72631
     dti = pd.DatetimeIndex(["2017-06-05", "NaT"])
     with pd.option_context("mode.string_storage", string_storage):
         result = getattr(dti, method)()
