@@ -948,9 +948,9 @@ void dragonbox_to_decimal_float(float value, uint64_t *significand,
 /*
 Write the shortest representation of a finite value that round-trips exactly,
 laid out the same way as orjson: positional notation when the decimal exponent
-is in [-5, 16), and scientific notation otherwise. When isFloat32 is true,
-value must hold a float32 value, and the result is the shortest representation
-that round-trips to that float32 value. */
+is in [-5, 16) ([-6, 13) for float32), and scientific notation otherwise. When
+isFloat32 is true, value must hold a float32 value, and the result is the
+shortest representation that round-trips to that float32 value. */
 static void Buffer_AppendDoubleShortest(JSONObjectEncoder *enc, double value,
                                         int isFloat32) {
   char *wstr = enc->offset;
@@ -998,7 +998,9 @@ static void Buffer_AppendDoubleShortest(JSONObjectEncoder *enc, double value,
   }
   const int exponent = significandExponent + ndigits - 1;
 
-  if (exponent >= 0 && exponent < 16) {
+  const int minPositionalExponent = isFloat32 ? -6 : -5;
+  const int maxPositionalExponent = isFloat32 ? 12 : 15;
+  if (exponent >= 0 && exponent <= maxPositionalExponent) {
     for (int k = 0; k <= exponent; k++) {
       *wstr++ = k < ndigits ? digits[k] : '0';
     }
@@ -1010,7 +1012,7 @@ static void Buffer_AppendDoubleShortest(JSONObjectEncoder *enc, double value,
     } else {
       *wstr++ = '0';
     }
-  } else if (exponent < 0 && exponent >= -5) {
+  } else if (exponent < 0 && exponent >= minPositionalExponent) {
     *wstr++ = '0';
     *wstr++ = '.';
     for (int k = 0; k < -exponent - 1; k++) {

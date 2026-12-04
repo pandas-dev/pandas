@@ -470,9 +470,14 @@ class TestPandasContainer:
     )
     def test_to_json_double_precision_none_float32(self, dtype):
         # GH#62464
-        ser = pd.Series([0.1, 1 / 3, 1e20, 123456789, None], dtype=dtype)
+        ser = pd.Series(
+            [0.1, 1 / 3, 123456789, 1.5e-6, 1.5e12, 1.5e13, None], dtype=dtype
+        )
         result = ser.to_json(double_precision=None)
-        expected = '{"0":0.1,"1":0.33333334,"2":1e+20,"3":123456790.0,"4":null}'
+        expected = (
+            '{"0":0.1,"1":0.33333334,"2":123456790.0,"3":0.0000015,'
+            '"4":1500000000000.0,"5":1.5e+13,"6":null}'
+        )
         assert result == expected
 
     def test_to_json_double_precision_none_float16(self):
