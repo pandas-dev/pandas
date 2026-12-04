@@ -292,7 +292,12 @@ $1$,$2$
 
     def test_to_csv_date_format_np_str(self):
         # GH#72491
-        df = pd.DataFrame({"A": pd.date_range("20130101", periods=2, freq="D")})
+        df = pd.DataFrame(
+            {
+                "A": pd.date_range("20130101", periods=2, freq="D"),
+                "B": pd.period_range("20130101", periods=2, freq="D"),
+            }
+        )
         result = df.to_csv(date_format=np.str_("%Y/%m/%d"))
         assert result == df.to_csv(date_format="%Y/%m/%d")
 

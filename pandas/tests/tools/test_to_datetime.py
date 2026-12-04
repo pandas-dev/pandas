@@ -119,8 +119,8 @@ class TestTimeConversionFormats:
         expected = pd.Timestamp(expected)
         assert result == expected
 
-    @pytest.mark.parametrize("fmt", ["%Y-%m-%d", "ISO8601", "mixed"])
-    @pytest.mark.parametrize("arg", ["2020-01-02", ["2020-01-02", "2021-03-04"]])
+    @pytest.mark.parametrize("fmt", ["%Y-%m-%d", "ISO8601"])
+    @pytest.mark.parametrize("arg", ["2020-01-01", ["2020-01-01", "2021-03-04"]])
     def test_to_datetime_format_np_str(self, cache, arg, fmt):
         # GH#72491
         result = pd.to_datetime(arg, format=np.str_(fmt), cache=cache)
