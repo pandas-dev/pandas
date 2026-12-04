@@ -186,7 +186,6 @@ Look,a snake,🐍"""
             tm.assert_frame_equal(first, expected.iloc[[0]])
             tm.assert_frame_equal(pd.concat(it), expected.iloc[1:])
 
-    @pytest.mark.skipif(WASM, reason="limited file system access on WASM")
     @pytest.mark.parametrize(
         "reader, module, error_class, fn_ext",
         [
@@ -205,18 +204,17 @@ Look,a snake,🐍"""
         pytest.importorskip(module)
 
         path = os.path.join(HERE, "data", "does_not_exist." + fn_ext)
+        enoent = rf"\[Errno {errno.ENOENT}\]"
         msg1 = rf"File (b')?.+does_not_exist\.{fn_ext}'? does not exist"
-        msg2 = rf"\[Errno 2\] No such file or directory: '.+does_not_exist\.{fn_ext}'"
+        msg2 = rf"{enoent} No such file or directory: '.+does_not_exist\.{fn_ext}'"
         msg3 = "Expected object or value"
         msg4 = "path_or_buf needs to be a string file path or file-like"
         msg5 = (
-            rf"\[Errno 2\] File .+does_not_exist\.{fn_ext} does not exist: "
+            rf"{enoent} File .+does_not_exist\.{fn_ext} does not exist: "
             rf"'.+does_not_exist\.{fn_ext}'"
         )
-        msg6 = rf"\[Errno 2\] 没有那个文件或目录: '.+does_not_exist\.{fn_ext}'"
-        msg7 = (
-            rf"\[Errno 2\] File o directory non esistente: '.+does_not_exist\.{fn_ext}'"
-        )
+        msg6 = rf"{enoent} 没有那个文件或目录: '.+does_not_exist\.{fn_ext}'"
+        msg7 = rf"{enoent} File o directory non esistente: '.+does_not_exist\.{fn_ext}'"
         msg8 = rf"Failed to open local file.+does_not_exist\.{fn_ext}"
 
         with pytest.raises(
@@ -252,7 +250,6 @@ Look,a snake,🐍"""
         ):
             method(dummy_frame, path)
 
-    @pytest.mark.skipif(WASM, reason="limited file system access on WASM")
     @pytest.mark.parametrize(
         "reader, module, error_class, fn_ext",
         [
@@ -276,18 +273,17 @@ Look,a snake,🐍"""
         path = os.path.join("~", "does_not_exist." + fn_ext)
         monkeypatch.setattr(icom, "_expand_user", lambda x: os.path.join("foo", x))
 
+        enoent = rf"\[Errno {errno.ENOENT}\]"
         msg1 = rf"File (b')?.+does_not_exist\.{fn_ext}'? does not exist"
-        msg2 = rf"\[Errno 2\] No such file or directory: '.+does_not_exist\.{fn_ext}'"
+        msg2 = rf"{enoent} No such file or directory: '.+does_not_exist\.{fn_ext}'"
         msg3 = "Unexpected character found when decoding 'false'"
         msg4 = "path_or_buf needs to be a string file path or file-like"
         msg5 = (
-            rf"\[Errno 2\] File .+does_not_exist\.{fn_ext} does not exist: "
+            rf"{enoent} File .+does_not_exist\.{fn_ext} does not exist: "
             rf"'.+does_not_exist\.{fn_ext}'"
         )
-        msg6 = rf"\[Errno 2\] 没有那个文件或目录: '.+does_not_exist\.{fn_ext}'"
-        msg7 = (
-            rf"\[Errno 2\] File o directory non esistente: '.+does_not_exist\.{fn_ext}'"
-        )
+        msg6 = rf"{enoent} 没有那个文件或目录: '.+does_not_exist\.{fn_ext}'"
+        msg7 = rf"{enoent} File o directory non esistente: '.+does_not_exist\.{fn_ext}'"
         msg8 = rf"Failed to open local file.+does_not_exist\.{fn_ext}"
 
         with pytest.raises(
@@ -418,7 +414,9 @@ def mmap_file(datapath):
 
 
 class TestMMapWrapper:
-    @pytest.mark.skipif(WASM, reason="limited file system access on WASM")
+    @pytest.mark.skipif(
+        WASM, reason="mmap does not reject an invalid file descriptor on WASM"
+    )
     def test_constructor_bad_file(self, mmap_file):
         non_file = StringIO("I am not a file")
         non_file.fileno = lambda: -1
@@ -441,7 +439,6 @@ class TestMMapWrapper:
         with pytest.raises(ValueError, match=msg):
             icom._maybe_memory_map(target, True)
 
-    @pytest.mark.skipif(WASM, reason="limited file system access on WASM")
     def test_next(self, mmap_file):
         with open(mmap_file, encoding="utf-8") as target:
             lines = target.readlines()
@@ -719,10 +716,9 @@ def test_bad_encoding_errors(temp_file):
         icom.get_handle(temp_file, "w", errors="bad")
 
 
-@pytest.mark.skipif(WASM, reason="limited file system access on WASM")
 def test_errno_attribute():
     # GH 13872
-    with pytest.raises(FileNotFoundError, match="\\[Errno 2\\]") as err:
+    with pytest.raises(FileNotFoundError, match=rf"\[Errno {errno.ENOENT}\]") as err:
         pd.read_csv("doesnt_exist")
         assert err.errno == errno.ENOENT
 
@@ -870,7 +866,6 @@ def test_pyarrow_read_csv_datetime_dtype():
     tm.assert_frame_equal(expect, result)
 
 
-@pytest.mark.skipif(WASM, reason="limited file system access on WASM")
 @pytest.mark.skipif(
     is_platform_windows(), reason="Windows reports a directory as a permission error"
 )

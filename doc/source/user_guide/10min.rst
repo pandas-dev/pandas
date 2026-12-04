@@ -24,7 +24,7 @@ pandas provides two types of classes for handling data:
 1. :class:`Series`: a one-dimensional labeled array holding data of any type
     such as integers, strings, Python objects etc.
 2. :class:`DataFrame`: a two-dimensional data structure that holds data like
-   a two-dimension array or a table with rows and columns.
+   a two-dimensional array or a table with rows and columns.
 
 Object creation
 ---------------
@@ -215,7 +215,7 @@ Selecting a row matching a label:
 
    df.loc[dates[0]]
 
-Selecting all rows (``:``) with a select column labels:
+Selecting all rows (``:``) with selected column labels:
 
 .. ipython:: python
 
@@ -722,7 +722,7 @@ The ``plt.close`` method is used to `close <https://matplotlib.org/stable/api/_a
    ts = pd.Series(np.random.randn(1000), index=pd.date_range("1/1/2000", periods=1000))
    ts = ts.cumsum()
 
-   @savefig series_plot.png
+   @savefig series_plot.svg
    ts.plot();
 
 .. note::
@@ -743,7 +743,7 @@ The ``plt.close`` method is used to `close <https://matplotlib.org/stable/api/_a
 
    plt.figure();
    df.plot();
-   @savefig frame_plot.png
+   @savefig frame_plot.svg
    plt.legend(loc='best');
 
 Importing and exporting data

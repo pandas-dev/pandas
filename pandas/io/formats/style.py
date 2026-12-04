@@ -59,6 +59,7 @@ if TYPE_CHECKING:
 
     from pandas._typing import (
         Any,
+        Axes,
         Axis,
         AxisInt,
         ExcelWriterMergeCells,
@@ -535,7 +536,7 @@ class Styler(StylerRenderer):
         sheet_name: str = "Sheet1",
         na_rep: str = "",
         float_format: str | None = None,
-        columns: Sequence[Hashable] | None = None,
+        columns: Axes | None = None,
         header: Sequence[Hashable] | bool = True,
         index: bool = True,
         index_label: IndexLabel | None = None,
@@ -590,9 +591,10 @@ class Styler(StylerRenderer):
         startcol : int, default 0
             Upper left cell column to dump data frame.
         engine : str, optional
-            Write engine to use, 'openpyxl' or 'xlsxwriter'. You can also set this
-            via the options ``io.excel.xlsx.writer`` or
-            ``io.excel.xlsm.writer``.
+            Write engine to use, 'openpyxl', 'xlsxwriter' or 'odf'. Use 'odf'
+            to write OpenDocument spreadsheets (.ods). You can also set this
+            via the options ``io.excel.xlsx.writer``, ``io.excel.xlsm.writer``
+            or ``io.excel.ods.writer``.
         merge_cells : bool or 'columns', default True
             If True, write MultiIndex index and columns as merged cells.
             If 'columns', merge MultiIndex column cells only.
@@ -647,6 +649,12 @@ class Styler(StylerRenderer):
         values are displayed in Excel, set an Excel format code with the
         ``number-format`` property, writing ``§`` in place of Excel's ``;`` section
         separator.
+
+        .. warning::
+
+           Strings starting with ``=`` may be written as formulas; see
+           :meth:`pandas.DataFrame.to_excel`. Any workaround options must be
+           passed to :class:`pandas.ExcelWriter`.
 
         Examples
         --------
@@ -832,6 +840,12 @@ class Styler(StylerRenderer):
               table.
             - `"skip-last;index"`: as above with lines extending only the width of the
               index entries.
+
+            If the whole index is hidden, the `"data"` options still add clines
+            between its groups, spanning the data columns.
+
+            .. versionchanged:: 3.2.0
+                Clines are added when the whole index is hidden.
 
         label : str, optional
             The LaTeX label included as: \\label{<label>}.

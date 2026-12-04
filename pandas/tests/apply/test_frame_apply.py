@@ -5,6 +5,7 @@ import numpy as np
 import pytest
 
 from pandas.compat import is_platform_arm
+from pandas.errors import Pandas4Warning
 
 from pandas.core.dtypes.dtypes import CategoricalDtype
 
@@ -206,8 +207,65 @@ def test_apply_axis1_masked_heterogeneous_dtypes():
 def test_agg_axis1_duplicate_index(data, dtype):
     # GH 42380
     expected = pd.DataFrame([[data], [data]], index=["a", "a"], dtype=dtype)
-    result = expected.agg(lambda x: x, axis=1)
+    msg = "DataFrame.agg with a single callable producing a DataFrame result"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        result = expected.agg(lambda x: x, axis=1)
     tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "func, axis",
+    [
+        (lambda x: x + 1, 0),
+        (lambda x: x + 1, 1),
+        (np.sqrt, 0),
+        (np.sqrt, 1),
+        (lambda x: list(x), 0),
+        (lambda x: x.to_numpy(), 0),
+    ],
+)
+def test_agg_non_reducing_func_deprecated(func, axis):
+    # GH#49673
+    df = pd.DataFrame({"a": [1, 2, 3], "b": [4, 5, 6]})
+    msg = "DataFrame.agg with a single callable producing a DataFrame result"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        result = df.agg(func, axis=axis)
+    expected = df.apply(func, axis=axis)
+    tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "func, axis",
+    [
+        (lambda x: x.sum(), 0),
+        (lambda x: x.sum(), 1),
+        (np.mean, 0),
+        (lambda x: {"k": 1}, 0),
+        # list-likes are not expanded along axis=1
+        (lambda x: list(x), 1),
+        (lambda x: x.to_numpy(), 1),
+    ],
+)
+def test_agg_series_result_no_warning(func, axis):
+    # GH#49673
+    df = pd.DataFrame({"a": [1, 2, 3], "b": [4, 5, 6]})
+    with tm.assert_produces_warning(None):
+        result = df.agg(func, axis=axis)
+    assert isinstance(result, pd.Series)
+
+
+@pytest.mark.parametrize("func", [lambda x: x.iloc[0], lambda x: x + 1])
+@pytest.mark.parametrize("axis", [0, 1])
+@pytest.mark.parametrize("shape", [(0, 2), (2, 0), (0, 0)])
+def test_agg_empty_frame_warns(func, axis, shape):
+    # GH#49673
+    df = pd.DataFrame(np.empty(shape), columns=list("ab")[: shape[1]])
+    expected = df.apply(func, axis=axis)
+    warn = Pandas4Warning if isinstance(expected, pd.DataFrame) else None
+    msg = "DataFrame.agg with a single callable producing a DataFrame result"
+    with tm.assert_produces_warning(warn, match=msg):
+        result = df.agg(func, axis=axis)
+    tm.assert_equal(result, expected)
 
 
 def test_apply_mixed_datetimelike():
@@ -1376,6 +1434,38 @@ def test_agg_multiple_mixed():
     tm.assert_frame_equal(result, expected)
 
 
+def test_agg_list_udf_and_string_mixed_dtypes():
+    # GH#45800
+    df = pd.DataFrame(
+        {
+            "A": pd.Series([1000, 2000], dtype=int),
+            "B": pd.Series([1000, 2000], dtype=np.int64),
+            "C": ["a", "b"],
+        }
+    )
+
+    # The UDF from the issue: it catches Exception, not just TypeError. Before
+    # Series.agg stopped calling the UDF on each element first (GH#53325), the
+    # AttributeError from int.mean() was swallowed here, the elementwise attempt
+    # "succeeded" and agg raised "cannot combine transform and aggregation
+    # operations".
+    def mean2(s):
+        try:
+            return s.mean()
+        except Exception:
+            return pd.NA
+
+    result = df.agg([mean2, "sum"])
+
+    expected = pd.DataFrame(
+        {"A": [1500.0, 3000.0], "B": [1500.0, 3000.0]},
+        index=["mean2", "sum"],
+    )
+    tm.assert_frame_equal(result[["A", "B"]], expected)
+    assert pd.isna(result.loc["mean2", "C"])
+    assert result.loc["sum", "C"] == "ab"
+
+
 def test_agg_multiple_mixed_numeric_only_column_order():
     # GH#65218
     mdf = pd.DataFrame(
@@ -1694,18 +1784,10 @@ def test_apply_datetime_tz_issue(engine, request):
 
 @pytest.mark.parametrize("df", [pd.DataFrame({"A": ["a", None], "B": ["c", "d"]})])
 @pytest.mark.parametrize("method", ["min", "max", "sum"])
-def test_mixed_column_raises(df, method, using_infer_string):
-    # GH 16832
-    if method == "sum" and not using_infer_string:
-        msg = "|".join(
-            [r'can only concatenate str \(not "int"\) to str', "does not support"]
-        )
-        with pytest.raises(TypeError, match=msg):
-            getattr(df, method)()
-    else:
-        # GH#65500: object min/max fill NA from the same slice rather than
-        # +/-inf, so they no longer raise when NA sits alongside strings
-        getattr(df, method)()
+def test_mixed_column_with_na(df, method):
+    # GH 16832; GH#65500, GH#59764: NA alongside strings is skipped rather
+    # than raising
+    getattr(df, method)()
 
 
 @pytest.mark.parametrize("col", [1, 1.0, True, "a", np.nan])
@@ -1997,7 +2079,9 @@ def test_agg_mapping_func_deprecated():
         return x + b + c
 
     # single func already takes the vectorized path
-    result = df.agg(foo1, 0, 3, c=4)
+    msg = "DataFrame.agg with a single callable producing a DataFrame result"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        result = df.agg(foo1, 0, 3, c=4)
     expected = df + 7
     tm.assert_frame_equal(result, expected)
 
