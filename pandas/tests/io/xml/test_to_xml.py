@@ -236,7 +236,7 @@ def test_text_file_encoding_mismatch(parser, temp_file, buffer_encoding, encodin
     # GH#72508
     df = pd.DataFrame({"name": ["Zürich"]})
     with open(temp_file, "w", encoding=buffer_encoding) as f:
-        with pytest.raises(ValueError, match="does not match the encoding"):
+        with pytest.raises(ValueError, match="Open the file in binary mode"):
             df.to_xml(f, parser=parser, encoding=encoding)
     assert temp_file.read_bytes() == b""
 

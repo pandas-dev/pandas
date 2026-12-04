@@ -348,8 +348,8 @@ class _BaseXMLFormatter:
         if isinstance(self.path_or_buffer, io.TextIOBase):
             # text buffers take the decoded document, as in to_csv and to_json
             text = xml_doc.decode(self.encoding)
-            # the stream encodes the text itself, so its bytes must still be the
-            # document in self.encoding, which the XML declaration names
+            # the stream encodes the text itself, so it must give the same bytes
+            # as writing xml_doc to a binary file
             buffer_encoding = getattr(self.path_or_buffer, "encoding", None)
             if buffer_encoding is not None:
                 try:
@@ -358,10 +358,10 @@ class _BaseXMLFormatter:
                     same_bytes = False
                 if not same_bytes:
                     raise ValueError(
-                        f"encoding='{self.encoding}' does not match the encoding "
-                        f"of the text buffer ('{buffer_encoding}'). Pass "
-                        f"encoding='{buffer_encoding}' or open the file in "
-                        "binary mode."
+                        f"A text buffer with encoding '{buffer_encoding}' would "
+                        "not write the same bytes as "
+                        f"encoding='{self.encoding}'. Open the file in binary "
+                        "mode instead."
                     )
             with get_handle(
                 self.path_or_buffer,
