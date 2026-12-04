@@ -4,6 +4,7 @@ Module for formatting output data in HTML.
 
 from __future__ import annotations
 
+from html import escape as escape_html
 from textwrap import dedent
 from typing import (
     TYPE_CHECKING,
@@ -202,21 +203,18 @@ class HTMLFormatter:
         else:
             start_tag = f"<{kind}>"
 
+        rs_unescaped = pprint_thing(s).strip()
         if self.escape:
-            # escape & first to prevent double escaping of &
-            esc = {"&": r"&amp;", "<": r"&lt;", ">": r"&gt;"}
+            rs = escape_html(rs_unescaped, quote=False)
         else:
-            esc = {}
-
-        rs = pprint_thing(s, escape_chars=esc).strip()
+            rs = rs_unescaped
         # replace spaces between strings with non-breaking spaces
         rs = rs.replace("  ", "&nbsp;&nbsp;")
 
-        if self.render_links and is_url(rs):
+        if self.render_links and is_url(rs_unescaped):
             # GH#66080: escape the URL for the href attribute so that quotes
             # and ampersands cannot break out of the attribute
-            href_esc = {**esc, '"': "&quot;"} if self.escape else esc
-            rs_href = pprint_thing(s, escape_chars=href_esc).strip()
+            rs_href = escape_html(rs_unescaped, quote=True)
             start_tag += f'<a href="{rs_href}" target="_blank">'
             end_a = "</a>"
         else:
@@ -689,8 +687,5 @@ class SeriesNotebookFormatter(NotebookFormatter):
 
     def _write_footer(self) -> None:
         if self.footer:
-            esc = {"&": r"&amp;", "<": r"&lt;", ">": r"&gt;"}
-            lines = [
-                pprint_thing(line, escape_chars=esc) for line in self.footer.split("\n")
-            ]
-            self.write(f"<p>{'<br>'.join(lines)}</p>")
+            footer = escape_html(self.footer, quote=False).replace("\n", "<br>")
+            self.write(f"<p>{footer}</p>")
