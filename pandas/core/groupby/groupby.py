@@ -157,6 +157,26 @@ if TYPE_CHECKING:
     )
 
 
+def _plot_refers_to_columns(args: tuple[Any, ...], kwargs: dict[str, Any]) -> bool:
+    """
+    Whether a groupby plotting call names columns or passes values per column.
+
+    Positional arguments are counted conservatively, since several plot
+    methods take x/y/by positionally.
+    """
+    if args:
+        return True
+    for name in ["x", "y", "by", "column", "subplots", "secondary_y", "xerr", "yerr"]:
+        value = kwargs.get(name)
+        if value is not None and not lib.is_bool(value):
+            return True
+    # a list or dict here is matched to columns by position or label
+    return any(
+        is_list_like(kwargs.get(name))
+        for name in ["ax", "title", "style", "color", "positions", "widths"]
+    )
+
+
 @final
 class GroupByPlot(PandasObject):
     """
@@ -185,7 +205,7 @@ class GroupByPlot(PandasObject):
 
         f.__name__ = "plot"
 
-        return self._groupby._python_apply_plot(f)
+        return self._groupby._python_apply_plot(f, args, kwargs)
 
     def __getattr__(self, name: str):
         def attr(*args, **kwargs):
@@ -198,7 +218,7 @@ class GroupByPlot(PandasObject):
 
                 return getattr(self.plot, name)(*args, **local_kwargs)
 
-            return self._groupby._python_apply_plot(f)
+            return self._groupby._python_apply_plot(f, args, kwargs)
 
         return attr
 
@@ -902,7 +922,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         # special case otherwise extra plots are created when catching the
         # exception below
         if name in base.plotting_methods:
-            return self._python_apply_plot(curried)
+            return self._python_apply_plot(curried, args, kwargs)
 
         is_transform = name in base.transformation_kernels
         result = self._python_apply_general(
@@ -1491,7 +1511,9 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         )
 
     @final
-    def _python_apply_plot(self, f: Callable[..., Any]) -> NDFrameT:
+    def _python_apply_plot(
+        self, f: Callable[..., Any], args: tuple[Any, ...], kwargs: dict[str, Any]
+    ) -> NDFrameT:
         """
         Apply a plotting function f group-wise.
 
@@ -1499,8 +1521,17 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         methods use for legend labels. Unlike the general apply path, this
         labels the group explicitly rather than relying on the name attribute
         being pinned to the group key as a side effect (GH#41090).
+
+        Grouping columns are left out of each group, as in apply, unless they
+        are the only columns or the call refers to columns: a label or position
+        there is resolved against the full group, and dropping columns could
+        change what it points to (GH#22069).
         """
-        data = self._selected_obj
+        data = self._obj_with_exclusions
+        if (data.ndim == 2 and len(data.columns) == 0) or _plot_refers_to_columns(
+            args, kwargs
+        ):
+            data = self._selected_obj
         values = []
         for key, group in self._grouper.get_iterator(data):
             if group.ndim == 1:
@@ -2844,14 +2875,13 @@ class GroupBy(BaseGroupBy[NDFrameT]):
 
             .. versionchanged:: 3.0.0
 
-        engine : str, default None None
-            * ``'cython'`` : Runs rolling apply through C-extensions from cython.
-            * ``'numba'`` : Runs rolling apply through JIT compiled code from numba.
-                Only available when ``raw`` is set to ``True``.
+        engine : str, default None
+            * ``'cython'`` : Runs the operation through C-extensions from cython.
+            * ``'numba'`` : Runs the operation through JIT compiled code from numba.
             * ``None`` : Defaults to ``'cython'`` or globally setting
                 ``compute.use_numba``
 
-        engine_kwargs : dict, default None None
+        engine_kwargs : dict, default None
             * For ``'cython'`` engine, there are no accepted ``engine_kwargs``
             * For ``'numba'`` engine, the engine can accept  ``nogil``
                 and ``parallel`` dictionary keys. The values must either be ``True`` or
@@ -3055,14 +3085,13 @@ class GroupBy(BaseGroupBy[NDFrameT]):
 
             .. versionchanged:: 3.0.0
 
-        engine : str, default None None
-            * ``'cython'`` : Runs rolling apply through C-extensions from cython.
-            * ``'numba'`` : Runs rolling apply through JIT compiled code from numba.
-                Only available when ``raw`` is set to ``True``.
+        engine : str, default None
+            * ``'cython'`` : Runs the operation through C-extensions from cython.
+            * ``'numba'`` : Runs the operation through JIT compiled code from numba.
             * ``None`` : Defaults to ``'cython'`` or globally setting
                 ``compute.use_numba``
 
-        engine_kwargs : dict, default None None
+        engine_kwargs : dict, default None
             * For ``'cython'`` engine, there are no accepted ``engine_kwargs``
             * For ``'numba'`` engine, the engine can accept  ``nogil``
                 and ``parallel`` dictionary keys. The values must either be ``True`` or
@@ -3180,14 +3209,13 @@ class GroupBy(BaseGroupBy[NDFrameT]):
 
             .. versionchanged:: 3.0.0
 
-        engine : str, default None None
-            * ``'cython'`` : Runs rolling apply through C-extensions from cython.
-            * ``'numba'`` : Runs rolling apply through JIT compiled code from numba.
-                Only available when ``raw`` is set to ``True``.
+        engine : str, default None
+            * ``'cython'`` : Runs the operation through C-extensions from cython.
+            * ``'numba'`` : Runs the operation through JIT compiled code from numba.
             * ``None`` : Defaults to ``'cython'`` or globally setting
                 ``compute.use_numba``
 
-        engine_kwargs : dict, default None None
+        engine_kwargs : dict, default None
             * For ``'cython'`` engine, there are no accepted ``engine_kwargs``
             * For ``'numba'`` engine, the engine can accept  ``nogil``
                 and ``parallel`` dictionary keys. The values must either be ``True`` or
@@ -3607,6 +3635,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         offset: TimedeltaConvertibleTypes | None = None,
         group_keys: bool = False,
         *,
+        level: Level | None = None,
         include_groups: bool = False,
         **kwargs,
     ) -> Resampler:
@@ -3640,6 +3669,9 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         group_keys : bool, default False
             Whether to include the group keys in the result index when using
             ``.apply()`` on the resampled object.
+        level : str or int, optional
+            For a MultiIndex, level (name or number) to use for
+            resampling. Level must be datetime-like.
         include_groups : bool, default False
             When True, will attempt to include the groupings in the operation in
             the case that they are columns of the DataFrame. If this raises a
@@ -3653,8 +3685,12 @@ class GroupBy(BaseGroupBy[NDFrameT]):
                The default was changed to False, and True is no longer allowed.
 
         **kwargs
-            Additional keyword arguments forwarded to the underlying
-            :class:`Grouper`.
+            Additional keyword arguments.
+
+            .. deprecated:: 3.2.0
+
+               Passing additional keyword arguments is deprecated and will
+               raise in a future version.
 
         Returns
         -------
@@ -3740,10 +3776,11 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         if include_groups:
             raise ValueError("include_groups=True is no longer allowed.")
 
-        return get_resampler_for_grouping(
+        result = get_resampler_for_grouping(
             self,
             rule,
             on=on,
+            level=level,
             closed=closed,
             label=label,
             convention=convention,
@@ -3752,6 +3789,16 @@ class GroupBy(BaseGroupBy[NDFrameT]):
             group_keys=group_keys,
             **kwargs,
         )
+        if kwargs:
+            # GH#54961; warn after construction so keywords it rejects don't warn
+            warnings.warn(
+                f"Passing additional keyword arguments {sorted(kwargs)} to "
+                f"{type(self).__name__}.resample is deprecated and will raise "
+                "in a future version.",
+                Pandas4Warning,
+                stacklevel=find_stack_level(),
+            )
+        return result
 
     @final
     def rolling(
@@ -4381,8 +4428,11 @@ class GroupBy(BaseGroupBy[NDFrameT]):
 
         See Also
         --------
-        Series.nth : Apply function nth to a Series.
-        DataFrame.nth : Apply function nth to each row or column of a DataFrame.
+        api.typing.DataFrameGroupBy.head : Return first n rows of each group.
+        api.typing.DataFrameGroupBy.first : Compute the first entry of each
+            column within each group.
+        api.typing.DataFrameGroupBy.last : Compute the last entry of each
+            column within each group.
 
         Examples
         --------

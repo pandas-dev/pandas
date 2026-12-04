@@ -4166,10 +4166,9 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
             y labels rotated 90 degrees clockwise.
         ax : Matplotlib axes object, default None
             The axes to plot the histogram on.
-        sharex : bool, default True if ax is None else False
+        sharex : bool, default False
             In case subplots=True, share x axis and set some x axis labels to
-            invisible; defaults to True if ax is None otherwise False if an ax
-            is passed in.
+            invisible.
             Note that passing in both an ax and sharex=True will alter all x axis
             labels for all subplots in a figure.
         sharey : bool, default False

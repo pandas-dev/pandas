@@ -95,6 +95,7 @@ from pandas.io.parsers.base_parser import (
     evaluate_callable_usecols,
     is_index_col,
     parser_defaults,
+    sniff_delimiter,
     wrap_object_columns,
 )
 from pandas.io.parsers.c_parser_wrapper import (
@@ -1479,7 +1480,9 @@ def read_csv(
     sep : str, default ','
         Character or regex pattern to treat as the delimiter. ``sep=None`` detects
         the separator from the first valid row of the file with Python's builtin
-        sniffer tool, ``csv.Sniffer``; the pyarrow engine does not support it.
+        sniffer tool, ``csv.Sniffer``, never picking a letter, digit or quote and
+        reading a single column if no separator is found; the pyarrow engine
+        does not support it.
         In addition, separators longer than 1 character and different from
         ``'\\s+'`` will be interpreted as regular expressions and will force
         the use of the Python parsing engine. Note that regex delimiters are prone
@@ -2096,7 +2099,9 @@ def read_table(
     sep : str, default '\\t' (tab-stop)
         Character or regex pattern to treat as the delimiter. ``sep=None`` detects
         the separator from the first valid row of the file with Python's builtin
-        sniffer tool, ``csv.Sniffer``; the pyarrow engine does not support it.
+        sniffer tool, ``csv.Sniffer``, never picking a letter, digit or quote and
+        reading a single column if no separator is found; the pyarrow engine
+        does not support it.
         In addition, separators longer than 1 character and different from
         ``'\\s+'`` will be interpreted as regular expressions and will force
         the use of the Python parsing engine. Note that regex delimiters are prone
@@ -3191,7 +3196,7 @@ class TextFileReader(abc.Iterator[DataFrame]):
                 line = line[: line.find(comment)]
                 if not line:
                     continue
-            delimiter = csv.Sniffer().sniff(line).delimiter
+            delimiter = sniff_delimiter(line)
             break
 
         if delimiter is None:
