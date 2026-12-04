@@ -364,7 +364,16 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
                     "Invalid value for dtype 'str'. Value should be a "
                     "string or missing value (or array of those)."
                 )
-            value = self._validate_setitem_listlike(value)
+            if len(value) and not lib.is_string_array(value, skipna=True):
+                # is_string_array does not skip every missing value (e.g. NaT,
+                # or NaN in a float array), so replace those by None
+                value = np.array(value, dtype=object)
+                value[isna(value)] = None
+                if not lib.is_string_array(value, skipna=True):
+                    raise TypeError(
+                        "Invalid value for dtype 'str'. Value should be a "
+                        "string or missing value (or array of those)."
+                    )
         return super()._validate_setitem_value(value)
 
     def isin(self, values: ArrayLike) -> npt.NDArray[np.bool_]:

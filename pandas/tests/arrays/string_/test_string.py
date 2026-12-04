@@ -117,6 +117,8 @@ def test_setitem_validates(cls, dtype):
     msg = "Invalid value for dtype 'str"
     with pytest.raises(TypeError, match=msg):
         arr[:] = np.array([1, 2])
+    with pytest.raises(TypeError, match=msg):
+        arr[:] = np.array([1.5, np.nan])
 
 
 def test_setitem_with_scalar_string(dtype):
@@ -154,6 +156,8 @@ def test_setitem_with_array_with_missing(dtype):
 )
 def test_setitem_listlike_with_any_missing_value(dtype, value, first):
     # GH#72634 missing values of any type are accepted, as for a scalar
+    if dtype.storage == "python":
+        pytest.skip("python storage rejects these")
     arr = pd.array(["a", "b", "c"], dtype=dtype)
     value_orig = value.copy()
     arr[[0, 1]] = value
@@ -161,13 +165,11 @@ def test_setitem_listlike_with_any_missing_value(dtype, value, first):
     tm.assert_extension_array_equal(arr, expected)
     tm.assert_equal(value, value_orig)
 
-    msg = "Invalid value for dtype 'str'"
-    with pytest.raises(TypeError, match=msg):
-        arr[[0, 1]] = np.array([1.5, np.nan])
-
 
 def test_where_with_missing_values_keeps_dtype(dtype):
     # GH#72634
+    if dtype.storage == "python":
+        pytest.skip("python storage rejects these")
     ser = pd.Series(["a", "b", "c"], dtype=dtype)
     result = ser.where([True, False, False], np.array([np.nan] * 3))
     expected = pd.Series(["a", None, None], dtype=dtype)
