@@ -371,7 +371,7 @@ def read_excel(
         performance of reading a large file.
     verbose : bool, default False
         Print the name of each sheet as it is read.
-    parse_dates : bool or list-like, default False
+    parse_dates : bool or list of Hashable, default False
         The behavior is as follows:
 
         * ``bool``. If True -> try parsing the index.
@@ -1836,7 +1836,7 @@ class ExcelFile:
         na_values : scalar, str, list-like, or dict, default None
             Additional strings to recognize as NA/NaN. If dict passed, specific
             per-column NA values.
-        parse_dates : bool or list-like, default False
+        parse_dates : bool or list of Hashable, default False
             The behavior is as follows:
 
             * ``bool``. If True -> try parsing the index.
