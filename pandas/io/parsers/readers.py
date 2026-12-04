@@ -2606,7 +2606,11 @@ def read_table(
 
 
 # keywords read_fwf may forward via **kwds, see GH#34953
-_READ_CSV_KWARGS = frozenset(inspect.signature(read_csv).parameters)
+_READ_CSV_KWARGS = frozenset(
+    name
+    for name, param in inspect.signature(read_csv).parameters.items()
+    if param.kind is not inspect.Parameter.POSITIONAL_ONLY
+)
 
 
 @overload
