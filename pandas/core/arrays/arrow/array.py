@@ -1822,10 +1822,18 @@ class ArrowExtensionArray(
             If `skipna` is False, the result will still be True if there is
             at least one element that is truthy, otherwise NA will be returned
             if there are NA's present.
+        axis : int or None, default 0
+            The axis to reduce over; for a 1-D array this must be 0 or None.
+        **kwargs
+            Additional keyword arguments accepted for compatibility with NumPy.
+            They are validated with ``nv.validate_any``; non-default values
+            (e.g. ``out`` or ``keepdims``) raise.
 
         Returns
         -------
         bool or :attr:`pandas.NA`
+            Whether any element is truthy. If ``skipna=False`` and missing values
+            make the result ambiguous, :attr:`pandas.NA` is returned.
 
         See Also
         --------
@@ -1893,10 +1901,18 @@ class ArrowExtensionArray(
             If `skipna` is False, the result will still be False if there is
             at least one element that is falsey, otherwise NA will be returned
             if there are NA's present.
+        axis : int or None, default 0
+            The axis to reduce over; for a 1-D array this must be 0 or None.
+        **kwargs
+            Additional keyword arguments accepted for compatibility with NumPy.
+            They are validated with ``nv.validate_all``; non-default values
+            (e.g. ``out`` or ``keepdims``) raise.
 
         Returns
         -------
         bool or :attr:`pandas.NA`
+            Whether all elements are truthy. If ``skipna=False`` and missing values
+            make the result ambiguous, :attr:`pandas.NA` is returned.
 
         See Also
         --------
