@@ -639,19 +639,19 @@ def test_order_aggregate_multiple_funcs():
     tm.assert_index_equal(result, expected)
 
 
-def test_ohlc_ea_dtypes(any_numeric_ea_dtype):
-    # GH#37493
+def test_ohlc_ea_dtypes(any_numeric_ea_and_arrow_dtype):
+    # GH#37493, GH#71940
     df = pd.DataFrame(
         {"a": [1, 1, 2, 3, 4, 4], "b": [22, 11, pd.NA, 10, 20, pd.NA]},
-        dtype=any_numeric_ea_dtype,
+        dtype=any_numeric_ea_and_arrow_dtype,
     )
     gb = df.groupby("a")
     result = gb.ohlc()
     expected = pd.DataFrame(
         [[22, 22, 11, 11], [pd.NA] * 4, [10] * 4, [20] * 4],
         columns=pd.MultiIndex.from_product([["b"], ["open", "high", "low", "close"]]),
-        index=pd.Index([1, 2, 3, 4], dtype=any_numeric_ea_dtype, name="a"),
-        dtype=any_numeric_ea_dtype,
+        index=pd.Index([1, 2, 3, 4], dtype=any_numeric_ea_and_arrow_dtype, name="a"),
+        dtype=any_numeric_ea_and_arrow_dtype,
     )
     tm.assert_frame_equal(result, expected)
 
@@ -1119,6 +1119,54 @@ def test_groupby_aggregate_empty_func_as_index_false(func):
     expected = pd.DataFrame({"a": [1, 2]})
     if func == []:
         expected.columns = pd.MultiIndex.from_tuples([("a", "")])
+    tm.assert_frame_equal(result, expected)
+
+
+def test_groupby_agg_list_numeric_only(as_index):
+    # GH#53839
+    df = pd.DataFrame(
+        {
+            "g": [1, 1, 2],
+            "a": [1, 2, 3],
+            "s": ["x", "y", "z"],
+            "b": [1.5, 2.5, 3.5],
+            "c": [True, False, True],
+            "d": pd.date_range("2020-01-01", periods=3),
+        }
+    )
+    result = df.groupby("g", as_index=as_index).agg(["min", "mean"], numeric_only=True)
+    expected = pd.DataFrame(
+        {
+            ("a", "min"): [1, 3],
+            ("a", "mean"): [1.5, 3.0],
+            ("b", "min"): [1.5, 3.5],
+            ("b", "mean"): [2.0, 3.5],
+            ("c", "min"): [False, True],
+            ("c", "mean"): [0.5, 1.0],
+        },
+        index=pd.Index([1, 2], name="g"),
+    )
+    if not as_index:
+        expected = expected.reset_index()
+    tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize("kwargs", [{"numeric_only": True}, {}])
+def test_groupby_agg_list_no_columns_to_aggregate(as_index, kwargs):
+    # GH#53839
+    df = pd.DataFrame({"g": [1, 1, 2], "s": ["x", "y", "z"]})
+    df.columns.name = "foo"
+    if not kwargs:
+        df = df[["g"]]
+    result = df.groupby("g", as_index=as_index).agg(["min", "mean"], **kwargs)
+    expected = pd.DataFrame(
+        index=pd.Index([1, 2], name="g"),
+        columns=pd.MultiIndex.from_arrays(
+            [df.columns[:0], pd.Index([])], names=["foo", None]
+        ),
+    )
+    if not as_index:
+        expected = expected.reset_index()
     tm.assert_frame_equal(result, expected)
 
 

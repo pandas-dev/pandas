@@ -226,8 +226,12 @@ class PeriodIndex(DatetimeIndexOpsMixin):
         Parameters
         ----------
         freq : str or DateOffset, optional
-            Target frequency. The default is 'D' for week or longer,
-            's' otherwise.
+            Target frequency. By default the result is exactly the start (or end)
+            of each period. With ``how="start"``, the result is the start of
+            ``asfreq(freq, how="start")``, except that a ``freq`` coarser than
+            daily gives midnight on that period's last day, so
+            ``to_timestamp("M")`` gives month-end dates. With ``how="end"``,
+            ``freq`` only affects the resolution ('ns' gives nanosecond unit).
         how : {'start', 'end', 's', 'e'}, default 'start'
             Whether to use the start or end of the time period being converted.
             Case-insensitive.
@@ -255,6 +259,12 @@ class PeriodIndex(DatetimeIndexOpsMixin):
         >>> idx.to_timestamp()
         DatetimeIndex(['2023-01-01', '2023-02-01', '2023-03-01'],
         dtype='datetime64[us]', freq='MS')
+
+        A ``freq`` coarser than daily gives the last day of each period:
+
+        >>> idx.to_timestamp("M")
+        DatetimeIndex(['2023-01-31', '2023-02-28', '2023-03-31'],
+        dtype='datetime64[us]', freq='ME')
 
         The frequency will not be inferred if the index contains less than
         three elements, or if the values of index are not strictly monotonic:
@@ -1128,28 +1138,23 @@ class PeriodIndex(DatetimeIndexOpsMixin):
         """
         Shift index by desired number of time frequency increments.
 
-        This method is for shifting the values of datetime-like indexes
-        by a specified time increment a given number of times.
-
         Parameters
         ----------
         periods : int, default 1
             Number of periods (or increments) to shift by,
-            can be positive or negative.
-        freq : pandas.DateOffset, pandas.Timedelta or string, optional
-            Frequency increment to shift by.
-            If None, the index is shifted by its own `freq` attribute.
-            Offset aliases are valid strings, e.g., 'D', 'W', 'M' etc.
+            can be positive or negative. The index is shifted
+            by its own frequency.
+        freq : None
+            This parameter is not supported and must be None.
 
         Returns
         -------
-        pandas.DatetimeIndex
+        PeriodIndex
             Shifted index.
 
         See Also
         --------
         Index.shift : Shift values of Index.
-        PeriodIndex.shift : Shift values of PeriodIndex.
         """
         if freq is not None:
             raise TypeError(

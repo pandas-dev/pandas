@@ -50,6 +50,7 @@ from pandas.core.dtypes.dtypes import (
     ArrowDtype,
     BaseMaskedDtype,
     ExtensionDtype,
+    SparseDtype,
 )
 from pandas.core.dtypes.generic import (
     ABCDataFrame,
@@ -70,6 +71,7 @@ from pandas.core import (
 from pandas.core.accessor import DirNamesMixin
 from pandas.core.arraylike import OpsMixin
 from pandas.core.arrays import ExtensionArray
+from pandas.core.arrays._utils import warn_unitless_to_numpy_dtype
 from pandas.core.construction import (
     ensure_wrapped_if_datetimelike,
     extract_array,
@@ -732,6 +734,7 @@ class IndexOpsMixin(OpsMixin):
             if np_dtype.kind in "SUTmM" and np_dtype.kind != self.dtype.kind:
                 # use DatetimeArray/TimedeltaArray casting rules, GH#44484
                 return self.array.to_numpy(np_dtype, na_value=na_value)
+        warn_unitless_to_numpy_dtype(dtype)
 
         fillna = (
             na_value is not lib.no_default
@@ -995,7 +998,16 @@ class IndexOpsMixin(OpsMixin):
         >>> idx.to_list()
         [1, 2, 3]
         """
-        return self._values.tolist()
+        values = self._values
+        if using_python_scalars():
+            dtype = values.dtype
+            if dtype.type is np.longdouble:
+                return values.astype(np.float64).tolist()
+            if dtype.type is np.clongdouble:
+                return values.astype(np.complex128).tolist()
+            if isinstance(dtype, SparseDtype):
+                return list(self)
+        return values.tolist()
 
     to_list = tolist
 
@@ -1032,12 +1044,19 @@ class IndexOpsMixin(OpsMixin):
             if using_python_scalars() and values.dtype.kind != "O":
                 if isinstance(values.dtype, BaseMaskedDtype):
                     return iter(values.tolist())
-                if values.dtype.kind not in "mM" and not isinstance(
-                    values.dtype, ArrowDtype
+                if isinstance(values.dtype, SparseDtype) or (
+                    values.dtype.kind not in "mM"
+                    and not isinstance(values.dtype, ArrowDtype)
                 ):
                     return map(maybe_unbox_numpy_scalar, values)
             return iter(values)
         else:
+            if using_python_scalars():
+                # ndarray.item returns NumPy scalars for these dtypes
+                if values.dtype.type is np.longdouble:
+                    values = values.astype(np.float64)
+                elif values.dtype.type is np.clongdouble:
+                    values = values.astype(np.complex128)
             return map(values.item, range(values.size))
 
     @cache_readonly

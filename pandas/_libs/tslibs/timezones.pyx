@@ -5,7 +5,12 @@ from datetime import (
 )
 import pickle
 import zoneinfo
-from zoneinfo._zoneinfo import ZoneInfo as _ZoneInfo
+
+try:
+    from zoneinfo._zoneinfo import ZoneInfo as _ZoneInfo
+except ImportError:
+    # Pyodide 314 leaves the pure-python implementation out of its stdlib
+    _ZoneInfo = None
 
 from pandas.compat._optional import import_optional_dependency
 
@@ -362,6 +367,9 @@ cdef tzinfo get_zoneinfo_twin(tzinfo tz):
     -------
     zoneinfo._zoneinfo.ZoneInfo or None
     """
+    if _ZoneInfo is None:
+        return None
+
     if not is_zoneinfo(tz):
         # dateutil tzfile timezone
         key = get_dateutil_key(tz)

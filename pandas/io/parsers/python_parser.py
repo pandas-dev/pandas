@@ -58,11 +58,13 @@ from pandas.io.parsers.base_parser import (
     evaluate_callable_usecols,
     get_na_values,
     parser_defaults,
+    sniff_delimiter,
     validate_parse_dates_presence,
 )
 
 if TYPE_CHECKING:
     from collections.abc import (
+        Callable,
         Hashable,
         Iterator,
         Mapping,
@@ -113,6 +115,7 @@ class PythonParser(ParserBase):
 
         self.skiprows = kwds["skiprows"]
 
+        self.skipfunc: Callable[[int], object]
         if callable(self.skiprows):
             self.skipfunc = self.skiprows
         else:
@@ -251,8 +254,7 @@ class PythonParser(ParserBase):
 
                 self.pos += 1
                 self.line_pos += 1
-                sniffed = csv.Sniffer().sniff(line)
-                dia.delimiter = sniffed.delimiter
+                dia.delimiter = sniff_delimiter(line)
 
                 # Note: encoding is irrelevant here
                 line_rdr = csv.reader(StringIO(line), dialect=dia)
@@ -1434,15 +1436,14 @@ class PythonParser(ParserBase):
                     self.dtype
                 ):
                     no_thousands_columns.add(i)
-                if (
-                    isinstance(self.dtype, dict)
-                    and col in self.dtype
-                    and (
-                        not is_numeric_dtype(self.dtype[col])
-                        or is_bool_dtype(self.dtype[col])
-                    )
-                ):
-                    no_thousands_columns.add(i)
+                if isinstance(self.dtype, dict):
+                    # label first, then position, matching the C parser
+                    key = col if col in self.dtype else i
+                    if key in self.dtype and (
+                        not is_numeric_dtype(self.dtype[key])
+                        or is_bool_dtype(self.dtype[key])
+                    ):
+                        no_thousands_columns.add(i)
         return no_thousands_columns
 
 
@@ -1457,7 +1458,7 @@ class FixedWidthReader(abc.Iterator[list[str]]):
         colspecs: list[tuple[int, int]] | Literal["infer"],
         delimiter: str | None,
         comment: str | None,
-        skiprows: set[int] | None = None,
+        skipfunc: Callable[[int], object] | None = None,
         infer_nrows: int = 100,
     ) -> None:
         self.f = f
@@ -1466,7 +1467,7 @@ class FixedWidthReader(abc.Iterator[list[str]]):
         self.comment = comment
         if colspecs == "infer":
             self.colspecs = self.detect_colspecs(
-                infer_nrows=infer_nrows, skiprows=skiprows
+                infer_nrows=infer_nrows, skipfunc=skipfunc
             )
         else:
             self.colspecs = colspecs
@@ -1489,7 +1490,9 @@ class FixedWidthReader(abc.Iterator[list[str]]):
                     "2 element tuple or list of integers"
                 )
 
-    def get_rows(self, infer_nrows: int, skiprows: set[int] | None = None) -> list[str]:
+    def get_rows(
+        self, infer_nrows: int, skipfunc: Callable[[int], object] | None = None
+    ) -> list[str]:
         """
         Read rows from self.f, skipping as specified.
 
@@ -1505,8 +1508,8 @@ class FixedWidthReader(abc.Iterator[list[str]]):
         infer_nrows : int
             Number of rows to read from self.f, not counting
             rows that are skipped.
-        skiprows: set, optional
-            Indices of rows to skip.
+        skipfunc : callable, optional
+            Returns True for the indices of rows to skip.
 
         Returns
         -------
@@ -1514,12 +1517,10 @@ class FixedWidthReader(abc.Iterator[list[str]]):
             A list containing the rows to read.
 
         """
-        if skiprows is None:
-            skiprows = set()
         buffer_rows = []
         detect_rows = []
         for i, row in enumerate(self.f):
-            if i not in skiprows:
+            if skipfunc is None or not skipfunc(i):
                 detect_rows.append(row)
             buffer_rows.append(row)
             if len(detect_rows) >= infer_nrows:
@@ -1528,12 +1529,12 @@ class FixedWidthReader(abc.Iterator[list[str]]):
         return detect_rows
 
     def detect_colspecs(
-        self, infer_nrows: int = 100, skiprows: set[int] | None = None
+        self, infer_nrows: int = 100, skipfunc: Callable[[int], object] | None = None
     ) -> list[tuple[int, int]]:
         # Regex escape the delimiters
         delimiters = "".join([rf"\{x}" for x in self.delimiter])
         pattern = re.compile(f"([^{delimiters}]+)")
-        rows = self.get_rows(infer_nrows, skiprows)
+        rows = self.get_rows(infer_nrows, skipfunc)
         if not rows:
             raise EmptyDataError("No rows from which to infer column width")
         max_len = max(map(len, rows))
@@ -1558,8 +1559,36 @@ class FixedWidthReader(abc.Iterator[list[str]]):
                 line = next(self.f)  # type: ignore[arg-type]
         else:
             line = next(self.f)  # type: ignore[arg-type]
+        if self.comment is not None and self.comment in line:
+            # GH#53922 a comment inside a column is handled by _check_comments;
+            #  text after one outside every column would otherwise be read as data.
+            bounds = [
+                slice(from_, to).indices(len(line))[:2] for from_, to in self.colspecs
+            ]
+            idx = self._find_comment_outside_colspecs(line, self.comment, bounds)
+            if idx is not None:
+                fields = [
+                    line[start : min(stop, idx)].strip(self.delimiter)
+                    for start, stop in bounds
+                ]
+                if not any(fields):
+                    # Pass on just the comment character so the line is dropped
+                    #  as a comment, not kept as blank or matched to na_values.
+                    return [self.comment]
+                return fields
         # Note: 'colspecs' is a sequence of half-open intervals.
         return [line[from_:to].strip(self.delimiter) for (from_, to) in self.colspecs]
+
+    @staticmethod
+    def _find_comment_outside_colspecs(
+        line: str, comment: str, bounds: list[tuple[int, int]]
+    ) -> int | None:
+        idx = line.find(comment)
+        while idx != -1:
+            if not any(start <= idx < stop for start, stop in bounds):
+                return idx
+            idx = line.find(comment, idx + 1)
+        return None
 
 
 class FixedWidthFieldParser(PythonParser):
@@ -1580,7 +1609,7 @@ class FixedWidthFieldParser(PythonParser):
             self.colspecs,
             self.delimiter,
             self.comment,
-            self.skiprows,
+            self.skipfunc,
             self.infer_nrows,
         )
 
