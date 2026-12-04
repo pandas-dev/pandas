@@ -2009,10 +2009,10 @@ class PlotAccessor(PandasObject):
             two-dimensional array with the same number of rows as the DataFrame
             can specify weights for each column; its columns correspond to the
             plotted columns in plotting order, as non-plottable columns are
-            dropped before plotting. Weights are normalized to sum to 1
-            internally. Missing values in the data are dropped together with
-            their corresponding weights. The remaining weights must be finite
-            and non-negative, and must sum to a positive value.
+            dropped before plotting. Missing values in the data are dropped
+            together with their corresponding weights. See
+            ``scipy.stats.gaussian_kde`` for details on weight requirements
+            and normalization.
         **kwargs
             Additional keyword arguments, such as ``ax``, ``figsize``,
             ``title`` and ``legend``, are documented in
