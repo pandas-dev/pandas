@@ -273,7 +273,7 @@ This could also potentially speed up the conversion considerably.
 
 If ``format`` is not specified, pandas infers the format from the first non-null
 element (if it is a string) and applies it to every element. With
-``errors="coerce"``, elements that do not match become ``NaT``; otherwise, a
+``errors="coerce"``, elements that do not match become ``NaN``; otherwise, a
 ``ValueError`` is raised. A common case is a mix of ISO 8601 strings with and
 without fractional seconds; pass ``format="ISO8601"`` to parse those. See
 :ref:`Inferring datetime format <io.infer_datetime_format>` for more details.
