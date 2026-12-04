@@ -13,6 +13,7 @@ import numpy as np
 from pandas._config.config import _global_config as config
 
 from pandas._libs import lib
+from pandas._libs.internals import BlockPlacement
 import pandas._libs.reshape as libreshape
 from pandas.errors import (
     Pandas4Warning,
@@ -31,6 +32,7 @@ from pandas.core.dtypes.common import (
     is_integer,
     needs_i8_conversion,
 )
+from pandas.core.dtypes.concat import concat_compat
 from pandas.core.dtypes.dtypes import ExtensionDtype
 from pandas.core.dtypes.missing import (
     isna,
@@ -51,7 +53,9 @@ from pandas.core.indexes.api import (
     MultiIndex,
     default_index,
 )
-from pandas.core.reshape.concat import concat
+from pandas.core.internals.blocks import new_block_2d
+from pandas.core.internals.construction import arrays_to_mgr
+from pandas.core.internals.managers import BlockManager
 from pandas.core.series import Series
 from pandas.core.sorting import (
     compress_group_index,
@@ -1008,152 +1012,158 @@ def stack_v3(frame: DataFrame, level: list[int]) -> Series | DataFrame:
         )
     if not len(level):
         return frame
+    columns = frame.columns
     set_levels = set(level)
-    stack_cols = frame.columns._drop_level_numbers(
-        [k for k in range(frame.columns.nlevels - 1, -1, -1) if k not in set_levels]
+    stack_cols = columns._drop_level_numbers(
+        [k for k in range(columns.nlevels - 1, -1, -1) if k not in set_levels]
+    )
+    stack_uniques = stack_cols.unique()
+    n_stack = len(stack_uniques)
+
+    # Columns of the result; None when all levels are stacked and the result
+    #  is a Series.
+    result_columns: Index | None
+    if len(level) == columns.nlevels:
+        result_columns = None
+        result_column_codes = np.zeros(len(columns), dtype=np.intp)
+        n_result_columns = 1
+    else:
+        remaining = columns._drop_level_numbers(sorted(level, reverse=True))
+        result_columns = remaining.unique()
+        result_column_codes = result_columns.get_indexer(remaining)
+        n_result_columns = len(result_columns)
+
+    # positions[s, j] is the position in frame.columns of the column holding
+    #  stacked value s of result column j, or -1 if frame has no such column.
+    positions = np.full((n_stack, n_result_columns), -1, dtype=np.intp)
+    positions[stack_uniques.get_indexer(stack_cols), result_column_codes] = np.arange(
+        len(columns), dtype=np.intp
     )
 
-    result: Series | DataFrame
-    if not isinstance(frame.columns, MultiIndex):
-        # GH#58817 Fast path when we're stacking the columns of a non-MultiIndex.
-        # When columns are homogeneous EAs, we pass through object
-        # dtype but this is still slightly faster than the normal path.
-        if len(frame.columns) > 0 and frame._is_homogeneous_type:
-            dtype = frame._mgr.blocks[0].dtype
-        else:
-            dtype = None
-        result = frame._constructor_sliced(
-            frame._values.reshape(-1, order="F"), dtype=dtype
-        )
-    else:
-        result = stack_reshape(frame, level, set_levels, stack_cols)
-
-    # Construct the correct MultiIndex by combining the frame's index and
-    # stacked columns.
-    ratio = 0 if frame.empty else len(result) // len(frame)
-
+    # Row r * n_stack + s of the result is row r of frame with stacked value s.
+    len_df = len(frame)
     index_levels: list[Index | np.ndarray] | FrozenList
     if isinstance(frame.index, MultiIndex):
         index_levels = frame.index.levels
-        index_codes = list(np.tile(frame.index.codes, (1, ratio)))
+        index_codes = [np.repeat(codes, n_stack) for codes in frame.index.codes]
     else:
         codes, uniques = factorize(frame.index)
         index_levels = [uniques]
-        index_codes = list(np.tile(codes, (1, ratio)))
+        index_codes = [np.repeat(codes, n_stack)]
 
     if len(level) > 1:
-        # Arrange columns in the order we want to take them, e.g. level=[2, 0, 1]
-        sorter = np.argsort(level)
-        assert isinstance(stack_cols, MultiIndex)
-        ordered_stack_cols = stack_cols._reorder_ilevels(sorter)
+        # Arrange levels in the order requested, e.g. level=[2, 0, 1]
+        assert isinstance(stack_uniques, MultiIndex)
+        ordered_stack_uniques = stack_uniques._reorder_ilevels(np.argsort(level))
+        column_levels = ordered_stack_uniques.levels
+        column_codes = ordered_stack_uniques.codes
     else:
-        ordered_stack_cols = stack_cols  # type: ignore[assignment]
-    ordered_stack_cols_unique = ordered_stack_cols.unique()
-    if isinstance(ordered_stack_cols, MultiIndex):
-        column_levels = ordered_stack_cols.levels
-        column_codes = ordered_stack_cols.drop_duplicates().codes
-    else:
-        codes, uniques = factorize(ordered_stack_cols_unique)
+        codes, uniques = factorize(stack_uniques)
         column_levels = [uniques]
         column_codes = [codes]
-
-    # error: Incompatible types in assignment (expression has type "list[ndarray[Any,
-    # dtype[Any]]]", variable has type "FrozenList")
-    column_codes = [np.repeat(codes, len(frame)) for codes in column_codes]  # type: ignore[assignment]
-    result.index = MultiIndex(
+        ordered_stack_uniques = stack_uniques
+    new_index = MultiIndex(
         levels=index_levels + column_levels,
-        codes=index_codes + column_codes,
-        names=frame.index.names + list(ordered_stack_cols.names),
+        codes=index_codes + [np.tile(codes, len_df) for codes in column_codes],
+        names=frame.index.names + list(ordered_stack_uniques.names),
         verify_integrity=False,
     )
 
-    # sort result, but faster than calling sort_index since we know the order we need
-    len_df = len(frame)
-    n_uniques = len(ordered_stack_cols_unique)
-    indexer = np.arange(n_uniques)
-    idxs = np.tile(len_df * indexer, len_df) + np.repeat(np.arange(len_df), n_uniques)
-    result = result.take(idxs)
-
-    # Reshape/rename if needed and dropna
-    if result.ndim == 2 and frame.columns.nlevels == len(level):
-        if len(result.columns) == 0:
-            result = Series(index=result.index)
-        else:
-            result = result.iloc[:, 0]
-    if result.ndim == 1:
+    mgr_columns = default_index(n_result_columns)
+    mgr = _stack_take(frame, positions, mgr_columns, new_index)
+    if result_columns is None:
+        result = frame._constructor_sliced_from_mgr(mgr.iget(0), axes=[new_index])
         result.name = None
+        return result
+    mgr.set_axis(0, result_columns)
+    return frame._constructor_from_mgr(mgr, axes=mgr.axes)
 
-    return result
 
-
-def stack_reshape(
-    frame: DataFrame, level: list[int], set_levels: set[int], stack_cols: Index
-) -> Series | DataFrame:
-    """Reshape the data of a frame for stack.
-
-    This function takes care of most of the work that stack needs to do. Caller
-    will sort the result once the appropriate index is set.
+def _stack_take(
+    frame: DataFrame,
+    positions: npt.NDArray[np.intp],
+    columns: Index,
+    index: MultiIndex,
+) -> BlockManager:
+    """
+    Gather the values of the stacked frame.
 
     Parameters
     ----------
-    frame: DataFrame
+    frame : DataFrame
         DataFrame that is to be stacked.
-    level: list of ints.
-        Levels of the columns to stack.
-    set_levels: set of ints.
-        Same as level, but as a set.
-    stack_cols: Index.
-        Columns of the result when the DataFrame is stacked.
+    positions : np.ndarray[intp] of shape (n_stack, n_result_columns)
+        positions[s, j] is the position in frame.columns of the column feeding
+        stacked value s of result column j, or -1 where that is missing.
+    columns : Index
+        Columns of the returned BlockManager.
+    index : MultiIndex
+        Index of the returned BlockManager, of length len(frame) * n_stack.
 
     Returns
     -------
-    The data of behind the stacked DataFrame.
+    BlockManager
+        Row ``r * n_stack + s`` of column j holds row r of the frame column
+        ``positions[s, j]``.
     """
-    # non-MultIndex takes a fast path.
-    assert isinstance(frame.columns, MultiIndex)
-    # If we need to drop `level` from columns, it needs to be in descending order
-    drop_levnums = sorted(level, reverse=True)
+    n_stack, n_result_columns = positions.shape
+    len_df = len(frame)
+    mgr = frame._mgr
+    # With no rows, no value is missing even where a combination is.
+    missing = (positions == -1).any(axis=0) & (len_df > 0)
 
-    # Grab data for each unique index to be stacked
-    buf = []
-    for idx in stack_cols.unique():
-        if len(frame.columns) == 1:
-            data = frame.copy(deep=False)
-        else:
-            # Take the data from frame corresponding to this idx value
-            if len(level) == 1:
-                idx = (idx,)
-            gen = iter(idx)
-            column_indexer = tuple(
-                next(gen) if k in set_levels else slice(None)
-                for k in range(frame.columns.nlevels)
-            )
-            data = frame.loc[:, column_indexer]
+    if len(frame.columns) == 0:
+        # Nothing to take from; the result has no rows.
+        dtype = frame._values.dtype
+        arrays = [np.empty(0, dtype=dtype) for _ in range(n_result_columns)]
+        return arrays_to_mgr(arrays, columns, index, verify_integrity=False)
 
-        if len(level) < frame.columns.nlevels:
-            data.columns = data.columns._drop_level_numbers(drop_levnums)
-        elif stack_cols.nlevels == 1:
-            if data.ndim == 1:
-                data.name = 0
+    if mgr.is_single_block and isinstance(mgr.blocks[0].values, np.ndarray):
+        # Take the rows of the block for each (j, s) pair, then interleave the
+        #  rows of the frame with the stacked values via a transpose. Only the
+        #  result columns with missing values need allow_fill, which may
+        #  change the dtype, so they get a block of their own.
+        blk = mgr.blocks[0]
+        # Rows of the block in order of frame.columns
+        values = blk.values[np.argsort(blk.mgr_locs.as_array)]
+        blocks = []
+        for allow_fill in (False, True):
+            locs = np.flatnonzero(missing == allow_fill)
+            if not len(locs):
+                continue
+            indexer = positions[:, locs].T.ravel()
+            if not allow_fill and lib.is_range_indexer(indexer, len(values)):
+                taken = values
             else:
-                data.columns = default_index(len(data.columns))
-        buf.append(data)
+                taken = algos.take_nd(values, indexer, axis=0, allow_fill=allow_fill)
+            new_values = (
+                taken.reshape(len(locs), n_stack, len_df)
+                .transpose(0, 2, 1)
+                .reshape(len(locs), len_df * n_stack)
+            )
+            refs = blk.refs if np.may_share_memory(new_values, blk.values) else None
+            blocks.append(
+                new_block_2d(new_values, placement=BlockPlacement(locs), refs=refs)
+            )
+        return BlockManager(tuple(blocks), [columns, index], verify_integrity=False)
 
-    if len(buf) > 0 and not frame.empty:
-        result = concat(buf, ignore_index=True)
-    else:
-        # input is empty
-        if len(level) < frame.columns.nlevels:
-            # concat column order may be different from dropping the levels
-            new_columns = frame.columns._drop_level_numbers(drop_levnums).unique()
+    # Result column j takes from the concatenation of the frame columns feeding
+    #  it, so that missing combinations do not affect its dtype. Row
+    #  r * n_stack + s comes from row r of the column for stacked value s, or
+    #  is missing when frame has no such column.
+    rows = np.arange(len_df, dtype=np.intp)[:, None]
+    interleave = (rows + len_df * np.arange(n_stack, dtype=np.intp)).ravel()
+    arrays = []
+    for j in range(n_result_columns):
+        locs = positions[:, j]
+        present = locs != -1
+        stacked = concat_compat(
+            [frame._ixs(loc, axis=1)._values for loc in locs[present]]
+        )
+        if missing[j]:
+            offsets = (np.cumsum(present) - 1) * len_df
+            indexer = np.where(present, offsets + rows, -1).ravel()
         else:
-            new_columns = [0]  # type: ignore[assignment]
-        result = DataFrame(columns=new_columns, dtype=frame._values.dtype)
-
-    if len(level) < frame.columns.nlevels:
-        # concat column order may be different from dropping the levels
-        desired_columns = frame.columns._drop_level_numbers(drop_levnums).unique()
-        if not result.columns.equals(desired_columns):
-            result = result[desired_columns]
-
-    return result
+            indexer = interleave
+        arrays.append(algos.take_nd(stacked, indexer, allow_fill=bool(missing[j])))
+    return arrays_to_mgr(arrays, columns, index, verify_integrity=False)
