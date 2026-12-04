@@ -98,11 +98,12 @@ class TestEmptyFrameSetitemExpansion:
         expected = pd.DataFrame(index=pd.Index([1, 2, 3]))
         tm.assert_frame_equal(df, expected)
 
-    def test_partial_set_empty_frame_new_label(self):
+    @pytest.mark.parametrize("value", [3, [], {"a": 1}])
+    def test_partial_set_empty_frame_new_label(self, value):
         # GH#17895 setting row on DataFrame with no columns expands
         # the index when the label is new
         df = pd.DataFrame(index=[1, 2, 3])
-        df.loc[4] = 3
+        df.loc[4] = value
         expected = pd.DataFrame(index=pd.Index([1, 2, 3, 4]))
         tm.assert_frame_equal(df, expected)
 
