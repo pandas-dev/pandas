@@ -114,6 +114,7 @@ def test_to_array_mixed_integer_float():
         pd.date_range("20130101", periods=2),
         np.array(["foo"]),
         [[1, 2], [3, 4]],
+        np.array([["1", "bad"]]),
         [np.nan, {"a": 1}],
         # GH#44514 all-NA case used to get quietly swapped out before checking ndim
         np.array([pd.NA] * 6, dtype=object).reshape(3, 2),
@@ -234,16 +235,23 @@ def test_from_arrow_nan_vs_none(using_nan_is_na):
 @pytest.mark.parametrize("dtype", ["Float32", "Float64"])
 def test_floating_array_from_sequence_with_strings_and_nan(dtype, using_nan_is_na):
     # GH#71918
-    result = pd.Series(["1", 2.0, np.nan], dtype=dtype)
-    expected = pd.Series([1.0, 2.0, np.nan], dtype=dtype)
-    tm.assert_series_equal(result, expected)
+    na_val = pd.NA if using_nan_is_na else np.nan
+    expected = pd.Series([1.0, 2.0, na_val], dtype=dtype)
+
+    for values in (
+        ["1", 2.0, np.nan],
+        ["1", "2.0", "nan"],
+        np.array(["1", "2.0", "nan"], dtype=object),
+        np.array(["1", 2.0, "nan"], dtype=object),
+    ):
+        result = pd.Series(values, dtype=dtype)
+        tm.assert_series_equal(result, expected)
 
     result_arr = pd.array(["1", 2.0, np.nan], dtype=dtype)
-    expected_arr = pd.array([1.0, 2.0, np.nan], dtype=dtype)
+    expected_arr = pd.array([1.0, 2.0, na_val], dtype=dtype)
     tm.assert_extension_array_equal(result_arr, expected_arr)
 
-    assert result.isna().tolist() == [False, False, using_nan_is_na]
-    assert result_arr.isna().tolist() == [False, False, using_nan_is_na]
-
-    result_str_nan = pd.Series(["1", "2.0", "nan"], dtype=dtype)
-    tm.assert_series_equal(result_str_nan, expected)
+    # None must remain <NA> even when future.distinguish_nan_and_na is True
+    result_none = pd.array(["1", "2.0", None], dtype=dtype)
+    expected_none = pd.array([1.0, 2.0, pd.NA], dtype=dtype)
+    tm.assert_extension_array_equal(result_none, expected_none)
