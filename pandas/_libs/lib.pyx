@@ -1802,7 +1802,8 @@ def infer_dtype(value: object, skipna: bool = True) -> str:
     - 'mixed' is the catchall for anything that is not otherwise
       specialized
     - 'mixed-integer-float' are floats and integers
-    - 'mixed-integer' are integers mixed with non-integers
+    - 'mixed-integer' are integers mixed with non-integers, none of which
+      are floats (NaN is not counted as a float)
     - 'integer-na' are integers mixed with NaN, returned only when skipna=False
     - 'empty' is returned for inputs with no inferable values (e.g. an empty
       input, or all-NA with skipna=True)
@@ -1837,6 +1838,9 @@ def infer_dtype(value: object, skipna: bool = True) -> str:
     >>> infer_dtype(['a', 1])
     'mixed-integer'
 
+    >>> infer_dtype(['a', 1, 2.5])
+    'mixed'
+
     >>> from decimal import Decimal
     >>> infer_dtype([Decimal(1), Decimal(2.0)])
     'decimal'
@@ -1869,6 +1873,7 @@ def infer_dtype(value: object, skipna: bool = True) -> str:
         ndarray values
         bint seen_pdnat = False
         bint seen_val = False
+        bint seen_int = False
         flatiter it
 
     if util.is_array(value):
@@ -1952,7 +1957,6 @@ def infer_dtype(value: object, skipna: bool = True) -> str:
                 return "integer-na"
             else:
                 return "mixed-integer-float"
-        return "mixed-integer"
 
     elif PyDateTime_Check(val):
         if is_datetime_array(values, skipna=skipna):
@@ -2011,7 +2015,14 @@ def infer_dtype(value: object, skipna: bool = True) -> str:
         PyArray_ITER_NEXT(it)
 
         if util.is_integer_object(val):
-            return "mixed-integer"
+            seen_int = True
+        elif util.is_float_object(val) and not util.is_nan(val):
+            # GH#62033 "mixed-integer" means there are no floats; NaN is a
+            #  missing value here, not a float (compare "integer-na")
+            return "mixed"
+
+    if seen_int:
+        return "mixed-integer"
 
     return "mixed"
 
