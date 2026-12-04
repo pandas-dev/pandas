@@ -68,13 +68,12 @@ def compare_op(series, other, op):
 
     cython_or_numpy = op(left, right)
 
+    name = ops.get_op_result_name(left, right)
     if isinstance(right, pd.Series):
         left, right = left.align(right)
         rvalues = right._values
-        name = left.name if left.name == right.name else None
     else:
         rvalues = [right] * len(left)
-        name = left.name
     with np.errstate(all="ignore"):
         values = [op(a, b) for a, b in zip(left._values, rvalues, strict=True)]
     python = pd.Series(values, index=left.index, name=name)
