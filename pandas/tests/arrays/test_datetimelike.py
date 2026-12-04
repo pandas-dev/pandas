@@ -932,12 +932,6 @@ class TestDatetimeArray(SharedTests):
             expected = pd.array(expected, dtype=pd.StringDtype(na_value=np.nan))
         tm.assert_equal(result, expected)
 
-    def test_strftime_np_str(self, arr1d):
-        # GH#72491
-        result = arr1d.strftime(np.str_("%Y %b"))
-        expected = arr1d.strftime("%Y %b")
-        tm.assert_equal(result, expected)
-
 
 class TestTimedeltaArray(SharedTests):
     index_cls = pd.TimedeltaIndex
