@@ -1797,12 +1797,18 @@ class ArrowExtensionArray(
         return self._pa_array.is_null().to_numpy()
 
     @overload
-    def any(self, *, skipna: Literal[True] = ..., **kwargs) -> bool: ...
+    def any(
+        self, *, skipna: Literal[True] = ..., axis: AxisInt | None = ..., **kwargs
+    ) -> bool: ...
 
     @overload
-    def any(self, *, skipna: bool, **kwargs) -> bool | NAType: ...
+    def any(
+        self, *, skipna: bool, axis: AxisInt | None = ..., **kwargs
+    ) -> bool | NAType: ...
 
-    def any(self, *, skipna: bool = True, **kwargs) -> bool | NAType:
+    def any(
+        self, *, skipna: bool = True, axis: AxisInt | None = 0, **kwargs
+    ) -> bool | NAType:
         """
         Return whether any element is truthy.
 
@@ -1819,10 +1825,18 @@ class ArrowExtensionArray(
             If `skipna` is False, the result will still be True if there is
             at least one element that is truthy, otherwise NA will be returned
             if there are NA's present.
+        axis : int or None, default 0
+            The axis to reduce over; for a 1-D array this must be 0 or None.
+        **kwargs
+            Additional keyword arguments accepted for compatibility with NumPy.
+            They are validated with ``nv.validate_any``; non-default values
+            (e.g. ``out`` or ``keepdims``) raise.
 
         Returns
         -------
         bool or :attr:`pandas.NA`
+            Whether any element is truthy. If ``skipna=False`` and missing values
+            make the result ambiguous, :attr:`pandas.NA` is returned.
 
         See Also
         --------
@@ -1858,15 +1872,22 @@ class ArrowExtensionArray(
         >>> pd.array([0, 0, pd.NA], dtype="boolean[pyarrow]").any(skipna=False)
         <NA>
         """
-        return self._reduce("any", skipna=skipna, **kwargs)
+        nv.validate_any((), kwargs)
+        return self._reduce("any", skipna=skipna, axis=axis)
 
     @overload
-    def all(self, *, skipna: Literal[True] = ..., **kwargs) -> bool: ...
+    def all(
+        self, *, skipna: Literal[True] = ..., axis: AxisInt | None = ..., **kwargs
+    ) -> bool: ...
 
     @overload
-    def all(self, *, skipna: bool, **kwargs) -> bool | NAType: ...
+    def all(
+        self, *, skipna: bool, axis: AxisInt | None = ..., **kwargs
+    ) -> bool | NAType: ...
 
-    def all(self, *, skipna: bool = True, **kwargs) -> bool | NAType:
+    def all(
+        self, *, skipna: bool = True, axis: AxisInt | None = 0, **kwargs
+    ) -> bool | NAType:
         """
         Return whether all elements are truthy.
 
@@ -1883,10 +1904,18 @@ class ArrowExtensionArray(
             If `skipna` is False, the result will still be False if there is
             at least one element that is falsey, otherwise NA will be returned
             if there are NA's present.
+        axis : int or None, default 0
+            The axis to reduce over; for a 1-D array this must be 0 or None.
+        **kwargs
+            Additional keyword arguments accepted for compatibility with NumPy.
+            They are validated with ``nv.validate_all``; non-default values
+            (e.g. ``out`` or ``keepdims``) raise.
 
         Returns
         -------
         bool or :attr:`pandas.NA`
+            Whether all elements are truthy. If ``skipna=False`` and missing values
+            make the result ambiguous, :attr:`pandas.NA` is returned.
 
         See Also
         --------
@@ -1922,7 +1951,8 @@ class ArrowExtensionArray(
         >>> pd.array([1, 0, pd.NA], dtype="boolean[pyarrow]").all(skipna=False)
         False
         """
-        return self._reduce("all", skipna=skipna, **kwargs)
+        nv.validate_all((), kwargs)
+        return self._reduce("all", skipna=skipna, axis=axis)
 
     def argsort(
         self,
