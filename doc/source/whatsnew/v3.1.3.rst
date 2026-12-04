@@ -22,7 +22,7 @@ Fixed regressions
 
 Bug fixes
 ~~~~~~~~~
-- Fixed :meth:`Index.get_indexer`, :meth:`Series.reindex` and :meth:`Index.join` raising when an unsigned integer index is aligned with a nullable or pyarrow integer index containing missing values (:issue:`72633`)
+- Fixed :meth:`Index.get_indexer`, :meth:`Series.reindex` and :meth:`Index.join` raising when an unsigned integer index is aligned with a nullable or pyarrow integer index that is empty or contains missing values (:issue:`72633`)
 
 
 .. ---------------------------------------------------------------------------
