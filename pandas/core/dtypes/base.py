@@ -450,8 +450,25 @@ class ExtensionDtype:
     @cache_readonly
     def index_class(self) -> type_t[Index]:
         """
-        The Index subclass to return from Index.__new__ when this dtype is
-        encountered.
+        The Index subclass that ``Index.__new__`` returns for this dtype.
+
+        When an :class:`Index` is constructed from data with this dtype, pandas
+        returns an instance of this class. The default is :class:`Index`;
+        ``ExtensionDtype`` subclasses can override it to return a specialized
+        Index subclass.
+
+        See Also
+        --------
+        Index : Immutable sequence used for indexing and alignment.
+        api.extensions.ExtensionDtype.construct_array_type : Return the array
+            type associated with this dtype.
+
+        Examples
+        --------
+        >>> pd.Int64Dtype().index_class
+        <class 'pandas.Index'>
+        >>> pd.CategoricalDtype().index_class
+        <class 'pandas.CategoricalIndex'>
         """
         from pandas import Index
 
