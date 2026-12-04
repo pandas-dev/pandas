@@ -1686,14 +1686,14 @@ def test_unstack_level_with_unused_entry(sort, dtype, level, level_codes):
 
     result = df.unstack("j", sort=sort)
 
+    # the unused entry stays in the level, but no code points at it
+    #  (GH#64150: the same for both sort settings)
+    col_level, x_pos = level, level.index("x")
     if sort:
-        # the unused entry stays in the level, but no code points at it
-        col_level, x_pos = level, level.index("x")
         codes = [-1, x_pos, -1, x_pos]
         values = [[np.nan, 1.0, np.nan, 3.0], [2.0, np.nan, 4.0, np.nan]]
     else:
-        col_level = ["x"]
-        codes = [0, -1, 0, -1]
+        codes = [x_pos, -1, x_pos, -1]
         values = [[1.0, np.nan, 3.0, np.nan], [np.nan, 2.0, np.nan, 4.0]]
     expected = pd.DataFrame(
         values,
