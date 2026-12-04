@@ -1229,6 +1229,9 @@ def to_datetime(
     """
     if errors not in ("raise", "coerce"):
         raise ValueError("errors must be one of 'raise', or 'coerce'.")
+    if isinstance(format, np.str_):
+        # GH#72491 the Cython parsers require an exact str, not np.str_
+        format = str(format)
     if exact is not lib.no_default and format in {"mixed", "ISO8601"}:
         raise ValueError("Cannot use 'exact' when 'format' is 'mixed' or 'ISO8601'")
     if arg is None:
