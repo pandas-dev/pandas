@@ -153,7 +153,7 @@ def test_setitem_with_array_with_missing(dtype):
     ],
 )
 def test_setitem_listlike_with_any_missing_value(dtype, value, first):
-    # GH#72629 missing values of any type are accepted, as for a scalar
+    # GH#72634 missing values of any type are accepted, as for a scalar
     arr = pd.array(["a", "b", "c"], dtype=dtype)
     value_orig = value.copy()
     arr[[0, 1]] = value
@@ -167,7 +167,7 @@ def test_setitem_listlike_with_any_missing_value(dtype, value, first):
 
 
 def test_where_with_missing_values_keeps_dtype(dtype):
-    # GH#72629
+    # GH#72634
     ser = pd.Series(["a", "b", "c"], dtype=dtype)
     result = ser.where([True, False, False], np.array([np.nan] * 3))
     expected = pd.Series(["a", None, None], dtype=dtype)
