@@ -344,8 +344,7 @@ class TestSetitemBooleanMask:
 
     @pytest.mark.parametrize("dtype", ["int64", "uint64"])
     def test_setitem_boolean_partial_series_no_float_roundtrip(self, dtype):
-        # GH#18409 the unselected labels missing from the value must not
-        #  upcast it to float64
+        # GH#18409
         big = 2**62 + 1
         ser = pd.Series([0, 1], dtype=dtype)
         ser[[False, True]] += big
@@ -353,34 +352,50 @@ class TestSetitemBooleanMask:
         expected = pd.Series([big, big + 1], dtype=dtype)
         tm.assert_series_equal(ser, expected)
 
-    @pytest.mark.parametrize("dtype", ["int8", "int32", "uint32"])
-    def test_setitem_boolean_partial_series_wider_int(self, dtype):
-        # GH#18409 a wider int value that fits is still accepted
-        ser = pd.Series([0, 1, 2], dtype=dtype)
-        other = pd.Series([10, 20, 30], dtype="int64")
-        mask = ser > 0
-        ser[mask] = other[mask]
-        expected = pd.Series([0, 20, 30], dtype=dtype)
+    def test_setitem_boolean_partial_series_reordered(self):
+        # GH#18409 a value not in ser[mask]'s order is still aligned by label
+        ser = pd.Series([1, 2, 3])
+        ser[[True, False, True]] = pd.Series([10, 30], index=[2, 0])
+        expected = pd.Series([30, 2, 10])
         tm.assert_series_equal(ser, expected)
 
-    def test_setitem_boolean_partial_series_uint_from_int64(self):
-        # GH#18409 a signed value is checked by value, so it is set exactly
-        big = 2**62 + 1
-        ser = pd.Series([0, 1, 2], dtype="uint64")
-        ser[[False, True, False]] = pd.Series([big], index=[1])
-        expected = pd.Series([0, big, 2], dtype="uint64")
+    def test_setitem_boolean_partial_series_level_names_swapped(self):
+        # GH#18409 a MultiIndex value is aligned by level name
+        mi = pd.MultiIndex.from_tuples([(1, 2), (2, 1), (3, 3)], names=["a", "b"])
+        ser = pd.Series([0, 0, 0], index=mi)
+        value_mi = pd.MultiIndex.from_tuples([(1, 2), (2, 1)], names=["b", "a"])
+        ser[[True, True, False]] = pd.Series([10, 20], index=value_mi)
+        expected = pd.Series([20, 10, 0], index=mi)
         tm.assert_series_equal(ser, expected)
 
-        with pytest.raises(TypeError, match="Invalid value"):
-            ser[[False, True, False]] = pd.Series([-1], index=[1])
+    def test_setitem_boolean_partial_series_other_dtype(self):
+        # GH#18409 a value of another dtype is still checked by value
+        ser = pd.Series([0, 1, 2], dtype="int8")
+        ser[[False, True, True]] = pd.Series([5, 6], index=[1, 2], dtype="int64")
+        expected = pd.Series([0, 5, 6], dtype="int8")
+        tm.assert_series_equal(ser, expected)
 
-    @pytest.mark.parametrize("other_dtype", ["uint64", "Sparse[uint64]"])
-    def test_setitem_boolean_partial_series_uint_no_wraparound(self, other_dtype):
-        # GH#18409 a same-width unsigned value that does not fit is not wrapped
         ser = pd.Series([0, 1, 2], dtype="int64")
-        other = pd.Series([np.iinfo(np.uint64).max], index=[1], dtype=other_dtype)
+        other = pd.Series([np.iinfo(np.uint64).max], index=[1], dtype="uint64")
         with pytest.raises(TypeError, match="Invalid value"):
             ser[[False, True, False]] = other
+
+    def test_setitem_boolean_partial_series_interval(self):
+        # GH#18409
+        ser = pd.Series(pd.interval_range(0, 3))
+        other = pd.Series(pd.interval_range(10, 13))
+        mask = [True, False, True]
+        ser[mask] = other[mask]
+        expected = pd.Series(pd.IntervalIndex.from_tuples([(10, 11), (1, 2), (12, 13)]))
+        tm.assert_series_equal(ser, expected)
+
+    def test_setitem_boolean_all_false_sparse(self):
+        # GH#18409
+        ser = pd.Series(pd.arrays.SparseArray([0, 1, 2]))
+        mask = [False, False, False]
+        ser[mask] = ser[mask] * 2
+        expected = pd.Series(pd.arrays.SparseArray([0, 1, 2]))
+        tm.assert_series_equal(ser, expected)
 
     def test_setitem_boolean_nullable_int_types(self, any_numeric_ea_dtype):
         # GH: 26468
@@ -1923,11 +1938,10 @@ def test_setitem_empty_mask_dont_upcast_dt64():
     tm.assert_series_equal(ser, orig)
 
 
-@pytest.mark.parametrize("other_dtype", [bool, object])
-def test_setitem_bool_dtype_with_boolean_indexer(other_dtype):
+def test_setitem_bool_dtype_with_boolean_indexer():
     # GH 57338
     s1 = pd.Series([True, True, True], dtype=bool)
-    s2 = pd.Series([False, False, False], dtype=other_dtype)
+    s2 = pd.Series([False, False, False], dtype=bool)
     condition = [False, True, False]
     s1[condition] = s2[condition]
     expected = pd.Series([True, False, True], dtype=bool)

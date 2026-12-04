@@ -1283,6 +1283,20 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
                     self._set_values(indexer, value)
                     return
 
+                if (
+                    isinstance(value, Series)
+                    and value.dtype == self.dtype
+                    and value.index.equals(self.index[key])
+                    # MultiIndex aligns by level name, which equals ignores
+                    and value.index.names == self.index.names
+                    # SparseArray.__setitem__ raises even for an empty indexer
+                    and key.any()
+                ):
+                    # GH#18409 e.g. ser[mask] += 1; aligning would NaN-fill the
+                    #  unselected rows and upcast
+                    self._set_values(key.nonzero()[0], value._values)
+                    return
+
                 # otherwise with listlike other we interpret series[mask] = other
                 #  as series[mask] = other[mask]
                 try:
