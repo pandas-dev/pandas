@@ -3165,7 +3165,7 @@ def test_stack_na_label_lookup(na_in, labels):
 
 
 def test_stack_mixed_extension_dtypes():
-    # GH#??? the result has the common dtype of the columns, not object
+    # GH#72640 the result has the common dtype of the columns, not object
     df = pd.DataFrame(
         {
             "a": pd.array([1, 2], dtype="Int64"),
@@ -3182,7 +3182,7 @@ def test_stack_mixed_extension_dtypes():
 
 @pytest.mark.parametrize("dtype", ["Int64", "category", "datetime64[ns, UTC]", "str"])
 def test_stack_empty_frame_keeps_dtype(dtype):
-    # GH#??? no rows, so nothing is missing and the dtype stays
+    # GH#72640 no rows, so nothing is missing and the dtype stays
     columns = pd.MultiIndex.from_tuples([("A", "x"), ("B", "x"), ("B", "y")])
     df = pd.DataFrame({col: pd.Series([], dtype=dtype) for col in columns})
     result = df.stack(0)
@@ -3197,7 +3197,7 @@ def test_stack_empty_frame_keeps_dtype(dtype):
 
 @pytest.mark.parametrize("other", [1, 1.5])
 def test_stack_bool_with_numeric(other):
-    # GH#??? bool values are not converted to numbers
+    # GH#72640 bool values are not converted to numbers
     columns = pd.MultiIndex.from_tuples([("A", "x"), ("B", "x")])
     df = pd.DataFrame([[other, True]], columns=columns)
     result = df.stack(0)

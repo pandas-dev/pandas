@@ -1021,7 +1021,7 @@ def stack_v3(frame: DataFrame, level: list[int]) -> Series | DataFrame:
     n_stack = len(stack_uniques)
 
     # Columns of the result; None when all levels are stacked and the result
-    #  is a Series.
+    # is a Series.
     result_columns: Index | None
     if len(level) == columns.nlevels:
         result_columns = None
@@ -1034,7 +1034,7 @@ def stack_v3(frame: DataFrame, level: list[int]) -> Series | DataFrame:
         n_result_columns = len(result_columns)
 
     # positions[s, j] is the position in frame.columns of the column holding
-    #  stacked value s of result column j, or -1 if frame has no such column.
+    # stacked value s of result column j, or -1 if frame has no such column.
     positions = np.full((n_stack, n_result_columns), -1, dtype=np.intp)
     positions[stack_uniques.get_indexer(stack_cols), result_column_codes] = np.arange(
         len(columns), dtype=np.intp
@@ -1120,9 +1120,9 @@ def _stack_take(
 
     if mgr.is_single_block and isinstance(mgr.blocks[0].values, np.ndarray):
         # Take the rows of the block for each (j, s) pair, then interleave the
-        #  rows of the frame with the stacked values via a transpose. Only the
-        #  result columns with missing values need allow_fill, which may
-        #  change the dtype, so they get a block of their own.
+        # rows of the frame with the stacked values via a transpose. Only the
+        # result columns with missing values need allow_fill, which may
+        # change the dtype, so they get a block of their own.
         blk = mgr.blocks[0]
         # Rows of the block in order of frame.columns
         values = blk.values[np.argsort(blk.mgr_locs.as_array)]
@@ -1148,9 +1148,9 @@ def _stack_take(
         return BlockManager(tuple(blocks), [columns, index], verify_integrity=False)
 
     # Result column j takes from the concatenation of the frame columns feeding
-    #  it, so that missing combinations do not affect its dtype. Row
-    #  r * n_stack + s comes from row r of the column for stacked value s, or
-    #  is missing when frame has no such column.
+    # it, so that missing combinations do not affect its dtype. Row
+    # r * n_stack + s comes from row r of the column for stacked value s, or
+    # is missing when frame has no such column.
     rows = np.arange(len_df, dtype=np.intp)[:, None]
     interleave = (rows + len_df * np.arange(n_stack, dtype=np.intp)).ravel()
     arrays = []
