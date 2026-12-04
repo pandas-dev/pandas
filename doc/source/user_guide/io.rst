@@ -25,7 +25,7 @@ The pandas I/O API is a set of top level ``reader`` functions accessed like
     text,`XML <https://www.w3.org/standards/xml/core>`__, :ref:`read_xml<io.read_xml>`, :ref:`to_xml<io.xml>`
     text, Local clipboard, :ref:`read_clipboard<io.clipboard>`, :ref:`to_clipboard<io.clipboard>`
     binary,`MS Excel <https://en.wikipedia.org/wiki/Microsoft_Excel>`__ , :ref:`read_excel<io.excel_reader>`, :ref:`to_excel<io.excel_writer>`
-    binary,`OpenDocument <http://opendocumentformat.org>`__, :ref:`read_excel<io.ods>`, NA
+    binary,`OpenDocument <http://opendocumentformat.org>`__, :ref:`read_excel<io.ods>`, :ref:`to_excel<io.ods>`
     binary,`HDF5 Format <https://support.hdfgroup.org/documentation/hdf5/latest/_intro_h_d_f5.html>`__, :ref:`read_hdf<io.hdf5>`, :ref:`to_hdf<io.hdf5>`
     binary,`Feather Format <https://github.com/wesm/feather>`__, :ref:`read_feather<io.feather>`, :ref:`to_feather<io.feather>`
     binary,`Parquet Format <https://parquet.apache.org/>`__, :ref:`read_parquet<io.parquet>`, :ref:`to_parquet<io.parquet>`
@@ -66,11 +66,13 @@ filepath_or_buffer : various
   :class:`~python:io.StringIO`).
 sep : str, defaults to ``','`` for :func:`read_csv`, ``\t`` for :func:`read_table`
   Delimiter to use. ``sep=None`` detects the separator from the first valid row
-  of the file with Python's builtin sniffer tool, :class:`python:csv.Sniffer`;
-  the pyarrow engine does not support it. In addition, separators longer than
-  1 character and different from ``'\s+'`` will be interpreted as regular
-  expressions and will force the use of the Python parsing engine. Note that regex
-  delimiters are prone to ignoring quoted data. Regex example: ``'\\r\\t'``.
+  of the file with Python's builtin sniffer tool, :class:`python:csv.Sniffer`,
+  never picking a letter, digit or quote and reading a single column if no
+  separator is found; the pyarrow engine does not support it. In addition,
+  separators longer than 1 character and different from ``'\s+'`` will be
+  interpreted as regular expressions and will force the use of the Python parsing
+  engine. Note that regex delimiters are prone to ignoring quoted data. Regex
+  example: ``'\\r\\t'``.
 delimiter : str, optional
   Alternative argument name for sep.
 
@@ -5529,7 +5531,7 @@ Iceberg enables the use of SQL tables for big data while making it possible for 
 engines to safely work with the same tables at the same time.
 
 Iceberg support predicate pushdown and column pruning, which are available to pandas
-users via the ``row_filter`` and ``selected_fields`` parameters of the :func:`~pandas.read_iceberg`
+users via the ``row_filter`` and ``columns`` parameters of the :func:`~pandas.read_iceberg`
 function. This is convenient to extract from large tables a subset that fits in memory as a
 pandas ``DataFrame``.
 
@@ -5576,7 +5578,7 @@ To create the ``DataFrame`` with only a subset of the columns:
     df = pd.read_iceberg(
         "my_table",
         catalog_name="my_catalog",
-        selected_fields=["my_column_3", "my_column_7"]
+        columns=["my_column_3", "my_column_7"]
     )
 
 This will execute the function faster, since other columns won't be read. And it will also
