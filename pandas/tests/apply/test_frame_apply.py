@@ -391,7 +391,6 @@ def test_apply_broadcast_lists_columns(float_frame):
     m = list(range(len(float_frame.columns)))
     expected = pd.DataFrame(
         [m] * len(float_frame.index),
-        dtype="float64",
         index=float_frame.index,
         columns=float_frame.columns,
     )
@@ -405,7 +404,6 @@ def test_apply_broadcast_lists_index(float_frame):
     m = list(range(len(float_frame.index)))
     expected = pd.DataFrame(
         dict.fromkeys(float_frame.columns, m),
-        dtype="float64",
         index=float_frame.index,
     )
     tm.assert_frame_equal(result, expected)
@@ -426,6 +424,105 @@ def test_apply_broadcast_series_lambda_func(int_frame_const_col):
         result_type="broadcast",
     )
     expected = df.copy()
+    tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize("axis", [0, 1])
+@pytest.mark.parametrize(
+    "values, expected_axis0, expected_axis1",
+    [
+        (
+            ["s", "t"],
+            {"X": ["s", "t"], "Y": ["s", "t"]},
+            {"X": ["s", "s"], "Y": ["t", "t"]},
+        ),
+        ("s", {"X": ["s", "s"], "Y": ["s", "s"]}, {"X": ["s", "s"], "Y": ["s", "s"]}),
+        (
+            [3.999, 2],
+            {"X": [3.999, 2.0], "Y": [3.999, 2.0]},
+            {"X": [3.999, 3.999], "Y": [2, 2]},
+        ),
+        (
+            [3 + 1j, 2 + 2j],
+            {"X": [3 + 1j, 2 + 2j], "Y": [3 + 1j, 2 + 2j]},
+            {"X": [3 + 1j, 3 + 1j], "Y": [2 + 2j, 2 + 2j]},
+        ),
+        (
+            pd.Series([1, 2], index=["p", "q"], dtype="Int64"),
+            {
+                "X": pd.array([1, 2], dtype="Int64"),
+                "Y": pd.array([1, 2], dtype="Int64"),
+            },
+            {
+                "X": pd.array([1, 1], dtype="Int64"),
+                "Y": pd.array([2, 2], dtype="Int64"),
+            },
+        ),
+    ],
+)
+def test_apply_broadcast_does_not_force_dtypes(
+    axis, values, expected_axis0, expected_axis1
+):
+    # GH#42001
+    df = pd.DataFrame([[1, 2], [3, 4]], index=["A", "B"], columns=["X", "Y"])
+    result = df.apply(lambda s: values, axis=axis, result_type="broadcast")
+    expected_data = expected_axis0 if axis == 0 else expected_axis1
+    expected = pd.DataFrame(expected_data, index=["A", "B"])
+    tm.assert_frame_equal(result, expected)
+
+
+def test_apply_broadcast_mixed_dtypes_axis1():
+    # GH#42001
+    df = pd.DataFrame([[1, 2], [3, 4]], index=["A", "B"], columns=["X", "Y"])
+    result = df.apply(lambda s: ["s", 2], axis=1, result_type="broadcast")
+    expected = pd.DataFrame({"X": ["s", "s"], "Y": [2, 2]}, index=["A", "B"])
+    tm.assert_frame_equal(result, expected)
+
+    # Large integer should not lose precision when paired with a float in the same row
+    big = 2**60 + 1
+    result_big = df.apply(lambda s: [1.5, big], axis=1, result_type="broadcast")
+    expected_big = pd.DataFrame({"X": [1.5, 1.5], "Y": [big, big]}, index=["A", "B"])
+    tm.assert_frame_equal(result_big, expected_big)
+
+
+@pytest.mark.parametrize("axis", [0, 1])
+def test_apply_broadcast_preserves_object_dtype(axis):
+    # GH#42001
+    df = pd.DataFrame(
+        {"X": pd.Series([1, 2], dtype=object), "Y": pd.Series([3, 4], dtype=object)}
+    )
+    result = df.apply(lambda s: s, axis=axis, result_type="broadcast")
+    tm.assert_frame_equal(result, df)
+
+
+def test_apply_broadcast_empty_rows_axis1():
+    # GH#42001
+    df = pd.DataFrame(
+        {"X": pd.Series([], dtype="int64"), "Y": pd.Series([], dtype="float64")}
+    )
+    result = df.apply(lambda s: s, axis=1, result_type="broadcast")
+    tm.assert_frame_equal(result, df)
+
+
+@pytest.mark.parametrize("axis", [0, 1])
+@pytest.mark.parametrize(
+    "scalar",
+    [
+        {"a": 1},
+        {1, 2},
+        np.array({"a": 1}),
+    ],
+)
+def test_apply_broadcast_non_ordered_and_zerodim_scalar(axis, scalar):
+    # GH#42001
+    df = pd.DataFrame([[1, 2], [3, 4]], index=["A", "B"], columns=["X", "Y"])
+    result = df.apply(lambda s: scalar, axis=axis, result_type="broadcast")
+    val = scalar.item() if isinstance(scalar, np.ndarray) else scalar
+    expected = pd.DataFrame(
+        [[val, val], [val, val]],
+        index=["A", "B"],
+        columns=["X", "Y"],
+    )
     tm.assert_frame_equal(result, expected)
 
 
