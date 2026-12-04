@@ -461,6 +461,28 @@ class TestPandasContainer:
         assert result == expected
 
     @pytest.mark.parametrize(
+        "dtype",
+        [
+            "float32",
+            "Float32",
+            pytest.param("float32[pyarrow]", marks=td.skip_if_no("pyarrow")),
+        ],
+    )
+    def test_to_json_double_precision_none_float32(self, dtype):
+        # GH#62464
+        ser = pd.Series([0.1, 1 / 3, 1e20, 123456789, None], dtype=dtype)
+        result = ser.to_json(double_precision=None)
+        expected = '{"0":0.1,"1":0.33333334,"2":1e+20,"3":123456790.0,"4":null}'
+        assert result == expected
+
+    def test_to_json_double_precision_none_float16(self):
+        # GH#62464
+        ser = pd.Series([0.1, 1 / 3], dtype="float16")
+        result = ser.to_json(double_precision=None)
+        expected = '{"0":0.099975586,"1":0.33325195}'
+        assert result == expected
+
+    @pytest.mark.parametrize(
         "orient", ["split", "records", "index", "columns", "values", "table"]
     )
     def test_to_json_double_precision_none_roundtrip(self, orient):

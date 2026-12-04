@@ -18,4 +18,13 @@ void dragonbox_to_decimal(double value, uint64_t *significand, int *exponent) {
   *exponent = result.exponent;
 }
 
+// Same as dragonbox_to_decimal, for float32 values.
+void dragonbox_to_decimal_float(float value, uint64_t *significand,
+                                int *exponent) {
+  auto result =
+      jkj::dragonbox::to_decimal(value, jkj::dragonbox::policy::sign::ignore);
+  *significand = result.significand;
+  *exponent = result.exponent;
+}
+
 } // extern "C"

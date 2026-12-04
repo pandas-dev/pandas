@@ -942,21 +942,27 @@ static void Buffer_AppendDoubleDecimals(JSONObjectEncoder *enc, double value) {
 
 // Defined in dragonbox_wrappers.cpp
 void dragonbox_to_decimal(double value, uint64_t *significand, int *exponent);
+void dragonbox_to_decimal_float(float value, uint64_t *significand,
+                                int *exponent);
 
 /*
 Write the shortest representation of a finite value that round-trips exactly,
 laid out the same way as orjson: positional notation when the decimal exponent
-is in [-5, 16), and scientific notation otherwise. */
-static void Buffer_AppendDoubleShortest(JSONObjectEncoder *enc, double value) {
+is in [-5, 16), and scientific notation otherwise. When isFloat32 is true,
+value must hold a float32 value, and the result is the shortest representation
+that round-trips to that float32 value. */
+static void Buffer_AppendDoubleShortest(JSONObjectEncoder *enc, double value,
+                                        int isFloat32) {
   char *wstr = enc->offset;
   if (signbit(value)) {
     *wstr++ = '-';
     value = -value;
   }
 
-  // Integers below 2**53 are exact, so their shortest representation is
-  // their digits
-  if (value < 9007199254740992.0 && value == (double)(uint64_t)value) {
+  // Integers below 2**53 (2**24 for float32) are exact, so their shortest
+  // representation is their digits
+  const double exactIntegerLimit = isFloat32 ? 16777216.0 : 9007199254740992.0;
+  if (value < exactIntegerLimit && value == (double)(uint64_t)value) {
     uint64_t whole = (uint64_t)value;
     char *start = wstr;
     do {
@@ -972,7 +978,12 @@ static void Buffer_AppendDoubleShortest(JSONObjectEncoder *enc, double value) {
 
   uint64_t significand;
   int significandExponent;
-  dragonbox_to_decimal(value, &significand, &significandExponent);
+  if (isFloat32) {
+    dragonbox_to_decimal_float((float)value, &significand,
+                               &significandExponent);
+  } else {
+    dragonbox_to_decimal(value, &significand, &significandExponent);
+  }
 
   // value is digits[0].digits[1:] * 10**exponent
   char reversed[20];
@@ -1022,7 +1033,7 @@ static void Buffer_AppendDoubleShortest(JSONObjectEncoder *enc, double value) {
 }
 
 int Buffer_AppendDoubleUnchecked(JSOBJ obj, JSONObjectEncoder *enc,
-                                 double value) {
+                                 double value, int isFloat32) {
   if (value == HUGE_VAL || value == -HUGE_VAL) {
     SetError(obj, enc, "Invalid Inf value when encoding double");
     return FALSE;
@@ -1034,7 +1045,7 @@ int Buffer_AppendDoubleUnchecked(JSOBJ obj, JSONObjectEncoder *enc,
   }
 
   if (enc->doublePrecision == JSON_DOUBLE_SHORTEST) {
-    Buffer_AppendDoubleShortest(enc, value);
+    Buffer_AppendDoubleShortest(enc, value, isFloat32);
     return TRUE;
   }
 
@@ -1200,9 +1211,10 @@ void encode(JSOBJ obj, JSONObjectEncoder *enc, const char *name,
     break;
   }
 
-  case JT_DOUBLE: {
-    if (!Buffer_AppendDoubleUnchecked(obj, enc,
-                                      enc->getDoubleValue(obj, &tc))) {
+  case JT_DOUBLE:
+  case JT_FLOAT: {
+    if (!Buffer_AppendDoubleUnchecked(obj, enc, enc->getDoubleValue(obj, &tc),
+                                      tc.type == JT_FLOAT)) {
       enc->endTypeContext(obj, &tc);
       enc->level--;
       return;
