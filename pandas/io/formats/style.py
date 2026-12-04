@@ -1360,7 +1360,8 @@ class Styler(StylerRenderer):
     @overload
     def to_typst(
         self,
-        buf: FilePath | WriteBuffer[str],
+        destination: FilePath | WriteBuffer[str],
+        /,
         *,
         encoding: str | None = ...,
         sparse_index: bool | None = ...,
@@ -1372,7 +1373,8 @@ class Styler(StylerRenderer):
     @overload
     def to_typst(
         self,
-        buf: None = ...,
+        destination: None = ...,
+        /,
         *,
         encoding: str | None = ...,
         sparse_index: bool | None = ...,
@@ -1381,9 +1383,11 @@ class Styler(StylerRenderer):
         max_columns: int | None = ...,
     ) -> str: ...
 
+    @deprecate_first_arg_keyword(Pandas4Warning, "buf")
     def to_typst(
         self,
-        buf: FilePath | WriteBuffer[str] | None = None,
+        destination: FilePath | WriteBuffer[str] | None = None,
+        /,
         *,
         encoding: str | None = None,
         sparse_index: bool | None = None,
@@ -1398,7 +1402,7 @@ class Styler(StylerRenderer):
 
         Parameters
         ----------
-        buf : str, path object, file-like object, optional
+        destination : str, path object, file-like object, optional
             String, path object (implementing ``os.PathLike[str]``), or file-like
             object implementing a string ``write()`` function. If ``None``, the result
             is returned as a string.
@@ -1427,7 +1431,8 @@ class Styler(StylerRenderer):
         Returns
         -------
         str or None
-            If `buf` is None, returns the result as a string. Otherwise returns `None`.
+            If `destination` is None, returns the result as a string. Otherwise
+            returns `None`.
 
         See Also
         --------
@@ -1463,7 +1468,9 @@ class Styler(StylerRenderer):
             max_cols=max_columns,
         )
         return save_to_buffer(
-            text, buf=buf, encoding=(encoding if buf is not None else None)
+            text,
+            buf=destination,
+            encoding=(encoding if destination is not None else None),
         )
 
     @overload

@@ -941,6 +941,7 @@ def _make_writer_obj(kind):
         ("Styler", "to_html", "buf", None),
         ("Styler", "to_latex", "buf", None),
         ("Styler", "to_string", "buf", None),
+        ("Styler", "to_typst", "buf", None),
     ],
 )
 def test_to_text_first_arg_old_keyword_deprecated(
@@ -1024,3 +1025,27 @@ def test_to_first_arg_passed_twice():
     msg = r"DataFrame.to_csv\(\) got multiple values for argument 'path_or_buf'"
     with pytest.raises(TypeError, match=msg):
         df.to_csv(StringIO(), path_or_buf=StringIO())
+
+
+@pytest.mark.parametrize(
+    "kind, method, module",
+    [
+        ("DataFrame", "to_csv", None),
+        ("DataFrame", "to_parquet", "pyarrow"),
+        ("DataFrame", "to_markdown", "tabulate"),
+        ("Styler", "to_html", None),
+    ],
+)
+def test_to_first_arg_new_keyword_raises(kind, method, module, tmp_path):
+    # GH#54616 methods taking **kwargs must not swallow destination=
+    if module is not None:
+        pytest.importorskip(module)
+    writer = getattr(_make_writer_obj(kind), method)
+    path = tmp_path / "out"
+    msg = (
+        rf"{kind}.{method}\(\) got some positional-only arguments passed as "
+        "keyword arguments: 'destination'"
+    )
+    with pytest.raises(TypeError, match=msg):
+        writer(destination=path)
+    assert not path.exists()

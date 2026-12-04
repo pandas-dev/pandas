@@ -371,14 +371,21 @@ def deprecate_first_arg_keyword(
         n_positional = sum(
             param.kind == inspect.Parameter.POSITIONAL_ONLY for param in params.values()
         )
+        new_arg_name = list(params)[n_positional - 1]
         is_method = next(iter(params), None) == "self"
 
         @wraps(func)
         def wrapper(*args: Any, **kwargs: Any) -> T:
+            name = func.__name__
+            if is_method and args:
+                name = f"{type(args[0]).__name__}.{name}"
+            # without this check, **kwargs would swallow the new name
+            if new_arg_name in kwargs:
+                raise TypeError(
+                    f"{name}() got some positional-only arguments passed as "
+                    f"keyword arguments: {new_arg_name!r}"
+                )
             if old_arg_name in kwargs:
-                name = func.__name__
-                if is_method and args:
-                    name = f"{type(args[0]).__name__}.{name}"
                 if len(args) >= n_positional:
                     raise TypeError(
                         f"{name}() got multiple values for argument {old_arg_name!r}"
