@@ -1574,6 +1574,29 @@ def test_unstack_sort_false_does_not_collapse_rows():
     tm.assert_frame_equal(result, expected)
 
 
+@pytest.mark.parametrize("sort", [True, False])
+def test_unstack_unused_levels_sort(sort):
+    # GH#64150 With sort=False, an unused level value shifted the column
+    #  labels: the result was labelled ["a", "b"] instead of ["b", "c"].
+    index = pd.MultiIndex.from_product(
+        [["a", "b", "c"], ["M01", "M02"]], names=["series", "period"]
+    )
+    df = pd.DataFrame({"value": np.arange(6, dtype=np.int64)}, index=index)
+
+    result = df.loc[["b", "c"]].unstack(level="series", sort=sort)
+
+    expected = pd.DataFrame(
+        [[2, 4], [3, 5]],
+        index=pd.Index(["M01", "M02"], name="period"),
+        columns=pd.MultiIndex.from_product(
+            [["value"], ["b", "c"]], names=[None, "series"]
+        ),
+    )
+    tm.assert_frame_equal(result, expected)
+    # the unused value "a" stays in the columns' level, as with sort=True
+    tm.assert_index_equal(result.columns.levels[1], index.levels[0])
+
+
 def test_unstack_multiple_sort_false_multiple_remaining_levels():
     # GH#62816 _unstack_multiple routes through the same _Unstacker, so
     #  unstacking several levels at once and leaving two or more behind hit
