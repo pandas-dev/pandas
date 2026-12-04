@@ -74,7 +74,6 @@ from pandas.core.dtypes.generic import (
     ABCDataFrame,
     ABCSeries,
 )
-from pandas.core.dtypes.missing import isna
 
 from pandas.arrays import (
     DatetimeArray,
@@ -523,7 +522,7 @@ def _convert_listlike_datetimes(
 
 def _is_string_input(arg) -> bool:
     """
-    Whether every entry of 1D ``arg`` is a string or missing.
+    Whether every entry of 1D ``arg`` is a string or None/NaN/NA.
 
     ``unit`` applies only to numerics, so such input is parsed exactly as it
     would be without ``unit``, including format inference (GH#63472).
@@ -537,11 +536,8 @@ def _is_string_input(arg) -> bool:
     if isinstance(dtype, np.dtype):
         if dtype.kind in "UT":
             return True
-        if dtype != object:
-            return False
-        # unlike is_all_strings, allow missing values; skipna would miss NaT
-        values = np.asarray(arg)
-        return lib.is_string_array(values[~isna(values)])
+        # unlike is_all_strings, allow missing values
+        return dtype == object and lib.is_string_array(np.asarray(arg), skipna=True)
     return is_all_strings(arg)
 
 

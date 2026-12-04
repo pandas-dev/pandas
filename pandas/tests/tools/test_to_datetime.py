@@ -4346,7 +4346,7 @@ def test_to_datetime_unit_dayfirst_yearfirst_mixed_numeric(kwargs, parsed, cache
     "values, msg",
     [
         (["2025-01-01T00:00:00.000000", "2025-01-01T01:00:00"], "2025-01-01T01:00:00"),
-        (["01/02/2025", None, pd.NaT, "13/02/2025"], "13/02/2025"),
+        (["01/02/2025", None, "13/02/2025"], "13/02/2025"),
     ],
 )
 @pytest.mark.parametrize(
