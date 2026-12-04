@@ -74,6 +74,35 @@ class TestDataFrameSetItem:
         df.describe()
 
     @pytest.mark.parametrize(
+        "loc", [[0, 1, 2], [2, 0, 1], np.array([2, 0, 1]), slice(2, None, -1)]
+    )
+    @pytest.mark.parametrize(
+        "data",
+        [
+            {"a": [0.0, 0.0], "b": [0.0, 0.0], "c": [0.0, 0.0]},
+            {"a": [0, 0], "b": [0.0, 0.0], "c": [0, 0]},
+            {"a": [0, 0], "b": [0.0, 0.0], "c": [0, 0], "d": ["x", "y"]},
+        ],
+    )
+    def test_isetitem_several_positions_sorts_placement(self, loc, data):
+        # GH#72629 the new block's placement could be unsorted (even for a
+        #  sorted loc spanning several blocks), breaking single-block fast paths
+        df = pd.DataFrame(data)
+        value = np.arange(10.0, 16.0).reshape(2, 3)
+
+        df.isetitem(loc, value)
+        # drops "d", leaving the new block on its own
+        result = df.select_dtypes("number")
+
+        expected = pd.DataFrame(
+            value[:, np.argsort(np.arange(3)[loc])], columns=["a", "b", "c"]
+        )
+        tm.assert_frame_equal(result, expected)
+        tm.assert_numpy_array_equal(result.to_numpy(), expected.to_numpy())
+        tm.assert_frame_equal(result.iloc[:, :2], expected.iloc[:, :2])
+        tm.assert_series_equal(result.iloc[0], expected.iloc[0])
+
+    @pytest.mark.parametrize(
         "loc, expected",
         [
             ([0, 2], {"a": [5, 5, 5], "b": [4, 5, 6], "c": [5, 5, 5]}),

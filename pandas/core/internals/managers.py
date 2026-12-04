@@ -1456,6 +1456,11 @@ class BlockManager(libinternals.BlockManager, BaseBlockManager):
             else:
                 # unfit_val_locs contains BlockPlacement objects
                 unfit_val_items = unfit_val_locs[0].append(unfit_val_locs[1:])
+                if not libalgos.is_monotonic(unfit_idxr, False)[0]:
+                    # GH#72629 single-block fast paths assume sorted placement
+                    order = np.argsort(unfit_idxr)
+                    unfit_idxr = unfit_idxr[order]
+                    unfit_val_items = BlockPlacement(unfit_val_items.as_array[order])
 
                 new_blocks.append(
                     new_block_2d(
