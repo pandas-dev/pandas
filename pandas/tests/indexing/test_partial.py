@@ -112,7 +112,7 @@ class TestEmptyFrameSetitemExpansion:
         [[1, 2, 3], (1, 2), np.array([1, 2]), pd.array([1, 2]), range(2)],
     )
     def test_partial_set_empty_frame_new_label_list_like(self, index, value):
-        # GH#72629 a list-like must still conform to the (zero) columns
+        # GH#72632 a list-like must still conform to the (zero) columns
         df = pd.DataFrame(index=index)
         expected = df.copy()
         msg = "cannot set a row with mismatched columns"
