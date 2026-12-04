@@ -13,6 +13,7 @@ import numpy as np
 import pytest
 
 from pandas.compat import is_platform_windows
+from pandas.errors import Pandas4Warning
 import pandas.util._test_decorators as td
 
 import pandas as pd
@@ -838,9 +839,28 @@ z
         data = ["\ud800foo"]
         ser = pd.Series(data, index=pd.Index(data, dtype=object), dtype=object)
 
-        ser.to_csv(temp_file, errors=errors)
+        ser.to_csv(temp_file, encoding_errors=errors)
         # No use in reading back the data as it is not the same anymore
         # due to the error handling
+
+    @pytest.mark.parametrize("box", [pd.Series, pd.DataFrame])
+    def test_to_csv_errors_deprecated(self, box):
+        # GH#72545
+        obj = box(["é"])
+        msg = f"The 'errors' keyword in {box.__name__}.to_csv is deprecated"
+        buf = io.BytesIO()
+        with tm.assert_produces_warning(Pandas4Warning, match=msg):
+            obj.to_csv(buf, encoding="ascii", errors="replace", lineterminator="\n")
+        assert buf.getvalue() == b",0\n0,?\n"
+
+        buf2 = io.BytesIO()
+        obj.to_csv(
+            buf2, encoding="ascii", encoding_errors="replace", lineterminator="\n"
+        )
+        assert buf2.getvalue() == buf.getvalue()
+
+        with pytest.raises(TypeError, match="Cannot pass both"):
+            obj.to_csv(buf, errors="replace", encoding_errors="replace")
 
     @pytest.mark.parametrize("mode", ["wb", "w"])
     def test_to_csv_binary_handle(self, mode, temp_file):

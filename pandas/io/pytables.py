@@ -109,7 +109,10 @@ from pandas.core.construction import (
 )
 from pandas.core.indexes.api import ensure_index
 
-from pandas.io.common import stringify_path
+from pandas.io.common import (
+    resolve_deprecated_errors,
+    stringify_path,
+)
 from pandas.io.formats.printing import (
     adjoin,
     pprint_thing,
@@ -322,7 +325,7 @@ def to_hdf(
     nan_rep=None,
     dropna: bool | lib.NoDefault | None = lib.no_default,
     data_columns: Literal[True] | list[str] | None = None,
-    errors: str = "strict",
+    encoding_errors: str = "strict",
     encoding: str = "UTF-8",
 ) -> None:
     """store this object, close it if we opened it"""
@@ -336,7 +339,7 @@ def to_hdf(
             nan_rep=nan_rep,
             dropna=dropna,
             data_columns=data_columns,
-            errors=errors,
+            encoding_errors=encoding_errors,
             encoding=encoding,
         )
     else:
@@ -349,7 +352,7 @@ def to_hdf(
             min_itemsize=min_itemsize,
             nan_rep=nan_rep,
             data_columns=data_columns,
-            errors=errors,
+            encoding_errors=encoding_errors,
             encoding=encoding,
             dropna=dropna,
             track_times=False,
@@ -370,7 +373,7 @@ def read_hdf(
     path_or_buf: FilePath | HDFStore,
     key=None,
     mode: str = "r",
-    errors: str = "strict",
+    errors: str | lib.NoDefault = lib.no_default,
     where: str | list[Any] | None = None,
     start: int | None = None,
     stop: int | None = None,
@@ -419,10 +422,12 @@ def read_hdf(
     mode : {'r', 'r+', 'a'}, default 'r'
         Mode to use when opening the file. Ignored if path_or_buf is a
         :class:`pandas.HDFStore`. Default is 'r'.
-    errors : str, default 'strict'
-        Specifies how encoding and decoding errors are to be handled.
-        See the errors argument for :func:`open` for a full list
-        of options.
+    errors : str, optional
+        Ignored. Strings are decoded with the error handler that was used
+        when the data was written.
+
+        .. deprecated:: 3.2.0
+           This keyword has no effect.
     where : list, optional
         A list of Term (or convertible) objects.
     start : int, optional
@@ -450,7 +455,8 @@ def read_hdf(
 
     Notes
     -----
-    When ``errors="surrogatepass"``, ``pd.options.future.infer_string`` is true,
+    When the data was written with ``encoding_errors="surrogatepass"``,
+    ``pd.options.future.infer_string`` is true,
     and PyArrow is installed, if a UTF-16 surrogate is encountered when decoding
     to UTF-8, the resulting dtype will be
     ``pd.StringDtype(storage="python", na_value=np.nan)``.
@@ -461,6 +467,14 @@ def read_hdf(
     >>> df.to_hdf("./store.h5", key="data")  # doctest: +SKIP
     >>> reread = pd.read_hdf("./store.h5")  # doctest: +SKIP
     """
+    if errors is not lib.no_default:
+        warnings.warn(
+            "The 'errors' keyword in read_hdf is deprecated and will be removed "
+            "in a future version. It has no effect: strings are decoded with "
+            "the error handler that was used when the data was written.",
+            Pandas4Warning,
+            stacklevel=find_stack_level(),
+        )
     if mode not in ["r", "r+", "a"]:
         raise ValueError(
             f"mode {mode} is not allowed while performing a read. "
@@ -492,7 +506,7 @@ def read_hdf(
         if not exists:
             raise FileNotFoundError(f"File {path_or_buf} does not exist")
 
-        store = HDFStore(path_or_buf, mode=mode, errors=errors, **kwargs)
+        store = HDFStore(path_or_buf, mode=mode, **kwargs)
         # can't auto open/close if we are using an iterator
         # so delegate to the iterator
         auto_close = True
@@ -1355,9 +1369,11 @@ class HDFStore:
         nan_rep=None,
         data_columns: Literal[True] | list[str] | None = None,
         encoding=None,
-        errors: str = "strict",
+        errors: str | lib.NoDefault = lib.no_default,
         track_times: bool | lib.NoDefault = lib.no_default,
         dropna: bool | lib.NoDefault = lib.no_default,
+        *,
+        encoding_errors: str | lib.NoDefault = lib.no_default,
     ) -> None:
         """
         Store object in HDFStore.
@@ -1420,6 +1436,9 @@ class HDFStore:
             UnicodeEncodeError.  Other possible values are 'ignore', 'replace' and
             'xmlcharrefreplace' as well as any other name registered with
             codecs.register_error that can handle UnicodeEncodeErrors.
+
+            .. deprecated:: 3.2.0
+               Use ``encoding_errors`` instead.
         track_times : bool, default True
             Parameter is propagated to 'create_table' method of 'PyTables'.
             If set to False it enables to have the same h5 files (same hashes)
@@ -1437,6 +1456,12 @@ class HDFStore:
                 The ``dropna`` keyword is deprecated and will be removed in a
                 future version. Use :meth:`DataFrame.dropna` before writing
                 instead.
+        encoding_errors : str, default 'strict'
+            The error handling scheme to use for encoding errors.
+            See the errors argument for :func:`open` for a full list
+            of options.
+
+            .. versionadded:: 3.2.0
 
         See Also
         --------
@@ -1456,6 +1481,9 @@ class HDFStore:
         >>> store = pd.HDFStore("store.h5", "w")  # doctest: +SKIP
         >>> store.put("data", df)  # doctest: +SKIP
         """
+        encoding_errors = resolve_deprecated_errors(
+            errors, encoding_errors, "HDFStore.put"
+        )
         if dropna is not lib.no_default:
             warnings.warn(
                 "The 'dropna' keyword in HDFStore.put is deprecated and "
@@ -1491,7 +1519,7 @@ class HDFStore:
             nan_rep=nan_rep,
             data_columns=data_columns,
             encoding=encoding,
-            errors=errors,
+            errors=encoding_errors,
             track_times=track_times,
             dropna=dropna,
         )
@@ -1591,7 +1619,9 @@ class HDFStore:
         dropna: bool | lib.NoDefault | None = lib.no_default,
         data_columns: Literal[True] | list[str] | None = None,
         encoding=None,
-        errors: str = "strict",
+        errors: str | lib.NoDefault = lib.no_default,
+        *,
+        encoding_errors: str | lib.NoDefault = lib.no_default,
     ) -> None:
         """
         Append to Table in file.
@@ -1671,6 +1701,15 @@ class HDFStore:
             'xmlcharrefreplace' as well as any other name registered with
             codecs.register_error that can handle UnicodeEncodeErrors.
 
+            .. deprecated:: 3.2.0
+               Use ``encoding_errors`` instead.
+        encoding_errors : str, default 'strict'
+            The error handling scheme to use for encoding errors.
+            See the errors argument for :func:`open` for a full list
+            of options.
+
+            .. versionadded:: 3.2.0
+
         See Also
         --------
         HDFStore.append_to_multiple : Append to multiple tables.
@@ -1701,6 +1740,9 @@ class HDFStore:
             raise TypeError(
                 "columns is not a supported keyword in append, try data_columns"
             )
+        encoding_errors = resolve_deprecated_errors(
+            errors, encoding_errors, "HDFStore.append"
+        )
 
         if dropna is not lib.no_default:
             warnings.warn(
@@ -1732,7 +1774,7 @@ class HDFStore:
             dropna=dropna,
             data_columns=data_columns,
             encoding=encoding,
-            errors=errors,
+            errors=encoding_errors,
         )
 
     def append_to_multiple(
@@ -4473,7 +4515,7 @@ class Table(Fixed):
             Series(values, copy=False),
             format="table",
             encoding=self.encoding,
-            errors=self.errors,
+            encoding_errors=self.errors,
             nan_rep=self.nan_rep,
             track_times=False,
         )
