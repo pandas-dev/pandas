@@ -1601,16 +1601,18 @@ def test_unstack_unused_levels_sort(sort):
 def test_unstack_overlapping_interval_level(sort):
     # GH#64150 the unstacked level's columns are found by code, not by label,
     #  which an IntervalIndex with overlapping intervals cannot look up.
-    intervals = pd.IntervalIndex.from_tuples([(0, 2), (1, 3)])
+    intervals = pd.IntervalIndex.from_tuples([(0, 2), (1, 3), (5, 6)])
     index = pd.MultiIndex.from_product([["x", "y"], intervals])
-    df = pd.DataFrame({"v": np.arange(4, dtype=np.int64)}, index=index)
+    df = pd.DataFrame({"v": np.arange(6, dtype=np.int64)}, index=index)
+    # drop (1, 3], so the unstacked level has an unused value
+    df = df.iloc[[0, 2, 3, 5]]
 
     result = df.unstack(sort=sort)
 
     expected = pd.DataFrame(
-        [[0, 1], [2, 3]],
+        [[0, 2], [3, 5]],
         index=pd.Index(["x", "y"]),
-        columns=pd.MultiIndex.from_product([["v"], intervals]),
+        columns=pd.MultiIndex(levels=[["v"], intervals], codes=[[0, 0], [0, 2]]),
     )
     tm.assert_frame_equal(result, expected)
 

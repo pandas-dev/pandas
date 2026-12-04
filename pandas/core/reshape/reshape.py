@@ -171,8 +171,8 @@ class _Unstacker:
 
         if len(self.removed_level_full) != len(self.index.levels[self.level]):
             # Map each code of the pruned level to the code of the same value in
-            #  the original level. Match row by row: remove_unused_levels may
-            #  also reorder the level (e.g. with NaN in a mixed-dtype level).
+            #  the original level. remove_unused_levels orders the pruned level by
+            #  first appearance, so match codes row by row.
             new_codes = self.index.codes[self.level]
             orig_codes = index.codes[self.level]
             mask = new_codes != -1
