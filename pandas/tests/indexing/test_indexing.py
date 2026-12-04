@@ -1223,15 +1223,15 @@ def test_setitem_2d_value_wrong_shape_multi_column(value, indexer_li):
 @pytest.mark.parametrize(
     "value",
     [
-        [(1, 2, 3), (4, 5, 6)],
-        [[1, 2, 3], [4, 5, 6]],
         np.array([[1, 2, 3], [4, 5, 6]]),
+        np.array([[1, 2], [3, 4]]),
+        [(1, 2), (3, 4), (5, 6)],
+        [[1, 2], [3, 4], [5, 6]],
     ],
-    ids=["tuples", "lists", "ndarray"],
+    ids=["ndarray-wide", "ndarray-square", "tuples-tall", "lists-tall"],
 )
-def test_setitem_2d_value_scalar_row_multi_column(value, indexer_li):
-    # GH#65264 one nested value per column under a scalar row key is a 2D value
-    #  on the split path, so a row that is not len(key) long has to raise
+def test_setitem_2d_value_scalar_row_multi_column_raises(value, indexer_li):
+    # GH#65264, GH#72445 a scalar row key takes a value with exactly one row
     df = pd.DataFrame(
         {
             "a": np.array([None] * 3, dtype=object),

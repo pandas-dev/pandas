@@ -3573,14 +3573,27 @@ class TestLocListlike:
         [[1, 2], [3, 4, 5]],
         ([1, 2], [3, 4]),
         ([1, 2], [3, 4, 5]),
+        [(1, 2), 5],
+        [(1, 2, 3), (4, 5, 6)],
+        ((1, 2), (3, 4)),
+        [np.array([1, 2]), np.array([3, 4])],
     ],
 )
-def test_setitem_int_row_listlike_cols_nested_value(indexer_name, col_key, value):
+@pytest.mark.parametrize("single_block", [True, False])
+def test_setitem_int_row_listlike_cols_nested_value(
+    indexer_name, col_key, value, single_block
+):
     # GH#65241 the GH#44103 fix forced the split path for a scalar row plus
     #  list-like columns on any single-block frame; on non-extension blocks
-    #  that transposed nested values and raised on ragged ones
-    df = pd.DataFrame({"a": [1, "x"], "b": [2, "y"]}, dtype=object)
-    assert df._mgr.is_single_block and not df._mgr.blocks[0].is_extension
+    #  that transposed nested values and raised on ragged ones.
+    # GH#72445 a multi-block frame, which always takes the split path, did too
+    if single_block:
+        df = pd.DataFrame({"a": [1, "x"], "b": [2, "y"]}, dtype=object)
+        assert df._mgr.is_single_block and not df._mgr.blocks[0].is_extension
+    else:
+        df = pd.DataFrame({"a": [1, "x"]}, dtype=object)
+        df["b"] = pd.Series([2, "y"], dtype=object)
+        assert not df._mgr.is_single_block
 
     getattr(df, indexer_name)[0, col_key] = value
 
@@ -3596,6 +3609,29 @@ def test_setitem_int_row_single_col_nested_value(indexer_name, col_key):
     getattr(df, indexer_name)[0, col_key] = [[1, 2]]
 
     expected = pd.DataFrame({"a": [[1, 2], "x"], "b": [2, "y"]}, dtype=object)
+    tm.assert_frame_equal(df, expected)
+
+
+@pytest.mark.parametrize("indexer_name", ["loc", "iloc"])
+def test_setitem_int_row_nested_value_mixed_dtypes(indexer_name):
+    # GH#72445 row-only key on a mixed-dtype frame
+    df = pd.DataFrame({"a": [1, "x"], "b": [1.5, 2.5]})
+
+    getattr(df, indexer_name)[0] = [(1, 2), 3.5]
+
+    expected = pd.DataFrame({"a": [(1, 2), "x"], "b": [3.5, 2.5]})
+    tm.assert_frame_equal(df, expected)
+
+
+@pytest.mark.parametrize("indexer_name, col_key", [("loc", ["a"]), ("iloc", [0])])
+@pytest.mark.parametrize("value", [((7,),), ([7],)])
+def test_setitem_int_row_single_numeric_col_nested_value(indexer_name, col_key, value):
+    # GH#72445 a one-column target keeps the 2-D reading: 7, not (7,)
+    df = pd.DataFrame({"a": [1.5, 2.5], "b": ["x", "y"]})
+
+    getattr(df, indexer_name)[0, col_key] = value
+
+    expected = pd.DataFrame({"a": [7.0, 2.5], "b": ["x", "y"]})
     tm.assert_frame_equal(df, expected)
 
 
