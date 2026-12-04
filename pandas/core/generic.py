@@ -2676,6 +2676,10 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                     Pandas4Warning,
                     stacklevel=find_stack_level(),
                 )
+        elif not isinstance(date_format, str) or date_format not in ("epoch", "iso"):
+            raise ValueError(
+                f"date_format must be None, 'epoch', or 'iso', got {date_format!r}"
+            )
         elif date_format == "epoch":
             # GH#57063
             warnings.warn(

@@ -1033,6 +1033,14 @@ class TestPandasContainer:
         with pytest.raises(ValueError, match=msg):
             df.to_json(date_format="iso", date_unit="foo")
 
+    @pytest.mark.parametrize("date_format", ["%Y", pd.NA])
+    def test_invalid_date_format(self, frame_or_series, date_format):
+        # GH 72530
+        obj = frame_or_series([pd.Timestamp("2020-01-01")])
+        msg = f"date_format must be None, 'epoch', or 'iso', got {date_format!r}"
+        with pytest.raises(ValueError, match=msg):
+            obj.to_json(date_format=date_format)
+
     @pytest.mark.parametrize(
         "date,date_unit",
         [
