@@ -14,6 +14,9 @@ including other versions of pandas.
 Fixed regressions
 ~~~~~~~~~~~~~~~~~
 
+- Fixed regression in :meth:`Series.str.extract` with ``expand=False`` and an optional
+  capture group on the Python-backed ``str`` dtype, where :meth:`Series.isna` and
+  operations relying on it raised ``ValueError`` (:issue:`72636`)
 
 .. ---------------------------------------------------------------------------
 .. _whatsnew_313.bugs:

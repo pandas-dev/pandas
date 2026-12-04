@@ -705,16 +705,17 @@ class StringArray(BaseStringArray, NumpyExtensionArray):  # type: ignore[misc]
         values = extract_array(values)
 
         super().__init__(values, copy=copy)
+        ndarray = self._ndarray
         if not isinstance(values, type(self)):
-            self._validate(dtype)
+            ndarray = self._validate(dtype)
         NDArrayBacked.__init__(
             self,
-            self._ndarray,
+            ndarray,
             dtype,
         )
 
-    def _validate(self, dtype: StringDtype) -> None:
-        """Validate that we only store NA or strings."""
+    def _validate(self, dtype: StringDtype) -> np.ndarray:
+        """Validate that we only store NA or strings, returning the array to store."""
 
         if dtype._na_value is libmissing.NA:
             if len(self._ndarray) and not lib.is_string_array(
@@ -734,6 +735,7 @@ class StringArray(BaseStringArray, NumpyExtensionArray):  # type: ignore[misc]
                 lib.convert_nans_to_NA(self._ndarray.ravel("K"))
             else:
                 lib.convert_nans_to_NA(self._ndarray)
+            return self._ndarray
         else:
             # Validate that we only store NaN or strings.
             if len(self._ndarray) and not lib.is_string_array(
@@ -745,7 +747,8 @@ class StringArray(BaseStringArray, NumpyExtensionArray):  # type: ignore[misc]
                     "StringArray requires a sequence of strings "
                     "or NaN. Got '{self._ndarray.dtype}' dtype instead."
                 )
-            # TODO validate or force NA/None to NaN
+            # isna_string raises on None
+            return lib.convert_nulls_to_nan(self._ndarray)
 
     def _validate_scalar(self, value):
         # used by NDArrayBackedExtensionIndex.insert

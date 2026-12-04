@@ -978,6 +978,29 @@ def convert_nans_to_NA(ndarr_object arr) -> ndarray:
     return result
 
 
+def convert_nulls_to_nan(ndarray arr) -> ndarray:
+    """
+    Helper for StringArray with na_value=np.nan that replaces None and pd.NA
+    with np.nan.
+
+    Modifies arr in place, copying it first only if it is read-only and has
+    something to replace.
+    """
+    cdef:
+        Py_ssize_t _, n = arr.size
+        object val
+        flatiter it = <flatiter>PyArray_IterNew(arr)
+
+    for _ in range(n):
+        val = PyArray_GETITEM(arr, PyArray_ITER_DATA(it))
+        if val is None or val is C_NA:
+            if not arr.flags.writeable:
+                return convert_nulls_to_nan(arr.copy())
+            PyArray_SETITEM(arr, PyArray_ITER_DATA(it), np.nan)
+        PyArray_ITER_NEXT(it)
+    return arr
+
+
 @cython.wraparound(False)
 @cython.boundscheck(False)
 cpdef ndarray[object] ensure_string_array(
