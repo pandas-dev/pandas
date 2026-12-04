@@ -1406,6 +1406,10 @@ class Styler(StylerRenderer):
             String, path object (implementing ``os.PathLike[str]``), or file-like
             object implementing a string ``write()`` function. If ``None``, the result
             is returned as a string.
+
+            .. versionchanged:: 3.2.0
+
+                Renamed from ``buf``. Passing it by keyword is deprecated.
         encoding : str, optional
               Character encoding setting for file output (and meta tags if available).
               Defaults to ``pandas.options.styler.render.encoding`` value of "utf-8".
