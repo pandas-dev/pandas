@@ -359,13 +359,12 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
                 value = np.asarray(value, dtype=object)
             else:
                 value = np.asarray(value)
-            if len(value) and not (
-                value.ndim == 1 and lib.is_string_array(value, skipna=True)
-            ):
+            if len(value) and value.ndim != 1:
                 raise TypeError(
                     "Invalid value for dtype 'str'. Value should be a "
                     "string or missing value (or array of those)."
                 )
+            value = self._validate_setitem_listlike(value)
         return super()._validate_setitem_value(value)
 
     def isin(self, values: ArrayLike) -> npt.NDArray[np.bool_]:

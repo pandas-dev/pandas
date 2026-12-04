@@ -410,6 +410,23 @@ class BaseStringArray(ExtensionArray):
 
     dtype: StringDtype
 
+    def _validate_setitem_listlike(self, value: np.ndarray) -> np.ndarray:
+        """
+        Check that a listlike setitem value holds only strings and missing values.
+
+        ``lib.is_string_array`` does not skip every missing value (e.g. NaT, or
+        NaN in a float array), so those are replaced by None, as for a scalar.
+        """
+        if len(value) and not lib.is_string_array(value, skipna=True):
+            value = np.array(value, dtype=object)
+            value[isna(value)] = None
+            if not lib.is_string_array(value, skipna=True):
+                raise TypeError(
+                    "Invalid value for dtype 'str'. Value should be a "
+                    "string or missing value (or array of those)."
+                )
+        return value
+
     # TODO(4.0): Once the deprecation here is enforced, this method can be
     #  removed and we use the parent class method instead.
     def _logical_method(self, other, op):
@@ -859,11 +876,7 @@ class StringArray(BaseStringArray, NumpyExtensionArray):  # type: ignore[misc]
                 # cast categories and friends to arrays to see if values are
                 # compatible, compatibility with arrow backed strings
                 value = np.asarray(value)
-            if len(value) and not lib.is_string_array(value, skipna=True):
-                raise TypeError(
-                    "Invalid value for dtype 'str'. Value should be a "
-                    "string or missing value (or array of those)."
-                )
+            value = self._validate_setitem_listlike(value)
         return value
 
     def __setitem__(self, key, value) -> None:
