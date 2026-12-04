@@ -1138,28 +1138,23 @@ class PeriodIndex(DatetimeIndexOpsMixin):
         """
         Shift index by desired number of time frequency increments.
 
-        This method is for shifting the values of datetime-like indexes
-        by a specified time increment a given number of times.
-
         Parameters
         ----------
         periods : int, default 1
             Number of periods (or increments) to shift by,
-            can be positive or negative.
-        freq : pandas.DateOffset, pandas.Timedelta or string, optional
-            Frequency increment to shift by.
-            If None, the index is shifted by its own `freq` attribute.
-            Offset aliases are valid strings, e.g., 'D', 'W', 'M' etc.
+            can be positive or negative. The index is shifted
+            by its own frequency.
+        freq : None
+            This parameter is not supported and must be None.
 
         Returns
         -------
-        pandas.DatetimeIndex
+        PeriodIndex
             Shifted index.
 
         See Also
         --------
         Index.shift : Shift values of Index.
-        PeriodIndex.shift : Shift values of PeriodIndex.
         """
         if freq is not None:
             raise TypeError(

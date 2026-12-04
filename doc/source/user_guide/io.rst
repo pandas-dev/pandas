@@ -25,7 +25,7 @@ The pandas I/O API is a set of top level ``reader`` functions accessed like
     text,`XML <https://www.w3.org/standards/xml/core>`__, :ref:`read_xml<io.read_xml>`, :ref:`to_xml<io.xml>`
     text, Local clipboard, :ref:`read_clipboard<io.clipboard>`, :ref:`to_clipboard<io.clipboard>`
     binary,`MS Excel <https://en.wikipedia.org/wiki/Microsoft_Excel>`__ , :ref:`read_excel<io.excel_reader>`, :ref:`to_excel<io.excel_writer>`
-    binary,`OpenDocument <http://opendocumentformat.org>`__, :ref:`read_excel<io.ods>`, NA
+    binary,`OpenDocument <http://opendocumentformat.org>`__, :ref:`read_excel<io.ods>`, :ref:`to_excel<io.ods>`
     binary,`HDF5 Format <https://support.hdfgroup.org/documentation/hdf5/latest/_intro_h_d_f5.html>`__, :ref:`read_hdf<io.hdf5>`, :ref:`to_hdf<io.hdf5>`
     binary,`Feather Format <https://github.com/wesm/feather>`__, :ref:`read_feather<io.feather>`, :ref:`to_feather<io.feather>`
     binary,`Parquet Format <https://parquet.apache.org/>`__, :ref:`read_parquet<io.parquet>`, :ref:`to_parquet<io.parquet>`
@@ -66,11 +66,13 @@ filepath_or_buffer : various
   :class:`~python:io.StringIO`).
 sep : str, defaults to ``','`` for :func:`read_csv`, ``\t`` for :func:`read_table`
   Delimiter to use. ``sep=None`` detects the separator from the first valid row
-  of the file with Python's builtin sniffer tool, :class:`python:csv.Sniffer`;
-  the pyarrow engine does not support it. In addition, separators longer than
-  1 character and different from ``'\s+'`` will be interpreted as regular
-  expressions and will force the use of the Python parsing engine. Note that regex
-  delimiters are prone to ignoring quoted data. Regex example: ``'\\r\\t'``.
+  of the file with Python's builtin sniffer tool, :class:`python:csv.Sniffer`,
+  never picking a letter, digit or quote and reading a single column if no
+  separator is found; the pyarrow engine does not support it. In addition,
+  separators longer than 1 character and different from ``'\s+'`` will be
+  interpreted as regular expressions and will force the use of the Python parsing
+  engine. Note that regex delimiters are prone to ignoring quoted data. Regex
+  example: ``'\\r\\t'``.
 delimiter : str, optional
   Alternative argument name for sep.
 
@@ -1971,7 +1973,7 @@ is ``None``. To explicitly force ``Series`` parsing, pass ``typ=series``
      Pass ``dtype=False`` to disable type conversion, or parse date columns with :func:`~pandas.to_datetime` after reading.
 
 
-* ``precise_float`` : boolean, default ``False``. Set to enable usage of higher precision (strtod) function when decoding string to double values. Default (``False``) is to use fast but less precise builtin functionality.
+* ``precise_float`` : boolean, default ``True``. Parse floating point values to the closest representable value. Set to ``False`` to use the less precise method that was the default before pandas 3.2.
 * ``date_unit`` : string, the timestamp unit to detect if converting dates. Default
   None. By default the timestamp precision will be detected, if this is not desired
   then pass one of 's', 'ms', 'us' or 'ns' to force timestamp precision to
@@ -5925,8 +5927,10 @@ default ``Text`` type for string columns:
 .. note::
 
     Due to the limited support for timedelta's in the different database
-    flavors, columns with type ``timedelta64`` will be written as integer
-    values as nanoseconds to the database and a warning will be raised. The only
+    flavors, columns with type ``timedelta64`` will be written to the database as
+    integer values in the column's unit (for example microseconds for
+    ``timedelta64[us]``), and a warning naming that unit will be raised. Columns
+    with a pyarrow ``duration`` type are written as nanoseconds. The only
     exception to this is when using the ADBC PostgreSQL driver in which case a
     timedelta will be written to the database as an ``INTERVAL``
 
