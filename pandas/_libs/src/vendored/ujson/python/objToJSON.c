@@ -2375,6 +2375,7 @@ PyObject *objToJSON(PyObject *Py_UNUSED(self), PyObject *args,
 
   PyObject *oinput = NULL;
   PyObject *oensureAscii = NULL;
+  PyObject *odoublePrecision = NULL;
   int idoublePrecision = 10; // default double precision setting
   PyObject *oencodeHTMLChars = NULL;
   char *sOrient = NULL;
@@ -2420,8 +2421,8 @@ PyObject *objToJSON(PyObject *Py_UNUSED(self), PyObject *args,
   };
   JSONObjectEncoder *encoder = (JSONObjectEncoder *)&pyEncoder;
 
-  if (!PyArg_ParseTupleAndKeywords(args, kwargs, "O|OiOssOOi", kwlist, &oinput,
-                                   &oensureAscii, &idoublePrecision,
+  if (!PyArg_ParseTupleAndKeywords(args, kwargs, "O|OOOssOOi", kwlist, &oinput,
+                                   &oensureAscii, &odoublePrecision,
                                    &oencodeHTMLChars, &sOrient, &sdateFormat,
                                    &oisoDates, &odefHandler, &indent)) {
     return NULL;
@@ -2435,12 +2436,21 @@ PyObject *objToJSON(PyObject *Py_UNUSED(self), PyObject *args,
     encoder->encodeHTMLChars = 1;
   }
 
-  if (idoublePrecision > JSON_DOUBLE_MAX_DECIMALS || idoublePrecision < 0) {
-    PyErr_Format(
-        PyExc_ValueError,
-        "Invalid value '%d' for option 'double_precision', max is '%u'",
-        idoublePrecision, JSON_DOUBLE_MAX_DECIMALS);
-    return NULL;
+  if (odoublePrecision == Py_None) {
+    idoublePrecision = JSON_DOUBLE_SHORTEST;
+  } else if (odoublePrecision != NULL) {
+    const long ldoublePrecision = PyLong_AsLong(odoublePrecision);
+    if (ldoublePrecision == -1 && PyErr_Occurred()) {
+      return NULL;
+    }
+    if (ldoublePrecision > JSON_DOUBLE_MAX_DECIMALS || ldoublePrecision < 0) {
+      PyErr_Format(
+          PyExc_ValueError,
+          "Invalid value '%ld' for option 'double_precision', max is '%u'",
+          ldoublePrecision, JSON_DOUBLE_MAX_DECIMALS);
+      return NULL;
+    }
+    idoublePrecision = (int)ldoublePrecision;
   }
   encoder->doublePrecision = idoublePrecision;
 
