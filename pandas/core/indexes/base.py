@@ -6803,9 +6803,12 @@ class Index(IndexOpsMixin, PandasObject):
 
         elif self.dtype.kind == "u" and other.dtype.kind == "i":
             # GH#41873
-            if other.min() >= 0:  # type: ignore[operator]  # pyright: ignore[reportOperatorIssue]
-                # lookup min as it may be cached
-                # TODO: may need itemsize check if we have non-64-bit Indexes
+            # lookup min/max as they may be cached; the max check keeps the
+            #  cast from wrapping out-of-range keys
+            if other.min() >= 0 and (  # type: ignore[operator]  # pyright: ignore[reportOperatorIssue]
+                other.dtype.itemsize <= self.dtype.itemsize  # type: ignore[union-attr]
+                or other.max() < 2 ** (8 * self.dtype.itemsize)  # type: ignore[union-attr]
+            ):
                 return self, other.astype(self.dtype)
 
         elif self._is_multi and not other._is_multi:

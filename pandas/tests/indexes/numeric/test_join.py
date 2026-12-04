@@ -366,3 +366,16 @@ class TestJoinUInt64Index:
         tm.assert_index_equal(res, eres)
         tm.assert_numpy_array_equal(lidx, elidx)
         tm.assert_numpy_array_equal(ridx, eridx)
+
+
+def test_join_narrow_uint_out_of_range():
+    # an int64 key past uint32's max must not wrap around to match, GH#72629
+    left = Index(np.array([1, 2], dtype="uint32"))
+    right = Index([2, 2**32 + 2])
+    result = left.join(right, how="inner")
+    tm.assert_index_equal(result, Index([2]))
+
+    # a key exactly at the max still takes the uint32 path
+    right = Index([2, 2**32 - 1])
+    result = left.join(right, how="inner")
+    tm.assert_index_equal(result, Index(np.array([2], dtype="uint32")))

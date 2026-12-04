@@ -320,6 +320,20 @@ class TestGetIndexer:
         expected = np.array([0, 1, 1, 2, 3, 4, -1, -1, -1, -1], dtype=np.intp)
         tm.assert_numpy_array_equal(indexer, expected)
 
+    @pytest.mark.parametrize(
+        "dtype", ["uint8", "uint16", "uint32", "UInt8", "uint8[pyarrow]"]
+    )
+    @pytest.mark.parametrize("method, expected", [(None, [-1, 1]), ("pad", [1, 1])])
+    def test_get_indexer_narrow_uint_out_of_range(self, dtype, method, expected):
+        # keys past the uint dtype's max must not wrap around, GH#72629
+        if dtype == "uint8[pyarrow]":
+            pytest.importorskip("pyarrow")
+        index = pd.Index([0, 1], dtype=dtype)
+        wrap = 2 ** (8 * index.dtype.itemsize)
+        target = pd.Index([wrap, 1], dtype=np.int64)
+        result = index.get_indexer(target, method=method)
+        tm.assert_numpy_array_equal(result, np.array(expected, dtype=np.intp))
+
     @pytest.mark.parametrize("val, val2", [(4, 5), (4, 4), (4, pd.NA), (pd.NA, pd.NA)])
     def test_get_loc_masked(self, val, val2, any_numeric_ea_and_arrow_dtype):
         # GH#39133
