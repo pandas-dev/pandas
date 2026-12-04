@@ -181,6 +181,14 @@ class TestSeriesPlots:
             pd.plotting.bootstrap_plot, series=ser, size=10, default_axes=True
         )
 
+    @pytest.mark.parametrize("size", [10, 20])
+    def test_bootstrap_plot_samples_with_replacement(self, size):
+        # GH#45634 size >= len(series) used to raise or give identical resamples
+        ser = pd.Series(np.arange(10, dtype=np.float64))
+        fig = pd.plotting.bootstrap_plot(ser, size=size, samples=50)
+        means = fig.axes[0].lines[0].get_ydata()
+        assert len(np.unique(means)) > 1
+
 
 class TestDataFramePlots:
     @pytest.mark.parametrize("pass_axis", [False, True])

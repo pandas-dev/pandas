@@ -491,6 +491,7 @@ Period
 
 Plotting
 ^^^^^^^^
+- Bug in :func:`plotting.bootstrap_plot` sampling without replacement, which understated the spread of the statistics and raised when ``size`` exceeded the length of the data (:issue:`45634`)
 - Bug in :func:`plotting.scatter_matrix` ignoring ``grid=True``, and drawing ``rcParams["axes.grid"]`` gridlines only on the bottom row and left column (:issue:`50818`)
 - Bug in :func:`plotting.scatter_matrix` raising ``ValueError`` or misaligning per-point arguments such as ``c``, ``s`` or ``edgecolors`` (or ``weights`` in ``hist_kwds``) with the data when it has missing values (:issue:`34470`)
 - Bug in :func:`plotting.table` ignoring ``rowLabels`` and ``colLabels`` or raising a ``TypeError`` when they were passed (:issue:`37811`)

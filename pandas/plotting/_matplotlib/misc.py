@@ -316,9 +316,8 @@ def bootstrap_plot(
 ) -> Figure:
     import matplotlib.pyplot as plt
 
-    # random.sample doesn't accept ndarrays
     data = list(np.asarray(series._values))
-    samplings = [random.sample(data, size) for _ in range(samples)]
+    samplings = [random.choices(data, k=size) for _ in range(samples)]
 
     means = np.array([np.mean(sampling) for sampling in samplings])
     medians = np.array([np.median(sampling) for sampling in samplings])
