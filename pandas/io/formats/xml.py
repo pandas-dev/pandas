@@ -346,26 +346,30 @@ class _BaseXMLFormatter:
         xml_doc = self._build_tree()
 
         if isinstance(self.path_or_buffer, io.TextIOBase):
-            # the document declares self.encoding, so the stream must match it
-            buffer_encoding = getattr(self.path_or_buffer, "encoding", None)
-            if (
-                buffer_encoding is not None
-                and codecs.lookup(buffer_encoding).name
-                != codecs.lookup(self.encoding).name
-            ):
-                raise ValueError(
-                    f"encoding='{self.encoding}' does not match the encoding of "
-                    f"the text buffer ('{buffer_encoding}'). Pass "
-                    f"encoding='{buffer_encoding}' or open the file in binary mode."
-                )
             # text buffers take the decoded document, as in to_csv and to_json
+            text = xml_doc.decode(self.encoding)
+            # the stream encodes the text itself, so its bytes must still be the
+            # document in self.encoding, which the XML declaration names
+            buffer_encoding = getattr(self.path_or_buffer, "encoding", None)
+            if buffer_encoding is not None:
+                try:
+                    same_bytes = text.encode(buffer_encoding) == xml_doc
+                except UnicodeEncodeError:
+                    same_bytes = False
+                if not same_bytes:
+                    raise ValueError(
+                        f"encoding='{self.encoding}' does not match the encoding "
+                        f"of the text buffer ('{buffer_encoding}'). Pass "
+                        f"encoding='{buffer_encoding}' or open the file in "
+                        "binary mode."
+                    )
             with get_handle(
                 self.path_or_buffer,
                 "w",
                 compression=self.compression,
                 storage_options=self.storage_options,
             ) as text_handles:
-                text_handles.handle.write(xml_doc.decode(self.encoding))
+                text_handles.handle.write(text)
             return None
 
         elif self.path_or_buffer is not None:

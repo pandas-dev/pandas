@@ -215,14 +215,18 @@ def test_text_buffer_output(parser, encoding):
     )
 
 
-def test_text_file_output(parser, temp_file):
+@pytest.mark.parametrize(
+    "buffer_encoding, encoding, name",
+    [("latin-1", "ISO-8859-1", "Zürich"), ("cp1252", "utf-8", "Zurich")],
+)
+def test_text_file_output(parser, temp_file, buffer_encoding, encoding, name):
     # GH#72508
-    df = pd.DataFrame({"name": ["Zürich"]})
-    with open(temp_file, "w", encoding="latin-1") as f:
-        df.to_xml(f, parser=parser, encoding="ISO-8859-1")
+    df = pd.DataFrame({"name": [name]})
+    with open(temp_file, "w", encoding=buffer_encoding) as f:
+        df.to_xml(f, parser=parser, encoding=encoding)
 
     root = ElementTree.parse(temp_file).getroot()
-    assert root.find("row/name").text == "Zürich"
+    assert root.find("row/name").text == name
 
 
 @pytest.mark.parametrize(
