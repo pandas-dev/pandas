@@ -6808,7 +6808,8 @@ class Index(IndexOpsMixin, PandasObject):
                 # lookup min as it may be cached
                 other_min = other.min()
                 if isna(other_min):
-                    # empty or all-NA: no values to lose, but keep an empty numpy other
+                    # empty or all-NA: nothing to lose; leave an empty numpy other
+                    #  uncast so join result dtypes are unchanged
                     can_cast = other._can_hold_na
                 else:
                     # TODO: may need itemsize check if we have non-64-bit Indexes
