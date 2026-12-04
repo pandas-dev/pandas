@@ -751,7 +751,7 @@ def test_map_nullable_integer_precision(dtype):
 )
 @pytest.mark.parametrize("na_action", [None, "ignore"])
 def test_map_nullable_int_with_na_uint_index_mapper(mapper, na_action):
-    # GH#72627
+    # GH#72633
     ser = pd.Series([1, None, 3], dtype="Int64")
     result = ser.map(mapper, na_action=na_action)
     expected = pd.Series(["a", np.nan, "c"])

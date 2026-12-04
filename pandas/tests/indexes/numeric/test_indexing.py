@@ -338,7 +338,7 @@ class TestGetIndexer:
         [([3, None, 2**53 + 1], [1, -1, 0]), ([None, None], [-1, -1])],
     )
     def test_get_indexer_uint_with_na_target(self, uint_dtype, dtype, values, expected):
-        # GH#72627 signed target holding NA; values above 2**53 must match exactly
+        # GH#72633 signed target holding NA; values above 2**53 must match exactly
         index = pd.Index(np.array([2**53 + 1, 3, 2**53], dtype=np.uint64)).astype(
             uint_dtype
         )
