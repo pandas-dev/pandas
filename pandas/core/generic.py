@@ -2353,7 +2353,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             Literal["split", "records", "index", "table", "columns", "values"] | None
         ) = None,
         date_format: str | None = None,
-        double_precision: int = 10,
+        double_precision: int | None = 10,
         force_ascii: bool = True,
         date_unit: TimeUnit = "ms",
         default_handler: Callable[[Any], JSONSerializable] | None = None,
@@ -2419,10 +2419,16 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                 'epoch' date format is deprecated and will be removed in a future
                 version, please use 'iso' instead.
 
-        double_precision : int, default 10
+        double_precision : int or None, default 10
             The number of decimal places to use when encoding
             floating point values. The possible maximal value is 15.
             Passing double_precision greater than 15 will raise a ValueError.
+            If None, floating point values are written with the shortest
+            representation that round-trips exactly; float16 values are
+            written with the shortest representation as float32.
+
+            .. versionchanged:: 3.2.0
+                Added support for None.
         force_ascii : bool, default True
             Force encoded string to be ASCII.
         date_unit : str, default 'ms' (milliseconds)

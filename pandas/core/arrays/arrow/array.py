@@ -2642,6 +2642,10 @@ class ArrowExtensionArray(
         return TimedeltaArray._simple_new(np_array, dtype=np_dtype)
 
     def _values_for_json(self) -> np.ndarray:
+        if self.dtype.kind == "f":
+            # Keep the float dtype so float32 is written as float32; NA and NaN
+            # are both written as null
+            return self.to_numpy(dtype=self.dtype.numpy_dtype, na_value=np.nan)
         if is_numeric_dtype(self.dtype):
             return np.asarray(self, dtype=object)
         return super()._values_for_json()
