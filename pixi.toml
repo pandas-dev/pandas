@@ -8,8 +8,8 @@ requires-pixi = ">=0.82.1"
 [dependencies]
 # Build dependencies
 versioneer = ">=0.29"
-cython = ">3.1.0,<4.0.0a0"
-meson = ">=1.2.3,<2"
+cython = ">=3.2.4,<4.0.0a0"
+meson = ">=1.7.0,<2"
 meson-python = ">=0.19.0,<1"
 pip = ">=26"
 # https://github.com/mesonbuild/meson/issues/15740#issuecomment-5406526307
@@ -228,12 +228,12 @@ cmd = "python -m pip uninstall -y pandas || true"
 [tasks.build-pandas]
 description = "Build pandas in editable mode into the selected environment"
 args = [{ arg = "werror", default = "true", choices = ["true", "false"] }]
-# py314-freethreading and minimum-versions: Cython <3.2 triggers
-#   pyatomic_gcc.h __atomic_fetch_add_8 -Werror=stringop-overflow; remove once Cython >=3.2
+# py314-freethreading: GCC reports -Werror=stringop-overflow in the
+#   pyatomic_gcc.h atomics that free-threaded Py_INCREF inlines
 cmd = """\
 python -m pip install --verbose --editable . --no-build-isolation --no-deps \
---config-settings builddir=build/$PIXI_ENVIRONMENT_NAME \
-{% if werror == 'true' and pixi.environment.name not in ['py314-freethreading', 'minimum-versions'] %}-Csetup-args=--werror{% endif %} \
+--config-settings build-dir=build/$PIXI_ENVIRONMENT_NAME \
+{% if werror == 'true' and pixi.environment.name != 'py314-freethreading' %}-Csetup-args=--werror{% endif %} \
 {% if pixi.is_win and pixi.environment.name != 'mingw' %}-Csetup-args=--vsenv{% endif %} \
 {% if pixi.environment.name == 'py315' and not pixi.is_win %}-Csetup-args=-Dcpp_args=-Wno-missing-field-initializers{% endif %}"""
 depends-on = ["uninstall-pandas"]

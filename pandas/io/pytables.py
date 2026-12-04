@@ -1910,7 +1910,9 @@ class HDFStore:
         --------
         >>> df = pd.DataFrame([[1, 2], [3, 4]], columns=["A", "B"])
         >>> store = pd.HDFStore("store.h5", "w")  # doctest: +SKIP
-        >>> store.append("data", df, format="table", index=False)  # doctest: +SKIP
+        >>> store.append(  # doctest: +SKIP
+        ...     "data", df, format="table", index=False, data_columns=["A"]
+        ... )
         >>> store.create_table_index("data", columns=["A"])  # doctest: +SKIP
         >>> store.close()  # doctest: +SKIP
         """

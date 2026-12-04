@@ -2,8 +2,6 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-import numpy as np
-
 from pandas.core.dtypes.missing import remove_na_arraylike
 
 from pandas import (
@@ -15,6 +13,8 @@ from pandas.plotting._matplotlib.misc import unpack_single_str_list
 
 if TYPE_CHECKING:
     from collections.abc import Hashable
+
+    import numpy as np
 
     from pandas._typing import IndexLabel
 
@@ -130,12 +130,15 @@ def reconstruct_data_with_by(
     return data
 
 
-def reformat_hist_y_given_by(y: np.ndarray, by: IndexLabel | None) -> np.ndarray:
+def reformat_hist_y_given_by(
+    y: np.ndarray, by: IndexLabel | None
+) -> np.ndarray | list[np.ndarray]:
     """Internal function to reformat y given `by` is applied or not for hist plot.
 
     If by is None, input y is 1-d with NaN removed; and if by is not None, groupby
-    will take place and input y is multi-dimensional array.
+    will take place and input y is multi-dimensional array, returned as a list of
+    1-d arrays (one per column) since NaN removal can leave them different lengths.
     """
     if by is not None and len(y.shape) > 1:
-        return np.array([remove_na_arraylike(col) for col in y.T]).T
+        return [remove_na_arraylike(col) for col in y.T]
     return remove_na_arraylike(y)  # pyright: ignore[reportReturnType]

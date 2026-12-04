@@ -557,7 +557,7 @@ class TimedeltaIndex(DatetimeTimedeltaMixin):
         """
         return self._data.to_pytimedelta()
 
-    def sum(
+    def sum(  # type: ignore[override]
         self,
         *,
         axis: AxisInt | None = None,
@@ -614,7 +614,7 @@ class TimedeltaIndex(DatetimeTimedeltaMixin):
             min_count=min_count,
         )
 
-    def std(
+    def std(  # type: ignore[override]
         self,
         *,
         axis: AxisInt | None = None,

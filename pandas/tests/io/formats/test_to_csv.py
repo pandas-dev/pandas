@@ -290,6 +290,17 @@ $1$,$2$
         df_sec_grouped = df_sec.groupby([pd.Grouper(key="A", freq="1h"), "B"])
         assert df_sec_grouped.mean().to_csv(date_format="%Y-%m-%d") == expected_ymd_sec
 
+    def test_to_csv_date_format_np_str(self):
+        # GH#72491
+        df = pd.DataFrame(
+            {
+                "A": pd.date_range("20130101", periods=2, freq="D"),
+                "B": pd.period_range("20130101", periods=2, freq="D"),
+            }
+        )
+        result = df.to_csv(date_format=np.str_("%Y/%m/%d"))
+        assert result == df.to_csv(date_format="%Y/%m/%d")
+
     def test_to_csv_different_datetime_formats(self):
         # GH#21734
         df = pd.DataFrame(
