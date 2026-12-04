@@ -52,7 +52,7 @@ if TYPE_CHECKING:
         ReadBuffer,
         SequenceNotStr,
         StorageOptions,
-        XMLParsers,
+        XMLEngine,
     )
 
     from pandas import DataFrame
@@ -788,7 +788,7 @@ def _parse(
     converters: ConvertersArg | None,
     parse_dates: ParseDatesArg | None,
     encoding: str | None,
-    parser: XMLParsers,
+    parser: XMLEngine,
     stylesheet: FilePath | ReadBuffer[bytes] | ReadBuffer[str] | None,
     iterparse: dict[str, list[str]] | None,
     compression: CompressionOptions,
@@ -869,10 +869,10 @@ def _parse(
 
 
 def validate_xml_engine(
-    engine: XMLParsers | lib.NoDefault,
-    parser: XMLParsers | lib.NoDefault,
+    engine: XMLEngine | lib.NoDefault,
+    parser: XMLEngine | lib.NoDefault,
     method: str,
-) -> XMLParsers:
+) -> XMLEngine:
     if parser is lib.no_default:
         return "lxml" if engine is lib.no_default else engine
     if engine is not lib.no_default:
@@ -900,8 +900,8 @@ def read_xml(
     parse_dates: ParseDatesArg | None = None,
     # encoding can not be None for lxml and StringIO input
     encoding: str | None = "utf-8",
-    engine: XMLParsers | lib.NoDefault = lib.no_default,
-    parser: XMLParsers | lib.NoDefault = lib.no_default,
+    engine: XMLEngine | lib.NoDefault = lib.no_default,
+    parser: XMLEngine | lib.NoDefault = lib.no_default,
     stylesheet: FilePath | ReadBuffer[bytes] | ReadBuffer[str] | None = None,
     iterparse: dict[str, list[str]] | None = None,
     compression: CompressionOptions = "infer",

@@ -59,7 +59,7 @@ if TYPE_CHECKING:
         DtypeArg,
         DtypeBackend,
         FilePath,
-        HTMLFlavors,
+        HTMLEngine,
         ReadBuffer,
         StorageOptions,
     )
@@ -919,7 +919,7 @@ _valid_parsers = {
 }
 
 
-def _parser_dispatch(flavor: HTMLFlavors | None) -> type[_HtmlFrameParser]:
+def _parser_dispatch(flavor: HTMLEngine | None) -> type[_HtmlFrameParser]:
     """
     Choose the parser based on the input flavor.
 
@@ -1069,8 +1069,8 @@ def read_html(
     io: FilePath | ReadBuffer[str],
     *,
     match: str | Pattern[str] = ".+",
-    engine: HTMLFlavors | Sequence[HTMLFlavors] | None = None,
-    flavor: HTMLFlavors | Sequence[HTMLFlavors] | lib.NoDefault | None = lib.no_default,
+    engine: HTMLEngine | Sequence[HTMLEngine] | None = None,
+    flavor: HTMLEngine | Sequence[HTMLEngine] | lib.NoDefault | None = lib.no_default,
     header: int | Sequence[int] | None = None,
     index_col: int | Sequence[int] | None = None,
     skiprows: int | Sequence[int] | slice | None = None,
