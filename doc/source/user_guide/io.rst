@@ -2546,13 +2546,13 @@ for example, the function expects a sequence of strings. You may use:
 
 .. code-block:: python
 
-   dfs = pd.read_html(url, "Metcalf Bank", index_col=0, flavor=["lxml"])
+   dfs = pd.read_html(url, match="Metcalf Bank", index_col=0, flavor=["lxml"])
 
 Or you could pass ``flavor='lxml'`` without a list:
 
 .. code-block:: python
 
-   dfs = pd.read_html(url, "Metcalf Bank", index_col=0, flavor="lxml")
+   dfs = pd.read_html(url, match="Metcalf Bank", index_col=0, flavor="lxml")
 
 However, if you have bs4 and html5lib installed and pass ``None`` or ``['lxml',
 'bs4']`` then the parse will most likely succeed. Note that *as soon as a parse
@@ -2560,7 +2560,7 @@ succeeds, the function will return*.
 
 .. code-block:: python
 
-   dfs = pd.read_html(url, "Metcalf Bank", index_col=0, flavor=["lxml", "bs4"])
+   dfs = pd.read_html(url, match="Metcalf Bank", index_col=0, flavor=["lxml", "bs4"])
 
 Links can be extracted from cells along with the text using ``extract_links="all"``.
 
