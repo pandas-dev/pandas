@@ -101,6 +101,9 @@ class TestDataFrameSetItem:
         tm.assert_numpy_array_equal(result.to_numpy(), expected.to_numpy())
         tm.assert_frame_equal(result.iloc[:, :2], expected.iloc[:, :2])
         tm.assert_series_equal(result.iloc[0], expected.iloc[0])
+        tm.assert_frame_equal(
+            pd.concat([result, result]), pd.concat([expected, expected])
+        )
 
     @pytest.mark.parametrize(
         "loc, expected",
