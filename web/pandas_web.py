@@ -145,7 +145,7 @@ class Preprocessors:
                 posts.append(
                     {
                         "title": entry.title,
-                        "author": entry.author,
+                        "author": entry.get("author"),
                         "published": published,
                         "feed": feed_data["feed"]["title"],
                         "link": entry.link,

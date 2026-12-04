@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import errno
 from io import (
     BytesIO,
     StringIO,
@@ -14,7 +15,6 @@ from zipfile import BadZipFile
 import numpy as np
 import pytest
 
-from pandas.compat import WASM
 from pandas.compat._optional import import_optional_dependency
 from pandas.errors import (
     EmptyDataError,
@@ -473,12 +473,11 @@ def test_empty_string_etree(val):
         read_xml(data, parser="etree")
 
 
-@pytest.mark.skipif(WASM, reason="limited file system access on WASM")
 def test_wrong_file_path(parser):
     filename = os.path.join("does", "not", "exist", "books.xml")
 
     with pytest.raises(
-        FileNotFoundError, match=r"\[Errno 2\] No such file or directory"
+        FileNotFoundError, match=rf"\[Errno {errno.ENOENT}\] No such file or directory"
     ):
         read_xml(filename, parser=parser)
 
@@ -1412,7 +1411,7 @@ def test_wrong_stylesheet(kml_cta_rail_lines, xml_data_path):
     xsl = xml_data_path / "flatten_doesnt_exist.xsl"
 
     with pytest.raises(
-        FileNotFoundError, match=r"\[Errno 2\] No such file or directory"
+        FileNotFoundError, match=rf"\[Errno {errno.ENOENT}\] No such file or directory"
     ):
         read_xml(kml_cta_rail_lines, stylesheet=xsl)
 
