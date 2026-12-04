@@ -349,7 +349,8 @@ class TimedeltaArray(dtl.TimelikeOps):
                 np.linspace(0, end._value - start._value, periods, dtype="int64")
                 + start._value
             )
-            # float64 rounding can move the first/last values off start/end, so
+            # The first value is exactly start, but float64 rounding can still
+            #  move the last value off end when end - start exceeds 2**53, so
             #  trim by position; a single value stands for start, not end
             if start == end:
                 start_i8 = end_i8 = start._value
