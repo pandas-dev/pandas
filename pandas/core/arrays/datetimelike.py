@@ -128,6 +128,7 @@ from pandas.core.arrays._mixins import (
     NDArrayBackedExtensionArray,
     ravel_compat,
 )
+from pandas.core.arrays._utils import warn_unitless_to_numpy_dtype
 from pandas.core.arrays.arrow.array import ArrowExtensionArray
 from pandas.core.arrays.base import ExtensionArray
 from pandas.core.arrays.integer import IntegerArray
@@ -1877,6 +1878,10 @@ class TimelikeOps(DatetimeLikeArrayMixin):
                     # fill before casting so an unsized dtype fits na_value
                     result[self.isna()] = na_value
                 return np.asarray(result, dtype=np_dtype)
+            if warn_unitless_to_numpy_dtype(np_dtype):
+                # numpy passes dtype=None to __array__ for a unit-less request, which
+                # for tz-aware data means converting via Timestamp objects, GH#59772
+                dtype = np.dtype(f"{np_dtype.kind}8[{self.unit}]")
         return super().to_numpy(dtype=dtype, copy=copy, na_value=na_value)
 
     @final

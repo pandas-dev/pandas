@@ -730,9 +730,9 @@ def test_to_numpy_unitless_dtype_deprecated(values_dtype, box, dtype):
     obj = box(ser)
     msg = "Passing a unit-less dtype '(datetime|timedelta)64' to to_numpy"
     if ser.dtype.kind in "mM" and ser.dtype.kind != np.dtype(dtype).kind:
-        # cross-kind casts raise regardless of unit, GH#44484
+        # cross-kind casts raise without warning, GH#44484
         with warnings.catch_warnings():
-            warnings.filterwarnings("ignore", msg, Pandas4Warning)
+            warnings.simplefilter("error", Pandas4Warning)
             with pytest.raises(TypeError, match="Cannot cast"):
                 obj.to_numpy(dtype)
         return

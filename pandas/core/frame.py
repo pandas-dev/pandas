@@ -47,7 +47,10 @@ from pandas._libs import (
 )
 from pandas._libs.hashtable import duplicated
 from pandas._libs.lib import is_range_indexer
-from pandas._libs.tslibs import is_supported_dtype
+from pandas._libs.tslibs import (
+    is_supported_dtype,
+    is_unitless,
+)
 from pandas.compat import CHAINED_WARNING_DISABLED
 from pandas.compat._constants import (
     REF_COUNT,
@@ -1900,13 +1903,15 @@ class DataFrame(NDFrame, OpsMixin):
         """
         if dtype is not None:
             dtype = np.dtype(dtype)
-        if warn_unitless_to_numpy_dtype(dtype):
-            # extension blocks would otherwise warn once each
+        if dtype is not None and dtype.kind in "mM" and is_unitless(dtype):
+            # warn once after the conversion, not once per extension block, and
+            # not at all if it raises
             with warnings.catch_warnings():
                 warnings.filterwarnings(
                     "ignore", "Passing a unit-less dtype", Pandas4Warning
                 )
                 result = self._mgr.as_array(dtype=dtype, copy=copy, na_value=na_value)
+            warn_unitless_to_numpy_dtype(dtype)
         else:
             result = self._mgr.as_array(dtype=dtype, copy=copy, na_value=na_value)
         if result.dtype is not dtype:
