@@ -106,6 +106,20 @@ class TestEmptyFrameSetitemExpansion:
         expected = pd.DataFrame(index=pd.Index([1, 2, 3, 4]))
         tm.assert_frame_equal(df, expected)
 
+    @pytest.mark.parametrize("index", [None, [1, 2, 3]])
+    @pytest.mark.parametrize(
+        "value",
+        [[1, 2, 3], (1, 2), np.array([1, 2]), pd.array([1, 2]), range(2)],
+    )
+    def test_partial_set_empty_frame_new_label_list_like(self, index, value):
+        # GH#72629 a list-like must still conform to the (zero) columns
+        df = pd.DataFrame(index=index)
+        expected = df.copy()
+        msg = "cannot set a row with mismatched columns"
+        with pytest.raises(ValueError, match=msg):
+            df.loc[4] = value
+        tm.assert_frame_equal(df, expected)
+
     def test_partial_set_empty_frame2(self):
         # these work as they don't really change
         # anything but the index

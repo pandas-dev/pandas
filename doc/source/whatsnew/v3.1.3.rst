@@ -13,6 +13,7 @@ including other versions of pandas.
 
 Fixed regressions
 ~~~~~~~~~~~~~~~~~
+- Fixed regression in :meth:`DataFrame.loc` silently dropping the values when setting a new row with a non-empty list-like on a :class:`DataFrame` with no columns (:issue:`72629`)
 
 
 .. ---------------------------------------------------------------------------
