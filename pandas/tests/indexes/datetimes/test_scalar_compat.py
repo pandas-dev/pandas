@@ -13,6 +13,8 @@ import locale
 import numpy as np
 import pytest
 
+from pandas._config import using_string_dtype
+
 from pandas._libs.tslibs import timezones
 from pandas.errors import Pandas4Warning
 
@@ -579,3 +581,17 @@ def test_day_of_year_and_is_leap_year_beyond_int32():
     assert dti[0].is_leap_year
     assert dti.is_leap_year[0]
     assert pd.Series(dti).dt.is_leap_year[0]
+
+
+@pytest.mark.parametrize(
+    "method, name", [("month_name", "June"), ("day_name", "Monday")]
+)
+def test_day_name_month_name_respects_string_storage(string_storage, method, name):
+    # month_name/day_name raised under mode.string_storage="python", see GH#72627
+    dti = pd.DatetimeIndex(["2017-06-05", "NaT"])
+    with pd.option_context("mode.string_storage", string_storage):
+        result = getattr(dti, method)()
+        expected = pd.Index([name, np.nan], dtype=object)
+        if using_string_dtype():
+            expected = expected.astype(pd.StringDtype(string_storage, na_value=np.nan))
+    tm.assert_index_equal(result, expected)
