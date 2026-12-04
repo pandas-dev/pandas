@@ -13,6 +13,7 @@ including other versions of pandas.
 
 Fixed regressions
 ~~~~~~~~~~~~~~~~~
+- Fixed regression in :meth:`Series.map` and :meth:`Index.map` raising for a nullable integer array containing missing values when the mapper has an unsigned integer index (:issue:`72627`)
 
 
 .. ---------------------------------------------------------------------------
@@ -20,6 +21,7 @@ Fixed regressions
 
 Bug fixes
 ~~~~~~~~~
+- Fixed :meth:`Index.get_indexer`, :meth:`Series.reindex` and :meth:`Index.join` raising when an unsigned integer index is aligned with a nullable or pyarrow integer index containing missing values (:issue:`72627`)
 
 
 .. ---------------------------------------------------------------------------
