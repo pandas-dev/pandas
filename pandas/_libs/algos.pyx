@@ -1,6 +1,8 @@
 cimport cython
 from cython cimport Py_ssize_t
+from libc.float cimport DBL_MAX
 from libc.math cimport (
+    fabs,
     isnan,
     sqrt,
 )
@@ -355,6 +357,61 @@ def kth_smallest(numeric_t[::1] arr, Py_ssize_t k) -> numeric_t:
 # Pairwise correlation/covariance
 
 
+cdef struct PairwiseMoments:
+    int64_t nobs
+    float64_t ssqdmx
+    float64_t ssqdmy
+    float64_t covxy
+
+
+@cython.boundscheck(False)
+@cython.wraparound(False)
+@cython.cdivision(True)
+cdef inline PairwiseMoments _pairwise_moments(
+    const float64_t[:, :] mat,
+    const uint8_t[:, :] mask,
+    Py_ssize_t xi,
+    Py_ssize_t yi,
+    bint center,
+) noexcept nogil:
+    cdef:
+        Py_ssize_t i, start = 0, nrows = mat.shape[0]
+        float64_t vx, vy, dx, dy, meanx = 0.0, meany = 0.0
+        float64_t origin_x = 0.0, origin_y = 0.0
+        float64_t max_origin_magnitude = sqrt(DBL_MAX)
+        PairwiseMoments moments
+
+    moments.nobs = 0
+    moments.ssqdmx = moments.ssqdmy = moments.covxy = 0.0
+    if center:
+        while start < nrows and not (mask[start, xi] and mask[start, yi]):
+            start += 1
+        if start < nrows:
+            # Use the first valid pair as the origin, as in rolling corr.
+            # The bound prevents overflow when subtracting the origin.
+            vx = mat[start, xi]
+            vy = mat[start, yi]
+            origin_x = vx if fabs(vx) < max_origin_magnitude else 0.0
+            origin_y = vy if fabs(vy) < max_origin_magnitude else 0.0
+
+    for i in range(start, nrows):
+        if mask[i, xi] and mask[i, yi]:
+            vx = mat[i, xi]
+            vy = mat[i, yi]
+            if center:
+                vx -= origin_x
+                vy -= origin_y
+            moments.nobs += 1
+            dx = vx - meanx
+            dy = vy - meany
+            meanx += 1. / moments.nobs * dx
+            meany += 1. / moments.nobs * dy
+            moments.ssqdmx += (vx - meanx) * dx
+            moments.ssqdmy += (vy - meany) * dy
+            moments.covxy += (vx - meanx) * dy
+    return moments
+
+
 @cython.boundscheck(False)
 @cython.wraparound(False)
 @cython.cdivision(True)
@@ -367,6 +424,7 @@ def nancorr(const float64_t[:, :] mat, bint cov=False, minp=None):
         int64_t nobs = 0
         float64_t vx, vy, dx, dy, meanx, meany, divisor, ssqdmx, ssqdmy, covxy, val
         bint no_nans
+        PairwiseMoments moments
 
     N, K = (<object>mat).shape
     if minp is None:
@@ -398,23 +456,25 @@ def nancorr(const float64_t[:, :] mat, bint cov=False, minp=None):
                         ssqdmy += (vy - meany) * dy
                         covxy += (vx - meanx) * dy
                 else:
-                    for i in range(N):
-                        if mask[i, xi] and mask[i, yi]:
-                            vx = mat[i, xi]
-                            vy = mat[i, yi]
-                            nobs += 1
-                            dx = vx - meanx
-                            dy = vy - meany
-                            meanx += 1. / nobs * dx
-                            meany += 1. / nobs * dy
-                            ssqdmx += (vx - meanx) * dx
-                            ssqdmy += (vy - meany) * dy
-                            covxy += (vx - meanx) * dy
+                    if cov:
+                        moments = _pairwise_moments(mat, mask, xi, yi, False)
+                    else:
+                        moments = _pairwise_moments(mat, mask, xi, yi, True)
+                    nobs = moments.nobs
+                    ssqdmx = moments.ssqdmx
+                    ssqdmy = moments.ssqdmy
+                    covxy = moments.covxy
 
                 if nobs < minpv:
                     result[xi, yi] = result[yi, xi] = NaN
                 else:
-                    divisor = (nobs - 1.0) if cov else sqrt(ssqdmx * ssqdmy)
+                    if cov:
+                        divisor = nobs - 1.0
+                    elif no_nans:
+                        divisor = sqrt(ssqdmx * ssqdmy)
+                    else:
+                        # The product of the sums of squares can overflow.
+                        divisor = sqrt(ssqdmx) * sqrt(ssqdmy)
 
                     # clip `covxy / divisor` to ensure coeff is within bounds
                     if divisor != 0:
