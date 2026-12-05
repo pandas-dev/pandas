@@ -356,6 +356,9 @@ def __internal_pivot_table(
         )
 
     agged = grouped.agg(aggfunc, **kwargs)
+    # GH#27799 "size" counts rows rather than aggregating the value columns,
+    # so the result has no values level
+    is_size = isinstance(aggfunc, str) and aggfunc == "size"
 
     if dropna and isinstance(agged, ABCDataFrame) and len(agged.columns):
         agged = agged.dropna(how="all")
@@ -397,7 +400,23 @@ def __internal_pivot_table(
             table = table.astype(np.int64)
 
     if margins:
-        if dropna:
+        margin_observed = dropna
+        if is_size:
+            # Compute the margins from the row counts, as when no values are
+            # passed, and only drop the rows that the groupby dropped (NA
+            # group keys). The margins count the same groups as the table.
+            values = []
+            margin_observed = observed
+            if dropna:
+                key_cols = []
+                for key in keys:
+                    try:
+                        if key in data.columns:
+                            key_cols.append(key)
+                    except TypeError:
+                        pass
+                data = data.dropna(subset=key_cols)
+        elif dropna:
             data = data[data.notna().all(axis=1)]
         table = _add_margins(
             table,
@@ -407,14 +426,14 @@ def __internal_pivot_table(
             cols=columns,
             aggfunc=aggfunc,
             kwargs=kwargs,
-            observed=dropna,
+            observed=margin_observed,
             margins_name=margins_name,
             fill_value=fill_value,
             dropna=dropna,
         )
 
     # discard the top level
-    if values_passed and not values_multi and table.columns.nlevels > 1:
+    if values_passed and not values_multi and not is_size and table.columns.nlevels > 1:
         table.columns = table.columns.droplevel(0)
     if len(index) == 0 and len(columns) > 0:
         table = table.T
