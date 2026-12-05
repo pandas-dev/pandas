@@ -260,6 +260,7 @@ Datetimelike
 - Bug in :meth:`DataFrame.astype`, :meth:`Series.astype`, :meth:`Index.astype`, :class:`DatetimeIndex`, :func:`array` and :func:`to_datetime` where ``float`` dtype data outside the ``int64`` range, such as ``inf``, silently became a valid-looking ``datetime64``/``timedelta64`` value or ``NaT``; these now raise ``OutOfBoundsDatetime``/``OutOfBoundsTimedelta`` (:issue:`68926`)
 - Bug in :meth:`DataFrame.to_csv` and ``astype(str)`` raising for some timezone-aware datetime data outside the range of :class:`datetime.datetime` (:issue:`44764`)
 - Bug in :meth:`DatetimeIndex.day_name` and :meth:`DatetimeIndex.month_name` with ``locale`` returning names starting with ``"İ"`` as ``"I"`` followed by a combining dot, or raising for some valid locale names (:issue:`22342`)
+- Bug in :meth:`DatetimeIndex.delete` and :meth:`TimedeltaIndex.delete` losing ``freq`` when deleting indices from both the start and end of the index (:issue:`58743`)
 - Bug in :meth:`DatetimeIndex.snap` raising ``ValueError`` when called with no ``freq`` argument (:issue:`72507`)
 - Bug in :meth:`DatetimeIndex.strftime`, :meth:`Series.dt.strftime`, and :meth:`DataFrame.to_csv` with ``date_format`` on Windows silently replacing values that :meth:`Timestamp.strftime` cannot format (e.g. ``%y`` for years before 1900) with their default string representation; these now raise ``ValueError`` (:issue:`58178`)
 - Bug in :meth:`Series.dt.isocalendar` with a pyarrow-backed datetime or date dtype returning ``0`` instead of ``NA`` for missing values (:issue:`72217`)
