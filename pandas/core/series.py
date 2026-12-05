@@ -7562,16 +7562,24 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             this, other = self.align(other, level=level, join="outer")
 
         this_vals, other_vals = ops.fill_binop(this._values, other._values, fill_value)
-        # GH#43770 func is the bare operator, so comparison_op does not warn
-        ops.maybe_warn_complex_ordering(this_vals, other_vals, func)
 
         with np.errstate(all="ignore"):
-            result = func(this_vals, other_vals)
+            if func in {
+                operator.eq,
+                operator.ne,
+                operator.lt,
+                operator.le,
+                operator.gt,
+                operator.ge,
+            }:
+                # GH#36941 match the operator form, e.g. for object dtype with NA
+                result = ops.comparison_op(this_vals, other_vals, func)
+            else:
+                result = func(this_vals, other_vals)
 
         name = ops.get_op_result_name(self, other)
 
-        out = this._construct_result(result, name, other)
-        return cast("Series", out)
+        return this._construct_result(result, name, other)
 
     @overload
     def _construct_result(
