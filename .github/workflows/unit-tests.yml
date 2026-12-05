@@ -31,7 +31,7 @@ jobs:
     timeout-minutes: 90
     strategy:
       matrix:
-        platform: [ubuntu-24.04, ubuntu-24.04-arm]
+        platform: [ubuntu-26.04, ubuntu-26.04-arm]
         environment: [py312, py313, py314, py315]
         # Prevent the include jobs from overriding other jobs
         pytest_marker_expression: [""]
@@ -41,19 +41,19 @@ jobs:
             environment: downstream
             pytest_marker_expression: "not slow and not network and not single_cpu"
             pytest_target: "pandas/tests/test_downstream.py"
-            platform: ubuntu-24.04
+            platform: ubuntu-26.04
           - name: "Minimum Versions"
             environment: minimum-versions
             pytest_marker_expression: "not slow and not network and not single_cpu"
-            platform: ubuntu-24.04
+            platform: ubuntu-26.04
           - name: "Freethreading"
             environment: py314-freethreading
             pytest_marker_expression: "not slow and not network and not single_cpu"
-            platform: ubuntu-24.04
+            platform: ubuntu-26.04
           - name: "Without PyArrow"
             environment: no-pyarrow
             pytest_marker_expression: "not slow and not network and not single_cpu"
-            platform: ubuntu-24.04
+            platform: ubuntu-26.04
           - name: "Locale: it_IT"
             environment: py313
             pytest_marker_expression: "not slow and not network and not single_cpu"
@@ -64,7 +64,7 @@ jobs:
             # Also install it_IT (its encoding is ISO8859-1) but do not activate it.
             # It will be temporarily activated during tests with locale.setlocale
             extra_loc: "it_IT"
-            platform: ubuntu-24.04
+            platform: ubuntu-26.04
           - name: "Locale: zh_CN"
             environment: py313
             pytest_marker_expression: "not slow and not network and not single_cpu"
@@ -75,23 +75,23 @@ jobs:
             # Also install zh_CN (its encoding is gb2312) but do not activate it.
             # It will be temporarily activated during tests with locale.setlocale
             extra_loc: "zh_CN"
-            platform: ubuntu-24.04
+            platform: ubuntu-26.04
           - name: "Future configs legacy values"
             environment: py313
             pandas_future: "legacy"
-            platform: ubuntu-24.04
+            platform: ubuntu-26.04
           - name: "Future configs upcoming values"
             environment: py313
             pandas_future: "upcoming"
-            platform: ubuntu-24.04
+            platform: ubuntu-26.04
           - name: "Numpy Nightly"
             environment: numpy-nightly
             pytest_marker_expression: "not slow and not network and not single_cpu"
-            platform: ubuntu-24.04
+            platform: ubuntu-26.04
           - name: "Pyarrow Nightly"
             environment: pyarrow-nightly
             pytest_marker_expression: "not slow and not network and not single_cpu"
-            platform: ubuntu-24.04
+            platform: ubuntu-26.04
       fail-fast: false
     name: ${{ matrix.name || format('{0} {1}', matrix.platform, matrix.environment) }}
     env:
@@ -214,7 +214,7 @@ jobs:
     timeout-minutes: 90
     strategy:
       matrix:
-        os: [macos-15-intel, macos-15, windows-2025]
+        os: [macos-26-intel, macos-26, windows-2025-vs2026]
         environment: [py312, py313, py314, py315]
       fail-fast: false
     runs-on: ${{ matrix.os }}
@@ -239,7 +239,7 @@ jobs:
       - name: Remove link.EXE for Windows
         # https://github.com/Quansight-Labs/uarray/pull/310#issuecomment-3872989816
         run: rm /c/Program\ Files/Git/usr/bin/link.EXE
-        if: ${{ matrix.os == 'windows-2025' }}
+        if: ${{ matrix.os == 'windows-2025-vs2026' }}
 
       - name: Build pandas
         id: build
@@ -257,7 +257,7 @@ jobs:
           pytest_target: 'pandas'
 
   Linux-32-bit:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     container:
@@ -299,7 +299,7 @@ jobs:
       cancel-in-progress: true
 
   Linux-Musl:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     container:
@@ -341,7 +341,7 @@ jobs:
       cancel-in-progress: true
 
   Windows-MinGW:
-    runs-on: windows-2025
+    runs-on: windows-2025-vs2026
     permissions:
       contents: read
     steps:
@@ -368,7 +368,7 @@ jobs:
 
   Linux-Sanitizers:
     name: "Clang (ASAN/UBSAN)"
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     timeout-minutes: 90
@@ -417,7 +417,7 @@ jobs:
     # Separate from Linux-Sanitizers: LSan needs a CPython built with ASan (and
     # without pymalloc) to avoid drowning in false positives.
     name: "Clang (ASAN/LSAN)"
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     timeout-minutes: 90
@@ -523,7 +523,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-15-intel, macos-15, windows-2025]
+        os: [ubuntu-26.04, macos-26-intel, macos-26, windows-2025-vs2026]
 
     timeout-minutes: 90
 
@@ -556,8 +556,8 @@ jobs:
           python -m pip install versioneer[toml] python-dateutil tzdata cython "pytest>=8.3.4" pytest-xdist>=3.6.1 pytest-cov
           python -m pip install -ve . --no-build-isolation --no-index --no-deps \
             -Csetup-args="--werror" \
-            ${{ matrix.os != 'windows-2025' && '-Csetup-args=-Dcpp_args="-Wno-missing-field-initializers"' || '' }} \
-            ${{ matrix.os == 'windows-2025' && '-Csetup-args="--vsenv"' || '' }}
+            ${{ matrix.os != 'windows-2025-vs2026' && '-Csetup-args=-Dcpp_args="-Wno-missing-field-initializers"' || '' }} \
+            ${{ matrix.os == 'windows-2025-vs2026' && '-Csetup-args="--vsenv"' || '' }}
           python -m pip list
 
       - name: Run Tests
@@ -566,7 +566,7 @@ jobs:
   # NOTE: this job must be kept in sync with the Pyodide build job in wheels.yml
   emscripten:
     name: Pyodide build
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     concurrency:
