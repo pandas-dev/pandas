@@ -2270,6 +2270,8 @@ def test_find_result_type_datetime(right, result):
         ([1, True, 2.5], "mixed"),
         ([True, 2.5, 1], "mixed"),
         (["a", 1, 2.5], "mixed"),
+        # NaN does not count as a float or hide a real one
+        (["a", 1, np.nan, 2.5], "mixed"),
         # no integers
         ([1.0, True, 2.0, 3.0, 4.0], "mixed"),
         # integers and no floats; NaN is not counted as a float
