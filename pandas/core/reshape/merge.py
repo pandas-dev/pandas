@@ -496,6 +496,7 @@ def _groupby_and_merge(
         # make sure join keys are in the merged
         # TODO, should merge_pieces do this?
         key_values = (key,) if len(by) == 1 else key
+        assert isinstance(key_values, tuple)
         for col, val in zip(by, key_values, strict=True):
             merged[col] = Series(
                 [val] * len(merged),

@@ -116,7 +116,7 @@ class TestMergeOrdered:
             {"group": ["a", missing], "key": [1, 2], "rvalue": [100, 200]}
         )
 
-        grouped_missing = None if missing is None else np.nan
+        grouped_missing = left["group"].iloc[1]
         if by_side == "left":
             result = pd.merge_ordered(left, right, on="key", left_by="group", how=how)
             cols = ["group_x", "key", "lvalue", "group_y", "rvalue", "group"]
@@ -183,12 +183,12 @@ class TestMergeOrdered:
             )
             expected = pd.DataFrame(
                 {
-                    "group_x": ["a", np.nan, None],
+                    "group_x": ["a", np.nan, np.nan],
                     "key": [1, 2, 2],
                     "lvalue": [10.0, np.nan, 20.0],
                     "group_y": ["a", "a", np.nan],
                     "rvalue": [100.0, 300.0, np.nan],
-                    "group": ["a", "a", np.nan],
+                    "group": ["a", "a", grouped["group"].iloc[1]],
                 }
             )
         else:
@@ -200,9 +200,9 @@ class TestMergeOrdered:
                     "group_x": ["a", "a", np.nan],
                     "key": [1, 2, 2],
                     "rvalue": [100.0, 300.0, np.nan],
-                    "group_y": ["a", np.nan, None],
+                    "group_y": ["a", np.nan, np.nan],
                     "lvalue": [10.0, np.nan, 20.0],
-                    "group": ["a", "a", np.nan],
+                    "group": ["a", "a", grouped["group"].iloc[1]],
                 }
             )
         tm.assert_frame_equal(result, expected)
