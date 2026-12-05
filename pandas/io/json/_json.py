@@ -5,6 +5,7 @@ from abc import (
     abstractmethod,
 )
 from collections import abc
+from functools import partial
 from itertools import islice
 from typing import (
     TYPE_CHECKING,
@@ -123,7 +124,7 @@ def to_json(
     obj: NDFrame,
     orient: str | None = ...,
     date_format: str = ...,
-    double_precision: int = ...,
+    double_precision: int | lib.NoDefault | None = ...,
     force_ascii: bool = ...,
     date_unit: str = ...,
     default_handler: Callable[[Any], JSONSerializable] | None = ...,
@@ -142,7 +143,7 @@ def to_json(
     obj: NDFrame,
     orient: str | None = ...,
     date_format: str = ...,
-    double_precision: int = ...,
+    double_precision: int | lib.NoDefault | None = ...,
     force_ascii: bool = ...,
     date_unit: str = ...,
     default_handler: Callable[[Any], JSONSerializable] | None = ...,
@@ -160,7 +161,7 @@ def to_json(
     obj: NDFrame,
     orient: str | None = None,
     date_format: str = "epoch",
-    double_precision: int = 10,
+    double_precision: int | lib.NoDefault | None = lib.no_default,
     force_ascii: bool = True,
     date_unit: str = "ms",
     default_handler: Callable[[Any], JSONSerializable] | None = None,
@@ -202,6 +203,7 @@ def to_json(
         )
         raise ValueError(msg)
 
+    obj_type_name = type(obj).__name__
     if orient == "table" and isinstance(obj, Series):
         # GH#19129 only a None name is a missing name; 0 and False are labels
         obj = obj.to_frame(name="values" if obj.name is None else obj.name)
@@ -248,7 +250,7 @@ def to_json(
     else:
         raise NotImplementedError("'obj' should be a Series or a DataFrame")
 
-    s = writer(
+    json_writer = writer(
         obj,
         orient=orient,
         date_format=date_format,
@@ -258,7 +260,19 @@ def to_json(
         default_handler=default_handler,
         index=index,
         indent=indent,
-    ).write()
+    )
+    s = json_writer.write()
+    if json_writer.float_written:
+        # GH#62464
+        warnings.warn(
+            f"In a future version, {obj_type_name}.to_json will write floating "
+            "point values with the shortest representation that round-trips "
+            "exactly instead of rounding them to 10 decimal places. Specify "
+            "`double_precision=None` to opt-in to the future behaviour and "
+            "silence this warning.",
+            Pandas4Warning,
+            stacklevel=find_stack_level(),
+        )
 
     if lines:
         s = convert_to_line_delimits(s)
@@ -283,7 +297,7 @@ class Writer(ABC):
         obj: NDFrame,
         orient: str | None,
         date_format: str,
-        double_precision: int,
+        double_precision: int | lib.NoDefault | None,
         ensure_ascii: bool,
         date_unit: str,
         index: bool,
@@ -298,6 +312,7 @@ class Writer(ABC):
         self.orient = orient
         self.date_format = date_format
         self.double_precision = double_precision
+        self.float_written = False
         self.ensure_ascii = ensure_ascii
         self.date_unit = date_unit
         self.default_handler = default_handler
@@ -309,18 +324,25 @@ class Writer(ABC):
         raise AbstractMethodError(self)
 
     def write(self) -> str:
-        iso_dates = self.date_format == "iso"
+        dumps = partial(
+            ujson_dumps,
+            self.obj_to_write,
+            orient=self.orient,
+            ensure_ascii=self.ensure_ascii,
+            date_unit=self.date_unit,
+            iso_dates=self.date_format == "iso",
+            default_handler=self.default_handler,
+            indent=self.indent,
+        )
         try:
-            return ujson_dumps(
-                self.obj_to_write,
-                orient=self.orient,
-                double_precision=self.double_precision,
-                ensure_ascii=self.ensure_ascii,
-                date_unit=self.date_unit,
-                iso_dates=iso_dates,
-                default_handler=self.default_handler,
-                indent=self.indent,
-            )
+            if self.double_precision is lib.no_default:
+                # Write 10 decimal places and record whether any floating point
+                #  values were written, which the future default of None changes
+                result, self.float_written = dumps(
+                    double_precision=10, report_float_written=True
+                )
+                return result
+            return dumps(double_precision=self.double_precision)
         except OverflowError as err:
             # GH#36211 the C encoder recurses without bound on object types it
             #  does not understand.
@@ -391,7 +413,7 @@ class JSONTableWriter(FrameWriter):
         obj,
         orient: str | None,
         date_format: str,
-        double_precision: int,
+        double_precision: int | lib.NoDefault | None,
         ensure_ascii: bool,
         date_unit: str,
         index: bool,

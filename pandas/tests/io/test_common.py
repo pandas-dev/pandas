@@ -618,7 +618,10 @@ def test_codecs_encoding(format, temp_file):
         index=pd.Index([f"i-{i}" for i in range(30)]),
     )
     with open(temp_file, mode="w", encoding="utf-8") as handle:
-        getattr(expected, f"to_{format}")(handle)
+        if format == "csv":
+            expected.to_csv(handle)
+        else:
+            expected.to_json(handle, double_precision=None)
     with open(temp_file, encoding="utf-8") as handle:
         if format == "csv":
             df = pd.read_csv(handle, index_col=0)
