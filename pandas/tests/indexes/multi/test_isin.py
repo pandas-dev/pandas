@@ -147,3 +147,16 @@ def test_isin_dataframe_values_deprecated():
     with tm.assert_produces_warning(Pandas4Warning, match=msg):
         result = midx.isin(df)
     tm.assert_numpy_array_equal(result, np.array([True, True, False]))
+
+
+@pytest.mark.parametrize("keys", [[("foo", "one")], [("foo", "one", "B", "x")]])
+def test_isin_multiindex_values_other_nlevels_raises(keys):
+    # GH#50293 shallower values used to match on a prefix
+    midx = pd.MultiIndex.from_product([["foo", "bar"], ["one", "two"], ["A", "B"]])
+    values = pd.MultiIndex.from_tuples(keys)
+    msg = (
+        "MultiIndex.isin expects an iterable of tuples of length 3 "
+        rf"\(the number of levels\); got a MultiIndex with nlevels={len(keys[0])}\.$"
+    )
+    with pytest.raises(ValueError, match=msg):
+        midx.isin(values)

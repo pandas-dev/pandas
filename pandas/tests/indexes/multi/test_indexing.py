@@ -550,6 +550,23 @@ class TestGetIndexer:
         result = mi.get_indexer(target)
         tm.assert_numpy_array_equal(result, np.array(expected, dtype=np.intp))
 
+    @pytest.mark.parametrize(
+        "keys", [[("a", "b", "z"), ("c", "d", "e")], [("a",), ("c",)]]
+    )
+    def test_get_indexer_multiindex_target_other_nlevels(self, keys):
+        # GH#50293 a deeper target used to match on a prefix, a shallower
+        #  one raised AssertionError
+        mi = pd.MultiIndex.from_tuples([("a", "b"), ("c", "d")])
+        target = pd.MultiIndex.from_tuples(keys)
+        expected = np.array([-1, -1], dtype=np.intp)
+
+        result = mi.get_indexer(target)
+        tm.assert_numpy_array_equal(result, expected)
+
+        result, missing = mi.get_indexer_non_unique(target)
+        tm.assert_numpy_array_equal(result, expected)
+        tm.assert_numpy_array_equal(missing, np.array([0, 1], dtype=np.intp))
+
 
 def test_getitem(idx):
     # scalar

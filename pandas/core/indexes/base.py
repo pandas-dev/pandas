@@ -3796,6 +3796,13 @@ class Index(IndexOpsMixin, PandasObject):
         if result_name is None:
             result_name = result_name_update
 
+        if self._is_multi and other._is_multi and self.nlevels != other.nlevels:
+            # compare the tuples, see MultiIndex._union
+            left = Index(self._values, tupleize_cols=False)
+            right = Index(other._values, tupleize_cols=False)
+            name = None if is_list_like(result_name) else result_name
+            return left.symmetric_difference(right, result_name=name, sort=sort)
+
         if self.dtype != other.dtype:
             self, other = self._dti_setop_align_tzs(other, "symmetric_difference")
 
@@ -4079,6 +4086,9 @@ class Index(IndexOpsMixin, PandasObject):
             indexer = self._get_nearest_indexer(target, limit, tolerance)
         else:
             if target._is_multi and self._is_multi:
+                if target.nlevels != self.nlevels:
+                    # tuples of a different length never match, GH#50293
+                    return self._get_indexer_non_comparable(target, method=None)
                 engine = self._engine
                 # error: Item "IndexEngine" of "Union[IndexEngine, ExtensionEngine]"
                 # has no attribute "_extract_level_codes"
@@ -4498,7 +4508,10 @@ class Index(IndexOpsMixin, PandasObject):
             indexer = None
         elif self._index_as_unique:
             indexer = self.get_indexer(
-                target, method=method, limit=limit, tolerance=tolerance
+                self._drop_extra_levels(target),  # type: ignore[arg-type]
+                method=method,
+                limit=limit,
+                tolerance=tolerance,
             )
         elif self._is_multi:
             raise ValueError("cannot handle a non-unique multi-index!")
@@ -4516,6 +4529,25 @@ class Index(IndexOpsMixin, PandasObject):
     ) -> Index:
         target = self._maybe_preserve_names(target, preserve_names)
         return target
+
+    @final
+    def _drop_extra_levels(self, target: Index) -> Index:
+        """
+        Keep only the first ``self.nlevels`` levels of a deeper MultiIndex target.
+
+        Aligning on the result broadcasts over the target's extra levels
+        (GH#54875), where ``get_indexer`` alone would find no matches.
+        """
+        if not (self._is_multi and target._is_multi and target.nlevels > self.nlevels):
+            return target
+        mi_target = cast("MultiIndex", target)
+        nlevels = self.nlevels
+        return type(mi_target)(
+            levels=mi_target.levels[:nlevels],
+            codes=mi_target.codes[:nlevels],
+            names=mi_target.names[:nlevels],
+            verify_integrity=False,
+        )
 
     def _maybe_preserve_names(self, target: IndexT, preserve_names: bool) -> IndexT:
         if preserve_names and target.nlevels == 1 and target.name != self.name:
@@ -6555,6 +6587,11 @@ class Index(IndexOpsMixin, PandasObject):
         # Note: _maybe_downcast_for_indexing ensures we never get here
         #  with MultiIndex self and non-Multi target
         if self._is_multi and target._is_multi:
+            if target.nlevels != self.nlevels:
+                # tuples of a different length never match, GH#50293
+                return self._get_indexer_non_comparable(
+                    target, method=None, unique=False
+                )
             engine = self._engine
             # Item "IndexEngine" of "Union[IndexEngine, ExtensionEngine]" has
             # no attribute "_extract_level_codes"

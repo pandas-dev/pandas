@@ -4754,8 +4754,14 @@ class MultiIndex(Index):
     # --------------------------------------------------------------------
     # Set Methods
 
-    def _union(self, other, sort) -> MultiIndex:
+    def _union(self, other, sort) -> MultiIndex | Index:
         other, result_names = self._convert_can_do_setop(other)
+        if isinstance(other, MultiIndex) and other.nlevels != self.nlevels:
+            # union the tuples, as for tuples of different lengths (GH#50293);
+            #  append would truncate a deeper other (GH#7112)
+            left = Index(self._values, tupleize_cols=False)
+            right = Index(other._values, tupleize_cols=False)
+            return left.union(right, sort=sort)
         if other.has_duplicates:
             # This is only necessary if other has dupes,
             # otherwise difference is faster
@@ -5101,7 +5107,14 @@ class MultiIndex(Index):
             algos.warn_dataframe_isin_values(values)
             if len(values) == 0:
                 return np.zeros((len(self),), dtype=np.bool_)
-            if not isinstance(values, MultiIndex):
+            if isinstance(values, MultiIndex):
+                if values.nlevels != self.nlevels:
+                    raise ValueError(
+                        "MultiIndex.isin expects an iterable of tuples of "
+                        f"length {self.nlevels} (the number of levels); got a "
+                        f"MultiIndex with nlevels={values.nlevels}."
+                    )
+            else:
                 # GH#20252, GH#26622 from_tuples silently gives wrong results
                 #  for elements that aren't tuple-likes of length nlevels.
                 for position, value in enumerate(values):
