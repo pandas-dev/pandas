@@ -82,6 +82,7 @@ from pandas.core.internals.blocks import (
     new_block_2d,
 )
 from pandas.core.internals.managers import (
+    BlockManager,
     create_block_manager_from_blocks,
     create_block_manager_from_column_arrays,
 )
@@ -113,7 +114,7 @@ def arrays_to_mgr(
     dtype: DtypeObj | None = None,
     verify_integrity: bool = True,
     consolidate: bool = True,
-) -> Manager:
+) -> BlockManager:
     """
     Segregate Series based on type and coerce into matrices.
 
