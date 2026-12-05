@@ -559,3 +559,20 @@ def test_where_mask_masked_other_same_dtype(method, dtype):
     else:
         expected = make([None, None, 3, None])
     tm.assert_series_equal(result, expected)
+
+
+@pytest.mark.parametrize("method", ["where", "mask"])
+@pytest.mark.parametrize("inplace", [False, True])
+def test_where_cond_multiindex_more_levels(method, inplace):
+    # no index label matches cond, so every value is replaced; this used to
+    #  raise AssertionError
+    mi = pd.MultiIndex.from_tuples([("a", "b"), ("b", "c")], names=["x", "y"])
+    cond_mi = pd.MultiIndex.from_tuples(
+        [("a", "b", "c"), ("b", "c", "a")], names=["x", "y", "z"]
+    )
+    ser = pd.Series([1.0, 2.0], index=mi)
+    cond = pd.Series([False, True], index=cond_mi)
+    result = getattr(ser, method)(cond, inplace=inplace)
+    if inplace:
+        result = ser
+    tm.assert_series_equal(result, pd.Series([np.nan, np.nan], index=mi))

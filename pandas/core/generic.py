@@ -10531,7 +10531,10 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         cond_for_ea = cond
         cond = -cond if inplace else cond
         if not cond._info_axis.equals(self._info_axis):
-            cond = cond.reindex(self._info_axis, axis=self._info_axis_number)
+            # missing labels count as False (cond is negated when inplace)
+            cond = cond.reindex(
+                self._info_axis, axis=self._info_axis_number, fill_value=inplace
+            )
 
         # try to align with other
         if isinstance(other, NDFrame):

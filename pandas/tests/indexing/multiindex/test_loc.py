@@ -553,6 +553,35 @@ def test_loc_getitem_nonunique_multiindex_tuples_of_other_lengths(keys):
         ser.loc[key]
 
 
+def test_loc_multiindex_key_deeper_than_index():
+    # GH#50293 the key used to match ("a", "b") on a prefix, for get and set
+    mi = pd.MultiIndex.from_tuples([("a", "b"), ("c", "d")])
+    ser = pd.Series(range(2), index=mi)
+    key = pd.MultiIndex.from_tuples([("a", "b", "z")])
+    with pytest.raises(KeyError, match=r"are in the \[index\]"):
+        ser.loc[key]
+    with pytest.raises(KeyError, match=r"are in the \[index\]"):
+        ser.loc[key] = 99
+    tm.assert_series_equal(ser, pd.Series(range(2), index=mi))
+
+
+def test_loc_boolean_mask_on_leading_levels():
+    # a mask indexed by the leading levels broadcasts over the rest
+    mi = pd.MultiIndex.from_product([["a", "b"], [1, 2], ["p", "q"]])
+    ser = pd.Series(range(8), index=mi)
+    mask = ser.groupby(level=[0, 1]).sum() > 5
+    expected = ser.iloc[4:]
+    tm.assert_series_equal(ser[mask], expected)
+    tm.assert_series_equal(ser.loc[mask], expected)
+
+    ser.loc[mask] = -1
+    tm.assert_series_equal(ser, pd.Series([0, 1, 2, 3, -1, -1, -1, -1], index=mi))
+
+    # a mask with more levels than the index cannot be aligned
+    with pytest.raises(IndexingError, match="Unalignable boolean Series"):
+        mask.loc[ser > 5]
+
+
 def test_loc_getitem_tuple_plus_slice():
     # GH 671
     df = pd.DataFrame(

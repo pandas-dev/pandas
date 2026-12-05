@@ -135,3 +135,16 @@ def test_isin_wrong_length_tuples_raises_gh26622(values, bad_len, position):
     )
     with pytest.raises(ValueError, match=msg):
         midx.isin(values)
+
+
+@pytest.mark.parametrize("keys", [[("foo", "one")], [("foo", "one", "B", "x")]])
+def test_isin_multiindex_values_other_nlevels_raises(keys):
+    # GH#50293 shallower values used to match on a prefix
+    midx = pd.MultiIndex.from_product([["foo", "bar"], ["one", "two"], ["A", "B"]])
+    values = pd.MultiIndex.from_tuples(keys)
+    msg = (
+        "MultiIndex.isin expects an iterable of tuples of length 3 "
+        rf"\(the number of levels\); got a MultiIndex with nlevels={len(keys[0])}\.$"
+    )
+    with pytest.raises(ValueError, match=msg):
+        midx.isin(values)
