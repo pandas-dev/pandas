@@ -1042,21 +1042,23 @@ def stack_v3(frame: DataFrame, level: list[int]) -> Series | DataFrame:
 
     # Row r * n_stack + s of the result is row r of frame with stacked value s.
     len_df = len(frame)
-    index_levels: list[Index | np.ndarray] | FrozenList
+    index_levels: list[Index | np.ndarray]
     if isinstance(frame.index, MultiIndex):
-        index_levels = frame.index.levels
+        index_levels = list(frame.index.levels)
         index_codes = [np.repeat(codes, n_stack) for codes in frame.index.codes]
     else:
         codes, uniques = factorize(frame.index)
         index_levels = [uniques]
         index_codes = [np.repeat(codes, n_stack)]
 
+    ordered_stack_uniques: Index
+    column_levels: list[Index | np.ndarray]
     if len(level) > 1:
         # Arrange levels in the order requested, e.g. level=[2, 0, 1]
         assert isinstance(stack_uniques, MultiIndex)
         ordered_stack_uniques = stack_uniques._reorder_ilevels(np.argsort(level))
-        column_levels = ordered_stack_uniques.levels
-        column_codes = ordered_stack_uniques.codes
+        column_levels = list(ordered_stack_uniques.levels)
+        column_codes = list(ordered_stack_uniques.codes)
     else:
         codes, uniques = factorize(stack_uniques)
         column_levels = [uniques]
@@ -1114,16 +1116,19 @@ def _stack_take(
 
     if len(frame.columns) == 0:
         # Nothing to take from; the result has no rows.
-        dtype = frame._values.dtype
-        arrays = [np.empty(0, dtype=dtype) for _ in range(n_result_columns)]
+        empty = frame._values
+        assert isinstance(empty, np.ndarray)
+        arrays: list[ArrayLike] = [
+            np.empty(0, dtype=empty.dtype) for _ in range(n_result_columns)
+        ]
         return arrays_to_mgr(arrays, columns, index, verify_integrity=False)
 
-    if mgr.is_single_block and isinstance(mgr.blocks[0].values, np.ndarray):
+    blk = mgr.blocks[0]
+    if mgr.is_single_block and isinstance(blk.values, np.ndarray):
         # Take the rows of the block for each (j, s) pair, then interleave the
         # rows of the frame with the stacked values via a transpose. Only the
         # result columns with missing values need allow_fill, which may
         # change the dtype, so they get a block of their own.
-        blk = mgr.blocks[0]
         # Rows of the block in order of frame.columns
         values = blk.values[np.argsort(blk.mgr_locs.as_array)]
         blocks = []
