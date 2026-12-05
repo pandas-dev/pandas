@@ -10,8 +10,6 @@ import dateutil.tz
 import numpy as np
 import pytest
 
-from pandas.compat import WASM
-
 import pandas as pd
 
 ts_no_ns = pd.Timestamp(
@@ -190,7 +188,6 @@ class TestTimestampRendering:
     @pytest.mark.parametrize(
         "date", ["2014-03-07", "2014-01-01 09:00", "2014-01-01 00:00:00.000000001"]
     )
-    @pytest.mark.skipif(WASM, reason="tzset is not available on WASM")
     def test_repr(self, date, freq, tz):
         # avoid to match with timezone name
         freq_repr = f"'{freq}'"
