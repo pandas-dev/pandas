@@ -48,7 +48,10 @@ from pandas.io.sql import (
     read_sql_query,
     read_sql_table,
 )
-from pandas.io.sql.base import _convert_arrays_to_dataframe
+from pandas.io.sql.base import (
+    _convert_arrays_to_dataframe,
+    parse_date_columns,
+)
 from pandas.io.sql.sqlite import _get_valid_sqlite_name
 
 if TYPE_CHECKING:
@@ -4254,6 +4257,24 @@ def test_read_sql_pyarrow_date_time_typed_columns(conn, request, chunksize):
         dtype_backend="pyarrow",
         parse_dates={"d": "%d/%m/%Y"},
     )
+    assert result["d"].isna().all()
+
+    if chunksize is None:
+        # read_sql_table still converts DATE to datetime64; TIME is inferred
+        result = read_sql_table("date_time_test", engine, dtype_backend="pyarrow")
+        assert result["d"].dtype.kind == "M"
+        assert result["d"].iloc[0] == pd.Timestamp("2024-01-02")
+        assert result["t"].dtype == "time64[us][pyarrow]"
+        assert result["t"].iloc[0] == time(12, 30, 1, 5)
+
+
+def test_parse_date_columns_pyarrow_date32_applies_format():
+    # GH#56551 ADBC already returns date32; parse_dates formats must still apply
+    pytest.importorskip("pyarrow")
+    df = pd.DataFrame({"d": pd.array([date(2024, 1, 2)], dtype="date32[day][pyarrow]")})
+    result = parse_date_columns(df.copy(), {"d": "%Y-%m-%d"})
+    assert result["d"].iloc[0] == pd.Timestamp("2024-01-02")
+    result = parse_date_columns(df.copy(), {"d": "%d/%m/%Y"})
     assert result["d"].isna().all()
 
 
