@@ -12,6 +12,7 @@ import string
 import numpy as np
 import pytest
 
+from pandas.errors import Pandas4Warning
 import pandas.util._test_decorators as td
 
 from pandas.core.dtypes.api import is_list_like
@@ -1375,6 +1376,43 @@ class TestDataFramePlots:
         edges = [sorted({patch.get_x() for patch in ax.patches}) for ax in axes]
         tm.assert_almost_equal(edges, [[0.0, 4.0], [100.0, 500.0]])
 
+    @pytest.mark.parametrize(
+        "kwargs", [{}, {"stacked": True}, {"subplots": True, "sharex": False}]
+    )
+    def test_hist_df_str_bins(self, kwargs):
+        # GH#29484 a numpy binning rule is resolved like an integer bin count
+        df = pd.DataFrame({"a": [0.0, 1, 2, 3, np.nan], "b": [10.0, 20, 30, 40, 50]})
+        result = df.plot.hist(bins="auto", **kwargs)
+        if kwargs.get("subplots"):
+            data = [df["a"].dropna(), df["b"]]
+        else:
+            result = [result]
+            data = [pd.concat([df["a"], df["b"]]).dropna()]
+        for ax, values in zip(result, data, strict=True):
+            edges = sorted({patch.get_x() for patch in ax.patches})
+            right = max(patch.get_x() + patch.get_width() for patch in ax.patches)
+            edges.append(right)
+            tm.assert_almost_equal(
+                np.array(edges), np.histogram_bin_edges(values, bins="auto")
+            )
+
+    def test_hist_series_str_bins_range(self):
+        # GH#29484
+        ser = pd.Series([0.0, 1, 1, 2, 3, 5, 8, 13])
+        ax = ser.plot.hist(bins="scott", range=(0, 6))
+        edges = [patch.get_x() for patch in ax.patches]
+        edges.append(ax.patches[-1].get_x() + ax.patches[-1].get_width())
+        expected = np.histogram_bin_edges(ser, bins="scott", range=(0, 6))
+        assert len(expected) > 2
+        tm.assert_almost_equal(np.array(edges), expected)
+
+    def test_hist_str_bins_weights_raises(self):
+        # GH#29484 numpy cannot estimate bins from weighted data
+        ser = pd.Series([0.0, 1, 2, 3])
+        msg = "Automated estimation of the number of bins is not supported"
+        with pytest.raises(TypeError, match=msg):
+            ser.plot.hist(bins="auto", weights=np.ones(4))
+
     def test_hist_df_series(self):
         series = pd.Series(np.random.default_rng(2).random(10))
         axes = series.plot.hist(rot=40)
@@ -1775,7 +1813,7 @@ class TestDataFramePlots:
     def test_plot_y_includes_x(self, y, labels):
         # GH#22088 a column may be plotted against itself
         df = pd.DataFrame({"A": [1, 2, 3], "B": [3, 1, 2]})
-        expected = df.set_index(df["A"])[labels].plot()
+        expected = df.set_index("A", drop=False)[labels].plot()
         _check_data(df.plot(x="A", y=y), expected)
 
     @pytest.mark.parametrize("err", ["xerr", "yerr"])
@@ -1783,7 +1821,9 @@ class TestDataFramePlots:
         # GH#22088
         df = pd.DataFrame({"A": [1, 2, 3], "B": [3, 1, 2]})
         result = df.plot(x="A", y="B", **{err: "A"})
-        expected = df.set_index(df["A"]).plot(y="B", **{err: df["A"].to_numpy()})
+        expected = df.set_index("A", drop=False).plot(
+            y="B", **{err: df["A"].to_numpy()}
+        )
         tm.assert_numpy_array_equal(
             np.asarray(result.collections[0].get_segments()),
             np.asarray(expected.collections[0].get_segments()),
@@ -2937,6 +2977,72 @@ class TestDataFramePlots:
 
         _check_visible([ax.xaxis.get_label()], visible=True)
         _check_visible(ax.get_xticklabels(), visible=True)
+
+
+@pytest.mark.parametrize(
+    "kwargs, missing",
+    [
+        ({"y": ["a", "b"], "secondary_y": ["c"]}, "['c']"),
+        ({"secondary_y": ["zzz"]}, "['zzz']"),
+        ({"secondary_y": "zzz"}, "['zzz']"),
+        ({"secondary_y": ("b", "zzz")}, "['zzz']"),
+        ({"x": "a", "secondary_y": ["a"]}, "['a']"),
+        ({"secondary_y": ["s"]}, "['s']"),
+        ({"subplots": True, "secondary_y": ["zzz"]}, "['zzz']"),
+        ({"kind": "bar", "secondary_y": ["zzz"]}, "['zzz']"),
+    ],
+)
+def test_secondary_y_unmatched_label_warns(kwargs, missing):
+    # GH#13041
+    df = pd.DataFrame({"a": [1, 2], "b": [3, 4], "c": [5, 6], "s": ["x", "y"]})
+    msg = re.escape(f"secondary_y entries {missing} do not match any plotted column")
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        df.plot(**kwargs)
+
+
+@pytest.mark.parametrize("secondary_y", [None, np.False_])
+def test_secondary_y_flag_scalar_no_warning(secondary_y):
+    # GH#13041 these mean "no secondary axis", not a label
+    df = pd.DataFrame({"a": [1, 2], "b": [3, 4]})
+    with tm.assert_produces_warning(None):
+        ax = df.plot(secondary_y=secondary_y)
+    assert not hasattr(ax, "right_ax")
+
+
+def test_secondary_y_ndarray_index_no_warning():
+    # GH#13041 ndarray and Index entries match columns via their own __contains__
+    mi = pd.DataFrame(
+        [[1, 2], [3, 4]], columns=pd.MultiIndex.from_tuples([("a", "x"), ("b", "y")])
+    )
+    with tm.assert_produces_warning(None):
+        ax = mi.plot(secondary_y=np.array([("a", "x"), ("b", "y")]), grid=False)
+    assert len(ax.get_lines()) == 2
+    plt.close("all")
+
+    df = pd.DataFrame([[1.0, 2.0]], columns=[0.5, np.nan])
+    with tm.assert_produces_warning(None):
+        ax = df.plot(secondary_y=pd.Index([np.nan]), grid=False)
+    assert len(ax.right_ax.get_lines()) == 1
+
+
+def test_secondary_y_scatter_no_warning():
+    # GH#13041 scatter ignores secondary_y entirely, so "plotted columns" would mislead
+    df = pd.DataFrame({"a": [1, 2], "b": [3, 4]})
+    with tm.assert_produces_warning(None):
+        df.plot.scatter(x="a", y="b", secondary_y=["zzz"])
+
+
+@pytest.mark.parametrize("x", [None, "c"])
+def test_secondary_y_scalar_y_no_warning(x):
+    # GH#13041 scalar y plots a Series, exempt like Series.plot so one
+    #  secondary_y list can serve several calls onto shared axes
+    df = pd.DataFrame({"a": [1, 2], "b": [30, 40], "c": [5, 6]})
+    ax = None
+    with tm.assert_produces_warning(None):
+        for col in ["a", "b"]:
+            ax = df.plot(x=x, y=col, secondary_y=["b"], ax=ax)
+    assert len(ax.left_ax.get_lines()) == 1
+    assert len(ax.left_ax.right_ax.get_lines()) == 1
 
 
 def _generate_4_axes_via_gridspec():
