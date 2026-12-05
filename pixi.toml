@@ -108,7 +108,7 @@ py312 = { features = ["py312", "test-base", "test-clipboard", "test-network", "o
 py313 = { features = ["py313", "test-base", "test-clipboard", "test-network", "optional-dependencies", "optional-dependencies-no-py315", "default-compiler"], dependencies = { numpy = "2.3.*", pyarrow = "24.*" } }
 py314 = { features = ["py314", "test-base", "test-clipboard", "test-network", "optional-dependencies", "optional-dependencies-no-py315", "default-compiler"], dependencies = { numpy = "2.4.*", pyarrow = "25.*" } }
 py315 = { features = ["py315", "numpy", "test-base", "test-network", "pyarrow", "optional-dependencies", "default-compiler"] }
-no-pyarrow = { features = ["py313", "numpy", "test-base", "test-clipboard", "test-network", "optional-dependencies", "optional-dependencies-no-py315", "default-compiler"] }
+no-pyarrow = { features = ["py314", "numpy", "test-base", "test-clipboard", "test-network", "optional-dependencies", "optional-dependencies-no-py315", "default-compiler"] }
 
 [environments.minimum-versions]
 features = ["py312", "numpy", "test-base", "test-clipboard", "test-network", "pyarrow", "optional-dependencies", "optional-dependencies-no-py315", "default-compiler"]
@@ -119,15 +119,15 @@ features = ["numpy", "test-base", "default-compiler"]
 dependencies = { python-freethreading = "3.14.*" }
 
 [environments.numpy-nightly]
-features = ["py313", "test-base", "pyarrow", "default-compiler"]
+features = ["py315", "test-base", "pyarrow", "default-compiler"]
 pypi-dependencies = { numpy = { version = "*", index = "https://pypi.anaconda.org/scientific-python-nightly-wheels/simple" } }
 
 [environments.pyarrow-nightly]
-features = ["py313", "numpy", "test-base", "default-compiler"]
+features = ["py315", "numpy", "test-base", "default-compiler"]
 pypi-dependencies = { pyarrow = { version = "*", index = "https://pypi.anaconda.org/scientific-python-nightly-wheels/simple" } }
 
 [environments.downstream]
-features = ["py313", "numpy", "test-base", "default-compiler"]
+features = ["py315", "numpy", "test-base", "default-compiler"]
 
 [environments.downstream.dependencies]
 cftime = "*"
@@ -140,14 +140,14 @@ pyyaml = "*"
 xarray = ">=2025.7.1"
 
 [environments.asv]
-features = ["py313", "numpy", "pyarrow", "optional-dependencies", "optional-dependencies-no-py315", "default-compiler"]
+features = ["py315", "numpy", "pyarrow", "optional-dependencies", "default-compiler"]
 
 [environments.asv.dependencies]
 asv = ">=0.6.6"
 py-rattler = "*"  # for environment_type in asv.conf.json
 
 [environments.doctests]
-features = ["py313", "numpy", "test-base", "pyarrow", "optional-dependencies", "optional-dependencies-no-py315", "default-compiler"]
+features = ["py315", "numpy", "test-base", "pyarrow", "optional-dependencies", "default-compiler"]
 
 [environments.doctests.dependencies]
 pytest-cython = ">=0.4.0"
@@ -171,7 +171,7 @@ types-pytz = "*"
 types-PyYAML = "*"
 
 [environments.docs-and-web]
-features = ["py312", "numpy", "pyarrow", "optional-dependencies", "optional-dependencies-no-py315", "default-compiler"]
+features = ["py315", "numpy", "pyarrow", "optional-dependencies", "default-compiler"]
 
 [environments.docs-and-web.dependencies]
 gitpython = "*" # obtain contributors from git for whatsnew
@@ -199,7 +199,7 @@ pyyaml = "*"
 requests = "*"
 
 [environments.mingw]
-features = ["py313", "numpy", "test-base", "test-clipboard", "test-network", "pyarrow", "optional-dependencies", "optional-dependencies-no-py315"]
+features = ["py315", "numpy", "test-base", "test-network", "pyarrow", "optional-dependencies"]
 platforms = ["win-64"]
 activation = { env = { CC = "gcc", CXX = "g++" } }
 
@@ -214,7 +214,7 @@ mingw-w64-ucrt-x86_64-headers-git = { version = "==12.0.0.r4.gg4f2fc60ca", build
 mingw-w64-ucrt-x86_64-winpthreads-git = { version = "==12.0.0.r4.gg4f2fc60ca", build = "hd8ed1ab_10" }
 
 [environments.sanitizers]
-features = ["py313", "numpy", "test-base", "pyarrow", "optional-dependencies", "optional-dependencies-no-py315"]
+features = ["py315", "numpy", "test-base", "pyarrow", "optional-dependencies"]
 platforms = ["linux-64"]
 dependencies = { clang = "*", clangxx = "*", compiler-rt = "*" }
 activation = { env = { CC = "clang", CXX = "clang++", ASAN_OPTIONS = "detect_leaks=0", UBSAN_OPTIONS = "halt_on_error=1:suppressions=$PIXI_PROJECT_ROOT/ci/suppressions/ubsan.txt" } }
