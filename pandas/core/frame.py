@@ -14082,7 +14082,9 @@ class DataFrame(NDFrame, OpsMixin):
             Do not include columns whose entries are all NaN. If True,
 
             * rows with an NA value in any column will be omitted before computing
-              margins,
+              margins, except when the aggregation has no values level
+              (e.g. ``aggfunc="size"``), in which case only rows with an NA
+              group key are omitted,
             * index/column keys containing NA values will be dropped (see ``dropna``
               parameter in :meth:`DataFrame.groupby`).
 

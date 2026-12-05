@@ -3403,6 +3403,33 @@ class TestPivot:
         )
         tm.assert_frame_equal(result, expected)
 
+    def test_pivot_table_size_multiple_columns_no_margins(self):
+        # GH#27799 "size" has no values level, so no column level is dropped
+        df = pd.DataFrame(
+            {
+                "A": ["a", "a", "b"],
+                "B": ["x", "y", "x"],
+                "E": ["p", "p", "q"],
+                "C": range(3),
+            }
+        )
+        result = df.pivot_table(
+            index="A",
+            columns=["B", "E"],
+            values="C",
+            aggfunc="size",
+            fill_value=0,
+        )
+        expected_columns = pd.MultiIndex.from_tuples(
+            [("x", "p"), ("x", "q"), ("y", "p")], names=["B", "E"]
+        )
+        expected = pd.DataFrame(
+            [[1, 0, 1], [0, 1, 0]],
+            index=pd.Index(["a", "b"], name="A"),
+            columns=expected_columns,
+        )
+        tm.assert_frame_equal(result, expected)
+
     def test_pivot_table_size_margins_missing_keys(self):
         # GH#27799 only rows with a missing group key are left out of the
         # margins, as they are left out of the table
@@ -3429,10 +3456,16 @@ class TestPivot:
             {
                 "A": pd.Categorical(["a", "a", "b"], categories=["a", "b", "z"]),
                 "B": ["x", "y", "x"],
+                "C": [1, 2, 3],
             }
         )
         result = df.pivot_table(
-            index="A", columns="B", aggfunc="size", margins=True, observed=False
+            index="A",
+            columns="B",
+            values="C",
+            aggfunc="size",
+            margins=True,
+            observed=False,
         )
         expected = pd.DataFrame(
             {"x": [1, 1, 0, 2], "y": [1, 0, 0, 1], "All": [2, 1, 0, 3]},
