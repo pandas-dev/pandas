@@ -12,6 +12,7 @@ from abc import (
 from datetime import (
     date,
     datetime,
+    time,
 )
 from functools import partial
 from typing import (
@@ -42,7 +43,10 @@ from pandas.core.dtypes.common import (
     is_object_dtype,
     is_string_dtype,
 )
-from pandas.core.dtypes.dtypes import DatetimeTZDtype
+from pandas.core.dtypes.dtypes import (
+    ArrowDtype,
+    DatetimeTZDtype,
+)
 from pandas.core.dtypes.missing import isna
 
 from pandas.core.api import (
@@ -117,6 +121,11 @@ def _warn_and_stringify_numeric_column(col):
 def _handle_date_column(
     col, utc: bool = False, format: str | dict[str, Any] | None = None
 ):
+    if isinstance(col.dtype, ArrowDtype) and col.dtype.type in (date, time):
+        # GH#56551 date/time columns read with dtype_backend="pyarrow" are
+        # date32/time64. Parse them from their string form, as was done before
+        # they were inferred, so that ``format`` and ``errors`` keep applying.
+        col = col.astype(StringDtype())
     if isinstance(format, dict):
         # GH35185 Allow custom error values in parse_dates argument of
         # read_sql like functions.
@@ -166,6 +175,34 @@ def parse_date_columns(data_frame: DataFrame, parse_dates) -> DataFrame:
     return data_frame
 
 
+def _to_arrow_date_time(values: np.ndarray):
+    """
+    Convert an object array of ``datetime.date`` or ``datetime.time`` to pyarrow.
+
+    ``date`` and ``time`` have no NumPy equivalent, so the object-array
+    conversion leaves them as strings. Returns None if ``values`` is not a column
+    of dates or of naive times, in which case the strings are kept.
+    """
+    inferred = lib.infer_dtype(values, skipna=True)
+    if inferred == "mixed":
+        # NaT is a datetime subclass, so it makes "date" and "time" columns mixed
+        inferred = lib.infer_dtype(values[~isna(values)], skipna=True)
+    if inferred not in ("date", "time"):
+        return None
+    valid = values[~isna(values)]
+    if inferred == "date":
+        # a mix of date and datetime infers as "date", but would lose the time
+        if any(isinstance(value, datetime) for value in valid):
+            return None
+    elif any(value.utcoffset() is not None for value in valid):
+        # arrow time types have no timezone
+        return None
+    pa = import_optional_dependency("pyarrow")
+    values = values.copy()
+    values[isna(values)] = None
+    return pa.array(values)
+
+
 def _convert_arrays_to_dataframe(
     data,
     columns,
@@ -190,7 +227,14 @@ def _convert_arrays_to_dataframe(
         pa = import_optional_dependency("pyarrow")
 
         result_arrays = []
-        for arr in arrays:
+        for arr, original in zip(arrays, content.T, strict=True):
+            pa_array = None
+            if arr.dtype == "string":
+                # GH#56551
+                pa_array = _to_arrow_date_time(original)
+            if pa_array is not None:
+                result_arrays.append(ArrowExtensionArray(pa_array))
+                continue
             pa_array = pa.array(arr, from_pandas=True)
             if arr.dtype == "string":
                 # TODO: Arrow still infers strings arrays as regular strings instead

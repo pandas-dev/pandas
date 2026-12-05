@@ -8,6 +8,7 @@ from datetime import (
     datetime,
     time,
     timedelta,
+    timezone,
 )
 from decimal import Decimal
 from io import StringIO
@@ -47,6 +48,7 @@ from pandas.io.sql import (
     read_sql_query,
     read_sql_table,
 )
+from pandas.io.sql.base import _convert_arrays_to_dataframe
 from pandas.io.sql.sqlite import _get_valid_sqlite_name
 
 if TYPE_CHECKING:
@@ -4111,6 +4113,148 @@ def dtype_backend_expected():
         return df
 
     return func
+
+
+@pytest.mark.parametrize(
+    "values, dtype",
+    [
+        ([date(2024, 1, 1), date(1, 1, 1)], "date32[day][pyarrow]"),
+        ([time(12, 30, 1, 123456), time(0, 0)], "time64[us][pyarrow]"),
+    ],
+)
+@pytest.mark.parametrize("null", [None, np.nan, pd.NA, pd.NaT])
+def test_convert_arrays_to_dataframe_pyarrow_date_time(values, dtype, null):
+    # GH#56551 date and time objects have no numpy dtype, so they were
+    #  returned as strings
+    pytest.importorskip("pyarrow")
+    data = [(null,), *((value,) for value in values), (null,)]
+    result = _convert_arrays_to_dataframe(data, ["a"], dtype_backend="pyarrow")
+    expected = pd.DataFrame({"a": pd.array([None, *values, None], dtype=dtype)})
+    tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "values",
+    [
+        # a datetime would lose its time of day
+        [date(2024, 1, 1), datetime(2024, 1, 2, 5, 30)],
+        # arrow time types do not have a timezone
+        [time(12, 30, tzinfo=timezone(timedelta(hours=-5)))],
+        [date(2024, 1, 1), "2024-01-02"],
+        [time(12, 30), "01:15:00"],
+        [date(2024, 1, 1), time(12, 30)],
+    ],
+)
+def test_convert_arrays_to_dataframe_pyarrow_date_time_not_inferred(values):
+    # GH#56551 only columns of dates or of naive times are inferred
+    pa = pytest.importorskip("pyarrow")
+    result = _convert_arrays_to_dataframe(
+        [(value,) for value in values], ["a"], dtype_backend="pyarrow"
+    )
+    assert result["a"].dtype == pd.ArrowDtype(pa.string())
+
+
+def test_read_sql_query_pyarrow_date_time_sqlite_builtin(
+    sqlite_builtin_detect_types, monkeypatch
+):
+    # GH#56551
+    pytest.importorskip("pyarrow")
+    # the default converters are deprecated in Python 3.12
+    monkeypatch.setitem(
+        sqlite3.converters, "DATE", lambda value: date.fromisoformat(value.decode())
+    )
+    monkeypatch.setitem(
+        sqlite3.converters, "TIME", lambda value: time.fromisoformat(value.decode())
+    )
+    monkeypatch.setitem(
+        sqlite3.converters,
+        "TIMESTAMP",
+        lambda value: datetime.fromisoformat(value.decode()),
+    )
+    conn = sqlite_builtin_detect_types
+    conn.execute("CREATE TABLE test (d DATE, t TIME, ts TIMESTAMP)")
+    conn.execute(
+        "INSERT INTO test VALUES (?, ?, ?), (NULL, NULL, NULL)",
+        ("2024-01-02", "12:30:01.000005", "2024-01-02 03:04:05"),
+    )
+    result = read_sql_query("SELECT * FROM test", conn, dtype_backend="pyarrow")
+    expected = pd.DataFrame(
+        {
+            "d": pd.array([date(2024, 1, 2), None], dtype="date32[day][pyarrow]"),
+            "t": pd.array([time(12, 30, 1, 5), None], dtype="time64[us][pyarrow]"),
+            "ts": pd.array(
+                [datetime(2024, 1, 2, 3, 4, 5), None], dtype="timestamp[us][pyarrow]"
+            ),
+        }
+    )
+    tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "conn",
+    ["sqlite_engine", pytest.param("postgresql_psycopg2_engine", marks=pytest.mark.db)],
+)
+@pytest.mark.parametrize("chunksize", [None, 2])
+def test_read_sql_pyarrow_date_time_typed_columns(conn, request, chunksize):
+    # GH#56551
+    pytest.importorskip("pyarrow")
+    sa = pytest.importorskip("sqlalchemy")
+    engine = request.getfixturevalue(conn)
+    table = sa.Table(
+        "date_time_test",
+        sa.MetaData(),
+        sa.Column("d", sa.Date),
+        sa.Column("t", sa.Time),
+        sa.Column("ts", sa.DateTime),
+    )
+    table.create(engine)
+    with engine.begin() as con:
+        con.execute(
+            table.insert(),
+            [
+                {
+                    "d": date(2024, 1, 2),
+                    "t": time(12, 30, 1, 5),
+                    "ts": datetime(2024, 1, 2, 3, 4, 5),
+                },
+                {"d": None, "t": None, "ts": None},
+            ],
+        )
+    expected = pd.DataFrame(
+        {
+            "d": pd.array([date(2024, 1, 2), None], dtype="date32[day][pyarrow]"),
+            "t": pd.array([time(12, 30, 1, 5), None], dtype="time64[us][pyarrow]"),
+            "ts": pd.array(
+                [datetime(2024, 1, 2, 3, 4, 5), None], dtype="timestamp[us][pyarrow]"
+            ),
+        }
+    )
+    result = read_sql_query(
+        sa.select(table), engine, dtype_backend="pyarrow", chunksize=chunksize
+    )
+    if chunksize is not None:
+        result = pd.concat(result, ignore_index=True)
+    tm.assert_frame_equal(result, expected)
+
+    # parse_dates still parses a date column to datetime64
+    result = read_sql_query(
+        sa.select(table),
+        engine,
+        dtype_backend="pyarrow",
+        parse_dates={"d": "%Y-%m-%d"},
+    )
+    assert result["d"].dtype.kind == "M"
+    assert result["d"].iloc[0] == pd.Timestamp("2024-01-02")
+    assert result["t"].dtype == "time64[us][pyarrow]"
+
+    # a format that does not match is not ignored
+    result = read_sql_query(
+        sa.select(table),
+        engine,
+        dtype_backend="pyarrow",
+        parse_dates={"d": "%d/%m/%Y"},
+    )
+    assert result["d"].isna().all()
 
 
 @pytest.mark.parametrize("conn", all_connectable)
