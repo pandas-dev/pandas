@@ -304,6 +304,8 @@ def validate_limit_direction(
 def validate_limit_area(limit_area: str | None) -> Literal["inside", "outside"] | None:
     if limit_area is not None:
         valid_limit_areas = ["inside", "outside"]
+        if isinstance(limit_area, str):
+            limit_area = limit_area.lower()
         if not isinstance(limit_area, str) or limit_area not in valid_limit_areas:
             raise ValueError(
                 f"Invalid limit_area: expecting one of {valid_limit_areas}, got "
@@ -410,9 +412,7 @@ def interpolate_2d_inplace(
         method = "values"
 
     limit_direction = validate_limit_direction(limit_direction)
-    limit_area_validated = validate_limit_area(
-        limit_area.lower() if limit_area is not None else None
-    )
+    limit_area_validated = validate_limit_area(limit_area)
 
     # default limit is unlimited GH #16282
     limit = algos.validate_limit(nobs=None, limit=limit)
