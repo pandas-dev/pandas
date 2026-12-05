@@ -3162,7 +3162,7 @@ class Styler(StylerRenderer):
         # Choosing a mask as opposed to the column names also works for
         # boolean column labels (GH47838).
         return self.data.columns.isin(
-            self.data.select_dtypes(include=np.number).columns
+            self.data.select_dtypes(include=[np.number, "timedelta"]).columns
         )
 
     def background_gradient(
