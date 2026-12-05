@@ -200,10 +200,9 @@ def hist_frame(
         y labels rotated 90 degrees clockwise.
     ax : Matplotlib axes object, default None
         The axes to plot the histogram on.
-    sharex : bool, default True if ax is None else False
+    sharex : bool, default False
         In case subplots=True, share x axis and set some x axis labels to
-        invisible; defaults to True if ax is None otherwise False if an ax
-        is passed in.
+        invisible.
         Note that passing in both an ax and sharex=True will alter all x axis
         labels for all subplots in a figure.
     sharey : bool, default False
@@ -1908,7 +1907,10 @@ class PlotAccessor(PandasObject):
         return self(kind="box", by=by, **kwargs)
 
     def hist(
-        self, by: IndexLabel | None = None, bins: int = 10, **kwargs
+        self,
+        by: IndexLabel | None = None,
+        bins: int | str | Sequence[float] = 10,
+        **kwargs,
     ) -> PlotAccessor:
         """
         Make one histogram of the DataFrame's columns.
@@ -1922,8 +1924,9 @@ class PlotAccessor(PandasObject):
         ----------
         by : str or sequence, optional
             Column in the DataFrame to group by.
-        bins : int, default 10
-            Number of histogram bins to be used.
+        bins : int, str or sequence, default 10
+            Number of histogram bins to be used, a binning strategy accepted by
+            :func:`numpy.histogram_bin_edges` such as ``"auto"``, or the bin edges.
         **kwargs
             Additional keyword arguments, such as ``ax``, ``figsize``,
             ``title`` and ``legend``, are documented in

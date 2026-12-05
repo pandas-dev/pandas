@@ -39,3 +39,19 @@ def test_get_indexer_non_unique_wrong_dtype(ldtype, rdtype):
         missing = np.arange(6, dtype=np.intp)
         tm.assert_numpy_array_equal(result[0], no_matches)
         tm.assert_numpy_array_equal(result[1], missing)
+
+
+@pytest.mark.parametrize("make_index", [pd.date_range, pd.period_range])
+@pytest.mark.parametrize("ascending", [True, False])
+def test_get_loc_partial_string_python_scalars(
+    make_index, ascending, using_python_scalars
+):
+    # GH#64266
+    idx = make_index("2020-01-01", periods=48, freq="h")
+    if not ascending:
+        idx = idx[::-1]
+    result = idx.get_loc("2020-01-01")
+    assert result == (slice(0, 24) if ascending else slice(24, 48))
+    expected_type = int if using_python_scalars else np.intp
+    assert type(result.start) is expected_type
+    assert type(result.stop) is expected_type

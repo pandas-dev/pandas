@@ -16,7 +16,6 @@ import numpy as np
 import pytest
 
 from pandas.compat import (
-    WASM,
     is_platform_windows,
 )
 import pandas.util._test_decorators as td
@@ -162,7 +161,6 @@ class TestReadHtml:
         # Compare the errno symbolically; WASM numbers them differently.
         assert excinfo.value.errno in (errno.ENOENT, errno.EINVAL)
 
-    @pytest.mark.skipif(WASM, reason="limited file system access on WASM")
     @pytest.mark.skipif(
         is_platform_windows(),
         reason="Windows reports a directory as a permission error",

@@ -606,6 +606,14 @@ class TestIndex:
         expected = MultiIndex.from_tuples([(i, i == 1) for i in index])
         tm.assert_index_equal(result, expected)
 
+    @pytest.mark.parametrize("name", [0, ""])
+    def test_map_with_tuples_preserves_falsy_name(self, name):
+        # GH#72509
+        index = Index([1, 2], name=name)
+        result = index.map(lambda x: (x, x))
+        expected = MultiIndex.from_tuples([(1, 1), (2, 2)], names=[name, name])
+        tm.assert_index_equal(result, expected)
+
     def test_map_with_tuples_mi(self):
         # Test that returning a single object from a MultiIndex
         #   returns an Index.
