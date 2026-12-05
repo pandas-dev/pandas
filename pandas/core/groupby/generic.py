@@ -2281,8 +2281,8 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
         - The keywords are the *output* column names
         - The values are tuples whose first element is the column to select
           and the second element is the aggregation to apply to that column.
-          Pandas provides the ``pandas.NamedAgg`` namedtuple with the fields
-          ``['column', 'aggfunc']`` to make it clearer what the arguments are.
+          pandas provides the ``pandas.NamedAgg`` dataclass with the fields
+          ``column`` and ``aggfunc`` to make it clearer what the arguments are.
           As usual, the aggregation can be a callable or a string alias.
 
         See :ref:`groupby.aggregate.named` for more.
