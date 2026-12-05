@@ -763,6 +763,9 @@ class DatetimeArray(dtl.TimelikeOps, dtl.DatelikeOps):
     def _format_native_types(
         self, *, na_rep: str | float = "NaT", date_format=None, **kwargs
     ) -> npt.NDArray[np.object_]:
+        if isinstance(date_format, np.str_):
+            # GH#72491 the Cython formatter requires an exact str, not np.str_
+            date_format = str(date_format)
         if date_format is None and self._is_dates_only:
             # Only dates and no timezone: provide a default format
             date_format = "%Y-%m-%d"
@@ -2558,7 +2561,7 @@ default 'raise'
             # GH#54763 JD is absolute-time, so use the UTC instant
             return self.tz_convert("UTC").tz_localize(None).to_julian_date()
 
-        # http://mysite.verizon.net/aesir_research/date/jdalg2.htm
+        # https://web.archive.org/web/20140910060908/http://mysite.verizon.net/aesir_research/date/jdalg2.htm
         year = np.asarray(self.year)
         month = np.asarray(self.month)
         day = np.asarray(self.day)
