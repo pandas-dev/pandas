@@ -15009,15 +15009,20 @@ class DataFrame(NDFrame, OpsMixin):
         Parameters
         ----------
         func : function, str, list or dict
-            Function to use for aggregating the data. If a function, must either
-            work when passed a DataFrame or when passed to DataFrame.apply.
+            Function to use for aggregating the data.
 
             Accepted combinations are:
 
-            - function
-            - string function name
-            - list of functions and/or function names, e.g. ``[np.sum, 'mean']``
+            - function: passed each column (``axis=0``) or each row
+              (``axis=1``) as a Series, as in :meth:`DataFrame.apply`, and
+              should return a scalar.
+            - string: the name of a DataFrame method, e.g. ``"mean"`` for
+              :meth:`DataFrame.mean`, or failing that of a NumPy function.
+            - list of functions and/or function names, e.g. ``[np.sum, "mean"]``
             - dict of axis labels -> functions, function names or list of such.
+
+            Functions in a list or dict are applied to each column (or row)
+            separately, so names refer to Series methods.
         axis : {0 or 'index', 1 or 'columns'}, default 0
                 If 0 or 'index': apply function to each column.
                 If 1 or 'columns': apply function to each row.
@@ -15032,8 +15037,8 @@ class DataFrame(NDFrame, OpsMixin):
 
             The return can be:
 
-            * scalar : when Series.agg is called with single function
-            * Series : when DataFrame.agg is called with a single function
+            * scalar : when Series.agg is called with a single reducing function
+            * Series : when DataFrame.agg is called with a single reducing function
             * DataFrame : when DataFrame.agg is called with several functions
 
         See Also
@@ -15061,8 +15066,6 @@ class DataFrame(NDFrame, OpsMixin):
         Functions that mutate the passed object can produce unexpected
         behavior or errors and are not supported. See :ref:`gotchas.udf-mutation`
         for more details.
-
-        A passed user-defined-function will be passed a Series for evaluation.
 
         If ``func`` defines an index relabeling, ``axis`` must be ``0`` or ``index``.
 
