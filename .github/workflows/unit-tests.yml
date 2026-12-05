@@ -104,7 +104,7 @@ jobs:
 
     services:
       mysql:
-        image: mysql:9
+        image: mysql:26
         env:
           MYSQL_ALLOW_EMPTY_PASSWORD: yes
           MYSQL_DATABASE: pandas
@@ -117,7 +117,7 @@ jobs:
           - 3306:3306
 
       postgres:
-        image: postgres:18
+        image: postgres:19
         env:
           PGUSER: postgres
           POSTGRES_USER: postgres
@@ -132,7 +132,7 @@ jobs:
           - 5432:5432
 
       moto:
-        image: motoserver/moto:5.1.18
+        image: motoserver/moto:5.2.6
         ports:
           - 5000:5000
 
