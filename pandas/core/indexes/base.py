@@ -237,6 +237,11 @@ str_t = str
 
 _dtype_obj = np.dtype("object")
 
+
+def _validate_keep(keep: DropKeep) -> None:
+    if keep not in ("first", "last", False):
+        raise ValueError('keep must be either "first", "last" or False')
+
 _masked_engines = {
     "Complex128": libindex.MaskedComplex128Engine,
     "Complex64": libindex.MaskedComplex64Engine,
@@ -3100,6 +3105,7 @@ class Index(IndexOpsMixin, PandasObject):
         >>> idx.drop_duplicates(keep=False)
         Index(['cow', 'beetle', 'hippo'], dtype='str')
         """
+        _validate_keep(keep)
         if self.is_unique:
             return self._view()
 
@@ -3160,6 +3166,7 @@ class Index(IndexOpsMixin, PandasObject):
         >>> idx.duplicated(keep=False)
         array([ True, False,  True, False,  True])
         """
+        _validate_keep(keep)
         if self.is_unique:
             # fastpath available bc we are immutable
             return np.zeros(len(self), dtype=bool)
