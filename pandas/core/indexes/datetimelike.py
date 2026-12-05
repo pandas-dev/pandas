@@ -53,6 +53,7 @@ from pandas.util._decorators import (
 )
 from pandas.util._exceptions import find_stack_level
 
+from pandas.core.dtypes.cast import maybe_unbox_numpy_scalar
 from pandas.core.dtypes.common import (
     is_integer,
     is_list_like,
@@ -98,7 +99,6 @@ if TYPE_CHECKING:
         AxisInt,
         Frequency,
         JoinHow,
-        NpDtype,
         TimeUnit,
         npt,
     )
@@ -119,10 +119,8 @@ class DatetimeIndexOpsMixin(NDArrayBackedExtensionIndex, ABC):
         self,
         *,
         axis: AxisInt | None = None,
-        dtype: NpDtype | None = None,
-        out: lib.NoDefault | None = None,
-        keepdims: bool = False,
         skipna: bool = True,
+        **kwargs: Any,
     ) -> Any:
         """
         Return the mean value of the Array.
@@ -134,13 +132,10 @@ class DatetimeIndexOpsMixin(NDArrayBackedExtensionIndex, ABC):
         ----------
         axis : {None, 0}
             Unused. Parameter needed for compatibility with numpy.
-        dtype, out : None
-            Not implemented; kept for compatibility with :func:`numpy.mean`,
-            which calls this method. Must be left at the default.
-        keepdims : bool, default False
-            Not implemented; must be left at the default.
         skipna : bool, default True
             Whether to ignore any NaT elements.
+        **kwargs
+            Additional keywords for compatibility with numpy.
 
         Returns
         -------
@@ -176,7 +171,7 @@ class DatetimeIndexOpsMixin(NDArrayBackedExtensionIndex, ABC):
         >>> tdelta_idx.mean()
         Timedelta('2 days 00:00:00')
         """
-        nv.validate_mean((), {"dtype": dtype, "out": out, "keepdims": keepdims})
+        nv.validate_mean((), kwargs)
         nv.validate_minmax_axis(axis)
         return self._data.mean(skipna=skipna)
 
@@ -577,7 +572,9 @@ class DatetimeIndexOpsMixin(NDArrayBackedExtensionIndex, ABC):
             #  (searchsorted requires ascending order)
             left = vals.searchsorted(unbox(t1), side="left")
             right = vals.searchsorted(unbox(t2), side="right")
-            return slice(left, right)
+            return slice(
+                maybe_unbox_numpy_scalar(left), maybe_unbox_numpy_scalar(right)
+            )
 
         elif self.is_monotonic_decreasing:
             if len(self) and (
@@ -592,7 +589,10 @@ class DatetimeIndexOpsMixin(NDArrayBackedExtensionIndex, ABC):
             nvals = len(vals)
             rev_left = reversed_vals.searchsorted(unbox(t1), side="left")
             rev_right = reversed_vals.searchsorted(unbox(t2), side="right")
-            return slice(nvals - rev_right, nvals - rev_left)
+            return slice(
+                maybe_unbox_numpy_scalar(nvals - rev_right),
+                maybe_unbox_numpy_scalar(nvals - rev_left),
+            )
 
         else:
             lhs_mask = vals >= unbox(t1)

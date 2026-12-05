@@ -7197,7 +7197,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/linux-64/cryptography-50.0.2-py311hc91d8b8_1.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/cxx-compiler-1.0.0-hf484d3e_0.tar.bz2
       - conda: https://conda.anaconda.org/conda-forge/linux-64/cyrus-sasl-2.1.28-hd9c7081_0.conda
-      - conda: https://conda.anaconda.org/conda-forge/linux-64/cython-3.1.1-py311ha3e34f5_1.conda
+      - conda: https://conda.anaconda.org/conda-forge/linux-64/cython-3.2.4-py311h0daaf2c_0.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/dbus-1.16.2-h24cb091_1.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/double-conversion-3.3.1-h5888daf_0.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/fastparquet-2024.11.0-py311h0372a8f_1.conda
@@ -7461,7 +7461,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/noarch/markdown-it-py-4.3.0-pyhd8ed1ab_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/matplotlib-inline-0.2.2-pyhd8ed1ab_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/mdurl-0.1.2-pyhd8ed1ab_1.conda
-      - conda: https://conda.anaconda.org/conda-forge/noarch/meson-1.2.3-pyhd8ed1ab_0.conda
+      - conda: https://conda.anaconda.org/conda-forge/noarch/meson-1.7.0-pyhd8ed1ab_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/meson-python-0.19.0-pyh7e86bf3_2.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/munkres-1.1.4-pyhd8ed1ab_1.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/nomkl-1.0-h5ca1d4c_0.tar.bz2
@@ -7575,7 +7575,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/linux-aarch64/cryptography-50.0.2-py311h40f29f8_1.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-aarch64/cxx-compiler-1.0.4-h9108069_0.tar.bz2
       - conda: https://conda.anaconda.org/conda-forge/linux-aarch64/cyrus-sasl-2.1.28-h6c5dea3_0.conda
-      - conda: https://conda.anaconda.org/conda-forge/linux-aarch64/cython-3.1.1-py311hc8540bd_1.conda
+      - conda: https://conda.anaconda.org/conda-forge/linux-aarch64/cython-3.2.4-py311hdc11669_0.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-aarch64/dbus-1.16.2-h70963c4_1.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-aarch64/double-conversion-3.3.1-h5ad3122_0.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-aarch64/fastparquet-2024.11.0-py311h1ed8e69_1.conda
@@ -7839,7 +7839,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/noarch/markdown-it-py-4.3.0-pyhd8ed1ab_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/matplotlib-inline-0.2.2-pyhd8ed1ab_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/mdurl-0.1.2-pyhd8ed1ab_1.conda
-      - conda: https://conda.anaconda.org/conda-forge/noarch/meson-1.2.3-pyhd8ed1ab_0.conda
+      - conda: https://conda.anaconda.org/conda-forge/noarch/meson-1.7.0-pyhd8ed1ab_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/meson-python-0.19.0-pyh7e86bf3_2.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/munkres-1.1.4-pyhd8ed1ab_1.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/oauthlib-4.0.1-pyh5ded981_0.conda
@@ -7965,7 +7965,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/noarch/markdown-it-py-4.3.0-pyhd8ed1ab_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/matplotlib-inline-0.2.2-pyhd8ed1ab_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/mdurl-0.1.2-pyhd8ed1ab_1.conda
-      - conda: https://conda.anaconda.org/conda-forge/noarch/meson-1.2.3-pyhd8ed1ab_0.conda
+      - conda: https://conda.anaconda.org/conda-forge/noarch/meson-1.7.0-pyhd8ed1ab_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/meson-python-0.19.0-pyh7e86bf3_2.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/munkres-1.1.4-pyhd8ed1ab_1.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/oauthlib-4.0.1-pyh5ded981_0.conda
@@ -8081,7 +8081,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/osx-64/cryptography-50.0.2-py311h55f3a3c_1.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-64/cxx-compiler-1.0.0-h04f5b5a_0.tar.bz2
       - conda: https://conda.anaconda.org/conda-forge/osx-64/cyrus-sasl-2.1.28-h610c526_0.conda
-      - conda: https://conda.anaconda.org/conda-forge/osx-64/cython-3.1.1-py311h3c013cf_1.conda
+      - conda: https://conda.anaconda.org/conda-forge/osx-64/cython-3.2.4-py311hac81038_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-64/fastparquet-2024.11.0-py311ha837bc1_1.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-64/fonttools-4.69.1-py311h3d4267a_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-64/freetype-2.14.3-h694c41f_2.conda
@@ -8291,7 +8291,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/noarch/markdown-it-py-4.3.0-pyhd8ed1ab_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/matplotlib-inline-0.2.2-pyhd8ed1ab_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/mdurl-0.1.2-pyhd8ed1ab_1.conda
-      - conda: https://conda.anaconda.org/conda-forge/noarch/meson-1.2.3-pyhd8ed1ab_0.conda
+      - conda: https://conda.anaconda.org/conda-forge/noarch/meson-1.7.0-pyhd8ed1ab_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/meson-python-0.19.0-pyh7e86bf3_2.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/munkres-1.1.4-pyhd8ed1ab_1.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/oauthlib-4.0.1-pyh5ded981_0.conda
@@ -8405,7 +8405,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/cryptography-50.0.2-py311h4ae9a88_1.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/cxx-compiler-1.1.2-h260d524_0.tar.bz2
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/cyrus-sasl-2.1.28-ha1cbb27_0.conda
-      - conda: https://conda.anaconda.org/conda-forge/osx-arm64/cython-3.1.1-py311h71112e5_1.conda
+      - conda: https://conda.anaconda.org/conda-forge/osx-arm64/cython-3.2.4-py311h8ccca7f_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/fastparquet-2024.11.0-py311h09efe57_1.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/fonttools-4.69.1-py311h3f6aea8_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/freetype-2.14.3-hce30654_2.conda
@@ -8618,7 +8618,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/noarch/markdown-it-py-4.3.0-pyhd8ed1ab_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/matplotlib-inline-0.2.2-pyhd8ed1ab_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/mdurl-0.1.2-pyhd8ed1ab_1.conda
-      - conda: https://conda.anaconda.org/conda-forge/noarch/meson-1.2.3-pyhd8ed1ab_0.conda
+      - conda: https://conda.anaconda.org/conda-forge/noarch/meson-1.7.0-pyhd8ed1ab_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/meson-python-0.19.0-pyh7e86bf3_2.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/munkres-1.1.4-pyhd8ed1ab_1.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/nomkl-1.0-h5ca1d4c_0.tar.bz2
@@ -8719,7 +8719,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/win-64/cramjam-2.14.0-py311ha4bd366_2.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/cryptography-50.0.2-py311h8b8ddd7_1.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/cxx-compiler-1.1.0-h74a9793_0.tar.bz2
-      - conda: https://conda.anaconda.org/conda-forge/win-64/cython-3.1.1-py311h34f20a9_1.conda
+      - conda: https://conda.anaconda.org/conda-forge/win-64/cython-3.2.4-py311h9990397_0.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/double-conversion-3.4.0-hac47afa_0.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/fastparquet-2024.11.0-py311h17033d2_1.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/fontconfig-2.18.4-hbf4c354_0.conda
@@ -25328,20 +25328,20 @@ packages:
     - cyrus-sasl >=2.1.28,<3.0a0
   size: 209774
   timestamp: 1750239039316
-- conda: https://conda.anaconda.org/conda-forge/linux-64/cython-3.1.1-py311ha3e34f5_1.conda
-  sha256: 9bfb50f4121e4bf5787fbb70ce2d51c00c30f24b831d2c073a34df2f556d9b50
-  md5: 40cd0c2e1c0ff8bb647b77b12d375ba0
+- conda: https://conda.anaconda.org/conda-forge/linux-64/cython-3.2.4-py311h0daaf2c_0.conda
+  sha256: a2fd3673d0d2853301905def6cdc6957b12b24a5b8fa651e8ea3104b86489d20
+  md5: e9173db94f5c77b3e854a9c76c0568a5
   depends:
   - __glibc >=2.17,<3.0.a0
-  - libgcc >=13
-  - libstdcxx >=13
+  - libgcc >=14
+  - libstdcxx >=14
   - python >=3.11,<3.12.0a0
   - python_abi 3.11.* *_cp311
   license: Apache-2.0
   license_family: APACHE
   run_exports: {}
-  size: 3689394
-  timestamp: 1747671114398
+  size: 3736054
+  timestamp: 1767577538348
 - conda: https://conda.anaconda.org/conda-forge/linux-64/cython-3.3.2-py311hb880519_0.conda
   sha256: a8bbbd3f4effc659ab22b7f2bb81c293d29036f1bbd4e57208578a605d17ee95
   md5: 0df6e1bde0eef6cdeeac267deabdf936
@@ -37310,20 +37310,20 @@ packages:
     - cyrus-sasl >=2.1.28,<3.0a0
   size: 227295
   timestamp: 1750239141751
-- conda: https://conda.anaconda.org/conda-forge/linux-aarch64/cython-3.1.1-py311hc8540bd_1.conda
-  sha256: bbad2e553ff253c239d3e255fe413d88eb5f337b828d8688a654fc8a4a4c22dc
-  md5: 9f27876335058b569250d81355ef5edb
+- conda: https://conda.anaconda.org/conda-forge/linux-aarch64/cython-3.2.4-py311hdc11669_0.conda
+  sha256: 1c75b9ddfa27a6c5079990eaa87c45423f6a544f6d24ede54c658a66bb4849f2
+  md5: 931a90956062cc7219c6bce6c6ccfe7f
   depends:
-  - libgcc >=13
-  - libstdcxx >=13
+  - libgcc >=14
+  - libstdcxx >=14
   - python >=3.11,<3.12.0a0
   - python >=3.11,<3.12.0a0 *_cpython
   - python_abi 3.11.* *_cp311
   license: Apache-2.0
   license_family: APACHE
   run_exports: {}
-  size: 3606502
-  timestamp: 1747670688467
+  size: 3669948
+  timestamp: 1767576949558
 - conda: https://conda.anaconda.org/conda-forge/linux-aarch64/cython-3.3.2-py311hc2a7dd6_0.conda
   sha256: 0ac64155b643645c217c65765440db73a0e7bc08876af680aecb2ca5cb6fd9aa
   md5: f5d69cefe182d175c48572964771d7a5
@@ -49031,18 +49031,18 @@ packages:
   run_exports: {}
   size: 798852
   timestamp: 1790167557353
-- conda: https://conda.anaconda.org/conda-forge/noarch/meson-1.2.3-pyhd8ed1ab_0.conda
-  sha256: 8781b90ae65e1e982a7a28850567630d3f5b6b9c4a88cd9aa3f8a7a4971991e2
-  md5: 884e718cb42b3dbdf07f0ebea32ccacd
+- conda: https://conda.anaconda.org/conda-forge/noarch/meson-1.7.0-pyhd8ed1ab_0.conda
+  sha256: c776dd57994d19e2b75e46889e7ba7bc74d248053c2d54d39b3e0c2a9ca02a5c
+  md5: 6d4bbcce47061d2f9f2636409a8fe7c0
   depends:
   - ninja >=1.8.2
-  - python >=3.5.2
+  - python >=3.9
   - setuptools
   license: Apache-2.0
   license_family: APACHE
   run_exports: {}
-  size: 618539
-  timestamp: 1697868378316
+  size: 668246
+  timestamp: 1737930122267
 - conda: https://conda.anaconda.org/conda-forge/noarch/meson-python-0.19.0-pyh7e86bf3_2.conda
   sha256: f608b7ee5ef089c31a80ea3b5dd42765f6792438a5c23efaad8419ad4e47b96d
   md5: 369afcc2d4965e7a6a075ab82e2a26b8
@@ -53250,19 +53250,19 @@ packages:
     - cyrus-sasl >=2.1.28,<3.0a0
   size: 198777
   timestamp: 1771943943021
-- conda: https://conda.anaconda.org/conda-forge/osx-64/cython-3.1.1-py311h3c013cf_1.conda
-  sha256: 0d746bd823c656ae49e3a2746bde971a23979c09c6ad9c96d2e275bcc2c12769
-  md5: 5a815cf435cfa8f23be1d549b85d997b
+- conda: https://conda.anaconda.org/conda-forge/osx-64/cython-3.2.4-py311hac81038_0.conda
+  sha256: d128454857c826d459f1184b7eccbdf924f4f6f5751550d2c51777ce5ab43127
+  md5: 850293529b10287b0623b38e23ecde21
   depends:
   - __osx >=10.13
-  - libcxx >=18
+  - libcxx >=19
   - python >=3.11,<3.12.0a0
   - python_abi 3.11.* *_cp311
   license: Apache-2.0
   license_family: APACHE
   run_exports: {}
-  size: 3455904
-  timestamp: 1747670602867
+  size: 3498337
+  timestamp: 1767577132397
 - conda: https://conda.anaconda.org/conda-forge/osx-64/cython-3.3.2-py311h2d11b42_0.conda
   sha256: ff6a63363a755fe752ddcf106de10ebc95d34003c92d89d2e3c6793e8d36b9c6
   md5: f9d2334a49954a9abfcdc84da508701b
@@ -63917,20 +63917,20 @@ packages:
     - cyrus-sasl >=2.1.28,<3.0a0
   size: 194397
   timestamp: 1771943557428
-- conda: https://conda.anaconda.org/conda-forge/osx-arm64/cython-3.1.1-py311h71112e5_1.conda
-  sha256: ba21d5b22b6f6c4dbe32ff51b2f2c129d01666371241d2b9fc04c233aee12db9
-  md5: c0a2ba6f0749fa49ba765ac69fadc3c5
+- conda: https://conda.anaconda.org/conda-forge/osx-arm64/cython-3.2.4-py311h8ccca7f_0.conda
+  sha256: 915fd6490476f137fdf6fe8addb6dee7e8044c8c4fde0a279a9b9d07a89196d1
+  md5: 70c8043f89f139d022452f17cf6804e9
   depends:
   - __osx >=11.0
-  - libcxx >=18
+  - libcxx >=19
   - python >=3.11,<3.12.0a0
   - python >=3.11,<3.12.0a0 *_cpython
   - python_abi 3.11.* *_cp311
   license: Apache-2.0
   license_family: APACHE
   run_exports: {}
-  size: 3406703
-  timestamp: 1747670670086
+  size: 3462168
+  timestamp: 1767577245900
 - conda: https://conda.anaconda.org/conda-forge/osx-arm64/cython-3.3.2-py311hb3be322_0.conda
   sha256: a8725b4cb967c4a1d5720087246d9b9b1e3477d30cc3f3fbc2b67e342ceee47a
   md5: b91ca705c84ad558553281856c5b60fc
@@ -74406,20 +74406,20 @@ packages:
   run_exports: {}
   size: 7266
   timestamp: 1794466047449
-- conda: https://conda.anaconda.org/conda-forge/win-64/cython-3.1.1-py311h34f20a9_1.conda
-  sha256: 84a5872ea874308ca626bb1dd3ac260c3434ecc151efdce3fbf9dc0864ff06fd
-  md5: 3410ef3ca9258fae4af151eabdf6ef26
+- conda: https://conda.anaconda.org/conda-forge/win-64/cython-3.2.4-py311h9990397_0.conda
+  sha256: 75e3c891304ca45d61d39a4af26749753bfa2b804820866b890abda1236f56ba
+  md5: 74e8c626533a6011c33fdf2a47fbf71c
   depends:
   - python >=3.11,<3.12.0a0
   - python_abi 3.11.* *_cp311
   - ucrt >=10.0.20348.0
-  - vc >=14.2,<15
-  - vc14_runtime >=14.29.30139
+  - vc >=14.3,<15
+  - vc14_runtime >=14.44.35208
   license: Apache-2.0
   license_family: APACHE
   run_exports: {}
-  size: 3252684
-  timestamp: 1747670948568
+  size: 3355684
+  timestamp: 1767577293521
 - conda: https://conda.anaconda.org/conda-forge/win-64/cython-3.3.2-py311hea2b4a6_0.conda
   sha256: 7a1c2f79374b6891500edcbe31f651d0e15a879024f5edc9d68ac20169021a6c
   md5: a627b4544a53a41e958d81df3257cbfe

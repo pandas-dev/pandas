@@ -140,14 +140,10 @@ extensions = [
     "sphinx_design",
     "sphinx.ext.autodoc",
     "sphinx.ext.autosummary",
-    "sphinx.ext.coverage",
-    "sphinx.ext.doctest",
     "sphinx.ext.extlinks",
-    "sphinx.ext.ifconfig",
     "sphinx.ext.intersphinx",
     "sphinx.ext.linkcode",
     "sphinx.ext.mathjax",
-    "sphinx.ext.todo",
     "nbsphinx",
 ]
 
@@ -731,6 +727,11 @@ ipython_execlines = [
     # wherever the docs are built. The docs' target is the browser, not
     # the console, so this is fine.
     'pd.options.display.encoding="utf8"',
+    # Default %timeit statements to -n 3 -r 1. Can be overridden.
+    "_timeit = get_ipython().magics_manager.registry['ExecutionMagics'].timeit",
+    "get_ipython().register_magic_function("
+    "lambda line, cell=None: _timeit('-n 3 -r 1 ' + line, cell), "
+    "'line_cell', 'timeit')",
 ]
 
 
