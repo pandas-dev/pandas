@@ -363,6 +363,26 @@ class TestNumpyExtensionArray(base.ExtensionTests):
     def test_reduce_array(self, request, data, all_reductions, skipna):
         super().test_reduce_array(request, data, all_reductions, skipna)
 
+    @pytest.mark.filterwarnings(
+        "ignore:.*deprecated on complex data:pandas.errors.Pandas4Warning"
+    )
+    @pytest.mark.parametrize(
+        "func",
+        [
+            np.any,
+            np.all,
+            np.max,
+            np.mean,
+            np.min,
+            np.prod,
+            np.std,
+            np.sum,
+            np.var,
+        ],
+    )
+    def test_reduce_array_np_function_dispatch(self, data, func):
+        super().test_reduce_array_np_function_dispatch(data, func)
+
     @pytest.mark.skip("TODO: tests not written yet")
     @pytest.mark.parametrize("skipna", [True, False])
     def test_reduce_frame(self, data, all_numeric_reductions, skipna):
