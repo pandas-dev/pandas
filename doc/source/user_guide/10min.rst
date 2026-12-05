@@ -722,7 +722,7 @@ The ``plt.close`` method is used to `close <https://matplotlib.org/stable/api/_a
    ts = pd.Series(np.random.randn(1000), index=pd.date_range("1/1/2000", periods=1000))
    ts = ts.cumsum()
 
-   @savefig series_plot.png
+   @savefig series_plot.svg
    ts.plot();
 
 .. note::
@@ -743,7 +743,7 @@ The ``plt.close`` method is used to `close <https://matplotlib.org/stable/api/_a
 
    plt.figure();
    df.plot();
-   @savefig frame_plot.png
+   @savefig frame_plot.svg
    plt.legend(loc='best');
 
 Importing and exporting data
@@ -759,20 +759,20 @@ CSV
 .. ipython:: python
 
    df = pd.DataFrame(np.random.randint(0, 5, (10, 5)))
-   df.to_csv("foo.csv")
+   df.to_csv("example10min.csv")
 
 :ref:`Reading from a csv file: <io.read_csv_table>` using :func:`read_csv`
 
 .. ipython:: python
 
-   pd.read_csv("foo.csv")
+   pd.read_csv("example10min.csv")
 
 .. ipython:: python
    :suppress:
 
    import os
 
-   os.remove("foo.csv")
+   os.remove("example10min.csv")
 
 Parquet
 ~~~~~~~

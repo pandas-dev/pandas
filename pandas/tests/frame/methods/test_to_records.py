@@ -1,5 +1,5 @@
 from collections import abc
-import email
+import email.message
 from email.parser import Parser
 
 import numpy as np

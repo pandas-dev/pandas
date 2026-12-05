@@ -30,7 +30,10 @@ import warnings
 
 import numpy as np
 
-from pandas._config import get_option
+from pandas._config import (
+    get_option,
+    using_python_scalars,
+)
 
 from pandas._libs import (
     lib,
@@ -75,6 +78,7 @@ from pandas.core.dtypes.cast import (
     infer_dtype_from,
     maybe_box_native,
     maybe_unbox_numpy_scalar,
+    na_to_none,
 )
 from pandas.core.dtypes.common import (
     is_dict_like,
@@ -347,6 +351,11 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
     _hidden_attrs = (
         base.IndexOpsMixin._hidden_attrs | NDFrame._hidden_attrs | frozenset([])
     )
+
+    def __init_subclass__(cls, **kwargs) -> None:
+        super().__init_subclass__(**kwargs)
+        if "_name" not in cls._metadata:
+            cls._metadata = [*cls._metadata, "_name"]
 
     # similar to __array_priority__, positions Series after DataFrame
     #  but before Index and ExtensionArray.  Should NOT be overridden by subclasses.
@@ -757,12 +766,18 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         >>> df["Even Numbers"].name
         'Even Numbers'
         """
+        if self._groupby_pinned_name is not lib.no_default:
+            # GH#41090 - deprecated group-key pinning in groupby UDFs
+            self._maybe_warn_pinned_group_name()
         return self._name
 
     @name.setter
     def name(self, value: Hashable) -> None:
         validate_all_hashable(value, error_name=f"{type(self).__name__}.name")
         object.__setattr__(self, "_name", value)
+        if self._groupby_pinned_name is not lib.no_default:
+            # explicitly-set name is no longer the deprecated pinned group key
+            object.__setattr__(self, "_groupby_pinned_name", lib.no_default)
 
     @property
     def values(self):
@@ -1283,6 +1298,20 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
                     self._set_values(indexer, value)
                     return
 
+                if (
+                    isinstance(value, Series)
+                    and value.dtype == self.dtype
+                    and value.index.equals(self.index[key])
+                    # MultiIndex aligns by level name, which equals ignores
+                    and value.index.names == self.index.names
+                    # SparseArray.__setitem__ raises even for an empty indexer
+                    and key.any()
+                ):
+                    # GH#18409 e.g. ser[mask] += 1; aligning would NaN-fill the
+                    #  unselected rows and upcast
+                    self._set_values(key.nonzero()[0], value._values)
+                    return
+
                 # otherwise with listlike other we interpret series[mask] = other
                 #  as series[mask] = other[mask]
                 try:
@@ -1664,7 +1693,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         buf: None = ...,
         *,
         na_rep: str | lib.NoDefault = ...,
-        float_format: str | None = ...,
+        float_format: fmt.FloatFormatType | None = ...,
         header: bool = ...,
         index: bool = ...,
         length: bool = ...,
@@ -1680,7 +1709,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         buf: FilePath | WriteBuffer[str],
         *,
         na_rep: str | lib.NoDefault = ...,
-        float_format: str | None = ...,
+        float_format: fmt.FloatFormatType | None = ...,
         header: bool = ...,
         index: bool = ...,
         length: bool = ...,
@@ -1695,7 +1724,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         self,
         buf: FilePath | WriteBuffer[str] | None = None,
         na_rep: str | lib.NoDefault = lib.no_default,
-        float_format: str | None = None,
+        float_format: fmt.FloatFormatType | None = None,
         header: bool = True,
         index: bool = True,
         length: bool = False,
@@ -1718,9 +1747,9 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         na_rep : str, optional
             String representation of missing values. By default ``NaN``,
             ``NaT``, ``None`` and ``NA`` are each shown as themselves.
-        float_format : one-parameter function, optional
-            Formatter function to apply to columns' elements if they are
-            floats, default None.
+        float_format : str or one-parameter function, optional
+            Formatter to apply to the elements if they are floats, e.g.
+            ``"%.2f"``, ``"{:.2f}"`` or ``"{:.2f}".format``, default None.
         header : bool, default True
             Add the Series header (index name).
         index : bool, default True
@@ -2016,8 +2045,16 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         # GH16122
         into_c = com.standardize_mapping(into)
 
-        if is_object_dtype(self.dtype) or isinstance(self.dtype, ExtensionDtype):
-            return into_c((k, maybe_box_native(v)) for k, v in self.items())
+        python_scalars = using_python_scalars()
+        if python_scalars and self.dtype == np.dtype(object):
+            return into_c(self.items())
+        elif is_object_dtype(self.dtype) or isinstance(self.dtype, ExtensionDtype):
+            box = (
+                na_to_none
+                if python_scalars and self.dtype.kind == "O"
+                else maybe_box_native
+            )
+            return into_c((k, box(v)) for k, v in self.items())
         else:
             # Not an object dtype => all types will be the same so let the default
             # indexer return native python type

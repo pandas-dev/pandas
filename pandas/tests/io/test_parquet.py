@@ -13,7 +13,6 @@ import pytest
 
 from pandas._config import using_string_dtype
 
-from pandas.compat import WASM
 from pandas.compat.pyarrow import (
     pa_version_under17p0,
     pa_version_under18p0,
@@ -1379,7 +1378,6 @@ class TestParquetPyArrow(Base):
             read_parquet(url, engine=pa)
         assert calls == [(url, "rb")]
 
-    @pytest.mark.skipif(WASM, reason="limited file system access on WASM")
     @td.skip_if_windows  # os.chmod does not work in windows
     def test_to_parquet_unwritable_path_keeps_existing_file(self, pa, tmp_path):
         # GH#69022 pyarrow.parquet.write_table deletes a path-like target when
