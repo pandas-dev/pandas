@@ -55,6 +55,7 @@ from pandas.errors.cow import (
     _chained_assignment_msg,
 )
 from pandas.util._decorators import (
+    deprecate_first_arg_keyword,
     deprecate_nonkeyword_arguments,
     set_module,
 )
@@ -1686,7 +1687,8 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
     @overload
     def to_string(
         self,
-        buf: None = ...,
+        destination: None = ...,
+        /,
         *,
         na_rep: str | lib.NoDefault = ...,
         float_format: fmt.FloatFormatType | None = ...,
@@ -1702,7 +1704,8 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
     @overload
     def to_string(
         self,
-        buf: FilePath | WriteBuffer[str],
+        destination: FilePath | WriteBuffer[str],
+        /,
         *,
         na_rep: str | lib.NoDefault = ...,
         float_format: fmt.FloatFormatType | None = ...,
@@ -1715,10 +1718,14 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         min_rows: int | None = ...,
     ) -> None: ...
 
-    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "buf"])
+    @deprecate_first_arg_keyword(Pandas4Warning, "buf")
+    @deprecate_nonkeyword_arguments(
+        Pandas4Warning, allowed_args=["self", "destination"]
+    )
     def to_string(
         self,
-        buf: FilePath | WriteBuffer[str] | None = None,
+        destination: FilePath | WriteBuffer[str] | None = None,
+        /,
         na_rep: str | lib.NoDefault = lib.no_default,
         float_format: fmt.FloatFormatType | None = None,
         header: bool = True,
@@ -1738,8 +1745,12 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
 
         Parameters
         ----------
-        buf : StringIO-like, optional
+        destination : StringIO-like, optional
             Buffer to write to.
+
+            .. versionchanged:: 3.2.0
+
+                Renamed from ``buf``. Passing it by keyword is deprecated.
         na_rep : str, optional
             String representation of missing values. By default ``NaN``,
             ``NaT``, ``None`` and ``NA`` are each shown as themselves.
@@ -1802,19 +1813,20 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
                 f"of result is {type(result).__name__!r}"
             )
 
-        if buf is None:
+        if destination is None:
             return result
-        elif hasattr(buf, "write"):
-            buf.write(result)
+        elif hasattr(destination, "write"):
+            destination.write(result)
         else:
-            with open(buf, "w", encoding="utf-8") as f:
+            with open(destination, "w", encoding="utf-8") as f:
                 f.write(result)
         return None
 
     @overload
     def to_markdown(
         self,
-        buf: None = ...,
+        destination: None = ...,
+        /,
         *,
         mode: str = ...,
         index: bool = ...,
@@ -1825,7 +1837,8 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
     @overload
     def to_markdown(
         self,
-        buf: IO[str],
+        destination: IO[str],
+        /,
         *,
         mode: str = ...,
         index: bool = ...,
@@ -1836,7 +1849,8 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
     @overload
     def to_markdown(
         self,
-        buf: IO[str] | None,
+        destination: IO[str] | None,
+        /,
         *,
         mode: str = ...,
         index: bool = ...,
@@ -1844,10 +1858,14 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         **kwargs,
     ) -> str | None: ...
 
-    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "buf"])
+    @deprecate_first_arg_keyword(Pandas4Warning, "buf")
+    @deprecate_nonkeyword_arguments(
+        Pandas4Warning, allowed_args=["self", "destination"]
+    )
     def to_markdown(
         self,
-        buf: IO[str] | None = None,
+        destination: IO[str] | None = None,
+        /,
         mode: str = "wt",
         index: bool = True,
         storage_options: StorageOptions | None = None,
@@ -1862,8 +1880,12 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
 
         Parameters
         ----------
-        buf : str, Path or StringIO-like, optional, default None
+        destination : str, Path or StringIO-like, optional, default None
             Buffer to write to. If None, the output is returned as a string.
+
+            .. versionchanged:: 3.2.0
+
+                Renamed from ``buf``. Passing it by keyword is deprecated.
         mode : str, optional
             Mode in which file is opened, "wt" by default.
         index : bool, optional, default True
@@ -1924,7 +1946,11 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             +----+----------+
         """
         return self.to_frame().to_markdown(
-            buf, mode=mode, index=index, storage_options=storage_options, **kwargs
+            destination,
+            mode=mode,
+            index=index,
+            storage_options=storage_options,
+            **kwargs,
         )
 
     # ----------------------------------------------------------------------
