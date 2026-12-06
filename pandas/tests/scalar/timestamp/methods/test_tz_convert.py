@@ -8,7 +8,7 @@ import pandas as pd
 
 
 class TestTimestampTZConvert:
-    @pytest.mark.parametrize("tzstr", ["US/Eastern", "dateutil/US/Eastern"])
+    @pytest.mark.parametrize("tzstr", ["America/New_York", "dateutil/America/New_York"])
     def test_astimezone(self, tzstr):
         # astimezone is an alias for tz_convert, so keep it with
         # the tz_convert tests

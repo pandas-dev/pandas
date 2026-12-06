@@ -52,7 +52,9 @@ class TestSeriesPlots:
         # GH#64613 .hist() read Series.values, so it raised the lossy-.values
         #  deprecation from inside pandas and binned in UTC rather than in the
         #  data's own timezone
-        ser = pd.Series(pd.date_range("2020-01-01", periods=10, tz="US/Pacific"))
+        ser = pd.Series(
+            pd.date_range("2020-01-01", periods=10, tz="America/Los_Angeles")
+        )
 
         with tm.assert_produces_warning(None):
             result = ser.hist(by=by)
@@ -257,7 +259,7 @@ class TestSeriesPlots:
         "tz, dtype",
         [
             (None, None),
-            ("US/Eastern", None),
+            ("America/New_York", None),
             (None, "timestamp[us][pyarrow]"),
             ("UTC", "timestamp[us, tz=UTC][pyarrow]"),
         ],
@@ -303,7 +305,7 @@ class TestDataFramePlots:
         #  deprecation from inside pandas and binned in UTC rather than in the
         #  data's own timezone
         df = pd.DataFrame(
-            {"a": pd.date_range("2020-01-01", periods=10, tz="US/Pacific")}
+            {"a": pd.date_range("2020-01-01", periods=10, tz="America/Los_Angeles")}
         )
 
         with tm.assert_produces_warning(None):

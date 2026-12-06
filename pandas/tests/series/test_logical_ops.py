@@ -562,7 +562,7 @@ def test_logical_op_datetimelike_raises(op, box, dtype, left_dtype):
 
 @pytest.mark.parametrize("op", [operator.and_, operator.or_, operator.xor])
 @pytest.mark.parametrize("box", [pd.Series, pd.Index, pd.array])
-@pytest.mark.parametrize("dtype", ["period[D]", "datetime64[ns, US/Pacific]"])
+@pytest.mark.parametrize("dtype", ["period[D]", "datetime64[ns, America/Los_Angeles]"])
 @pytest.mark.parametrize("left_dtype", ["bool", "boolean", "int64", "Sparse[bool]"])
 def test_logical_op_ea_datetimelike_raises(op, box, dtype, left_dtype):
     # GH#68452 Period has no truth value either, and tz-aware data only ever reaches
@@ -596,7 +596,7 @@ def test_logical_op_sparse_datetimelike_operand_raises(op, dtype):
 
 
 @pytest.mark.parametrize("op", [operator.and_, operator.or_, operator.xor])
-@pytest.mark.parametrize("dtype", ["period[D]", "datetime64[ns, US/Pacific]"])
+@pytest.mark.parametrize("dtype", ["period[D]", "datetime64[ns, America/Los_Angeles]"])
 def test_logical_op_sparse_ea_datetimelike_raises(op, dtype):
     # GH#68452 with no Series wrapper, these two reach logical_op's guard only through
     #  SparseArray._logical_method's dense fallback

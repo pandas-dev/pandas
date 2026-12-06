@@ -36,7 +36,9 @@ class TestDataFrameDataTypes:
         tzframe = pd.DataFrame(
             {
                 "A": pd.date_range("20130101", periods=3, unit="ns"),
-                "B": pd.date_range("20130101", periods=3, tz="US/Eastern", unit="ns"),
+                "B": pd.date_range(
+                    "20130101", periods=3, tz="America/New_York", unit="ns"
+                ),
                 "C": pd.date_range("20130101", periods=3, tz="CET", unit="ns"),
             }
         )
@@ -46,7 +48,7 @@ class TestDataFrameDataTypes:
         expected = pd.Series(
             [
                 np.dtype("datetime64[ns]"),
-                DatetimeTZDtype("ns", "US/Eastern"),
+                DatetimeTZDtype("ns", "America/New_York"),
                 DatetimeTZDtype("ns", "CET"),
             ],
             ["A", "B", "C"],

@@ -18,8 +18,8 @@ from pandas.core.arrays import IntervalArray
         ),
         (pd.date_range("20170101", periods=3), pd.date_range("20170102", periods=3)),
         (
-            pd.date_range("20170101", periods=3, tz="US/Eastern"),
-            pd.date_range("20170102", periods=3, tz="US/Eastern"),
+            pd.date_range("20170101", periods=3, tz="America/New_York"),
+            pd.date_range("20170102", periods=3, tz="America/New_York"),
         ),
     ],
     ids=lambda x: str(x[0].dtype),
@@ -39,8 +39,8 @@ class TestAttributes:
             (pd.Timedelta("0 days"), pd.Timedelta("1 day")),
             (pd.Timestamp("2018-01-01"), pd.Timestamp("2018-01-02")),
             (
-                pd.Timestamp("2018-01-01", tz="US/Eastern"),
-                pd.Timestamp("2018-01-02", tz="US/Eastern"),
+                pd.Timestamp("2018-01-01", tz="America/New_York"),
+                pd.Timestamp("2018-01-02", tz="America/New_York"),
             ),
         ],
     )

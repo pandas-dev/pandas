@@ -30,7 +30,7 @@ pytestmark = [
 def test_arrow_table_to_pandas_normalize_timezones():
     df = pd.DataFrame(
         {"ts": pd.date_range("2024-03-01", periods=2, tz="America/New_York")},
-        index=pd.date_range("2024-01-01", periods=2, tz="US/Eastern"),
+        index=pd.date_range("2024-01-01", periods=2, tz="America/New_York"),
     )
     expected = df.copy()
     expected.index = expected.index._with_freq(None)

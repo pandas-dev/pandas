@@ -19,7 +19,7 @@ def test_datetimeindex(box):
 def test_datetimeindex_tz_convert():
     dt = pd.date_range("2019-12-31", periods=3, freq="D", tz="Europe/Berlin")
     ser = pd.Series(dt)
-    idx = pd.DatetimeIndex(ser).tz_convert("US/Eastern")
+    idx = pd.DatetimeIndex(ser).tz_convert("America/New_York")
     expected = idx.copy(deep=True)
     ser.iloc[0] = pd.Timestamp("2020-12-31", tz="Europe/Berlin")
     tm.assert_index_equal(idx, expected)

@@ -38,7 +38,7 @@ class TestBetweenTime:
             for time_string in strings:
                 assert len(ts.between_time(*time_string)) == expected_length
 
-    @pytest.mark.parametrize("tzstr", ["US/Eastern", "dateutil/US/Eastern"])
+    @pytest.mark.parametrize("tzstr", ["America/New_York", "dateutil/America/New_York"])
     def test_localized_between_time(self, tzstr, frame_or_series):
         tz = timezones.maybe_get_tz(tzstr)
 

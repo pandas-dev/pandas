@@ -167,7 +167,7 @@ class TestDataFramePlotsSubplots:
         dti = pd.to_datetime(
             ["2017-08-01 00:00:00", "2017-08-01 02:00:00", "2017-08-02 00:00:00"]
         )
-        ser = pd.Series(dti.tz_localize("US/Eastern"), name="dt_tz")
+        ser = pd.Series(dti.tz_localize("America/New_York"), name="dt_tz")
 
         ax = ser.to_frame().plot(y="dt_tz")
 

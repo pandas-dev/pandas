@@ -55,7 +55,7 @@ class TestSeriesDelItem:
     def test_delitem_extension_dtype(self):
         # GH#40386
         # DatetimeTZDtype
-        dti = pd.date_range("2016-01-01", periods=3, tz="US/Pacific")
+        dti = pd.date_range("2016-01-01", periods=3, tz="America/Los_Angeles")
         ser = pd.Series(dti)
 
         expected = ser[[0, 2]]

@@ -417,27 +417,27 @@ def unique(values):
     >>> pd.unique(
     ...     pd.Series(
     ...         [
-    ...             pd.Timestamp("20160101", tz="US/Eastern"),
-    ...             pd.Timestamp("20160101", tz="US/Eastern"),
+    ...             pd.Timestamp("20160101", tz="America/New_York"),
+    ...             pd.Timestamp("20160101", tz="America/New_York"),
     ...         ],
-    ...         dtype="M8[ns, US/Eastern]",
+    ...         dtype="M8[ns, America/New_York]",
     ...     )
     ... )
     <DatetimeArray>
     ['2016-01-01 00:00:00-05:00']
-    Length: 1, dtype: datetime64[ns, US/Eastern]
+    Length: 1, dtype: datetime64[ns, America/New_York]
 
     >>> pd.unique(
     ...     pd.Index(
     ...         [
-    ...             pd.Timestamp("20160101", tz="US/Eastern"),
-    ...             pd.Timestamp("20160101", tz="US/Eastern"),
+    ...             pd.Timestamp("20160101", tz="America/New_York"),
+    ...             pd.Timestamp("20160101", tz="America/New_York"),
     ...         ],
-    ...         dtype="M8[ns, US/Eastern]",
+    ...         dtype="M8[ns, America/New_York]",
     ...     )
     ... )
     DatetimeIndex(['2016-01-01 00:00:00-05:00'],
-            dtype='datetime64[ns, US/Eastern]',
+            dtype='datetime64[ns, America/New_York]',
             freq=None)
 
     >>> pd.unique(np.array(list("baabc"), dtype="O"))

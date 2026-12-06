@@ -27,8 +27,12 @@ from pandas.tests.arithmetic.common import get_upcast_box
             pd.date_range("20170102", periods=3).insert(3, pd.NaT),
         ),
         (
-            pd.date_range("20170101", periods=3, tz="US/Eastern").insert(3, pd.NaT),
-            pd.date_range("20170102", periods=3, tz="US/Eastern").insert(3, pd.NaT),
+            pd.date_range("20170101", periods=3, tz="America/New_York").insert(
+                3, pd.NaT
+            ),
+            pd.date_range("20170102", periods=3, tz="America/New_York").insert(
+                3, pd.NaT
+            ),
         ),
     ],
     ids=lambda x: str(x[0].dtype),
@@ -163,7 +167,7 @@ class TestComparison:
             True,
             "foo",
             pd.Timestamp("2017-01-01"),
-            pd.Timestamp("2017-01-01", tz="US/Eastern"),
+            pd.Timestamp("2017-01-01", tz="America/New_York"),
             pd.Timedelta("0 days"),
             pd.Period("2017-01-01", "D"),
         ],
@@ -219,7 +223,7 @@ class TestComparison:
             ],
             [0, 1.5, pd.Timestamp("20170103"), np.nan],
             [
-                pd.Timestamp("20170102", tz="US/Eastern"),
+                pd.Timestamp("20170102", tz="America/New_York"),
                 pd.Timedelta("2 days"),
                 "baz",
                 pd.NaT,
@@ -244,7 +248,7 @@ class TestComparison:
             np.arange(4, dtype="int64"),
             np.arange(4, dtype="float64"),
             pd.date_range("2017-01-01", periods=4),
-            pd.date_range("2017-01-01", periods=4, tz="US/Eastern"),
+            pd.date_range("2017-01-01", periods=4, tz="America/New_York"),
             pd.timedelta_range("0 days", periods=4),
             pd.period_range("2017-01-01", periods=4, freq="D"),
             pd.Categorical(list("abab")),

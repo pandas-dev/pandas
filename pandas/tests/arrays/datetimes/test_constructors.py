@@ -82,20 +82,20 @@ class TestDatetimeArrayConstructor:
 class TestSequenceToDT64NS:
     def test_tz_dtype_mismatch_raises(self):
         arr = DatetimeArray._from_sequence(
-            ["2000"], dtype=DatetimeTZDtype(tz="US/Central")
+            ["2000"], dtype=DatetimeTZDtype(tz="America/Chicago")
         )
         with pytest.raises(TypeError, match="data is already tz-aware"):
             DatetimeArray._from_sequence(arr, dtype=DatetimeTZDtype(tz="UTC"))
 
     def test_tz_dtype_matches(self):
-        dtype = DatetimeTZDtype(tz="US/Central")
+        dtype = DatetimeTZDtype(tz="America/Chicago")
         arr = DatetimeArray._from_sequence(["2000"], dtype=dtype)
         result = DatetimeArray._from_sequence(arr, dtype=dtype)
         tm.assert_equal(arr, result)
 
     @pytest.mark.parametrize("order", ["F", "C"])
     def test_2d(self, order):
-        dti = pd.date_range("2016-01-01", periods=6, tz="US/Pacific")
+        dti = pd.date_range("2016-01-01", periods=6, tz="America/Los_Angeles")
         arr = np.array(dti, dtype=object).reshape(3, 2)
         if order == "F":
             arr = arr.T
@@ -121,12 +121,12 @@ COARSE_TO_FINE_SAFE = [123, None, -123]
     [
         ("s", "s", "UTC", "UTC", EXTREME_VALUES),
         ("ms", "ms", "UTC", "Europe/Berlin", EXTREME_VALUES),
-        ("us", "us", "US/Eastern", "UTC", EXTREME_VALUES),
-        ("ns", "ns", "US/Central", "Asia/Kolkata", EXTREME_VALUES),
+        ("us", "us", "America/New_York", "UTC", EXTREME_VALUES),
+        ("ns", "ns", "America/Chicago", "Asia/Kolkata", EXTREME_VALUES),
         ("ns", "s", "UTC", "UTC", FINE_TO_COARSE_SAFE),
         ("us", "ms", "UTC", "Europe/Berlin", FINE_TO_COARSE_SAFE),
-        ("ms", "us", "US/Eastern", "UTC", COARSE_TO_FINE_SAFE),
-        ("s", "ns", "US/Central", "Asia/Kolkata", COARSE_TO_FINE_SAFE),
+        ("ms", "us", "America/New_York", "UTC", COARSE_TO_FINE_SAFE),
+        ("s", "ns", "America/Chicago", "Asia/Kolkata", COARSE_TO_FINE_SAFE),
     ],
 )
 def test_from_arrow_with_different_units_and_timezones_with(
@@ -153,7 +153,7 @@ def test_from_arrow_with_different_units_and_timezones_with(
     [
         ("s", "UTC"),
         ("ms", "Europe/Berlin"),
-        ("us", "US/Eastern"),
+        ("us", "America/New_York"),
         ("ns", "Asia/Kolkata"),
         ("ns", "UTC"),
     ],

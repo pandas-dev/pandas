@@ -22,7 +22,7 @@ class TestReindexSetIndex:
     def test_dti_set_index_reindex_datetimeindex(self):
         # GH#6631
         df = pd.DataFrame(np.random.default_rng(2).random(6))
-        idx1 = pd.date_range("2011/01/01", periods=6, freq="ME", tz="US/Eastern")
+        idx1 = pd.date_range("2011/01/01", periods=6, freq="ME", tz="America/New_York")
         idx2 = pd.date_range("2013", periods=6, freq="YE", tz="Asia/Tokyo")
 
         df = df.set_index(idx1)
@@ -33,7 +33,10 @@ class TestReindexSetIndex:
     def test_dti_set_index_reindex_freq_with_tz(self):
         # GH#11314 with tz
         index = pd.date_range(
-            datetime(2015, 10, 1), datetime(2015, 10, 1, 23), freq="h", tz="US/Eastern"
+            datetime(2015, 10, 1),
+            datetime(2015, 10, 1, 23),
+            freq="h",
+            tz="America/New_York",
         )
         df = pd.DataFrame(
             np.random.default_rng(2).standard_normal((24, 1)),
@@ -41,7 +44,10 @@ class TestReindexSetIndex:
             index=index,
         )
         new_index = pd.date_range(
-            datetime(2015, 10, 2), datetime(2015, 10, 2, 23), freq="h", tz="US/Eastern"
+            datetime(2015, 10, 2),
+            datetime(2015, 10, 2, 23),
+            freq="h",
+            tz="America/New_York",
         )
 
         result = df.set_index(new_index)
@@ -126,9 +132,9 @@ class TestDataFrameSelectReindex:
         # GH#52586
         df = pd.DataFrame([[1]])
 
-        ts = pd.Timestamp("2023-04-10 17:32", tz="US/Pacific").as_unit("s")
+        ts = pd.Timestamp("2023-04-10 17:32", tz="America/Los_Angeles").as_unit("s")
         res = df.reindex([0, 1], axis=1, fill_value=ts)
-        assert res.dtypes[1] == pd.DatetimeTZDtype(unit="s", tz="US/Pacific")
+        assert res.dtypes[1] == pd.DatetimeTZDtype(unit="s", tz="America/Los_Angeles")
         expected = pd.DataFrame({0: [1], 1: [ts]})
         expected[1] = expected[1].astype(res.dtypes[1])
         tm.assert_frame_equal(res, expected)
@@ -141,7 +147,9 @@ class TestDataFrameSelectReindex:
 
         interval = pd.Interval(ts, ts + pd.Timedelta(seconds=1))
         res = df.reindex([0, 1], axis=1, fill_value=interval)
-        assert res.dtypes[1] == pd.IntervalDtype("datetime64[s, US/Pacific]", "right")
+        assert res.dtypes[1] == pd.IntervalDtype(
+            "datetime64[s, America/Los_Angeles]", "right"
+        )
         expected = pd.DataFrame({0: [1], 1: [interval]})
         expected[1] = expected[1].astype(res.dtypes[1])
         tm.assert_frame_equal(res, expected)

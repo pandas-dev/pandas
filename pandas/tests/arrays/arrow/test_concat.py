@@ -19,8 +19,8 @@ def test_concat_timestamp_tz_aware_and_naive():
     #  the tz-aware values came back shifted by their UTC offset
     aware = pd.Series(
         pd.array(
-            [pd.Timestamp("2016-01-05", tz="US/Eastern")],
-            dtype=ArrowDtype(pa.timestamp("ns", tz="US/Eastern")),
+            [pd.Timestamp("2016-01-05", tz="America/New_York")],
+            dtype=ArrowDtype(pa.timestamp("ns", tz="America/New_York")),
         )
     )
     naive = pd.Series(
@@ -30,7 +30,7 @@ def test_concat_timestamp_tz_aware_and_naive():
     result = pd.concat([aware, naive], ignore_index=True)
 
     assert result.dtype == object
-    assert result[0] == pd.Timestamp("2016-01-05", tz="US/Eastern")
+    assert result[0] == pd.Timestamp("2016-01-05", tz="America/New_York")
     assert result[1] == pd.Timestamp("2016-01-06")
 
 
@@ -41,19 +41,19 @@ def test_concat_timestamp_tz_aware_and_naive():
         (ArrowDtype(pa.timestamp("ns", tz="UTC")), None),
         (np.dtype("M8[ns]"), None),
         (
-            ArrowDtype(pa.timestamp("us", tz="US/Eastern")),
-            pa.timestamp("ns", tz="US/Eastern"),
+            ArrowDtype(pa.timestamp("us", tz="America/New_York")),
+            pa.timestamp("ns", tz="America/New_York"),
         ),
         (
-            pd.DatetimeTZDtype("ns", "US/Eastern"),
-            pa.timestamp("ns", tz="US/Eastern"),
+            pd.DatetimeTZDtype("ns", "America/New_York"),
+            pa.timestamp("ns", tz="America/New_York"),
         ),
     ],
 )
 def test_get_common_dtype_timestamp_tz(other, expected):
     # GH#69029 disagreeing tz-awareness has no common ArrowDtype, matching
     #  datetime64; a shared tz survives a unit difference or a numpy spelling
-    dtype = ArrowDtype(pa.timestamp("ns", tz="US/Eastern"))
+    dtype = ArrowDtype(pa.timestamp("ns", tz="America/New_York"))
     result = dtype._get_common_dtype([dtype, other])
     assert result == (None if expected is None else ArrowDtype(expected))
 
@@ -64,32 +64,32 @@ def test_concat_null_and_numpy_tz_aware():
     #  one already does
     nullcol = pd.Series(pd.array([None], dtype=ArrowDtype(pa.null())))
     numpy_tz = pd.Series(
-        pd.DatetimeIndex(["2016-01-06"]).tz_localize("US/Eastern").as_unit("us")
+        pd.DatetimeIndex(["2016-01-06"]).tz_localize("America/New_York").as_unit("us")
     )
 
     result = pd.concat([numpy_tz, nullcol], ignore_index=True)
 
-    assert result.dtype == ArrowDtype(pa.timestamp("us", tz="US/Eastern"))
-    assert result[0] == pd.Timestamp("2016-01-06", tz="US/Eastern")
+    assert result.dtype == ArrowDtype(pa.timestamp("us", tz="America/New_York"))
+    assert result[0] == pd.Timestamp("2016-01-06", tz="America/New_York")
     assert result[1] is pd.NA
 
 
 def test_concat_timestamp_tz_arrow_and_numpy():
     # GH#69029 the tz was dropped on the way through numpy_dtype, so two equivalent
     #  tz-aware dtypes had no common dtype and the result fell back to object
-    dtype = ArrowDtype(pa.timestamp("ns", tz="US/Eastern"))
+    dtype = ArrowDtype(pa.timestamp("ns", tz="America/New_York"))
     arrow = pd.Series(
-        pd.array([pd.Timestamp("2016-01-05", tz="US/Eastern")], dtype=dtype)
+        pd.array([pd.Timestamp("2016-01-05", tz="America/New_York")], dtype=dtype)
     )
     numpy = pd.Series(
-        pd.DatetimeIndex(["2016-01-06"]).tz_localize("US/Eastern").as_unit("ns")
+        pd.DatetimeIndex(["2016-01-06"]).tz_localize("America/New_York").as_unit("ns")
     )
 
     result = pd.concat([arrow, numpy], ignore_index=True)
 
     assert result.dtype == dtype
-    assert result[0] == pd.Timestamp("2016-01-05", tz="US/Eastern")
-    assert result[1] == pd.Timestamp("2016-01-06", tz="US/Eastern")
+    assert result[0] == pd.Timestamp("2016-01-05", tz="America/New_York")
+    assert result[1] == pd.Timestamp("2016-01-06", tz="America/New_York")
 
 
 def test_get_common_dtype_unresolvable_tz():
@@ -128,7 +128,7 @@ def test_concat_null_array():
         pa.decimal128(7, 3),
         pa.binary(),
         pa.large_string(),
-        pa.timestamp("us", "US/Pacific"),
+        pa.timestamp("us", "America/Los_Angeles"),
         pa.list_(pa.int64()),
     ],
 )

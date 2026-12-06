@@ -503,9 +503,9 @@ class TestFactorize:
                 ),
             ),
             (
-                pd.Series(pd.DatetimeIndex(["2017", "2017"], tz="US/Eastern")),
+                pd.Series(pd.DatetimeIndex(["2017", "2017"], tz="America/New_York")),
                 np.array([0, 0], dtype=np.intp),
-                pd.DatetimeIndex(["2017"], tz="US/Eastern"),
+                pd.DatetimeIndex(["2017"], tz="America/New_York"),
             ),
         ],
     )
@@ -529,10 +529,13 @@ class TestFactorize:
         assert cats2.dtype == f"interval[timedelta64[{unit}], right]"
 
         idx3 = pd.IntervalIndex.from_arrays(
-            left.tz_localize("US/Pacific"), right.tz_localize("US/Pacific")
+            left.tz_localize("America/Los_Angeles"),
+            right.tz_localize("America/Los_Angeles"),
         )
         codes3, cats3 = idx3.factorize()
-        assert cats3.dtype == f"interval[datetime64[{unit}, US/Pacific], right]"
+        assert (
+            cats3.dtype == f"interval[datetime64[{unit}, America/Los_Angeles], right]"
+        )
 
 
 class TestUnique:
@@ -735,8 +738,8 @@ class TestUnique:
 
         dti = pd.Index(
             [
-                pd.Timestamp("20160101", tz="US/Eastern"),
-                pd.Timestamp("20160101", tz="US/Eastern"),
+                pd.Timestamp("20160101", tz="America/New_York"),
+                pd.Timestamp("20160101", tz="America/New_York"),
             ]
         ).as_unit(unit)
         ser = pd.Series(dti)
@@ -787,13 +790,15 @@ class TestUnique:
     def test_order_of_appearance_dt64tz(self, unit):
         dti = pd.DatetimeIndex(
             [
-                pd.Timestamp("20160101", tz="US/Eastern"),
-                pd.Timestamp("20160101", tz="US/Eastern"),
+                pd.Timestamp("20160101", tz="America/New_York"),
+                pd.Timestamp("20160101", tz="America/New_York"),
             ]
         ).as_unit(unit)
         result = pd.unique(dti)
         expected = pd.DatetimeIndex(
-            ["2016-01-01 00:00:00"], dtype=f"datetime64[{unit}, US/Eastern]", freq=None
+            ["2016-01-01 00:00:00"],
+            dtype=f"datetime64[{unit}, America/New_York]",
+            freq=None,
         )
         tm.assert_index_equal(result, expected)
 
@@ -1809,7 +1814,7 @@ class TestDuplicated:
 
         cases = [
             np.array([pd.Timestamp(d) for d in dt]),
-            np.array([pd.Timestamp(d, tz="US/Eastern") for d in dt]),
+            np.array([pd.Timestamp(d, tz="America/New_York") for d in dt]),
             np.array([pd.Period(d, freq="D") for d in dt]),
             np.array([np.datetime64(d, "ns") for d in dt]),
             np.array([pd.Timedelta(d) for d in td]),
@@ -2402,7 +2407,7 @@ class TestDiff:
         tm.assert_numpy_array_equal(result, expected.T)
 
     def test_diff_ea_axis(self):
-        dta = pd.date_range("2016-01-01", periods=3, tz="US/Pacific")._data
+        dta = pd.date_range("2016-01-01", periods=3, tz="America/Los_Angeles")._data
 
         msg = "cannot diff DatetimeArray on axis=1"
         with pytest.raises(ValueError, match=msg):

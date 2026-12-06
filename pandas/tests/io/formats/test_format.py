@@ -982,7 +982,7 @@ class TestDataFrameFormatting:
             assert "..." in result
             assert "[6 rows x 1 columns]" in result
 
-        dts = [pd.Timestamp("2011-01-01", tz="US/Eastern")] * 5 + [pd.NaT] * 5
+        dts = [pd.Timestamp("2011-01-01", tz="America/New_York")] * 5 + [pd.NaT] * 5
         df = pd.DataFrame({"dt": dts, "x": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]})
         with pd.option_context("display.max_rows", 5):
             expected = (
@@ -996,7 +996,7 @@ class TestDataFrameFormatting:
             )
             assert repr(df) == expected
 
-        dts = [pd.NaT] * 5 + [pd.Timestamp("2011-01-01", tz="US/Eastern")] * 5
+        dts = [pd.NaT] * 5 + [pd.Timestamp("2011-01-01", tz="America/New_York")] * 5
         df = pd.DataFrame({"dt": dts, "x": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]})
         with pd.option_context("display.max_rows", 5):
             expected = (
@@ -1011,7 +1011,7 @@ class TestDataFrameFormatting:
             assert repr(df) == expected
 
         dts = [pd.Timestamp("2011-01-01", tz="Asia/Tokyo")] * 5 + [
-            pd.Timestamp("2011-01-01", tz="US/Eastern")
+            pd.Timestamp("2011-01-01", tz="America/New_York")
         ] * 5
         df = pd.DataFrame({"dt": dts, "x": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]})
         with pd.option_context("display.max_rows", 5):
@@ -2379,7 +2379,7 @@ class TestDatetime64Formatter:
             pd.Series(
                 np.array(["2999-01-01", "2999-01-02", "NaT"], dtype="datetime64[ms]")
             )
-            .dt.tz_localize("US/Pacific")
+            .dt.tz_localize("America/Los_Angeles")
             ._values
         )
         result = fmt._Datetime64Formatter(x).get_result()

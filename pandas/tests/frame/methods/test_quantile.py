@@ -129,7 +129,9 @@ class TestDataFrameQuantile:
     def test_quantile_date_range(self, interp_method):
         # GH 2460
         interpolation, method = interp_method
-        dti = pd.date_range("2016-01-01", periods=3, tz="US/Pacific", unit="ns")
+        dti = pd.date_range(
+            "2016-01-01", periods=3, tz="America/Los_Angeles", unit="ns"
+        )
         ser = pd.Series(dti)
         df = pd.DataFrame(ser)
 
@@ -137,7 +139,9 @@ class TestDataFrameQuantile:
             numeric_only=False, interpolation=interpolation, method=method
         )
         expected = pd.Series(
-            ["2016-01-02 00:00:00"], name=0.5, dtype="datetime64[ns, US/Pacific]"
+            ["2016-01-02 00:00:00"],
+            name=0.5,
+            dtype="datetime64[ns, America/Los_Angeles]",
         )
 
         tm.assert_series_equal(result, expected)
@@ -382,7 +386,7 @@ class TestDataFrameQuantile:
         "dtype",
         [
             "datetime64[ns]",
-            "datetime64[ns, US/Pacific]",
+            "datetime64[ns, America/Los_Angeles]",
             "timedelta64[ns]",
             "Period[D]",
         ],
@@ -426,9 +430,9 @@ class TestDataFrameQuantile:
                     pd.Timestamp("2011-01-03"),
                 ],
                 "B": [
-                    pd.Timestamp("2011-01-01", tz="US/Eastern"),
-                    pd.Timestamp("2011-01-02", tz="US/Eastern"),
-                    pd.Timestamp("2011-01-03", tz="US/Eastern"),
+                    pd.Timestamp("2011-01-01", tz="America/New_York"),
+                    pd.Timestamp("2011-01-02", tz="America/New_York"),
+                    pd.Timestamp("2011-01-03", tz="America/New_York"),
                 ],
                 "C": [
                     pd.Timedelta("1 days"),
@@ -445,7 +449,7 @@ class TestDataFrameQuantile:
         exp = pd.Series(
             [
                 pd.Timestamp("2011-01-02"),
-                pd.Timestamp("2011-01-02", tz="US/Eastern"),
+                pd.Timestamp("2011-01-02", tz="America/New_York"),
                 pd.Timedelta("2 days"),
             ],
             name=0.5,
@@ -460,7 +464,7 @@ class TestDataFrameQuantile:
             [
                 [
                     pd.Timestamp("2011-01-02"),
-                    pd.Timestamp("2011-01-02", tz="US/Eastern"),
+                    pd.Timestamp("2011-01-02", tz="America/New_York"),
                     pd.Timedelta("2 days"),
                 ]
             ],
@@ -486,16 +490,16 @@ class TestDataFrameQuantile:
                     pd.Timestamp("2011-01-03"),
                 ],
                 "B": [
-                    pd.Timestamp("2011-01-01", tz="US/Eastern"),
+                    pd.Timestamp("2011-01-01", tz="America/New_York"),
                     pd.NaT,
-                    pd.Timestamp("2011-01-02", tz="US/Eastern"),
-                    pd.Timestamp("2011-01-03", tz="US/Eastern"),
+                    pd.Timestamp("2011-01-02", tz="America/New_York"),
+                    pd.Timestamp("2011-01-03", tz="America/New_York"),
                 ],
                 "b": [
-                    pd.Timestamp("2011-01-01", tz="US/Eastern"),
-                    pd.Timestamp("2011-01-02", tz="US/Eastern"),
+                    pd.Timestamp("2011-01-01", tz="America/New_York"),
+                    pd.Timestamp("2011-01-02", tz="America/New_York"),
                     pd.NaT,
-                    pd.Timestamp("2011-01-03", tz="US/Eastern"),
+                    pd.Timestamp("2011-01-03", tz="America/New_York"),
                 ],
                 "C": [
                     pd.Timedelta("1 days"),
@@ -518,8 +522,8 @@ class TestDataFrameQuantile:
             [
                 pd.Timestamp("2011-01-02"),
                 pd.Timestamp("2011-01-02"),
-                pd.Timestamp("2011-01-02", tz="US/Eastern"),
-                pd.Timestamp("2011-01-02", tz="US/Eastern"),
+                pd.Timestamp("2011-01-02", tz="America/New_York"),
+                pd.Timestamp("2011-01-02", tz="America/New_York"),
                 pd.Timedelta("2 days"),
                 pd.Timedelta("2 days"),
             ],
@@ -534,8 +538,8 @@ class TestDataFrameQuantile:
                 [
                     pd.Timestamp("2011-01-02"),
                     pd.Timestamp("2011-01-02"),
-                    pd.Timestamp("2011-01-02", tz="US/Eastern"),
-                    pd.Timestamp("2011-01-02", tz="US/Eastern"),
+                    pd.Timestamp("2011-01-02", tz="America/New_York"),
+                    pd.Timestamp("2011-01-02", tz="America/New_York"),
                     pd.Timedelta("2 days"),
                     pd.Timedelta("2 days"),
                 ]
@@ -685,7 +689,7 @@ class TestDataFrameQuantile:
         tm.assert_series_equal(res, exp)
 
         # Mixed dt64/dt64tz
-        df["a"] = df["a"].dt.tz_localize("US/Central")
+        df["a"] = df["a"].dt.tz_localize("America/Chicago")
         res = df.quantile(
             0.5, numeric_only=False, interpolation=interpolation, method=method
         )
@@ -696,7 +700,7 @@ class TestDataFrameQuantile:
         tm.assert_series_equal(res, exp)
 
         # both dt64tz
-        df["b"] = df["b"].dt.tz_localize("US/Central")
+        df["b"] = df["b"].dt.tz_localize("America/Chicago")
         res = df.quantile(
             0.5, numeric_only=False, interpolation=interpolation, method=method
         )
@@ -742,7 +746,7 @@ class TestQuantileExtensionDtype:
                 marks=pytest.mark.xfail(reason="raises when trying to add Intervals"),
             ),
             pd.period_range("2016-01-01", periods=9, freq="D"),
-            pd.date_range("2016-01-01", periods=9, tz="US/Pacific"),
+            pd.date_range("2016-01-01", periods=9, tz="America/Los_Angeles"),
             pd.timedelta_range("1 Day", periods=9),
             pd.array(np.arange(9), dtype="Int64"),
             pd.array(np.arange(9), dtype="Float64"),

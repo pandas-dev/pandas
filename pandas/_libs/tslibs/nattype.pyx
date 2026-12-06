@@ -2007,12 +2007,12 @@ default 'raise'
         Replace timezone (not a conversion):
 
         >>> import zoneinfo
-        >>> ts.replace(tzinfo=zoneinfo.ZoneInfo('US/Pacific'))
-        Timestamp('2020-03-14 15:32:52.192548651-0700', tz='US/Pacific')
+        >>> ts.replace(tzinfo=zoneinfo.ZoneInfo('America/Los_Angeles'))
+        Timestamp('2020-03-14 15:32:52.192548651-0700', tz='America/Los_Angeles')
 
         Analogous for ``pd.NaT``:
 
-        >>> pd.NaT.replace(tzinfo=zoneinfo.ZoneInfo('US/Pacific'))
+        >>> pd.NaT.replace(tzinfo=zoneinfo.ZoneInfo('America/Los_Angeles'))
         NaT
         """,
     )

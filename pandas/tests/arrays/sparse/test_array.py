@@ -927,7 +927,7 @@ def test_tz_aware_fill_value_still_rejected():
     "fill_value",
     [
         pd.Timestamp("2016-01-01 00:00:00.000000001"),
-        pd.Timestamp("2016-01-01", tz="US/Pacific"),
+        pd.Timestamp("2016-01-01", tz="America/Los_Angeles"),
         pd.Timedelta(1, "ns"),
     ],
 )

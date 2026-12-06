@@ -195,7 +195,7 @@ class TestIsNA:
         dta[-1] = pd.NaT
         expected = np.array([False, False, True], dtype=bool)
 
-        objs = [dta, dta.tz_localize("US/Eastern"), dta - dta, dta.to_period("D")]
+        objs = [dta, dta.tz_localize("America/New_York"), dta - dta, dta.to_period("D")]
 
         for obj in objs:
             result = isna(obj)
@@ -479,9 +479,9 @@ def test_array_equivalent_dti(dtype_equal):
         dtype_equal=dtype_equal,
     )
 
-    dti1 = pd.DatetimeIndex([0, np.nan], tz="US/Eastern")
+    dti1 = pd.DatetimeIndex([0, np.nan], tz="America/New_York")
     dti2 = pd.DatetimeIndex([0, np.nan], tz="CET")
-    dti3 = pd.DatetimeIndex([1, np.nan], tz="US/Eastern")
+    dti3 = pd.DatetimeIndex([1, np.nan], tz="America/New_York")
 
     assert array_equivalent(
         dti1,
@@ -860,7 +860,10 @@ def test_array_equivalent_index_with_tuples():
         # Datetime-like
         (np.dtype("M8[ns]"), np.datetime64("NaT", "ns")),
         (np.dtype("m8[ns]"), np.timedelta64("NaT", "ns")),
-        (DatetimeTZDtype.construct_from_string("datetime64[ns, US/Eastern]"), pd.NaT),
+        (
+            DatetimeTZDtype.construct_from_string("datetime64[ns, America/New_York]"),
+            pd.NaT,
+        ),
         (PeriodDtype("M"), pd.NaT),
         # Integer
         ("u1", 0),

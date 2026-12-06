@@ -42,7 +42,7 @@ class TestDelete:
             # either depending on numpy version
             idx.delete(5)
 
-    @pytest.mark.parametrize("tz", [None, "Asia/Tokyo", "US/Pacific"])
+    @pytest.mark.parametrize("tz", [None, "Asia/Tokyo", "America/Los_Angeles"])
     def test_delete2(self, tz):
         idx = pd.date_range(
             start="2000-01-01 09:00", periods=10, freq="h", name="idx", tz=tz

@@ -667,7 +667,7 @@ def test_store_index_name(temp_hdfstore):
     tm.assert_frame_equal(recons, df)
 
 
-@pytest.mark.parametrize("tz", [None, "US/Pacific"])
+@pytest.mark.parametrize("tz", [None, "America/Los_Angeles"])
 @pytest.mark.parametrize("table_format", ["table", "fixed"])
 def test_store_index_name_numpy_str(table_format, temp_h5_path, unit, tz):
     # GH #13492

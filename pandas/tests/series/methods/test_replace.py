@@ -392,7 +392,7 @@ class TestSeriesReplace:
 
     def test_replace_categorical_single(self):
         # GH 26988
-        dti = pd.date_range("2016-01-01", periods=3, tz="US/Pacific")
+        dti = pd.date_range("2016-01-01", periods=3, tz="America/Los_Angeles")
         s = pd.Series(dti)
         c = s.astype("category")
 

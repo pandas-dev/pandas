@@ -80,8 +80,8 @@ def test_copy_shallow():
         lambda df, copy: df.infer_objects(copy=copy),
         lambda df, copy: df.to_timestamp(copy=copy),
         lambda df, copy: df.to_period(freq="D", copy=copy),
-        lambda df, copy: df.tz_localize("US/Central", copy=copy),
-        lambda df, copy: df.tz_convert("US/Central", copy=copy),
+        lambda df, copy: df.tz_localize("America/Chicago", copy=copy),
+        lambda df, copy: df.tz_convert("America/Chicago", copy=copy),
         lambda df, copy: df.set_flags(allows_duplicate_labels=False, copy=copy),
     ],
     ids=[
@@ -139,8 +139,8 @@ def test_methods_copy_keyword(request, method, copy):
         lambda ser, copy: ser.infer_objects(copy=copy),
         lambda ser, copy: ser.to_timestamp(copy=copy),
         lambda ser, copy: ser.to_period(freq="D", copy=copy),
-        lambda ser, copy: ser.tz_localize("US/Central", copy=copy),
-        lambda ser, copy: ser.tz_convert("US/Central", copy=copy),
+        lambda ser, copy: ser.tz_localize("America/Chicago", copy=copy),
+        lambda ser, copy: ser.tz_convert("America/Chicago", copy=copy),
         lambda ser, copy: ser.set_flags(allows_duplicate_labels=False, copy=copy),
     ],
     ids=[
@@ -670,7 +670,7 @@ def _dt_accessor_cases():
             ("as_unit", ("us",)),
             ("as_unit", ("ns",)),
         ],
-        "datetimetz": [("tz_convert", ("US/Eastern",)), ("tz_localize", (None,))],
+        "datetimetz": [("tz_convert", ("America/New_York",)), ("tz_localize", (None,))],
         "timedelta": [("total_seconds", ()), ("round", ("us",)), ("as_unit", ("us",))],
         "period": [("strftime", ("%Y",)), ("to_timestamp", ()), ("asfreq", ("D",))],
     }
@@ -1139,7 +1139,7 @@ def test_tz_convert_localize(func, tz):
         index=pd.date_range(start="2014-08-01 09:00", freq="h", periods=2, tz=tz),
     )
     ser_orig = ser.copy()
-    ser2 = getattr(ser, func)("US/Central")
+    ser2 = getattr(ser, func)("America/Chicago")
     assert np.shares_memory(ser.values, ser2.values)
 
     # mutating ser triggers a copy-on-write for the column / block

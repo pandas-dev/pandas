@@ -44,7 +44,7 @@ class TestTZLocalize:
         ts = frame_or_series(ts)
 
         with pytest.raises(TypeError, match="Already tz-aware"):
-            ts.tz_localize("US/Eastern")
+            ts.tz_localize("America/New_York")
 
     def test_tz_localize_copy_inplace_mutate(self, frame_or_series):
         # GH#6326

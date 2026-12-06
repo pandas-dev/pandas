@@ -129,8 +129,8 @@ def test_map_box():
         {
             "a": [pd.Timestamp("2011-01-01"), pd.Timestamp("2011-01-02")],
             "b": [
-                pd.Timestamp("2011-01-01", tz="US/Eastern"),
-                pd.Timestamp("2011-01-02", tz="US/Eastern"),
+                pd.Timestamp("2011-01-01", tz="America/New_York"),
+                pd.Timestamp("2011-01-02", tz="America/New_York"),
             ],
             "c": [pd.Timedelta("1 days"), pd.Timedelta("2 days")],
             "d": [

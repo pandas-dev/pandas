@@ -47,7 +47,7 @@ def mgr():
     return create_mgr(
         "a: f8; b: object; c: f8; d: object; e: f8;"
         "f: bool; g: i8; h: complex; i: datetime-1; j: datetime-2;"
-        "k: M8[ns, US/Eastern]; l: M8[ns, CET];"
+        "k: M8[ns, America/New_York]; l: M8[ns, CET];"
     )
 
 
@@ -543,8 +543,8 @@ class TestBlockManager:
         assert mgr.as_array().dtype == "M8[ns]"
 
     def test_as_array_datetime_tz(self):
-        mgr = create_mgr("h: M8[ns, US/Eastern]; g: M8[ns, CET]")
-        assert mgr.iget(0).dtype == "datetime64[ns, US/Eastern]"
+        mgr = create_mgr("h: M8[ns, America/New_York]; g: M8[ns, CET]")
+        assert mgr.iget(0).dtype == "datetime64[ns, America/New_York]"
         assert mgr.iget(1).dtype == "datetime64[ns, CET]"
         assert mgr.as_array().dtype == "object"
 

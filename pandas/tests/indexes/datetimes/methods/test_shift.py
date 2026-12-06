@@ -89,7 +89,7 @@ class TestDatetimeIndexShift:
         with pytest.raises(NullFrequencyError, match="Cannot shift with no freq"):
             dti.shift(2)
 
-    @pytest.mark.parametrize("tzstr", ["US/Eastern", "dateutil/US/Eastern"])
+    @pytest.mark.parametrize("tzstr", ["America/New_York", "dateutil/America/New_York"])
     def test_dti_shift_localized(self, tzstr, unit):
         dr = pd.date_range("2011/1/1", "2012/1/1", freq="W-FRI", unit=unit)
         dr_tz = dr.tz_localize(tzstr)
@@ -117,7 +117,7 @@ class TestDatetimeIndexShift:
     )
     def test_dti_shift_near_midnight(self, shift, result_time, unit):
         # GH 8616
-        tz = zoneinfo.ZoneInfo("US/Eastern")
+        tz = zoneinfo.ZoneInfo("America/New_York")
         dt_est = datetime(2014, 11, 14, 0, tzinfo=tz)
         idx = pd.DatetimeIndex([dt_est]).as_unit(unit)
         ser = pd.Series(data=[1], index=idx)

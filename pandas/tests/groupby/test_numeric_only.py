@@ -30,7 +30,9 @@ class TestNumericOnly:
                 "category_string": pd.Series(list("abc")).astype("category"),
                 "category_int": [7, 8, 9],
                 "datetime": pd.date_range("20130101", periods=3),
-                "datetimetz": pd.date_range("20130101", periods=3, tz="US/Eastern"),
+                "datetimetz": pd.date_range(
+                    "20130101", periods=3, tz="America/New_York"
+                ),
                 "timedelta": pd.timedelta_range("1 s", periods=3, freq="s"),
             },
             columns=[
@@ -65,8 +67,8 @@ class TestNumericOnly:
                     pd.Timestamp("2013-01-03 00:00:00"),
                 ],
                 "datetimetz": [
-                    pd.Timestamp("2013-01-01 12:00:00", tz="US/Eastern"),
-                    pd.Timestamp("2013-01-03 00:00:00", tz="US/Eastern"),
+                    pd.Timestamp("2013-01-01 12:00:00", tz="America/New_York"),
+                    pd.Timestamp("2013-01-03 00:00:00", tz="America/New_York"),
                 ],
             },
             index=pd.Index([1, 2], name="group"),
