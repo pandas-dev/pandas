@@ -28,6 +28,18 @@ def test_boolean_reduce_series_all_null(all_boolean_reductions, skipna):
     assert result is expected
 
 
+@pytest.mark.parametrize("axis", [None, 0])
+def test_numpy_any_all(axis):
+    # GH#72444 numpy passes axis/out/keepdims, which must not reach pyarrow
+    arr = pd.array([True, False], dtype="bool[pyarrow]")
+    assert np.any(arr, axis=axis) is True
+    assert np.all(arr, axis=axis) is False
+
+    msg = "the 'keepdims' parameter is not supported"
+    with pytest.raises(ValueError, match=msg):
+        np.all(arr, keepdims=True)
+
+
 @pytest.mark.parametrize("method", ["skew", "kurt"])
 @pytest.mark.parametrize(
     "dtype", ["float64[pyarrow]", pd.ArrowDtype(pa.decimal128(7, 3))]
