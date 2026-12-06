@@ -834,69 +834,67 @@ class SetitemCastingEquivalents:
             # otherwise original array should be unchanged
             tm.assert_equal(arr, orig._values)
 
+    @staticmethod
+    def _raises_ctx(raises: bool) -> contextlib.AbstractContextManager[object]:
+        if raises:
+            return pytest.raises(TypeError, match="Invalid value")
+        return contextlib.nullcontext()
+
     def test_int_key(self, obj, key, expected, raises, val, indexer_sli, is_inplace):
         if not isinstance(key, int):
             pytest.skip("Not relevant for int key")
-        if raises:
-            ctx = pytest.raises(TypeError, match="Invalid value")
-        else:
-            ctx = contextlib.nullcontext()
 
-        with ctx:
+        with self._raises_ctx(raises):
             self.check_indexer(obj, key, expected, val, indexer_sli, is_inplace)
 
         if indexer_sli is tm.loc:
-            with ctx:
+            with self._raises_ctx(raises):
                 self.check_indexer(obj, key, expected, val, tm.at, is_inplace)
         elif indexer_sli is tm.iloc:
-            with ctx:
+            with self._raises_ctx(raises):
                 self.check_indexer(obj, key, expected, val, tm.iat, is_inplace)
 
         rng = range(key, key + 1)
-        with ctx:
+        with self._raises_ctx(raises):
             self.check_indexer(obj, rng, expected, val, indexer_sli, is_inplace)
 
         if indexer_sli is not tm.loc:
             # Note: no .loc because that handles slice edges differently
             slc = slice(key, key + 1)
-            with ctx:
+            with self._raises_ctx(raises):
                 self.check_indexer(obj, slc, expected, val, indexer_sli, is_inplace)
 
         ilkey = [key]
-        with ctx:
+        with self._raises_ctx(raises):
             self.check_indexer(obj, ilkey, expected, val, indexer_sli, is_inplace)
 
         indkey = np.array(ilkey)
-        with ctx:
+        with self._raises_ctx(raises):
             self.check_indexer(obj, indkey, expected, val, indexer_sli, is_inplace)
 
         genkey = (x for x in [key])
-        with ctx:
+        with self._raises_ctx(raises):
             self.check_indexer(obj, genkey, expected, val, indexer_sli, is_inplace)
 
     def test_slice_key(self, obj, key, expected, raises, val, indexer_sli, is_inplace):
         if not isinstance(key, slice):
             pytest.skip("Not relevant for slice key")
-        if raises:
-            ctx = pytest.raises(TypeError, match="Invalid value")
-        else:
-            ctx = contextlib.nullcontext()
 
         if indexer_sli is not tm.loc:
             # Note: no .loc because that handles slice edges differently
-            with ctx:
+            with self._raises_ctx(raises):
                 self.check_indexer(obj, key, expected, val, indexer_sli, is_inplace)
 
         ilkey = list(range(len(obj)))[key]
-        with ctx:
+        with self._raises_ctx(raises):
             self.check_indexer(obj, ilkey, expected, val, indexer_sli, is_inplace)
 
         indkey = np.array(ilkey)
-        with ctx:
+        with self._raises_ctx(raises):
             self.check_indexer(obj, indkey, expected, val, indexer_sli, is_inplace)
 
         genkey = (x for x in indkey)
-        with ctx:
+        with self._raises_ctx(raises):
             self.check_indexer(obj, genkey, expected, val, indexer_sli, is_inplace)
 
     def test_mask_key(self, obj, key, expected, raises, val, indexer_sli):
