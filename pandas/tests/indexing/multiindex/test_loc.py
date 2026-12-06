@@ -822,7 +822,7 @@ class TestKeyErrorsWithMultiIndex:
         ],
     )
     def test_list_key_names_missing_label(self, nrows, key, missing):
-        # GH#PRNUM the KeyError names the missing label, not the whole list
+        # GH#72712 the KeyError names the missing label, not the whole list
         mi = pd.MultiIndex.from_product([["x", "y"], ["a", "b"]])
         ser = pd.Series(range(4), index=mi).iloc[:nrows]
 
