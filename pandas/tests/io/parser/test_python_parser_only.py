@@ -32,10 +32,8 @@ if TYPE_CHECKING:
 
 @pytest.mark.parametrize("key", ["sep", "delimiter"])
 def test_default_separator(python_parser_only, key):
-    # see gh-17333, GH#47024
-    #
-    # csv.Sniffer in Python treats "o" as separator.
-    data = "aob\n1o2\n3o4"
+    # GH#47024
+    data = "a|b\n1|2\n3|4"
     parser = python_parser_only
     expected = pd.DataFrame({"a": [1, 3], "b": [2, 4]})
 
@@ -642,6 +640,14 @@ a;b;c
     [
         (
             {"a": str, "b": np.float64, "c": np.int64},
+            {
+                "b": [16000.1, 0, 23000],
+                "c": [0, 4001, 131],
+            },
+        ),
+        # positional keys, GH#71102
+        (
+            {0: str, 1: np.float64, 2: np.int64},
             {
                 "b": [16000.1, 0, 23000],
                 "c": [0, 4001, 131],

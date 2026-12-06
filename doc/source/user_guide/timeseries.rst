@@ -276,6 +276,19 @@ option, see the Python `datetime documentation`_.
 
 .. _datetime documentation: https://docs.python.org/3/library/datetime.html#strftime-and-strptime-behavior
 
+If no ``format`` is passed and the first non-null element is a string, pandas
+tries to infer the format from that element and, if it can, uses it to parse all
+elements (see :ref:`io.dayfirst`). With ``errors="coerce"``, elements that do not
+match the inferred format become ``NaT``; otherwise, a ``ValueError`` is raised.
+A common case is ISO8601 strings with and without fractional seconds, since
+:meth:`datetime.datetime.isoformat` omits the fractional part when the
+microsecond is 0. Pass ``format="ISO8601"`` to parse any ISO8601 strings, or
+``format="mixed"`` to infer the format of each element individually.
+
+.. ipython:: python
+
+    pd.to_datetime(["2010-11-12 00:00:00.500", "2010-11-12 00:00:01"], format="ISO8601")
+
 Assembling datetime from multiple DataFrame columns
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -934,6 +947,7 @@ There are several time/date properties that one can access from ``Timestamp`` or
     date,"Returns datetime.date (does not contain timezone information)"
     time,"Returns datetime.time (does not contain timezone information)"
     timetz,"Returns datetime.time as local time with timezone information"
+    fold,"Logical indicating if the wall time is the second occurrence of a repeated time"
     dayofyear,"The ordinal day of year"
     day_of_year,"The ordinal day of year"
     dayofweek,"The number of the day of the week with Monday=0, Sunday=6"
