@@ -668,9 +668,7 @@ def test_converters_out_of_bounds_int_key_error_message(all_parsers):
     data = ",-10,-9\n0,1,2\n1,3,4\n"
     msg = r"Column index -10 is out of bounds for 3 columns"
     with pytest.raises(IndexError, match=msg):
-        parser.read_csv(
-            StringIO(data), header=0, index_col=0, converters={-10: float}
-        )
+        parser.read_csv(StringIO(data), header=0, index_col=0, converters={-10: float})
 
 
 def test_arrow_boolean_dtype_true_false_values_precedence(all_parsers, request):
