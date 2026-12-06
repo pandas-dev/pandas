@@ -9,7 +9,9 @@ from datetime import (
 import functools
 from itertools import zip_longest
 import operator
+import os
 import reprlib
+import sys
 from typing import (
     TYPE_CHECKING,
     Any,
@@ -69,6 +71,7 @@ from pandas.util._exceptions import (
     find_stack_level,
     rewrite_exception,
 )
+from pandas.util._validators import validate_min_count
 
 from pandas.core.dtypes.astype import (
     astype_array,
@@ -1009,7 +1012,11 @@ class Index(IndexOpsMixin, PandasObject):
                 self, ufunc, method, *inputs, **kwargs
             )
 
-        if method == "reduce":
+        if method == "reduce" and not (
+            # Index.sum/prod reject numpy-only keywords such as dtype, GH#50021
+            ufunc in (np.add, np.multiply)
+            and any(val is not None for key, val in kwargs.items() if key != "axis")
+        ):
             result = arraylike.dispatch_reduction_ufunc(
                 self, ufunc, method, *inputs, **kwargs
             )
@@ -1744,19 +1751,34 @@ class Index(IndexOpsMixin, PandasObject):
 
     def to_flat_index(self) -> Self:
         """
-        Identity method.
+        Return the Index unchanged, since it is already flat.
 
-        This is implemented for compatibility with subclass implementations
-        when chaining.
+        An ``Index`` has a single level, so there is nothing to flatten. This
+        method exists so that code can call ``to_flat_index`` on any index,
+        for example on ``df.columns``, without checking whether it is a
+        ``MultiIndex`` first.
 
         Returns
         -------
-        pd.Index
-            Caller.
+        Index
+            The caller itself, not a copy.
 
         See Also
         --------
-        MultiIndex.to_flat_index : Subclass implementation.
+        MultiIndex.to_flat_index : Convert a MultiIndex to an Index of tuples.
+
+        Examples
+        --------
+        >>> idx = pd.Index(["a", "b", "c"])
+        >>> idx.to_flat_index()
+        Index(['a', 'b', 'c'], dtype='str')
+
+        The same call works on a ``MultiIndex``, where it flattens the levels
+        into tuples:
+
+        >>> mi = pd.MultiIndex.from_arrays([["a", "b"], [1, 2]])
+        >>> mi.to_flat_index()
+        Index([('a', 1), ('b', 2)], dtype='object')
         """
         return self
 
@@ -3884,6 +3906,8 @@ class Index(IndexOpsMixin, PandasObject):
         except KeyError as err:
             if isinstance(casted_key, slice) or (
                 isinstance(casted_key, abc.Iterable)
+                # GH#71835 exclude 0-dim scalars that define __iter__, e.g. pint
+                and is_list_like(casted_key)
                 and any(isinstance(x, slice) for x in casted_key)
             ):
                 raise InvalidIndexError(key) from err
@@ -6979,7 +7003,7 @@ class Index(IndexOpsMixin, PandasObject):
                     # only keep names if the number of levels is unchanged, GH#24800
                     if self.nlevels == result.nlevels:
                         result.names = self.names
-                elif self.name:
+                elif self.name is not None:
                     result.names = [self.name] * result.nlevels
                 return result
 
@@ -7013,10 +7037,12 @@ class Index(IndexOpsMixin, PandasObject):
 
         Parameters
         ----------
-        to_replace : str, regex, list, dict, Series, scalar, or None
+        to_replace : str, regex, list, dict, Series, scalar, or None, default None
             The value(s) to be replaced. If a dict is provided, `value` must be omitted.
-        value : scalar, dict, list, str, regex, default None
-            The value to replace occurrences of `to_replace` with.
+        value : scalar, list, str, regex, or None, optional
+            The value to replace occurrences of `to_replace` with. If not given,
+            `to_replace` or `regex` must be dict-like; ``None`` is not the same
+            as omitting it.
         regex : bool or same types as `to_replace`, default False
             Whether to interpret `to_replace` and/or `value` as regular expressions.
 
@@ -7508,8 +7534,8 @@ class Index(IndexOpsMixin, PandasObject):
             # If it's a reverse slice, temporarily swap bounds.
             start, end = end, start
 
-        # GH 16785: If start and end happen to be date strings with UTC offsets
-        # attempt to parse and check that the offsets are the same
+        # GH 16785: raise on a naive bound mixed with an aware one; two aware
+        # bounds may differ in tz (GH#29856)
         if isinstance(start, (str, datetime)) and isinstance(end, (str, datetime)):
             try:
                 tz_start = _slice_bound_tzinfo(start)
@@ -7517,8 +7543,10 @@ class Index(IndexOpsMixin, PandasObject):
             except (ValueError, TypeError):
                 pass
             else:
-                if not tz_compare(tz_start, tz_end):
-                    raise ValueError("Both dates must have the same UTC offset")
+                if (tz_start is None) != (tz_end is None):
+                    raise ValueError(
+                        "Both dates must be either timezone-aware or timezone-naive"
+                    )
 
         start_slice = None
         if start is not None:
@@ -8356,6 +8384,525 @@ class Index(IndexOpsMixin, PandasObject):
             nanops.nanmax(self._values, skipna=skipna), object_with_dtype=self
         )
 
+    @final
+    def _validate_numpy_reduction(
+        self,
+        name: str_t,
+        validate: Callable[..., None],
+        axis: AxisInt | None,
+        numpy_kwargs: dict[str_t, Any],
+        **op_kwargs: Any,
+    ) -> Any:
+        """
+        Validate numpy-compat arguments, or return the deprecated numpy result.
+
+        Returns ``lib.no_default`` when the caller should compute its own result.
+        """
+        if "out" in numpy_kwargs:
+            # numpy always passes ``out``, so this may be np.<name>(index)
+            result = self._deprecated_numpy_reduction(
+                name, axis, numpy_kwargs, **op_kwargs
+            )
+            if result is not lib.no_default:
+                return result
+        validate((), numpy_kwargs, fname=name)
+        nv.validate_minmax_axis(axis)
+        return lib.no_default
+
+    @final
+    def _deprecated_numpy_reduction(
+        self,
+        name: str_t,
+        axis: AxisInt | None,
+        numpy_kwargs: dict[str_t, Any],
+        **op_kwargs: Any,
+    ) -> Any:
+        """
+        Return numpy's old result for ``np.<name>(index)``, or ``lib.no_default``.
+
+        Before GH#50021 numpy did not call the Index method, so did not skip
+        missing values and accepted numpy-only keywords.
+        """
+        if self._is_multi:
+            return lib.no_default
+        changed = {
+            key: val
+            for key, val in numpy_kwargs.items()
+            if val is not None and val is not False
+        }
+        if (
+            not changed
+            and not self.hasnans
+            and not isinstance(self.dtype, CategoricalDtype)
+        ):
+            # numpy computes mean/std/var on numeric categoricals; Categorical raises
+            return lib.no_default
+        try:
+            if name in ("sum", "prod"):
+                # the call numpy made when Index had no sum/prod
+                ufunc = np.add if name == "sum" else np.multiply
+                reduce_kwargs: dict[str_t, Any] = {
+                    "axis": axis,
+                    "dtype": None,
+                    **changed,
+                }
+                # error: Argument 1 to "reduce" of "_UFunc_Nin2_Nout1" has
+                # incompatible type "ExtensionArray | ndarray[...]"
+                result = ufunc.reduce(
+                    self._values,  # type: ignore[arg-type]
+                    **reduce_kwargs,
+                )
+                result = maybe_unbox_numpy_scalar(
+                    lib.item_from_zerodim(result), object_with_dtype=self
+                )
+            else:
+                result = getattr(np, name)(
+                    np.asarray(self), axis=axis, **changed, **op_kwargs
+                )
+        except TypeError:
+            # numpy raised here too, so there is no behavior to keep
+            return lib.no_default
+
+        # find_stack_level stops at the numpy function that called the method
+        stacklevel = find_stack_level()
+        frame = sys._getframe(stacklevel - 1)
+        numpy_dir = os.path.dirname(np.__file__) + os.sep
+        while frame.f_back is not None and frame.f_code.co_filename.startswith(
+            numpy_dir
+        ):
+            frame = frame.f_back
+            stacklevel += 1
+        if isinstance(self.dtype, CategoricalDtype):
+            reason = "raises for categorical dtype"
+        else:
+            reason = (
+                "skips missing values and does not accept numpy-only keywords "
+                "such as 'dtype'"
+            )
+        warnings.warn(
+            f"In a future version, np.{name}(index) will call Index.{name}, which "
+            f"{reason}, matching Series. Use np.{name}(np.asarray(index)) to keep "
+            "the current behavior.",
+            Pandas4Warning,
+            stacklevel=stacklevel,
+        )
+        return result
+
+    def sum(
+        self,
+        *,
+        axis: AxisInt | None = None,
+        skipna: bool = True,
+        min_count: int = 0,
+        **kwargs: Any,
+    ) -> Any:
+        """
+        Return the sum of the values in the Index.
+
+        NA/null values are excluded by default.
+
+        Parameters
+        ----------
+        axis : {None, 0}
+            Unused. Parameter needed for compatibility with numpy.
+        skipna : bool, default True
+            Exclude NA/null values when computing the result.
+        min_count : int, default 0
+            The required number of valid values to perform the operation. If fewer
+            than ``min_count`` non-NA values are present the result will be NA.
+        **kwargs
+            Additional keywords for compatibility with numpy.
+
+        Returns
+        -------
+        scalar
+            The sum of the values.
+
+        See Also
+        --------
+        Index.prod : Return the product of the values.
+        Series.sum : Return the sum of the values of a Series.
+
+        Examples
+        --------
+        >>> pd.Index([1, 2, 3]).sum()
+        6
+
+        >>> pd.Index([1.0, np.nan]).sum(min_count=2)
+        nan
+        """
+        result = self._validate_numpy_reduction(
+            "sum",
+            nv.validate_sum,
+            axis,
+            kwargs,
+        )
+        if result is not lib.no_default:
+            return result
+        min_count = validate_min_count(min_count)
+        result = self.array._reduce("sum", skipna=skipna, min_count=min_count)
+        return maybe_unbox_numpy_scalar(result, object_with_dtype=self)
+
+    def prod(
+        self,
+        *,
+        axis: AxisInt | None = None,
+        skipna: bool = True,
+        min_count: int = 0,
+        **kwargs: Any,
+    ) -> Any:
+        """
+        Return the product of the values in the Index.
+
+        NA/null values are excluded by default.
+
+        Parameters
+        ----------
+        axis : {None, 0}
+            Unused. Parameter needed for compatibility with numpy.
+        skipna : bool, default True
+            Exclude NA/null values when computing the result.
+        min_count : int, default 0
+            The required number of valid values to perform the operation. If fewer
+            than ``min_count`` non-NA values are present the result will be NA.
+        **kwargs
+            Additional keywords for compatibility with numpy.
+
+        Returns
+        -------
+        scalar
+            The product of the values.
+
+        See Also
+        --------
+        Index.sum : Return the sum of the values.
+        Series.prod : Return the product of the values of a Series.
+
+        Examples
+        --------
+        >>> pd.Index([1, 2, 3, 4]).prod()
+        24
+        """
+        result = self._validate_numpy_reduction(
+            "prod",
+            nv.validate_prod,
+            axis,
+            kwargs,
+        )
+        if result is not lib.no_default:
+            return result
+        min_count = validate_min_count(min_count)
+        result = self.array._reduce("prod", skipna=skipna, min_count=min_count)
+        return maybe_unbox_numpy_scalar(result, object_with_dtype=self)
+
+    def mean(
+        self,
+        *,
+        axis: AxisInt | None = None,
+        skipna: bool = True,
+        **kwargs: Any,
+    ) -> Any:
+        """
+        Return the mean of the values in the Index.
+
+        NA/null values are excluded by default.
+
+        Parameters
+        ----------
+        axis : {None, 0}
+            Unused. Parameter needed for compatibility with numpy.
+        skipna : bool, default True
+            Exclude NA/null values when computing the result.
+        **kwargs
+            Additional keywords for compatibility with numpy.
+
+        Returns
+        -------
+        scalar
+            The mean of the values.
+
+        See Also
+        --------
+        Index.median : Return the median of the values.
+        Series.mean : Return the mean of the values of a Series.
+
+        Examples
+        --------
+        >>> pd.Index([1, 2, 3, 4]).mean()
+        2.5
+        """
+        result = self._validate_numpy_reduction(
+            "mean",
+            nv.validate_mean,
+            axis,
+            kwargs,
+        )
+        if result is not lib.no_default:
+            return result
+        result = self.array._reduce("mean", skipna=skipna)
+        return maybe_unbox_numpy_scalar(result, object_with_dtype=self)
+
+    def median(
+        self,
+        *,
+        axis: AxisInt | None = None,
+        skipna: bool = True,
+        **kwargs: Any,
+    ) -> Any:
+        """
+        Return the median of the values in the Index.
+
+        NA/null values are excluded by default.
+
+        Parameters
+        ----------
+        axis : {None, 0}
+            Unused. Parameter needed for compatibility with numpy.
+        skipna : bool, default True
+            Exclude NA/null values when computing the result.
+        **kwargs
+            Additional keywords for compatibility with numpy.
+
+        Returns
+        -------
+        scalar
+            The median of the values.
+
+        See Also
+        --------
+        Index.mean : Return the mean of the values.
+        Series.median : Return the median of the values of a Series.
+
+        Examples
+        --------
+        >>> pd.Index([1, 2, 10]).median()
+        2.0
+        """
+        nv.validate_median((), kwargs)
+        nv.validate_minmax_axis(axis)
+        result = self.array._reduce("median", skipna=skipna)
+        return maybe_unbox_numpy_scalar(result, object_with_dtype=self)
+
+    def std(
+        self,
+        *,
+        axis: AxisInt | None = None,
+        ddof: int = 1,
+        skipna: bool = True,
+        **kwargs: Any,
+    ) -> Any:
+        """
+        Return the sample standard deviation of the values in the Index.
+
+        Normalized by N-1 by default. This can be changed using ``ddof``.
+
+        Parameters
+        ----------
+        axis : {None, 0}
+            Unused. Parameter needed for compatibility with numpy.
+        ddof : int, default 1
+            Delta Degrees of Freedom. The divisor used in calculations is
+            ``N - ddof``, where ``N`` represents the number of elements.
+        skipna : bool, default True
+            Exclude NA/null values when computing the result.
+        **kwargs
+            Additional keywords for compatibility with numpy.
+
+        Returns
+        -------
+        scalar
+            The standard deviation of the values.
+
+        See Also
+        --------
+        Index.var : Return the variance of the values.
+        Series.std : Return the standard deviation of the values of a Series.
+
+        Examples
+        --------
+        >>> pd.Index([1, 2, 3]).std()
+        1.0
+        """
+        result = self._validate_numpy_reduction(
+            "std",
+            nv.validate_stat_ddof_func,
+            axis,
+            kwargs,
+            ddof=ddof,
+        )
+        if result is not lib.no_default:
+            return result
+        result = self.array._reduce("std", skipna=skipna, ddof=ddof)
+        return maybe_unbox_numpy_scalar(result, object_with_dtype=self)
+
+    def var(
+        self,
+        *,
+        axis: AxisInt | None = None,
+        ddof: int = 1,
+        skipna: bool = True,
+        **kwargs: Any,
+    ) -> Any:
+        """
+        Return the unbiased variance of the values in the Index.
+
+        Normalized by N-1 by default. This can be changed using ``ddof``.
+
+        Parameters
+        ----------
+        axis : {None, 0}
+            Unused. Parameter needed for compatibility with numpy.
+        ddof : int, default 1
+            Delta Degrees of Freedom. The divisor used in calculations is
+            ``N - ddof``, where ``N`` represents the number of elements.
+        skipna : bool, default True
+            Exclude NA/null values when computing the result.
+        **kwargs
+            Additional keywords for compatibility with numpy.
+
+        Returns
+        -------
+        scalar
+            The variance of the values.
+
+        See Also
+        --------
+        Index.std : Return the standard deviation of the values.
+        Series.var : Return the variance of the values of a Series.
+
+        Examples
+        --------
+        >>> pd.Index([1, 2, 3]).var()
+        1.0
+        """
+        result = self._validate_numpy_reduction(
+            "var",
+            nv.validate_stat_ddof_func,
+            axis,
+            kwargs,
+            ddof=ddof,
+        )
+        if result is not lib.no_default:
+            return result
+        result = self.array._reduce("var", skipna=skipna, ddof=ddof)
+        return maybe_unbox_numpy_scalar(result, object_with_dtype=self)
+
+    def sem(
+        self,
+        *,
+        axis: AxisInt | None = None,
+        ddof: int = 1,
+        skipna: bool = True,
+    ) -> Any:
+        """
+        Return the unbiased standard error of the mean of the values in the Index.
+
+        Normalized by N-1 by default. This can be changed using ``ddof``.
+
+        Parameters
+        ----------
+        axis : {None, 0}
+            Unused. Parameter needed for compatibility with numpy.
+        ddof : int, default 1
+            Delta Degrees of Freedom. The divisor used in calculations is
+            ``N - ddof``, where ``N`` represents the number of elements.
+        skipna : bool, default True
+            Exclude NA/null values when computing the result.
+
+        Returns
+        -------
+        scalar
+            The standard error of the mean.
+
+        See Also
+        --------
+        Index.std : Return the standard deviation of the values.
+        Series.sem : Return the standard error of the mean of a Series.
+
+        Examples
+        --------
+        >>> pd.Index([1, 2, 3]).sem()
+        0.5773502691896258
+        """
+        nv.validate_minmax_axis(axis)
+        result = self.array._reduce("sem", skipna=skipna, ddof=ddof)
+        return maybe_unbox_numpy_scalar(result, object_with_dtype=self)
+
+    def skew(
+        self,
+        *,
+        axis: AxisInt | None = None,
+        skipna: bool = True,
+    ) -> Any:
+        """
+        Return the unbiased skew of the values in the Index.
+
+        Normalized by N-1.
+
+        Parameters
+        ----------
+        axis : {None, 0}
+            Unused. Parameter needed for compatibility with numpy.
+        skipna : bool, default True
+            Exclude NA/null values when computing the result.
+
+        Returns
+        -------
+        scalar
+            The skew of the values.
+
+        See Also
+        --------
+        Index.kurt : Return the kurtosis of the values.
+        Series.skew : Return the skew of the values of a Series.
+
+        Examples
+        --------
+        >>> pd.Index([1, 2, 3]).skew()
+        0.0
+        """
+        nv.validate_minmax_axis(axis)
+        result = self.array._reduce("skew", skipna=skipna)
+        return maybe_unbox_numpy_scalar(result, object_with_dtype=self)
+
+    def kurt(
+        self,
+        *,
+        axis: AxisInt | None = None,
+        skipna: bool = True,
+    ) -> Any:
+        """
+        Return the unbiased kurtosis of the values in the Index.
+
+        Kurtosis obtained using Fisher's definition of kurtosis (kurtosis of
+        normal == 0.0). Normalized by N-1.
+
+        Parameters
+        ----------
+        axis : {None, 0}
+            Unused. Parameter needed for compatibility with numpy.
+        skipna : bool, default True
+            Exclude NA/null values when computing the result.
+
+        Returns
+        -------
+        scalar
+            The kurtosis of the values.
+
+        See Also
+        --------
+        Index.skew : Return the skew of the values.
+        Series.kurt : Return the kurtosis of the values of a Series.
+
+        Examples
+        --------
+        >>> pd.Index([1, 2, 2, 3]).kurt()
+        1.5
+        """
+        nv.validate_minmax_axis(axis)
+        result = self.array._reduce("kurt", skipna=skipna)
+        return maybe_unbox_numpy_scalar(result, object_with_dtype=self)
+
     # --------------------------------------------------------------------
 
     @final
@@ -8573,7 +9120,7 @@ def trim_front(strings: list[str]) -> list[str]:
 
 def _slice_bound_tzinfo(bound: str | datetime) -> tzinfo | None:
     """
-    tzinfo of a ``slice_locs`` bound, for the GH#16785 UTC-offset comparison.
+    tzinfo of a ``slice_locs`` bound, for the GH#16785 naive-vs-aware check.
 
     GH#50907: this parse is internal, so a quarterly string bound must not emit
     the deprecation -- on a :class:`DatetimeIndex` that would duplicate the one

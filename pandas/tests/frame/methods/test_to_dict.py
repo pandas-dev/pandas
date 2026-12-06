@@ -432,7 +432,9 @@ class TestDataFrameToDict:
             ),
         ),
     )
-    def test_to_dict_returns_native_types(self, orient, data, expected_types):
+    def test_to_dict_returns_native_types(
+        self, orient, data, expected_types, using_python_scalars
+    ):
         # GH 46751
         # Tests we get back native types for all orient types
         df = pd.DataFrame(data)
@@ -470,7 +472,14 @@ class TestDataFrameToDict:
 
         for i, key, value in assertion_iterator:
             assert value == data[key][i]
-            assert type(value) is expected_types[key][i]
+            expected_type = expected_types[key][i]
+            if (
+                using_python_scalars
+                and df[key].dtype == object
+                and isinstance(data[key][i], np.generic)
+            ):
+                expected_type = type(data[key][i])
+            assert type(value) is expected_type
 
     @pytest.mark.parametrize("orient", ["dict", "list", "series", "records", "index"])
     def test_to_dict_index_false_error(self, orient):
@@ -525,6 +534,33 @@ class TestDataFrameToDict:
         df = pd.DataFrame({"a": [1, pd.NA]}, dtype="Int64")
         result = df.to_dict(orient=orient)
         assert result == expected
+
+    @pytest.mark.parametrize(
+        "orient,item_getter",
+        [
+            ("dict", lambda d, idx: d["a"][idx]),
+            ("list", lambda d, idx: d["a"][idx]),
+            ("split", lambda d, idx: d["data"][idx][0]),
+            ("tight", lambda d, idx: d["data"][idx][0]),
+            ("records", lambda d, idx: d[idx]["a"]),
+            ("index", lambda d, idx: d[idx]["a"]),
+        ],
+    )
+    @pytest.mark.parametrize("all_object", [True, False])
+    def test_to_dict_object_dtype_stored_values(
+        self, orient, item_getter, all_object, using_python_scalars
+    ):
+        # GH#64266
+        df = pd.DataFrame({"a": pd.Series([np.int8(1), pd.NA], dtype=object)})
+        if not all_object:
+            df["b"] = [1, 2]
+        result = df.to_dict(orient=orient)
+        if using_python_scalars:
+            assert type(item_getter(result, 0)) is np.int8
+            assert item_getter(result, 1) is pd.NA
+        else:
+            assert type(item_getter(result, 0)) is int
+            assert item_getter(result, 1) is None
 
     def test_to_dict_masked_native_python(self):
         # GH#34665
