@@ -20629,10 +20629,15 @@ def _kleene_unmatched_bool_columns(
         # avoid the row join when there is nothing to recompute
         return
 
-    index, lrows, rrows = left.index.join(
-        right.index, how="outer", return_indexers=True
-    )
-    assert index.equals(result.index)
+    # like alignment, only join the rows when the indexes differ: an outer join
+    # of two equal non-unique indexes would repeat the duplicated labels
+    lrows: npt.NDArray[np.intp] | None = None
+    rrows: npt.NDArray[np.intp] | None = None
+    if not left.index.equals(right.index):
+        index, lrows, rrows = left.index.join(
+            right.index, how="outer", return_indexers=True
+        )
+        assert index.equals(result.index)
     missing = np.full(len(result), -1, dtype=np.intp)
     for pos, values, on_left in targets:
         rows = lrows if on_left else rrows

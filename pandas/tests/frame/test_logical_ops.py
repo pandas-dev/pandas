@@ -255,6 +255,9 @@ def test_logical_or_kleene_disjoint_columns(dtype):
 
 
 @pytest.mark.parametrize(
+    "dtype", ["boolean", pytest.param("bool[pyarrow]", marks=td.skip_if_no("pyarrow"))]
+)
+@pytest.mark.parametrize(
     "op, expected_a, expected_c",
     [
         (operator.or_, [True, True], [True, pd.NA]),
@@ -262,12 +265,12 @@ def test_logical_or_kleene_disjoint_columns(dtype):
         (operator.xor, [True, pd.NA], [pd.NA, pd.NA]),
     ],
 )
-def test_logical_ops_kleene_partial_overlap(op, expected_a, expected_c):
+def test_logical_ops_kleene_partial_overlap(op, expected_a, expected_c, dtype):
     # GH#71478
-    left = pd.DataFrame({"a": [True, pd.NA]}, dtype="boolean")
-    right = pd.DataFrame({"a": [False, True], "c": [True, False]}, dtype="boolean")
+    left = pd.DataFrame({"a": [True, pd.NA]}, dtype=dtype)
+    right = pd.DataFrame({"a": [False, True], "c": [True, False]}, dtype=dtype)
     result = op(left, right)
-    expected = pd.DataFrame({"a": expected_a, "c": expected_c}, dtype="boolean")
+    expected = pd.DataFrame({"a": expected_a, "c": expected_c}, dtype=dtype)
     tm.assert_frame_equal(result, expected)
 
 
@@ -295,6 +298,19 @@ def test_logical_or_kleene_partial_overlap_duplicate_index():
         {"a": [True, pd.NA, True], "b": [True, pd.NA, pd.NA]},
         index=[0, 0, 1],
         dtype="boolean",
+    )
+    tm.assert_frame_equal(result, expected)
+
+
+def test_logical_or_kleene_partial_overlap_same_duplicate_index():
+    # GH#71478 equal non-unique indexes are kept as they are, not joined
+    left = pd.DataFrame(
+        {"a": [True, pd.NA], "b": [True, False]}, index=[0, 0], dtype="boolean"
+    )
+    right = pd.DataFrame({"a": [False, True]}, index=[0, 0], dtype="boolean")
+    result = left | right
+    expected = pd.DataFrame(
+        {"a": [True, True], "b": [True, pd.NA]}, index=[0, 0], dtype="boolean"
     )
     tm.assert_frame_equal(result, expected)
 
