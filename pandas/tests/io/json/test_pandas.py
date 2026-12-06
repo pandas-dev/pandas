@@ -1317,6 +1317,55 @@ class TestPandasContainer:
             ):
                 df.to_json(orient=orient, date_format="epoch", date_unit="ns")
 
+    @td.skip_if_no("pyarrow")
+    @pytest.mark.parametrize("date_unit", ["s", "ms", "us"])
+    @pytest.mark.parametrize("dtype", ["date32[pyarrow]", "date64[pyarrow]"])
+    @pytest.mark.parametrize("frame", [True, False])
+    def test_epoch_pyarrow_date(self, frame, dtype, date_unit):
+        # GH#72399 pyarrow dates have no as_unit and used to raise
+        # NotImplementedError; they are written like the same datetime64 values
+        dates = [
+            datetime.date(1969, 12, 31),
+            datetime.date(2024, 1, 1),
+            None,
+            datetime.date(9999, 12, 31),
+        ]
+        dense = pd.Series(pd.array(dates, dtype="datetime64[s]"))
+        ser = pd.Series(dates, dtype=dtype)
+        if frame:
+            dense = dense.to_frame("a")
+            ser = ser.to_frame("a")
+
+        msg = "'epoch' date format is deprecated"
+        with tm.assert_produces_warning(Pandas4Warning, match=msg):
+            expected = dense.to_json(date_format="epoch", date_unit=date_unit)
+        with tm.assert_produces_warning(Pandas4Warning, match=msg):
+            result = ser.to_json(date_format="epoch", date_unit=date_unit)
+        assert result == expected
+
+    @td.skip_if_no("pyarrow")
+    @pytest.mark.parametrize("dtype", ["date32[pyarrow]", "date64[pyarrow]"])
+    @pytest.mark.parametrize("axis", ["index", "columns"])
+    def test_epoch_pyarrow_date_labels(self, axis, dtype):
+        # GH#72399
+        dates = [datetime.date(1969, 12, 31), datetime.date(2024, 1, 1)]
+        dense = pd.Index(pd.array(dates, dtype="datetime64[s]"))
+        labels = pd.Index(dates, dtype=dtype)
+
+        def to_json(labels):
+            if axis == "index":
+                obj = pd.Series([1, 2], index=labels)
+            else:
+                obj = pd.DataFrame([[1, 2]], columns=labels)
+            return obj.to_json(date_format="epoch", date_unit="s")
+
+        msg = "'epoch' date format is deprecated"
+        with tm.assert_produces_warning(Pandas4Warning, match=msg):
+            expected = to_json(dense)
+        with tm.assert_produces_warning(Pandas4Warning, match=msg):
+            result = to_json(labels)
+        assert result == expected
+
     def test_weird_nested_json(self):
         # this used to core dump the parser
         s = r"""{

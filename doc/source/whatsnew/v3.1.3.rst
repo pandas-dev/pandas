@@ -13,7 +13,7 @@ including other versions of pandas.
 
 Fixed regressions
 ~~~~~~~~~~~~~~~~~
-
+- Fixed a regression in :meth:`DataFrame.to_json` and :meth:`Series.to_json` raising ``NotImplementedError`` for ``date32[pyarrow]`` and ``date64[pyarrow]`` data with the default ``date_format="epoch"`` (:issue:`72399`)
 
 .. ---------------------------------------------------------------------------
 .. _whatsnew_313.bugs:
