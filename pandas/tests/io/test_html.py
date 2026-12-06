@@ -59,6 +59,30 @@ def assert_framelist_equal(list1, list2, *args, **kwargs):
         assert not frame_i.empty, "frames are both empty"
 
 
+class MockFile:
+    def __init__(self, data) -> None:
+        self.data = data
+        self.at_end = False
+
+    def read(self, size=None):
+        data = "" if self.at_end else self.data
+        self.at_end = True
+        return data
+
+    def seek(self, offset):
+        self.at_end = False
+
+    def seekable(self):
+        return True
+
+    def __next__(self): ...
+
+    def __iter__(self) -> Iterator[str]:
+        # `is_file_like` depends on the presence of
+        # the __iter__ attribute.
+        return self
+
+
 def test_bs4_version_fails(monkeypatch, datapath):
     bs4 = pytest.importorskip("bs4")
     pytest.importorskip("html5lib")
@@ -1654,29 +1678,6 @@ class TestReadHtml:
 
     def test_parse_failure_rewinds(self, flavor_read_html):
         # Issue #17975
-
-        class MockFile:
-            def __init__(self, data) -> None:
-                self.data = data
-                self.at_end = False
-
-            def read(self, size=None):
-                data = "" if self.at_end else self.data
-                self.at_end = True
-                return data
-
-            def seek(self, offset):
-                self.at_end = False
-
-            def seekable(self):
-                return True
-
-            def __next__(self): ...
-
-            def __iter__(self) -> Iterator:
-                # `is_file_like` depends on the presence of
-                # the __iter__ attribute.
-                return self
 
         good = MockFile("<table><tr><td>spam<br />eggs</td></tr></table>")
         bad = MockFile("<table><tr><td>spam<foobr />eggs</td></tr></table>")

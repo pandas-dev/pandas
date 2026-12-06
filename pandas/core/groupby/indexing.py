@@ -36,7 +36,7 @@ class GroupByIndexingMixin:
     Mixin for adding ._positional_selector to GroupBy.
     """
 
-    @cache_readonly
+    @property
     def _positional_selector(self) -> GroupByPositionalSelector:
         """
         Return positional selection for each group.
