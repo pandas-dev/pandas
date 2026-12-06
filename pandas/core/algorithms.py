@@ -18,6 +18,8 @@ import warnings
 
 import numpy as np
 
+from pandas._config import is_nan_na
+
 from pandas._libs import (
     algos,
     hashtable as htable,
@@ -2028,9 +2030,26 @@ def map_array(
             # If a dictionary subclass defines a default value method,
             # convert mapper to a lookup function (GH #15999).
             dict_with_default = mapper
-            mapper = lambda x: dict_with_default[
-                np.nan if isinstance(x, float) and np.isnan(x) else x
-            ]
+            # Plain dicts go through an Index lookup, which matches NA to a
+            # nan key for numeric dtypes when NaN and NA are interchangeable.
+            # Mirror that here so dict and defaultdict agree (GH #72094).
+            # Checked once up front, as __missing__ may insert keys during lookup.
+            keys = dict_with_default.keys()
+            na_matches_nan = (
+                is_nan_na()
+                and arr.dtype.kind in "iuf"
+                and NA not in keys
+                and np.nan in keys
+            )
+
+            def lookup(x):
+                if (isinstance(x, float) and np.isnan(x)) or (
+                    na_matches_nan and x is NA
+                ):
+                    x = np.nan
+                return dict_with_default[x]
+
+            mapper = lookup
         else:
             # Dictionary does not have a default. Thus it's safe to
             # convert to a Series for efficiency.
