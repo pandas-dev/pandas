@@ -484,7 +484,7 @@ def set_module(module: str | None) -> Callable[[F], F]:
     def decorator(func: F) -> F:
         if module is not None:
             if isinstance(func, type):
-                # Store the original module for classes to ensure linkcode_resolve
+                # Store the original module for classes to ensure the docs build
                 # can resolve the true source location after re-exporting
                 try:
                     func._module_source = func.__module__  # type: ignore[attr-defined]
