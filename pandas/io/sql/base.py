@@ -28,6 +28,7 @@ import numpy as np
 from pandas._config import using_string_dtype
 
 from pandas._libs import lib
+from pandas._libs.missing import NA
 from pandas.compat._optional import (
     import_optional_dependency,
 )
@@ -42,7 +43,10 @@ from pandas.core.dtypes.common import (
     is_object_dtype,
     is_string_dtype,
 )
-from pandas.core.dtypes.dtypes import DatetimeTZDtype
+from pandas.core.dtypes.dtypes import (
+    ArrowDtype,
+    DatetimeTZDtype,
+)
 from pandas.core.dtypes.missing import isna
 
 from pandas.core.api import (
@@ -164,6 +168,33 @@ def parse_date_columns(data_frame: DataFrame, parse_dates) -> DataFrame:
             data_frame.isetitem(i, _handle_date_column(df_col, format=fmt))
 
     return data_frame
+
+
+def _empty_dtype_for_backend(
+    col_type: Any,
+    dtype_backend: DtypeBackend,
+) -> Any:
+    """Map a SQL column type to a dtype_backend dtype for empty tables."""
+    if dtype_backend == "numpy_nullable":
+        if col_type is float:
+            return "Float64"
+        if col_type is np.dtype("int64"):
+            return "Int64"
+        if col_type is bool:
+            return "boolean"
+        if is_string_dtype(col_type):
+            return StringDtype(na_value=NA)
+    elif dtype_backend == "pyarrow":
+        pa = import_optional_dependency("pyarrow")
+        if col_type is float:
+            return ArrowDtype(pa.float64())
+        if col_type is np.dtype("int64"):
+            return ArrowDtype(pa.int64())
+        if col_type is bool:
+            return ArrowDtype(pa.bool_())
+        if is_string_dtype(col_type):
+            return ArrowDtype(pa.string())
+    return None
 
 
 def _convert_arrays_to_dataframe(
@@ -667,6 +698,10 @@ class SQLTable(PandasObject):
                     # Convert tz-aware Datetime SQL columns to UTC
                     utc = col_type is DatetimeTZDtype
                     self.frame[col_name] = _handle_date_column(df_col, utc=utc)
+                elif dtype_backend is not lib.no_default and len(df_col) == 0:
+                    target_dtype = _empty_dtype_for_backend(col_type, dtype_backend)
+                    if target_dtype is not None:
+                        self.frame[col_name] = df_col.astype(target_dtype)
                 elif dtype_backend is lib.no_default and col_type is float:
                     # floats support NA, can always convert!
                     self.frame[col_name] = df_col.astype(col_type)
