@@ -956,6 +956,17 @@ class CombinedDatetimelikeProperties(
                 index=orig.index,
             )
 
+        if isinstance(data.dtype, ArrowDtype):
+            import pyarrow as pa
+
+            pa_type = data.dtype.pyarrow_dtype
+            if pa.types.is_dictionary(pa_type):
+                value_dtype = ArrowDtype(pa_type.value_type)
+                if value_dtype.kind in "Mm":
+                    # GH#69462: decode dictionary-encoded temporal values so
+                    # the properties operate on (and return) the plain type
+                    data = data.astype(value_dtype)
+
         if isinstance(data.dtype, ArrowDtype) and data.dtype.kind in "Mm":
             return ArrowTemporalProperties(data, orig)
         if lib.is_np_dtype(data.dtype, "M"):
