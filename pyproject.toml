@@ -164,6 +164,12 @@ test-command = [
 select = "*-musllinux*"
 before-test = "apk update && apk add musl-locales"
 
+[[tool.cibuildwheel.overrides]]
+# The Pyodide 315 alphas only provide NumPy and SciPy
+select = "cp315-pyodide_wasm32"
+test-extras = ["test", "computation"]
+test-requires = ""
+
 [tool.ruff]
 line-length = 88
 target-version = "py312"
