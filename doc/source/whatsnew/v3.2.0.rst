@@ -224,6 +224,7 @@ Performance improvements
 - Performance improvement in :meth:`.DataFrameGroupBy.sum` and :meth:`.SeriesGroupBy.sum` with PyArrow-backed string data (:issue:`60861`)
 - Performance improvement in :meth:`DataFrame.astype` with a dict of dtypes (:issue:`63433`)
 - Performance improvement in :meth:`DataFrame.skew` and :meth:`DataFrame.kurt` with types different from ``float64`` (:issue:`66662`)
+- Performance improvement in :meth:`DataFrame.stack` (:issue:`72640`)
 - Performance improvement in :meth:`DataFrame.to_csv` and ``astype(str)`` with timezone-aware datetime data (:issue:`44764`)
 - Performance improvement in :meth:`DataFrame.where` and :meth:`DataFrame.mask` when ``other`` is a :class:`DataFrame` whose columns have the same extension dtype, such as PyArrow-backed strings, categorical or interval data, which are no longer converted to an object array (:issue:`72120`)
 - Performance improvement in :meth:`DataFrameGroupBy.pct_change` and :meth:`SeriesGroupBy.pct_change` (:issue:`70972`)
@@ -585,7 +586,10 @@ Reshaping
 - Bug in :meth:`DataFrame.join` with a list of objects with unique indexes and ``how="left"`` or ``how="right"`` casting boolean columns to ``object`` and integer columns to ``float64`` when another joined object had index labels not in the result (:issue:`28269`)
 - Bug in :meth:`DataFrame.pivot` and :func:`pivot` with a list of ``values`` casting the pivoted columns to a common dtype, e.g. integers to ``float64`` or ``object`` (:issue:`43547`)
 - Bug in :meth:`DataFrame.pivot`, :meth:`DataFrame.pivot_table`, :meth:`DataFrame.unstack` and :meth:`Series.unstack` raising ``TypeError`` on complex data when the result has missing cells (:issue:`25221`)
+- Bug in :meth:`DataFrame.stack` converting ``bool`` values to ``int64`` or ``float64`` when stacking them into the same column as integer or float values; the column is now ``object`` dtype (:issue:`72640`)
+- Bug in :meth:`DataFrame.stack` returning ``object`` dtype for a :class:`DataFrame` with no rows instead of the dtype of the columns (:issue:`72640`)
 - Bug in :meth:`DataFrame.stack` where missing labels in the result's :class:`MultiIndex` could not be found by lookups such as ``.loc``; unstacking such a result now places the missing label first unless ``sort=False`` is passed (:issue:`40366`)
+- Bug in :meth:`DataFrame.stack` with columns that are not a :class:`MultiIndex` returning ``object`` dtype when the columns have different extension dtypes, e.g. ``Int64`` and ``Float64``, instead of their common dtype (:issue:`72640`)
 
 Sparse
 ^^^^^^
