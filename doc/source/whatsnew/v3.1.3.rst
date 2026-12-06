@@ -13,6 +13,7 @@ including other versions of pandas.
 
 Fixed regressions
 ~~~~~~~~~~~~~~~~~
+- Fixed regression in setting list-like values with missing values such as ``NaT`` or all-``NaN`` floats into a pyarrow-backed :class:`StringDtype` column raising ``TypeError`` or :meth:`Series.where` casting to object (:issue:`72634`)
 
 
 .. ---------------------------------------------------------------------------
