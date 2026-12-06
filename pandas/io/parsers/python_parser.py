@@ -119,7 +119,7 @@ class PythonParser(ParserBase):
         if callable(self.skiprows):
             self.skipfunc = self.skiprows
         else:
-            self.skipfunc = lambda x: x in self.skiprows
+            self.skipfunc = self.skiprows.__contains__
 
         self.skipfooter = _validate_skipfooter_arg(kwds["skipfooter"])
         self.delimiter = kwds["delimiter"]
