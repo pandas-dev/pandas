@@ -104,7 +104,8 @@ def test_orc_reader_decimal(dirpath):
     tm.assert_equal(expected, got)
 
 
-def test_orc_reader_date_low(dirpath):
+def test_orc_reader_date_low(dirpath, monkeypatch):
+    monkeypatch.setenv("TZ", "America/Los_Angeles")
     data = {
         "time": np.array(
             [
@@ -145,7 +146,8 @@ def test_orc_reader_date_low(dirpath):
     tm.assert_equal(expected, got)
 
 
-def test_orc_reader_date_high(dirpath):
+def test_orc_reader_date_high(dirpath, monkeypatch):
+    monkeypatch.setenv("TZ", "America/Los_Angeles")
     data = {
         "time": np.array(
             [
