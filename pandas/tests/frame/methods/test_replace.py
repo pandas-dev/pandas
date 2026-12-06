@@ -11,6 +11,7 @@ import pandas.util._test_decorators as td
 
 import pandas as pd
 import pandas._testing as tm
+from pandas.core.internals import blocks as blocks_module
 
 
 @pytest.fixture
@@ -1751,7 +1752,6 @@ def test_replace_list_multiple_unchanged_columns(replace_kwargs):
 
 def test_replace_many_keys_bulk_matches_per_pair(monkeypatch):
     # GH#6697 2D blocks go through the same single-pass path
-    from pandas.core.internals import blocks as blocks_module
 
     df = pd.DataFrame({"a": np.arange(400), "b": np.arange(400) * 2})
     mapping = {i: i + 1000 for i in range(0, 400, 2)}

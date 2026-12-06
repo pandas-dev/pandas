@@ -938,12 +938,17 @@ class Block(PandasObject, libinternals.Block):
                     if not lib.is_bool(src):
                         skipped = True
                         continue
-                elif lib.is_bool(src) or dtype.type(src) != src:
-                    # GH#62048: a bool key never matches a numeric block, and
-                    #  a key the dtype cannot represent exactly can never match
-                    #  either
-                    skipped = True
-                    continue
+                    casted_src = dtype.type(src)
+                else:
+                    if lib.is_bool(src):
+                        # GH#62048: a bool key never matches a numeric block
+                        skipped = True
+                        continue
+                    casted_src = dtype.type(src)
+                    if casted_src != src:
+                        # a key the dtype cannot represent exactly can never match
+                        skipped = True
+                        continue
                 # The destination is checked here rather than up front because
                 #  the per-pair loop only checks it once the key has actually
                 #  matched.  Checking it for a key that cannot match would turn
@@ -952,7 +957,7 @@ class Block(PandasObject, libinternals.Block):
                 if not self._can_hold_element(dest):
                     # would need an upcast, or a column split
                     return None
-                mapping[src] = dest
+                mapping[casted_src] = dest
         except (TypeError, ValueError, OverflowError):
             return None
 

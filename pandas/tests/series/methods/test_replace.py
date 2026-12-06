@@ -1016,8 +1016,9 @@ def test_replace_many_keys_bulk_scales_with_values_not_keys(monkeypatch):
 
 
 def test_replace_many_keys_bulk_float32_keys(monkeypatch):
-    # GH#6697 a Python float key that float32 cannot hold exactly is skipped,
-    # so the np.float32(0.1) key wins here just as it does in the per-pair loop.
+    # GH#6697 when both 0.1 and np.float32(0.1) coerce to the same float32
+    # scalar, the later key (np.float32(0.1) -> 2.0) wins, matching the
+    # per-pair loop.
     ser = pd.Series(np.array([0.1, 0.2], dtype="float32"))
     mapping = {
         0.1: 1.0,
