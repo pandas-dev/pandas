@@ -34,8 +34,24 @@ class TestCustomBusinessDay:
         assert repr(offset) == "<CustomBusinessDay>"
         assert repr(offset2) == "<2 * CustomBusinessDays>"
 
-        expected = "<BusinessDay: offset=datetime.timedelta(days=1)>"
+        expected = "<CustomBusinessDay: offset=datetime.timedelta(days=1)>"
         assert repr(offset + timedelta(1)) == expected
+
+    @pytest.mark.parametrize("delta", [timedelta(hours=2), pd.offsets.Hour(2)])
+    def test_add_timedelta_preserves_calendar(self, delta):
+        # GH#72731
+        cbd = CDay(
+            2,
+            weekmask="Mon Tue Wed Thu",
+            holidays=["2026-10-05"],
+            offset=timedelta(hours=1),
+        )
+        for result in (cbd + delta, delta + cbd):
+            assert isinstance(result, CDay)
+            assert result.calendar is cbd.calendar
+            assert result.weekmask == cbd.weekmask
+            assert result.holidays == cbd.holidays
+            assert datetime(2026, 10, 1) + result == datetime(2026, 10, 7, 3)
 
     def test_holidays(self):
         # Define a TradingDay offset
