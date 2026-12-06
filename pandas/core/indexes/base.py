@@ -5928,9 +5928,8 @@ class Index(IndexOpsMixin, PandasObject):
         ----------
         mask : array-like of bool
             Array of booleans denoting where values should be replaced.
-        value : scalar
-            Scalar value to use to fill holes (e.g. 0).
-            This value cannot be a list-likes.
+        value : scalar or array-like
+            Value to use to fill holes (e.g. 0).
 
         Returns
         -------

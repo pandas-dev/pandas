@@ -1612,7 +1612,7 @@ def read_csv(
           ``read_csv(..., nrows=999999)``
 
         * To read rows 1,000,000 through 1,999,999:
-          ``read_csv(..., skiprows=1000000, nrows=999999)``
+          ``read_csv(..., skiprows=range(1, 1000000), nrows=1000000)``
 
         When reading from an open file handle, the handle may be advanced past
         the last row returned, so its position afterwards is unspecified. To read
@@ -2228,7 +2228,7 @@ def read_table(
           ``read_csv(..., nrows=999999)``
 
         * To read rows 1,000,000 through 1,999,999:
-          ``read_csv(..., skiprows=1000000, nrows=999999)``
+          ``read_csv(..., skiprows=range(1, 1000000), nrows=1000000)``
 
         When reading from an open file handle, the handle may be advanced past
         the last row returned, so its position afterwards is unspecified. To read
