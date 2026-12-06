@@ -45,6 +45,7 @@ Other enhancements
 - :meth:`DataFrame.plot.area` and :meth:`Series.plot.area` now accept keyword arguments that only the lines or only the filled areas support, such as ``hatch``, ``edgecolor`` and ``marker``, instead of raising ``AttributeError``; ``hatch`` also accepts a list with one hatch per column (:issue:`12354`)
 - :meth:`DataFrame.to_csv` and other writers now accept an ``os.PathLike`` such as :class:`pathlib.Path` for the ``archive_name`` entry of a zip or tar ``compression`` dict (:issue:`31934`)
 - :meth:`DataFrame.to_html` now accepts a ``min_rows`` argument, matching :meth:`DataFrame.to_string`. The notebook HTML display of a :class:`DataFrame` uses :meth:`DataFrame.to_html` again, as before pandas 0.25.1, so subclasses overriding it change that display too (:issue:`30727`)
+- :meth:`DataFrame.to_json` and :meth:`Series.to_json` now accept ``double_precision=None`` to write floating point values with the shortest representation that round-trips exactly (:issue:`62072`, :issue:`59313`, :issue:`23328`)
 - :meth:`DataFrame.to_json`, :meth:`Series.to_json` and :meth:`DataFrame.to_xml` now warn when a compression method is requested but no path is given, since the returned string is not compressed, and raise for an unrecognized ``compression`` as they do with a path (:issue:`32326`)
 - New :attr:`Series.interval` accessor for interval-dtype data, with ``left``, ``right``, ``mid``, ``length``, ``contains``, ``overlaps`` and more (:issue:`16401`)
 - :meth:`Series.astype` and :func:`array` with ``dtype="boolean"`` now convert values the same way as ``astype(bool)`` instead of raising for values other than booleans, 0 and 1 (e.g. ``"False"`` becomes ``True``), with missing values becoming ``NA`` (:issue:`37614`, :issue:`40566`)
@@ -175,6 +176,31 @@ deprecation1
 
 deprecation2
 ^^^^^^^^^^^^
+
+.. _whatsnew_320.deprecations.json_floats:
+
+Deprecated rounding floating point values in ``to_json``
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+By default, :meth:`DataFrame.to_json` and :meth:`Series.to_json` round floating
+point values to 10 decimal places, so floating point values can change when
+written to JSON and read back (:issue:`62464`).
+
+In a future version, floating point values will be written with the shortest
+representation that round-trips exactly. You can opt in to this behavior now
+by passing ``double_precision=None``:
+
+.. code-block:: ipython
+
+    In [1]: df = pd.DataFrame({"a": [1 / 3]})
+
+    In [2]: df.to_json(double_precision=None)
+    Out[2]: '{"a":{"0":0.3333333333333333}}'
+
+Passing an integer for ``double_precision`` is deprecated. To control the
+number of digits written, round the data before writing. When
+``double_precision`` is not passed, a ``Pandas4Warning`` is emitted if the data
+being written contains floating point values.
 
 .. _whatsnew_320.deprecations.other:
 
