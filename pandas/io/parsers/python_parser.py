@@ -216,19 +216,17 @@ class PythonParser(ParserBase):
                     "Custom line terminators not supported in python parser (yet)"
                 )
 
-            class MyDialect(csv.Dialect):
-                delimiter = self.delimiter
-                quotechar = self.quotechar
-                escapechar = self.escapechar
-                doublequote = self.doublequote
-                skipinitialspace = self.skipinitialspace
-                quoting = self.quoting
-                lineterminator = "\n"
-
-            dia = MyDialect
+            fmtparams: dict[str, Any] = {
+                "delimiter": sep,
+                "quotechar": self.quotechar,
+                "escapechar": self.escapechar,
+                "doublequote": self.doublequote,
+                "skipinitialspace": self.skipinitialspace,
+                "quoting": self.quoting,
+                "lineterminator": "\n",
+            }
 
             if sep is not None:
-                dia.delimiter = sep
                 # Skip rows at file level before csv.reader sees them
                 # prevents CSV parsing errors on lines that will be discarded
                 while self.skipfunc(self.pos):
@@ -253,15 +251,15 @@ class PythonParser(ParserBase):
 
                 self.pos += 1
                 self.line_pos += 1
-                dia.delimiter = sniff_delimiter(line)
+                fmtparams["delimiter"] = sniff_delimiter(line)
 
                 # Note: encoding is irrelevant here
-                line_rdr = csv.reader(StringIO(line), dialect=dia)
+                line_rdr = csv.reader(StringIO(line), **fmtparams)
                 self.buf.extend(list(line_rdr))
                 self.buf_pos.append(self.pos - 1)
 
             # Note: encoding is irrelevant here
-            reader = csv.reader(f, dialect=dia, strict=True)
+            reader = csv.reader(f, strict=True, **fmtparams)
 
         else:
 
