@@ -250,6 +250,30 @@ class TestDataFrameCorr:
         )
         tm.assert_frame_equal(result, expected)
 
+    def test_corr_with_missing_values_large_offset(self):
+        df = pd.DataFrame(
+            {
+                "x": [np.nan, 2, 4, 7, 3, 5, 9, 2, 6, 8],
+                "y": [2, np.nan, 5, 3, 8, 4, 7, 9, 1, 6],
+            }
+        )
+        result = (df + 1e12).corr()
+        expected = df.corr()
+        tm.assert_frame_equal(result, expected, rtol=0, atol=1e-14)
+
+    def test_corr_with_missing_values_large_sum_of_squares(self):
+        df = pd.DataFrame(
+            {
+                "x": [
+                    -1.1799785104113126e77,
+                    -7.866523402742085e76,
+                    3.9332617013710423e76,
+                    np.nan,
+                ]
+            }
+        )
+        assert df.corr().iat[0, 0] == pytest.approx(1.0)
+
     @pytest.mark.parametrize("meth", ["pearson", "kendall", "spearman"])
     @pytest.mark.parametrize("numeric_only", [True, False])
     def test_corr_numeric_only(self, meth, numeric_only):
