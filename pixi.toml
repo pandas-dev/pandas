@@ -183,6 +183,7 @@ nbsphinx = "*"
 numpydoc = "*"
 pandoc = "*"
 seaborn = "*" # used in doc/source/user_guide/style.ipynb
+setuptools = "*" # provides distutils for the %%cython magic in doc/source/user_guide/enhancingperf.rst
 sphinx = "*"
 sphinx-design = ">=0.8.0"
 sphinx-copybutton = "*"
