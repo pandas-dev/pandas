@@ -2014,7 +2014,8 @@ class MultiIndex(Index):
         >>> mi.duplicated(keep=False)
         array([ True, False, False,  True])
         """
-        ibase._validate_keep(keep)
+        if keep is not False and keep not in ("first", "last"):
+            raise ValueError('keep must be either "first", "last" or False')
 
         shape = tuple(len(lev) for lev in self.levels)
         ids = get_group_index(self.codes, shape, sort=False, xnull=False)
