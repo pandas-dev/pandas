@@ -440,6 +440,12 @@ def validate_inclusive(inclusive: str | None) -> tuple[bool, bool]:
     return left_right_inclusive
 
 
+def validate_rename_errors(errors: object) -> None:
+    """Validate the errors argument for Series.rename and DataFrame.rename."""
+    if not isinstance(errors, str) or errors not in ("ignore", "raise"):
+        raise ValueError(f"errors must be one of 'ignore' or 'raise', got {errors!r}")
+
+
 def validate_insert_loc(loc: int, length: int) -> int:
     """
     Check that we have an integer between -length and length, inclusive.
