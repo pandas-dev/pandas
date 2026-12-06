@@ -839,6 +839,83 @@ class TestDataFrameSelectReindex:
         with pytest.raises(ValueError, match=msg):
             df.reindex(index=list(range(len(df))))
 
+    @pytest.mark.parametrize(
+        "tuples",
+        [
+            [(0, 1), (1, 2), (2, 3)],
+            [(0, 2), (1, 3), (2, 4)],
+            [(0, 3), (0, 2), (1, 3)],
+        ],
+    )
+    def test_reindex_overlapping_intervals(self, frame_or_series, closed, tuples):
+        # GH#72070
+        index = pd.IntervalIndex.from_tuples(tuples, closed=closed, name="ranges")
+        obj = frame_or_series([10, 20, 30], index=index)
+        target = pd.IntervalIndex(
+            [index[1], index[0], index[1], pd.Interval(10, 11, closed=closed)],
+            name="ranges",
+        )
+
+        result = obj.reindex(target)
+
+        expected = frame_or_series([20, 10, 20, np.nan], index=target)
+        tm.assert_equal(result, expected)
+
+    def test_reindex_overlapping_interval_columns(self, closed):
+        # GH#72070
+        columns = pd.IntervalIndex.from_tuples(
+            [(0, 2), (1, 3), (2, 4)], closed=closed, name="ranges"
+        )
+        df = pd.DataFrame([[10, 20, 30]], columns=columns)
+
+        result = df.reindex(columns=columns[[1, 0]])
+
+        expected = pd.DataFrame([[20, 10]], columns=columns[[1, 0]])
+        tm.assert_frame_equal(result, expected)
+
+    @pytest.mark.parametrize("target", [[1], [1, 4], [np.nan, 1]])
+    def test_reindex_overlapping_intervals_ambiguous(self, frame_or_series, target):
+        # GH#72070
+        index = pd.interval_range(0, periods=3, closed="both")
+        obj = frame_or_series([10, 20, 30], index=index)
+
+        msg = "cannot reindex on an axis with overlapping intervals"
+        with pytest.raises(ValueError, match=msg):
+            obj.reindex(target)
+        with pytest.raises(ValueError, match=msg):
+            index.reindex(target)
+
+    def test_reindex_duplicate_intervals(self, frame_or_series):
+        # GH#72070
+        index = pd.IntervalIndex.from_tuples([(0, 2), (0, 2), (1, 3)])
+        obj = frame_or_series([10, 20, 30], index=index)
+
+        msg = "cannot reindex on an axis with duplicate labels"
+        with pytest.raises(ValueError, match=msg):
+            obj.reindex(index[:1])
+
+    @pytest.mark.parametrize(
+        "kwargs, error, msg",
+        [
+            (
+                {"method": "ffill"},
+                NotImplementedError,
+                "method pad not yet implemented",
+            ),
+            ({"limit": 1}, ValueError, "limit argument only valid"),
+            ({"tolerance": 1}, ValueError, "tolerance argument only valid"),
+        ],
+    )
+    def test_reindex_overlapping_intervals_options(
+        self, frame_or_series, kwargs, error, msg
+    ):
+        # GH#72070
+        index = pd.interval_range(0, periods=3, closed="both")
+        obj = frame_or_series([10, 20, 30], index=index)
+
+        with pytest.raises(error, match=msg):
+            obj.reindex(index[:2], **kwargs)
+
     def test_reindex_with_duplicate_columns(self):
         # reindex is invalid!
         df = pd.DataFrame(
