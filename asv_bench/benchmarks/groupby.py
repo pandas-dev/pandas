@@ -882,7 +882,7 @@ class Datelike:
         rng_map = {
             "period_range": period_range,
             "date_range": date_range,
-            "date_range_tz": partial(date_range, tz="US/Central"),
+            "date_range_tz": partial(date_range, tz="America/Chicago"),
         }
         self.grouper = rng_map[grouper]("1900-01-01", freq="D", periods=N)
         self.df = DataFrame(np.random.randn(10**4, 2))
