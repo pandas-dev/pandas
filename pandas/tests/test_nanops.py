@@ -1942,6 +1942,29 @@ class TestNanopsEmptyInput:
         else:
             assert pd.isna(result)
 
+    @pytest.mark.parametrize(
+        "func", [nanops.nanmean, nanops.nanvar, nanops.nanstd, nanops.nansem]
+    )
+    @pytest.mark.parametrize("dtype", ["c8", "c16"])
+    @pytest.mark.parametrize("axis", [0, 1, None])
+    def test_empty_complex_no_warning(self, func, dtype, axis, bottleneck_context):
+        # GH#72552
+        arr_1d = np.array([], dtype=dtype)
+        with tm.assert_produces_warning(None):
+            res_1d = func(arr_1d)
+        assert pd.isna(res_1d)
+
+        shape = (0, 3) if axis in (0, None) else (3, 0)
+        arr_2d = np.empty(shape, dtype=dtype)
+        with tm.assert_produces_warning(None):
+            res_2d = func(arr_2d, axis=axis)
+        if axis is not None:
+            assert res_2d.shape == (3,)
+            assert res_2d.dtype == np.dtype("float64")
+            assert pd.isna(res_2d).all()
+        else:
+            assert pd.isna(res_2d)
+
 
 @pytest.mark.parametrize("unit", ["s", "ms", "us", "ns"])
 def test_nanstd_empty_datetime64_returns_timedelta(unit):
