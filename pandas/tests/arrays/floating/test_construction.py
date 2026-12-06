@@ -237,21 +237,23 @@ def test_floating_array_from_sequence_with_strings_and_nan(dtype, using_nan_is_n
     # GH#71918
     na_val = pd.NA if using_nan_is_na else np.nan
     expected = pd.Series([1.0, 2.0, na_val], dtype=dtype)
+    expected_arr = pd.array([1.0, 2.0, na_val], dtype=dtype)
 
     for values in (
         ["1", 2.0, np.nan],
         ["1", "2.0", "nan"],
         np.array(["1", "2.0", "nan"], dtype=object),
         np.array(["1", 2.0, "nan"], dtype=object),
+        np.array([b"1", b"2.0", b"nan"]),
     ):
-        result = pd.Series(values, dtype=dtype)
+        with tm.assert_produces_warning(None):
+            result = pd.Series(values, dtype=dtype)
+            result_arr = pd.array(values, dtype=dtype)
         tm.assert_series_equal(result, expected)
-
-    result_arr = pd.array(["1", 2.0, np.nan], dtype=dtype)
-    expected_arr = pd.array([1.0, 2.0, na_val], dtype=dtype)
-    tm.assert_extension_array_equal(result_arr, expected_arr)
+        tm.assert_extension_array_equal(result_arr, expected_arr)
 
     # None must remain <NA> even when future.distinguish_nan_and_na is True
-    result_none = pd.array(["1", "2.0", None], dtype=dtype)
+    with tm.assert_produces_warning(None):
+        result_none = pd.array(["1", "2.0", None], dtype=dtype)
     expected_none = pd.array([1.0, 2.0, pd.NA], dtype=dtype)
     tm.assert_extension_array_equal(result_none, expected_none)

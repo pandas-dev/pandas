@@ -205,7 +205,10 @@ def _coerce_to_data_and_mask(values, dtype, copy: bool, dtype_cls: type[NumericD
         inferred_type in ("string", "unicode") or dtype.kind == "f"
     ):
         # casts from str/bytes are safe here because invalid values raise
-        values = values.astype(dtype, copy=copy)
+        if dtype.kind == "f":
+            values = dtype_cls._safe_cast(values, dtype, copy=copy)
+        else:
+            values = values.astype(dtype, copy=copy)
 
     if mask is None:
         if values.dtype.kind in "iu":
@@ -255,9 +258,9 @@ def _coerce_to_data_and_mask(values, dtype, copy: bool, dtype_cls: type[NumericD
         values = values.copy()
         values[mask] = dtype_cls._internal_fill_value
     if values.dtype != dtype:
-        if inferred_type in ("string", "unicode"):
+        if inferred_type in ("string", "unicode") and dtype.kind != "f":
             # casts from str are always safe since they raise
-            # a ValueError if the str cannot be parsed into a float
+            # a ValueError if the str cannot be parsed into an integer
             values = values.astype(dtype, copy=copy)
         else:
             values = dtype_cls._safe_cast(values, dtype, copy=False)
