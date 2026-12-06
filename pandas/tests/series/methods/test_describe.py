@@ -227,3 +227,37 @@ def test_describe_sparse_timedelta():
         dtype=object,
     )
     tm.assert_series_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "dtype, values",
+    [
+        ("int64", [1, 2**53 + 1]),
+        ("int64", [-(2**53) - 1, 1]),
+        ("uint64", [1, 2**64 - 1]),
+        ("int64", [2**53 + 1, None]),  # std is missing
+    ],
+)
+def test_describe_arrow_large_ints(dtype, values):
+    # pyarrow-backed integers too large to convert to float without rounding
+    pytest.importorskip("pyarrow")
+    ser = pd.Series(values, dtype=f"{dtype}[pyarrow]")
+    masked_dtype = {"int64": "Int64", "uint64": "UInt64"}[dtype]
+    expected = pd.Series(values, dtype=masked_dtype).describe()
+    expected = expected.astype("double[pyarrow]")
+
+    result = ser.describe()
+    tm.assert_series_equal(result, expected)
+
+    result = ser.to_frame("a").describe()
+    tm.assert_frame_equal(result, expected.to_frame("a"))
+
+
+def test_describe_arrow_large_ints_groupby():
+    pytest.importorskip("pyarrow")
+    ser = pd.Series([1, 2**53 + 1], dtype="int64[pyarrow]")
+
+    result = ser.groupby([0, 0]).describe()
+
+    assert result.loc[0, "min"] == 1.0
+    assert result.loc[0, "max"] == float(2**53)
