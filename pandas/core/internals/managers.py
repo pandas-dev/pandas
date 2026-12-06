@@ -68,6 +68,7 @@ from pandas.core.base import PandasObject
 from pandas.core.construction import (
     ensure_wrapped_if_datetimelike,
     extract_array,
+    warn_non_native_byteorder,
 )
 from pandas.core.indexers import maybe_convert_indices
 from pandas.core.indexes.api import (
@@ -445,10 +446,18 @@ class BaseBlockManager(PandasObject):
                     if isinstance(obj, (ABCSeries, ABCDataFrame)):
                         # The caller is responsible for ensuring that
                         #  obj.axes[-1].equals(self.items)
-                        if obj.ndim == 1:
+                        if isinstance(obj, ABCSeries):
                             kwargs[k] = obj.iloc[b.mgr_locs.indexer]._values
-                        else:
-                            kwargs[k] = obj.iloc[:, b.mgr_locs.indexer]._values
+                            continue
+                        if b.values.ndim == 1:
+                            # pass a same-dtype column as is; _values would
+                            #  convert it to a 2D object ndarray
+                            loc = b.mgr_locs.as_array[0]
+                            col = obj._get_column_array(loc)
+                            if col.dtype == b.dtype:
+                                kwargs[k] = col
+                                continue
+                        kwargs[k] = obj.iloc[:, b.mgr_locs.indexer]._values
                     else:
                         # otherwise we have an ndarray
                         kwargs[k] = obj[b.mgr_locs.indexer]
@@ -1375,12 +1384,12 @@ class BlockManager(libinternals.BlockManager, BaseBlockManager):
         blknos = self.blknos[loc]
         blklocs = self.blklocs[loc].copy()
 
-        if not value_is_extension_type and len(blklocs) and len(value) != len(blklocs):
-            # Otherwise value_getitem below silently drops value columns, or
-            #  yields a block narrower than its placement, GH#68445.  An empty
-            #  loc writes nothing, so it stays a no-op.
+        # GH#68445, GH#71098 value needs one column per position; callers do any
+        #  broadcasting. An empty loc writes nothing, so it stays a no-op.
+        ncols = 1 if value_is_extension_type else len(value)
+        if len(blknos) and ncols != len(blknos):
             raise ValueError(
-                f"Got {len(blklocs)} positions but value has {len(value)} columns."
+                f"Got {len(blknos)} positions but value has {ncols} columns."
             )
 
         unfit_mgr_locs = []
@@ -1689,6 +1698,53 @@ class BlockManager(libinternals.BlockManager, BaseBlockManager):
         new_columns = self.items[~is_deleted]
         axes = [new_columns, self.axes[1]]
         return type(self)(tuple(nbs), axes, verify_integrity=False)
+
+    def replace_columns(
+        self, pieces: list[tuple[npt.NDArray[np.intp], Sequence[Block]]]
+    ) -> Self:
+        """
+        Return a new manager with some columns taken from other blocks.
+
+        Parameters
+        ----------
+        pieces : list of tuple of (ndarray[intp], sequence of Block)
+            Each piece is a tuple ``(positions, blocks)``, where ``positions``
+            holds column positions in ``self`` and ``blocks`` holds the new
+            columns for them. Each block's ``mgr_locs`` refer to entries of
+            ``positions``, not to columns of ``self``. For example, a block with
+            ``mgr_locs`` ``[0, 2]`` holds the new columns for ``positions[0]``
+            and ``positions[2]``. A position must appear in at most one piece,
+            and the blocks of a piece must cover each of its positions exactly
+            once.
+
+        Returns
+        -------
+        BlockManager
+            Columns not in any ``positions`` are views on the values of
+            ``self``. The result is not consolidated.
+        """
+        is_replaced = np.zeros(self.shape[0], dtype=bool)
+        for locs, _ in pieces:
+            is_replaced[locs] = True
+
+        blocks = []
+        for blk in self.blocks:
+            # Keep each run of adjacent kept columns within a block as one view.
+            mgr_locs = blk.mgr_locs.as_array
+            kept = np.concatenate([[False], ~is_replaced[mgr_locs], [False]])
+            bounds = np.flatnonzero(np.diff(kept))
+            for start, end in zip(bounds[::2], bounds[1::2], strict=True):
+                blocks.append(
+                    blk.getitem_block_columns(
+                        slice(start, end), BlockPlacement(mgr_locs[start:end])
+                    )
+                )
+        for locs, new_blocks in pieces:
+            for blk in new_blocks:
+                nb = blk.copy(deep=False)
+                nb.mgr_locs = BlockPlacement(locs[blk.mgr_locs.indexer])
+                blocks.append(nb)
+        return type(self)(tuple(blocks), self.axes, verify_integrity=False)
 
     # ----------------------------------------------------------------
     # Block-wise Operation
@@ -2479,6 +2535,8 @@ def _form_blocks(
             values, placement = _stack_arrays(tup_block, dtype)
             if is_dtlike:
                 values = ensure_wrapped_if_datetimelike(values)
+            else:
+                warn_non_native_byteorder(values)
             blk = block_type(values, placement=BlockPlacement(placement), ndim=2)
             nbs.append(blk)
 

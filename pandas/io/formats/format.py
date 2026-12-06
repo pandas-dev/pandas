@@ -5,6 +5,8 @@ and latex files. This module also applies to display formatting.
 
 from __future__ import annotations
 
+__lazy_modules__ = ("pandas.io.common",)
+
 from collections.abc import (
     Callable,
     Generator,
@@ -30,6 +32,7 @@ import warnings
 
 import numpy as np
 
+from pandas._config import using_python_scalars
 from pandas._config.config import (
     _global_config as config,
     set_option,
@@ -52,6 +55,7 @@ from pandas.errors import Pandas4Warning
 from pandas.util._decorators import set_module
 from pandas.util._exceptions import find_stack_level
 
+from pandas.core.dtypes.cast import maybe_unbox_numpy_scalar
 from pandas.core.dtypes.common import (
     is_complex,
     is_complex_dtype,
@@ -133,6 +137,28 @@ VALID_JUSTIFY_PARAMETERS = (
 )
 
 
+def _validate_float_format(fmt: FloatFormatType | None) -> FloatFormatType | None:
+    """
+    Validates and processes the float_format argument.
+    Converts new-style format strings to callables.
+    """
+    if fmt is None or callable(fmt):
+        return fmt
+
+    if isinstance(fmt, str):
+        if "%" in fmt:
+            # Old-style strings are applied with "%" by the array formatters
+            return fmt
+        else:
+            try:
+                _ = fmt.format(1.0)  # Test with an arbitrary float
+                return fmt.format
+            except (ValueError, KeyError, IndexError) as e:
+                raise ValueError(f"Invalid new-style format string {fmt!r}") from e
+
+    raise ValueError("float_format must be a string or callable")
+
+
 class SeriesFormatter:
     """
     Implement the main logic of Series.to_string, which underlies
@@ -148,7 +174,7 @@ class SeriesFormatter:
         index: bool = True,
         na_rep: str | lib.NoDefault = lib.no_default,
         name: bool = False,
-        float_format: str | None = None,
+        float_format: FloatFormatType | None = None,
         dtype: bool = True,
         max_rows: int | None = None,
         min_rows: int | None = None,
@@ -165,7 +191,7 @@ class SeriesFormatter:
 
         if float_format is None:
             float_format = config["display"]["float_format"]
-        self.float_format = float_format
+        self.float_format = _validate_float_format(float_format)
         self.dtype = dtype
         self.adj = printing.get_adjustment()
 
@@ -390,11 +416,11 @@ class DataFrameFormatter:
         name.
         The result of each function must be a unicode string.
         List/tuple must be of length equal to the number of columns.
-    float_format : one-parameter function, optional, default None
-        Formatter function to apply to columns' elements if they are
-        floats. This function must return a unicode string and will be
-        applied only to the non-``NaN`` elements, with ``NaN`` being
-        handled by ``na_rep``.
+    float_format : str or one-parameter function, optional, default None
+        Formatter to apply to columns' elements if they are floats, e.g.
+        ``"%.2f"``, ``"{:.2f}"`` or ``"{:.2f}".format``. It is applied
+        only to the non-``NaN`` elements, with ``NaN`` being handled by
+        ``na_rep``.
     sparsify : bool, optional, default True
         Set to False for a DataFrame with a hierarchical index to print
         every multiindex key at each row.
@@ -461,7 +487,7 @@ class DataFrameFormatter:
         self.na_rep = na_rep
         self.formatters = self._initialize_formatters(formatters)
         self.justify = self._initialize_justify(justify)
-        self.float_format = self._validate_float_format(float_format)
+        self.float_format = _validate_float_format(float_format)
         self.sparsify = self._initialize_sparsify(sparsify)
         self.show_index_names = index_names
         self.decimal = decimal
@@ -873,29 +899,6 @@ class DataFrameFormatter:
             names.append(columns.name)
         return names
 
-    def _validate_float_format(
-        self, fmt: FloatFormatType | None
-    ) -> FloatFormatType | None:
-        """
-        Validates and processes the float_format argument.
-        Converts new-style format strings to callables.
-        """
-        if fmt is None or callable(fmt):
-            return fmt
-
-        if isinstance(fmt, str):
-            if "%" in fmt:
-                # Keeps old-style format strings as they are (C code handles them)
-                return fmt
-            else:
-                try:
-                    _ = fmt.format(1.0)  # Test with an arbitrary float
-                    return fmt.format
-                except (ValueError, KeyError, IndexError) as e:
-                    raise ValueError(f"Invalid new-style format string {fmt!r}") from e
-
-        raise ValueError("float_format must be a string or callable")
-
 
 class DataFrameRenderer:
     """Class for creating dataframe output in multiple formats.
@@ -1003,7 +1006,7 @@ class DataFrameRenderer:
         path_or_buf: FilePath | WriteBuffer[bytes] | WriteBuffer[str] | None = None,
         encoding: str | None = None,
         sep: str = ",",
-        columns: Sequence[Hashable] | None = None,
+        columns: Axes | None = None,
         index_label: IndexLabel | None = None,
         mode: str = "w",
         compression: CompressionOptions = "infer",
@@ -1023,6 +1026,11 @@ class DataFrameRenderer:
         from pandas.io.formats.csvs import CSVFormatter
 
         if path_or_buf is None:
+            if "b" in mode:
+                raise ValueError(
+                    f"mode={mode!r} is not supported when path_or_buf is None. "
+                    "To get bytes, pass an io.BytesIO as path_or_buf."
+                )
             created_buffer = True
             path_or_buf = StringIO()
         else:
@@ -1194,6 +1202,17 @@ def format_array(
     if digits is None:
         digits = config["display"]["precision"]
 
+    if using_python_scalars() and values.dtype.type not in (
+        np.longdouble,
+        np.clongdouble,
+    ):
+        # Long double values are passed as is: converting them to float/complex
+        # would lose precision.
+        if formatter is not None:
+            formatter = _unbox_argument(formatter, values)
+        if callable(float_format):
+            float_format = _unbox_argument(float_format, values)
+
     fmt_obj = fmt_klass(
         values,
         digits=digits,
@@ -1209,6 +1228,43 @@ def format_array(
     )
 
     return fmt_obj.get_result()
+
+
+def _unbox_argument(
+    func: Callable[[Any], str], values: ArrayLike
+) -> Callable[[Any], str]:
+    """
+    Wrap a user-supplied formatting function so it receives Python scalars.
+
+    Parameters
+    ----------
+    func : callable
+        Function from ``formatters``, ``float_format`` or the
+        ``display.float_format`` option, called with one element of ``values``.
+    values : np.ndarray or ExtensionArray
+        The data being formatted. Elements of data whose dtype has kind ``"O"``
+        are passed to ``func`` unchanged.
+
+    Returns
+    -------
+    callable
+        Function that unboxes NumPy scalars before calling ``func``.
+    """
+    kind = values.dtype.kind
+    if kind == "O":
+        return func
+
+    if kind in "mM":
+
+        def wrapper(value: Any) -> str:
+            return func(maybe_unbox_numpy_scalar(value))
+
+    else:
+        # Cheaper than maybe_unbox_numpy_scalar
+        def wrapper(value: Any) -> str:
+            return func(value.item() if isinstance(value, np.generic) else value)
+
+    return wrapper
 
 
 class _GenericArrayFormatter:
@@ -1251,8 +1307,11 @@ class _GenericArrayFormatter:
         user_float_format: Any = self.float_format
         if user_float_format is None:
             user_float_format = config["display"]["float_format"]
+        float_format: Callable[[Any], str]
         if user_float_format is None:
             float_format = partial(printing.format_with_precision, sign=" ")
+        elif isinstance(user_float_format, str):
+            float_format = lambda value: user_float_format % value
         else:
             float_format = user_float_format
 
@@ -1528,7 +1587,10 @@ class FloatArrayFormatter(_GenericArrayFormatter):
         # large values: more that 8 characters including decimal symbol
         # and first digit, hence > 1e6
         has_large_values = (abs_vals > 1e6).any()
-        has_small_values = ((abs_vals < 10 ** (-self.digits)) & (abs_vals > 0)).any()
+        # values at or below chop_threshold are displayed as 0 (GH#12374)
+        has_small_values = (
+            (abs_vals < 10 ** (-self.digits)) & (abs_vals > max(threshold or 0, 0))
+        ).any()
 
         if has_small_values or (too_long and has_large_values):
             float_format = self._fixed_width_format("e")

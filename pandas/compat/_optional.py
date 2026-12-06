@@ -32,7 +32,7 @@ VERSIONS = {
     "lxml.etree": "6.0.0",
     "matplotlib": "3.10.5",
     "numba": "0.61.2",
-    "numexpr": "2.11.0",
+    "numexpr": "2.14.2",
     "odfpy": "1.4.1",
     "openpyxl": "3.1.5",
     "psycopg2": "2.9.10",  # (dt dec pq3 ext lo64)
@@ -48,7 +48,7 @@ VERSIONS = {
     "scipy": "1.16.1",
     "sqlalchemy": "2.0.42",
     "tables": "3.10.2",
-    "tabulate": "0.9.0",
+    "tabulate": "0.10.0",
     "xarray": "2025.7.1",
     "xlrd": "2.0.2",
     "xlsxwriter": "3.2.5",

@@ -1253,16 +1253,19 @@ class TestiLocBaseIndependent:
         )
         tm.assert_frame_equal(df, expected)
 
+    # a list row key keeps the value on the 2-D check; a scalar one is
+    #  handled before it, GH#72446
+    @pytest.mark.parametrize("row", [0, [0]], ids=["scalar", "list"])
     @pytest.mark.parametrize("indexer", ["loc", "iloc"])
-    def test_setitem_split_path_list_of_0d_arrays(self, indexer):
+    def test_setitem_split_path_list_of_0d_arrays(self, indexer, row):
         # GH#64230 0-d array elements are scalars, not rows, so a list of
         # them is not a 2D value; set one scalar per column
         df = pd.DataFrame({"a": [0.0, 0.0], "b": [0, 0], "c": [0.0, 0.0]})
         value = [np.array(1.0), np.array(2.0)]
         if indexer == "loc":
-            df.loc[0, ["a", "c"]] = value
+            df.loc[row, ["a", "c"]] = value
         else:
-            df.iloc[0, [0, 2]] = value
+            df.iloc[row, [0, 2]] = value
 
         expected = pd.DataFrame({"a": [1.0, 0.0], "b": [0, 0], "c": [2.0, 0.0]})
         tm.assert_frame_equal(df, expected)
@@ -1476,6 +1479,30 @@ class TestiLocBaseIndependent:
         s = pd.Series([1, 2])
         result = s.iloc[np.array(0)]
         assert result == 1
+
+    def test_setitem_zerodim_np_array(self):
+        # GH#70256
+        df = pd.DataFrame(
+            {"a": [1, 2, 3], "b": [4, 5, 6]},
+            dtype="Int64",
+        )
+        expected = df.copy()
+
+        expected.iloc[1] = 9
+        df.iloc[np.array(1)] = 9
+
+        tm.assert_frame_equal(df, expected)
+
+    def test_setitem_zerodim_np_array_tuple(self):
+        # GH#70256
+        df = pd.DataFrame(
+            {"a": [1, 2, 3], "b": [4, 5, 6]},
+            dtype="Int64",
+        )
+        expected = df.copy()
+        expected.iloc[1, 0] = 9
+        df.iloc[np.array(1), np.array(0)] = 9
+        tm.assert_frame_equal(df, expected)
 
     def test_iloc_setitem_categorical_updates_inplace(self):
         # Mixed dtype ensures we go through take_split_path in setitem_with_indexer
@@ -2291,7 +2318,7 @@ def test_iloc_setitem_single_column_key_empty_selection_is_noop(row_key):
     tm.assert_frame_equal(df, pd.DataFrame(np.zeros((4, 3)), columns=list("abc")))
 
 
-@pytest.mark.parametrize("row_key", [np.array(0), np.array([[0], [1]])])
+@pytest.mark.parametrize("row_key", [np.array([[0], [1]])])
 def test_iloc_setitem_single_column_key_non_1d_row_key_keeps_clear_error(row_key):
     # GH#68021 length_of_indexer cannot measure these, so they keep taking the
     #  whole-block path and its clearer message
@@ -2299,6 +2326,41 @@ def test_iloc_setitem_single_column_key_non_1d_row_key_keeps_clear_error(row_key
 
     with pytest.raises(ValueError, match="Cross index must be 1 dimensional"):
         df.iloc[row_key, [1]] = [1.0, 2.0]
+
+
+def test_iloc_setitem_zerodim_np_array_invalid_value():
+    # GH#70256
+    df = pd.DataFrame(np.zeros((4, 3)), columns=list("abc"))
+    expected = df.copy()
+
+    with pytest.raises(ValueError, match="setting an array element with a sequence"):
+        expected.iloc[0, [1]] = [1.0, 2.0]
+
+    tm.assert_frame_equal(df, expected)
+
+    with pytest.raises(ValueError, match="setting an array element with a sequence"):
+        df.iloc[np.array(0), [1]] = [1.0, 2.0]
+
+    tm.assert_frame_equal(df, expected)
+
+
+@pytest.mark.parametrize("tuple_key", [False, True])
+def test_iloc_setitem_zerodim_np_array_callable(tuple_key):
+    # GH#70256
+    df = pd.DataFrame(
+        {"a": [1, 2, 3], "b": [4, 5, 6]},
+        dtype="Int64",
+    )
+    expected = df.copy()
+
+    if tuple_key:
+        expected.iloc[1, 0] = 9
+        df.iloc[lambda d: np.array(1), 0] = 9
+    else:
+        expected.iloc[1] = 9
+        df.iloc[lambda d: np.array(1)] = 9
+
+    tm.assert_frame_equal(df, expected)
 
 
 def test_iloc_setitem_out_of_bounds_boolean_column_key_raises():

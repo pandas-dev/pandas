@@ -342,6 +342,61 @@ class TestSetitemBooleanMask:
         expected = pd.Series(["a", "b", "c"])
         tm.assert_series_equal(ser, expected)
 
+    @pytest.mark.parametrize("dtype", ["int64", "uint64"])
+    def test_setitem_boolean_partial_series_no_float_roundtrip(self, dtype):
+        # GH#18409
+        big = 2**62 + 1
+        ser = pd.Series([0, 1], dtype=dtype)
+        ser[[False, True]] += big
+        ser[[True, False]] += big
+        expected = pd.Series([big, big + 1], dtype=dtype)
+        tm.assert_series_equal(ser, expected)
+
+    def test_setitem_boolean_partial_series_reordered(self):
+        # GH#18409 a value not in ser[mask]'s order is still aligned by label
+        ser = pd.Series([1, 2, 3])
+        ser[[True, False, True]] = pd.Series([10, 30], index=[2, 0])
+        expected = pd.Series([30, 2, 10])
+        tm.assert_series_equal(ser, expected)
+
+    def test_setitem_boolean_partial_series_level_names_swapped(self):
+        # GH#18409 a MultiIndex value is aligned by level name
+        mi = pd.MultiIndex.from_tuples([(1, 2), (2, 1), (3, 3)], names=["a", "b"])
+        ser = pd.Series([0, 0, 0], index=mi)
+        value_mi = pd.MultiIndex.from_tuples([(1, 2), (2, 1)], names=["b", "a"])
+        ser[[True, True, False]] = pd.Series([10, 20], index=value_mi)
+        expected = pd.Series([20, 10, 0], index=mi)
+        tm.assert_series_equal(ser, expected)
+
+    def test_setitem_boolean_partial_series_other_dtype(self):
+        # GH#18409 a value of another dtype is still checked by value
+        ser = pd.Series([0, 1, 2], dtype="int8")
+        ser[[False, True, True]] = pd.Series([5, 6], index=[1, 2], dtype="int64")
+        expected = pd.Series([0, 5, 6], dtype="int8")
+        tm.assert_series_equal(ser, expected)
+
+        ser = pd.Series([0, 1, 2], dtype="int64")
+        other = pd.Series([np.iinfo(np.uint64).max], index=[1], dtype="uint64")
+        with pytest.raises(TypeError, match="Invalid value"):
+            ser[[False, True, False]] = other
+
+    def test_setitem_boolean_partial_series_interval(self):
+        # GH#18409
+        ser = pd.Series(pd.interval_range(0, 3))
+        other = pd.Series(pd.interval_range(10, 13))
+        mask = [True, False, True]
+        ser[mask] = other[mask]
+        expected = pd.Series(pd.IntervalIndex.from_tuples([(10, 11), (1, 2), (12, 13)]))
+        tm.assert_series_equal(ser, expected)
+
+    def test_setitem_boolean_all_false_sparse(self):
+        # GH#18409
+        ser = pd.Series(pd.arrays.SparseArray([0, 1, 2]))
+        mask = [False, False, False]
+        ser[mask] = ser[mask] * 2
+        expected = pd.Series(pd.arrays.SparseArray([0, 1, 2]))
+        tm.assert_series_equal(ser, expected)
+
     def test_setitem_boolean_nullable_int_types(self, any_numeric_ea_dtype):
         # GH: 26468
         ser = pd.Series([5, 6, 7, 8], dtype=any_numeric_ea_dtype)
@@ -606,6 +661,18 @@ class TestSetitemWithExpansion:
                 ser[indexer] = na
             expected_values = [1, target_na] if indexer == 1 else [1, 2, target_na]
             expected = pd.Series(expected_values, dtype=target_dtype)
+            tm.assert_series_equal(ser, expected)
+
+    @pytest.mark.parametrize(
+        "dtype, warn", [("Float64", None), ("Int64", Pandas4Warning)]
+    )
+    def test_setitem_enlarge_nan_distinguish_nan_and_na(self, dtype, warn):
+        # GH#71870 NaN was converted to NA
+        with pd.option_context("future.distinguish_nan_and_na", True):
+            ser = pd.Series([1, 2], dtype=dtype)
+            with tm.assert_produces_warning(warn, match="incompatible dtype"):
+                ser.loc[2] = np.nan
+            expected = pd.Series([1.0, 2.0, np.nan], dtype="Float64")
             tm.assert_series_equal(ser, expected)
 
     def test_setitem_enlargement_object_none(self, nulls_fixture, using_infer_string):

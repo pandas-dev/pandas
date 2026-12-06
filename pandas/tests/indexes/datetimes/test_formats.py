@@ -17,8 +17,8 @@ import pandas._testing as tm
 
 
 def test_get_values_for_csv_sub_minute_utc_offset():
-    # GH#66547 array formatting routes through Timestamp.isoformat, so a UTC
-    #  offset carrying seconds used to have the fraction spliced into it
+    # GH#66547 a UTC offset carrying seconds used to have the fraction spliced
+    #  into it
     dti = pd.DatetimeIndex(["1800-01-01 00:00:00.000000001"], tz="UTC").tz_convert(
         "Asia/Tokyo"
     )
@@ -96,6 +96,14 @@ def test_strftime_invalid_raises(fmt, msg):
         dti[0].strftime(fmt)
     with pytest.raises(ValueError, match=msg):
         dti.strftime(fmt)
+
+
+def test_strftime_np_str():
+    # GH#72491
+    dti = pd.DatetimeIndex(["2020"])
+    result = dti.strftime(np.str_("%Y"))
+    tm.assert_index_equal(result, dti.strftime("%Y"))
+    assert list(result) == ["2020"]
 
 
 class TestDatetimeIndexRendering:

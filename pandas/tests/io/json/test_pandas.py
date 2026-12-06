@@ -433,6 +433,20 @@ class TestPandasContainer:
         encoded = df.to_json(double_precision=precision)
         assert encoded == f'{{"a_float":{{"0":{expected_val}}}}}'
 
+    @pytest.mark.parametrize("precise_float", [True, False])
+    @pytest.mark.parametrize("orient", ["table", "split", "columns"])
+    def test_frame_float_max_roundtrip(self, orient, precise_float):
+        # GH#21454
+        df = pd.DataFrame({"A": [np.finfo(np.float64).max, -1.7976931348e308]})
+        result = pd.read_json(
+            StringIO(df.to_json(orient=orient)),
+            orient=orient,
+            precise_float=precise_float,
+        )
+        # the fewest digits from double_precision=10 up that stay finite
+        expected = pd.DataFrame({"A": [1.79769313486e308, -1.7976931348e308]})
+        tm.assert_frame_equal(result, expected, check_exact=precise_float)
+
     def test_frame_to_json_except(self):
         df = pd.DataFrame([1, 2, 3])
         msg = "Invalid value 'garbage' for option 'orient'"
@@ -828,6 +842,26 @@ class TestPandasContainer:
         result = pd.read_json(StringIO(df.to_json()), precise_float=True)
         tm.assert_frame_equal(result, df)
 
+    @pytest.mark.parametrize("typ", ["frame", "series"])
+    def test_read_json_floats_closest_value(self, typ):
+        # GH#62464
+        strs = [
+            "4.56",
+            "0.1",
+            "1.7976931348623157e308",
+            "2.2250738585072011e-308",
+            "1e-320",
+            "1e400",
+            "-1e-400",
+            "3.14159265358979323846264338327950288",
+        ]
+        data = "[" + ",".join(strs) + "]"
+        result = pd.read_json(StringIO(data), typ=typ)
+        expected = pd.Series([float(x) for x in strs])
+        if typ == "frame":
+            expected = expected.to_frame(0)
+        tm.assert_equal(result, expected, check_exact=True)
+
     def test_typ(self):
         s = pd.Series(range(6), index=["a", "b", "c", "d", "e", "f"], dtype="int64")
         result = pd.read_json(StringIO(s.to_json()), typ="series")
@@ -998,6 +1032,14 @@ class TestPandasContainer:
         msg = "Invalid value 'foo' for option 'date_unit'"
         with pytest.raises(ValueError, match=msg):
             df.to_json(date_format="iso", date_unit="foo")
+
+    @pytest.mark.parametrize("date_format", ["%Y", pd.NA])
+    def test_invalid_date_format(self, frame_or_series, date_format):
+        # GH 72530
+        obj = frame_or_series([pd.Timestamp("2020-01-01")])
+        msg = f"date_format must be None, 'epoch', or 'iso', got {date_format!r}"
+        with pytest.raises(ValueError, match=msg):
+            obj.to_json(date_format=date_format)
 
     @pytest.mark.parametrize(
         "date,date_unit",
@@ -1847,17 +1889,39 @@ class TestPandasContainer:
         expected = '{"0":{"articleId":' + str(bigNum) + "}}"
         assert json == expected
 
-    @pytest.mark.parametrize("bigNum", [-(2**63) - 1, 2**64])
-    def test_read_json_large_numbers(self, bigNum):
-        # GH20599, 26068
-        json = StringIO('{"articleId":' + str(bigNum) + "}")
-        msg = "|".join(["Value is too small", "Value is too big"])
-        with pytest.raises(ValueError, match=msg):
-            pd.read_json(json)
+    def test_read_json_int_beyond_float_range(self):
+        # GH#20599
+        big_num = 10**400
+        json = '{"0":{"articleId":' + str(big_num) + "}}"
+        result = pd.read_json(StringIO(json))
+        expected = pd.DataFrame(big_num, dtype=object, index=["articleId"], columns=[0])
+        tm.assert_frame_equal(result, expected)
 
-        json = StringIO('{"0":{"articleId":' + str(bigNum) + "}}")
-        with pytest.raises(ValueError, match=msg):
-            pd.read_json(json)
+    @pytest.mark.parametrize("bigNum", [-(2**63) - 1, 2**64, 5 * 2**63])
+    def test_read_json_large_numbers(self, bigNum):
+        # GH#20599, GH#26068
+        json = '{"0":{"articleId":' + str(bigNum) + "}}"
+        result = pd.read_json(StringIO(json), dtype=False)
+        expected = pd.DataFrame(bigNum, dtype=object, index=["articleId"], columns=[0])
+        tm.assert_frame_equal(result, expected)
+
+        result = pd.read_json(StringIO(json))
+        expected = pd.DataFrame(float(bigNum), index=["articleId"], columns=[0])
+        tm.assert_frame_equal(result, expected)
+
+    @pytest.mark.parametrize("value", [str(2**64), f'"{2**64}"'])
+    def test_read_json_large_numbers_explicit_dtype_raises(self, value):
+        # GH#20599 an explicit dtype that cannot hold the value is not ignored
+        json = '{"a":{"0":' + value + ',"1":1}}'
+        msg = "|".join(
+            [
+                "Python int too large to convert to C long",
+                # windows, 32bit linux builds
+                "int too big to convert",
+            ]
+        )
+        with pytest.raises(OverflowError, match=msg):
+            pd.read_json(StringIO(json), dtype={"a": "int64"})
 
     def test_read_json_large_numbers2(self):
         # GH18842
@@ -2772,6 +2836,37 @@ def test_to_json_iso_utcoffset_raises(dt_cls, box):
     obj = box(dt_cls(2020, 1, 1, tzinfo=_RaisingTZ()))
     with pytest.raises(RuntimeError, match="boom"):
         obj.to_json(date_format="iso")
+
+
+class _RaisingArray:
+    ndim = 1
+
+    def __array__(self, dtype=None, copy=None):
+        raise RuntimeError("boom")
+
+
+def _raise_boom(self):
+    raise RuntimeError("boom")
+
+
+@pytest.mark.parametrize("orient", ["split", "records", "index", "columns", "values"])
+@pytest.mark.parametrize("values_for_json", [_raise_boom, lambda self: _RaisingArray()])
+def test_to_json_column_values_raise(monkeypatch, orient, values_for_json):
+    # GH#49756 an error while collecting the column arrays segfaulted
+    df = pd.DataFrame({"a": [1, 2], "b": pd.array([1, 2], dtype="Int64"), "c": [3, 4]})
+    monkeypatch.setattr(pd.arrays.IntegerArray, "_values_for_json", values_for_json)
+    with pytest.raises(RuntimeError, match="boom"):
+        df.to_json(orient=orient)
+
+
+@pytest.mark.parametrize("attr", ["year", "hour"])
+def test_to_json_datetime_subclass_non_int_field(attr):
+    # GH#49756 a non-integer field was silently written as -1
+    cls = type("BadField", (datetime.datetime,), {attr: property(lambda self: "x")})
+    ser = pd.Series([cls(2020, 1, 1)], dtype=object)
+    msg = "'str' object cannot be interpreted as an integer"
+    with pytest.raises(TypeError, match=msg):
+        ser.to_json(date_format="iso")
 
 
 @pytest.mark.parametrize("other", ['"notadate"', "true"])

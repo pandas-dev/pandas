@@ -615,7 +615,7 @@ class ParserBase:
                 result = BooleanArray(result, bool_mask)
             elif result.dtype == np.object_ and non_default_dtype_backend:
                 # read_excel sends array of datetime objects
-                if not lib.is_datetime_array(result, skipna=True):
+                if lib.is_string_array(values, skipna=True):
                     dtype = StringDtype()
                     cls = dtype.construct_array_type()
                     result = cls._from_sequence(values, dtype=dtype)
@@ -623,7 +623,12 @@ class ParserBase:
         if dtype_backend == "pyarrow":
             pa = import_optional_dependency("pyarrow")
             if isinstance(result, np.ndarray):
-                result = ArrowExtensionArray(pa.array(result, from_pandas=True))
+                # GH#63830: only skip Arrow conversion for genuinely mixed columns
+                if lib.infer_dtype(result, skipna=True) not in (
+                    "mixed",
+                    "mixed-integer",
+                ):
+                    result = ArrowExtensionArray(pa.array(result, from_pandas=True))
             elif isinstance(result, BaseMaskedArray):
                 if result._mask.all():
                     # We want an arrow null array here
@@ -982,6 +987,24 @@ def get_na_values(col, na_values, na_fvalues, keep_default_na: bool):
 
 def is_index_col(col) -> bool:
     return col is not None and col is not False
+
+
+def sniff_delimiter(line: str) -> str:
+    """
+    Detect the ``sep=None`` separator from a single row with ``csv.Sniffer``.
+
+    Letters, digits and quotes are never picked, and a row with no other
+    separator is read as a single column (GH#53035).
+    """
+    if not line.strip("\r\n"):
+        # the python engine does not skip blank lines; keep the sniffer's error
+        raise csv.Error("Could not determine delimiter")
+    candidates = {char for char in line if not char.isalnum()} - set("\"'\r\n")
+    try:
+        return csv.Sniffer().sniff(line, delimiters="".join(candidates)).delimiter
+    except csv.Error:
+        # ASCII unit separator, which text rarely contains; "," would split "1,5"
+        return "\x1f"
 
 
 def validate_parse_dates_presence(
