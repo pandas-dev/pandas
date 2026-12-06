@@ -1250,7 +1250,7 @@ class TestTypeInference:
 
         arr = np.array([1, 2, 3, np.float64(4), np.float32(5), "foo"], dtype="O")
         result = lib.infer_dtype(arr, skipna=True)
-        assert result == "mixed-integer"
+        assert result == "mixed"
 
         arr = np.array([1, 2, 3, 4, 5], dtype="f4")
         result = lib.infer_dtype(arr, skipna=True)
@@ -2230,3 +2230,42 @@ def test_find_result_type_cannot_hold_na(left_dtype):
 def test_find_result_type_datetime(right, result):
     left_dtype = np.dtype("datetime64[ns]")
     assert find_result_type(left_dtype, right) == result
+
+
+@pytest.mark.parametrize(
+    "values, expected",
+    [
+        # integers and floats, plus something else
+        ([1.0, True, 2.0, 3.0, 4], "mixed"),
+        ([1, True, 2.5], "mixed"),
+        ([True, 2.5, 1], "mixed"),
+        (["a", 1, 2.5], "mixed"),
+        # NaN does not count as a float or hide a real one
+        (["a", 1, np.nan, 2.5], "mixed"),
+        # unlike NaN, infinity is a float
+        ([1, "a", np.inf], "mixed"),
+        # no integers; booleans are not integers
+        ([1.0, True, 2.0, 3.0, 4.0], "mixed"),
+        ([True, "a"], "mixed"),
+        # integers and no floats; NaN is not counted as a float
+        ([1, True, 2, 3, 4], "mixed-integer"),
+        ([1, "a", True], "mixed-integer"),
+        ([1, True, np.nan], "mixed-integer"),
+        # only floats rule out "mixed-integer"; other numeric types do not
+        ([1, 1 + 2j], "mixed-integer"),
+        ([1, Decimal("1.5")], "mixed-integer"),
+    ],
+)
+def test_infer_dtype_mixed_integer_requires_no_floats(values, expected, skipna):
+    # GH#62033
+    assert lib.infer_dtype(values, skipna=skipna) == expected
+    assert pd.Index(values, dtype=object).inferred_type == expected
+
+
+@pytest.mark.parametrize("na_value", [None, pd.NA])
+def test_infer_dtype_integer_float_with_unskipped_na(na_value):
+    # GH#62033 a missing value that is not skipped is a non-integer, non-float
+    #  value, so integers and floats alongside it are "mixed"
+    values = [1, na_value, 2.5]
+    assert lib.infer_dtype(values, skipna=True) == "mixed-integer-float"
+    assert lib.infer_dtype(values, skipna=False) == "mixed"
