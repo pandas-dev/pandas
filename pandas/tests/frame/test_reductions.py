@@ -1971,19 +1971,19 @@ class TestDataFrameReductions:
         assert len(df._mgr.blocks) > 1
         kw = {"skipna": skipna, **kwargs}
 
-        transpose_err = None
+        transpose_raised = False
         try:
             expected = getattr(df.T, method)(**kw)
-        except (TypeError, ValueError, AttributeError, RuntimeWarning) as err:
-            transpose_err = err
+        except (TypeError, ValueError, AttributeError, RuntimeWarning):
+            transpose_raised = True
 
-        axis1_err = None
+        axis1_raised = False
         try:
             result = getattr(df, method)(axis=1, **kw)
-        except (TypeError, ValueError, AttributeError, RuntimeWarning) as err:
-            axis1_err = err
+        except (TypeError, ValueError, AttributeError, RuntimeWarning):
+            axis1_raised = True
 
-        if transpose_err is not None or axis1_err is not None:
+        if transpose_raised or axis1_raised:
             # At least one path raises — acceptable.  Mixed-dtype frames
             # may raise on one path (e.g. axis=1 with datetime64 + any)
             # but succeed on the other (transpose coerces to object first).
@@ -2053,27 +2053,26 @@ class TestDataFrameReductions:
         try:
             expected = getattr(df.T, method)(**kw)
         except (TypeError, ValueError) as err:
-            transpose_err = err
+            transpose_err = (type(err), str(err))
 
         if isinstance(df._mgr.blocks[0].values, np.ndarray):
             # numpy block: identical computation, so match exactly incl. dtype
             if transpose_err is not None:
-                with pytest.raises(
-                    type(transpose_err), match=re.escape(str(transpose_err))
-                ):
+                err_type, err_msg = transpose_err
+                with pytest.raises(err_type, match=re.escape(err_msg)):
                     getattr(df, method)(axis=1, **kw)
             else:
                 result = getattr(df, method)(axis=1, **kw)
                 tm.assert_series_equal(result, expected, check_names=False)
         else:
             # 2D EA block: paths differ; mirror the multiblock test's lax compare
-            axis1_err = None
+            axis1_raised = False
             result = None
             try:
                 result = getattr(df, method)(axis=1, **kw)
-            except (TypeError, ValueError) as err:
-                axis1_err = err
-            if transpose_err is not None or axis1_err is not None:
+            except (TypeError, ValueError):
+                axis1_raised = True
+            if transpose_err is not None or axis1_raised:
                 return
             result_na = pd.isna(result)
             expected_na = pd.isna(expected)
