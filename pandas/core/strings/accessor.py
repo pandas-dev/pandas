@@ -196,9 +196,15 @@ class StringMethods(NoNewAttributesMixin):
             import pyarrow as pa
 
             pa_type = data.dtype.pyarrow_dtype
-            if pa.types.is_dictionary(pa_type):
-                # GH#69462: decode dictionary-encoded values so the string
-                # methods operate on (and return) the plain value type
+            if pa.types.is_dictionary(pa_type) and (
+                pa.types.is_string(pa_type.value_type)
+                or pa.types.is_large_string(pa_type.value_type)
+                or pa.types.is_string_view(pa_type.value_type)
+                or pa.types.is_binary(pa_type.value_type)
+                or pa.types.is_large_binary(pa_type.value_type)
+            ):
+                # GH#69462: decode dictionary-encoded string values so the
+                # string methods operate on (and return) the plain value type
                 data = data.astype(ArrowDtype(pa_type.value_type))
 
         self._inferred_dtype = self._validate(data)

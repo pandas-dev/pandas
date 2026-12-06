@@ -1046,3 +1046,19 @@ def test_str_accessor_dictionary_non_string_values_raises():
     ser = pd.Series([1, 2, 1], dtype=ArrowDtype(pa.dictionary(pa.int32(), pa.int64())))
     with pytest.raises(AttributeError, match="Can only use .str accessor"):
         ser.str
+
+
+@pytest.mark.parametrize(
+    "dictionary",
+    [pa.array([[1], [2]]), pa.array([{"a": 1}, {"a": 2}])],
+    ids=["list", "struct"],
+)
+def test_dictionary_unsupported_value_type_no_accessors(dictionary):
+    # GH#69462 - accessor lookups must still raise AttributeError (so hasattr
+    # and dir work) when the dictionary values are not string/datetimelike
+    indices = pa.array([0, 1, 0], type=pa.int32())
+    arr = pa.DictionaryArray.from_arrays(indices, dictionary)
+    ser = pd.Series(arr, dtype=ArrowDtype(arr.type))
+    assert not hasattr(ser, "str")
+    assert not hasattr(ser, "dt")
+    dir(ser)
