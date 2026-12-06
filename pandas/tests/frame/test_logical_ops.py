@@ -4,6 +4,8 @@ import re
 import numpy as np
 import pytest
 
+import pandas.util._test_decorators as td
+
 import pandas as pd
 import pandas._testing as tm
 
@@ -238,3 +240,91 @@ def test_logical_op_datetimelike_raises(op, dtype):
         op(left, right)
     with pytest.raises(TypeError, match=msg):
         op(right, left)
+
+
+@pytest.mark.parametrize(
+    "dtype", ["boolean", pytest.param("bool[pyarrow]", marks=td.skip_if_no("pyarrow"))]
+)
+def test_logical_or_kleene_disjoint_columns(dtype):
+    # GH#71478
+    left = pd.DataFrame({"a": [True, pd.NA]}, dtype=dtype)
+    right = pd.DataFrame({"b": [pd.NA, True]}, dtype=dtype)
+    result = left | right
+    expected = pd.DataFrame({"a": [True, pd.NA], "b": [pd.NA, True]}, dtype=dtype)
+    tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "op, expected_a, expected_c",
+    [
+        (operator.or_, [True, True], [True, pd.NA]),
+        (operator.and_, [False, pd.NA], [pd.NA, False]),
+        (operator.xor, [True, pd.NA], [pd.NA, pd.NA]),
+    ],
+)
+def test_logical_ops_kleene_partial_overlap(op, expected_a, expected_c):
+    # GH#71478
+    left = pd.DataFrame({"a": [True, pd.NA]}, dtype="boolean")
+    right = pd.DataFrame({"a": [False, True], "c": [True, False]}, dtype="boolean")
+    result = op(left, right)
+    expected = pd.DataFrame({"a": expected_a, "c": expected_c}, dtype="boolean")
+    tm.assert_frame_equal(result, expected)
+
+
+def test_logical_or_kleene_disjoint_rows_and_columns():
+    # GH#71478
+    left = pd.DataFrame({"a": [True, pd.NA]}, dtype="boolean")
+    right = pd.DataFrame({"b": [pd.NA, True]}, index=[1, 2], dtype="boolean")
+    result = left | right
+    expected = pd.DataFrame(
+        {"a": [True, pd.NA, pd.NA], "b": [pd.NA, pd.NA, True]},
+        index=[0, 1, 2],
+        dtype="boolean",
+    )
+    tm.assert_frame_equal(result, expected)
+
+
+def test_logical_or_kleene_partial_overlap_duplicate_index():
+    # GH#71478
+    left = pd.DataFrame(
+        {"a": [True, pd.NA], "b": [True, False]}, index=[0, 0], dtype="boolean"
+    )
+    right = pd.DataFrame({"a": [False, True]}, index=[0, 1], dtype="boolean")
+    result = left | right
+    expected = pd.DataFrame(
+        {"a": [True, pd.NA, True], "b": [True, pd.NA, pd.NA]},
+        index=[0, 0, 1],
+        dtype="boolean",
+    )
+    tm.assert_frame_equal(result, expected)
+
+
+def test_logical_or_kleene_leaves_other_unmatched_columns():
+    # GH#71478 only unmatched nullable boolean columns follow Kleene logic; an
+    # unmatched numpy column is not changed by them and stays missing
+    left = pd.DataFrame(
+        {"x": [True, True], "a": pd.array([True, False], dtype="boolean")}
+    )
+    right = pd.DataFrame({"x": [True, False], "y": [True, False]})
+    result = left | right
+    tm.assert_series_equal(
+        result["a"], pd.Series([True, pd.NA], dtype="boolean", name="a")
+    )
+    assert result["y"].isna().all()
+
+
+@pytest.mark.parametrize(
+    "values",
+    [
+        pd.Categorical([True, False]),
+        pd.arrays.SparseArray([True, False]),
+    ],
+    ids=["categorical", "sparse"],
+)
+def test_logical_or_unmatched_non_kleene_bool_column(values):
+    # GH#71478 boolean-like extension columns without Kleene logic do not go
+    # through the Kleene path: no error, and the unmatched column stays missing
+    left = pd.DataFrame({"x": [True, True], "a": values})
+    right = pd.DataFrame({"x": [True, False]})
+    result = left | right
+    assert result["a"].isna().all()

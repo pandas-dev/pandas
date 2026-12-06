@@ -10219,7 +10219,23 @@ class DataFrame(NDFrame, OpsMixin):
             new_data = self._dispatch_frame_op(other, op, axis=axis)
         return self._construct_result(new_data, other=other)
 
-    _logical_method = _arith_method
+    def _logical_method(self, other, op) -> DataFrame:
+        if not isinstance(other, DataFrame):
+            return self._arith_method(other, op)
+
+        # GH#71478 columns present on only one side are missing values, which
+        # must follow Kleene logic for nullable boolean dtypes
+        if self._should_reindex_frame_op(other, op, 1, None, None):
+            result = self._arith_method_with_reindex(other, op)
+            _kleene_unmatched_bool_columns(result, self, other, op)
+            return result
+
+        left, right = self._align_for_op(other, 1, flex=True, level=None)
+        _fill_aligned_bool_columns(left, right, self.columns)
+        _fill_aligned_bool_columns(right, left, other.columns)
+        with np.errstate(all="ignore"):
+            new_data = left._dispatch_frame_op(right, op, axis=1)
+        return left._construct_result(new_data, other=right)
 
     def _dispatch_frame_op(
         self, right, func: Callable[..., Any], axis: AxisInt | None = None
@@ -20557,6 +20573,75 @@ def _widen_for_nan(result: np.ndarray) -> np.ndarray:
     if result.dtype == np.complex64:
         return result.astype("complex128")
     return result
+
+
+def _is_kleene_bool_dtype(dtype: DtypeObj) -> bool:
+    """
+    Whether ``dtype`` is a boolean dtype whose logical ops follow Kleene logic:
+    the nullable ``boolean`` dtype or ``bool[pyarrow]``.
+    """
+    return isinstance(dtype, (BaseMaskedDtype, ArrowDtype)) and dtype.kind == "b"
+
+
+def _fill_aligned_bool_columns(
+    target: DataFrame, source: DataFrame, orig_columns: Index
+) -> None:
+    """
+    Replace the all-NaN columns that alignment added to ``target`` with missing
+    values of the matching column's nullable boolean dtype in ``source``.
+    """
+    for i in np.flatnonzero(~target.columns.isin(orig_columns)):
+        values = source._get_column_array(int(i))
+        if _is_kleene_bool_dtype(values.dtype):
+            assert isinstance(values, ExtensionArray)
+            # taking -1 everywhere gives all missing values of the same dtype
+            missing = np.full(len(target), -1, dtype=np.intp)
+            target.isetitem(int(i), values.take(missing, allow_fill=True))
+
+
+def _kleene_unmatched_bool_columns(
+    result: DataFrame, left: DataFrame, right: DataFrame, op
+) -> None:
+    """
+    Recompute, in place, the columns of ``result`` that only one operand has and
+    that are nullable boolean there, against all-NA so Kleene logic applies.
+    """
+    # the same outer joins the operation used to align the operands
+    columns, lidx, ridx = left.columns.join(
+        right.columns, how="outer", return_indexers=True
+    )
+    assert columns.equals(result.columns)
+    lidx = np.arange(len(columns)) if lidx is None else lidx
+    ridx = np.arange(len(columns)) if ridx is None else ridx
+
+    # (position in result, column values, whether it comes from left)
+    targets: list[tuple[int, ExtensionArray, bool]] = []
+    for i in np.flatnonzero((lidx == -1) | (ridx == -1)):
+        on_left = bool(ridx[i] == -1)
+        if on_left:
+            values = left._get_column_array(int(lidx[i]))
+        else:
+            values = right._get_column_array(int(ridx[i]))
+        if _is_kleene_bool_dtype(values.dtype):
+            assert isinstance(values, ExtensionArray)
+            targets.append((int(i), values, on_left))
+    if not targets:
+        # avoid the row join when there is nothing to recompute
+        return
+
+    index, lrows, rrows = left.index.join(
+        right.index, how="outer", return_indexers=True
+    )
+    assert index.equals(result.index)
+    missing = np.full(len(result), -1, dtype=np.intp)
+    for pos, values, on_left in targets:
+        rows = lrows if on_left else rrows
+        if rows is not None:
+            values = values.take(rows, allow_fill=True)
+        na_values = values.take(missing, allow_fill=True)
+        result.isetitem(
+            pos, op(values, na_values) if on_left else op(na_values, values)
+        )
 
 
 def _from_nested_dict(
