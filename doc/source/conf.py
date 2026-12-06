@@ -19,7 +19,10 @@ import sys
 import warnings
 
 import jinja2
-from numpydoc.docscrape import NumpyDocString
+from numpydoc.docscrape import (
+    NumpyDocString,
+    get_doc_object,
+)
 import numpydoc.validate
 from sphinx.ext.autosummary import _import_by_name
 
@@ -51,9 +54,30 @@ numpydoc.validate.ERROR_MSGS.update(
 _original_numpydoc_validate = numpydoc.validate.validate
 
 
+class _PandasValidator(numpydoc.validate.Validator):
+    def __init__(self, obj_name) -> None:
+        if isinstance(obj_name, str):
+            obj_name = get_doc_object(self._load_obj(obj_name))
+        super().__init__(obj_name)
+
+    @property
+    def source_file_def_line(self):
+        # https://github.com/numpy/numpydoc/issues/511
+        # On Python 3.13+, inspect.getsourcelines uses __firstlineno__ with
+        # the file of __module__, which is wrong for objects whose __module__
+        # is set to "pandas", so numpydoc's search for the def line raises
+        # StopIteration.
+        try:
+            return super().source_file_def_line
+        except StopIteration:
+            return None
+
+
 def _pandas_validate(obj_name, validator_cls=None, **validator_kwargs):
     result = _original_numpydoc_validate(
-        obj_name, validator_cls=validator_cls, **validator_kwargs
+        obj_name,
+        validator_cls=validator_cls or _PandasValidator,
+        **validator_kwargs,
     )
 
     docstring = result.get("docstring", "")
