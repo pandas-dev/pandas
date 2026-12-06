@@ -13,6 +13,7 @@ including other versions of pandas.
 
 Fixed regressions
 ~~~~~~~~~~~~~~~~~
+- Fixed a regression in :meth:`DataFrame.loc` raising ``ValueError`` when assigning a :class:`DataFrame` to multiple columns including a new column with an all-False row mask (:issue:`72353`)
 
 
 .. ---------------------------------------------------------------------------
