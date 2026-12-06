@@ -13,7 +13,10 @@ from typing import (
     TYPE_CHECKING,
 )
 
-from pandas.io.sql.base import get_unicode_name
+from pandas.io.sql.base import (
+    begin_sqlite3_transaction,
+    get_unicode_name,
+)
 from pandas.io.sql.dbapi2 import (
     DBAPI2Database,
     DBAPI2Table,
@@ -119,6 +122,9 @@ class SQLiteDatabase(DBAPI2Database):
 
     def _placeholders(self, count: int) -> list[str]:
         return ["?"] * count
+
+    def _begin_transaction(self) -> None:
+        begin_sqlite3_transaction(self.con)
 
     def _sql_type_map(self) -> Mapping[str, str]:
         return _SQL_TYPES
