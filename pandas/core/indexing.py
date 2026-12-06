@@ -2600,8 +2600,7 @@ class _iLocIndexer(_LocationIndexer):
         # GH#44103 - setting a scalar row across columns with a list-like
         # value must go through the split path so each column gets its
         # corresponding scalar value.  Restricted to ExtensionArray blocks:
-        # the non-split path already handles the others correctly, and forcing
-        # the split path there transposes rectangular nested values (GH#65241).
+        # the non-split path already handles the others correctly (GH#65241).
         if (
             not take_split_path
             and isinstance(indexer, tuple)
@@ -2811,6 +2810,16 @@ class _iLocIndexer(_LocationIndexer):
                 #  2-D check to match the single-block path. GH#69152
                 self._setitem_single_column(ilocs[0], value, pi)
 
+            elif (
+                is_scalar(pi)
+                and len(value) == len(ilocs)
+                and getattr(value, "ndim", 1) == 1
+            ):
+                # One row: one element per column even if the elements are
+                #  nested, matching the single-block path. GH#72446
+                for loc, v in zip(ilocs, value, strict=True):
+                    self._setitem_single_column(loc, v, pi)
+
             elif _is_2d_value_for_columns(value, len(ilocs)):
                 self._setitem_with_indexer_2d_value(indexer, value)
 
@@ -2873,6 +2882,9 @@ class _iLocIndexer(_LocationIndexer):
             value = np.asarray(value)
 
         msg = "Must have equal len keys and value when setting with an ndarray"
+        if is_scalar(pi) and len(value) != 1:
+            # a scalar row key takes exactly one row
+            raise ValueError(msg)
         if isinstance(value, list):
             nkeys = len(ilocs)
             rows = []
@@ -3206,7 +3218,24 @@ class _iLocIndexer(_LocationIndexer):
                     if len(value) != len(self.obj.columns):
                         raise ValueError("cannot set a row with mismatched columns")
 
-                value = Series(value, index=self.obj.columns, name=indexer)
+                # GH#12499 inferring one dtype for the whole row can change a
+                #  value to suit another column, e.g. NaN -> NaT, so fall back
+                #  to object and let _append_internal infer each column.  An
+                #  empty frame ignores column dtypes below, so is left as is.
+                row = Series(value, index=self.obj.columns, name=indexer)
+                if (
+                    len(self.obj)
+                    and row.dtype != object
+                    and is_object_dtype(getattr(value, "dtype", object))
+                    and not all(
+                        _can_hold_row_dtype(dtype, row.dtype)
+                        for dtype in set(self.obj._mgr.get_dtypes())
+                    )
+                ):
+                    row = Series(
+                        value, index=self.obj.columns, name=indexer, dtype=object
+                    )
+                value = row
 
             if not len(self.obj):
                 # We will ignore the existing dtypes instead of using
@@ -3695,8 +3724,9 @@ def _is_2d_value_for_columns(value, ncols: int) -> bool:
     Whether ``value`` should be treated as a 2-D value for ``ncols`` columns.
 
     A list of tuples aimed at a single column is per-cell values unless the
-    tuples are length-1 (GH#37629). With more columns it takes the 2-D path
-    whatever the tuple width, which rejects a mismatched one. GH#65264
+    tuples are length-1 (GH#37629). With more columns it is 2-D whatever the
+    tuple width (GH#65264). The split path checks first for a scalar row key
+    with one element per column, which stores each element as given.
     """
     if not _is_2d_value(value):
         return False
@@ -3965,6 +3995,23 @@ def check_dict_or_set_indexers(key) -> None:
         raise TypeError(
             "Passing a dict as an indexer is not supported. Use a list instead."
         )
+
+
+def _can_hold_row_dtype(dtype: DtypeObj, row_dtype: DtypeObj) -> bool:
+    """
+    Does a value inferred as row_dtype land in a dtype column as it would
+    have if inferred on its own?
+    """
+    if dtype == row_dtype:
+        return True
+    # np.can_cast to object is always True, but an object column keeps the
+    #  converted value, see test_12499_object_column
+    return (
+        isinstance(dtype, np.dtype)
+        and dtype != object
+        and isinstance(row_dtype, np.dtype)
+        and np.can_cast(row_dtype, dtype)
+    )
 
 
 def _expansion_can_hold(orig: ExtensionArray, new_arr) -> bool:

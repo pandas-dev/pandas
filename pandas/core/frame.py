@@ -146,6 +146,7 @@ from pandas.core.arrays import (
     PeriodArray,
     TimedeltaArray,
 )
+from pandas.core.arrays._utils import warn_unitless_to_numpy_dtype
 from pandas.core.arrays.sparse import SparseFrameAccessor
 from pandas.core.arrays.string_ import StringDtype
 from pandas.core.computation.parsing import clean_column_name
@@ -1111,11 +1112,11 @@ class DataFrame(NDFrame, OpsMixin):
             name.
             The result of each function must be a unicode string.
             List/tuple must be of length equal to the number of columns.
-        float_format : one-parameter function, optional, default None
-            Formatter function to apply to columns' elements if they are
-            floats. This function must return a unicode string and will be
-            applied only to the non-``NaN`` elements, with ``NaN`` being
-            handled by ``na_rep``.
+        float_format : str or one-parameter function, optional, default None
+            Formatter to apply to columns' elements if they are floats, e.g.
+            ``"%.2f"``, ``"{:.2f}"`` or ``"{:.2f}".format``. It is applied
+            only to the non-``NaN`` elements, with ``NaN`` being handled by
+            ``na_rep``.
         sparsify : bool, optional, default True
             Set to False for a DataFrame with a hierarchical index to print
             every multiindex key at each row.
@@ -1899,7 +1900,15 @@ class DataFrame(NDFrame, OpsMixin):
         """
         if dtype is not None:
             dtype = np.dtype(dtype)
-        result = self._mgr.as_array(dtype=dtype, copy=copy, na_value=na_value)
+        if warn_unitless_to_numpy_dtype(dtype):
+            # extension blocks would otherwise warn once each
+            with warnings.catch_warnings():
+                warnings.filterwarnings(
+                    "ignore", "Passing a unit-less dtype", Pandas4Warning
+                )
+                result = self._mgr.as_array(dtype=dtype, copy=copy, na_value=na_value)
+        else:
+            result = self._mgr.as_array(dtype=dtype, copy=copy, na_value=na_value)
         if result.dtype is not dtype:
             result = np.asarray(result, dtype=dtype)
 
@@ -3261,11 +3270,11 @@ class DataFrame(NDFrame, OpsMixin):
             name.
             The result of each function must be a unicode string.
             List/tuple must be of length equal to the number of columns.
-        float_format : one-parameter function, optional, default None
-            Formatter function to apply to columns' elements if they are
-            floats. This function must return a unicode string and will be
-            applied only to the non-``NaN`` elements, with ``NaN`` being
-            handled by ``na_rep``.
+        float_format : str or one-parameter function, optional, default None
+            Formatter to apply to columns' elements if they are floats, e.g.
+            ``"%.2f"``, ``"{:.2f}"`` or ``"{:.2f}".format``. It is applied
+            only to the non-``NaN`` elements, with ``NaN`` being handled by
+            ``na_rep``.
         sparsify : bool, optional, default True
             Set to False for a DataFrame with a hierarchical index to print
             every multiindex key at each row.
@@ -7545,7 +7554,7 @@ class DataFrame(NDFrame, OpsMixin):
             If `freq` is specified as "infer" then it will be inferred from
             the freq or inferred_freq attributes of the index. If neither of
             those attributes exist, a ValueError is thrown.
-        axis : {0 or 'index', 1 or 'columns', None}, default None
+        axis : {0 or 'index', 1 or 'columns'}, default 0
             Shift direction. For `Series` this parameter is unused and defaults to 0.
         fill_value : object, optional
             The scalar value to use for newly introduced missing values.
@@ -7775,20 +7784,17 @@ class DataFrame(NDFrame, OpsMixin):
         Set the DataFrame index using existing columns.
 
         Set the DataFrame index (row labels) using one or more existing
-        columns. The index can replace the existing index or expand on it.
+        columns or arrays (of the correct length). The index can replace the
+        existing index or expand on it.
 
         Parameters
         ----------
-        keys : label or list of labels
-            A single column key or a list of column keys.
-
-            .. deprecated:: 3.2.0
-
-                Passing arrays (:class:`Series`, :class:`Index`, ``np.ndarray``,
-                nested ``list``, or :class:`~collections.abc.Iterator`) as or
-                within ``keys`` is deprecated. Use :meth:`DataFrame.set_axis` instead,
-                or add the array as a column with :meth:`DataFrame.assign` and
-                pass its label.
+        keys : label or array-like or list of labels/arrays
+            This parameter can be either a single column key, a single array of
+            the same length as the calling DataFrame, or a list containing an
+            arbitrary combination of column keys and arrays. Here, "array"
+            encompasses :class:`Series`, :class:`Index`, ``np.ndarray``, and
+            instances of :class:`~collections.abc.Iterator`.
         drop : bool, default True
             Delete columns to be used as the new index.
         append : bool, default False
@@ -7824,7 +7830,6 @@ class DataFrame(NDFrame, OpsMixin):
         See Also
         --------
         DataFrame.reset_index : Opposite of set_index.
-        DataFrame.set_axis : Set the index from an array.
         DataFrame.reindex : Change to new indices or expand indices.
         DataFrame.reindex_like : Change to same indices as other DataFrame.
 
@@ -7832,7 +7837,8 @@ class DataFrame(NDFrame, OpsMixin):
         -----
         Columns and Series do not store a ``freq``, so a :class:`DatetimeIndex`
         or :class:`TimedeltaIndex` created from a column has ``freq=None``; set
-        ``.index.freq`` on the result to restore it.
+        ``.index.freq`` on the result to restore it. Passing the index directly
+        as ``keys`` keeps its ``freq``.
 
         Examples
         --------
@@ -7869,6 +7875,26 @@ class DataFrame(NDFrame, OpsMixin):
         2014  4     40
         2013  7     84
         2014  10    31
+
+        Create a MultiIndex using an Index and a column:
+
+        >>> df.set_index([pd.Index([1, 2, 3, 4]), "year"])
+                 month  sale
+           year
+        1  2012  1      55
+        2  2014  4      40
+        3  2013  7      84
+        4  2014  10     31
+
+        Create a MultiIndex using two Series:
+
+        >>> s = pd.Series([1, 2, 3, 4])
+        >>> df.set_index([s, s**2])
+              month  year  sale
+        1 1       1  2012    55
+        2 4       4  2014    40
+        3 9       7  2013    84
+        4 16     10  2014    31
 
         Append a column to the existing index:
 
@@ -7915,10 +7941,8 @@ class DataFrame(NDFrame, OpsMixin):
         )
 
         missing: list[Hashable] = []
-        has_arrays = False
         for col in keys:
             if isinstance(col, (Index, Series, np.ndarray, list, abc.Iterator)):
-                has_arrays = True
                 # arrays are fine as long as they are one-dimensional
                 # iterators get converted to list below
                 if getattr(col, "ndim", 1) != 1:
@@ -7937,18 +7961,6 @@ class DataFrame(NDFrame, OpsMixin):
 
         if missing:
             raise KeyError(f"None of {missing} are in the columns")
-
-        if has_arrays:
-            # GH#58631
-            warnings.warn(
-                "Passing arrays (Series, Index, np.ndarray, nested list, or "
-                "iterator) as 'keys' to DataFrame.set_index is deprecated and will "
-                "raise in a future version. Use DataFrame.set_axis to set the index "
-                "from an array, or add the array as a column with DataFrame.assign "
-                "and pass its label.",
-                Pandas4Warning,
-                stacklevel=find_stack_level(),
-            )
 
         if inplace:
             frame = self
@@ -15032,7 +15044,7 @@ class DataFrame(NDFrame, OpsMixin):
         DataFrame.resample : Perform operations over resampled bins.
         DataFrame.rolling : Perform operations over rolling window.
         DataFrame.expanding : Perform operations over expanding window.
-        core.window.ewm.ExponentialMovingWindow : Perform operation over exponential
+        api.typing.ExponentialMovingWindow : Perform operation over exponential
             weighted window.
 
         Notes
@@ -15696,6 +15708,8 @@ class DataFrame(NDFrame, OpsMixin):
         # infer_objects is needed for
         #  test_append_empty_frame_to_series_with_dateutil_tz
         row_df = row_df.infer_objects().rename_axis(index.names)
+        # infer_objects splits an object row into one block per column
+        row_df._consolidate_inplace()
 
         if row_df.columns.equals(self.columns):
             # Pre-cast the row's value to the original column dtype where the
@@ -16757,10 +16771,10 @@ class DataFrame(NDFrame, OpsMixin):
         See Also
         --------
         Series.cov : Compute covariance with another Series.
-        core.window.ewm.ExponentialMovingWindow.cov : Exponential weighted sample
+        api.typing.ExponentialMovingWindow.cov : Exponential weighted sample
             covariance.
-        core.window.expanding.Expanding.cov : Expanding sample covariance.
-        core.window.rolling.Rolling.cov : Rolling sample covariance.
+        api.typing.Expanding.cov : Expanding sample covariance.
+        api.typing.Rolling.cov : Rolling sample covariance.
 
         Notes
         -----
@@ -18996,7 +19010,7 @@ class DataFrame(NDFrame, OpsMixin):
 
         See Also
         --------
-        core.window.expanding.Expanding.min : Similar functionality
+        api.typing.Expanding.min : Similar functionality
             but ignores ``NaN`` values.
         DataFrame.min : Return the minimum over
             DataFrame axis.
@@ -19104,7 +19118,7 @@ class DataFrame(NDFrame, OpsMixin):
 
         See Also
         --------
-        core.window.expanding.Expanding.max : Similar functionality
+        api.typing.Expanding.max : Similar functionality
             but ignores ``NaN`` values.
         DataFrame.max : Return the maximum over
             DataFrame axis.
@@ -19212,7 +19226,7 @@ class DataFrame(NDFrame, OpsMixin):
 
         See Also
         --------
-        core.window.expanding.Expanding.sum : Similar functionality
+        api.typing.Expanding.sum : Similar functionality
             but ignores ``NaN`` values.
         DataFrame.sum : Return the sum over
             DataFrame axis.
@@ -19827,8 +19841,8 @@ class DataFrame(NDFrame, OpsMixin):
 
         See Also
         --------
-        core.window.rolling.Rolling.quantile: Rolling quantile.
-        numpy.percentile: Numpy function to compute the percentile.
+        api.typing.Rolling.quantile : Rolling quantile.
+        numpy.percentile : NumPy function to compute the percentile.
 
         Examples
         --------

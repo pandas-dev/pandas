@@ -1276,7 +1276,7 @@ def test_groupby_keys_same_size_as_index():
     )
     df = pd.DataFrame([["A", 10], ["B", 15]], columns=["metric", "values"], index=index)
     result = df.groupby([pd.Grouper(level=0, freq=freq), "metric"]).mean()
-    expected = df.set_index("metric", append=True).astype(float)
+    expected = df.set_index([df.index, "metric"]).astype(float)
 
     tm.assert_frame_equal(result, expected)
 
@@ -1533,20 +1533,27 @@ def test_set_group_name(df, grouper):
 
     grouped = df.groupby(grouper, group_keys=False)
 
-    # make sure all these work
-    grouped.apply(f)
+    # GH#41090 - accessing the group key via the pinned name attribute warns;
+    #  aggregate paths do not pin, so the UDF sees the column name there
+    msg = "Pinning the group key"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        grouped.apply(f)
     grouped.aggregate(freduce)
     grouped.aggregate({"C": freduce, "D": freduce})
-    grouped.transform(f)
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        grouped.transform(f)
 
-    grouped["C"].apply(f)
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        grouped["C"].apply(f)
     grouped["C"].aggregate(freduce)
     grouped["C"].aggregate([freduce, freducex])
-    grouped["C"].transform(f)
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        grouped["C"].transform(f)
 
 
 def test_group_name_available_in_inference_pass():
     # gh-15062
+    # GH#41090 - name pinning is deprecated
     df = pd.DataFrame({"a": [0, 0, 1, 1, 2, 2], "b": np.arange(6)})
 
     names = []
@@ -1555,7 +1562,9 @@ def test_group_name_available_in_inference_pass():
         names.append(group.name)
         return group.copy()
 
-    df.groupby("a", sort=False, group_keys=False).apply(f)
+    msg = "Pinning the group key"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        df.groupby("a", sort=False, group_keys=False).apply(f)
     expected_names = [0, 1, 2]
     assert names == expected_names
 
@@ -2761,8 +2770,8 @@ def test_groupby_method_drop_na(method):
         result = getattr(df.groupby("A"), method)()
 
     if method in ["first", "last"]:
-        expected = pd.DataFrame({"B": [0, 2, 4]}).set_axis(
-            pd.Index(["a", "b", "c"], name="A")
+        expected = pd.DataFrame({"B": [0, 2, 4]}).set_index(
+            pd.Series(["a", "b", "c"], name="A")
         )
     else:
         expected = pd.DataFrame(
