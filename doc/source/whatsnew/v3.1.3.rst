@@ -14,6 +14,7 @@ including other versions of pandas.
 Fixed regressions
 ~~~~~~~~~~~~~~~~~
 
+- Fixed a regression in :meth:`DataFrame.loc` and :meth:`Series.loc` with a list of labels for a :class:`MultiIndex` level, where the ``KeyError`` showed the whole list instead of the missing label (:issue:`72712`)
 
 .. ---------------------------------------------------------------------------
 .. _whatsnew_313.bugs:

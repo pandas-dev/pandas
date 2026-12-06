@@ -4342,6 +4342,17 @@ class MultiIndex(Index):
                     resolved |= item_indexer
             return resolved
 
+        def _first_missing(labels, pos) -> Hashable:
+            # The vectorized path below checks all of a level's labels at once;
+            #  name the first missing one, as the per-label path does, rather
+            #  than the whole key. Iterating a one-element slice boxes the label
+            #  the way that path's loop over the key does.
+            if isinstance(labels, ABCSeries):
+                labels = labels.iloc[pos : pos + 1]
+            else:
+                labels = labels[pos : pos + 1]
+            return next(iter(labels))
+
         # a bool indexer for the positions we want to take
         indexer: npt.NDArray[np.bool_] | None = None
 
@@ -4472,11 +4483,14 @@ class MultiIndex(Index):
                         #  a missing label whenever the level carries an NA entry
                         #  of its own, since get_indexer matches the NA label to
                         #  it rather than returning -1.
-                        if (missing_mask & ~k_isna).any():
-                            raise KeyError(k) from None
+                        missing_mask &= ~k_isna
+                        if missing_mask.any():
+                            raise KeyError(
+                                _first_missing(k, missing_mask.argmax())
+                            ) from None
                         # NaN is in k but must also be present in the data
                         if na_count and not lib.has_sentinel(level_codes, -1):
-                            raise KeyError(k) from None
+                            raise KeyError(_first_missing(k, k_isna.argmax())) from None
                         # GH#64807 Every missing non-NA label has raised by now,
                         #  so the only -1 codes left stand for NA labels. Those
                         #  are resolved by the (level_codes == -1) union below,
@@ -4495,14 +4509,18 @@ class MultiIndex(Index):
                             #  which negative-index wraparound lands on.
                             used = np.zeros(len(level_index) + 1, dtype=bool)
                             used[level_codes] = True
-                            if not used[k_codes].all():
-                                raise KeyError(k) from None
+                            is_used = used[k_codes]
+                            if not is_used.all():
+                                pos = np.flatnonzero(~k_isna)[is_used.argmin()]
+                                raise KeyError(_first_missing(k, pos)) from None
                             wanted = np.zeros(len(level_index) + 1, dtype=bool)
                             wanted[k_codes] = True
                             vec_indexer = wanted[level_codes]
                         else:
-                            if not algos.isin(k_codes, level_codes).all():
-                                raise KeyError(k) from None
+                            is_used = algos.isin(k_codes, level_codes)
+                            if not is_used.all():
+                                pos = np.flatnonzero(~k_isna)[is_used.argmin()]
+                                raise KeyError(_first_missing(k, pos)) from None
                             vec_indexer = algos.isin(level_codes, k_codes)
                         if na_count:
                             vec_indexer = vec_indexer | (level_codes == -1)
