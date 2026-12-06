@@ -199,9 +199,6 @@ class CSSToExcelConverter:
             self.inherited = self.compute_css(inherited)
         else:
             self.inherited = None
-        # We should avoid cache on the __call__ method.
-        # Otherwise once the method __call__ has been called
-        # garbage collection no longer deletes the instance.
         self._call_cache: dict[
             str | frozenset[tuple[str, str]], dict[str, dict[str, str]]
         ] = {}
