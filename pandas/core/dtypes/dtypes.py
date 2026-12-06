@@ -1250,9 +1250,10 @@ class IntervalDtype(PandasExtensionDtype):
     ----------
     subtype : str, np.dtype
         The dtype of the Interval bounds.
-    closed : {'right', 'left', 'both', 'neither'}, default 'right'
+    closed : {'right', 'left', 'both', 'neither'}, optional
         Whether the interval is closed on the left-side, right-side, both or
-        neither. See the Notes for more detailed explanation.
+        neither. If not given, parsed from `subtype` when it is a string such
+        as ``'interval[int64, left]'``, otherwise None.
 
     Attributes
     ----------

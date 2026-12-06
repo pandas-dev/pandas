@@ -2340,11 +2340,8 @@ class MultiIndex(Index):
         See Also
         --------
         MultiIndex.from_tuples : Convert flat index back to MultiIndex.
-
-        Notes
-        -----
-        This method will simply return the caller if called by anything other
-        than a MultiIndex.
+        Index.to_flat_index : Same method on a regular Index, which returns
+            the Index unchanged.
 
         Examples
         --------
@@ -5101,6 +5098,7 @@ class MultiIndex(Index):
             values = list(values)
 
         if level is None:
+            algos.warn_dataframe_isin_values(values)
             if len(values) == 0:
                 return np.zeros((len(self),), dtype=np.bool_)
             if not isinstance(values, MultiIndex):
