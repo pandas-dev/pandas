@@ -242,6 +242,7 @@ def _validate_keep(keep: DropKeep) -> None:
     if keep is not False and keep not in ("first", "last"):
         raise ValueError('keep must be either "first", "last" or False')
 
+
 _masked_engines = {
     "Complex128": libindex.MaskedComplex128Engine,
     "Complex64": libindex.MaskedComplex64Engine,
