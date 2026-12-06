@@ -929,16 +929,14 @@ def to_datetime(
         - "mixed", to infer the format for each element individually. This is risky,
           and you should probably use it along with `dayfirst`.
 
-        If ``format`` is not given and the first non-null element is a string,
-        pandas tries to infer the format from that element and, if it can, uses it
-        to parse all elements. With ``errors="coerce"``, elements that do not
-        match the inferred format become :const:`NaT`; otherwise, a ``ValueError``
-        is raised. A common case is ISO8601 strings with and without fractional
-        seconds, since :meth:`datetime.datetime.isoformat` omits the fractional
-        part when the microsecond is 0; pass ``format="ISO8601"`` for such input.
-        If the format cannot be inferred, each element is parsed individually
-        (with a ``UserWarning`` if there is more than one non-null element). See
-        :ref:`Examples <to_datetime_format_inference_examples>`.
+        When ``format`` is not specified, the format is inferred from the first
+        non-null element (if it is a string) and applied to every element.
+        With ``errors="coerce"``, elements that do not match become
+        :const:`NaT`; otherwise, a ``ValueError`` is raised. For example, ISO
+        8601 strings that mix values with and without fractional seconds cannot
+        be parsed this way; use ``format="ISO8601"`` instead. If the format
+        cannot be inferred, each element is parsed individually, and a warning
+        may be emitted.
 
         .. deprecated:: 3.1.0
 
