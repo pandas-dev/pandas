@@ -1954,19 +1954,23 @@ class TestDataFrameReductions:
         return request.param
 
     @pytest.mark.parametrize(
-        "method", ["sum", "prod", "min", "max", "mean", "any", "all"]
-    )
-    @pytest.mark.parametrize(
-        "kwargs", [{}, {"min_count": 2}], ids=["default", "min_count"]
+        "method, kwargs",
+        [
+            *(
+                pytest.param(method, {}, id=f"{method}-default")
+                for method in ["sum", "prod", "min", "max", "mean", "any", "all"]
+            ),
+            *(
+                pytest.param(method, {"min_count": 2}, id=f"{method}-min_count")
+                for method in ["sum", "prod"]
+            ),
+        ],
     )
     def test_reduce_axis1_multiblock_exhaustive(
         self, reduction_block_1, reduction_block_2, method, skipna, kwargs
     ):
         # GH#51474 - exhaustive test: axis=1 result must match transpose path,
         # whether that is a successful result or a raised exception.
-        if "min_count" in kwargs and method not in ("sum", "prod"):
-            pytest.skip("min_count only applies to sum/prod")
-
         df = pd.concat([reduction_block_1, reduction_block_2], axis=1)
         assert len(df._mgr.blocks) > 1
         kw = {"skipna": skipna, **kwargs}
@@ -2013,35 +2017,41 @@ class TestDataFrameReductions:
             )
 
     @pytest.mark.parametrize(
-        "method",
+        "method, kwargs",
         [
-            "sum",
-            "prod",
-            "min",
-            "max",
-            "mean",
-            "any",
-            "all",
-            "median",
-            "std",
-            "var",
-            "sem",
-            "skew",
-            "kurt",
+            *(
+                pytest.param(method, {}, id=f"{method}-default")
+                for method in [
+                    "sum",
+                    "prod",
+                    "min",
+                    "max",
+                    "mean",
+                    "any",
+                    "all",
+                    "median",
+                    "std",
+                    "var",
+                    "sem",
+                    "skew",
+                    "kurt",
+                ]
+            ),
+            *(
+                pytest.param(method, {"min_count": 2}, id=f"{method}-min_count")
+                for method in ["sum", "prod"]
+            ),
+            *(
+                pytest.param(method, {"min_count": 5}, id=f"{method}-min_count_high")
+                for method in ["sum", "prod"]
+            ),
         ],
-    )
-    @pytest.mark.parametrize(
-        "kwargs",
-        [{}, {"min_count": 2}, {"min_count": 5}],
-        ids=["default", "min_count", "min_count_high"],
     )
     def test_reduce_axis1_single_block_exhaustive(
         self, reduction_block_1, method, skipna, kwargs
     ):
         # GH#51474: single-block fastpath must match the transpose path,
         # result or raised exception alike.
-        if "min_count" in kwargs and method not in ("sum", "prod"):
-            pytest.skip("min_count only applies to sum/prod")
         df = reduction_block_1
         if len(df._mgr.blocks) != 1:
             # 1D EA columns don't consolidate; covered by the multiblock test
