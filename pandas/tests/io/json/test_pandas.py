@@ -447,6 +447,59 @@ class TestPandasContainer:
         expected = pd.DataFrame({"A": [1.79769313486e308, -1.7976931348e308]})
         tm.assert_frame_equal(result, expected, check_exact=precise_float)
 
+    def test_to_json_double_precision_none(self):
+        # GH#62464
+        df = pd.DataFrame({"a": [1 / 3, 0.1 + 0.2, 1e-7, 1e16]})
+        result = df.to_json(double_precision=None)
+        expected = (
+            '{"a":{"0":0.3333333333333333,"1":0.30000000000000004,"2":1e-7,"3":1e+16}}'
+        )
+        assert result == expected
+
+        result = df["a"].to_json(double_precision=None)
+        expected = '{"0":0.3333333333333333,"1":0.30000000000000004,"2":1e-7,"3":1e+16}'
+        assert result == expected
+
+    @pytest.mark.parametrize(
+        "dtype",
+        [
+            "float32",
+            "Float32",
+            pytest.param("float32[pyarrow]", marks=td.skip_if_no("pyarrow")),
+        ],
+    )
+    def test_to_json_double_precision_none_float32(self, dtype):
+        # GH#62464
+        ser = pd.Series(
+            [0.1, 1 / 3, 123456789, 1.5e-6, 1.5e12, 1.5e13, None], dtype=dtype
+        )
+        result = ser.to_json(double_precision=None)
+        expected = (
+            '{"0":0.1,"1":0.33333334,"2":123456790.0,"3":0.0000015,'
+            '"4":1500000000000.0,"5":1.5e+13,"6":null}'
+        )
+        assert result == expected
+
+    def test_to_json_double_precision_none_float16(self):
+        # GH#62464
+        ser = pd.Series([0.1, 1 / 3], dtype="float16")
+        result = ser.to_json(double_precision=None)
+        expected = '{"0":0.099975586,"1":0.33325195}'
+        assert result == expected
+
+    @pytest.mark.parametrize(
+        "orient", ["split", "records", "index", "columns", "values", "table"]
+    )
+    def test_to_json_double_precision_none_roundtrip(self, orient):
+        # GH#62072, GH#59313, GH#23328
+        df = pd.DataFrame(
+            {"a": [0.2617993877991494, 0.11111111111111112, 1.2345678901234567e-16]}
+        )
+        data = StringIO(df.to_json(orient=orient, double_precision=None))
+        result = pd.read_json(data, orient=orient)
+        expected = df.rename(columns={"a": 0}) if orient == "values" else df
+        tm.assert_frame_equal(result, expected, check_exact=True)
+
     def test_frame_to_json_except(self):
         df = pd.DataFrame([1, 2, 3])
         msg = "Invalid value 'garbage' for option 'orient'"
