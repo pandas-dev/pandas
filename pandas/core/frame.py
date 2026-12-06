@@ -14959,7 +14959,18 @@ class DataFrame(NDFrame, OpsMixin):
                 # in the periods == 0 case, this is equivalent diff of 0 periods
                 #  along axis=0, and the Manager method may be somewhat more
                 #  performant, so we dispatch in that case.
-                return self - self.shift(periods, axis=axis)
+                shifted = self.shift(periods, axis=axis)
+
+                def array_op(left: ArrayLike, right: ArrayLike) -> ArrayLike:
+                    # GH#52579 bool has no subtraction; use xor like axis=0
+                    if is_bool_dtype(left.dtype) and is_bool_dtype(right.dtype):
+                        return ops.logical_op(left, right, operator.xor)
+                    return ops.arithmetic_op(left, right, operator.sub)
+
+                with np.errstate(all="ignore"):
+                    bm = self._mgr.operate_blockwise(shifted._mgr, array_op)
+                res_df = self._constructor_from_mgr(bm, axes=bm.axes)
+                return res_df.__finalize__(self, "diff")
             # With periods=0 this is equivalent to a diff with axis=0
             axis = 0
 
