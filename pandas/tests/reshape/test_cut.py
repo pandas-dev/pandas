@@ -972,3 +972,46 @@ def test_cut_datetime_series_with_intervalindex_bins():
     # ("'<' not supported between int and Timestamp"), a different failure mode
     result_list = pd.cut(list(ser), pd.date_range(ser[0], ser[3]))
     tm.assert_numpy_array_equal(result_list.codes, expected_codes)
+
+
+@pytest.mark.parametrize(
+    "right, expected_codes", [(True, [0, 0, 1]), (False, [0, 1, 1])]
+)
+@pytest.mark.parametrize(
+    "values",
+    [
+        np.array([1e14, 1e14 + 1, 1e14 + 2]),
+        np.array([-1e14 - 2, -1e14 - 1, -1e14]),
+        np.array([1.7e18, 1.7e18 + 1024, 1.7e18 + 2048]),
+        np.array([1_700_000_000_000_000_000 + 1024 * i for i in range(3)]),
+    ],
+)
+def test_cut_int_bins_tiny_range_relative_to_magnitude(values, right, expected_codes):
+    # GH#72449 0.1% of the range was smaller than the float spacing, so the
+    #  min (right=True) or max (right=False) sat on an open edge and became NaN
+    result = pd.cut(values, 2, right=right)
+    tm.assert_numpy_array_equal(
+        result.codes, np.array(expected_codes, dtype=result.codes.dtype)
+    )
+
+
+@pytest.mark.parametrize("box", [pd.date_range, pd.timedelta_range])
+@pytest.mark.parametrize("unit", ["s", "ms", "us", "ns"])
+@pytest.mark.parametrize(
+    "right, expected_codes",
+    [
+        (True, [0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4]),
+        (False, [0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 4]),
+    ],
+)
+def test_cut_int_bins_datetimelike_range_below_1000_units(
+    box, unit, right, expected_codes
+):
+    # GH#72449 0.1% of a range below 1000 units truncated to zero, so the
+    #  min (right=True) or max (right=False) sat on an open edge and became NaN
+    start = "2026-01-01" if box is pd.date_range else "0s"
+    ser = pd.Series(box(start, periods=11, freq=pd.Timedelta(50, unit=unit), unit=unit))
+    result = pd.cut(ser, 5, right=right)
+    tm.assert_numpy_array_equal(
+        result.cat.codes.to_numpy(), np.array(expected_codes, dtype=np.int8)
+    )
