@@ -132,7 +132,9 @@ jobs:
           - 5432:5432
 
       moto:
-        image: motoserver/moto:5.2.6
+        # moto>=5.2.0 sends a duplicate Server header on S3 responses, which aiohttp
+        # rejects under PYTHONDEVMODE. https://github.com/getmoto/moto/issues/9930
+        image: motoserver/moto:5.1.22
         ports:
           - 5000:5000
 
