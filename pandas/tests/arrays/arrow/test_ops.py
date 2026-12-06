@@ -683,6 +683,63 @@ def test_arrow_floor_division_large_divisor(dtype):
     tm.assert_series_equal(result, expected)
 
 
+@pytest.mark.parametrize(
+    "op",
+    [
+        operator.add,
+        roperator.radd,
+        operator.sub,
+        roperator.rsub,
+        operator.mul,
+        roperator.rmul,
+        operator.truediv,
+        roperator.rtruediv,
+        operator.floordiv,
+        roperator.rfloordiv,
+        operator.pow,
+        roperator.rpow,
+    ],
+)
+@pytest.mark.parametrize("int_dtype", ["int64", "uint64"])
+@pytest.mark.parametrize(
+    "other",
+    [0.5, pd.Series([0.5, 1.5, 2.5], dtype="float64[pyarrow]")],
+    ids=["scalar", "series"],
+)
+def test_arrow_int_float_arith_not_exactly_representable(op, int_dtype, other):
+    # integers above 2**53 are rounded like numpy instead of raising ArrowInvalid
+    left = pd.Series([2**53 + 1, 2**62 + 1, None], dtype=f"{int_dtype}[pyarrow]")
+    result = op(left, other)
+
+    expected_left = pd.Series([float(2**53 + 1), float(2**62 + 1), np.nan])
+    if isinstance(other, pd.Series):
+        other = other.astype("float64")
+    expected = op(expected_left, other).astype("float64[pyarrow]")
+    tm.assert_series_equal(result, expected)
+
+
+@pytest.mark.parametrize("op", [operator.add, operator.mul, roperator.rsub])
+@pytest.mark.parametrize(
+    "other",
+    [
+        2**53 + 1,
+        np.array([2**53 + 1, 2**62 + 1]),
+        pd.Series([2**53 + 1, 2**62 + 1], dtype="int64[pyarrow]"),
+    ],
+    ids=["scalar", "ndarray", "series"],
+)
+def test_arrow_float_int_arith_not_exactly_representable(op, other):
+    # float array combined with integers above 2**53
+    left = pd.Series([0.5, 1.5], dtype="float64[pyarrow]")
+    result = op(left, other)
+    if isinstance(other, pd.Series):
+        expected_other = other.astype("float64")
+    else:
+        expected_other = np.asarray(other, dtype=float)
+    expected = op(pd.Series([0.5, 1.5]), expected_other)
+    tm.assert_series_equal(result, expected.astype("float64[pyarrow]"))
+
+
 def test_ops_with_nan_is_na(using_nan_is_na):
     # GH#61732
     ser = pd.Series([-1, 0, 1], dtype="int64[pyarrow]")
