@@ -192,6 +192,15 @@ class StringMethods(NoNewAttributesMixin):
     def __init__(self, data) -> None:
         from pandas.core.arrays.string_ import StringDtype
 
+        if isinstance(data.dtype, ArrowDtype):
+            import pyarrow as pa
+
+            pa_type = data.dtype.pyarrow_dtype
+            if pa.types.is_dictionary(pa_type):
+                # GH#69462: decode dictionary-encoded values so the string
+                # methods operate on (and return) the plain value type
+                data = data.astype(ArrowDtype(pa_type.value_type))
+
         self._inferred_dtype = self._validate(data)
         self._is_categorical = isinstance(data.dtype, CategoricalDtype)
         self._is_string = isinstance(data.dtype, StringDtype)
