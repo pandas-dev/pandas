@@ -404,7 +404,7 @@ class TestSeriesInterpolateData:
         s = pd.Series([np.nan, np.nan, 3, np.nan, np.nan, np.nan, 7, np.nan, np.nan])
 
         expected = pd.Series([np.nan, np.nan, 3.0, 4.0, 5.0, 6.0, 7.0, np.nan, np.nan])
-        result = s.interpolate(method="linear", limit_area="inside")
+        result = s.interpolate(method="linear", limit_area="INSIDE")
         tm.assert_series_equal(result, expected)
 
         expected = pd.Series(
@@ -424,7 +424,7 @@ class TestSeriesInterpolateData:
         expected = pd.Series(
             [np.nan, np.nan, 3.0, np.nan, np.nan, np.nan, 7.0, 7.0, 7.0]
         )
-        result = s.interpolate(method="linear", limit_area="outside")
+        result = s.interpolate(method="linear", limit_area="OutSide")
         tm.assert_series_equal(result, expected)
 
         expected = pd.Series(
@@ -450,9 +450,11 @@ class TestSeriesInterpolateData:
         tm.assert_series_equal(result, expected)
 
         # raises an error even if limit type is wrong.
-        msg = r"Invalid limit_area: expecting one of \['inside', 'outside'\], got abc"
-        with pytest.raises(ValueError, match=msg):
+        msg = r"Invalid limit_area: expecting one of \['inside', 'outside'\], got"
+        with pytest.raises(ValueError, match=f"{msg} abc"):
             s.interpolate(method="linear", limit_area="abc")
+        with pytest.raises(ValueError, match=f"{msg} 1"):
+            s.interpolate(limit_area=1)
 
     @pytest.mark.parametrize(
         "data, kwargs",
