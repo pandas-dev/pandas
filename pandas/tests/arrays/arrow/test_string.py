@@ -1050,8 +1050,12 @@ def test_str_accessor_dictionary_non_string_values_raises():
 
 @pytest.mark.parametrize(
     "dictionary",
-    [pa.array([[1], [2]]), pa.array([{"a": 1}, {"a": 2}])],
-    ids=["list", "struct"],
+    [
+        pa.array([[1], [2]]),
+        pa.array([{"a": 1}, {"a": 2}]),
+        pa.array(["a", "b"], type=pa.string_view()),
+    ],
+    ids=["list", "struct", "string_view"],
 )
 def test_dictionary_unsupported_value_type_no_accessors(dictionary):
     # GH#69462 - accessor lookups must still raise AttributeError (so hasattr

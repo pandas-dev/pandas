@@ -199,7 +199,6 @@ class StringMethods(NoNewAttributesMixin):
             if pa.types.is_dictionary(pa_type) and (
                 pa.types.is_string(pa_type.value_type)
                 or pa.types.is_large_string(pa_type.value_type)
-                or pa.types.is_string_view(pa_type.value_type)
                 or pa.types.is_binary(pa_type.value_type)
                 or pa.types.is_large_binary(pa_type.value_type)
             ):
