@@ -2730,11 +2730,12 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         format: Literal["fixed", "table"] | None = None,
         index: bool = True,
         min_itemsize: int | dict[str, int] | None = None,
-        nan_rep=None,
+        na_rep: str | None = None,
         dropna: bool | lib.NoDefault | None = lib.no_default,
         data_columns: Literal[True] | list[str] | None = None,
         errors: OpenFileErrors = "strict",
         encoding: str = "UTF-8",
+        nan_rep: str | lib.NoDefault | None = lib.no_default,
     ) -> None:
         """
         Write the contained data to an HDF5 file using HDFStore.
@@ -2812,7 +2813,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             written regardless.
         min_itemsize : dict or int, optional
             Map column names to minimum string sizes for columns.
-        nan_rep : str, optional
+        na_rep : str, optional
             String used on disk to represent missing values in string columns
             (``format="table"`` only).
             By default a sentinel that collides with no value in the column is
@@ -2820,6 +2821,8 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             passed, a value equal to it is read back as a missing value.
             Only used when the table is created; ignored on later appends,
             which reuse whatever the table already stores.
+
+            .. versionadded:: 3.2.0
         dropna : bool, default False, optional
             Remove missing values.
 
@@ -2840,6 +2843,11 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             of options.
         encoding : str, default "UTF-8"
             Set character encoding.
+        nan_rep : str, optional
+            Alias of ``na_rep``.
+
+            .. deprecated:: 3.2.0
+                Use ``na_rep`` instead.
 
         See Also
         --------
@@ -2891,11 +2899,12 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             format=format,
             index=index,
             min_itemsize=min_itemsize,
-            nan_rep=nan_rep,
+            na_rep=na_rep,
             dropna=dropna,
             data_columns=data_columns,
             errors=errors,
             encoding=encoding,
+            nan_rep=nan_rep,
         )
 
     @final
