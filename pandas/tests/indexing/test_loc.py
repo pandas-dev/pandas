@@ -2306,7 +2306,7 @@ class TestLocSetitemWithExpansion:
 
     def test_loc_setitem_incremental_with_dst(self):
         # GH#20724
-        base = datetime(2015, 11, 1, tzinfo=gettz("US/Pacific"))
+        base = datetime(2015, 11, 1, tzinfo=gettz("America/Los_Angeles"))
         idxs = [base + timedelta(seconds=i * 900) for i in range(16)]
         result = pd.Series([0], index=[idxs[0]])
         for ts in idxs:
@@ -2374,7 +2374,11 @@ class TestLocSetitemWithExpansion:
         )
         df["new_col"] = ["new", "old"]
         df.time = df.set_index("time").index.tz_localize("UTC")
-        v = df[df.new_col == "new"].set_index("time").index.tz_convert("US/Pacific")
+        v = (
+            df[df.new_col == "new"]
+            .set_index("time")
+            .index.tz_convert("America/Los_Angeles")
+        )
 
         # pre-2.0  trying to set a single element on a part of a different
         #  timezone converted to object; in 2.0 it retains dtype
@@ -2560,7 +2564,7 @@ class TestLocSetitemWithExpansion:
         # GH#39163
         df = pd.DataFrame({"A": range(5)})
 
-        val = pd.date_range("2016-01-01", periods=3, tz="US/Pacific")
+        val = pd.date_range("2016-01-01", periods=3, tz="America/Los_Angeles")
 
         df.loc[[0, 1, 2], "B"] = val
 
@@ -3923,7 +3927,10 @@ def test_loc_setitem_uint8_upcast(value):
     "fill_val,exp_dtype",
     [
         (pd.Timestamp("2022-01-06"), "datetime64[ns]"),
-        (pd.Timestamp("2022-01-07", tz="US/Eastern"), "datetime64[ns, US/Eastern]"),
+        (
+            pd.Timestamp("2022-01-07", tz="America/New_York"),
+            "datetime64[ns, America/New_York]",
+        ),
     ],
 )
 def test_loc_setitem_using_datetimelike_str_as_index(fill_val, exp_dtype):
@@ -4121,11 +4128,11 @@ class TestLocSeries:
     def test_loc_setitem_dt64tz_values(self):
         # GH#12089
         ser = pd.Series(
-            pd.date_range("2011-01-01", periods=3, tz="US/Eastern"),
+            pd.date_range("2011-01-01", periods=3, tz="America/New_York"),
             index=["a", "b", "c"],
         )
         s2 = ser.copy()
-        expected = pd.Timestamp("2011-01-03", tz="US/Eastern")
+        expected = pd.Timestamp("2011-01-03", tz="America/New_York")
         s2.loc["a"] = expected
         result = s2.loc["a"]
         assert result == expected

@@ -49,7 +49,7 @@ def test_parsing_tzlocal_deprecated():
     )
     dtstr = "Jan 15 2004 03:00 EST"
 
-    with tm.set_timezone("US/Eastern"):
+    with tm.set_timezone("America/New_York"):
         with pytest.raises(ValueError, match=msg):
             parse_datetime_string_with_reso(dtstr)
 
@@ -65,7 +65,9 @@ def test_parsing_tzlocal_deprecated():
     reason="requires a working tzset to set the system timezone",
 )
 @pytest.mark.parametrize("tzname", ["UTC", "GMT", "Z", "z"])
-@pytest.mark.parametrize("system_tz", ["US/Eastern", "Europe/London", "Africa/Abidjan"])
+@pytest.mark.parametrize(
+    "system_tz", ["America/New_York", "Europe/London", "Africa/Abidjan"]
+)
 def test_parsing_utc_tzname_not_tzlocal(tzname, system_tz):
     # GH#66827 these all denote a zero offset regardless of the system
     #  timezone, so they must parse the same way even when they happen to

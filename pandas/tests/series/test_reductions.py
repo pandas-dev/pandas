@@ -24,7 +24,7 @@ def test_mode_extension_dtype(as_period):
     if as_period:
         ser = ser.dt.to_period("D")
     else:
-        ser = ser.dt.tz_localize("US/Central")
+        ser = ser.dt.tz_localize("America/Chicago")
 
     res = ser.mode()
     assert res.dtype == ser.dtype

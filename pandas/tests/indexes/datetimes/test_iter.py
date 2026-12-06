@@ -8,7 +8,7 @@ from pandas.core.arrays import datetimelike
 
 class TestDatetimeIndexIteration:
     @pytest.mark.parametrize(
-        "tz", [None, "UTC", "US/Central", dateutil.tz.tzoffset(None, -28800)]
+        "tz", [None, "UTC", "America/Chicago", dateutil.tz.tzoffset(None, -28800)]
     )
     def test_iteration_preserves_nanoseconds(self, tz):
         # GH#19603
@@ -27,7 +27,7 @@ class TestDatetimeIndexIteration:
 
     def test_iteration_preserves_tz(self):
         # see GH#8890
-        index = pd.date_range("2012-01-01", periods=3, freq="h", tz="US/Eastern")
+        index = pd.date_range("2012-01-01", periods=3, freq="h", tz="America/New_York")
 
         for i, ts in enumerate(index):
             result = ts

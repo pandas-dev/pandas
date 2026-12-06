@@ -9,7 +9,7 @@ import pandas._testing as tm
 
 
 class TestDatetimeIndex:
-    @pytest.mark.parametrize("tzstr", ["US/Eastern", "dateutil/US/Eastern"])
+    @pytest.mark.parametrize("tzstr", ["America/New_York", "dateutil/America/New_York"])
     def test_dti_astype_asobject_around_dst_transition(self, tzstr):
         # GH#1345
 
@@ -64,7 +64,7 @@ class TestDatetimeIndex:
 
     def test_astype_with_tz(self):
         # with tz
-        rng = pd.date_range("1/1/2000", periods=10, tz="US/Eastern")
+        rng = pd.date_range("1/1/2000", periods=10, tz="America/New_York")
         msg = "Cannot use .astype to convert from timezone-aware"
         with pytest.raises(TypeError, match=msg):
             # deprecated
@@ -75,10 +75,10 @@ class TestDatetimeIndex:
 
     def test_astype_tzaware_to_tzaware(self):
         # GH 18951: tz-aware to tz-aware
-        idx = pd.date_range("20170101", periods=4, tz="US/Pacific", unit="ns")
-        result = idx.astype("datetime64[ns, US/Eastern]")
+        idx = pd.date_range("20170101", periods=4, tz="America/Los_Angeles", unit="ns")
+        result = idx.astype("datetime64[ns, America/New_York]")
         expected = pd.date_range(
-            "20170101 03:00:00", periods=4, tz="US/Eastern", unit="ns"
+            "20170101 03:00:00", periods=4, tz="America/New_York", unit="ns"
         )
         tm.assert_index_equal(result, expected)
         assert result.freq == expected.freq
@@ -90,10 +90,10 @@ class TestDatetimeIndex:
         msg = "Cannot use .astype to convert from timezone-naive"
         with pytest.raises(TypeError, match=msg):
             # dt64->dt64tz deprecated
-            idx.astype("datetime64[ns, US/Eastern]")
+            idx.astype("datetime64[ns, America/New_York]")
         with pytest.raises(TypeError, match=msg):
             # dt64->dt64tz deprecated
-            idx._data.astype("datetime64[ns, US/Eastern]")
+            idx._data.astype("datetime64[ns, America/New_York]")
 
     def test_astype_str_nat(self, using_infer_string):
         # GH 13149, GH 13209
@@ -120,7 +120,9 @@ class TestDatetimeIndex:
 
     def test_astype_str_tz_and_name(self):
         # test astype string with tz and name
-        dti = pd.date_range("2012-01-01", periods=3, name="test_name", tz="US/Eastern")
+        dti = pd.date_range(
+            "2012-01-01", periods=3, name="test_name", tz="America/New_York"
+        )
         result = dti.astype(str)
         expected = pd.Index(
             [
@@ -241,7 +243,7 @@ class TestDatetimeIndex:
                 assert x.tzinfo == stamp.tzinfo
 
         rng = pd.date_range("20090415", "20090519")
-        rng_eastern = pd.date_range("20090415", "20090519", tz="US/Eastern")
+        rng_eastern = pd.date_range("20090415", "20090519", tz="America/New_York")
         rng_utc = pd.date_range("20090415", "20090519", tz="utc")
 
         _check_rng(rng)
@@ -261,7 +263,7 @@ class TestDatetimeIndex:
 
         rng = pd.date_range("20090415", "20090519")
         rng_eastern = pd.date_range(
-            "20090415", "20090519", tz=pytz.timezone("US/Eastern")
+            "20090415", "20090519", tz=pytz.timezone("America/New_York")
         )
         rng_utc = pd.date_range("20090415", "20090519", tz=pytz.utc)
 
@@ -279,7 +281,9 @@ class TestDatetimeIndex:
                 assert x.tzinfo == stamp.tzinfo
 
         rng = pd.date_range("20090415", "20090519")
-        rng_eastern = pd.date_range("20090415", "20090519", tz="dateutil/US/Eastern")
+        rng_eastern = pd.date_range(
+            "20090415", "20090519", tz="dateutil/America/New_York"
+        )
         rng_utc = pd.date_range("20090415", "20090519", tz=dateutil.tz.tzutc())
 
         _check_rng(rng)
@@ -288,7 +292,10 @@ class TestDatetimeIndex:
 
     @pytest.mark.parametrize(
         "tz, dtype",
-        [["US/Pacific", "datetime64[ns, US/Pacific]"], [None, "datetime64[ns]"]],
+        [
+            ["America/Los_Angeles", "datetime64[ns, America/Los_Angeles]"],
+            [None, "datetime64[ns]"],
+        ],
     )
     def test_integer_index_astype_datetime(self, tz, dtype):
         # GH 20997, 20964, 24559
@@ -310,7 +317,7 @@ class TestDatetimeIndex:
 
 
 class TestAstype:
-    @pytest.mark.parametrize("tz", [None, "US/Central"])
+    @pytest.mark.parametrize("tz", [None, "America/Chicago"])
     def test_astype_category(self, tz):
         obj = pd.date_range("2000", periods=2, tz=tz, name="idx", unit="ns")
         result = obj.astype("category")
@@ -325,7 +332,7 @@ class TestAstype:
         expected = expected.values
         tm.assert_categorical_equal(result, expected, check_freq=False)
 
-    @pytest.mark.parametrize("tz", [None, "US/Central"])
+    @pytest.mark.parametrize("tz", [None, "America/Chicago"])
     def test_astype_array_fallback(self, tz):
         obj = pd.date_range("2000", periods=2, tz=tz, name="idx")
         result = obj.astype(bool)

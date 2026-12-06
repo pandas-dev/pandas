@@ -449,7 +449,7 @@ def test_timedelta_pyarrow():
     [
         pd.Timedelta(1, "D"),
         pd.Timestamp("2017-01-01T12"),
-        pd.Timestamp("2017-01-01T12", tz="US/Pacific"),
+        pd.Timestamp("2017-01-01T12", tz="America/Los_Angeles"),
         datetime(2017, 1, 1, 12),
         datetime(2017, 1, 1, 12, tzinfo=UTC),
         np.datetime64("2017-01-01"),

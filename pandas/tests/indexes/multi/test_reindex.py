@@ -82,7 +82,7 @@ def test_reindex_lvl_preserves_type_if_target_is_empty_list_or_array(
 
     # case with EA levels
     cat = pd.Categorical(["foo", "bar"])
-    dti = pd.date_range("2016-01-01", periods=2, tz="US/Pacific")
+    dti = pd.date_range("2016-01-01", periods=2, tz="America/Los_Angeles")
     mi = pd.MultiIndex.from_product([cat, dti])
     assert mi.reindex([], level=0)[0].levels[0].dtype == cat.dtype
     assert mi.reindex([], level=1)[0].levels[1].dtype == dti.dtype

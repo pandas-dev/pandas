@@ -376,7 +376,7 @@ class IntervalIndexing:
 
 class DatetimeIndexIndexing:
     def setup(self):
-        dti = date_range("2016-01-01", periods=10000, tz="US/Pacific")
+        dti = date_range("2016-01-01", periods=10000, tz="America/Los_Angeles")
         dti2 = dti.tz_convert("UTC")
         self.dti = dti
         self.dti2 = dti2
@@ -390,7 +390,7 @@ class DatetimeIndexIndexing:
 
 class SortedAndUnsortedDatetimeIndexLoc:
     def setup(self):
-        dti = date_range("2016-01-01", periods=10000, tz="US/Pacific")
+        dti = date_range("2016-01-01", periods=10000, tz="America/Los_Angeles")
         index = np.array(dti)
 
         unsorted_index = index.copy()

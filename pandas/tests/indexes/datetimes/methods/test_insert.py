@@ -12,7 +12,7 @@ class TestInsert:
     @pytest.mark.parametrize(
         "null", [None, np.nan, np.datetime64("NaT", "ns"), pd.NaT, pd.NA]
     )
-    @pytest.mark.parametrize("tz", [None, "UTC", "US/Eastern"])
+    @pytest.mark.parametrize("tz", [None, "UTC", "America/New_York"])
     def test_insert_nat(self, tz, null):
         # GH#16537, GH#18295 (test missing)
 
@@ -24,7 +24,7 @@ class TestInsert:
         res = idx.insert(0, null)
         tm.assert_index_equal(res, expected)
 
-    @pytest.mark.parametrize("tz", [None, "UTC", "US/Eastern"])
+    @pytest.mark.parametrize("tz", [None, "UTC", "America/New_York"])
     def test_insert_invalid_na(self, tz):
         idx = pd.DatetimeIndex(["2017-01-01"], tz=tz)
 
@@ -128,7 +128,7 @@ class TestInsert:
         assert result.name == expected.name
         assert result.freq is None
 
-    @pytest.mark.parametrize("tz", ["US/Pacific", "Asia/Singapore"])
+    @pytest.mark.parametrize("tz", ["America/Los_Angeles", "Asia/Singapore"])
     @pytest.mark.parametrize(
         "to_ts",
         [lambda x: x, lambda x: x.to_pydatetime()],
@@ -150,7 +150,7 @@ class TestInsert:
         assert result.freq == expected.freq
         assert result.tz == expected.tz
 
-    @pytest.mark.parametrize("tz", ["US/Pacific", "Asia/Singapore"])
+    @pytest.mark.parametrize("tz", ["America/Los_Angeles", "Asia/Singapore"])
     @pytest.mark.parametrize(
         "to_ts",
         [lambda x: x, lambda x: x.to_pydatetime()],
@@ -214,7 +214,7 @@ class TestInsert:
         )
 
         # mismatched tz -> cast to object (could reasonably cast to same tz or UTC)
-        item = pd.Timestamp("2000-01-04", tz="US/Eastern")
+        item = pd.Timestamp("2000-01-04", tz="America/New_York")
         result = idx.insert(3, item)
         expected = pd.Index(
             [*list(idx[:3]), item.tz_convert(idx.tz), *list(idx[3:])],
@@ -223,7 +223,7 @@ class TestInsert:
         assert expected.dtype == idx.dtype
         tm.assert_index_equal(result, expected)
 
-        item = datetime(2000, 1, 4, tzinfo=zoneinfo.ZoneInfo("US/Eastern"))
+        item = datetime(2000, 1, 4, tzinfo=zoneinfo.ZoneInfo("America/New_York"))
         result = idx.insert(3, item)
         expected = pd.Index(
             [*list(idx[:3]), item.astimezone(idx.tzinfo), *list(idx[3:])],

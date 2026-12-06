@@ -48,7 +48,7 @@ class TestReductions:
         result = arr.max(skipna=False)
         assert result is pd.NaT
 
-    @pytest.mark.parametrize("tz", [None, "US/Central"])
+    @pytest.mark.parametrize("tz", [None, "America/Chicago"])
     def test_min_max_empty(self, skipna, tz):
         dtype = DatetimeTZDtype(tz=tz) if tz is not None else np.dtype("M8[ns]")
         arr = DatetimeArray._from_sequence([], dtype=dtype)
@@ -58,7 +58,7 @@ class TestReductions:
         result = arr.max(skipna=skipna)
         assert result is pd.NaT
 
-    @pytest.mark.parametrize("tz", [None, "US/Central"])
+    @pytest.mark.parametrize("tz", [None, "America/Chicago"])
     def test_median_empty(self, skipna, tz):
         dtype = DatetimeTZDtype(tz=tz) if tz is not None else np.dtype("M8[ns]")
         arr = DatetimeArray._from_sequence([], dtype=dtype)
@@ -141,7 +141,9 @@ class TestReductions:
         assert result == expected
 
     def test_mean_2d(self):
-        dti = pd.date_range("2016-01-01", periods=6, tz="US/Pacific", unit="ns")
+        dti = pd.date_range(
+            "2016-01-01", periods=6, tz="America/Los_Angeles", unit="ns"
+        )
         dta = dti._data.reshape(3, 2)
 
         result = dta.mean(axis=0)

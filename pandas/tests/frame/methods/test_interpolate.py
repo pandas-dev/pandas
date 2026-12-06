@@ -33,9 +33,9 @@ class TestDataFrameInterpolate:
         tm.assert_equal(res, expected)
 
         # datetime64tz cast
-        ser_tz = ser.dt.tz_localize("US/Pacific")
+        ser_tz = ser.dt.tz_localize("America/Los_Angeles")
         res_tz = frame_or_series(ser_tz).interpolate()
-        expected_tz = frame_or_series(orig.dt.tz_localize("US/Pacific"))
+        expected_tz = frame_or_series(orig.dt.tz_localize("America/Los_Angeles"))
         tm.assert_equal(res_tz, expected_tz)
 
         # timedelta64 cast

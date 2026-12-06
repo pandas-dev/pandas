@@ -213,8 +213,8 @@ class TestInsertIndexCoercion(CoercionBase):
         [
             (pd.Timestamp("2012-01-01").as_unit("s"), "datetime64[ns]"),
             (
-                pd.Timestamp("2012-01-01", tz="US/Eastern").as_unit("s"),
-                "datetime64[ns, US/Eastern]",
+                pd.Timestamp("2012-01-01", tz="America/New_York").as_unit("s"),
+                "datetime64[ns, America/New_York]",
             ),
         ],
         ids=["datetime64", "datetime64tz"],
@@ -433,7 +433,7 @@ class TestWhereCoercion(CoercionBase):
         "fill_val,exp_dtype",
         [
             (pd.Timestamp("2012-01-01").as_unit("s"), "datetime64[ns]"),
-            (pd.Timestamp("2012-01-01", tz="US/Eastern").as_unit("s"), object),
+            (pd.Timestamp("2012-01-01", tz="America/New_York").as_unit("s"), object),
         ],
         ids=["datetime64", "datetime64tz"],
     )
@@ -582,7 +582,7 @@ class TestFillnaSeriesCoercion(CoercionBase):
         "fill_val,fill_dtype",
         [
             (pd.Timestamp("2012-01-01").as_unit("s"), "datetime64[s]"),
-            (pd.Timestamp("2012-01-01", tz="US/Eastern").as_unit("s"), object),
+            (pd.Timestamp("2012-01-01", tz="America/New_York").as_unit("s"), object),
             (1, object),
             ("x", object),
         ],
@@ -614,14 +614,14 @@ class TestFillnaSeriesCoercion(CoercionBase):
         "fill_val,fill_dtype",
         [
             (
-                pd.Timestamp("2012-01-01", tz="US/Eastern").as_unit("s"),
-                "datetime64[s, US/Eastern]",
+                pd.Timestamp("2012-01-01", tz="America/New_York").as_unit("s"),
+                "datetime64[s, America/New_York]",
             ),
             (pd.Timestamp("2012-01-01").as_unit("s"), object),
             # pre-2.0 with a mismatched tz we would get object result
             (
                 pd.Timestamp("2012-01-01", tz="Asia/Tokyo").as_unit("s"),
-                "datetime64[s, US/Eastern]",
+                "datetime64[s, America/New_York]",
             ),
             (1, object),
             ("x", object),
@@ -629,7 +629,7 @@ class TestFillnaSeriesCoercion(CoercionBase):
     )
     def test_fillna_datetime64tz(self, index_or_series, fill_val, fill_dtype):
         klass = index_or_series
-        tz = "US/Eastern"
+        tz = "America/New_York"
 
         obj = klass(
             [
@@ -639,7 +639,7 @@ class TestFillnaSeriesCoercion(CoercionBase):
                 pd.Timestamp("2011-01-04", tz=tz).as_unit("s"),
             ]
         )
-        assert obj.dtype == "datetime64[s, US/Eastern]"
+        assert obj.dtype == "datetime64[s, America/New_York]"
 
         if getattr(fill_val, "tz", None) is None:
             fv = fill_val
@@ -663,7 +663,7 @@ class TestFillnaSeriesCoercion(CoercionBase):
             1 + 1j,
             True,
             pd.Interval(1, 2, closed="left"),
-            pd.Timestamp("2012-01-01", tz="US/Eastern").as_unit("s"),
+            pd.Timestamp("2012-01-01", tz="America/New_York").as_unit("s"),
             pd.Timestamp("2012-01-01").as_unit("s"),
             pd.Timedelta(days=1),
             pd.Period("2016-01-01", "D"),
@@ -707,7 +707,7 @@ class TestFillnaSeriesCoercion(CoercionBase):
             1 + 1j,
             True,
             pd.Interval(1, 2, closed="left"),
-            pd.Timestamp("2012-01-01", tz="US/Eastern").as_unit("s"),
+            pd.Timestamp("2012-01-01", tz="America/New_York").as_unit("s"),
             pd.Timestamp("2012-01-01").as_unit("s"),
             pd.Timedelta(days=1),
             pd.Period("2016-01-01", "W"),
@@ -747,7 +747,7 @@ class TestReplaceSeriesCoercion(CoercionBase):
         pd.Timestamp("2011-01-03").as_unit("s"),
     ]
 
-    for tz in ["UTC", "US/Eastern"]:
+    for tz in ["UTC", "America/New_York"]:
         # to test tz => different tz replacement
         key = f"datetime64[ns, {tz}]"
         rep[key] = [
@@ -770,7 +770,7 @@ class TestReplaceSeriesCoercion(CoercionBase):
             "bool",
             "datetime64[ns]",
             "datetime64[ns, UTC]",
-            "datetime64[ns, US/Eastern]",
+            "datetime64[ns, America/New_York]",
             "timedelta64[us]",
         ]
     )
@@ -786,7 +786,7 @@ class TestReplaceSeriesCoercion(CoercionBase):
             "bool",
             "datetime64[ns]",
             "datetime64[ns, UTC]",
-            "datetime64[ns, US/Eastern]",
+            "datetime64[ns, America/New_York]",
             "timedelta64[us]",
         ],
         ids=[
@@ -826,7 +826,7 @@ class TestReplaceSeriesCoercion(CoercionBase):
         if from_key.startswith("datetime") and to_key.startswith("datetime"):
             # tested below
             return
-        elif from_key in ["datetime64[ns, US/Eastern]", "datetime64[ns, UTC]"]:
+        elif from_key in ["datetime64[ns, America/New_York]", "datetime64[ns, UTC]"]:
             # tested below
             return
 
@@ -851,7 +851,9 @@ class TestReplaceSeriesCoercion(CoercionBase):
         indirect=True,
     )
     @pytest.mark.parametrize(
-        "from_key", ["datetime64[ns, UTC]", "datetime64[ns, US/Eastern]"], indirect=True
+        "from_key",
+        ["datetime64[ns, UTC]", "datetime64[ns, America/New_York]"],
+        indirect=True,
     )
     def test_replace_series_datetime_tz(
         self, to_key, from_key, replacer, using_infer_string
@@ -871,12 +873,12 @@ class TestReplaceSeriesCoercion(CoercionBase):
 
     @pytest.mark.parametrize(
         "to_key",
-        ["datetime64[ns]", "datetime64[ns, UTC]", "datetime64[ns, US/Eastern]"],
+        ["datetime64[ns]", "datetime64[ns, UTC]", "datetime64[ns, America/New_York]"],
         indirect=True,
     )
     @pytest.mark.parametrize(
         "from_key",
-        ["datetime64[ns]", "datetime64[ns, UTC]", "datetime64[ns, US/Eastern]"],
+        ["datetime64[ns]", "datetime64[ns, UTC]", "datetime64[ns, America/New_York]"],
         indirect=True,
     )
     def test_replace_series_datetime_datetime(self, to_key, from_key, replacer):

@@ -212,7 +212,7 @@ def test_setitem_invalid_dtype(data):
 
 
 @pytest.mark.parametrize(
-    "target_tz, value_tz", [(None, "US/Eastern"), ("US/Eastern", None)]
+    "target_tz, value_tz", [(None, "America/New_York"), ("America/New_York", None)]
 )
 @pytest.mark.parametrize("as_pydatetime", [False, True])
 def test_setitem_timestamp_tz_mismatch_raises(target_tz, value_tz, as_pydatetime):
@@ -244,7 +244,7 @@ def test_setitem_timestamp_tz_mismatch_raises(target_tz, value_tz, as_pydatetime
 
 
 @pytest.mark.parametrize(
-    "target_tz, value_tz", [(None, "US/Eastern"), ("US/Eastern", None)]
+    "target_tz, value_tz", [(None, "America/New_York"), ("America/New_York", None)]
 )
 def test_setitem_pa_scalar_tz_mismatch_raises(target_tz, value_tz):
     # GH#69029 a pa.Scalar skips the datetime guard and reaches the boundary at the
@@ -262,9 +262,11 @@ def test_setitem_pa_scalar_tz_mismatch_raises(target_tz, value_tz):
 
 def test_setitem_timestamp_other_tz_converts():
     # GH#69029 two tz-aware operands name the same instant, so this is not a mismatch
-    arr = pd.array([1, None], dtype=ArrowDtype(pa.timestamp("ns", tz="US/Eastern")))
+    arr = pd.array(
+        [1, None], dtype=ArrowDtype(pa.timestamp("ns", tz="America/New_York"))
+    )
     arr[0] = pd.Timestamp("2016-01-01 00:00", tz="UTC")
-    assert arr[0] == pd.Timestamp("2015-12-31 19:00", tz="US/Eastern")
+    assert arr[0] == pd.Timestamp("2015-12-31 19:00", tz="America/New_York")
 
 
 @pytest.mark.parametrize(

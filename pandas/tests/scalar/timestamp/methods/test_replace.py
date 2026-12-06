@@ -104,7 +104,7 @@ class TestTimestampReplace:
     def test_replace_tzinfo_equiv_tz_localize_none(self):
         # GH#14621, GH#7825
         # assert conversion to naive is the same as replacing tzinfo with None
-        ts = Timestamp("2013-11-03 01:59:59.999999-0400", tz="US/Eastern")
+        ts = Timestamp("2013-11-03 01:59:59.999999-0400", tz="America/New_York")
         assert ts.tz_localize(None) == ts.replace(tzinfo=None)
 
     @td.skip_if_windows
@@ -137,8 +137,8 @@ class TestTimestampReplace:
     @pytest.mark.parametrize(
         "tz, normalize",
         [
-            ("pytz/US/Eastern", lambda x: x.tzinfo.normalize(x)),
-            (gettz("US/Eastern"), lambda x: x),
+            ("pytz/America/New_York", lambda x: x.tzinfo.normalize(x)),
+            (gettz("America/New_York"), lambda x: x),
         ],
     )
     def test_replace_across_dst(self, tz, normalize):

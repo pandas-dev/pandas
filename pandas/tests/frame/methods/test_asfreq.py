@@ -58,7 +58,7 @@ class TestAsFreq:
         result = frame_or_series([3], index=index.copy()).asfreq("h")
         tm.assert_index_equal(expected.index, result.index)
 
-    @pytest.mark.parametrize("tz", ["US/Eastern", "dateutil/US/Eastern"])
+    @pytest.mark.parametrize("tz", ["America/New_York", "dateutil/America/New_York"])
     def test_tz_aware_asfreq_smoke(self, tz, frame_or_series):
         dr = pd.date_range("2011-12-01", "2012-07-20", freq="D", tz=tz)
 

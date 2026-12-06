@@ -87,7 +87,7 @@ class TestIndex:
                 "2015-01-01 10:00",
                 freq="D",
                 periods=3,
-                tz="US/Eastern",
+                tz="America/New_York",
                 name="Green Eggs & Ham",
             ),  # DTI with tz
             pd.date_range("2015-01-01 10:00", freq="D", periods=3),  # DTI no tz
@@ -116,7 +116,9 @@ class TestIndex:
         "index,has_tz",
         [
             (
-                pd.date_range("2015-01-01 10:00", freq="D", periods=3, tz="US/Eastern"),
+                pd.date_range(
+                    "2015-01-01 10:00", freq="D", periods=3, tz="America/New_York"
+                ),
                 True,
             ),  # datetimetz
             (pd.timedelta_range("1 days", freq="D", periods=3), False),  # td
@@ -203,7 +205,7 @@ class TestIndex:
         "idx",
         [
             pd.date_range("2020-01-01", periods=3),
-            pd.date_range("2020-01-01", periods=3, tz="US/Pacific"),
+            pd.date_range("2020-01-01", periods=3, tz="America/Los_Angeles"),
             pd.timedelta_range("1 day", periods=3),
             pd.period_range("2020-01-01", periods=3, freq="D"),
             pd.IntervalIndex.from_breaks([0, 1, 2, 3]),
@@ -1916,7 +1918,7 @@ def test_comparison_same_object_nullable_dtype(values, dtype, comparison_op):
 @pytest.mark.parametrize(
     "idx",
     [
-        pd.DatetimeIndex(["2020-01-01", pd.NaT, "2020-01-03"], tz="US/Eastern"),
+        pd.DatetimeIndex(["2020-01-01", pd.NaT, "2020-01-03"], tz="America/New_York"),
         pd.PeriodIndex(["2020-01", pd.NaT, "2020-03"], freq="M"),
         pd.IntervalIndex.from_tuples([(0, 1), np.nan, (2, 3)]),
         pd.CategoricalIndex(["a", np.nan, "b"], ordered=True),

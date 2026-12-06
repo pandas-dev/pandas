@@ -50,7 +50,7 @@ class TestInterval:
             ("2017-01-01 12:01", "2017-01-05 17:31:00", "4 days 5 hours 30 min"),
         ],
     )
-    @pytest.mark.parametrize("tz", (None, "UTC", "CET", "US/Eastern"))
+    @pytest.mark.parametrize("tz", (None, "UTC", "CET", "America/New_York"))
     def test_length_timestamp(self, tz, left, right, expected):
         # GH 18789
         iv = pd.Interval(pd.Timestamp(left, tz=tz), pd.Timestamp(right, tz=tz))
@@ -65,8 +65,8 @@ class TestInterval:
             (pd.Timedelta("0 days"), pd.Timedelta("1 day")),
             (pd.Timestamp("2018-01-01"), pd.Timestamp("2018-01-02")),
             (
-                pd.Timestamp("2018-01-01", tz="US/Eastern"),
-                pd.Timestamp("2018-01-02", tz="US/Eastern"),
+                pd.Timestamp("2018-01-01", tz="America/New_York"),
+                pd.Timestamp("2018-01-02", tz="America/New_York"),
             ),
         ],
     )

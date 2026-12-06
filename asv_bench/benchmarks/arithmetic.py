@@ -255,7 +255,7 @@ class Ops2:
 
 
 class Timeseries:
-    params = [None, "US/Eastern"]
+    params = [None, "America/New_York"]
     param_names = ["tz"]
 
     def setup(self, tz):

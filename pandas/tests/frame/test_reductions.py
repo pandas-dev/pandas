@@ -2143,7 +2143,7 @@ class TestDataFrameReductions:
         "values",
         [
             pd.date_range("2020-01-01", periods=1),
-            pd.date_range("2020-01-01", periods=1, tz="US/Pacific"),
+            pd.date_range("2020-01-01", periods=1, tz="America/Los_Angeles"),
             pd.timedelta_range("1 day", periods=1),
             pd.period_range("2020-01-01", periods=1, freq="D"),
         ],

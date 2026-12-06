@@ -262,11 +262,11 @@ class TestDataFrameCombineFirst:
 
     def test_combine_first_timezone3(self, unit):
         dts1 = pd.DatetimeIndex(
-            ["2011-01-01", "NaT", "2011-01-03", "2011-01-04"], tz="US/Eastern"
+            ["2011-01-01", "NaT", "2011-01-03", "2011-01-04"], tz="America/New_York"
         ).as_unit(unit)
         df1 = pd.DataFrame({"DATE": dts1}, index=[1, 3, 5, 7])
         dts2 = pd.DatetimeIndex(
-            ["2012-01-01", "2012-01-02", "2012-01-03"], tz="US/Eastern"
+            ["2012-01-01", "2012-01-02", "2012-01-03"], tz="America/New_York"
         ).as_unit(unit)
         df2 = pd.DataFrame({"DATE": dts2}, index=[2, 4, 5])
 
@@ -280,14 +280,16 @@ class TestDataFrameCombineFirst:
                 "2011-01-03",
                 "2011-01-04",
             ],
-            tz="US/Eastern",
+            tz="America/New_York",
         ).as_unit(unit)
         exp = pd.DataFrame({"DATE": exp_dts}, index=[1, 2, 3, 4, 5, 7])
         tm.assert_frame_equal(res, exp)
 
     def test_combine_first_timezone4(self, unit):
         # different tz
-        dts1 = pd.date_range("2015-01-01", "2015-01-05", tz="US/Eastern", unit=unit)
+        dts1 = pd.date_range(
+            "2015-01-01", "2015-01-05", tz="America/New_York", unit=unit
+        )
         df1 = pd.DataFrame({"DATE": dts1})
         dts2 = pd.date_range("2015-01-03", "2015-01-05", unit=unit)
         df2 = pd.DataFrame({"DATE": dts2})
@@ -295,18 +297,20 @@ class TestDataFrameCombineFirst:
         # if df1 doesn't have NaN, keep its dtype
         res = df1.combine_first(df2)
         tm.assert_frame_equal(res, df1)
-        assert res["DATE"].dtype == f"datetime64[{unit}, US/Eastern]"
+        assert res["DATE"].dtype == f"datetime64[{unit}, America/New_York]"
 
     def test_combine_first_timezone5(self, unit):
-        dts1 = pd.date_range("2015-01-01", "2015-01-02", tz="US/Eastern", unit=unit)
+        dts1 = pd.date_range(
+            "2015-01-01", "2015-01-02", tz="America/New_York", unit=unit
+        )
         df1 = pd.DataFrame({"DATE": dts1})
         dts2 = pd.date_range("2015-01-01", "2015-01-03", unit=unit)
         df2 = pd.DataFrame({"DATE": dts2})
 
         res = df1.combine_first(df2)
         exp_dts = [
-            pd.Timestamp("2015-01-01", tz="US/Eastern"),
-            pd.Timestamp("2015-01-02", tz="US/Eastern"),
+            pd.Timestamp("2015-01-01", tz="America/New_York"),
+            pd.Timestamp("2015-01-02", tz="America/New_York"),
             pd.Timestamp("2015-01-03"),
         ]
         exp = pd.DataFrame({"DATE": exp_dts})

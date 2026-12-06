@@ -146,25 +146,25 @@ class TestDataFrameShift:
     def test_shift_dst(self, frame_or_series):
         # GH#13926
         dates = pd.date_range(
-            "2016-11-06", freq="h", periods=10, tz="US/Eastern", unit="ns"
+            "2016-11-06", freq="h", periods=10, tz="America/New_York", unit="ns"
         )
         obj = frame_or_series(dates)
 
         res = obj.shift(0)
         tm.assert_equal(res, obj)
-        assert tm.get_dtype(res) == "datetime64[ns, US/Eastern]"
+        assert tm.get_dtype(res) == "datetime64[ns, America/New_York]"
 
         res = obj.shift(1)
         exp_vals = [pd.NaT, *dates.astype(object).values.tolist()[:9]]
         exp = frame_or_series(exp_vals)
         tm.assert_equal(res, exp)
-        assert tm.get_dtype(res) == "datetime64[ns, US/Eastern]"
+        assert tm.get_dtype(res) == "datetime64[ns, America/New_York]"
 
         res = obj.shift(-2)
         exp_vals = [*dates.astype(object).values.tolist()[2:], pd.NaT, pd.NaT]
         exp = frame_or_series(exp_vals)
         tm.assert_equal(res, exp)
-        assert tm.get_dtype(res) == "datetime64[ns, US/Eastern]"
+        assert tm.get_dtype(res) == "datetime64[ns, America/New_York]"
 
     def test_shift_2d_dta_block(self):
         # Ensure shift works correctly with a multi-row 2D DatetimeArray block,
@@ -199,13 +199,13 @@ class TestDataFrameShift:
     def test_shift_dst_beyond(self, frame_or_series, ex):
         # GH#13926
         dates = pd.date_range(
-            "2016-11-06", freq="h", periods=10, tz="US/Eastern", unit="ns"
+            "2016-11-06", freq="h", periods=10, tz="America/New_York", unit="ns"
         )
         obj = frame_or_series(dates)
         res = obj.shift(ex)
-        exp = frame_or_series([pd.NaT] * 10, dtype="datetime64[ns, US/Eastern]")
+        exp = frame_or_series([pd.NaT] * 10, dtype="datetime64[ns, America/New_York]")
         tm.assert_equal(res, exp)
-        assert tm.get_dtype(res) == "datetime64[ns, US/Eastern]"
+        assert tm.get_dtype(res) == "datetime64[ns, America/New_York]"
 
     @pytest.mark.parametrize(
         "tz", ["Europe/Amsterdam", "dateutil/Europe/Amsterdam", "pytz/Europe/Amsterdam"]
@@ -661,7 +661,7 @@ class TestDataFrameShift:
         "vals",
         [
             pd.date_range("2020-01-01", periods=2),
-            pd.date_range("2020-01-01", periods=2, tz="US/Pacific"),
+            pd.date_range("2020-01-01", periods=2, tz="America/Los_Angeles"),
             pd.period_range("2020-01-01", periods=2, freq="D"),
             pd.timedelta_range("2020 Days", periods=2, freq="D"),
             pd.interval_range(0, 3, periods=2),

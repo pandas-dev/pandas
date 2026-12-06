@@ -55,7 +55,7 @@ class TestSetitemDT64Values:
 
     def test_setitem_tuple_with_datetimetz_values(self):
         # GH#20441
-        arr = pd.date_range("2017", periods=4, tz="US/Eastern", unit="ns")
+        arr = pd.date_range("2017", periods=4, tz="America/New_York", unit="ns")
         index = [(0, 1), (0, 2), (0, 3), (0, 4)]
         result = pd.Series(arr, index=index)
         expected = result.copy()
@@ -63,7 +63,7 @@ class TestSetitemDT64Values:
         expected.iloc[0] = np.nan
         tm.assert_series_equal(result, expected)
 
-    @pytest.mark.parametrize("tz", ["US/Eastern", "UTC", "Asia/Tokyo"])
+    @pytest.mark.parametrize("tz", ["America/New_York", "UTC", "Asia/Tokyo"])
     def test_setitem_with_tz(self, tz, indexer_sli):
         orig = pd.Series(
             pd.date_range("2016-01-01", freq="h", periods=3, tz=tz, unit="ns")
@@ -107,7 +107,7 @@ class TestSetitemDT64Values:
 
     def test_setitem_with_tz_dst(self, indexer_sli):
         # GH#14146 trouble setting values near DST boundary
-        tz = "US/Eastern"
+        tz = "America/New_York"
         orig = pd.Series(
             pd.date_range("2016-11-06", freq="h", periods=3, tz=tz, unit="ns")
         )
@@ -473,7 +473,7 @@ class TestSetitemViewCopySemantics:
         # GH#24096 altering a datetime64tz Series inplace does not propagate
         #  back to the underlying DatetimeIndex
 
-        dti = pd.date_range("20130101", periods=3, tz="US/Eastern")
+        dti = pd.date_range("20130101", periods=3, tz="America/New_York")
         ts = dti[1]
         ser = pd.Series(dti)
         assert ser._values is not dti
@@ -489,7 +489,7 @@ class TestSetitemViewCopySemantics:
 
     def test_dt64tz_setitem_does_not_mutate_dti(self):
         # GH#21907, GH#24096
-        dti = pd.date_range("2016-01-01", periods=10, tz="US/Pacific")
+        dti = pd.date_range("2016-01-01", periods=10, tz="America/Los_Angeles")
         ts = dti[0]
         ser = pd.Series(dti)
         assert ser._values is not dti
@@ -1158,7 +1158,12 @@ class TestSetitemNADatetimeLikeDtype(SetitemCastingEquivalents):
     # GH#18586 for td64 and boolean mask case
 
     @pytest.fixture(
-        params=["m8[ns]", "M8[ns]", "datetime64[ns, UTC]", "datetime64[ns, US/Central]"]
+        params=[
+            "m8[ns]",
+            "M8[ns]",
+            "datetime64[ns, UTC]",
+            "datetime64[ns, America/Chicago]",
+        ]
     )
     def dtype(self, request):
         return request.param
@@ -1208,11 +1213,11 @@ class TestSetitemMismatchedTZCastsToObject(SetitemCastingEquivalents):
     # GH#24024
     @pytest.fixture
     def obj(self):
-        return pd.Series(pd.date_range("2000", periods=2, tz="US/Central"))
+        return pd.Series(pd.date_range("2000", periods=2, tz="America/Chicago"))
 
     @pytest.fixture
     def val(self):
-        return pd.Timestamp("2000", tz="US/Eastern")
+        return pd.Timestamp("2000", tz="America/New_York")
 
     @pytest.fixture
     def key(self):
@@ -1224,8 +1229,8 @@ class TestSetitemMismatchedTZCastsToObject(SetitemCastingEquivalents):
         #  the target tz
         expected = pd.Series(
             [
-                val.tz_convert("US/Central"),
-                pd.Timestamp("2000-01-02 00:00:00-06:00", tz="US/Central"),
+                val.tz_convert("America/Chicago"),
+                pd.Timestamp("2000-01-02 00:00:00-06:00", tz="America/Chicago"),
             ],
             dtype=obj.dtype,
         )
@@ -1619,14 +1624,14 @@ class TestCoercionDatetime64(CoercionTest):
     "val,exp_dtype,raises",
     [
         (
-            pd.Timestamp("2012-01-01", tz="US/Eastern"),
-            "datetime64[ns, US/Eastern]",
+            pd.Timestamp("2012-01-01", tz="America/New_York"),
+            "datetime64[ns, America/New_York]",
             False,
         ),
         # pre-2.0, a mis-matched tz would end up casting to object
         (
-            pd.Timestamp("2012-01-01", tz="US/Pacific"),
-            "datetime64[ns, US/Eastern]",
+            pd.Timestamp("2012-01-01", tz="America/Los_Angeles"),
+            "datetime64[ns, America/New_York]",
             False,
         ),
         (pd.Timestamp("2012-01-01"), object, True),
@@ -1637,7 +1642,7 @@ class TestCoercionDatetime64TZ(CoercionTest):
     # previously test_setitem_series_datetime64tz in tests.indexing.test_coercion
     @pytest.fixture
     def obj(self):
-        tz = "US/Eastern"
+        tz = "America/New_York"
         return pd.Series(
             pd.date_range("2011-01-01", freq="D", periods=4, tz=tz, unit="ns")
         )

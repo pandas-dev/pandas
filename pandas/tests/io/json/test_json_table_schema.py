@@ -55,7 +55,7 @@ def df_table():
             "E": pd.Series(pd.Categorical(["a", "b", "c", "c"])),
             "F": pd.Series(pd.Categorical(["a", "b", "c", "c"], ordered=True)),
             "G": [1.0, 2.0, 3, 4.0],
-            "H": pd.date_range("2016-01-01", freq="D", periods=4, tz="US/Central"),
+            "H": pd.date_range("2016-01-01", freq="D", periods=4, tz="America/Chicago"),
         },
         index=pd.Index(range(4), name="idx"),
     )
@@ -213,7 +213,7 @@ class TestTableSchemaType:
         [
             np.dtype("<M8[ns]"),
             PeriodDtype("D"),
-            DatetimeTZDtype("ns", "US/Central"),
+            DatetimeTZDtype("ns", "America/Chicago"),
         ],
     )
     def test_as_json_table_type_date_dtypes(self, date_dtype):
@@ -309,7 +309,7 @@ class TestTableOrient:
                 "type": "any",
             },
             {"name": "G", "type": "number"},
-            {"name": "H", "type": "datetime", "tz": "US/Central"},
+            {"name": "H", "type": "datetime", "tz": "America/Chicago"},
         ]
 
         if using_infer_string:
@@ -556,7 +556,10 @@ class TestTableOrient:
             ({"type": "boolean"}, "bool"),
             ({"type": "duration"}, "timedelta64"),
             ({"type": "datetime"}, "datetime64[ns]"),
-            ({"type": "datetime", "tz": "US/Hawaii"}, "datetime64[ns, US/Hawaii]"),
+            (
+                {"type": "datetime", "tz": "Pacific/Honolulu"},
+                "datetime64[ns, Pacific/Honolulu]",
+            ),
             ({"type": "any"}, "object"),
             (
                 {
@@ -749,7 +752,7 @@ class TestTableOrientReader:
             {"bools": [True, False, False, True]},
             {
                 "timezones": pd.date_range(
-                    "2016-01-01", freq="D", periods=4, tz="US/Central", unit="ns"
+                    "2016-01-01", freq="D", periods=4, tz="America/Chicago", unit="ns"
                 )  # added in # GH 35973
             },
             {
@@ -813,7 +816,7 @@ class TestTableOrientReader:
             {"bools": [True, False, False, True]},
             {
                 "timezones": pd.date_range(
-                    "2016-01-01", freq="D", periods=4, tz="US/Central", unit="ns"
+                    "2016-01-01", freq="D", periods=4, tz="America/Chicago", unit="ns"
                 )  # added in # GH 35973
             },
         ],
@@ -840,12 +843,16 @@ class TestTableOrientReader:
                 unit="ns",
             )._with_freq(None),
             pd.date_range(
-                "2020-08-30", freq="D", periods=4, tz="US/Central", unit="ns"
+                "2020-08-30", freq="D", periods=4, tz="America/Chicago", unit="ns"
             )._with_freq(None),
             pd.MultiIndex.from_product(
                 [
                     pd.date_range(
-                        "2020-08-30", freq="D", periods=2, tz="US/Central", unit="ns"
+                        "2020-08-30",
+                        freq="D",
+                        periods=2,
+                        tz="America/Chicago",
+                        unit="ns",
                     ),
                     ["x", "y"],
                 ],
@@ -882,7 +889,7 @@ class TestTableOrientReader:
                 "F": pd.Series(pd.Categorical(["a", "b", "c", "c"], ordered=True)),
                 "G": [1.1, 2.2, 3.3, 4.4],
                 "H": pd.date_range(
-                    "2016-01-01", freq="D", periods=4, tz="US/Central", unit="ns"
+                    "2016-01-01", freq="D", periods=4, tz="America/Chicago", unit="ns"
                 ),
                 "I": [True, False, False, True],
             },

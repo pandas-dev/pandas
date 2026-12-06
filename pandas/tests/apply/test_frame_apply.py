@@ -2596,9 +2596,11 @@ def test_apply_sparse_not_retained():
         df.apply(lambda x: x.mean()), pd.Series([1.5, 3.5], index=["A", "B"])
     )
 
-    ts = pd.Timestamp("2020-01-01 05:00", tz="US/Eastern")
+    ts = pd.Timestamp("2020-01-01 05:00", tz="America/New_York")
     result = df.apply(lambda x: ts)
-    expected = pd.Series([ts, ts], index=["A", "B"], dtype="datetime64[us, US/Eastern]")
+    expected = pd.Series(
+        [ts, ts], index=["A", "B"], dtype="datetime64[us, America/New_York]"
+    )
     tm.assert_series_equal(result, expected)
 
 

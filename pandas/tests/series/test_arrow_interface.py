@@ -30,11 +30,11 @@ def test_series_arrow_interface():
 
 def test_series_arrow_interface_tz_aware():
     # GH#68426 pyarrow reading .values should not surface a deprecation warning
-    ser = pd.Series(pd.date_range("2025-01-01", periods=3, tz="US/Eastern"))
+    ser = pd.Series(pd.date_range("2025-01-01", periods=3, tz="America/New_York"))
 
     with tm.assert_produces_warning(None):
         ca = pa.chunked_array(ser)
-    pa_type = pa.timestamp("us", tz="US/Eastern")
+    pa_type = pa.timestamp("us", tz="America/New_York")
     expected = pa.chunked_array([pa.array(ser.to_numpy(dtype="M8[us]"), type=pa_type)])
     assert ca.equals(expected)
 

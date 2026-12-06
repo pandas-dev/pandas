@@ -28,7 +28,7 @@ def test_copy_deprecation(meth, kwargs):
     df = pd.DataFrame({"a": [1, 2, 3], "b": [4, 5, 6], "c": 1})
 
     if meth in ("tz_convert", "tz_localize", "to_period"):
-        tz = None if meth in ("tz_localize", "to_period") else "US/Eastern"
+        tz = None if meth in ("tz_localize", "to_period") else "America/New_York"
         df.index = pd.date_range("2020-01-01", freq="D", periods=len(df), tz=tz)
     elif meth == "to_timestamp":
         df.index = pd.period_range("2020-01-01", freq="D", periods=len(df))

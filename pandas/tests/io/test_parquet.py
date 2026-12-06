@@ -111,7 +111,7 @@ def df_cross_compat():
             "e": [True, False, True],
             "f": pd.date_range("20130101", periods=3),
             # 'g': pd.date_range('20130101', periods=3,
-            #                    tz='US/Eastern'),
+            #                    tz='America/New_York'),
             # 'h': pd.date_range('20130101', periods=3, freq='ns')
         }
     )
@@ -1478,7 +1478,7 @@ class TestParquetFastParquet(Base):
             )
         pytz = pytest.importorskip("pytz")
 
-        tz = pytz.timezone("US/Eastern")
+        tz = pytz.timezone("America/New_York")
         df = df_full
 
         dti = pd.date_range("20130101", periods=3, tz=tz)

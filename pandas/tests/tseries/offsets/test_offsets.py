@@ -277,9 +277,9 @@ class TestCommon:
             None,
             "UTC",
             "Asia/Tokyo",
-            "US/Eastern",
+            "America/New_York",
             "dateutil/Asia/Tokyo",
-            "dateutil/US/Pacific",
+            "dateutil/America/Los_Angeles",
         ]:
             expected_localize = expected.tz_localize(tz)
             tz_obj = timezones.maybe_get_tz(tz)
@@ -1431,7 +1431,7 @@ def test_dateoffset_n_vectorized_near_dst_transition(box, n):
     # GH#61870 bare DateOffset(n) was a no-op on the vectorized (array) path
     # while the scalar path correctly added n days; results must agree with
     # both the scalar path and DateOffset(days=n).
-    ts = Timestamp("2021-11-06 12:00", tz="US/Pacific")
+    ts = Timestamp("2021-11-06 12:00", tz="America/Los_Angeles")
     obj = box([ts])
 
     result = obj + offsets.DateOffset(n)

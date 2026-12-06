@@ -30,7 +30,9 @@ class DatetimeIndex:
                 start="10/29/2000 1:00:00", end="10/29/2000 1:59:59", freq="s"
             ),
             "repeated": date_range(start="2000", periods=N // 10, freq="s").repeat(10),
-            "tz_aware": date_range(start="2000", periods=N, freq="s", tz="US/Eastern"),
+            "tz_aware": date_range(
+                start="2000", periods=N, freq="s", tz="America/New_York"
+            ),
             "tz_local": date_range(
                 start="2000", periods=N, freq="s", tz=dateutil.tz.tzlocal()
             ),
@@ -67,7 +69,7 @@ class DatetimeIndex:
 
 
 class TzLocalize:
-    params = [None, "US/Eastern", "UTC", dateutil.tz.tzutc()]
+    params = [None, "America/New_York", "UTC", dateutil.tz.tzutc()]
     param_names = "tz"
 
     def setup(self, tz):
@@ -86,7 +88,7 @@ class TzLocalize:
 
 
 class ResetIndex:
-    params = [None, "US/Eastern"]
+    params = [None, "America/New_York"]
     param_names = "tz"
 
     def setup(self, tz):
@@ -265,7 +267,7 @@ class Lookup:
 
 
 class DatetimeAccessor:
-    params = [None, "US/Eastern", "UTC", dateutil.tz.tzutc()]
+    params = [None, "America/New_York", "UTC", dateutil.tz.tzutc()]
     param_names = "tz"
 
     def setup(self, tz):

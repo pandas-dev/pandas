@@ -37,7 +37,7 @@ Manipulating and converting date times with timezone information
 
    dti = dti.tz_localize("UTC")
    dti
-   dti.tz_convert("US/Pacific")
+   dti.tz_convert("America/Los_Angeles")
 
 Resampling or converting a time series to a particular frequency
 
@@ -365,8 +365,8 @@ as timezone-naive timestamps and then localize to the appropriate timezone:
 
 .. ipython:: python
 
-   pd.Timestamp(1262347200000000000).tz_localize("US/Pacific")
-   pd.DatetimeIndex([1262347200000000000]).tz_localize("US/Pacific")
+   pd.Timestamp(1262347200000000000).tz_localize("America/Los_Angeles")
+   pd.DatetimeIndex([1262347200000000000]).tz_localize("America/Los_Angeles")
 
 .. note::
 
@@ -720,7 +720,7 @@ Slicing with string indexing also honors UTC offset.
 
 .. ipython:: python
 
-    df = pd.DataFrame([0], index=pd.DatetimeIndex(["2019-01-01"], tz="US/Pacific"))
+    df = pd.DataFrame([0], index=pd.DatetimeIndex(["2019-01-01"], tz="America/Los_Angeles"))
     df
     df["2019-01-01 12:00:00+04:00":"2019-01-01 13:00:00+04:00"]
 
@@ -2674,13 +2674,13 @@ you can use the ``tz_convert`` method.
 
 .. ipython:: python
 
-   rng_zi.tz_convert("US/Eastern")
+   rng_zi.tz_convert("America/New_York")
 
 .. warning::
 
     Be wary of conversions between time zone libraries. For some time zones,
     different libraries may have different definitions of the zone. This is more
-    of a problem for unusual time zones than for 'standard' zones like ``US/Eastern``.
+    of a problem for unusual time zones than for 'standard' zones like ``America/New_York``.
 
 .. warning::
 
@@ -2702,7 +2702,7 @@ still considered to be equal even if they are in different time zones:
 
 .. ipython:: python
 
-   rng_eastern = rng_utc.tz_convert("US/Eastern")
+   rng_eastern = rng_utc.tz_convert("America/New_York")
    rng_berlin = rng_utc.tz_convert("Europe/Berlin")
 
    rng_eastern[2]
@@ -2715,7 +2715,7 @@ Operations between :class:`Series` in different time zones will yield UTC
 .. ipython:: python
 
    ts_utc = pd.Series(range(3), pd.date_range("20130101", periods=3, tz="UTC"))
-   eastern = ts_utc.tz_convert("US/Eastern")
+   eastern = ts_utc.tz_convert("America/New_York")
    berlin = ts_utc.tz_convert("Europe/Berlin")
    result = eastern + berlin
    result
@@ -2727,7 +2727,7 @@ To remove time zone information, use ``tz_localize(None)`` or ``tz_convert(None)
 
 .. ipython:: python
 
-   didx = pd.date_range(start="2014-08-01 09:00", freq="h", periods=3, tz="US/Eastern")
+   didx = pd.date_range(start="2014-08-01 09:00", freq="h", periods=3, tz="America/New_York")
    didx
    didx.tz_localize(None)
    didx.tz_convert(None)
@@ -2792,15 +2792,15 @@ This will fail as there are ambiguous times (``'11/06/2011 01:00'``)
 .. ipython:: python
    :okexcept:
 
-   rng_hourly.tz_localize('US/Eastern')
+   rng_hourly.tz_localize('America/New_York')
 
 Handle these ambiguous times by specifying the following.
 
 .. ipython:: python
 
-   rng_hourly.tz_localize("US/Eastern", ambiguous="infer")
-   rng_hourly.tz_localize("US/Eastern", ambiguous="NaT")
-   rng_hourly.tz_localize("US/Eastern", ambiguous=[True, True, False, False])
+   rng_hourly.tz_localize("America/New_York", ambiguous="infer")
+   rng_hourly.tz_localize("America/New_York", ambiguous="NaT")
+   rng_hourly.tz_localize("America/New_York", ambiguous=[True, True, False, False])
 
 .. _timeseries.timezone_nonexistent:
 
@@ -2858,7 +2858,7 @@ represented with a dtype of ``datetime64[us, tz]`` where ``tz`` is the time zone
 
 .. ipython:: python
 
-   s_aware = pd.Series(pd.date_range("20130101", periods=3, tz="US/Eastern"))
+   s_aware = pd.Series(pd.date_range("20130101", periods=3, tz="America/New_York"))
    s_aware
 
 Both of these :class:`Series` time zone information
@@ -2868,7 +2868,7 @@ For example, to localize and convert a naive stamp to time zone aware.
 
 .. ipython:: python
 
-   s_naive.dt.tz_localize("UTC").dt.tz_convert("US/Eastern")
+   s_naive.dt.tz_localize("UTC").dt.tz_convert("America/New_York")
 
 Time zone information can also be manipulated using the ``astype`` method.
 This method can convert between different timezone-aware dtypes.

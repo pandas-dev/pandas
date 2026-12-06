@@ -5573,7 +5573,7 @@ class DataFrame(NDFrame, OpsMixin):
         * To select Pandas categorical dtypes, use ``'category'``
         * To select all timezone-aware datetime dtypes, use ``'datetimetz'``
           or :class:`pandas.DatetimeTZDtype`; a string such as
-          ``'datetime64[ns, US/Eastern]'`` selects only that exact dtype
+          ``'datetime64[ns, America/New_York]'`` selects only that exact dtype
         * To select all period dtypes, use :class:`pandas.PeriodDtype`; a
           string such as ``'period[D]'`` selects only that frequency
         * An :class:`~pandas.api.extensions.ExtensionDtype` subclass matches

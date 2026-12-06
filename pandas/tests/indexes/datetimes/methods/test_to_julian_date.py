@@ -41,7 +41,7 @@ class TestDateTimeIndexToJulianDate:
         assert isinstance(r2, pd.Index) and r2.dtype == np.float64
         tm.assert_index_equal(r1, r2)
 
-    @pytest.mark.parametrize("tz", ["UTC", "US/Pacific", "Europe/London"])
+    @pytest.mark.parametrize("tz", ["UTC", "America/Los_Angeles", "Europe/London"])
     def test_tz_aware_uses_utc_instant(self, tz):
         # GH#54763 to_julian_date should reflect the UTC instant, not wall clock
         dr = pd.date_range(start="2000-02-27", periods=5, freq="h", tz=tz)

@@ -62,7 +62,7 @@ class AstypeTests:
             "timedelta64[ns]",
             "datetime64",
             "datetime64[ns]",
-            "datetime64[ns, US/Eastern]",
+            "datetime64[ns, America/New_York]",
         ],
     )
     def test_astype_cannot_cast(self, index, dtype):
@@ -195,7 +195,9 @@ class TestDatetimelikeSubtype(AstypeTests):
     indexes = [
         pd.interval_range(pd.Timestamp("2018-01-01"), periods=10, closed="neither"),
         pd.interval_range(pd.Timestamp("2018-01-01"), periods=10).insert(2, pd.NaT),
-        pd.interval_range(pd.Timestamp("2018-01-01", tz="US/Eastern"), periods=10),
+        pd.interval_range(
+            pd.Timestamp("2018-01-01", tz="America/New_York"), periods=10
+        ),
         pd.interval_range(pd.Timedelta("0 days"), periods=10, closed="both"),
         pd.interval_range(pd.Timedelta("0 days"), periods=10).insert(2, pd.NaT),
     ]
@@ -211,7 +213,7 @@ class TestDatetimelikeSubtype(AstypeTests):
         if subtype != "int64":
             msg = (
                 r"Cannot convert interval"
-                r"\[(timedelta64\[us\]|datetime64\[us(, US/Eastern)?\]), .*\] "
+                r"\[(timedelta64\[us\]|datetime64\[us(, America/New_York)?\]), .*\] "
                 r"to interval\[uint64, .*\]"
             )
             with pytest.raises(TypeError, match=msg):

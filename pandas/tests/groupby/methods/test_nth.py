@@ -336,17 +336,17 @@ def test_nth_multi_grouper(three_group):
         (
             {
                 "id": ["A"],
-                "time": pd.Timestamp("2012-02-01 14:00:00", tz="US/Central"),
+                "time": pd.Timestamp("2012-02-01 14:00:00", tz="America/Chicago"),
                 "foo": [1],
             },
             {
                 "id": ["A"],
-                "time": pd.Timestamp("2012-02-01 14:00:00", tz="US/Central"),
+                "time": pd.Timestamp("2012-02-01 14:00:00", tz="America/Chicago"),
                 "foo": [1],
             },
             {
                 "id": ["A"],
-                "time": pd.Timestamp("2012-02-01 14:00:00", tz="US/Central"),
+                "time": pd.Timestamp("2012-02-01 14:00:00", tz="America/Chicago"),
                 "foo": [1],
             },
         ),
@@ -355,7 +355,7 @@ def test_nth_multi_grouper(three_group):
                 "id": ["A", "B", "A"],
                 "time": [
                     pd.Timestamp("2012-01-01 13:00:00", tz="America/New_York"),
-                    pd.Timestamp("2012-02-01 14:00:00", tz="US/Central"),
+                    pd.Timestamp("2012-02-01 14:00:00", tz="America/Chicago"),
                     pd.Timestamp("2012-03-01 12:00:00", tz="Europe/London"),
                 ],
                 "foo": [1, 2, 3],
@@ -364,7 +364,7 @@ def test_nth_multi_grouper(three_group):
                 "id": ["A", "B"],
                 "time": [
                     pd.Timestamp("2012-01-01 13:00:00", tz="America/New_York"),
-                    pd.Timestamp("2012-02-01 14:00:00", tz="US/Central"),
+                    pd.Timestamp("2012-02-01 14:00:00", tz="America/Chicago"),
                 ],
                 "foo": [1, 2],
             },
@@ -372,7 +372,7 @@ def test_nth_multi_grouper(three_group):
                 "id": ["A", "B"],
                 "time": [
                     pd.Timestamp("2012-03-01 12:00:00", tz="Europe/London"),
-                    pd.Timestamp("2012-02-01 14:00:00", tz="US/Central"),
+                    pd.Timestamp("2012-02-01 14:00:00", tz="America/Chicago"),
                 ],
                 "foo": [3, 2],
             },
@@ -406,14 +406,14 @@ def test_first_last_tz(data, expected_first, expected_last):
 @pytest.mark.parametrize(
     "method, ts, alpha",
     [
-        ["first", pd.Timestamp("2013-01-01", tz="US/Eastern"), "a"],
-        ["last", pd.Timestamp("2013-01-02", tz="US/Eastern"), "b"],
+        ["first", pd.Timestamp("2013-01-01", tz="America/New_York"), "a"],
+        ["last", pd.Timestamp("2013-01-02", tz="America/New_York"), "b"],
     ],
 )
 def test_first_last_tz_multi_column(method, ts, alpha, unit):
     # GH 21603
     category_string = pd.Series(list("abc")).astype("category")
-    dti = pd.date_range("20130101", periods=3, tz="US/Eastern", unit=unit)
+    dti = pd.date_range("20130101", periods=3, tz="America/New_York", unit=unit)
     df = pd.DataFrame(
         {
             "group": [1, 1, 2],
@@ -427,7 +427,7 @@ def test_first_last_tz_multi_column(method, ts, alpha, unit):
             "category_string": pd.Categorical(
                 [alpha, "c"], dtype=category_string.dtype
             ),
-            "datetimetz": [ts, pd.Timestamp("2013-01-03", tz="US/Eastern")],
+            "datetimetz": [ts, pd.Timestamp("2013-01-03", tz="America/New_York")],
         },
         index=pd.Index([1, 2], name="group"),
     )

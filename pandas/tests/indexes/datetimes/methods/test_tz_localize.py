@@ -24,7 +24,13 @@ import pandas as pd
 import pandas._testing as tm
 
 
-@pytest.fixture(params=["pytz/US/Eastern", gettz("US/Eastern"), ZoneInfo("US/Eastern")])
+@pytest.fixture(
+    params=[
+        "pytz/America/New_York",
+        gettz("America/New_York"),
+        ZoneInfo("America/New_York"),
+    ]
+)
 def tz(request):
     if isinstance(request.param, str) and request.param.startswith("pytz/"):
         pytz = pytest.importorskip("pytz")
@@ -112,14 +118,14 @@ class TestTZLocalize:
         val = pd.Timestamp.max._value - 2 * 3600 * 10**9
         dti = pd.DatetimeIndex(np.array([val, val - 10**9], dtype="i8").view("M8[ns]"))
 
-        with tm.set_timezone("US/Eastern"):
+        with tm.set_timezone("America/New_York"):
             with pytest.raises(OutOfBoundsDatetime, match="overflows past"):
                 dti.tz_localize(dateutil.tz.tzlocal())
 
     def test_tz_localize_invalidates_freq(self):
         # we only preserve freq in unambiguous cases
 
-        # if localized to US/Eastern, this crosses a DST transition
+        # if localized to America/New_York, this crosses a DST transition
         dti = pd.date_range("2014-03-08 23:00", "2014-03-09 09:00", freq="h")
         assert dti.freq == "h"
 
@@ -129,13 +135,13 @@ class TestTZLocalize:
         result = dti.tz_localize("UTC")  # unambiguous freq preservation
         assert result.freq == "h"
 
-        result = dti.tz_localize("US/Eastern", nonexistent="shift_forward")
+        result = dti.tz_localize("America/New_York", nonexistent="shift_forward")
         assert result.freq is None
         assert result.inferred_freq is None  # i.e. we are not _too_ strict here
 
         # Case where we _can_ keep freq because we're length==1
         dti2 = dti[:1]
-        result = dti2.tz_localize("US/Eastern")
+        result = dti2.tz_localize("America/New_York")
         assert result.freq == "h"
 
     def test_tz_localize_utc_copies(self, utc_fixture):
@@ -153,7 +159,7 @@ class TestTZLocalize:
         # GH#13057
         times = ["2015-03-08 01:00", "2015-03-08 02:00", "2015-03-08 03:00"]
         index = pd.DatetimeIndex(times)
-        tz = "US/Eastern"
+        tz = "America/New_York"
         with pytest.raises(ValueError, match="|".join(times)):
             index.tz_localize(tz=tz)
 
@@ -163,7 +169,7 @@ class TestTZLocalize:
         result = index.tz_localize(tz=tz, nonexistent="NaT")
         test_times = ["2015-03-08 01:00-05:00", "NaT", "2015-03-08 03:00-04:00"]
         dti = pd.to_datetime(test_times, utc=True)
-        expected = dti.tz_convert("US/Eastern")
+        expected = dti.tz_convert("America/New_York")
         tm.assert_index_equal(result, expected)
 
     def test_dti_tz_localize_ambiguous_infer(self, tz):
@@ -230,7 +236,7 @@ class TestTZLocalize:
             datetime(2011, 3, 13), periods=48, freq=pd.offsets.Minute(30), tz=UTC
         )
 
-    @pytest.mark.parametrize("tzstr", ["US/Eastern", "dateutil/US/Eastern"])
+    @pytest.mark.parametrize("tzstr", ["America/New_York", "dateutil/America/New_York"])
     def test_dti_tz_localize_pass_dates_to_utc(self, tzstr):
         strdates = ["1/1/2012", "3/1/2012", "4/1/2012"]
 
@@ -244,7 +250,7 @@ class TestTZLocalize:
 
     @pytest.mark.parametrize("prefix", ["", "dateutil/"])
     def test_dti_tz_localize(self, prefix):
-        tzstr = prefix + "US/Eastern"
+        tzstr = prefix + "America/New_York"
         dti = pd.date_range(start="1/1/2005", end="1/1/2005 0:00:02.256", freq="ms")
         dti2 = dti.tz_localize(tzstr)
 
@@ -254,7 +260,7 @@ class TestTZLocalize:
 
         tm.assert_numpy_array_equal(dti2.to_numpy(), dti_utc.to_numpy())
 
-        dti3 = dti2.tz_convert(prefix + "US/Pacific")
+        dti3 = dti2.tz_convert(prefix + "America/Los_Angeles")
         tm.assert_numpy_array_equal(dti3.to_numpy(), dti_utc.to_numpy())
 
         dti = pd.date_range(start="11/6/2011 1:59:59", end="11/6/2011 2:00", freq="ms")
@@ -302,8 +308,8 @@ class TestTZLocalize:
     def test_dti_tz_localize_naive(self):
         rng = pd.date_range("1/1/2011", periods=100, freq="h")
 
-        conv = rng.tz_localize("US/Pacific")
-        exp = pd.date_range("1/1/2011", periods=100, freq="h", tz="US/Pacific")
+        conv = rng.tz_localize("America/Los_Angeles")
+        exp = pd.date_range("1/1/2011", periods=100, freq="h", tz="America/Los_Angeles")
 
         tm.assert_index_equal(conv, exp._with_freq(None))
 
@@ -340,10 +346,10 @@ class TestTZLocalize:
             "11/06/2011 02:00",
             "11/06/2011 03:00",
         ]
-        di_test = pd.DatetimeIndex(times, tz="US/Eastern")
+        di_test = pd.DatetimeIndex(times, tz="America/New_York")
 
-        # left dtype is datetime64[ns, US/Eastern]
-        # right is datetime64[ns, tzfile('/usr/share/zoneinfo/US/Eastern')]
+        # left dtype is datetime64[ns, America/New_York]
+        # right is datetime64[ns, tzfile('/usr/share/zoneinfo/America/New_York')]
         tm.assert_numpy_array_equal(di_test.asi8, localized.asi8)
 
     def test_dti_tz_localize_ambiguous_flags(self, tz, unit):
@@ -439,22 +445,27 @@ class TestTZLocalize:
                 "2015-03-29 01:20:00",
                 timedelta(hours=-1),
             ],
-            ["2018-03-11 02:33:00", "US/Pacific", "2018-03-11 03:00:00", "forward"],
             [
                 "2018-03-11 02:33:00",
-                "US/Pacific",
+                "America/Los_Angeles",
+                "2018-03-11 03:00:00",
+                "forward",
+            ],
+            [
+                "2018-03-11 02:33:00",
+                "America/Los_Angeles",
                 "2018-03-11 01:59:59.999999999",
                 "backward",
             ],
             [
                 "2018-03-11 02:33:00",
-                "US/Pacific",
+                "America/Los_Angeles",
                 "2018-03-11 03:33:00",
                 timedelta(hours=1),
             ],
             [
                 "2018-03-11 02:33:00",
-                "US/Pacific",
+                "America/Los_Angeles",
                 "2018-03-11 01:33:00",
                 timedelta(hours=-1),
             ],
@@ -509,15 +520,15 @@ class TestTZLocalize:
         dti = pd.DatetimeIndex(["2011-03-13 02:30"]).as_unit("ns")
 
         with pytest.raises(OutOfBoundsDatetime, match="overflows past"):
-            dti.tz_localize("US/Eastern", nonexistent=pd.Timedelta.max)
+            dti.tz_localize("America/New_York", nonexistent=pd.Timedelta.max)
 
     @pytest.mark.parametrize(
         "tz, start_ts",
         [
-            # US/Eastern has a DST rule past the last cached transition and
+            # America/New_York has a DST rule past the last cached transition and
             #  America/Sao_Paulo does not, so the two reach the offset that
             #  applies by different routes
-            ("US/Eastern", "2011-03-13 02:30"),
+            ("America/New_York", "2011-03-13 02:30"),
             ("America/Sao_Paulo", "2018-11-04 00:30"),
         ],
     )

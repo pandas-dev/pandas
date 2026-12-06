@@ -26,7 +26,7 @@ def get_objs():
         pd.DatetimeIndex(pd.date_range("2020-01-01", periods=10, unit="ns"), name="a"),
         pd.DatetimeIndex(
             pd.date_range("2020-01-01", periods=10, unit="ns"), name="a"
-        ).tz_localize(tz="US/Eastern"),
+        ).tz_localize(tz="America/New_York"),
         pd.PeriodIndex(pd.period_range("2020-01-01", periods=10, freq="D"), name="a"),
         pd.Index([str(i) for i in range(10)], name="a"),
     ]

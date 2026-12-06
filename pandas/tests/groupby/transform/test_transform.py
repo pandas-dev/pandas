@@ -1246,7 +1246,7 @@ def test_transform_lambda_with_datetimetz():
                 pd.Timestamp("2010-07-15 03:14:45"),
                 pd.Timestamp("2010-11-19 18:47:06"),
             ],
-            "timezone": ["Etc/GMT+4", "US/Eastern"],
+            "timezone": ["Etc/GMT+4", "America/New_York"],
         }
     )
     msg = "Pinning the group key"
@@ -1257,7 +1257,7 @@ def test_transform_lambda_with_datetimetz():
     expected = pd.Series(
         [
             pd.Timestamp("2010-07-15 03:14:45", tz="Etc/GMT+4"),
-            pd.Timestamp("2010-11-19 18:47:06", tz="US/Eastern"),
+            pd.Timestamp("2010-11-19 18:47:06", tz="America/New_York"),
         ],
         name="time",
     )

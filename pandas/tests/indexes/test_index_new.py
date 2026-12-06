@@ -171,7 +171,7 @@ class TestIndexConstructorInference:
 
     def test_constructor_datetimes_mixed_tzs(self):
         # https://github.com/pandas-dev/pandas/pull/55793/files#r1383719998
-        tz = maybe_get_tz("US/Central")
+        tz = maybe_get_tz("America/Chicago")
         dt1 = datetime(2020, 1, 1, tzinfo=tz)
         dt2 = datetime(2020, 1, 1, tzinfo=UTC)
         result = pd.Index([dt1, dt2])
@@ -246,7 +246,7 @@ class TestDtypeEnforced:
         expected = pd.CategoricalIndex(dti)
         tm.assert_index_equal(result, expected, check_freq=False)
 
-        dti2 = pd.date_range("2016-01-01", periods=3, tz="US/Pacific")
+        dti2 = pd.date_range("2016-01-01", periods=3, tz="America/Los_Angeles")
         result = pd.Index(dti2, dtype="category")
         expected = pd.CategoricalIndex(dti2)
         tm.assert_index_equal(result, expected, check_freq=False)

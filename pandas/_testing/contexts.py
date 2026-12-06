@@ -68,7 +68,7 @@ def set_timezone(tz: str) -> Generator[None]:
     >>> tzlocal().tzname(datetime(2021, 1, 1))  # doctest: +SKIP
     'IST'
 
-    >>> with set_timezone("US/Eastern"):
+    >>> with set_timezone("America/New_York"):
     ...     tzlocal().tzname(datetime(2021, 1, 1))
     'EST'
     """

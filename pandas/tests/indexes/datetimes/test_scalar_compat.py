@@ -94,7 +94,7 @@ class TestDatetimeIndexOps:
         result = index._data.reshape(-1, 1).fold
         tm.assert_numpy_array_equal(result, expected.reshape(-1, 1))
 
-    @pytest.mark.parametrize("tz", ["US/Eastern", "dateutil/US/Eastern"])
+    @pytest.mark.parametrize("tz", ["America/New_York", "dateutil/America/New_York"])
     def test_dti_fold_ambiguous(self, tz):
         # GH#47130
         index = pd.date_range(
@@ -138,7 +138,7 @@ class TestDatetimeIndexOps:
     @pytest.mark.parametrize("prefix", ["", "dateutil/"])
     def test_dti_hour_tzaware(self, prefix):
         strdates = ["1/1/2012", "3/1/2012", "4/1/2012"]
-        rng = pd.DatetimeIndex(strdates, tz=prefix + "US/Eastern")
+        rng = pd.DatetimeIndex(strdates, tz=prefix + "America/New_York")
         assert (rng.hour == 0).all()
 
         # a more unusual time zone, GH#1946
@@ -258,7 +258,7 @@ class TestDatetimeIndexOps:
         assert dates.isocalendar().week.tolist() == expected
         assert [d.weekofyear for d in dates] == expected
 
-    @pytest.mark.parametrize("tz", [None, "US/Eastern"])
+    @pytest.mark.parametrize("tz", [None, "America/New_York"])
     def test_dti_fields(self, tz):
         # GH#13303
         dti = pd.date_range(
