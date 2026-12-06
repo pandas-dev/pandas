@@ -1,4 +1,5 @@
 import string
+import sys
 
 import numpy as np
 import pytest
@@ -41,6 +42,60 @@ class TestSeriesAccessor:
             ],
         )
         expected = pd.Series([4, 9, 7, 5], index=index, dtype="Sparse[int]")
+        tm.assert_series_equal(result, expected)
+
+    @pytest.mark.parametrize("coordinate_dtype", [np.int32, np.int64])
+    @pytest.mark.parametrize(
+        "data, columns, expected_values",
+        [
+            (
+                [5.0, 7.0],
+                [2, 1],
+                [np.nan, 7.0, 5.0, np.nan, np.nan, np.nan],
+            ),
+            ([], [], [np.nan] * 6),
+        ],
+    )
+    def test_from_coo_dense_index(
+        self, data, columns, expected_values, coordinate_dtype
+    ):
+        # GH#72622
+        scipy_sparse = pytest.importorskip("scipy.sparse")
+        shape = (2, 3)
+        matrix = scipy_sparse.coo_matrix(
+            (data, ([0] * len(data), columns)), shape=shape
+        )
+        matrix.coords = tuple(axis.astype(coordinate_dtype) for axis in matrix.coords)
+
+        result = pd.Series.sparse.from_coo(matrix, dense_index=True)
+
+        index = pd.MultiIndex.from_product(
+            [
+                np.arange(shape[0], dtype=coordinate_dtype),
+                np.arange(shape[1], dtype=coordinate_dtype),
+            ]
+        )
+        expected = pd.Series(expected_values, index=index, dtype="Sparse[float64]")
+        tm.assert_series_equal(result, expected)
+
+    @pytest.mark.parametrize(
+        "shape",
+        [(0, 3), (2, 0), (0, 0), (0, sys.maxsize // 2), (sys.maxsize // 2, 0)],
+    )
+    def test_from_coo_dense_index_zero_axis(self, shape):
+        # GH#72622
+        scipy_sparse = pytest.importorskip("scipy.sparse")
+        matrix = scipy_sparse.coo_matrix(shape, dtype=np.float64)
+
+        result = pd.Series.sparse.from_coo(matrix, dense_index=True)
+
+        index = pd.MultiIndex.from_arrays(
+            [
+                np.array([], dtype=matrix.row.dtype),
+                np.array([], dtype=matrix.col.dtype),
+            ]
+        )
+        expected = pd.Series([], index=index, dtype="Sparse[float64]")
         tm.assert_series_equal(result, expected)
 
     @pytest.mark.parametrize(

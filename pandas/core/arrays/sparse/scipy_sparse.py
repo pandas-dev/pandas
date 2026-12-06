@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+import numpy as np
+
 from pandas._libs import lib
 
 from pandas.core.dtypes.missing import notna
@@ -19,7 +21,6 @@ from pandas.core.series import Series
 if TYPE_CHECKING:
     from collections.abc import Iterable
 
-    import numpy as np
     import scipy.sparse
 
     from pandas._typing import (
@@ -202,7 +203,9 @@ def coo_to_sparse_series(
         ) from err
     ser = ser.sort_index()
     ser = ser.astype(SparseDtype(ser.dtype))
-    if dense_index:
-        ind = MultiIndex.from_product([A.row, A.col])
+    if dense_index and all(A.shape):
+        rows = np.arange(A.shape[0], dtype=A.row.dtype)
+        columns = np.arange(A.shape[1], dtype=A.col.dtype)
+        ind = MultiIndex.from_product([rows, columns])
         ser = ser.reindex(ind)
     return ser
