@@ -56,7 +56,10 @@ from pandas.errors import (
     Pandas4Warning,
 )
 from pandas.errors.cow import _chained_assignment_method_msg
-from pandas.util._decorators import deprecate_kwarg
+from pandas.util._decorators import (
+    deprecate_first_arg_keyword,
+    deprecate_kwarg,
+)
 from pandas.util._exceptions import (
     find_stack_level,
     frame_is_pandas_internal,
@@ -2161,10 +2164,12 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
     # ----------------------------------------------------------------------
     # I/O Methods
 
+    @deprecate_first_arg_keyword(Pandas4Warning, "excel_writer")
     @final
     def to_excel(
         self,
-        excel_writer: FilePath | WriteExcelBuffer | ExcelWriter[Any],
+        destination: FilePath | WriteExcelBuffer | ExcelWriter[Any],
+        /,
         *,
         sheet_name: str = "Sheet1",
         na_rep: str = "",
@@ -2198,8 +2203,12 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
         Parameters
         ----------
-        excel_writer : path-like, file-like, or ExcelWriter object
+        destination : path-like, file-like, or ExcelWriter object
             File path or existing ExcelWriter.
+
+            .. versionchanged:: 3.2.0
+
+                Renamed from ``excel_writer``. Passing it by keyword is deprecated.
         sheet_name : str, default 'Sheet1'
             Name of sheet which will contain DataFrame.
         na_rep : str, default ''
@@ -2338,7 +2347,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             autofilter=autofilter,
         )
         formatter.write(
-            excel_writer,
+            destination,
             sheet_name=sheet_name,
             startrow=startrow,
             startcol=startcol,
@@ -2348,10 +2357,12 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             engine_kwargs=engine_kwargs,
         )
 
+    @deprecate_first_arg_keyword(Pandas4Warning, "path_or_buf")
     @final
     def to_json(
         self,
-        path_or_buf: FilePath | WriteBuffer[bytes] | WriteBuffer[str] | None = None,
+        destination: FilePath | WriteBuffer[bytes] | WriteBuffer[str] | None = None,
+        /,
         *,
         orient: (
             Literal["split", "records", "index", "table", "columns", "values"] | None
@@ -2376,10 +2387,14 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
         Parameters
         ----------
-        path_or_buf : str, path object, file-like object, or None, default None
+        destination : str, path object, file-like object, or None, default None
             String, path object (implementing os.PathLike[str]), or file-like
             object implementing a write() function. If None, the result is
             returned as a string.
+
+            .. versionchanged:: 3.2.0
+
+                Renamed from ``path_or_buf``. Passing it by keyword is deprecated.
         orient : str
             Indication of expected JSON string format.
 
@@ -2444,7 +2459,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
         compression : str or dict, default 'infer'
             For on-the-fly compression of the output data. If 'infer' and
-            'path_or_buf' is path-like, then detect compression from the following
+            'destination' is path-like, then detect compression from the following
             extensions: '.gz',
             '.bz2', '.zip', '.xz', '.zst', '.tar', '.tar.gz', '.tar.xz' or '.tar.bz2'
             (otherwise no compression).
@@ -2479,14 +2494,14 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             highlight=storage_options#reading-writing-remote-files>`_.
 
         mode : str, default 'w' (writing)
-            Specify the IO mode for output when supplying a path_or_buf.
+            Specify the IO mode for output when supplying a destination.
             Accepted args are 'w' (writing) and 'a' (append) only.
             mode='a' is only supported when lines is True and orient is 'records'.
 
         Returns
         -------
         None or str
-            If path_or_buf is None, returns the resulting json format as a
+            If destination is None, returns the resulting json format as a
             string. Otherwise returns None.
 
         See Also
@@ -2701,7 +2716,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         indent = indent or 0
 
         return json.to_json(
-            path_or_buf=path_or_buf,
+            path_or_buf=destination,
             obj=self,
             orient=orient,
             date_format=date_format,
@@ -2717,10 +2732,12 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             mode=mode,
         )
 
+    @deprecate_first_arg_keyword(Pandas4Warning, "path_or_buf")
     @final
     def to_hdf(
         self,
-        path_or_buf: FilePath | HDFStore,
+        destination: FilePath | HDFStore,
+        /,
         *,
         key: str,
         mode: Literal["a", "w", "r+"] = "a",
@@ -2763,8 +2780,12 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
         Parameters
         ----------
-        path_or_buf : str or pandas.HDFStore
+        destination : str or pandas.HDFStore
             File path or HDFStore object.
+
+            .. versionchanged:: 3.2.0
+
+                Renamed from ``path_or_buf``. Passing it by keyword is deprecated.
         key : str
             Identifier for the group in the store.
         mode : {'a', 'w', 'r+'}, default 'a'
@@ -2881,7 +2902,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         # Argument 3 to "to_hdf" has incompatible type "NDFrame"; expected
         # "Union[DataFrame, Series]" [arg-type]
         pytables.to_hdf(
-            path_or_buf,
+            destination,
             key,
             self,  # type: ignore[arg-type]
             mode=mode,
@@ -3164,10 +3185,12 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             method=method,
         )
 
+    @deprecate_first_arg_keyword(Pandas4Warning, "path")
     @final
     def to_pickle(
         self,
-        path: FilePath | WriteBuffer[bytes],
+        destination: FilePath | WriteBuffer[bytes],
+        /,
         *,
         compression: CompressionOptions = "infer",
         protocol: int = pickle.HIGHEST_PROTOCOL,
@@ -3182,14 +3205,18 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
         Parameters
         ----------
-        path : str, path object, or file-like object
+        destination : str, path object, or file-like object
             String, path object (implementing ``os.PathLike[str]``), or file-like
             object implementing a binary ``write()`` function. File path where
             the pickled object will be stored.
 
+            .. versionchanged:: 3.2.0
+
+                Renamed from ``path``. Passing it by keyword is deprecated.
+
         compression : str or dict, default 'infer'
             For on-the-fly compression of the output data. If 'infer' and
-            'path' is path-like, then detect compression from the following
+            'destination' is path-like, then detect compression from the following
             extensions: '.gz',
             '.bz2', '.zip', '.xz', '.zst', '.tar', '.tar.gz', '.tar.xz' or '.tar.bz2'
             (otherwise no compression).
@@ -3256,7 +3283,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
         to_pickle_internal(
             self,
-            path,
+            destination,
             compression=compression,
             protocol=protocol,
             storage_options=storage_options,
@@ -3435,7 +3462,8 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
     @overload
     def to_latex(
         self,
-        buf: None = ...,
+        destination: None = ...,
+        /,
         *,
         columns: Axes | None = ...,
         header: bool | SequenceNotStr[str] = ...,
@@ -3462,7 +3490,8 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
     @overload
     def to_latex(
         self,
-        buf: FilePath | WriteBuffer[str],
+        destination: FilePath | WriteBuffer[str],
+        /,
         *,
         columns: Axes | None = ...,
         header: bool | SequenceNotStr[str] = ...,
@@ -3486,10 +3515,12 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         position: str | None = ...,
     ) -> None: ...
 
+    @deprecate_first_arg_keyword(Pandas4Warning, "buf")
     @final
     def to_latex(
         self,
-        buf: FilePath | WriteBuffer[str] | None = None,
+        destination: FilePath | WriteBuffer[str] | None = None,
+        /,
         *,
         columns: Axes | None = None,
         header: bool | SequenceNotStr[str] = True,
@@ -3524,8 +3555,12 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
         Parameters
         ----------
-        buf : str, Path or StringIO-like, optional, default None
+        destination : str, Path or StringIO-like, optional, default None
             Buffer to write to. If None, the output is returned as a string.
+
+            .. versionchanged:: 3.2.0
+
+                Renamed from ``buf``. Passing it by keyword is deprecated.
         columns : list of label, optional
             The subset of columns to write. Writes all columns by default.
         header : bool or list of str, default True
@@ -3620,7 +3655,8 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         Returns
         -------
         str or None
-            If buf is None, returns the result as a string. Otherwise returns None.
+            If destination is None, returns the result as a string. Otherwise
+            returns None.
 
         See Also
         --------
@@ -3774,7 +3810,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         }
 
         return self._to_latex_via_styler(
-            buf,
+            destination,
             hide=hide_,
             relabel_index=relabel_index_,
             format={"formatter": formatters_, **base_format_},
@@ -3806,7 +3842,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
            styler.relabel_index(**relabel_index)
            styler.format(**format)
            styler.format_index(**format_index)
-           styler.to_latex(buf=buf, **render_kwargs)
+           styler.to_latex(buf, **render_kwargs)
 
         Parameters
         ----------
@@ -3856,12 +3892,13 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         if render_kwargs.pop("bold_rows"):
             styler.map_index(lambda v: "textbf:--rwrap;")
 
-        return styler.to_latex(buf=buf, **render_kwargs)
+        return styler.to_latex(buf, **render_kwargs)
 
     @overload
     def to_csv(
         self,
-        path_or_buf: None = ...,
+        destination: None = ...,
+        /,
         *,
         sep: str = ...,
         na_rep: str = ...,
@@ -3888,7 +3925,8 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
     @overload
     def to_csv(
         self,
-        path_or_buf: FilePath | WriteBuffer[bytes] | WriteBuffer[str],
+        destination: FilePath | WriteBuffer[bytes] | WriteBuffer[str],
+        /,
         *,
         sep: str = ...,
         na_rep: str = ...,
@@ -3912,10 +3950,12 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         storage_options: StorageOptions = ...,
     ) -> None: ...
 
+    @deprecate_first_arg_keyword(Pandas4Warning, "path_or_buf")
     @final
     def to_csv(
         self,
-        path_or_buf: FilePath | WriteBuffer[bytes] | WriteBuffer[str] | None = None,
+        destination: FilePath | WriteBuffer[bytes] | WriteBuffer[str] | None = None,
+        /,
         *,
         sep: str = ",",
         na_rep: str = "",
@@ -3948,12 +3988,16 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
         Parameters
         ----------
-        path_or_buf : str, path object, file-like object, or None, default None
+        destination : str, path object, file-like object, or None, default None
             String, path object (implementing os.PathLike[str]), or file-like
             object implementing a write() function. If None, the result is
             returned as a string. If a non-binary file object is passed, it should
             be opened with `newline=''`, disabling universal newlines. If a binary
             file object is passed, `mode` might need to contain a `'b'`.
+
+            .. versionchanged:: 3.2.0
+
+                Renamed from ``path_or_buf``. Passing it by keyword is deprecated.
         sep : str, default ','
             String of length 1. Field delimiter for the output file.
         na_rep : str, default ''
@@ -3984,12 +4028,12 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
         encoding : str, optional
             A string representing the encoding to use in the output file,
-            defaults to 'utf-8'. `encoding` is not supported if `path_or_buf`
+            defaults to 'utf-8'. `encoding` is not supported if `destination`
             is a non-binary file object.
 
         compression : str or dict, default 'infer'
             For on-the-fly compression of the output data. If 'infer' and
-            'path_or_buf' is path-like, then detect compression from the following
+            'destination' is path-like, then detect compression from the following
             extensions: '.gz',
             '.bz2', '.zip', '.xz', '.zst', '.tar', '.tar.gz', '.tar.xz' or '.tar.bz2'
             (otherwise no compression).
@@ -4050,7 +4094,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         Returns
         -------
         None or str
-            If path_or_buf is None, returns the resulting csv format as a
+            If destination is None, returns the resulting csv format as a
             string. Otherwise returns None.
 
         See Also
@@ -4111,7 +4155,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         )
 
         return DataFrameRenderer(formatter).to_csv(
-            path_or_buf,
+            destination,
             lineterminator=lineterminator,
             sep=sep,
             encoding=encoding,
