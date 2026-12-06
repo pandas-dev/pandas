@@ -158,6 +158,7 @@ Other API changes
 - :meth:`DataFrame.query` now raises a ``ValueError`` when the expression does not evaluate to a boolean array, instead of silently using the result as row labels; use :attr:`DataFrame.loc` for label selection (:issue:`8560`)
 - :meth:`DataFrame.to_html` no longer emits the invalid HTML attribute ``halign="left"`` on :class:`MultiIndex` column headers; browsers ignored it, so rendering is unchanged (:issue:`39951`)
 - Arithmetic with ``bool[pyarrow]`` data now matches the NumPy ``bool`` and nullable ``boolean`` dtypes instead of raising ``TypeError``: ``+``/``*`` between booleans act as logical or/and, ``/``, ``//`` and ``**`` raise ``NotImplementedError``, and booleans combined with integer or float data act as numbers (:issue:`63064`)
+- The signatures of :class:`Index`, :class:`DatetimeIndex`, :class:`TimedeltaIndex`, :class:`PeriodIndex`, and :class:`CategoricalIndex` now mark ``data`` as required, matching their behavior when called without data (:issue:`72743`)
 - ``range`` values are now displayed as ``range(0, 3)`` rather than as the tuple ``(0, 1, 2)``, matching :class:`.Styler` (:issue:`44799`)
 
 .. ---------------------------------------------------------------------------
