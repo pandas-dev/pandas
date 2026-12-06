@@ -1614,8 +1614,7 @@ class ArrowExtensionArray(
                     other = other.cast(pa_type)
                 elif pa.types.is_integer(pa_type) and pa.types.is_float64(other.type):
                     # pyarrow's implicit int -> float cast is checked and raises
-                    #  for integers that are not exactly representable as floats,
-                    #  e.g. 2**53 + 1; round them like numpy instead
+                    #  for integers outside +/-2**53; round them like numpy instead
                     self_array = pc.cast(self_array, other.type, safe=False)
                 elif pa.types.is_float64(pa_type) and pa.types.is_integer(other.type):
                     other = pc.cast(other, pa_type, safe=False)

@@ -707,7 +707,7 @@ def test_arrow_floor_division_large_divisor(dtype):
     ids=["scalar", "series"],
 )
 def test_arrow_int_float_arith_not_exactly_representable(op, int_dtype, other):
-    # integers above 2**53 are rounded like numpy instead of raising ArrowInvalid
+    # GH#72567 integers above 2**53 are rounded like numpy instead of raising
     left = pd.Series([2**53 + 1, 2**62 + 1, None], dtype=f"{int_dtype}[pyarrow]")
     result = op(left, other)
 
@@ -729,7 +729,7 @@ def test_arrow_int_float_arith_not_exactly_representable(op, int_dtype, other):
     ids=["scalar", "ndarray", "series"],
 )
 def test_arrow_float_int_arith_not_exactly_representable(op, other):
-    # float array combined with integers above 2**53
+    # GH#72567 float array combined with integers above 2**53
     left = pd.Series([0.5, 1.5], dtype="float64[pyarrow]")
     result = op(left, other)
     if isinstance(other, pd.Series):
