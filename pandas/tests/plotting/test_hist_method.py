@@ -327,6 +327,47 @@ class TestDataFramePlots:
         )
         assert [patch.get_height() for patch in ax.patches[:10]] == expected[0].tolist()
 
+    @pytest.mark.parametrize(
+        "kwargs, key", [({"stacked": True}, "x"), ({"by": "g"}, 1)]
+    )
+    def test_plot_hist_datetime_default_columns(self, kwargs, key):
+        # GH#34204 with nothing numeric to plot, the datetime columns are plotted
+        dti = pd.date_range("2011-01-01", periods=72, freq="h")
+        df = pd.DataFrame(
+            {
+                "a": dti,
+                "b": dti.tz_localize("UTC") + pd.Timedelta(days=1),
+                "flag": True,
+                "g": key,
+            }
+        )
+        result = np.ravel(df.plot.hist(**kwargs))
+        expected = np.ravel(df.plot.hist(column=["a", "b"], **kwargs))
+
+        result_bars = [p.get_bbox().bounds for ax in result for p in ax.patches]
+        expected_bars = [p.get_bbox().bounds for ax in expected for p in ax.patches]
+        assert result_bars == expected_bars
+        assert sum(height for *_, height in result_bars) > 0
+
+    def test_plot_hist_numeric_and_datetime_default_columns(self):
+        # GH#34204 numeric and datetime x-values cannot share an axis, so the
+        #  default selection stays numeric-only when there is a numeric column
+        dti = pd.date_range("2011-01-01", periods=72, freq="h")
+        df = pd.DataFrame({"a": dti, "n": np.arange(72.0)})
+        ax = df.plot.hist()
+        assert [text.get_text() for text in ax.get_legend().get_texts()] == ["n"]
+
+    def test_plot_hist_bool_and_datetime_include_bool(self):
+        # GH#34204 include_bool=True plots the bool column, so no datetime fallback
+        dti = pd.date_range("2011-01-01", periods=72, freq="h")
+        df = pd.DataFrame({"a": dti, "flag": np.arange(72) % 3 == 0})
+        msg = "Converting input from bool"
+        with tm.assert_produces_warning(
+            RuntimeWarning, match=msg, check_stacklevel=False
+        ):
+            ax = df.plot.hist(include_bool=True)
+        assert [text.get_text() for text in ax.get_legend().get_texts()] == ["flag"]
+
     @pytest.mark.slow
     def test_hist_df_legacy(self, hist_df):
         msg = "the figure containing the passed axes is being cleared"
