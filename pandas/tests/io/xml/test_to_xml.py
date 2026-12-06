@@ -6,6 +6,7 @@ from io import (
     StringIO,
 )
 import os
+from xml.etree import ElementTree
 
 import numpy as np
 import pytest
@@ -196,6 +197,48 @@ def test_str_output(xml_books, parser, from_file_expected):
     output = equalize_decl(output)
 
     assert output == from_file_expected
+
+
+@pytest.mark.parametrize("encoding", ["utf-8", "ISO-8859-1"])
+def test_text_buffer_output(parser, encoding):
+    # GH#72508
+    df = pd.DataFrame({"name": ["Zürich", "naïve"]})
+
+    text_buffer = StringIO()
+    df.to_xml(text_buffer, parser=parser, encoding=encoding)
+    bytes_buffer = BytesIO()
+    df.to_xml(bytes_buffer, parser=parser, encoding=encoding)
+
+    assert text_buffer.getvalue() == bytes_buffer.getvalue().decode(encoding)
+    assert text_buffer.getvalue().rstrip() == df.to_xml(
+        parser=parser, encoding=encoding
+    )
+
+
+@pytest.mark.parametrize(
+    "buffer_encoding, encoding, name",
+    [("latin-1", "ISO-8859-1", "Zürich"), ("cp1252", "utf-8", "Zurich")],
+)
+def test_text_file_output(parser, temp_file, buffer_encoding, encoding, name):
+    # GH#72508
+    df = pd.DataFrame({"name": [name]})
+    with open(temp_file, "w", encoding=buffer_encoding) as f:
+        df.to_xml(f, parser=parser, encoding=encoding)
+
+    root = ElementTree.parse(temp_file).getroot()
+    assert root.find("row/name").text == name
+
+
+@pytest.mark.parametrize(
+    "buffer_encoding, encoding", [("latin-1", "utf-8"), ("utf-8", "ISO-8859-1")]
+)
+def test_text_file_encoding_mismatch(parser, temp_file, buffer_encoding, encoding):
+    # GH#72508
+    df = pd.DataFrame({"name": ["Zürich"]})
+    with open(temp_file, "w", encoding=buffer_encoding) as f:
+        with pytest.raises(ValueError, match="Open the file in binary mode"):
+            df.to_xml(f, parser=parser, encoding=encoding)
+    assert temp_file.read_bytes() == b""
 
 
 def test_wrong_file_path(parser, geom_df):
