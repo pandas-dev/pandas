@@ -176,6 +176,24 @@ def test_duplicate_meta_data():
         assert idx.drop_duplicates().names == idx.names
 
 
+@pytest.mark.parametrize("keep", ["invalid", 0, None])
+def test_drop_duplicates_invalid_keep(keep):
+    mi = pd.MultiIndex.from_product([["a", "b"], [1, 2]])
+    msg = re.escape('keep must be either "first", "last" or False')
+
+    with pytest.raises(ValueError, match=msg):
+        mi.drop_duplicates(keep=keep)
+
+
+@pytest.mark.parametrize("keep", ["invalid", 0, None])
+def test_duplicated_invalid_keep(keep):
+    mi = pd.MultiIndex.from_product([["a", "b"], [1, 2]])
+    msg = re.escape('keep must be either "first", "last" or False')
+
+    with pytest.raises(ValueError, match=msg):
+        mi.duplicated(keep=keep)
+
+
 def test_has_duplicates(idx, idx_dup):
     # see fixtures
     assert idx.is_unique is True
