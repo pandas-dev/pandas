@@ -5383,8 +5383,8 @@ cdef class SemiMonthEnd(SemiMonthOffset):
         The number of months represented.
     normalize : bool, default False
         Normalize start/end dates to midnight before generating date range.
-    day_of_month : int, {1, 3,...,27}, default 15
-        A specific integer for the day of the month.
+    day_of_month : int, default 15
+        A specific integer for the day of the month. Must be between 1 and 27.
 
     See Also
     --------
@@ -5483,8 +5483,8 @@ cdef class SemiMonthBegin(SemiMonthOffset):
         The number of months represented.
     normalize : bool, default False
         Normalize start/end dates to midnight before generating date range.
-    day_of_month : int, {1, 3,...,27}, default 15
-        A specific integer for the day of the month.
+    day_of_month : int, default 15
+        A specific integer for the day of the month. Must be between 2 and 27.
 
     See Also
     --------
