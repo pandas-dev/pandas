@@ -254,6 +254,7 @@ Categorical
 - Bug in :meth:`Series.clip` and :meth:`DataFrame.clip` with ordered categorical data ordering ``lower`` and ``upper`` by value instead of by category position (:issue:`49217`)
 - Bug in :meth:`Categorical.map`, :meth:`CategoricalIndex.map` and :meth:`Series.map` raising ``TypeError`` or returning incorrect results when the mapper returned unhashable values such as lists or dicts; these now give an object-dtype result (:issue:`40892`, :issue:`54359`)
 - Bug in :meth:`CategoricalIndex.__contains__` returning wrong results when the categories are constructed from a ``range``; values present in the index could be reported missing and unused categories reported as present (:issue:`72247`)
+- Bug in :meth:`Series.quantile` and :meth:`DataFrame.quantile` with :class:`Categorical` data returning a category code instead of a category when there were no missing values or when the quantile fell between two categories; the latter now raises ``TypeError``, use ``interpolation="lower"``, ``"higher"`` or ``"nearest"`` instead; unordered :class:`Categorical` data now raises ``TypeError``, consistent with :meth:`Series.min` and :meth:`Series.max` (:issue:`52099`)
 - Bug in comparing a :class:`Categorical` with an iterator raising ``TypeError`` instead of treating it as a scalar, as with a tuple (:issue:`31646`)
 - Bug in comparing unordered :class:`Categorical` objects with mixed-type categories in a different order raising ``TypeError``; :meth:`Categorical.equals` and :func:`merge` were also affected (:issue:`51543`)
 -
