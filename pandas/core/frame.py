@@ -15044,7 +15044,7 @@ class DataFrame(NDFrame, OpsMixin):
         DataFrame.resample : Perform operations over resampled bins.
         DataFrame.rolling : Perform operations over rolling window.
         DataFrame.expanding : Perform operations over expanding window.
-        core.window.ewm.ExponentialMovingWindow : Perform operation over exponential
+        api.typing.ExponentialMovingWindow : Perform operation over exponential
             weighted window.
 
         Notes
@@ -16771,10 +16771,10 @@ class DataFrame(NDFrame, OpsMixin):
         See Also
         --------
         Series.cov : Compute covariance with another Series.
-        core.window.ewm.ExponentialMovingWindow.cov : Exponential weighted sample
+        api.typing.ExponentialMovingWindow.cov : Exponential weighted sample
             covariance.
-        core.window.expanding.Expanding.cov : Expanding sample covariance.
-        core.window.rolling.Rolling.cov : Rolling sample covariance.
+        api.typing.Expanding.cov : Expanding sample covariance.
+        api.typing.Rolling.cov : Rolling sample covariance.
 
         Notes
         -----
@@ -19010,7 +19010,7 @@ class DataFrame(NDFrame, OpsMixin):
 
         See Also
         --------
-        core.window.expanding.Expanding.min : Similar functionality
+        api.typing.Expanding.min : Similar functionality
             but ignores ``NaN`` values.
         DataFrame.min : Return the minimum over
             DataFrame axis.
@@ -19118,7 +19118,7 @@ class DataFrame(NDFrame, OpsMixin):
 
         See Also
         --------
-        core.window.expanding.Expanding.max : Similar functionality
+        api.typing.Expanding.max : Similar functionality
             but ignores ``NaN`` values.
         DataFrame.max : Return the maximum over
             DataFrame axis.
@@ -19226,7 +19226,7 @@ class DataFrame(NDFrame, OpsMixin):
 
         See Also
         --------
-        core.window.expanding.Expanding.sum : Similar functionality
+        api.typing.Expanding.sum : Similar functionality
             but ignores ``NaN`` values.
         DataFrame.sum : Return the sum over
             DataFrame axis.
@@ -19841,8 +19841,8 @@ class DataFrame(NDFrame, OpsMixin):
 
         See Also
         --------
-        core.window.rolling.Rolling.quantile: Rolling quantile.
-        numpy.percentile: Numpy function to compute the percentile.
+        api.typing.Rolling.quantile : Rolling quantile.
+        numpy.percentile : NumPy function to compute the percentile.
 
         Examples
         --------
