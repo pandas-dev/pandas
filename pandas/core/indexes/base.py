@@ -503,7 +503,7 @@ class Index(IndexOpsMixin, PandasObject):
 
     def __new__(
         cls,
-        data: Any = None,
+        data: Any,
         dtype: Dtype | None = None,
         copy: bool | None = None,
         name: Hashable = None,
@@ -3906,6 +3906,8 @@ class Index(IndexOpsMixin, PandasObject):
         except KeyError as err:
             if isinstance(casted_key, slice) or (
                 isinstance(casted_key, abc.Iterable)
+                # GH#71835 exclude 0-dim scalars that define __iter__, e.g. pint
+                and is_list_like(casted_key)
                 and any(isinstance(x, slice) for x in casted_key)
             ):
                 raise InvalidIndexError(key) from err
@@ -7037,7 +7039,7 @@ class Index(IndexOpsMixin, PandasObject):
         ----------
         to_replace : str, regex, list, dict, Series, scalar, or None, default None
             The value(s) to be replaced. If a dict is provided, `value` must be omitted.
-        value : scalar, dict, list, str, regex, or None, optional
+        value : scalar, list, str, regex, or None, optional
             The value to replace occurrences of `to_replace` with. If not given,
             `to_replace` or `regex` must be dict-like; ``None`` is not the same
             as omitting it.

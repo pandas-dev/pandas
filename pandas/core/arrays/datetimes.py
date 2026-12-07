@@ -56,7 +56,6 @@ from pandas._libs.tslibs.offsets import (
     validate_floor_ceil_offset,
 )
 from pandas._libs.tslibs.vectorized import get_fold
-from pandas.compat.pyarrow import HAS_PYARROW
 from pandas.errors import (
     Pandas4Warning,
     PerformanceWarning,
@@ -87,6 +86,7 @@ from pandas.core.arrays._ranges import (
     trim_range_endpoints,
 )
 from pandas.core.arrays._utils import warn_unitless_to_numpy_dtype
+from pandas.core.arrays.string_ import StringDtype
 import pandas.core.common as com
 
 from pandas.tseries.frequencies import get_period_alias
@@ -763,6 +763,9 @@ class DatetimeArray(dtl.TimelikeOps, dtl.DatelikeOps):
     def _format_native_types(
         self, *, na_rep: str | float = "NaT", date_format=None, **kwargs
     ) -> npt.NDArray[np.object_]:
+        if isinstance(date_format, np.str_):
+            # GH#72491 the Cython formatter requires an exact str, not np.str_
+            date_format = str(date_format)
         if date_format is None and self._is_dates_only:
             # Only dates and no timezone: provide a default format
             date_format = "%Y-%m-%d"
@@ -1377,7 +1380,7 @@ default 'raise'
         >>> idx.month_name(locale="pt_BR.utf8")  # doctest: +SKIP
         Index(['Janeiro', 'Fevereiro', 'Março'], dtype='str')
         """
-        if locale is None and HAS_PYARROW and using_string_dtype():
+        if self._use_arrow_names(locale):
             return self._month_name_arrow()  # type: ignore[return-value]
 
         values = self._local_timestamps()
@@ -1461,7 +1464,7 @@ default 'raise'
         >>> idx.day_name(locale="pt_BR.utf8")  # doctest: +SKIP
         Index(['Segunda', 'Terça', 'Quarta'], dtype='str')
         """
-        if locale is None and HAS_PYARROW and using_string_dtype():
+        if self._use_arrow_names(locale):
             return self._day_name_arrow()  # type: ignore[return-value]
 
         values = self._local_timestamps()
@@ -1497,10 +1500,16 @@ default 'raise'
         return pa.array(values, mask=mask, type=pa.timestamp(self.unit))
 
     @staticmethod
+    def _use_arrow_names(locale) -> bool:
+        """Whether month_name/day_name can build their result with pyarrow."""
+        if locale is not None or not using_string_dtype():
+            return False
+        # the result must honor mode.string_storage="python"
+        return StringDtype(na_value=np.nan).storage == "pyarrow"
+
+    @staticmethod
     def _wrap_pa_str_result(pa_arr: pa.Array) -> ArrowStringArray:
         """Wrap a pyarrow StringArray in an ArrowStringArray with StringDtype."""
-        from pandas.core.arrays.string_ import StringDtype
-
         dtype = StringDtype(na_value=np.nan)
         cls = dtype.construct_array_type()
         return cls(pa_arr, dtype=dtype)  # type: ignore[call-arg, return-value]
@@ -2558,7 +2567,7 @@ default 'raise'
             # GH#54763 JD is absolute-time, so use the UTC instant
             return self.tz_convert("UTC").tz_localize(None).to_julian_date()
 
-        # http://mysite.verizon.net/aesir_research/date/jdalg2.htm
+        # https://web.archive.org/web/20140910060908/http://mysite.verizon.net/aesir_research/date/jdalg2.htm
         year = np.asarray(self.year)
         month = np.asarray(self.month)
         day = np.asarray(self.day)
