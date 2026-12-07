@@ -1041,21 +1041,15 @@ def test_str_accessor_dictionary_encoded(method, args):
     tm.assert_series_equal(result, expected)
 
 
-def test_str_accessor_dictionary_non_string_values_raises():
-    # GH#69462 - a dictionary of non-string values should still be rejected
-    ser = pd.Series([1, 2, 1], dtype=ArrowDtype(pa.dictionary(pa.int32(), pa.int64())))
-    with pytest.raises(AttributeError, match="Can only use .str accessor"):
-        ser.str
-
-
 @pytest.mark.parametrize(
     "dictionary",
     [
+        pa.array([1, 2]),
         pa.array([[1], [2]]),
         pa.array([{"a": 1}, {"a": 2}]),
         pa.array(["a", "b"], type=pa.string_view()),
     ],
-    ids=["list", "struct", "string_view"],
+    ids=["int64", "list", "struct", "string_view"],
 )
 def test_dictionary_unsupported_value_type_no_accessors(dictionary):
     # GH#69462 - accessor lookups must still raise AttributeError (so hasattr
