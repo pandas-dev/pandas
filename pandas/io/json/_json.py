@@ -939,6 +939,9 @@ def read_json(
     0      0     1  2.5   True  a  1577.2
     1      1  <NA>  4.5  False  b  1577.1
     """  # noqa: E501
+    valid_orients = (None, "split", "records", "index", "columns", "values", "table")
+    if orient not in valid_orients:
+        raise ValueError(f"orient must be one of {valid_orients}, got {orient!r}")
     if orient == "table" and dtype:
         raise ValueError("cannot pass both dtype and orient='table'")
     if orient == "table" and convert_axes:
