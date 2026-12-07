@@ -1467,7 +1467,9 @@ def is_list_like(obj: object, allow_sets: bool = True) -> bool:
     obj : object
         Object to check.
     allow_sets : bool, default True
-        If this parameter is False, sets will not be considered list-like.
+        If this parameter is False, sets and set-like views (any
+        ``collections.abc.Set``, including ``dict.keys()`` and ``dict.items()``)
+        are not considered list-like.
 
     Returns
     -------
@@ -1479,6 +1481,16 @@ def is_list_like(obj: object, allow_sets: bool = True) -> bool:
     Series : One-dimensional ndarray with axis labels (including time series).
     Index : Immutable sequence used for indexing and alignment.
     numpy.ndarray : Array object from NumPy, which is considered list-like.
+
+    Notes
+    -----
+    See :ref:`the User Guide <basics.list_like>` for the complete definition,
+    including how dictionaries, iterators and zero-dimensional arrays are
+    handled.
+
+    A tuple is currently considered list-like in order not to break existing
+    code, but this will change in the future and should not be relied upon -
+    tuples already behave differently from lists in many cases.
 
     Examples
     --------

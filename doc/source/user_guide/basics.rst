@@ -16,6 +16,96 @@ the :ref:`10 minutes to pandas <10min>` section:
    s = pd.Series(np.random.randn(5), index=["a", "b", "c", "d", "e"])
    df = pd.DataFrame(np.random.randn(8, 3), index=index, columns=["A", "B", "C"])
 
+.. _basics.list_like:
+
+What counts as list-like?
+-------------------------
+
+A number of pandas functions and methods accept a "list-like" argument, and this
+documentation uses the term in the precise sense defined by
+:func:`pandas.api.types.is_list_like`. An object is list-like if pandas treats it
+as a sequence of values (as opposed to a scalar). More precisely, it is list-like if:
+
+* it is a ``list`` (including subclasses; the list fast path takes precedence), or
+* it is a ``numpy.ndarray`` with one or more dimensions, or
+* it has an ``__iter__`` method, is not itself a class, is not a ``str`` or
+  ``bytes`` object, is not a typing or ``types.GenericAlias`` object (for example,
+  ``list[int]`` or ``typing.List[int]``), and is not zero-dimensional (its
+  ``ndim`` attribute is not ``0``).
+
+When ``allow_sets=False``, an object that is an instance of
+``collections.abc.Set`` is also not list-like. This includes ``set``,
+``frozenset``, and the views returned by ``dict.keys()`` and ``dict.items()``.
+
+"List-like" is not a synonym for "a ``list``": a list-like object does not have to
+be ordered, indexable, or of known length, and iterating over it may consume it.
+In particular:
+
+* ``dict`` instances are list-like, and iterating over one yields its keys.
+* ``set`` instances are list-like, but sets are unordered. Some pandas functions
+  ask :func:`pandas.api.types.is_list_like` for the stricter behavior that
+  ``allow_sets=False`` gives, for which ``set``, ``frozenset``, ``dict.keys()`` and
+  ``dict.items()`` are not list-like.
+* :class:`Series`, :class:`Index` and :class:`DataFrame` are list-like; iterating
+  over a ``DataFrame`` yields its column labels.
+* iterators and generators are list-like, but they can only be consumed once.
+* scalars (including strings, datetimes, ``None`` and NumPy scalars) and
+  zero-dimensional arrays are not list-like.
+
+The following table gives the result of :func:`pandas.api.types.is_list_like` for
+common objects:
+
+.. list-table::
+   :header-rows: 1
+   :widths: auto
+
+   * - ``obj``
+     - ``is_list_like(obj)``
+   * - ``[1, 2, 3]`` (``list``)
+     - ``True``
+   * - ``(1, 2, 3)`` (``tuple``)
+     - ``True`` (see below)
+   * - ``{1, 2, 3}`` (``set``) or ``frozenset({1, 2})``
+     - ``True``
+   * - ``{"a": 1}`` (``dict``)
+     - ``True``
+   * - ``{"a": 1}.values()`` (``dict_values``)
+     - ``True``
+   * - ``range(3)``
+     - ``True``
+   * - ``iter([1, 2])`` (iterator or generator)
+     - ``True``
+   * - ``np.array([1, 2])`` (1-dimensional array)
+     - ``True``
+   * - ``pd.Series([1, 2])``, ``pd.Index([1, 2])``, ``pd.DataFrame(...)``
+     - ``True``
+   * - ``"abc"`` or ``b"abc"`` (``str`` / ``bytes``)
+     - ``False``
+   * - ``bytearray(b"abc")`` (``bytearray``)
+     - ``True``
+   * - ``np.array(1)`` (0-dimensional array)
+     - ``False``
+   * - ``1``, ``1.5``, ``True``, ``None``
+     - ``False``
+   * - ``datetime.datetime(2020, 1, 1)``, ``pd.Timestamp("2020-01-01")``
+     - ``False``
+   * - ``typing.List[int]``, ``list[int]`` (generic aliases)
+     - ``False``
+
+.. ipython:: python
+
+   from pandas.api.types import is_list_like
+   is_list_like([1, 2, 3])
+   is_list_like((1, 2, 3))
+   is_list_like("abc")
+   is_list_like(np.array(1))
+
+.. note::
+
+   In order not to break existing code, a tuple is currently considered list-like,
+   but this will change in the future and should not be relied upon - tuples already
+   behave differently from lists in many cases.
+
 .. _basics.head_tail:
 
 Head and tail
