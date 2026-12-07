@@ -1167,14 +1167,6 @@ class TestReaders:
     def test_reader_seconds(self, request, engine, read_ext):
         xfail_datetimes_with_pyxlsb(engine, request)
 
-        # GH 55045
-        if engine == "calamine" and read_ext == ".ods":
-            request.applymarker(
-                pytest.mark.xfail(
-                    reason="ODS file contains bad datetime (seconds as text)"
-                )
-            )
-
         # Test reading times with and without milliseconds. GH5945.
         expected = pd.DataFrame.from_dict(
             {

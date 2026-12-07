@@ -3065,7 +3065,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
 
         See Also
         --------
-        core.window.Rolling.quantile : Calculate the rolling quantile.
+        api.typing.Rolling.quantile : Calculate the rolling quantile.
         numpy.percentile : Returns the q-th percentile(s) of the array elements.
 
         Examples
@@ -5318,15 +5318,16 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         Parameters
         ----------
         func : function, str, list or dict
-            Function to use for aggregating the data. If a function, must either
-            work when passed a Series or when passed to Series.apply.
+            Function to use for aggregating the data.
 
             Accepted combinations are:
 
-            - function
-            - string function name
-            - list of functions and/or function names, e.g. ``[np.sum, 'mean']``
-            - dict of axis labels -> functions, function names or list of such.
+            - function: called once with the whole Series; its result is
+              returned as-is.
+            - string: the name of a Series method, e.g. ``"mean"`` for
+              :meth:`Series.mean`, or failing that of a NumPy function.
+            - list of functions and/or function names, e.g. ``[np.sum, "mean"]``
+            - dict of output labels -> functions or function names.
         axis : {0 or 'index'}
             Unused. Parameter needed for compatibility with DataFrame.
         *args
@@ -5339,9 +5340,9 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         scalar, Series or DataFrame
             The return can be:
 
-            * scalar : when Series.agg is called with single function
-            * Series : when DataFrame.agg is called with a single function
-            * DataFrame : when DataFrame.agg is called with several functions
+            * scalar : when called with a single reducing function
+            * Series : when called with a list or dict of reducing functions
+            * DataFrame : when called with a list of non-reducing functions
 
         See Also
         --------
@@ -5362,8 +5363,6 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         Functions that mutate the passed object can produce unexpected
         behavior or errors and are not supported. See :ref:`gotchas.udf-mutation`
         for more details.
-
-        A passed user-defined-function will be passed a Series for evaluation.
 
         If ``func`` defines an index relabeling, ``axis`` must be ``0`` or ``index``.
 
@@ -7562,11 +7561,13 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             this, other = self.align(other, level=level, join="outer")
 
         this_vals, other_vals = ops.fill_binop(this._values, other._values, fill_value)
-        # GH#43770 func is the bare operator, so comparison_op does not warn
-        ops.maybe_warn_complex_ordering(this_vals, other_vals, func)
 
         with np.errstate(all="ignore"):
-            result = func(this_vals, other_vals)
+            if func.__name__ in ops.ARITHMETIC_BINOPS:
+                result = func(this_vals, other_vals)
+            else:
+                # GH#20442 match the operators, e.g. treat None as missing
+                result = ops.comparison_op(this_vals, other_vals, func)
 
         name = ops.get_op_result_name(self, other)
 
@@ -10252,7 +10253,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
 
         See Also
         --------
-        core.window.expanding.Expanding.min : Similar functionality
+        api.typing.Expanding.min : Similar functionality
             but ignores ``NaN`` values.
         Series.min : Return the minimum value of the Series.
         Series.cummax : Return cumulative maximum.
@@ -10316,7 +10317,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
 
         See Also
         --------
-        core.window.expanding.Expanding.max : Similar functionality
+        api.typing.Expanding.max : Similar functionality
             but ignores ``NaN`` values.
         Series.max : Return the maximum over a Series.
         Series.cummin : Return cumulative minimum.
@@ -10379,7 +10380,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
 
         See Also
         --------
-        core.window.expanding.Expanding.sum : Similar functionality
+        api.typing.Expanding.sum : Similar functionality
             but ignores ``NaN`` values.
         Series.sum : Return the sum over Series.
         Series.cummax : Return cumulative maximum.
