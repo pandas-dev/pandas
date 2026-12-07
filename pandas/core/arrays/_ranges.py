@@ -19,6 +19,14 @@ from pandas._libs.tslibs import (
     Timestamp,
     iNaT,
 )
+from pandas._libs.tslibs.offsets import (
+    HalfYearOffset,
+    MonthOffset,
+    QuarterOffset,
+    SemiMonthOffset,
+    Week,
+    YearOffset,
+)
 
 from pandas.core.construction import range_to_ndarray
 
@@ -170,6 +178,90 @@ def generate_daily_offset_range(
         # stride anchored at the front lands on end (GH#64648, GH#65604).
         i8values = i8values[::abs_n]
 
+    return i8values
+
+
+# Anchored offsets with a vectorized _add_datetime_ndarray, for which k steps
+#  of ``freq`` from an on-offset date land where one step of ``k * freq`` does.
+#  Not RelativeDeltaOffset: DateOffset(months=1) steps Jan 31 -> Feb 29 -> Mar 29,
+#  but 2 * DateOffset(months=1) gives Mar 31.
+_MULTIPLES_RANGE_OFFSETS = (
+    HalfYearOffset,
+    MonthOffset,
+    QuarterOffset,
+    SemiMonthOffset,
+    Week,
+    YearOffset,
+)
+
+
+def supports_multiples_range(freq: BaseOffset) -> bool:
+    """
+    Whether :func:`generate_multiples_range` can generate a range of ``freq``.
+    """
+    # _add_datetime_ndarray leaves normalize to its caller
+    return (
+        isinstance(freq, _MULTIPLES_RANGE_OFFSETS)
+        and freq.n != 0
+        and not freq.normalize
+    )
+
+
+def generate_multiples_range(
+    start: Timestamp,
+    end: Timestamp,
+    periods: int | None,
+    freq: BaseOffset,
+    unit: TimeUnit,
+) -> npt.NDArray[np.int64]:
+    """
+    Generate ``start + k * freq`` for ``k = 0, 1, ...`` up to ``end``.
+
+    The vectorized equivalent of stepping ``freq`` from ``start``, for offsets
+    where :func:`supports_multiples_range` holds. Each round shifts the values
+    so far by ``len(values) * freq``, doubling them, so a range of ``n`` values
+    takes about ``log2(n)`` vectorized additions.
+
+    Parameters
+    ----------
+    start, end : Timestamp
+        The first and last on-offset dates, as ``_range_endpoints`` resolves them.
+    periods : int or None
+        The number of values, if known; otherwise generate up to ``end``.
+    freq : BaseOffset
+    unit : str
+
+    Returns
+    -------
+    ndarray[int64]
+    """
+    forward = freq.n > 0
+    if (start > end) if forward else (start < end):
+        return np.array([], dtype=np.int64)
+
+    dtype = np.dtype(f"M8[{unit}]")
+    end_i8 = end.as_unit(unit)._value
+    i8values = np.array([start.as_unit(unit)._value], dtype=np.int64)
+    while True:
+        count = len(i8values)
+        if periods is not None:
+            if count >= periods:
+                break
+            # stop at the last value, which the caller already computed, so as
+            #  not to overflow past it
+            take = min(count, periods - count)
+        elif (i8values[-1] >= end_i8) if forward else (i8values[-1] <= end_i8):
+            break
+        else:
+            take = count
+        shifted = (count * freq)._add_datetime_ndarray(i8values[:take].view(dtype))
+        i8values = np.concatenate([i8values, shifted.view(np.int64)])
+
+    if periods is None:
+        if forward:
+            i8values = i8values[: i8values.searchsorted(end_i8, side="right")]
+        else:
+            i8values = i8values[i8values >= end_i8]
     return i8values
 
 

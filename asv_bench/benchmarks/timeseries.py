@@ -113,6 +113,14 @@ class InferFreq:
         infer_freq(self.idx)
 
 
+class DateRange:
+    params = ["D", "B", "ME", "QS", "W-WED", "SME"]
+    param_names = ["freq"]
+
+    def time_date_range(self, freq):
+        date_range(start="1/1/1700", freq=freq, periods=10000)
+
+
 class TimeDatetimeConverter:
     def setup(self):
         N = 100000

@@ -1026,6 +1026,44 @@ class TestGenRangeGeneration:
         rng2 = list(generate_range(START, END, periods=None, offset=freqstr, unit="ns"))
         assert rng1 == rng2
 
+    @pytest.mark.parametrize(
+        "offset",
+        [
+            pd.offsets.MonthEnd(),
+            pd.offsets.MonthBegin(2),
+            pd.offsets.QuarterEnd(startingMonth=2),
+            pd.offsets.YearBegin(3),
+            pd.offsets.BusinessMonthEnd(),
+            pd.offsets.HalfYearEnd(),
+            pd.offsets.SemiMonthEnd(),
+            pd.offsets.SemiMonthBegin(day_of_month=20),
+            pd.offsets.Week(weekday=2),
+            pd.offsets.Week(2),
+        ],
+    )
+    @pytest.mark.parametrize("sign", [1, -1])
+    @pytest.mark.parametrize("given", ["start", "end", "both"])
+    def test_date_range_anchored_offset_matches_generate_range(
+        self, offset, sign, given, unit
+    ):
+        # GH#XXXXX date_range builds these from multiples of the offset
+        offset = sign * offset
+        first = pd.Timestamp("2001-01-17 10:00")
+        last = pd.Timestamp("2009-06-01")
+        if sign < 0:
+            first, last = last, first
+        start, end, periods = {
+            "start": (first, None, 40),
+            "end": (None, last, 40),
+            "both": (first, last, None),
+        }[given]
+
+        result = pd.date_range(start, end, periods=periods, freq=offset, unit=unit)
+
+        values = list(generate_range(start, end, periods, offset, unit=unit))
+        expected = pd.DatetimeIndex(values, freq=offset).as_unit(unit)
+        tm.assert_index_equal(result, expected)
+
     def test_1(self):
         rng = list(
             generate_range(
