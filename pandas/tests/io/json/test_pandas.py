@@ -2708,6 +2708,25 @@ class TestPandasContainer:
             pd.read_json("test", dtype_backend="numpy")
 
 
+@pytest.mark.parametrize(
+    "typ, engine", [("frame", "ujson"), ("series", "ujson"), ("frame", "pyarrow")]
+)
+def test_read_json_invalid_orient(typ, engine):
+    # GH 72530
+    msg = (
+        "orient must be one of (None, 'split', 'records', 'index', 'columns', "
+        "'values', 'table'), got 'indx'"
+    )
+    with pytest.raises(ValueError, match=re.escape(msg)):
+        pd.read_json(
+            BytesIO(b'{"row": {"col": 1}}'),
+            orient="indx",
+            typ=typ,
+            engine=engine,
+            lines=engine == "pyarrow",
+        )
+
+
 def test_invalid_engine():
     # GH 48893
     ser = pd.Series(range(1))
