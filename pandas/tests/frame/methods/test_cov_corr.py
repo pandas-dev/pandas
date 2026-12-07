@@ -266,6 +266,11 @@ class TestDataFrameCorr:
         df = pd.DataFrame({"x": [0.0, 2e77, np.nan]})
         assert df.corr().iat[0, 0] == pytest.approx(1.0)
 
+    def test_corr_with_missing_values_very_large_offset(self):
+        offset = 1e155
+        df = pd.DataFrame({"x": [offset, np.nextafter(offset, np.inf), np.nan]})
+        assert df.corr().iat[0, 0] == pytest.approx(1.0)
+
     @pytest.mark.parametrize("meth", ["pearson", "kendall", "spearman"])
     @pytest.mark.parametrize("numeric_only", [True, False])
     def test_corr_numeric_only(self, meth, numeric_only):

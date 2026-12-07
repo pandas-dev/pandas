@@ -1,6 +1,9 @@
 cimport cython
 from cython cimport Py_ssize_t
-from libc.float cimport DBL_MAX
+from libc.float cimport (
+    DBL_EPSILON,
+    DBL_MAX,
+)
 from libc.math cimport (
     fabs,
     isnan,
@@ -378,7 +381,8 @@ cdef inline PairwiseMoments _pairwise_moments(
         Py_ssize_t i, start = 0, nrows = mat.shape[0]
         float64_t vx, vy, dx, dy, meanx = 0.0, meany = 0.0
         float64_t origin_x = 0.0, origin_y = 0.0
-        float64_t max_origin_magnitude = sqrt(DBL_MAX)
+        # A shift below half an ULP at DBL_MAX cannot round a finite value to infinity.
+        float64_t max_origin_magnitude = DBL_MAX * (DBL_EPSILON / 4)
         PairwiseMoments moments
 
     moments.nobs = 0
@@ -388,7 +392,6 @@ cdef inline PairwiseMoments _pairwise_moments(
             start += 1
         if start < nrows:
             # Use the first valid pair as the origin, as in rolling corr.
-            # The bound prevents overflow when subtracting the origin.
             vx = mat[start, xi]
             vy = mat[start, yi]
             origin_x = vx if fabs(vx) < max_origin_magnitude else 0.0
