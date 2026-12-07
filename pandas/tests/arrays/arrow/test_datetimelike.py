@@ -143,6 +143,22 @@ def test_dt_properties(prop, expected):
     tm.assert_series_equal(result, expected)
 
 
+def test_dt_property_evaluated_once(monkeypatch):
+    # the accessor must not evaluate the property, and so run its compute
+    #  kernel, a second time to check that it exists
+    calls = []
+    orig = ArrowExtensionArray._dt_year
+
+    def counting(self):
+        calls.append(None)
+        return orig.fget(self)
+
+    monkeypatch.setattr(ArrowExtensionArray, "_dt_year", property(counting))
+    ser = pd.Series([pd.Timestamp("2023-01-02")], dtype=ArrowDtype(pa.timestamp("ns")))
+    ser.dt.year
+    assert len(calls) == 1
+
+
 @pytest.mark.parametrize("microsecond", [2000, 5, 0])
 def test_dt_microsecond(microsecond):
     # GH 59183

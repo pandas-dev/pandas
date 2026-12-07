@@ -257,11 +257,14 @@ class ArrowTemporalProperties(PandasDelegate, PandasObject, NoNewAttributesMixin
         self._freeze()
 
     def _delegate_property_get(self, name: str):
-        if not hasattr(self._parent.array, f"_dt_{name}"):
+        # A single getattr: hasattr would evaluate the property, and so run
+        # its compute kernel, a second time.
+        try:
+            result = getattr(self._parent.array, f"_dt_{name}")
+        except AttributeError:
             raise NotImplementedError(
                 f"dt.{name} is not supported for {self._parent.dtype}"
-            )
-        result = getattr(self._parent.array, f"_dt_{name}")
+            ) from None
 
         if not is_list_like(result):
             return result
