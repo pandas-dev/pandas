@@ -676,6 +676,12 @@ def infer_compression(
             return None
 
         # Infer compression from the filename/URL extension
+        # For URLs, match against the path only so query strings and
+        # fragments (e.g. presigned S3/GCS/Azure URLs) do not defeat it.
+        if isinstance(filepath_or_buffer, str) and (
+            is_url(filepath_or_buffer) or is_fsspec_url(filepath_or_buffer)
+        ):
+            filepath_or_buffer = urlsplit(filepath_or_buffer).path
         for extension, compression in extension_to_compression.items():
             if filepath_or_buffer.lower().endswith(extension):
                 return compression

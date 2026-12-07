@@ -463,3 +463,19 @@ def test_archive_name_pathlike(method, tmp_path):
         with tarfile.open(path) as archive:
             names = archive.getnames()
     assert names == ["inner.csv"]
+
+
+@pytest.mark.parametrize(
+    "path, expected",
+    [
+        ("https://example.com/file.csv.gz", "gzip"),
+        ("https://example.com/file.csv.gz?sig=abc", "gzip"),
+        ("https://example.com/file.csv.gz#frag", "gzip"),
+        ("s3://bucket/file.csv.gz?sig=abc", "gzip"),
+        ("file://host/share/file.csv.gz", "gzip"),
+    ],
+)
+def test_infer_compression_url_ignores_query_and_fragment(path, expected):
+    # gh-72546: the extension was matched against the full string, so
+    # presigned URLs with a query string inferred no compression.
+    assert icom.infer_compression(path, compression="infer") == expected
