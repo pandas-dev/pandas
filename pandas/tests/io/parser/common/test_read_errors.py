@@ -4,7 +4,6 @@ specific classification into the other test modules.
 """
 
 import codecs
-import csv
 from io import StringIO
 from pathlib import Path
 
@@ -373,8 +372,8 @@ def test_open_file(all_parsers, temp_file):
     # GH 39024
     parser = all_parsers
 
-    msg = "Could not determine delimiter"
-    err = csv.Error
+    msg = "can't decode byte 0xe4"
+    err: type[Exception] = UnicodeDecodeError
     if parser.engine == "pyarrow":
         msg = "the 'pyarrow' engine does not support sep=None"
         err = ValueError
@@ -385,7 +384,7 @@ def test_open_file(all_parsers, temp_file):
     with tm.assert_produces_warning(None):
         # should not trigger a ResourceWarning
         with pytest.raises(err, match=msg):
-            parser.read_csv(file, sep=None, encoding_errors="replace")
+            parser.read_csv(file, sep=None)
 
 
 def test_invalid_on_bad_line(all_parsers):

@@ -59,6 +59,7 @@ from pandas.errors.cow import _chained_assignment_method_msg
 from pandas.util._decorators import deprecate_kwarg
 from pandas.util._exceptions import (
     find_stack_level,
+    frame_is_pandas_internal,
     rewrite_warning,
 )
 from pandas.util._validators import (
@@ -68,7 +69,10 @@ from pandas.util._validators import (
     validate_min_count,
 )
 
-from pandas.core.dtypes.astype import astype_is_view
+from pandas.core.dtypes.astype import (
+    astype_is_view,
+    block_cast_dtype,
+)
 from pandas.core.dtypes.cast import (
     can_hold_element,
     maybe_unbox_numpy_scalar,
@@ -226,6 +230,7 @@ if TYPE_CHECKING:
         Series,
     )
     from pandas.core.indexers.objects import BaseIndexer
+    from pandas.core.internals.blocks import Block
     from pandas.core.resample import Resampler
 
     _StylerKwargs: TypeAlias = dict[str, Any] | list[dict[str, Any]]
@@ -293,6 +298,9 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
     _accessors: set[str] = set()
     _hidden_attrs: frozenset[str] = frozenset([])
     _metadata: list[str] = []
+    # GH#41090 set to the group key on groups passed to UDFs in groupby ops;
+    #  user access of the pinned ``name`` then issues a deprecation warning
+    _groupby_pinned_name: Hashable | lib.NoDefault = lib.no_default
     _mgr: Manager
     _attrs: dict[Hashable, Any]
     _typ: str
@@ -1479,9 +1487,14 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
     @final
     def __bool__(self) -> NoReturn:
+        if isinstance(self, ABCDataFrame):
+            suggestions = "a.empty, a.any(axis=None) or a.all(axis=None)"
+        else:
+            suggestions = "a.empty, a.item(), a.any() or a.all()"
+
         raise ValueError(
             f"The truth value of a {type(self).__name__} is ambiguous. "
-            "Use a.empty, a.item(), a.any() or a.all(). "
+            f"Use {suggestions}. "
             "If you are combining conditions, use '&', '|' and '~' instead of "
             "'and', 'or' and 'not'."
         )
@@ -2210,9 +2223,10 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         startcol : int, default 0
             Upper left cell column to dump data frame.
         engine : str, optional
-            Write engine to use, 'openpyxl' or 'xlsxwriter'. You can also set this
-            via the options ``io.excel.xlsx.writer`` or
-            ``io.excel.xlsm.writer``.
+            Write engine to use, 'openpyxl', 'xlsxwriter' or 'odf'. Use 'odf'
+            to write OpenDocument spreadsheets (.ods). You can also set this
+            via the options ``io.excel.xlsx.writer``, ``io.excel.xlsm.writer``
+            or ``io.excel.ods.writer``.
         merge_cells : bool or 'columns', default True
             If True, write MultiIndex index and columns as merged cells.
             If 'columns', merge MultiIndex column cells only.
@@ -2670,6 +2684,10 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                     Pandas4Warning,
                     stacklevel=find_stack_level(),
                 )
+        elif not isinstance(date_format, str) or date_format not in ("epoch", "iso"):
+            raise ValueError(
+                f"date_format must be None, 'epoch', or 'iso', got {date_format!r}"
+            )
         elif date_format == "epoch":
             # GH#57063
             warnings.warn(
@@ -6486,13 +6504,74 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         return self
 
     @final
-    def __getattr__(self, name: str):
+    def _pin_deprecated_group_name(self, key: Hashable) -> None:
+        """
+        Pin the group key to the 'name' attribute and flag it so that user
+        access of the pinned name issues a deprecation warning (GH#41090).
+
+        Two known holes, neither of which warns here: an indirect read of the
+        key (e.g. handing the group to another pandas method), which is
+        indistinguishable from an output-neutral one; and a Series derived
+        from the group, which inherits the key as its name via __finalize__
+        but not the flag, since propagating it would false-positive on e.g.
+        binops with mismatched names. BaseGrouper.apply_groupwise catches the
+        common case of both, a DataFrame result with a column labeled by the key.
+        """
+        if self.ndim == 1:
+            # Goes through the Series.name property setter; for DataFrame
+            #  the key is instead served by __getattr__ so that access can
+            #  be intercepted.
+            object.__setattr__(self, "name", key)
+        else:
+            # A subclass with "name" in _metadata has one put in the instance
+            #  __dict__ by __finalize__, which would shadow __getattr__ and
+            #  serve the subclass value instead of the key.
+            self.__dict__.pop("name", None)
+        object.__setattr__(self, "_groupby_pinned_name", key)
+
+    @final
+    def _maybe_warn_pinned_group_name(self) -> None:
+        # GH#41090 - a read from pandas' own code is bookkeeping, not user
+        #  reliance; see test_apply_no_name_access_no_warning. Asked one frame
+        #  at a time rather than through find_stack_level, whose walk runs on
+        #  every read of a pinned group's name
+        frame = sys._getframe(2)
+        # skip a subclass's override of Series.name that defers to it via super()
+        while (
+            frame.f_code.co_name == "name"
+            and frame.f_locals.get("self") is self
+            and frame.f_back is not None
+        ):
+            frame = frame.f_back
+        if frame_is_pandas_internal(frame):
+            return
+        warnings.warn(
+            "Pinning the group key to the 'name' attribute of "
+            "the group passed to a user-defined function in "
+            "groupby operations (e.g., .apply(), .transform(), "
+            ".filter()) is deprecated and will not be done in a "
+            "future version of pandas. When you need the key "
+            "inside the function, iterate over the groupby object "
+            "directly, e.g. for .apply(), 'pd.concat({key: func(group) for "
+            "key, group in gb})' when func returns a Series or DataFrame, or "
+            "'pd.Series({key: func(group) for key, group in gb})' when it "
+            "returns a scalar.",
+            Pandas4Warning,
+            stacklevel=find_stack_level(),
+        )
+
+    @final
+    def __getattr__(self, name: str) -> Any:
         """
         After regular attribute access, try looking up the name
         This allows simpler access to columns for interactive use.
         """
         # Note: obj.x will always call obj.__getattribute__('x') prior to
         # calling obj.__getattr__('x').
+        if name == "name" and self._groupby_pinned_name is not lib.no_default:
+            # GH#41090 - deprecated group-key pinning in groupby UDFs
+            self._maybe_warn_pinned_group_name()
+            return self._groupby_pinned_name
         if (
             name not in self._internal_names_set
             and name not in self._metadata
@@ -6517,6 +6596,15 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             return object.__setattr__(self, name, value)
         except AttributeError:
             pass
+
+        if name == "name" and self._groupby_pinned_name is not lib.no_default:
+            # GH#41090 - the pinned key is served by __getattr__ rather than
+            #  from the instance __dict__, so without this the assignment
+            #  would fall through to setting a "name" *column*. An
+            #  explicitly-set name is no longer the pinned group key.
+            object.__setattr__(self, "_groupby_pinned_name", lib.no_default)
+            object.__setattr__(self, name, value)
+            return
 
         # if this fails, go on to more involved attribute setting
         # (note that this matches __getattr__, above).
@@ -6825,8 +6913,8 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                 new_type = dtype[self.name]
                 return self.astype(new_type, errors=errors)
 
-            # GH#44417 cast to Series so we can use .iat below, which will be
-            #  robust in case we
+            # GH#44417 a Series of target dtypes, reindexed to the columns below,
+            #  to handle duplicated column names
             from pandas import Series
 
             dtype_ser = Series(dtype, dtype=object)
@@ -6841,20 +6929,72 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
             dtype_ser = dtype_ser.reindex(self.columns, fill_value=None)
 
-            results = []
-            for i, (col_name, col) in enumerate(self.items()):
-                cdt = dtype_ser.iat[i]
-                if isna(cdt):
-                    res_col = col.copy(deep=False)
-                else:
+            def cast_by_column(locs, column_dtypes) -> list[Block]:
+                results = []
+                for loc, column_dtype in zip(locs, column_dtypes, strict=True):
                     try:
-                        res_col = col.astype(dtype=cdt, errors=errors)
+                        res = self._ixs(loc, axis=1).astype(column_dtype, errors=errors)
                     except ValueError as ex:
                         ex.args = (
-                            f"{ex}: Error while type casting for column '{col_name}'",
+                            f"{ex}: Error while type casting for column "
+                            f"'{self.columns[loc]}'",
                         )
                         raise
-                results.append(res_col)
+                    results.append(res)
+                return list(concat(results, axis=1)._mgr.blocks)
+
+            mgr = self._mgr
+            assert isinstance(mgr, BlockManager)  # Series case is handled above
+            current = mgr.get_dtypes()
+            mask = dtype_ser.notna().to_numpy()
+            locs = np.flatnonzero(mask)
+            column_dtypes = dtype_ser.to_numpy()[mask]
+
+            # GH#63433: cast columns going to the same numeric/bool numpy dtype
+            #  together, and every other column on its own as Series.astype does.
+            batches: dict[np.dtype, list[int]] = {}
+            by_column = np.ones(len(locs), dtype=bool)
+            resolved: dict[str | np.dtype | type, np.dtype | None] = {}
+            for i, column_dtype in enumerate(column_dtypes):
+                if not isinstance(column_dtype, (str, np.dtype, type)):
+                    continue
+                if column_dtype not in resolved:
+                    resolved[column_dtype] = block_cast_dtype(column_dtype)
+                target = resolved[column_dtype]
+                if target is None:
+                    continue
+                by_column[i] = False
+                if current[locs[i]] != target:
+                    # columns already of the target dtype are left out and kept as views
+                    batches.setdefault(target, []).append(locs[i])
+
+            if errors not in ("raise", "ignore"):
+                # let Series.astype reject an invalid errors value
+                batches.clear()
+                by_column[:] = True
+            try:
+                pieces = [
+                    (
+                        np.asarray(batch, dtype=np.intp),
+                        self.iloc[:, batch].astype(target)._mgr.blocks,
+                    )
+                    for target, batch in batches.items()
+                ]
+                if by_column.any():
+                    pieces.append(
+                        (
+                            locs[by_column],
+                            cast_by_column(locs[by_column], column_dtypes[by_column]),
+                        )
+                    )
+            except Exception:
+                # Fall back to casting column by column, so a failure is raised
+                #  (or ignored) for the first failing column in column order.
+                pieces = [(locs, cast_by_column(locs, column_dtypes))]
+
+            new_mgr = mgr.replace_columns(pieces)
+            new = self._constructor_from_mgr(new_mgr, axes=new_mgr.axes)
+            return new.__finalize__(self, method="astype")
 
         elif is_extension_array_dtype(dtype) and self.ndim > 1:
             # TODO(EA2D): special case not needed with 2D EAs
@@ -7873,10 +8013,6 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
         Raises
         ------
-        AssertionError
-            * If `regex` is not a ``bool`` and `to_replace` is not
-              ``None``.
-
         TypeError
             * If `to_replace` is not a scalar, array-like, ``dict``, or ``None``
             * If `to_replace` is a ``dict`` and `value` is not a ``list``,
@@ -7889,6 +8025,8 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
               value being replaced
 
         ValueError
+            * If `regex` is not a ``bool`` and `to_replace` is not
+              ``None``.
             * If a ``list`` or an ``ndarray`` is passed to `to_replace` and
               `value` but they are not the same length.
 
