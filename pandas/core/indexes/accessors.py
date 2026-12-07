@@ -257,8 +257,7 @@ class ArrowTemporalProperties(PandasDelegate, PandasObject, NoNewAttributesMixin
         self._freeze()
 
     def _delegate_property_get(self, name: str):
-        # A single getattr: hasattr would evaluate the property, and so run
-        # its compute kernel, a second time.
+        # not hasattr, which would compute the property a second time
         try:
             result = getattr(self._parent.array, f"_dt_{name}")
         except AttributeError as err:

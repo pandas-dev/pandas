@@ -144,8 +144,7 @@ def test_dt_properties(prop, expected):
 
 
 def test_dt_property_evaluated_once(monkeypatch):
-    # the accessor must not evaluate the property, and so run its compute
-    #  kernel, a second time to check that it exists
+    # GH 72891
     calls = []
     orig = ArrowExtensionArray._dt_year
 
