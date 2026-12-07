@@ -11,6 +11,7 @@ import numpy as np
 import pytest
 
 from pandas._libs.tslibs.offsets import CDay
+from pandas.errors import OutOfBoundsDatetime
 
 import pandas as pd
 import pandas._testing as tm
@@ -100,3 +101,75 @@ class TestCustomBusinessDay:
         msg = "Custom subclasses only accept np.busdaycalendar."
         with pytest.raises(TypeError, match=msg):
             CDay(calendar=object())
+
+    @pytest.mark.parametrize("n", [-3, 0, 1, 5])
+    @pytest.mark.parametrize("weekmask", ["Mon Tue Wed Thu Fri", "Sun Mon Tue Wed Thu"])
+    @pytest.mark.parametrize("cbd_offset", [timedelta(0), timedelta(hours=-30)])
+    def test_add_datetimeindex_matches_scalar(
+        self, n, weekmask, cbd_offset, unit, tz_naive_fixture
+    ):
+        # the vectorized path agrees with adding to each element
+        holidays = ["2020-01-01", "2020-07-03", "1965-12-24"]
+        cbd = CDay(n, weekmask=weekmask, holidays=holidays, offset=cbd_offset)
+        dti = pd.DatetimeIndex(
+            [
+                "2020-01-01 13:45",
+                "2020-01-04 23:59:59",
+                "2020-01-05",
+                "2020-07-03 06:00",
+                "1965-12-24 12:00",
+                "1969-12-31 23:00",
+                None,
+            ],
+            tz=tz_naive_fixture,
+        ).as_unit(unit)
+
+        with tm.assert_produces_warning(None):
+            result = dti + cbd
+        expected = pd.DatetimeIndex([x + cbd for x in dti]).as_unit(result.unit)
+        tm.assert_index_equal(result, expected)
+
+    def test_add_datetimeindex_sub_microsecond_offset(self, performance_warning):
+        # _add_datetime drops the sub-microsecond part of `offset`, so the
+        #  array path stays elementwise to agree with it
+        cbd = CDay(2, offset=pd.Timedelta(5, unit="ns"))
+        dti = pd.DatetimeIndex(["2020-01-02 10:00"]).as_unit("ns")
+        msg = "Non-vectorized DateOffset being applied to Series or DatetimeIndex"
+        with tm.assert_produces_warning(performance_warning, match=msg):
+            result = dti + cbd
+        assert result[0] == dti[0] + cbd
+
+    @pytest.mark.parametrize(
+        "value, cbd",
+        [
+            # the shifted date at midnight is below the lower bound, the
+            #  result is not
+            ("1677-09-22 12:00", CDay(-1)),
+            ("1677-09-22 12:00", CDay(-1, offset=timedelta(days=4))),
+            # the shifted date is above the upper bound, offset brings it back
+            ("2262-04-11 12:00", CDay(1, offset=timedelta(days=-4))),
+        ],
+    )
+    def test_add_datetimeindex_near_bounds(self, value, cbd):
+        # GH#66549 an out-of-bounds intermediate must not reject a
+        #  representable result
+        dti = pd.DatetimeIndex([value, None]).as_unit("ns")
+        result = dti + cbd
+        expected = pd.DatetimeIndex([dti[0] + cbd, None]).as_unit("ns")
+        tm.assert_index_equal(result, expected)
+
+    def test_add_datetimeindex_normalize_ambiguous(self):
+        # the array path normalizes before localizing, so a shifted wall time
+        #  that is ambiguous does not raise, unlike the scalar path
+        dti = pd.DatetimeIndex(["2022-04-01 23:30"], tz="America/Santiago")
+        cbd = CDay(1, weekmask="Mon Tue Wed Thu Fri Sat Sun", normalize=True)
+        result = dti + cbd
+        expected = pd.DatetimeIndex(["2022-04-02"], tz="America/Santiago")
+        tm.assert_index_equal(result, expected)
+
+    def test_add_datetimeindex_out_of_bounds(self):
+        dti = pd.DatetimeIndex(["2262-04-10"]).as_unit("ns")
+        with pytest.raises(
+            OutOfBoundsDatetime, match="Out of bounds nanosecond timestamp"
+        ):
+            dti + CDay(3)
