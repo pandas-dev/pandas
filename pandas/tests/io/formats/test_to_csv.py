@@ -5,6 +5,7 @@ from datetime import (
 )
 import io
 import os
+import re
 import sys
 from zipfile import ZipFile
 
@@ -20,8 +21,8 @@ from pandas.core.arrays import FloatingArray
 from pandas.core.indexes.base import get_values_for_csv
 
 skip_if_bare_cr_unquoted = pytest.mark.skipif(
-    sys.version_info < (3, 11, 9) or (3, 12) <= sys.version_info < (3, 12, 3),
-    reason="csv.writer quotes a bare '\\r' only from CPython 3.11.9 and 3.12.3, "
+    sys.version_info < (3, 12, 3),
+    reason="csv.writer quotes a bare '\\r' only from CPython 3.12.3, "
     "see python/cpython#67044",
 )
 
@@ -288,6 +289,17 @@ $1$,$2$
 
         df_sec_grouped = df_sec.groupby([pd.Grouper(key="A", freq="1h"), "B"])
         assert df_sec_grouped.mean().to_csv(date_format="%Y-%m-%d") == expected_ymd_sec
+
+    def test_to_csv_date_format_np_str(self):
+        # GH#72491
+        df = pd.DataFrame(
+            {
+                "A": pd.date_range("20130101", periods=2, freq="D"),
+                "B": pd.period_range("20130101", periods=2, freq="D"),
+            }
+        )
+        result = df.to_csv(date_format=np.str_("%Y/%m/%d"))
+        assert result == df.to_csv(date_format="%Y/%m/%d")
 
     def test_to_csv_different_datetime_formats(self):
         # GH#21734
@@ -847,6 +859,16 @@ z
         with open(temp_file, mode="w+b") as handle:
             df.to_csv(handle, mode=mode)
         tm.assert_frame_equal(df, pd.read_csv(temp_file, index_col=0))
+
+    @pytest.mark.parametrize("mode", ["b", "wb", "ab", "xb", "w+b"])
+    @pytest.mark.parametrize("compression", ["infer", "gzip"])
+    @pytest.mark.parametrize("box", [pd.DataFrame, pd.Series])
+    def test_to_csv_binary_mode_no_path_raises(self, mode, compression, box):
+        # GH#44409
+        obj = box([1, 2])
+        msg = f"mode='{re.escape(mode)}' is not supported when path_or_buf is None"
+        with pytest.raises(ValueError, match=msg):
+            obj.to_csv(mode=mode, compression=compression)
 
     @pytest.mark.parametrize("mode", ["wb", "w"])
     def test_to_csv_encoding_binary_handle(self, mode, temp_file):

@@ -55,7 +55,7 @@ from pandas._libs.tslibs.offsets import (
     RelativeDeltaOffset,
     validate_floor_ceil_offset,
 )
-from pandas.compat.pyarrow import HAS_PYARROW
+from pandas._libs.tslibs.vectorized import get_fold
 from pandas.errors import (
     Pandas4Warning,
     PerformanceWarning,
@@ -85,6 +85,8 @@ from pandas.core.arrays._ranges import (
     generate_regular_range,
     trim_range_endpoints,
 )
+from pandas.core.arrays._utils import warn_unitless_to_numpy_dtype
+from pandas.core.arrays.string_ import StringDtype
 import pandas.core.common as com
 
 from pandas.tseries.frequencies import get_period_alias
@@ -260,7 +262,7 @@ class DatetimeArray(dtl.TimelikeOps, dtl.DatelikeOps):
         "microsecond",
         "nanosecond",
     ]
-    _other_ops: list[str] = ["date", "time", "timetz"]
+    _other_ops: list[str] = ["date", "time", "timetz", "fold"]
     _datetimelike_ops: list[str] = _field_ops + _bool_ops + _other_ops + ["unit", "tz"]
     _datetimelike_methods: list[str] = [
         "to_period",
@@ -664,6 +666,18 @@ class DatetimeArray(dtl.TimelikeOps, dtl.DatelikeOps):
     # ----------------------------------------------------------------
     # Array-Like / EA-Interface Methods
 
+    def to_numpy(
+        self,
+        dtype: npt.DTypeLike | None = None,
+        copy: bool = False,
+        na_value: object = lib.no_default,
+    ) -> np.ndarray:
+        if warn_unitless_to_numpy_dtype(dtype):
+            # numpy passes dtype=None to __array__ for a unit-less request, which for
+            # tz-aware data means converting via Timestamp objects, GH#59772
+            dtype = np.dtype(f"{np.dtype(dtype).kind}8[{self.unit}]")
+        return super().to_numpy(dtype=dtype, copy=copy, na_value=na_value)
+
     def __array__(self, dtype=None, copy=None) -> np.ndarray:
         if dtype is None and self.tz:
             # The default for tz-aware is object, to preserve tz info
@@ -749,6 +763,9 @@ class DatetimeArray(dtl.TimelikeOps, dtl.DatelikeOps):
     def _format_native_types(
         self, *, na_rep: str | float = "NaT", date_format=None, **kwargs
     ) -> npt.NDArray[np.object_]:
+        if isinstance(date_format, np.str_):
+            # GH#72491 the Cython formatter requires an exact str, not np.str_
+            date_format = str(date_format)
         if date_format is None and self._is_dates_only:
             # Only dates and no timezone: provide a default format
             date_format = "%Y-%m-%d"
@@ -859,7 +876,7 @@ class DatetimeArray(dtl.TimelikeOps, dtl.DatelikeOps):
 
     def tz_convert(self, tz) -> Self:
         """
-        Convert tz-aware Datetime Array/Index from one time zone to another.
+        Convert tz-aware datetimes from one time zone to another.
 
         This method converts datetime values from their current timezone to a
         different timezone. The underlying UTC time remains the same, only the
@@ -868,68 +885,53 @@ class DatetimeArray(dtl.TimelikeOps, dtl.DatelikeOps):
         Parameters
         ----------
         tz : str, zoneinfo.ZoneInfo, pytz.timezone, dateutil.tz.tzfile, datetime.tzinfo or None
-            Time zone for time. Corresponding timestamps would be converted
-            to this time zone of the Datetime Array/Index. A `tz` of None will
+            Time zone to convert the timestamps to. A `tz` of None will
             convert to UTC and remove the timezone information.
 
         Returns
         -------
-        Array or Index
-            Datetime Array/Index with target `tz`.
+        Series or DatetimeArray
+            The values converted to the target `tz`.
 
         Raises
         ------
         TypeError
-            If Datetime Array/Index is tz-naive.
+            If the values are tz-naive.
 
         See Also
         --------
-        DatetimeIndex.tz : A timezone that has a variable offset from UTC.
-        DatetimeIndex.tz_localize : Localize tz-naive DatetimeIndex to a
-            given time zone, or remove timezone from a tz-aware DatetimeIndex.
+        DatetimeIndex.tz_convert : Convert a tz-aware DatetimeIndex from one
+            time zone to another.
         Series.dt.tz : A timezone that has a variable offset from UTC.
         Series.dt.tz_localize : Localize tz-naive Series datetimes to a given
             time zone, or remove timezone from tz-aware Series datetimes.
 
         Examples
         --------
-        With the `tz` parameter, we can change the DatetimeIndex
-        to other time zones:
-
-        >>> dti = pd.date_range(
-        ...     start="2014-08-01 09:00", freq="h", periods=3, tz="Europe/Berlin"
+        >>> ser = pd.Series(
+        ...     pd.date_range(
+        ...         start="2014-08-01 09:00", freq="h", periods=3, tz="Europe/Berlin"
+        ...     )
         ... )
+        >>> ser
+        0   2014-08-01 09:00:00+02:00
+        1   2014-08-01 10:00:00+02:00
+        2   2014-08-01 11:00:00+02:00
+        dtype: datetime64[us, Europe/Berlin]
 
-        >>> dti
-        DatetimeIndex(['2014-08-01 09:00:00+02:00',
-                       '2014-08-01 10:00:00+02:00',
-                       '2014-08-01 11:00:00+02:00'],
-                      dtype='datetime64[us, Europe/Berlin]', freq='h')
+        >>> ser.dt.tz_convert("US/Central")
+        0   2014-08-01 02:00:00-05:00
+        1   2014-08-01 03:00:00-05:00
+        2   2014-08-01 04:00:00-05:00
+        dtype: datetime64[us, US/Central]
 
-        >>> dti.tz_convert("US/Central")
-        DatetimeIndex(['2014-08-01 02:00:00-05:00',
-                       '2014-08-01 03:00:00-05:00',
-                       '2014-08-01 04:00:00-05:00'],
-                      dtype='datetime64[us, US/Central]', freq='h')
+        With ``tz=None``, we can remove the timezone after converting to UTC:
 
-        With the ``tz=None``, we can remove the timezone (after converting
-        to UTC if necessary):
-
-        >>> dti = pd.date_range(
-        ...     start="2014-08-01 09:00", freq="h", periods=3, tz="Europe/Berlin"
-        ... )
-
-        >>> dti
-        DatetimeIndex(['2014-08-01 09:00:00+02:00',
-                       '2014-08-01 10:00:00+02:00',
-                       '2014-08-01 11:00:00+02:00'],
-                        dtype='datetime64[us, Europe/Berlin]', freq='h')
-
-        >>> dti.tz_convert(None)
-        DatetimeIndex(['2014-08-01 07:00:00',
-                       '2014-08-01 08:00:00',
-                       '2014-08-01 09:00:00'],
-                        dtype='datetime64[us]', freq='h')
+        >>> ser.dt.tz_convert(None)
+        0   2014-08-01 07:00:00
+        1   2014-08-01 08:00:00
+        2   2014-08-01 09:00:00
+        dtype: datetime64[us]
         """  # noqa: E501
         tz = timezones.maybe_get_tz(tz)
 
@@ -951,10 +953,10 @@ class DatetimeArray(dtl.TimelikeOps, dtl.DatelikeOps):
         nonexistent: TimeNonexistent = "raise",
     ) -> Self:
         """
-        Localize tz-naive Datetime Array/Index to tz-aware Datetime Array/Index.
+        Localize tz-naive datetimes to tz-aware datetimes.
 
-        This method takes a time zone (tz) naive Datetime Array/Index object
-        and makes this time zone aware. It does not move the time to another
+        This method takes time zone (tz) naive datetime values
+        and makes them time zone aware. It does not move the time to another
         time zone.
 
         This method can also be used to do the inverse -- to create a time
@@ -964,8 +966,8 @@ class DatetimeArray(dtl.TimelikeOps, dtl.DatelikeOps):
         ----------
         tz : str, zoneinfo.ZoneInfo, pytz.timezone, dateutil.tz.tzfile, datetime.tzinfo or None
             Time zone to attach to the tz-naive timestamps; the wall time is
-            preserved. Passing ``None`` detaches the time zone from a tz-aware
-            Array/Index, returning a tz-naive result with the same wall time.
+            preserved. Passing ``None`` detaches the time zone from tz-aware
+            values, returning a tz-naive result with the same wall time.
         ambiguous : 'infer', 'NaT', bool array, default 'raise'
             When clocks moved backward due to DST, ambiguous times may arise.
             For example in Central European Time (UTC+01), when going from
@@ -999,42 +1001,46 @@ default 'raise'
 
         Returns
         -------
-        Same type as self
-            Array/Index converted to the specified time zone.
+        Series or DatetimeArray
+            The values localized to the specified time zone.
 
         Raises
         ------
         TypeError
-            If the Datetime Array/Index is tz-aware and tz is not None.
+            If the values are tz-aware and tz is not None.
 
         See Also
         --------
-        DatetimeIndex.tz_convert : Convert tz-aware DatetimeIndex from
-            one time zone to another.
+        Series.dt.tz_convert : Convert tz-aware datetimes from one time zone
+            to another.
+        DatetimeIndex.tz_localize : Localize a tz-naive DatetimeIndex.
 
         Examples
         --------
-        >>> tz_naive = pd.date_range('2018-03-01 09:00', periods=3)
+        >>> tz_naive = pd.Series(pd.date_range('2018-03-01 09:00', periods=3))
         >>> tz_naive
-        DatetimeIndex(['2018-03-01 09:00:00', '2018-03-02 09:00:00',
-                       '2018-03-03 09:00:00'],
-                      dtype='datetime64[us]', freq='D')
+        0   2018-03-01 09:00:00
+        1   2018-03-02 09:00:00
+        2   2018-03-03 09:00:00
+        dtype: datetime64[us]
 
-        Localize DatetimeIndex in US/Eastern time zone:
+        Localize in US/Eastern time zone:
 
-        >>> tz_aware = tz_naive.tz_localize(tz='US/Eastern')
+        >>> tz_aware = tz_naive.dt.tz_localize(tz='US/Eastern')
         >>> tz_aware
-        DatetimeIndex(['2018-03-01 09:00:00-05:00', '2018-03-02 09:00:00-05:00',
-                       '2018-03-03 09:00:00-05:00'],
-                      dtype='datetime64[us, US/Eastern]', freq='D')
+        0   2018-03-01 09:00:00-05:00
+        1   2018-03-02 09:00:00-05:00
+        2   2018-03-03 09:00:00-05:00
+        dtype: datetime64[us, US/Eastern]
 
         With ``tz=None`` we can remove the time zone information while
         preserving the wall time (no conversion to UTC):
 
-        >>> tz_aware.tz_localize(None)
-        DatetimeIndex(['2018-03-01 09:00:00', '2018-03-02 09:00:00',
-                       '2018-03-03 09:00:00'],
-                      dtype='datetime64[us]', freq='D')
+        >>> tz_aware.dt.tz_localize(None)
+        0   2018-03-01 09:00:00
+        1   2018-03-02 09:00:00
+        2   2018-03-03 09:00:00
+        dtype: datetime64[us]
 
         Be careful with DST changes. When there is sequential data, pandas can
         infer the DST time:
@@ -1176,19 +1182,21 @@ default 'raise'
 
         Examples
         --------
-        >>> idx = pd.date_range(
-        ...     start="2014-08-01 10:00", freq="h", periods=3, tz="Asia/Calcutta"
+        >>> ser = pd.Series(
+        ...     pd.date_range(
+        ...         start="2014-08-01 10:00", freq="h", periods=3, tz="Asia/Calcutta"
+        ...     )
         ... )
-        >>> idx
-        DatetimeIndex(['2014-08-01 10:00:00+05:30',
-                       '2014-08-01 11:00:00+05:30',
-                       '2014-08-01 12:00:00+05:30'],
-                        dtype='datetime64[us, Asia/Calcutta]', freq='h')
-        >>> idx.normalize()
-        DatetimeIndex(['2014-08-01 00:00:00+05:30',
-                       '2014-08-01 00:00:00+05:30',
-                       '2014-08-01 00:00:00+05:30'],
-                       dtype='datetime64[us, Asia/Calcutta]', freq=None)
+        >>> ser
+        0   2014-08-01 10:00:00+05:30
+        1   2014-08-01 11:00:00+05:30
+        2   2014-08-01 12:00:00+05:30
+        dtype: datetime64[us, Asia/Calcutta]
+        >>> ser.dt.normalize()
+        0   2014-08-01 00:00:00+05:30
+        1   2014-08-01 00:00:00+05:30
+        2   2014-08-01 00:00:00+05:30
+        dtype: datetime64[us, Asia/Calcutta]
         """
         dta = self._normalize_naive()
         if self.tz is not None:
@@ -1234,9 +1242,10 @@ default 'raise'
 
     def to_period(self, freq=None) -> PeriodArray:
         """
-        Cast to PeriodArray/PeriodIndex at a particular frequency.
+        Cast the datetimes to periods at a particular frequency.
 
-        Converts DatetimeArray/Index to PeriodArray/PeriodIndex.
+        Each datetime is mapped to the period of the given frequency that
+        contains it.
 
         Parameters
         ----------
@@ -1246,48 +1255,43 @@ default 'raise'
 
         Returns
         -------
-        PeriodArray/PeriodIndex
-            Immutable ndarray holding ordinal values at a particular frequency.
+        Series or PeriodArray
+            The values as periods of the given frequency.
 
         Raises
         ------
         ValueError
-            When converting a DatetimeArray/Index with non-regular values,
-            so that a frequency cannot be inferred.
+            If ``freq`` is None and a frequency cannot be inferred from the
+            values.
 
         See Also
         --------
-        PeriodIndex: Immutable ndarray holding ordinal values.
-        DatetimeIndex.to_pydatetime: Return DatetimeIndex as object.
+        DatetimeIndex.to_period : Cast a DatetimeIndex to a PeriodIndex.
+        Series.dt.start_time : Get the start of each period as a datetime.
 
         Notes
         -----
         A multiplied ``freq`` does not bin timestamps: with ``"2h"``, each
         timestamp maps to the 2-hour period starting at its own hour. For
-        aligned 2-hour bins, use ``floor("2h").to_period("2h")``.
+        aligned 2-hour bins, use ``ser.dt.floor("2h").dt.to_period("2h")``.
 
         Examples
         --------
-        >>> df = pd.DataFrame(
-        ...     {"y": [1, 2, 3]},
-        ...     index=pd.to_datetime(
-        ...         [
-        ...             "2000-03-31 00:00:00",
-        ...             "2000-05-31 00:00:00",
-        ...             "2000-08-31 00:00:00",
-        ...         ]
-        ...     ),
-        ... )
-        >>> df.index.to_period("M")
-        PeriodIndex(['2000-03', '2000-05', '2000-08'],
-                    dtype='period[M]')
+        >>> ser = pd.Series(pd.to_datetime(["2000-03-31", "2000-05-31", "2000-08-31"]))
+        >>> ser.dt.to_period("M")
+        0    2000-03
+        1    2000-05
+        2    2000-08
+        dtype: period[M]
 
         Infer the daily frequency
 
-        >>> idx = pd.date_range("2017-01-01", periods=2)
-        >>> idx.to_period()
-        PeriodIndex(['2017-01-01', '2017-01-02'],
-                    dtype='period[D]')
+        >>> ser = pd.Series(pd.date_range("2017-01-01", periods=3))
+        >>> ser.dt.to_period()
+        0    2017-01-01
+        1    2017-01-02
+        2    2017-01-03
+        dtype: period[D]
         """
         from pandas.core.arrays import PeriodArray
 
@@ -1376,7 +1380,7 @@ default 'raise'
         >>> idx.month_name(locale="pt_BR.utf8")  # doctest: +SKIP
         Index(['Janeiro', 'Fevereiro', 'Março'], dtype='str')
         """
-        if locale is None and HAS_PYARROW and using_string_dtype():
+        if self._use_arrow_names(locale):
             return self._month_name_arrow()  # type: ignore[return-value]
 
         values = self._local_timestamps()
@@ -1460,7 +1464,7 @@ default 'raise'
         >>> idx.day_name(locale="pt_BR.utf8")  # doctest: +SKIP
         Index(['Segunda', 'Terça', 'Quarta'], dtype='str')
         """
-        if locale is None and HAS_PYARROW and using_string_dtype():
+        if self._use_arrow_names(locale):
             return self._day_name_arrow()  # type: ignore[return-value]
 
         values = self._local_timestamps()
@@ -1496,10 +1500,16 @@ default 'raise'
         return pa.array(values, mask=mask, type=pa.timestamp(self.unit))
 
     @staticmethod
+    def _use_arrow_names(locale) -> bool:
+        """Whether month_name/day_name can build their result with pyarrow."""
+        if locale is not None or not using_string_dtype():
+            return False
+        # the result must honor mode.string_storage="python"
+        return StringDtype(na_value=np.nan).storage == "pyarrow"
+
+    @staticmethod
     def _wrap_pa_str_result(pa_arr: pa.Array) -> ArrowStringArray:
         """Wrap a pyarrow StringArray in an ArrowStringArray with StringDtype."""
-        from pandas.core.arrays.string_ import StringDtype
-
         dtype = StringDtype(na_value=np.nan)
         cls = dtype.construct_array_type()
         return cls(pa_arr, dtype=dtype)  # type: ignore[call-arg, return-value]
@@ -1507,17 +1517,14 @@ default 'raise'
     @property
     def time(self) -> npt.NDArray[np.object_]:
         """
-        Returns numpy array of :class:`datetime.time` objects.
+        Time part of the datetimes as :class:`datetime.time` objects.
 
-        The time part of the Timestamps.
+        The result has no date or timezone information.
 
         See Also
         --------
-        DatetimeIndex.timetz : Returns numpy array of :class:`datetime.time`
-            objects with timezones. The time part of the Timestamps.
-        DatetimeIndex.date : Returns numpy array of python :class:`datetime.date`
-            objects. Namely, the date part of Timestamps without time and timezone
-            information.
+        Series.dt.timetz : Time part of the datetimes, with timezone.
+        Series.dt.date : Date part of the datetimes.
 
         Examples
         --------
@@ -1552,14 +1559,13 @@ default 'raise'
     @property
     def timetz(self) -> npt.NDArray[np.object_]:
         """
-        Returns numpy array of :class:`datetime.time` objects with timezones.
+        Time part of the datetimes, with timezone, as :class:`datetime.time` objects.
 
-        The time part of the Timestamps.
+        Unlike ``time``, each result keeps the timezone as its ``tzinfo``.
 
         See Also
         --------
-        DatetimeIndex.time : Returns numpy array of :class:`datetime.time` objects.
-            The time part of the Timestamps.
+        Series.dt.time : Time part of the datetimes, without timezone.
         DatetimeIndex.tz : Return the timezone.
 
         Examples
@@ -1589,17 +1595,61 @@ default 'raise'
         return ints_to_pydatetime(self.asi8, self.tz, box="time", reso=self._creso)
 
     @property
-    def date(self) -> npt.NDArray[np.object_]:
+    def fold(self) -> npt.NDArray[np.bool_]:
         """
-        Returns numpy array of python :class:`datetime.date` objects.
+        Indicate whether each wall time is the second occurrence of a repeated time.
 
-        Namely, the date part of Timestamps without time and
-        timezone information.
+        When clocks are set back, e.g. at the end of daylight saving time, a span
+        of wall times occurs twice. The elementwise :attr:`Timestamp.fold`, as bool;
+        False for NaT and tz-naive data.
+
+        .. versionadded:: 3.2.0
+
+        Returns
+        -------
+        numpy.ndarray[bool]
 
         See Also
         --------
-        DatetimeIndex.time : Returns numpy array of :class:`datetime.time` objects.
-            The time part of the Timestamps.
+        Timestamp.fold : The fold of a single Timestamp.
+        DatetimeIndex.tz_localize : Accepts ``~fold`` as ``ambiguous``.
+
+        Examples
+        --------
+        For Series:
+
+        >>> s = pd.Series(
+        ...     pd.date_range("2020-11-01 05:00", periods=3, freq="h", tz="UTC")
+        ... ).dt.tz_convert("America/New_York")
+        >>> s
+        0   2020-11-01 01:00:00-04:00
+        1   2020-11-01 01:00:00-05:00
+        2   2020-11-01 02:00:00-05:00
+        dtype: datetime64[us, America/New_York]
+        >>> s.dt.fold
+        0    False
+        1     True
+        2    False
+        dtype: bool
+
+        For DatetimeIndex:
+
+        >>> idx = pd.DatetimeIndex(s)
+        >>> idx.fold
+        array([False,  True, False])
+        """
+        return get_fold(self.asi8, self.tz, reso=self._creso)
+
+    @property
+    def date(self) -> npt.NDArray[np.object_]:
+        """
+        Date part of the datetimes as :class:`datetime.date` objects.
+
+        The result has no time or timezone information.
+
+        See Also
+        --------
+        Series.dt.time : Time part of the datetimes.
         DatetimeIndex.year : The year of the datetime.
         DatetimeIndex.month : The month as January=1, December=12.
         DatetimeIndex.day : The day of the datetime.
@@ -2517,7 +2567,7 @@ default 'raise'
             # GH#54763 JD is absolute-time, so use the UTC instant
             return self.tz_convert("UTC").tz_localize(None).to_julian_date()
 
-        # http://mysite.verizon.net/aesir_research/date/jdalg2.htm
+        # https://web.archive.org/web/20140910060908/http://mysite.verizon.net/aesir_research/date/jdalg2.htm
         year = np.asarray(self.year)
         month = np.asarray(self.month)
         day = np.asarray(self.day)
