@@ -224,8 +224,11 @@ def generate_multiples_range(
 
     Parameters
     ----------
-    start, end : Timestamp
-        The first and last on-offset dates, as ``_range_endpoints`` resolves them.
+    start : Timestamp
+        The first on-offset date, as ``_range_endpoints`` resolves it.
+    end : Timestamp
+        The bound to generate up to (down to, for negative ``n``), as
+        ``_range_endpoints`` resolves it; on-offset only when ``periods`` is given.
     periods : int or None
         The number of values, if known; otherwise generate up to ``end``.
     freq : BaseOffset

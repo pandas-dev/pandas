@@ -34,6 +34,7 @@ from pandas.tests.indexes.datetimes.test_timezones import (
     fixed_off_no_name,
 )
 
+from pandas.tseries.frequencies import to_offset
 from pandas.tseries.holiday import USFederalHolidayCalendar
 
 START, END = datetime(2009, 1, 1), datetime(2010, 1, 1)
@@ -1062,6 +1063,29 @@ class TestGenRangeGeneration:
 
         values = list(generate_range(start, end, periods, offset, unit=unit))
         expected = pd.DatetimeIndex(values, freq=offset).as_unit(unit)
+        tm.assert_index_equal(result, expected)
+
+    @pytest.mark.parametrize(
+        "start, end, freq",
+        [
+            ("2262-01-01", "2262-04-06", "W"),
+            ("2261-06-01", "2262-03-31", "SME"),
+            ("1677-12-31", "1677-09-26", "-1W"),
+            ("1678-06-01", "1677-09-30", "-1ME"),
+        ],
+    )
+    def test_date_range_anchored_offset_near_bounds(self, start, end, freq):
+        # GH#XXXXX end is on the offset next to the Timestamp bounds, so doubling
+        #  the range past it overflows; these step the offset instead
+        result = pd.date_range(start, end, freq=freq, unit="ns")
+
+        offset = to_offset(freq)
+        values = list(
+            generate_range(
+                pd.Timestamp(start), pd.Timestamp(end), None, offset, unit="ns"
+            )
+        )
+        expected = pd.DatetimeIndex(values, freq=offset).as_unit("ns")
         tm.assert_index_equal(result, expected)
 
     def test_1(self):

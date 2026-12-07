@@ -3244,8 +3244,6 @@ def _range_endpoints(
     -------
     tuple of Timestamp
     """
-    offset = to_offset(offset)
-
     start_ts = Timestamp(start)
     start = start_ts.as_unit(unit) if isinstance(start_ts, Timestamp) else None
 
