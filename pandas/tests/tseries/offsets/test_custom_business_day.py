@@ -7,10 +7,12 @@ from datetime import (
     timedelta,
 )
 
+from dateutil.tz import tzlocal
 import numpy as np
 import pytest
 
 from pandas._libs.tslibs.offsets import CDay
+from pandas.compat import is_platform_windows
 from pandas.errors import OutOfBoundsDatetime
 
 import pandas as pd
@@ -109,6 +111,11 @@ class TestCustomBusinessDay:
         self, n, weekmask, cbd_offset, unit, tz_naive_fixture
     ):
         # the vectorized path agrees with adding to each element
+        if isinstance(tz_naive_fixture, tzlocal) and is_platform_windows():
+            pytest.skip(
+                "GH#37659 OSError raised within tzlocal bc Windows "
+                "chokes in times before 1970-01-01"
+            )
         holidays = ["2020-01-01", "2020-07-03", "1965-12-24"]
         cbd = CDay(n, weekmask=weekmask, holidays=holidays, offset=cbd_offset)
         dti = pd.DatetimeIndex(
