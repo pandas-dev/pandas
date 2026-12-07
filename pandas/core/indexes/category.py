@@ -722,7 +722,7 @@ class CategoricalIndex(NDArrayBackedExtensionIndex):
 
     def __new__(
         cls,
-        data: Axes | None = None,
+        data: Axes,
         categories: Axes | None = None,
         ordered: bool | None = None,
         dtype: Dtype | None = None,

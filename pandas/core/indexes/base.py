@@ -503,7 +503,7 @@ class Index(IndexOpsMixin, PandasObject):
 
     def __new__(
         cls,
-        data: Any = None,
+        data: Any,
         dtype: Dtype | None = None,
         copy: bool | None = None,
         name: Hashable = None,

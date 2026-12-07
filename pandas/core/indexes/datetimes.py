@@ -1915,7 +1915,7 @@ class DatetimeIndex(DatetimeTimedeltaMixin):
 
     def __new__(
         cls,
-        data=None,
+        data,
         freq: Frequency | lib.NoDefault = lib.no_default,
         tz=lib.no_default,
         ambiguous: TimeAmbiguous | lib.NoDefault = lib.no_default,

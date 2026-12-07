@@ -84,8 +84,8 @@ class PeriodIndex(DatetimeIndexOpsMixin):
 
     Parameters
     ----------
-    data : array-like (1d int np.ndarray or PeriodArray), optional
-        Optional period-like data to construct index with.
+    data : array-like (1d int np.ndarray or PeriodArray)
+        Period-like data to construct index with.
     freq : str or period object, optional
         One of pandas period strings or corresponding objects.
     dtype : str or PeriodDtype, default None
@@ -760,7 +760,7 @@ class PeriodIndex(DatetimeIndexOpsMixin):
 
     def __new__(
         cls,
-        data=None,
+        data,
         freq=None,
         dtype: Dtype | None = None,
         copy: bool | None = None,
