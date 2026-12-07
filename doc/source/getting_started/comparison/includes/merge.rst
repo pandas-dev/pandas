@@ -2,7 +2,7 @@ pandas DataFrames have a :meth:`~DataFrame.merge` method, which provides similar
 data does not have to be sorted ahead of time, and different join types are accomplished via the
 ``how`` keyword.
 
-.. ipython:: python
+.. code-block:: python
 
    inner_join = df1.merge(df2, on=["key"], how="inner")
    inner_join
