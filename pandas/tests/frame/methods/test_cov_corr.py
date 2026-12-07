@@ -262,16 +262,8 @@ class TestDataFrameCorr:
         tm.assert_frame_equal(result, expected, rtol=0, atol=1e-14)
 
     def test_corr_with_missing_values_large_sum_of_squares(self):
-        df = pd.DataFrame(
-            {
-                "x": [
-                    -1.1799785104113126e77,
-                    -7.866523402742085e76,
-                    3.9332617013710423e76,
-                    np.nan,
-                ]
-            }
-        )
+        # The sum of squared deviations is finite, but squaring it overflows.
+        df = pd.DataFrame({"x": [0.0, 2e77, np.nan]})
         assert df.corr().iat[0, 0] == pytest.approx(1.0)
 
     @pytest.mark.parametrize("meth", ["pearson", "kendall", "spearman"])
