@@ -261,10 +261,10 @@ class ArrowTemporalProperties(PandasDelegate, PandasObject, NoNewAttributesMixin
         # its compute kernel, a second time.
         try:
             result = getattr(self._parent.array, f"_dt_{name}")
-        except AttributeError:
+        except AttributeError as err:
             raise NotImplementedError(
                 f"dt.{name} is not supported for {self._parent.dtype}"
-            ) from None
+            ) from err
 
         if not is_list_like(result):
             return result
