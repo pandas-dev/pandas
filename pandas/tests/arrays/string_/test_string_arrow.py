@@ -326,14 +326,13 @@ class TestFromSequenceIntBool:
         tm.assert_series_equal(result, expected)
 
 
-@pytest.mark.parametrize(
-    "dtype", [StringDtype("pyarrow"), StringDtype("pyarrow", na_value=np.nan)]
-)
+@pytest.mark.parametrize("na_value", [pd.NA, np.nan])
 @pytest.mark.parametrize("tz", [None, "UTC", "+05:30", "America/New_York"])
 @pytest.mark.parametrize("unit", ["s", "ms", "us", "ns"])
-def test_astype_arrow_timestamp_to_string(unit, tz, dtype):
+def test_astype_arrow_timestamp_to_string(unit, tz, na_value):
     # matches str(Timestamp): 9 fractional digits, 6, or none
     pa = pytest.importorskip("pyarrow")
+    dtype = StringDtype("pyarrow", na_value=na_value)
     values = np.array(
         [
             "2000-01-01",
