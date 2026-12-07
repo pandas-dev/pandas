@@ -13,6 +13,7 @@ including other versions of pandas.
 
 Fixed regressions
 ~~~~~~~~~~~~~~~~~
+- Fixed a regression in :meth:`Series.dt.month_name` and :meth:`Series.dt.day_name` (and the :class:`DatetimeIndex` methods) raising ``ValueError`` when ``mode.string_storage`` is set to ``"python"`` (:issue:`72631`)
 
 
 .. ---------------------------------------------------------------------------
