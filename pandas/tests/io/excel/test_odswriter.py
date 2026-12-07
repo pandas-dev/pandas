@@ -146,3 +146,73 @@ def test_line_break_round_trip(tmp_excel):
     result = pd.read_excel(tmp_excel)
 
     tm.assert_frame_equal(result, expected)
+
+
+def _get_spanned_cells(
+    ods_path: str,
+) -> dict[tuple[int, int], tuple[str | None, str | None]]:
+    from odf.namespaces import TABLENS
+    from odf.table import (
+        TableCell,
+        TableRow,
+    )
+
+    table_cell_name = TableCell().qname
+    spanned: dict[tuple[int, int], tuple[str | None, str | None]] = {}
+
+    with pd.ExcelFile(ods_path) as wb:
+        sheet = wb._reader.get_sheet_by_index(0)
+        for row_idx, row in enumerate(sheet.getElementsByType(TableRow)):
+            col_idx = 0
+            for child in row.childNodes:
+                if getattr(child, "qname", None) != table_cell_name:
+                    continue
+                repeat = int(
+                    child.attributes.get((TABLENS, "number-columns-repeated"), 1)
+                )
+                rows_spanned = child.attributes.get((TABLENS, "number-rows-spanned"))
+                cols_spanned = child.attributes.get((TABLENS, "number-columns-spanned"))
+                if rows_spanned is not None or cols_spanned is not None:
+                    spanned[(row_idx, col_idx)] = (rows_spanned, cols_spanned)
+                col_idx += repeat
+    return spanned
+
+
+def test_merge_cells_multiindex_rows(tmp_excel):
+    # GH 49779
+    index = pd.MultiIndex.from_product(
+        [[0], [0], [0, 1], [0, 1]],
+        names=["a", "b", "c", "d"],
+    )
+    df = pd.DataFrame({"A": 1}, index=index)
+
+    df.to_excel(tmp_excel, engine="odf")
+
+    assert _get_spanned_cells(tmp_excel) == {
+        (1, 0): ("4", "1"),
+        (1, 1): ("4", "1"),
+        (1, 2): ("2", "1"),
+        (3, 2): ("2", "1"),
+    }
+    result = pd.read_excel(tmp_excel, index_col=[0, 1, 2, 3])
+    tm.assert_frame_equal(result, df)
+
+
+@pytest.mark.parametrize("startrow,startcol", [(0, 0), (2, 1)])
+def test_merge_cells_multiindex_columns(tmp_excel, startrow, startcol):
+    # GH 49779
+    columns = pd.MultiIndex.from_tuples(
+        [("g", "A", "x", 1), ("g", "A", "x", 2), ("g", "B", "y", 1), ("g", "B", "y", 2)]
+    )
+    df = pd.DataFrame([[1, 2, 3, 4]], columns=columns)
+
+    df.to_excel(tmp_excel, engine="odf", startrow=startrow, startcol=startcol)
+
+    expected = {
+        (startrow + 0, startcol + 1): ("1", "4"),
+        (startrow + 1, startcol + 1): ("1", "2"),
+        (startrow + 1, startcol + 3): ("1", "2"),
+        (startrow + 2, startcol + 1): ("1", "2"),
+        (startrow + 2, startcol + 3): ("1", "2"),
+    }
+    assert _get_spanned_cells(tmp_excel) == expected
