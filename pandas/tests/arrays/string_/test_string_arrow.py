@@ -326,6 +326,47 @@ class TestFromSequenceIntBool:
         tm.assert_series_equal(result, expected)
 
 
+@pytest.mark.parametrize(
+    "dtype", [StringDtype("pyarrow"), StringDtype("pyarrow", na_value=np.nan)]
+)
+@pytest.mark.parametrize("tz", [None, "UTC", "+05:30", "America/New_York"])
+@pytest.mark.parametrize("unit", ["s", "ms", "us", "ns"])
+def test_astype_arrow_timestamp_to_string(unit, tz, dtype):
+    # matches str(Timestamp): 9 fractional digits, 6, or none
+    pa = pytest.importorskip("pyarrow")
+    values = np.array(
+        [
+            "2000-01-01",
+            "2000-01-01 12:30:45.5",
+            "1960-06-01 00:00:00.000001",
+            "2100-01-01 23:47:16.854775807",
+            "NaT",
+        ],
+        dtype="M8[ns]",
+    )
+    arr = pa.array(values.astype(f"M8[{unit}]")).cast(pa.timestamp(unit, "UTC"))
+    ser = pd.Series(pd.arrays.ArrowExtensionArray(arr.cast(pa.timestamp(unit, tz))))
+    result = ser.astype(dtype)
+    expected = pd.Series([str(x) if x is not pd.NA else None for x in ser], dtype=dtype)
+    tm.assert_series_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "value, expected",
+    [
+        ("0001-01-01", "0001-01-01 00:00:00"),
+        ("9999-12-31 23:59:59.5", "9999-12-31 23:59:59.500000"),
+        ("10000-01-01", "10000-01-01 00:00:00"),
+    ],
+)
+def test_astype_arrow_timestamp_to_string_extreme_years(value, expected):
+    pa = pytest.importorskip("pyarrow")
+    arr = pa.array(np.array([value], dtype="M8[ms]"))
+    ser = pd.Series(pd.arrays.ArrowExtensionArray(arr))
+    result = ser.astype("string[pyarrow]")
+    tm.assert_series_equal(result, pd.Series([expected], dtype="string[pyarrow]"))
+
+
 def test_string_dtype_error_message():
     # GH#55051
     pytest.importorskip("pyarrow")
