@@ -507,7 +507,7 @@ def _validate_pyarrow_engine_options(
         raise_unsupported("convert_dates")
     if keep_default_dates is not True and keep_default_dates is not lib.no_default:
         raise_unsupported("keep_default_dates")
-    if precise_float is not False:
+    if precise_float is not True:
         raise_unsupported("precise_float")
     if date_unit is not None:
         raise_unsupported("date_unit")
@@ -645,7 +645,7 @@ def read_json(
     convert_axes: bool | None = None,
     convert_dates: bool | list[str] | lib.NoDefault = lib.no_default,
     keep_default_dates: bool | lib.NoDefault = lib.no_default,
-    precise_float: bool = False,
+    precise_float: bool = True,
     date_unit: str | None = None,
     encoding: str | None = None,
     encoding_errors: str | None = "strict",
@@ -772,10 +772,13 @@ def read_json(
             Pass ``dtype=False`` to disable type conversion, or parse date
             columns with :func:`~pandas.to_datetime` after reading.
 
-    precise_float : bool, default False
-        Set to enable usage of higher precision (strtod) function when
-        decoding string to double values. Default (False) is to use fast but
-        less precise builtin functionality.
+    precise_float : bool, default True
+        Parse floating point values to the closest representable value. Set to
+        False to use the less precise method that was the default before
+        pandas 3.2.
+
+        .. versionchanged:: 3.2.0
+            The default changed from False to True.
 
     date_unit : str, default None
         The timestamp unit to detect if converting dates. The default behaviour
@@ -936,6 +939,9 @@ def read_json(
     0      0     1  2.5   True  a  1577.2
     1      1  <NA>  4.5  False  b  1577.1
     """  # noqa: E501
+    valid_orients = (None, "split", "records", "index", "columns", "values", "table")
+    if orient not in valid_orients:
+        raise ValueError(f"orient must be one of {valid_orients}, got {orient!r}")
     if orient == "table" and dtype:
         raise ValueError("cannot pass both dtype and orient='table'")
     if orient == "table" and convert_axes:
@@ -1061,8 +1067,7 @@ class JsonReader(abc.Iterator[DataFrame | Series], Generic[FrameSeriesStrT]):
         the default datelike columns. See :func:`~pandas.read_json` for the
         criteria used to determine whether a column label is datelike.
     precise_float : bool
-        Set to enable usage of higher precision (strtod) function when
-        decoding string to double values.
+        Parse floating point values to the closest representable value.
     date_unit : str or None
         The timestamp unit to detect if converting dates. The default
         behaviour is to try and detect the correct precision, but if this
@@ -1461,7 +1466,7 @@ class Parser:
         convert_axes: bool = True,
         convert_dates: bool | list[str] = True,
         keep_default_dates: bool = False,
-        precise_float: bool = False,
+        precise_float: bool = True,
         date_unit=None,
         dtype_backend: DtypeBackend | lib.NoDefault = lib.no_default,
     ) -> None:
@@ -1659,7 +1664,11 @@ class Parser:
             if not in_range.all():
                 return data
 
-        if new_data.dtype == "string":
+        if new_data.dtype == "string" or (
+            # object-dtype strings, e.g. with future.infer_string disabled
+            new_data.dtype == object
+            and lib.is_string_array(np.asarray(new_data), skipna=True)
+        ):
             for format in (None, "ISO8601", "mixed"):
                 converted = None
                 with warnings.catch_warnings(record=True) as record:
@@ -1707,10 +1716,7 @@ class Parser:
                     data = converted
                     break
             else:
-                if converted is not None and (
-                    not _is_default_filled(converted)
-                    or _parses_strict_iso8601(new_data)
-                ):
+                if converted is not None and not _is_default_filled(converted):
                     # all units failed to cast to ns (eg with mixed string / int)
                     # but to_datetime still returned a result -> use this this
                     # result (with the last unit) and re-emit any warning
@@ -1731,33 +1737,13 @@ def _is_default_filled(converted: Series) -> bool:
     *today* instead and so are not caught here.
 
     A year-1 result is genuine when the strings parse under a strict ISO8601
-    format, which rejects ``"Jan"`` outright; callers check that separately,
-    either by having attempted ``format="ISO8601"`` themselves or via
-    ``_parses_strict_iso8601``.
+    format, which rejects ``"Jan"`` outright; the string-column caller accepts
+    those by also trying ``format="ISO8601"``.
     """
     if converted.dtype.kind != "M":
         # defensive; the parses attempted above all give datetime64
         return False
     return bool((converted.dt.year == 1).any())
-
-
-def _parses_strict_iso8601(data: Series) -> bool:
-    """
-    Whether every entry of ``data`` parses under a strict ISO8601 format.
-
-    Used to tell a genuine out-of-nanosecond-bounds date apart from a
-    default-filled parse on the object-dtype path, which -- unlike the
-    string-dtype path -- does not attempt ``format="ISO8601"`` itself.
-    """
-    with warnings.catch_warnings():
-        # a speculative probe whose result is discarded; anything it emits
-        #  would be about a parse the caller never adopts
-        warnings.simplefilter("ignore")
-        try:
-            to_datetime(data, errors="raise", format="ISO8601")
-        except Exception:
-            return False
-    return True
 
 
 def _reemit_parse_warnings(

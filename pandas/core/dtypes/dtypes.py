@@ -1209,7 +1209,7 @@ class PeriodDtype(PeriodDtypeBase, PandasExtensionDtype):
         import pyarrow
 
         from pandas.core.arrays import PeriodArray
-        from pandas.core.arrays.arrow._arrow_utils import (
+        from pandas.core.arrays.arrow.util import (
             pyarrow_array_to_numpy_and_mask,
         )
 
@@ -1250,9 +1250,10 @@ class IntervalDtype(PandasExtensionDtype):
     ----------
     subtype : str, np.dtype
         The dtype of the Interval bounds.
-    closed : {'right', 'left', 'both', 'neither'}, default 'right'
+    closed : {'right', 'left', 'both', 'neither'}, optional
         Whether the interval is closed on the left-side, right-side, both or
-        neither. See the Notes for more detailed explanation.
+        neither. If not given, parsed from `subtype` when it is a string such
+        as ``'interval[int64, left]'``, otherwise None.
 
     Attributes
     ----------

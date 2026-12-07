@@ -425,6 +425,48 @@ def test_agg_empty_func_groupby(func):
     tm.assert_frame_equal(result, expected)
 
 
+@pytest.mark.parametrize("groupby", [True, False])
+def test_agg_list_numeric_only(groupby):
+    # GH#53839
+    index = date_range("2020-01-01", periods=4, freq="h")
+    df = pd.DataFrame({"a": [1, 2, 3, 4], "s": ["w", "x", "y", "z"]}, index=index)
+    expected_index = date_range("2020-01-01", periods=2, freq="2h")
+    if groupby:
+        df["g"] = [1, 1, 2, 2]
+        df = df.groupby("g")
+        expected_index = pd.MultiIndex.from_arrays(
+            [[1, 2], expected_index], names=["g", None]
+        )
+    result = df.resample("2h").agg(["sum", "mean"], numeric_only=True)
+    expected = pd.DataFrame(
+        [[3, 1.5], [7, 3.5]],
+        index=expected_index,
+        columns=pd.MultiIndex.from_product([["a"], ["sum", "mean"]]),
+    )
+    tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize("groupby", [True, False])
+@pytest.mark.parametrize("kwargs", [{"numeric_only": True}, {}])
+def test_agg_list_no_columns_to_aggregate(kwargs, groupby):
+    # GH#53839
+    index = date_range("2020-01-01", periods=4, freq="h")
+    df = pd.DataFrame({"s": ["w", "x", "y", "z"]}, index=index)
+    if not kwargs:
+        df = df[[]]
+    expected_columns = pd.MultiIndex.from_arrays([df.columns[:0], pd.Index([])])
+    expected_index = date_range("2020-01-01", periods=2, freq="2h")
+    if groupby:
+        df["g"] = [1, 1, 2, 2]
+        df = df.groupby("g")
+        expected_index = pd.MultiIndex.from_arrays(
+            [[1, 2], expected_index], names=["g", None]
+        )
+    result = df.resample("2h").agg(["sum", "mean"], **kwargs)
+    expected = pd.DataFrame(index=expected_index, columns=expected_columns)
+    tm.assert_frame_equal(result, expected)
+
+
 def test_agg_dict_forwards_kwargs():
     # GH#23889
     df = pd.DataFrame(
@@ -1156,6 +1198,25 @@ def test_asfreq_respects_origin_with_fixed_freq_all_seconds_equal():
 
     exp = pd.DataFrame({"value": [np.nan, np.nan, np.nan]}, index=exp_idx)
     tm.assert_frame_equal(result, exp)
+
+
+@pytest.mark.parametrize("method", ["apply", "aggregate", "transform"])
+def test_resample_group_name_is_deprecated(method):
+    # GH#41090 - the Resampler UDF entry points route through the groupby
+    #  machinery, so they pin the group key too.
+    ser = pd.Series(range(6), index=date_range("2020", periods=6, freq="D"), name="ser")
+    seen = []
+
+    def func(group):
+        seen.append(group.name)
+        return group * 2
+
+    msg = "Pinning the group key"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        getattr(ser.resample("2D"), method)(func)
+    # apply/aggregate try the reducing path first, which does not pin, so only
+    #  the trailing calls see the key
+    assert seen[-3:] == list(date_range("2020", periods=3, freq="2D"))
 
 
 @pytest.mark.parametrize("periods", [4, 0])

@@ -187,7 +187,7 @@ series at the same time:
 
 .. ipython:: python
 
-    @savefig 7_reshape_columns.png
+    @savefig 7_reshape_columns.svg
     no2.pivot(columns="location", values="value").plot()
 
 .. note::
