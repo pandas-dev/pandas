@@ -51,7 +51,6 @@ from pandas._libs.tslibs.ccalendar import (
 )
 from pandas._libs.tslibs.dtypes import abbrev_to_npy_unit
 from pandas._libs.tslibs.offsets import RelativeDeltaOffset
-from pandas.compat.pyarrow import HAS_PYARROW
 from pandas.errors import (
     Pandas4Warning,
     PerformanceWarning,
@@ -79,6 +78,7 @@ from pandas.core.arrays._ranges import (
     generate_daily_offset_range,
     generate_regular_range,
 )
+from pandas.core.arrays.string_ import StringDtype
 import pandas.core.common as com
 
 from pandas.tseries.frequencies import get_period_alias
@@ -1343,7 +1343,7 @@ default 'raise'
         >>> idx.month_name(locale="pt_BR.utf8")  # doctest: +SKIP
         Index(['Janeiro', 'Fevereiro', 'Março'], dtype='str')
         """
-        if locale is None and HAS_PYARROW and using_string_dtype():
+        if self._use_arrow_names(locale):
             return self._month_name_arrow()  # type: ignore[return-value]
 
         values = self._local_timestamps()
@@ -1427,7 +1427,7 @@ default 'raise'
         >>> idx.day_name(locale="pt_BR.utf8")  # doctest: +SKIP
         Index(['Segunda', 'Terça', 'Quarta'], dtype='str')
         """
-        if locale is None and HAS_PYARROW and using_string_dtype():
+        if self._use_arrow_names(locale):
             return self._day_name_arrow()  # type: ignore[return-value]
 
         values = self._local_timestamps()
@@ -1463,10 +1463,16 @@ default 'raise'
         return pa.array(values, mask=mask, type=pa.timestamp(self.unit))
 
     @staticmethod
+    def _use_arrow_names(locale) -> bool:
+        """Whether month_name/day_name can build their result with pyarrow."""
+        if locale is not None or not using_string_dtype():
+            return False
+        # the result must honor mode.string_storage="python"
+        return StringDtype(na_value=np.nan).storage == "pyarrow"
+
+    @staticmethod
     def _wrap_pa_str_result(pa_arr: pa.Array) -> ArrowStringArray:
         """Wrap a pyarrow StringArray in an ArrowStringArray with StringDtype."""
-        from pandas.core.arrays.string_ import StringDtype
-
         dtype = StringDtype(na_value=np.nan)
         cls = dtype.construct_array_type()
         return cls(pa_arr, dtype=dtype)  # type: ignore[call-arg, return-value]
