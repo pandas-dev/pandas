@@ -3129,3 +3129,23 @@ def test_ts_errorbar_without_data_line_then_replot():
     daily.plot(ax=ax, yerr=0.1, fmt="none")
     daily.plot(ax=ax)
     assert len(ax.get_lines()) == 2
+
+
+@pytest.mark.parametrize(
+    "start, freq, periods, expected",
+    [
+        ("2011-01-01", "h", 2, ["00:00\n01-Jan\n2011", "01:00"]),
+        ("2011-01-01 05:00", "h", 2, ["05:00", "06:00"]),
+        ("2011-01-01 05:00", "h", 3, ["05:00", "07:00"]),
+        ("2011-01-01 05:00", "min", 3, ["05:00", "05:02"]),
+        ("2011-01-01 05:00", "60min", 2, ["05:00", "06:00"]),
+    ],
+)
+def test_short_intraday_series_ticks_labeled(start, freq, periods, expected):
+    # GH#31548 a span too short for hourly (or minutely) labels picked a finer
+    #  level that the data never breaks on, so the ticks went unlabeled
+    idx = date_range(start, periods=periods, freq=freq, tz="UTC")
+    ax = pd.Series(range(periods), index=idx).plot()
+    ax.get_figure().canvas.draw()
+
+    assert [label.get_text() for label in ax.get_xticklabels()] == expected
