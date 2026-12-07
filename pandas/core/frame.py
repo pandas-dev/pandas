@@ -1782,6 +1782,7 @@ class DataFrame(NDFrame, OpsMixin):
            c   2  4
         """
         index: list[Hashable] | Index | None = None
+        check_list_like = False
         if not isinstance(data, dict):
             warnings.warn(
                 f"Passing a {type(data).__name__} to DataFrame.from_dict is "
@@ -1803,6 +1804,7 @@ class DataFrame(NDFrame, OpsMixin):
                     # error: Incompatible types in assignment (expression has type
                     # "List[Any]", variable has type "Dict[Any, Any]")
                     data = list(data.values())  # type: ignore[assignment]
+                    check_list_like = not is_list_like(data[0])
         elif orient in ("columns", "tight"):
             if columns is not None:
                 raise ValueError(f"cannot use columns parameter with orient='{orient}'")
@@ -1824,7 +1826,26 @@ class DataFrame(NDFrame, OpsMixin):
             )
 
         if orient != "tight":
-            return cls(data, index=index, columns=columns, dtype=dtype)
+            result = cls(data, index=index, columns=columns, dtype=dtype)
+            if (
+                check_list_like
+                # a list-like value forces object dtype unless dtype is given
+                and (dtype is not None or result._mgr.get_dtypes()[0] == object)
+                and any(map(is_list_like, data))
+            ):
+                # GH#31041 a scalar after a list-like raises or is
+                #  deprecated, so this order should raise too
+                warnings.warn(
+                    "Constructing a DataFrame with orient='index' and a "
+                    "list-like value after a scalar value is deprecated "
+                    "and will raise in a future version. Each value is "
+                    "currently stored as a single element of a "
+                    "one-column DataFrame; use Series.to_frame to build "
+                    "one explicitly.",
+                    Pandas4Warning,
+                    stacklevel=find_stack_level(),
+                )
+            return result
         else:
             realdata = data["data"]
 
@@ -13482,7 +13503,7 @@ class DataFrame(NDFrame, OpsMixin):
     def update(
         self,
         other,
-        join: UpdateJoin = "left",
+        join: UpdateJoin | lib.NoDefault = lib.no_default,
         overwrite: bool = True,
         filter_func=None,
         errors: IgnoreRaise = "ignore",
@@ -13502,6 +13523,10 @@ class DataFrame(NDFrame, OpsMixin):
         join : {'left'}, default 'left'
             Only left join is implemented, keeping the index and columns of the
             original object.
+
+            .. deprecated:: 3.2.0
+                The ``join`` keyword is deprecated and will be removed in a
+                future version.
         overwrite : bool, default True
             How to handle non-NA values for overlapping keys:
 
@@ -13528,7 +13553,7 @@ class DataFrame(NDFrame, OpsMixin):
             * When `errors='raise'` and there's overlapping non-NA data.
             * When `errors` is not either `'ignore'` or `'raise'`
         NotImplementedError
-            * If `join != 'left'`
+            * If `join` is passed and is not `'left'`
 
         See Also
         --------
@@ -13604,9 +13629,17 @@ class DataFrame(NDFrame, OpsMixin):
                     stacklevel=2,
                 )
 
-        # TODO: Support other joins
-        if join != "left":  # pragma: no cover
-            raise NotImplementedError("Only left join is supported")
+        if join is not lib.no_default:
+            if join != "left":
+                raise NotImplementedError("Only left join is supported")
+            # GH#21855
+            warnings.warn(
+                "The 'join' keyword in DataFrame.update is deprecated and will be "
+                "removed in a future version. Only 'left' was ever supported; "
+                "omit the keyword instead.",
+                Pandas4Warning,
+                stacklevel=find_stack_level(),
+            )
         if errors not in ["ignore", "raise"]:
             raise ValueError("The parameter errors must be either 'ignore' or 'raise'")
 
@@ -15016,15 +15049,20 @@ class DataFrame(NDFrame, OpsMixin):
         Parameters
         ----------
         func : function, str, list or dict
-            Function to use for aggregating the data. If a function, must either
-            work when passed a DataFrame or when passed to DataFrame.apply.
+            Function to use for aggregating the data.
 
             Accepted combinations are:
 
-            - function
-            - string function name
-            - list of functions and/or function names, e.g. ``[np.sum, 'mean']``
+            - function: passed each column (``axis=0``) or each row
+              (``axis=1``) as a Series, as in :meth:`DataFrame.apply`, and
+              should return a scalar.
+            - string: the name of a DataFrame method, e.g. ``"mean"`` for
+              :meth:`DataFrame.mean`, or failing that of a NumPy function.
+            - list of functions and/or function names, e.g. ``[np.sum, "mean"]``
             - dict of axis labels -> functions, function names or list of such.
+
+            Functions in a list or dict are applied to each column (or row)
+            separately, so names refer to Series methods.
         axis : {0 or 'index', 1 or 'columns'}, default 0
                 If 0 or 'index': apply function to each column.
                 If 1 or 'columns': apply function to each row.
@@ -15039,8 +15077,8 @@ class DataFrame(NDFrame, OpsMixin):
 
             The return can be:
 
-            * scalar : when Series.agg is called with single function
-            * Series : when DataFrame.agg is called with a single function
+            * scalar : when Series.agg is called with a single reducing function
+            * Series : when DataFrame.agg is called with a single reducing function
             * DataFrame : when DataFrame.agg is called with several functions
 
         See Also
@@ -15051,7 +15089,7 @@ class DataFrame(NDFrame, OpsMixin):
         DataFrame.resample : Perform operations over resampled bins.
         DataFrame.rolling : Perform operations over rolling window.
         DataFrame.expanding : Perform operations over expanding window.
-        core.window.ewm.ExponentialMovingWindow : Perform operation over exponential
+        api.typing.ExponentialMovingWindow : Perform operation over exponential
             weighted window.
 
         Notes
@@ -15068,8 +15106,6 @@ class DataFrame(NDFrame, OpsMixin):
         Functions that mutate the passed object can produce unexpected
         behavior or errors and are not supported. See :ref:`gotchas.udf-mutation`
         for more details.
-
-        A passed user-defined-function will be passed a Series for evaluation.
 
         If ``func`` defines an index relabeling, ``axis`` must be ``0`` or ``index``.
 
@@ -16778,10 +16814,10 @@ class DataFrame(NDFrame, OpsMixin):
         See Also
         --------
         Series.cov : Compute covariance with another Series.
-        core.window.ewm.ExponentialMovingWindow.cov : Exponential weighted sample
+        api.typing.ExponentialMovingWindow.cov : Exponential weighted sample
             covariance.
-        core.window.expanding.Expanding.cov : Expanding sample covariance.
-        core.window.rolling.Rolling.cov : Rolling sample covariance.
+        api.typing.Expanding.cov : Expanding sample covariance.
+        api.typing.Rolling.cov : Rolling sample covariance.
 
         Notes
         -----
@@ -19017,7 +19053,7 @@ class DataFrame(NDFrame, OpsMixin):
 
         See Also
         --------
-        core.window.expanding.Expanding.min : Similar functionality
+        api.typing.Expanding.min : Similar functionality
             but ignores ``NaN`` values.
         DataFrame.min : Return the minimum over
             DataFrame axis.
@@ -19125,7 +19161,7 @@ class DataFrame(NDFrame, OpsMixin):
 
         See Also
         --------
-        core.window.expanding.Expanding.max : Similar functionality
+        api.typing.Expanding.max : Similar functionality
             but ignores ``NaN`` values.
         DataFrame.max : Return the maximum over
             DataFrame axis.
@@ -19233,7 +19269,7 @@ class DataFrame(NDFrame, OpsMixin):
 
         See Also
         --------
-        core.window.expanding.Expanding.sum : Similar functionality
+        api.typing.Expanding.sum : Similar functionality
             but ignores ``NaN`` values.
         DataFrame.sum : Return the sum over
             DataFrame axis.
@@ -19848,8 +19884,8 @@ class DataFrame(NDFrame, OpsMixin):
 
         See Also
         --------
-        core.window.rolling.Rolling.quantile: Rolling quantile.
-        numpy.percentile: Numpy function to compute the percentile.
+        api.typing.Rolling.quantile : Rolling quantile.
+        numpy.percentile : NumPy function to compute the percentile.
 
         Examples
         --------
