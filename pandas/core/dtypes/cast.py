@@ -1257,6 +1257,8 @@ def find_result_type(left_dtype: DtypeObj, right: Any) -> DtypeObj:
     else:
         dtype, _ = infer_dtype_from(right)
         new_dtype = find_common_type([left_dtype, dtype])
+        # GH#72013
+        new_dtype = common_dtype_categorical_compat([right], new_dtype)
 
     return new_dtype
 
