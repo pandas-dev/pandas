@@ -421,7 +421,6 @@ def take_2d_axis1_{{name}}_{{dest}}(ndarray[{{c_type_in}}, ndim=2] values,
     {{endif}}
 
 
-{{if name not in ('uint16', 'uint32', 'uint64')}}
 @cython.wraparound(False)
 @cython.boundscheck(False)
 def take_2d_multi_{{name}}_{{dest}}(ndarray[{{c_type_in}}, ndim=2] values,
@@ -543,5 +542,4 @@ def take_2d_multi_{{name}}_{{dest}}(ndarray[{{c_type_in}}, ndim=2] values,
                 {{endif}}
     {{endif}}
 
-{{endif}}
 {{endfor}}
