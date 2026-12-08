@@ -14,10 +14,7 @@ from pandas._libs import (
     lib,
     missing as libmissing,
 )
-from pandas._libs.tslibs import (
-    periods_per_day,
-    periods_per_second,
-)
+from pandas._libs.tslibs import periods_per_day
 from pandas._libs.tslibs.dtypes import abbrev_to_npy_unit
 from pandas.compat import (
     HAS_PYARROW,
@@ -51,10 +48,7 @@ if HAS_PYARROW:
     import pyarrow as pa
     import pyarrow.compute as pc
 
-    from pandas.core.arrays.arrow.array import (
-        floor_div_int64,
-        mod_int,
-    )
+    from pandas.core.arrays.arrow.array import floor_div_int64
 
 
 if TYPE_CHECKING:
@@ -86,6 +80,20 @@ def _check_pyarrow_available() -> None:
         raise ImportError(msg)
 
 
+def _strip_zero_fraction(result: pa.ChunkedArray, *, nanos: bool) -> pa.ChunkedArray:
+    """
+    Shorten fractional seconds of 9 digits (``nanos``) or 6 as ``str(Timestamp)``
+    and ``str(Timedelta)`` do: 9 digits, 6, or none.
+    """
+    for zeros in ["000", ".000000"] if nanos else [".000000"]:
+        result = pc.if_else(
+            pc.ends_with(result, zeros),
+            pc.utf8_slice_codeunits(result, 0, -len(zeros)),
+            result,
+        )
+    return result
+
+
 def _timestamp_to_string(pa_array: pa.ChunkedArray) -> pa.ChunkedArray | None:
     """
     Format time zone-naive or UTC timestamps as ``str(Timestamp)`` does, or
@@ -106,14 +114,9 @@ def _timestamp_to_string(pa_array: pa.ChunkedArray) -> pa.ChunkedArray | None:
             # Arrow writes other years differently
             return None
         pa_array = pa_array.cast(pa.timestamp("us"))
-    result = pc.cast(pa_array, pa.large_string())
-    # str(Timestamp) shows 9 fractional digits, 6, or none
-    for zeros in ["000", ".000000"] if pa_type.unit == "ns" else [".000000"]:
-        result = pc.if_else(
-            pc.ends_with(result, zeros),
-            pc.utf8_slice_codeunits(result, 0, -len(zeros)),
-            result,
-        )
+    result = _strip_zero_fraction(
+        pc.cast(pa_array, pa.large_string()), nanos=pa_type.unit == "ns"
+    )
     if pa_type.tz is not None:
         result = pc.binary_join_element_wise(
             result,
@@ -128,46 +131,23 @@ def _duration_to_string(pa_array: pa.ChunkedArray) -> pa.ChunkedArray:
     Format durations as ``str(Timedelta)`` does.
     """
     values = pa_array.cast(pa.int64())
-    reso = abbrev_to_npy_unit(pa_array.type.unit)
-    per_second = periods_per_second(reso)
-    per_day = periods_per_day(reso)
-
-    def lit(value: str) -> pa.Scalar:
-        return pa.scalar(value, pa.large_string())
-
+    per_day = periods_per_day(abbrev_to_npy_unit(pa_array.type.unit))
     days = floor_div_int64(values, per_day)
-    rem = pc.subtract(values, pc.multiply(days, per_day))
-    seconds = pc.divide(rem, per_second)
-    # "1HHMMSS" -> "HH:MM:SS"
-    hms = pc.add(
-        pc.add(
-            pc.multiply(pc.divide(seconds, 3600), 10_000),
-            pc.multiply(mod_int(pc.divide(seconds, 60), 60), 100),
-        ),
-        pc.add(mod_int(seconds, 60), 1_000_000),
+    # the rest of the day, formatted by Arrow as a time of day
+    time_of_day = pc.multiply(
+        pc.subtract(values, pc.multiply(days, per_day)), periods_per_day() // per_day
     )
-    hms = pc.cast(hms, pa.large_string())
-    hms = pc.utf8_replace_slice(hms, 5, 5, ":")
-    hms = pc.utf8_replace_slice(hms, 3, 3, ":")
-    hms = pc.utf8_replace_slice(hms, 0, 1, "")
-
-    parts = [
+    time_of_day = pc.cast(time_of_day.cast(pa.time64("ns")), pa.large_string())
+    return pc.binary_join_element_wise(
         pc.cast(days, pa.large_string()),
-        pc.if_else(pc.less(days, 0), lit(" days +"), lit(" days ")),
-        hms,
-    ]
-    if per_second > 1:
-        # 9 fractional digits, 6, or none
-        nanos = pc.multiply(mod_int(rem, per_second), 1_000_000_000 // per_second)
-        # "1" followed by the digits -> "." followed by the digits
-        frac = pc.if_else(
-            pc.equal(mod_int(nanos, 1000), 0),
-            pc.add(pc.divide(nanos, 1000), 1_000_000),
-            pc.add(nanos, 1_000_000_000),
-        )
-        frac = pc.utf8_replace_slice(pc.cast(frac, pa.large_string()), 0, 1, ".")
-        parts.append(pc.if_else(pc.equal(nanos, 0), lit(""), frac))
-    return pc.binary_join_element_wise(*parts, lit(""))
+        pc.if_else(
+            pc.less(days, 0),
+            pa.scalar(" days +", pa.large_string()),
+            pa.scalar(" days ", pa.large_string()),
+        ),
+        _strip_zero_fraction(time_of_day, nanos=True),
+        pa.scalar("", pa.large_string()),
+    )
 
 
 # Matches a `\Z` that is an end-of-string assertion rather than an escaped
