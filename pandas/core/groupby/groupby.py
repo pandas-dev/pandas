@@ -5318,7 +5318,6 @@ class GroupBy(BaseGroupBy[NDFrameT]):
 
         suffix : str, optional
             A string to add to each shifted column if there are multiple periods.
-            Ignored otherwise.
 
         Returns
         -------

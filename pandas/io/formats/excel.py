@@ -33,6 +33,7 @@ from pandas import (
     PeriodIndex,
 )
 import pandas.core.common as com
+from pandas.core.indexes.api import ensure_index
 
 from pandas.io.formats._color_data import CSS4_COLORS
 from pandas.io.formats.css import (
@@ -199,10 +200,9 @@ class CSSToExcelConverter:
             self.inherited = self.compute_css(inherited)
         else:
             self.inherited = None
-        # We should avoid cache on the __call__ method.
-        # Otherwise once the method __call__ has been called
-        # garbage collection no longer deletes the instance.
-        self._call_cached = functools.cache(self._call_uncached)
+        self._call_cache: dict[
+            str | frozenset[tuple[str, str]], dict[str, dict[str, str]]
+        ] = {}
 
     compute_css = CSSResolver()
 
@@ -225,7 +225,9 @@ class CSSToExcelConverter:
             A style as interpreted by ExcelWriter when found in
             ExcelCell.style.
         """
-        return self._call_cached(declarations)
+        if declarations not in self._call_cache:
+            self._call_cache[declarations] = self._call_uncached(declarations)
+        return self._call_cache[declarations]
 
     def _call_uncached(
         self, declarations: str | frozenset[tuple[str, str]]
@@ -582,7 +584,8 @@ class ExcelFormatter:
                 # Deprecated in GH#17295, enforced in 1.0.0
                 raise KeyError("Not all names specified in 'columns' are found")
 
-            self.df = df.reindex(columns=cols)
+            # GH#18484 cols selects columns, not a new axis to tupleize
+            self.df = df.reindex(columns=ensure_index(cols, tupleize_list=False))
             _, indexer = df.columns.reindex(self.df.columns)
             if indexer is not None:
                 self._css_cols = indexer

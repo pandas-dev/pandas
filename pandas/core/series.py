@@ -30,7 +30,10 @@ import warnings
 
 import numpy as np
 
-from pandas._config import get_option
+from pandas._config import (
+    get_option,
+    using_python_scalars,
+)
 
 from pandas._libs import (
     lib,
@@ -55,6 +58,7 @@ from pandas.errors.cow import (
     _chained_assignment_msg,
 )
 from pandas.util._decorators import (
+    deprecate_first_arg_keyword,
     deprecate_nonkeyword_arguments,
     set_module,
 )
@@ -75,6 +79,7 @@ from pandas.core.dtypes.cast import (
     infer_dtype_from,
     maybe_box_native,
     maybe_unbox_numpy_scalar,
+    na_to_none,
 )
 from pandas.core.dtypes.common import (
     is_dict_like,
@@ -422,7 +427,15 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         name = ibase.maybe_extract_name(name, data, type(self))
 
         if index is not None:
-            index = ensure_index(index)
+            # all-tuple dict keys reindex a MultiIndex, see Index.reindex
+            tupleize_list = (
+                False
+                if isinstance(data, Mapping)
+                and data
+                and all(isinstance(key, tuple) for key in data)
+                else None
+            )
+            index = ensure_index(index, tupleize_list=tupleize_list)
 
         if dtype is not None:
             dtype = self._validate_dtype(dtype)
@@ -1686,7 +1699,8 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
     @overload
     def to_string(
         self,
-        buf: None = ...,
+        destination: None = ...,
+        /,
         *,
         na_rep: str | lib.NoDefault = ...,
         float_format: fmt.FloatFormatType | None = ...,
@@ -1702,7 +1716,8 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
     @overload
     def to_string(
         self,
-        buf: FilePath | WriteBuffer[str],
+        destination: FilePath | WriteBuffer[str],
+        /,
         *,
         na_rep: str | lib.NoDefault = ...,
         float_format: fmt.FloatFormatType | None = ...,
@@ -1715,10 +1730,14 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         min_rows: int | None = ...,
     ) -> None: ...
 
-    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "buf"])
+    @deprecate_first_arg_keyword(Pandas4Warning, "buf")
+    @deprecate_nonkeyword_arguments(
+        Pandas4Warning, allowed_args=["self", "destination"]
+    )
     def to_string(
         self,
-        buf: FilePath | WriteBuffer[str] | None = None,
+        destination: FilePath | WriteBuffer[str] | None = None,
+        /,
         na_rep: str | lib.NoDefault = lib.no_default,
         float_format: fmt.FloatFormatType | None = None,
         header: bool = True,
@@ -1738,8 +1757,12 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
 
         Parameters
         ----------
-        buf : StringIO-like, optional
+        destination : StringIO-like, optional
             Buffer to write to.
+
+            .. versionchanged:: 3.2.0
+
+                Renamed from ``buf``. Passing it by keyword is deprecated.
         na_rep : str, optional
             String representation of missing values. By default ``NaN``,
             ``NaT``, ``None`` and ``NA`` are each shown as themselves.
@@ -1802,19 +1825,20 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
                 f"of result is {type(result).__name__!r}"
             )
 
-        if buf is None:
+        if destination is None:
             return result
-        elif hasattr(buf, "write"):
-            buf.write(result)
+        elif hasattr(destination, "write"):
+            destination.write(result)
         else:
-            with open(buf, "w", encoding="utf-8") as f:
+            with open(destination, "w", encoding="utf-8") as f:
                 f.write(result)
         return None
 
     @overload
     def to_markdown(
         self,
-        buf: None = ...,
+        destination: None = ...,
+        /,
         *,
         mode: str = ...,
         index: bool = ...,
@@ -1825,7 +1849,8 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
     @overload
     def to_markdown(
         self,
-        buf: IO[str],
+        destination: IO[str],
+        /,
         *,
         mode: str = ...,
         index: bool = ...,
@@ -1836,7 +1861,8 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
     @overload
     def to_markdown(
         self,
-        buf: IO[str] | None,
+        destination: IO[str] | None,
+        /,
         *,
         mode: str = ...,
         index: bool = ...,
@@ -1844,10 +1870,14 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         **kwargs,
     ) -> str | None: ...
 
-    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "buf"])
+    @deprecate_first_arg_keyword(Pandas4Warning, "buf")
+    @deprecate_nonkeyword_arguments(
+        Pandas4Warning, allowed_args=["self", "destination"]
+    )
     def to_markdown(
         self,
-        buf: IO[str] | None = None,
+        destination: IO[str] | None = None,
+        /,
         mode: str = "wt",
         index: bool = True,
         storage_options: StorageOptions | None = None,
@@ -1862,8 +1892,12 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
 
         Parameters
         ----------
-        buf : str, Path or StringIO-like, optional, default None
+        destination : str, Path or StringIO-like, optional, default None
             Buffer to write to. If None, the output is returned as a string.
+
+            .. versionchanged:: 3.2.0
+
+                Renamed from ``buf``. Passing it by keyword is deprecated.
         mode : str, optional
             Mode in which file is opened, "wt" by default.
         index : bool, optional, default True
@@ -1924,7 +1958,11 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             +----+----------+
         """
         return self.to_frame().to_markdown(
-            buf, mode=mode, index=index, storage_options=storage_options, **kwargs
+            destination,
+            mode=mode,
+            index=index,
+            storage_options=storage_options,
+            **kwargs,
         )
 
     # ----------------------------------------------------------------------
@@ -2041,8 +2079,16 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         # GH16122
         into_c = com.standardize_mapping(into)
 
-        if is_object_dtype(self.dtype) or isinstance(self.dtype, ExtensionDtype):
-            return into_c((k, maybe_box_native(v)) for k, v in self.items())
+        python_scalars = using_python_scalars()
+        if python_scalars and self.dtype == np.dtype(object):
+            return into_c(self.items())
+        elif is_object_dtype(self.dtype) or isinstance(self.dtype, ExtensionDtype):
+            box = (
+                na_to_none
+                if python_scalars and self.dtype.kind == "O"
+                else maybe_box_native
+            )
+            return into_c((k, box(v)) for k, v in self.items())
         else:
             # Not an object dtype => all types will be the same so let the default
             # indexer return native python type
@@ -3053,7 +3099,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
 
         See Also
         --------
-        core.window.Rolling.quantile : Calculate the rolling quantile.
+        api.typing.Rolling.quantile : Calculate the rolling quantile.
         numpy.percentile : Returns the q-th percentile(s) of the array elements.
 
         Examples
@@ -5306,15 +5352,16 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         Parameters
         ----------
         func : function, str, list or dict
-            Function to use for aggregating the data. If a function, must either
-            work when passed a Series or when passed to Series.apply.
+            Function to use for aggregating the data.
 
             Accepted combinations are:
 
-            - function
-            - string function name
-            - list of functions and/or function names, e.g. ``[np.sum, 'mean']``
-            - dict of axis labels -> functions, function names or list of such.
+            - function: called once with the whole Series; its result is
+              returned as-is.
+            - string: the name of a Series method, e.g. ``"mean"`` for
+              :meth:`Series.mean`, or failing that of a NumPy function.
+            - list of functions and/or function names, e.g. ``[np.sum, "mean"]``
+            - dict of output labels -> functions or function names.
         axis : {0 or 'index'}
             Unused. Parameter needed for compatibility with DataFrame.
         *args
@@ -5327,9 +5374,9 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         scalar, Series or DataFrame
             The return can be:
 
-            * scalar : when Series.agg is called with single function
-            * Series : when DataFrame.agg is called with a single function
-            * DataFrame : when DataFrame.agg is called with several functions
+            * scalar : when called with a single reducing function
+            * Series : when called with a list or dict of reducing functions
+            * DataFrame : when called with a list of non-reducing functions
 
         See Also
         --------
@@ -5350,8 +5397,6 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         Functions that mutate the passed object can produce unexpected
         behavior or errors and are not supported. See :ref:`gotchas.udf-mutation`
         for more details.
-
-        A passed user-defined-function will be passed a Series for evaluation.
 
         If ``func`` defines an index relabeling, ``axis`` must be ``0`` or ``index``.
 
@@ -7550,11 +7595,13 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             this, other = self.align(other, level=level, join="outer")
 
         this_vals, other_vals = ops.fill_binop(this._values, other._values, fill_value)
-        # GH#43770 func is the bare operator, so comparison_op does not warn
-        ops.maybe_warn_complex_ordering(this_vals, other_vals, func)
 
         with np.errstate(all="ignore"):
-            result = func(this_vals, other_vals)
+            if func.__name__ in ops.ARITHMETIC_BINOPS:
+                result = func(this_vals, other_vals)
+            else:
+                # GH#20442 match the operators, e.g. treat None as missing
+                result = ops.comparison_op(this_vals, other_vals, func)
 
         name = ops.get_op_result_name(self, other)
 
@@ -10262,7 +10309,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
 
         See Also
         --------
-        core.window.expanding.Expanding.min : Similar functionality
+        api.typing.Expanding.min : Similar functionality
             but ignores ``NaN`` values.
         Series.min : Return the minimum value of the Series.
         Series.cummax : Return cumulative maximum.
@@ -10326,7 +10373,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
 
         See Also
         --------
-        core.window.expanding.Expanding.max : Similar functionality
+        api.typing.Expanding.max : Similar functionality
             but ignores ``NaN`` values.
         Series.max : Return the maximum over a Series.
         Series.cummin : Return cumulative minimum.
@@ -10389,7 +10436,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
 
         See Also
         --------
-        core.window.expanding.Expanding.sum : Similar functionality
+        api.typing.Expanding.sum : Similar functionality
             but ignores ``NaN`` values.
         Series.sum : Return the sum over Series.
         Series.cummax : Return cumulative maximum.
