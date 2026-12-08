@@ -28,6 +28,7 @@ import pytest
 from pandas._config import using_string_dtype
 
 from pandas._libs import lib
+from pandas.compat import pa_version_under26p0
 from pandas.compat._optional import import_optional_dependency
 from pandas.errors import Pandas4Warning
 import pandas.util._test_decorators as td
@@ -46,6 +47,7 @@ from pandas.io.sql import (
     read_sql_query,
     read_sql_table,
 )
+from pandas.io.sql.sqlite import _get_valid_sqlite_name
 
 if TYPE_CHECKING:
     import sqlalchemy
@@ -229,17 +231,14 @@ def types_table_metadata(dialect: str):
         "types",
         metadata,
         Column("TextCol", TEXT),
-        # error: Cannot infer type argument 1 of "Column"
-        Column("DateCol", date_type),  # type: ignore[misc]
+        Column("DateCol", date_type),
         Column("IntDateCol", Integer),
         Column("IntDateOnlyCol", Integer),
         Column("FloatCol", Float),
         Column("IntCol", Integer),
-        # error: Cannot infer type argument 1 of "Column"
-        Column("BoolCol", bool_type),  # type: ignore[misc]
+        Column("BoolCol", bool_type),
         Column("IntColWithNull", Integer),
-        # error: Cannot infer type argument 1 of "Column"
-        Column("BoolColWithNull", bool_type),  # type: ignore[misc]
+        Column("BoolColWithNull", bool_type),
     )
     return types
 
@@ -555,7 +554,7 @@ def drop_table(
     conn: sqlite3.Connection | sqlalchemy.engine.Engine | sqlalchemy.engine.Connection,
 ):
     if isinstance(conn, sqlite3.Connection):
-        conn.execute(f"DROP TABLE IF EXISTS {sql._get_valid_sqlite_name(table_name)}")
+        conn.execute(f"DROP TABLE IF EXISTS {_get_valid_sqlite_name(table_name)}")
         conn.commit()
 
     else:
@@ -576,7 +575,7 @@ def drop_view(
     import sqlalchemy
 
     if isinstance(conn, sqlite3.Connection):
-        conn.execute(f"DROP VIEW IF EXISTS {sql._get_valid_sqlite_name(view_name)}")
+        conn.execute(f"DROP VIEW IF EXISTS {_get_valid_sqlite_name(view_name)}")
         conn.commit()
     else:
         adbc = import_optional_dependency("adbc_driver_manager.dbapi", errors="ignore")
@@ -1650,6 +1649,28 @@ def test_read_sql_column_labels_are_str(conn, request, string_storage):
         assert type(result.columns[0]) is str
 
 
+@pytest.mark.parametrize("conn", sqlalchemy_connectable)
+def test_read_sql_percent_without_params(conn, request):
+    # GH#49561 a lone "%" means the query is passed through unchanged, "%%" included
+    conn = request.getfixturevalue(conn)
+    query = (
+        "SELECT '100%' AS a, '100%%' AS b, "
+        "CASE WHEN 'mexico' LIKE '%mex%' THEN 1 ELSE 0 END AS c"
+    )
+    result = pd.read_sql(query, conn)
+    assert result.iloc[0].tolist() == ["100%", "100%%", 1]
+
+
+@pytest.mark.parametrize("conn", sqlalchemy_connectable)
+def test_read_sql_escaped_percent_without_params(conn, request):
+    # GH#49561 with every "%" escaped, drivers that %-format still unescape "%%"
+    conn_name = conn
+    conn = request.getfixturevalue(conn)
+    expected = "100%%" if "sqlite" in conn_name else "100%"
+    result = pd.read_sql("SELECT '100%%' AS a", conn)
+    assert result.iloc[0, 0] == expected
+
+
 @pytest.mark.parametrize("conn", all_connectable_iris)
 def test_read_sql_iris_named_parameter(conn, request, sql_strings):
     if "adbc" in conn:
@@ -1672,9 +1693,7 @@ def test_read_sql_iris_named_parameter(conn, request, sql_strings):
 
 @pytest.mark.parametrize("conn", all_connectable_iris)
 def test_read_sql_iris_no_parameter_with_percent(conn, request, sql_strings):
-    if "mysql" in conn or ("postgresql" in conn and "adbc" not in conn):
-        request.applymarker(pytest.mark.xfail(reason="broken test"))
-
+    # GH#49561
     conn_name = conn
     conn = request.getfixturevalue(conn)
 
@@ -2011,15 +2030,31 @@ def test_api_date_and_index(conn, request):
 
 
 @pytest.mark.parametrize("conn", all_connectable)
-def test_api_timedelta(conn, request):
-    # see #6921
+@pytest.mark.parametrize(
+    "dtype, unit",
+    [
+        ("m8[s]", "s"),
+        ("m8[us]", "us"),
+        ("m8[ns]", "ns"),
+        ("duration[us][pyarrow]", "ns"),
+    ],
+)
+def test_api_timedelta(conn, request, dtype, unit):
+    # see #6921, GH#71941: timedeltas are stored as integers in the unit the
+    # warning names
+    if "pyarrow" in dtype:
+        pytest.importorskip("pyarrow")
     conn_name = conn
     conn = request.getfixturevalue(conn)
     if sql.has_table("test_timedelta", conn):
         with sql.SQLDatabase(conn, need_transaction=True) as pandasSQL:
             pandasSQL.drop_table("test_timedelta")
 
-    df = pd.to_timedelta(pd.Series(["00:00:01", "00:00:03"], name="foo")).to_frame()
+    df = (
+        pd.to_timedelta(pd.Series(["00:00:01", "00:00:03"], name="foo"))
+        .astype(dtype)
+        .to_frame()
+    )
 
     if conn_name == "sqlite_adbc_conn":
         request.node.add_marker(
@@ -2033,7 +2068,10 @@ def test_api_timedelta(conn, request):
     else:
         exp_warning = UserWarning
 
-    msg = "the 'timedelta' type is not supported"
+    msg = (
+        "the 'timedelta' type is not supported, and will be written as integer "
+        rf"values \({unit} frequency\) to the database"
+    )
     with tm.assert_produces_warning(exp_warning, check_stacklevel=False, match=msg):
         result_count = df.to_sql(name="test_timedelta", con=conn)
     assert result_count == 2
@@ -2043,15 +2081,20 @@ def test_api_timedelta(conn, request):
         # TODO: Postgres stores an INTERVAL, which ADBC reads as a Month-Day-Nano
         # Interval; the default pandas type mapper maps this to a DateOffset
         # but maybe we should try and restore the timedelta here?
-        expected = pd.Series(
-            [
+        if pa_version_under26p0:
+            offsets = [
                 pd.DateOffset(months=0, days=0, microseconds=1000000, nanoseconds=0),
                 pd.DateOffset(months=0, days=0, microseconds=3000000, nanoseconds=0),
-            ],
-            name="foo",
-        )
+            ]
+        else:
+            offsets = [
+                pd.DateOffset(months=0, days=0, nanoseconds=1000000000),
+                pd.DateOffset(months=0, days=0, nanoseconds=3000000000),
+            ]
+        expected = pd.Series(offsets, name="foo")
     else:
-        expected = df["foo"].astype("int64")
+        per_second = {"s": 1, "ms": 1_000, "us": 1_000_000, "ns": 1_000_000_000}[unit]
+        expected = pd.Series([per_second, 3 * per_second], name="foo")
     tm.assert_series_equal(result["foo"], expected)
 
 
@@ -4639,7 +4682,7 @@ def test_xsqlite_write_row_by_row(sqlite_buildin):
     cur.execute(create_sql)
 
     ins = "INSERT INTO test VALUES (%s, %s, %s, %s)"
-    for _, row in frame.iterrows():
+    for row in frame.itertuples(index=False):
         fmt_sql = format_query(ins, *row)
         tquery(fmt_sql, con=sqlite_buildin)
 

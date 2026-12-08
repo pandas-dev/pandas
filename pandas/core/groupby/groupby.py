@@ -134,6 +134,8 @@ from pandas.core.util.numba_ import (
     prepare_function_arguments,
 )
 
+from pandas.io.formats.printing import pprint_thing
+
 if TYPE_CHECKING:
     from pandas._libs.tslibs import BaseOffset
     from pandas._libs.tslibs.timedeltas import Timedelta
@@ -155,6 +157,26 @@ if TYPE_CHECKING:
     )
 
 
+def _plot_refers_to_columns(args: tuple[Any, ...], kwargs: dict[str, Any]) -> bool:
+    """
+    Whether a groupby plotting call names columns or passes values per column.
+
+    Positional arguments are counted conservatively, since several plot
+    methods take x/y/by positionally.
+    """
+    if args:
+        return True
+    for name in ["x", "y", "by", "column", "subplots", "secondary_y", "xerr", "yerr"]:
+        value = kwargs.get(name)
+        if value is not None and not lib.is_bool(value):
+            return True
+    # a list or dict here is matched to columns by position or label
+    return any(
+        is_list_like(kwargs.get(name))
+        for name in ["ax", "title", "style", "color", "positions", "widths"]
+    )
+
+
 @final
 class GroupByPlot(PandasObject):
     """
@@ -164,25 +186,39 @@ class GroupByPlot(PandasObject):
     def __init__(self, groupby: GroupBy[Any]) -> None:
         self._groupby = groupby
 
+    @staticmethod
+    def _set_default_title(
+        kwargs: dict[str, Any], group: NDFrame, key: Hashable
+    ) -> None:
+        # GH#12452: without ax, each DataFrame group gets its own figure; Series
+        #  groups share one axes, so a title there would just be overwritten
+        if group.ndim == 2 and kwargs.get("ax") is None:
+            kwargs.setdefault("title", pprint_thing(key))
+
     def __call__(self, *args, **kwargs):
         def f(self, key):
-            return self.plot(*args, **kwargs)
+            local_kwargs = kwargs.copy()
+            # ax and title can also be passed positionally after x, y, kind
+            if len(args) <= 3:
+                GroupByPlot._set_default_title(local_kwargs, self, key)
+            return self.plot(*args, **local_kwargs)
 
         f.__name__ = "plot"
 
-        return self._groupby._python_apply_plot(f)
+        return self._groupby._python_apply_plot(f, args, kwargs)
 
     def __getattr__(self, name: str):
         def attr(*args, **kwargs):
             def f(self, key):
                 local_kwargs = kwargs.copy()
+                GroupByPlot._set_default_title(local_kwargs, self, key)
 
                 if name == "scatter" and kwargs.get("legend"):
                     local_kwargs.setdefault("label", key)
 
                 return getattr(self.plot, name)(*args, **local_kwargs)
 
-            return self._groupby._python_apply_plot(f)
+            return self._groupby._python_apply_plot(f, args, kwargs)
 
         return attr
 
@@ -355,7 +391,7 @@ class BaseGroupBy(PandasObject, SelectionMixin[NDFrameT], GroupByIndexingMixin):
         toucan  1  5  6
         eagle   7  8  9
         >>> df.groupby(by=["a"]).indices
-        {np.int64(1): array([0, 1]), np.int64(7): array([2])}
+        {1: array([0, 1]), 7: array([2])}
 
         For Resampler:
 
@@ -523,7 +559,7 @@ class BaseGroupBy(PandasObject, SelectionMixin[NDFrameT], GroupByIndexingMixin):
         Notes
         -----
         See more `here
-        <https://pandas.pydata.org/pandas-docs/stable/user_guide/groupby.html#piping-function-calls>`_
+        <https://pandas.pydata.org/docs/user_guide/groupby.html#piping-function-calls>`_
 
         Examples
         --------
@@ -886,7 +922,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         # special case otherwise extra plots are created when catching the
         # exception below
         if name in base.plotting_methods:
-            return self._python_apply_plot(curried)
+            return self._python_apply_plot(curried, args, kwargs)
 
         is_transform = name in base.transformation_kernels
         result = self._python_apply_general(
@@ -948,16 +984,13 @@ class GroupBy(BaseGroupBy[NDFrameT]):
                 mask = labels != -1
                 ax = ax[mask]
 
-            # this is a very unfortunate situation
             # we can't use reindex to restore the original order
-            # when the ax has duplicates
-            # so we resort to this
-            # GH 14776, 30667
-            # TODO: can we reuse e.g. _reindex_non_unique?
-            if ax.has_duplicates and not result.axes[0].equals(ax):
-                # e.g. test_category_order_transformer
-                target = algorithms.unique1d(ax._values)
-                indexer, _ = result.index.get_indexer_non_unique(target)
+            # when the ax has duplicates, so use the positions
+            # of the rows in the input instead
+            # GH 14776, 30667, 57906
+            if ax.has_duplicates:
+                # e.g. test_apply_with_duplicated_non_sorted_axis
+                indexer = np.argsort(self._grouper.result_ilocs)
                 result = result.take(indexer, axis=0)
             else:
                 result = result.reindex(ax, axis=0)
@@ -991,17 +1024,15 @@ class GroupBy(BaseGroupBy[NDFrameT]):
             result = result.set_axis(index, axis=0)
             return result
 
-        # row order is scrambled => sort the rows by position in original index
-        original_positions = Index(self._grouper.result_ilocs, copy=False)
-        result = result.set_axis(original_positions, axis=0)
-        result = result.sort_index(axis=0)
+        # row order is scrambled => invert the permutation given by result_ilocs;
+        # rows dropped due to dropna get -1 and are filled with NA
         if self._grouper.has_dropped_na:
-            # Add back in any missing rows due to dropna - index here is integral
-            # with values referring to the row of the input so can use RangeIndex
-            result = result.reindex(default_index(len(index)), axis=0)
-        result = result.set_axis(index, axis=0)
-
-        return result
+            indexer = np.full(len(index), -1, dtype=np.intp)
+        else:
+            indexer = np.empty(len(index), dtype=np.intp)
+        result_ilocs = self._grouper.result_ilocs
+        indexer[result_ilocs] = np.arange(len(result_ilocs))
+        return result._reindex_with_indexers({0: (index, indexer)}, allow_dups=True)
 
     @final
     @property
@@ -1332,11 +1363,6 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         behavior or errors and are not supported. See :ref:`gotchas.udf-mutation`
         for more details.
 
-        Each group passed to ``func`` has a ``name`` attribute set to the group
-        key (the value of the grouping for that group). This is useful for
-        identifying the current group, for example when grouping by an external
-        grouper rather than by a column of the object.
-
         Examples
         --------
         >>> df = pd.DataFrame({"A": "a a b".split(), "B": [1, 2, 3], "C": [4, 6, 5]})
@@ -1480,7 +1506,9 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         )
 
     @final
-    def _python_apply_plot(self, f: Callable[..., Any]) -> NDFrameT:
+    def _python_apply_plot(
+        self, f: Callable[..., Any], args: tuple[Any, ...], kwargs: dict[str, Any]
+    ) -> NDFrameT:
         """
         Apply a plotting function f group-wise.
 
@@ -1488,8 +1516,17 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         methods use for legend labels. Unlike the general apply path, this
         labels the group explicitly rather than relying on the name attribute
         being pinned to the group key as a side effect (GH#41090).
+
+        Grouping columns are left out of each group, as in apply, unless they
+        are the only columns or the call refers to columns: a label or position
+        there is resolved against the full group, and dropping columns could
+        change what it points to (GH#22069).
         """
-        data = self._selected_obj
+        data = self._obj_with_exclusions
+        if (data.ndim == 2 and len(data.columns) == 0) or _plot_refers_to_columns(
+            args, kwargs
+        ):
+            data = self._selected_obj
         values = []
         for key, group in self._grouper.get_iterator(data):
             if group.ndim == 1:
@@ -1545,6 +1582,37 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         # GH#32223 includes case with IntegerArray values, ndarray res_values
         # test_groupby_duplicate_columns with object dtype values
         return ensure_block_shape(res_values, ndim=ndim)
+
+    @final
+    def _transform_py_fallback(
+        self, how: str, values: ArrayLike, **kwargs
+    ) -> ArrayLike:
+        """
+        Apply the Series method ``how`` group-by-group, for cumulative ops
+        whose cython kernel does not support ``values.dtype``.
+        """
+        from pandas.core.reshape.concat import concat
+
+        if values.ndim == 2:
+            # object block in DataFrameGroupBy, one row per column
+            return np.vstack(
+                [
+                    np.asarray(self._transform_py_fallback(how, row, **kwargs))
+                    for row in values
+                ]
+            )
+
+        ser = Series(values, dtype=values.dtype, copy=False)
+        try:
+            results = [
+                getattr(group, how)(**kwargs)
+                for group in self._grouper._get_splitter(ser)
+            ]
+        except (TypeError, NotImplementedError) as err:
+            raise TypeError(f"{how} is not supported for {values.dtype} dtype") from err
+        # rows in a dropped NA group are absent from results and become NA
+        res = concat(results) if results else ser.iloc[:0]
+        return res.reindex(range(len(ser)))._values
 
     @final
     def _cython_agg_general(
@@ -2802,14 +2870,13 @@ class GroupBy(BaseGroupBy[NDFrameT]):
 
             .. versionchanged:: 3.0.0
 
-        engine : str, default None None
-            * ``'cython'`` : Runs rolling apply through C-extensions from cython.
-            * ``'numba'`` : Runs rolling apply through JIT compiled code from numba.
-                Only available when ``raw`` is set to ``True``.
+        engine : str, default None
+            * ``'cython'`` : Runs the operation through C-extensions from cython.
+            * ``'numba'`` : Runs the operation through JIT compiled code from numba.
             * ``None`` : Defaults to ``'cython'`` or globally setting
                 ``compute.use_numba``
 
-        engine_kwargs : dict, default None None
+        engine_kwargs : dict, default None
             * For ``'cython'`` engine, there are no accepted ``engine_kwargs``
             * For ``'numba'`` engine, the engine can accept  ``nogil``
                 and ``parallel`` dictionary keys. The values must either be ``True`` or
@@ -3013,14 +3080,13 @@ class GroupBy(BaseGroupBy[NDFrameT]):
 
             .. versionchanged:: 3.0.0
 
-        engine : str, default None None
-            * ``'cython'`` : Runs rolling apply through C-extensions from cython.
-            * ``'numba'`` : Runs rolling apply through JIT compiled code from numba.
-                Only available when ``raw`` is set to ``True``.
+        engine : str, default None
+            * ``'cython'`` : Runs the operation through C-extensions from cython.
+            * ``'numba'`` : Runs the operation through JIT compiled code from numba.
             * ``None`` : Defaults to ``'cython'`` or globally setting
                 ``compute.use_numba``
 
-        engine_kwargs : dict, default None None
+        engine_kwargs : dict, default None
             * For ``'cython'`` engine, there are no accepted ``engine_kwargs``
             * For ``'numba'`` engine, the engine can accept  ``nogil``
                 and ``parallel`` dictionary keys. The values must either be ``True`` or
@@ -3138,14 +3204,13 @@ class GroupBy(BaseGroupBy[NDFrameT]):
 
             .. versionchanged:: 3.0.0
 
-        engine : str, default None None
-            * ``'cython'`` : Runs rolling apply through C-extensions from cython.
-            * ``'numba'`` : Runs rolling apply through JIT compiled code from numba.
-                Only available when ``raw`` is set to ``True``.
+        engine : str, default None
+            * ``'cython'`` : Runs the operation through C-extensions from cython.
+            * ``'numba'`` : Runs the operation through JIT compiled code from numba.
             * ``None`` : Defaults to ``'cython'`` or globally setting
                 ``compute.use_numba``
 
-        engine_kwargs : dict, default None None
+        engine_kwargs : dict, default None
             * For ``'cython'`` engine, there are no accepted ``engine_kwargs``
             * For ``'numba'`` engine, the engine can accept  ``nogil``
                 and ``parallel`` dictionary keys. The values must either be ``True`` or
@@ -3386,11 +3451,18 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         )
 
     @final
-    def ohlc(self) -> DataFrame:
+    def ohlc(self, numeric_only: bool = False) -> DataFrame:
         """
         Compute open, high, low and close values of a group, excluding missing values.
 
         For multiple groupings, the result index will be a MultiIndex
+
+        Parameters
+        ----------
+        numeric_only : bool, default False
+            Include only float, int, boolean columns.
+
+            .. versionadded:: 3.2.0
 
         Returns
         -------
@@ -3483,6 +3555,11 @@ class GroupBy(BaseGroupBy[NDFrameT]):
             obj = self._selected_obj
 
             is_numeric = is_numeric_dtype(obj.dtype)
+            if numeric_only and not is_numeric:
+                raise TypeError(
+                    f"Cannot use numeric_only=True with {type(self).__name__}.ohlc "
+                    "and non-numeric dtypes."
+                )
             if not is_numeric:
                 raise DataError("No numeric types to aggregate")
 
@@ -3494,11 +3571,16 @@ class GroupBy(BaseGroupBy[NDFrameT]):
             result = self.obj._constructor_expanddim(
                 res_values, index=self._grouper.result_index, columns=agg_names
             )
+            if isinstance(obj._values, ArrowExtensionArray):
+                # keep the result Arrow-backed, like the input (GH#71940)
+                result = result.astype(obj.dtype)
             if not self.as_index:
                 result = result.reset_index()
             return result
 
-        result = self._apply_to_column_groupbys(lambda sgb: sgb.ohlc())
+        result = self._apply_to_column_groupbys(
+            lambda sgb: sgb.ohlc(), numeric_only=numeric_only
+        )
         return result
 
     def describe(
@@ -3548,6 +3630,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         offset: TimedeltaConvertibleTypes | None = None,
         group_keys: bool = False,
         *,
+        level: Level | None = None,
         include_groups: bool = False,
         **kwargs,
     ) -> Resampler:
@@ -3581,6 +3664,9 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         group_keys : bool, default False
             Whether to include the group keys in the result index when using
             ``.apply()`` on the resampled object.
+        level : str or int, optional
+            For a MultiIndex, level (name or number) to use for
+            resampling. Level must be datetime-like.
         include_groups : bool, default False
             When True, will attempt to include the groupings in the operation in
             the case that they are columns of the DataFrame. If this raises a
@@ -3594,8 +3680,12 @@ class GroupBy(BaseGroupBy[NDFrameT]):
                The default was changed to False, and True is no longer allowed.
 
         **kwargs
-            Additional keyword arguments forwarded to the underlying
-            :class:`Grouper`.
+            Additional keyword arguments.
+
+            .. deprecated:: 3.2.0
+
+               Passing additional keyword arguments is deprecated and will
+               raise in a future version.
 
         Returns
         -------
@@ -3681,10 +3771,11 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         if include_groups:
             raise ValueError("include_groups=True is no longer allowed.")
 
-        return get_resampler_for_grouping(
+        result = get_resampler_for_grouping(
             self,
             rule,
             on=on,
+            level=level,
             closed=closed,
             label=label,
             convention=convention,
@@ -3693,6 +3784,16 @@ class GroupBy(BaseGroupBy[NDFrameT]):
             group_keys=group_keys,
             **kwargs,
         )
+        if kwargs:
+            # GH#54961; warn after construction so keywords it rejects don't warn
+            warnings.warn(
+                f"Passing additional keyword arguments {sorted(kwargs)} to "
+                f"{type(self).__name__}.resample is deprecated and will raise "
+                "in a future version.",
+                Pandas4Warning,
+                stacklevel=find_stack_level(),
+            )
+        return result
 
     @final
     def rolling(
@@ -4322,8 +4423,11 @@ class GroupBy(BaseGroupBy[NDFrameT]):
 
         See Also
         --------
-        Series.nth : Apply function nth to a Series.
-        DataFrame.nth : Apply function nth to each row or column of a DataFrame.
+        api.typing.DataFrameGroupBy.head : Return first n rows of each group.
+        api.typing.DataFrameGroupBy.first : Compute the first entry of each
+            column within each group.
+        api.typing.DataFrameGroupBy.last : Compute the last entry of each
+            column within each group.
 
         Examples
         --------
@@ -5297,7 +5401,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
                     fill_value,
                 )
                 shifted = self._python_apply_general(
-                    f, self._selected_obj, is_transform=True
+                    f, self._obj_with_exclusions, is_transform=True
                 )
             else:
                 if fill_value is lib.no_default:
@@ -5504,15 +5608,17 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         if fill_method is not None:
             raise ValueError(f"fill_method must be None; got {fill_method=}.")
 
-        # TODO(GH#23918): Remove this conditional for SeriesGroupBy when
-        #  GH#23918 is fixed
+        # with freq, dividing by self.shift(freq=freq) would align labels
+        #  across groups, so compute per group
         if freq is not None:
             f = lambda x: x.pct_change(
                 periods=periods,
                 freq=freq,
                 axis=0,
             )
-            return self._python_apply_general(f, self._selected_obj, is_transform=True)
+            return self._python_apply_general(
+                f, self._obj_with_exclusions, is_transform=True
+            )
 
         shifted = self.shift(periods=periods)
         return (self._obj_with_exclusions / shifted) - 1

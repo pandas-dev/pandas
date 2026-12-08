@@ -1954,36 +1954,40 @@ class TestDataFrameReductions:
         return request.param
 
     @pytest.mark.parametrize(
-        "method", ["sum", "prod", "min", "max", "mean", "any", "all"]
-    )
-    @pytest.mark.parametrize(
-        "kwargs", [{}, {"min_count": 2}], ids=["default", "min_count"]
+        "method, kwargs",
+        [
+            *(
+                pytest.param(method, {}, id=f"{method}-default")
+                for method in ["sum", "prod", "min", "max", "mean", "any", "all"]
+            ),
+            *(
+                pytest.param(method, {"min_count": 2}, id=f"{method}-min_count")
+                for method in ["sum", "prod"]
+            ),
+        ],
     )
     def test_reduce_axis1_multiblock_exhaustive(
         self, reduction_block_1, reduction_block_2, method, skipna, kwargs
     ):
         # GH#51474 - exhaustive test: axis=1 result must match transpose path,
         # whether that is a successful result or a raised exception.
-        if "min_count" in kwargs and method not in ("sum", "prod"):
-            pytest.skip("min_count only applies to sum/prod")
-
         df = pd.concat([reduction_block_1, reduction_block_2], axis=1)
         assert len(df._mgr.blocks) > 1
         kw = {"skipna": skipna, **kwargs}
 
-        transpose_err = None
+        transpose_raised = False
         try:
             expected = getattr(df.T, method)(**kw)
-        except (TypeError, ValueError, AttributeError, RuntimeWarning) as err:
-            transpose_err = err
+        except (TypeError, ValueError, AttributeError, RuntimeWarning):
+            transpose_raised = True
 
-        axis1_err = None
+        axis1_raised = False
         try:
             result = getattr(df, method)(axis=1, **kw)
-        except (TypeError, ValueError, AttributeError, RuntimeWarning) as err:
-            axis1_err = err
+        except (TypeError, ValueError, AttributeError, RuntimeWarning):
+            axis1_raised = True
 
-        if transpose_err is not None or axis1_err is not None:
+        if transpose_raised or axis1_raised:
             # At least one path raises — acceptable.  Mixed-dtype frames
             # may raise on one path (e.g. axis=1 with datetime64 + any)
             # but succeed on the other (transpose coerces to object first).
@@ -2013,35 +2017,41 @@ class TestDataFrameReductions:
             )
 
     @pytest.mark.parametrize(
-        "method",
+        "method, kwargs",
         [
-            "sum",
-            "prod",
-            "min",
-            "max",
-            "mean",
-            "any",
-            "all",
-            "median",
-            "std",
-            "var",
-            "sem",
-            "skew",
-            "kurt",
+            *(
+                pytest.param(method, {}, id=f"{method}-default")
+                for method in [
+                    "sum",
+                    "prod",
+                    "min",
+                    "max",
+                    "mean",
+                    "any",
+                    "all",
+                    "median",
+                    "std",
+                    "var",
+                    "sem",
+                    "skew",
+                    "kurt",
+                ]
+            ),
+            *(
+                pytest.param(method, {"min_count": 2}, id=f"{method}-min_count")
+                for method in ["sum", "prod"]
+            ),
+            *(
+                pytest.param(method, {"min_count": 5}, id=f"{method}-min_count_high")
+                for method in ["sum", "prod"]
+            ),
         ],
-    )
-    @pytest.mark.parametrize(
-        "kwargs",
-        [{}, {"min_count": 2}, {"min_count": 5}],
-        ids=["default", "min_count", "min_count_high"],
     )
     def test_reduce_axis1_single_block_exhaustive(
         self, reduction_block_1, method, skipna, kwargs
     ):
         # GH#51474: single-block fastpath must match the transpose path,
         # result or raised exception alike.
-        if "min_count" in kwargs and method not in ("sum", "prod"):
-            pytest.skip("min_count only applies to sum/prod")
         df = reduction_block_1
         if len(df._mgr.blocks) != 1:
             # 1D EA columns don't consolidate; covered by the multiblock test
@@ -2053,27 +2063,26 @@ class TestDataFrameReductions:
         try:
             expected = getattr(df.T, method)(**kw)
         except (TypeError, ValueError) as err:
-            transpose_err = err
+            transpose_err = (type(err), str(err))
 
         if isinstance(df._mgr.blocks[0].values, np.ndarray):
             # numpy block: identical computation, so match exactly incl. dtype
             if transpose_err is not None:
-                with pytest.raises(
-                    type(transpose_err), match=re.escape(str(transpose_err))
-                ):
+                err_type, err_msg = transpose_err
+                with pytest.raises(err_type, match=re.escape(err_msg)):
                     getattr(df, method)(axis=1, **kw)
             else:
                 result = getattr(df, method)(axis=1, **kw)
                 tm.assert_series_equal(result, expected, check_names=False)
         else:
             # 2D EA block: paths differ; mirror the multiblock test's lax compare
-            axis1_err = None
+            axis1_raised = False
             result = None
             try:
                 result = getattr(df, method)(axis=1, **kw)
-            except (TypeError, ValueError) as err:
-                axis1_err = err
-            if transpose_err is not None or axis1_err is not None:
+            except (TypeError, ValueError):
+                axis1_raised = True
+            if transpose_err is not None or axis1_raised:
                 return
             result_na = pd.isna(result)
             expected_na = pd.isna(expected)
@@ -2757,6 +2766,42 @@ def test_sum_prod_object_skipna_false(axis):
     tm.assert_series_equal(df.prod(axis=axis, skipna=False), exp_prod)
 
 
+@pytest.mark.parametrize("axis", [0, 1])
+def test_sum_object_skipna_per_slice(axis):
+    # GH#59764: each slice sums only its own non-NA entries; an entirely-NA
+    # slice gives 0, as for numeric data.  Non-square, so that reducing along
+    # the wrong axis is distinguishable.
+    df = pd.DataFrame(
+        {"a": ["x", None], "b": ["p", "q"], "c": [None, None]}, dtype=object
+    )
+    if axis == 0:
+        expected = pd.Series(
+            ["x", "pq", 0], index=pd.Index(["a", "b", "c"]), dtype=object
+        )
+    else:
+        expected = pd.Series(["xp", "q"], dtype=object)
+    tm.assert_series_equal(df.sum(axis=axis), expected)
+
+    result = df.sum(axis=axis, min_count=2)
+    assert result.isna().tolist() == (
+        [True, False, True] if axis == 0 else [False, True]
+    )
+
+
+def test_sum_object_skipna_axis_none_order():
+    # GH#59764: column by column, matching the frame without an NA
+    df = pd.DataFrame({"a": ["x", "y"], "b": ["p", None]}, dtype=object)
+    assert df.sum(axis=None) == "xyp"
+    assert df.fillna("").sum(axis=None) == "xyp"
+
+    # a non-contiguous view
+    df = pd.DataFrame(
+        {"a": list("xyz"), "b": list("mno"), "c": ["p", None, "q"]}, dtype=object
+    )
+    assert df.iloc[1:].sum(axis=None) == "yznoq"
+    assert df.iloc[1:].fillna("").sum(axis=None) == "yznoq"
+
+
 @pytest.mark.parametrize(
     "method, exp_skipna, exp_no_na",
     [("min", 1, 1), ("max", 4, 4), ("sum", 8, 10), ("prod", 12, 24)],
@@ -2882,6 +2927,37 @@ def test_reduction_axis_none_object_dtype_preserves_numpy_scalars():
 
     result = np.minimum.reduce(df, axis=None)
     assert result is left
+
+
+@pytest.mark.parametrize(
+    "method",
+    [
+        "min",
+        "max",
+        "sum",
+        "prod",
+        "mean",
+        "median",
+        "std",
+        "var",
+        "sem",
+        "skew",
+        "kurt",
+    ],
+)
+@pytest.mark.parametrize(
+    "dtype", ["Int64", "Float64", "boolean", "Sparse[int64]", "Sparse[float64]"]
+)
+def test_reduction_axis_none_ea_python_scalars(method, dtype, using_python_scalars):
+    # GH#64266
+    df = pd.DataFrame({"a": [1, 0, 1], "b": [1, 1, 0]}, dtype=dtype)
+    result = getattr(df, method)(axis=None)
+    ser = pd.concat([df["a"], df["b"]], ignore_index=True)
+    expected = getattr(ser, method)()
+    assert type(result) is type(expected)
+    assert result == expected
+    if using_python_scalars:
+        assert not isinstance(result, np.generic)
 
 
 @pytest.mark.parametrize(
@@ -3012,6 +3088,34 @@ def test_numeric_ea_axis_1(
 
 
 @pytest.mark.parametrize(
+    "dtype, expected_dtype",
+    [
+        ("Int8", "Int64"),
+        ("UInt8", "UInt64"),
+        pytest.param("int8[pyarrow]", "int64[pyarrow]", marks=td.skip_if_no("pyarrow")),
+    ],
+)
+@pytest.mark.parametrize("method", ["sum", "prod"])
+def test_numeric_ea_axis_1_overflow(method, dtype, expected_dtype):
+    # The result keeps the input dtype only when every value fits in it
+    df = pd.DataFrame(
+        {
+            "a": pd.array([100, 1, 1], dtype=dtype),
+            "b": pd.array([100, 1, None], dtype=dtype),
+            "c": pd.array([100, 1, 1], dtype=dtype),
+        }
+    )
+    result = getattr(df, method)(axis=1)
+    expected_values = [300, 3, 2] if method == "sum" else [1_000_000, 1, 1]
+    expected = pd.Series(expected_values, dtype=expected_dtype)
+    tm.assert_series_equal(result, expected)
+
+    result = getattr(df.iloc[1:], method)(axis=1)
+    expected = pd.Series(expected_values[1:], index=[1, 2], dtype=dtype)
+    tm.assert_series_equal(result, expected)
+
+
+@pytest.mark.parametrize(
     "dtype", ["boolean", pytest.param("bool[pyarrow]", marks=td.skip_if_no("pyarrow"))]
 )
 @pytest.mark.parametrize(
@@ -3029,6 +3133,20 @@ def test_any_all_axis_1_skipna_false_kleene(dtype, op, expected):
     )
     result = getattr(df, op)(axis=1, skipna=False)
     tm.assert_series_equal(result, pd.Series(expected, dtype=dtype))
+
+
+@pytest.mark.parametrize("dtype", ["Int64", "int64[pyarrow]"])
+@pytest.mark.parametrize("axis", [0, 1])
+def test_nunique_ea_dtype_is_int64(dtype, axis):
+    # GH#61812 nunique is implemented via apply, which retains the frame's
+    #  extension dtype; a distinct-value count stays int64 as in groupby.nunique
+    if "pyarrow" in dtype:
+        pytest.importorskip("pyarrow")
+    df = pd.DataFrame({"a": [1, 2], "b": [3, 3]}, dtype=dtype)
+    result = df.nunique(axis=axis)
+    values = [2, 1] if axis == 0 else [2, 2]
+    expected = pd.Series(values, index=df.axes[1 - axis])
+    tm.assert_series_equal(result, expected)
 
 
 @pytest.mark.parametrize("how", ["idxmax", "idxmin"])

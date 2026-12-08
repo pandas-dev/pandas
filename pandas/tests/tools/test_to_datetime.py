@@ -119,6 +119,14 @@ class TestTimeConversionFormats:
         expected = pd.Timestamp(expected)
         assert result == expected
 
+    @pytest.mark.parametrize("fmt", ["%Y-%m-%d", "ISO8601"])
+    @pytest.mark.parametrize("arg", ["2020-01-01", ["2020-01-01", "2021-03-04"]])
+    def test_to_datetime_format_np_str(self, cache, arg, fmt):
+        # GH#72491
+        result = pd.to_datetime(arg, format=np.str_(fmt), cache=cache)
+        expected = pd.to_datetime(arg, format=fmt, cache=cache)
+        tm.assert_equal(result, expected)
+
     def test_to_datetime_format_YYYYMMDD(self, cache):
         ser = pd.Series([19801222, 19801222] + [19810105] * 5)
         expected = pd.Series([pd.Timestamp(x) for x in ser.apply(str)])
@@ -4334,6 +4342,44 @@ def test_to_datetime_unit_dayfirst_yearfirst_mixed_numeric(kwargs, parsed, cache
     tm.assert_index_equal(result, expected)
 
 
+@pytest.mark.parametrize(
+    "values, msg",
+    [
+        (["2025-01-01T00:00:00.000000", "2025-01-01T01:00:00"], "2025-01-01T01:00:00"),
+        (["01/02/2025", None, "13/02/2025"], "13/02/2025"),
+    ],
+)
+@pytest.mark.parametrize(
+    "box",
+    [
+        list,
+        np.array,
+        lambda x: np.array(x, dtype=object),
+        deque,
+        pd.Series,
+        pd.array,
+        pd.Categorical,
+    ],
+)
+def test_to_datetime_unit_strings_infer_format(values, msg, box):
+    # GH#63472 inconsistent string formats raised without 'unit' but were
+    #  parsed element-by-element with it
+    arg = box(values)
+    with pytest.raises(ValueError, match=f'time data "{msg}" doesn\'t match format'):
+        pd.to_datetime(arg, unit="s")
+
+    result = pd.to_datetime(arg, unit="s", errors="coerce")
+    expected = pd.to_datetime(arg, errors="coerce")
+    tm.assert_equal(result, expected)
+    assert pd.isna(np.asarray(result)[-1])
+
+
+def test_to_datetime_unit_strings_invalid_unit():
+    # GH#63472 strings ignore the unit, but it is still validated
+    with pytest.raises(ValueError, match="Unrecognized unit xx"):
+        pd.to_datetime(["2020-01-01"], unit="xx")
+
+
 def test_to_datetime_monotonic_increasing_index(cache):
     # GH28238
     cstart = start_caching_at
@@ -4848,7 +4894,16 @@ NAT_SENTINEL_PARSE_ROUTES = [
 ]
 
 
-@pytest.mark.parametrize("template, format", NAT_SENTINEL_PARSE_ROUTES)
+@pytest.mark.parametrize(
+    "template, format",
+    [
+        # the named tz route words its message differently without the twin
+        pytest.param(*route, marks=td.skip_if_no_zoneinfo_twin)
+        if route[1] is not None and "%Z" in route[1]
+        else route
+        for route in NAT_SENTINEL_PARSE_ROUTES
+    ],
+)
 def test_to_datetime_hits_nat_sentinel(template, format):
     # GH#66510 every parser leg must reject the sentinel rather than silently
     #  producing NaT
@@ -4874,10 +4929,11 @@ def test_to_datetime_nat_sentinel_neighbour(template, format):
     "value, format, wall",
     [
         ("1677-09-21 00:12:43.145224192", "ISO8601", "1677-09-21 00:12:43.145224192"),
-        (
+        pytest.param(
             "1677-09-21 01:12:43.145224192 Etc/GMT-1",
             "%Y-%m-%d %H:%M:%S.%f %Z",
             "1677-09-21 01:12:43.145224192",
+            marks=td.skip_if_no_zoneinfo_twin,
         ),
     ],
 )

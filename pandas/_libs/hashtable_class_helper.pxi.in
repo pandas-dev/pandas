@@ -94,6 +94,11 @@ from pandas._libs.khash cimport (
 
 {{endfor}}
 
+from pandas._libs.khash cimport (
+    kh_put_pymap_noexcept,
+    raise_if_errors,
+)
+
 # ----------------------------------------------------------------------
 # VectorData
 # ----------------------------------------------------------------------
@@ -104,9 +109,6 @@ from pandas._libs.missing cimport C_NA
 {{py:
 
 # name, dtype, c_type
-# the generated StringVector is not actually used
-# but is included for completeness (rather ObjectVector is used
-# for uniques in hashtables)
 
 dtypes = [('Complex128', 'complex128', 'khcomplex128_t'),
           ('Complex64', 'complex64', 'khcomplex64_t'),
@@ -116,7 +118,6 @@ dtypes = [('Complex128', 'complex128', 'khcomplex128_t'),
           ('Int32', 'int32', 'int32_t'),
           ('Int16', 'int16', 'int16_t'),
           ('Int8', 'int8', 'int8_t'),
-          ('String', 'string', 'char *'),
           ('UInt64', 'uint64', 'uint64_t'),
           ('UInt32', 'uint32', 'uint32_t'),
           ('UInt16', 'uint16', 'uint16_t'),
@@ -146,22 +147,6 @@ cdef void append_data_{{dtype}}({{name}}VectorData *data,
     data.size += 1
 
 {{endfor}}
-
-ctypedef fused vector_data:
-    Int64VectorData
-    Int32VectorData
-    Int16VectorData
-    Int8VectorData
-    UInt64VectorData
-    UInt32VectorData
-    UInt16VectorData
-    UInt8VectorData
-    Float64VectorData
-    Float32VectorData
-    Complex128VectorData
-    Complex64VectorData
-    StringVectorData
-
 
 cdef bint needs_resize(Py_ssize_t nelems, Py_ssize_t capacity) noexcept nogil:
     return nelems >= capacity
@@ -259,65 +244,6 @@ cdef class {{name}}Vector(Vector):
 
 {{endfor}}
 
-cdef class StringVector(Vector):
-
-    cdef:
-        StringVectorData data
-
-    def __cinit__(self):
-        self.data.size = 0
-        self.data.capacity = _INIT_VEC_CAP
-        self.data.data = <char **>malloc(self.data.capacity * sizeof(char *))
-        if self.data.data is NULL:
-            raise MemoryError()
-
-    cdef resize(self, Py_ssize_t new_size):
-        cdef:
-            char **orig_data
-            Py_ssize_t i, orig_capacity
-
-        orig_capacity = self.data.capacity
-        self.data.capacity = max(self.data.capacity * 4, _INIT_VEC_CAP)
-
-        orig_data = self.data.data
-        self.data.data = <char **>malloc(self.data.capacity * sizeof(char *))
-        if self.data.data is NULL:
-            raise MemoryError()
-        for i in range(orig_capacity):
-            self.data.data[i] = orig_data[i]
-
-    def __dealloc__(self):
-        free(self.data.data)
-
-    def __len__(self) -> int:
-        return self.data.size
-
-    cpdef ndarray[object, ndim=1] to_array(self):
-        cdef:
-            ndarray ao
-            Py_ssize_t n
-            object val
-
-        ao = np.empty(self.data.size, dtype=object)
-        for i in range(self.data.size):
-            val = self.data.data[i]
-            ao[i] = val
-        self.external_view_exists = True
-        self.data.capacity = self.data.size
-        return ao
-
-    cdef void append(self, char *x) noexcept:
-
-        if needs_resize(self.data.size, self.data.capacity):
-            self.resize(self.data.capacity * 4)
-
-        append_data_string(&self.data, x)
-
-    cdef extend(self, ndarray[object] x):
-        for i in range(len(x)):
-            self.append(x[i])
-
-
 cdef class ObjectVector(Vector):
 
     cdef:
@@ -395,7 +321,8 @@ cdef class {{name}}HashTable(HashTable):
     def __cinit__(self, int64_t size_hint=1, bint uses_mask=False):
         self.table = kh_init_{{dtype}}()
         size_hint = min(kh_needed_n_buckets(size_hint), SIZE_HINT_LIMIT)
-        kh_resize_{{dtype}}(self.table, size_hint)
+        if kh_resize_{{dtype}}(self.table, size_hint) < 0:
+            raise MemoryError()
 
         self.uses_mask = uses_mask
         self.na_position = -1
@@ -490,6 +417,8 @@ cdef class {{name}}HashTable(HashTable):
 
         ckey = {{to_c_type}}(key)
         k = kh_put_{{dtype}}(self.table, ckey, &ret)
+        if ret < 0:
+            raise MemoryError()
         if kh_exist_{{dtype}}(self.table, k):
             self.table.vals[k] = val
         else:
@@ -525,6 +454,8 @@ cdef class {{name}}HashTable(HashTable):
             for i in range(n):
                 key = {{to_c_type}}(keys[i])
                 k = kh_put_{{dtype}}(self.table, key, &ret)
+                if ret < 0:
+                    raise MemoryError()
                 self.table.vals[k] = <Py_ssize_t>values[i]
     {{endif}}
 
@@ -550,11 +481,15 @@ cdef class {{name}}HashTable(HashTable):
                     else:
                         val= {{to_c_type}}(values[i])
                         k = kh_put_{{dtype}}(self.table, val, &ret)
+                        if ret < 0:
+                            raise MemoryError()
                         self.table.vals[k] = i
             else:
                 for i in range(n):
                     val= {{to_c_type}}(values[i])
                     k = kh_put_{{dtype}}(self.table, val, &ret)
+                    if ret < 0:
+                        raise MemoryError()
                     self.table.vals[k] = i
         self.na_position = na_position
 
@@ -762,6 +697,8 @@ cdef class {{name}}HashTable(HashTable):
                 if k == self.table.n_buckets:
                     # k hasn't been seen yet
                     k = kh_put_{{dtype}}(self.table, val, &ret)
+                    if ret < 0:
+                        raise MemoryError()
 
                     if needs_resize(ud.size, ud.capacity):
                         with gil:
@@ -905,6 +842,8 @@ cdef class {{name}}HashTable(HashTable):
                     labels[i] = idx
                 else:
                     k = kh_put_{{dtype}}(self.table, val, &ret)
+                    if ret < 0:
+                        raise MemoryError()
                     self.table.vals[k] = count
 
                     if needs_resize(ud.size, ud.capacity):
@@ -976,7 +915,8 @@ cdef class StringHashTable(HashTable):
     def __init__(self, int64_t size_hint=1):
         self.table = kh_init_str()
         size_hint = min(kh_needed_n_buckets(size_hint), SIZE_HINT_LIMIT)
-        kh_resize_str(self.table, size_hint)
+        if kh_resize_str(self.table, size_hint) < 0:
+            raise MemoryError()
 
     def __dealloc__(self):
         if self.table is not NULL:
@@ -1029,6 +969,8 @@ cdef class StringHashTable(HashTable):
         v = kh_strview(ptr, length)
 
         k = kh_put_str(self.table, v, &ret)
+        if ret < 0:
+            raise MemoryError()
         if kh_exist_str(self.table, k):
             self.table.vals[k] = val
         else:
@@ -1143,6 +1085,9 @@ cdef class StringHashTable(HashTable):
             for i in range(n):
                 v = vecs[i]
                 k = kh_put_str(self.table, v, &ret)
+                if ret < 0:
+                    free(vecs)
+                    raise MemoryError()
                 self.table.vals[k] = i
         free(vecs)
 
@@ -1250,6 +1195,9 @@ cdef class StringHashTable(HashTable):
                 if k == self.table.n_buckets:
                     # k hasn't been seen yet
                     k = kh_put_str(self.table, v, &ret)
+                    if ret < 0:
+                        free(vecs)
+                        raise MemoryError()
                     uindexer[count] = i
                     if return_inverse:
                         self.table.vals[k] = count
@@ -1346,7 +1294,8 @@ cdef class PyObjectHashTable(HashTable):
     def __init__(self, int64_t size_hint=1):
         self.table = kh_init_pymap()
         size_hint = min(kh_needed_n_buckets(size_hint), SIZE_HINT_LIMIT)
-        kh_resize_pymap(self.table, size_hint)
+        if kh_resize_pymap(self.table, size_hint) < 0:
+            raise MemoryError()
 
     def __dealloc__(self):
         cdef khiter_t index
@@ -1406,13 +1355,18 @@ cdef class PyObjectHashTable(HashTable):
 
         hash(key)
 
-        k = kh_put_pymap(self.table, <PyObject*>key, &ret)
+        # noexcept: a key inserted by a call that raised still has to be
+        # INCREF'ed before the exception propagates, see khash.pxd
+        k = kh_put_pymap_noexcept(self.table, <PyObject*>key, &ret)
+        if ret < 0:
+            raise MemoryError()
+        if ret != 0:
+            Py_INCREF(key)
         if kh_exist_pymap(self.table, k):
-            if ret != 0:
-                Py_INCREF(key)
             self.table.vals[k] = val
         else:
             raise KeyError(key)
+        raise_if_errors()
 
     @cython.wraparound(False)
     @cython.boundscheck(False)
@@ -1428,10 +1382,14 @@ cdef class PyObjectHashTable(HashTable):
             val = values[i]
             hash(val)
 
-            k = kh_put_pymap(self.table, <PyObject*>val, &ret)
-            self.table.vals[k] = i
+            # noexcept, see set_item
+            k = kh_put_pymap_noexcept(self.table, <PyObject*>val, &ret)
+            if ret < 0:
+                raise MemoryError()
             if ret != 0:
                 Py_INCREF(val)
+            self.table.vals[k] = i
+            raise_if_errors()
 
     @cython.wraparound(False)
     @cython.boundscheck(False)
@@ -1530,8 +1488,12 @@ cdef class PyObjectHashTable(HashTable):
             k = kh_get_pymap(self.table, <PyObject*>val)
             if k == self.table.n_buckets:
                 # k hasn't been seen yet
-                k = kh_put_pymap(self.table, <PyObject*>val, &ret)
+                # noexcept, see set_item
+                k = kh_put_pymap_noexcept(self.table, <PyObject*>val, &ret)
+                if ret < 0:
+                    raise MemoryError()
                 Py_INCREF(val)
+                raise_if_errors()
                 uniques.append(val)
                 if return_inverse:
                     self.table.vals[k] = count

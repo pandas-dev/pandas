@@ -1,3 +1,4 @@
+from collections import defaultdict
 import json
 
 import numpy as np
@@ -150,6 +151,14 @@ class TestJSONNormalize:
             {0: [1, 2, 3], "metadata.listdata": [[1, 2], [1, 2], [1, 2]]}
         )
         tm.assert_frame_equal(result, expected)
+
+    @pytest.mark.parametrize("data", [[], [{"items": [{"x": 1}]}]])
+    @pytest.mark.parametrize("errors", ["warn", pd.NA])
+    def test_invalid_errors(self, data, errors):
+        # GH 72530
+        msg = "errors must be 'raise' or 'ignore'"
+        with pytest.raises(ValueError, match=msg):
+            pd.json_normalize(data, record_path="items", meta="name", errors=errors)
 
     def test_empty_array(self):
         result = pd.json_normalize([])
@@ -567,6 +576,126 @@ class TestJSONNormalize:
         )
         tm.assert_frame_equal(result, expected)
 
+    @pytest.mark.parametrize(
+        "data, record_path, meta_path, expected",
+        [
+            # leaves record_path at the top level
+            (
+                {"a": {"rows": [{"v": 1}]}, "z": {"m": "right"}},
+                ["a", "rows"],
+                ["z", "m"],
+                ["right"],
+            ),
+            # same-named fields on the objects record_path passes through
+            (
+                {"a": {"rows": [{"v": 1}], "m": "wrong"}, "z": {"m": "right"}},
+                ["a", "rows"],
+                ["z", "m"],
+                ["right"],
+            ),
+            (
+                {"a": {"b": {"rows": [{"v": 1}]}, "m": "wrong"}, "z": {"m": "right"}},
+                ["a", "b", "rows"],
+                ["z", "m"],
+                ["right"],
+            ),
+            (
+                {
+                    "a": {"rows": [{"v": 1}], "y": {"m": "wrong"}},
+                    "z": {"y": {"m": "right"}},
+                },
+                ["a", "rows"],
+                ["z", "y", "m"],
+                ["right"],
+            ),
+            # leaves record_path below the top level
+            (
+                {"a": {"b": {"rows": [{"v": 1}], "m": "wrong"}, "c": {"m": "right"}}},
+                ["a", "b", "rows"],
+                ["a", "c", "m"],
+                ["right"],
+            ),
+            # read once per object at the level where the path leaves record_path
+            (
+                [
+                    {
+                        "a": [
+                            {"rows": [{"v": 1}, {"v": 2}], "x": {"m": "first"}},
+                            {"rows": [{"v": 3}], "x": {"m": "second"}},
+                        ],
+                    },
+                    {"a": {"rows": [{"v": 4}], "x": {"m": "third"}}},
+                ],
+                ["a", "rows"],
+                ["a", "x", "m"],
+                ["first", "first", "second", "third"],
+            ),
+            (
+                [
+                    {
+                        "a": [{"rows": [{"v": 1}]}, {"rows": [{"v": 2}]}],
+                        "z": {"m": "one"},
+                    },
+                    {"a": {"rows": [{"v": 3}]}, "z": {"m": "two"}},
+                ],
+                ["a", "rows"],
+                ["z", "m"],
+                ["one", "one", "two"],
+            ),
+            # non-str record_path keys
+            (
+                {1: {"rows": [{"v": 1}], "m": "right"}, "m": "wrong"},
+                [1, "rows"],
+                ["1", "m"],
+                ["right"],
+            ),
+            (
+                {pd.NA: {"rows": [{"v": 1}]}, "m": "right"},
+                [pd.NA, "rows"],
+                ["m"],
+                ["right"],
+            ),
+            # following record_path to a non-final level returns that whole object
+            (
+                {"a": {"b": {"rows": [{"v": 1}]}}},
+                ["a", "b", "rows"],
+                ["a", "b"],
+                [{"rows": [{"v": 1}]}],
+            ),
+        ],
+    )
+    def test_meta_path_leaves_record_path(self, data, record_path, meta_path, expected):
+        # GH#60254
+        result = pd.json_normalize(data, record_path, [meta_path])
+        expected = pd.DataFrame(
+            {"v": list(range(1, len(expected) + 1)), ".".join(meta_path): expected}
+        )
+        tm.assert_frame_equal(result, expected)
+
+    @pytest.mark.parametrize("meta_path", [["z", "n"], ["y", "m"]])
+    def test_meta_path_leaves_record_path_missing(self, meta_path):
+        # GH#60254
+        data = {"a": {"rows": [{"v": 1}], "m": 1, "n": 2}, "z": {"m": 3}}
+        with pytest.raises(KeyError, match="not found"):
+            pd.json_normalize(data, ["a", "rows"], [meta_path])
+
+        result = pd.json_normalize(data, ["a", "rows"], [meta_path], errors="ignore")
+        expected = pd.DataFrame(
+            {"v": [1], ".".join(meta_path): np.array([np.nan], dtype=object)}
+        )
+        tm.assert_frame_equal(result, expected)
+
+    def test_meta_path_leaves_record_path_missing_no_records(self):
+        # GH#60254 raises even when no records are reached
+        with pytest.raises(KeyError, match="not found"):
+            pd.json_normalize({"a": []}, ["a", "rows"], [["z", "m"]])
+
+    def test_meta_empty_path_raises(self):
+        # GH#60254
+        data = {"a": {"rows": [{"v": 1}]}}
+        with pytest.raises(KeyError, match="''"):
+            pd.json_normalize(data, ["a", "rows"], [[]])
+
     def test_generator(self, state_data):
         # GH35923 Fix pd.json_normalize to not skip the first element of a
         # generator input
@@ -593,6 +722,74 @@ class TestJSONNormalize:
         tm.assert_index_equal(result.index, idx)
         result = pd.json_normalize(series, "counties")
         tm.assert_index_equal(result.index, idx.repeat([3, 2]))
+
+    @pytest.mark.parametrize("max_level", [None, 1])
+    @pytest.mark.parametrize(
+        "dtype, all_columns",
+        [
+            ("Int64", True),
+            ({"id": "Int64"}, False),
+            (defaultdict(lambda: "Int64"), True),
+        ],
+    )
+    def test_dtype(self, dtype, all_columns, max_level):
+        # GH#33414 an int with a missing value must not round-trip through float64
+        big = 2**53 + 1
+        data = [{"id": big, "n": {"x": 1}}, {"n": {"x": 2}}]
+        result = pd.json_normalize(data, max_level=max_level, dtype=dtype)
+        expected = pd.DataFrame(
+            {"id": pd.array([big, None], dtype="Int64"), "n.x": [1, 2]}
+        )
+        if all_columns:
+            expected["n.x"] = expected["n.x"].astype("Int64")
+        tm.assert_frame_equal(result, expected)
+
+    @pytest.mark.parametrize("max_level", [None, 1])
+    def test_dtype_series_index(self, max_level):
+        # GH#33414
+        data = pd.Series([{"a": 1, "n": {"x": 1}}, {"n": {"x": 2}}], index=["p", "q"])
+        result = pd.json_normalize(data, max_level=max_level, dtype={"a": "Int64"})
+        expected = pd.DataFrame(
+            {"a": pd.array([1, None], dtype="Int64"), "n.x": [1, 2]}, index=["p", "q"]
+        )
+        tm.assert_frame_equal(result, expected)
+
+    def test_dtype_defaultdict_explicit_key(self):
+        # GH#33414 a listed key beats the default, and the mapping is not modified
+        dtype = defaultdict(lambda: "Int64", {"b": "float32"})
+        result = pd.json_normalize([{"a": 1, "b": 2}], dtype=dtype)
+        expected = pd.DataFrame(
+            {"a": pd.array([1], dtype="Int64"), "b": np.array([2], dtype="float32")}
+        )
+        tm.assert_frame_equal(result, expected)
+        assert dict(dtype) == {"b": "float32"}
+
+    def test_dtype_record_path(self):
+        # GH#33414 dict keys are the prefixed output names; unmatched keys ignored
+        big = 2**53 + 1
+        data = [
+            {"k": big, "recs": [{"a": big}, {"a": None}]},
+            {"k": None, "recs": [{"a": 1}]},
+        ]
+        dtype = {"r.a": "Int64", "m.k": "Int64", "a": "int8", "missing": "int8"}
+        result = pd.json_normalize(
+            data, "recs", meta=["k"], record_prefix="r.", meta_prefix="m.", dtype=dtype
+        )
+        expected = pd.DataFrame(
+            {
+                "r.a": pd.array([big, None, 1], dtype="Int64"),
+                "m.k": pd.array([big, big, None], dtype="Int64"),
+            }
+        )
+        tm.assert_frame_equal(result, expected)
+
+    @pytest.mark.parametrize("dtype", [object, {"s": object, "k": object}])
+    def test_dtype_object_keeps_strings_object(self, dtype):
+        # GH#33414
+        data = [{"k": "a", "recs": [{"s": "x"}, {"s": "y"}]}]
+        result = pd.json_normalize(data, "recs", meta=["k"], dtype=dtype)
+        expected = pd.DataFrame({"s": ["x", "y"], "k": ["a", "a"]}, dtype=object)
+        tm.assert_frame_equal(result, expected)
 
 
 class TestNestedToRecord:

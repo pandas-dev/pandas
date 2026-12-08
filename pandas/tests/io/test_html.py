@@ -16,7 +16,6 @@ import numpy as np
 import pytest
 
 from pandas.compat import (
-    WASM,
     is_platform_windows,
 )
 import pandas.util._test_decorators as td
@@ -58,6 +57,30 @@ def assert_framelist_equal(list1, list2, *args, **kwargs):
     for frame_i, frame_j in zip(list1, list2, strict=True):
         tm.assert_frame_equal(frame_i, frame_j, *args, **kwargs)
         assert not frame_i.empty, "frames are both empty"
+
+
+class MockFile:
+    def __init__(self, data) -> None:
+        self.data = data
+        self.at_end = False
+
+    def read(self, size=None):
+        data = "" if self.at_end else self.data
+        self.at_end = True
+        return data
+
+    def seek(self, offset):
+        self.at_end = False
+
+    def seekable(self):
+        return True
+
+    def __next__(self): ...
+
+    def __iter__(self) -> Iterator[str]:
+        # `is_file_like` depends on the presence of
+        # the __iter__ attribute.
+        return self
 
 
 def test_bs4_version_fails(monkeypatch, datapath):
@@ -162,7 +185,6 @@ class TestReadHtml:
         # Compare the errno symbolically; WASM numbers them differently.
         assert excinfo.value.errno in (errno.ENOENT, errno.EINVAL)
 
-    @pytest.mark.skipif(WASM, reason="limited file system access on WASM")
     @pytest.mark.skipif(
         is_platform_windows(),
         reason="Windows reports a directory as a permission error",
@@ -1292,6 +1314,39 @@ class TestReadHtml:
 
         tm.assert_frame_equal(result, expected)
 
+    @pytest.mark.parametrize(
+        "dtype, expected",
+        [
+            (
+                {"id": str, "val": str, "n": "Int64"},
+                {"val": ["1,000", "2.5"], "n": pd.array([1, None], dtype="Int64")},
+            ),
+            (
+                {0: str, 1: str, 2: "Int64"},
+                {"val": ["1,000", "2.5"], "n": pd.array([1, None], dtype="Int64")},
+            ),
+            (str, {"val": ["1,000", "2.5"], "n": pd.Series(["1", np.nan], dtype=str)}),
+        ],
+    )
+    def test_dtype(self, flavor_read_html, dtype, expected):
+        # GH#39804 a str dtype skips thousands parsing
+        html = """<table>
+            <thead><tr><th>id</th><th>val</th><th>n</th></tr></thead>
+            <tbody>
+              <tr><td>007</td><td>1,000</td><td>1</td></tr>
+              <tr><td>010</td><td>2.5</td><td></td></tr>
+            </tbody>
+          </table>"""
+        result = flavor_read_html(StringIO(html), dtype=dtype)[0]
+        expected = pd.DataFrame(
+            {
+                "id": pd.array(["007", "010"], dtype=str),
+                "val": pd.array(expected["val"], dtype=str),
+                "n": expected["n"],
+            }
+        )
+        tm.assert_frame_equal(result, expected)
+
     def test_na_values(self, flavor_read_html):
         # GH 13461
         result = flavor_read_html(
@@ -1412,6 +1467,34 @@ class TestReadHtml:
         html = expected_df.to_html(index=False)
         html_df = flavor_read_html(StringIO(html))[0]
         tm.assert_frame_equal(expected_df, html_df)
+
+    @pytest.mark.parametrize(
+        "index, columns",
+        [
+            (pd.Index(["a", "b"], name="idx"), pd.Index(["A", "B"])),
+            (
+                pd.MultiIndex.from_tuples([("a", 1), ("b", 2)], names=["i0", None]),
+                pd.Index(["A", "B"]),
+            ),
+            (
+                pd.Index(["a", "b"], name="idx"),
+                pd.MultiIndex.from_tuples([("X", "A"), ("Y", "B")], names=["c0", "c1"]),
+            ),
+        ],
+    )
+    def test_to_html_roundtrip_index_names(self, flavor_read_html, index, columns):
+        # GH#8897
+        df = pd.DataFrame([[0, 1], [2, 3]], index=index, columns=columns)
+        index_col = 0 if index.nlevels == 1 else list(range(index.nlevels))
+        result = flavor_read_html(StringIO(df.to_html()), index_col=index_col)[0]
+        tm.assert_frame_equal(result, df)
+
+        # skiprows counts the index-names row; skip the first data row
+        nrows = columns.nlevels + 1
+        result = flavor_read_html(
+            StringIO(df.to_html()), index_col=index_col, skiprows=[nrows]
+        )[0]
+        tm.assert_frame_equal(result, df.iloc[1:])
 
     def test_works_on_valid_markup(self, datapath, flavor_read_html):
         filename = datapath("io", "data", "html", "valid_markup.html")
@@ -1545,6 +1628,34 @@ class TestReadHtml:
                     pytest.skip()
             raise
 
+    @pytest.mark.filterwarnings(
+        "ignore:You provided Unicode markup but also provided a value for "
+        "from_encoding.*:UserWarning"
+    )
+    @pytest.mark.parametrize(
+        "encoding, text",
+        [
+            ("latin-1", "café"),
+            ("latin1", "café"),
+            ("iso-8859-1", "café"),
+            ("cp1252", "café"),
+            ("euc-jp", "日本"),
+            ("iso-2022-jp", "日本"),
+            ("utf-16le", "日本"),
+            ("utf_8", "café"),
+            ("u8", "café"),
+            ("koi8_r", "привет"),
+        ],
+    )
+    def test_encoding_name_normalized(self, flavor_read_html, tmp_path, encoding, text):
+        # GH#72551
+        path = tmp_path / "table.html"
+        html = f"<table><tr><th>a</th></tr><tr><td>{text}</td></tr></table>"
+        path.write_bytes(html.encode(encoding))
+        result = flavor_read_html(path, encoding=encoding)[0]
+        expected = pd.DataFrame({"a": [text]})
+        tm.assert_frame_equal(result, expected)
+
     def test_parse_failure_unseekable(self, flavor_read_html):
         # Issue #17975
 
@@ -1567,29 +1678,6 @@ class TestReadHtml:
 
     def test_parse_failure_rewinds(self, flavor_read_html):
         # Issue #17975
-
-        class MockFile:
-            def __init__(self, data) -> None:
-                self.data = data
-                self.at_end = False
-
-            def read(self, size=None):
-                data = "" if self.at_end else self.data
-                self.at_end = True
-                return data
-
-            def seek(self, offset):
-                self.at_end = False
-
-            def seekable(self):
-                return True
-
-            def __next__(self): ...
-
-            def __iter__(self) -> Iterator:
-                # `is_file_like` depends on the presence of
-                # the __iter__ attribute.
-                return self
 
         good = MockFile("<table><tr><td>spam<br />eggs</td></tr></table>")
         bad = MockFile("<table><tr><td>spam<foobr />eggs</td></tr></table>")

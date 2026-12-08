@@ -26,6 +26,7 @@ For more information, refer to the ``pytest`` documentation on ``skipif``.
 
 from __future__ import annotations
 
+import importlib.util
 import sys
 from typing import TYPE_CHECKING
 
@@ -33,6 +34,7 @@ import pytest
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+
     from pandas._typing import F
 
 from pandas.compat import (
@@ -115,6 +117,10 @@ skip_if_windows = pytest.mark.skipif(is_platform_windows(), reason="Running on W
 skip_if_wasm = pytest.mark.skipif(
     WASM,
     reason="does not support wasm",
+)
+skip_if_no_zoneinfo_twin = pytest.mark.skipif(
+    importlib.util.find_spec("zoneinfo._zoneinfo") is None,
+    reason="needs the pure-python zoneinfo implementation",
 )
 skip_if_thread_unsafe_warnings = pytest.mark.skipif(
     not getattr(sys.flags, "context_aware_warnings", 0),

@@ -154,6 +154,11 @@ def test_astype_dict_dtypes():
     assert not np.shares_memory(get_array(df2, "b"), get_array(df, "b"))
     tm.assert_frame_equal(df, df_orig)
 
+    # mutating the parent doesn't modify an untouched column of the result
+    df3 = df.astype({"a": "float64"})
+    df.iloc[0, 1] = 100
+    assert df3.iloc[0, 1] == 4
+
 
 def test_astype_different_datetime_resos():
     df = pd.DataFrame({"a": pd.date_range("2019-12-31", periods=2, freq="D")})
@@ -203,6 +208,22 @@ def test_astype_arrow_timestamp():
     result = df.astype("timestamp[ns][pyarrow]")
     assert not result._mgr._has_no_reference(0)
     assert np.shares_memory(get_array(df, "a"), get_array(result, "a")._pa_array)
+
+
+def test_astype_arrow_timestamp_with_nat():
+    # GH#71743
+    pytest.importorskip("pyarrow")
+    df = pd.DataFrame(
+        {"a": [pd.Timestamp("2020-01-01 01:01:01.000001"), pd.NaT]}, dtype="M8[ns]"
+    )
+    df_orig = df.copy()
+    result = df.astype("timestamp[ns][pyarrow]")
+    tm.assert_frame_equal(df, df_orig)
+    expected = pd.DataFrame(
+        {"a": [pd.Timestamp("2020-01-01 01:01:01.000001"), None]},
+        dtype="timestamp[ns][pyarrow]",
+    )
+    tm.assert_frame_equal(result, expected)
 
 
 def test_convert_dtypes_infer_objects():

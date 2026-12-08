@@ -1,0 +1,32 @@
+.. _whatsnew_313:
+
+What's new in 3.1.3 (December XX, 2026)
+---------------------------------------
+
+These are the changes in pandas 3.1.3. See :ref:`release` for a full changelog
+including other versions of pandas.
+
+{{ header }}
+
+.. ---------------------------------------------------------------------------
+.. _whatsnew_313.regressions:
+
+Fixed regressions
+~~~~~~~~~~~~~~~~~
+- Fixed a regression in :meth:`Series.dt.month_name` and :meth:`Series.dt.day_name` (and the :class:`DatetimeIndex` methods) raising ``ValueError`` when ``mode.string_storage`` is set to ``"python"`` (:issue:`72631`)
+
+
+.. ---------------------------------------------------------------------------
+.. _whatsnew_313.bugs:
+
+Bug fixes
+~~~~~~~~~
+
+
+.. ---------------------------------------------------------------------------
+.. _whatsnew_313.contributors:
+
+Contributors
+~~~~~~~~~~~~
+
+.. contributors:: v3.1.2..v3.1.3|HEAD
