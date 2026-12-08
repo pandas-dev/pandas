@@ -1354,7 +1354,7 @@ def test_comparison_between_arraylike_preserve_na(left, right):
     if left is np.array and right is np.array:
         # TypeError is raised when both sides are NumPy arrays and
         # either side contains NA
-        return None
+        return
 
     result_1 = left(data_1) == right(data_2)
     result_2 = left(data_2) == right(data_1)

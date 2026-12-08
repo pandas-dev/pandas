@@ -1177,6 +1177,8 @@ class BaseMaskedArray(OpsMixin, ExtensionArray):
             result = np.zeros(self._data.shape, dtype="bool")
         else:
             if isinstance(other, np.ndarray) and other.dtype == object and mask.any():
+                # masked positions do not affect the results and are
+                # replaced to avoid errors during comparison.
                 other = np.where(mask, False, other)
             with warnings.catch_warnings():
                 # numpy may show a FutureWarning or DeprecationWarning:
