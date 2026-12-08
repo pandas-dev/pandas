@@ -373,6 +373,14 @@ class TestPandasContainer:
         with pytest.raises(ValueError, match=msg):
             pd.read_json(StringIO(data), orient=orient)
 
+    def test_frame_from_json_orient_index_scalar_then_list_like_deprecated(self):
+        # GH#31041
+        msg = "list-like value after a scalar value is deprecated"
+        with tm.assert_produces_warning(Pandas4Warning, match=msg):
+            result = pd.read_json(StringIO('{"a": 1, "b": [1, 2]}'), orient="index")
+        expected = pd.DataFrame({0: [1, [1, 2]]}, index=["a", "b"])
+        tm.assert_frame_equal(result, expected)
+
     @pytest.mark.parametrize("dtype", [True, False])
     @pytest.mark.parametrize("convert_axes", [True, False])
     def test_frame_from_json_missing_data(self, orient, convert_axes, dtype):
@@ -1032,6 +1040,14 @@ class TestPandasContainer:
         msg = "Invalid value 'foo' for option 'date_unit'"
         with pytest.raises(ValueError, match=msg):
             df.to_json(date_format="iso", date_unit="foo")
+
+    @pytest.mark.parametrize("date_format", ["%Y", pd.NA])
+    def test_invalid_date_format(self, frame_or_series, date_format):
+        # GH 72530
+        obj = frame_or_series([pd.Timestamp("2020-01-01")])
+        msg = f"date_format must be None, 'epoch', or 'iso', got {date_format!r}"
+        with pytest.raises(ValueError, match=msg):
+            obj.to_json(date_format=date_format)
 
     @pytest.mark.parametrize(
         "date,date_unit",
@@ -2700,6 +2716,25 @@ class TestPandasContainer:
             pd.read_json("test", dtype_backend="numpy")
 
 
+@pytest.mark.parametrize(
+    "typ, engine", [("frame", "ujson"), ("series", "ujson"), ("frame", "pyarrow")]
+)
+def test_read_json_invalid_orient(typ, engine):
+    # GH 72530
+    msg = (
+        "orient must be one of (None, 'split', 'records', 'index', 'columns', "
+        "'values', 'table'), got 'indx'"
+    )
+    with pytest.raises(ValueError, match=re.escape(msg)):
+        pd.read_json(
+            BytesIO(b'{"row": {"col": 1}}'),
+            orient="indx",
+            typ=typ,
+            engine=engine,
+            lines=engine == "pyarrow",
+        )
+
+
 def test_invalid_engine():
     # GH 48893
     ser = pd.Series(range(1))
@@ -2942,4 +2977,18 @@ def test_read_json_out_of_ns_bounds_date_strings_converted(dates):
     df = pd.DataFrame({"date": dates})
     result = pd.read_json(StringIO(df.to_json()))
     expected = pd.DataFrame({"date": np.array(dates, dtype="M8[us]")})
+    tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.filterwarnings(
+    "ignore:The 'future.infer_string' option:pandas.errors.Pandas4Warning"
+)
+@pytest.mark.parametrize("infer_string", [True, False])
+def test_read_json_mixed_format_date_strings(infer_string):
+    # GH#63472 object-dtype strings must take the string branch, not the
+    #  'unit' path of to_datetime, which no longer parses mixed formats
+    dates = ["2025-01-01T00:00:00.000000", "2025-01-01T01:00:00"]
+    with pd.option_context("future.infer_string", infer_string):
+        result = pd.read_json(StringIO(pd.DataFrame({"date": dates}).to_json()))
+        expected = pd.DataFrame({"date": pd.to_datetime(dates, format="ISO8601")})
     tm.assert_frame_equal(result, expected)
