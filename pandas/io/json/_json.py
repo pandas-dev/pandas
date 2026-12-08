@@ -43,6 +43,7 @@ from pandas.util._validators import check_dtype_backend
 
 from pandas.core.dtypes.common import (
     ensure_str,
+    is_arrow_temporal_dtype,
     is_string_dtype,
     pandas_dtype,
 )
@@ -111,11 +112,14 @@ def _has_dt_accessor(dtype: DtypeObj) -> bool:
     """
     Whether this dtype takes the ``.dt.as_unit`` conversion below.
 
-    SparseDtype reports the subtype's kind, so the kind check alone is not
+    SparseDtype reports the subtype's kind, and of the pyarrow types only
+    timestamps and durations have ``as_unit``, so the kind check alone is not
     enough. This is not an exhaustive test for a usable ``.dt.as_unit`` -- it
     only rules out what is known to reach here. Datetime-likes it returns False
     for are scaled to date_unit by the C encoder instead.
     """
+    if isinstance(dtype, ArrowDtype):
+        return is_arrow_temporal_dtype(dtype)
     return dtype.kind in "Mm" and not isinstance(dtype, SparseDtype)
 
 
@@ -1824,9 +1828,11 @@ class FrameParser(Parser):
                 (tuple(col) if isinstance(col, list) else col)
                 for col in decoded["columns"]
             ]
-            decoded["columns"] = dedup_names(
-                orig_names,
-                is_potential_multi_index(orig_names, None),
+            # TODO(GH#18484): drop tupleize_cols=False when the deprecation is
+            #  enforced, which also fixes GH#50456
+            decoded["columns"] = Index(
+                dedup_names(orig_names, is_potential_multi_index(orig_names, None)),
+                tupleize_cols=False,
             )
             return DataFrame(dtype=None, **decoded)
         elif orient == "index":

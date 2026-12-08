@@ -379,17 +379,13 @@ def read_excel(
         data without any NAs, passing ``na_filter=False`` can improve the
         performance of reading a large file.
     verbose : bool, default False
-        Indicate number of NA values placed in non-numeric columns.
-    parse_dates : bool, list-like, or dict, default False
+        Print the name of each sheet as it is read.
+    parse_dates : bool or list of Hashable, default False
         The behavior is as follows:
 
         * ``bool``. If True -> try parsing the index.
         * ``list`` of int or names. e.g. If [1, 2, 3] -> try parsing columns 1, 2, 3
           each as a separate date column.
-        * ``list`` of lists. e.g.  If [[1, 3]] -> combine columns 1 and 3 and parse as
-          a single date column.
-        * ``dict``, e.g. {'foo' : [1, 3]} -> parse columns 1, 3 as date and call
-          result 'foo'
 
         If a column or index contains an unparsable date, the entire column or
         index will be returned unaltered as an object data type. If you don`t want to
@@ -1849,16 +1845,12 @@ class ExcelFile:
         na_values : scalar, str, list-like, or dict, default None
             Additional strings to recognize as NA/NaN. If dict passed, specific
             per-column NA values.
-        parse_dates : bool, list-like, or dict, default False
+        parse_dates : bool or list of Hashable, default False
             The behavior is as follows:
 
             * ``bool``. If True -> try parsing the index.
             * ``list`` of int or names. e.g. If [1, 2, 3] -> try parsing columns 1, 2, 3
               each as a separate date column.
-            * ``list`` of lists. e.g.  If [[1, 3]] -> combine columns 1 and 3 and
-              parse as a single date column.
-            * ``dict``, e.g. {'foo' : [1, 3]} -> parse columns 1, 3 as date and call
-              result 'foo'
 
             If a column or index contains an unparsable date, the entire column or
             index will be returned unaltered as an object data type. If you

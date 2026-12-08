@@ -276,7 +276,7 @@ def test_categorical_index_category_equal_explicit_nan_rep(temp_h5_path):
     df = pd.DataFrame(
         {"v": [1, 2, 3, 4]}, index=pd.CategoricalIndex(["a", "b", "nan", "a"])
     )
-    df.to_hdf(temp_h5_path, key="df", format="table", nan_rep="nan")
+    df.to_hdf(temp_h5_path, key="df", format="table", na_rep="nan")
     result = pd.read_hdf(temp_h5_path, key="df")
 
     expected = pd.DataFrame(

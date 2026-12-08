@@ -54,7 +54,7 @@ class TestDataFrameRepr:
         )
         index = list(df.index)
         index[0] = ("faz", "boo")
-        df.index = index
+        df.index = pd.Index(index, tupleize_cols=False)
         repr(df)
 
         # this travels an improper code path
@@ -131,10 +131,10 @@ NaT   4"""
         repr(ymd.T)
 
         buf = StringIO()
-        frame.to_string(buf=buf)
-        ymd.to_string(buf=buf)
-        frame.T.to_string(buf=buf)
-        ymd.T.to_string(buf=buf)
+        frame.to_string(buf)
+        ymd.to_string(buf)
+        frame.T.to_string(buf)
+        ymd.T.to_string(buf)
 
     def test_repr_empty(self):
         # empty
