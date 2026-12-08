@@ -10755,6 +10755,7 @@ class DataFrame(NDFrame, OpsMixin):
         new_data = self._dispatch_frame_op(other, op, axis=axis)
         return self._construct_result(new_data, other=other)
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def eq(self, other, axis: Axis = "columns", level=None) -> DataFrame:
         """
         Get Equal to of dataframe and other, element-wise (binary operator `eq`).
@@ -10911,6 +10912,7 @@ class DataFrame(NDFrame, OpsMixin):
         """
         return self._flex_cmp_method(other, operator.eq, axis=axis, level=level)
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def ne(self, other, axis: Axis = "columns", level=None) -> DataFrame:
         """
         Get Not equal to of dataframe and other, element-wise (binary operator `ne`).
@@ -11067,6 +11069,7 @@ class DataFrame(NDFrame, OpsMixin):
         """
         return self._flex_cmp_method(other, operator.ne, axis=axis, level=level)
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def le(self, other, axis: Axis = "columns", level=None) -> DataFrame:
         """
         Get Less than or equal to of dataframe and other, \
@@ -11216,6 +11219,7 @@ class DataFrame(NDFrame, OpsMixin):
         """
         return self._flex_cmp_method(other, operator.le, axis=axis, level=level)
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def lt(self, other, axis: Axis = "columns", level=None) -> DataFrame:
         """
         Get Less than of dataframe and other, element-wise (binary operator `lt`).
@@ -11372,6 +11376,7 @@ class DataFrame(NDFrame, OpsMixin):
         """
         return self._flex_cmp_method(other, operator.lt, axis=axis, level=level)
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def ge(self, other, axis: Axis = "columns", level=None) -> DataFrame:
         """
         Get Greater than or equal to of dataframe and other, \
@@ -11521,6 +11526,7 @@ class DataFrame(NDFrame, OpsMixin):
         """
         return self._flex_cmp_method(other, operator.ge, axis=axis, level=level)
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def gt(self, other, axis: Axis = "columns", level=None) -> DataFrame:
         """
         Get Greater than of dataframe and other, element-wise (binary operator `gt`).
@@ -11677,6 +11683,7 @@ class DataFrame(NDFrame, OpsMixin):
         """
         return self._flex_cmp_method(other, operator.gt, axis=axis, level=level)
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def add(
         self, other, axis: Axis = "columns", level=None, fill_value=None
     ) -> DataFrame:
@@ -11794,6 +11801,7 @@ class DataFrame(NDFrame, OpsMixin):
             other, operator.add, level=level, fill_value=fill_value, axis=axis
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def radd(
         self, other, axis: Axis = "columns", level=None, fill_value=None
     ) -> DataFrame:
@@ -11911,6 +11919,7 @@ class DataFrame(NDFrame, OpsMixin):
             other, roperator.radd, level=level, fill_value=fill_value, axis=axis
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def sub(
         self, other, axis: Axis = "columns", level=None, fill_value=None
     ) -> DataFrame:
@@ -12029,6 +12038,7 @@ class DataFrame(NDFrame, OpsMixin):
 
     subtract = sub
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def rsub(
         self, other, axis: Axis = "columns", level=None, fill_value=None
     ) -> DataFrame:
@@ -12145,6 +12155,7 @@ class DataFrame(NDFrame, OpsMixin):
             other, roperator.rsub, level=level, fill_value=fill_value, axis=axis
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def mul(
         self, other, axis: Axis = "columns", level=None, fill_value=None
     ) -> DataFrame:
@@ -12265,6 +12276,7 @@ class DataFrame(NDFrame, OpsMixin):
 
     multiply = mul
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def rmul(
         self, other, axis: Axis = "columns", level=None, fill_value=None
     ) -> DataFrame:
@@ -12365,6 +12377,7 @@ class DataFrame(NDFrame, OpsMixin):
             other, roperator.rmul, level=level, fill_value=fill_value, axis=axis
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def truediv(
         self, other, axis: Axis = "columns", level=None, fill_value=None
     ) -> DataFrame:
@@ -12482,6 +12495,7 @@ class DataFrame(NDFrame, OpsMixin):
     div = truediv
     divide = truediv
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def rtruediv(
         self, other, axis: Axis = "columns", level=None, fill_value=None
     ) -> DataFrame:
@@ -12577,6 +12591,7 @@ class DataFrame(NDFrame, OpsMixin):
 
     rdiv = rtruediv
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def floordiv(
         self, other, axis: Axis = "columns", level=None, fill_value=None
     ) -> DataFrame:
@@ -12670,6 +12685,7 @@ class DataFrame(NDFrame, OpsMixin):
             other, operator.floordiv, level=level, fill_value=fill_value, axis=axis
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def rfloordiv(
         self, other, axis: Axis = "columns", level=None, fill_value=None
     ) -> DataFrame:
@@ -12763,6 +12779,7 @@ class DataFrame(NDFrame, OpsMixin):
             other, roperator.rfloordiv, level=level, fill_value=fill_value, axis=axis
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def mod(
         self, other, axis: Axis = "columns", level=None, fill_value=None
     ) -> DataFrame:
@@ -12856,6 +12873,7 @@ class DataFrame(NDFrame, OpsMixin):
             other, operator.mod, level=level, fill_value=fill_value, axis=axis
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def rmod(
         self, other, axis: Axis = "columns", level=None, fill_value=None
     ) -> DataFrame:
@@ -12949,6 +12967,7 @@ class DataFrame(NDFrame, OpsMixin):
             other, roperator.rmod, level=level, fill_value=fill_value, axis=axis
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def pow(
         self, other, axis: Axis = "columns", level=None, fill_value=None
     ) -> DataFrame:
@@ -13042,6 +13061,7 @@ class DataFrame(NDFrame, OpsMixin):
             other, operator.pow, level=level, fill_value=fill_value, axis=axis
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def rpow(
         self, other, axis: Axis = "columns", level=None, fill_value=None
     ) -> DataFrame:
