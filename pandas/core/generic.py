@@ -9337,6 +9337,10 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         if axis is not None:
             axis = self._get_axis_number(axis)
 
+        # GH#72489 a 0-dim ndarray bound is a scalar, not a list-like one
+        lower = lib.item_from_zerodim(lower)
+        upper = lib.item_from_zerodim(upper)
+
         # GH 17276
         # numpy doesn't like NaN as a clip value
         # so ignore
