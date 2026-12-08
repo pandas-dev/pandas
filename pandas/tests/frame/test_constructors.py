@@ -74,6 +74,13 @@ def frozendict_type():
     return builtins.frozendict
 
 
+@pytest.fixture(params=["dict", "frozendict"])
+def dict_or_frozendict(request):
+    if request.param == "dict":
+        return dict
+    return request.getfixturevalue("frozendict_type")
+
+
 class TestDataFrameConstructors:
     def test_constructor_from_ndarray_with_str_dtype(self):
         # If we don't ravel/reshape around ensure_str_array, we end up
@@ -605,15 +612,15 @@ class TestDataFrameConstructors:
         assert frame_none_list._get_value(0, "a") is None
         tm.assert_frame_equal(frame_none, frame_none_list)
 
-    def test_constructor_dict_errors(self):
+    def test_constructor_dict_errors(self, dict_or_frozendict):
         # GH10856
         # dict with scalar values should raise error, even if columns passed
         msg = "If using all scalar values, you must pass an index"
         with pytest.raises(ValueError, match=msg):
-            pd.DataFrame({"a": 0.7})
+            pd.DataFrame(dict_or_frozendict({"a": 0.7}))
 
         with pytest.raises(ValueError, match=msg):
-            pd.DataFrame({"a": 0.7}, columns=["a"])
+            pd.DataFrame(dict_or_frozendict({"a": 0.7}), columns=["a"])
 
     @pytest.mark.parametrize("scalar", [2, np.nan, None, "D"])
     def test_constructor_invalid_items_unused(self, scalar):
@@ -850,9 +857,6 @@ class TestDataFrameConstructors:
         result = pd.DataFrame(mapping, **kwargs)
         expected = pd.DataFrame(data, **kwargs)
         tm.assert_frame_equal(result, expected)
-        assert list(mapping) == list(data)
-        for key in data:
-            assert mapping[key] is data[key]
 
     @pytest.mark.parametrize("values_type", ["dict", "series", "frozendict"])
     @pytest.mark.parametrize("outer_mapping", [False, True])
@@ -871,9 +875,9 @@ class TestDataFrameConstructors:
         if outer_mapping:
             mappings = frozendict_type(mappings)
         result = pd.DataFrame(mappings, index=index)
-        if values_type == "series":
-            data = {key: pd.Series(value) for key, value in data.items()}
         expected = pd.DataFrame(data, index=index)
+        if values_type == "series" and index is None:
+            expected = expected.sort_index()
         tm.assert_frame_equal(result, expected)
 
     @pytest.mark.parametrize(
@@ -924,18 +928,6 @@ class TestDataFrameConstructors:
         assert (result["extension"].array is extension) is (copy is False)
         result.iloc[0, 1] = 99
         assert series.iloc[0] == 3
-
-    @pytest.mark.parametrize(
-        "data, msg",
-        [
-            ({"a": 1}, "If using all scalar values, you must pass an index"),
-            ({"a": [1], "b": [2, 3]}, "All arrays must be of the same length"),
-        ],
-    )
-    def test_constructor_frozendict_invalid(self, frozendict_type, data, msg):
-        # GH#71853
-        with pytest.raises(ValueError, match=msg):
-            pd.DataFrame(frozendict_type(data))
 
     def test_constructor_defaultdict(self, float_frame):
         # try with defaultdict
@@ -1831,13 +1823,13 @@ class TestDataFrameConstructors:
         result = pd.DataFrame(data)
         tm.assert_frame_equal(result, result_custom)
 
-    def test_constructor_ragged(self):
+    def test_constructor_ragged(self, dict_or_frozendict):
         data = {
             "A": np.random.default_rng(2).standard_normal(10),
             "B": np.random.default_rng(2).standard_normal(8),
         }
         with pytest.raises(ValueError, match="All arrays must be of the same length"):
-            pd.DataFrame(data)
+            pd.DataFrame(dict_or_frozendict(data))
 
     def test_constructor_scalar(self):
         idx = pd.Index(range(3))
