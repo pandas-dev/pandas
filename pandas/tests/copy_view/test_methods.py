@@ -1566,6 +1566,19 @@ def test_transpose_ea_single_column():
     assert not np.shares_memory(get_array(df, "a"), get_array(result, 0))
 
 
+@pytest.mark.parametrize("data", [[[1, 2, 3]], [[1], [2], [3]]])
+def test_stack_shares_memory(data):
+    # GH#72640 with a single row or a single column, the result is a view
+    df = pd.DataFrame(data)
+    df_orig = df.copy()
+    result = df.stack()
+    assert np.shares_memory(result._values, df._mgr.blocks[0].values)
+
+    result.iloc[0] = 100
+    assert not np.shares_memory(result._values, df._mgr.blocks[0].values)
+    tm.assert_frame_equal(df, df_orig)
+
+
 def test_unstack_multiblock():
     # GH#65107 the zero-copy fast path for a sorted MultiIndex returns a view
     #  of the source for non-consolidated (multi-block) frames; ensure CoW

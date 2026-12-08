@@ -1129,14 +1129,15 @@ def _stack_take(
         # rows of the frame with the stacked values via a transpose. Only the
         # result columns with missing values need allow_fill, which may
         # change the dtype, so they get a block of their own.
-        # Rows of the block in order of frame.columns
-        values = blk.values[np.argsort(blk.mgr_locs.as_array)]
+        values = blk.values
+        # Convert positions in frame.columns to rows of the block, keeping -1
+        blk_positions = np.where(positions == -1, -1, mgr.blklocs[positions])
         blocks = []
         for allow_fill in (False, True):
             locs = np.flatnonzero(missing == allow_fill)
             if not len(locs):
                 continue
-            indexer = positions[:, locs].T.ravel()
+            indexer = blk_positions[:, locs].T.ravel()
             if not allow_fill and lib.is_range_indexer(indexer, len(values)):
                 taken = values
             else:
@@ -1146,7 +1147,7 @@ def _stack_take(
                 .transpose(0, 2, 1)
                 .reshape(len(locs), len_df * n_stack)
             )
-            refs = blk.refs if np.may_share_memory(new_values, blk.values) else None
+            refs = blk.refs if np.may_share_memory(new_values, values) else None
             blocks.append(
                 new_block_2d(new_values, placement=BlockPlacement(locs), refs=refs)
             )
