@@ -415,6 +415,8 @@ other_offsets = [
     pd.offsets.BusinessDay(),
     pd.offsets.SemiMonthEnd(),
     pd.offsets.SemiMonthBegin(),
+    pd.offsets.WeekOfMonth(week=2, weekday=3),
+    pd.offsets.LastWeekOfMonth(weekday=4),
 ]
 offsets = non_apply + other_offsets
 
