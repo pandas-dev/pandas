@@ -1775,7 +1775,7 @@ def test_list_of_arrays_as_index_deprecated(set_axis, box):
     # GH#37670
     labels = [box(["a", "b"]), box([1, 2])]
     ser = pd.Series([1.0, 2.0])
-    msg = "Passing a list of arrays as an index to construct a MultiIndex"
+    msg = "Passing a list of arrays as an index or columns"
     with tm.assert_produces_warning(Pandas4Warning, match=msg):
         result = set_axis(ser, labels)
     expected = MultiIndex.from_arrays(labels)

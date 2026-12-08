@@ -98,7 +98,8 @@ To build a ``MultiIndex`` from one array per level, use
 .. deprecated:: 3.2.0
 
    Passing a list of arrays directly as ``index`` or ``columns`` to construct a
-   ``MultiIndex`` is deprecated. Use :meth:`MultiIndex.from_arrays` instead.
+   ``MultiIndex`` is deprecated; in a future version it will behave like
+   ``pd.Index(arrays)``. Use :meth:`MultiIndex.from_arrays` instead.
 
 All of the ``MultiIndex`` constructors accept a ``names`` argument which stores
 string names for the levels themselves. If no names are provided, ``None`` will

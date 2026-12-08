@@ -9095,9 +9095,11 @@ def ensure_index(
 
             # GH#37670
             warnings.warn(
-                "Passing a list of arrays as an index to construct a MultiIndex "
-                "is deprecated and will raise in a future version. Use "
-                "pd.MultiIndex.from_arrays instead.",
+                "Passing a list of arrays as an index or columns currently "
+                "creates a MultiIndex with one level per array. In a future "
+                "version this will create an Index with one label per array, "
+                "matching pd.Index. To keep the current behavior, pass "
+                "pd.MultiIndex.from_arrays(values) instead.",
                 Pandas4Warning,
                 stacklevel=find_stack_level(),
             )
