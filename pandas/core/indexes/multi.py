@@ -2707,6 +2707,7 @@ class MultiIndex(Index):
                     ('a', 1)],
                    )
         """
+        ibase._validate_index_take_axis(axis)
         nv.validate_take((), kwargs)
         indices = ensure_platform_int(indices)
 

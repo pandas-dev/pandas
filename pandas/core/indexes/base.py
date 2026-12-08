@@ -324,6 +324,14 @@ def _new_Index(cls: type[Index], d: dict[str, Any]) -> Index:
     return cls.__new__(cls, **d)  # pyright: ignore[reportArgumentType]
 
 
+def _validate_index_take_axis(axis: Any) -> int:
+    is_zero = is_integer(axis) and axis == 0
+    is_index = isinstance(axis, str) and axis == "index"
+    if not (is_zero or is_index):
+        raise ValueError("Index.take only supports axis=0 or 'index'")
+    return 0
+
+
 @set_module("pandas")
 class Index(IndexOpsMixin, PandasObject):
     """
@@ -1317,6 +1325,7 @@ class Index(IndexOpsMixin, PandasObject):
         >>> idx.take([2, 2, 1, 2])
         Index(['c', 'c', 'b', 'c'], dtype='str')
         """
+        _validate_index_take_axis(axis)
         if kwargs:
             nv.validate_take((), kwargs)
         if is_scalar(indices):

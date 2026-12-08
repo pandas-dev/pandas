@@ -351,6 +351,7 @@ Interval
 
 Indexing
 ^^^^^^^^
+- Bug in :meth:`Index.take` silently accepting an invalid ``axis`` value; it now raises a :class:`ValueError` unless ``axis`` is ``0`` or ``"index"`` (:issue:`72530`)
 - Bug in :class:`Index` where creating or converting to numpy string dtypes would raise ``NotImplementedError`` now raises ``TypeError`` (:issue:`50127`)
 - Bug in :meth:`DataFrame.__setitem__` and :meth:`DataFrame.insert` where assigning a 3D or higher-dimensional ``numpy.ndarray`` did not raise ``ValueError`` (:issue:`53366`)
 - Bug in :meth:`DataFrame.__setitem__` silently corrupting the :class:`DataFrame` when the key matched several columns and ``value`` was a timezone-aware ``datetime64`` or ``period`` scalar, or a one-dimensional :class:`Series` of either dtype; it now broadcasts across the matched columns as the other dtypes already did (:issue:`71078`)
