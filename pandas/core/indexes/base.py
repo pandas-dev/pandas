@@ -49,6 +49,7 @@ from pandas._libs.lib import (
 )
 from pandas._libs.missing import (
     NA,
+    checknull,
     is_matching_na,
 )
 from pandas._libs.tslibs import (
@@ -6809,7 +6810,7 @@ class Index(IndexOpsMixin, PandasObject):
             if self._can_hold_na or not other.hasnans:
                 # lookup min as it may be cached
                 other_min = other.min()
-                if isna(other_min):
+                if checknull(other_min):
                     # empty or all-NA: nothing to lose; leave an empty numpy other
                     #  uncast so join result dtypes are unchanged
                     can_cast = other._can_hold_na
