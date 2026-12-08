@@ -15,6 +15,8 @@ The corresponding tests.indexes.[index_type].test_indexing files
 contain tests for the corresponding methods specific to those Index subclasses.
 """
 
+from enum import Enum
+
 import numpy as np
 import pytest
 
@@ -28,6 +30,10 @@ from pandas.core.dtypes.common import (
 
 import pandas as pd
 import pandas._testing as tm
+
+
+class E(Enum):
+    X1 = "x1"
 
 
 class TestTake:
@@ -178,11 +184,6 @@ class TestGetLoc:
 
     def test_get_loc_non_scalar_hashable(self, index):
         # GH52877
-        from enum import Enum
-
-        class E(Enum):
-            X1 = "x1"
-
         assert not is_scalar(E.X1)
 
         exc = KeyError

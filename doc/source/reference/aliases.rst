@@ -119,7 +119,7 @@ Each of these aliases listed in the table below can be found by importing them f
    * - .. type:: NsmallestNlargestKeep
      - Argument type for ``keep`` in :meth:`DataFrame's <pandas.DataFrame.nlargest>` and :meth:`Series' <pandas.Series.nlargest>` ``nlargest()``, :meth:`DataFrame's <pandas.DataFrame.nsmallest>` and :meth:`Series' <pandas.Series.nsmallest>` ``nsmallest()``, and :meth:`SeriesGroupBy's <pandas.api.typing.SeriesGroupBy.nlargest>` ``nlargest()`` methods
    * - .. type:: OpenFileErrors
-     - Argument type for ``errors`` in :meth:`DataFrame's <pandas.DataFrame.to_hdf>`, :meth:`Series' <pandas.Series.to_hdf>` ``to_hdf()`` methods, and :meth:`DataFrame's <pandas.DataFrame.to_csv>` and :meth:`Series' <pandas.Series.to_csv>` ``to_csv()`` methods
+     - Argument type for ``encoding_errors`` in :meth:`DataFrame's <pandas.DataFrame.to_hdf>`, :meth:`Series' <pandas.Series.to_hdf>` ``to_hdf()`` methods, and :meth:`DataFrame's <pandas.DataFrame.to_csv>` and :meth:`Series' <pandas.Series.to_csv>` ``to_csv()`` methods
    * - .. type:: Ordered
      - Return type for :attr:`ordered <pandas.CategoricalDtype.ordered>` in :class:`pandas.CategoricalDtype` and :class:`pandas.Categorical`
    * - .. type:: ParquetCompressionOptions

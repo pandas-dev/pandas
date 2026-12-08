@@ -1682,7 +1682,7 @@ The ``Series`` and ``DataFrame`` objects have an instance method ``to_csv`` whic
 allows storing the contents of the object as a comma-separated-values file. The
 function takes a number of arguments. Only the first is required.
 
-* ``path_or_buf``: A string path to the file to write or a file object.  If a file object it must be opened with ``newline=''``
+* ``destination``: A string path to the file to write or a file object.  If a file object it must be opened with ``newline=''``
 * ``sep`` : Field delimiter for the output file (default ",")
 * ``na_rep``: A string representation of a missing value (default '')
 * ``float_format``: Format string for floating point numbers
@@ -1748,7 +1748,7 @@ Writing JSON
 A ``Series`` or ``DataFrame`` can be converted to a valid JSON string. Use ``to_json``
 with optional parameters:
 
-* ``path_or_buf`` : the pathname or buffer to write the output.
+* ``destination`` : the pathname or buffer to write the output.
   This can be ``None`` in which case a JSON string is returned.
 * ``orient`` :
 
@@ -2546,13 +2546,13 @@ for example, the function expects a sequence of strings. You may use:
 
 .. code-block:: python
 
-   dfs = pd.read_html(url, "Metcalf Bank", index_col=0, engine=["lxml"])
+   dfs = pd.read_html(url, match="Metcalf Bank", index_col=0, engine=["lxml"])
 
 Or you could pass ``engine='lxml'`` without a list:
 
 .. code-block:: python
 
-   dfs = pd.read_html(url, "Metcalf Bank", index_col=0, engine="lxml")
+   dfs = pd.read_html(url, match="Metcalf Bank", index_col=0, engine="lxml")
 
 However, if you have bs4 and html5lib installed and pass ``None`` or ``['lxml',
 'bs4']`` then the parse will most likely succeed. Note that *as soon as a parse
@@ -2560,7 +2560,7 @@ succeeds, the function will return*.
 
 .. code-block:: python
 
-   dfs = pd.read_html(url, "Metcalf Bank", index_col=0, engine=["lxml", "bs4"])
+   dfs = pd.read_html(url, match="Metcalf Bank", index_col=0, engine=["lxml", "bs4"])
 
 Links can be extracted from cells along with the text using ``extract_links="all"``.
 
@@ -4411,9 +4411,9 @@ at appending longer strings will raise a ``ValueError``.
 Passing ``min_itemsize={`values`: size}`` as a parameter to append
 will set a larger minimum for the string columns. Storing ``floats,
 strings, ints, bools, datetime64`` are currently supported. For string
-columns, passing ``nan_rep`` to append will change the representation used
+columns, passing ``na_rep`` to append will change the representation used
 on disk for missing values (which converts to/from ``np.nan``); see
-:ref:`nan_rep <io.hdf5-nan-rep>` below.
+:ref:`na_rep <io.hdf5-nan-rep>` below.
 
 .. ipython:: python
 
@@ -5214,7 +5214,7 @@ Passing a ``min_itemsize`` dict will cause all passed columns to be created as *
 
 .. _io.hdf5-nan-rep:
 
-**nan_rep**
+**na_rep**
 
 String columns serialize a missing value as a sentinel string. By default that
 sentinel is chosen so it collides with no value in the column, so a literal
@@ -5228,15 +5228,18 @@ sentinel is chosen so it collides with no value in the column, so a literal
    store.append("dfss", dfss)
    store.select("dfss")
 
-Pass ``nan_rep`` to pin the on-disk representation instead, for example so that
-another reader of the file recognizes it. A value equal to the ``nan_rep`` you
+Pass ``na_rep`` to pin the on-disk representation instead, for example so that
+another reader of the file recognizes it. A value equal to the ``na_rep`` you
 passed is then read back as a missing value, so pick one your data cannot
 contain.
 
 .. ipython:: python
 
-   store.append("dfss2", dfss, nan_rep="nan")
+   store.append("dfss2", dfss, na_rep="nan")
    store.select("dfss2")
+
+.. versionchanged:: 3.2.0
+   ``nan_rep`` was renamed to ``na_rep``, matching :meth:`DataFrame.to_csv`.
 
 
 Performance
@@ -5491,9 +5494,9 @@ Parquet supports partitioning of data based on the values of one or more columns
 .. ipython:: python
 
     df = pd.DataFrame({"a": [0, 0, 1, 1], "b": [0, 1, 0, 1]})
-    df.to_parquet(path="test", partition_cols=["a"], compression=None)
+    df.to_parquet("test", partition_cols=["a"], compression=None)
 
-The ``path`` specifies the parent directory to which data will be saved.
+The first argument specifies the parent directory to which data will be saved.
 The ``partition_cols`` are the column names by which the dataset will be partitioned.
 Columns are partitioned in the order they are given. The partition splits are
 determined by the unique values in the partition columns.
