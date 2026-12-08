@@ -50,6 +50,7 @@ from pandas._libs.lib import (
 from pandas._libs.missing import (
     NA,
     is_matching_na,
+    is_pdna,
 )
 from pandas._libs.tslibs import (
     Period,
@@ -7892,8 +7893,8 @@ class Index(IndexOpsMixin, PandasObject):
         ):
             # fastpath; dtypes whose comparisons propagate pd.NA (masked, ArrowDtype,
             # string with pd.NA) take the full comparison below instead (GH#71022)
-            if op in {operator.eq, operator.le, operator.ge}:
-                if op is not operator.eq and self.dtype.kind == "c":
+            if op in {operator.eq, operator.le, operator.ge, operator.ne}:
+                if op in {operator.le, operator.ge} and self.dtype.kind == "c":
                     # GH#43770 this fastpath skips the comparison_op warning
                     nanops.warn_complex_unordered()
                 is_ne = op is operator.ne
