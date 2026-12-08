@@ -219,13 +219,14 @@ class BaseSetitemTests:
     )
     def test_setitem_integer_array_with_repeats(self, data, idx, box_in_series):
         arr = data[:5].copy()
-        expected = data.take([2, 3, 2, 3, 4])
+        # the last value for a repeated position wins, GH#53996
+        expected = data.take([1, 0, 2, 3, 4])
 
         if box_in_series:
             arr = pd.Series(arr)
             expected = pd.Series(expected)
 
-        arr[idx] = [arr[2], arr[2], arr[3]]
+        arr[idx] = [arr[0], arr[1], arr[0]]
         tm.assert_equal(arr, expected)
 
     @pytest.mark.parametrize(
@@ -347,7 +348,7 @@ class BaseSetitemTests:
             df["B"] = data[:5]
 
     def test_setitem_tuple_index(self, data):
-        ser = pd.Series(data[:2], index=[(0, 0), (0, 1)])
+        ser = pd.Series(data[:2], index=pd.Index([(0, 0), (0, 1)], tupleize_cols=False))
         expected = pd.Series(data.take([1, 1]), index=ser.index)
         ser[(0, 0)] = data[1]
         tm.assert_series_equal(ser, expected)

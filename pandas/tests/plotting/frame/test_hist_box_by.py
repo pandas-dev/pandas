@@ -388,3 +388,25 @@ class TestBoxWithBy:
         # GH 15079
         axes = hist_df.plot.box(column="A", by="C", figsize=figsize)
         _check_axes_shape(axes, axes_num=1, figsize=figsize)
+
+    @pytest.mark.parametrize(
+        "by, expected",
+        [
+            ("C", {"c": 2.5, "b": 6.5}),
+            (["C", "D"], {"(c, y)": 3.0, "(c, x)": 2.0, "(b, y)": 7.0, "(b, x)": 6.0}),
+        ],
+    )
+    def test_box_plot_by_categorical_ticklabels(self, by, expected):
+        # GH#50427 tick labels must follow the box order, which is category order
+        df = pd.DataFrame(
+            {
+                "A": range(1, 9),
+                "C": pd.Categorical(list("ccccbbbb"), categories=["c", "b", "a"]),
+                "D": list("xyxyxyxy"),
+            }
+        )
+        result = df.plot.box(column="A", by=by, return_type="dict")["A"]
+        ax = result["medians"][0].axes
+        ticklabels = [label.get_text() for label in ax.get_xticklabels()]
+        medians = [line.get_ydata()[0] for line in result["medians"]]
+        assert dict(zip(ticklabels, medians, strict=True)) == expected

@@ -40,6 +40,7 @@ from pandas.util._validators import check_dtype_backend
 
 from pandas.core.dtypes.common import (
     ensure_str,
+    is_arrow_temporal_dtype,
     is_string_dtype,
     pandas_dtype,
 )
@@ -108,11 +109,14 @@ def _has_dt_accessor(dtype: DtypeObj) -> bool:
     """
     Whether this dtype takes the ``.dt.as_unit`` conversion below.
 
-    SparseDtype reports the subtype's kind, so the kind check alone is not
+    SparseDtype reports the subtype's kind, and of the pyarrow types only
+    timestamps and durations have ``as_unit``, so the kind check alone is not
     enough. This is not an exhaustive test for a usable ``.dt.as_unit`` -- it
     only rules out what is known to reach here. Datetime-likes it returns False
     for are scaled to date_unit by the C encoder instead.
     """
+    if isinstance(dtype, ArrowDtype):
+        return is_arrow_temporal_dtype(dtype)
     return dtype.kind in "Mm" and not isinstance(dtype, SparseDtype)
 
 
@@ -939,6 +943,9 @@ def read_json(
     0      0     1  2.5   True  a  1577.2
     1      1  <NA>  4.5  False  b  1577.1
     """  # noqa: E501
+    valid_orients = (None, "split", "records", "index", "columns", "values", "table")
+    if orient not in valid_orients:
+        raise ValueError(f"orient must be one of {valid_orients}, got {orient!r}")
     if orient == "table" and dtype:
         raise ValueError("cannot pass both dtype and orient='table'")
     if orient == "table" and convert_axes:
@@ -1661,7 +1668,11 @@ class Parser:
             if not in_range.all():
                 return data
 
-        if new_data.dtype == "string":
+        if new_data.dtype == "string" or (
+            # object-dtype strings, e.g. with future.infer_string disabled
+            new_data.dtype == object
+            and lib.is_string_array(np.asarray(new_data), skipna=True)
+        ):
             for format in (None, "ISO8601", "mixed"):
                 converted = None
                 with warnings.catch_warnings(record=True) as record:
@@ -1709,10 +1720,7 @@ class Parser:
                     data = converted
                     break
             else:
-                if converted is not None and (
-                    not _is_default_filled(converted)
-                    or _parses_strict_iso8601(new_data)
-                ):
+                if converted is not None and not _is_default_filled(converted):
                     # all units failed to cast to ns (eg with mixed string / int)
                     # but to_datetime still returned a result -> use this this
                     # result (with the last unit) and re-emit any warning
@@ -1733,33 +1741,13 @@ def _is_default_filled(converted: Series) -> bool:
     *today* instead and so are not caught here.
 
     A year-1 result is genuine when the strings parse under a strict ISO8601
-    format, which rejects ``"Jan"`` outright; callers check that separately,
-    either by having attempted ``format="ISO8601"`` themselves or via
-    ``_parses_strict_iso8601``.
+    format, which rejects ``"Jan"`` outright; the string-column caller accepts
+    those by also trying ``format="ISO8601"``.
     """
     if converted.dtype.kind != "M":
         # defensive; the parses attempted above all give datetime64
         return False
     return bool((converted.dt.year == 1).any())
-
-
-def _parses_strict_iso8601(data: Series) -> bool:
-    """
-    Whether every entry of ``data`` parses under a strict ISO8601 format.
-
-    Used to tell a genuine out-of-nanosecond-bounds date apart from a
-    default-filled parse on the object-dtype path, which -- unlike the
-    string-dtype path -- does not attempt ``format="ISO8601"`` itself.
-    """
-    with warnings.catch_warnings():
-        # a speculative probe whose result is discarded; anything it emits
-        #  would be about a parse the caller never adopts
-        warnings.simplefilter("ignore")
-        try:
-            to_datetime(data, errors="raise", format="ISO8601")
-        except Exception:
-            return False
-    return True
 
 
 def _reemit_parse_warnings(
@@ -1827,9 +1815,11 @@ class FrameParser(Parser):
                 (tuple(col) if isinstance(col, list) else col)
                 for col in decoded["columns"]
             ]
-            decoded["columns"] = dedup_names(
-                orig_names,
-                is_potential_multi_index(orig_names, None),
+            # TODO(GH#18484): drop tupleize_cols=False when the deprecation is
+            #  enforced, which also fixes GH#50456
+            decoded["columns"] = Index(
+                dedup_names(orig_names, is_potential_multi_index(orig_names, None)),
+                tupleize_cols=False,
             )
             return DataFrame(dtype=None, **decoded)
         elif orient == "index":
