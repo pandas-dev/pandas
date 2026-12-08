@@ -1047,7 +1047,7 @@ class TestGenRangeGeneration:
     def test_date_range_anchored_offset_matches_generate_range(
         self, offset, sign, given, unit
     ):
-        # GH#XXXXX date_range builds these from multiples of the offset
+        # GH#72904 date_range builds these from multiples of the offset
         offset = sign * offset
         first = pd.Timestamp("2001-01-17 10:00")
         last = pd.Timestamp("2009-06-01")
@@ -1075,7 +1075,7 @@ class TestGenRangeGeneration:
         ],
     )
     def test_date_range_anchored_offset_near_bounds(self, start, end, freq):
-        # GH#XXXXX end is on the offset next to the Timestamp bounds, so doubling
+        # GH#72904 end is on the offset next to the Timestamp bounds, so doubling
         #  the range past it overflows; these step the offset instead
         result = pd.date_range(start, end, freq=freq, unit="ns")
 
