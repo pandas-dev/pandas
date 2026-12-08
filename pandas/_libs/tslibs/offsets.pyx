@@ -3722,6 +3722,7 @@ cdef class WeekOfMonthMixin(SingleConstructorOffset):
 
                     cnp.PyArray_MultiIter_NEXT(mi)
         except OverflowError as err:
+            # GH#66549 dts holds the unrepresentable result
             _raise_out_of_bounds(&dts, reso, err)
         if lands_on_nat:
             _raise_out_of_bounds(&dts, reso, None)
