@@ -1551,6 +1551,7 @@ class TestDataFrameIndexing:
             pd.Series([1, 1, 1]),
             pd.Index([1, 1, 1]),
             pd.array([1, 1, 1]),
+            pd.arrays.SparseArray([1, 1, 1]),
             np.array([1, 1, 1]),
             pd.DataFrame({"col1": [1, 1, pd.NA], "col2": [0, pd.NA, 2]}),
         ],
@@ -1573,6 +1574,30 @@ class TestDataFrameIndexing:
         cond = this["col1"] == other
         result = df[cond]
         expected = pd.DataFrame({"col1": [1], "col2": [9]}, dtype=np.int64)
+        tm.assert_frame_equal(result, expected)
+
+    @pytest.mark.parametrize(
+        "arraylike",
+        [
+            pd.Series,
+            pd.Index,
+            pd.array,
+            pd.arrays.SparseArray,
+            np.array,
+        ],
+    )
+    def test_getitem_arraylike_containing_na(self, arraylike):
+        # GH#63328
+        df = pd.DataFrame({"col1": [1, 2, 3], "col2": [9, 8, 7]})
+        if arraylike is pd.arrays.SparseArray:
+            idx = arraylike([True, False, pd.NA], fill_value=0)
+        else:
+            idx = arraylike([True, False, pd.NA])
+        result = df[idx]
+        expected = pd.DataFrame({"col1": [1], "col2": [9]}, dtype=np.int64)
+        tm.assert_frame_equal(result, expected)
+
+        result = df.iloc[idx]
         tm.assert_frame_equal(result, expected)
 
 

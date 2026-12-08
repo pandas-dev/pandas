@@ -1344,14 +1344,19 @@ def test_object_dtype_series_set_series_element():
 
 @pytest.mark.parametrize("na2", [None, pd.NA, pd.NaT, np.nan])
 @pytest.mark.parametrize("na1", [None, pd.NA, pd.NaT, np.nan])
-@pytest.mark.parametrize("indexer", [pd.Series, pd.Index, pd.array, np.array])
+@pytest.mark.parametrize(
+    "indexer", [pd.Series, pd.Index, pd.array, pd.arrays.SparseArray, np.array]
+)
 @pytest.mark.parametrize(
     "arraylike", [pd.Series, pd.Index, pd.array, pd.arrays.SparseArray]
 )
-def test_getitem_array_containing_na(arraylike, indexer, na1, na2):
+def test_getitem_array_containing_missing_value(arraylike, indexer, na1, na2):
     # GH#63328
     array = arraylike([1, 2, 3, 4])
-    cond = indexer([False, na1, True, na2])
+    if indexer is pd.arrays.SparseArray:
+        cond = indexer([False, na1, True, na2], fill_value=0)
+    else:
+        cond = indexer([False, na1, True, na2])
 
     if (na1 is pd.NA and na2 is pd.NA) or (
         # original behavior
@@ -1366,7 +1371,11 @@ def test_getitem_array_containing_na(arraylike, indexer, na1, na2):
         tm.assert_equal(result, expected)
 
         # ensure we haven't mutated anything inplace
-        tm.assert_equal(cond, indexer([False, na1, True, na2]))
+        if indexer is pd.arrays.SparseArray:
+            index = indexer([False, na1, True, na2], fill_value=0)
+        else:
+            index = indexer([False, na1, True, na2])
+        tm.assert_equal(cond, index)
     else:
         nparray_idx = indexer is np.array
         has_nat = na1 is pd.NaT or na2 is pd.NaT
@@ -1389,7 +1398,7 @@ def test_getitem_array_containing_na(arraylike, indexer, na1, na2):
             msg = re.escape(
                 "arrays used as indices must be of integer (or boolean) type"
             )
-        elif arraylike in other_arr and indexer in other_arr | {np.array}:
+        elif arraylike in other_arr and indexer is not pd.array:
             err = ValueError
             msg = "Cannot mask with non-boolean array containing NA / NaN values"
         elif arraylike in pd_arrays or indexer in pd_arrays:
@@ -1406,7 +1415,9 @@ def test_getitem_array_containing_na(arraylike, indexer, na1, na2):
 
 
 @pytest.mark.parametrize("value", [True, 1, "1", 1.0, 1j])
-@pytest.mark.parametrize("indexer", [pd.Series, pd.Index, pd.array, np.array])
+@pytest.mark.parametrize(
+    "indexer", [pd.Series, pd.Index, pd.array, pd.arrays.SparseArray, np.array]
+)
 @pytest.mark.parametrize(
     "arraylike", [pd.Series, pd.Index, pd.array, pd.arrays.SparseArray]
 )
@@ -1414,7 +1425,7 @@ def test_getitem_array_containing_na_and_other_type(arraylike, indexer, value):
     # GH#63328
     # This test was split off from test_getitem_array_containing_na, to
     # only test indexers dtypes. Testing all possible combinations
-    # would require 1280 test runs, splitting reduces this to 256 + 80.
+    # would require 1600 test runs, splitting reduces this to 320 + 100.
 
     # We do not need to test every possible combination, because all
     # untested cases would raise. (Error is raised if the indexer contain
@@ -1427,7 +1438,10 @@ def test_getitem_array_containing_na_and_other_type(arraylike, indexer, value):
         return
 
     array = arraylike([1, 2])
-    cond = indexer([pd.NA, value])
+    if indexer is pd.arrays.SparseArray:
+        cond = indexer([pd.NA, value], fill_value=0)
+    else:
+        cond = indexer([pd.NA, value])
 
     if isinstance(value, bool):
         if arraylike is pd.Series:
@@ -1478,8 +1492,10 @@ def test_getitem_array_containing_na_and_other_type(arraylike, indexer, value):
     [
         pd.Series([False, True, pd.NA], dtype=object),
         pd.Series([False, True, pd.NA], dtype="boolean"),
+        pd.Series([False, True, pd.NA], dtype=pd.SparseDtype(object, True)),
         pd.array([False, True, pd.NA], dtype="boolean"),
         pd.arrays.NumpyExtensionArray(np.array([False, True, pd.NA])),
+        pd.arrays.SparseArray([False, True, pd.NA], dtype=pd.SparseDtype(object, True)),
         np.array([False, True, pd.NA], dtype=object),
     ],
 )
@@ -1487,9 +1503,7 @@ def test_getitem_comparison_result_containing_na(indexer):
     # GH#63328
     # The passed in indexers comes from the comparison results for
     # arraylike listed below:
-    # [pd.Series, pd.Index, pd.array, np.array, pd.arrays.SparseArray]
-
-    # Note: indexer with SparseDtype is not supported
+    # [pd.Series, pd.Index, pd.array, pd.arrays.SparseArray, np.array]
     data = [9, 8, 7]
     arr = pd.Series(data)
     result = arr[indexer]

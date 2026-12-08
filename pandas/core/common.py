@@ -36,6 +36,7 @@ from pandas.core.dtypes.common import (
     is_integer,
     is_object_dtype,
 )
+from pandas.core.dtypes.dtypes import SparseDtype
 from pandas.core.dtypes.generic import (
     ABCExtensionArray,
     ABCIndex,
@@ -145,7 +146,11 @@ def is_bool_indexer(key: Any) -> bool:
         (ABCSeries, np.ndarray, ABCIndex, ABCExtensionArray, ABCNumpyExtensionArray),
     ) and not isinstance(key, ABCMultiIndex):
         if key.dtype == np.object_ or (
-            isinstance(key, ABCNumpyExtensionArray) and is_object_dtype(key.dtype)
+            is_object_dtype(key.dtype)
+            and (
+                isinstance(key, (ABCNumpyExtensionArray))
+                or isinstance(key.dtype, SparseDtype)
+            )
         ):
             key_array = np.asarray(key)
 

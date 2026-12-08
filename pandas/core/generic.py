@@ -98,6 +98,7 @@ from pandas.core.dtypes.dtypes import (
     DatetimeTZDtype,
     ExtensionDtype,
     PeriodDtype,
+    SparseDtype,
 )
 from pandas.core.dtypes.generic import (
     ABCDataFrame,
@@ -263,13 +264,21 @@ def _fill_bool_ea_na(cond):
     def is_bool_ea(dtype) -> bool:
         return isinstance(dtype, ExtensionDtype) and dtype.kind == "b"
 
+    def is_sparse_ea(dtype) -> bool:
+        return isinstance(dtype, SparseDtype) and dtype.type == np.object_
+
     if isinstance(cond, ABCDataFrame):
         if not any(is_bool_ea(dtype) for dtype in cond._blk_dtypes):
             return cond
         cond = cond.copy(deep=False)
+        has_sparse_col = False
         for loc, dtype in enumerate(cond._mgr.get_dtypes()):
-            if is_bool_ea(dtype):
+            if is_sparse_ea(dtype):
+                has_sparse_col = True
+            if is_bool_ea(dtype) or is_sparse_ea(dtype):
                 cond.isetitem(loc, cond.iloc[:, loc].fillna(False))
+        if has_sparse_col:
+            cond = cond.astype(bool)
         return cond
     # cond may also be an ndarray or list, which pass through unchanged
     if is_bool_ea(getattr(cond, "dtype", None)):

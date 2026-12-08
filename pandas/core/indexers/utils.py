@@ -23,7 +23,10 @@ from pandas.core.dtypes.common import (
     is_list_like,
     is_object_dtype,
 )
-from pandas.core.dtypes.dtypes import ExtensionDtype
+from pandas.core.dtypes.dtypes import (
+    ExtensionDtype,
+    SparseDtype,
+)
 from pandas.core.dtypes.generic import (
     ABCIndex,
     ABCSeries,
@@ -311,6 +314,11 @@ def maybe_convert_object_indexer(indexer: Any) -> Any | None:
     """
     array = extract_array(indexer, extract_numpy=True)
     extracted = array.copy()
+
+    if not hasattr(extracted, "dtype"):
+        return None
+    elif isinstance(extracted.dtype, SparseDtype):
+        extracted = extracted.to_numpy(dtype=object)
 
     if isinstance(extracted, np.ndarray) and is_object_dtype(extracted.dtype):
         pdna_mask = is_pdna(extracted)

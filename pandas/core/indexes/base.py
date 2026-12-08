@@ -5811,7 +5811,9 @@ class Index(IndexOpsMixin, PandasObject):
             #  takes 166 µs + 2.1 ms and cuts the ndarray.__getitem__
             #  time below from 3.8 ms to 496 µs
             # if we already have ndarray[bool], the overhead is 1.4 µs or .25%
-            if isinstance(getattr(key, "dtype", None), ExtensionDtype):
+            if isinstance(getattr(key, "dtype", None), ExtensionDtype) and not (
+                isinstance(key.dtype, SparseDtype) and is_object_dtype(key)
+            ):
                 key = key.to_numpy(dtype=bool, na_value=False)
             else:
                 # GH#63328 preserve NA after comparison, overwritten

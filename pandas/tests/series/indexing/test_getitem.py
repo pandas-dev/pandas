@@ -763,10 +763,21 @@ class TestGetitemDeprecatedIndexers:
             ser[key] = 1
 
 
-def test_getitem_array_containing_na_and_greater_length():
+@pytest.mark.parametrize(
+    "dtype",
+    [
+        object,
+        pd.SparseDtype(object, True),
+    ],
+)
+def test_getitem_array_containing_na_and_greater_length(dtype):
     # GH#63328
     array = pd.Series([1, 2, 3])
     idx = pd.Series([False, True, pd.NA, False])
     result = array[idx]
     expected = pd.Series([2], index=[1])
+    tm.assert_series_equal(result, expected)
+
+    idx = pd.Series([False, True, pd.NA, False], dtype=dtype)
+    result = array[idx]
     tm.assert_series_equal(result, expected)
