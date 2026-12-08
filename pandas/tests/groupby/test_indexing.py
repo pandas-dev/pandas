@@ -1,4 +1,4 @@
-# Test GroupBy._positional_selector positional grouped indexing GH#42864
+# Test positional grouped indexing GH#42864
 
 import numpy as np
 import pytest
@@ -20,7 +20,7 @@ import pandas._testing as tm
 )
 def test_int(slice_test_df, slice_test_grouped, arg, expected_rows):
     # Test single integer
-    result = slice_test_grouped._positional_selector[arg]
+    result = slice_test_grouped.nth(arg)
     expected = slice_test_df.iloc[expected_rows]
 
     tm.assert_frame_equal(result, expected)
@@ -28,7 +28,7 @@ def test_int(slice_test_df, slice_test_grouped, arg, expected_rows):
 
 def test_slice(slice_test_df, slice_test_grouped):
     # Test single slice
-    result = slice_test_grouped._positional_selector[0:3:2]
+    result = slice_test_grouped.nth(slice(0, 3, 2))
     expected = slice_test_df.iloc[[0, 1, 4, 5]]
 
     tm.assert_frame_equal(result, expected)
@@ -51,32 +51,8 @@ def test_slice(slice_test_df, slice_test_grouped):
 )
 def test_list(slice_test_df, slice_test_grouped, arg, expected_rows):
     # Test lists of integers and integer valued iterables
-    result = slice_test_grouped._positional_selector[arg]
+    result = slice_test_grouped.nth(arg)
     expected = slice_test_df.iloc[expected_rows]
-
-    tm.assert_frame_equal(result, expected)
-
-
-def test_ints(slice_test_df, slice_test_grouped):
-    # Test tuple of ints
-    result = slice_test_grouped._positional_selector[0, 2, -1]
-    expected = slice_test_df.iloc[[0, 1, 3, 4, 5, 7]]
-
-    tm.assert_frame_equal(result, expected)
-
-
-def test_slices(slice_test_df, slice_test_grouped):
-    # Test tuple of slices
-    result = slice_test_grouped._positional_selector[:2, -2:]
-    expected = slice_test_df.iloc[[0, 1, 2, 3, 4, 6, 7]]
-
-    tm.assert_frame_equal(result, expected)
-
-
-def test_mix(slice_test_df, slice_test_grouped):
-    # Test mixed tuple of ints and slices
-    result = slice_test_grouped._positional_selector[0, 1, -2:]
-    expected = slice_test_df.iloc[[0, 1, 2, 3, 4, 6, 7]]
 
     tm.assert_frame_equal(result, expected)
 
@@ -86,34 +62,13 @@ def test_mix(slice_test_df, slice_test_grouped):
     [
         [0, [0, 1, 4]],
         [[0, 2, -1], [0, 1, 3, 4, 5, 7]],
-        [(slice(None, 2), slice(-2, None)), [0, 1, 2, 3, 4, 6, 7]],
+        [[slice(None, 2), slice(-2, None)], [0, 1, 2, 3, 4, 6, 7]],
     ],
 )
 def test_as_index(slice_test_df, arg, expected_rows):
     # Test the default as_index behaviour
-    result = slice_test_df.groupby("Group", sort=False)._positional_selector[arg]
+    result = slice_test_df.groupby("Group", sort=False).nth(arg)
     expected = slice_test_df.iloc[expected_rows]
-
-    tm.assert_frame_equal(result, expected)
-
-
-def test_doc_examples():
-    # Test the examples in the documentation
-    df = pd.DataFrame(
-        [["a", 1], ["a", 2], ["a", 3], ["b", 4], ["b", 5]], columns=["A", "B"]
-    )
-
-    grouped = df.groupby("A", as_index=False)
-
-    result = grouped._positional_selector[1:2]
-    expected = pd.DataFrame([["a", 2], ["b", 5]], columns=["A", "B"], index=[1, 4])
-
-    tm.assert_frame_equal(result, expected)
-
-    result = grouped._positional_selector[1, -1]
-    expected = pd.DataFrame(
-        [["a", 2], ["a", 3], ["b", 5]], columns=["A", "B"], index=[1, 2, 4]
-    )
 
     tm.assert_frame_equal(result, expected)
 
@@ -179,7 +134,7 @@ def test_against_head_and_tail(arg, method, simulated):
     size = arg if arg >= 0 else n_rows_per_group + arg
 
     if method == "head":
-        result = grouped._positional_selector[:arg]
+        result = grouped.nth(slice(None, arg))
 
         if simulated:
             indices = [
@@ -194,7 +149,7 @@ def test_against_head_and_tail(arg, method, simulated):
             expected = grouped.head(arg)
 
     else:
-        result = grouped._positional_selector[-arg:]
+        result = grouped.nth(slice(-arg, None))
 
         if simulated:
             indices = [
@@ -225,7 +180,7 @@ def test_against_df_iloc(start, stop, step):
     df = pd.DataFrame(data)
     grouped = df.groupby("group", as_index=False)
 
-    result = grouped._positional_selector[start:stop:step]
+    result = grouped.nth(slice(start, stop, step))
     expected = df.iloc[start:stop:step]
 
     tm.assert_frame_equal(result, expected)
@@ -235,7 +190,7 @@ def test_series():
     # Test grouped Series
     ser = pd.Series([1, 2, 3, 4, 5], index=["a", "a", "a", "b", "b"])
     grouped = ser.groupby(level=0)
-    result = grouped._positional_selector[1:2]
+    result = grouped.nth(slice(1, 2))
     expected = pd.Series([2, 5], index=["a", "b"])
 
     tm.assert_series_equal(result, expected)
@@ -251,7 +206,7 @@ def test_step(step):
 
     grouped = df.groupby("A", as_index=False)
 
-    result = grouped._positional_selector[::step]
+    result = grouped.nth(slice(None, None, step))
 
     data = [["x", f"x{i}"] for i in range(0, 5, step)]
     data += [["y", f"y{i}"] for i in range(0, 4, step)]

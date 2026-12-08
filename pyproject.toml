@@ -1,9 +1,9 @@
 [build-system]
 requires = [
     "meson-python>=0.19.0,<1",
-    "meson>=1.2.3,<2",
+    "meson>=1.7.0,<2",
     # Do not include alpha specifiers in Cython version pins
-    "Cython>3.1.0,<4",  # Note: sync with environment.yml and asv.conf.json
+    "Cython>=3.2.4,<4",  # Note: sync with environment.yml and asv.conf.json
     # Wheels built against 2.5.0 segfault on older numpy (GH#66086; numpy GH#31804).
     "numpy>=2.0.0,!=2.5.0",
     "versioneer"
@@ -13,13 +13,12 @@ build-backend = "mesonpy"
 
 [project]
 name = 'pandas'
-dynamic = ['version']
+dynamic = ['version', 'license']
 description = 'Powerful data structures for data analysis, time series, and statistics'
 readme = 'README.md'
 authors = [
   { name = 'The Pandas Development Team', email='pandas-dev@python.org' },
 ]
-license = 'BSD-3-Clause'
 license-files = [
   "LICENSE", # BSD-3-Clause
   "LICENSES/BOTTLENECK_LICENCE", # BSD-2-Clause
@@ -41,7 +40,7 @@ license-files = [
   "subprojects/fast_float-*/LICENSE-BOOST", # BSL
   "subprojects/fast_float-*/LICENSE-MIT", # MIT
 ]
-requires-python = '>=3.11'
+requires-python = '>=3.12'
 dependencies = [
   "numpy>=2.0.2; python_version < '3.14'",
   # Earlier versions of NumPy are fundamentally broken on 3.14
@@ -60,7 +59,6 @@ classifiers = [
     'Programming Language :: Python',
     'Programming Language :: Python :: 3',
     'Programming Language :: Python :: 3 :: Only',
-    'Programming Language :: Python :: 3.11',
     'Programming Language :: Python :: 3.12',
     'Programming Language :: Python :: 3.13',
     'Programming Language :: Python :: 3.14',
@@ -168,7 +166,7 @@ before-test = "apk update && apk add musl-locales"
 
 [tool.ruff]
 line-length = 88
-target-version = "py311"
+target-version = "py312"
 fix = true
 
 [tool.ruff.lint]
@@ -354,6 +352,13 @@ ignore = [
   "RUF043",
   # implicit-string-concatenation-in-collection-litera
   "ISC004",
+  # TODO: Adopt the PEP 695 syntax for type aliases and type parameters
+  # non-pep695-type-alias
+  "UP040", # 139 errors
+  # non-pep695-generic-class
+  "UP046", # 10 errors
+  # non-pep695-generic-function
+  "UP047", # 20 errors
 ]
 
 exclude = [
@@ -441,7 +446,6 @@ filterwarnings = [
   "ignore:.*FileIO:pytest.PytestUnraisableExceptionWarning",
   # From plotting doctests
   "ignore:More than 20 figures have been opened:RuntimeWarning",
-  "ignore:BuiltinImporter.module_repr() is deprecated and slated for removal in Python 3.12:DeprecationWarning",
   "ignore:Bitwise inversion:DeprecationWarning",
   # Raised by coverage in PY3.14+ (coverage.exceptions.CoverageWarning)
   "ignore:Plugin file tracers",
@@ -449,10 +453,11 @@ filterwarnings = [
   "ignore:Couldn't import C tracer",
   # From gcsfs, via google/auth/transport/grpc.py. Possibly removable in "October 2026" when google bumps grpcio min version.
   "ignore:.*grpcio.*Post-Quantum Cryptography:FutureWarning",
-  # From gcsfs, via google.api_core on Python 3.11; removable when we drop 3.11 support.
-  "ignore:You are using a Python version .* which Google will stop supporting:FutureWarning",
   # NumPy 2.5 DeprecationWarning in fastparquet
   "ignore:The 'generic' unit for NumPy timedelta is deprecated:DeprecationWarning:fastparquet",
+  # From pytz < 2023.3.post1 on Python 3.12+. Remove once the pytz minimum version is
+  # at least 2023.3.post1 (pinned lower in https://github.com/pandas-dev/pandas/pull/65133).
+  "ignore:datetime.datetime.utcfromtimestamp\\(\\) is deprecated:DeprecationWarning:pytz.tzinfo",
 ]
 junit_family = "xunit2"
 
@@ -638,7 +643,7 @@ skip_glob = "env"
 skip = "pandas/__init__.py"
 
 [tool.pyright]
-pythonVersion = "3.11"
+pythonVersion = "3.12"
 typeCheckingMode = "basic"
 useLibraryCodeForTypes = false
 include = ["pandas"]

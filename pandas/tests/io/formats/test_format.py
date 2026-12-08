@@ -2475,13 +2475,13 @@ def test_filepath_or_buffer_arg(
         with pytest.raises(
             ValueError, match="buf is not a file name and encoding is specified."
         ):
-            getattr(df, method)(buf=filepath_or_buffer, encoding=encoding)
+            getattr(df, method)(filepath_or_buffer, encoding=encoding)
     elif encoding == "foo":
         with pytest.raises(LookupError, match="unknown encoding"):
-            getattr(df, method)(buf=filepath_or_buffer, encoding=encoding)
+            getattr(df, method)(filepath_or_buffer, encoding=encoding)
     else:
         expected = getattr(df, method)()
-        getattr(df, method)(buf=filepath_or_buffer, encoding=encoding)
+        getattr(df, method)(filepath_or_buffer, encoding=encoding)
         encoding = encoding or "utf-8"
         if filepath_or_buffer_id == "string":
             with open(filepath_or_buffer, encoding=encoding) as f:
@@ -2501,4 +2501,4 @@ def test_filepath_or_buffer_bad_arg_raises(float_frame, method):
         pytest.importorskip("jinja2")
     msg = "buf is not a file name and it has no write method"
     with pytest.raises(TypeError, match=msg):
-        getattr(float_frame, method)(buf=object())
+        getattr(float_frame, method)(object())

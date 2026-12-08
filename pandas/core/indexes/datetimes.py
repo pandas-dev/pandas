@@ -190,6 +190,7 @@ class DatetimeIndex(DatetimeTimedeltaMixin):
     date
     time
     timetz
+    fold
     dayofyear
     day_of_year
     dayofweek
@@ -937,6 +938,47 @@ class DatetimeIndex(DatetimeTimedeltaMixin):
         """
         return self._data.timetz
 
+    @property
+    def fold(self) -> npt.NDArray[np.bool_]:
+        """
+        Indicate whether each wall time is the second occurrence of a repeated time.
+
+        When clocks are set back, e.g. at the end of daylight saving time, a span
+        of wall times occurs twice. The elementwise :attr:`Timestamp.fold`, as bool;
+        False for NaT and tz-naive data.
+
+        .. versionadded:: 3.2.0
+
+        Returns
+        -------
+        numpy.ndarray[bool]
+
+        See Also
+        --------
+        Timestamp.fold : The fold of a single Timestamp.
+        DatetimeIndex.tz_localize : Accepts ``~fold`` as ``ambiguous``.
+
+        Examples
+        --------
+        >>> idx = pd.date_range(
+        ...     "2020-11-01 05:00", periods=3, freq="h", tz="UTC"
+        ... ).tz_convert("America/New_York")
+        >>> idx
+        DatetimeIndex(['2020-11-01 01:00:00-04:00', '2020-11-01 01:00:00-05:00',
+                       '2020-11-01 02:00:00-05:00'],
+                      dtype='datetime64[us, America/New_York]', freq='h')
+        >>> idx.fold
+        array([False,  True, False])
+
+        Passing ``~fold`` as ``ambiguous`` restores the original timestamps
+        after a round trip through wall times:
+
+        >>> wall = idx.tz_localize(None)
+        >>> wall.tz_localize("America/New_York", ambiguous=~idx.fold).equals(idx)
+        True
+        """
+        return self._data.fold
+
     def to_pydatetime(self) -> npt.NDArray[np.object_]:
         """
         Return an ndarray of ``datetime.datetime`` objects.
@@ -965,7 +1007,7 @@ class DatetimeIndex(DatetimeTimedeltaMixin):
         """
         return self._data.to_pydatetime()
 
-    def std(
+    def std(  # type: ignore[override]
         self,
         axis=None,
         dtype=None,
@@ -1873,7 +1915,7 @@ class DatetimeIndex(DatetimeTimedeltaMixin):
 
     def __new__(
         cls,
-        data=None,
+        data,
         freq: Frequency | lib.NoDefault = lib.no_default,
         tz=lib.no_default,
         ambiguous: TimeAmbiguous | lib.NoDefault = lib.no_default,
@@ -2068,7 +2110,7 @@ class DatetimeIndex(DatetimeTimedeltaMixin):
         micros[self._isnan] = -1
         return micros
 
-    def snap(self, freq: Frequency = "S") -> DatetimeIndex:
+    def snap(self, freq: Frequency = "s") -> DatetimeIndex:
         """
         Snap time stamps to nearest occurring frequency.
 
@@ -2086,7 +2128,7 @@ class DatetimeIndex(DatetimeTimedeltaMixin):
 
         Parameters
         ----------
-        freq : str, Timedelta, datetime.timedelta, or DateOffset, default 'S'
+        freq : str, Timedelta, datetime.timedelta, or DateOffset, default 's'
             Frequency strings can have multiples, e.g. '5h'. See
             :ref:`here <timeseries.offset_aliases>` for a list of
             frequency aliases.
@@ -2885,7 +2927,7 @@ def bdate_range(
     tz : str or None
         Time zone name for returning localized DatetimeIndex, for example
         Asia/Beijing.
-    normalize : bool, default False
+    normalize : bool, default True
         Normalize start/end dates to midnight before generating date range.
     name : Hashable, default None
         Name of the resulting DatetimeIndex.

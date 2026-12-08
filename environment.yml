@@ -3,13 +3,13 @@ name: pandas-dev
 channels:
   - conda-forge
 dependencies:
-  - python=3.11
+  - python=3.12
   - pip
 
   # build dependencies
   - versioneer
-  - cython>=3.1.0,<4
-  - meson>=1.2.3,<2
+  - cython>=3.2.4,<4
+  - meson>=1.7.0,<2
   - meson-python>=0.18.0,<1
 
   # test dependencies
@@ -108,15 +108,14 @@ dependencies:
   - notebook>=7.0.6
   - ipykernel
 
-  # web
+  # documentation: website pages
   # - jinja2  # already listed in optional dependencies, but documented here for reference
-  - markdown
+  - myst-parser
   - feedparser
   - pyyaml
   - requests
-  - pygments # Code highlighting
 
-  # web interactive REPL
+  # documentation: interactive REPL
   # see the following links for more context:
   # 1. https://jupyterlite-pyodide-kernel.readthedocs.io/en/stable/#compatibility
   # 2. https://pyodide.org/en/stable/usage/packages-in-pyodide.html

@@ -380,7 +380,7 @@ def test_to_html(biggie_df_fixture):
     s = df.to_html()
 
     buf = StringIO()
-    retval = df.to_html(buf=buf)
+    retval = df.to_html(buf)
     assert retval is None
     assert buf.getvalue() == s
 
