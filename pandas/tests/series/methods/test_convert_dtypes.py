@@ -321,7 +321,7 @@ class TestSeriesConvertDtypes:
             pd.Series(
                 pd.to_datetime(["2020-01-01", None])
                 .as_unit("ms")
-                .tz_localize("US/Eastern")
+                .tz_localize("America/New_York")
             ),
             pd.Series(
                 pd.to_datetime(["2020-01-01", None]).tz_localize(

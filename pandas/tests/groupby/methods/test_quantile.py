@@ -417,7 +417,7 @@ def test_groupby_quantile_dt64tz_period():
     # GH#51373
     dti = pd.date_range("2016-01-01", periods=1000, unit="ns")
     df = pd.Series(dti).to_frame().copy()
-    df[1] = dti.tz_localize("US/Pacific")
+    df[1] = dti.tz_localize("America/Los_Angeles")
     df[2] = dti.to_period("D")
     df[3] = dti - dti[0]
     df.iloc[-1] = pd.NaT

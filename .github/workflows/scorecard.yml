@@ -13,7 +13,7 @@ permissions: {}
 
 jobs:
   analysis:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       # upload the results to code scanning
       security-events: write

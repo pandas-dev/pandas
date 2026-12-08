@@ -131,7 +131,9 @@ def test_select_big_selector_datetimetz_column(temp_hdfstore, op):
     # tz-aware selector, so a plain read silently returned the wrong rows
     # (nothing for ==, everything for !=) while the coordinate/iterator path
     # returned the right rows.
-    ts = pd.date_range("2020-01-01", periods=300, freq="h", tz="US/Eastern", unit="ns")
+    ts = pd.date_range(
+        "2020-01-01", periods=300, freq="h", tz="America/New_York", unit="ns"
+    )
     df = pd.DataFrame({"ts": ts, "other": np.arange(300)})
     temp_hdfstore.append("df", df, data_columns=["ts", "other"])
 

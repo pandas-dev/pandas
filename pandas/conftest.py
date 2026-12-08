@@ -623,7 +623,11 @@ def _create_mi_with_dt64tz_level():
     """
     # GH#8367 round trip with pickle
     return MultiIndex.from_product(
-        [[1, 2], ["a", "b"], pd.date_range("20130101", periods=3, tz="US/Eastern")],
+        [
+            [1, 2],
+            ["a", "b"],
+            pd.date_range("20130101", periods=3, tz="America/New_York"),
+        ],
         names=["one", "two", "three"],
     )
 
@@ -632,7 +636,7 @@ indices_dict = {
     "object": Index([f"pandas_{i}" for i in range(10)], dtype=object),
     "string": Index([f"pandas_{i}" for i in range(10)], dtype="str"),
     "datetime": pd.date_range("2020-01-01", periods=10),
-    "datetime-tz": pd.date_range("2020-01-01", periods=10, tz="US/Pacific"),
+    "datetime-tz": pd.date_range("2020-01-01", periods=10, tz="America/Los_Angeles"),
     "period": pd.period_range("2020-01-01", periods=10, freq="D"),
     "timedelta": pd.timedelta_range(start="1 day", periods=10, freq="D"),
     "range": pd.RangeIndex(10),
@@ -966,8 +970,8 @@ def rand_series_with_duplicate_datetimeindex() -> pd.Series:
         (pd.Period("2012-01", freq="M"), "period[M]"),
         (pd.Period("2012-02-01", freq="D"), "period[D]"),
         (
-            pd.Timestamp("2011-01-01", tz="US/Eastern").as_unit("s"),
-            DatetimeTZDtype(unit="s", tz="US/Eastern"),
+            pd.Timestamp("2011-01-01", tz="America/New_York").as_unit("s"),
+            DatetimeTZDtype(unit="s", tz="America/New_York"),
         ),
         (pd.Timedelta(seconds=500), "timedelta64[us]"),
     ]
@@ -1177,9 +1181,9 @@ def datapath(strict_data_files: str) -> Callable[..., str]:
 TIMEZONES = [
     None,
     "UTC",
-    "US/Eastern",
+    "America/New_York",
     "Asia/Tokyo",
-    "dateutil/US/Pacific",
+    "dateutil/America/Los_Angeles",
     "dateutil/Asia/Singapore",
     "+01:15",
     "-02:15",
@@ -1197,7 +1201,7 @@ if pytz is not None:
             pytz.FixedOffset(300),
             pytz.FixedOffset(0),
             pytz.FixedOffset(-300),
-            pytz.timezone("US/Pacific"),
+            pytz.timezone("America/Los_Angeles"),
             pytz.timezone("UTC"),
         )
     )

@@ -1806,7 +1806,7 @@ def test_pivot_table_values_key_error():
         ["a"],
         pd.Categorical([0]),
         [pd.to_datetime(0)],
-        pd.date_range(0, 1, 1, tz="US/Eastern"),
+        pd.date_range(0, 1, 1, tz="America/New_York"),
         pd.period_range("2016-01-01", periods=3, freq="D"),
         pd.array([0], dtype="Int64"),
         pd.array([0], dtype="Float64"),

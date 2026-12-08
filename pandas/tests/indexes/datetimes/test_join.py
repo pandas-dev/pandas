@@ -60,7 +60,7 @@ class TestJoin:
     def test_join_utc_convert(self, join_type):
         rng = pd.date_range("1/1/2011", periods=100, freq="h", tz="utc")
 
-        left = rng.tz_convert("US/Eastern")
+        left = rng.tz_convert("America/New_York")
         right = rng.tz_convert("Europe/Berlin")
 
         result = left.join(left[:-5], how=join_type)
@@ -144,7 +144,7 @@ class TestJoin:
         with pytest.raises(TypeError, match=msg):
             aware.join(naive)
 
-    @pytest.mark.parametrize("tz", [None, "US/Pacific"])
+    @pytest.mark.parametrize("tz", [None, "America/Los_Angeles"])
     def test_join_preserves_freq(self, tz):
         # GH#32157
         dti = pd.date_range("2016-01-01", periods=10, tz=tz)

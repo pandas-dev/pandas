@@ -113,7 +113,7 @@ def test_drop_index_ea_dtype(any_numeric_ea_dtype):
     tm.assert_series_equal(result, expected)
 
 
-@pytest.mark.parametrize("tz", [None, "Asia/Tokyo", "US/Pacific"])
+@pytest.mark.parametrize("tz", [None, "Asia/Tokyo", "America/Los_Angeles"])
 def test_drop_preserves_datetimeindex_freq_and_tz(tz, unit):
     dti = pd.date_range(
         "2000-01-01 09:00", periods=10, freq="h", name="idx", tz=tz, unit=unit

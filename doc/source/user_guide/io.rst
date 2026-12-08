@@ -887,7 +887,7 @@ Note that format inference is sensitive to ``dayfirst``.  With
 If you try to parse a column of date strings, pandas will attempt to guess the format
 from the first non-NaN element, and will then parse the rest of the column with that
 format. If pandas fails to guess the format (for example if your first string is
-``'01 December US/Pacific 2000'``), then a warning will be raised and each
+``'01 December America/Los_Angeles 2000'``), then a warning will be raised and each
 row will be parsed individually by ``dateutil.parser.parse``. The safest
 way to parse dates is to explicitly set ``format=``.
 
@@ -2257,11 +2257,11 @@ A few notes on the generated table schema:
      build_table_schema(s)
 
 * datetimes with a timezone (before serializing), include an additional field
-  ``tz`` with the time zone name (e.g. ``'US/Central'``).
+  ``tz`` with the time zone name (e.g. ``'America/Chicago'``).
 
   .. ipython:: python
 
-     s_tz = pd.Series(pd.date_range("2016", periods=12, tz="US/Central"))
+     s_tz = pd.Series(pd.date_range("2016", periods=12, tz="America/Chicago"))
      build_table_schema(s_tz)
 
 * Periods are converted to timestamps before serialization, and so have the
@@ -5094,7 +5094,7 @@ Caveats
   convenience you can use ``store.flush(fsync=True)`` to do this for you.
 * Once a ``table`` is created columns (DataFrame)
   are fixed; only exactly the same columns can be appended
-* Be aware that timezones (e.g., ``zoneinfo.ZoneInfo('US/Eastern')``)
+* Be aware that timezones (e.g., ``zoneinfo.ZoneInfo('America/New_York')``)
   are not necessarily equal across timezone versions.  So if data is
   localized to a specific timezone in the HDFStore using one version
   of a timezone library and that data is updated with another version, the data
@@ -5309,7 +5309,7 @@ See the `Full Documentation <https://github.com/wesm/feather>`__.
            "e": [True, False, True],
            "f": pd.Categorical(list("abc")),
            "g": pd.date_range("20130101", periods=3),
-           "h": pd.date_range("20130101", periods=3, tz=pytz.timezone("US/Eastern")),
+           "h": pd.date_range("20130101", periods=3, tz=pytz.timezone("America/New_York")),
            "i": pd.date_range("20130101", periods=3, freq="ns"),
        }
    )
@@ -5393,7 +5393,7 @@ See the documentation for `pyarrow <https://arrow.apache.org/docs/python/>`__ an
            "d": np.arange(4.0, 7.0, dtype="float64"),
            "e": [True, False, True],
            "f": pd.date_range("20130101", periods=3),
-           "g": pd.date_range("20130101", periods=3, tz="US/Eastern"),
+           "g": pd.date_range("20130101", periods=3, tz="America/New_York"),
            "h": pd.Categorical(list("abc")),
            "i": pd.Categorical(list("abc"), ordered=True),
        }

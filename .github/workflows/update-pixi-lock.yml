@@ -12,7 +12,7 @@ defaults:
 
 jobs:
   update_lock_file:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     if: github.repository_owner == 'pandas-dev'
     permissions:
       contents: write

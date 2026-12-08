@@ -330,7 +330,7 @@ class TestSeriesConstructors:
             [1, 2],
             ["1", "2"],
             list(pd.date_range("1/1/2011", periods=2, freq="h")),
-            list(pd.date_range("1/1/2011", periods=2, freq="h", tz="US/Eastern")),
+            list(pd.date_range("1/1/2011", periods=2, freq="h", tz="America/New_York")),
             [pd.Interval(left=0, right=5)],
         ],
     )
@@ -689,7 +689,7 @@ class TestSeriesConstructors:
     @pytest.mark.parametrize(
         "index",
         [
-            pd.date_range("20170101", periods=3, tz="US/Eastern"),
+            pd.date_range("20170101", periods=3, tz="America/New_York"),
             pd.date_range("20170101", periods=3),
             pd.timedelta_range("1 day", periods=3),
             pd.period_range("2012Q1", periods=3, freq="Q"),
@@ -1080,8 +1080,8 @@ class TestSeriesConstructors:
         assert pd.Series(dr).iloc[0].tz is None
         dr = pd.date_range("20130101", periods=3, tz="UTC")
         assert str(pd.Series(dr).iloc[0].tz) == "UTC"
-        dr = pd.date_range("20130101", periods=3, tz="US/Eastern")
-        assert str(pd.Series(dr).iloc[0].tz) == "US/Eastern"
+        dr = pd.date_range("20130101", periods=3, tz="America/New_York")
+        assert str(pd.Series(dr).iloc[0].tz) == "America/New_York"
 
     def test_constructor_dtype_datetime64_4(self):
         # non-convertible
@@ -1108,12 +1108,12 @@ class TestSeriesConstructors:
         # 8260
         # support datetime64 with tz
 
-        dr = pd.date_range("20130101", periods=3, tz="US/Eastern", unit="ns")
+        dr = pd.date_range("20130101", periods=3, tz="America/New_York", unit="ns")
         s = pd.Series(dr)
-        assert s.dtype.name == "datetime64[ns, US/Eastern]"
-        assert s.dtype == "datetime64[ns, US/Eastern]"
+        assert s.dtype.name == "datetime64[ns, America/New_York]"
+        assert s.dtype == "datetime64[ns, America/New_York]"
         assert isinstance(s.dtype, pd.DatetimeTZDtype)
-        assert "datetime64[ns, US/Eastern]" in str(s)
+        assert "datetime64[ns, America/New_York]" in str(s)
 
         # export
         depr_msg = "Series.values returning an ndarray that drops timezone information"
@@ -1130,9 +1130,9 @@ class TestSeriesConstructors:
 
         # indexing
         result = s.iloc[0]
-        assert result == pd.Timestamp("2013-01-01 00:00:00-0500", tz="US/Eastern")
+        assert result == pd.Timestamp("2013-01-01 00:00:00-0500", tz="America/New_York")
         result = s[0]
-        assert result == pd.Timestamp("2013-01-01 00:00:00-0500", tz="US/Eastern")
+        assert result == pd.Timestamp("2013-01-01 00:00:00-0500", tz="America/New_York")
 
         result = s[pd.Series([True, True, False], index=s.index)]
         tm.assert_series_equal(result, s[0:2])
@@ -1145,11 +1145,11 @@ class TestSeriesConstructors:
         tm.assert_series_equal(result, s)
 
         # short str
-        assert "datetime64[ns, US/Eastern]" in str(s)
+        assert "datetime64[ns, America/New_York]" in str(s)
 
         # formatting with NaT
         result = s.shift()
-        assert "datetime64[ns, US/Eastern]" in str(result)
+        assert "datetime64[ns, America/New_York]" in str(result)
         assert "NaT" in str(result)
 
         result = pd.DatetimeIndex(s, freq="infer")
@@ -1158,26 +1158,30 @@ class TestSeriesConstructors:
     def test_constructor_with_datetime_tz5(self):
         # long str
         ser = pd.Series(
-            pd.date_range("20130101", periods=1000, tz="US/Eastern", unit="ns")
+            pd.date_range("20130101", periods=1000, tz="America/New_York", unit="ns")
         )
-        assert "datetime64[ns, US/Eastern]" in str(ser)
+        assert "datetime64[ns, America/New_York]" in str(ser)
 
     def test_constructor_with_datetime_tz4(self):
         # inference
         ser = pd.Series(
             [
-                pd.Timestamp("2013-01-01 13:00:00-0800", tz="US/Pacific").as_unit("s"),
-                pd.Timestamp("2013-01-02 14:00:00-0800", tz="US/Pacific").as_unit("s"),
+                pd.Timestamp(
+                    "2013-01-01 13:00:00-0800", tz="America/Los_Angeles"
+                ).as_unit("s"),
+                pd.Timestamp(
+                    "2013-01-02 14:00:00-0800", tz="America/Los_Angeles"
+                ).as_unit("s"),
             ]
         )
-        assert ser.dtype == "datetime64[s, US/Pacific]"
+        assert ser.dtype == "datetime64[s, America/Los_Angeles]"
         assert lib.infer_dtype(ser, skipna=True) == "datetime64"
 
     def test_constructor_with_datetime_tz3(self):
         ser = pd.Series(
             [
-                pd.Timestamp("2013-01-01 13:00:00-0800", tz="US/Pacific"),
-                pd.Timestamp("2013-01-02 14:00:00-0800", tz="US/Eastern"),
+                pd.Timestamp("2013-01-01 13:00:00-0800", tz="America/Los_Angeles"),
+                pd.Timestamp("2013-01-02 14:00:00-0800", tz="America/New_York"),
             ]
         )
         assert ser.dtype == "object"
@@ -1185,8 +1189,8 @@ class TestSeriesConstructors:
 
     def test_constructor_with_datetime_tz2(self):
         # with all NaT
-        ser = pd.Series(pd.NaT, index=[0, 1], dtype="datetime64[ns, US/Eastern]")
-        dti = pd.DatetimeIndex(["NaT", "NaT"], tz="US/Eastern").as_unit("ns")
+        ser = pd.Series(pd.NaT, index=[0, 1], dtype="datetime64[ns, America/New_York]")
+        dti = pd.DatetimeIndex(["NaT", "NaT"], tz="America/New_York").as_unit("ns")
         expected = pd.Series(dti)
         tm.assert_series_equal(ser, expected)
 
@@ -1280,7 +1284,7 @@ class TestSeriesConstructors:
     def test_construction_consistency(self):
         # make sure that we are not re-localizing upon construction
         # GH 14928
-        ser = pd.Series(pd.date_range("20130101", periods=3, tz="US/Eastern"))
+        ser = pd.Series(pd.date_range("20130101", periods=3, tz="America/New_York"))
 
         result = pd.Series(ser, dtype=ser.dtype)
         tm.assert_series_equal(result, ser)
@@ -1593,10 +1597,10 @@ class TestSeriesConstructors:
     # GH 16406
     def test_constructor_mixed_tz(self):
         s = pd.Series(
-            [pd.Timestamp("20130101"), pd.Timestamp("20130101", tz="US/Eastern")]
+            [pd.Timestamp("20130101"), pd.Timestamp("20130101", tz="America/New_York")]
         )
         expected = pd.Series(
-            [pd.Timestamp("20130101"), pd.Timestamp("20130101", tz="US/Eastern")],
+            [pd.Timestamp("20130101"), pd.Timestamp("20130101", tz="America/New_York")],
             dtype="object",
         )
         tm.assert_series_equal(s, expected)
@@ -1784,7 +1788,7 @@ class TestSeriesConstructors:
         # GH 13051
         dt_list = [
             pd.Timestamp("2016-05-01 02:03:37"),
-            pd.Timestamp("2016-04-30 19:03:37-0700", tz="US/Pacific"),
+            pd.Timestamp("2016-04-30 19:03:37-0700", tz="America/Los_Angeles"),
         ]
         result = pd.Series(dt_list)
         expected = pd.Series(dt_list, dtype=object)

@@ -9,9 +9,9 @@ import pandas._testing as tm
 class TestDatetimeIndexReindex:
     def test_reindex_preserves_tz_if_target_is_empty_list_or_array(self):
         # GH#7774
-        index = pd.date_range("2013-01-01", periods=3, tz="US/Eastern", unit="ns")
-        assert str(index.reindex([])[0].tz) == "US/Eastern"
-        assert str(index.reindex(np.array([]))[0].tz) == "US/Eastern"
+        index = pd.date_range("2013-01-01", periods=3, tz="America/New_York", unit="ns")
+        assert str(index.reindex([])[0].tz) == "America/New_York"
+        assert str(index.reindex(np.array([]))[0].tz) == "America/New_York"
 
     def test_reindex_with_same_tz_nearest(self):
         # GH#32740

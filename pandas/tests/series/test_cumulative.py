@@ -63,7 +63,7 @@ class TestSeriesCumulativeOps:
         [
             pd.Timedelta(0),
             pd.Timestamp("1999-12-31"),
-            pd.Timestamp("1999-12-31").tz_localize("US/Pacific"),
+            pd.Timestamp("1999-12-31").tz_localize("America/Los_Angeles"),
         ],
     )
     @pytest.mark.parametrize(
@@ -85,7 +85,7 @@ class TestSeriesCumulativeOps:
     )
     def test_cummin_cummax_datetimelike(self, ts, method, skipna, exp_tdi):
         # with ts==pd.Timedelta(0), we are testing td64; with naive Timestamp
-        #  we are testing datetime64[ns]; with Timestamp[US/Pacific]
+        #  we are testing datetime64[ns]; with Timestamp[America/Los_Angeles]
         #  we are testing dt64tz
         tdi = pd.to_timedelta(["NaT", "2 days", "NaT", "1 days", "NaT", "3 days"])
         ser = pd.Series(tdi + ts)

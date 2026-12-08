@@ -1614,8 +1614,8 @@ class TestTypeInference:
         assert lib.is_datetime_with_singletz_array(
             np.array(
                 [
-                    pd.Timestamp("20130101", tz="US/Eastern"),
-                    pd.Timestamp("20130102", tz="US/Eastern"),
+                    pd.Timestamp("20130101", tz="America/New_York"),
+                    pd.Timestamp("20130102", tz="America/New_York"),
                 ],
                 dtype=object,
             )
@@ -1623,7 +1623,7 @@ class TestTypeInference:
         assert not lib.is_datetime_with_singletz_array(
             np.array(
                 [
-                    pd.Timestamp("20130101", tz="US/Eastern"),
+                    pd.Timestamp("20130101", tz="America/New_York"),
                     pd.Timestamp("20130102", tz="CET"),
                 ],
                 dtype=object,
@@ -1901,7 +1901,7 @@ class TestNumberScalar:
         assert not is_number(datetime(2011, 1, 1))
         assert not is_number(np.datetime64("2011-01-01"))
         assert not is_number(pd.Timestamp("2011-01-01"))
-        assert not is_number(pd.Timestamp("2011-01-01", tz="US/Eastern"))
+        assert not is_number(pd.Timestamp("2011-01-01", tz="America/New_York"))
         assert not is_number(timedelta(1000))
         assert not is_number(pd.Timedelta("1 days"))
 
@@ -1926,7 +1926,7 @@ class TestNumberScalar:
         assert not is_bool(datetime(2011, 1, 1))
         assert not is_bool(np.datetime64("2011-01-01"))
         assert not is_bool(pd.Timestamp("2011-01-01"))
-        assert not is_bool(pd.Timestamp("2011-01-01", tz="US/Eastern"))
+        assert not is_bool(pd.Timestamp("2011-01-01", tz="America/New_York"))
         assert not is_bool(timedelta(1000))
         assert not is_bool(np.timedelta64(1, "D"))
         assert not is_bool(pd.Timedelta("1 days"))
@@ -1948,7 +1948,7 @@ class TestNumberScalar:
         assert not is_integer(datetime(2011, 1, 1))
         assert not is_integer(np.datetime64("2011-01-01"))
         assert not is_integer(pd.Timestamp("2011-01-01"))
-        assert not is_integer(pd.Timestamp("2011-01-01", tz="US/Eastern"))
+        assert not is_integer(pd.Timestamp("2011-01-01", tz="America/New_York"))
         assert not is_integer(timedelta(1000))
         assert not is_integer(pd.Timedelta("1 days"))
         assert not is_integer(np.timedelta64(1, "D"))
@@ -1970,14 +1970,14 @@ class TestNumberScalar:
         assert not is_float(datetime(2011, 1, 1))
         assert not is_float(np.datetime64("2011-01-01"))
         assert not is_float(pd.Timestamp("2011-01-01"))
-        assert not is_float(pd.Timestamp("2011-01-01", tz="US/Eastern"))
+        assert not is_float(pd.Timestamp("2011-01-01", tz="America/New_York"))
         assert not is_float(timedelta(1000))
         assert not is_float(np.timedelta64(1, "D"))
         assert not is_float(pd.Timedelta("1 days"))
 
     def test_is_datetime_dtypes(self):
         ts = pd.date_range("20130101", periods=3, unit="ns")
-        tsa = pd.date_range("20130101", periods=3, tz="US/Eastern", unit="ns")
+        tsa = pd.date_range("20130101", periods=3, tz="America/New_York", unit="ns")
 
         msg = "is_datetime64tz_dtype is deprecated"
 
@@ -2002,7 +2002,7 @@ class TestNumberScalar:
             assert not is_datetime64tz_dtype(ts)
             assert is_datetime64tz_dtype(tsa)
 
-    @pytest.mark.parametrize("tz", ["US/Eastern", "UTC"])
+    @pytest.mark.parametrize("tz", ["America/New_York", "UTC"])
     def test_is_datetime_dtypes_with_tz(self, tz):
         dtype = f"datetime64[ns, {tz}]"
         assert not is_datetime64_dtype(dtype)

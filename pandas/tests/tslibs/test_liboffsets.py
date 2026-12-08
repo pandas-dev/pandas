@@ -89,7 +89,7 @@ def test_shift_month_error():
         # Before March 1.
         (datetime(2017, 2, 10), {2: 1, -7: -7, 0: 0}),
         # After March 1.
-        (pd.Timestamp("2014-03-15", tz="US/Eastern"), {2: 2, -7: -6, 0: 1}),
+        (pd.Timestamp("2014-03-15", tz="America/New_York"), {2: 2, -7: -6, 0: 1}),
     ],
 )
 @pytest.mark.parametrize("n", [2, -7, 0])

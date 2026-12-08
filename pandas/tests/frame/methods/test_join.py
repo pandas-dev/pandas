@@ -657,7 +657,7 @@ class TestDataFrameJoin:
             df1.join(df2, on="a")
 
     def test_frame_join_tzaware(self):
-        tz = zoneinfo.ZoneInfo("US/Central")
+        tz = zoneinfo.ZoneInfo("America/Chicago")
         test1 = pd.DataFrame(
             np.zeros((6, 3)),
             index=pd.date_range("2012-11-15 00:00:00", periods=6, freq="100ms", tz=tz),
@@ -672,7 +672,7 @@ class TestDataFrameJoin:
         expected = test1.index.union(test2.index)
 
         tm.assert_index_equal(result.index, expected)
-        assert result.index.tz.key == "US/Central"
+        assert result.index.tz.key == "America/Chicago"
 
     def test_frame_join_categorical_index(self):
         # GH 61675

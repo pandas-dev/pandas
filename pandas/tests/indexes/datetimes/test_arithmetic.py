@@ -38,7 +38,7 @@ class TestDatetimeIndexArithmetic:
 
     def test_sub_datetime_preserves_freq_across_dst(self):
         # GH#48818
-        ts = pd.Timestamp("2016-03-11", tz="US/Pacific")
+        ts = pd.Timestamp("2016-03-11", tz="America/Los_Angeles")
         dti = pd.date_range(ts, periods=4, unit="ns")
 
         res = dti - dti[0]

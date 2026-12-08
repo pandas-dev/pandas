@@ -113,20 +113,20 @@ def test_merge_antijoin_on_datetime64tz():
     # GH11405
     left = pd.DataFrame(
         {
-            "key": pd.date_range("20151010", periods=2, tz="US/Eastern"),
+            "key": pd.date_range("20151010", periods=2, tz="America/New_York"),
             "value": [1.0, 2.0],
         }
     )
     right = pd.DataFrame(
         {
-            "key": pd.date_range("20151011", periods=3, tz="US/Eastern"),
+            "key": pd.date_range("20151011", periods=3, tz="America/New_York"),
             "value": [1.0, 2.0, 3.0],
         }
     )
 
     expected = pd.DataFrame(
         {
-            "key": pd.date_range("20151010", periods=1, tz="US/Eastern"),
+            "key": pd.date_range("20151010", periods=1, tz="America/New_York"),
             "value_x": [1.0],
             "value_y": [np.nan],
         },
@@ -137,7 +137,7 @@ def test_merge_antijoin_on_datetime64tz():
 
     expected = pd.DataFrame(
         {
-            "key": pd.date_range("20151012", periods=2, tz="US/Eastern"),
+            "key": pd.date_range("20151012", periods=2, tz="America/New_York"),
             "value_x": [np.nan, np.nan],
             "value_y": [2.0, 3.0],
         },

@@ -849,7 +849,7 @@ class TestDatetimeArray(SharedTests):
             # fill_value Period invalid
             arr.take([-1, 1], allow_fill=True, fill_value=pd.Period("2014Q1"))
 
-        tz = None if dti.tz is not None else "US/Eastern"
+        tz = None if dti.tz is not None else "America/New_York"
         now = fixed_now_ts.tz_localize(tz)
         msg = "Cannot compare tz-naive and tz-aware datetime-like objects"
         with pytest.raises(TypeError, match=msg):
@@ -894,8 +894,12 @@ class TestDatetimeArray(SharedTests):
 
     def test_concat_same_type_different_freq(self, unit):
         # we *can* concatenate DTI with different freqs.
-        a = pd.date_range("2000", periods=2, freq="D", tz="US/Central", unit=unit)._data
-        b = pd.date_range("2000", periods=2, freq="h", tz="US/Central", unit=unit)._data
+        a = pd.date_range(
+            "2000", periods=2, freq="D", tz="America/Chicago", unit=unit
+        )._data
+        b = pd.date_range(
+            "2000", periods=2, freq="h", tz="America/Chicago", unit=unit
+        )._data
         result = DatetimeArray._concat_same_type([a, b])
         expected = (
             pd.to_datetime(
@@ -906,7 +910,7 @@ class TestDatetimeArray(SharedTests):
                     "2000-01-01 01:00:00",
                 ]
             )
-            .tz_localize("US/Central")
+            .tz_localize("America/Chicago")
             .as_unit(unit)
             ._data
         )

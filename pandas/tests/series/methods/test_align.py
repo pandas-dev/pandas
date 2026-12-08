@@ -121,9 +121,9 @@ def test_align_multiindex():
 
 
 def test_align_dt64tzindex_mismatched_tzs():
-    idx1 = pd.date_range("2001", periods=5, freq="h", tz="US/Eastern")
+    idx1 = pd.date_range("2001", periods=5, freq="h", tz="America/New_York")
     ser = pd.Series(np.random.default_rng(2).standard_normal(len(idx1)), index=idx1)
-    ser_central = ser.tz_convert("US/Central")
+    ser_central = ser.tz_convert("America/Chicago")
     # different timezones convert to UTC
 
     new1, new2 = ser.align(ser_central)

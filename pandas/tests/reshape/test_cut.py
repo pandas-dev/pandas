@@ -516,7 +516,7 @@ def test_datetime_tz_cut_mismatched_tzawareness(box):
             pd.Timestamp("2013-01-03 05:00:00"),
         ]
     )
-    ser = pd.Series(pd.date_range("20130101", periods=3, tz="US/Eastern"))
+    ser = pd.Series(pd.date_range("20130101", periods=3, tz="America/New_York"))
 
     msg = "Cannot use timezone-naive bins with timezone-aware values"
     with pytest.raises(ValueError, match=msg):
@@ -529,18 +529,24 @@ def test_datetime_tz_cut_mismatched_tzawareness(box):
         3,
         [
             pd.Timestamp("2013-01-01 04:57:07.200000", tz="UTC").tz_convert(
-                "US/Eastern"
+                "America/New_York"
             ),
-            pd.Timestamp("2013-01-01 21:00:00", tz="UTC").tz_convert("US/Eastern"),
-            pd.Timestamp("2013-01-02 13:00:00", tz="UTC").tz_convert("US/Eastern"),
-            pd.Timestamp("2013-01-03 05:00:00", tz="UTC").tz_convert("US/Eastern"),
+            pd.Timestamp("2013-01-01 21:00:00", tz="UTC").tz_convert(
+                "America/New_York"
+            ),
+            pd.Timestamp("2013-01-02 13:00:00", tz="UTC").tz_convert(
+                "America/New_York"
+            ),
+            pd.Timestamp("2013-01-03 05:00:00", tz="UTC").tz_convert(
+                "America/New_York"
+            ),
         ],
     ],
 )
 @pytest.mark.parametrize("box", [list, np.array, pd.Index, pd.Series])
 def test_datetime_tz_cut(bins, box):
     # see gh-19872
-    tz = "US/Eastern"
+    tz = "America/New_York"
     ser = pd.Series(pd.date_range("20130101", periods=3, tz=tz, unit="ns"))
 
     if not isinstance(bins, int):
@@ -565,7 +571,7 @@ def test_datetime_tz_cut(bins, box):
     )
     if isinstance(bins, int):
         # the dtype is inferred from ser, which has nanosecond unit
-        ii = ii.astype("interval[datetime64[ns, US/Eastern]]")
+        ii = ii.astype("interval[datetime64[ns, America/New_York]]")
     expected = pd.Series(ii).astype(CategoricalDtype(ordered=True))
     tm.assert_series_equal(result, expected)
 
@@ -589,7 +595,7 @@ def test_datetime_nan_mask():
     tm.assert_numpy_array_equal(mask, np.array([False, True, True, True, True]))
 
 
-@pytest.mark.parametrize("tz", [None, "UTC", "US/Pacific"])
+@pytest.mark.parametrize("tz", [None, "UTC", "America/Los_Angeles"])
 def test_datetime_cut_roundtrip(tz, unit):
     # see gh-19891
     ser = pd.Series(pd.date_range("20180101", periods=3, tz=tz, unit=unit))

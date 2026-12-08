@@ -78,11 +78,11 @@ class TestNumpyEADtype:
     @pytest.mark.parametrize(
         "dtype",
         [
-            "datetime64[ns, US/Eastern]",
+            "datetime64[ns, America/New_York]",
             "datetime64[ns, Asia/Tokyo]",
             "datetime64[ns, UTC]",
             # GH#33885 check that the M8 alias is understood
-            "M8[ns, US/Eastern]",
+            "M8[ns, America/New_York]",
             "M8[ns, Asia/Tokyo]",
             "M8[ns, UTC]",
         ],
@@ -112,7 +112,7 @@ class TestNumpyEADtype:
 
 
 dtypes = {
-    "datetime_tz": com.pandas_dtype("datetime64[ns, US/Eastern]"),
+    "datetime_tz": com.pandas_dtype("datetime64[ns, America/New_York]"),
     "datetime": com.pandas_dtype("datetime64[ns]"),
     "timedelta": com.pandas_dtype("timedelta64[ns]"),
     "period": PeriodDtype("D"),
@@ -148,7 +148,7 @@ def test_pyarrow_string_import_error(name, dtype):
         (np.float32, np.float64),
         (PeriodDtype("D"), PeriodDtype("2D")),  # PeriodType
         (
-            com.pandas_dtype("datetime64[ns, US/Eastern]"),
+            com.pandas_dtype("datetime64[ns, America/New_York]"),
             com.pandas_dtype("datetime64[ns, CET]"),
         ),  # Datetime
         (None, None),  # gh-15941: no exception should be raised.
@@ -238,7 +238,9 @@ def test_is_datetime64tz_dtype():
         assert not com.is_datetime64tz_dtype(object)
         assert not com.is_datetime64tz_dtype([1, 2, 3])
         assert not com.is_datetime64tz_dtype(pd.DatetimeIndex([1, 2, 3]))
-        assert com.is_datetime64tz_dtype(pd.DatetimeIndex(["2000"], tz="US/Eastern"))
+        assert com.is_datetime64tz_dtype(
+            pd.DatetimeIndex(["2000"], tz="America/New_York")
+        )
 
 
 def test_custom_ea_kind_M_not_datetime64tz():
@@ -502,7 +504,7 @@ def test_is_datetime64_any_dtype():
 
     assert com.is_datetime64_any_dtype(np.datetime64)
     assert com.is_datetime64_any_dtype(np.array([], dtype=np.datetime64))
-    assert com.is_datetime64_any_dtype(DatetimeTZDtype("ns", "US/Eastern"))
+    assert com.is_datetime64_any_dtype(DatetimeTZDtype("ns", "America/New_York"))
     assert com.is_datetime64_any_dtype(
         pd.DatetimeIndex([1, 2, 3], dtype="datetime64[ns]")
     )
@@ -519,13 +521,13 @@ def test_is_datetime64_ns_dtype():
     # This datetime array has the wrong unit (ps instead of ns)
     assert not com.is_datetime64_ns_dtype(np.array([], dtype="datetime64[ps]"))
 
-    assert com.is_datetime64_ns_dtype(DatetimeTZDtype("ns", "US/Eastern"))
+    assert com.is_datetime64_ns_dtype(DatetimeTZDtype("ns", "America/New_York"))
     assert com.is_datetime64_ns_dtype(
         pd.DatetimeIndex([1, 2, 3], dtype=np.dtype("datetime64[ns]"))
     )
 
     # non-nano dt64tz
-    assert not com.is_datetime64_ns_dtype(DatetimeTZDtype("us", "US/Eastern"))
+    assert not com.is_datetime64_ns_dtype(DatetimeTZDtype("us", "America/New_York"))
 
 
 @pytest.mark.filterwarnings(
@@ -559,8 +561,12 @@ def test_needs_i8_conversion():
     assert com.needs_i8_conversion(np.dtype(np.datetime64))
     assert not com.needs_i8_conversion(pd.Series([], dtype="timedelta64[ns]"))
     assert com.needs_i8_conversion(pd.Series([], dtype="timedelta64[ns]").dtype)
-    assert not com.needs_i8_conversion(pd.DatetimeIndex(["2000"], tz="US/Eastern"))
-    assert com.needs_i8_conversion(pd.DatetimeIndex(["2000"], tz="US/Eastern").dtype)
+    assert not com.needs_i8_conversion(
+        pd.DatetimeIndex(["2000"], tz="America/New_York")
+    )
+    assert com.needs_i8_conversion(
+        pd.DatetimeIndex(["2000"], tz="America/New_York").dtype
+    )
 
 
 @td.skip_if_no("pyarrow")
@@ -569,7 +575,7 @@ def test_needs_i8_conversion():
     [
         ("timestamp[s][pyarrow]", True),
         ("timestamp[ns][pyarrow]", True),
-        ("timestamp[us, tz=US/Eastern][pyarrow]", True),
+        ("timestamp[us, tz=America/New_York][pyarrow]", True),
         ("duration[s][pyarrow]", True),
         ("duration[ns][pyarrow]", True),
         # date32/date64 report dtype.kind == "M" but are not backed by a
@@ -591,7 +597,7 @@ def test_is_arrow_temporal_dtype(dtype_str, expected):
 
 @pytest.mark.parametrize(
     "dtype_str",
-    ["M8[ns]", "m8[ns]", "int64", "datetime64[ns, US/Eastern]", "period[D]"],
+    ["M8[ns]", "m8[ns]", "int64", "datetime64[ns, America/New_York]", "period[D]"],
 )
 def test_is_arrow_temporal_dtype_non_arrow(dtype_str):
     # GH#66445 non-ArrowDtype input is always False, including the NumPy and
@@ -694,9 +700,11 @@ def test_is_extension_array_dtype(check_scipy):
     assert com.is_extension_array_dtype(cat)
     assert com.is_extension_array_dtype(pd.Series(cat))
     assert com.is_extension_array_dtype(SparseArray([1, 2, 3]))
-    assert com.is_extension_array_dtype(pd.DatetimeIndex(["2000"], tz="US/Eastern"))
+    assert com.is_extension_array_dtype(
+        pd.DatetimeIndex(["2000"], tz="America/New_York")
+    )
 
-    dtype = DatetimeTZDtype("ns", tz="US/Eastern")
+    dtype = DatetimeTZDtype("ns", tz="America/New_York")
     s = pd.Series([], dtype=dtype)
     assert com.is_extension_array_dtype(s)
 
