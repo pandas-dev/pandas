@@ -302,6 +302,14 @@ pandas-gbq provides high performance reads and writes to and from
 these methods were exposed as `pandas.read_gbq` and `DataFrame.to_gbq`.
 Use `pandas_gbq.read_gbq` and `pandas_gbq.to_gbq`, instead.
 
+#### [Redis ADBC driver](https://github.com/redis/redis-adbc-driver)
+
+The Redis ADBC driver connects Redis to pandas through the ADBC support
+in `pandas.read_sql_query` and `DataFrame.to_sql` (pandas 2.2+).
+The [pandas integration guide](https://github.com/redis/redis-adbc-driver/blob/f78bcb7/docs/integrations/pandas.md)
+provides installation instructions, DataFrame read/write examples,
+and requirements and limitations.
+
 #### [sdmx1](https://sdmx1.readthedocs.io)
 
 sdmx1 is a library to retrieve and acquire statistical data and
