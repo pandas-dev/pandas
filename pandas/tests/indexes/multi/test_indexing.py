@@ -567,6 +567,18 @@ class TestGetIndexer:
         tm.assert_numpy_array_equal(result, expected)
         tm.assert_numpy_array_equal(missing, np.array([0, 1], dtype=np.intp))
 
+    @pytest.mark.parametrize(
+        "method, expected", [("pad", [0, 1]), ("backfill", [1, -1])]
+    )
+    def test_get_indexer_fill_method_multiindex_target_more_levels(
+        self, method, expected
+    ):
+        # GH#50293 the target is compared as tuples, not cut down to a prefix
+        mi = pd.MultiIndex.from_tuples([("a", 1), ("b", 2)])
+        target = pd.MultiIndex.from_tuples([("a", 1, "x"), ("c", 3, "y")])
+        result = mi.get_indexer(target, method=method)
+        tm.assert_numpy_array_equal(result, np.array(expected, dtype=np.intp))
+
 
 def test_getitem(idx):
     # scalar

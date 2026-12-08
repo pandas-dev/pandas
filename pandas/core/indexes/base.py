@@ -3363,6 +3363,10 @@ class Index(IndexOpsMixin, PandasObject):
                 return result.sort_values()
             return result
 
+        if self._is_multi and other._is_multi and self.nlevels != other.nlevels:
+            # compare the tuples, GH#50293
+            return self.to_flat_index().union(other.to_flat_index(), sort=sort)
+
         union_result = self._union(other, sort=sort)
 
         return self._wrap_setop_result(other, union_result)
@@ -3534,7 +3538,11 @@ class Index(IndexOpsMixin, PandasObject):
 
             return Index([], dtype=dtype, name=result_name)
 
-        elif not self._should_compare(other):
+        if self._is_multi and other._is_multi and self.nlevels != other.nlevels:
+            # compare the tuples, GH#50293
+            return self.to_flat_index().intersection(other.to_flat_index(), sort=sort)
+
+        if not self._should_compare(other):
             # We can infer that the intersection is empty.
             if isinstance(self, ABCMultiIndex):
                 return self[:0].rename(result_name)
@@ -3690,6 +3698,10 @@ class Index(IndexOpsMixin, PandasObject):
                 return result.sort_values()
             return result
 
+        if self._is_multi and other._is_multi and self.nlevels != other.nlevels:
+            # compare the tuples, GH#50293
+            return self.to_flat_index().difference(other.to_flat_index(), sort=sort)
+
         if not self._should_compare(other):
             # Nothing matches -> difference is everything
             result = self.unique().rename(result_name)
@@ -3797,11 +3809,11 @@ class Index(IndexOpsMixin, PandasObject):
             result_name = result_name_update
 
         if self._is_multi and other._is_multi and self.nlevels != other.nlevels:
-            # compare the tuples, see MultiIndex._union
-            left = Index(self._values, tupleize_cols=False)
-            right = Index(other._values, tupleize_cols=False)
+            # compare the tuples, GH#50293
             name = None if is_list_like(result_name) else result_name
-            return left.symmetric_difference(right, result_name=name, sort=sort)
+            return self.to_flat_index().symmetric_difference(
+                other.to_flat_index(), result_name=name, sort=sort
+            )
 
         if self.dtype != other.dtype:
             self, other = self._dti_setop_align_tzs(other, "symmetric_difference")
@@ -4198,6 +4210,11 @@ class Index(IndexOpsMixin, PandasObject):
         if self._is_multi:
             if not (self.is_monotonic_increasing or self.is_monotonic_decreasing):
                 raise ValueError("index must be monotonic increasing or decreasing")
+            if target._is_multi and target.nlevels != self.nlevels:
+                # compare the tuples, GH#50293
+                return self.to_flat_index()._get_fill_indexer(
+                    target.to_flat_index(), method, limit, tolerance
+                )
             encoded = self.append(target)._engine.values  # type: ignore[union-attr]
             self_encoded = Index(encoded[: len(self)], copy=False)
             target_encoded = Index(encoded[len(self) :], copy=False)
@@ -4540,14 +4557,7 @@ class Index(IndexOpsMixin, PandasObject):
         """
         if not (self._is_multi and target._is_multi and target.nlevels > self.nlevels):
             return target
-        mi_target = cast("MultiIndex", target)
-        nlevels = self.nlevels
-        return type(mi_target)(
-            levels=mi_target.levels[:nlevels],
-            codes=mi_target.codes[:nlevels],
-            names=mi_target.names[:nlevels],
-            verify_integrity=False,
-        )
+        return cast("MultiIndex", target)._keep_leading_levels(self.nlevels)
 
     def _maybe_preserve_names(self, target: IndexT, preserve_names: bool) -> IndexT:
         if preserve_names and target.nlevels == 1 and target.name != self.name:
