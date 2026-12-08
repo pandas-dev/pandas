@@ -140,14 +140,10 @@ extensions = [
     "sphinx_design",
     "sphinx.ext.autodoc",
     "sphinx.ext.autosummary",
-    "sphinx.ext.coverage",
-    "sphinx.ext.doctest",
     "sphinx.ext.extlinks",
-    "sphinx.ext.ifconfig",
     "sphinx.ext.intersphinx",
     "sphinx.ext.linkcode",
     "sphinx.ext.mathjax",
-    "sphinx.ext.todo",
     "nbsphinx",
 ]
 
@@ -387,7 +383,6 @@ numpydoc_validation_exclude = {
     r"pandas\.Index\.groupby$",
     r"pandas\.Index\.round$",
     r"pandas\.Index\.sortlevel$",
-    r"pandas\.Index\.to_flat_index$",
     r"pandas\.Index\.transpose$",
     # Series attributes processed by autodoc but not in api.rst
     r"pandas\.Series\.axes$",
@@ -434,8 +429,17 @@ random.seed(42)"""
 # nbsphinx do not use requirejs (breaks bootstrap)
 nbsphinx_requirejs_path = ""
 
-# https://sphinx-toggleprompt.readthedocs.io/en/stable/#offset
-toggleprompt_offset_right = 35
+# Strip input prompts when copying code cells so only code (not prompts or
+# outputs) is copied. Pattern covers the stock Python REPL and IPython prompts
+# (e.g. `In [1]:` with `...:` continuations; the ipython directive adds a dot
+# per digit of the cell number, pasted sessions pad with spaces). When prompt
+# lines are detected, only those lines are copied, which excludes outputs
+# automatically. A `... ` line made only of dots and spaces is treated as the
+# ellipsis row of a truncated repr, not a doctest continuation. Old whatsnew
+# pages also write prompts as `In[1]:` and `In [1]`.
+# See https://sphinx-copybutton.readthedocs.io/en/latest/use.html
+copybutton_prompt_text = r">>> |\.\.\. (?![\s.]*$)|In ?\[\d*\]:? ?| *\.{3,}: "
+copybutton_prompt_is_regexp = True
 
 # Add any paths that contain templates here, relative to this directory.
 templates_path = ["../_templates"]
@@ -723,6 +727,11 @@ ipython_execlines = [
     # wherever the docs are built. The docs' target is the browser, not
     # the console, so this is fine.
     'pd.options.display.encoding="utf8"',
+    # Default %timeit statements to -n 3 -r 1. Can be overridden.
+    "_timeit = get_ipython().magics_manager.registry['ExecutionMagics'].timeit",
+    "get_ipython().register_magic_function("
+    "lambda line, cell=None: _timeit('-n 3 -r 1 ' + line, cell), "
+    "'line_cell', 'timeit')",
 ]
 
 
@@ -1113,7 +1122,6 @@ linkcheck_ignore = [
             "https://nipunbatra.github.io/blog/visualisation/2013/05/01/aggregation-timeseries.html",
             "https://nbviewer.ipython.org/gist/metakermit/5720498",
             "https://numpy.org/doc/stable/user/basics.byteswapping.html",
-            "https://pandas.pydata.org/pandas-docs/stable/ecosystem.html",
             "https://sqlalchemy.readthedocs.io/en/latest/dialects/index.html",
             "https://support.sas.com/documentation/cdl/en/lrdict/64316/HTML/default/viewer.htm#a000245912.htm",
             "https://support.sas.com/documentation/cdl/en/lrdict/64316/HTML/default/viewer.htm#a000214639.htm",

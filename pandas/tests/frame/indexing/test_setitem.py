@@ -2,6 +2,7 @@ from datetime import (
     UTC,
     datetime,
 )
+import re
 
 import numpy as np
 import pytest
@@ -755,6 +756,26 @@ class TestDataFrameSetItem:
         with pytest.raises(ValueError, match=msg):
             df[0] = np.arange(8).reshape(4, 2)
 
+    @pytest.mark.parametrize("shape", [(4, 2, 3), (4, 1, 1)])
+    def test_setitem_3d_ndarray_raises(self, shape):
+        # GH#53366 setting a new or existing column (or calling insert) with
+        #  a >=3D ndarray should raise ValueError rather than storing a 3D block
+        #  or raising AssertionError.
+        arr = np.zeros(shape)
+        msg = rf"Expected a 1D array, got an array with shape {re.escape(str(shape))}"
+
+        df_new = pd.DataFrame(np.zeros((4, 1)))
+        with pytest.raises(ValueError, match=msg):
+            df_new["A"] = arr
+
+        df_existing = pd.DataFrame(np.zeros((4, 1)), columns=["A"])
+        with pytest.raises(ValueError, match=msg):
+            df_existing["A"] = arr
+
+        df_insert = pd.DataFrame(np.zeros((4, 1)))
+        with pytest.raises(ValueError, match=msg):
+            df_insert.insert(0, "A", arr)
+
     def test_setitem_2d_single_column_ok(self):
         # GH#46544 an (N, 1) array is still a single column and is allowed
         df = pd.DataFrame(np.zeros((4, 2)))
@@ -1178,6 +1199,14 @@ class TestDataFrameSetItemBooleanMask:
         expected = df.copy()
         mask = df["a"] >= 3
         indexer_sl(df)[mask] = indexer_sl(df)[mask].sort_values("a")
+        tm.assert_frame_equal(df, expected)
+
+    @pytest.mark.parametrize("columns", [["a"], ["a", "b"]])
+    def test_setitem_empty_object_frame_key(self, columns):
+        # GH#57083 an empty key of any dtype sets nothing
+        df = pd.DataFrame({"a": [1, 2], "b": [3, 4]})
+        expected = df.copy()
+        df[pd.DataFrame(columns=columns)] = 0
         tm.assert_frame_equal(df, expected)
 
     def test_setitem_mask_categorical(self):
