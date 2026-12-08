@@ -55,7 +55,7 @@ from pandas._libs.tslibs.offsets import (
     RelativeDeltaOffset,
     validate_floor_ceil_offset,
 )
-from pandas.compat.pyarrow import HAS_PYARROW
+from pandas._libs.tslibs.vectorized import get_fold
 from pandas.errors import (
     Pandas4Warning,
     PerformanceWarning,
@@ -85,6 +85,8 @@ from pandas.core.arrays._ranges import (
     generate_regular_range,
     trim_range_endpoints,
 )
+from pandas.core.arrays._utils import warn_unitless_to_numpy_dtype
+from pandas.core.arrays.string_ import StringDtype
 import pandas.core.common as com
 
 from pandas.tseries.frequencies import get_period_alias
@@ -260,7 +262,7 @@ class DatetimeArray(dtl.TimelikeOps, dtl.DatelikeOps):
         "microsecond",
         "nanosecond",
     ]
-    _other_ops: list[str] = ["date", "time", "timetz"]
+    _other_ops: list[str] = ["date", "time", "timetz", "fold"]
     _datetimelike_ops: list[str] = _field_ops + _bool_ops + _other_ops + ["unit", "tz"]
     _datetimelike_methods: list[str] = [
         "to_period",
@@ -664,6 +666,18 @@ class DatetimeArray(dtl.TimelikeOps, dtl.DatelikeOps):
     # ----------------------------------------------------------------
     # Array-Like / EA-Interface Methods
 
+    def to_numpy(
+        self,
+        dtype: npt.DTypeLike | None = None,
+        copy: bool = False,
+        na_value: object = lib.no_default,
+    ) -> np.ndarray:
+        if warn_unitless_to_numpy_dtype(dtype):
+            # numpy passes dtype=None to __array__ for a unit-less request, which for
+            # tz-aware data means converting via Timestamp objects, GH#59772
+            dtype = np.dtype(f"{np.dtype(dtype).kind}8[{self.unit}]")
+        return super().to_numpy(dtype=dtype, copy=copy, na_value=na_value)
+
     def __array__(self, dtype=None, copy=None) -> np.ndarray:
         if dtype is None and self.tz:
             # The default for tz-aware is object, to preserve tz info
@@ -749,6 +763,9 @@ class DatetimeArray(dtl.TimelikeOps, dtl.DatelikeOps):
     def _format_native_types(
         self, *, na_rep: str | float = "NaT", date_format=None, **kwargs
     ) -> npt.NDArray[np.object_]:
+        if isinstance(date_format, np.str_):
+            # GH#72491 the Cython formatter requires an exact str, not np.str_
+            date_format = str(date_format)
         if date_format is None and self._is_dates_only:
             # Only dates and no timezone: provide a default format
             date_format = "%Y-%m-%d"
@@ -1363,7 +1380,7 @@ default 'raise'
         >>> idx.month_name(locale="pt_BR.utf8")  # doctest: +SKIP
         Index(['Janeiro', 'Fevereiro', 'Março'], dtype='str')
         """
-        if locale is None and HAS_PYARROW and using_string_dtype():
+        if self._use_arrow_names(locale):
             return self._month_name_arrow()  # type: ignore[return-value]
 
         values = self._local_timestamps()
@@ -1447,7 +1464,7 @@ default 'raise'
         >>> idx.day_name(locale="pt_BR.utf8")  # doctest: +SKIP
         Index(['Segunda', 'Terça', 'Quarta'], dtype='str')
         """
-        if locale is None and HAS_PYARROW and using_string_dtype():
+        if self._use_arrow_names(locale):
             return self._day_name_arrow()  # type: ignore[return-value]
 
         values = self._local_timestamps()
@@ -1483,10 +1500,16 @@ default 'raise'
         return pa.array(values, mask=mask, type=pa.timestamp(self.unit))
 
     @staticmethod
+    def _use_arrow_names(locale) -> bool:
+        """Whether month_name/day_name can build their result with pyarrow."""
+        if locale is not None or not using_string_dtype():
+            return False
+        # the result must honor mode.string_storage="python"
+        return StringDtype(na_value=np.nan).storage == "pyarrow"
+
+    @staticmethod
     def _wrap_pa_str_result(pa_arr: pa.Array) -> ArrowStringArray:
         """Wrap a pyarrow StringArray in an ArrowStringArray with StringDtype."""
-        from pandas.core.arrays.string_ import StringDtype
-
         dtype = StringDtype(na_value=np.nan)
         cls = dtype.construct_array_type()
         return cls(pa_arr, dtype=dtype)  # type: ignore[call-arg, return-value]
@@ -1570,6 +1593,52 @@ default 'raise'
         datetime.time(11, 0, tzinfo=datetime.timezone.utc)], dtype=object)
         """
         return ints_to_pydatetime(self.asi8, self.tz, box="time", reso=self._creso)
+
+    @property
+    def fold(self) -> npt.NDArray[np.bool_]:
+        """
+        Indicate whether each wall time is the second occurrence of a repeated time.
+
+        When clocks are set back, e.g. at the end of daylight saving time, a span
+        of wall times occurs twice. The elementwise :attr:`Timestamp.fold`, as bool;
+        False for NaT and tz-naive data.
+
+        .. versionadded:: 3.2.0
+
+        Returns
+        -------
+        numpy.ndarray[bool]
+
+        See Also
+        --------
+        Timestamp.fold : The fold of a single Timestamp.
+        DatetimeIndex.tz_localize : Accepts ``~fold`` as ``ambiguous``.
+
+        Examples
+        --------
+        For Series:
+
+        >>> s = pd.Series(
+        ...     pd.date_range("2020-11-01 05:00", periods=3, freq="h", tz="UTC")
+        ... ).dt.tz_convert("America/New_York")
+        >>> s
+        0   2020-11-01 01:00:00-04:00
+        1   2020-11-01 01:00:00-05:00
+        2   2020-11-01 02:00:00-05:00
+        dtype: datetime64[us, America/New_York]
+        >>> s.dt.fold
+        0    False
+        1     True
+        2    False
+        dtype: bool
+
+        For DatetimeIndex:
+
+        >>> idx = pd.DatetimeIndex(s)
+        >>> idx.fold
+        array([False,  True, False])
+        """
+        return get_fold(self.asi8, self.tz, reso=self._creso)
 
     @property
     def date(self) -> npt.NDArray[np.object_]:
@@ -2498,7 +2567,7 @@ default 'raise'
             # GH#54763 JD is absolute-time, so use the UTC instant
             return self.tz_convert("UTC").tz_localize(None).to_julian_date()
 
-        # http://mysite.verizon.net/aesir_research/date/jdalg2.htm
+        # https://web.archive.org/web/20140910060908/http://mysite.verizon.net/aesir_research/date/jdalg2.htm
         year = np.asarray(self.year)
         month = np.asarray(self.month)
         day = np.asarray(self.day)

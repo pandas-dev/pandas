@@ -282,8 +282,10 @@ class Categorical(NDArrayBackedExtensionArray, PandasObject, ObjectStringArrayMi
         The unique categories for this categorical. If not given, the
         categories are assumed to be the unique values of `values` (sorted, if
         possible, otherwise in the order in which they appear).
-    ordered : bool, default False
+    ordered : bool, optional
         Whether or not this categorical is treated as an ordered categorical.
+        If not given, taken from `dtype` or from `values` if categorical,
+        otherwise False.
         If True, the resulting categorical will be ordered.
         An ordered categorical respects, when sorted, the order of its
         `categories` attribute (which in turn is the `categories` argument, if
