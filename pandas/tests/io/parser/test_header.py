@@ -942,3 +942,17 @@ def test_read_fwf_names_deprecated():
     with tm.assert_produces_warning(Pandas4Warning, match=msg):
         result = pd.read_fwf(StringIO("1 2"), names=["a", "b"])
     tm.assert_frame_equal(result, pd.DataFrame({"a": [1], "b": [2]}))
+
+
+def test_tuple_names_no_warning_pyarrow(pyarrow_parser_only):
+    # GH#18484 names= is user-passed but becomes a MultiIndex already
+    parser = pyarrow_parser_only
+    tuples = [(0, 1), (3, 4)]
+    result = parser.read_csv_check_warnings(
+        Pandas4Warning,
+        "The 'names' argument is deprecated",
+        StringIO("1,2\n3,4"),
+        names=tuples,
+        dtype={(0, 1): float},
+    )
+    tm.assert_index_equal(result.columns, pd.MultiIndex.from_tuples(tuples))

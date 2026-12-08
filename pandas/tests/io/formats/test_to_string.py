@@ -28,7 +28,7 @@ class TestDataFrameToStringFormatters:
         # GH 57280
         msg = (
             "Starting with pandas version 4.0 all arguments of Series.to_string "
-            "except for the argument 'buf' will be keyword-only."
+            "except for the argument 'destination' will be keyword-only."
         )
         s = pd.Series(["a", "b"])
         with tm.assert_produces_warning(Pandas4Warning, match=msg):
@@ -215,7 +215,7 @@ class TestDataFrameToStringColSpace:
 
         df = pd.DataFrame({"tups": list(zip(range(10), range(10), strict=True))})
         repr(df)
-        df.to_string(col_space=10, buf=buf)
+        df.to_string(buf, col_space=10)
 
 
 class TestDataFrameToStringHeader:
@@ -787,7 +787,7 @@ class TestDataFrameToString:
         df = pd.DataFrame({"\u03c3": np.arange(10.0)})
 
         buf = StringIO()
-        df.to_string(buf=buf)
+        df.to_string(buf)
         buf.getvalue()
 
         buf = StringIO()
@@ -917,7 +917,7 @@ class TestDataFrameToString:
         s = biggie.to_string()
 
         buf = StringIO()
-        retval = biggie.to_string(buf=buf)
+        retval = biggie.to_string(buf)
         assert retval is None
         assert buf.getvalue() == s
 
@@ -1046,7 +1046,7 @@ class TestDataFrameToString:
         unicode_values = ["\u03c3"] * 10
         unicode_values = np.array(unicode_values, dtype=object)
         df = pd.DataFrame({"unicode": unicode_values})
-        df.to_string(col_space=10, buf=buf)
+        df.to_string(buf, col_space=10)
 
         # it works!
         repr(df)
@@ -1207,7 +1207,7 @@ class TestSeriesToString:
 
         s = ts.to_string()
 
-        retval = ts.to_string(buf=buf)
+        retval = ts.to_string(buf)
         assert retval is None
         assert buf.getvalue().strip() == s
 
