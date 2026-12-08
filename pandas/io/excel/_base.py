@@ -1451,7 +1451,7 @@ class ExcelWriter(Generic[_WorkbookT]):
         if ext.startswith("."):
             ext = ext[1:]
         if not any(ext in extension for extension in cls._supported_extensions):
-            raise ValueError(f"Invalid extension for engine '{cls.engine}': '{ext}'")
+            raise ValueError(f"Invalid extension for engine '{cls._engine}': '{ext}'")
         return True
 
     # Allow use as a contextmanager
