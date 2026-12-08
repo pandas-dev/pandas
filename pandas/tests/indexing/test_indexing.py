@@ -1373,7 +1373,6 @@ def test_setitem_2d_value_into_row_deprecated(indexer, key, value, dtypes):
         (["int64"] * 2, [[10, 11]]),
         (["int64"] * 2, ([10, 11],)),
         (["int64"] * 2, [np.array([10, 11])]),
-        ([object, object, "int64"], [[10, 11], [12, 13]]),
     ],
 )
 def test_setitem_nested_sequence_into_row_deprecated(indexer_li, dtypes, value):
@@ -1402,6 +1401,7 @@ def test_iloc_setitem_2d_value_into_row_0d_key_deprecated():
         ([object, object, "int64"], (1, [0, 1]), np.array([10, 11])),
         # each object cell stores one element of the list
         ([object] * 2, (1, [0, 1]), [[10, 11], [12, 13]]),
+        ([object, object, "int64"], (1, [0, 1]), [[10, 11], [12, 13]]),
         ([object, object, "int64"], (1, [0]), [(10, 11)]),
         ([object, object, "int64"], (1, 0), np.array([[10, 11]])),
         ([object] * 2, (1, 0), np.array([[10, 11]])),
