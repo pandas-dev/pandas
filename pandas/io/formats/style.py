@@ -1415,8 +1415,7 @@ class Styler(StylerRenderer):
 
         See Also
         --------
-        DataFrame.to_typst : Write a DataFrame to a file,
-            buffer or string in Typst format.
+        Styler.to_latex : Write Styler to a file, buffer or string in LaTeX format.
 
         Examples
         --------

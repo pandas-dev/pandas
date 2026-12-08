@@ -1176,7 +1176,7 @@ used exactly like a ``Timedelta`` - see the
 
 .. ipython:: python
 
-   s - pd.offsets.Day(2)
+   s - pd.offsets.Hour(48)
    td = s - pd.Series(pd.date_range("2011-12-29", "2011-12-31"))
    td
    td + pd.offsets.Minute(15)
@@ -1942,13 +1942,6 @@ the end of the interval.
     .. ipython:: python
 
         s.resample("B", label="right", closed="right").last().dt.day_name()
-
-The ``axis`` parameter can be set to 0 or 1 and allows you to resample the
-specified axis for a ``DataFrame``.
-
-``kind`` can be set to 'timestamp' or 'period' to convert the resulting index
-to/from timestamp and time span representations. By default ``resample``
-retains the input representation.
 
 ``convention`` can be set to 'start' or 'end' when resampling period data
 (detail below). It specifies how low frequency periods are converted to higher
