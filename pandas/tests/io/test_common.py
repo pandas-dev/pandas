@@ -1018,6 +1018,19 @@ def test_read_first_arg_passed_twice():
         pd.read_csv(StringIO("a"), filepath_or_buffer=StringIO("a"))
 
 
+@pytest.mark.parametrize(
+    "reader", [pd.read_fwf, pd.read_hdf, pd.read_orc, pd.read_parquet, pd.read_spss]
+)
+def test_read_first_arg_new_keyword_raises(reader):
+    # GH#54616 readers taking **kwargs must not swallow source=
+    msg = (
+        rf"{reader.__name__}\(\) got some positional-only arguments passed as "
+        "keyword arguments: 'source'"
+    )
+    with pytest.raises(TypeError, match=msg):
+        reader("foo", source="foo")
+
+
 def _make_writer_obj(kind):
     df = pd.DataFrame({"a": [1, 2], "b": ["x", "y"]})
     if kind == "Series":

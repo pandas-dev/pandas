@@ -155,7 +155,7 @@ A   B     C            D            E
         read_fwf(StringIO(data), colspecs=None, widths=None)
 
 
-@pytest.mark.parametrize("kwarg", ["width", "delim_whitespace", "source"])
+@pytest.mark.parametrize("kwarg", ["width", "delim_whitespace"])
 def test_unexpected_keyword(kwarg):
     # GH#34953 a typo or a read_csv argument removed in 3.0 was silently ignored
     data = "AA1234\nBB5678\n"
