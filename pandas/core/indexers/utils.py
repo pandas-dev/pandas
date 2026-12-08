@@ -12,6 +12,7 @@ from typing import (
 import numpy as np
 
 from pandas._libs import lib
+from pandas._libs.missing import is_pdna
 from pandas.util._decorators import set_module
 
 from pandas.core.dtypes.common import (
@@ -20,12 +21,16 @@ from pandas.core.dtypes.common import (
     is_integer,
     is_integer_dtype,
     is_list_like,
+    is_object_dtype,
 )
 from pandas.core.dtypes.dtypes import ExtensionDtype
 from pandas.core.dtypes.generic import (
     ABCIndex,
     ABCSeries,
 )
+from pandas.core.dtypes.missing import isna
+
+from pandas.core.construction import extract_array
 
 if TYPE_CHECKING:
     from pandas._typing import AnyArrayLike
@@ -283,6 +288,44 @@ def maybe_convert_indices(indices, n: int, verify: bool = True) -> np.ndarray:
         if mask.any():
             raise IndexError("indices are out-of-bounds")
     return indices
+
+
+def maybe_convert_object_indexer(indexer: Any) -> Any | None:
+    """
+    Attempt to convert indexer from object dtype to boolean.
+
+    Only convert the indexer if the array extracted from it is an NumPy
+    ndarray with object dtype, otherwise returns None.
+
+    Parameters
+    ----------
+    indexer : array-like, list-like, or other indexer
+        The indexer used for indexing.
+
+    Returns
+    -------
+    converted : array-like, list-like, or other indexer
+        The extracted array converted to bool dtype.
+    unmodified : None
+        If indexer contains no pandas NA.
+    """
+    array = extract_array(indexer, extract_numpy=True)
+    extracted = array.copy()
+
+    if isinstance(extracted, np.ndarray) and is_object_dtype(extracted.dtype):
+        pdna_mask = is_pdna(extracted)
+        if pdna_mask.any():
+            extracted[pdna_mask] = False
+
+            if (
+                not isna(extracted).any()
+                and hasattr(extracted, "astype")
+                and lib.is_bool_array(extracted)
+            ):
+                # GH#63328 only preserve pandas NA after comparison,
+                # other NAs are excluded.
+                return extracted.astype(bool)
+    return None
 
 
 # -----------------------------------------------------------
@@ -580,6 +623,11 @@ def check_array_indexer(array: AnyArrayLike, indexer: Any) -> Any:
                 "Cannot index with an integer indexer containing NA values"
             ) from err
     else:
+        # GH#63328 preserve NA after comparison, overwritten here so
+        # such results can be used as indexers.
+        converted = maybe_convert_object_indexer(indexer)
+        if converted is not None:
+            return check_array_indexer(array, converted)
         raise IndexError("arrays used as indices must be of integer or boolean type")
 
     return indexer

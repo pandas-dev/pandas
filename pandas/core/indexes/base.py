@@ -174,6 +174,7 @@ from pandas.core.construction import (
 from pandas.core.indexers import (
     disallow_ndim_indexing,
     is_valid_positional_slice,
+    maybe_convert_object_indexer,
 )
 from pandas.core.indexes.frozen import FrozenList
 from pandas.core.missing import clean_reindex_fill_method
@@ -5813,7 +5814,13 @@ class Index(IndexOpsMixin, PandasObject):
             if isinstance(getattr(key, "dtype", None), ExtensionDtype):
                 key = key.to_numpy(dtype=bool, na_value=False)
             else:
-                key = np.asarray(key, dtype=bool)
+                # GH#63328 preserve NA after comparison, overwritten
+                # here so such results can be used as indexers.
+                converted = maybe_convert_object_indexer(key)
+                if converted is not None:
+                    key = np.asarray(converted, dtype=bool)
+                else:
+                    key = np.asarray(key, dtype=bool)
 
             if not isinstance(self.dtype, ExtensionDtype):
                 if len(key) == 0 and len(key) != len(self):

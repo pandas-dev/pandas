@@ -1340,3 +1340,173 @@ def test_object_dtype_series_set_series_element():
 
     s2.iloc[1] = pd.Series()
     tm.assert_series_equal(s2.iloc[1], pd.Series())
+
+
+@pytest.mark.parametrize("na2", [None, pd.NA, pd.NaT, np.nan])
+@pytest.mark.parametrize("na1", [None, pd.NA, pd.NaT, np.nan])
+@pytest.mark.parametrize("indexer", [pd.Series, pd.Index, pd.array, np.array])
+@pytest.mark.parametrize(
+    "arraylike", [pd.Series, pd.Index, pd.array, pd.arrays.SparseArray]
+)
+def test_getitem_array_containing_na(arraylike, indexer, na1, na2):
+    # GH#63328
+    array = arraylike([1, 2, 3, 4])
+    cond = indexer([False, na1, True, na2])
+
+    if (na1 is pd.NA and na2 is pd.NA) or (
+        # original behavior
+        indexer is pd.array and not (na1 is pd.NaT or na2 is pd.NaT)
+    ):
+        if arraylike is pd.Series:
+            expected = arraylike([3], index=[2])
+        else:
+            expected = arraylike([3])
+
+        result = array[cond]
+        tm.assert_equal(result, expected)
+
+        # ensure we haven't mutated anything inplace
+        tm.assert_equal(cond, indexer([False, na1, True, na2]))
+    else:
+        nparray_idx = indexer is np.array
+        has_nat = na1 is pd.NaT or na2 is pd.NaT
+        all_nan = na1 is np.nan and na2 is np.nan
+
+        pd_arrays = {pd.array, pd.arrays.SparseArray}
+        other_arr = {pd.Series, pd.Index}
+
+        if arraylike is pd.Series and (has_nat or (nparray_idx and all_nan)):
+            err = KeyError
+            msg = "not in index"
+        elif arraylike is pd.Index and not nparray_idx and has_nat:
+            err = IndexError
+            msg = re.escape(
+                "only integers, slices (`:`), ellipsis (`...`), numpy.newaxis "
+                "(`None`) and integer or boolean arrays are valid indices"
+            )
+        elif arraylike is pd.Index and nparray_idx and (has_nat or all_nan):
+            err = IndexError
+            msg = re.escape(
+                "arrays used as indices must be of integer (or boolean) type"
+            )
+        elif arraylike in other_arr and indexer in other_arr | {np.array}:
+            err = ValueError
+            msg = "Cannot mask with non-boolean array containing NA / NaN values"
+        elif arraylike in pd_arrays or indexer in pd_arrays:
+            err = IndexError
+            msg = "arrays used as indices must be of integer or boolean type"
+        else:
+            raise AssertionError(
+                "The combination of array and indexer does not match with any "
+                "of the conditions above."
+            )
+
+        with pytest.raises(err, match=msg):
+            array[cond]
+
+
+@pytest.mark.parametrize("value", [True, 1, "1", 1.0, 1j])
+@pytest.mark.parametrize("indexer", [pd.Series, pd.Index, pd.array, np.array])
+@pytest.mark.parametrize(
+    "arraylike", [pd.Series, pd.Index, pd.array, pd.arrays.SparseArray]
+)
+def test_getitem_array_containing_na_and_other_type(arraylike, indexer, value):
+    # GH#63328
+    # This test was split off from test_getitem_array_containing_na, to
+    # only test indexers dtypes. Testing all possible combinations
+    # would require 1280 test runs, splitting reduces this to 256 + 80.
+
+    # We do not need to test every possible combination, because all
+    # untested cases would raise. (Error is raised if the indexer contain
+    # missing value ​​that are not pandas NA, or if any other values ​​in
+    # the indexer are not of boolean type.)
+
+    if indexer is pd.array and isinstance(value, complex):
+        # pd.array calls np.asarray() with complex128 dtype, which can't
+        # handle pandas NA.
+        return
+
+    array = arraylike([1, 2])
+    cond = indexer([pd.NA, value])
+
+    if isinstance(value, bool):
+        if arraylike is pd.Series:
+            expected = arraylike([2], index=[1])
+        else:
+            expected = arraylike([2])
+
+        result = array[cond]
+        tm.assert_equal(result, expected)
+
+    else:
+        if arraylike is pd.Series:
+            err = KeyError
+            msg = "|".join(["not in index", re.escape("are in the [index]")])
+        elif arraylike is pd.Index and indexer is not np.array:
+            err = IndexError
+            msg = re.escape(
+                "only integers, slices (`:`), ellipsis (`...`), numpy.newaxis "
+                "(`None`) and integer or boolean arrays are valid indices"
+            )
+        elif arraylike is pd.Index:
+            err = IndexError
+            msg = re.escape(
+                "arrays used as indices must be of integer (or boolean) type"
+            )
+        elif (
+            arraylike in {pd.array, pd.arrays.SparseArray}
+            and indexer is pd.array
+            and isinstance(value, int)
+        ):
+            err = ValueError
+            msg = "Cannot index with an integer indexer containing NA values"
+        elif arraylike in {pd.array, pd.arrays.SparseArray}:
+            err = IndexError
+            msg = "arrays used as indices must be of integer or boolean type"
+        else:
+            raise AssertionError(
+                "The combination of array and indexer does not match with any "
+                "of the conditions above."
+            )
+
+        with pytest.raises(err, match=msg):
+            array[cond]
+
+
+@pytest.mark.parametrize(
+    "indexer",
+    [
+        pd.Series([False, True, pd.NA], dtype=object),
+        pd.Series([False, True, pd.NA], dtype="boolean"),
+        pd.array([False, True, pd.NA], dtype="boolean"),
+        pd.arrays.NumpyExtensionArray(np.array([False, True, pd.NA])),
+        np.array([False, True, pd.NA], dtype=object),
+    ],
+)
+def test_getitem_comparison_result_containing_na(indexer):
+    # GH#63328
+    # The passed in indexers comes from the comparison results for
+    # arraylike listed below:
+    # [pd.Series, pd.Index, pd.array, np.array, pd.arrays.SparseArray]
+
+    # Note: indexer with SparseDtype is not supported
+    data = [9, 8, 7]
+    arr = pd.Series(data)
+    result = arr[indexer]
+    expected = pd.Series([8], index=[1])
+    tm.assert_series_equal(result, expected)
+
+    arr = pd.Index(data)
+    result = arr[indexer]
+    expected = pd.Index([8])
+    tm.assert_index_equal(result, expected)
+
+    arr = pd.array(data)
+    result = arr[indexer]
+    expected = pd.array([8])
+    tm.assert_extension_array_equal(result, expected)
+
+    arr = pd.arrays.SparseArray(data)
+    result = arr[indexer]
+    expected = pd.arrays.SparseArray([8])
+    tm.assert_sp_array_equal(result, expected)

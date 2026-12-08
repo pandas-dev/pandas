@@ -28,6 +28,7 @@ from typing import (
 import numpy as np
 
 from pandas._libs import lib
+from pandas._libs.missing import is_pdna
 
 from pandas.core.dtypes.cast import construct_1d_object_array_from_listlike
 from pandas.core.dtypes.common import (
@@ -43,6 +44,7 @@ from pandas.core.dtypes.generic import (
     ABCSeries,
 )
 from pandas.core.dtypes.inference import iterable_not_string
+from pandas.core.dtypes.missing import isna
 
 from pandas.core.col import Expression
 
@@ -142,12 +144,24 @@ def is_bool_indexer(key: Any) -> bool:
         key,
         (ABCSeries, np.ndarray, ABCIndex, ABCExtensionArray, ABCNumpyExtensionArray),
     ) and not isinstance(key, ABCMultiIndex):
-        if key.dtype == np.object_:
+        if key.dtype == np.object_ or (
+            isinstance(key, ABCNumpyExtensionArray) and is_object_dtype(key.dtype)
+        ):
             key_array = np.asarray(key)
 
             if not lib.is_bool_array(key_array):
                 na_msg = "Cannot mask with non-boolean array containing NA / NaN values"
                 if lib.is_bool_array(key_array, skipna=True):
+                    pdna_mask = is_pdna(key_array)
+                    if pdna_mask.any():
+                        # GH#63328 preserve NA after comparison. Such results are
+                        # still intended to be usable as indexer, NA in indexer
+                        # are overwritten to False afterwards.
+                        array = key_array.copy()
+                        array[pdna_mask] = False
+                        if not isna(array).any():
+                            # only preserve NA, not other missing values.
+                            return True
                     # Don't raise on e.g. ["A", "B", np.nan], see
                     #  test_loc_getitem_list_of_labels_categoricalindex_with_na
                     raise ValueError(na_msg)

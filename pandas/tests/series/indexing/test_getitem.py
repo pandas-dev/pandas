@@ -761,3 +761,12 @@ class TestGetitemDeprecatedIndexers:
         ser = pd.Series([1, 2, 3])
         with pytest.raises(TypeError, match="as an indexer is not supported"):
             ser[key] = 1
+
+
+def test_getitem_array_containing_na_and_greater_length():
+    # GH#63328
+    array = pd.Series([1, 2, 3])
+    idx = pd.Series([False, True, pd.NA, False])
+    result = array[idx]
+    expected = pd.Series([2], index=[1])
+    tm.assert_series_equal(result, expected)

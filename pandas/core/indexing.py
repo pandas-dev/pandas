@@ -23,6 +23,7 @@ from pandas._libs.lib import (
     is_np_dtype,
     item_from_zerodim,
 )
+from pandas._libs.missing import is_pdna
 from pandas.compat import CHAINED_WARNING_DISABLED
 from pandas.compat._constants import REF_COUNT_IDX
 from pandas.errors import (
@@ -92,6 +93,7 @@ from pandas.core.indexers import (
     is_list_like_indexer,
     is_scalar_indexer,
     length_of_indexer,
+    maybe_convert_object_indexer,
 )
 from pandas.core.indexes.api import (
     Index,
@@ -3859,15 +3861,38 @@ def check_bool_indexer(index: Index, key) -> np.ndarray:
 
         # fall through for boolean
         if not isinstance(result.dtype, ExtensionDtype):
-            return result.astype(bool)._values
+            try:
+                return result.astype(bool)._values
+            except TypeError:
+                # GH#63328 preserve NA after comparison, casting here raises
+                array = extract_array(result)
+                result = array.copy()
+                is_ndarray = isinstance(result, np.ndarray)
+                if is_ndarray and not is_pdna(result).any():
+                    # only preserve NA, not other missing values.
+                    raise
 
     if is_object_dtype(key):
         # key might be object-dtype bool, check_array_indexer needs bool array
-        result = np.asarray(result, dtype=bool)
+
+        # GH#63328 preserve NA after comparison, NA is overwritten in
+        # maybe_convert_object_indexer so such results can be used as indexers.
+        converted = maybe_convert_object_indexer(result)
+        if converted is not None:
+            result = np.asarray(converted, dtype=bool)
+        else:
+            result = np.asarray(result, dtype=bool)
     elif not is_array_like_deprecate_non_pandas(result):
         # GH 33924
         # key may contain nan elements, check_array_indexer needs bool array
-        result = pd_array(result, dtype=bool)
+        try:
+            result = pd_array(result, dtype=bool)
+        except TypeError:
+            if not isinstance(key, list):
+                raise
+            converted = maybe_convert_object_indexer(np.asarray(result))
+            if converted is not None:
+                result = converted
     return check_array_indexer(index, result)
 
 
