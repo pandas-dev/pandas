@@ -14,6 +14,11 @@ from pandas._libs import (
     lib,
     missing as libmissing,
 )
+from pandas._libs.tslibs import (
+    periods_per_day,
+    periods_per_second,
+)
+from pandas._libs.tslibs.dtypes import abbrev_to_npy_unit
 from pandas.compat import (
     HAS_PYARROW,
     PYARROW_MIN_VERSION,
@@ -45,6 +50,11 @@ from pandas.core.strings.object_array import ObjectStringArrayMixin
 if HAS_PYARROW:
     import pyarrow as pa
     import pyarrow.compute as pc
+
+    from pandas.core.arrays.arrow.array import (
+        floor_div_int64,
+        mod_int,
+    )
 
 
 if TYPE_CHECKING:
@@ -111,6 +121,53 @@ def _timestamp_to_string(pa_array: pa.ChunkedArray) -> pa.ChunkedArray | None:
             pa.scalar("", pa.large_string()),
         )
     return result
+
+
+def _duration_to_string(pa_array: pa.ChunkedArray) -> pa.ChunkedArray:
+    """
+    Format durations as ``str(Timedelta)`` does.
+    """
+    values = pa_array.cast(pa.int64())
+    reso = abbrev_to_npy_unit(pa_array.type.unit)
+    per_second = periods_per_second(reso)
+    per_day = periods_per_day(reso)
+
+    def lit(value: str) -> pa.Scalar:
+        return pa.scalar(value, pa.large_string())
+
+    days = floor_div_int64(values, per_day)
+    rem = pc.subtract(values, pc.multiply(days, per_day))
+    seconds = pc.divide(rem, per_second)
+    # "1HHMMSS" -> "HH:MM:SS"
+    hms = pc.add(
+        pc.add(
+            pc.multiply(pc.divide(seconds, 3600), 10_000),
+            pc.multiply(mod_int(pc.divide(seconds, 60), 60), 100),
+        ),
+        pc.add(mod_int(seconds, 60), 1_000_000),
+    )
+    hms = pc.cast(hms, pa.large_string())
+    hms = pc.utf8_replace_slice(hms, 5, 5, ":")
+    hms = pc.utf8_replace_slice(hms, 3, 3, ":")
+    hms = pc.utf8_replace_slice(hms, 0, 1, "")
+
+    parts = [
+        pc.cast(days, pa.large_string()),
+        pc.if_else(pc.less(days, 0), lit(" days +"), lit(" days ")),
+        hms,
+    ]
+    if per_second > 1:
+        # 9 fractional digits, 6, or none
+        nanos = pc.multiply(mod_int(rem, per_second), 1_000_000_000 // per_second)
+        # "1" followed by the digits -> "." followed by the digits
+        frac = pc.if_else(
+            pc.equal(mod_int(nanos, 1000), 0),
+            pc.add(pc.divide(nanos, 1000), 1_000_000),
+            pc.add(nanos, 1_000_000_000),
+        )
+        frac = pc.utf8_replace_slice(pc.cast(frac, pa.large_string()), 0, 1, ".")
+        parts.append(pc.if_else(pc.equal(nanos, 0), lit(""), frac))
+    return pc.binary_join_element_wise(*parts, lit(""))
 
 
 # Matches a `\Z` that is an end-of-string assertion rather than an escaped
@@ -312,6 +369,8 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
                 pa_arr = None
                 if pa.types.is_timestamp(pa_type):
                     pa_arr = _timestamp_to_string(scalars._pa_array)
+                elif pa.types.is_duration(pa_type):
+                    pa_arr = _duration_to_string(scalars._pa_array)
                 if pa_arr is None:
                     # Fall back for types where PyArrow's string representation
                     # differs from Python's str()
