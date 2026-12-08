@@ -3507,6 +3507,16 @@ class ExtensionOpsMixin:
     """
 
     @classmethod
+    def _pin_ops(cls, ops, create_method) -> None:
+        # GH#50767 only pin ops still sitting on ExtensionArray/OpsMixin defaults
+        for op_name, op_func in ops:
+            existing = getattr(cls, op_name, None)
+            ea_default = getattr(ExtensionArray, op_name, None)
+            mixin_default = getattr(arraylike.OpsMixin, op_name, None)
+            if existing is ea_default or existing is mixin_default:
+                setattr(cls, op_name, create_method(op_func))
+
+    @classmethod
     def _create_arithmetic_method(cls, op):
         raise AbstractMethodError(cls)
 
@@ -3530,15 +3540,7 @@ class ExtensionOpsMixin:
             ("__divmod__", divmod),
             ("__rdivmod__", roperator.rdivmod),
         ]
-        # a subclass may pick up these dunders from either ExtensionArray's
-        # stubs or from OpsMixin, so check both before treating them as unset.
-        for op_name, op_func in arithmetic_ops:
-            existing = getattr(cls, op_name, None)
-            if existing is not getattr(
-                ExtensionArray, op_name, None
-            ) and existing is not getattr(arraylike.OpsMixin, op_name, None):
-                continue
-            setattr(cls, op_name, cls._create_arithmetic_method(op_func))
+        cls._pin_ops(arithmetic_ops, cls._create_arithmetic_method)
 
     @classmethod
     def _create_comparison_method(cls, op):
@@ -3554,13 +3556,7 @@ class ExtensionOpsMixin:
             ("__le__", operator.le),
             ("__ge__", operator.ge),
         ]
-        for op_name, op_func in comparison_ops:
-            existing = getattr(cls, op_name, None)
-            if existing is not getattr(
-                ExtensionArray, op_name, None
-            ) and existing is not getattr(arraylike.OpsMixin, op_name, None):
-                continue
-            setattr(cls, op_name, cls._create_comparison_method(op_func))
+        cls._pin_ops(comparison_ops, cls._create_comparison_method)
 
     @classmethod
     def _create_logical_method(cls, op):
@@ -3576,13 +3572,7 @@ class ExtensionOpsMixin:
             ("__xor__", operator.xor),
             ("__rxor__", roperator.rxor),
         ]
-        for op_name, op_func in logical_ops:
-            existing = getattr(cls, op_name, None)
-            if existing is not getattr(
-                ExtensionArray, op_name, None
-            ) and existing is not getattr(arraylike.OpsMixin, op_name, None):
-                continue
-            setattr(cls, op_name, cls._create_logical_method(op_func))
+        cls._pin_ops(logical_ops, cls._create_logical_method)
 
 
 @set_module("pandas.api.extensions")
@@ -3605,6 +3595,8 @@ class ExtensionScalarOpsMixin(ExtensionOpsMixin):
 
     to link the operators to your class. Custom operator methods defined on
     the class are preserved, with element-wise fallbacks for the rest.
+    Operators already linked on a parent class count as custom, so calling
+    these again on a subclass does not replace them.
 
     .. note::
 

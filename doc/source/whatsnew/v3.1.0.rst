@@ -178,7 +178,6 @@ Datetimelike:
 
 ExtensionArray:
 
-- :class:`ExtensionScalarOpsMixin` no longer overwrites operator methods already defined on a subclass, allowing custom and fallback operators to coexist (:issue:`50767`)
 - :meth:`.ExtensionArray.map` now calls ``ExtensionArray._cast_pointwise_result`` to retain the dtype backend, e.g. Arrow-backed arrays now preserve their Arrow dtype through ``map`` (:issue:`57189`, :issue:`62164`)
 - :meth:`Series.round` now works on third-party numeric :class:`.ExtensionArray` types via a default :meth:`.ExtensionArray.round` (:issue:`49387`)
 - Added :meth:`.ExtensionArray.count` (:issue:`64450`)
