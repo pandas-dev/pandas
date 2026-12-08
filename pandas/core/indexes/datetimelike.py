@@ -80,7 +80,7 @@ from pandas.core.construction import ensure_wrapped_if_datetimelike
 from pandas.core.indexers import check_array_indexer
 from pandas.core.indexes.base import (
     Index,
-    _validate_index_take_axis,
+    validate_index_take_axis,
 )
 from pandas.core.indexes.extension import NDArrayBackedExtensionIndex
 from pandas.core.indexes.range import RangeIndex
@@ -1698,8 +1698,9 @@ class DatetimeTimedeltaMixin(DatetimeIndexOpsMixin, ABC):
         ----------
         indices : array-like
             Indices to be taken.
-        axis : {0 or 'index'}, optional
-            The axis over which to select values, always 0 or 'index'.
+        axis : {None, 0 or 'index'}, optional
+            The axis over which to select values. ``None``, ``0`` and ``'index'``
+            all select the only axis.
         allow_fill : bool, optional
             How to handle negative values in `indices`.
 
@@ -1736,7 +1737,7 @@ class DatetimeTimedeltaMixin(DatetimeIndexOpsMixin, ABC):
         DatetimeIndex(['2024-01-03', '2024-01-02', '2024-01-01'],
                       dtype='datetime64[us]', freq='-1D')
         """
-        axis = _validate_index_take_axis(axis)
+        axis = validate_index_take_axis(axis)
         nv.validate_take((), kwargs)
         indices = np.asarray(indices, dtype=np.intp)
 

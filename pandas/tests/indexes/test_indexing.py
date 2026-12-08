@@ -43,7 +43,7 @@ class TestTake:
         with pytest.raises(ValueError, match=msg):
             index.take([0], axis=axis)
 
-    @pytest.mark.parametrize("axis", [0, "index"])
+    @pytest.mark.parametrize("axis", [None, 0, "index"])
     def test_take_valid_axis(self, index, axis):
         result = index.take([0], axis=axis)
         expected = index[:1]

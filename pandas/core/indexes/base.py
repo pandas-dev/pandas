@@ -324,11 +324,12 @@ def _new_Index(cls: type[Index], d: dict[str, Any]) -> Index:
     return cls.__new__(cls, **d)  # pyright: ignore[reportArgumentType]
 
 
-def _validate_index_take_axis(axis: Any) -> int:
+def validate_index_take_axis(axis: Any) -> int:
+    is_default = axis is None
     is_zero = is_integer(axis) and axis == 0
     is_index = isinstance(axis, str) and axis == "index"
-    if not (is_zero or is_index):
-        raise ValueError("Index.take only supports axis=0 or 'index'")
+    if not (is_default or is_zero or is_index):
+        raise ValueError("Index.take only supports axis=None, 0 or 'index'")
     return 0
 
 
@@ -1282,8 +1283,9 @@ class Index(IndexOpsMixin, PandasObject):
         ----------
         indices : array-like
             Indices to be taken.
-        axis : {0 or 'index'}, optional
-            The axis over which to select values, always 0 or 'index'.
+        axis : {None, 0 or 'index'}, optional
+            The axis over which to select values. ``None``, ``0`` and ``'index'``
+            all select the only axis.
         allow_fill : bool, optional
             How to handle negative values in `indices`.
 
@@ -1325,7 +1327,7 @@ class Index(IndexOpsMixin, PandasObject):
         >>> idx.take([2, 2, 1, 2])
         Index(['c', 'c', 'b', 'c'], dtype='str')
         """
-        _validate_index_take_axis(axis)
+        validate_index_take_axis(axis)
         if kwargs:
             nv.validate_take((), kwargs)
         if is_scalar(indices):
