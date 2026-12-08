@@ -1802,3 +1802,12 @@ def test_subclass_attr(klass):
     attrs_base = {name for name in dir(ExcelWriter) if not name.startswith("_")}
     attrs_klass = {name for name in dir(klass) if not name.startswith("_")}
     assert not attrs_base.symmetric_difference(attrs_klass)
+
+
+def test_to_excel_tuple_columns_no_warning(tmp_path):
+    # GH#18484 columns= selects existing columns
+    pytest.importorskip("openpyxl")
+    tuples = [(0, 1), (3, 4)]
+    df = pd.DataFrame([[1, 2]], columns=pd.Index(tuples, tupleize_cols=False))
+    with tm.assert_produces_warning(None):
+        df.to_excel(tmp_path / "test.xlsx", columns=tuples)

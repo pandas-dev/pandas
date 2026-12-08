@@ -1376,6 +1376,43 @@ class TestDataFramePlots:
         edges = [sorted({patch.get_x() for patch in ax.patches}) for ax in axes]
         tm.assert_almost_equal(edges, [[0.0, 4.0], [100.0, 500.0]])
 
+    @pytest.mark.parametrize(
+        "kwargs", [{}, {"stacked": True}, {"subplots": True, "sharex": False}]
+    )
+    def test_hist_df_str_bins(self, kwargs):
+        # GH#29484 a numpy binning rule is resolved like an integer bin count
+        df = pd.DataFrame({"a": [0.0, 1, 2, 3, np.nan], "b": [10.0, 20, 30, 40, 50]})
+        result = df.plot.hist(bins="auto", **kwargs)
+        if kwargs.get("subplots"):
+            data = [df["a"].dropna(), df["b"]]
+        else:
+            result = [result]
+            data = [pd.concat([df["a"], df["b"]]).dropna()]
+        for ax, values in zip(result, data, strict=True):
+            edges = sorted({patch.get_x() for patch in ax.patches})
+            right = max(patch.get_x() + patch.get_width() for patch in ax.patches)
+            edges.append(right)
+            tm.assert_almost_equal(
+                np.array(edges), np.histogram_bin_edges(values, bins="auto")
+            )
+
+    def test_hist_series_str_bins_range(self):
+        # GH#29484
+        ser = pd.Series([0.0, 1, 1, 2, 3, 5, 8, 13])
+        ax = ser.plot.hist(bins="scott", range=(0, 6))
+        edges = [patch.get_x() for patch in ax.patches]
+        edges.append(ax.patches[-1].get_x() + ax.patches[-1].get_width())
+        expected = np.histogram_bin_edges(ser, bins="scott", range=(0, 6))
+        assert len(expected) > 2
+        tm.assert_almost_equal(np.array(edges), expected)
+
+    def test_hist_str_bins_weights_raises(self):
+        # GH#29484 numpy cannot estimate bins from weighted data
+        ser = pd.Series([0.0, 1, 2, 3])
+        msg = "Automated estimation of the number of bins is not supported"
+        with pytest.raises(TypeError, match=msg):
+            ser.plot.hist(bins="auto", weights=np.ones(4))
+
     def test_hist_df_series(self):
         series = pd.Series(np.random.default_rng(2).random(10))
         axes = series.plot.hist(rot=40)
@@ -3016,3 +3053,12 @@ def _generate_4_axes_via_gridspec():
     ax_lr = plt.subplot(gs[1, 1])
 
     return gs, [ax_tl, ax_ll, ax_tr, ax_lr]
+
+
+def test_plot_tuple_labels_no_warning():
+    # GH#18484 legend labels are not a passed axis
+    df = pd.DataFrame([[1.0, 2.0], [3.0, 4.0]], columns=["a", "b"])
+    with tm.assert_produces_warning(None):
+        ax = df.plot(y=["a", "b"], label=[("l", 1), ("l", 2)])
+    labels = [text.get_text() for text in ax.get_legend().get_texts()]
+    assert labels == ["(l, 1)", "(l, 2)"]

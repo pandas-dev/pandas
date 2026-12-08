@@ -193,6 +193,13 @@ def maybe_box_native(value: Scalar | NAType | None) -> Scalar | NAType | None:
     return value
 
 
+def na_to_none(value: object) -> object:
+    """
+    Convert ``NA`` to ``None`` and return any other value unchanged.
+    """
+    return None if value is NA else value
+
+
 def _maybe_unbox_datetimelike(value: Scalar, dtype: DtypeObj) -> Scalar:
     """
     Convert a Timedelta or Timestamp to timedelta64 or datetime64 for setting

@@ -1756,6 +1756,222 @@ class TestIndexUtils:
         tm.assert_index_equal(result, expected)
 
 
+def _set_index(values):
+    ser = pd.Series([1, 2])
+    ser.index = values
+    return ser.index
+
+
+def _set_columns(values):
+    df = pd.DataFrame([[1, 2]])
+    df.columns = values
+    return df.columns
+
+
+@pytest.mark.parametrize(
+    "make_axis",
+    [
+        lambda x: pd.Series([1, 2], index=x).index,
+        lambda x: pd.Series({"a": 1}, index=x).index,
+        lambda x: pd.DataFrame({"a": [1, 2]}, index=x).index,
+        lambda x: pd.DataFrame([[1, 2]], columns=x).columns,
+        _set_index,
+        _set_columns,
+        lambda x: pd.Series([1, 2]).set_axis(x).index,
+        lambda x: (
+            pd.Series([1, 2], index=Index([(3, 4), (0, 1)], tupleize_cols=False))
+            .reindex(x)
+            .index
+        ),
+    ],
+    ids=[
+        "Series",
+        "Series-dict",
+        "DataFrame-index",
+        "DataFrame-columns",
+        "set-index",
+        "set-columns",
+        "set_axis",
+        "reindex",
+    ],
+)
+@pytest.mark.parametrize("box", [list, iter])
+def test_list_of_tuples_axis_deprecated(make_axis, box):
+    # GH#18484
+    tuples = [(0, 1), (3, 4)]
+    msg = "Passing a list of tuples as an index or columns"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        result = make_axis(box(tuples))
+    tm.assert_index_equal(result, Index(tuples, tupleize_cols=False))
+
+
+def _pivot_tuple_values(tuples):
+    columns = MultiIndex.from_tuples([*tuples, ("i", ""), ("c", "")])
+    df = pd.DataFrame([[1, 2, 7, 5]], columns=columns)
+    df.pivot(index=[("i", "")], columns=[("c", "")], values=tuples)
+
+
+@pytest.mark.parametrize(
+    "func",
+    [
+        pytest.param(
+            lambda tuples, flat, mi: tm.assert_series_equal(
+                pd.Series([1, 2], index=flat).loc[tuples],
+                pd.Series([1, 2], index=flat),
+            ),
+            id="loc",
+        ),
+        pytest.param(
+            lambda tuples, flat, mi: tm.assert_numpy_array_equal(
+                flat.get_indexer(tuples), np.array([0, 1], dtype=np.intp)
+            ),
+            id="get_indexer",
+        ),
+        pytest.param(
+            lambda tuples, flat, mi: tm.assert_index_equal(
+                pd.Series([1, 2], index=mi).reindex(tuples).index, mi
+            ),
+            id="reindex-MultiIndex",
+        ),
+        pytest.param(
+            lambda tuples, flat, mi: tm.assert_series_equal(
+                pd.Series({(0, 1): 1, (3, 4): 2}, index=tuples),
+                pd.Series([1, 2], index=mi),
+            ),
+            id="Series-tuple-keyed-dict",
+        ),
+        pytest.param(
+            lambda tuples, flat, mi: tm.assert_index_equal(
+                MultiIndex(levels=[tuples, [5]], codes=[[0, 1], [0, 0]]).levels[0],
+                flat,
+            ),
+            id="MultiIndex-levels",
+        ),
+        pytest.param(
+            lambda tuples, flat, mi: pd.DataFrame([[1, 2]], columns=flat).to_string(
+                columns=tuples
+            ),
+            id="to_string-columns",
+        ),
+        pytest.param(
+            lambda tuples, flat, mi: pd.concat(
+                [pd.Series([1, 2], index=flat)] * 2, keys=tuples, levels=[tuples]
+            ),
+            id="concat-levels",
+        ),
+        pytest.param(
+            lambda tuples, flat, mi: pd.concat(
+                [pd.Series([1, 2], index=flat)] * 2,
+                keys=[((0, 1), "a"), ((3, 4), "b")],
+                levels=[tuples, ["a", "b"]],
+            ),
+            id="concat-nested-levels",
+        ),
+        pytest.param(
+            lambda tuples, flat, mi: pd.IntervalIndex.from_tuples(
+                tuples
+            ).get_indexer_non_unique(tuples),
+            id="IntervalIndex-get_indexer_non_unique",
+        ),
+        pytest.param(
+            lambda tuples, flat, mi: tm.assert_index_equal(
+                pd.DataFrame.from_dict(
+                    {(0, 1): [1], (3, 4): [2]}, orient="index"
+                ).index,
+                flat,
+            ),
+            id="from_dict-orient-index",
+        ),
+        pytest.param(
+            lambda tuples, flat, mi: tm.assert_index_equal(
+                pd.DataFrame(pd.DataFrame({"a": [1, 2]}, index=mi), index=tuples).index,
+                mi,
+            ),
+            id="DataFrame-reindex-MultiIndex-index",
+        ),
+        pytest.param(
+            lambda tuples, flat, mi: tm.assert_index_equal(
+                pd.DataFrame(
+                    pd.DataFrame([[1, 2]], columns=mi), columns=tuples
+                ).columns,
+                mi,
+            ),
+            id="DataFrame-reindex-MultiIndex-columns",
+        ),
+        pytest.param(
+            lambda tuples, flat, mi: pd.Series([1, 2], index=[(0, 1), "c"]),
+            id="mixed-tuples",
+        ),
+        pytest.param(lambda tuples, flat, mi: pd.Series([], index=[]), id="empty"),
+        pytest.param(
+            lambda tuples, flat, mi: tm.assert_index_equal(
+                ensure_index(tuples, tupleize_list=True), mi
+            ),
+            id="ensure_index-tupleize_list",
+        ),
+        pytest.param(
+            lambda tuples, flat, mi: tm.assert_index_equal(
+                pd.DataFrame([[1, 2]], columns=mi)
+                .agg(dict.fromkeys(tuples, "sum"))
+                .index,
+                flat,
+            ),
+            id="agg-dict-keys",
+        ),
+        pytest.param(
+            lambda tuples, flat, mi: _pivot_tuple_values(tuples), id="pivot-values"
+        ),
+        pytest.param(
+            lambda tuples, flat, mi: tm.assert_index_equal(
+                Index([1, 2], name=(0, 1)).to_frame().columns,
+                Index([(0, 1)], tupleize_cols=False),
+            ),
+            id="Index-to_frame",
+        ),
+        pytest.param(
+            lambda tuples, flat, mi: tm.assert_index_equal(
+                MultiIndex.from_arrays([[0], [1]], names=tuples).to_frame().columns,
+                flat,
+            ),
+            id="MultiIndex-to_frame",
+        ),
+        pytest.param(
+            lambda tuples, flat, mi: tm.assert_index_equal(
+                pd.lreshape(
+                    pd.DataFrame({"a": [1], "b": [2]}), {(0, 1): ["a", "b"]}
+                ).columns,
+                Index([(0, 1)], tupleize_cols=False),
+            ),
+            id="lreshape",
+        ),
+    ],
+)
+def test_list_of_tuples_not_axis_no_warning(func):
+    # GH#18484 lookup keys, levels and tuple-keyed dicts keep their behavior
+    tuples = [(0, 1), (3, 4)]
+    flat = Index(tuples, tupleize_cols=False)
+    mi = MultiIndex.from_tuples(tuples)
+    with tm.assert_produces_warning(None):
+        func(tuples, flat, mi)
+
+
+@pytest.mark.parametrize(
+    "func, msg",
+    [
+        (lambda tuples: Index(tuples, tupleize_cols=False).join(tuples), "Index.join"),
+        (
+            lambda tuples: pd.DataFrame.from_records({key: [1] for key in tuples}),
+            "Passing a dict to DataFrame.from_records",
+        ),
+    ],
+)
+def test_list_of_tuples_already_deprecated_no_extra_warning(func, msg):
+    # GH#18484 paths with their own deprecation do not also warn about tuples
+    with tm.assert_produces_warning(Pandas4Warning, match=msg) as record:
+        func([(0, 1), (3, 4)])
+    assert len(record) == 1
+
+
 @pytest.mark.parametrize(
     "opname",
     [

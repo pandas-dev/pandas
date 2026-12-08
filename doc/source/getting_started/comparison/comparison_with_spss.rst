@@ -83,12 +83,7 @@ The pandas equivalent would use :func:`read_csv`:
 
 .. code-block:: python
 
-   url = (
-       "https://raw.githubusercontent.com/pandas-dev"
-       "/pandas/main/pandas/tests/io/data/csv/tips.csv"
-   )
-   tips = pd.read_csv(url)
-   tips
+   tips = pd.read_csv("tips.csv")
 
 Like SPSS's data import wizard, ``read_csv`` can take a number of parameters to specify how the data should be parsed.
 For example, if the data was instead tab delimited, and did not have column names, the pandas command would be:
