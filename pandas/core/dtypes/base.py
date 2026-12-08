@@ -67,6 +67,7 @@ class ExtensionDtype:
     -------
     construct_array_type
     construct_from_string
+    empty
     is_dtype
 
     See Also
@@ -189,7 +190,7 @@ class ExtensionDtype:
 
         This is used in e.g. ExtensionArray.take. This should be the
         user-facing "boxed" version of the NA value, not the physical NA value
-        for storage.  e.g. for JSONArray, this is an empty dictionary.
+        for storage.
         """
         return np.nan
 
@@ -470,6 +471,7 @@ class ExtensionDtype:
             - implement Array.reshape
             - subclass the Dim2CompatTests in tests.extension.base
             - _concat_same_type should support `axis` keyword
+            - take, delete and repeat should support `axis` keyword
             - _reduce and reductions should support `axis` keyword
         """
         return False

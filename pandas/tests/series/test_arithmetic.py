@@ -501,6 +501,35 @@ class TestSeriesFlexComparison:
         expected = pd.Series(values, index=list("abcd"))
         tm.assert_series_equal(result, expected)
 
+    @pytest.mark.parametrize("na_value", [None, pd.NA])
+    @pytest.mark.parametrize(
+        "opname, equal, missing",
+        [
+            ("eq", True, False),
+            ("ne", False, True),
+            ("lt", False, False),
+            ("le", True, False),
+            ("gt", False, False),
+            ("ge", True, False),
+        ],
+    )
+    def test_comparison_flex_object_na(self, opname, equal, missing, na_value):
+        # GH#20442 match the operators, which treat None and NA as missing
+        left = pd.Series([1, na_value, 3], dtype=object)
+        right = pd.Series([1, na_value, na_value], dtype=object)
+        expected = pd.Series([equal, missing, missing])
+
+        result = getattr(left, opname)(right)
+        tm.assert_series_equal(result, expected)
+        tm.assert_series_equal(getattr(operator, opname)(left, right), expected)
+
+        result = getattr(left, opname)(right.to_numpy())
+        tm.assert_series_equal(result, expected)
+
+        # fill_value fills only positions missing on one side
+        result = getattr(left, opname)(right, fill_value=3)
+        tm.assert_series_equal(result, pd.Series([equal, missing, equal]))
+
     def test_eq_objects(self) -> None:
         # GH#62191 Test eq with Enum and List elements
 
@@ -1028,6 +1057,31 @@ class TestInplaceOperations:
         expected = pd.Series([2], dtype=dtype_mul)
         tm.assert_series_equal(ser1, expected)
 
+    @pytest.mark.parametrize(
+        "index, other_index",
+        [
+            ([0, 1, 2], [0, 1, 2, 3]),
+            ([0, 1, 2], [3, 2, 1, 0]),
+            ([0, 0, 1], [0, 1, 2]),
+        ],
+    )
+    def test_series_inplace_ops_align_left(self, index, other_index):
+        # GH#12755 labels only in other must not upcast the result
+        ser = pd.Series([1, 2, 3], index=index)
+        orig = ser
+        other = pd.Series(10, index=other_index)
+        ser += other
+        assert ser is orig
+        expected = pd.Series([11, 12, 13], index=index)
+        tm.assert_series_equal(ser, expected)
+
+    def test_series_inplace_ops_align_left_missing(self):
+        # GH#12755 labels missing from other are still NaN
+        ser = pd.Series([1, 2, 3])
+        ser += pd.Series(10, index=[0, 1])
+        expected = pd.Series([11.0, 12.0, np.nan])
+        tm.assert_series_equal(ser, expected)
+
 
 def test_none_comparison(request, series_with_simple_index):
     series = series_with_simple_index
@@ -1230,63 +1284,25 @@ def test_cmp_categorical_positional_listlike_deprecated():
             cat == other
 
 
-def test_arraylike_comparison_preserve_na():
-    # GH#63328
-    x = [None, 0, 1, False, True, np.nan, pd.NaT, pd.NA]
-    y = [False] * (len(x) - 1) + [pd.NA]
-    right = 3
+@pytest.mark.parametrize(
+    "index",
+    [
+        pd.date_range("2016-01-01", periods=3),
+        pd.date_range("2016-01-01", tz="US/Pacific", periods=3),
+        pd.timedelta_range("1 Day", periods=3),
+    ],
+)
+def test_arithmetic_mismatched_datetime_units(index):
+    # GH#63417 the left operand's unit is kept
+    left = index.as_unit("us")
+    right = index.as_unit("ns")
+    ser = pd.Series([1, 2, 3], index=left)
+    ser2 = pd.Series([1, 2, 3], index=right)
 
-    left = pd.Series(x)
-    expected = pd.Series(y, dtype="object")
-    result = left == right
+    result = ser + ser2
+    expected = pd.Series([2, 4, 6], index=left)
     tm.assert_series_equal(result, expected)
 
-    left = pd.Index(x)
-    expected = np.array(y, dtype="object")
-    result = left == right
-    tm.assert_numpy_array_equal(result, expected)
-
-    left = pd.array(x)
-    expected = pd.array(y, dtype="object")
-    result = left == right
-    tm.assert_extension_array_equal(result, expected)
-
-
-@pytest.mark.parametrize(
-    "left",
-    [pd.Series, pd.Index, np.array],
-)
-@pytest.mark.parametrize(
-    "right",
-    [pd.Series, pd.Index, np.array],
-)
-def test_comparison_between_arraylike_preserve_na(left, right):
-    # GH#63328
-    data_1 = [0, 1, 2]
-    data_2 = [1, 1, pd.NA]
-    data_3 = [pd.NA, pd.NA, pd.NA]
-    expected_series_1 = pd.Series([False, True, pd.NA], dtype="object")
-    expected_series_2 = pd.Series([pd.NA, pd.NA, pd.NA], dtype="object")
-    expected_ndarray_1 = np.array([False, True, pd.NA], dtype="object")
-    expected_ndarray_2 = np.array([pd.NA, pd.NA, pd.NA], dtype="object")
-
-    if left is np.array and right is np.array:
-        # TypeError is raised when both sides are NumPy arrays and
-        # either side contains NA
-        return None
-
-    result_1 = left(data_1) == right(data_2)
-    result_2 = left(data_2) == right(data_1)
-    result_3 = left(data_2) == right(data_3)
-    result_4 = left(data_3) == right(data_2)
-
-    if left is pd.Series or right is pd.Series:
-        tm.assert_series_equal(result_1, expected_series_1)
-        tm.assert_series_equal(result_2, expected_series_1)
-        tm.assert_series_equal(result_3, expected_series_2)
-        tm.assert_series_equal(result_4, expected_series_2)
-    else:
-        tm.assert_numpy_array_equal(result_1, expected_ndarray_1)
-        tm.assert_numpy_array_equal(result_2, expected_ndarray_1)
-        tm.assert_numpy_array_equal(result_3, expected_ndarray_2)
-        tm.assert_numpy_array_equal(result_4, expected_ndarray_2)
+    result2 = ser2 + ser
+    expected2 = pd.Series([2, 4, 6], index=right)
+    tm.assert_series_equal(result2, expected2)

@@ -57,6 +57,7 @@ from pandas.util._exceptions import find_stack_level
 from pandas.core.dtypes.astype import float_outside_int64
 from pandas.core.dtypes.common import (
     ensure_object,
+    is_all_strings,
     is_bool_dtype,
     is_float,
     is_float_dtype,
@@ -458,9 +459,12 @@ def _convert_listlike_datetimes(
     elif unit is not None:
         if format is not None:
             raise ValueError("cannot specify both format and unit")
-        return _to_datetime_with_unit(
-            arg, unit, name, utc, errors, dayfirst=dayfirst, yearfirst=yearfirst
-        )
+        if not _is_string_input(arg):
+            return _to_datetime_with_unit(
+                arg, unit, name, utc, errors, dayfirst=dayfirst, yearfirst=yearfirst
+            )
+        # strings ignore the unit, but an invalid one still raises
+        get_default_reso(unit)
     elif getattr(arg, "ndim", 1) > 1:
         raise TypeError(
             "arg must be a string, datetime, list, tuple, 1-d array, or Series"
@@ -514,6 +518,27 @@ def _convert_listlike_datetimes(
         return DatetimeIndex._simple_new(dta, name=name)
 
     return _box_as_indexlike(result, utc=utc, name=name)
+
+
+def _is_string_input(arg) -> bool:
+    """
+    Whether every entry of 1D ``arg`` is a string or None/NaN/NA.
+
+    ``unit`` applies only to numerics, so such input is parsed exactly as it
+    would be without ``unit``, including format inference (GH#63472).
+    """
+    if not hasattr(arg, "dtype"):
+        # e.g. range or deque
+        arg = np.asarray(arg, dtype=object)
+    if arg.ndim != 1:
+        return False
+    dtype = arg.dtype
+    if isinstance(dtype, np.dtype):
+        if dtype.kind in "UT":
+            return True
+        # unlike is_all_strings, allow missing values
+        return dtype == object and lib.is_string_array(np.asarray(arg), skipna=True)
+    return is_all_strings(arg)
 
 
 def _array_strptime_with_fallback(
@@ -763,6 +788,8 @@ def _adjust_to_origin(arg, origin, unit, errors: DateTimeErrorChoices = "raise")
             if isinstance(tda, Timedelta):
                 arg = NaT
             else:
+                # adding to NaT cannot overflow
+                assert isinstance(offset, Timestamp)
                 arg = _coerce_origin_overflow(offset, tda)
     return arg
 
@@ -911,7 +938,7 @@ def to_datetime(
 
         See also: pandas general documentation about `timezone conversion and
         localization
-        <https://pandas.pydata.org/pandas-docs/stable/user_guide/timeseries.html
+        <https://pandas.pydata.org/docs/user_guide/timeseries.html
         #time-zone-handling>`_.
 
     format : str, default None
@@ -926,6 +953,17 @@ def to_datetime(
           time string (not necessarily in exactly the same format);
         - "mixed", to infer the format for each element individually. This is risky,
           and you should probably use it along with `dayfirst`.
+
+        If ``format`` is not given and the first non-null element is a string,
+        pandas tries to infer the format from that element and, if it can, uses it
+        to parse all elements. With ``errors="coerce"``, elements that do not
+        match the inferred format become :const:`NaT`; otherwise, a ``ValueError``
+        is raised. A common case is ISO8601 strings with and without fractional
+        seconds, since :meth:`datetime.datetime.isoformat` omits the fractional
+        part when the microsecond is 0; pass ``format="ISO8601"`` for such input.
+        If the format cannot be inferred, each element is parsed individually
+        (with a ``UserWarning`` if there is more than one non-null element). See
+        :ref:`Examples <to_datetime_format_inference_examples>`.
 
         .. deprecated:: 3.1.0
 
@@ -1066,7 +1104,7 @@ def to_datetime(
 
     - when any input element is before :const:`Timestamp.min` or after
       :const:`Timestamp.max`, see `timestamp limitations
-      <https://pandas.pydata.org/pandas-docs/stable/user_guide/timeseries.html
+      <https://pandas.pydata.org/docs/user_guide/timeseries.html
       #timeseries-timestamp-limits>`_.
 
     - when ``utc=False`` (default) and the input is an array-like or
@@ -1104,6 +1142,26 @@ def to_datetime(
 
     >>> pd.to_datetime([1, 2, 3], unit="D", origin=pd.Timestamp("1960-01-01"))
     DatetimeIndex(['1960-01-02', '1960-01-03', '1960-01-04'],
+                  dtype='datetime64[us]', freq=None)
+
+    .. _to_datetime_format_inference_examples:
+
+    **Inferring the format**
+
+    Elements in a different format from the first one raise a ``ValueError``:
+
+    >>> pd.to_datetime(
+    ...     ["2018-10-26 12:00:00.500", "2018-10-26 12:00:01"]
+    ... )  # doctest: +SKIP
+    ValueError: time data "2018-10-26 12:00:01" doesn't match format
+    "%Y-%m-%d %H:%M:%S.%f". You might want to try: ...
+
+    Use ``format="ISO8601"`` instead:
+
+    >>> pd.to_datetime(
+    ...     ["2018-10-26 12:00:00.500", "2018-10-26 12:00:01"], format="ISO8601"
+    ... )
+    DatetimeIndex(['2018-10-26 12:00:00.500000', '2018-10-26 12:00:01'],
                   dtype='datetime64[us]', freq=None)
 
     **Differences with strptime behavior**
@@ -1198,6 +1256,9 @@ def to_datetime(
     """
     if errors not in ("raise", "coerce"):
         raise ValueError("errors must be one of 'raise', or 'coerce'.")
+    if isinstance(format, np.str_):
+        # GH#72491 the Cython parsers require an exact str, not np.str_
+        format = str(format)
     if exact is not lib.no_default and format in {"mixed", "ISO8601"}:
         raise ValueError("Cannot use 'exact' when 'format' is 'mixed' or 'ISO8601'")
     if arg is None:

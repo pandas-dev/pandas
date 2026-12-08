@@ -11,7 +11,6 @@ import re
 import numpy as np
 import pytest
 
-from pandas.compat._optional import import_optional_dependency
 from pandas.errors import Pandas4Warning
 
 import pandas as pd
@@ -21,7 +20,6 @@ from pandas.tests.frame.common import (
     _check_mixed_float,
     _check_mixed_int,
 )
-from pandas.util.version import Version
 
 
 @pytest.fixture
@@ -1160,8 +1158,6 @@ class TestFrameArithmetic:
             (operator.mod, "complex128"),
         }
 
-        ne = import_optional_dependency("numexpr", errors="ignore")
-        ne_warns_on_op = ne is not None and Version(ne.__version__) < Version("2.13.1")
         if (op, dtype) in invalid:
             warn = None
             if (dtype == "<M8[ns]" and op == operator.add) or (
@@ -1190,15 +1186,7 @@ class TestFrameArithmetic:
 
         elif (op, dtype) in skip:
             if op in [operator.add, operator.mul]:
-                if (
-                    expr.USE_NUMEXPR
-                    and switch_numexpr_min_elements == 0
-                    and ne_warns_on_op
-                ):
-                    warn = UserWarning
-                else:
-                    warn = None
-                with tm.assert_produces_warning(warn, match="evaluating in Python"):
+                with tm.assert_produces_warning(None):
                     op(df, elem.value)
 
             else:
@@ -1803,6 +1791,23 @@ class TestFrameArithmeticUnsorted:
         tm.assert_frame_equal(result1, result2)
         tm.assert_frame_equal(result1, result3)
         tm.assert_frame_equal(result1, result4)
+
+    def test_inplace_ops_align_rows_left(self):
+        # GH#12755 rows only in other must not upcast the result
+        df = pd.DataFrame({"a": [1, 2, 3], "b": [True, False, True]})
+        orig = df
+        other = pd.DataFrame(
+            {"a": [10, 20, 30, 40], "b": [True] * 4, "c": 1}, index=[3, 2, 1, 0]
+        )
+        df &= other
+        assert df is orig
+        expected = pd.DataFrame({"a": [0, 2, 0], "b": [True, False, True]})
+        tm.assert_frame_equal(df, expected)
+
+        df = pd.DataFrame({"a": [1, 2, 3]})
+        df["a"] += pd.Series(10, index=range(4))
+        expected = pd.DataFrame({"a": [11, 12, 13]})
+        tm.assert_frame_equal(df, expected)
 
     def test_inplace_ops_identity(self):
         # GH 5104
@@ -2494,53 +2499,20 @@ def test_frame_with_period_series():
     tm.assert_frame_equal(result, expected)
 
 
-@pytest.mark.parametrize(
-    "other, expected_1, expected_2",
-    [
-        (
-            3,
-            pd.DataFrame([[False, False, True], [False, False, False]]),
-            pd.DataFrame([[False, False, pd.NA], [pd.NA, True, False]]),
-        ),
-        (
-            pd.DataFrame([[1, 2, 3], [3, 2, 1]]),
-            pd.DataFrame([[True, True, True], [False, False, False]]),
-            pd.DataFrame([[True, True, pd.NA], [pd.NA, False, False]]),
-        ),
-        (
-            pd.DataFrame([[None, False, True], [np.nan, pd.NaT, pd.NA]]),
-            pd.DataFrame([[False, False, False], [False, False, pd.NA]]).astype(
-                {0: bool, 1: object}
-            ),
-            pd.DataFrame([[False, False, pd.NA], [pd.NA, False, pd.NA]]),
-        ),
-    ],
-)
-def test_dataframe_comparison_preserve_na(other, expected_1, expected_2):
-    # GH#63328
-    df = pd.DataFrame([[1, 2, 3], [4, 5, 6]])
-    res = df == other
-    tm.assert_frame_equal(res, expected_1)
+@pytest.mark.parametrize("axis", ["index", "columns"])
+def test_arithmetic_mismatched_datetime_units(axis):
+    # GH#63417 equal values skip the join, so the left operand's unit is kept
+    dti = pd.date_range("2016-01-01", periods=2)
+    left = dti.as_unit("us")
+    right = dti.as_unit("ns")
+    values = pd.DataFrame([[1, 2], [3, 4]])
+    df = values.set_axis(left, axis=axis)
+    df2 = values.set_axis(right, axis=axis)
 
-    df2 = pd.DataFrame([[1, 2, pd.NA], [pd.NA, 3, 2]])
-    res2 = df2 == other
-    tm.assert_frame_equal(res2, expected_2)
-
-
-@pytest.mark.parametrize(
-    "arraylike",
-    [pd.Series, pd.Index, pd.array, np.array, pd.arrays.SparseArray],
-)
-def test_dataframe_comparison_with_arraylike_preserve_na(arraylike):
-    # GH#63328
-    df = pd.DataFrame([[0, 1, 2], [pd.NA, pd.NA, pd.NA]])
-    expected = pd.DataFrame([[pd.NA, True, False], [pd.NA, pd.NA, pd.NA]])
-    if arraylike is pd.arrays.SparseArray:
-        other = arraylike([pd.NA, 1, 1], fill_value=0)
-        expected = expected.astype(pd.SparseDtype(object, True))
-    else:
-        other = arraylike([pd.NA, 1, 1])
-        if arraylike is pd.array:
-            expected = expected.astype("boolean")
-    result = df.eq(other, axis=1)
+    result = df + df2
+    expected = (values * 2).set_axis(left, axis=axis)
     tm.assert_frame_equal(result, expected)
+
+    result2 = df2 + df
+    expected2 = (values * 2).set_axis(right, axis=axis)
+    tm.assert_frame_equal(result2, expected2)

@@ -85,6 +85,16 @@ class Dim2CompatTests:
         expected = data.take([0, 0, -1]).reshape(-1, 1)
         tm.assert_extension_array_equal(result, expected)
 
+    def test_repeat_2d(self, data):
+        # GH#69153
+        result = data.reshape(1, -1).repeat(3, axis=0)
+        expected = data._concat_same_type([data] * 3).reshape(3, -1)
+        tm.assert_extension_array_equal(result, expected)
+
+        result = data.reshape(-1, 1).repeat(2, axis=1)
+        expected = data.repeat(2).reshape(-1, 2)
+        tm.assert_extension_array_equal(result, expected)
+
     def test_repr_2d(self, data):
         # this could fail in a corner case where an element contained the name
         res = repr(data.reshape(1, -1))
@@ -204,23 +214,23 @@ class Dim2CompatTests:
     def test_reductions_2d_axis_none(self, data, method):
         arr2d = data.reshape(1, -1)
 
-        err_expected = None
-        err_result = None
+        err_expected_type = None
+        err_result_type = None
         try:
             expected = getattr(data, method)()
         except Exception as err:
             # if the 1D reduction is invalid, the 2D reduction should be as well
-            err_expected = err
+            err_expected_type = type(err)
             try:
                 result = getattr(arr2d, method)(axis=None)
             except Exception as err2:
-                err_result = err2
+                err_result_type = type(err2)
 
         else:
             result = getattr(arr2d, method)(axis=None)
 
-        if err_result is not None or err_expected is not None:
-            assert type(err_result) == type(err_expected)
+        if err_result_type is not None or err_expected_type is not None:
+            assert err_result_type == err_expected_type
             return
 
         assert is_matching_na(result, expected) or result == expected

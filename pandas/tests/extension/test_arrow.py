@@ -29,11 +29,7 @@ import re
 import numpy as np
 import pytest
 
-from pandas.compat import (
-    PY312,
-    pa_version_under20p0,
-    pa_version_under21p0,
-)
+from pandas.compat import pa_version_under21p0
 
 from pandas.core.dtypes.common import pandas_dtype
 from pandas.core.dtypes.dtypes import (
@@ -368,9 +364,6 @@ class TestArrowArray(base.ExtensionTests):
         self.check_accumulate(ser, op_name, skipna)
 
     def _supports_reduction(self, ser: pd.Series, op_name: str) -> bool:
-        if pa_version_under20p0 and op_name in ("skew", "kurt"):
-            return False
-
         dtype = ser.dtype
         # error: Item "dtype[Any]" of "dtype[Any] | ExtensionDtype" has
         # no attribute "pyarrow_dtype"
@@ -499,15 +492,6 @@ class TestArrowArray(base.ExtensionTests):
     def test_reduce_series_numeric(self, data, all_numeric_reductions, skipna):
         return super().test_reduce_series_numeric(data, all_numeric_reductions, skipna)
 
-    @pytest.mark.parametrize("skipna", [True, False])
-    def test_reduce_frame(self, data, all_numeric_reductions, skipna, request):
-        op_name = all_numeric_reductions
-        if op_name in ("skew", "kurt") and pa_version_under20p0:
-            if data.dtype._is_numeric:
-                mark = pytest.mark.xfail(reason=f"{op_name} not implemented")
-                request.applymarker(mark)
-        return super().test_reduce_frame(data, all_numeric_reductions, skipna)
-
     def test_construct_from_string_own_name(self, dtype, request):
         pa_dtype = dtype.pyarrow_dtype
         if pa.types.is_decimal(pa_dtype):
@@ -560,14 +544,6 @@ class TestArrowArray(base.ExtensionTests):
     )
     def test_view(self, data):
         super().test_view(data)
-
-    def test_fillna_no_op_returns_copy(self, data):
-        data = data[~data.isna()]
-
-        valid = data[0]
-        result = data.fillna(valid)
-        assert result is not data
-        tm.assert_extension_array_equal(result, data)
 
     @pytest.mark.xfail(
         reason="GH 45419: pyarrow.ChunkedArray does not support views", run=False
@@ -634,7 +610,7 @@ class TestArrowArray(base.ExtensionTests):
                     reason=f"pyarrow.compute.invert does support {pa_dtype}",
                 )
             )
-        if PY312 and pa.types.is_boolean(pa_dtype):
+        if pa.types.is_boolean(pa_dtype):
             with tm.assert_produces_warning(
                 DeprecationWarning, match="Bitwise inversion", check_stacklevel=False
             ):
@@ -684,6 +660,10 @@ class TestArrowArray(base.ExtensionTests):
             return pointwise_result.astype("boolean[pyarrow]")
 
         original_dtype = tm.get_dtype(expected)
+        if tm.get_dtype(obj) == ArrowDtype(pa.bool_()):
+            # GH#63064 pointwise on python bools gives ints; casting back to
+            #  bool matches the logical or/and that add/mul give for bools
+            return expected.astype(tm.get_dtype(obj))
 
         was_frame = False
         if isinstance(expected, pd.DataFrame):
@@ -800,6 +780,14 @@ class TestArrowArray(base.ExtensionTests):
             exc = (NotImplementedError, TypeError)
         elif arrow_temporal_supported:
             exc = None
+        elif pa.types.is_boolean(pa_dtype):
+            # GH#63064 match non-masked and masked bool dtypes
+            if op_name.strip("_").lstrip("r") in ["pow", "truediv", "floordiv"]:
+                exc = NotImplementedError
+            elif op_name in ["__sub__", "__rsub__"]:
+                exc = TypeError
+            else:
+                exc = None
         elif op_name in ["__add__", "__radd__"] and (
             pa.types.is_string(pa_dtype) or pa.types.is_binary(pa_dtype)
         ):
@@ -929,26 +917,11 @@ class TestArrowArray(base.ExtensionTests):
     @pytest.mark.filterwarnings(
         "ignore:The default formatting of datetime/timedelta values:DeprecationWarning"
     )
-    def test_values_for_json(self, data, request):
+    def test_values_for_json(self, data):
         # GH 65127
-        # The date32 and date64 dtypes fail already in serialization due to as_unit not
-        # implemented for them. Currently the json serialization relies on the default
-        # 'epoch' format for datetimes, leading to the filtered Pandas4Warning.
-        if data.dtype in [ArrowDtype(pa.date32()), ArrowDtype(pa.date64())]:
-            try:
-                super().test_values_for_json(data)
-            # date32/date64
-            except NotImplementedError as err:
-                if "as_unit not implemented for date" in str(err):
-                    request.applymarker(
-                        pytest.mark.xfail(
-                            raises=NotImplementedError,
-                            reason="as_unit not implemented for date",
-                        )
-                    )
-                raise
-        else:
-            super().test_values_for_json(data)
+        # Currently the json serialization relies on the default 'epoch' format for
+        # datetimes, leading to the filtered Pandas4Warning.
+        super().test_values_for_json(data)
 
     @pytest.mark.filterwarnings(
         "ignore:The default formatting of datetime/timedelta values:DeprecationWarning"
@@ -956,10 +929,10 @@ class TestArrowArray(base.ExtensionTests):
     def test_json_roundtrip(self, data, request):
         # GH 65127
         # All datetime and duration ArrowDtypes with non default resolution of ms fail
-        # on roundtrip. The date32 and date64 dtypes fail already in serialization due
-        # to as_unit not implemented for them. Currently the json serialization relies
-        # on the default 'epoch' format for datetimes, leading to the filtered
-        # Pandas4Warning.
+        # on roundtrip. The date32 and date64 dtypes fail on reading, as read_json
+        # cannot cast the written numbers back to a date. Currently the json
+        # serialization relies on the default 'epoch' format for datetimes, leading to
+        # the filtered Pandas4Warning.
         if ((data.dtype.kind in "Mm") and ("ms" not in str(data.dtype))) or (
             data.dtype in [ArrowDtype(pa.date32()), ArrowDtype(pa.date64())]
         ):
@@ -967,24 +940,11 @@ class TestArrowArray(base.ExtensionTests):
                 super().test_json_roundtrip(data)
             except NotImplementedError as err:
                 # date32/date64
-                if "as_unit not implemented for date" in str(err):
+                if "Unsupported cast from double to date" in str(err):
                     request.applymarker(
                         pytest.mark.xfail(
                             raises=NotImplementedError,
-                            reason="as_unit not implemented for date",
-                        )
-                    )
-                # timestamp with s unit and US/Pacific or US/Eastern tz
-                elif (
-                    "Localizing Timestamps which are outside the range of Python"
-                ) in str(err):
-                    request.applymarker(
-                        pytest.mark.xfail(
-                            raises=NotImplementedError,
-                            reason=(
-                                "Localizing Timestamps which are outside the range of "
-                                "Python's standard library datetime is not supported"
-                            ),
+                            reason="read_json cannot cast numbers to date",
                         )
                     )
                 raise
@@ -999,28 +959,6 @@ class TestArrowArray(base.ExtensionTests):
                 raise
         else:
             super().test_json_roundtrip(data)
-
-    def test_plot_on_x_axis(self, plot_data):
-        # GH 64535
-        # Setup expected exception and message for expected failures
-        err_cls = None
-        err_msg = ""
-
-        # Set expected values for certain dtypes
-        pa_dtype = plot_data["Data"].dtype.pyarrow_dtype
-
-        # Certain dtypes fail with NA values
-        if plot_data["Data"].isna().any():
-            if pa.types.is_timestamp(pa_dtype) and pa_dtype.tz is not None:
-                err_cls = TypeError
-                err_msg = re.escape("Failed to convert value(s) to axis units: array(")
-
-        # Call test, errors should only be raised for unsupported dtypes set above
-        if err_cls:
-            with pytest.raises(err_cls, match=err_msg):
-                super().test_plot_on_x_axis(plot_data)
-        else:
-            super().test_plot_on_x_axis(plot_data)
 
     def test_plot_on_y_axis(self, plot_data):
         # GH 64535
@@ -1054,11 +992,6 @@ class TestArrowArray(base.ExtensionTests):
                 pytest.importorskip("matplotlib")
                 wrn_cls = UserWarning
                 wrn_msg = "Warning: converting a masked element to nan."
-            elif pa.types.is_timestamp(pa_dtype) and pa_dtype.tz is not None:
-                err_cls = TypeError
-                err_msg = re.escape(
-                    "Failed to convert value(s) to axis units: masked_array(data="
-                )
 
         # Call test, errors and warnings should only be raised for unsupported dtypes
         # set above

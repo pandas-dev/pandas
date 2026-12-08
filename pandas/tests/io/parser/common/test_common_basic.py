@@ -6,7 +6,11 @@ specific classification into the other test modules.
 import csv
 from datetime import datetime
 from inspect import signature
-from io import StringIO
+from io import (
+    BytesIO,
+    RawIOBase,
+    StringIO,
+)
 import os
 import re
 import sys
@@ -889,6 +893,54 @@ def test_read_csv_delimiter_and_sep_no_default(all_parsers, delimiter):
         parser.read_csv(f, sep=" ", delimiter=delimiter)
 
 
+@skip_pyarrow  # pyarrow does not support sep=None
+@pytest.mark.parametrize(
+    "data, column",
+    [
+        ("HEADER\nfoo\nbar\n", "HEADER"),
+        ("2023\nfoo\nbar\n", "2023"),
+        ('"Name"\nfoo\nbar\n', "Name"),
+        ("'Name'\nfoo\nbar\n", "'Name'"),
+        ("HEADER\r\nfoo\r\nbar\r\n", "HEADER"),
+        ("Temp\u00b0C\nfoo\nbar\n", "Temp\u00b0C"),
+    ],
+)
+def test_sniff_delimiter_one_column(all_parsers, data, column):
+    # GH#17333, GH#53035 letters, digits and quotes are not separators
+    parser = all_parsers
+    result = parser.read_csv(StringIO(data), sep=None)
+    expected = pd.DataFrame({column: ["foo", "bar"]})
+    tm.assert_frame_equal(result, expected)
+
+
+@skip_pyarrow  # pyarrow does not support sep=None
+@pytest.mark.parametrize("sep", ["|", "^", "#"])
+def test_sniff_delimiter_outnumbered_by_letters(all_parsers, sep):
+    # GH#53035
+    parser = all_parsers
+    data = f"name{sep}value\n1{sep}2\n3{sep}4\n"
+    result = parser.read_csv(StringIO(data), sep=None)
+    expected = pd.DataFrame({"name": [1, 3], "value": [2, 4]})
+    tm.assert_frame_equal(result, expected)
+
+
+@skip_pyarrow  # pyarrow does not support sep=None
+@pytest.mark.parametrize(
+    "data, kwargs, values",
+    [
+        ("x\nhello, world\nfoo\n", {}, ["hello, world", "foo"]),
+        ("x\n1,5\n2,25\n", {"decimal": ","}, [1.5, 2.25]),
+        ("x\n1,000\n2,000\n", {"thousands": ","}, [1000, 2000]),
+    ],
+)
+def test_sniff_delimiter_one_column_commas(all_parsers, data, kwargs, values):
+    # GH#53035 the single column is not split on ","
+    parser = all_parsers
+    result = parser.read_csv(StringIO(data), sep=None, **kwargs)
+    expected = pd.DataFrame({"x": values})
+    tm.assert_frame_equal(result, expected)
+
+
 @pytest.mark.parametrize("key", ["sep", "delimiter"])
 @pytest.mark.parametrize(
     "sep, lineterminator",
@@ -919,7 +971,6 @@ def test_read_csv_line_break_as_separator(key, sep, lineterminator, all_parsers)
         parser.read_csv(StringIO(data), lineterminator=lineterminator, **{key: sep})
 
 
-@skip_pyarrow
 def test_dict_keys_as_names(all_parsers):
     # GH: 36928
     data = "1,2"
@@ -933,7 +984,7 @@ def test_dict_keys_as_names(all_parsers):
 
 
 @pytest.mark.xfail(using_string_dtype() and HAS_PYARROW, reason="TODO(infer_string)")
-@xfail_pyarrow  # UnicodeDecodeError: 'utf-8' codec can't decode byte 0xed in position 0
+@xfail_pyarrow  # ValueError: The 'encoding_errors' option is not supported
 def test_encoding_surrogatepass(all_parsers, tmp_path):
     # GH39017
     parser = all_parsers
@@ -961,7 +1012,7 @@ def test_malformed_second_line(all_parsers):
     tm.assert_frame_equal(result, expected)
 
 
-@skip_pyarrow
+@xfail_pyarrow  # ValueError: Length mismatch: Expected axis has 2 elements
 def test_short_single_line(all_parsers):
     # GH 47566
     parser = all_parsers
@@ -969,6 +1020,43 @@ def test_short_single_line(all_parsers):
     data = "1,2"
     result = parser.read_csv(StringIO(data), header=None, names=columns)
     expected = pd.DataFrame({"a": [1], "b": [2], "c": [np.nan]})
+    tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "data, kwargs, expected",
+    [
+        ("1,2,3", {"names": ["a", "b", "c"]}, [[1, 2, 3]]),
+        ("1,2,3", {"header": None}, [[1, 2, 3]]),
+        ("x,y,z\n1,2,3", {"header": None, "skiprows": 1}, [[1, 2, 3]]),
+    ],
+)
+def test_single_line_without_line_terminator(all_parsers, data, kwargs, expected):
+    # GH#62635
+    parser = all_parsers
+    result = parser.read_csv(StringIO(data), **kwargs)
+    expected = pd.DataFrame(expected, columns=kwargs.get("names"))
+    tm.assert_frame_equal(result, expected)
+
+
+def test_short_reads_without_line_terminator(all_parsers):
+    # GH#62635 unbuffered sources like a bufsize=0 pipe can return short reads
+    # before EOF; no newline should be added after them
+    class ShortReads(RawIOBase):
+        def __init__(self, data: bytes) -> None:
+            self.buffer = BytesIO(data)
+
+        def readable(self) -> bool:
+            return True
+
+        def readinto(self, buf) -> int:
+            chunk = self.buffer.read(min(len(buf), 2))
+            buf[: len(chunk)] = chunk
+            return len(chunk)
+
+    parser = all_parsers
+    result = parser.read_csv(ShortReads(b"1,2,3\n4,5,6"), header=None)
+    expected = pd.DataFrame([[1, 2, 3], [4, 5, 6]])
     tm.assert_frame_equal(result, expected)
 
 

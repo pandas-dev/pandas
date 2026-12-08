@@ -25,6 +25,7 @@ from pandas._libs import (
     lib,
 )
 from pandas._libs.missing import NA
+from pandas.errors import Pandas4Warning
 from pandas.util._decorators import set_module
 from pandas.util._exceptions import find_stack_level
 
@@ -58,6 +59,7 @@ from pandas.core.dtypes.dtypes import (
     NumpyEADtype,
 )
 from pandas.core.dtypes.generic import (
+    ABCDataFrame,
     ABCExtensionArray,
     ABCIndex,
     ABCMultiIndex,
@@ -74,6 +76,7 @@ from pandas.core.construction import (
     array as pd_array,
     ensure_wrapped_if_datetimelike,
     extract_array,
+    validate_native_byteorder,
 )
 from pandas.core.indexers import validate_indices
 
@@ -134,6 +137,12 @@ def _ensure_data(values: ArrayLike) -> np.ndarray:
     if not isinstance(values, ABCMultiIndex):
         # extract_array would raise
         values = extract_array(values, extract_numpy=True)
+
+    if isinstance(values, np.ndarray) and not (
+        values.dtype.kind == "f" and values.dtype.itemsize in [2, 12, 16]
+    ):
+        # the float branch below converts these sizes to native float64
+        validate_native_byteorder(values)
 
     if is_object_dtype(values.dtype):
         return ensure_object(np.asarray(values))
@@ -360,7 +369,7 @@ def unique(values):
 
     Parameters
     ----------
-    values : 1d array-like
+    values : Series, Index, ExtensionArray, np.ndarray or NumpyExtensionArray
         The input array-like object containing values from which to extract
         unique values.
 
@@ -378,8 +387,8 @@ def unique(values):
           :class:`NumpyExtensionArray`), the result is an
           :class:`ExtensionArray` of the same dtype.
         * :class:`numpy.ndarray` : for any other input (a NumPy-dtype
-          :class:`Series`, a :class:`numpy.ndarray`, or any other 1-D
-          array-like), the result is a :class:`numpy.ndarray`.
+          :class:`Series`, a :class:`numpy.ndarray`),
+          the result is a :class:`numpy.ndarray`.
 
     See Also
     --------
@@ -546,6 +555,19 @@ def _may_lose_precision_as_float64(arr: np.ndarray) -> bool:
     )
 
 
+def warn_dataframe_isin_values(values) -> None:
+    # GH#43460
+    if isinstance(values, ABCDataFrame):
+        warnings.warn(
+            "Passing a DataFrame to isin is deprecated and will raise in a "
+            "future version. Currently this checks membership in the "
+            "DataFrame's column labels; pass `df.columns` to keep that "
+            "behavior, or a column such as `df['col']` to check its values.",
+            Pandas4Warning,
+            stacklevel=find_stack_level(),
+        )
+
+
 def isin(comps: ListLike, values: ListLike) -> npt.NDArray[np.bool_]:
     """
     Compute the isin boolean array.
@@ -570,6 +592,7 @@ def isin(comps: ListLike, values: ListLike) -> npt.NDArray[np.bool_]:
             "only list-like objects are allowed to be passed "
             f"to isin(), you passed a `{type(values).__name__}`"
         )
+    warn_dataframe_isin_values(values)
 
     if isinstance(values, (set, frozenset)) and len(values) > 0:
         # GH#25507: for a set of values, membership can be tested directly
@@ -1074,10 +1097,9 @@ def value_counts_internal(
         except TypeError as err:
             raise TypeError("bins argument only works with numeric data.") from err
 
-        # count, remove nulls (from the index), and but the bins
+        # with dropna=False, the NaN row also counts values outside the bins
         result = ii.value_counts(dropna=dropna)
         result.name = name
-        result = result[result.index.notna()]
         result.index = result.index.astype("interval")
         result = result.sort_index()
 
@@ -1154,11 +1176,13 @@ def value_counts_arraylike(
     -------
     uniques : np.ndarray
     counts : np.ndarray[np.int64]
+    na_pos : int
+        Position of the masked NA entry in uniques, -1 if there is none.
     """
     original = values
     values = _ensure_data(values)
 
-    keys, counts, na_counter = htable.value_count(values, dropna, mask=mask)
+    keys, counts, na_pos = htable.value_count(values, dropna, mask=mask)
 
     if needs_i8_conversion(original.dtype):
         # datetime, timedelta, or period
@@ -1168,7 +1192,7 @@ def value_counts_arraylike(
             keys, counts = keys[mask], counts[mask]
 
     res_keys = _reconstruct_data(keys, original.dtype, original)
-    return res_keys, counts, na_counter
+    return res_keys, counts, na_pos
 
 
 def duplicated(
@@ -1967,6 +1991,7 @@ def map_array(
     arr: ArrayLike,
     mapper,
     na_action: Literal["ignore"] | None = None,
+    convert: bool = True,
 ) -> np.ndarray | ExtensionArray | Index:
     """
     Map values using an input mapping or function.
@@ -1978,6 +2003,9 @@ def map_array(
     na_action : {None, 'ignore'}, default None
         If 'ignore', propagate NA values, without passing them to the
         mapping correspondence.
+    convert : bool, default True
+        If False, skip dtype inference on the result so that None is not
+        turned into NaN; keys absent from a dict or Series mapper become None.
 
     Returns
     -------
@@ -2016,13 +2044,15 @@ def map_array(
             from pandas import Series
 
             if len(mapper) == 0:
-                mapper = Series(mapper, dtype=np.float64)
+                mapper = Series(mapper, dtype=np.float64 if convert else object)
             elif isinstance(mapper, dict):
                 mapper = Series(
-                    mapper.values(), index=Index(mapper.keys(), tupleize_cols=False)
+                    mapper.values(),
+                    index=Index(mapper.keys(), tupleize_cols=False),
+                    dtype=None if convert else object,
                 )
-            else:
-                mapper = Series(mapper)
+            elif not isinstance(mapper, ABCSeries):
+                mapper = Series(mapper, dtype=None if convert else object)
 
     if isinstance(mapper, ABCSeries):
         if na_action == "ignore":
@@ -2031,9 +2061,12 @@ def map_array(
         # Since values were input this means we came from either
         # a dict or a series and mapper should be an index
         indexer = mapper.index.get_indexer(arr)
-        new_values = take_nd(mapper._values, indexer)
-
-        return new_values
+        mapper_values = mapper._values
+        if not convert and isinstance(mapper_values, np.ndarray):
+            new_values = take_nd(mapper_values.astype(object), indexer)
+            new_values[indexer == -1] = None
+            return new_values
+        return take_nd(mapper_values, indexer)
 
     if not len(arr):
         return arr.copy()
@@ -2041,6 +2074,8 @@ def map_array(
     # we must convert to python types
     values = arr.astype(object, copy=False)
     if na_action is None:
-        return lib.map_infer(values, mapper)
+        return lib.map_infer(values, mapper, convert=convert)
     else:
-        return lib.map_infer_mask(values, mapper, mask=isna(values).view(np.uint8))
+        return lib.map_infer_mask(
+            values, mapper, mask=isna(values).view(np.uint8), convert=convert
+        )
