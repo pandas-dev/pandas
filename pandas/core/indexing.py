@@ -2600,8 +2600,7 @@ class _iLocIndexer(_LocationIndexer):
         # GH#44103 - setting a scalar row across columns with a list-like
         # value must go through the split path so each column gets its
         # corresponding scalar value.  Restricted to ExtensionArray blocks:
-        # the non-split path already handles the others correctly, and forcing
-        # the split path there transposes rectangular nested values (GH#65241).
+        # the non-split path already handles the others correctly (GH#65241).
         if (
             not take_split_path
             and isinstance(indexer, tuple)
@@ -2811,6 +2810,16 @@ class _iLocIndexer(_LocationIndexer):
                 #  2-D check to match the single-block path. GH#69152
                 self._setitem_single_column(ilocs[0], value, pi)
 
+            elif (
+                is_scalar(pi)
+                and len(value) == len(ilocs)
+                and getattr(value, "ndim", 1) == 1
+            ):
+                # One row: one element per column even if the elements are
+                #  nested, matching the single-block path. GH#72446
+                for loc, v in zip(ilocs, value, strict=True):
+                    self._setitem_single_column(loc, v, pi)
+
             elif _is_2d_value_for_columns(value, len(ilocs)):
                 self._setitem_with_indexer_2d_value(indexer, value)
 
@@ -2873,6 +2882,9 @@ class _iLocIndexer(_LocationIndexer):
             value = np.asarray(value)
 
         msg = "Must have equal len keys and value when setting with an ndarray"
+        if is_scalar(pi) and len(value) != 1:
+            # a scalar row key takes exactly one row
+            raise ValueError(msg)
         width = len(value[0]) if isinstance(value, list) else value.shape[1]
         if width not in (1, len(ilocs)):
             raise ValueError(msg)
@@ -3720,8 +3732,9 @@ def _is_2d_value_for_columns(value, ncols: int) -> bool:
     Whether ``value`` should be treated as a 2-D value for ``ncols`` columns.
 
     A list of tuples aimed at a single column is per-cell values unless the
-    tuples are length-1 (GH#37629). With more columns it takes the 2-D path
-    whatever the tuple width, which rejects a mismatched one. GH#65264
+    tuples are length-1 (GH#37629). With more columns it is 2-D whatever the
+    tuple width (GH#65264). The split path checks first for a scalar row key
+    with one element per column, which stores each element as given.
     """
     if not _is_2d_value(value):
         return False

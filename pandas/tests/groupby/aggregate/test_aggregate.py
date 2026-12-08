@@ -639,19 +639,19 @@ def test_order_aggregate_multiple_funcs():
     tm.assert_index_equal(result, expected)
 
 
-def test_ohlc_ea_dtypes(any_numeric_ea_dtype):
-    # GH#37493
+def test_ohlc_ea_dtypes(any_numeric_ea_and_arrow_dtype):
+    # GH#37493, GH#71940
     df = pd.DataFrame(
         {"a": [1, 1, 2, 3, 4, 4], "b": [22, 11, pd.NA, 10, 20, pd.NA]},
-        dtype=any_numeric_ea_dtype,
+        dtype=any_numeric_ea_and_arrow_dtype,
     )
     gb = df.groupby("a")
     result = gb.ohlc()
     expected = pd.DataFrame(
         [[22, 22, 11, 11], [pd.NA] * 4, [10] * 4, [20] * 4],
         columns=pd.MultiIndex.from_product([["b"], ["open", "high", "low", "close"]]),
-        index=pd.Index([1, 2, 3, 4], dtype=any_numeric_ea_dtype, name="a"),
-        dtype=any_numeric_ea_dtype,
+        index=pd.Index([1, 2, 3, 4], dtype=any_numeric_ea_and_arrow_dtype, name="a"),
+        dtype=any_numeric_ea_and_arrow_dtype,
     )
     tm.assert_frame_equal(result, expected)
 

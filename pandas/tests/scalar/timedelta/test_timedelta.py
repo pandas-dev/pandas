@@ -12,7 +12,6 @@ from pandas._libs.tslibs import (
     iNaT,
 )
 from pandas._libs.tslibs.dtypes import NpyDatetimeUnit
-from pandas.compat import WASM
 from pandas.compat.numpy import np_version_gt2_2
 from pandas.errors import (
     OutOfBoundsTimedelta,
@@ -601,24 +600,24 @@ class TestTimedeltas:
                 pd.Timedelta(0),
                 np.timedelta64(0, "ns"),
                 marks=pytest.mark.skipif(
-                    not np_version_gt2_2 or WASM,
-                    reason="https://github.com/numpy/numpy/pull/14622 (not WASM)",
+                    not np_version_gt2_2,
+                    reason="https://github.com/numpy/numpy/pull/14622",
                 ),
             ),
             pytest.param(
                 pd.Timedelta(55, "s"),
                 np.timedelta64(55, "s"),
                 marks=pytest.mark.skipif(
-                    not np_version_gt2_2 or WASM,
-                    reason="https://github.com/numpy/numpy/pull/14622 (not WASM)",
+                    not np_version_gt2_2,
+                    reason="https://github.com/numpy/numpy/pull/14622",
                 ),
             ),
             pytest.param(
                 pd.Timedelta(-44, "us"),
                 np.timedelta64(-44, "us"),
                 marks=pytest.mark.skipif(
-                    not np_version_gt2_2 or WASM,
-                    reason="https://github.com/numpy/numpy/pull/14622 (not WASM)",
+                    not np_version_gt2_2,
+                    reason="https://github.com/numpy/numpy/pull/14622",
                 ),
             ),
             pytest.param(

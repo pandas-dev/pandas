@@ -6,6 +6,7 @@ HTML IO.
 
 from __future__ import annotations
 
+import codecs
 from collections import abc
 import numbers
 import re
@@ -47,8 +48,14 @@ if TYPE_CHECKING:
         Callable,
         Hashable,
         Iterable,
+        Iterator,
         Mapping,
         Sequence,
+    )
+
+    from bs4 import (
+        BeautifulSoup,
+        Tag,
     )
 
     from pandas._typing import (
@@ -596,6 +603,26 @@ class _BeautifulSoupHtml5LibFrameParser(_HtmlFrameParser):
     :class:`pandas.io.html._HtmlFrameParser`.
     """
 
+    def parse_tables(
+        self,
+    ) -> Iterator[tuple[list[list[Any]], list[list[Any]], list[list[Any]]]]:
+        soup = self._build_doc()
+        try:
+            tables = self._parse_tables(soup, self.match, self.attrs)
+        except Exception:
+            soup.decompose()
+            raise
+        return self._iter_parsed_tables(soup, tables)
+
+    def _iter_parsed_tables(
+        self, soup: BeautifulSoup, tables: list[Tag]
+    ) -> Iterator[tuple[list[list[Any]], list[list[Any]], list[list[Any]]]]:
+        try:
+            for table in tables:
+                yield self._parse_thead_tbody_tfoot(table)
+        finally:
+            soup.decompose()
+
     def _parse_tables(self, document, match, attrs):
         element_name = "table"
         tables = document.find_all(element_name, attrs=attrs)
@@ -788,7 +815,12 @@ class _LxmlFrameParser(_HtmlFrameParser):
             parse,
         )
 
-        parser = HTMLParser(recover=True, encoding=self.encoding)
+        try:
+            parser = HTMLParser(recover=True, encoding=self.encoding)
+        except LookupError:
+            parser = HTMLParser(
+                recover=True, encoding=codecs.lookup(self.encoding).name
+            )
 
         if is_url(self.io):
             with get_handle(self.io, "r", storage_options=self.storage_options) as f:

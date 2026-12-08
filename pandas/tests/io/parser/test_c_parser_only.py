@@ -700,7 +700,6 @@ def test_skipped_line_leading_blanks_not_kept(c_parser_only, data, kwargs):
     tm.assert_frame_equal(result, pd.DataFrame({"x": ["c"]}))
 
 
-@pytest.mark.skipif(WASM, reason="limited file system access on WASM")
 def test_file_handles_mmap(c_parser_only, csv1):
     # gh-14418
     #

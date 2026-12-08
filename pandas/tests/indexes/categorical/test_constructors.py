@@ -12,6 +12,7 @@ class TestCategoricalIndexConstructors:
         msg = "must be called with a collection of some kind"
         with pytest.raises(TypeError, match=msg):
             pd.CategoricalIndex(data=1, categories=list("abcd"), ordered=False)
+        msg = "missing 1 required positional argument: 'data'"
         with pytest.raises(TypeError, match=msg):
             pd.CategoricalIndex(categories=list("abcd"), ordered=False)
 

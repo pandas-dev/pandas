@@ -210,9 +210,10 @@ class BoxPlot(LinePlot):
 
                     # When `by` is assigned, the ticklabels will become unique grouped
                     # values, instead of label which is used as subtitle in this case.
-                    # error: "Index" has no attribute "levels"; maybe "nlevels"?
-                    levels = self.data.columns.levels  # type: ignore[attr-defined]
-                    ticklabels = [pprint_thing(col) for col in levels[0]]
+                    # Take them from this subplot's columns, not the sorted MultiIndex
+                    # levels, so they follow the box order, see GH#50427
+                    groups = data[label].columns.get_level_values(0)
+                    ticklabels = [pprint_thing(col) for col in groups]
                 else:
                     ticklabels = [pprint_thing(label)]
 
@@ -225,7 +226,9 @@ class BoxPlot(LinePlot):
                 _set_ticklabels(
                     ax=ax, labels=ticklabels, is_vertical=self.orientation == "vertical"
                 )
-            self._return_obj = pd.Series(obj_axes, index=obj_labels, dtype=object)
+            # GH#18484 keep tuple column labels flat
+            index = pd.Index(obj_labels, tupleize_cols=False)
+            self._return_obj = pd.Series(obj_axes, index=index, dtype=object)
         else:
             y = self.data.values.T
             ax = self._get_ax(0)
