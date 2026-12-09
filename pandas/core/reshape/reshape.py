@@ -252,9 +252,9 @@ class _Unstacker:
     @cache_readonly
     def source_positions(self) -> npt.NDArray[np.intp]:
         """
-        For each cell of the result, the position in self.index of the entry that
-        lands there, or -1 if no entry does. Has shape (width, length), the layout
-        of a Block of the result.
+        Position in self.index of the entry for each result cell, -1 if missing.
+
+        Has shape (width, length), the layout of a Block of the result.
         """
         length, width = self.full_shape
         out = np.full(width * length, -1, dtype=np.intp)
@@ -263,19 +263,14 @@ class _Unstacker:
 
     @cache_readonly
     def needs_masking(self) -> npt.NDArray[np.bool_]:
-        """
-        For each column of the result, whether some cell of it has no entry.
-        """
+        """Whether each column of the result has a missing cell."""
         if self.mask_all:
             return np.zeros(self.full_shape[1], dtype=bool)
         return (self.source_positions == -1).any(axis=1)
 
     @cache_readonly
     def _is_reshape_only(self) -> bool:
-        """
-        Whether the result is a reshape of the values, i.e. every result cell is
-        filled and the entries of self.index are already in result order.
-        """
+        """Whether unstacking only needs to reshape the values."""
         # Note: index.is_monotonic_increasing would be wrong here: it reflects
         # tuple values, which can be monotonic while the codes are not (GH#65107).
         return self.mask_all and self._is_presorted and len(self.index) > 0
@@ -308,11 +303,9 @@ class _Unstacker:
 
     def unstack_block_values(self, values, fill_value=None):
         """
-        Unstack values laid out as in a Block, i.e. of shape (k, len(self.index)),
-        into the Block layout of the result, (k * width, length).
+        Unstack the values of a Block.
 
-        Result row ``c * width + j`` holds column ``j`` of the unstacked levels
-        for value column ``c``.
+        Takes shape (k, len(self.index)) to shape (k * width, length).
         """
         length, width = self.full_shape
         k = values.shape[0]
