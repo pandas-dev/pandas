@@ -76,6 +76,43 @@ def _check_pyarrow_available() -> None:
         raise ImportError(msg)
 
 
+def _timestamp_to_string(pa_array: pa.ChunkedArray) -> pa.ChunkedArray | None:
+    """
+    Format time zone-naive or UTC timestamps as ``str(Timestamp)`` does, or
+    return None for other data.
+    """
+    pa_type = pa_array.type
+    if pa_type.tz not in (None, "UTC"):
+        # Arrow's time zone database can disagree with pandas', e.g. it has no
+        #  DST rules after 2037
+        return None
+    pa_array = pa_array.cast(pa.timestamp(pa_type.unit))
+    if pa_type.unit != "ns":
+        min_max = pc.min_max(pa_array)
+        if min_max["min"].is_valid and not (
+            pc.year(min_max["min"]).as_py() >= 1
+            and pc.year(min_max["max"]).as_py() <= 9999
+        ):
+            # Arrow writes other years differently
+            return None
+        pa_array = pa_array.cast(pa.timestamp("us"))
+    result = pc.cast(pa_array, pa.large_string())
+    # str(Timestamp) shows 9 fractional digits, 6, or none
+    for zeros in ["000", ".000000"] if pa_type.unit == "ns" else [".000000"]:
+        result = pc.if_else(
+            pc.ends_with(result, zeros),
+            pc.utf8_slice_codeunits(result, 0, -len(zeros)),
+            result,
+        )
+    if pa_type.tz is not None:
+        result = pc.binary_join_element_wise(
+            result,
+            pa.scalar("+00:00", pa.large_string()),
+            pa.scalar("", pa.large_string()),
+        )
+    return result
+
+
 # Matches a `\Z` that is an end-of-string assertion rather than an escaped
 # backslash followed by a literal "Z"; the captured group keeps any preceding
 # pairs of escaped backslashes intact.
@@ -272,10 +309,14 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
                 if pa.types.is_boolean(pa_type):
                     pa_arr = pc.utf8_capitalize(pa_arr)
             else:
-                # Fall back for types where PyArrow's string representation
-                # differs from Python's str()
-                result = lib.ensure_string_array(scalars, copy=copy)
-                pa_arr = pa.array(result, type=pa.large_string(), from_pandas=True)
+                pa_arr = None
+                if pa.types.is_timestamp(pa_type):
+                    pa_arr = _timestamp_to_string(scalars._pa_array)
+                if pa_arr is None:
+                    # Fall back for types where PyArrow's string representation
+                    # differs from Python's str()
+                    result = lib.ensure_string_array(scalars, copy=copy)
+                    pa_arr = pa.array(result, type=pa.large_string(), from_pandas=True)
         elif isinstance(scalars, (pa.Array, pa.ChunkedArray)):
             pa_arr = pc.cast(scalars, pa.large_string())
         elif isinstance(scalars, np.ndarray) and scalars.dtype.kind in "iub":

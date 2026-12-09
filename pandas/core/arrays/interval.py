@@ -190,7 +190,7 @@ class IntervalArray(IntervalMixin, ExtensionArray):
     Notes
     -----
     See the `user guide
-    <https://pandas.pydata.org/docs/user_guide/advanced.html#intervalindex>`__
+    <https://pandas.pydata.org/docs/user_guide/advanced.html#advanced-intervalindex>`__
     for more.
 
     Examples
@@ -1890,7 +1890,6 @@ class IntervalArray(IntervalMixin, ExtensionArray):
 
         See Also
         --------
-        Interval.contains : Check whether Interval object contains value.
         IntervalArray.overlaps : Check if an Interval overlaps the values in the
             IntervalArray.
 

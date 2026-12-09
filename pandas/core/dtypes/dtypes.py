@@ -2574,7 +2574,7 @@ class ArrowDtype(StorageExtensionDtype):
 
     def __from_arrow__(self, array: pa.Array | pa.ChunkedArray) -> ArrowExtensionArray:
         """
-        Construct IntegerArray/FloatingArray from pyarrow Array/ChunkedArray.
+        Construct ArrowExtensionArray from pyarrow Array/ChunkedArray.
         """
         array_class = self.construct_array_type()
         # check_metadata=True also compares list field names, so those still

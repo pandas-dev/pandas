@@ -6,6 +6,7 @@ import codecs
 import contextlib
 import errno
 from functools import partial
+import inspect
 from io import (
     BytesIO,
     IOBase,
@@ -910,3 +911,259 @@ def test_con_unknown_dbapi2_class_does_not_error_without_sql_alchemy_installed()
     with contextlib.closing(MockSqliteConnection(":memory:")) as conn:
         with tm.assert_produces_warning(UserWarning, match="only supports SQLAlchemy"):
             sql.read_sql("SELECT 1", conn)
+
+
+@pytest.mark.parametrize(
+    "reader, old_name, module, path",
+    [
+        (pd.read_csv, "filepath_or_buffer", "os", ("io", "data", "csv", "iris.csv")),
+        (pd.read_table, "filepath_or_buffer", "os", ("io", "data", "csv", "iris.csv")),
+        (
+            pd.read_fwf,
+            "filepath_or_buffer",
+            "os",
+            ("io", "data", "fixed_width", "fixed_width_format.txt"),
+        ),
+        (pd.read_excel, "io", "openpyxl", ("io", "data", "excel", "test1.xlsx")),
+        (pd.read_html, "io", "lxml", ("io", "data", "html", "spam.html")),
+        (
+            pd.read_json,
+            "path_or_buf",
+            "os",
+            ("io", "json", "data", "tsframe_v012.json"),
+        ),
+        (pd.read_xml, "path_or_buffer", "lxml", ("io", "data", "xml", "books.xml")),
+        (
+            pd.read_hdf,
+            "path_or_buf",
+            "tables",
+            ("io", "data", "legacy_hdf", "pytables_native2.h5"),
+        ),
+        (
+            pd.read_feather,
+            "path",
+            "pyarrow",
+            ("io", "data", "feather", "simple_dataset.feather"),
+        ),
+        (
+            pd.read_parquet,
+            "path",
+            "pyarrow",
+            ("io", "data", "parquet", "simple.parquet"),
+        ),
+        (
+            pd.read_orc,
+            "path",
+            "pyarrow.orc",
+            ("io", "data", "orc", "TestOrcFile.test1.orc"),
+        ),
+        (
+            pd.read_spss,
+            "path",
+            "pyreadstat",
+            ("io", "data", "spss", "labelled-num.sav"),
+        ),
+        (
+            pd.read_pickle,
+            "filepath_or_buffer",
+            "os",
+            ("io", "data", "pickle", "categorical.0.25.0.pickle"),
+        ),
+        (
+            pd.read_sas,
+            "filepath_or_buffer",
+            "os",
+            ("io", "sas", "data", "test1.sas7bdat"),
+        ),
+        (
+            pd.read_stata,
+            "filepath_or_buffer",
+            "os",
+            ("io", "data", "stata", "stata10_115.dta"),
+        ),
+    ],
+)
+def test_read_first_arg_old_keyword_deprecated(
+    reader, old_name, module, path, datapath
+):
+    # GH#54616
+    param = inspect.signature(reader).parameters["source"]
+    assert param.kind is inspect.Parameter.POSITIONAL_ONLY
+
+    pytest.importorskip(module)
+    path = datapath(*path)
+    # silence unrelated deprecations
+    kwargs = {"read_excel": {"engine": "openpyxl"}, "read_sas": {"encoding": None}}
+    kwargs = kwargs.get(reader.__name__, {})
+    expected = reader(path, **kwargs)
+
+    msg = f"Passing '{old_name}' as a keyword argument to {reader.__name__}"
+    with tm.assert_produces_warning(pd.errors.Pandas4Warning, match=msg):
+        result = reader(**{old_name: path}, **kwargs)
+
+    if isinstance(expected, list):
+        # read_html
+        assert len(result) == len(expected)
+        for res, exp in zip(result, expected, strict=True):
+            tm.assert_frame_equal(res, exp)
+    else:
+        tm.assert_equal(result, expected)
+
+
+def test_read_first_arg_passed_twice():
+    # GH#54616
+    with pytest.raises(
+        TypeError, match="got multiple values for argument 'filepath_or_buffer'"
+    ):
+        pd.read_csv(StringIO("a"), filepath_or_buffer=StringIO("a"))
+
+
+@pytest.mark.parametrize(
+    "reader", [pd.read_fwf, pd.read_hdf, pd.read_orc, pd.read_parquet, pd.read_spss]
+)
+def test_read_first_arg_new_keyword_raises(reader):
+    # GH#54616 readers taking **kwargs must not swallow source=
+    msg = (
+        rf"{reader.__name__}\(\) got some positional-only arguments passed as "
+        "keyword arguments: 'source'"
+    )
+    with pytest.raises(TypeError, match=msg):
+        reader("foo", source="foo")
+
+
+def _make_writer_obj(kind):
+    df = pd.DataFrame({"a": [1, 2], "b": ["x", "y"]})
+    if kind == "Series":
+        return df["a"]
+    if kind == "Styler":
+        pytest.importorskip("jinja2")
+        return df.style
+    return df
+
+
+@pytest.mark.parametrize(
+    "kind, method, old_name, module",
+    [
+        ("DataFrame", "to_csv", "path_or_buf", None),
+        ("DataFrame", "to_json", "path_or_buf", None),
+        ("DataFrame", "to_xml", "path_or_buffer", "lxml"),
+        ("DataFrame", "to_html", "buf", None),
+        ("DataFrame", "to_latex", "buf", "jinja2"),
+        ("DataFrame", "to_string", "buf", None),
+        ("DataFrame", "to_markdown", "buf", "tabulate"),
+        ("Series", "to_csv", "path_or_buf", None),
+        ("Series", "to_json", "path_or_buf", None),
+        ("Series", "to_latex", "buf", "jinja2"),
+        ("Series", "to_string", "buf", None),
+        ("Series", "to_markdown", "buf", "tabulate"),
+        ("Styler", "to_html", "buf", None),
+        ("Styler", "to_latex", "buf", None),
+        ("Styler", "to_string", "buf", None),
+        ("Styler", "to_typst", "buf", None),
+    ],
+)
+def test_to_text_first_arg_old_keyword_deprecated(
+    kind, method, old_name, module, tmp_path
+):
+    # GH#54616
+    if module is not None:
+        pytest.importorskip(module)
+    writer = getattr(_make_writer_obj(kind), method)
+    param = inspect.signature(writer).parameters["destination"]
+    assert param.kind is inspect.Parameter.POSITIONAL_ONLY
+
+    expected_path = tmp_path / "expected"
+    result_path = tmp_path / "result"
+    writer(expected_path)
+    msg = f"Passing '{old_name}' as a keyword argument to {kind}.{method}"
+    with tm.assert_produces_warning(pd.errors.Pandas4Warning, match=msg):
+        result = writer(**{old_name: result_path})
+    assert result is None
+    assert result_path.read_bytes() == expected_path.read_bytes()
+
+
+@pytest.mark.parametrize(
+    "kind, method, old_name, module, reader",
+    [
+        ("DataFrame", "to_parquet", "path", "pyarrow", pd.read_parquet),
+        ("DataFrame", "to_feather", "path", "pyarrow", pd.read_feather),
+        ("DataFrame", "to_orc", "path", "pyarrow.orc", pd.read_orc),
+        ("DataFrame", "to_stata", "path", None, pd.read_stata),
+        ("DataFrame", "to_pickle", "path", None, pd.read_pickle),
+        (
+            "DataFrame",
+            "to_excel",
+            "excel_writer",
+            "openpyxl",
+            partial(pd.read_excel, engine="openpyxl"),
+        ),
+        ("DataFrame", "to_hdf", "path_or_buf", "tables", pd.read_hdf),
+        ("Series", "to_pickle", "path", None, pd.read_pickle),
+        (
+            "Series",
+            "to_excel",
+            "excel_writer",
+            "openpyxl",
+            partial(pd.read_excel, engine="openpyxl"),
+        ),
+        ("Series", "to_hdf", "path_or_buf", "tables", pd.read_hdf),
+        (
+            "Styler",
+            "to_excel",
+            "excel_writer",
+            "openpyxl",
+            partial(pd.read_excel, engine="openpyxl"),
+        ),
+    ],
+)
+def test_to_file_first_arg_old_keyword_deprecated(
+    kind, method, old_name, module, reader, tmp_path
+):
+    # GH#54616
+    if module is not None:
+        pytest.importorskip(module)
+    writer = getattr(_make_writer_obj(kind), method)
+    param = inspect.signature(writer).parameters["destination"]
+    assert param.kind is inspect.Parameter.POSITIONAL_ONLY
+
+    suffix = {"to_excel": ".xlsx", "to_hdf": ".h5"}.get(method, "")
+    kwargs = {"key": "data"} if method == "to_hdf" else {}
+    expected_path = tmp_path / f"expected{suffix}"
+    result_path = tmp_path / f"result{suffix}"
+    writer(expected_path, **kwargs)
+    msg = f"Passing '{old_name}' as a keyword argument to {kind}.{method}"
+    with tm.assert_produces_warning(pd.errors.Pandas4Warning, match=msg):
+        writer(**{old_name: result_path}, **kwargs)
+    tm.assert_equal(reader(result_path), reader(expected_path))
+
+
+def test_to_first_arg_passed_twice():
+    # GH#54616
+    df = pd.DataFrame({"a": [1]})
+    msg = r"DataFrame.to_csv\(\) got multiple values for argument 'path_or_buf'"
+    with pytest.raises(TypeError, match=msg):
+        df.to_csv(StringIO(), path_or_buf=StringIO())
+
+
+@pytest.mark.parametrize(
+    "kind, method, module",
+    [
+        ("DataFrame", "to_csv", None),
+        ("DataFrame", "to_parquet", "pyarrow"),
+        ("DataFrame", "to_markdown", "tabulate"),
+        ("Styler", "to_html", None),
+    ],
+)
+def test_to_first_arg_new_keyword_raises(kind, method, module, tmp_path):
+    # GH#54616 methods taking **kwargs must not swallow destination=
+    if module is not None:
+        pytest.importorskip(module)
+    writer = getattr(_make_writer_obj(kind), method)
+    path = tmp_path / "out"
+    msg = (
+        rf"{kind}.{method}\(\) got some positional-only arguments passed as "
+        "keyword arguments: 'destination'"
+    )
+    with pytest.raises(TypeError, match=msg):
+        writer(destination=path)
+    assert not path.exists()
