@@ -13,7 +13,6 @@ import numpy as np
 from pandas._config.config import _global_config as config
 
 from pandas._libs import lib
-import pandas._libs.reshape as libreshape
 from pandas.errors import (
     Pandas4Warning,
     PerformanceWarning,
@@ -29,7 +28,6 @@ from pandas.core.dtypes.common import (
     ensure_platform_int,
     is_1d_only_ea_dtype,
     is_integer,
-    needs_i8_conversion,
 )
 from pandas.core.dtypes.dtypes import ExtensionDtype
 from pandas.core.dtypes.missing import (
@@ -57,7 +55,6 @@ from pandas.core.sorting import (
     compress_group_index,
     decons_obs_group_ids,
     get_group_index,
-    get_group_index_sorter,
 )
 
 if TYPE_CHECKING:
@@ -224,47 +221,27 @@ class _Unstacker:
         #  NaN numbered wherever it first appeared (see unique_nan_index).
         return factorize(level_codes)[0]
 
-    @cache_readonly
-    def _indexer(self) -> npt.NDArray[np.intp]:
-        # libreshape.unstack walks the values in the order they occupy in the
-        #  result, so sort the rows by (result row, result column).
-        comp_index, ngroups = self._comp_index_and_ngroups
-        stride = len(self.removed_level) + self.has_nan
-        keys = [comp_index, self._unstacked_level_codes]
-
-        # xnull=False shifts a -1 code to 0, which is where _make_selectors puts
-        #  it too via self.lift, so the two orderings stay in step.
-        ids = get_group_index(keys, (ngroups, stride), sort=True, xnull=False)
-        comp_ids, obs_ids = compress_group_index(ids, sort=True)
-        return get_group_index_sorter(ensure_platform_int(comp_ids), len(obs_ids))
-
-    @cache_readonly
-    def _indexer_is_identity(self) -> bool:
-        # Note: index.is_monotonic_increasing would be wrong here: it reflects
-        #  tuple values, which can be monotonic while the codes are not (GH#65107).
-        return lib.is_range_indexer(self._indexer, len(self.index))
-
-    def _make_sorted_values(self, values: np.ndarray) -> np.ndarray:
-        if self._indexer_is_identity:
-            return values
-        sorted_values = algos.take_nd(values, self._indexer, axis=0, allow_fill=False)
-        return sorted_values
-
     def _make_selectors(self) -> None:
         comp_index, ngroups = self._comp_index_and_ngroups
 
         stride = len(self.removed_level) + self.has_nan
         self.full_shape = ngroups, stride
 
-        # make the mask
-        selector = self._unstacked_level_codes + stride * comp_index + self.lift
-        mask = np.zeros(np.prod(self.full_shape), dtype=bool)
-        mask.put(selector, True)
+        n = len(self.index)
+        col_index = ensure_platform_int(self._unstacked_level_codes) + self.lift
+        # For each entry, its position in the raveled (stride, ngroups) result.
+        self._block_order = col_index * ngroups + comp_index
+        result_order = comp_index * stride + col_index
+        self._is_presorted = bool((result_order[1:] > result_order[:-1]).all())
+        if not self._is_presorted:
+            # Entries in strictly increasing result order cannot repeat; otherwise
+            # count the result cells actually filled.
+            filled = np.zeros(stride * ngroups, dtype=bool)
+            filled[self._block_order] = True
+            if np.count_nonzero(filled) < n:
+                raise ValueError("Index contains duplicate entries, cannot reshape")
+        self.mask_all = n == ngroups * stride
 
-        if mask.sum() < len(self.index):
-            raise ValueError("Index contains duplicate entries, cannot reshape")
-
-        self.mask = mask
         # For each row of the result, the position of an entry of self.index
         #  belonging to it. All such entries agree on the remaining levels, so
         #  which one we keep does not matter.
@@ -273,14 +250,35 @@ class _Unstacker:
         self.compressor = compressor
 
     @cache_readonly
-    def mask_all(self) -> bool:
-        return bool(self.mask.all())
+    def source_positions(self) -> npt.NDArray[np.intp]:
+        """
+        For each cell of the result, the position in self.index of the entry that
+        lands there, or -1 if no entry does. Has shape (width, length), the layout
+        of a Block of the result.
+        """
+        length, width = self.full_shape
+        out = np.full(width * length, -1, dtype=np.intp)
+        out[self._block_order] = np.arange(len(self.index), dtype=np.intp)
+        return out.reshape(width, length)
 
     @cache_readonly
-    def arange_result(self) -> npt.NDArray[np.intp]:
-        # We cache this for reuse in ExtensionBlock._unstack
-        dummy_arr = np.arange(len(self.index), dtype=np.intp)
-        return self.get_new_values(dummy_arr, fill_value=-1)
+    def needs_masking(self) -> npt.NDArray[np.bool_]:
+        """
+        For each column of the result, whether some cell of it has no entry.
+        """
+        if self.mask_all:
+            return np.zeros(self.full_shape[1], dtype=bool)
+        return (self.source_positions == -1).any(axis=1)
+
+    @cache_readonly
+    def _is_reshape_only(self) -> bool:
+        """
+        Whether the result is a reshape of the values, i.e. every result cell is
+        filled and the entries of self.index are already in result order.
+        """
+        # Note: index.is_monotonic_increasing would be wrong here: it reflects
+        # tuple values, which can be monotonic while the codes are not (GH#65107).
+        return self.mask_all and self._is_presorted and len(self.index) > 0
 
     def get_result(self, obj, value_columns, fill_value) -> DataFrame:
         values = obj._values
@@ -290,7 +288,7 @@ class _Unstacker:
         if value_columns is None and values.shape[1] != 1:  # pragma: no cover
             raise ValueError("must pass column labels for multi-column data")
 
-        new_values = self.get_new_values(values, fill_value)
+        new_values = self.unstack_block_values(values.T, fill_value).T
         columns = self.get_new_columns(value_columns)
         index = self.new_index
 
@@ -308,98 +306,63 @@ class _Unstacker:
             result._mgr.add_references(obj._mgr)
         return result
 
-    def get_new_values(self, values, fill_value=None):
-        if values.ndim == 1:
-            values = values[:, np.newaxis]
+    def unstack_block_values(self, values, fill_value=None):
+        """
+        Unstack values laid out as in a Block, i.e. of shape (k, len(self.index)),
+        into the Block layout of the result, (k * width, length).
 
-        sorted_values = self._make_sorted_values(values)
-
-        # place the values
+        Result row ``c * width + j`` holds column ``j`` of the unstacked levels
+        for value column ``c``.
+        """
         length, width = self.full_shape
-        stride = values.shape[1]
-        result_width = width * stride
-        result_shape = (length, result_width)
-        mask = self.mask
-        mask_all = self.mask_all
+        k = values.shape[0]
 
-        # we can simply reshape if we don't have a mask
-        if mask_all and len(values):
-            # sorted_values matches values when _indexer_is_identity,
-            #  i.e. when the codes-based sort indexer is a no-op.
-            #  _make_sorted_values short-circuits that case and returns
-            #  values directly.
-            new_values = (
-                sorted_values.reshape(length, width, stride)
+        if self._is_reshape_only:
+            return (
+                values.reshape(k, length, width)
                 .swapaxes(1, 2)
-                .reshape(result_shape)
+                .reshape(k * width, length)
             )
-            return new_values
 
+        if self.mask_all:
+            indexer = self.source_positions.ravel()
+            new_values = algos.take_nd(values, indexer, axis=1, allow_fill=False)
+            return new_values.reshape(k * width, length)
+
+        # Some cells have no entry: start from fill_value everywhere and write each
+        # entry to its cell, which needs no work per missing cell beyond the fill.
+        shape = (k, width * length)
         dtype = values.dtype
-
         if isinstance(dtype, ExtensionDtype):
             # GH#41875
             # We are assuming that fill_value can be held by this dtype,
-            #  unlike the non-EA case that promotes.
-            cls = dtype.construct_array_type()
-            new_values = cls._empty(result_shape, dtype=dtype)
-            if not mask_all:
-                new_values[:] = fill_value
+            # unlike the non-EA case that promotes.
+            new_values = dtype.construct_array_type()._empty(shape, dtype=dtype)
+            new_values[:] = fill_value
+            source, target = values._ndarray, new_values._ndarray
         else:
-            if not mask_all:
-                old_dtype = dtype
-                dtype, fill_value = maybe_promote(dtype, fill_value)
-                if old_dtype != dtype:
-                    if old_dtype.kind not in "iub":
-                        warnings.warn(
-                            # GH#12189, GH#53868
-                            "Using a fill_value that cannot be held in the existing "
-                            "dtype is deprecated and will raise in a future version.",
-                            Pandas4Warning,
-                            stacklevel=find_stack_level(),
-                        )
-                    elif not isna(fill_value):
-                        warnings.warn(
-                            # GH#12189, GH#53868
-                            "Using a fill_value that cannot be held in the existing "
-                            "dtype is deprecated and will raise in a future version.",
-                            Pandas4Warning,
-                            stacklevel=find_stack_level(),
-                        )
-            new_values = np.empty(result_shape, dtype=dtype)
-            if not mask_all:
-                new_values.fill(fill_value)
+            new_dtype, fill_value = maybe_promote(dtype, fill_value)
+            if new_dtype != dtype:
+                if dtype.kind in "mM":
+                    raise TypeError(
+                        f"fill_value {fill_value!r} cannot be held by dtype {dtype}"
+                    )
+                if dtype.kind not in "iub" or not isna(fill_value):
+                    warnings.warn(
+                        # GH#12189, GH#53868
+                        "Using a fill_value that cannot be held in the existing "
+                        "dtype is deprecated and will raise in a future version.",
+                        Pandas4Warning,
+                        stacklevel=find_stack_level(),
+                    )
+            target = np.empty(shape, dtype=new_dtype)
+            target.fill(fill_value)
+            source = values if isinstance(values, np.ndarray) else values._ndarray
+            new_values = ensure_wrapped_if_datetimelike(target)
 
-        name = dtype.name
-
-        # we need to convert to a basic dtype
-        # and possibly coerce an input to our output dtype
-        # e.g. ints -> floats
-        if needs_i8_conversion(values.dtype):
-            sorted_values = sorted_values.view("i8")
-            new_values = new_values.view("i8")
-        else:
-            sorted_values = sorted_values.astype(name, copy=False)
-
-        # fill in our values
-        libreshape.unstack(
-            sorted_values,
-            mask.view("u1"),
-            stride,
-            length,
-            width,
-            new_values,
-        )
-
-        # reconstruct dtype if needed
-        if needs_i8_conversion(values.dtype):
-            # view as datetime64 so we can wrap in DatetimeArray and use
-            #  DTA's view method
-            new_values = new_values.view("M8[ns]")
-            new_values = ensure_wrapped_if_datetimelike(new_values)
-            new_values = new_values.view(values.dtype)
-
-        return new_values
+        for i in range(k):
+            target[i, self._block_order] = source[i]
+        return new_values.reshape(k * width, length)
 
     def get_new_columns(self, value_columns: Index | None):
         if value_columns is None:
