@@ -34,7 +34,7 @@ to be stable.
     The ``pandas.core``, ``pandas.compat`` top-level modules are PRIVATE. Stable functionality in such modules is not guaranteed.
 
 .. If you update this toctree, also update the manual toctree in the
-.. main index.rst.template
+.. main index.rst
 
 .. toctree::
    :maxdepth: 2
