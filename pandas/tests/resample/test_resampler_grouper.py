@@ -845,3 +845,33 @@ def test_groupby_resample_signature_matches_resample():
     assert set(inspect.signature(pd.DataFrame.resample).parameters) <= set(
         groupby_params
     )
+
+
+def test_groupby_resample_dict_agg_non_monotonic_index():
+    # GH 59350
+    df = pd.DataFrame(
+        {
+            "datetime": pd.to_datetime(
+                ["2024-07-30T00:00Z", "2024-07-30T00:01Z"]
+            ),
+            "group": ["A", "A"],
+            "value": [100, 200],
+        },
+        index=[1, 0],
+    )
+    result = (
+        df.groupby("group")
+        .resample("1min", on="datetime")
+        .aggregate({"value": "sum"})
+    )
+    expected = pd.DataFrame(
+        {"value": [100, 200]},
+        index=pd.MultiIndex.from_arrays(
+            [
+                ["A", "A"],
+                pd.to_datetime(["2024-07-30T00:00Z", "2024-07-30T00:01Z"]),
+            ],
+            names=["group", "datetime"],
+        ),
+    )
+    tm.assert_frame_equal(result, expected)

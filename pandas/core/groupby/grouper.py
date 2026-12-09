@@ -354,6 +354,11 @@ class Grouper:
             # TODO: What are we assuming about subsequent calls?
             self._grouper = gpr_index
             self._indexer = self._indexer_deprecated
+            if gpr_index is not None:
+                # the row index of the object the grouper values were
+                # computed on, so that subset objects (e.g. groupby
+                # pieces) can map their labels to positions
+                self._grouper_obj_index = obj.index
 
         # the key must be a valid info item
         if self.key is not None:
@@ -365,12 +370,13 @@ class Grouper:
                 # call self._grouper.take(obj.index) so we need to undo the sorting
                 # before we call _grouper.take.
                 assert self._grouper is not None
+                positions = self._grouper_obj_index.get_indexer_for(obj.index)
                 if self._indexer is not None:
                     reverse_indexer = self._indexer.argsort()
                     unsorted_ax = self._grouper.take(reverse_indexer)
-                    ax = unsorted_ax.take(obj.index)  # type: ignore[arg-type]
+                    ax = unsorted_ax.take(positions)  # type: ignore[arg-type]
                 else:
-                    ax = self._grouper.take(obj.index)  # type: ignore[arg-type]
+                    ax = self._grouper.take(positions)  # type: ignore[arg-type]
             else:
                 if key not in obj._info_axis:
                     raise KeyError(f"The grouper name {key} is not found")
