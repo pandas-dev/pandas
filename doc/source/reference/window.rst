@@ -57,6 +57,8 @@ Weighted window functions
 .. autosummary::
    :toctree: api/
 
+   Window.aggregate
+   Window.aggregate
    Window.mean
    Window.sum
    Window.var

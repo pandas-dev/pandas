@@ -1284,6 +1284,8 @@ class Window(BaseWindow):
         for more details.
 
         A passed user-defined-function will be passed a Series for evaluation.
+        For a weighted window (``win_type`` is set), the function is instead
+        passed the ``Window`` object itself.
 
         If ``func`` defines an index relabeling, ``axis`` must be ``0`` or ``index``.
 
