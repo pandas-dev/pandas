@@ -1,3 +1,5 @@
+import warnings
+
 import numpy as np
 import pytest
 
@@ -724,8 +726,16 @@ def test_to_numpy_unitless_dtype_datetimelike(box, values, kind, unit):
 @pytest.mark.parametrize("box", [pd.Series, pd.Index, pd.DataFrame, pd.array])
 def test_to_numpy_unitless_dtype_deprecated(values_dtype, box, dtype):
     # GH#59772 warns exactly once on each to_numpy path
-    obj = box(pd.Series([1, 2], dtype=values_dtype))
+    ser = pd.Series([1, 2], dtype=values_dtype)
+    obj = box(ser)
     msg = "Passing a unit-less dtype '(datetime|timedelta)64' to to_numpy"
+    if ser.dtype.kind in "mM" and ser.dtype.kind != np.dtype(dtype).kind:
+        # cross-kind casts raise without warning, GH#44484
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", Pandas4Warning)
+            with pytest.raises(TypeError, match="Cannot cast"):
+                obj.to_numpy(dtype)
+        return
     with tm.assert_produces_warning(Pandas4Warning, match=msg) as w:
         obj.to_numpy(dtype)
     assert len(w) == 1
