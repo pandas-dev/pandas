@@ -18,7 +18,6 @@ import re
 import sys
 import warnings
 
-import jinja2
 from numpydoc.docscrape import NumpyDocString
 import numpydoc.validate
 from sphinx.ext.autosummary import _import_by_name
@@ -188,15 +187,8 @@ else:
         logger.warning("Pandoc not installed. Skipping notebooks.")
         exclude_patterns.append("**/*.ipynb")
 
-source_path = os.path.dirname(os.path.abspath(__file__))
 extensions.append("sphinxext.rediraffe")
 rediraffe_redirects = "../redirects.txt"
-
-with open(os.path.join(source_path, "index.rst.template"), encoding="utf-8") as f:
-    t = jinja2.Template(f.read())
-with open(os.path.join(source_path, "index.rst"), "w", encoding="utf-8") as f:
-    f.write(t.render(include_api=True, include_website=True, single_doc=None))
-
 # MyST (Markdown), used for the website pages
 # Links in the website pages are to the generated HTML files
 myst_all_links_external = True
