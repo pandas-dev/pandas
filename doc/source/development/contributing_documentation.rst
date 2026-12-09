@@ -145,6 +145,8 @@ Build the documentation using the Pixi docs environment::
 
 Then you can find the HTML output in the folder ``doc/build/html/``.
 
+CI runs ``pixi run docs-site-root`` to assemble the separate website root files after the full documentation build.
+
 The first time you build the docs, it will take quite a while because it has to run
 all the code examples and build all the generated docstring pages. In subsequent
 evocations, sphinx will try to only build the pages that have been modified.

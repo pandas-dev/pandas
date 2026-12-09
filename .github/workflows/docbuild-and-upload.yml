@@ -157,6 +157,9 @@ jobs:
           docs-zip
       if: matrix.os == 'ubuntu-24.04'
 
+    - name: Assemble site root files
+      run: pixi run docs-site-root
+
     - name: Copy cheatsheets into site root directory
       run: cp doc/cheatsheet/Pandas_Cheat_Sheet* doc/build/root/
 

@@ -80,14 +80,12 @@ def build_site_root() -> None:
 
 
 def postprocess_html(pattern: str | None) -> None:
-    """Generate site-root files for the selected HTML build."""
+    """Clean up generated files after the selected HTML build."""
     zip_fname = os.path.join(BUILD_PATH, "html", "pandas.zip")
     if os.path.exists(zip_fname):
         os.remove(zip_fname)  # noqa: TID251
     if pattern not in (None, "", "all", "-api", "whatsnew"):
         return
-    if pattern != "whatsnew":
-        build_site_root()
 
 
 if __name__ == "__main__":

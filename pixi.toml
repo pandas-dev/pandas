@@ -382,6 +382,11 @@ cwd = "doc/build/html"
 cmd = "rm -f pandas.zip && python -m zipfile -c ../pandas.zip . && mv ../pandas.zip pandas.zip"
 default-environment = "docs"
 
+[tasks.docs-site-root]
+description = "Assemble site root files after a full HTML build"
+cmd = """python -c "from doc.make import build_site_root; build_site_root()" """
+default-environment = "docs"
+
 [tasks.ci-test-nbconvert-doc-notebooks]
 description = "Execute the notebooks in the documentation"
 cmd = [
