@@ -9,11 +9,12 @@ Working with missing data
 Values considered "missing"
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-pandas uses different sentinel values to represent a missing (also referred to as NA)
+pandas uses different sentinel values for missing data (also called NA),
 depending on the data type.
 
-``numpy.nan`` for NumPy data types. The disadvantage of using NumPy data types
-is that the original data type will be coerced to ``np.float64`` or ``object``.
+For NumPy data types, pandas uses ``numpy.nan``. This can change the original
+data type: for example, an integer array with a missing value becomes
+``np.float64`` or ``object``.
 
 .. ipython:: python
 
@@ -39,7 +40,7 @@ For typing applications, use :class:`api.typing.NAType`.
    pd.Series([1, 2], dtype="Int64").reindex([0, 1, 2])
    pd.Series([True, False], dtype="boolean[pyarrow]").reindex([0, 1, 2])
 
-To detect these missing value, use the :func:`isna` or :func:`notna` methods.
+To detect missing values, use :func:`isna` or :func:`notna`.
 
 .. ipython:: python
 

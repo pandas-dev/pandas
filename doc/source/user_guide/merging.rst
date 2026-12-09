@@ -15,16 +15,16 @@
 Merge, join, concatenate and compare
 ************************************
 
-pandas provides various methods for combining and comparing :class:`Series` or
-:class:`DataFrame`.
+pandas provides several ways to combine or compare :class:`Series` and
+:class:`DataFrame` objects:
 
-* :func:`~pandas.concat`: Merge multiple :class:`Series` or :class:`DataFrame` objects along a shared index or column
-* :meth:`DataFrame.join`: Merge multiple :class:`DataFrame` objects along the columns
-* :meth:`DataFrame.combine_first`: Update missing values with non-missing values in the same location
-* :func:`~pandas.merge`: Combine two :class:`Series` or :class:`DataFrame` objects with SQL-style joining
-* :func:`~pandas.merge_ordered`: Combine two :class:`Series` or :class:`DataFrame` objects along an ordered axis
-* :func:`~pandas.merge_asof`: Combine two :class:`Series` or :class:`DataFrame` objects by near instead of exact matching keys
-* :meth:`Series.compare` and :meth:`DataFrame.compare`: Show differences in values between two :class:`Series` or :class:`DataFrame` objects
+* :func:`~pandas.concat`: Combine multiple :class:`Series` or :class:`DataFrame` objects along an index or columns.
+* :meth:`DataFrame.join`: Add columns from another :class:`DataFrame`, matching row labels by default.
+* :meth:`DataFrame.combine_first`: Fill missing values in one object with values from another.
+* :func:`~pandas.merge`: Combine objects using SQL-style joins.
+* :func:`~pandas.merge_ordered`: Combine objects along an ordered axis.
+* :func:`~pandas.merge_asof`: Match objects using the nearest key instead of an exact match.
+* :meth:`Series.compare` and :meth:`DataFrame.compare`: Show differences between two objects.
 
 .. _merging.concat:
 

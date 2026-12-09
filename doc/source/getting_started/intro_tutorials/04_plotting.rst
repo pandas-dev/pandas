@@ -32,9 +32,9 @@ How do I create plots in pandas?
     air_quality.head()
 
 .. note::
-    The ``index_col=0`` and ``parse_dates=True`` parameters passed to the ``read_csv`` function define
-    the first (0th) column as index of the resulting ``DataFrame`` and convert the dates in the column
-    to :class:`Timestamp`  objects, respectively.
+    ``index_col=0`` uses the first column as the ``DataFrame`` index.
+    ``parse_dates=True`` converts dates in that column to :class:`Timestamp`
+    objects.
 
 
 .. raw:: html
@@ -87,10 +87,9 @@ I want to plot only the columns of the data table with the data from Paris.
     air_quality["station_paris"].plot()
     plt.show()
 
-To plot a specific column, use a selection method from the
-:ref:`subset data tutorial <10min_tut_03_subset>` in combination with the :meth:`~DataFrame.plot`
-method. Hence, the :meth:`~DataFrame.plot` method works on both ``Series`` and
-``DataFrame``.
+To plot one column, select it as shown in the :ref:`subset data tutorial
+<10min_tut_03_subset>`, then call :meth:`~DataFrame.plot`. You can call this
+method on either a ``Series`` or a ``DataFrame``.
 
 .. raw:: html
 

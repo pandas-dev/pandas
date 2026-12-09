@@ -24,13 +24,10 @@
                     <div class="card-body">
                         <p class="card-text">
 
-For this tutorial, air quality data about :math:`NO_2` and Particulate
-matter less than 2.5 micrometers is used, made available by
-`OpenAQ <https://openaq.org>`__ and downloaded using the
-`py-openaq <http://dhhagan.github.io/py-openaq/index.html>`__ package.
-The ``air_quality_no2_long.csv`` data set provides :math:`NO_2` values
-for the measurement stations *FR04014*, *BETR801* and *London
-Westminster* in respectively Paris, Antwerp and London.
+This tutorial uses air quality data from `OpenAQ <https://openaq.org>`__,
+downloaded with the `py-openaq <http://dhhagan.github.io/py-openaq/index.html>`__
+package. The ``air_quality_no2_long.csv`` file contains :math:`NO_2`
+measurements from stations in Paris, Antwerp, and London.
 
 .. raw:: html
 
@@ -68,19 +65,19 @@ Using pandas datetime properties
     <ul class="task-bullet">
         <li>
 
-I want to work with the dates in the column ``datetime`` as datetime objects instead of plain text
+I want to work with the dates in the ``datetime`` column as datetime objects,
+not plain text.
 
 .. ipython:: python
 
     air_quality["datetime"] = pd.to_datetime(air_quality["datetime"])
     air_quality["datetime"]
 
-Initially, the values in ``datetime`` are character strings and do not
-provide any datetime operations (e.g. extract the year, day of the
-week, …). By applying the ``to_datetime`` function, pandas interprets the
-strings and convert these to datetime (i.e. ``datetime64[us, UTC]``)
-objects. In pandas we call these datetime objects that are similar to
-``datetime.datetime`` from the standard library as :class:`pandas.Timestamp`.
+The ``datetime`` values start as strings, so you can't use them for date
+operations such as extracting the year or day of the week. The
+``to_datetime`` function converts them to datetime objects
+(``datetime64[us, UTC]``). pandas calls these objects
+:class:`pandas.Timestamp`; they are similar to Python's ``datetime.datetime``.
 
 .. raw:: html
 
@@ -88,11 +85,10 @@ objects. In pandas we call these datetime objects that are similar to
     </ul>
 
 .. note::
-    As many data sets do contain datetime information in one of
-    the columns, pandas input function like :func:`pandas.read_csv` and :func:`pandas.read_json`
-    can do the transformation to dates when reading the data using the
-    ``parse_dates`` parameter with a list of the columns to read as
-    Timestamp:
+    Many data sets store dates in a column. You can convert that column to
+    timestamps while reading a file with functions such as
+    :func:`pandas.read_csv` and :func:`pandas.read_json`. Pass the column name
+    to the ``parse_dates`` parameter:
 
     ::
 

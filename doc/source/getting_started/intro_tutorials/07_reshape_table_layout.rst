@@ -35,15 +35,12 @@
                 <div class="card-body">
                     <p class="card-text">
 
-This tutorial uses air quality data about :math:`NO_2` and Particulate matter less than 2.5
-micrometers, made available by
-`OpenAQ <https://openaq.org>`__ and using the
-`py-openaq <http://dhhagan.github.io/py-openaq/index.html>`__ package.
-The ``air_quality_long.csv`` data set provides :math:`NO_2` and
-:math:`PM_{25}` values for the measurement stations *FR04014*, *BETR801*
-and *London Westminster* in respectively Paris, Antwerp and London.
+This tutorial uses air quality data from `OpenAQ <https://openaq.org>`__,
+downloaded with the `py-openaq <http://dhhagan.github.io/py-openaq/index.html>`__
+package. The ``air_quality_long.csv`` file contains :math:`NO_2` and
+:math:`PM_{25}` measurements from stations in Paris, Antwerp, and London.
 
-The air-quality data set has the following columns:
+The data set has these columns:
 
 -  city: city where the sensor is used, either Paris, Antwerp or London
 -  country: country where the sensor is used, either FR, BE or GB
@@ -58,10 +55,8 @@ and the index of the ``DataFrame`` is ``datetime``, the datetime of the
 measurement.
 
 .. note::
-    The air-quality data is provided in a so-called *long format*
-    data representation with each observation on a separate row and each
-    variable a separate column of the data table. The long/narrow format is
-    also known as the `tidy data
+    The data uses *long format*: each observation has its own row, and each
+    variable has its own column. This is also known as the `tidy data
     format <https://www.jstatsoft.org/article/view/v059i10>`__.
 
 .. raw:: html

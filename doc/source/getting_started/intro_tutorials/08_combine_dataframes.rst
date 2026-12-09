@@ -23,13 +23,12 @@
                     <div class="card-body">
                         <p class="card-text">
 
-For this tutorial, air quality data about :math:`NO_2` is used, made available by
-`OpenAQ <https://openaq.org>`__ and downloaded using the
-`py-openaq <http://dhhagan.github.io/py-openaq/index.html>`__ package.
+This tutorial uses air quality data from `OpenAQ <https://openaq.org>`__,
+downloaded with the `py-openaq <http://dhhagan.github.io/py-openaq/index.html>`__
+package.
 
-The ``air_quality_no2_long.csv`` data set provides :math:`NO_2`
-values for the measurement stations *FR04014*, *BETR801* and *London
-Westminster* in respectively Paris, Antwerp and London.
+The ``air_quality_no2_long.csv`` file contains :math:`NO_2` measurements from
+stations in Paris, Antwerp, and London.
 
 .. raw:: html
 
@@ -109,8 +108,7 @@ I want to combine the measurements of :math:`NO_2` and :math:`PM_{25}`, two tabl
     air_quality = pd.concat([air_quality_pm25, air_quality_no2], axis=0)
     air_quality.head()
 
-The :func:`~pandas.concat` function performs concatenation operations of multiple
-tables along one of the axes (row-wise or column-wise).
+Use :func:`~pandas.concat` to combine tables by rows or columns.
 
 .. raw:: html
 
@@ -130,12 +128,10 @@ concatenated tables to verify the operation:
 Hence, the resulting table has 3178 = 1110 + 2068 rows.
 
 .. note::
-    The **axis** argument will return in a number of pandas
-    methods that can be applied **along an axis**. A ``DataFrame`` has two
-    corresponding axes: the first running vertically downwards across rows
-    (axis 0), and the second running horizontally across columns (axis 1).
-    Most operations like concatenation or summary statistics are by default
-    across rows (axis 0), but can be applied across columns as well.
+    Many pandas methods use the **axis** argument to choose whether to work
+    across rows or columns. In a ``DataFrame``, axis 0 runs down the rows and
+    axis 1 runs across the columns. By default, concatenation and summary
+    statistics work along axis 0, but you can choose axis 1 instead.
 
 Sorting the table on the datetime information also illustrates the
 combination of both tables, with the ``parameter`` column defining the

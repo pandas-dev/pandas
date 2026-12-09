@@ -6,8 +6,7 @@
 Group by: split-apply-combine
 *****************************
 
-By "group by" we are referring to a process involving one or more of the following
-steps:
+Grouping data usually involves these steps:
 
 * **Splitting** the data into groups based on some criteria.
 * **Applying** a function to each group independently.
@@ -34,15 +33,13 @@ might wish to do one of the following:
   * Discard data that belong to groups with only a few members.
   * Filter out data based on the group sum or mean.
 
-Many of these operations are defined on GroupBy objects. These operations are similar
-to those of the :ref:`aggregating API <basics.aggregate>`,
+GroupBy objects provide these operations, along with methods similar to the
+:ref:`aggregation API <basics.aggregate>`,
 :ref:`window API <window.overview>`, and :ref:`resample API <timeseries.aggregate>`.
 
-It is possible that a given operation does not fall into one of these categories or
-is some combination of them. In such a case, it may be possible to compute the
-operation using GroupBy's ``apply`` method. This method will examine the results of the
-apply step and try to sensibly combine them into a single result if it doesn't fit into either
-of the above three categories.
+Some operations do not fit neatly into one of these categories. You may be able
+to perform them with GroupBy's ``apply`` method, which combines the results
+from each group into a single result.
 
 .. note::
 
@@ -60,9 +57,8 @@ a SQL-based tool (or ``itertools``), in which you can write code like:
    FROM SomeTable
    GROUP BY Column1, Column2
 
-We aim to make operations like this natural and easy to express using
-pandas. We'll address each area of GroupBy functionality, then provide some
-non-trivial examples / use cases.
+pandas makes these operations easy to express. This guide covers the GroupBy
+features and then shows examples.
 
 See the :ref:`cookbook<cookbook.grouping>` for some advanced strategies.
 

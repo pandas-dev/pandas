@@ -6,18 +6,17 @@
 Windowing operations
 ********************
 
-pandas contains a compact set of APIs for performing windowing operations - an operation that performs
-an aggregation over a sliding partition of values. The API functions similarly to the ``groupby`` API
-in that :class:`Series` and :class:`DataFrame` call the windowing method with
-necessary parameters and then subsequently call the aggregation function.
+pandas provides APIs for window operations, which apply an aggregation to a
+moving subset of values. As with ``groupby``, call a window method on a
+:class:`Series` or :class:`DataFrame`, then call an aggregation method.
 
 .. ipython:: python
 
    s = pd.Series(range(5))
    s.rolling(window=2).sum()
 
-The windows are formed by looking back the length of the window from the current observation.
-The result above can be derived by taking the sum of the following windowed partitions of data:
+Each window includes the current value and looks back over the specified
+number of observations. The example above sums these windows:
 
 .. ipython:: python
 

@@ -11,8 +11,8 @@ Chart visualization
 
    The examples below assume that you're using `Jupyter <https://jupyter.org/>`_.
 
-This section demonstrates visualization through charting. For information on
-visualization of tabular data please see the section on `Table Visualization <style.ipynb>`_.
+This section covers charts. For visualizing tabular data, see
+`Table Visualization <style.ipynb>`_.
 
 We use the standard convention for referencing the matplotlib API:
 
@@ -22,9 +22,9 @@ We use the standard convention for referencing the matplotlib API:
 
    plt.close("all")
 
-We provide the basics in pandas to easily create decent looking plots.
-See `the ecosystem page <https://pandas.pydata.org/community/ecosystem.html>`_ for visualization
-libraries that go beyond the basics documented here.
+This guide covers the basic plots you can create with pandas. For more
+visualization libraries, see `the ecosystem page
+<https://pandas.pydata.org/community/ecosystem.html>`_.
 
 .. note::
 
