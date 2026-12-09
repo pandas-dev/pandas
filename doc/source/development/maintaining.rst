@@ -480,6 +480,11 @@ Post-Release
 2. If releasing a major or minor release, open a PR in our source code to update
    ``doc/root/versions.json``, to have the desired versions in the documentation
    dropdown menu.
+   The website data update workflow also refreshes ``doc/_website_data/releases.json``
+   when a GitHub release is published or this file changes, and opens a PR if
+   needed. Since the release documentation is built when the tag is pushed,
+   updates from this PR appear there in a later release unless backported and
+   the documentation is rebuilt.
 
 3. Close the milestone and the issue for the released version.
 

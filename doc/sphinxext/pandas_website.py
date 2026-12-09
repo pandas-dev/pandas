@@ -6,12 +6,14 @@ pages are the Markdown files in ``doc/source`` (parsed with MyST), which are
 rendered with Jinja2 before being parsed, like the rest of the pages (see
 ``rstjinja`` in ``doc/source/conf.py``). This extension adds to the context
 used to render them the data in the ``pandas_website_data`` config value, enriched
-by the context preprocessors (for example, to fetch the latest releases from
-GitHub).
+by the context preprocessors.
 
 Fetching the context requires network access, so it's skipped when the
 ``pandas_website_context`` config value is false (e.g. when building a single
 page); the pages using it are excluded from those builds.
+
+GitHub-derived JSON is maintained in ``doc/_website_data`` by
+``scripts/update_website_data.py`` and the website data update workflow.
 """
 
 from __future__ import annotations
@@ -22,11 +24,9 @@ import datetime
 import itertools
 import json
 import operator
-import os
 import pathlib
 import re
 import shutil
-import sys
 import time
 from typing import (
     TYPE_CHECKING,
@@ -38,17 +38,10 @@ from docutils import nodes
 import feedparser
 from markdown_it import MarkdownIt
 from packaging import version
-import requests
 import yaml
 
 if TYPE_CHECKING:
     from sphinx.application import Sphinx
-
-api_token = os.environ.get("GITHUB_TOKEN")
-if api_token is not None:
-    GITHUB_API_HEADERS = {"Authorization": f"Bearer {api_token}"}
-else:
-    GITHUB_API_HEADERS = {}
 
 
 class Preprocessors:
@@ -56,11 +49,17 @@ class Preprocessors:
     Built-in context preprocessors.
 
     Context preprocessors are functions that receive the context used to
-    render the templates, and enriches it with additional information.
+    render the templates, and enrich them with additional information.
 
     The original context is the ``pandas_website_data`` config value, and
-    anything else needed just be added with context preprocessors.
+    anything else needed can be added with context preprocessors.
     """
+
+    @staticmethod
+    def _read_data(context: dict, filename: str) -> Any:
+        path = pathlib.Path(context["source_path"]).parent / "_website_data" / filename
+        with path.open(encoding="utf-8") as f:
+            return json.load(f)
 
     @staticmethod
     def blog_add_posts(context):
@@ -131,8 +130,7 @@ class Preprocessors:
     @staticmethod
     def maintainers_add_info(context):
         """
-        Given the active maintainers defined in the website data, it fetches
-        the GitHub user information for them.
+        Add the GitHub user information for the maintainers.
         """
         repeated = set(context["maintainers"]["active"]) & set(
             context["maintainers"]["inactive"]
@@ -140,97 +138,23 @@ class Preprocessors:
         if repeated:
             raise ValueError(f"Maintainers {repeated} are both active and inactive")
 
-        maintainers_info = {}
-        for user in (
+        maintainers_info = Preprocessors._read_data(context, "maintainers.json")
+        users = (
             context["maintainers"]["active"]
             + context["maintainers"]["inactive"]
             + context["maintainers"]["pandasstubs"]
-        ):
-            resp = requests.get(
-                f"https://api.github.com/users/{user}",
-                headers=GITHUB_API_HEADERS,
-                timeout=5,
-            )
-            if resp.status_code == 403:
-                sys.stderr.write(
-                    "WARN: GitHub API quota exceeded when fetching maintainers\n"
-                )
-                # if we exceed github api quota, we use the github info
-                # of maintainers saved with the website
-                resp_bkp = requests.get(
-                    context["main"]["production_url"] + "maintainers.json", timeout=5
-                )
-                resp_bkp.raise_for_status()
-                maintainers_info = resp_bkp.json()
-                break
-
-            resp.raise_for_status()
-            # only keep the fields used in the templates; the full response also
-            # includes other fields that change independently (e.g. follower
-            # count), causing a diff on every rebuild
-            user_json = resp.json()
-            maintainers_info[user] = {
-                key: user_json[key]
-                for key in ("name", "login", "avatar_url", "html_url", "blog")
-            }
-
+        )
+        missing = set(users) - maintainers_info.keys()
+        if missing:
+            raise ValueError(f"Missing website data for maintainers: {sorted(missing)}")
         context["maintainers"]["github_info"] = maintainers_info
-
-        # save the data fetched from github to use it in case we exceed
-        # git github api quota in the future
-        with open(
-            pathlib.Path(context["target_path"]) / "maintainers.json",
-            "w",
-            encoding="utf-8",
-        ) as f:
-            json.dump(maintainers_info, f)
-
         return context
 
     @staticmethod
     def home_add_releases(context):
         context["releases"] = []
 
-        github_repo_url = context["main"]["github_repo_url"]
-        resp = requests.get(
-            f"https://api.github.com/repos/{github_repo_url}/releases",
-            headers=GITHUB_API_HEADERS,
-            timeout=5,
-        )
-        if resp.status_code == 403:
-            sys.stderr.write("WARN: GitHub API quota exceeded when fetching releases\n")
-            resp_bkp = requests.get(
-                context["main"]["production_url"] + "releases.json", timeout=5
-            )
-            resp_bkp.raise_for_status()
-            releases = resp_bkp.json()
-        else:
-            resp.raise_for_status()
-            releases = resp.json()
-
-            # only keep the fields actually used when rendering the site; the full
-            # response also includes fields like download_count, causing the file
-            # to change on every rebuild
-            releases = [
-                {
-                    "tag_name": release["tag_name"],
-                    "published_at": release["published_at"],
-                    "prerelease": release["prerelease"],
-                    "browser_download_url": (
-                        release["assets"][0]["browser_download_url"]
-                        if release["assets"]
-                        else ""
-                    ),
-                }
-                for release in releases
-            ]
-
-        with open(
-            pathlib.Path(context["target_path"]) / "releases.json",
-            "w",
-            encoding="utf-8",
-        ) as f:
-            json.dump(releases, f, default=datetime.datetime.isoformat)
+        releases = Preprocessors._read_data(context, "releases.json")
 
         for release in releases:
             if release["prerelease"]:
@@ -250,18 +174,23 @@ class Preprocessors:
                     "url": release["browser_download_url"],
                 }
             )
+        context["releases"] = Preprocessors._group_releases(context["releases"])
+        return context
+
+    @staticmethod
+    def _group_releases(releases: list[dict]) -> list[dict]:
         # sorting out obsolete versions
         grouped_releases = itertools.groupby(
-            context["releases"],
+            releases,
             key=lambda r: (r["parsed_version"].major, r["parsed_version"].minor),
         )
-        context["releases"] = [
+        releases = [
             max(release_group, key=lambda r: r["parsed_version"].minor)
             for _, release_group in grouped_releases
         ]
         # sorting releases by version number
-        context["releases"].sort(key=lambda r: r["parsed_version"], reverse=True)
-        return context
+        releases.sort(key=lambda r: r["parsed_version"], reverse=True)
+        return releases
 
     @staticmethod
     def roadmap_pdeps(context):
@@ -269,7 +198,7 @@ class Preprocessors:
         PDEP's (pandas enhancement proposals) are not part of the bar
         navigation. They are included as lists in the "Roadmap" page
         and linked from there. This preprocessor obtains the list of
-        PDEP's in different status from the directory tree and GitHub.
+        PDEPs in different statuses from the directory tree and website data.
         """
         KNOWN_STATUS = {
             "Draft",
@@ -308,30 +237,7 @@ class Preprocessors:
                 }
             )
 
-        # under discussion
-        github_repo_url = context["main"]["github_repo_url"]
-        resp = requests.get(
-            "https://api.github.com/search/issues?"
-            f"q=is:pr is:open label:PDEP draft:false repo:{github_repo_url}",
-            headers=GITHUB_API_HEADERS,
-            timeout=5,
-        )
-        if resp.status_code == 403:
-            sys.stderr.write("WARN: GitHub API quota exceeded when fetching pdeps\n")
-            resp_bkp = requests.get(
-                context["main"]["production_url"] + "pdeps.json", timeout=5
-            )
-            resp_bkp.raise_for_status()
-            pdeps = resp_bkp.json()
-        else:
-            resp.raise_for_status()
-            pdeps = resp.json()
-
-        with open(
-            pathlib.Path(context["target_path"]) / "pdeps.json", "w", encoding="utf-8"
-        ) as f:
-            json.dump(pdeps, f)
-
+        pdeps = Preprocessors._read_data(context, "pdeps.json")
         compiled_pattern = re.compile(r"^PDEP-(\d+)")
 
         def sort_pdep(pdep: dict) -> int:
@@ -348,7 +254,6 @@ class Preprocessors:
             {"title": pdep["title"], "url": pdep["html_url"]}
             for pdep in sorted(pdeps["items"], key=sort_pdep)
         )
-
         return context
 
 
@@ -384,9 +289,7 @@ def is_website_page(app: Sphinx, docname: str) -> bool:
 def load_context(app: Sphinx) -> None:
     """
     Build the context used to render the website pages, and make it available
-    to all pages and templates (as ``html_context``). The preprocessors save
-    some of the data as JSON files in the output, to be used if the GitHub API
-    quota is exceeded in a later build.
+    to all pages and templates (as ``html_context``).
     """
     if not app.config.pandas_website_context:
         return

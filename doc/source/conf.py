@@ -177,7 +177,7 @@ if pattern:
     pattern = pattern.replace(os.sep, "/")
 single_doc = pattern is not None and pattern not in ("-api", "whatsnew")
 include_api = pattern is None or pattern == "whatsnew"
-# The website pages fetch data from GitHub and blog feeds, so they are only built
+# The website pages fetch blog feeds, so they are only built
 # when building the whole documentation (with or without the API reference). The
 # other patterns exclude them below.
 pandas_website_context = pattern in (None, "-api")
@@ -674,6 +674,7 @@ pandas_website_data = {
             "https://phofl.github.io/feeds/pandas.atom.xml",
         ],
     },
+    # When updating these lists, also run scripts/update_website_data.py.
     "maintainers": {
         "active": [
             "jorisvandenbossche",
