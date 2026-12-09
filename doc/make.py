@@ -52,6 +52,7 @@ class DocBuilder:
         verbosity=0,
         warnings_are_errors=False,
         no_browser=False,
+        python_path: str | None = None,
     ) -> None:
         self.num_jobs = num_jobs
         self.include_api = include_api
@@ -59,6 +60,9 @@ class DocBuilder:
         self.verbosity = verbosity
         self.warnings_are_errors = warnings_are_errors
         self.no_browser = no_browser
+        self.python_path = (
+            os.path.dirname(DOC_PATH) if python_path is None else python_path
+        )
 
         if single_doc:
             single_doc = self._process_single_doc(single_doc)
@@ -91,14 +95,17 @@ class DocBuilder:
                 raise FileNotFoundError(f"File {single_doc} not found")
 
         elif single_doc.startswith("pandas."):
+            sys.path.insert(0, self.python_path)
             try:
-                obj = pandas  # noqa: F821
+                obj = importlib.import_module("pandas")
                 for name in single_doc.split(".")[1:]:
                     obj = getattr(obj, name)
             except AttributeError as err:
                 raise ImportError(f"Could not import {single_doc}") from err
             else:
                 return single_doc[len("pandas.") :]
+            finally:
+                sys.path.pop(0)
         else:
             raise ValueError(
                 f"--single={single_doc} not understood. "
@@ -157,7 +164,12 @@ class DocBuilder:
         # which adopts the system locale. We force the C locale here to ensure
         # doc examples relying on C locale formatting (e.g. date/number formatting)
         # build consistently regardless of the local machine.
-        env = {**os.environ, "LC_ALL": "C"}
+        env = {
+            **os.environ,
+            "LC_ALL": "C",
+            "MPLBACKEND": "module://matplotlib.backends.backend_agg",
+            "PYTHONPATH": self.python_path,
+        }
         return subprocess.call(cmd, env=env)
 
     def _open_browser(self, single_doc_html) -> None:
@@ -444,18 +456,6 @@ def main():
         joined = ", ".join(DOC_BUILD_COMMANDS)
         raise ValueError(f"Unknown command {args.command}. Available options: {joined}")
 
-    # Below we update both os.environ and sys.path. The former is used by
-    # external libraries (namely Sphinx) to compile this module and resolve
-    # the import of `python_path` correctly. The latter is used to resolve
-    # the import within the module, injecting it into the global namespace
-    os.environ["PYTHONPATH"] = args.python_path
-    sys.path.insert(0, args.python_path)
-    globals()["pandas"] = importlib.import_module("pandas")
-
-    # Set the matplotlib backend to the non-interactive Agg backend for all
-    # child processes.
-    os.environ["MPLBACKEND"] = "module://matplotlib.backends.backend_agg"
-
     builder = DocBuilder(
         args.num_jobs,
         not args.no_api,
@@ -464,6 +464,7 @@ def main():
         args.verbosity,
         args.warnings_are_errors,
         args.no_browser,
+        args.python_path,
     )
     return getattr(builder, args.command)()
 

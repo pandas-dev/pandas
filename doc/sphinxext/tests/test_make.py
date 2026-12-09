@@ -1,0 +1,41 @@
+import os
+import pathlib
+import sys
+from types import SimpleNamespace
+
+sys.path.insert(0, str(pathlib.Path(__file__).parents[2]))
+import make
+
+
+def test_sphinx_build_sets_child_environment(monkeypatch, tmp_path) -> None:
+    child_env = {}
+
+    def fake_call(_cmd, env):
+        child_env.update(env)
+        return 0
+
+    monkeypatch.setenv("PYTHONPATH", "parent-python-path")
+    monkeypatch.setenv("MPLBACKEND", "parent-backend")
+    monkeypatch.setattr(make.subprocess, "call", fake_call)
+    builder = make.DocBuilder(python_path=str(tmp_path))
+
+    assert builder._sphinx_build("html") == 0
+    assert child_env["PYTHONPATH"] == str(tmp_path)
+    assert child_env["MPLBACKEND"] == "module://matplotlib.backends.backend_agg"
+    assert child_env["LC_ALL"] == "C"
+    assert os.environ["PYTHONPATH"] == "parent-python-path"
+    assert os.environ["MPLBACKEND"] == "parent-backend"
+
+
+def test_single_pandas_doc_import_restores_sys_path(monkeypatch, tmp_path) -> None:
+    pandas_module = SimpleNamespace(DataFrame=SimpleNamespace(head=object()))
+    monkeypatch.setattr(make.importlib, "import_module", lambda name: pandas_module)
+    sys_path = sys.path.copy()
+
+    builder = make.DocBuilder(
+        single_doc="pandas.DataFrame.head",
+        python_path=str(tmp_path),
+    )
+
+    assert builder.single_doc_html == "reference/api/pandas.DataFrame.head.html"
+    assert sys.path == sys_path
