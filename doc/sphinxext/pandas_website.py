@@ -2,8 +2,8 @@
 Sphinx extension for the pages of the pandas website.
 
 The website (https://pandas.pydata.org/) is part of the documentation. Its
-pages are the Markdown files in ``doc/source`` (parsed with MyST), which are
-rendered with Jinja2 before being parsed, like the rest of the pages (see
+pages in ``doc/source`` are rendered with Jinja2 before being parsed, like the
+rest of the pages (see
 ``rstjinja`` in ``doc/source/conf.py``). This extension adds to the context
 used to render them the data in the ``pandas_website_data`` config value, enriched
 by the context preprocessors (for example, to fetch the latest releases from
@@ -35,11 +35,10 @@ from typing import (
 import unicodedata
 
 from docutils import nodes
+from docutils.core import publish_doctree
 import feedparser
-from markdown_it import MarkdownIt
 from packaging import version
 import requests
-import yaml
 
 if TYPE_CHECKING:
     from sphinx.application import Sphinx
@@ -74,31 +73,27 @@ class Preprocessors:
         # posts from the file system
         if context["blog"]["posts_path"]:
             posts_path = context["source_path"] / context["blog"]["posts_path"]
-            for fname in posts_path.iterdir():
+            for fname in posts_path.glob("*.rst"):
                 if fname.name.startswith("index."):
                     continue
                 link = f"{context['blog']['posts_path']}/{fname.stem}.html"
-                with fname.open(encoding="utf-8") as f:
-                    _, front_matter, body = f.read().split("---\n", 2)
-                meta = yaml.safe_load(front_matter)
-                html = MarkdownIt("commonmark").render(body)
-                title = meta["title"]
-                summary = re.sub(tag_expr, "", html)
-                try:
-                    body_position = summary.index(title) + len(title)
-                except ValueError as err:
-                    raise ValueError(
-                        f'Blog post "{fname}" should have a markdown header '
-                        f'corresponding to its "title" front matter "{title}"'
-                    ) from err
-                summary = " ".join(summary[body_position:].split(" ")[:30])
+                doctree = publish_doctree(
+                    fname.read_text(encoding="utf-8"),
+                    source_path=str(fname),
+                )
+                title_node = next(doctree.findall(nodes.title), None)
+                date_node = next(doctree.findall(nodes.date), None)
+                if title_node is None or date_node is None:
+                    raise ValueError(f'Blog post "{fname}" must have a title and date')
+                title = title_node.astext()
+                date = datetime.date.fromisoformat(date_node.astext())
+                section_text = title_node.parent.astext()
+                summary = " ".join(section_text[len(title) :].split(" ")[:30]).strip()
                 posts.append(
                     {
                         "title": title,
                         "author": context["blog"]["author"],
-                        "published": datetime.datetime.combine(
-                            meta["date"], datetime.time()
-                        ),
+                        "published": datetime.datetime.combine(date, datetime.time()),
                         "feed": context["blog"]["feed_name"],
                         "link": link,
                         "description": summary,
@@ -286,10 +281,10 @@ class Preprocessors:
             pathlib.Path(context["source_path"]) / context["roadmap"]["pdeps_path"]
         )
         for pdep in sorted(pdeps_path.iterdir()):
-            if pdep.suffix != ".md":
+            if pdep.suffix != ".rst":
                 continue
             with pdep.open() as f:
-                title = f.readline()[2:]  # removing markdown title "# "
+                title = f.readline().strip()
                 status = None
                 for line in f:
                     if line.startswith("- Status: "):
@@ -374,11 +369,13 @@ def get_context(data: dict, **kwargs) -> dict:
     return context
 
 
-def is_website_page(app: Sphinx, docname: str) -> bool:
+def is_website_docname(docname: str) -> bool:
     """
-    Whether ``docname`` is a page of the website (i.e. a Markdown file).
+    Whether ``docname`` is a page of the former standalone website.
     """
-    return app.env.doc2path(docname).suffix == ".md"
+    return docname in {"contribute", "getting_started", "try"} or docname.startswith(
+        ("about/", "community/", "pdeps/")
+    )
 
 
 def load_context(app: Sphinx) -> None:
@@ -423,7 +420,7 @@ def add_legacy_heading_ids(app: Sphinx, doctree: nodes.document) -> None:
     Add to the headings of the website pages the ids they had before the
     website was part of the documentation, so links to their sections work.
     """
-    if not is_website_page(app, app.env.docname):
+    if not is_website_docname(app.env.docname):
         return
     used_ids: set[str] = set()
     for section in doctree.findall(nodes.section):

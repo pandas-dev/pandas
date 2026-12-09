@@ -77,7 +77,6 @@ ipywidgets
 nbformat
 notebook>=7.0.6
 ipykernel
-myst-parser
 feedparser
 pyyaml
 requests

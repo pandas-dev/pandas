@@ -212,7 +212,7 @@ Website pages
 ~~~~~~~~~~~~~
 
 The pages of the pandas website (about us, community, blog, PDEPs...) are the
-Markdown files in ``doc/source/``. Page data such as maintainers and sponsors
+reStructuredText files in ``doc/source/``. Page data such as maintainers and sponsors
 is configured in ``pandas_website_data`` in ``doc/source/conf.py``.
 
 Previewing changes

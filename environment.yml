@@ -110,7 +110,6 @@ dependencies:
 
   # documentation: website pages
   # - jinja2  # already listed in optional dependencies, but documented here for reference
-  - myst-parser
   - feedparser
   - pyyaml
   - requests

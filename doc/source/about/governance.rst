@@ -1,14 +1,16 @@
-# Project governance
+Project governance
+==================
 
-## The Project
+The Project
+-----------
 
 The pandas Project (The Project) is an open source software project affiliated
 with the 501(c)3 NumFOCUS Foundation. The goal of The Project is to develop open
 source software for data ingest, data preparation, data analysis, and data
 visualization for the Python programming language. The Software developed by
 The Project is released under the BSD (or similar) open source license,
-developed openly and hosted in public GitHub repositories under the [pandas
-GitHub organization](https://github.com/pandas-dev). Examples of Project Software
+developed openly and hosted in public GitHub repositories under the `pandas
+GitHub organization <https://github.com/pandas-dev>`__. Examples of Project Software
 include the main pandas code repository and the pandas-stubs library.
 
 Through its affiliation with NumFOCUS, The Project has the right to receive
@@ -26,7 +28,7 @@ transparency.
 
 Here is a list of the current Contributors to the main pandas repository:
 
-[https://github.com/pandas-dev/pandas/graphs/contributors](https://github.com/pandas-dev/pandas/graphs/contributors)
+https://github.com/pandas-dev/pandas/graphs/contributors
 
 There are also many other Contributors listed in the logs of other repositories of
 the pandas project.
@@ -37,13 +39,14 @@ Community and we strive to keep the barrier between Contributors and Users as
 low as possible.
 
 The Project is formally affiliated with the 501(c)3 NumFOCUS Foundation
-([https://numfocus.org](https://numfocus.org)), which serves as its fiscal
+(https://numfocus.org), which serves as its fiscal
 sponsor, may hold project trademarks and other intellectual property, helps
 manage project donations and acts as a parent legal entity. NumFOCUS is the
 only legal entity that has a formal relationship with the project (see
 Institutional Partners section below).
 
-## Governance
+Governance
+----------
 
 This section describes the governance and leadership model of The Project.
 
@@ -67,7 +70,8 @@ need for a more formal governance model. Moving forward The Project leadership
 will consist of a BDFL and Core Team. We view this governance model as the
 formalization of what we are already doing, rather than a change in direction.
 
-### BDFL
+BDFL
+~~~~
 
 The Project will have a BDFL (Benevolent Dictator for Life), who is currently
 Wes McKinney. As Dictator, the BDFL has the authority to make all final
@@ -93,7 +97,8 @@ vote. If no BDFL candidate receives 2/3 of the votes of the Core Team, the Core
 Team members shall propose the BDFL candidates to the Main NumFOCUS board, who
 will then make the final decision.
 
-### Core Team
+Core Team
+~~~~~~~~~
 
 The Project's Core Team will consist of Project Contributors who have produced
 contributions that are substantial in quality and quantity, and sustained over
@@ -125,7 +130,8 @@ In particular, the Core Team may:
 -   Make decisions when regular community discussion doesn't produce consensus
     on an issue in a reasonable time frame.
 
-### Core Team membership
+Core Team membership
+~~~~~~~~~~~~~~~~~~~~
 
 To become eligible for being a Core Team Member an individual must be a Project
 Contributor who has produced contributions that are substantial in quality and
@@ -162,7 +168,8 @@ The Core Team reserves the right to eject current Members, other than the BDFL,
 if they are deemed to be actively harmful to the project’s well-being, and
 attempts at communication and conflict resolution have failed.
 
-### Conflict of interest
+Conflict of interest
+~~~~~~~~~~~~~~~~~~~~
 
 It is expected that the BDFL and Core Team Members will be employed at a wide
 range of companies, universities and non-profit organizations. Because of this,
@@ -181,7 +188,8 @@ issue, but must recuse themselves from voting on the issue. If the BDFL has
 recused his/herself for a particular decision, they will appoint a substitute
 BDFL for that decision.
 
-### Private communications of the Core Team
+Private communications of the Core Team
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Unless specifically required, all Core Team discussions and activities will be
 public and done in collaboration and discussion with the Project Contributors
@@ -191,7 +199,8 @@ communications and decisions are needed, the Core Team will do its best to
 summarize those to the Community after eliding personal/private/sensitive
 information that should not be posted to the public internet.
 
-### Subcommittees
+Subcommittees
+~~~~~~~~~~~~~
 
 The Core Team can create subcommittees that provide leadership and guidance for
 specific aspects of the project. Like the Core Team as a whole, subcommittees
@@ -210,7 +219,8 @@ within the team. This is different from a BDFL delegate for a specific decision
 authority to someone else in full. It’s more like what Linus Torvalds uses with his
 “lieutenants” model.
 
-### NumFOCUS Subcommittee
+NumFOCUS Subcommittee
+~~~~~~~~~~~~~~~~~~~~~
 
 The Core Team will maintain one narrowly focused subcommittee to manage its
 interactions with NumFOCUS.
@@ -227,7 +237,8 @@ interactions with NumFOCUS.
   employment or contracting work (including the reportee, i.e. the reportee + 1
   is the max). This avoids effective majorities resting on one person.
 
-## Institutional Partners and Funding
+Institutional Partners and Funding
+----------------------------------
 
 The BDFL and Core Team are the primary leadership for the project. No outside
 institution, individual or legal entity has the ability to own, control, usurp
@@ -288,16 +299,18 @@ Institutional Partners, with associated benefits:
 
 **Tier 2** = an institution with at least one Institutional Contributor
 
-## Breach
+Breach
+------
 
 Non-compliance with the terms of the governance documents shall be reported to
 the Core Team either through public or private channels as deemed appropriate.
 
-## Changing the Governance
+Changing the Governance
+-----------------------
 
-Changes to the governance are submitted via a GitHub pull request to [the source of this page](https://github.com/pandas-dev/pandas/blob/main/doc/source/about/governance.md).
+Changes to the governance are submitted via a GitHub pull request to `the source of this page <https://github.com/pandas-dev/pandas/blob/main/doc/source/about/governance.rst>`__.
 The pull request is then refined in response to public comment and review, with
-the goal being consensus in the community.  After this open period, a Core Team
+the goal being consensus in the community. After this open period, a Core Team
 Member proposes to the Core Team that the changes be ratified and the pull
 request merged (accepting the proposed changes) or proposes that the pull
 request be closed without merging (rejecting the proposed changes). The Member
