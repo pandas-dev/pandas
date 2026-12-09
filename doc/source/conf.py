@@ -146,7 +146,6 @@ extensions = [
     "sphinx.ext.linkcode",
     "sphinx.ext.mathjax",
     "nbsphinx",
-    "myst_parser",
 ]
 
 exclude_patterns = [
@@ -185,7 +184,7 @@ if pattern:
     for dirname, dirs, fnames in os.walk(source_path):
         reldir = os.path.relpath(dirname, source_path)
         for fname in fnames:
-            if os.path.splitext(fname)[-1] in (".rst", ".ipynb", ".md"):
+            if os.path.splitext(fname)[-1] in (".rst", ".ipynb"):
                 rel_fname = os.path.relpath(os.path.join(dirname, fname), source_path)
                 rel_fname = rel_fname.replace(os.sep, "/")
 
@@ -214,10 +213,6 @@ with open(os.path.join(source_path, "index.rst"), "w", encoding="utf-8") as f:
     )
 autosummary_generate = True if include_api else ["index"]
 
-# MyST (Markdown), used for the website pages
-# Links in the website pages are to the generated HTML files
-myst_all_links_external = True
-myst_heading_anchors = 3
 autodoc_typehints = "none"
 maximum_signature_line_length = 88
 
@@ -455,9 +450,6 @@ copybutton_prompt_is_regexp = True
 
 # Add any paths that contain templates here, relative to this directory.
 templates_path = ["../_templates"]
-
-# The suffix of source filenames.
-source_suffix = {".rst": "restructuredtext", ".md": "markdown"}
 
 # The encoding of source files.
 source_encoding = "utf-8"
@@ -1253,8 +1245,6 @@ suppress_warnings = [
     # still want the regular autosummary setup to run. So we just
     # suppress this warning.
     "app.add_directive",
-    # Some website pages skip heading levels, for example to make text smaller
-    "myst.header",
 ]
 if pattern:
     # When building a single document we don't want to warn because references

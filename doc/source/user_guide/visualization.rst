@@ -23,7 +23,7 @@ We use the standard convention for referencing the matplotlib API:
    plt.close("all")
 
 We provide the basics in pandas to easily create decent looking plots.
-See `the ecosystem page <https://pandas.pydata.org/community/ecosystem.html>`_ for visualization
+See :doc:`the ecosystem page </community/ecosystem>` for visualization
 libraries that go beyond the basics documented here.
 
 .. note::
@@ -1804,6 +1804,6 @@ This would be more or less equivalent to:
 
 The backend module can then use other visualization tools (Bokeh, Altair, hvplot,...)
 to generate the plots. Some libraries implementing a backend for pandas are
-listed on `the ecosystem page <https://pandas.pydata.org/community/ecosystem.html#plotting-backends>`_.
+listed on :ref:`the ecosystem page <community.ecosystem.plotting-backends>`.
 
 See :ref:`extending.plotting-backends` for the developers guide.

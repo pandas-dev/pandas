@@ -435,7 +435,7 @@ To improve performance, the new string data type will use the ``pyarrow``
 package by default, if installed (and otherwise it uses object dtype under the
 hood as a fallback).
 
-See `PDEP-14: Dedicated string data type for pandas 3.0 <https://pandas.pydata.org/pdeps/0014-string-dtype.html>`__
+See :doc:`PDEP-14: Dedicated string data type for pandas 3.0 </pdeps/0014-string-dtype>`
 for more background and details.
 
 .. - brief primer on the new dtype

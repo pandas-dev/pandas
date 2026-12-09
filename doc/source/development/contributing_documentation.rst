@@ -202,8 +202,8 @@ Building main branch documentation
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 When pull requests are merged into the pandas ``main`` branch, the main parts of
-the documentation are also built by GitHub Actions. These docs are then hosted `here
-<https://pandas.pydata.org/docs/dev/>`__, see also
+the documentation are also built by GitHub Actions. These docs are then hosted in
+the :doc:`pandas documentation </index>`, see also
 the :any:`Continuous Integration <contributing.ci>` section.
 
 .. _contributing.website:
@@ -212,7 +212,7 @@ Website pages
 ~~~~~~~~~~~~~
 
 The pages of the pandas website (about us, community, blog, PDEPs...) are the
-Markdown files in ``doc/source/``. Page data such as maintainers and sponsors
+reStructuredText files in ``doc/source/``. Page data such as maintainers and sponsors
 is configured in ``pandas_website_data`` in ``doc/source/conf.py``.
 
 Previewing changes

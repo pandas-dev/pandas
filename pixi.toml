@@ -191,7 +191,6 @@ feedparser = "*"
 jinja2 = "*"
 jupyterlite-core = "*"
 jupyterlite-pyodide-kernel = "*"
-myst-parser = "*"
 packaging = "*"
 pygments = "*" # Code highlighting
 pytest = "*"

@@ -241,6 +241,8 @@ class DocBuilder:
     @staticmethod
     def _build_site_root() -> None:
         """Create the files published at the root of https://pandas.pydata.org/."""
+        from sphinxext.pandas_website import is_website_docname
+
         # an invalid versions.json breaks the version switcher of all the
         # published versions of the documentation (GH#61573)
         versions_fname = os.path.join(ROOT_PATH, "versions.json")
@@ -270,11 +272,13 @@ class DocBuilder:
         pages = {"index": ""}
         for dirname, _, fnames in os.walk(SOURCE_PATH):
             for fname in fnames:
-                if fname.endswith(".md"):
+                if fname.endswith(".rst"):
                     rel_fname = os.path.relpath(
                         os.path.join(dirname, fname), SOURCE_PATH
                     ).replace(os.sep, "/")
-                    page = rel_fname.removesuffix(".md")
+                    page = rel_fname.removesuffix(".rst")
+                    if not is_website_docname(page):
+                        continue
                     target = (
                         page.removesuffix("index")
                         if page.endswith("/index")
