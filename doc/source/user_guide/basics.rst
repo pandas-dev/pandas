@@ -1721,8 +1721,8 @@ built-in string methods. For example:
   s.str.lower()
 
 Powerful pattern-matching methods are provided as well, but note that
-pattern-matching generally uses `regular expressions
-<https://docs.python.org/3/library/re.html>`__ by default (and in some cases
+pattern-matching generally uses :external+python:py:mod:`regular expressions <re>`
+by default (and in some cases
 always uses them).
 
 .. note::
@@ -1987,7 +1987,7 @@ does not support timezone-aware datetimes).
 pandas and third-party libraries *extend* NumPy's type system in a few places.
 This section describes the extensions pandas has made internally.
 See :ref:`extending.extension-types` for how to write your own extension that
-works with pandas. See `the ecosystem page <https://pandas.pydata.org/community/ecosystem.html>`_ for a list of third-party
+works with pandas. See :doc:`the ecosystem page </community/ecosystem>` for a list of third-party
 libraries that have implemented an extension.
 
 The following table lists all of pandas extension types. For methods requiring ``dtype``

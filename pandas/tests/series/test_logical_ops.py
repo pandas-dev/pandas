@@ -515,6 +515,9 @@ class TestSeriesLogicalOps:
         tm.assert_equal(op(left, right), expected)
         tm.assert_equal(op(right, left), expected)
         tm.assert_equal(op(right, True), op(right, box([True, True], dtype=object)))
+        # GH#40565 bool-dtype other operand
+        other = box([True, True])
+        tm.assert_equal(op(right, other), op(other, right))
 
     @pytest.mark.parametrize(
         "na_value, other",

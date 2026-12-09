@@ -45,6 +45,7 @@ from pandas._libs.tslibs import (
     ints_to_pydatetime,
     ints_to_pytimedelta,
     periods_per_day,
+    tz_compare,
 )
 from pandas._libs.tslibs.fields import (
     RoundTo,
@@ -74,6 +75,8 @@ from pandas.compat.numpy import function as nv
 from pandas.errors import (
     AbstractMethodError,
     InvalidComparison,
+    OutOfBoundsDatetime,
+    OutOfBoundsTimedelta,
     Pandas4Warning,
     PerformanceWarning,
 )
@@ -103,6 +106,7 @@ from pandas.core.dtypes.generic import (
     ABCMultiIndex,
 )
 from pandas.core.dtypes.missing import (
+    array_equivalent,
     is_valid_na_for_dtype,
     isna,
 )
@@ -1770,11 +1774,16 @@ class DatelikeOps(DatetimeLikeArrayMixin):
     Common ops for DatetimeIndex/PeriodIndex, but not TimedeltaIndex.
     """
 
-    def strftime(self, date_format: str) -> npt.NDArray[np.object_]:
+    def strftime(
+        self,
+        format: str | lib.NoDefault | None = lib.no_default,
+        *,
+        date_format: str | lib.NoDefault | None = lib.no_default,
+    ) -> npt.NDArray[np.object_]:
         """
-        Format the values as strings using the specified date_format.
+        Format the values as strings using the specified format.
 
-        The date_format supports the same string format as the python standard
+        The format supports the same string format as the python standard
         library. Details of the string format can be found in `python string format
         doc <https://docs.python.org/3/library/datetime.html
         #strftime-and-strptime-behavior>`__.
@@ -1789,8 +1798,14 @@ class DatelikeOps(DatetimeLikeArrayMixin):
 
         Parameters
         ----------
-        date_format : str
+        format : str or None
+            Date format string (e.g. "%Y-%m-%d"). If ``None``, use the default
+            format.
+        date_format : str or None
             Date format string (e.g. "%Y-%m-%d").
+
+            .. deprecated:: 3.2.0
+               Use ``format`` instead.
 
         Returns
         -------
@@ -1815,7 +1830,19 @@ class DatelikeOps(DatetimeLikeArrayMixin):
         2    March 10, 2018, 09:00:02 AM
         dtype: str
         """
-        result = self._format_native_types(date_format=date_format, na_rep=np.nan)
+        if date_format is not lib.no_default:
+            if format is not lib.no_default:
+                raise TypeError("Cannot pass both 'format' and 'date_format'.")
+            warnings.warn(
+                "The 'date_format' keyword in strftime is deprecated and will be "
+                "removed in a future version. Use 'format' instead.",
+                Pandas4Warning,
+                stacklevel=find_stack_level(),
+            )
+            format = date_format
+        elif format is lib.no_default:
+            raise TypeError("strftime() missing required argument: 'format'")
+        result = self._format_native_types(date_format=format, na_rep=np.nan)
         if using_string_dtype():
             from pandas import StringDtype
 
@@ -2003,6 +2030,20 @@ class TimelikeOps(DatetimeLikeArrayMixin):
             dtype=new_dtype,
         )
 
+    def equals(self, other) -> bool:
+        if type(self) is not type(other):
+            return False
+        left, right = self, other
+        if self.dtype != other.dtype:
+            if self.dtype.kind == "M" and not tz_compare(self.tz, other.tz):  # type: ignore[attr-defined]
+                return False
+            # GH#55694 values differing only in resolution compare as equal
+            try:
+                left, right = self._ensure_matching_resos(other)
+            except (OutOfBoundsDatetime, OutOfBoundsTimedelta):
+                return False
+        return bool(array_equivalent(left._ndarray, right._ndarray, dtype_equal=True))
+
     # TODO: annotate other as DatetimeArray | TimedeltaArray | Timestamp | Timedelta
     #  with the return type matching input type.  TypeVar?
     def _ensure_matching_resos(self, other):
@@ -2143,13 +2184,13 @@ class TimelikeOps(DatetimeLikeArrayMixin):
         When rounding near a daylight savings time transition, use ``ambiguous`` or
         ``nonexistent`` to control how the timestamp should be re-localized.
 
-        >>> rng_tz = pd.DatetimeIndex(["2021-10-31 03:30:00"], tz="Europe/Amsterdam")
+        >>> rng_tz = pd.DatetimeIndex(["2021-10-31 01:30:00"], tz="Europe/Amsterdam")
 
-        >>> rng_tz.floor("2h", ambiguous=False)
+        >>> rng_tz.round("2h", ambiguous=False)
         DatetimeIndex(['2021-10-31 02:00:00+01:00'],
                       dtype='datetime64[us, Europe/Amsterdam]', freq=None)
 
-        >>> rng_tz.floor("2h", ambiguous=True)
+        >>> rng_tz.round("2h", ambiguous=True)
         DatetimeIndex(['2021-10-31 02:00:00+02:00'],
                       dtype='datetime64[us, Europe/Amsterdam]', freq=None)
         """

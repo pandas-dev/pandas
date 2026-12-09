@@ -95,7 +95,10 @@ from pandas.core import (
 from pandas.core.array_algos.quantile import quantile_with_mask
 from pandas.core.arraylike import OpsMixin
 from pandas.core.arrays._arrow_string_mixins import ArrowStringArrayMixin
-from pandas.core.arrays._utils import to_numpy_dtype_inference
+from pandas.core.arrays._utils import (
+    to_numpy_dtype_inference,
+    warn_unitless_to_numpy_dtype,
+)
 from pandas.core.arrays.arrow.util import _arrow_dtype_mapping
 from pandas.core.arrays.base import (
     ExtensionArray,
@@ -2672,6 +2675,9 @@ class ArrowExtensionArray(
         numpy.ndarray
         """
         original_na_value = na_value
+        if not is_arrow_temporal_dtype(self.dtype):
+            # temporal data warns in DatetimeArray/TimedeltaArray.to_numpy below
+            warn_unitless_to_numpy_dtype(dtype)
         dtype, na_value = to_numpy_dtype_inference(self, dtype, na_value, self._hasna)
         pa_type = self._pa_array.type
         if not self._hasna or isna(na_value) or pa.types.is_null(pa_type):
@@ -3493,10 +3499,11 @@ class ArrowExtensionArray(
                 raise ValueError("Length of indexer and values mismatch")
             if len(indices) == 0:
                 return
-            # GH#58530 wrong item assignment by repeated key
-            _, argsort = np.unique(indices, return_index=True)
-            indices = indices[argsort]
-            value = value.take(argsort)
+            # GH#58530 dedup repeated keys; keep the last value like numpy, GH#53996
+            _, rev_pos = np.unique(indices[::-1], return_index=True)
+            last_pos = len(indices) - 1 - rev_pos
+            indices = indices[last_pos]
+            value = value.take(last_pos)
             mask = np.zeros(len(self), dtype=np.bool_)
             mask[indices] = True
             data = self._replace_with_mask(self._pa_array, mask, value)
@@ -4167,6 +4174,11 @@ class ArrowExtensionArray(
         if isinstance(result, np.ndarray):
             return result
         elif isinstance(result, BaseMaskedArray):
+            if result.ndim == 2:
+                # e.g. ohlc returns one column per statistic; Arrow arrays
+                # are 1D, so return the masked result and let the caller
+                # restore the Arrow dtype (GH#71940)
+                return result
             pa_result = result.__arrow_array__()
             return self._from_pyarrow_array(pa_result)
         else:

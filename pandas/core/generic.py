@@ -3,6 +3,7 @@ from __future__ import annotations
 
 __lazy_modules__ = (
     "json",
+    "pandas.io.common",
     "pandas.core.window",
     "pandas.core.methods.describe",
 )
@@ -56,9 +57,13 @@ from pandas.errors import (
     Pandas4Warning,
 )
 from pandas.errors.cow import _chained_assignment_method_msg
-from pandas.util._decorators import deprecate_kwarg
+from pandas.util._decorators import (
+    deprecate_first_arg_keyword,
+    deprecate_kwarg,
+)
 from pandas.util._exceptions import (
     find_stack_level,
+    frame_is_pandas_internal,
     rewrite_warning,
 )
 from pandas.util._validators import (
@@ -68,7 +73,10 @@ from pandas.util._validators import (
     validate_min_count,
 )
 
-from pandas.core.dtypes.astype import astype_is_view
+from pandas.core.dtypes.astype import (
+    astype_is_view,
+    block_cast_dtype,
+)
 from pandas.core.dtypes.cast import (
     can_hold_element,
     maybe_unbox_numpy_scalar,
@@ -151,6 +159,7 @@ from pandas.core.window import (
     Window,
 )
 
+from pandas.io.common import resolve_deprecated_errors
 from pandas.io.formats.format import (
     DataFrameFormatter,
     DataFrameRenderer,
@@ -226,6 +235,7 @@ if TYPE_CHECKING:
         Series,
     )
     from pandas.core.indexers.objects import BaseIndexer
+    from pandas.core.internals.blocks import Block
     from pandas.core.resample import Resampler
 
     _StylerKwargs: TypeAlias = dict[str, Any] | list[dict[str, Any]]
@@ -293,6 +303,9 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
     _accessors: set[str] = set()
     _hidden_attrs: frozenset[str] = frozenset([])
     _metadata: list[str] = []
+    # GH#41090 set to the group key on groups passed to UDFs in groupby ops;
+    #  user access of the pinned ``name`` then issues a deprecation warning
+    _groupby_pinned_name: Hashable | lib.NoDefault = lib.no_default
     _mgr: Manager
     _attrs: dict[Hashable, Any]
     _typ: str
@@ -317,8 +330,11 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         """passed a manager and a axes dict"""
         for a, axe in axes.items():
             if axe is not None:
-                axe = ensure_index(axe)
                 bm_axis = cls._get_block_manager_axis(a)
+                # MultiIndex.reindex already tupleizes equal-length tuples
+                axe = ensure_index(
+                    axe, tupleize_list=False if mgr.axes[bm_axis]._is_multi else None
+                )
                 mgr = mgr.reindex_axis(axe, axis=bm_axis)
 
         # make a copy if explicitly requested
@@ -1305,7 +1321,8 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
         The row/column index do not need to have the same type, as long
         as the values are considered equal. Corresponding columns and
-        index must be of the same dtype.
+        index must be of the same dtype, except that datetime or timedelta
+        values differing only in resolution are considered equal.
 
         Parameters
         ----------
@@ -1478,9 +1495,14 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
     @final
     def __bool__(self) -> NoReturn:
+        if isinstance(self, ABCDataFrame):
+            suggestions = "a.empty, a.any(axis=None) or a.all(axis=None)"
+        else:
+            suggestions = "a.empty, a.item(), a.any() or a.all()"
+
         raise ValueError(
             f"The truth value of a {type(self).__name__} is ambiguous. "
-            "Use a.empty, a.item(), a.any() or a.all(). "
+            f"Use {suggestions}. "
             "If you are combining conditions, use '&', '|' and '~' instead of "
             "'and', 'or' and 'not'."
         )
@@ -2147,10 +2169,12 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
     # ----------------------------------------------------------------------
     # I/O Methods
 
+    @deprecate_first_arg_keyword(Pandas4Warning, "excel_writer")
     @final
     def to_excel(
         self,
-        excel_writer: FilePath | WriteExcelBuffer | ExcelWriter[Any],
+        destination: FilePath | WriteExcelBuffer | ExcelWriter[Any],
+        /,
         *,
         sheet_name: str = "Sheet1",
         na_rep: str = "",
@@ -2184,8 +2208,12 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
         Parameters
         ----------
-        excel_writer : path-like, file-like, or ExcelWriter object
+        destination : path-like, file-like, or ExcelWriter object
             File path or existing ExcelWriter.
+
+            .. versionchanged:: 3.2.0
+
+                Renamed from ``excel_writer``. Passing it by keyword is deprecated.
         sheet_name : str, default 'Sheet1'
             Name of sheet which will contain DataFrame.
         na_rep : str, default ''
@@ -2209,9 +2237,10 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         startcol : int, default 0
             Upper left cell column to dump data frame.
         engine : str, optional
-            Write engine to use, 'openpyxl' or 'xlsxwriter'. You can also set this
-            via the options ``io.excel.xlsx.writer`` or
-            ``io.excel.xlsm.writer``.
+            Write engine to use, 'openpyxl', 'xlsxwriter' or 'odf'. Use 'odf'
+            to write OpenDocument spreadsheets (.ods). You can also set this
+            via the options ``io.excel.xlsx.writer``, ``io.excel.xlsm.writer``
+            or ``io.excel.ods.writer``.
         merge_cells : bool or 'columns', default True
             If True, write MultiIndex index and columns as merged cells.
             If 'columns', merge MultiIndex column cells only.
@@ -2227,7 +2256,8 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             are forwarded to ``urllib.request.Request`` as header options. For other
             URLs (e.g. starting with "s3://", and "gcs://") the key-value pairs are
             forwarded to ``fsspec.open``. Please see ``fsspec`` and ``urllib`` for more
-            details, and for more examples on storage options refer `here
+            details, and for more examples on storage options refer to the
+            `remote file storage options guide
             <https://pandas.pydata.org/docs/user_guide/io.html?
             highlight=storage_options#reading-writing-remote-files>`_.
 
@@ -2323,7 +2353,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             autofilter=autofilter,
         )
         formatter.write(
-            excel_writer,
+            destination,
             sheet_name=sheet_name,
             startrow=startrow,
             startcol=startcol,
@@ -2333,10 +2363,12 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             engine_kwargs=engine_kwargs,
         )
 
+    @deprecate_first_arg_keyword(Pandas4Warning, "path_or_buf")
     @final
     def to_json(
         self,
-        path_or_buf: FilePath | WriteBuffer[bytes] | WriteBuffer[str] | None = None,
+        destination: FilePath | WriteBuffer[bytes] | WriteBuffer[str] | None = None,
+        /,
         *,
         orient: (
             Literal["split", "records", "index", "table", "columns", "values"] | None
@@ -2361,10 +2393,14 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
         Parameters
         ----------
-        path_or_buf : str, path object, file-like object, or None, default None
+        destination : str, path object, file-like object, or None, default None
             String, path object (implementing os.PathLike[str]), or file-like
             object implementing a write() function. If None, the result is
             returned as a string.
+
+            .. versionchanged:: 3.2.0
+
+                Renamed from ``path_or_buf``. Passing it by keyword is deprecated.
         orient : str
             Indication of expected JSON string format.
 
@@ -2429,7 +2465,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
         compression : str or dict, default 'infer'
             For on-the-fly compression of the output data. If 'infer' and
-            'path_or_buf' is path-like, then detect compression from the following
+            'destination' is path-like, then detect compression from the following
             extensions: '.gz',
             '.bz2', '.zip', '.xz', '.zst', '.tar', '.tar.gz', '.tar.xz' or '.tar.bz2'
             (otherwise no compression).
@@ -2459,19 +2495,20 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             are forwarded to ``urllib.request.Request`` as header options. For other
             URLs (e.g. starting with "s3://", and "gcs://") the key-value pairs are
             forwarded to ``fsspec.open``. Please see ``fsspec`` and ``urllib`` for more
-            details, and for more examples on storage options refer `here
+            details, and for more examples on storage options refer to the
+            `remote file storage options guide
             <https://pandas.pydata.org/docs/user_guide/io.html?
             highlight=storage_options#reading-writing-remote-files>`_.
 
         mode : str, default 'w' (writing)
-            Specify the IO mode for output when supplying a path_or_buf.
+            Specify the IO mode for output when supplying a destination.
             Accepted args are 'w' (writing) and 'a' (append) only.
             mode='a' is only supported when lines is True and orient is 'records'.
 
         Returns
         -------
         None or str
-            If path_or_buf is None, returns the resulting json format as a
+            If destination is None, returns the resulting json format as a
             string. Otherwise returns None.
 
         See Also
@@ -2669,6 +2706,10 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                     Pandas4Warning,
                     stacklevel=find_stack_level(),
                 )
+        elif not isinstance(date_format, str) or date_format not in ("epoch", "iso"):
+            raise ValueError(
+                f"date_format must be None, 'epoch', or 'iso', got {date_format!r}"
+            )
         elif date_format == "epoch":
             # GH#57063
             warnings.warn(
@@ -2682,7 +2723,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         indent = indent or 0
 
         return json.to_json(
-            path_or_buf=path_or_buf,
+            path_or_buf=destination,
             obj=self,
             orient=orient,
             date_format=date_format,
@@ -2698,10 +2739,12 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             mode=mode,
         )
 
+    @deprecate_first_arg_keyword(Pandas4Warning, "path_or_buf")
     @final
     def to_hdf(
         self,
-        path_or_buf: FilePath | HDFStore,
+        destination: FilePath | HDFStore,
+        /,
         *,
         key: str,
         mode: Literal["a", "w", "r+"] = "a",
@@ -2711,11 +2754,13 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         format: Literal["fixed", "table"] | None = None,
         index: bool = True,
         min_itemsize: int | dict[str, int] | None = None,
-        nan_rep=None,
+        na_rep: str | None = None,
         dropna: bool | lib.NoDefault | None = lib.no_default,
         data_columns: Literal[True] | list[str] | None = None,
-        errors: OpenFileErrors = "strict",
+        errors: OpenFileErrors | lib.NoDefault = lib.no_default,
         encoding: str = "UTF-8",
+        encoding_errors: OpenFileErrors | lib.NoDefault = lib.no_default,
+        nan_rep: str | lib.NoDefault | None = lib.no_default,
     ) -> None:
         """
         Write the contained data to an HDF5 file using HDFStore.
@@ -2744,8 +2789,12 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
         Parameters
         ----------
-        path_or_buf : str or pandas.HDFStore
+        destination : str or pandas.HDFStore
             File path or HDFStore object.
+
+            .. versionchanged:: 3.2.0
+
+                Renamed from ``path_or_buf``. Passing it by keyword is deprecated.
         key : str
             Identifier for the group in the store.
         mode : {'a', 'w', 'r+'}, default 'a'
@@ -2793,7 +2842,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             written regardless.
         min_itemsize : dict or int, optional
             Map column names to minimum string sizes for columns.
-        nan_rep : str, optional
+        na_rep : str, optional
             String used on disk to represent missing values in string columns
             (``format="table"`` only).
             By default a sentinel that collides with no value in the column is
@@ -2801,6 +2850,8 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             passed, a value equal to it is read back as a missing value.
             Only used when the table is created; ignored on later appends,
             which reuse whatever the table already stores.
+
+            .. versionadded:: 3.2.0
         dropna : bool, default False, optional
             Remove missing values.
 
@@ -2819,8 +2870,22 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             Specifies how encoding and decoding errors are to be handled.
             See the errors argument for :func:`open` for a full list
             of options.
+
+            .. deprecated:: 3.2.0
+               Use ``encoding_errors`` instead.
         encoding : str, default "UTF-8"
             Set character encoding.
+        encoding_errors : str, default 'strict'
+            Specifies how encoding and decoding errors are to be handled.
+            See the errors argument for :func:`open` for a full list
+            of options.
+
+            .. versionadded:: 3.2.0
+        nan_rep : str, optional
+            Alias of ``na_rep``.
+
+            .. deprecated:: 3.2.0
+                Use ``na_rep`` instead.
 
         See Also
         --------
@@ -2859,10 +2924,13 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         """
         from pandas.io import pytables
 
+        resolved_errors = resolve_deprecated_errors(
+            errors, encoding_errors, f"{type(self).__name__}.to_hdf"
+        )
         # Argument 3 to "to_hdf" has incompatible type "NDFrame"; expected
         # "Union[DataFrame, Series]" [arg-type]
         pytables.to_hdf(
-            path_or_buf,
+            destination,
             key,
             self,  # type: ignore[arg-type]
             mode=mode,
@@ -2872,11 +2940,12 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             format=format,
             index=index,
             min_itemsize=min_itemsize,
-            nan_rep=nan_rep,
+            na_rep=na_rep,
             dropna=dropna,
             data_columns=data_columns,
-            errors=errors,
+            encoding_errors=resolved_errors,
             encoding=encoding,
+            nan_rep=nan_rep,
         )
 
     @final
@@ -2914,7 +2983,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             Using SQLAlchemy makes it possible to use any DB supported by that
             library. Legacy support is provided for sqlite3.Connection objects. The user
             is responsible for engine disposal and connection closure for the SQLAlchemy
-            connectable. See `here \
+            connectable. See the `SQLAlchemy connection documentation \
                 <https://docs.sqlalchemy.org/en/20/core/connections.html>`_.
             If passing a sqlalchemy.engine.Connection which is already in a transaction,
             the transaction will not be committed.  If passing a sqlite3.Connection,
@@ -3145,10 +3214,12 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             method=method,
         )
 
+    @deprecate_first_arg_keyword(Pandas4Warning, "path")
     @final
     def to_pickle(
         self,
-        path: FilePath | WriteBuffer[bytes],
+        destination: FilePath | WriteBuffer[bytes],
+        /,
         *,
         compression: CompressionOptions = "infer",
         protocol: int = pickle.HIGHEST_PROTOCOL,
@@ -3163,14 +3234,18 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
         Parameters
         ----------
-        path : str, path object, or file-like object
+        destination : str, path object, or file-like object
             String, path object (implementing ``os.PathLike[str]``), or file-like
             object implementing a binary ``write()`` function. File path where
             the pickled object will be stored.
 
+            .. versionchanged:: 3.2.0
+
+                Renamed from ``path``. Passing it by keyword is deprecated.
+
         compression : str or dict, default 'infer'
             For on-the-fly compression of the output data. If 'infer' and
-            'path_or_buf' is path-like, then detect compression from the following
+            'destination' is path-like, then detect compression from the following
             extensions: '.gz',
             '.bz2', '.zip', '.xz', '.zst', '.tar', '.tar.gz', '.tar.xz' or '.tar.bz2'
             (otherwise no compression).
@@ -3199,7 +3274,8 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             are forwarded to ``urllib.request.Request`` as header options. For other
             URLs (e.g. starting with "s3://", and "gcs://") the key-value pairs are
             forwarded to ``fsspec.open``. Please see ``fsspec`` and ``urllib`` for more
-            details, and for more examples on storage options refer `here
+            details, and for more examples on storage options refer to the
+            `remote file storage options guide
             <https://pandas.pydata.org/docs/user_guide/io.html?
             highlight=storage_options#reading-writing-remote-files>`_.
 
@@ -3237,7 +3313,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
         to_pickle_internal(
             self,
-            path,
+            destination,
             compression=compression,
             protocol=protocol,
             storage_options=storage_options,
@@ -3416,7 +3492,8 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
     @overload
     def to_latex(
         self,
-        buf: None = ...,
+        destination: None = ...,
+        /,
         *,
         columns: Axes | None = ...,
         header: bool | SequenceNotStr[str] = ...,
@@ -3443,7 +3520,8 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
     @overload
     def to_latex(
         self,
-        buf: FilePath | WriteBuffer[str],
+        destination: FilePath | WriteBuffer[str],
+        /,
         *,
         columns: Axes | None = ...,
         header: bool | SequenceNotStr[str] = ...,
@@ -3467,10 +3545,12 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         position: str | None = ...,
     ) -> None: ...
 
+    @deprecate_first_arg_keyword(Pandas4Warning, "buf")
     @final
     def to_latex(
         self,
-        buf: FilePath | WriteBuffer[str] | None = None,
+        destination: FilePath | WriteBuffer[str] | None = None,
+        /,
         *,
         columns: Axes | None = None,
         header: bool | SequenceNotStr[str] = True,
@@ -3505,8 +3585,12 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
         Parameters
         ----------
-        buf : str, Path or StringIO-like, optional, default None
+        destination : str, Path or StringIO-like, optional, default None
             Buffer to write to. If None, the output is returned as a string.
+
+            .. versionchanged:: 3.2.0
+
+                Renamed from ``buf``. Passing it by keyword is deprecated.
         columns : list of label, optional
             The subset of columns to write. Writes all columns by default.
         header : bool or list of str, default True
@@ -3601,7 +3685,8 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         Returns
         -------
         str or None
-            If buf is None, returns the result as a string. Otherwise returns None.
+            If destination is None, returns the result as a string. Otherwise
+            returns None.
 
         See Also
         --------
@@ -3755,7 +3840,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         }
 
         return self._to_latex_via_styler(
-            buf,
+            destination,
             hide=hide_,
             relabel_index=relabel_index_,
             format={"formatter": formatters_, **base_format_},
@@ -3787,7 +3872,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
            styler.relabel_index(**relabel_index)
            styler.format(**format)
            styler.format_index(**format_index)
-           styler.to_latex(buf=buf, **render_kwargs)
+           styler.to_latex(buf, **render_kwargs)
 
         Parameters
         ----------
@@ -3837,12 +3922,13 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         if render_kwargs.pop("bold_rows"):
             styler.map_index(lambda v: "textbf:--rwrap;")
 
-        return styler.to_latex(buf=buf, **render_kwargs)
+        return styler.to_latex(buf, **render_kwargs)
 
     @overload
     def to_csv(
         self,
-        path_or_buf: None = ...,
+        destination: None = ...,
+        /,
         *,
         sep: str = ...,
         na_rep: str = ...,
@@ -3853,6 +3939,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         index_label: IndexLabel | None = ...,
         mode: str = ...,
         encoding: str | None = ...,
+        encoding_errors: OpenFileErrors | lib.NoDefault = ...,
         compression: CompressionOptions = ...,
         quoting: int | None = ...,
         quotechar: str = ...,
@@ -3862,14 +3949,15 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         doublequote: bool = ...,
         escapechar: str | None = ...,
         decimal: str = ...,
-        errors: OpenFileErrors = ...,
+        errors: OpenFileErrors | lib.NoDefault = ...,
         storage_options: StorageOptions = ...,
     ) -> str: ...
 
     @overload
     def to_csv(
         self,
-        path_or_buf: FilePath | WriteBuffer[bytes] | WriteBuffer[str],
+        destination: FilePath | WriteBuffer[bytes] | WriteBuffer[str],
+        /,
         *,
         sep: str = ...,
         na_rep: str = ...,
@@ -3880,6 +3968,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         index_label: IndexLabel | None = ...,
         mode: str = ...,
         encoding: str | None = ...,
+        encoding_errors: OpenFileErrors | lib.NoDefault = ...,
         compression: CompressionOptions = ...,
         quoting: int | None = ...,
         quotechar: str = ...,
@@ -3889,14 +3978,16 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         doublequote: bool = ...,
         escapechar: str | None = ...,
         decimal: str = ...,
-        errors: OpenFileErrors = ...,
+        errors: OpenFileErrors | lib.NoDefault = ...,
         storage_options: StorageOptions = ...,
     ) -> None: ...
 
+    @deprecate_first_arg_keyword(Pandas4Warning, "path_or_buf")
     @final
     def to_csv(
         self,
-        path_or_buf: FilePath | WriteBuffer[bytes] | WriteBuffer[str] | None = None,
+        destination: FilePath | WriteBuffer[bytes] | WriteBuffer[str] | None = None,
+        /,
         *,
         sep: str = ",",
         na_rep: str = "",
@@ -3907,6 +3998,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         index_label: IndexLabel | None = None,
         mode: str = "w",
         encoding: str | None = None,
+        encoding_errors: OpenFileErrors | lib.NoDefault = lib.no_default,
         compression: CompressionOptions = "infer",
         quoting: int | None = None,
         quotechar: str = '"',
@@ -3916,7 +4008,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         doublequote: bool = True,
         escapechar: str | None = None,
         decimal: str = ".",
-        errors: OpenFileErrors = "strict",
+        errors: OpenFileErrors | lib.NoDefault = lib.no_default,
         storage_options: StorageOptions | None = None,
     ) -> str | None:
         r"""
@@ -3929,12 +4021,16 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
         Parameters
         ----------
-        path_or_buf : str, path object, file-like object, or None, default None
+        destination : str, path object, file-like object, or None, default None
             String, path object (implementing os.PathLike[str]), or file-like
             object implementing a write() function. If None, the result is
             returned as a string. If a non-binary file object is passed, it should
             be opened with `newline=''`, disabling universal newlines. If a binary
             file object is passed, `mode` might need to contain a `'b'`.
+
+            .. versionchanged:: 3.2.0
+
+                Renamed from ``path_or_buf``. Passing it by keyword is deprecated.
         sep : str, default ','
             String of length 1. Field delimiter for the output file.
         na_rep : str, default ''
@@ -3965,12 +4061,18 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
         encoding : str, optional
             A string representing the encoding to use in the output file,
-            defaults to 'utf-8'. `encoding` is not supported if `path_or_buf`
+            defaults to 'utf-8'. `encoding` is not supported if `destination`
             is a non-binary file object.
+        encoding_errors : str, default 'strict'
+            Specifies how encoding and decoding errors are to be handled.
+            See the errors argument for :func:`open` for a full list
+            of options.
+
+            .. versionadded:: 3.2.0
 
         compression : str or dict, default 'infer'
             For on-the-fly compression of the output data. If 'infer' and
-            'path_or_buf' is path-like, then detect compression from the following
+            'destination' is path-like, then detect compression from the following
             extensions: '.gz',
             '.bz2', '.zip', '.xz', '.zst', '.tar', '.tar.gz', '.tar.xz' or '.tar.bz2'
             (otherwise no compression).
@@ -4018,20 +4120,24 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             See the errors argument for :func:`open` for a full list
             of options.
 
+            .. deprecated:: 3.2.0
+               Use ``encoding_errors`` instead.
+
         storage_options : dict, optional
             Extra options that make sense for a particular storage connection, e.g.
             host, port, username, password, etc. For HTTP(S) URLs the key-value pairs
             are forwarded to ``urllib.request.Request`` as header options. For other
             URLs (e.g. starting with "s3://", and "gcs://") the key-value pairs are
             forwarded to ``fsspec.open``. Please see ``fsspec`` and ``urllib`` for more
-            details, and for more examples on storage options refer `here
+            details, and for more examples on storage options refer to the
+            `remote file storage options guide
             <https://pandas.pydata.org/docs/user_guide/io.html?
             highlight=storage_options#reading-writing-remote-files>`_.
 
         Returns
         -------
         None or str
-            If path_or_buf is None, returns the resulting csv format as a
+            If destination is None, returns the resulting csv format as a
             string. Otherwise returns None.
 
         See Also
@@ -4080,6 +4186,9 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
         >>> df.to_csv("out2.csv", float_format="{:.2e}".format)  # doctest: +SKIP
         """
+        resolved_errors = resolve_deprecated_errors(
+            errors, encoding_errors, f"{type(self).__name__}.to_csv"
+        )
         df = self if isinstance(self, ABCDataFrame) else self.to_frame()
 
         formatter = DataFrameFormatter(
@@ -4092,11 +4201,11 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         )
 
         return DataFrameRenderer(formatter).to_csv(
-            path_or_buf,
+            destination,
             lineterminator=lineterminator,
             sep=sep,
             encoding=encoding,
-            errors=errors,
+            errors=resolved_errors,
             compression=compression,
             quoting=quoting,
             columns=columns,
@@ -6485,13 +6594,74 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         return self
 
     @final
-    def __getattr__(self, name: str):
+    def _pin_deprecated_group_name(self, key: Hashable) -> None:
+        """
+        Pin the group key to the 'name' attribute and flag it so that user
+        access of the pinned name issues a deprecation warning (GH#41090).
+
+        Two known holes, neither of which warns here: an indirect read of the
+        key (e.g. handing the group to another pandas method), which is
+        indistinguishable from an output-neutral one; and a Series derived
+        from the group, which inherits the key as its name via __finalize__
+        but not the flag, since propagating it would false-positive on e.g.
+        binops with mismatched names. BaseGrouper.apply_groupwise catches the
+        common case of both, a DataFrame result with a column labeled by the key.
+        """
+        if self.ndim == 1:
+            # Goes through the Series.name property setter; for DataFrame
+            #  the key is instead served by __getattr__ so that access can
+            #  be intercepted.
+            object.__setattr__(self, "name", key)
+        else:
+            # A subclass with "name" in _metadata has one put in the instance
+            #  __dict__ by __finalize__, which would shadow __getattr__ and
+            #  serve the subclass value instead of the key.
+            self.__dict__.pop("name", None)
+        object.__setattr__(self, "_groupby_pinned_name", key)
+
+    @final
+    def _maybe_warn_pinned_group_name(self) -> None:
+        # GH#41090 - a read from pandas' own code is bookkeeping, not user
+        #  reliance; see test_apply_no_name_access_no_warning. Asked one frame
+        #  at a time rather than through find_stack_level, whose walk runs on
+        #  every read of a pinned group's name
+        frame = sys._getframe(2)
+        # skip a subclass's override of Series.name that defers to it via super()
+        while (
+            frame.f_code.co_name == "name"
+            and frame.f_locals.get("self") is self
+            and frame.f_back is not None
+        ):
+            frame = frame.f_back
+        if frame_is_pandas_internal(frame):
+            return
+        warnings.warn(
+            "Pinning the group key to the 'name' attribute of "
+            "the group passed to a user-defined function in "
+            "groupby operations (e.g., .apply(), .transform(), "
+            ".filter()) is deprecated and will not be done in a "
+            "future version of pandas. When you need the key "
+            "inside the function, iterate over the groupby object "
+            "directly, e.g. for .apply(), 'pd.concat({key: func(group) for "
+            "key, group in gb})' when func returns a Series or DataFrame, or "
+            "'pd.Series({key: func(group) for key, group in gb})' when it "
+            "returns a scalar.",
+            Pandas4Warning,
+            stacklevel=find_stack_level(),
+        )
+
+    @final
+    def __getattr__(self, name: str) -> Any:
         """
         After regular attribute access, try looking up the name
         This allows simpler access to columns for interactive use.
         """
         # Note: obj.x will always call obj.__getattribute__('x') prior to
         # calling obj.__getattr__('x').
+        if name == "name" and self._groupby_pinned_name is not lib.no_default:
+            # GH#41090 - deprecated group-key pinning in groupby UDFs
+            self._maybe_warn_pinned_group_name()
+            return self._groupby_pinned_name
         if (
             name not in self._internal_names_set
             and name not in self._metadata
@@ -6516,6 +6686,15 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             return object.__setattr__(self, name, value)
         except AttributeError:
             pass
+
+        if name == "name" and self._groupby_pinned_name is not lib.no_default:
+            # GH#41090 - the pinned key is served by __getattr__ rather than
+            #  from the instance __dict__, so without this the assignment
+            #  would fall through to setting a "name" *column*. An
+            #  explicitly-set name is no longer the pinned group key.
+            object.__setattr__(self, "_groupby_pinned_name", lib.no_default)
+            object.__setattr__(self, name, value)
+            return
 
         # if this fails, go on to more involved attribute setting
         # (note that this matches __getattr__, above).
@@ -6727,6 +6906,12 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             timezone-aware dtype will raise an exception.
             Use :meth:`Series.dt.tz_localize` instead.
 
+        Casting datetime64 data to ``str`` uses a format chosen from the values
+        rather than the unit. The time is omitted if all values are at midnight
+        (timezone-naive data only), and fractional seconds are shown with the
+        fewest digits (0, 3, 6 or 9) that represent every value exactly. Use
+        :meth:`Series.dt.strftime` for a fixed format.
+
         Examples
         --------
         Create a DataFrame:
@@ -6790,6 +6975,22 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         1   2020-01-02
         2   2020-01-03
         dtype: datetime64[us]
+
+        Cast to ``str``. The time is omitted because all values are at midnight:
+
+        >>> ser_date.astype(str)
+        0    2020-01-01
+        1    2020-01-02
+        2    2020-01-03
+        dtype: str
+
+        Use :meth:`Series.dt.strftime` for a fixed format:
+
+        >>> ser_date.dt.strftime("%Y-%m-%d %H:%M:%S")
+        0    2020-01-01 00:00:00
+        1    2020-01-02 00:00:00
+        2    2020-01-03 00:00:00
+        dtype: str
         """
         self._check_copy_deprecation(copy)
         if is_dict_like(dtype):
@@ -6802,8 +7003,8 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                 new_type = dtype[self.name]
                 return self.astype(new_type, errors=errors)
 
-            # GH#44417 cast to Series so we can use .iat below, which will be
-            #  robust in case we
+            # GH#44417 a Series of target dtypes, reindexed to the columns below,
+            #  to handle duplicated column names
             from pandas import Series
 
             dtype_ser = Series(dtype, dtype=object)
@@ -6818,20 +7019,72 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
             dtype_ser = dtype_ser.reindex(self.columns, fill_value=None)
 
-            results = []
-            for i, (col_name, col) in enumerate(self.items()):
-                cdt = dtype_ser.iat[i]
-                if isna(cdt):
-                    res_col = col.copy(deep=False)
-                else:
+            def cast_by_column(locs, column_dtypes) -> list[Block]:
+                results = []
+                for loc, column_dtype in zip(locs, column_dtypes, strict=True):
                     try:
-                        res_col = col.astype(dtype=cdt, errors=errors)
+                        res = self._ixs(loc, axis=1).astype(column_dtype, errors=errors)
                     except ValueError as ex:
                         ex.args = (
-                            f"{ex}: Error while type casting for column '{col_name}'",
+                            f"{ex}: Error while type casting for column "
+                            f"'{self.columns[loc]}'",
                         )
                         raise
-                results.append(res_col)
+                    results.append(res)
+                return list(concat(results, axis=1)._mgr.blocks)
+
+            mgr = self._mgr
+            assert isinstance(mgr, BlockManager)  # Series case is handled above
+            current = mgr.get_dtypes()
+            mask = dtype_ser.notna().to_numpy()
+            locs = np.flatnonzero(mask)
+            column_dtypes = dtype_ser.to_numpy()[mask]
+
+            # GH#63433: cast columns going to the same numeric/bool numpy dtype
+            #  together, and every other column on its own as Series.astype does.
+            batches: dict[np.dtype, list[int]] = {}
+            by_column = np.ones(len(locs), dtype=bool)
+            resolved: dict[str | np.dtype | type, np.dtype | None] = {}
+            for i, column_dtype in enumerate(column_dtypes):
+                if not isinstance(column_dtype, (str, np.dtype, type)):
+                    continue
+                if column_dtype not in resolved:
+                    resolved[column_dtype] = block_cast_dtype(column_dtype)
+                target = resolved[column_dtype]
+                if target is None:
+                    continue
+                by_column[i] = False
+                if current[locs[i]] != target:
+                    # columns already of the target dtype are left out and kept as views
+                    batches.setdefault(target, []).append(locs[i])
+
+            if errors not in ("raise", "ignore"):
+                # let Series.astype reject an invalid errors value
+                batches.clear()
+                by_column[:] = True
+            try:
+                pieces = [
+                    (
+                        np.asarray(batch, dtype=np.intp),
+                        self.iloc[:, batch].astype(target)._mgr.blocks,
+                    )
+                    for target, batch in batches.items()
+                ]
+                if by_column.any():
+                    pieces.append(
+                        (
+                            locs[by_column],
+                            cast_by_column(locs[by_column], column_dtypes[by_column]),
+                        )
+                    )
+            except Exception:
+                # Fall back to casting column by column, so a failure is raised
+                #  (or ignored) for the first failing column in column order.
+                pieces = [(locs, cast_by_column(locs, column_dtypes))]
+
+            new_mgr = mgr.replace_columns(pieces)
+            new = self._constructor_from_mgr(new_mgr, axes=new_mgr.axes)
+            return new.__finalize__(self, method="astype")
 
         elif is_extension_array_dtype(dtype) and self.ndim > 1:
             # TODO(EA2D): special case not needed with 2D EAs
@@ -7770,7 +8023,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
         Parameters
         ----------
-        to_replace : str, regex, list, dict, Series, int, float, or None
+        to_replace : str, regex, list, dict, Series, int, float, or None, default None
             How to find the values that will be replaced.
 
             * numeric, str or regex:
@@ -7804,7 +8057,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                 ``{'a': 1, 'b': 'z'}`` looks for the value 1 in column 'a'
                 and the value 'z' in column 'b' and replaces these values
                 with whatever is specified in `value`. The `value` parameter
-                should not be ``None`` in this case. You can treat this as a
+                must be given in this case. You can treat this as a
                 special case of passing two lists except that you are
                 specifying the column to search in.
               - For a DataFrame nested dictionaries, e.g.,
@@ -7819,12 +8072,14 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
               - This means that the `regex` argument must be a string,
                 compiled regular expression, or list, dict, ndarray or
-                Series of such elements. If `value` is also ``None`` then
-                this **must** be a nested dictionary or Series.
+                Series of such elements. If `value` is not given then
+                this **must** be a dictionary or Series.
 
             See the examples section for examples of each of these.
-        value : scalar, dict, list, str, regex, default None
+        value : scalar, dict, list, str, regex, or None, optional
             Value to replace any values matching `to_replace` with.
+            If not given, `to_replace` or `regex` must be dict-like;
+            ``None`` is not the same as omitting it.
             For a DataFrame a dict of values can be used to specify which
             value to use for each column (columns not in the dict will not be
             filled). Regular expressions, strings and lists or dicts of such
@@ -7848,10 +8103,6 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
         Raises
         ------
-        AssertionError
-            * If `regex` is not a ``bool`` and `to_replace` is not
-              ``None``.
-
         TypeError
             * If `to_replace` is not a scalar, array-like, ``dict``, or ``None``
             * If `to_replace` is a ``dict`` and `value` is not a ``list``,
@@ -7864,6 +8115,8 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
               value being replaced
 
         ValueError
+            * If `regex` is not a ``bool`` and `to_replace` is not
+              ``None``.
             * If a ``list`` or an ``ndarray`` is passed to `to_replace` and
               `value` but they are not the same length.
 
@@ -8026,17 +8279,11 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         1  new  Bar
         2  bar  BAR
 
-        Compare the behavior of ``s.replace({'a': None})`` and
-        ``s.replace('a', None)`` to understand the peculiarities
-        of the `to_replace` parameter:
-
-        >>> s = pd.Series([10, "a", "a", "b", "a"])
-
         When one uses a dict as the `to_replace` value, it is like the
         value(s) in the dict are equal to the `value` parameter.
-        ``s.replace({'a': None})`` is equivalent to
-        ``s.replace(to_replace={'a': None}, value=None)``:
+        ``s.replace({'a': None})`` replaces ``'a'`` with ``None``:
 
+        >>> s = pd.Series([10, "a", "a", "b", "a"])
         >>> s.replace({"a": None})
         0      10
         1    None
@@ -8045,18 +8292,8 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         4    None
         dtype: object
 
-        If ``None`` is explicitly passed for ``value``, it will be respected:
-
-        >>> s.replace("a", None)
-        0      10
-        1    None
-        2    None
-        3       b
-        4    None
-        dtype: object
-
-        When ``regex=True``, ``value`` is not ``None`` and `to_replace` is a string,
-        the replacement will be applied in all columns of the DataFrame.
+        When ``regex=True`` and `to_replace` is a string, the replacement will be
+        applied in all columns of the DataFrame.
 
         >>> df = pd.DataFrame(
         ...     {
@@ -8074,7 +8311,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         3  3  e  i
         4  4  e  j
 
-        If ``value`` is not ``None`` and `to_replace` is a dictionary, the dictionary
+        If ``value`` is given and `to_replace` is a dictionary, the dictionary
         keys will be the DataFrame columns that the replacement will be applied.
 
         >>> df.replace(to_replace={"B": "^[a-c]", "C": "^[h-j]"}, value="e", regex=True)
@@ -8307,7 +8544,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             * 'from_derivatives': Refers to
               `scipy.interpolate.BPoly.from_derivatives`.
 
-        axis : {0 or 'index', 1 or 'columns', None}, default None
+        axis : {0 or 'index', 1 or 'columns'}, default 0
             Axis to interpolate along. For `Series` this parameter is unused
             and defaults to 0.
         limit : int, optional
@@ -9150,6 +9387,10 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         axis = nv.validate_clip_with_axis(axis, (), kwargs)
         if axis is not None:
             axis = self._get_axis_number(axis)
+
+        # GH#72489 a 0-dim ndarray bound is a scalar, not a list-like one
+        lower = lib.item_from_zerodim(lower)
+        upper = lib.item_from_zerodim(upper)
 
         # GH 17276
         # numpy doesn't like NaN as a clip value
@@ -11043,7 +11284,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             If `freq` is specified as "infer" then it will be inferred from
             the freq or inferred_freq attributes of the index. If neither of
             those attributes exist, a ValueError is thrown.
-        axis : {0 or 'index', 1 or 'columns', None}, default None
+        axis : {0 or 'index', 1 or 'columns'}, default 0
             Shift direction. For `Series` this parameter is unused and defaults to 0.
         fill_value : object, optional
             The scalar value to use for newly introduced missing values.

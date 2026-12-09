@@ -16,17 +16,27 @@ from typing import (
 )
 
 from pandas._libs import lib
-from pandas.util._decorators import set_module
+from pandas.errors import Pandas4Warning
+from pandas.util._decorators import (
+    deprecate_first_arg_keyword,
+    set_module,
+)
+
+from pandas.core.dtypes.inference import is_list_like
 
 from pandas.io.common import stringify_path
 
 if TYPE_CHECKING:
-    from collections.abc import Hashable
+    from collections.abc import (
+        Hashable,
+        Sequence,
+    )
     from types import TracebackType
 
     from pandas._typing import (
         CompressionOptions,
         FilePath,
+        ListLike,
         ReadBuffer,
     )
 
@@ -45,6 +55,32 @@ class SASReader(Iterator["DataFrame"], ABC):
     @abstractmethod
     def close(self) -> None: ...
 
+    @staticmethod
+    def _column_positions(
+        columns: ListLike | None, names: Sequence[str | bytes], index: Hashable | None
+    ) -> list[int]:
+        """
+        Return the positions in ``names`` of ``columns``, in the order given.
+        """
+        if columns is None:
+            return list(range(len(names)))
+        if not is_list_like(columns):
+            raise TypeError("columns must be list-like")
+        if isinstance(columns, (set, frozenset)):
+            raise TypeError("columns must be ordered, not a set; use a list")
+        columns = list(columns)
+        if len(set(columns)) != len(columns):
+            raise ValueError("columns contains duplicate entries")
+        positions = {name: pos for pos, name in enumerate(names)}
+        missing = [col for col in columns if col not in positions]
+        if missing:
+            raise ValueError(
+                f"The following columns were not found in the SAS file: {missing}"
+            )
+        if index is not None and index not in columns:
+            raise ValueError(f"columns must include the index column {index!r}")
+        return [positions[col] for col in columns]
+
     def __enter__(self) -> Self:
         return self
 
@@ -59,10 +95,12 @@ class SASReader(Iterator["DataFrame"], ABC):
 
 @overload
 def read_sas(
-    filepath_or_buffer: FilePath | ReadBuffer[bytes],
+    source: FilePath | ReadBuffer[bytes],
+    /,
     *,
     format: str | None = ...,
     index: Hashable | None = ...,
+    columns: ListLike | None = ...,
     encoding: str | lib.NoDefault | None = ...,
     chunksize: int = ...,
     iterator: bool = ...,
@@ -72,10 +110,12 @@ def read_sas(
 
 @overload
 def read_sas(
-    filepath_or_buffer: FilePath | ReadBuffer[bytes],
+    source: FilePath | ReadBuffer[bytes],
+    /,
     *,
     format: str | None = ...,
     index: Hashable | None = ...,
+    columns: ListLike | None = ...,
     encoding: str | lib.NoDefault | None = ...,
     chunksize: None = ...,
     iterator: bool = ...,
@@ -84,11 +124,14 @@ def read_sas(
 
 
 @set_module("pandas")
+@deprecate_first_arg_keyword(Pandas4Warning, "filepath_or_buffer")
 def read_sas(
-    filepath_or_buffer: FilePath | ReadBuffer[bytes],
+    source: FilePath | ReadBuffer[bytes],
+    /,
     *,
     format: str | None = None,
     index: Hashable | None = None,
+    columns: ListLike | None = None,
     encoding: str | lib.NoDefault | None = lib.no_default,
     chunksize: int | None = None,
     iterator: bool = False,
@@ -102,7 +145,7 @@ def read_sas(
 
     Parameters
     ----------
-    filepath_or_buffer : str, path object, or file-like object
+    source : str, path object, or file-like object
         String, path object (implementing ``os.PathLike[str]``), or file-like
         object implementing a binary ``read()`` function. The string could be
         a URL. Valid URL schemes include http, ftp, s3, and file. For file
@@ -112,11 +155,21 @@ def read_sas(
         Certain URL schemes may require additional packages. For example, S3
         URLs require the ``s3fs`` library. See
         :ref:`install.optional_dependencies` for a full list.
+
+        .. versionchanged:: 3.2.0
+
+            Renamed from ``filepath_or_buffer``. Passing it by keyword is deprecated.
     format : str {'xport', 'sas7bdat'} or None
         If None, file format is inferred from file extension. If 'xport' or
         'sas7bdat', uses the corresponding format.
     index : identifier of index column, defaults to None
         Identifier of column that should be used as index of the DataFrame.
+    columns : list-like of str, optional
+        Names of the columns to read, returned in the given order. The other
+        columns are skipped during parsing, which saves time and memory on
+        wide files. Must include ``index`` if it is given.
+
+        .. versionadded:: 3.2.0
     encoding : str, 'infer' or None, default is None
         Encoding for text data.  If None, text data are stored as raw bytes.
         ``'infer'`` decodes SAS7BDAT files using the encoding recorded in the
@@ -134,7 +187,7 @@ def read_sas(
         If True, returns an iterator for reading the file incrementally.
     compression : str or dict, default 'infer'
         For on-the-fly decompression of on-disk data. If 'infer' and
-        'filepath_or_buffer' is path-like, then detect compression from the
+        'source' is path-like, then detect compression from the
         following extensions: '.gz', '.bz2', '.zip', '.xz', '.zst', '.tar',
         '.tar.gz', '.tar.xz' or '.tar.bz2' (otherwise no compression).
         Set to ``None`` for no decompression.
@@ -170,10 +223,10 @@ def read_sas(
             "If this is a buffer object rather "
             "than a string name, you must specify a format string"
         )
-        filepath_or_buffer = stringify_path(filepath_or_buffer)
-        if not isinstance(filepath_or_buffer, str):
+        source = stringify_path(source)
+        if not isinstance(source, str):
             raise ValueError(buffer_error_msg)
-        fname = filepath_or_buffer.lower()
+        fname = source.lower()
         if ".xpt" in fname:
             format = "xport"
         elif ".sas7bdat" in fname:
@@ -188,8 +241,9 @@ def read_sas(
         from pandas.io.sas.sas_xport import XportReader
 
         reader = XportReader(
-            filepath_or_buffer,
+            source,
             index=index,
+            columns=columns,
             encoding=encoding,
             chunksize=chunksize,
             compression=compression,
@@ -198,8 +252,9 @@ def read_sas(
         from pandas.io.sas.sas7bdat import SAS7BDATReader
 
         reader = SAS7BDATReader(
-            filepath_or_buffer,
+            source,
             index=index,
+            columns=columns,
             encoding=encoding,
             chunksize=chunksize,
             compression=compression,

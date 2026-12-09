@@ -34,6 +34,7 @@ How to create new columns derived from existing columns
 -------------------------------------------------------
 
 .. image:: ../../_static/schemas/05_newcolumn_1.svg
+   :alt: Diagram showing a column with values added to a table
    :align: center
 
 .. raw:: html
@@ -65,6 +66,7 @@ at the left side of the assignment.
     at once. You do not need to use a loop to iterate each of the rows!
 
 .. image:: ../../_static/schemas/05_newcolumn_2.svg
+   :alt: Diagram showing a derived column added to a table
    :align: center
 
 .. raw:: html

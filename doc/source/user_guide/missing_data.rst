@@ -352,9 +352,9 @@ Missing values propagate through arithmetic operations between pandas objects.
    ser1 + ser2
 
 The descriptive statistics and computational methods discussed in the
-:ref:`data structure overview <basics.stats>` (and listed :ref:`here
-<api.series.stats>` and :ref:`here <api.dataframe.stats>`) all
-account for missing data.
+:ref:`data structure overview <basics.stats>` all account for missing data.
+They are also listed in the :ref:`Series statistics reference <api.series.stats>`
+and :ref:`DataFrame statistics reference <api.dataframe.stats>`.
 
 The default behavior differs from many NumPy reduction functions. For example,
 pandas reductions such as :meth:`Series.std` and :meth:`DataFrame.std`
@@ -519,13 +519,13 @@ using various interpolation methods.
    ts.iloc[[1, 2, 5, 6, 9]] = np.nan
 
    ts
-   @savefig series_before_interpolate.png
+   @savefig series_before_interpolate.svg
    ts.plot()
 
 .. ipython:: python
 
    ts.interpolate()
-   @savefig series_interpolate.png
+   @savefig series_interpolate.svg
    ts.interpolate().plot()
 
 Interpolation relative to a :class:`Timestamp` in the :class:`DatetimeIndex`
@@ -595,7 +595,7 @@ Comparing several methods.
    methods = ["linear", "quadratic", "cubic"]
 
    df = pd.DataFrame({m: ser.interpolate(method=m) for m in methods})
-   @savefig compare_interpolations.png
+   @savefig compare_interpolations.svg
    df.plot()
 
 Interpolating new observations from expanding data with :meth:`Series.reindex`.

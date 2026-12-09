@@ -516,16 +516,16 @@ def box_with_array(request):
 box_with_array2 = box_with_array
 
 
+class TestSubDict(dict[Any, Any]):
+    def __init__(self, *args, **kwargs) -> None:
+        dict.__init__(self, *args, **kwargs)
+
+
 @pytest.fixture
 def dict_subclass() -> type[dict[Any, Any]]:
     """
     Fixture for a dictionary subclass.
     """
-
-    class TestSubDict(dict[Any, Any]):
-        def __init__(self, *args, **kwargs) -> None:
-            dict.__init__(self, *args, **kwargs)
-
     return TestSubDict
 
 
