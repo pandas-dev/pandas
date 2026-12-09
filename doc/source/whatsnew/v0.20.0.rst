@@ -515,6 +515,7 @@ For example, after running the following, ``styled.xlsx`` renders as below:
    >>> styled.to_excel('styled.xlsx', engine='openpyxl')
 
 .. image:: ../_static/style-excel.png
+   :alt: Excel spreadsheet showing styling exported from a pandas Styler
 
 See the :ref:`Style documentation </user_guide/style.ipynb#Export-to-Excel>` for more detail.
 

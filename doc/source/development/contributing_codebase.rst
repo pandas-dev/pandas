@@ -277,6 +277,7 @@ then you will get a red 'X', where you can click through to see the individual f
 This is an example of a green build.
 
 .. image:: ../_static/ci.png
+   :alt: Example GitHub pull request checks with a green build
 
 .. _contributing.tdd:
 
