@@ -435,13 +435,12 @@ def add_legacy_heading_ids(app: Sphinx, doctree: nodes.document) -> None:
 
 def copy_static(app: Sphinx, exception: Exception | None) -> None:
     """
-    Copy ``static/`` to the output keeping its path, since the website pages
-    link to its files relative to the root of the site.
+    Preserve the website's ``static/img/`` URLs in the documentation output.
     """
     if exception is None and app.builder.format == "html":
         shutil.copytree(
-            pathlib.Path(app.srcdir) / "static",
-            pathlib.Path(app.outdir) / "static",
+            pathlib.Path(app.srcdir) / "_static" / "img",
+            pathlib.Path(app.outdir) / "static" / "img",
             dirs_exist_ok=True,
         )
 
