@@ -92,6 +92,7 @@ from pandas.core.construction import sanitize_array
 import pandas.core.indexes.base as ibase
 from pandas.core.indexes.base import (
     Index,
+    _validate_keep,
     droplevel_result,
     ensure_index,
     get_unanimous_names,
@@ -2014,8 +2015,7 @@ class MultiIndex(Index):
         >>> mi.duplicated(keep=False)
         array([ True, False, False,  True])
         """
-        if keep is not False and keep not in ("first", "last"):
-            raise ValueError('keep must be either "first", "last" or False')
+        _validate_keep(keep)
 
         shape = tuple(len(lev) for lev in self.levels)
         ids = get_group_index(self.codes, shape, sort=False, xnull=False)
