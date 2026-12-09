@@ -3841,7 +3841,7 @@ The look and feel of Excel worksheets created from pandas can be modified using 
     will not contain any styling. Users wishing to bold text, add bordered styles,
     etc in a worksheet output by ``to_excel`` can do so by using :meth:`Styler.to_excel`
     to create styled excel files. For documentation on styling spreadsheets, see
-    `here <https://pandas.pydata.org/docs/user_guide/style.html#Export-to-Excel>`__.
+    :ref:`here </user_guide/style.ipynb#Export-to-Excel>`.
 
 
 .. code-block:: python
@@ -5727,7 +5727,7 @@ Where an ADBC driver is not available or may be missing functionality,
 users should opt for installing SQLAlchemy alongside their database driver library.
 Examples of such drivers are `psycopg 3 <https://www.psycopg.org/psycopg3/docs/>`__
 for PostgreSQL or `pymysql <https://github.com/PyMySQL/PyMySQL>`__ for MySQL.
-For `SQLite <https://docs.python.org/3/library/sqlite3.html>`__ this is
+For :external+python:py:mod:`SQLite <sqlite3>` this is
 included in Python's standard library by default.
 You can find an overview of supported drivers for each SQL dialect in the
 `SQLAlchemy docs <https://docs.sqlalchemy.org/en/latest/dialects/index.html>`__.

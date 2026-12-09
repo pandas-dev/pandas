@@ -880,7 +880,7 @@ RangeIndex
 ~~~~~~~~~~
 
 :class:`RangeIndex` is a sub-class of :class:`Index`  that provides the default index for all :class:`DataFrame` and :class:`Series` objects.
-``RangeIndex`` is an optimized version of ``Index`` that can represent a monotonic ordered set. These are analogous to Python `range types <https://docs.python.org/3/library/stdtypes.html#typesseq-range>`__.
+``RangeIndex`` is an optimized version of ``Index`` that can represent a monotonic ordered set. These are analogous to Python :external+python:py:class:`range types <range>`.
 A ``RangeIndex`` will always have an ``int64`` dtype.
 
 .. ipython:: python

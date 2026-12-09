@@ -391,7 +391,7 @@ Deprecations
 Deprecated ``inplace`` keyword for various methods
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-PDEP-8: https://pandas.pydata.org/pdeps/0008-inplace-methods-in-pandas.html
+PDEP-8: :doc:`/pdeps/0008-inplace-methods-in-pandas`
 
 The ``inplace`` keyword is deprecated (and will eventually be removed) for all
 methods that do not actually work "inplace" (:issue:`63207`).
@@ -432,7 +432,7 @@ Other methods, such as :meth:`~DataFrame.fillna` and :meth:`~DataFrame.replace`,
 which can actually update the underlying values, keep the keyword (with a
 default of ``False``, and since pandas 3.0 those also return the updated object).
 
-For more background about the change, see the motivation section in `PDEP-8 <https://pandas.pydata.org/pdeps/0008-inplace-methods-in-pandas.html>`__.
+For more background about the change, see the motivation section in :doc:`PDEP-8 </pdeps/0008-inplace-methods-in-pandas>`.
 
 .. _whatsnew_310.deprecations.values:
 
