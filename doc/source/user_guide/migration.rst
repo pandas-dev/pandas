@@ -435,7 +435,7 @@ To improve performance, the new string data type will use the ``pyarrow``
 package by default, if installed (and otherwise it uses object dtype under the
 hood as a fallback).
 
-See `PDEP-14: Dedicated string data type for pandas 3.0 <https://pandas.pydata.org/pdeps/0014-string-dtype.html>`__
+See :doc:`PDEP-14: Dedicated string data type for pandas 3.0 </pdeps/0014-string-dtype>`
 for more background and details.
 
 .. - brief primer on the new dtype
@@ -775,7 +775,7 @@ Notable bug fixes
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 The stringifying of missing values is a long standing "bug" or misfeature, as
-discussed in https://github.com/pandas-dev/pandas/issues/25353, but fixing it
+discussed in :issue:`25353`, but fixing it
 introduces a significant behaviour change.
 
 With pandas < 3, when using ``astype(str)`` or ``astype("str")``, the operation
@@ -859,7 +859,7 @@ raise an error regardless of the number of strings:
    ---------------------------------------------------------------------------
    TypeError                                 Traceback (most recent call last)
    ...
-   TypeError: Cannot perform reduction 'prod' with string dtype
+   TypeError: dtype 'str' does not support operation 'prod'
 
 
 .. _string_migration_guide-for_existing_users:

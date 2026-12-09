@@ -60,7 +60,7 @@ gitpython
 natsort
 pickleshare
 numpydoc
-pydata-sphinx-theme==0.20.0
+pydata-sphinx-theme==0.25.0
 pytest-cython>=0.4.0
 sphinx
 sphinx-design>=0.8.0
@@ -77,11 +77,10 @@ ipywidgets
 nbformat
 notebook>=7.0.6
 ipykernel
-markdown
+myst-parser
 feedparser
 pyyaml
 requests
-pygments
 jupyterlite-core
 jupyterlite-pyodide-kernel
 tzdata>=2023.3

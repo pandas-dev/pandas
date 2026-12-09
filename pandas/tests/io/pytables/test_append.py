@@ -1029,12 +1029,12 @@ def test_append_string_nan_rep(temp_hdfstore):
         temp_hdfstore.append("sa", df_nan["A"])
 
     # nan_rep too big
-    temp_hdfstore.append("sb", df["B"], nan_rep="bars")
+    temp_hdfstore.append("sb", df["B"], na_rep="bars")
     with pytest.raises(ValueError, match=msg):
         temp_hdfstore.append("sb", df_nan["B"])
 
     # smaller modified nan_rep
-    temp_hdfstore.append("sc", df["A"], nan_rep="n")
+    temp_hdfstore.append("sc", df["A"], na_rep="n")
     temp_hdfstore.append("sc", df_nan["A"])
     result = temp_hdfstore["sc"]
     expected = pd.concat([df["A"], df_nan["A"]])

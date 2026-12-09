@@ -6,6 +6,7 @@ How do I create plots in pandas?
 ----------------------------------
 
 .. image:: ../../_static/schemas/04_plot_overview.svg
+   :alt: Overview of pandas plotting types, including line, bar, scatter, and box plots
    :align: center
 
 .. ipython:: python

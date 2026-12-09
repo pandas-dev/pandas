@@ -742,7 +742,7 @@ accepts the special syntax in :meth:`.DataFrameGroupBy.agg` and :meth:`.SeriesGr
 - The keywords are the *output* column names
 - The values are tuples whose first element is the column to select
   and the second element is the aggregation to apply to that column. pandas
-  provides the :class:`NamedAgg` namedtuple with the fields ``['column', 'aggfunc']``
+  provides the :class:`NamedAgg` dataclass with the fields ``column`` and ``aggfunc``
   to make it clearer what the arguments are. As usual, the aggregation can
   be a callable or a string alias.
 
@@ -757,7 +757,7 @@ accepts the special syntax in :meth:`.DataFrameGroupBy.agg` and :meth:`.SeriesGr
    )
 
 
-:class:`NamedAgg` is just a ``namedtuple``. Plain tuples are allowed as well.
+Plain tuples are allowed as well.
 
 .. ipython:: python
 
@@ -1602,7 +1602,7 @@ See the :ref:`visualization documentation<visualization.box>` for more.
 .. warning::
 
   For historical reasons, ``df.groupby("g").boxplot()`` is not equivalent
-  to ``df.boxplot(by="g")``. See :ref:`here<visualization.box.return>` for
+  to ``df.boxplot(by="g")``. See :ref:`boxplot return types <visualization.box.return>` for
   an explanation.
 
 .. _groupby.pipe:
@@ -1613,7 +1613,7 @@ Piping function calls
 Similar to the functionality provided by ``DataFrame`` and ``Series``, functions
 that take ``GroupBy`` objects can be chained together using a ``pipe`` method to
 allow for a cleaner, more readable syntax. To read about ``.pipe`` in general terms,
-see :ref:`here <basics.pipe>`.
+see :ref:`basics.pipe`.
 
 Combining ``.groupby`` and ``.pipe`` is often useful when you need to reuse
 GroupBy objects.

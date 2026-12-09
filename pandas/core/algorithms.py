@@ -26,6 +26,7 @@ from pandas._libs import (
 )
 from pandas._libs.missing import NA
 from pandas.errors import Pandas4Warning
+from pandas.errors.messages import REDUCTION_MESSAGE
 from pandas.util._decorators import set_module
 from pandas.util._exceptions import find_stack_level
 
@@ -369,7 +370,7 @@ def unique(values):
 
     Parameters
     ----------
-    values : 1d array-like
+    values : Series, Index, ExtensionArray, np.ndarray or NumpyExtensionArray
         The input array-like object containing values from which to extract
         unique values.
 
@@ -387,8 +388,8 @@ def unique(values):
           :class:`NumpyExtensionArray`), the result is an
           :class:`ExtensionArray` of the same dtype.
         * :class:`numpy.ndarray` : for any other input (a NumPy-dtype
-          :class:`Series`, a :class:`numpy.ndarray`, or any other 1-D
-          array-like), the result is a :class:`numpy.ndarray`.
+          :class:`Series`, a :class:`numpy.ndarray`),
+          the result is a :class:`numpy.ndarray`.
 
     See Also
     --------
@@ -1306,7 +1307,7 @@ def rank(
     """
     if values.dtype.kind == "c":
         # GH#43770 complex has no natural ordering
-        raise TypeError(f"dtype '{values.dtype}' does not support operation 'rank'")
+        raise TypeError(REDUCTION_MESSAGE.format(dtype=values.dtype, name="rank"))
 
     is_datetimelike = needs_i8_conversion(values.dtype)
     values = _ensure_data(values)

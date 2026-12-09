@@ -25,40 +25,40 @@ class DatetimeStrftime:
         self.data["d"].astype(str)
 
     def time_frame_date_formatting_default(self, nobs):
-        self.data["d"].dt.strftime(date_format=None)
+        self.data["d"].dt.strftime(format=None)
 
     def time_frame_date_formatting_default_explicit(self, nobs):
-        self.data["d"].dt.strftime(date_format="%Y-%m-%d")
+        self.data["d"].dt.strftime(format="%Y-%m-%d")
 
     def time_frame_date_formatting_custom(self, nobs):
-        self.data["d"].dt.strftime(date_format="%Y---%m---%d")
+        self.data["d"].dt.strftime(format="%Y---%m---%d")
 
     def time_frame_datetime_to_str(self, nobs):
         self.data["dt"].astype(str)
 
     def time_frame_datetime_formatting_default(self, nobs):
-        self.data["dt"].dt.strftime(date_format=None)
+        self.data["dt"].dt.strftime(format=None)
 
     def time_frame_datetime_formatting_default_explicit_date_only(self, nobs):
-        self.data["dt"].dt.strftime(date_format="%Y-%m-%d")
+        self.data["dt"].dt.strftime(format="%Y-%m-%d")
 
     def time_frame_datetime_formatting_default_explicit(self, nobs):
-        self.data["dt"].dt.strftime(date_format="%Y-%m-%d %H:%M:%S")
+        self.data["dt"].dt.strftime(format="%Y-%m-%d %H:%M:%S")
 
     def time_frame_datetime_formatting_default_with_float(self, nobs):
-        self.data["dt"].dt.strftime(date_format="%Y-%m-%d %H:%M:%S.%f")
+        self.data["dt"].dt.strftime(format="%Y-%m-%d %H:%M:%S.%f")
 
     def time_frame_datetime_formatting_custom(self, nobs):
-        self.data["dt"].dt.strftime(date_format="%Y-%m-%d --- %H:%M:%S")
+        self.data["dt"].dt.strftime(format="%Y-%m-%d --- %H:%M:%S")
 
     def time_frame_datetime_tz_formatting_default(self, nobs):
-        self.data["dt_tz"].dt.strftime(date_format=None)
+        self.data["dt_tz"].dt.strftime(format=None)
 
     def time_frame_datetime_tz_formatting_default_explicit(self, nobs):
-        self.data["dt_tz"].dt.strftime(date_format="%Y-%m-%d %H:%M:%S")
+        self.data["dt_tz"].dt.strftime(format="%Y-%m-%d %H:%M:%S")
 
     def time_frame_datetime_tz_formatting_custom(self, nobs):
-        self.data["dt_tz"].dt.strftime(date_format="%Y-%m-%d --- %H:%M:%S")
+        self.data["dt_tz"].dt.strftime(format="%Y-%m-%d --- %H:%M:%S")
 
 
 class PeriodStrftime:
@@ -84,20 +84,20 @@ class PeriodStrftime:
         self.data["p"].astype(str)
 
     def time_frame_period_formatting_default(self, nobs, freq):
-        self.data["p"].dt.strftime(date_format=None)
+        self.data["p"].dt.strftime(format=None)
 
     def time_frame_period_formatting_default_explicit(self, nobs, freq):
-        self.data["p"].dt.strftime(date_format=self.default_fmt)
+        self.data["p"].dt.strftime(format=self.default_fmt)
 
     def time_frame_period_formatting_custom(self, nobs, freq):
-        self.data["p"].dt.strftime(date_format="%Y-%m-%d --- %H:%M:%S")
+        self.data["p"].dt.strftime(format="%Y-%m-%d --- %H:%M:%S")
 
     def time_frame_period_formatting_iso8601_strftime_Z(self, nobs, freq):
-        self.data["p"].dt.strftime(date_format="%Y-%m-%dT%H:%M:%SZ")
+        self.data["p"].dt.strftime(format="%Y-%m-%dT%H:%M:%SZ")
 
     def time_frame_period_formatting_iso8601_strftime_offset(self, nobs, freq):
         """Not optimized yet as %z is not supported by `convert_strftime_format`"""
-        self.data["p"].dt.strftime(date_format="%Y-%m-%dT%H:%M:%S%z")
+        self.data["p"].dt.strftime(format="%Y-%m-%dT%H:%M:%S%z")
 
 
 class BusinessHourStrftime:
