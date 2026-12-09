@@ -350,6 +350,8 @@ class DocBuilder:
             sys.stderr.write("latex build has not been tested on windows\n")
         else:
             ret_code = self._sphinx_build("latex")
+            if ret_code != 0:
+                return ret_code
             latex_path = os.path.join(BUILD_PATH, "latex")
             if force:
                 for i in range(3):

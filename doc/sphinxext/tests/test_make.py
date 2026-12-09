@@ -61,3 +61,19 @@ def test_run_os_passes_working_directory(monkeypatch, tmp_path) -> None:
             },
         )
     ]
+
+
+def test_latex_stops_when_sphinx_fails(monkeypatch) -> None:
+    monkeypatch.setattr(make.sys, "platform", "darwin")
+    builder = make.DocBuilder()
+    monkeypatch.setattr(builder, "_sphinx_build", lambda kind: 1)
+    commands = []
+    monkeypatch.setattr(
+        builder,
+        "_run_os",
+        lambda *args, **kwargs: commands.append((args, kwargs)),
+    )
+
+    assert builder.latex() == 1
+    assert builder.latex(force=True) == 1
+    assert commands == []
