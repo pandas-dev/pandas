@@ -16876,8 +16876,8 @@ class DataFrame(NDFrame, OpsMixin):
 
         ddof : int, default 1
             Delta degrees of freedom.  The divisor used in calculations
-            is ``N - ddof``, where ``N`` represents the number of elements.
-            This argument is applicable only when no ``nan`` is in the dataframe.
+            is ``N - ddof``, where ``N`` is the number of pairwise complete
+            observations.
 
         numeric_only : bool, default False
             Include only `float`, `int` or `boolean` data.
@@ -16974,7 +16974,11 @@ class DataFrame(NDFrame, OpsMixin):
                 base_cov = np.cov(mat.T, ddof=ddof)
             base_cov = base_cov.reshape((len(cols), len(cols)))
         else:
-            base_cov = libalgos.nancorr(mat, cov=True, minp=min_periods)
+            if ddof is None:
+                ddof = 1
+            elif ddof != int(ddof):
+                raise ValueError("ddof must be integer")
+            base_cov = libalgos.nancorr(mat, cov=True, minp=min_periods, ddof=ddof)
 
         result = self._constructor(base_cov, index=idx, columns=cols, copy=False)
         return result.__finalize__(self, method="cov")

@@ -68,6 +68,78 @@ class TestDataFrameCov:
         tm.assert_frame_equal(result, expected)
 
     @pytest.mark.parametrize(
+        "ddof, variance, covariance",
+        [
+            (None, 4.0, -2.0),
+            (0, 8 / 3, -1.0),
+            (1, 4.0, -2.0),
+            (2, 8.0, -np.inf),
+            (3, np.inf, -np.inf),
+        ],
+    )
+    def test_cov_ddof_pairwise_missing(self, ddof, variance, covariance):
+        # GH#45814: each column has three values, but only two rows overlap.
+        df = pd.DataFrame({"x": [1, 3, 5, np.nan], "y": [4, 2, np.nan, 0]})
+        result = df.cov(ddof=ddof)
+        expected = pd.DataFrame(
+            [[variance, covariance], [covariance, variance]],
+            index=df.columns,
+            columns=df.columns,
+        )
+        tm.assert_frame_equal(result, expected)
+
+    def test_cov_ddof_no_overlap(self):
+        # GH#45814
+        df = pd.DataFrame({"x": [1, np.nan], "y": [np.nan, 2]})
+        result = df.cov(ddof=-1, min_periods=0)
+        expected = pd.DataFrame(
+            [[0.0, np.nan], [np.nan, 0.0]], index=df.columns, columns=df.columns
+        )
+        tm.assert_frame_equal(result, expected)
+
+    @pytest.mark.parametrize("last_y, expected", [(1.0, np.nan), (1.0 + 1e-14, np.inf)])
+    def test_cov_ddof_zero_divisor(self, last_y, expected):
+        # GH#45814: the centered cross-product is last_y - 1.
+        df = pd.DataFrame({"x": [0, 1, 2, np.nan], "y": [1, 2, last_y, np.nan]})
+        for frame in [df, df[["y", "x"]]]:
+            result = frame.cov(ddof=3).loc["x", "y"]
+            tm.assert_almost_equal(result, expected)
+
+    @pytest.mark.parametrize(
+        "x, y",
+        [
+            ([0, 3, 4, 1], [0, 0, 1, 2]),
+            ([1, 4, 3, 0], [2, 1, 0, 0]),
+        ],
+    )
+    def test_cov_ddof_zero_centered_product(self, x, y):
+        # GH#45814: n * sum(x*y) == sum(x) * sum(y).
+        df = pd.DataFrame({"x": x, "y": y}).reindex(range(len(x) + 1))
+        result = df.cov(ddof=len(x)).loc["x", "y"]
+        assert np.isnan(result)
+
+    def test_cov_ddof_zero_divisor_numpy(self):
+        # GH#45814: the sign of a rounded cross-product can depend on BLAS.
+        x = [1, 1] + [0] * 15
+        y = [1, -1, 1] + [0] * 13 + [-1]
+        df = pd.DataFrame({"x": x, "y": y})
+        result = df.reindex(range(18)).cov(ddof=17)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            with tm.assert_produces_warning(RuntimeWarning, match="Degrees of freedom"):
+                cov = np.cov(x, y, ddof=17)
+        expected = pd.DataFrame(cov, index=df.columns, columns=df.columns)
+        tm.assert_frame_equal(result, expected)
+
+    def test_cov_ddof_constant(self):
+        # GH#45814: 0.1 is not exactly representable.
+        df = pd.DataFrame({"x": [0.1] * 8 + [np.nan], "y": range(9)})
+        result = df.cov(ddof=8)
+        expected = pd.DataFrame(
+            [[np.nan, np.nan], [np.nan, 60.0]], index=df.columns, columns=df.columns
+        )
+        tm.assert_frame_equal(result, expected)
+
+    @pytest.mark.parametrize(
         "other_column", [pd.array([1, 2, 3]), np.array([1.0, 2.0, 3.0])]
     )
     def test_cov_nullable_integer(self, other_column):
