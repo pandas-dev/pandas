@@ -84,22 +84,24 @@ for this PDEP, we can distinguish two kinds of "inplace" operations:
 
   As illustration, an example of such a values-inplace operation without using a method:
 
-    :::python
-    # if the dtype is compatible, this setitem operation updates the underlying array inplace
-    df.loc[0, "col"] = val
+  ```python
+  # if the dtype is compatible, this setitem operation updates the underlying array inplace
+  df.loc[0, "col"] = val
+  ```
 
 * **"object-inplace"**: an operation that updates a pandas DataFrame or Series _object_ inplace, but without
   updating existing column values inplace.
 
   As illustration, an example of such an object-inplace operation without using a method:
 
-    :::python
-    # we replace the Index on `df` inplace, but without actually
-    # updating any existing array
-    df.index = pd.Index(...)
-    # we update the DataFrame inplace, but by completely replacing a column,
-    # not by mutating the existing column's underlying array
-    df["col"] = new_values
+  ```python
+  # we replace the Index on `df` inplace, but without actually
+  # updating any existing array
+  df.index = pd.Index(...)
+  # we update the DataFrame inplace, but by completely replacing a column,
+  # not by mutating the existing column's underlying array
+  df["col"] = new_values
+  ```
 
   Object-inplace operations, while not actually modifying existing column values, keep
   (a subset of) those columns and thus can avoid copying the data of those existing columns.
@@ -205,10 +207,11 @@ For the above reasoning, we think there is no benefit of keeping the keyword aro
 these methods. To emulate behavior of the `inplace` keyword, we can reassign the result
 of an operation to the same variable:
 
-    :::python
-    df = pd.DataFrame({"foo": [1, 2, 3]})
-    df = df.reset_index()
-    df.iloc[0, 1] = ...
+```python
+df = pd.DataFrame({"foo": [1, 2, 3]})
+df = df.reset_index()
+df.iloc[0, 1] = ...
+```
 
 All references to the original object will go out of scope when the result of the `reset_index` operation is re-assigned
 to `df`. As a consequence, `iloc` will continue to operate inplace, and the underlying data will not be copied (with Copy-on-Write).
@@ -216,17 +219,19 @@ to `df`. As a consequence, `iloc` will continue to operate inplace, and the unde
 **Group 2 (values-inplace)** methods differ, though, since they modify the underlying
 data, and therefore can actually happen inplace:
 
-    :::python
-    df = pd.DataFrame({"foo": [1, 2, 3]})
-    df.replace(to_replace=1, value=100, inplace=True)
+```python
+df = pd.DataFrame({"foo": [1, 2, 3]})
+df.replace(to_replace=1, value=100, inplace=True)
+```
 
 Currently, the above updates `df` values-inplace, without requiring a copy of the data.
 For this type of method, however, we can _not_ emulate the above usage of `inplace` by
 re-assigning:
 
-    :::python
-    df = pd.DataFrame({"foo": [1, 2, 3]})
-    df = df.replace(to_replace=1, value=100)
+```python
+df = pd.DataFrame({"foo": [1, 2, 3]})
+df = df.replace(to_replace=1, value=100)
+```
 
 If we follow the rules of Copy-on-Write[^1] where "any subset or returned
 series/dataframe always behaves as a copy of the original, and thus never modifies the
@@ -257,20 +262,22 @@ is not always possible.
 
 For example,
 
-    :::python
-    df = pd.DataFrame({"foo": [1, 2, 3]})
-    df.replace(to_replace=1, value=100, inplace=True)
+```python
+df = pd.DataFrame({"foo": [1, 2, 3]})
+df.replace(to_replace=1, value=100, inplace=True)
+```
 
 can be performed inplace.
 
 This is only true if `df` does not share the values it stores with another pandas object. For example, the following
 operations
 
-    :::python
-    df = pd.DataFrame({"foo": [1, 2, 3]})
-    view = df[:]
-    # We can't operate inplace, because view would also be modified!
-    df.replace(to_replace=1, value=100, inplace=True)
+```python
+df = pd.DataFrame({"foo": [1, 2, 3]})
+view = df[:]
+# We can't operate inplace, because view would also be modified!
+df.replace(to_replace=1, value=100, inplace=True)
+```
 
 would be incompatible with the Copy-on-Write rules when actually done inplace. In this case we can either
 
