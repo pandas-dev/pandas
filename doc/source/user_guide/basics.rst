@@ -142,6 +142,38 @@ drawbacks:
    operation. :meth:`DataFrame.to_numpy`, being a method, makes it clearer that the
    returned NumPy array may not be a view on the same data in the DataFrame.
 
+.. _basics.list_like:
+
+What counts as list-like?
+-------------------------
+
+Many pandas functions and methods accept *list-like* arguments. An object is
+considered list-like if it is iterable and is not a type (such as a class),
+with a few exceptions:
+
+* Strings (:class:`str`) and :class:`bytes` are iterable, but are not
+  considered list-like.
+* Zero-dimensional arrays, such as ``np.array(1)``, are not considered
+  list-like.
+* Sets are considered list-like by default, but functions that pass
+  ``allow_sets=False`` exclude them.
+
+Common examples of list-like objects are Python :class:`list`, :class:`tuple`,
+:class:`set` and :class:`dict` (iterating over its keys),
+:class:`numpy.ndarray` with at least one dimension, :class:`Series`,
+:class:`Index` and :class:`DataFrame`.
+
+.. note::
+
+    :class:`tuple` is currently considered list-like for backwards
+    compatibility, but this may change in the future and should not be
+    relied upon: tuples already behave differently from lists in many cases.
+    Prefer a :class:`list` when a list-like is expected.
+
+An *array-like* object is a list-like object that also has a ``dtype``
+attribute. The list-like check is implemented by
+:func:`pandas.api.types.is_list_like`.
+
 .. _basics.accelerate:
 
 Accelerated operations

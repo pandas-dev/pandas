@@ -1480,6 +1480,14 @@ def is_list_like(obj: object, allow_sets: bool = True) -> bool:
     Index : Immutable sequence used for indexing and alignment.
     numpy.ndarray : Array object from NumPy, which is considered list-like.
 
+    Notes
+    -----
+    For historical reasons, a tuple is currently considered list-like, but
+    this may change in the future and should not be relied upon.
+
+    See :ref:`basics.list_like` for a detailed description of which objects
+    are considered list-like.
+
     Examples
     --------
     >>> import datetime
