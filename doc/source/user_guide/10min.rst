@@ -6,8 +6,8 @@
 10 minutes to pandas
 ********************
 
-This is a short introduction to pandas, geared mainly for new users.
-You can see more complex recipes in the :ref:`Cookbook<cookbook>`.
+This short introduction is for people new to pandas. For more complex
+examples, see the :ref:`Cookbook <cookbook>`.
 
 Customarily, we import as follows:
 
@@ -31,16 +31,16 @@ Object creation
 
 See the :ref:`Intro to data structures section <dsintro>`.
 
-Creating a :class:`Series` by passing a list of values, letting pandas create
-a default :class:`RangeIndex`.
+Create a :class:`Series` from a list of values. pandas assigns a default
+:class:`RangeIndex`.
 
 .. ipython:: python
 
    s = pd.Series([1, 3, 5, np.nan, 6, 8])
    s
 
-Creating a :class:`DataFrame` by passing a NumPy array with a datetime index using :func:`date_range`
-and labeled columns:
+Create a :class:`DataFrame` from a NumPy array, with a datetime index from
+:func:`date_range` and labeled columns:
 
 .. ipython:: python
 
@@ -49,8 +49,8 @@ and labeled columns:
    df = pd.DataFrame(np.random.randn(6, 4), index=dates, columns=list("ABCD"))
    df
 
-Creating a :class:`DataFrame` by passing a dictionary of objects where the keys are the column
-labels and the values are the column values.
+Create a :class:`DataFrame` from a dictionary. The keys become column labels,
+and the values provide the column data.
 
 .. ipython:: python
 
@@ -93,9 +93,8 @@ will be completed:
    df2.B                  df2.describe
    df2.diff               df2.duplicated
 
-As you can see, the columns ``A``, ``B``, ``C``, and ``D`` are automatically
-tab completed. ``E`` and ``F`` are there as well; the rest of the attributes have been
-truncated for brevity.
+IPython offers tab completion for the columns ``A`` through ``F`` and for
+public attributes. The list above is shortened for brevity.
 
 Viewing data
 ------------

@@ -51,8 +51,7 @@ I’m interested in the age of the Titanic passengers.
     ages = titanic["Age"]
     ages.head()
 
-To select a single column, use square brackets ``[]`` with the column
-name of the column of interest.
+Select one column by putting its name in square brackets ``[]``.
 
 For more explanation, see `Brackets in Python and pandas <https://python-public-policy.afeld.me/en/columbia/brackets.html>`__.
 
@@ -75,10 +74,10 @@ And have a look at the ``shape`` of the output:
 
     titanic["Age"].shape
 
-:attr:`DataFrame.shape` is an attribute (remember :ref:`tutorial on reading and writing <10min_tut_02_read_write>`, do not use parentheses for attributes) of a
-pandas ``Series`` and ``DataFrame`` containing the number of rows and
-columns: *(nrows, ncolumns)*. A pandas Series is 1-dimensional and only
-the number of rows is returned.
+:attr:`DataFrame.shape` is an attribute that gives the number of rows and
+columns as *(nrows, ncolumns)*. A ``Series`` has one dimension, so its
+``shape`` contains only the number of rows. As with other attributes, do not
+add parentheses; see the :ref:`reading and writing tutorial <10min_tut_02_read_write>`.
 
 .. raw:: html
 
@@ -92,8 +91,8 @@ I’m interested in the age and sex of the Titanic passengers.
     age_sex = titanic[["Age", "Sex"]]
     age_sex.head()
 
-To select multiple columns, use a list of column names within the
-selection brackets ``[]``.
+To select multiple columns, put a list of their names inside the selection
+brackets ``[]``.
 
 .. raw:: html
 

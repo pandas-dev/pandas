@@ -16,10 +16,8 @@ I want to start using pandas
 
     import pandas as pd
 
-To load the pandas package and start working with it, import the
-package. The community agreed alias for pandas is ``pd``, so loading
-pandas as ``pd`` is assumed standard practice for all of the pandas
-documentation.
+Import pandas to use it. The standard alias is ``pd``, which is used
+throughout the pandas documentation.
 
 .. raw:: html
 
@@ -37,7 +35,7 @@ pandas data table representation
     <ul class="task-bullet">
         <li>
 
-I want to store passenger data of the Titanic. For a number of passengers, I know the name (characters), age (integers) and sex (male/female) data.
+I want to store Titanic passenger data. For each passenger, I know their name, age, and sex.
 
 .. ipython:: python
 
@@ -54,24 +52,20 @@ I want to store passenger data of the Titanic. For a number of passengers, I kno
     )
     df
 
-To manually store data in a table, create a ``DataFrame``. When using a Python dictionary of lists, the dictionary keys will be used as column headers and
-the values in each list as columns of the ``DataFrame``.
+Create a ``DataFrame`` to store tabular data. When you pass a dictionary of
+lists, pandas uses the keys as column names and the list values as column data.
 
 .. raw:: html
 
         </li>
     </ul>
 
-A :class:`DataFrame` is a 2-dimensional data structure that can store data of
-different types (including characters, integers, floating point values,
-categorical data and more) in columns. It is similar to a spreadsheet, a
-SQL table or the ``data.frame`` in `R <https://www.r-project.org/>`__.
+A :class:`DataFrame` is a two-dimensional table. Its columns can hold different
+types, such as text, integers, floating-point numbers, or categories. It is
+similar to a spreadsheet, a SQL table, or R's ``data.frame``.
 
--  The table has 3 columns, each of them with a column label. The column
-   labels are respectively ``Name``, ``Age`` and ``Sex``.
--  The column ``Name`` consists of textual data with each value a
-   string, the column ``Age`` consists of numbers and the column
-   ``Sex`` consists of textual data.
+-  The columns are named ``Name``, ``Age``, and ``Sex``.
+-  ``Name`` and ``Sex`` contain text; ``Age`` contains numbers.
 -  The index labels each row. By default, this is a sequence of integers
    starting at 0.
 
@@ -92,15 +86,14 @@ Each column in a ``DataFrame`` is a ``Series``
     <ul class="task-bullet">
         <li>
 
-I’m just interested in working with the data in the column ``Age``
+I’m only interested in the passengers’ ages.
 
 .. ipython:: python
 
     df["Age"]
 
-When selecting a single column of a pandas :class:`DataFrame`, the result is
-a pandas :class:`Series`. To select the column, use the column label in
-between square brackets ``[]``.
+Selecting one column from a :class:`DataFrame` returns a :class:`Series`.
+Use the column name in square brackets ``[]`` to select it.
 
 .. raw:: html
 
@@ -120,8 +113,8 @@ You can create a ``Series`` from scratch as well:
     ages = pd.Series([22, 35, 58], name="Age")
     ages
 
-A pandas ``Series`` has no column labels, as it is just a single column
-of a ``DataFrame``. A Series does have row labels.
+A ``Series`` represents one column, so it has no column labels. It does have
+row labels.
 
 Do something with a DataFrame or Series
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -151,10 +144,8 @@ Or to the ``Series``:
         </li>
     </ul>
 
-As illustrated by the ``max()`` method, you can *do* things with a
-``DataFrame`` or ``Series``. pandas provides a lot of functionalities,
-each of them a *method* you can apply to a ``DataFrame`` or ``Series``.
-As methods are functions, do not forget to use parentheses ``()``.
+Both ``DataFrame`` and ``Series`` provide methods for common tasks. Call a
+method with parentheses ``()``, as in ``max()``.
 
 .. raw:: html
 

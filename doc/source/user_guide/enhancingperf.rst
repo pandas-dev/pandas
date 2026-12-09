@@ -6,10 +6,10 @@
 Enhancing performance
 *********************
 
-In this part of the tutorial, we will investigate how to speed up certain
-functions operating on pandas :class:`DataFrame` using Cython, Numba and :func:`pandas.eval`.
-Generally, using Cython and Numba can offer a larger speedup than using :func:`pandas.eval`
-but will require a lot more code.
+This guide shows how to speed up some operations on pandas
+:class:`DataFrame` objects with Cython, Numba, and :func:`pandas.eval`.
+Cython and Numba can offer larger speedups than ``pandas.eval``, but usually
+require more code.
 
 .. note::
 
@@ -24,13 +24,12 @@ but will require a lot more code.
 Cython (writing C extensions for pandas)
 ----------------------------------------
 
-For many use cases writing pandas in pure Python and NumPy is sufficient. In some
-computationally heavy applications however, it can be possible to achieve sizable
-speed-ups by offloading work to `cython <https://cython.org/>`__.
+Pure Python and NumPy are fast enough for many tasks. For computationally
+intensive tasks, you may be able to speed up your code by using
+`Cython <https://cython.org/>`__.
 
-This tutorial assumes you have refactored as much as possible in Python, for example
-by trying to remove for-loops and making use of NumPy vectorization. It's always worth
-optimising in Python first.
+Before using Cython, first optimize your Python code. For example, remove
+unnecessary loops and use NumPy vectorization where possible.
 
 This tutorial walks through a "typical" process of cythonizing a slow computation.
 We use an `example from the Cython documentation <https://docs.cython.org/en/latest/src/quickstart/cythonize.html>`__

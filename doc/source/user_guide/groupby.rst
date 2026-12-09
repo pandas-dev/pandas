@@ -6,8 +6,7 @@
 Group by: split-apply-combine
 *****************************
 
-By "group by" we are referring to a process involving one or more of the following
-steps:
+Grouping data usually involves these steps:
 
 * **Splitting** the data into groups based on some criteria.
 * **Applying** a function to each group independently.
@@ -34,15 +33,13 @@ might wish to do one of the following:
   * Discard data that belong to groups with only a few members.
   * Filter out data based on the group sum or mean.
 
-Many of these operations are defined on GroupBy objects. These operations are similar
-to those of the :ref:`aggregating API <basics.aggregate>`,
+GroupBy objects provide these operations, along with methods similar to the
+:ref:`aggregation API <basics.aggregate>`,
 :ref:`window API <window.overview>`, and :ref:`resample API <timeseries.aggregate>`.
 
-It is possible that a given operation does not fall into one of these categories or
-is some combination of them. In such a case, it may be possible to compute the
-operation using GroupBy's ``apply`` method. This method will examine the results of the
-apply step and try to sensibly combine them into a single result if it doesn't fit into either
-of the above three categories.
+Some operations do not fit neatly into one of these categories. You may be able
+to perform them with GroupBy's ``apply`` method, which combines the results
+from each group into a single result.
 
 .. note::
 
@@ -60,9 +57,8 @@ a SQL-based tool (or ``itertools``), in which you can write code like:
    FROM SomeTable
    GROUP BY Column1, Column2
 
-We aim to make operations like this natural and easy to express using
-pandas. We'll address each area of GroupBy functionality, then provide some
-non-trivial examples / use cases.
+pandas makes these operations easy to express. This guide covers the GroupBy
+features and then shows examples.
 
 See the :ref:`cookbook<cookbook.grouping>` for some advanced strategies.
 
@@ -1602,7 +1598,7 @@ See the :ref:`visualization documentation<visualization.box>` for more.
 .. warning::
 
   For historical reasons, ``df.groupby("g").boxplot()`` is not equivalent
-  to ``df.boxplot(by="g")``. See :ref:`here<visualization.box.return>` for
+  to ``df.boxplot(by="g")``. See :ref:`boxplot return types <visualization.box.return>` for
   an explanation.
 
 .. _groupby.pipe:
@@ -1613,7 +1609,7 @@ Piping function calls
 Similar to the functionality provided by ``DataFrame`` and ``Series``, functions
 that take ``GroupBy`` objects can be chained together using a ``pipe`` method to
 allow for a cleaner, more readable syntax. To read about ``.pipe`` in general terms,
-see :ref:`here <basics.pipe>`.
+see :ref:`basics.pipe`.
 
 Combining ``.groupby`` and ``.pipe`` is often useful when you need to reuse
 GroupBy objects.

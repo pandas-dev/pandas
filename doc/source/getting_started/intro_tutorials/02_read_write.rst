@@ -42,19 +42,17 @@ I want to analyze the Titanic passenger data, available as a CSV file.
 
     titanic = pd.read_csv("data/titanic.csv")
 
-pandas provides the :func:`read_csv` function to read data stored as a csv
-file into a pandas ``DataFrame``. pandas supports many different file
-formats or data sources out of the box (csv, excel, sql, json, parquet,
-…), each of them with the prefix ``read_*``.
+pandas' :func:`read_csv` function reads a CSV file into a ``DataFrame``.
+pandas can also read Excel, SQL, JSON, and Parquet data. Reader functions
+start with ``read_``.
 
 .. raw:: html
 
         </li>
     </ul>
 
-Make sure to always have a check on the data after reading in the
-data. When displaying a ``DataFrame``, the first and last 5 rows will be
-shown by default:
+After reading data, inspect it. By default, displaying a ``DataFrame`` shows
+the first and last five rows:
 
 .. ipython:: python
 
@@ -71,8 +69,8 @@ I want to see the first 8 rows of a pandas DataFrame.
 
     titanic.head(8)
 
-To see the first N rows of a ``DataFrame``, use the :meth:`~DataFrame.head` method with
-the required number of rows (in this case 8) as argument.
+Use :meth:`~DataFrame.head` to display the first rows of a ``DataFrame``.
+Pass the number of rows you want (8 in this example).
 
 .. raw:: html
 
@@ -85,24 +83,20 @@ the required number of rows (in this case 8) as argument.
     :meth:`~DataFrame.tail` method. For example, ``titanic.tail(10)`` will return the last
     10 rows of the DataFrame.
 
-A check on how pandas interpreted each of the column data types can be
-done by requesting the pandas ``dtypes`` attribute:
+To see the data type pandas assigned to each column, check the ``dtypes``
+attribute:
 
 .. ipython:: python
 
     titanic.dtypes
 
-For each of the columns, the used data type is enlisted. The data types
-in this ``DataFrame`` are integers (``int64``), floats (``float64``) and
-strings (``object``).
+The ``dtypes`` attribute lists each column's data type. This ``DataFrame``
+contains integers (``int64``), floats (``float64``), and strings (``object``).
 
 .. note::
-    When asking for the ``dtypes``, no parentheses ``()`` are used!
-    ``dtypes`` is an attribute of a ``DataFrame`` and ``Series``. Attributes
-    of a ``DataFrame`` or ``Series`` do not need ``()``. Attributes
-    represent a characteristic of a ``DataFrame``/``Series``, whereas
-    methods (which require parentheses ``()``) *do* something with the
-    ``DataFrame``/``Series`` as introduced in the :ref:`first tutorial <10min_tut_01_tableoriented>`.
+    ``dtypes`` is an attribute, so it has no parentheses. Attributes describe
+    a ``DataFrame`` or ``Series``; methods do something with it and use
+    parentheses. See the :ref:`first tutorial <10min_tut_01_tableoriented>`.
 
 .. raw:: html
 

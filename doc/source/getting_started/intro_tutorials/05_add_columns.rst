@@ -89,12 +89,13 @@ values in each row*.
         </li>
     </ul>
 
-Other mathematical operators (``+``, ``-``, ``*``, ``/``, …) and logical
-operators (``<``, ``>``, ``==``, …) also work element-wise. The latter was already
-used in the :ref:`subset data tutorial <10min_tut_03_subset>` to filter
-rows of a table using a conditional expression.
+Other mathematical operators (``+``, ``-``, ``*``, ``/``, …) and comparison
+operators (``<``, ``>``, ``==``, …) also work element-wise. The
+:ref:`subset data tutorial <10min_tut_03_subset>` used comparisons to filter
+rows.
 
-If you need more advanced logic, you can use arbitrary Python code via :meth:`~DataFrame.apply`.
+For more complex calculations, use :meth:`~DataFrame.apply` to run a Python
+function on the data.
 
 .. raw:: html
 
@@ -126,9 +127,8 @@ values the new names to update the corresponding names.
         </li>
     </ul>
 
-The mapping should not be restricted to fixed names only, but can be a
-mapping function as well. For example, converting the column names to
-lowercase letters can be done using a function as well:
+You can also pass a function instead of a fixed mapping. For example, this
+converts the column names to lowercase:
 
 .. ipython:: python
 

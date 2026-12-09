@@ -6,9 +6,8 @@
  Essential basic functionality
 ==============================
 
-Here we discuss a lot of the essential functionality common to the pandas data
-structures. To begin, let's create some example objects like we did in
-the :ref:`10 minutes to pandas <10min>` section:
+This section covers common operations on pandas data structures. First, create
+the example objects from :ref:`10 minutes to pandas <10min>`:
 
 .. ipython:: python
 
@@ -36,14 +35,14 @@ of elements to display is five, but you may pass a custom number.
 Attributes and underlying data
 ------------------------------
 
-pandas objects have a number of attributes enabling you to access the metadata.
+pandas objects have attributes that describe their data.
 
 * **shape**: gives the axis dimensions of the object, consistent with ndarray
 * Axis labels
     * **Series**: *index* (only axis)
     * **DataFrame**: *index* (rows) and *columns*
 
-Note, **these attributes can be safely assigned to**!
+You can assign new labels to the axes.
 
 .. ipython:: python
 
@@ -51,24 +50,22 @@ Note, **these attributes can be safely assigned to**!
    df.columns = [x.lower() for x in df.columns]
    df
 
-pandas objects (:class:`Index`, :class:`Series`, :class:`DataFrame`) can be
-thought of as containers for arrays, which hold the actual data and do the
-actual computation. For many types, the underlying array is a
+pandas objects (:class:`Index`, :class:`Series`, and :class:`DataFrame`) store
+their data in arrays. For many types, the underlying array is a
 :class:`numpy.ndarray`. However, pandas and 3rd party libraries may *extend*
 NumPy's type system to add support for custom arrays
 (see :ref:`basics.dtypes`).
 
-To get the actual data inside a :class:`Index` or :class:`Series`, use
-the ``.array`` property.
+Use the ``.array`` property to access the data in an :class:`Index` or
+:class:`Series`.
 
 .. ipython:: python
 
    s.array
    s.index.array
 
-:attr:`~Series.array` will always be an :class:`~pandas.api.extensions.ExtensionArray`.
-The exact details of what an :class:`~pandas.api.extensions.ExtensionArray` is and why pandas uses them are a bit
-beyond the scope of this introduction. See :ref:`basics.dtypes` for more.
+:attr:`~Series.array` always returns an :class:`~pandas.api.extensions.ExtensionArray`.
+For details on extension arrays and why pandas uses them, see :ref:`basics.dtypes`.
 
 If you know you need a NumPy array, use :meth:`~Series.to_numpy`
 or :meth:`numpy.asarray`.

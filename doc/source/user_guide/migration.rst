@@ -6,9 +6,9 @@
 Migration Guides
 ================
 
-For large changes that are difficult or impossible to deprecate in a user-friendly manner,
-pandas will implement the changes under the ``future`` configuration. This section
-goes into detail for each of these changes.
+pandas sometimes makes large changes that are difficult to introduce through
+deprecation warnings. It may first offer these changes behind a ``future``
+configuration option. This section explains each change.
 
 .. _copy_on_write:
 

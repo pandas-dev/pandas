@@ -6,33 +6,31 @@
 Categorical data
 ****************
 
-This is an introduction to pandas categorical data type, including a short comparison
+This guide introduces pandas' categorical data type and briefly compares it
 with R's ``factor``.
 
-``Categoricals`` are a pandas data type corresponding to categorical variables in
-statistics. A categorical variable takes on a limited, and usually fixed,
-number of possible values (``categories``; ``levels`` in R). Examples are gender,
-social class, blood type, country affiliation, observation time or rating via
-Likert scales.
+``Categoricals`` represent variables with a limited, usually fixed, set of
+possible values (called ``categories``; R calls them ``levels``). Examples
+include blood type, country, social class, and ratings on a Likert scale.
 
-In contrast to statistical categorical variables, categorical data might have an order (e.g.
-'strongly agree' vs 'agree' or 'first observation' vs. 'second observation'), but numerical
-operations (additions, divisions, ...) are not possible.
+Categories can have an order, such as ``agree`` before ``strongly agree``.
+Arithmetic operations such as addition and division are not defined for
+categorical data.
 
-All values of categorical data are either in ``categories`` or ``np.nan``. Order is defined by
-the order of ``categories``, not lexical order of the values. Internally, the data structure
-consists of a ``categories`` array and an integer array of ``codes`` which point to the real value in
-the ``categories`` array.
+Each value is either one of the defined ``categories`` or ``np.nan``. For
+ordered categoricals, the order comes from the ``categories`` list, not from
+the values' alphabetical order. pandas stores the categories and an integer
+code for each value.
 
 The categorical data type is useful in the following cases:
 
-* A string variable consisting of only a few different values. Converting such a string
-  variable to a categorical variable will save some memory, see section :ref:`categorical.memory`.
-* The lexical order of a variable is not the same as the logical order ("one", "two", "three").
-  By converting to a categorical and specifying an order on the categories, sorting and
-  min/max will use the logical order instead of the lexical order, see section :ref:`categorical.sort`.
-* As a signal to other Python libraries that this column should be treated as a categorical
-  variable (e.g. to use suitable statistical methods or plot types).
+* To save memory when a string column has only a few distinct values. See
+  :ref:`categorical.memory`.
+* To sort values in a meaningful order rather than alphabetical order. For
+  example, order ``one``, ``two``, and ``three`` as categories. See
+  :ref:`categorical.sort`.
+* To tell other Python libraries to treat a column as categorical, for example
+  when choosing statistical methods or plot types.
 
 See also the :ref:`API docs on categoricals<api.arrays.categorical>`.
 
@@ -957,10 +955,10 @@ Getting data in/out
 -------------------
 
 You can write data that contains ``category`` dtypes to a ``HDFStore``.
-See :ref:`here <io.hdf5-categorical>` for an example and caveats.
+See :ref:`categorical data in HDF5 <io.hdf5-categorical>` for an example and caveats.
 
 It is also possible to write data to and reading data from *Stata* format files.
-See :ref:`here <io.stata-categorical>` for an example and caveats.
+See :ref:`categorical data in Stata <io.stata-categorical>` for an example and caveats.
 
 Writing to a CSV file will convert the data, effectively removing any information about the
 categorical (categories and ordering). So if you read back the CSV file you have to convert the

@@ -6,30 +6,29 @@
 Intro to data structures
 ************************
 
-We'll start with a quick, non-comprehensive overview of the fundamental data
-structures in pandas to get you started. The fundamental behavior about data
-types, indexing, axis labeling, and alignment apply across all of the
-objects. To get started, import NumPy and load pandas into your namespace:
+This section introduces pandas' main data structures. The same rules for data
+types, indexing, labels, and alignment apply to all of them. First, import
+NumPy and pandas:
 
 .. ipython:: python
 
    import numpy as np
    import pandas as pd
 
-Fundamentally, **data alignment is intrinsic**. The link
-between labels and data will not be broken unless done so explicitly by you.
+In pandas, **data is aligned by its labels**. Labels stay attached to their
+values unless you explicitly remove them.
 
-We'll give a brief intro to the data structures, then consider all of the broad
-categories of functionality and methods in separate sections.
+We'll introduce the data structures first, then cover their features in
+separate sections.
 
 .. _basics.series:
 
 Series
 ------
 
-:class:`Series` is a one-dimensional labeled array capable of holding any data
-type (integers, strings, floating point numbers, Python objects, etc.). The axis
-labels are collectively referred to as the **index**. The basic method to create a :class:`Series` is to call:
+A :class:`Series` is a one-dimensional array with labels. It can hold values of
+any type, such as integers, strings, or Python objects. Its labels are called
+the **index**. Create a :class:`Series` like this:
 
 .. code-block:: python
 

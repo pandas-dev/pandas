@@ -4,14 +4,12 @@
 Scaling to large datasets
 *************************
 
-pandas provides data structures for in-memory analytics, which makes using pandas
-to analyze datasets that are larger than memory somewhat tricky. Even datasets
-that are a sizable fraction of memory become unwieldy, as some pandas operations need
-to make intermediate copies.
+pandas works with data in memory, so analyzing datasets larger than available
+memory can be difficult. Even datasets that nearly fill memory can be hard to
+work with because some operations create intermediate copies.
 
-This document provides a few recommendations for scaling your analysis to larger datasets.
-It's a complement to :ref:`enhancingperf`, which focuses on speeding up analysis
-for datasets that fit in memory.
+This guide offers ways to analyze larger datasets. For ways to speed up
+analysis of datasets that fit in memory, see :ref:`enhancingperf`.
 
 Load less data
 --------------

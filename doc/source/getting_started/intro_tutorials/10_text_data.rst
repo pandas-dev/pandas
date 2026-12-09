@@ -43,22 +43,19 @@ Make all name characters lowercase.
 
     titanic["Name"].str.lower()
 
-To make each of the strings in the ``Name`` column lowercase, select the ``Name`` column
-(see the :ref:`tutorial on selection of data <10min_tut_03_subset>`), add the ``str`` accessor and
-apply the ``lower`` method. As such, each of the strings is converted element-wise.
+Select the ``Name`` column (see the :ref:`tutorial on selection of data
+<10min_tut_03_subset>`), then use the ``str`` accessor and ``lower`` method.
+pandas applies the method to each value in the column.
 
 .. raw:: html
 
         </li>
     </ul>
 
-Similar to datetime objects in the :ref:`time series tutorial <10min_tut_09_timeseries>`
-having a ``dt`` accessor, a number of
-specialized string methods are available when using the ``str``
-accessor. These methods have in general matching names with the
-equivalent built-in string methods for single elements, but are applied
-element-wise (remember :ref:`element-wise calculations <10min_tut_05_columns>`?)
-on each of the values of the columns.
+Like datetime objects use the ``dt`` accessor, string data uses the ``str``
+accessor. It provides string methods such as ``lower`` and ``split`` that
+pandas applies to each value in the column. This is similar to the
+:ref:`element-wise calculations <10min_tut_05_columns>` in an earlier tutorial.
 
 .. raw:: html
 
@@ -71,19 +68,17 @@ Create a new column ``Surname`` that contains the surname of the passengers by e
 
     titanic["Name"].str.split(",")
 
-Using the :meth:`Series.str.split` method, each of the values is returned as a list of
-2 elements. The first element is the part before the comma and the
-second element is the part after the comma.
+The :meth:`Series.str.split` method splits each value into a list of two
+parts: the text before the comma and the text after it.
 
 .. ipython:: python
 
     titanic["Surname"] = titanic["Name"].str.split(",").str.get(0)
     titanic["Surname"]
 
-As we are only interested in the first part representing the surname
-(element 0), we can again use the ``str`` accessor and apply :meth:`Series.str.get` to
-extract the relevant part. Indeed, these string functions can be
-concatenated to combine multiple functions at once!
+The surname is the first part of each list (element 0). Use the ``str``
+accessor again with :meth:`Series.str.get` to extract it. You can chain string
+methods to apply several operations in one expression.
 
 .. raw:: html
 
@@ -118,13 +113,11 @@ Extract the passenger data about the countesses on board of the Titanic.
 
 (*Interested in her story? See* `Wikipedia <https://en.wikipedia.org/wiki/No%C3%ABl_Leslie,_Countess_of_Rothes>`__\ *!*)
 
-The string method :meth:`Series.str.contains` checks for each of the values in the
-column ``Name`` if the string contains the word ``Countess`` and returns
-for each of the values ``True`` (``Countess`` is part of the name) or
-``False`` (``Countess`` is not part of the name). This output can be used
-to subselect the data using conditional (boolean) indexing introduced in
-the :ref:`subsetting of data tutorial <10min_tut_03_subset>`. As there was
-only one countess on the Titanic, we get one row as a result.
+The :meth:`Series.str.contains` method returns ``True`` for each name that
+contains ``Countess`` and ``False`` for the others. Use these results as a
+boolean filter, as in the :ref:`subsetting of data tutorial
+<10min_tut_03_subset>`. Only one passenger's name contains ``Countess``, so
+the result has one row.
 
 .. raw:: html
 

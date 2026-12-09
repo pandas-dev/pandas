@@ -6,10 +6,9 @@
 Time series / date functionality
 ********************************
 
-pandas contains extensive capabilities and features for working with time series data for all domains.
-Using the NumPy ``datetime64`` and ``timedelta64`` dtypes, pandas has consolidated a large number of
-features from other Python libraries like ``scikits.timeseries`` as well as created
-a tremendous amount of new functionality for manipulating time series data.
+pandas provides tools for working with time series data. It uses NumPy's
+``datetime64`` and ``timedelta64`` data types, and includes features for
+parsing, creating, and manipulating dates and times.
 
 For example, pandas supports:
 
@@ -91,14 +90,15 @@ millisecond ("ms"), and nanosecond ("ns") are also supported. The resolution can
 :meth:`~Series.dt.as_unit`. Arithmetic keeps the resolution of its operands, see
 :ref:`Timedelta arithmetic <timedeltas.unit_preserving_arithmetic>`.
 
-For time series data, it's conventional to represent the time component in the index of a :class:`Series` or :class:`DataFrame`
-so manipulations can be performed with respect to the time element.
+Time series often store dates in the index of a :class:`Series` or
+:class:`DataFrame`. This lets you select and manipulate data by time.
 
 .. ipython:: python
 
    pd.Series(range(3), index=pd.date_range("2000", freq="D", periods=3))
 
-However, :class:`Series` and :class:`DataFrame` can directly also support the time component as data itself.
+You can also store dates in a :class:`Series` or :class:`DataFrame` as regular
+data:
 
 .. ipython:: python
 
@@ -2680,7 +2680,7 @@ you can use the ``tz_convert`` method.
     Be aware that a time zone definition across versions of time zone libraries may not
     be considered equal.  This may cause problems when working with stored data that
     is localized using one version and operated on with a different version.
-    See :ref:`here<io.hdf5-notes>` for how to handle such a situation.
+    See the :ref:`HDF5 notes and caveats <io.hdf5-notes>` for how to handle this situation.
 
 .. warning::
 

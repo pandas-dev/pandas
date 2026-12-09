@@ -11,8 +11,8 @@ Chart visualization
 
    The examples below assume that you're using `Jupyter <https://jupyter.org/>`_.
 
-This section demonstrates visualization through charting. For information on
-visualization of tabular data please see the section on `Table Visualization <style.ipynb>`_.
+This section covers charts. For visualizing tabular data, see
+`Table Visualization <style.ipynb>`_.
 
 We use the standard convention for referencing the matplotlib API:
 
@@ -22,9 +22,9 @@ We use the standard convention for referencing the matplotlib API:
 
    plt.close("all")
 
-We provide the basics in pandas to easily create decent looking plots.
-See `the ecosystem page <https://pandas.pydata.org/community/ecosystem.html>`_ for visualization
-libraries that go beyond the basics documented here.
+This guide covers the basic plots you can create with pandas. For more
+visualization libraries, see `the ecosystem page
+<https://pandas.pydata.org/community/ecosystem.html>`_.
 
 .. note::
 
@@ -953,7 +953,7 @@ for more information. By coloring these curves differently for each class
 it is possible to visualize data clustering. Curves belonging to samples
 of the same class will usually be closer together and form larger structures.
 
-**Note**: The "Iris" dataset is available `here <https://raw.githubusercontent.com/pandas-dev/pandas/main/pandas/tests/io/data/csv/iris.csv>`__.
+**Note**: `The Iris dataset is available as a CSV <https://raw.githubusercontent.com/pandas-dev/pandas/main/pandas/tests/io/data/csv/iris.csv>`__.
 
 .. ipython:: python
 
@@ -1115,7 +1115,7 @@ be colored differently.
 See the R package `Radviz <https://cran.r-project.org/web/packages/Radviz/index.html>`__
 for more information.
 
-**Note**: The "Iris" dataset is available `here <https://raw.githubusercontent.com/pandas-dev/pandas/main/pandas/tests/io/data/csv/iris.csv>`__.
+**Note**: `The Iris dataset is available as a CSV <https://raw.githubusercontent.com/pandas-dev/pandas/main/pandas/tests/io/data/csv/iris.csv>`__.
 
 .. ipython:: python
 

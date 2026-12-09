@@ -6,12 +6,10 @@
 User-Defined Functions (UDFs)
 *****************************
 
-In pandas, User-Defined Functions (UDFs) provide a way to extend the library’s
-functionality by allowing users to apply custom computations to their data. While
-pandas comes with a set of built-in functions for data manipulation, UDFs offer
-flexibility when built-in methods are not sufficient. These functions can be
-applied at different levels: element-wise, row-wise, column-wise, or group-wise,
-and behave differently depending on the method used.
+pandas' built-in methods cover many common operations. When they are not enough,
+you can use a user-defined function (UDF) to apply a custom computation to your
+data. Depending on the method, a UDF can run on each value, row, column, or
+group, and the methods behave differently.
 
 Here’s a simple example to illustrate a UDF applied to a Series:
 
@@ -29,11 +27,9 @@ Here’s a simple example to illustrate a UDF applied to a Series:
 Why Not To Use User-Defined Functions
 -------------------------------------
 
-While UDFs provide flexibility, they come with significant drawbacks, primarily
-related to performance and behavior. When using UDFs, pandas must perform inference
-on the result, and that inference could be incorrect. Furthermore, unlike vectorized operations,
-UDFs are slower because pandas can't optimize their computations, leading to
-inefficient processing.
+UDFs are flexible, but they can be slower than built-in methods and vectorized
+operations. pandas must infer the result of a UDF, and that inference may be
+incorrect. It also cannot optimize a custom function's computation.
 
 .. note::
     In general, most tasks can and should be accomplished using pandas’ built-in methods or vectorized operations.

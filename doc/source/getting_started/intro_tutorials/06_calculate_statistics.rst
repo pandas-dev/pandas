@@ -73,8 +73,10 @@ What is the median age and ticket fare price of the Titanic passengers?
 
     titanic[["Age", "Fare"]].median()
 
-The statistic applied to multiple columns of a ``DataFrame`` (the selection of two columns
-returns a ``DataFrame``, see the :ref:`subset data tutorial <10min_tut_03_subset>`) is calculated for each numeric column.
+When you select multiple columns, pandas returns a ``DataFrame`` and calculates
+the statistic separately for each numeric column. See the
+:ref:`subset data tutorial <10min_tut_03_subset>` for more about selecting
+columns.
 
 .. raw:: html
 
@@ -130,11 +132,9 @@ What is the average age for male versus female Titanic passengers?
 
     titanic[["Sex", "Age"]].groupby("Sex").mean()
 
-As our interest is the average age for each gender, a subselection on
-these two columns is made first: ``titanic[["Sex", "Age"]]``. Next, the
-:meth:`~DataFrame.groupby` method is applied on the ``Sex`` column to make a group per
-category. The average age *for each gender* is calculated and
-returned.
+First, select the ``Sex`` and ``Age`` columns. Then use
+:meth:`~DataFrame.groupby` to group the rows by ``Sex`` and calculate the
+average age in each group.
 
 .. raw:: html
 

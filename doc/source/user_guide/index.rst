@@ -6,16 +6,14 @@
 User Guide
 ==========
 
-The User Guide covers all of pandas by topic area. Each of the subsections
-introduces a topic (such as "working with missing data"), and discusses how
-pandas approaches the problem, with many examples throughout.
+The User Guide explains pandas features by topic, with examples throughout.
 
 Users brand-new to pandas should start with :ref:`10min`.
 
-For a high level summary of the pandas fundamentals, see :ref:`dsintro` and :ref:`basics`.
+For an overview of pandas data structures and basic operations, see
+:ref:`dsintro` and :ref:`basics`.
 
-Further information on any specific method can be obtained in the
-:ref:`api`.
+For details about a specific method, see the :ref:`API reference <api>`.
 
 How to read these guides
 ------------------------
@@ -34,8 +32,9 @@ or:
     import pandas as pd
     pd.DataFrame({'A': [1, 2, 3]})
 
-The first block is a standard Python input, while in the second the ``In [1]:``
-indicates the input is inside a `notebook <https://jupyter.org>`__. In Jupyter Notebooks the last line is printed and plots are shown inline.
+The first block shows standard Python code. In the second, ``In [1]:`` marks
+code in a `Jupyter notebook <https://jupyter.org>`__. Jupyter displays the
+result of the last line and shows plots inline.
 
 For example:
 

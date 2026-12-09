@@ -10,11 +10,9 @@ Frequently Asked Questions (FAQ)
 
 DataFrame memory usage
 ----------------------
-The memory usage of a :class:`DataFrame` (including the index) is shown when calling
-the :meth:`~DataFrame.info`. A configuration option, ``display.memory_usage``
-(see :ref:`the list of options <options.available>`), specifies if the
-:class:`DataFrame` memory usage will be displayed when invoking the :meth:`~DataFrame.info`
-method.
+The :meth:`~DataFrame.info` method displays a :class:`DataFrame`'s memory
+usage, including its index. The ``display.memory_usage`` option controls
+whether it appears; see :ref:`the list of options <options.available>`.
 
 For example, the memory usage of the :class:`DataFrame` below is shown
 when calling :meth:`~DataFrame.info`:
