@@ -10,6 +10,9 @@ Usage
     $ python make.py clean
     $ python make.py html
     $ python make.py latex
+
+The commands wrap Sphinx and handle the extra files pandas publishes alongside
+the generated documentation.
 """
 
 import argparse
@@ -32,15 +35,15 @@ REDIRECTS_FILE = os.path.join(DOC_PATH, "redirects.csv")
 # Files published at the root of https://pandas.pydata.org/, outside the docs
 ROOT_PATH = os.path.join(DOC_PATH, "root")
 
+# The command list is shared by argument parsing and command validation.
 DOC_BUILD_COMMANDS = ("clean", "html", "latex", "latex_forced", "linkcheck", "zip_html")
 
 
 class DocBuilder:
     """
-    Class to wrap the different commands of this script.
+    Build pandas documentation and perform its post-build steps.
 
-    All public methods of this class can be called as parameters of the
-    script.
+    The public methods correspond to the commands accepted by this script.
     """
 
     def __init__(
@@ -54,6 +57,27 @@ class DocBuilder:
         no_browser=False,
         python_path: str | None = None,
     ) -> None:
+        """Store build options and configure Sphinx for a partial build.
+
+        Parameters
+        ----------
+        num_jobs : str or int
+            Number of parallel Sphinx workers, or ``"auto"`` to let Sphinx choose.
+        include_api : bool
+            Whether the API reference should be included.
+        whatsnew : bool
+            Whether to build only the release notes and their API references.
+        single_doc : str or None
+            A documentation source path or pandas object to build by itself.
+        verbosity : int
+            Number of ``-v`` flags to pass to Sphinx.
+        warnings_are_errors : bool
+            Whether Sphinx warnings should fail the build.
+        no_browser : bool
+            Whether to suppress opening the built page in a browser.
+        python_path : str or None
+            Repository path made importable while Sphinx runs.
+        """
         self.num_jobs = num_jobs
         self.include_api = include_api
         self.whatsnew = whatsnew
@@ -64,6 +88,7 @@ class DocBuilder:
             os.path.dirname(DOC_PATH) if python_path is None else python_path
         )
 
+        # conf.py uses this pattern to exclude pages outside a partial build.
         if single_doc:
             single_doc = self._process_single_doc(single_doc)
             os.environ["SPHINX_PATTERN"] = single_doc
@@ -80,12 +105,11 @@ class DocBuilder:
 
     def _process_single_doc(self, single_doc):
         """
-        Make sure the provided value for --single is a path to an existing
-        .rst/.ipynb file, or a pandas object that can be imported.
+        Resolve --single as a source file or an importable pandas object.
 
-        For example, categorial.rst or pandas.DataFrame.head. For the latter,
-        return the corresponding file path
-        (e.g. reference/api/pandas.DataFrame.head.rst).
+        Source paths must point to an existing RST or notebook file. Object
+        names are imported from the local checkout and converted to the
+        corresponding generated API page path.
         """
         base_name, extension = os.path.splitext(single_doc)
         if extension in (".rst", ".ipynb"):
@@ -95,6 +119,7 @@ class DocBuilder:
                 raise FileNotFoundError(f"File {single_doc} not found")
 
         elif single_doc.startswith("pandas."):
+            # Temporarily prefer the requested checkout over an installed pandas.
             sys.path.insert(0, self.python_path)
             try:
                 obj = importlib.import_module("pandas")
@@ -105,6 +130,7 @@ class DocBuilder:
             else:
                 return single_doc[len("pandas.") :]
             finally:
+                # Do not leave the caller's import path changed.
                 sys.path.pop(0)
         else:
             raise ValueError(
@@ -117,12 +143,14 @@ class DocBuilder:
     @staticmethod
     def _run_os(*args, cwd: str | os.PathLike[str] | None = None) -> None:
         """
-        Execute a command as an OS terminal.
+        Run a command directly, optionally from a specific working directory.
 
         Parameters
         ----------
-        *args : list of str
-            Command and parameters to be executed
+        *args : str
+            Executable and its arguments. The command is not run through a shell.
+        cwd : str or os.PathLike or None
+            Working directory for the command.
 
         Examples
         --------
@@ -132,13 +160,20 @@ class DocBuilder:
 
     def _sphinx_build(self, kind: str):
         """
-        Call sphinx to build documentation.
+        Run Sphinx with the options and environment selected for this build.
 
-        Attribute `num_jobs` from the class is used.
+        The build uses a shared doctree directory so Sphinx can reuse its
+        cached environment between output formats.
 
         Parameters
         ----------
         kind : {'html', 'latex', 'linkcheck'}
+            Sphinx builder to run.
+
+        Returns
+        -------
+        int
+            Sphinx's process return code.
 
         Examples
         --------
@@ -160,6 +195,8 @@ class DocBuilder:
             SOURCE_PATH,
             os.path.join(BUILD_PATH, kind),
         ]
+        # Keep build-specific settings in the child process rather than
+        # changing the environment of the caller.
         # sphinx-build calls locale.setlocale(locale.LC_ALL, '') on startup,
         # which adopts the system locale. We force the C locale here to ensure
         # doc examples relying on C locale formatting (e.g. date/number formatting)
@@ -174,14 +211,21 @@ class DocBuilder:
 
     def _open_browser(self, single_doc_html) -> None:
         """
-        Open a browser tab showing a single document.
+        Open a generated HTML page in a new browser tab.
+
+        Parameters
+        ----------
+        single_doc_html : str
+            Page path relative to the HTML build directory.
         """
         url = os.path.join("file://", DOC_PATH, "build", "html", single_doc_html)
         webbrowser.open(url, new=2)
 
     def _get_page_title(self, page):
         """
-        Open the rst file `page` and extract its title.
+        Parse an RST source page and return its first section title.
+
+        The title is used as the link text in a generated redirect page.
         """
         fname = os.path.join(SOURCE_PATH, f"{page}.rst")
         doc = docutils.utils.new_document(
@@ -208,8 +252,10 @@ class DocBuilder:
 
     def _add_redirects(self) -> None:
         """
-        Create in the build directory an html file with a redirect,
-        for every row in REDIRECTS_FILE.
+        Generate HTML redirect pages from the CSV mapping.
+
+        API redirects are omitted when the API reference is excluded from the
+        current build.
         """
         html_path = os.path.join(BUILD_PATH, "html")
         # some redirects are to files in the generated folder, so ensure this exists
@@ -232,10 +278,11 @@ class DocBuilder:
                 self._write_redirect(path, row[1])
 
     def _write_redirect(self, path: str, target: str) -> None:
+        """Write one HTML redirect from ``path`` to ``target``."""
         try:
             title = self._get_page_title(target)
         except Exception:
-            # The target can be an ipynb or contain Sphinx-specific syntax.
+            # Some targets are notebooks or contain syntax Docutils cannot parse.
             title = "this page"
 
         with open(path, "w", encoding="utf-8") as moved_page_fd:
@@ -255,11 +302,15 @@ class DocBuilder:
 
     @staticmethod
     def _build_site_root() -> None:
-        """Create the files published at the root of https://pandas.pydata.org/."""
+        """Assemble files published at the root of https://pandas.pydata.org/.
+
+        These files are deployed separately from the versioned documentation.
+        """
         DocBuilder._validate_versions_file()
 
         root_build_path = os.path.join(BUILD_PATH, "root")
         redirects_build_path = os.path.join(BUILD_PATH, "redirects")
+        # Recreate these directories so removed source pages cannot linger.
         shutil.rmtree(root_build_path, ignore_errors=True)
         shutil.rmtree(redirects_build_path, ignore_errors=True)
         shutil.copytree(ROOT_PATH, root_build_path)
@@ -268,6 +319,7 @@ class DocBuilder:
 
     @staticmethod
     def _validate_versions_file() -> None:
+        """Fail early if the site-root version switcher data is invalid."""
         # an invalid versions.json breaks the version switcher of all the
         # published versions of the documentation (GH#61573)
         versions_fname = os.path.join(ROOT_PATH, "versions.json")
@@ -281,6 +333,7 @@ class DocBuilder:
 
     @staticmethod
     def _copy_site_root_assets(root_build_path: str) -> None:
+        """Copy assets needed by site-root pages into their build directory."""
         # data fetched from GitHub for the website pages, used by later builds if
         # the GitHub API can't be used (see sphinxext/pandas_website.py)
         for fname in ("maintainers.json", "releases.json", "pdeps.json"):
@@ -293,6 +346,11 @@ class DocBuilder:
 
     @staticmethod
     def _write_site_root_redirects(redirects_build_path: str) -> None:
+        """Write redirects for Markdown pages previously served at the site root.
+
+        The redirects point into the versioned docs and preserve the original
+        query string and fragment in browsers that support JavaScript.
+        """
         for page, target in DocBuilder._get_site_pages().items():
             path = os.path.join(redirects_build_path, *page.split("/")) + ".html"
             os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -319,6 +377,11 @@ class DocBuilder:
 
     @staticmethod
     def _get_site_pages() -> dict[str, str]:
+        """Map site-root Markdown pages to their versioned HTML destinations.
+
+        An ``index.md`` maps to its containing URL; other Markdown files map to
+        the same path with an ``.html`` suffix.
+        """
         pages = {"index": ""}
         for dirname, _, fnames in os.walk(SOURCE_PATH):
             for fname in fnames:
@@ -337,11 +400,15 @@ class DocBuilder:
 
     def html(self):
         """
-        Build HTML documentation.
+        Build HTML docs and, for full builds, assemble the published site files.
+
+        Redirects and site-root files are generated only after a successful
+        Sphinx build. Partial single-page builds skip both post-build steps.
         """
         ret_code = self._sphinx_build("html")
         zip_fname = os.path.join(BUILD_PATH, "html", "pandas.zip")
         if os.path.exists(zip_fname):
+            # Do not leave an archive from an earlier build in the current output.
             os.remove(zip_fname)  # noqa: TID251
 
         if ret_code == 0:
@@ -359,7 +426,10 @@ class DocBuilder:
 
     def latex(self, force=False):
         """
-        Build PDF documentation.
+        Build the PDF documentation from Sphinx's LaTeX output.
+
+        With ``force=True``, run ``pdflatex`` three times to help resolve
+        references, then stop so the generated PDF can be inspected manually.
         """
         if sys.platform == "win32":
             sys.stderr.write("latex build has not been tested on windows\n")
@@ -384,37 +454,42 @@ class DocBuilder:
 
     def latex_forced(self):
         """
-        Build PDF documentation with retries to find missing references.
+        Build PDF documentation with repeated LaTeX passes for reference checks.
         """
         return self.latex(force=True)
 
     @staticmethod
     def clean() -> None:
         """
-        Clean documentation generated files.
+        Remove generated build output and autosummary API source files.
+
+        The API pages are generated during documentation builds and should not
+        remain as stale inputs after cleaning.
         """
         shutil.rmtree(BUILD_PATH, ignore_errors=True)
         shutil.rmtree(os.path.join(SOURCE_PATH, "reference", "api"), ignore_errors=True)
 
     def zip_html(self) -> None:
         """
-        Compress HTML documentation into a zip file.
+        Archive the contents of the HTML build directory as ``pandas.zip``.
         """
         zip_fname = os.path.join(BUILD_PATH, "html", "pandas.zip")
         if os.path.exists(zip_fname):
             os.remove(zip_fname)  # noqa: TID251
         dirname = os.path.join(BUILD_PATH, "html")
+        # Zip paths relative to the HTML build directory for portable contents.
         fnames = os.listdir(dirname)
         self._run_os("zip", zip_fname, "-r", "-q", *fnames, cwd=dirname)
 
     def linkcheck(self):
         """
-        Check for broken links in the documentation.
+        Run Sphinx's external-link checker against the documentation sources.
         """
         return self._sphinx_build("linkcheck")
 
 
 def _create_argument_parser() -> argparse.ArgumentParser:
+    """Create the CLI parser from the commands supported by ``DocBuilder``."""
     joined = ",".join(DOC_BUILD_COMMANDS)
     argparser = argparse.ArgumentParser(
         description="pandas documentation builder", epilog=f"Commands: {joined}"
@@ -475,6 +550,18 @@ def _create_argument_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int | None:
+    """Parse CLI arguments and dispatch to the requested ``DocBuilder`` command.
+
+    Parameters
+    ----------
+    argv : list of str or None
+        Arguments to parse, or ``None`` to use the process command line.
+
+    Returns
+    -------
+    int or None
+        The command's return code, when it has one.
+    """
     args = _create_argument_parser().parse_args(argv)
 
     if args.command not in DOC_BUILD_COMMANDS:
