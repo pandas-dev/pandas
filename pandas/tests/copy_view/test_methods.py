@@ -1568,7 +1568,7 @@ def test_transpose_ea_single_column():
 
 @pytest.mark.parametrize("data", [[[1, 2, 3]], [[1], [2], [3]]])
 def test_stack_shares_memory(data):
-    # GH#72640 with a single row or a single column, the result is a view
+    # GH#72640 stacking a single row or column of a single ndarray block gives a view
     df = pd.DataFrame(data)
     df_orig = df.copy()
     result = df.stack()

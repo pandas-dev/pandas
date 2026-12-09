@@ -3180,7 +3180,9 @@ def test_stack_mixed_extension_dtypes():
     tm.assert_series_equal(result, expected)
 
 
-@pytest.mark.parametrize("dtype", ["Int64", "category", "datetime64[ns, UTC]", "str"])
+@pytest.mark.parametrize(
+    "dtype", ["int64", "Int64", "category", "datetime64[ns, UTC]", "str"]
+)
 def test_stack_empty_frame_keeps_dtype(dtype):
     # GH#72640 no rows, so nothing is missing and the dtype stays
     columns = pd.MultiIndex.from_tuples([("A", "x"), ("B", "x"), ("B", "y")])
