@@ -455,19 +455,21 @@ class ExponentialMovingWindow(BaseWindow):
         """
         Aggregate using one or more operations over the specified axis.
 
+        Only the named aggregations ``'mean'``, ``'sum'``, ``'std'``, ``'var'``,
+        ``'cov'`` and ``'corr'`` are supported. Passing a user-defined function
+        raises ``NotImplementedError``.
+
         Parameters
         ----------
-        func : function, str, list or dict
-            Function to use for aggregating the data. If a function, must either
-            work when passed a Series/Dataframe or when passed to
-            Series/Dataframe.apply.
+        func : str, list or dict
+            Name of the aggregation to apply. User-defined functions are not
+            supported.
 
             Accepted combinations are:
 
-            - function
             - string function name
-            - list of functions and/or function names, e.g. ``[np.sum, 'mean']``
-            - dict of axis labels -> functions, function names or list of such.
+            - list of function names, e.g. ``['mean', 'std']``
+            - dict of axis labels -> function names or list of such.
         *args
             Positional arguments to pass to `func`.
         **kwargs
@@ -485,7 +487,8 @@ class ExponentialMovingWindow(BaseWindow):
 
         See Also
         --------
-        pandas.DataFrame.rolling.aggregate
+        DataFrame.aggregate : Similar DataFrame method.
+        Series.aggregate : Similar Series method.
 
         Notes
         -----
@@ -497,12 +500,6 @@ class ExponentialMovingWindow(BaseWindow):
         ``numpy.mean(arr_2d, axis=0)``.
 
         `agg` is an alias for `aggregate`. Use the alias.
-
-        Functions that mutate the passed object can produce unexpected
-        behavior or errors and are not supported. See :ref:`gotchas.udf-mutation`
-        for more details.
-
-        A passed user-defined-function will be passed a Series for evaluation.
 
         If ``func`` defines an index relabeling, ``axis`` must be ``0`` or ``index``.
 
