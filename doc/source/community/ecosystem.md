@@ -174,7 +174,7 @@ It is a storage engine designed for object storage and also supports local-disk 
 ArcticDB requires zero additional infrastructure beyond a running Python environment and access
 to object storage and can be installed in seconds.
 
-Please find full documentation [here](https://docs.arcticdb.io/latest/).
+[Read the ArcticDB documentation.](https://docs.arcticdb.io/latest/)
 
 #### [BCPandas](https://github.com/yehoshuadimarsky/bcpandas)
 

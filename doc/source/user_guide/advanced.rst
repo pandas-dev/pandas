@@ -772,8 +772,9 @@ Index types
 -----------
 
 We have discussed ``MultiIndex`` in the previous sections pretty extensively.
-Documentation about ``DatetimeIndex`` and ``PeriodIndex`` are shown :ref:`here <timeseries.overview>`,
-and documentation about ``TimedeltaIndex`` is found :ref:`here <timedeltas.index>`.
+See the :ref:`time series overview <timeseries.overview>` for ``DatetimeIndex``
+and ``PeriodIndex`` documentation, and the :ref:`TimedeltaIndex documentation
+<timedeltas.index>` for ``TimedeltaIndex``.
 
 In the following sub-sections we will highlight some other index types.
 
