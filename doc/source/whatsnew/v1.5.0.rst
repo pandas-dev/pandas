@@ -249,7 +249,7 @@ If the compression method cannot be inferred, use the ``compression`` argument:
 
    df = pd.read_csv(some_file_obj, compression={"method": "tar", "mode": "r:gz"}) # noqa F821
 
-(``mode`` being one of ``tarfile.open``'s modes: https://docs.python.org/3/library/tarfile.html#tarfile.open)
+(``mode`` being one of :external+python:py:func:`tarfile.open`'s modes)
 
 
 .. _whatsnew_150.enhancements.read_xml_dtypes:
@@ -776,7 +776,7 @@ Deprecations
 .. warning::
 
     In the next major version release, 2.0, several larger API changes are being considered without a formal deprecation such as
-    making the standard library `zoneinfo <https://docs.python.org/3/library/zoneinfo.html>`_ the default timezone implementation instead of ``pytz``,
+    making the standard library :external+python:py:mod:`zoneinfo` the default timezone implementation instead of ``pytz``,
     having the :class:`Index` support all data types instead of having multiple subclasses (:class:`CategoricalIndex`, :class:`Int64Index`, etc.), and more.
     The changes under consideration are logged in :issue:`44823`, and any
     feedback or concerns are welcome.

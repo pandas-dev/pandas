@@ -1721,8 +1721,8 @@ built-in string methods. For example:
   s.str.lower()
 
 Powerful pattern-matching methods are provided as well, but note that
-pattern-matching generally uses `regular expressions
-<https://docs.python.org/3/library/re.html>`__ by default (and in some cases
+pattern-matching generally uses :external+python:py:mod:`regular expressions <re>`
+by default (and in some cases
 always uses them).
 
 .. note::

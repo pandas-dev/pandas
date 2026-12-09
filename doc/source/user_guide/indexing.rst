@@ -263,8 +263,7 @@ as an attribute:
 .. warning::
 
    - You can use this access only if the index element is a valid Python identifier, e.g. ``s.1`` is not allowed.
-     See `here for an explanation of valid identifiers
-     <https://docs.python.org/3/reference/lexical_analysis.html#identifiers>`__.
+     See :external+python:ref:`an explanation of valid identifiers <identifiers>`.
 
    - The attribute will not be available if it conflicts with an existing method name, e.g. ``s.min`` is not allowed, but ``s['min']`` is possible.
 
