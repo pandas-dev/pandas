@@ -1489,6 +1489,7 @@ large frames.
     The eval-perf.png figure below was generated with /doc/scripts/eval_performance.py
 
 .. image:: ../_static/query-perf.png
+   :alt: Line chart comparing DataFrame.query execution time for Python and numexpr engines
 
 
 
