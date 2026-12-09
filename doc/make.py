@@ -267,7 +267,7 @@ class DocBuilder:
             os.path.join(root_build_path, "static"),
         )
 
-        pages = {"index": ""}
+        pages = {"index": "", "getting_started": "getting_started/"}
         for dirname, _, fnames in os.walk(SOURCE_PATH):
             for fname in fnames:
                 if fname.endswith(".md"):
