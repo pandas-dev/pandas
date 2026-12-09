@@ -35,11 +35,10 @@ Linting checks require [pre-commit](https://pre-commit.com/), installed in a con
 - `pandas/` — library implementation
 - `pandas/_libs/` — Cython/C/C++
 - `pandas/tests/` — test suite
-- `doc/` — documentation source
+- `doc/` — website/documentation source
 - `doc/source/whatsnew/` — release notes
 - `asv_bench/benchmarks/` — benchmarks
 - `scripts/` — repository checks invoked by pre-commit
-- `web/` — pandas website
 - `.github/` — GitHub Actions for CI
 - `.github/workflows/unit-tests.yml` — CI definition for unit tests
 - `.github/workflows/code-checks.yml` — CI definition for doctests, typing validation, benchmark correctness
@@ -54,3 +53,4 @@ Linting checks require [pre-commit](https://pre-commit.com/), installed in a con
 - [contributing_codebase.rst](doc/source/development/contributing_codebase.rst) — all code standards: pre-commit, backward compatibility, typing, tests, benchmarks
 - [contributing_documentation.rst](doc/source/development/contributing_documentation.rst) — docs structure and building
 - [policies.rst](doc/source/development/policies.rst) — versioning and deprecation policy
+- [PULL_REQUEST_TEMPLATE.md](.github/PULL_REQUEST_TEMPLATE.md) — requirements the contributor will be asked for
