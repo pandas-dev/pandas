@@ -13,7 +13,6 @@ Usage
 """
 
 import argparse
-import csv
 import importlib
 import json
 import os
@@ -22,13 +21,9 @@ import subprocess
 import sys
 import webbrowser
 
-import docutils
-import docutils.parsers.rst
-
 DOC_PATH = os.path.dirname(os.path.abspath(__file__))
 SOURCE_PATH = os.path.join(DOC_PATH, "source")
 BUILD_PATH = os.path.join(DOC_PATH, "build")
-REDIRECTS_FILE = os.path.join(DOC_PATH, "redirects.csv")
 # Files published at the root of https://pandas.pydata.org/, outside the docs
 ROOT_PATH = os.path.join(DOC_PATH, "root")
 
@@ -165,79 +160,6 @@ class DocBuilder:
         url = os.path.join("file://", DOC_PATH, "build", "html", single_doc_html)
         webbrowser.open(url, new=2)
 
-    def _get_page_title(self, page):
-        """
-        Open the rst file `page` and extract its title.
-        """
-        fname = os.path.join(SOURCE_PATH, f"{page}.rst")
-        doc = docutils.utils.new_document(
-            "<doc>",
-            docutils.frontend.get_default_settings(docutils.parsers.rst.Parser),
-        )
-        with open(fname, encoding="utf-8") as f:
-            data = f.read()
-
-        parser = docutils.parsers.rst.Parser()
-        # do not generate any warning when parsing the rst
-        with open(os.devnull, "a", encoding="utf-8") as f:
-            doc.reporter.stream = f
-            parser.parse(data, doc)
-
-        section = next(
-            node for node in doc.children if isinstance(node, docutils.nodes.section)
-        )
-        title = next(
-            node for node in section.children if isinstance(node, docutils.nodes.title)
-        )
-
-        return title.astext()
-
-    def _add_redirects(self) -> None:
-        """
-        Create in the build directory an html file with a redirect,
-        for every row in REDIRECTS_FILE.
-        """
-        html_path = os.path.join(BUILD_PATH, "html")
-        # some redirects are to files in the generated folder, so ensure this exists
-        os.makedirs(os.path.join(html_path, "generated"), exist_ok=True)
-
-        with open(REDIRECTS_FILE, encoding="utf-8") as mapping_fd:
-            reader = csv.reader(mapping_fd)
-            for row in reader:
-                if not row or row[0].strip().startswith("#"):
-                    continue
-
-                path = os.path.join(html_path, *row[0].split("/")) + ".html"
-
-                if not self.include_api and (
-                    os.path.join(html_path, "reference") in path
-                    or os.path.join(html_path, "generated") in path
-                ):
-                    continue
-
-                try:
-                    title = self._get_page_title(row[1])
-                except Exception:
-                    # the file can be an ipynb and not an rst, or docutils
-                    # may not be able to read the rst because it has some
-                    # sphinx specific stuff
-                    title = "this page"
-
-                with open(path, "w", encoding="utf-8") as moved_page_fd:
-                    html = f"""\
-<html>
-    <head>
-        <meta http-equiv="refresh" content="0;URL={row[1]}.html"/>
-    </head>
-    <body>
-        <p>
-            The page has been moved to <a href="{row[1]}.html">{title}</a>
-        </p>
-    </body>
-<html>"""
-
-                    moved_page_fd.write(html)
-
     @staticmethod
     def _build_site_root() -> None:
         """Create the files published at the root of https://pandas.pydata.org/."""
@@ -320,7 +242,6 @@ class DocBuilder:
                 if not self.no_browser:
                     self._open_browser(self.single_doc_html)
             else:
-                self._add_redirects()
                 if not self.whatsnew:
                     self._build_site_root()
                 if self.whatsnew and not self.no_browser:

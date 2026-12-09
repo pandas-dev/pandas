@@ -91,6 +91,7 @@ dependencies:
   - sphinx
   - sphinx-design>=0.8.0
   - sphinx-copybutton
+  - sphinxext-rediraffe
 
   # static typing
   - scipy-stubs
