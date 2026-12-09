@@ -143,6 +143,7 @@ sys.path.extend(
     ]
 )
 from signature_overrides import apply_signature_overrides
+from build_config import normalize_pattern
 
 # -- General configuration -----------------------------------------------
 
@@ -192,14 +193,16 @@ else:
 # the path to a file, or a Python object
 # (e.g. '10min.rst' or 'pandas.DataFrame.head')
 source_path = os.path.dirname(os.path.abspath(__file__))
-pattern = os.environ.get("SPHINX_PATTERN")
-if pattern:
-    # Sphinx uses "/"-separated docnames, see GH#26574
-    pattern = pattern.replace(os.sep, "/")
+pattern = normalize_pattern(os.environ.get("SPHINX_PATTERN"), source_path)
 if pattern is None:
     extensions.append("sphinxext.rediraffe")
     rediraffe_redirects = "../redirects.txt"
 single_doc = pattern is not None and pattern not in ("-api", "whatsnew")
+single_api_doc = (
+    f"reference/api/pandas.{pattern}.rst"
+    if single_doc and not pattern.endswith((".rst", ".ipynb"))
+    else None
+)
 include_api = pattern is None or pattern == "whatsnew"
 # The website pages fetch data from GitHub and blog feeds, so they are only built
 # when building the whole documentation (with or without the API reference). The
@@ -223,7 +226,7 @@ if pattern:
                     and reldir != "whatsnew"
                 ):
                     exclude_patterns.append(rel_fname)
-                elif single_doc and rel_fname != pattern:
+                elif single_doc and rel_fname not in (pattern, single_api_doc):
                     exclude_patterns.append(rel_fname)
 
 with open(os.path.join(source_path, "index.rst.template"), encoding="utf-8") as f:

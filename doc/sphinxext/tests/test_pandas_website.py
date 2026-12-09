@@ -151,7 +151,7 @@ def test_website_root_copies_static_images(tmp_path: pathlib.Path, monkeypatch) 
     monkeypatch.setattr(make, "ROOT_PATH", str(root))
     monkeypatch.setattr(make, "BUILD_PATH", str(build))
 
-    make.DocBuilder._build_site_root()
+    make.build_site_root()
 
     assert (build / "root" / "static" / "img" / "pandas.svg").read_bytes() == b"logo"
 

@@ -344,23 +344,42 @@ cmd = [
 ]
 default-environment = "asv"
 
-[tasks.ci-test-single-page-doc]
-description = "Build one documentation page with warnings as errors"
+[tasks.docs-html]
+description = "Build HTML documentation (selection: all, -api, whatsnew, a source path, or a pandas object)"
 args = [
-  { "arg" = "page_to_build" }
+  { arg = "selection", default = "all" },
+  { arg = "jobs", default = "auto" },
+  { arg = "warnings_as_errors", default = "false", choices = ["true", "false"] },
 ]
-cmd = [
-  "python",
-  "doc/make.py",
-  "--warnings-are-errors",
-  "--no-browser",
-  "--single",
-  "{{ page_to_build }}",
-  "&&",
-  "python",
-  "doc/make.py",
-  "clean",
-]
+cwd = "doc"
+env = { SPHINX_PATTERN = "{{ selection }}", LC_ALL = "C", MPLBACKEND = "module://matplotlib.backends.backend_agg", PYTHONPATH = ".." }
+cmd = """rm -f build/html/pandas.zip && sphinx-build -M html source build -j {{ jobs }} {% if warnings_as_errors == 'true' %}-W{% endif %} && python make.py"""
+default-environment = "docs"
+
+[tasks.docs-clean]
+description = "Remove documentation build output and generated API sources"
+cwd = "doc"
+cmd = """sphinx-build -M clean source build && python -c "import shutil; shutil.rmtree('source/reference/api', ignore_errors=True)" """
+default-environment = "docs"
+
+[tasks.docs-latex]
+description = "Build PDF documentation using Sphinx"
+cwd = "doc"
+env = { LC_ALL = "C", MPLBACKEND = "module://matplotlib.backends.backend_agg", PYTHONPATH = ".." }
+cmd = "sphinx-build -M latexpdf source build -j auto"
+default-environment = "docs"
+
+[tasks.docs-linkcheck]
+description = "Check documentation links using Sphinx"
+cwd = "doc"
+env = { LC_ALL = "C", MPLBACKEND = "module://matplotlib.backends.backend_agg", PYTHONPATH = ".." }
+cmd = "sphinx-build -M linkcheck source build -j auto"
+default-environment = "docs"
+
+[tasks.docs-zip]
+description = "Archive the HTML documentation"
+cwd = "doc/build/html"
+cmd = "rm -f pandas.zip && python -m zipfile -c ../pandas.zip . && mv ../pandas.zip pandas.zip"
 default-environment = "docs"
 
 [tasks.ci-test-nbconvert-doc-notebooks]
@@ -377,19 +396,6 @@ cmd = [
   "--stdout",
   ">",
   "/dev/null",
-]
-default-environment = "docs"
-
-[tasks.ci-build-documentation]
-description = "Build the documentation with warnings as errors"
-args = [
-  { "arg" = "doc_type", "choices" = ["html", "zip_html"] }
-]
-cmd = [
-  "python",
-  "doc/make.py",
-  "--warnings-are-errors",
-  "{{ doc_type }}",
 ]
 default-environment = "docs"
 

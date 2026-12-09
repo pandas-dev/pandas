@@ -124,12 +124,15 @@ jobs:
     - name: Test build single page doc
       run: |
         pixi run \
-          ci-test-single-page-doc pandas.Series.value_counts
+          docs-html pandas.Series.value_counts auto true
+        pixi run docs-clean
         pixi run \
-          ci-test-single-page-doc pandas.Series.str.split
+          docs-html pandas.Series.str.split auto true
+        pixi run docs-clean
         # a page in a subdirectory that renders the {{ header }} ipython block
         pixi run \
-          ci-test-single-page-doc development/internals.rst
+          docs-html development/internals.rst auto true
+        pixi run docs-clean
 
     - name: Test nbconvert doc notebooks
       run: |
@@ -139,8 +142,7 @@ jobs:
     - name: Build documentation
       run: |
         pixi run \
-          ci-build-documentation \
-          html
+          docs-html all auto true
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -152,8 +154,7 @@ jobs:
     - name: Build documentation zip
       run: |
         pixi run \
-          ci-build-documentation \
-          zip_html
+          docs-zip
       if: matrix.os == 'ubuntu-24.04'
 
     - name: Copy cheatsheets into site root directory
