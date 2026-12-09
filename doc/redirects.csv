@@ -17,7 +17,7 @@ tutorials,getting_started/tutorials
 # user guide
 advanced,user_guide/advanced
 categorical,user_guide/categorical
-computation,user_guide/computation
+computation,user_guide/index
 cookbook,user_guide/cookbook
 enhancingperf,user_guide/enhancingperf
 gotchas,user_guide/gotchas
@@ -1296,7 +1296,7 @@ generated/pandas.io.pytables.HDFStore.select,../reference/api/pandas.HDFStore.se
 generated/pandas.io.pytables.read_hdf,../reference/api/pandas.read_hdf
 generated/pandas.io.sql.read_sql,../reference/api/pandas.read_sql
 generated/pandas.io.stata.read_stata,../reference/api/pandas.read_stata
-generated/pandas.tseries.resample.Resampler,../reference/api/pandas.api.typing.Resampler
+generated/pandas.tseries.resample.Resampler,../reference/resampling
 generated/pandas.tseries.resample.Resampler.__iter__,../reference/api/pandas.api.typing.Resampler.__iter__
 generated/pandas.tseries.resample.Resampler.agg,../reference/api/pandas.api.typing.Resampler.agg
 generated/pandas.tseries.resample.Resampler.aggregate,../reference/api/pandas.api.typing.Resampler.aggregate
@@ -1315,9 +1315,9 @@ generated/pandas.tseries.resample.Resampler.max,../reference/api/pandas.api.typi
 generated/pandas.tseries.resample.Resampler.mean,../reference/api/pandas.api.typing.Resampler.mean
 generated/pandas.tseries.resample.Resampler.median,../reference/api/pandas.api.typing.Resampler.median
 generated/pandas.tseries.resample.Resampler.min,../reference/api/pandas.api.typing.Resampler.min
-generated/pandas.tseries.resample.Resampler.ndim,../reference/api/pandas.api.typing.Resampler.ndim
+generated/pandas.tseries.resample.Resampler.ndim,../reference/resampling
 generated/pandas.tseries.resample.Resampler.nearest,../reference/api/pandas.api.typing.Resampler.nearest
-generated/pandas.tseries.resample.Resampler.ngroups,../reference/api/pandas.api.typing.Resampler.ngroups
+generated/pandas.tseries.resample.Resampler.ngroups,../reference/resampling
 generated/pandas.tseries.resample.Resampler.nunique,../reference/api/pandas.api.typing.Resampler.nunique
 generated/pandas.tseries.resample.Resampler.ohlc,../reference/api/pandas.api.typing.Resampler.ohlc
 generated/pandas.tseries.resample.Resampler.pipe,../reference/api/pandas.api.typing.Resampler.pipe
