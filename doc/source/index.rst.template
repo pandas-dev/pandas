@@ -131,12 +131,12 @@ programming language.
     {% endif %}
 {% endraw %}
 {% endif %}
-{% if single_doc and single_doc.endswith('.rst') -%}
+{% if single_doc and single_doc.endswith(('.rst', '.ipynb')) -%}
 .. toctree::
     :maxdepth: 3
     :titlesonly:
 
-    {{ single_doc[:-4] }}
+    {{ single_doc.rsplit('.', 1)[0] }}
 {# Accessor methods start with a class (e.g. Series.str.upper); dotted names starting
    with a module (e.g. tseries.offsets..., core.groupby...) are regular objects. #}
 {% elif single_doc and ((single_doc.count('.') <= 1) or single_doc[0].islower()) -%}
