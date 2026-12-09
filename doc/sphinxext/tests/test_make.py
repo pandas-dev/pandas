@@ -5,19 +5,7 @@ import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).parents[2]))
 sys.path.insert(0, str(pathlib.Path(__file__).parents[1]))
-from build_config import normalize_pattern
 import make
-
-
-def test_normalize_pattern_validates_single_pages(tmp_path) -> None:
-    (tmp_path / "guide.rst").touch()
-    assert normalize_pattern("guide.rst", tmp_path) == "guide.rst"
-    assert normalize_pattern("pandas.DataFrame.head", tmp_path) == "DataFrame.head"
-    assert normalize_pattern("all", tmp_path) is None
-    with pytest.raises(FileNotFoundError):
-        normalize_pattern("missing.rst", tmp_path)
-    with pytest.raises(ImportError):
-        normalize_pattern("pandas.missing_attribute", tmp_path)
 
 
 def test_build_site_root_creates_redirects(
@@ -51,24 +39,13 @@ def test_build_site_root_creates_redirects(
         assert (build_path / "root" / name).exists()
 
 
-def test_postprocess_does_not_create_site_root(tmp_path, monkeypatch) -> None:
+def test_postprocess_removes_stale_zip(tmp_path: pathlib.Path, monkeypatch) -> None:
     html_path = tmp_path / "html"
     html_path.mkdir()
     (html_path / "pandas.zip").touch()
-    calls = []
     monkeypatch.setattr(make, "BUILD_PATH", str(tmp_path))
-    monkeypatch.setattr(make, "build_site_root", lambda: calls.append("root"))
 
-    make.postprocess_html("pandas.DataFrame.head")
-    assert calls == []
+    make.postprocess_html()
     assert not (html_path / "pandas.zip").exists()
-
-    make.postprocess_html("-api")
-    assert calls == []
-    calls.clear()
-    make.postprocess_html("whatsnew")
-    assert calls == []
-    make.postprocess_html("all")
-    assert calls == []
     assert not (tmp_path / "root").exists()
     assert not (tmp_path / "redirects").exists()

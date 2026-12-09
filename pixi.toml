@@ -345,14 +345,13 @@ cmd = [
 default-environment = "asv"
 
 [tasks.docs-html]
-description = "Build HTML documentation (selection: all, -api, whatsnew, a source path, or a pandas object)"
+description = "Build HTML documentation"
 args = [
-  { arg = "selection", default = "all" },
   { arg = "jobs", default = "auto" },
   { arg = "warnings_as_errors", default = "false", choices = ["true", "false"] },
 ]
 cwd = "doc"
-env = { SPHINX_PATTERN = "{{ selection }}", LC_ALL = "C", MPLBACKEND = "module://matplotlib.backends.backend_agg", PYTHONPATH = ".." }
+env = { LC_ALL = "C", MPLBACKEND = "module://matplotlib.backends.backend_agg", PYTHONPATH = ".." }
 cmd = """rm -f build/html/pandas.zip && sphinx-build -M html source build -j {{ jobs }} {% if warnings_as_errors == 'true' %}-W{% endif %} && python make.py"""
 default-environment = "docs"
 

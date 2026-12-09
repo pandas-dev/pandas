@@ -143,7 +143,6 @@ sys.path.extend(
     ]
 )
 from signature_overrides import apply_signature_overrides
-from build_config import normalize_pattern
 
 # -- General configuration -----------------------------------------------
 
@@ -189,57 +188,14 @@ else:
         logger.warning("Pandoc not installed. Skipping notebooks.")
         exclude_patterns.append("**/*.ipynb")
 
-# sphinx_pattern can be '-api' to exclude the API pages,
-# the path to a file, or a Python object
-# (e.g. '10min.rst' or 'pandas.DataFrame.head')
 source_path = os.path.dirname(os.path.abspath(__file__))
-pattern = normalize_pattern(os.environ.get("SPHINX_PATTERN"), source_path)
-if pattern is None:
-    extensions.append("sphinxext.rediraffe")
-    rediraffe_redirects = "../redirects.txt"
-single_doc = pattern is not None and pattern not in ("-api", "whatsnew")
-single_api_doc = (
-    f"reference/api/pandas.{pattern}.rst"
-    if single_doc and not pattern.endswith((".rst", ".ipynb"))
-    else None
-)
-include_api = pattern is None or pattern == "whatsnew"
-# The website pages fetch data from GitHub and blog feeds, so they are only built
-# when building the whole documentation (with or without the API reference). The
-# other patterns exclude them below.
-pandas_website_context = pattern in (None, "-api")
-if pattern:
-    for dirname, dirs, fnames in os.walk(source_path):
-        reldir = os.path.relpath(dirname, source_path)
-        for fname in fnames:
-            if os.path.splitext(fname)[-1] in (".rst", ".ipynb", ".md"):
-                rel_fname = os.path.relpath(os.path.join(dirname, fname), source_path)
-                rel_fname = rel_fname.replace(os.sep, "/")
-
-                if rel_fname == "index.rst" and os.path.abspath(dirname) == source_path:
-                    continue
-                if pattern == "-api" and reldir.startswith("reference"):
-                    exclude_patterns.append(rel_fname)
-                elif (
-                    pattern == "whatsnew"
-                    and not reldir.startswith("reference")
-                    and reldir != "whatsnew"
-                ):
-                    exclude_patterns.append(rel_fname)
-                elif single_doc and rel_fname not in (pattern, single_api_doc):
-                    exclude_patterns.append(rel_fname)
+extensions.append("sphinxext.rediraffe")
+rediraffe_redirects = "../redirects.txt"
 
 with open(os.path.join(source_path, "index.rst.template"), encoding="utf-8") as f:
     t = jinja2.Template(f.read())
 with open(os.path.join(source_path, "index.rst"), "w", encoding="utf-8") as f:
-    f.write(
-        t.render(
-            include_api=include_api,
-            include_website=pandas_website_context,
-            single_doc=(pattern if single_doc else None),
-        )
-    )
-autosummary_generate = True if include_api else ["index"]
+    f.write(t.render(include_api=True, include_website=True, single_doc=None))
 
 # MyST (Markdown), used for the website pages
 # Links in the website pages are to the generated HTML files
@@ -1275,10 +1231,6 @@ suppress_warnings = [
     # Some website pages skip heading levels, for example to make text smaller
     "myst.header",
 ]
-if pattern:
-    # When building a single document we don't want to warn because references
-    # to other documents are unknown, as it's expected
-    suppress_warnings.append("ref.ref")
 
 
 def rstjinja(app, docname, source) -> None:

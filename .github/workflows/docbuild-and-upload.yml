@@ -121,19 +121,6 @@ jobs:
         pixi run \
           ci-test-website
 
-    - name: Test build single page doc
-      run: |
-        pixi run \
-          docs-html pandas.Series.value_counts auto true
-        pixi run docs-clean
-        pixi run \
-          docs-html pandas.Series.str.split auto true
-        pixi run docs-clean
-        # a page in a subdirectory that renders the {{ header }} ipython block
-        pixi run \
-          docs-html development/internals.rst auto true
-        pixi run docs-clean
-
     - name: Test nbconvert doc notebooks
       run: |
         pixi run \
@@ -142,7 +129,18 @@ jobs:
     - name: Build documentation
       run: |
         pixi run \
-          docs-html all auto true
+          docs-html auto true
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+    # Run after the full build so -W doesn't fail on an incomplete search index.
+    - name: Test build single page doc
+      run: |
+        pixi run --environment docs sphinx-build -M html \
+          doc/source doc/build -W \
+          doc/source/reference/api/pandas.Series.value_counts.rst \
+          doc/source/reference/api/pandas.Series.str.split.rst \
+          doc/source/development/internals.rst
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 

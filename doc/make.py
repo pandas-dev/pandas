@@ -79,14 +79,12 @@ def build_site_root() -> None:
             )
 
 
-def postprocess_html(pattern: str | None) -> None:
-    """Clean up generated files after the selected HTML build."""
+def postprocess_html() -> None:
+    """Remove stale files after an HTML build."""
     zip_fname = os.path.join(BUILD_PATH, "html", "pandas.zip")
     if os.path.exists(zip_fname):
         os.remove(zip_fname)  # noqa: TID251
-    if pattern not in (None, "", "all", "-api", "whatsnew"):
-        return
 
 
 if __name__ == "__main__":
-    postprocess_html(os.environ.get("SPHINX_PATTERN"))
+    postprocess_html()
