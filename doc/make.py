@@ -115,7 +115,7 @@ class DocBuilder:
             )
 
     @staticmethod
-    def _run_os(*args) -> None:
+    def _run_os(*args, cwd: str | os.PathLike[str] | None = None) -> None:
         """
         Execute a command as an OS terminal.
 
@@ -128,7 +128,7 @@ class DocBuilder:
         --------
         >>> DocBuilder()._run_os("python", "--version")
         """
-        subprocess.check_call(args, stdout=sys.stdout, stderr=sys.stderr)
+        subprocess.check_call(args, stdout=sys.stdout, stderr=sys.stderr, cwd=cwd)
 
     def _sphinx_build(self, kind: str):
         """
@@ -350,14 +350,19 @@ class DocBuilder:
             sys.stderr.write("latex build has not been tested on windows\n")
         else:
             ret_code = self._sphinx_build("latex")
-            os.chdir(os.path.join(BUILD_PATH, "latex"))
+            latex_path = os.path.join(BUILD_PATH, "latex")
             if force:
                 for i in range(3):
-                    self._run_os("pdflatex", "-interaction=nonstopmode", "pandas.tex")
+                    self._run_os(
+                        "pdflatex",
+                        "-interaction=nonstopmode",
+                        "pandas.tex",
+                        cwd=latex_path,
+                    )
                 raise SystemExit(
                     'You should check the file "build/latex/pandas.pdf" for problems.'
                 )
-            self._run_os("make")
+            self._run_os("make", cwd=latex_path)
             return ret_code
 
     def latex_forced(self):
@@ -383,8 +388,7 @@ class DocBuilder:
             os.remove(zip_fname)  # noqa: TID251
         dirname = os.path.join(BUILD_PATH, "html")
         fnames = os.listdir(dirname)
-        os.chdir(dirname)
-        self._run_os("zip", zip_fname, "-r", "-q", *fnames)
+        self._run_os("zip", zip_fname, "-r", "-q", *fnames, cwd=dirname)
 
     def linkcheck(self):
         """

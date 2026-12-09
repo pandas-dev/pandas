@@ -39,3 +39,25 @@ def test_single_pandas_doc_import_restores_sys_path(monkeypatch, tmp_path) -> No
 
     assert builder.single_doc_html == "reference/api/pandas.DataFrame.head.html"
     assert sys.path == sys_path
+
+
+def test_run_os_passes_working_directory(monkeypatch, tmp_path) -> None:
+    check_call = []
+    monkeypatch.setattr(
+        make.subprocess,
+        "check_call",
+        lambda *args, **kwargs: check_call.append((args, kwargs)),
+    )
+
+    make.DocBuilder._run_os("make", cwd=tmp_path)
+
+    assert check_call == [
+        (
+            (("make",),),
+            {
+                "stdout": sys.stdout,
+                "stderr": sys.stderr,
+                "cwd": tmp_path,
+            },
+        )
+    ]
