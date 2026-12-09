@@ -37,7 +37,7 @@ The pandas I/O API is a set of top level ``reader`` functions accessed like
     binary,`Python Pickle Format <https://docs.python.org/3/library/pickle.html>`__, :ref:`read_pickle<io.pickle>`, :ref:`to_pickle<io.pickle>`
     SQL,`SQL <https://en.wikipedia.org/wiki/SQL>`__, :ref:`read_sql<io.sql>`,:ref:`to_sql<io.sql>`
 
-:ref:`Here <io.perf>` is an informal performance comparison for some of these IO methods.
+See the informal :ref:`I/O performance comparison <io.perf>` for some of these methods.
 
 .. note::
    For examples that use the ``StringIO`` class, make sure you import it
@@ -386,9 +386,8 @@ form written by :meth:`DataFrame.to_csv` and bare ``1+2j`` are accepted.
 
 Fortunately, pandas offers more than one way to ensure that your column(s)
 contain only one ``dtype``. If you're unfamiliar with these concepts, you can
-see :ref:`here<basics.dtypes>` to learn more about dtypes, and
-:ref:`here<basics.object_conversion>` to learn more about ``object`` conversion in
-pandas.
+see the guides to :ref:`dtypes <basics.dtypes>` and
+:ref:`object conversion <basics.object_conversion>`.
 
 
 For instance, you can use the ``converters`` argument
@@ -3840,8 +3839,8 @@ The look and feel of Excel worksheets created from pandas can be modified using 
     As of pandas 3.0, by default spreadsheets created with the ``to_excel`` method
     will not contain any styling. Users wishing to bold text, add bordered styles,
     etc in a worksheet output by ``to_excel`` can do so by using :meth:`Styler.to_excel`
-    to create styled excel files. For documentation on styling spreadsheets, see
-    :ref:`here </user_guide/style.ipynb#Export-to-Excel>`.
+    to create styled Excel files. See the
+    :ref:`Styler guide to exporting spreadsheets to Excel </user_guide/style.ipynb#Export-to-Excel>`.
 
 
 .. code-block:: python
@@ -4094,8 +4093,8 @@ pandas support for ``msgpack`` has been removed in version 1.0.0. It is
 recommended to use :ref:`pickle <io.pickle>` instead.
 
 Alternatively, you can also the Arrow IPC serialization format for on-the-wire
-transmission of pandas objects. For documentation on pyarrow, see
-`here <https://arrow.apache.org/docs/python/ipc.html>`__.
+transmission of pandas objects. See the
+`Apache Arrow IPC documentation <https://arrow.apache.org/docs/python/ipc.html>`__.
 
 
 .. _io.hdf5:
@@ -4728,7 +4727,7 @@ Then create the index when finished appending.
 
    os.remove("appends.h5")
 
-See `here <https://stackoverflow.com/questions/17893370/ptrepack-sortby-needs-full-index>`__ for how to create a completely-sorted-index (CSI) on an existing store.
+`See how to create a completely-sorted index (CSI) <https://stackoverflow.com/questions/17893370/ptrepack-sortby-needs-full-index>`__.
 
 .. _io.hdf5-query-data-columns:
 
@@ -5259,11 +5258,9 @@ Performance
 * Duplicate rows can be written to tables, but are filtered out in
   selection (with the last items being selected; thus a table is
   unique on major, minor pairs)
-* A ``PerformanceWarning`` will be raised if you are attempting to
-  store types that will be pickled by PyTables (rather than stored as
-  endemic types). See
-  `Here <https://stackoverflow.com/questions/14355151/how-to-make-pandas-hdfstore-put-operation-faster/14370190#14370190>`__
-  for more information and some solutions.
+* A ``PerformanceWarning`` is raised when PyTables pickles a type instead of
+  storing it natively. `Read more about improving HDFStore performance
+  <https://stackoverflow.com/questions/14355151/how-to-make-pandas-hdfstore-put-operation-faster/14370190#14370190>`__.
 
 
 .. ipython:: python
@@ -6293,7 +6290,7 @@ Google BigQuery
 
 The ``pandas-gbq`` package provides functionality to read/write from Google BigQuery.
 
-Full documentation can be found `here <https://pandas-gbq.readthedocs.io/en/latest/>`__.
+See the `pandas-gbq documentation <https://pandas-gbq.readthedocs.io/en/latest/>`__.
 
 .. _io.stata:
 
@@ -6554,9 +6551,7 @@ avoid converting categorical columns into ``pd.Categorical``:
         convert_categoricals=False,
     )
 
-More information about the SAV and ZSAV file formats is available here_.
-
-.. _here: https://www.ibm.com/docs/en/spss-statistics/22.0.0
+See the `IBM SPSS documentation on SAV and ZSAV files <https://www.ibm.com/docs/en/spss-statistics/22.0.0>`_.
 
 .. _io.other:
 

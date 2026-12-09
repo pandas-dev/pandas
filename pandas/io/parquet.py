@@ -533,7 +533,8 @@ def to_parquet(
         For other URLs (e.g. starting with "s3://", and "gcs://") the
         key-value pairs are forwarded to ``fsspec.open``. Please see ``fsspec``
         and ``urllib`` for more details, and for more examples on storage
-        options refer `here <https://pandas.pydata.org/docs/user_guide/io.html?
+        options refer to the
+        `remote file storage options guide <https://pandas.pydata.org/docs/user_guide/io.html?
         highlight=storage_options#reading-writing-remote-files>`_.
     filesystem : fsspec or pyarrow filesystem, default None
         Filesystem object to use when reading the parquet file. Only implemented
@@ -656,7 +657,8 @@ def read_parquet(
         For other URLs (e.g. starting with "s3://", and "gcs://") the
         key-value pairs are forwarded to ``fsspec.open``. Please see ``fsspec``
         and ``urllib`` for more details, and for more examples on storage
-        options refer `here <https://pandas.pydata.org/docs/user_guide/io.html?
+        options refer to the
+        `remote file storage options guide <https://pandas.pydata.org/docs/user_guide/io.html?
         highlight=storage_options#reading-writing-remote-files>`_.
     dtype_backend : {'numpy_nullable', 'pyarrow'}
         Back-end data type applied to the resultant :class:`DataFrame`
