@@ -1,78 +1,85 @@
-# PDEP-6: Ban upcasting in setitem-like operations
+PDEP-6: Ban upcasting in setitem-like operations
+================================================
 
 - Created: 23 December 2022
 - Status: Implemented
-- Discussion: [#50424](https://github.com/pandas-dev/pandas/pull/50424)
-- Author: [Marco Gorelli](https://github.com/MarcoGorelli) ([original issue](https://github.com/pandas-dev/pandas/issues/39584) by [Joris Van den Bossche](https://github.com/jorisvandenbossche))
+- Discussion: `#50424 <https://github.com/pandas-dev/pandas/pull/50424>`__
+- Author: `Marco Gorelli <https://github.com/MarcoGorelli>`__ (`original issue <https://github.com/pandas-dev/pandas/issues/39584>`__ by `Joris Van den Bossche <https://github.com/jorisvandenbossche>`__)
 - Revision: 1
 
-## Abstract
+Abstract
+--------
 
 The suggestion is that setitem-like operations would
 not change a ``Series``' dtype (nor that of a ``DataFrame``'s column).
 
 Current behaviour:
-```python
-In [1]: ser = pd.Series([1, 2, 3], dtype='int64')
 
-In [2]: ser[2] = 'potage'
+.. code:: python
 
-In [3]: ser  # dtype changed to 'object'!
-Out[3]:
-0         1
-1         2
-2    potage
-dtype: object
-```
+   In [1]: ser = pd.Series([1, 2, 3], dtype='int64')
+
+   In [2]: ser[2] = 'potage'
+
+   In [3]: ser  # dtype changed to 'object'!
+   Out[3]:
+   0         1
+   1         2
+   2    potage
+   dtype: object
 
 Suggested behaviour:
 
-```python
-In [1]: ser = pd.Series([1, 2, 3])
+.. code:: python
 
-In [2]: ser[2] = 'potage'  # raises!
----------------------------------------------------------------------------
-ValueError: Invalid value 'potage' for dtype int64
-```
+   In [1]: ser = pd.Series([1, 2, 3])
 
-## Motivation and Scope
+   In [2]: ser[2] = 'potage'  # raises!
+   ---------------------------------------------------------------------------
+   ValueError: Invalid value 'potage' for dtype int64
+
+Motivation and Scope
+--------------------
 
 Currently, pandas is extremely flexible in handling different dtypes.
 However, this can potentially hide bugs, break user expectations, and copy data
 in what looks like it should be an inplace operation.
 
 An example of it hiding a bug is:
-```python
-In[9]: ser = pd.Series(pd.date_range("2000", periods=3))
 
-In[10]: ser[2] = "2000-01-04"  # works, is converted to datetime64
+.. code:: python
 
-In[11]: ser[2] = "2000-01-04x"  # typo - but pandas does not error, it upcasts to object
-```
+   In[9]: ser = pd.Series(pd.date_range("2000", periods=3))
+
+   In[10]: ser[2] = "2000-01-04"  # works, is converted to datetime64
+
+   In[11]: ser[2] = "2000-01-04x"  # typo - but pandas does not error, it upcasts to object
 
 The scope of this PDEP is limited to setitem-like operations on Series (and DataFrame columns).
 For example, starting with:
-```python
-df = DataFrame({"a": [1, 2, np.nan], "b": [4, 5, 6]})
-ser = df["a"].copy()
-```
+
+.. code:: python
+
+   df = DataFrame({"a": [1, 2, np.nan], "b": [4, 5, 6]})
+   ser = df["a"].copy()
+
 then the following would all raise:
 
 * setitem-like operations:
 
-    - ``ser.fillna('foo', inplace=True)``
-    - ``ser.where(ser.isna(), 'foo', inplace=True)``
-    - ``ser.fillna('foo', inplace=False)``
-    - ``ser.where(ser.isna(), 'foo', inplace=False)``
+  - ``ser.fillna('foo', inplace=True)``
+  - ``ser.where(ser.isna(), 'foo', inplace=True)``
+  - ``ser.fillna('foo', inplace=False)``
+  - ``ser.where(ser.isna(), 'foo', inplace=False)``
 
 * setitem indexing operations (where ``indexer`` could be a slice, a mask,
   a single value, a list or array of values, or any other allowed indexer):
 
-    - ``ser.iloc[indexer] = 'foo'``
-    - ``ser.loc[indexer] = 'foo'``
-    - ``df.iloc[indexer, 0] = 'foo'``
-    - ``df.loc[indexer, 'a'] = 'foo'``
-    - ``ser[indexer] = 'foo'``
+  - ``ser.iloc[indexer] = 'foo'``
+  - ``ser.loc[indexer] = 'foo'``
+  - ``df.iloc[indexer, 0] = 'foo'``
+  - ``df.loc[indexer, 'a'] = 'foo'``
+  - ``ser[indexer] = 'foo'``
 
 It may be desirable to expand the top list to ``Series.replace`` and ``Series.update``,
 but to keep the scope of the PDEP down, they are excluded for now.
@@ -82,12 +89,13 @@ Examples of operations which would not raise are:
 - ``ser.diff()``
 - ``pd.concat([ser, ser.astype(object)])``
 - ``ser.mean()``
-- ``ser[0] = 3``  # same dtype
-- ``ser[0] = 3.``  # 3.0 is a 'round' float and so compatible with 'int64' dtype
+- ``ser[0] = 3`` # same dtype
+- ``ser[0] = 3.`` # 3.0 is a 'round' float and so compatible with 'int64' dtype
 - ``df['a'] = pd.date_range(datetime(2020, 1, 1), periods=3)``
 - ``df.index.intersection(ser.index)``
 
-## Detailed description
+Detailed description
+--------------------
 
 Concretely, the suggestion is:
 
@@ -98,55 +106,57 @@ For a start, this would involve:
 
 1. changing ``Block.setitem`` such that it does not have an ``except`` block in:
 
-    <!-- language: python -->
+   ::
 
-        value = extract_array(value, extract_numpy=True)
-        try:
-            casted = np_can_hold_element(values.dtype, value)
-        except LossSetitiemError:
-            # current dtype cannot store value, coerce to common dtype
-            nb = self.coerce_to_target_dtype(value)
-            return nb.setitem(index, value)
-        else:
+       value = extract_array(value, extract_numpy=True)
+       try:
+           casted = np_can_hold_element(values.dtype, value)
+       except LossSetitiemError:
+           # current dtype cannot store value, coerce to common dtype
+           nb = self.coerce_to_target_dtype(value)
+           return nb.setitem(index, value)
+       else:
 
 2. making a similar change in:
 
-    - ``Block.where``
-    - ``Block.putmask``
-    - ``EABackedBlock.setitem``
-    - ``EABackedBlock.where``
-    - ``EABackedBlock.putmask``
+   - ``Block.where``
+   - ``Block.putmask``
+   - ``EABackedBlock.setitem``
+   - ``EABackedBlock.where``
+   - ``EABackedBlock.putmask``
 
 The above would already require several hundreds of tests to be adjusted. Note that once
 implementation starts, the list of locations to change may turn out to be slightly
 different.
 
-### Ban upcasting altogether, or just upcasting to ``object``?
+Ban upcasting altogether, or just upcasting to ``object``?
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 The trickiest part of this proposal concerns what to do when setting a float in an integer column:
 
-```python
-In[1]: ser = pd.Series([1, 2, 3])
+.. code:: python
 
-In [2]: ser
-Out[2]:
-0    1
-1    2
-2    3
-dtype: int64
+   In[1]: ser = pd.Series([1, 2, 3])
 
-In[3]: ser[0] = 1.5  # what should this do?
-```
+   In [2]: ser
+   Out[2]:
+   0    1
+   1    2
+   2    3
+   dtype: int64
+
+   In[3]: ser[0] = 1.5  # what should this do?
 
 The current behaviour is to upcast to 'float64':
-```python
-In [4]: ser
-Out[4]:
-0    1.5
-1    2.0
-2    3.0
-dtype: float64
-```
+
+.. code:: python
+
+   In [4]: ser
+   Out[4]:
+   0    1.5
+   1    2.0
+   2    3.0
+   dtype: float64
 
 This is not necessarily a sign of a bug, because the user might just be thinking of their ``Series`` as being
 numeric (without much regard for ``int`` vs ``float``) - ``'int64'`` is just what pandas happened to infer
@@ -185,7 +195,8 @@ Option ``1`` is the maximally safe one in terms of protecting users from bugs, b
 consistent with the current behaviour of nullable dtypes, and in being simple to teach.
 Therefore, the option chosen by this PDEP is option 1.
 
-## Usage and Impact
+Usage and Impact
+----------------
 
 This would make pandas stricter, so there should not be any risk of introducing bugs. If anything, this would help prevent bugs.
 
@@ -195,53 +206,58 @@ Given that users could still get the current behaviour by first explicitly casti
 to float, it would be more beneficial to the community at large to err on the side
 of strictness.
 
-## Out of scope
+Out of scope
+------------
 
 Enlargement. For example:
-```python
-ser = pd.Series([1, 2, 3])
-ser[len(ser)] = 4.5
-```
+
+.. code:: python
+
+   ser = pd.Series([1, 2, 3])
+   ser[len(ser)] = 4.5
+
 There is arguably a larger conversation to be had about whether that should be allowed
 at all. To keep this proposal focused, it is intentionally excluded from the scope.
 
-## F.A.Q.
+F.A.Q.
+------
 
-**Q: What happens if setting ``1.0`` in an ``int8`` Series?**
+**Q: What happens if setting** ``1.0`` **in an** ``int8`` **Series?**
 
 **A**: The current behavior would be to insert ``1.0`` as ``1`` and keep the dtype
-  as ``int8``. So, this would not change.
+as ``int8``. So, this would not change.
 
-**Q: What happens if setting ``1_000_000.0`` in an ``int8`` Series?**
+**Q: What happens if setting** ``1_000_000.0`` **in an** ``int8`` **Series?**
 
 **A**: The current behavior would be to upcast to ``int32``. So under this PDEP,
-  it would instead raise.
+it would instead raise.
 
-**Q: What happens in setting ``16.000000000000001`` in an ``int8`` Series?**
+**Q: What happens in setting** ``16.000000000000001`` **in an** ``int8`` **Series?**
 
 **A**: As far as Python is concerned, ``16.000000000000001`` and ``16.0`` are the
-  same number. So, it would be inserted as ``16`` and the dtype would not change
-  (just like what happens now, there would be no change here).
+same number. So, it would be inserted as ``16`` and the dtype would not change
+(just like what happens now, there would be no change here).
 
-**Q: What if I want ``1.0000000001`` to be inserted as ``1.0`` in an ``int8`` Series?**
+**Q: What if I want** ``1.0000000001`` **to be inserted as** ``1.0`` **in an** ``int8`` **Series?**
 
 **A**: You may want to define your own helper function, such as:
 
-```python
-def maybe_convert_to_int(x: int | float, tolerance: float):
-    if np.abs(x - round(x)) < tolerance:
-        return round(x)
-    return x
-```
+.. code:: python
+
+   def maybe_convert_to_int(x: int | float, tolerance: float):
+       if np.abs(x - round(x)) < tolerance:
+           return round(x)
+       return x
 
 which you could adapt according to your needs.
 
-
-## Timeline
+Timeline
+--------
 
 Deprecate sometime in the 2.x releases (after 2.0.0 has already been released), and enforce in 3.0.0.
 
-### PDEP History
+PDEP History
+~~~~~~~~~~~~
 
 - 23 December 2022: Initial draft
 - 4 July 2024: Change status to "implemented"

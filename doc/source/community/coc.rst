@@ -1,4 +1,5 @@
-# Code of conduct
+Code of conduct
+===============
 
 As contributors and maintainers of this project, and in the interest of
 fostering an open and welcoming community, we pledge to respect all people who
@@ -43,18 +44,14 @@ Instances of abusive, harassing, or otherwise unacceptable behavior may be
 reported by contacting the working group by e-mail (coc@pandas.pydata.org).
 Messages sent to this e-mail address will not be publicly visible but only to
 the working group members. The current working group composition can be found
-at the [pandas team page](https://pandas.pydata.org/about/team.html#workgroups).
+at the `pandas team page <https://pandas.pydata.org/about/team.html#workgroups>`__.
 
 All complaints will be reviewed and investigated and will result in a response
 that is deemed necessary and appropriate to the circumstances. Maintainers are
 obligated to maintain confidentiality with regard to the reporter of an
 incident.
 
-This Code of Conduct is adapted from the [Contributor Covenant][homepage],
+This Code of Conduct is adapted from the `Contributor Covenant <https://www.contributor-covenant.org>`__,
 version 1.3.0, available at
-[https://www.contributor-covenant.org/version/1/3/0/][version],
-and the [Swift Code of Conduct][swift].
-
-[homepage]: https://www.contributor-covenant.org
-[version]: https://www.contributor-covenant.org/version/1/3/0/
-[swift]: https://www.swift.org/code-of-conduct/
+https://www.contributor-covenant.org/version/1/3/0/,
+and the `Swift Code of Conduct <https://www.swift.org/code-of-conduct/>`__.
