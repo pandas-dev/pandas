@@ -1,6 +1,7 @@
 import datetime
 import pathlib
 import sys
+from types import SimpleNamespace
 from unittest.mock import (  # noqa: TID251
     mock_open,
     patch,
@@ -10,7 +11,12 @@ import pytest
 import requests
 
 sys.path.insert(0, str(pathlib.Path(__file__).parents[1]))
-from pandas_website import Preprocessors
+sys.path.insert(0, str(pathlib.Path(__file__).parents[2]))
+import make
+from pandas_website import (
+    Preprocessors,
+    copy_static,
+)
 
 
 class MockResponse:
@@ -122,6 +128,40 @@ def test_web_preprocessor_blog_posts_from_front_matter(tmp_path: pathlib.Path) -
     assert post["published"] == datetime.datetime(2026, 1, 21)
     assert post["link"] == "community/blog/my-post.html"
     assert post["summary"].strip() == "Some text in the post."
+
+
+def test_website_root_copies_static_images(tmp_path: pathlib.Path, monkeypatch) -> None:
+    source = tmp_path / "source"
+    root = tmp_path / "root"
+    build = tmp_path / "build"
+    (source / "_static" / "img").mkdir(parents=True)
+    (source / "_static" / "img" / "pandas.svg").write_bytes(b"logo")
+    root.mkdir()
+    (root / "versions.json").write_text("{}", encoding="utf-8")
+    (build / "html").mkdir(parents=True)
+    for name in ("maintainers.json", "releases.json", "pdeps.json"):
+        (build / "html" / name).touch()
+    monkeypatch.setattr(make, "SOURCE_PATH", str(source))
+    monkeypatch.setattr(make, "ROOT_PATH", str(root))
+    monkeypatch.setattr(make, "BUILD_PATH", str(build))
+
+    make.DocBuilder._build_site_root()
+
+    assert (build / "root" / "static" / "img" / "pandas.svg").read_bytes() == b"logo"
+
+
+def test_copy_static(tmp_path: pathlib.Path) -> None:
+    source = tmp_path / "source"
+    output = tmp_path / "output"
+    (source / "_static" / "img" / "books").mkdir(parents=True)
+    (source / "_static" / "img" / "books" / "book.gif").write_bytes(b"book")
+    app = SimpleNamespace(
+        srcdir=source, outdir=output, builder=SimpleNamespace(format="html")
+    )
+
+    copy_static(app, None)
+
+    assert (output / "static" / "img" / "books" / "book.gif").read_bytes() == b"book"
 
 
 def test_legacy_heading_ids() -> None:
