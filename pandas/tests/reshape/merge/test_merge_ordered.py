@@ -237,3 +237,26 @@ class TestMergeOrdered:
             }
         )
         tm.assert_frame_equal(result, expected)
+
+    def test_missing_group_keys(self):
+        # GH 72517
+        left = pd.DataFrame(
+            {
+                "group": ["A", None],
+                "key": [1, 2],
+                "left_value": [10, 20],
+            }
+        )
+        right = pd.DataFrame({"key": [1, 2], "right_value": [100, 200]})
+        result = pd.merge_ordered(
+            left, right, on="key", left_by="group", how="left"
+        )
+        expected = pd.DataFrame(
+            {
+                "key": [1, 2],
+                "left_value": [10, 20],
+                "group": pd.Series(["A", np.nan], dtype=object),
+                "right_value": [100, 200],
+            }
+        )
+        tm.assert_frame_equal(result, expected, check_like=True)

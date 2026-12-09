@@ -462,13 +462,13 @@ def _groupby_and_merge(
     if not isinstance(by, (list, tuple)):
         by = [by]
 
-    lby = left.groupby(by, sort=False)
+    lby = left.groupby(by, sort=False, dropna=False)
     rby: groupby.DataFrameGroupBy | groupby.SeriesGroupBy | None = None
 
     # if we can groupby the rhs
     # then we can get vastly better perf
     if all(item in right.columns for item in by):
-        rby = right.groupby(by, sort=False)
+        rby = right.groupby(by, sort=False, dropna=False)
 
     for key, lhs in lby._grouper.get_iterator(lby._selected_obj):
         if rby is None:
