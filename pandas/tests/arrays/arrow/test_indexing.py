@@ -775,3 +775,25 @@ def test_setitem_str_list_with_nan(using_nan_is_na):
     arr[:2] = ["a", np.nan]
     expected = pd.array(["a", None, "z"], dtype=dtype)
     tm.assert_extension_array_equal(arr, expected)
+
+
+def test_setitem_bool_accepts_int():
+    # GH#66626 NumPy-compatible: 0/1 integers are valid boolean values
+    arr = pd.array([True, False], dtype="bool[pyarrow]")
+    arr[0] = 0
+    arr[1] = 1
+    expected = pd.array([False, True], dtype="bool[pyarrow]")
+    tm.assert_extension_array_equal(arr, expected)
+
+
+def test_fillna_bool_accepts_int():
+    # GH#66626 NumPy-compatible: 0/1 integers are valid boolean values
+    arr = pd.array([True, None], dtype="bool[pyarrow]")
+    result = arr.fillna(1)
+    expected = pd.array([True, True], dtype="bool[pyarrow]")
+    tm.assert_extension_array_equal(result, expected)
+
+    arr = pd.array([None, False], dtype="bool[pyarrow]")
+    result = arr.fillna(0)
+    expected = pd.array([False, False], dtype="bool[pyarrow]")
+    tm.assert_extension_array_equal(result, expected)
