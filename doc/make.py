@@ -32,6 +32,8 @@ REDIRECTS_FILE = os.path.join(DOC_PATH, "redirects.csv")
 # Files published at the root of https://pandas.pydata.org/, outside the docs
 ROOT_PATH = os.path.join(DOC_PATH, "root")
 
+DOC_BUILD_COMMANDS = ("clean", "html", "latex", "latex_forced", "linkcheck", "zip_html")
+
 
 class DocBuilder:
     """
@@ -380,14 +382,12 @@ class DocBuilder:
 
 
 def main():
-    cmds = [method for method in dir(DocBuilder) if not method.startswith("_")]
-
-    joined = ",".join(cmds)
+    joined = ",".join(DOC_BUILD_COMMANDS)
     argparser = argparse.ArgumentParser(
         description="pandas documentation builder", epilog=f"Commands: {joined}"
     )
 
-    joined = ", ".join(cmds)
+    joined = ", ".join(DOC_BUILD_COMMANDS)
     argparser.add_argument(
         "command", nargs="?", default="html", help=f"command to run: {joined}"
     )
@@ -440,8 +440,8 @@ def main():
     )
     args = argparser.parse_args()
 
-    if args.command not in cmds:
-        joined = ", ".join(cmds)
+    if args.command not in DOC_BUILD_COMMANDS:
+        joined = ", ".join(DOC_BUILD_COMMANDS)
         raise ValueError(f"Unknown command {args.command}. Available options: {joined}")
 
     # Below we update both os.environ and sys.path. The former is used by
