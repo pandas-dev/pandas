@@ -7,7 +7,6 @@ from datetime import (
     timezone,
 )
 import locale
-import unicodedata
 
 from dateutil.tz import (
     tzlocal,
@@ -543,21 +542,11 @@ class TestSeriesDatetimeValues:
         ser = pd.Series(pd.date_range(freq="ME", start="2012", end="2013"))
         result = ser.dt.month_name(locale=time_locale)
         expected = pd.Series([month.capitalize() for month in expected_months])
-
-        # work around https://github.com/pandas-dev/pandas/issues/22342
-        result = result.str.normalize("NFD")
-        expected = expected.str.normalize("NFD")
-
         tm.assert_series_equal(result, expected)
 
         for s_date, expected in zip(ser, expected_months, strict=True):
             result = s_date.month_name(locale=time_locale)
-            expected = expected.capitalize()
-
-            result = unicodedata.normalize("NFD", result)
-            expected = unicodedata.normalize("NFD", expected)
-
-            assert result == expected
+            assert result == expected.capitalize()
 
         ser = pd.concat([ser, pd.Series([pd.NaT])])
         assert np.isnan(ser.dt.month_name(locale=time_locale).iloc[-1])
@@ -991,6 +980,16 @@ class TestSeriesDatetimeValues:
         result = ser.dt.timetz
         tm.assert_series_equal(result, expected)
 
+    def test_dt_fold_accessor(self):
+        # GH#47130
+        dti = pd.date_range(
+            "2020-11-01 05:00", periods=3, freq="h", tz="UTC"
+        ).tz_convert("US/Eastern")
+        ser = pd.Series(dti.insert(3, pd.NaT), index=list("abcd"), name="x")
+        result = ser.dt.fold
+        expected = pd.Series([False, True, False, False], index=list("abcd"), name="x")
+        tm.assert_series_equal(result, expected)
+
     @pytest.mark.parametrize(
         "input_series, expected_output",
         [
@@ -1200,3 +1199,29 @@ def test_dt_shift_period_freq_raises():
     ser = pd.Series(pd.period_range("2020-01", periods=3, freq="M"))
     with pytest.raises(TypeError, match="not supported for Series.dt.shift"):
         ser.dt.shift(1, freq="M")
+
+
+@pytest.mark.parametrize(
+    "values",
+    [
+        pd.date_range("2020-01-01", periods=2, tz="US/Eastern"),
+        pd.period_range("2020-01-01", periods=2, freq="D"),
+    ],
+)
+@pytest.mark.parametrize("box", [pd.Index, pd.array, pd.Series])
+def test_strftime_date_format_keyword_deprecated(values, box):
+    # GH#72542
+    obj = box(values)
+    if box is pd.Series:
+        obj = obj.dt
+    expected = obj.strftime("%Y-%m-%d")
+    msg = "The 'date_format' keyword in strftime is deprecated"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        result = obj.strftime(date_format="%Y-%m-%d")
+    tm.assert_equal(result, expected)
+    tm.assert_equal(obj.strftime(format="%Y-%m-%d"), expected)
+
+    with pytest.raises(TypeError, match="Cannot pass both 'format' and"):
+        obj.strftime("%Y", date_format="%Y")
+    with pytest.raises(TypeError, match="missing required argument: 'format'"):
+        obj.strftime()

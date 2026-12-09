@@ -806,7 +806,8 @@ class Expanding(RollingAndExpandingMixin):
         The default ``ddof`` of 1 used in :meth:`Series.std` is different
         than the default ``ddof`` of 0 in :func:`numpy.std`.
 
-        A minimum of one period is required for the rolling calculation.
+        A window needs at least ``ddof + 1`` observations to give a non-NaN
+        result.
 
         Examples
         --------
@@ -883,7 +884,8 @@ class Expanding(RollingAndExpandingMixin):
         The default ``ddof`` of 1 used in :meth:`Series.var` is different
         than the default ``ddof`` of 0 in :func:`numpy.var`.
 
-        A minimum of one period is required for the rolling calculation.
+        A window needs at least ``ddof + 1`` observations to give a non-NaN
+        result.
 
         Examples
         --------
@@ -936,7 +938,8 @@ class Expanding(RollingAndExpandingMixin):
 
         Notes
         -----
-        A minimum of one period is required for the calculation.
+        A window needs at least ``ddof + 1`` observations to give a non-NaN
+        result.
 
         Examples
         --------

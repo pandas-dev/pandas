@@ -1096,7 +1096,7 @@ class StringMethods(NoNewAttributesMixin):
 
         Parameters
         ----------
-        sep : str, default whitespace
+        sep : str, default " "
             String to split on.
         expand : bool, default True
             If True, return DataFrame/MultiIndex expanding dimensionality.

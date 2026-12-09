@@ -742,7 +742,7 @@ accepts the special syntax in :meth:`.DataFrameGroupBy.agg` and :meth:`.SeriesGr
 - The keywords are the *output* column names
 - The values are tuples whose first element is the column to select
   and the second element is the aggregation to apply to that column. pandas
-  provides the :class:`NamedAgg` namedtuple with the fields ``['column', 'aggfunc']``
+  provides the :class:`NamedAgg` dataclass with the fields ``column`` and ``aggfunc``
   to make it clearer what the arguments are. As usual, the aggregation can
   be a callable or a string alias.
 
@@ -757,7 +757,7 @@ accepts the special syntax in :meth:`.DataFrameGroupBy.agg` and :meth:`.SeriesGr
    )
 
 
-:class:`NamedAgg` is just a ``namedtuple``. Plain tuples are allowed as well.
+Plain tuples are allowed as well.
 
 .. ipython:: python
 
@@ -962,7 +962,7 @@ We can also visually compare the original and transformed data sets.
 
    compare = pd.DataFrame({"Original": ts, "Transformed": transformed})
 
-   @savefig groupby_transform_plot.png
+   @savefig groupby_transform_plot.svg
    compare.plot()
 
 Transformation functions that have lower dimension outputs are broadcast to
@@ -1591,7 +1591,7 @@ We can easily visualize this with a boxplot:
 .. ipython:: python
    :okwarning:
 
-   @savefig groupby_boxplot.png
+   @savefig groupby_boxplot.svg
    df.groupby("g").boxplot()
 
 The result of calling ``boxplot`` is a dictionary whose keys are the values

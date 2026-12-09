@@ -62,19 +62,7 @@ class TestBase:
         # need an object to create with
         if isinstance(simple_index, pd.RangeIndex):
             pytest.skip("RangeIndex() is a valid constructor")
-        msg = "|".join(
-            [
-                r"Index\(\.\.\.\) must be called with a collection of some "
-                r"kind, None was passed",
-                r"DatetimeIndex\(\) must be called with a collection of some "
-                r"kind, None was passed",
-                r"TimedeltaIndex\(\) must be called with a collection of some "
-                r"kind, None was passed",
-                r"__new__\(\) missing 1 required positional argument: 'data'",
-                r"__new__\(\) takes at least 2 arguments \(1 given\)",
-                r"'NoneType' object is not iterable",
-            ]
-        )
+        msg = "missing 1 required positional argument: 'data'"
         with pytest.raises(TypeError, match=msg):
             type(simple_index)()
 

@@ -443,9 +443,8 @@ class EtreeXMLFormatter(_BaseXMLFormatter):
 
         from xml.dom.minidom import parseString
 
-        dom = parseString(self.out_xml)
-
-        return dom.toprettyxml(indent="  ", encoding=self.encoding)
+        with parseString(self.out_xml) as dom:
+            return dom.toprettyxml(indent="  ", encoding=self.encoding)
 
 
 class LxmlXMLFormatter(_BaseXMLFormatter):

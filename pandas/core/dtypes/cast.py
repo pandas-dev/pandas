@@ -88,8 +88,6 @@ from pandas.core.dtypes.missing import (
     notna,
 )
 
-from pandas.io._util import _arrow_dtype_mapping
-
 if TYPE_CHECKING:
     from collections.abc import (
         Collection,
@@ -193,6 +191,13 @@ def maybe_box_native(value: Scalar | NAType | None) -> Scalar | NAType | None:
     elif value is NA:
         value = None
     return value
+
+
+def na_to_none(value: object) -> object:
+    """
+    Convert ``NA`` to ``None`` and return any other value unchanged.
+    """
+    return None if value is NA else value
 
 
 def _maybe_unbox_datetimelike(value: Scalar, dtype: DtypeObj) -> Scalar:
@@ -1081,8 +1086,21 @@ def convert_dtypes(
             if pa_type is not None:
                 inferred_dtype = ArrowDtype(pa_type)
     elif dtype_backend == "numpy_nullable" and isinstance(inferred_dtype, ArrowDtype):
-        # GH 53648
-        inferred_dtype = _arrow_dtype_mapping()[inferred_dtype.pyarrow_dtype]
+        # GH#53648, GH#57395 reverse of the pyarrow branch; unmapped types are kept
+        import pyarrow as pa
+
+        from pandas.core.arrays.arrow.util import _arrow_dtype_mapping
+
+        pa_type = inferred_dtype.pyarrow_dtype
+        if pa.types.is_timestamp(pa_type):
+            if pa_type.tz is None:
+                inferred_dtype = np.dtype(f"M8[{pa_type.unit}]")
+            else:
+                inferred_dtype = DatetimeTZDtype(unit=pa_type.unit, tz=pa_type.tz)
+        elif pa.types.is_duration(pa_type):
+            inferred_dtype = np.dtype(f"m8[{pa_type.unit}]")
+        else:
+            inferred_dtype = _arrow_dtype_mapping().get(pa_type, inferred_dtype)
 
     assert not isinstance(inferred_dtype, str)
     return inferred_dtype

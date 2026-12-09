@@ -784,14 +784,14 @@ class TestPeriodMethods:
     def test_to_timestamp(self):
         p = pd.Period("1982", freq="Y")
         start_ts = p.to_timestamp(how="S")
-        aliases = ["s", "StarT", "BEGIn"]
+        aliases = ["s", "StarT", "START"]
         for a in aliases:
             assert start_ts == p.to_timestamp("D", how=a)
             # freq with mult should not affect to the result
             assert start_ts == p.to_timestamp("3D", how=a)
 
         end_ts = p.to_timestamp(how="E")
-        aliases = ["e", "end", "FINIsH"]
+        aliases = ["e", "end", "EnD"]
         for a in aliases:
             assert end_ts == p.to_timestamp("D", how=a)
             assert end_ts == p.to_timestamp("3D", how=a)
@@ -1466,6 +1466,21 @@ def test_strftime_all_nat_skips_format_validation():
     assert result.isna().all()
     with pytest.raises(ValueError, match="Invalid format string"):
         pd.PeriodIndex(["2020-01-01"], freq="D").strftime("%Q")
+
+
+def test_strftime_fmt_keyword_deprecated():
+    # GH#72542
+    per = pd.Period("2020-01-01", freq="D")
+    msg = "The 'fmt' keyword in Period.strftime is deprecated"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        assert per.strftime(fmt="%Y") == "2020"
+    assert per.strftime(format="%Y") == "2020"
+    assert per.strftime(format=None) == "2020-01-01"
+
+    with pytest.raises(TypeError, match="Cannot pass both 'format' and 'fmt'"):
+        per.strftime("%Y", fmt="%Y")
+    with pytest.raises(TypeError, match="missing required argument: 'format'"):
+        per.strftime()
 
 
 def test_negone_ordinals():

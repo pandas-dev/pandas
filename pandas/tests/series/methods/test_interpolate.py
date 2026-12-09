@@ -704,7 +704,7 @@ class TestSeriesInterpolateData:
         # GH#34601 bbox is in index units, so the index is not shifted
         pytest.importorskip("scipy")
         # multiples of 2**8 above 2**60 are exact as float64
-        index = 2**60 + np.array([0, 1, 3, 4, 7, 9]) * 2**8
+        index = 2**60 + np.array([0, 1, 3, 4, 7, 9], dtype=np.int64) * 2**8
         bbox = [index[0], index[-1]]
         ser = pd.Series([0, np.nan, 1, 4, np.nan, 2], index=index)
         result = ser.interpolate(method="spline", order=2, bbox=bbox)

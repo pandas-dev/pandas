@@ -124,11 +124,11 @@ bit easier on the eyes. Note that how the index is displayed can be controlled u
        df
 
 It's worth keeping in mind that there's nothing preventing you from using
-tuples as atomic labels on an axis:
+tuples as atomic labels on an axis, by passing ``tupleize_cols=False``:
 
 .. ipython:: python
 
-   pd.Series(np.random.randn(8), index=tuples)
+   pd.Series(np.random.randn(8), index=pd.Index(tuples, tupleize_cols=False))
 
 The reason that the ``MultiIndex`` matters is that it can allow you to do
 grouping, selection, and reshaping operations as we will describe below and in
@@ -308,7 +308,7 @@ Passing a list of labels or tuples works similar to reindexing:
    multi-level key, a list is used to specify several keys. Or in other words,
    tuples go horizontally (traversing levels), lists go vertically (scanning levels).
 
-Importantly, a list of tuples indexes several complete ``MultiIndex`` keys,
+Importantly, a list of tuples indexes several ``MultiIndex`` keys,
 whereas a tuple of lists refer to several values within a level:
 
 .. ipython:: python
@@ -319,6 +319,13 @@ whereas a tuple of lists refer to several values within a level:
    )
    s.loc[[("A", "c"), ("B", "d")]]  # list of tuples
    s.loc[(["A", "B"], ["c", "d"])]  # tuple of lists
+
+A list of equal-length tuples shorter than the number of levels selects every
+row matching on the leading levels:
+
+.. ipython:: python
+
+   s.loc[[("B",), ("A",)]]
 
 
 .. _advanced.mi_slicers:

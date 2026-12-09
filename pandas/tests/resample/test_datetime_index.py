@@ -1,4 +1,7 @@
-from datetime import datetime
+from datetime import (
+    UTC,
+    datetime,
+)
 from functools import partial
 import zoneinfo
 
@@ -1732,7 +1735,7 @@ def test_resample_dst_anchor2(unit):
 def test_downsample_across_dst(unit):
     # GH 8531
     tz = zoneinfo.ZoneInfo("Europe/Berlin")
-    dt = datetime(2014, 10, 26)
+    dt = datetime(2014, 10, 26, tzinfo=UTC)
     dates = date_range(dt.astimezone(tz), periods=4, freq="2h").as_unit(unit)
     result = pd.Series(5, index=dates).resample("h").mean()
     expected = pd.Series(

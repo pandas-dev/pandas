@@ -1166,3 +1166,91 @@ def test_loc_scalar_level_key_trailing_null_slices(pad):
 
     result = df["x"].loc[("a",) + (slice(None),) * pad]
     tm.assert_series_equal(result, expected["x"])
+
+
+@pytest.mark.parametrize(
+    "key, positions",
+    [
+        ([(1, "a")], [0, 1]),
+        ([(1,)], [0, 1, 2, 3]),
+        ([(2, "b"), (1, "a"), (2, "b")], [6, 7, 0, 1, 6, 7]),
+    ],
+)
+@pytest.mark.parametrize("box", [list, pd.MultiIndex.from_tuples])
+def test_loc_list_of_partial_tuples(key, positions, box):
+    # GH#16083
+    mi = pd.MultiIndex.from_product([[1, 2], ["a", "b"], ["i", "ii"]])
+    df = pd.DataFrame({"A": range(8), "B": range(8)}, index=mi)
+    expected = df.iloc[positions]
+
+    tm.assert_frame_equal(df.loc[box(key)], expected)
+    tm.assert_series_equal(df["A"].loc[box(key)], expected["A"])
+    tm.assert_frame_equal(df.T[box(key)], expected.T)
+
+    df.loc[box(key), "A"] = -1
+    assert (df["A"].iloc[positions] == -1).all()
+    assert df["A"].drop(df.index[positions]).ge(0).all()
+
+
+def test_loc_list_of_partial_tuples_unsorted_non_unique():
+    # GH#16083
+    mi = pd.MultiIndex.from_tuples(
+        [(2, "b", "i"), (1, "a", "ii"), (2, "a", "i"), (1, "a", "i"), (1, "a", "ii")]
+    )
+    df = pd.DataFrame({"A": range(5)}, index=mi)
+    result = df.loc[[(1, "a"), (2, "b")]]
+    tm.assert_frame_equal(result, df.iloc[[1, 3, 4, 0]])
+
+
+def test_loc_list_of_partial_tuples_missing_raises():
+    # GH#16083
+    mi = pd.MultiIndex.from_product([[1, 2], ["a", "b"], ["i", "ii"]])
+    df = pd.DataFrame({"A": range(8)}, index=mi)
+    with pytest.raises(KeyError, match=r"None of \[Index\(\[\(3, 'a'\)\]"):
+        df.loc[[(3, "a")]]
+    with pytest.raises(KeyError, match=r"\[\(3, 'a'\)\] not in index"):
+        df.loc[[(1, "a"), (3, "a")]]
+
+
+@pytest.mark.parametrize("ordered", [True, False])
+def test_loc_list_like_categorical_level_unsorted(ordered):
+    # GH#72206
+    cats = ["a", "b", "c", "d"]
+    mi = pd.MultiIndex(
+        levels=[
+            pd.CategoricalIndex(["d", "c"], categories=cats, ordered=ordered),
+            [1, 2],
+        ],
+        codes=[[0, 1], [0, 1]],
+    )
+    df = pd.DataFrame({"v": [10, 20]}, index=mi)
+    result = df.loc[["c"]]
+    expected = pd.DataFrame(
+        {"v": [20]},
+        index=pd.MultiIndex.from_arrays(
+            [pd.Categorical(["c"], categories=cats, ordered=ordered), [2]]
+        ),
+    )
+    tm.assert_frame_equal(result, expected)
+
+    # category that is not a level value is still missing
+    with pytest.raises(KeyError, match=r"\['a'\] not in index"):
+        df.loc[["c", "a"]]
+
+
+def test_loc_list_like_categorical_level_with_missing_code():
+    # GH#72206 -1 codes in level 0 must not be mapped to a category
+    cats = ["a", "b", "c", "d"]
+    mi = pd.MultiIndex(
+        levels=[pd.CategoricalIndex(["d", "c"], categories=cats), [1, 2, 3]],
+        codes=[[0, -1, 1], [0, 1, 2]],
+    )
+    df = pd.DataFrame({"v": [10, 20, 30]}, index=mi)
+    result = df.loc[["c", "d"]]
+    expected = pd.DataFrame(
+        {"v": [30, 10]},
+        index=pd.MultiIndex.from_arrays(
+            [pd.Categorical(["c", "d"], categories=cats), [3, 1]]
+        ),
+    )
+    tm.assert_frame_equal(result, expected)
