@@ -280,9 +280,7 @@ class Preprocessors:
         pdeps_path = (
             pathlib.Path(context["source_path"]) / context["roadmap"]["pdeps_path"]
         )
-        for pdep in sorted(pdeps_path.iterdir()):
-            if pdep.suffix != ".rst":
-                continue
+        for pdep in sorted(pdeps_path.glob("*.rst", case_sensitive=True)):
             with pdep.open() as f:
                 title = f.readline().strip()
                 status = None

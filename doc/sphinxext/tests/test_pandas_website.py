@@ -195,6 +195,7 @@ def test_roadmap_reads_rst_pdeps(tmp_path: pathlib.Path, monkeypatch) -> None:
         encoding="utf-8",
     )
     (pdeps / "ignored.md").write_text("ignored", encoding="utf-8")
+    (pdeps / "ignored.RST").write_text("ignored", encoding="utf-8")
     monkeypatch.setattr(
         requests, "get", lambda *args, **kwargs: MockResponse(200, {"items": []})
     )

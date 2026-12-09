@@ -135,17 +135,14 @@ an ``inplace`` keyword into 4 groups:
 
 **Group 1: Methods that always operate inplace (no user-control with** ``inplace`` **keyword)**
 
-+--------------+
-| Method Name  |
-+==============+
-| ``insert``   |
-+--------------+
-| ``pop``      |
-+--------------+
-| ``update``   |
-+--------------+
-| ``isetitem`` |
-+--------------+
+.. list-table::
+   :header-rows: 1
+
+   * - Method Name
+   * - ``insert``
+   * - ``pop``
+   * - ``update``
+   * - ``isetitem``
 
 This group encompasses both kinds of inplace: ``update`` can be values-inplace, while the others are object-inplace
 (for example, although ``isetitem`` operates on the original pandas object inplace,
@@ -153,25 +150,18 @@ it will not change any existing values inplace; rather it will remove the values
 
 **Group 2: Methods that can modify the underlying data of the DataFrame/Series object ("values-inplace")**
 
-+-----------------+
-| Method Name     |
-+=================+
-| ``where``       |
-+-----------------+
-| ``fillna``      |
-+-----------------+
-| ``replace``     |
-+-----------------+
-| ``mask``        |
-+-----------------+
-| ``interpolate`` |
-+-----------------+
-| ``ffill``       |
-+-----------------+
-| ``bfill``       |
-+-----------------+
-| ``clip``        |
-+-----------------+
+.. list-table::
+   :header-rows: 1
+
+   * - Method Name
+   * - ``where``
+   * - ``fillna``
+   * - ``replace``
+   * - ``mask``
+   * - ``interpolate``
+   * - ``ffill``
+   * - ``bfill``
+   * - ``clip``
 
 These methods don't operate inplace by default, but can be done inplace with ``inplace=True`` *if* the dtypes are compatible
 (e.g. the values replacing the old values can be stored in the original array without an astype). All those methods leave
@@ -180,19 +170,15 @@ the DataFrame or Series.
 
 **Group 3: Methods that can modify the DataFrame/Series object, but not the pre-existing values ("object-inplace")**
 
-+-----------------------------+
-| Method Name                 |
-+=============================+
-| ``drop`` (dropping columns) |
-+-----------------------------+
-| ``rename``                  |
-+-----------------------------+
-| ``rename_axis``             |
-+-----------------------------+
-| ``reset_index``             |
-+-----------------------------+
-| ``set_index``               |
-+-----------------------------+
+.. list-table::
+   :header-rows: 1
+
+   * - Method Name
+   * - ``drop`` (dropping columns)
+   * - ``rename``
+   * - ``rename_axis``
+   * - ``reset_index``
+   * - ``set_index``
 
 These methods can change the structure of the DataFrame or Series, such as changing the shape by adding or removing
 columns, or changing the row/column labels (changing the index/columns attributes), but don't modify the existing
@@ -207,23 +193,17 @@ return a new object referencing the same data.
 
 **Group 4: Methods that can never operate inplace**
 
-+--------------------------+
-| Method Name              |
-+==========================+
-| ``drop`` (dropping rows) |
-+--------------------------+
-| ``dropna``               |
-+--------------------------+
-| ``drop_duplicates``      |
-+--------------------------+
-| ``sort_values``          |
-+--------------------------+
-| ``sort_index``           |
-+--------------------------+
-| ``eval``                 |
-+--------------------------+
-| ``query``                |
-+--------------------------+
+.. list-table::
+   :header-rows: 1
+
+   * - Method Name
+   * - ``drop`` (dropping rows)
+   * - ``dropna``
+   * - ``drop_duplicates``
+   * - ``sort_values``
+   * - ``sort_index``
+   * - ``eval``
+   * - ``query``
 
 Although these methods have the ``inplace`` keyword, they can never operate inplace, in either meaning, because the nature of the
 operation requires copying (such as reordering or dropping rows). For those methods, ``inplace=True`` is essentially just
