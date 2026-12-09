@@ -192,7 +192,7 @@ _LOCALE_AT_IMPORT = locale.setlocale(locale.LC_ALL)
 
 
 @pytest.fixture(scope="session")
-def qapp_restore_locale(qapp):
+def qapp_restore_locale(request):
     """
     ``qapp``, with the process-wide locale it leaked put back.
 
@@ -202,6 +202,8 @@ def qapp_restore_locale(qapp):
     tests then fail on any machine whose locale is not English. Request this
     rather than ``qapp`` directly.
     """
+    pytest.importorskip("pytestqt")
+    qapp = request.getfixturevalue("qapp")
     locale.setlocale(locale.LC_ALL, _LOCALE_AT_IMPORT)
     return qapp
 
@@ -411,7 +413,7 @@ class TestClipboard:
         df = pd.read_clipboard()
         df_expected = pd.DataFrame(
             data={"col1": [1, None, 2], "col2": ["red", "blue", "green"]},
-            index=multiindex[1],
+            index=pd.MultiIndex.from_arrays(multiindex[1]),
         )
 
         # excel data is parsed correctly

@@ -344,7 +344,10 @@ def test_to_html_truncate_multi_index(sparsify, expected, datapath):
         ["bar", "bar", "baz", "baz", "foo", "foo", "qux", "qux"],
         ["one", "two", "one", "two", "one", "two", "one", "two"],
     ]
-    df = pd.DataFrame(index=arrays, columns=arrays)
+    df = pd.DataFrame(
+        index=pd.MultiIndex.from_arrays(arrays),
+        columns=pd.MultiIndex.from_arrays(arrays),
+    )
     result = df.to_html(max_rows=7, max_cols=7, sparsify=sparsify)
     expected = expected_html(datapath, expected)
     assert result == expected
@@ -377,7 +380,7 @@ def test_to_html(biggie_df_fixture):
     s = df.to_html()
 
     buf = StringIO()
-    retval = df.to_html(buf=buf)
+    retval = df.to_html(buf)
     assert retval is None
     assert buf.getvalue() == s
 
@@ -897,6 +900,24 @@ class TestReprHTML:
         ):
             result = df._repr_html_()
         assert result == expected
+
+        # GH#30727 to_html accepts min_rows directly
+        result = df.to_html(
+            max_rows=max_rows,
+            min_rows=min_rows,
+            show_dimensions="truncate",
+            notebook=True,
+        )
+        assert result == expected
+
+    def test_repr_html_uses_to_html(self):
+        # GH#30727 overriding to_html also changes the notebook repr
+        class SubclassedDataFrame(pd.DataFrame):
+            def to_html(self, **kwargs):
+                return f"custom {kwargs['notebook']}"
+
+        df = SubclassedDataFrame({"a": [1, 2]})
+        assert df._repr_html_() == "custom True"
 
     def test_repr_html_ipython_config(self, ip):
         code = textwrap.dedent(

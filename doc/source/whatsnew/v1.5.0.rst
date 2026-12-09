@@ -249,7 +249,7 @@ If the compression method cannot be inferred, use the ``compression`` argument:
 
    df = pd.read_csv(some_file_obj, compression={"method": "tar", "mode": "r:gz"}) # noqa F821
 
-(``mode`` being one of ``tarfile.open``'s modes: https://docs.python.org/3/library/tarfile.html#tarfile.open)
+(``mode`` being one of :external+python:py:func:`tarfile.open`'s modes)
 
 
 .. _whatsnew_150.enhancements.read_xml_dtypes:
@@ -319,7 +319,7 @@ and attributes without holding entire tree in memory (:issue:`45442`).
     ...      "/path/to/downloaded/enwikisource-latest-pages-articles.xml",
     ...      iterparse = {"page": ["title", "ns", "id"]}
     ...  )
-    df
+    In [2]: df
     Out[2]:
                                                          title   ns        id
     0                                       Gettysburg Address    0     21450
@@ -463,7 +463,7 @@ did not have the same index as the input.
 .. code-block:: ipython
 
     In [3]: # Value in the last row should be np.nan
-            df.groupby('a', dropna=True).transform('sum')
+       ...: df.groupby('a', dropna=True).transform('sum')
     Out[3]:
        b
     0  5
@@ -471,14 +471,14 @@ did not have the same index as the input.
     2  5
 
     In [3]: # Should have one additional row with the value np.nan
-            df.groupby('a', dropna=True).transform(lambda x: x.sum())
+       ...: df.groupby('a', dropna=True).transform(lambda x: x.sum())
     Out[3]:
        b
     0  5
     1  5
 
     In [3]: # The value in the last row is np.nan interpreted as an integer
-            df.groupby('a', dropna=True).transform('ffill')
+       ...: df.groupby('a', dropna=True).transform('ffill')
     Out[3]:
                          b
     0                    2
@@ -486,7 +486,7 @@ did not have the same index as the input.
     2 -9223372036854775808
 
     In [3]: # Should have one additional row with the value np.nan
-            df.groupby('a', dropna=True).transform(lambda x: x)
+       ...: df.groupby('a', dropna=True).transform(lambda x: x)
     Out[3]:
        b
     0  2
@@ -673,7 +673,7 @@ If installed, we now require:
 | xlsxwriter      | 1.4.3           |          |    X    |
 +-----------------+-----------------+----------+---------+
 
-For `optional libraries <https://pandas.pydata.org/docs/getting_started/install.html>`_ the general recommendation is to use the latest version.
+For :doc:`optional libraries </getting_started/install>` the general recommendation is to use the latest version.
 The following table lists the lowest version per library that is currently being tested throughout the development of pandas.
 Optional libraries below the lowest tested version may still work, but are not considered supported.
 
@@ -776,9 +776,9 @@ Deprecations
 .. warning::
 
     In the next major version release, 2.0, several larger API changes are being considered without a formal deprecation such as
-    making the standard library `zoneinfo <https://docs.python.org/3/library/zoneinfo.html>`_ the default timezone implementation instead of ``pytz``,
+    making the standard library :external+python:py:mod:`zoneinfo` the default timezone implementation instead of ``pytz``,
     having the :class:`Index` support all data types instead of having multiple subclasses (:class:`CategoricalIndex`, :class:`Int64Index`, etc.), and more.
-    The changes under consideration are logged in `this GitHub issue <https://github.com/pandas-dev/pandas/issues/44823>`_, and any
+    The changes under consideration are logged in :issue:`44823`, and any
     feedback or concerns are welcome.
 
 .. _whatsnew_150.deprecations.int_slicing_series:
@@ -979,8 +979,8 @@ results. (:issue:`46560`)
     In [1]: df = pd.DataFrame({"a": [1, 2], "b": ["x", "y"]})
 
     In [2]: # Reading the next line without knowing the contents of df, one would
-            # expect the result to contain the products for both columns a and b.
-            df[["a", "b"]].prod()
+       ...: # expect the result to contain the products for both columns a and b.
+       ...: df[["a", "b"]].prod()
     Out[2]:
     a    2
     dtype: int64

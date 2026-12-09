@@ -29,10 +29,7 @@ import re
 import numpy as np
 import pytest
 
-from pandas.compat import (
-    PY312,
-    pa_version_under21p0,
-)
+from pandas.compat import pa_version_under21p0
 
 from pandas.core.dtypes.common import pandas_dtype
 from pandas.core.dtypes.dtypes import (
@@ -613,7 +610,7 @@ class TestArrowArray(base.ExtensionTests):
                     reason=f"pyarrow.compute.invert does support {pa_dtype}",
                 )
             )
-        if PY312 and pa.types.is_boolean(pa_dtype):
+        if pa.types.is_boolean(pa_dtype):
             with tm.assert_produces_warning(
                 DeprecationWarning, match="Bitwise inversion", check_stacklevel=False
             ):
@@ -920,26 +917,11 @@ class TestArrowArray(base.ExtensionTests):
     @pytest.mark.filterwarnings(
         "ignore:The default formatting of datetime/timedelta values:DeprecationWarning"
     )
-    def test_values_for_json(self, data, request):
+    def test_values_for_json(self, data):
         # GH 65127
-        # The date32 and date64 dtypes fail already in serialization due to as_unit not
-        # implemented for them. Currently the json serialization relies on the default
-        # 'epoch' format for datetimes, leading to the filtered Pandas4Warning.
-        if data.dtype in [ArrowDtype(pa.date32()), ArrowDtype(pa.date64())]:
-            try:
-                super().test_values_for_json(data)
-            # date32/date64
-            except NotImplementedError as err:
-                if "as_unit not implemented for date" in str(err):
-                    request.applymarker(
-                        pytest.mark.xfail(
-                            raises=NotImplementedError,
-                            reason="as_unit not implemented for date",
-                        )
-                    )
-                raise
-        else:
-            super().test_values_for_json(data)
+        # Currently the json serialization relies on the default 'epoch' format for
+        # datetimes, leading to the filtered Pandas4Warning.
+        super().test_values_for_json(data)
 
     @pytest.mark.filterwarnings(
         "ignore:The default formatting of datetime/timedelta values:DeprecationWarning"
@@ -947,10 +929,10 @@ class TestArrowArray(base.ExtensionTests):
     def test_json_roundtrip(self, data, request):
         # GH 65127
         # All datetime and duration ArrowDtypes with non default resolution of ms fail
-        # on roundtrip. The date32 and date64 dtypes fail already in serialization due
-        # to as_unit not implemented for them. Currently the json serialization relies
-        # on the default 'epoch' format for datetimes, leading to the filtered
-        # Pandas4Warning.
+        # on roundtrip. The date32 and date64 dtypes fail on reading, as read_json
+        # cannot cast the written numbers back to a date. Currently the json
+        # serialization relies on the default 'epoch' format for datetimes, leading to
+        # the filtered Pandas4Warning.
         if ((data.dtype.kind in "Mm") and ("ms" not in str(data.dtype))) or (
             data.dtype in [ArrowDtype(pa.date32()), ArrowDtype(pa.date64())]
         ):
@@ -958,24 +940,11 @@ class TestArrowArray(base.ExtensionTests):
                 super().test_json_roundtrip(data)
             except NotImplementedError as err:
                 # date32/date64
-                if "as_unit not implemented for date" in str(err):
+                if "Unsupported cast from double to date" in str(err):
                     request.applymarker(
                         pytest.mark.xfail(
                             raises=NotImplementedError,
-                            reason="as_unit not implemented for date",
-                        )
-                    )
-                # timestamp with s unit and US/Pacific or US/Eastern tz
-                elif (
-                    "Localizing Timestamps which are outside the range of Python"
-                ) in str(err):
-                    request.applymarker(
-                        pytest.mark.xfail(
-                            raises=NotImplementedError,
-                            reason=(
-                                "Localizing Timestamps which are outside the range of "
-                                "Python's standard library datetime is not supported"
-                            ),
+                            reason="read_json cannot cast numbers to date",
                         )
                     )
                 raise

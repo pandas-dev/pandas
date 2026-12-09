@@ -2168,11 +2168,12 @@ class TestTimedeltaArraylikeMulDivOps:
     # ------------------------------------------------------------------
     # __floordiv__, __rfloordiv__
 
-    @pytest.mark.skipif(WASM, reason="no fp exception support in wasm")
     def test_td64arr_floordiv_td64arr_with_nat(self, box_with_array):
         # GH#35529
         box = box_with_array
         xbox = np.ndarray if box is pd.array else box
+        # no fp exception support in wasm
+        warns = box is pd.array and not WASM
 
         left = pd.Series([1000, 222330, 30], dtype="timedelta64[ns]")
         right = pd.Series([1000, 222330, None], dtype="timedelta64[ns]")
@@ -2185,7 +2186,7 @@ class TestTimedeltaArraylikeMulDivOps:
 
         msg = "invalid value encountered in floor_divide"
         with tm.maybe_produces_warning(
-            RuntimeWarning, box is pd.array, check_stacklevel=False, match=msg
+            RuntimeWarning, warns, check_stacklevel=False, match=msg
         ):
             result = left // right
 
@@ -2193,7 +2194,7 @@ class TestTimedeltaArraylikeMulDivOps:
 
         # case that goes through __rfloordiv__ with arraylike
         with tm.maybe_produces_warning(
-            RuntimeWarning, box is pd.array, check_stacklevel=False, match=msg
+            RuntimeWarning, warns, check_stacklevel=False, match=msg
         ):
             result = np.asarray(left) // right
         tm.assert_equal(result, expected)

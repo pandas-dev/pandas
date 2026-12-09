@@ -25,6 +25,8 @@ from pandas._libs import (
     lib,
 )
 from pandas._libs.missing import NA
+from pandas.errors import Pandas4Warning
+from pandas.errors.messages import REDUCTION_MESSAGE
 from pandas.util._decorators import set_module
 from pandas.util._exceptions import find_stack_level
 
@@ -58,6 +60,7 @@ from pandas.core.dtypes.dtypes import (
     NumpyEADtype,
 )
 from pandas.core.dtypes.generic import (
+    ABCDataFrame,
     ABCExtensionArray,
     ABCIndex,
     ABCMultiIndex,
@@ -367,7 +370,7 @@ def unique(values):
 
     Parameters
     ----------
-    values : 1d array-like
+    values : Series, Index, ExtensionArray, np.ndarray or NumpyExtensionArray
         The input array-like object containing values from which to extract
         unique values.
 
@@ -385,8 +388,8 @@ def unique(values):
           :class:`NumpyExtensionArray`), the result is an
           :class:`ExtensionArray` of the same dtype.
         * :class:`numpy.ndarray` : for any other input (a NumPy-dtype
-          :class:`Series`, a :class:`numpy.ndarray`, or any other 1-D
-          array-like), the result is a :class:`numpy.ndarray`.
+          :class:`Series`, a :class:`numpy.ndarray`),
+          the result is a :class:`numpy.ndarray`.
 
     See Also
     --------
@@ -553,6 +556,19 @@ def _may_lose_precision_as_float64(arr: np.ndarray) -> bool:
     )
 
 
+def warn_dataframe_isin_values(values) -> None:
+    # GH#43460
+    if isinstance(values, ABCDataFrame):
+        warnings.warn(
+            "Passing a DataFrame to isin is deprecated and will raise in a "
+            "future version. Currently this checks membership in the "
+            "DataFrame's column labels; pass `df.columns` to keep that "
+            "behavior, or a column such as `df['col']` to check its values.",
+            Pandas4Warning,
+            stacklevel=find_stack_level(),
+        )
+
+
 def isin(comps: ListLike, values: ListLike) -> npt.NDArray[np.bool_]:
     """
     Compute the isin boolean array.
@@ -577,6 +593,7 @@ def isin(comps: ListLike, values: ListLike) -> npt.NDArray[np.bool_]:
             "only list-like objects are allowed to be passed "
             f"to isin(), you passed a `{type(values).__name__}`"
         )
+    warn_dataframe_isin_values(values)
 
     if isinstance(values, (set, frozenset)) and len(values) > 0:
         # GH#25507: for a set of values, membership can be tested directly
@@ -1081,10 +1098,9 @@ def value_counts_internal(
         except TypeError as err:
             raise TypeError("bins argument only works with numeric data.") from err
 
-        # count, remove nulls (from the index), and but the bins
+        # with dropna=False, the NaN row also counts values outside the bins
         result = ii.value_counts(dropna=dropna)
         result.name = name
-        result = result[result.index.notna()]
         result.index = result.index.astype("interval")
         result = result.sort_index()
 
@@ -1291,7 +1307,7 @@ def rank(
     """
     if values.dtype.kind == "c":
         # GH#43770 complex has no natural ordering
-        raise TypeError(f"dtype '{values.dtype}' does not support operation 'rank'")
+        raise TypeError(REDUCTION_MESSAGE.format(dtype=values.dtype, name="rank"))
 
     is_datetimelike = needs_i8_conversion(values.dtype)
     values = _ensure_data(values)

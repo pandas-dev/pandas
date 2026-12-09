@@ -395,6 +395,33 @@ class TestDataFramePlots:
             )
             assert target_label == pprint_thing(["group"])
 
+    @pytest.mark.parametrize(
+        "by, expected",
+        [
+            (lambda df: df["month"], "month"),
+            (lambda df: pd.Index(df["month"]), "month"),
+            (lambda df: pd.Grouper(key="month"), "month"),
+            (lambda df: 0, "0"),
+            (lambda df: df["month"].values, None),
+            (lambda df: list(df["month"]), None),
+        ],
+        ids=["Series", "Index", "Grouper", "int-label", "ndarray", "list"],
+    )
+    def test_boxplot_by_label(self, by, expected):
+        # GH#23007 label with the key's name, not its repr
+        df = pd.DataFrame(
+            {"value": np.arange(10.0), "month": [1, 2] * 5, 0: [1, 2] * 5}
+        )
+        ax = df.boxplot(column="value", by=by(df))
+        suptitle = ax.figure.get_suptitle()
+        if expected is None:
+            assert ax.get_xlabel() == ""
+            assert suptitle == ""
+        else:
+            assert ax.get_xlabel() == expected
+            assert suptitle == f"Boxplot grouped by {expected}"
+        assert [t.get_text() for t in ax.get_xticklabels()] == ["1", "2"]
+
 
 class TestDataFrameGroupByPlots:
     def test_boxplot_legacy1(self, hist_df):
@@ -796,3 +823,12 @@ class TestDataFrameGroupByPlots:
         _check_plot_works(df.boxplot, by=group, default_axes=True)
         _check_plot_works(df.plot.box, by=group, default_axes=True)
         _check_plot_works(grouped.boxplot, default_axes=True)
+
+
+def test_plot_box_subplots_tuple_columns_no_warning():
+    # GH#18484 tuple column labels are not a passed axis
+    columns = pd.Index([(0, 1), (3, 4)], tupleize_cols=False)
+    df = pd.DataFrame([[1.0, 2.0], [3.0, 4.0]], columns=columns)
+    with tm.assert_produces_warning(None):
+        result = df.plot.box(subplots=True)
+    tm.assert_index_equal(result.index, columns)

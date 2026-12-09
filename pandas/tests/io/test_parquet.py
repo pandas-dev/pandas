@@ -13,7 +13,6 @@ import pytest
 
 from pandas._config import using_string_dtype
 
-from pandas.compat import WASM
 from pandas.compat.pyarrow import (
     pa_version_under17p0,
     pa_version_under18p0,
@@ -586,7 +585,8 @@ class TestBasic(Base):
             ["one", "two", "one", "two", "one", "two", "one", "two"],
         ]
         df = pd.DataFrame(
-            {"one": list(range(8)), "two": [-i for i in range(8)]}, index=arrays
+            {"one": list(range(8)), "two": [-i for i in range(8)]},
+            index=pd.MultiIndex.from_arrays(arrays),
         )
 
         expected = df.reset_index(drop=True)
@@ -617,7 +617,8 @@ class TestBasic(Base):
             [1, 2, 1, 2, 1, 2, 1, 2],
         ]
         df = pd.DataFrame(
-            np.random.default_rng(2).standard_normal((8, 8)), columns=arrays
+            np.random.default_rng(2).standard_normal((8, 8)),
+            columns=pd.MultiIndex.from_arrays(arrays),
         )
         df.columns.names = ["Level1", "Level2"]
         if engine == "fastparquet":
@@ -636,7 +637,8 @@ class TestBasic(Base):
             ["one", "two", "one", "two", "one", "two", "one", "two"],
         ]
         df = pd.DataFrame(
-            np.random.default_rng(2).standard_normal((8, 8)), columns=arrays
+            np.random.default_rng(2).standard_normal((8, 8)),
+            columns=pd.MultiIndex.from_arrays(arrays),
         )
         df.columns.names = ["ColLevel1", "ColLevel2"]
 
@@ -1099,6 +1101,19 @@ class TestParquetPyArrow(Base):
         df = pd.DataFrame(index=idx, data={"index_as_col": idx})
         check_round_trip(df, temp_file, pa, check_dtype=False)
 
+    @pytest.mark.parametrize("tz", ["UTC", "America/Denver"])
+    def test_read_dtype_backend_pyarrow_timezone_aware_index(self, pa, tz, temp_file):
+        # GH#56282
+        idx = pd.date_range("2001-05-07", periods=3, tz=tz, unit="us", name="dt")
+        df = pd.DataFrame({"a": [1, 2, 3]}, index=idx)
+        df.to_parquet(temp_file, engine=pa)
+
+        result = read_parquet(temp_file, engine=pa, dtype_backend="pyarrow")
+
+        expected = df.astype("int64[pyarrow]")
+        expected.index = idx.astype(pd.ArrowDtype(pyarrow.timestamp("us", tz=tz)))
+        tm.assert_frame_equal(result, expected)
+
     def test_filter_row_groups(self, pa, temp_file):
         # https://github.com/pandas-dev/pandas/issues/26551
         pytest.importorskip("pyarrow")
@@ -1366,7 +1381,6 @@ class TestParquetPyArrow(Base):
             read_parquet(url, engine=pa)
         assert calls == [(url, "rb")]
 
-    @pytest.mark.skipif(WASM, reason="limited file system access on WASM")
     @td.skip_if_windows  # os.chmod does not work in windows
     def test_to_parquet_unwritable_path_keeps_existing_file(self, pa, tmp_path):
         # GH#69022 pyarrow.parquet.write_table deletes a path-like target when

@@ -94,6 +94,20 @@ class TestDataFrameSubclassing:
         assert df._metadata == unpickled._metadata
         assert df.testattr == unpickled.testattr
 
+    def test_dataframe_metadata_arithmetic(self, all_arithmetic_operators):
+        # GH#34177
+        df = tm.SubclassedDataFrame({"X": [1, 2, 3], "Y": [4, 5, 6]})
+        df.testattr = "XXX"
+        op = getattr(tm.SubclassedDataFrame, all_arithmetic_operators)
+
+        result = op(df, 2)
+        assert isinstance(result, tm.SubclassedDataFrame)
+        assert result.testattr == "XXX"
+
+        result = op(df, df)
+        assert isinstance(result, tm.SubclassedDataFrame)
+        assert result.testattr == "XXX"
+
     def test_indexing_sliced(self):
         # GH 11559
         df = tm.SubclassedDataFrame(
@@ -214,7 +228,8 @@ class TestDataFrameSubclassing:
 
         res = df.stack()
         exp = tm.SubclassedSeries(
-            [1, 2, 3, 4, 5, 6, 7, 8, 9], index=[list("aaabbbccc"), list("XYZXYZXYZ")]
+            [1, 2, 3, 4, 5, 6, 7, 8, 9],
+            index=pd.MultiIndex.from_arrays([list("aaabbbccc"), list("XYZXYZXYZ")]),
         )
 
         tm.assert_series_equal(res, exp)
@@ -376,7 +391,8 @@ class TestDataFrameSubclassing:
 
         res = df.unstack()
         exp = tm.SubclassedSeries(
-            [1, 4, 7, 2, 5, 8, 3, 6, 9], index=[list("XXXYYYZZZ"), list("abcabcabc")]
+            [1, 4, 7, 2, 5, 8, 3, 6, 9],
+            index=pd.MultiIndex.from_arrays([list("XXXYYYZZZ"), list("abcabcabc")]),
         )
 
         tm.assert_series_equal(res, exp)
