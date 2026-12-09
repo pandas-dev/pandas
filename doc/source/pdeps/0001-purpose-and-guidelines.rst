@@ -30,7 +30,7 @@ Some simple API changes have sufficient consensus among the core team, and minim
 community. On the other hand, if an issue becomes controversial, i.e. it generated a significant
 discussion, one could suggest opening a PDEP to formalize and document the discussion, making it
 easier for the wider community to participate. For context, see
-`the list of issues that could have been a PDEP <#list-of-issues-that-could-have-been-pdeps-for-context>`__.
+:ref:`the list of issues that could have been a PDEP <pdep-1.issues>`.
 
 PDEP guidelines
 ---------------
@@ -174,7 +174,7 @@ with an open-ended completion timeline. Development of pandas is difficult to un
 forecast, being that the contributors to pandas are a mix of volunteers and developers paid from different sources,
 with different priorities. For companies, institutions or individuals with interest in seeing a
 PDEP being implemented, or to in general see progress to the pandas roadmap, please check how
-you can help in the `contributing page <{{ base_url }}contribute.html>`__.
+you can help in the :doc:`contributing page </contribute>`.
 
 Implemented PDEP
 ^^^^^^^^^^^^^^^^
@@ -238,6 +238,8 @@ changed and avoid confusion.
    <span id="List-of-issues"></span>
    <span id="-list-of-issues-that-could-have-been-pdeps-for-context"></span>
    <span id="a-idlist-of-issuesa-list-of-issues-that-could-have-been-pdeps-for-context"></span>
+
+.. _pdep-1.issues:
 
 List of issues that could have been PDEPs for context
 ------------------------------------------------------

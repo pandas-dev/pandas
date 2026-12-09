@@ -67,14 +67,16 @@ Diversity and Inclusion
    or anyone willing to increase the diversity of our team.
    We have identified visible gaps and obstacles in sustaining diversity and inclusion in the open-source communities and we are proactive in increasing
    the diversity of our team.
-   We have a `code of conduct <{{ base_url }}community/coc.html>`__ to ensure a friendly and welcoming environment.
+   We have a :doc:`code of conduct </community/coc>` to ensure a friendly and welcoming environment.
    Please send an email to `pandas-code-of-conduct-committee <mailto:coc@pandas.pydata.org>`__, if you think we can do a
    better job at achieving this goal.
 
 Governance
 ----------
 
-The project governance is available in the `project governance page <{{ base_url }}about/governance.html>`__.
+The project governance is available in the :doc:`project governance page </about/governance>`.
+
+.. _community.team.workgroups:
 
 Workgroups
 ----------

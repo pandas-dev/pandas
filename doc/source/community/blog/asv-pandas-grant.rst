@@ -7,7 +7,7 @@ Write up of the NumFOCUS grant to improve pandas benchmarks and diversity
 
 We want to share our experience working on **Improvements to the**
 **ASV benchmarking framework and diversity efforts** sponsored by
-`NumFOCUS <https://numfocus.org/>`__ to the `pandas <https://pandas.pydata.org/>`__
+`NumFOCUS <https://numfocus.org/>`__ to :doc:`pandas </index>`
 project.
 
 This grant focused on two aspects: the first one is to improve the

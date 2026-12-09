@@ -4,8 +4,8 @@ Contribute to pandas
 *pandas* is and will always be **free**. To make the development sustainable, we need *pandas* users, corporate
 and individual, to support the development by providing their time and money.
 
-You can find more information about current developers in the `team page <{{ base_url }}about/team.html>`__,
-and about current sponsors in the `sponsors page <{{ base_url }}about/sponsors.html>`__.
+You can find more information about current developers in the :doc:`team page </about/team>`,
+and about current sponsors in the :doc:`sponsors page </about/sponsors>`.
 
 .. raw:: html
 
@@ -22,9 +22,9 @@ and about current sponsors in the `sponsors page <{{ base_url }}about/sponsors.h
                pandas depends on companies and institutions using the software to support its development. Hiring
                people to work on pandas, or letting existing employees to contribute to the
                software. Or sponsoring pandas with funds, so the project can hire people to
-               progress on the <a href="{{ base_url }}about/roadmap.html">pandas roadmap</a>.
+               progress on the <a href="about/roadmap.html">pandas roadmap</a>.
              </p>
-             <p>More information in the <a href="{{ base_url }}about/sponsors.html">sponsors page</a></p>
+             <p>More information in the <a href="about/sponsors.html">sponsors page</a></p>
            </div>
            <div class="col-md-4">
              <span class="fa-stack fa-4x">
@@ -38,7 +38,7 @@ and about current sponsors in the `sponsors page <{{ base_url }}about/sponsors.h
                to the documentation (including translators) and others. There are tasks for all
                levels, including beginners.
              </p>
-             <p>More information in the <a href="{{ base_url }}development/index.html">contributing page</a></p>
+             <p>More information in the <a href="development/index.html">contributing page</a></p>
            </div>
            <div class="col-md-4">
              <span class="fa-stack fa-4x">

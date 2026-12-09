@@ -17,14 +17,14 @@ functionality. This section contains a list of known projects that
 extend pandas functionality.
 
 Developers who want to extend pandas can find more information in the
-`Extending pandas <https://pandas.pydata.org/docs/dev/development/extending.html>`__
+:doc:`Extending pandas </development/extending>`
 page in our documentation.
 
 Accessors
 ~~~~~~~~~
 
 A directory of projects providing
-`extension accessors <https://pandas.pydata.org/docs/development/extending.html#registering-custom-accessors>`__.
+:ref:`extension accessors <extending.register-accessors>`.
 This is for users to discover new accessors and for library
 authors to coordinate on the namespace.
 
@@ -53,11 +53,13 @@ authors to coordinate on the namespace.
 | `pd-money <https://github.com/aalhajmee/pd-money>`__                    | ``money``    | ``Series``    |
 +-------------------------------------------------------------------------+--------------+---------------+
 
+.. _community.ecosystem.data-types:
+
 Data types
 ~~~~~~~~~~
 
 Pandas provides an interface for defining
-`extension types <https://pandas.pydata.org/docs/development/extending.html#extension-types>`__ to extend NumPy's type system.
+:ref:`extension types <extending.extension-types>` to extend NumPy's type system.
 The following libraries implement that interface to provide types not found in NumPy or pandas,
 which work well with pandas' data containers.
 
@@ -98,6 +100,8 @@ units aware.
 Text Extensions for Pandas provides extension types to cover common data
 structures for representing natural language data, plus library integrations
 that convert the outputs of popular natural language processing libraries into pandas DataFrames.
+
+.. _community.ecosystem.plotting-backends:
 
 Plotting backends
 ~~~~~~~~~~~~~~~~~
@@ -351,6 +355,8 @@ datasets and related structural metadata including data flows,
 code-lists, and data structure definitions as pandas Series or
 MultiIndexed DataFrames.
 
+.. _community.ecosystem.scaling-pandas:
+
 Scaling pandas
 --------------
 
@@ -513,7 +519,7 @@ are utilized by Jupyter Notebook for displaying (abbreviated) HTML or
 LaTeX tables. LaTeX output is properly escaped. (Note: HTML tables may
 or may not be compatible with non-HTML Jupyter output formats.)
 
-See `Options and Settings <https://pandas.pydata.org/docs/user_guide/options.html>`__
+See :doc:`Options and Settings </user_guide/options>`
 for pandas ``display.`` settings.
 
 `marimo <https://marimo.io>`__

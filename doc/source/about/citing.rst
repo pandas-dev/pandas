@@ -54,10 +54,10 @@ Primary logo
    <table class="table logo">
        <tr>
            <td>
-               <img alt="pandas primary logo in full color" src="{{ base_url }}static/img/pandas.svg"/>
+               <img alt="pandas primary logo in full color" src="../static/img/pandas.svg"/>
            </td>
            <td style="background-color: #150458">
-               <img alt="pandas primary logo in white" src="{{ base_url }}static/img/pandas_white.svg"/>
+               <img alt="pandas primary logo in white" src="../static/img/pandas_white.svg"/>
            </td>
        </tr>
    </table>
@@ -70,10 +70,10 @@ Secondary logo
    <table class="table logo">
        <tr>
            <td>
-               <img alt="pandas secondary logo in full color" src="{{ base_url }}static/img/pandas_secondary.svg"/>
+               <img alt="pandas secondary logo in full color" src="../static/img/pandas_secondary.svg"/>
            </td>
            <td style="background-color: #150458">
-               <img alt="pandas secondary logo in white" src="{{ base_url }}static/img/pandas_secondary_white.svg"/>
+               <img alt="pandas secondary logo in white" src="../static/img/pandas_secondary_white.svg"/>
            </td>
        </tr>
    </table>
@@ -86,10 +86,10 @@ Logo mark
    <table class="table logo">
        <tr>
            <td>
-               <img alt="pandas logo mark in full color" src="{{ base_url }}static/img/pandas_mark.svg"/>
+               <img alt="pandas logo mark in full color" src="../static/img/pandas_mark.svg"/>
            </td>
            <td style="background-color: #150458">
-               <img alt="pandas logo mark in white" src="{{ base_url }}static/img/pandas_mark_white.svg"/>
+               <img alt="pandas logo mark in white" src="../static/img/pandas_mark_white.svg"/>
            </td>
        </tr>
    </table>
