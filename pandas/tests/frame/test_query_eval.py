@@ -95,15 +95,11 @@ class TestCompat:
 
         if NUMEXPR_BLOCKED_VERSION is not None:
             msg = (
-                rf"numexpr {NUMEXPR_BLOCKED_VERSION} is installed, but can "
-                r"silently return incorrect results"
+                rf"numexpr {NUMEXPR_BLOCKED_VERSION} is installed, but is older "
+                r"than the minimum supported version"
             )
         else:
-            msg = (
-                r"'numexpr' is not installed or an unsupported version. "
-                r"Cannot use engine='numexpr' for query/eval if 'numexpr' is "
-                r"not installed"
-            )
+            msg = r"'numexpr' is not installed. Cannot use engine='numexpr'."
         with pytest.raises(ImportError, match=msg):
             df.query("A>0", engine="numexpr")
         with pytest.raises(ImportError, match=msg):
@@ -1637,6 +1633,57 @@ class TestDataFrameQueryBacktickQuoting:
         res = df.eval("A + `def`")
         expect = df["A"] + df["def"]
         tm.assert_series_equal(res, expect)
+
+    @pytest.mark.parametrize(
+        "quoted, label",
+        [
+            ("`new-col`", "new-col"),
+            ("`new col`", "new col"),
+            ("`new``col`", "new`col"),
+            ("`new☺`", "new☺"),
+            ("`class`", "class"),
+        ],
+    )
+    def test_assign_to_new_backtick_column(self, df, quoted, label):
+        # GH#47699
+        res = df.eval(f"{quoted} = A + `B B`")
+        expect = df.assign(**{label: df["A"] + df["B B"]})
+        tm.assert_frame_equal(res, expect)
+
+    @pytest.mark.parametrize("label", ["B B", "F-F", "E.E", "def"])
+    def test_assign_to_existing_backtick_column(self, df, label):
+        # GH#47699
+        res = df.eval(f"`{label}` = A * 2")
+        expect = df.assign(**{label: df["A"] * 2})
+        tm.assert_frame_equal(res, expect)
+
+    def test_assign_to_backtick_column_used_by_later_line(self, df):
+        # GH#47699
+        res = df.eval("`new-col` = A + `B B`\nC = `new-col` * 2")
+        expect = df.assign(**{"new-col": df["A"] + df["B B"]})
+        expect["C"] = expect["new-col"] * 2
+        tm.assert_frame_equal(res, expect)
+
+    def test_assign_to_backtick_column_with_target(self, df):
+        # GH#47699
+        res = pd.eval("`new-col` = df.A + df['B B']", target=df)
+        expect = df.assign(**{"new-col": df["A"] + df["B B"]})
+        tm.assert_frame_equal(res, expect)
+
+    @pytest.mark.parametrize(
+        "expr, label",
+        [
+            ("`a b!` = `a_b!` * 2", "a b!"),
+            ("`a_b!` = `a b!` * 2", "a_b!"),
+            ("(`a b!`) = `a_b!` * 2", "a b!"),
+        ],
+    )
+    def test_assign_to_backtick_column_cleaned_to_same_name(self, expr, label):
+        # GH#47699
+        df = pd.DataFrame({"a_b!": [1, 2]})
+        res = df.eval(expr)
+        expect = df.assign(**{label: [2, 4]})
+        tm.assert_frame_equal(res, expect)
 
     def test_unneeded_quoting(self, df):
         res = df.query("`A` > 2")

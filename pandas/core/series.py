@@ -4,6 +4,8 @@ Data structure for 1-dimensional cross-sectional and time series data
 
 from __future__ import annotations
 
+__lazy_modules__ = ("pandas.io.formats.info",)
+
 from collections.abc import (
     Callable,
     Hashable,
@@ -13,6 +15,7 @@ from collections.abc import (
 )
 import functools
 import operator
+import reprlib
 import sys
 from typing import (
     IO,
@@ -27,7 +30,10 @@ import warnings
 
 import numpy as np
 
-from pandas._config import get_option
+from pandas._config import (
+    get_option,
+    using_python_scalars,
+)
 
 from pandas._libs import (
     lib,
@@ -72,6 +78,7 @@ from pandas.core.dtypes.cast import (
     infer_dtype_from,
     maybe_box_native,
     maybe_unbox_numpy_scalar,
+    na_to_none,
 )
 from pandas.core.dtypes.common import (
     is_dict_like,
@@ -118,6 +125,7 @@ from pandas.core.arrays.arrow import (
     StructAccessor,
 )
 from pandas.core.arrays.categorical import CategoricalAccessor
+from pandas.core.arrays.interval import IntervalAccessor
 from pandas.core.arrays.sparse import SparseAccessor
 from pandas.core.construction import (
     array as pd_array,
@@ -343,6 +351,11 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
     _hidden_attrs = (
         base.IndexOpsMixin._hidden_attrs | NDFrame._hidden_attrs | frozenset([])
     )
+
+    def __init_subclass__(cls, **kwargs) -> None:
+        super().__init_subclass__(**kwargs)
+        if "_name" not in cls._metadata:
+            cls._metadata = [*cls._metadata, "_name"]
 
     # similar to __array_priority__, positions Series after DataFrame
     #  but before Index and ExtensionArray.  Should NOT be overridden by subclasses.
@@ -753,12 +766,18 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         >>> df["Even Numbers"].name
         'Even Numbers'
         """
+        if self._groupby_pinned_name is not lib.no_default:
+            # GH#41090 - deprecated group-key pinning in groupby UDFs
+            self._maybe_warn_pinned_group_name()
         return self._name
 
     @name.setter
     def name(self, value: Hashable) -> None:
         validate_all_hashable(value, error_name=f"{type(self).__name__}.name")
         object.__setattr__(self, "_name", value)
+        if self._groupby_pinned_name is not lib.no_default:
+            # explicitly-set name is no longer the deprecated pinned group key
+            object.__setattr__(self, "_groupby_pinned_name", lib.no_default)
 
     @property
     def values(self):
@@ -1279,6 +1298,20 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
                     self._set_values(indexer, value)
                     return
 
+                if (
+                    isinstance(value, Series)
+                    and value.dtype == self.dtype
+                    and value.index.equals(self.index[key])
+                    # MultiIndex aligns by level name, which equals ignores
+                    and value.index.names == self.index.names
+                    # SparseArray.__setitem__ raises even for an empty indexer
+                    and key.any()
+                ):
+                    # GH#18409 e.g. ser[mask] += 1; aligning would NaN-fill the
+                    #  unselected rows and upcast
+                    self._set_values(key.nonzero()[0], value._values)
+                    return
+
                 # otherwise with listlike other we interpret series[mask] = other
                 #  as series[mask] = other[mask]
                 try:
@@ -1613,6 +1646,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
     # ----------------------------------------------------------------------
     # Rendering Methods
 
+    @reprlib.recursive_repr("...")  # GH#25833
     def __repr__(self) -> str:
         """
         Return a string representation for a particular Series.
@@ -1659,7 +1693,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         buf: None = ...,
         *,
         na_rep: str | lib.NoDefault = ...,
-        float_format: str | None = ...,
+        float_format: fmt.FloatFormatType | None = ...,
         header: bool = ...,
         index: bool = ...,
         length: bool = ...,
@@ -1675,7 +1709,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         buf: FilePath | WriteBuffer[str],
         *,
         na_rep: str | lib.NoDefault = ...,
-        float_format: str | None = ...,
+        float_format: fmt.FloatFormatType | None = ...,
         header: bool = ...,
         index: bool = ...,
         length: bool = ...,
@@ -1690,7 +1724,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         self,
         buf: FilePath | WriteBuffer[str] | None = None,
         na_rep: str | lib.NoDefault = lib.no_default,
-        float_format: str | None = None,
+        float_format: fmt.FloatFormatType | None = None,
         header: bool = True,
         index: bool = True,
         length: bool = False,
@@ -1713,9 +1747,9 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         na_rep : str, optional
             String representation of missing values. By default ``NaN``,
             ``NaT``, ``None`` and ``NA`` are each shown as themselves.
-        float_format : one-parameter function, optional
-            Formatter function to apply to columns' elements if they are
-            floats, default None.
+        float_format : str or one-parameter function, optional
+            Formatter to apply to the elements if they are floats, e.g.
+            ``"%.2f"``, ``"{:.2f}"`` or ``"{:.2f}".format``, default None.
         header : bool, default True
             Add the Series header (index name).
         index : bool, default True
@@ -2011,8 +2045,16 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         # GH16122
         into_c = com.standardize_mapping(into)
 
-        if is_object_dtype(self.dtype) or isinstance(self.dtype, ExtensionDtype):
-            return into_c((k, maybe_box_native(v)) for k, v in self.items())
+        python_scalars = using_python_scalars()
+        if python_scalars and self.dtype == np.dtype(object):
+            return into_c(self.items())
+        elif is_object_dtype(self.dtype) or isinstance(self.dtype, ExtensionDtype):
+            box = (
+                na_to_none
+                if python_scalars and self.dtype.kind == "O"
+                else maybe_box_native
+            )
+            return into_c((k, box(v)) for k, v in self.items())
         else:
             # Not an object dtype => all types will be the same so let the default
             # indexer return native python type
@@ -2181,7 +2223,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             will be used to determine the groups (the Series' values are first
             aligned; see ``.align()`` method). If a list or ndarray of the
             same length as the Series is passed (see the `groupby user guide
-            <https://pandas.pydata.org/pandas-docs/stable/user_guide/groupby.html#splitting-an-object-into-groups>`_),
+            <https://pandas.pydata.org/docs/user_guide/groupby.html#splitting-an-object-into-groups>`_),
             the values are used as-is to determine the groups. An index level
             name may also be passed to group by a level of the Series' index.
             Notice that a tuple is interpreted as a (single) key.
@@ -4293,7 +4335,10 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             return result
 
         result = self._constructor(
-            self._values[sorted_index], index=self.index[sorted_index], copy=False
+            self._values[sorted_index],
+            index=self.index[sorted_index],
+            dtype=self.dtype,
+            copy=False,
         )
 
         if ignore_index:
@@ -7221,14 +7266,19 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         copy: bool | lib.NoDefault = lib.no_default,
     ) -> Series:
         """
-        Cast to DatetimeIndex of Timestamps, at *beginning* of period.
+        Cast to DatetimeIndex of Timestamps, by default at *beginning* of period.
 
         This can be changed to the *end* of the period, by specifying `how="e"`.
 
         Parameters
         ----------
-        freq : str, default frequency of PeriodIndex
-            Desired frequency.
+        freq : str or DateOffset, optional
+            Target frequency. By default the result is exactly the start (or end)
+            of each period. With ``how="start"``, the result is the start of
+            ``asfreq(freq, how="start")``, except that a ``freq`` coarser than
+            daily gives midnight on that period's last day, so
+            ``to_timestamp("M")`` gives month-end dates. With ``how="end"``,
+            ``freq`` only affects the resolution ('ns' gives nanosecond unit).
         how : {'start', 'end', 's', 'e'}, default 'start'
             Convention for converting period to timestamp; start of period
             vs. end. Case-insensitive.
@@ -7274,7 +7324,8 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         2025-01-01    3
         Freq: YS-JAN, dtype: int64
 
-        Using `freq` which is the offset that the Timestamps will have
+        With ``freq="M"``, each timestamp is the last day of the period's first
+        month
 
         >>> s2 = pd.Series([1, 2, 3], index=idx)
         >>> s2 = s2.to_timestamp(freq="M")
@@ -7415,6 +7466,9 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
     cat = Accessor("cat", CategoricalAccessor)
     plot = Accessor("plot", pandas.plotting.PlotAccessor)
     sparse = Accessor("sparse", SparseAccessor)
+    # not in _accessors, so a label "interval" on a non-interval Series stays
+    #  reachable as an attribute
+    interval = Accessor("interval", IntervalAccessor)
     struct = Accessor("struct", StructAccessor)
     list = Accessor("list", ListAccessor)
 

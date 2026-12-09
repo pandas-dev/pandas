@@ -6,6 +6,7 @@ HTML IO.
 
 from __future__ import annotations
 
+import codecs
 from collections import abc
 import numbers
 import re
@@ -53,6 +54,7 @@ if TYPE_CHECKING:
 
     from pandas._typing import (
         BaseBuffer,
+        DtypeArg,
         DtypeBackend,
         FilePath,
         HTMLFlavors,
@@ -787,7 +789,12 @@ class _LxmlFrameParser(_HtmlFrameParser):
             parse,
         )
 
-        parser = HTMLParser(recover=True, encoding=self.encoding)
+        try:
+            parser = HTMLParser(recover=True, encoding=self.encoding)
+        except LookupError:
+            parser = HTMLParser(
+                recover=True, encoding=codecs.lookup(self.encoding).name
+            )
 
         if is_url(self.io):
             with get_handle(self.io, "r", storage_options=self.storage_options) as f:
@@ -852,13 +859,25 @@ def _expand_elements(body) -> None:
         body[ind] += empty * (lens_max - length)
 
 
+def _is_index_names_row(row, index_col) -> bool:
+    """
+    Whether ``row`` has text only in the ``index_col`` positions.
+    """
+    if lib.is_integer(index_col):
+        positions = {index_col}
+    elif is_list_like(index_col):
+        positions = set(index_col)
+    else:
+        return False
+    filled = {i for i, text in enumerate(row) if text}
+    return bool(filled) and filled <= positions
+
+
 def _data_to_frame(**kwargs):
     head, body, foot = kwargs.pop("data")
     header = kwargs.pop("header")
     kwargs["skiprows"] = _get_skiprows(kwargs["skiprows"])
     if head:
-        body = head + body
-
         # Infer header when there is a <thead> or top <th>-only rows
         if header is None:
             if len(head) == 1:
@@ -866,6 +885,25 @@ def _data_to_frame(**kwargs):
             else:
                 # ignore all-empty-text rows
                 header = [i for i, row in enumerate(head) if any(text for text in row)]
+                last = len(head) - 1
+                if header[-2:] == [last - 1, last] and _is_index_names_row(
+                    head[-1], kwargs["index_col"]
+                ):
+                    # The last row holds the index names written by to_html
+                    # (GH#8897). TextParser reads it as index names below several
+                    # column levels; with one level, fold the columns row into it,
+                    # which keeps the row count so skiprows still lines up.
+                    if len(header) == 2:
+                        merged = list(head[-2])
+                        for i, name in enumerate(head[-1][: len(merged)]):
+                            if name:
+                                merged[i] = name
+                        head[-1] = merged
+                        header = last
+                    else:
+                        header.pop()
+
+        body = head + body
 
     if foot:
         body += foot
@@ -1043,6 +1081,7 @@ def read_html(
     thousands: str | None = ",",
     encoding: str | None = None,
     decimal: str = ".",
+    dtype: DtypeArg | None = None,
     converters: Mapping[Hashable, Callable[..., Any]] | None = None,
     na_values: Iterable[object] | None = None,
     keep_default_na: bool = True,
@@ -1136,6 +1175,14 @@ def read_html(
     decimal : str, default '.'
         Character to recognize as decimal point (e.g. use ',' for European
         data).
+
+    dtype : dtype or dict of {Hashable : dtype}, optional
+        Data type(s) to apply to either the whole table or individual columns,
+        e.g. ``{"a": np.float64, "b": np.int32, "c": "Int64"}``. Use ``str``
+        to preserve values such as leading zeros. If ``converters`` are
+        specified, they will be applied INSTEAD of ``dtype`` conversion.
+
+        .. versionadded:: 3.2.0
 
     converters : dict, default None
         Dict of functions for converting values in certain columns. Keys can
@@ -1254,6 +1301,7 @@ def read_html(
         attrs=attrs,
         encoding=encoding,
         decimal=decimal,
+        dtype=dtype,
         converters=converters,
         na_values=na_values,
         keep_default_na=keep_default_na,

@@ -1318,6 +1318,42 @@ class TestLocBaseIndependent:
         df.loc[:, "x"] = data
         tm.assert_frame_equal(df, expected)
 
+    @pytest.mark.parametrize("dtype", [object, "int64", "Int64"])
+    @pytest.mark.parametrize("method, key", [("loc", "x"), ("iloc", 0)])
+    @pytest.mark.parametrize("box", [list, tuple, np.array, pd.Series])
+    def test_setitem_empty_append_expands_rows_length_one(
+        self, dtype, method, key, box
+    ):
+        # GH#56203 a length-1 value enlarges like a longer one would, instead of
+        #  being broadcast into zero rows
+        df = pd.DataFrame({"x": [], "y": []}, dtype=dtype)
+        getattr(df, method)[:, key] = box([7])
+
+        if dtype == "Int64":
+            x_dtype = dtype
+        elif box is np.array:
+            # platform default int, int32 on 32-bit
+            x_dtype = np.array([7]).dtype
+        else:
+            x_dtype = "int64"
+        expected = pd.DataFrame(
+            {
+                "x": pd.Series([7], dtype=x_dtype),
+                "y": pd.Series([], dtype=dtype).reindex([0]),
+            }
+        )
+        tm.assert_frame_equal(df, expected)
+
+    def test_loc_setitem_empty_frame_scalar_changes_dtype(self):
+        # an incompatible scalar on an empty frame swaps the column dtype like
+        #  __setitem__ instead of raising, since there is no data to upcast
+        df = pd.DataFrame({"x": [], "y": []}, dtype="int64")
+        df.loc[:, "x"] = "abc"
+
+        expected = pd.DataFrame({"x": [], "y": []}, dtype="int64")
+        expected["x"] = "abc"
+        tm.assert_frame_equal(df, expected)
+
     def test_loc_setitem_empty_append_single_value(self):
         # only appends one value
         expected = pd.DataFrame({"x": [1.0], "y": [np.nan]})
@@ -2063,7 +2099,9 @@ class TestLocWithMultiIndex:
         expected = pd.Series(["a", "b", "c", "a"], dtype="category")
         tm.assert_series_equal(result, expected)
 
-    def test_loc_set_nan_in_categorical_series(self, any_numeric_ea_dtype):
+    def test_loc_set_nan_in_categorical_series(
+        self, any_numeric_ea_dtype, using_nan_is_na
+    ):
         # GH#47677
         srs = pd.Series(
             [1, 2, 3],
@@ -2170,6 +2208,41 @@ class TestLocSetitemWithExpansion:
         ser = df["A"].iloc[:-1]
         ser.loc[item] = 1
         tm.assert_index_equal(ser.index, exp_index)
+
+    def test_loc_setitem_with_expansion_zero_dim_iterable_key(self, frame_or_series):
+        # GH#71835 a missing label that defines __iter__ but has ndim == 0
+        #  (e.g. a scalar pint Quantity) is a scalar, not a list-like
+        class Quantity:
+            # mimics pint's Quantity: __iter__ delegates to the magnitude,
+            #  so it raises TypeError when the magnitude is a scalar
+            ndim = 0
+
+            def __init__(self, magnitude):
+                self.magnitude = magnitude
+
+            def __iter__(self):
+                return iter(self.magnitude)
+
+            def __eq__(self, other):
+                return isinstance(other, Quantity) and self.magnitude == other.magnitude
+
+            def __hash__(self):
+                return hash(self.magnitude)
+
+            def __repr__(self):
+                return f"Quantity({self.magnitude})"
+
+        idx = pd.Index([Quantity(1.0), Quantity(2.0)], dtype=object)
+        obj = frame_or_series([0, 1], index=idx)
+        key = Quantity(3.0)
+
+        with pytest.raises(KeyError, match=re.escape("Quantity(3.0)")):
+            obj.loc[key]
+
+        obj.loc[key] = 2
+
+        expected = frame_or_series([0, 1, 2], index=pd.Index([*idx, key], dtype=object))
+        tm.assert_equal(obj, expected)
 
     @pytest.mark.parametrize("dtype", ["Int64", "int64[pyarrow]"])
     def test_loc_setitem_with_expansion_fractional_not_truncated(self, dtype):
@@ -2779,6 +2852,83 @@ class TestLocSetitemWithExpansion:
             columns=["D", "B", "B", "C", "A", "E"],
         )
         tm.assert_frame_equal(df, expected)
+
+    @pytest.mark.parametrize(
+        "frame, key, value, err, msg",
+        [
+            (
+                pd.DataFrame({"a": [1, 2], "b": [3, 4]}),
+                (5, "a"),
+                [1, 2, 3],
+                ValueError,
+                "setting an array element with a sequence",
+            ),
+            (
+                pd.DataFrame({"a": [1, 2], "b": ["x", "y"]}),
+                (5, "a"),
+                [1, 2, 3],
+                ValueError,
+                "Must have equal len keys and value",
+            ),
+            (
+                pd.DataFrame({"a": [1, 2], "b": [3, 4]}),
+                (5, ["a", "b"]),
+                np.ones((3, 3)),
+                ValueError,
+                "setting an array element with a sequence",
+            ),
+            (
+                pd.DataFrame({"a": pd.Categorical(["x", "y"]), "b": [1, 2]}),
+                (5, "a"),
+                "z",
+                TypeError,
+                "Cannot setitem on a Categorical with a new category",
+            ),
+            (
+                pd.DataFrame(
+                    {"a": [1, 2]}, index=pd.MultiIndex.from_tuples([(1, 1), (1, 2)])
+                ),
+                ((2, 2), "a"),
+                [1, 2, 3],
+                ValueError,
+                "Must have equal len keys and value",
+            ),
+            (
+                pd.DataFrame(),
+                (4, 3),
+                [1, 2, 3],
+                IndexError,
+                "only integers, slices",
+            ),
+        ],
+    )
+    def test_loc_setitem_with_expansion_failure_leaves_frame_unchanged(
+        self, frame, key, value, err, msg
+    ):
+        # GH#15490
+        df = frame.copy()
+        with pytest.raises(err, match=msg):
+            df.loc[key] = value
+        tm.assert_frame_equal(df, frame)
+
+    def test_at_setitem_with_expansion_failure_leaves_frame_unchanged(self):
+        # GH#15490
+        df = pd.DataFrame()
+        with tm.assert_produces_warning(Pandas4Warning, match="via .at"):
+            with pytest.raises(IndexError, match="only integers, slices"):
+                df.at[0, "c"] = [1, 2, 4]
+        tm.assert_frame_equal(df, pd.DataFrame())
+
+    @pytest.mark.filterwarnings("error::pandas.errors.Pandas4Warning")
+    @pytest.mark.parametrize(
+        "obj", [pd.DataFrame({"a": [1.5, 2.5], "b": [1.5, 2.5]}), pd.Series([1.5, 2.5])]
+    )
+    def test_loc_setitem_with_expansion_warning_as_error_unchanged(self, obj):
+        # GH#15490 the incompatible-dtype warning is raised after the row is added
+        result = obj.copy()
+        with pytest.raises(Pandas4Warning, match="incompatible dtype"):
+            result.loc[5] = "zz"
+        tm.assert_equal(result, obj)
 
 
 class TestLocCallable:
@@ -4295,6 +4445,22 @@ class TestLocSetitemDataFrameAlignment:
         expected = pd.DataFrame(
             [[100.0, 2.0], [3.0, 4.0]], index=["x", "y"], columns=["A", "B"]
         )
+        tm.assert_frame_equal(df, expected)
+
+    @pytest.mark.parametrize("key", ["var", ["var"]])
+    @pytest.mark.parametrize("dtype", ["float64", object])
+    @pytest.mark.parametrize("multi_block", [True, False])
+    def test_loc_setitem_column_dataframe_aligns_column_labels(
+        self, key, dtype, multi_block
+    ):
+        # GH#47582 a scalar column key aligns the value's columns like a list key
+        df = pd.DataFrame({"var": pd.Series([1.0, 2.0], dtype=dtype)}, index=[1, 2])
+        if multi_block:
+            df["other"] = ["x", "y"]
+        expected = df.copy()
+        expected["var"] = pd.Series([np.nan, np.nan], index=[1, 2], dtype=dtype)
+
+        df.loc[:, key] = pd.DataFrame({"a": [10.0, 11.0]}, index=[2, 3])
         tm.assert_frame_equal(df, expected)
 
 

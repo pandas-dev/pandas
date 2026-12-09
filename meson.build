@@ -10,8 +10,8 @@ project(
         '--print',
         check: true,
     ).stdout().strip(),
-    license: 'BSD-3',
-    meson_version: '>=1.2.3',
+    license: 'BSD-3-Clause',
+    meson_version: '>=1.7.0',
     default_options: [
         'buildtype=release',
         'c_std=c17',
@@ -26,20 +26,17 @@ tempita = files('generate_pxi.py')
 versioneer = files('generate_version.py')
 
 
-add_project_arguments('-DNPY_NO_DEPRECATED_API=0', language: 'c')
-add_project_arguments('-DNPY_NO_DEPRECATED_API=0', language: 'cpp')
-# Enables settings __module__ on cdef classes
-# https://github.com/cython/cython/issues/7231
-add_project_arguments('-DCYTHON_USE_TYPE_SPECS=1', language: 'c')
-
-# Allow supporting older numpys than the version compiled against
-# Set the define to the min supported version of numpy for pandas
-# e.g. right now this is targeting numpy 1.21+
-add_project_arguments('-DNPY_TARGET_VERSION=NPY_1_21_API_VERSION', language: 'c')
 add_project_arguments(
-    '-DNPY_TARGET_VERSION=NPY_1_21_API_VERSION',
-    language: 'cpp',
+    '-DNPY_NO_DEPRECATED_API=NPY_1_7_API_VERSION',
+    # Allow supporting older numpys than the version compiled against
+    # Set the define to the min supported version of numpy for pandas
+    '-DNPY_TARGET_VERSION=NPY_2_0_API_VERSION',
+    # Enables settings __module__ on cdef classes
+    # https://github.com/cython/cython/issues/7231
+    '-DCYTHON_USE_TYPE_SPECS=1',
+    language: ['c', 'cpp'],
 )
+add_project_dependencies(dependency('numpy'), language: ['c', 'cpp'])
 
 cc = meson.get_compiler('c')
 cxx = meson.get_compiler('cpp')
@@ -82,30 +79,35 @@ else
     meson.add_dist_script(py, versioneer, '-o', '_version_meson.py')
 endif
 
-if cy.version().version_compare('>=3.1.0')
-    add_project_arguments('-Xfreethreading_compatible=true', language: 'cython')
-
+add_project_arguments(
+    '-Xfreethreading_compatible=true',
     # Use shared utility code to reduce wheel sizes
     # copied from https://github.com/scikit-learn/scikit-learn/pull/31151/files
-    cython_shared_src = custom_target(
-        install: false,
-        output: '_cyutility.c',
-        command: [
-            cy.cmd_array(),
-            '-3',
-            '-Xfreethreading_compatible=true',
-            '--fast-fail',
-            '--generate-shared=' + meson.current_build_dir() / '_cyutility.c',
-        ],
-    )
-
-    py.extension_module(
-        '_cyutility',
-        cython_shared_src,
-        subdir: 'pandas/_libs',
-        install: true,
-    )
+    '--shared=pandas._libs._cyutility',
+    language: 'cython',
+)
+if get_option('buildtype') == 'debug'
+    add_project_arguments('--gdb', language: 'cython')
 endif
+
+cython_shared_src = custom_target(
+    install: false,
+    output: '_cyutility.c',
+    command: [
+        cy.cmd_array(),
+        '-3',
+        '-Xfreethreading_compatible=true',
+        '--fast-fail',
+        '--generate-shared=' + meson.current_build_dir() / '_cyutility.c',
+    ],
+)
+
+py.extension_module(
+    '_cyutility',
+    cython_shared_src,
+    subdir: 'pandas/_libs',
+    install: true,
+)
 
 # Needed by pandas.test() when it looks for the pytest ini options
 py.install_sources('pyproject.toml', subdir: 'pandas')

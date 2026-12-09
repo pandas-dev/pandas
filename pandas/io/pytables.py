@@ -41,10 +41,7 @@ from pandas._libs import (
 )
 from pandas._libs.lib import is_string_array
 from pandas._libs.tslibs import timezones
-from pandas.compat import (
-    HAS_PYARROW,
-    PY312,
-)
+from pandas.compat import HAS_PYARROW
 from pandas.compat._optional import import_optional_dependency
 from pandas.compat.pickle_compat import patch_pickle
 from pandas.errors import (
@@ -185,14 +182,8 @@ def _ensure_term(where, scope_level: int):
     # list
     level = scope_level + 1
     if isinstance(where, (list, tuple)):
-        # Pre-3.12 the list comprehension created its own stack frame,
-        # requiring an extra +1 to reach the caller's scope. PEP 709
-        # inlined comprehensions in 3.12, removing that frame.
-        comp_adjustment = 0 if PY312 else 1
         where = [
-            Term(term, scope_level=level + comp_adjustment)
-            if maybe_expression(term)
-            else term
+            Term(term, scope_level=level) if maybe_expression(term) else term
             for term in where
             if term is not None
         ]
@@ -1384,7 +1375,9 @@ class HDFStore:
                 worse but allow more flexible operations like searching / selecting
                 subsets of the data.
         index : bool, default True
-            Write DataFrame index as a column.
+            Create PyTables indexes on the stored index and data columns to
+            speed up queries (``format='table'`` only). The object's index is
+            written regardless.
         append : bool, default False
             This will force Table format, append the input data to the existing.
         complib : {'zlib', 'lzo', 'bzip2', 'blosc'}, default None
@@ -1409,7 +1402,7 @@ class HDFStore:
         data_columns : list of columns or True, default None
             List of columns to create as data columns, or True to use all columns.
             See `here
-            <https://pandas.pydata.org/pandas-docs/stable/user_guide/io.html#query-via-data-columns>`__.
+            <https://pandas.pydata.org/docs/user_guide/io.html#query-via-data-columns>`__.
         encoding : str, default None
             Provide an encoding for strings.
         errors : str, default 'strict'
@@ -1614,8 +1607,10 @@ class HDFStore:
             indexed (appendable) axis: ``[0]`` for the index (the default) or
             ``[1]`` for the columns. Ignored when appending to an existing
             table, which keeps the axes it was created with.
-        index : bool, default True
-            Write DataFrame index as a column.
+        index : bool or list of str, default True
+            Create PyTables indexes on the table's indexed axis and data
+            columns to speed up queries; a list indexes only the named
+            columns. The object's index is written regardless.
         append : bool, default True
             Append the input data to the existing.
         complib : {'zlib', 'lzo', 'bzip2', 'blosc'}, default None
@@ -1657,7 +1652,7 @@ class HDFStore:
             List of columns to create as indexed data columns for on-disk
             queries, or True to use all columns. By default only the axes
             of the object are indexed. See `here
-            <https://pandas.pydata.org/pandas-docs/stable/user_guide/io.html#query-via-data-columns>`__.
+            <https://pandas.pydata.org/docs/user_guide/io.html#query-via-data-columns>`__.
         encoding : default None
             Provide an encoding for str.
         errors : str, default 'strict'
@@ -1915,7 +1910,9 @@ class HDFStore:
         --------
         >>> df = pd.DataFrame([[1, 2], [3, 4]], columns=["A", "B"])
         >>> store = pd.HDFStore("store.h5", "w")  # doctest: +SKIP
-        >>> store.append("data", df, format="table", index=False)  # doctest: +SKIP
+        >>> store.append(  # doctest: +SKIP
+        ...     "data", df, format="table", index=False, data_columns=["A"]
+        ... )
         >>> store.create_table_index("data", columns=["A"])  # doctest: +SKIP
         >>> store.close()  # doctest: +SKIP
         """

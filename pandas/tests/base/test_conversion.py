@@ -2,6 +2,8 @@ import numpy as np
 import pytest
 
 from pandas.compat import HAS_PYARROW
+from pandas.errors import Pandas4Warning
+import pandas.util._test_decorators as td
 
 from pandas.core.dtypes.dtypes import DatetimeTZDtype
 
@@ -121,6 +123,120 @@ class TestToIterable:
         if not isinstance(rdtype, tuple):
             rdtype = (rdtype,)
         assert result in rdtype
+
+    @pytest.mark.parametrize(
+        "dtype, value, python_type, numpy_type",
+        [
+            ("Int64", 1, int, np.int64),
+            ("UInt8", 1, int, np.uint8),
+            ("Float64", 1.5, float, np.float64),
+            ("Float32", 1.5, float, np.float32),
+            ("boolean", True, bool, np.bool_),
+            ("Sparse[int64]", 1, int, np.int64),
+            ("Sparse[float64]", 1.5, float, np.float64),
+            ("Sparse[bool]", True, bool, np.bool_),
+        ],
+    )
+    @pytest.mark.parametrize(
+        "method",
+        [
+            lambda x: list(x),
+            lambda x: [x.item()],
+            lambda x: [value for _, value in x.items()],
+            lambda x: [row[0] for row in x.to_frame().itertuples(index=False)],
+        ],
+        ids=["iter", "item", "items", "itertuples"],
+    )
+    def test_iterable_ea(
+        self, method, dtype, value, python_type, numpy_type, using_python_scalars
+    ):
+        # GH#64266
+        ser = pd.Series([value], dtype=dtype)
+        result = method(ser)[0]
+        assert result == value
+        expected_type = python_type if using_python_scalars else numpy_type
+        assert type(result) is expected_type
+
+    @pytest.mark.parametrize(
+        "dtype, value, python_type, numpy_type",
+        [
+            ("Int64", 1, int, np.int64),
+            ("Float64", 1.5, float, np.float64),
+            ("boolean", True, bool, np.bool_),
+            ("Sparse[int64]", 1, int, np.int64),
+        ],
+    )
+    @pytest.mark.parametrize(
+        "method",
+        [
+            lambda x: list(x),
+            lambda x: [x.item()],
+            lambda x: list(x.to_series(index=x).to_dict()),
+            lambda x: [key for key, _ in pd.DataFrame(columns=x).items()],
+            pytest.param(
+                lambda x: [key for key, _ in pd.DataFrame(index=x).iterrows()],
+                marks=pytest.mark.filterwarnings(
+                    "ignore:DataFrame.iterrows:pandas.errors.Pandas4Warning"
+                ),
+            ),
+            lambda x: [key for key, _ in pd.Series(0, index=x).groupby(level=0)],
+        ],
+        ids=["iter", "item", "to_dict", "frame_items", "iterrows", "groupby"],
+    )
+    def test_iterable_ea_index(
+        self, method, dtype, value, python_type, numpy_type, using_python_scalars
+    ):
+        # GH#64266
+        idx = pd.Index([value], dtype=dtype)
+        result = method(idx)[0]
+        assert result == value
+        expected_type = python_type if using_python_scalars else numpy_type
+        assert type(result) is expected_type
+
+    @pytest.mark.parametrize(
+        "dtype, data, python_type",
+        [
+            ("Sparse[int64]", [0, 1], int),
+            ("Sparse[float64]", [0.0, 1.5], float),
+            ("Sparse[bool]", [False, True], bool),
+            ("longdouble", [1.5, 2.5], float),
+            ("clongdouble", [1.5 + 1j, 2.5], complex),
+        ],
+    )
+    @pytest.mark.parametrize(
+        "method", [list, lambda x: x.tolist()], ids=["iter", "tolist"]
+    )
+    def test_iterable_python_scalars(
+        self, index_or_series, method, dtype, data, python_type, using_python_scalars
+    ):
+        # GH#64266
+        obj = index_or_series(data, dtype=dtype)
+        result = method(obj)
+        assert result == data
+        if using_python_scalars:
+            assert [type(x) for x in result] == [python_type] * len(data)
+
+    @pytest.mark.parametrize(
+        "values",
+        [
+            pd.to_datetime(["2020-01-01", None]),
+            pd.to_timedelta(["1D", None]),
+        ],
+    )
+    @pytest.mark.parametrize(
+        "method", [list, lambda x: x.tolist()], ids=["iter", "tolist"]
+    )
+    def test_iterable_sparse_datetimelike_nat(
+        self, index_or_series, method, values, using_python_scalars
+    ):
+        # GH#64266
+        obj = index_or_series(pd.arrays.SparseArray(values))
+        result = method(obj)
+        assert result[0] == values[0]
+        if using_python_scalars:
+            assert result[1] is pd.NaT
+        else:
+            assert isinstance(result[1], (np.datetime64, np.timedelta64))
 
     @pytest.mark.parametrize(
         "method",
@@ -565,6 +681,72 @@ def test_to_numpy_dataframe_single_block_no_mutate():
     expected = pd.DataFrame(np.array([1.0, 2.0, np.nan]))
     result.to_numpy(na_value=0.0)
     tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "values, kind",
+    [
+        (pd.to_datetime(["2000-01-01 00:00:00.123456789", None]), "datetime64"),
+        (
+            pd.to_datetime(["2000-01-01 00:00:00.123456789", None]).tz_localize(
+                "US/Eastern"
+            ),
+            "datetime64",
+        ),
+        (pd.to_timedelta(["1 days 00:00:00.123456789", None]), "timedelta64"),
+    ],
+)
+@pytest.mark.parametrize("box", [pd.Series, pd.Index, pd.DataFrame, pd.array])
+def test_to_numpy_unitless_dtype_datetimelike(box, values, kind, unit):
+    # GH#59772 tz-aware data raised with NaT and truncated to microseconds otherwise
+    obj = box(values.as_unit(unit))
+    expected = obj.to_numpy(f"{kind}[{unit}]")
+
+    msg = f"Passing a unit-less dtype '{kind}' to to_numpy is deprecated"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        result = obj.to_numpy(kind)
+    tm.assert_numpy_array_equal(result, expected)
+
+
+@pytest.mark.parametrize("dtype", ["datetime64", np.datetime64, "m8"])
+@pytest.mark.parametrize(
+    "values_dtype",
+    [
+        "int64",
+        "Int64",
+        pytest.param("int64[pyarrow]", marks=td.skip_if_no("pyarrow")),
+        pytest.param("timestamp[ns][pyarrow]", marks=td.skip_if_no("pyarrow")),
+        "datetime64[ns]",
+        "timedelta64[ns]",
+        "category",
+    ],
+)
+@pytest.mark.parametrize("box", [pd.Series, pd.Index, pd.DataFrame, pd.array])
+def test_to_numpy_unitless_dtype_deprecated(values_dtype, box, dtype):
+    # GH#59772 warns exactly once on each to_numpy path
+    obj = box(pd.Series([1, 2], dtype=values_dtype))
+    msg = "Passing a unit-less dtype '(datetime|timedelta)64' to to_numpy"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg) as w:
+        obj.to_numpy(dtype)
+    assert len(w) == 1
+
+
+def test_to_numpy_unitless_dtype_deprecated_multiple_blocks():
+    # GH#59772 warns once, not once per extension block
+    df = pd.DataFrame({"a": [1, 2], "b": [3, 4]}, dtype="Int64")
+    msg = "Passing a unit-less dtype 'datetime64' to to_numpy"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg) as w:
+        df.to_numpy("datetime64")
+    assert len(w) == 1
+
+
+def test_masked_astype_unitless_dtype_no_warning():
+    # GH#59772 the deprecation covers to_numpy, not astype
+    arr = pd.array([1, 2], dtype="Int64")
+    with tm.assert_produces_warning(None):
+        result = arr.astype("timedelta64")
+    assert result.dtype == np.dtype("m8")
+    tm.assert_numpy_array_equal(result.view("i8"), np.array([1, 2], dtype=np.int64))
 
 
 class TestAsArray:

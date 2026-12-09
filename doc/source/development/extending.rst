@@ -21,7 +21,7 @@ Libraries can use the decorators
 :func:`pandas.api.extensions.register_index_accessor`, to add additional
 "namespaces" to pandas objects. All of these follow a similar convention: you
 decorate a class, providing the name of attribute to add. The class's
-``__init__`` method gets the object being decorated. For example:
+``__init__`` method gets the object the attribute is accessed on. For example:
 
 .. code-block:: python
 
@@ -72,6 +72,37 @@ A new accessor instance is created each time the attribute is accessed, so
 state stored on an accessor is not retained. Use :attr:`DataFrame.attrs` or
 :attr:`Series.attrs` for per-object metadata.
 
+The ``register_*_accessor`` decorators add the accessor to every ``DataFrame``,
+``Series`` or ``Index``. To add or override an accessor on a single class, such
+as a ``DataFrame`` subclass, assign a :class:`pandas.api.extensions.Accessor`
+as a class attribute instead:
+
+.. code-block:: python
+
+   class GeoDataFrame(pd.DataFrame):
+       plot = pd.api.extensions.Accessor("plot", GeoPlotAccessor)
+
+The same assignment adds an accessor to classes that have no ``register_*_accessor``
+decorator, such as the groupby, resample and window classes in ``pandas.api.typing``.
+The accessor's ``__init__`` then receives the groupby, resample or window object:
+
+.. code-block:: python
+
+   class SpanAccessor:
+       def __init__(self, groupby):
+           self._groupby = groupby
+
+       def __call__(self):
+           return self._groupby.max() - self._groupby.min()
+
+   pd.api.typing.DataFrameGroupBy.span = pd.api.extensions.Accessor(
+       "span", SpanAccessor
+   )
+   df.groupby("key").span()
+
+Unlike the decorators, this assignment does not warn if it replaces an existing
+attribute.
+
 
 .. _extending.extension-types:
 
@@ -108,6 +139,16 @@ data type. Implementers are responsible for a few unique items like the name.
 One particularly important item is the ``type`` property. This should be the
 class that is the scalar type for your data. For example, if you were writing an
 extension array for IP Address data, this might be ``ipaddress.IPv4Address``.
+
+pandas reads a list-like value (see :func:`pandas.api.types.is_list_like`) as a
+collection of values, so a list-like scalar type such as a ``dict``, ``list`` or
+``tuple`` is only partially supported. Methods that accept either one value or
+many, such as :meth:`Series.fillna`, :meth:`Series.where`, :meth:`Series.mask`,
+:meth:`Series.replace` and the :class:`Series` constructor, as well as setting
+values with ``[]``, ``.loc`` or ``.iloc``, may raise or give incorrect results
+when passed one of these scalars, or when ``na_value`` is list-like. The
+:ref:`extension test suite <extending.extension.testing>` skips most of the
+affected tests when the scalar is list-like.
 
 See the `extension dtype source`_ for interface definition.
 
