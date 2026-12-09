@@ -49,6 +49,7 @@ from pandas.core.dtypes.dtypes import (
 )
 from pandas.core.dtypes.generic import (
     ABCDataFrame,
+    ABCIndex,
     ABCNDFrame,
     ABCSeries,
 )
@@ -1353,7 +1354,7 @@ class FrameApply(NDFrameApply):
     def apply_broadcast(self, target: DataFrame) -> DataFrame:
         assert callable(self.func)
 
-        result_values = np.empty_like(target.values)
+        results: dict[int, Any] = {}
 
         # axis which we want to compare compliance
         result_compare = target.shape[0]
@@ -1369,13 +1370,19 @@ class FrameApply(NDFrameApply):
                 # must match return dim
                 if result_compare != len(res):
                     raise ValueError("cannot broadcast result")
+                if isinstance(res, (ABCSeries, ABCIndex)):
+                    # broadcast positionally, ignoring the returned index
+                    res = res._values
+            else:
+                res = lib.item_from_zerodim(res)
+                if is_list_like(res):
+                    res = [res] * result_compare
 
-            result_values[:, i] = res
+            results[i] = res
 
         # we *always* preserve the original index / columns
-        result = self.obj._constructor(
-            result_values, index=target.index, columns=target.columns
-        )
+        result = self.obj._constructor(results, index=target.index)
+        result.columns = target.columns
         return result
 
     def apply_standard(self):
@@ -1600,8 +1607,36 @@ class FrameColumnApply(FrameApply):
     axis: AxisInt = 1
 
     def apply_broadcast(self, target: DataFrame) -> DataFrame:
-        result = super().apply_broadcast(target.T)
-        return result.T
+        assert callable(self.func)
+
+        if len(target.index) == 0:
+            return target.copy()
+
+        rows: list[Any] = []
+        result_compare = target.shape[1]
+
+        for i in range(len(target.index)):
+            res = self.func(target._ixs(i, axis=0), *self.args, **self.kwargs)
+            ares = np.asarray(res).ndim
+
+            # must be a scalar or 1d
+            if ares > 1:
+                raise ValueError("too many dims to broadcast")
+            if ares == 1:
+                # must match return dim
+                if result_compare != len(res):
+                    raise ValueError("cannot broadcast result")
+                if isinstance(res, (ABCSeries, ABCIndex)):
+                    # broadcast positionally, ignoring the returned index
+                    res = res._values
+            else:
+                res = lib.item_from_zerodim(res)
+                res = [res] * result_compare
+
+            rows.append(res)
+
+        # we *always* preserve the original index / columns
+        return self.obj._constructor(rows, index=target.index, columns=target.columns)
 
     @property
     def series_generator(self) -> Generator[Series]:
