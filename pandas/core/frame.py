@@ -2643,7 +2643,8 @@ class DataFrame(NDFrame, OpsMixin):
             are forwarded to ``urllib.request.Request`` as header options. For other
             URLs (e.g. starting with "s3://", and "gcs://") the key-value pairs are
             forwarded to ``fsspec.open``. Please see ``fsspec`` and ``urllib`` for more
-            details, and for more examples on storage options refer `here
+            details, and for more examples on storage options refer to the
+            `remote file storage options guide
             <https://pandas.pydata.org/docs/user_guide/io.html?
             highlight=storage_options#reading-writing-remote-files>`_.
 
@@ -2844,7 +2845,8 @@ class DataFrame(NDFrame, OpsMixin):
             are forwarded to ``urllib.request.Request`` as header options. For other
             URLs (e.g. starting with "s3://", and "gcs://") the key-value pairs are
             forwarded to ``fsspec.open``. Please see ``fsspec`` and ``urllib`` for more
-            details, and for more examples on storage options refer `here
+            details, and for more examples on storage options refer to the
+            `remote file storage options guide
             <https://pandas.pydata.org/docs/user_guide/io.html?
             highlight=storage_options#reading-writing-remote-files>`_.
 
@@ -3008,7 +3010,8 @@ class DataFrame(NDFrame, OpsMixin):
             are forwarded to ``urllib.request.Request`` as header options. For other
             URLs (e.g. starting with "s3://", and "gcs://") the key-value pairs are
             forwarded to ``fsspec.open``. Please see ``fsspec`` and ``urllib`` for more
-            details, and for more examples on storage options refer `here
+            details, and for more examples on storage options refer to the
+            `remote file storage options guide
             <https://pandas.pydata.org/docs/user_guide/io.html?
             highlight=storage_options#reading-writing-remote-files>`_.
         filesystem : fsspec or pyarrow filesystem, default None
@@ -3191,8 +3194,8 @@ class DataFrame(NDFrame, OpsMixin):
 
         Notes
         -----
-        * Find more information on ORC
-          `here <https://en.wikipedia.org/wiki/Apache_ORC>`__.
+        * Find more information on the `Apache ORC format
+          <https://en.wikipedia.org/wiki/Apache_ORC>`__.
         * Before using this function you should read the :ref:`user guide about
           ORC <io.orc>` and :ref:`install optional dependencies <install.warn_orc>`.
         * This function requires `pyarrow <https://arrow.apache.org/docs/python/>`_
@@ -3684,7 +3687,8 @@ class DataFrame(NDFrame, OpsMixin):
             are forwarded to ``urllib.request.Request`` as header options. For other
             URLs (e.g. starting with "s3://", and "gcs://") the key-value pairs are
             forwarded to ``fsspec.open``. Please see ``fsspec`` and ``urllib`` for more
-            details, and for more examples on storage options refer `here
+            details, and for more examples on storage options refer to the
+            `remote file storage options guide
             <https://pandas.pydata.org/docs/user_guide/io.html?
             highlight=storage_options#reading-writing-remote-files>`_.
 

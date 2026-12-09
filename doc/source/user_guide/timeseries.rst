@@ -2680,7 +2680,7 @@ you can use the ``tz_convert`` method.
     Be aware that a time zone definition across versions of time zone libraries may not
     be considered equal.  This may cause problems when working with stored data that
     is localized using one version and operated on with a different version.
-    See :ref:`here<io.hdf5-notes>` for how to handle such a situation.
+    See the :ref:`HDF5 notes and caveats <io.hdf5-notes>` for how to handle this situation.
 
 .. warning::
 
