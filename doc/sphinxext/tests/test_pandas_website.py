@@ -95,7 +95,13 @@ def test_web_preprocessor_creates_releases(mock_response, context) -> None:
     with patch("builtins.open", m):
         context = Preprocessors.home_add_releases(context)
         release_versions = [release["name"] for release in context["releases"]]
-        assert release_versions == ["10.0.1", "2.1.3", "2.0.0", "1.5.6"]
+        assert release_versions == [
+            "10.0.1",
+            "2.1.3",
+            "2.1.0",
+            "2.0.0",
+            "1.5.6",
+        ]
 
 
 def test_web_preprocessor_blog_posts_from_front_matter(tmp_path: pathlib.Path) -> None:
