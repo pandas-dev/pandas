@@ -36,7 +36,7 @@ string objects).
 
 To solve the first issue, a dedicated extension dtype for string data has
 already been
-`added in pandas 1.0 <https://pandas.pydata.org/docs/whatsnew/v1.0.0.html#dedicated-string-data-type>`__.
+:ref:`added in pandas 1.0 <whatsnew_100.string>`.
 This has always been opt-in for now, requiring users to explicitly request the
 dtype (with ``dtype="string"`` or ``dtype=pd.StringDtype()``). The array backing
 this string dtype was initially almost the same as the default implementation,
@@ -45,18 +45,18 @@ i.e. an ``object``-dtype NumPy array of Python strings.
 To solve the second issue (performance), pandas contributed to the development
 of string kernels in the PyArrow package, and a variant of the string dtype
 backed by PyArrow was
-`added in pandas 1.3 <https://pandas.pydata.org/docs/whatsnew/v1.3.0.html#pyarrow-backed-string-data-type>`__.
+:ref:`added in pandas 1.3 <whatsnew_130.enhancements.arrow_string>`.
 This could be specified with the ``storage`` keyword in the opt-in string dtype
 (``pd.StringDtype(storage="pyarrow")``).
 
 Since its introduction, the ``StringDtype`` has always been opt-in, and has used
-the experimental ``pd.NA`` sentinel for missing values (which was also `introduced
-in pandas 1.0 <https://pandas.pydata.org/docs/whatsnew/v1.0.0.html#experimental-na-scalar-to-denote-missing-values>`__).
+the experimental ``pd.NA`` sentinel for missing values (which was also
+:ref:`introduced in pandas 1.0 <whatsnew_100.NA>`).
 However, up to this date, pandas has not yet taken the step to use ``pd.NA`` for
 for any default dtype, and thus the ``StringDtype`` deviates in missing value
 behaviour compared to the default data types.
 
-In 2023, `PDEP-10 <https://pandas.pydata.org/pdeps/0010-required-pyarrow-dependency.html>`__
+In 2023, :doc:`PDEP-10 </pdeps/0010-required-pyarrow-dependency>`
 proposed to start using a PyArrow-backed string dtype by default in pandas 3.0
 (i.e. infer this type for string data instead of object dtype). To ensure we
 could use the variant of ``StringDtype`` backed by PyArrow instead of Python
@@ -82,7 +82,7 @@ reconsideration:
   ``StringDtype``.
 
 For the second aspect, another variant of the ``StringDtype`` was
-`introduced in pandas 2.1 <https://pandas.pydata.org/docs/whatsnew/v2.1.0.html#whatsnew-210-enhancements-infer-strings>`__
+:ref:`introduced in pandas 2.1 <whatsnew_210.enhancements.infer_strings>`
 that is still backed by PyArrow but follows the default missing values semantics
 pandas uses for all other default data types (and using ``NaN`` as the missing
 value sentinel) (`GH-54792 <https://github.com/pandas-dev/pandas/issues/54792>`__).
@@ -146,7 +146,7 @@ As mentioned in the background section, the original ``StringDtype`` has always
 used the experimental ``pd.NA`` sentinel for missing values. In addition to using
 ``pd.NA`` as the scalar for a missing value, this essentially means that:
 
-- String columns follow `"NA-semantics" <https://pandas.pydata.org/docs/user_guide/missing_data.html#na-semantics>`__
+- String columns follow :ref:`"NA-semantics" <missing_data.NA>`
   for missing values, where ``NA`` propagates in boolean operations such as
   comparisons or predicates.
 - Operations on the string column that give a numeric or boolean result use the

@@ -76,7 +76,7 @@ Supported formats
 ~~~~~~~~~~~~~~~~~
 
 The list of formats can be found in the
-`IO guide <https://pandas.pydata.org/docs/dev/user_guide/io.html>`__.
+:doc:`IO guide </user_guide/io>`.
 A more detailed table, including in memory objects, and I/O connectors in the
 DataFrame styler is presented next:
 
@@ -146,7 +146,7 @@ date even with popular formats. It possibly makes sense to have connectors
 to PyArrow, PySpark, Iceberg, DuckDB, Hive, Polars, and many others.
 
 At the same time, some of the formats are not frequently used as shown in the
-`2019 user survey <https://pandas.pydata.org//community/blog/2019-user-survey.html>`__.
+:doc:`2019 user survey </community/blog/2019-user-survey>`.
 Those less popular formats include SPSS, SAS, Google BigQuery and
 Stata. Note that only I/O formats (and not memory formats like records or xarray)
 were included in the survey.

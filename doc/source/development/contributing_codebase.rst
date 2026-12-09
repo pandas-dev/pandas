@@ -843,6 +843,8 @@ Furthermore one can run
 
 with an imported pandas to run tests similarly.
 
+.. _contributing.performance:
+
 Running the performance test suite
 ----------------------------------
 

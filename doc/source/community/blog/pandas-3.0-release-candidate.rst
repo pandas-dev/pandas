@@ -7,8 +7,8 @@ We're excited to announce the release candidate for pandas 3.0. This major
 release brings significant improvements to pandas, but also features some
 potentially breaking changes.
 
-To ensure a smooth pandas 3.0 release, we can use your help to `test the
-release candidate now <#call-to-action-test-the-release-candidate>`__.
+To ensure a smooth pandas 3.0 release, we can use your help to :ref:`test the
+release candidate now <pandas-3.0-release-candidate.call-to-action>`.
 
 Highlights of pandas 3.0
 ------------------------
@@ -27,7 +27,7 @@ pandas 3.0 introduces several major enhancements:
 
 Further, pandas 3.0 includes a lot of other improvements and bug fixes. You can
 find the complete list of changes in our
-`release notes <https://pandas.pydata.org/docs/dev/whatsnew/v3.0.0.html>`__.
+:doc:`release notes </whatsnew/v3.0.0>`.
 
 Important changes requiring code updates
 ----------------------------------------
@@ -65,7 +65,7 @@ especially for library code that currently looks for "object" dtype when
 expecting string data.
 
 For more details, see the
-`migration guide for the new string data type <https://pandas.pydata.org/docs/dev/user_guide/migration.html#the-new-string-data-type>`__.
+:ref:`migration guide for the new string data type <string_migration_guide>`.
 
 2. Consistent copy/view behaviour with Copy-on-Write (CoW)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -94,7 +94,9 @@ if it were a copy, so modifications of the result won't affect the original
 DataFrame.
 
 For more details, see the
-`Copy-on-Write migration guide <https://pandas.pydata.org/docs/dev/user_guide/migration.html#copy-on-write-cow>`__.
+:ref:`Copy-on-Write migration guide <copy_on_write.migration_guide>`.
+
+.. _pandas-3.0-release-candidate.call-to-action:
 
 Call to Action: test the Release Candidate
 ------------------------------------------

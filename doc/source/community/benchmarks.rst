@@ -14,7 +14,7 @@ pandas benchmarks
 pandas benchmarks are implemented in the `asv_bench <https://github.com/pandas-dev/pandas/tree/main/asv_bench>`__
 directory of our repository, using the `airspeed velocity <https://asv.readthedocs.io/en/latest/>`__
 (asv for short) framework. See
-`running the performance test suite <{{ base_url }}development/contributing_codebase.html#running-the-performance-test-suite>`__
+:ref:`running the performance test suite <contributing.performance>`
 in the contributing guide for how to run them.
 
 Automated benchmark runner

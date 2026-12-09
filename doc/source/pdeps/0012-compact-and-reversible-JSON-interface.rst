@@ -471,7 +471,7 @@ Synthesis
 To conclude,
 
 - if it is important (or strategic) to have a reversible JSON interface for any type of data, the proposal can be allowed,
-- if not, a third-party package listed in the `ecosystem <https://pandas.pydata.org/community/ecosystem.html>`__ that reads/writes this format to/from pandas DataFrames should be considered
+- if not, a third-party package listed in the :doc:`ecosystem </community/ecosystem>` that reads/writes this format to/from pandas DataFrames should be considered
 
 Core team decision
 ------------------
@@ -492,7 +492,7 @@ Vote was open from september-11 to september-26:
 
 **Decision**:
 
-- add the ``ntv-pandas`` package in the `ecosystem <https://pandas.pydata.org/community/ecosystem.html>`__
+- add the ``ntv-pandas`` package in the :doc:`ecosystem </community/ecosystem>`
 - revisit again this PDEP at a later stage, for example in 1/2 to 1 year (based on the evolution of the Internet draft `JSON semantic format (JSON-NTV) <https://www.ietf.org/archive/id/draft-thomy-json-ntv-01.html>`__ and the usage of the `ntv-pandas <https://github.com/loco-philippe/ntv-pandas#readme>`__)
 
 Timeline

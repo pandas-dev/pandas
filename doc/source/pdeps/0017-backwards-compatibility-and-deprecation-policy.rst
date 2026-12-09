@@ -37,7 +37,7 @@ A pandas release number is written in the format of ``MAJOR.MINOR.PATCH``.
 General policy
 --------------
 
-This policy applies to the `public API <https://pandas.pydata.org/docs/reference/index.html>`__. Anything not part of the `public API <https://pandas.pydata.org/docs/reference/index.html>`__ or is marked as "Experimental" may be changed or removed at anytime.
+This policy applies to the :doc:`public API </reference/index>`. Anything not part of the :doc:`public API </reference/index>` or is marked as "Experimental" may be changed or removed at anytime.
 
 - Breaking backwards compatibility should benefit more than it harms users.
 - Breaking changes should go through a deprecation cycle before being implemented if possible.

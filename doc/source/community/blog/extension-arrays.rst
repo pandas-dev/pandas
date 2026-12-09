@@ -9,7 +9,7 @@ motivation behind it and how it might affect you as a pandas user. Finally, we
 look at how extension arrays may shape the future of pandas.
 
 Extension Arrays are just one of the changes in pandas 0.24.0. See the
-`whatsnew <http://pandas.pydata.org/pandas-docs/version/0.24/whatsnew/v0.24.0.html>`__ for a full changelog.
+:doc:`whatsnew </whatsnew/v0.24.0>` for a full changelog.
 
 The Motivation
 --------------
@@ -74,7 +74,7 @@ points: missing values casting integer-dtype values to float.
    2    2.0
    dtype: float64
 
-With the new `IntegerArray <http://pandas.pydata.org/pandas-docs/version/0.24/reference/api/pandas.arrays.IntegerArray.html>`__ and nullable integer dtypes, we can
+With the new :class:`arrays.IntegerArray` and nullable integer dtypes, we can
 natively represent integer data with missing values.
 
 .. code:: python
@@ -169,7 +169,7 @@ strings, and the `Fletcher <https://github.com/xhochy/fletcher>`__ library provi
 for Arrow arrays. It will allow `GeoPandas <https://github.com/geopandas/geopandas>`__ to store geometry data
 more efficiently. Pandas (or third-party libraries) will be able to support
 nested data, data with units, geo data, GPU arrays. Keep an eye on the
-`pandas ecosystem <https://pandas.pydata.org/community/ecosystem.html#data-types>`__ page, which will keep track of third-party extension
+:ref:`pandas ecosystem <community.ecosystem.data-types>` page, which will keep track of third-party extension
 arrays. It's an exciting time for pandas development.
 
 Other Thoughts
@@ -206,5 +206,5 @@ pip:
 As always, we're happy to hear feedback on the `mailing list <https://mail.python.org/mailman/listinfo/pandas-dev>`__,
 `@pandas-dev <https://twitter.com/pandas_dev>`__, or `issue tracker <https://github.com/pandas-dev/pandas/issues>`__.
 
-Thanks to the many contributors, maintainers, and `institutional
-partners <https://pandas.pydata.org/about/sponsors.html>`__ involved in the pandas community.
+Thanks to the many contributors, maintainers, and :doc:`institutional
+partners </about/sponsors>` involved in the pandas community.

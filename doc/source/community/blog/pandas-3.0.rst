@@ -28,21 +28,21 @@ pandas 3.0 introduces several major enhancements:
 
 Further, pandas 3.0 includes a lot of other improvements and bug fixes. You can
 find the complete list of changes in the
-`release notes <https://pandas.pydata.org/docs/dev/whatsnew/v3.0.0.html>`__.
+:doc:`release notes </whatsnew/v3.0.0>`.
 
 Upgrading to pandas 3.0
 -----------------------
 
 The pandas 3.0 release removed functionality that was deprecated in previous releases
-(see `here <https://pandas.pydata.org/docs/whatsnew/v3.0.0.html#whatsnew-300-prior-deprecations>`__
+(see :ref:`here <whatsnew_300.prior_deprecations>`
 for an overview). It is recommended to first upgrade to pandas 2.3 and to ensure
 your code is working without warnings, before upgrading to pandas 3.0.
 
 Further, as a major release, pandas 3.0 includes some breaking changes that may
 require updates to your code. The two most significant changes are the new
 string dtype and the copy/view behaviour changes, detailed below. An overview of
-all potentially breaking changes can be found in the `Backwards incompatible API
-changes <https://pandas.pydata.org/docs/whatsnew/v3.0.0.html#backwards-incompatible-api-changes>`__
+all potentially breaking changes can be found in the :ref:`Backwards incompatible API
+changes <whatsnew_300.api_breaking>`
 section of the release notes.
 
 1. Dedicated string data type by default
@@ -75,7 +75,7 @@ especially for library code that currently looks for "object" dtype when
 expecting string data.
 
 For more details, see the
-`migration guide for the new string data type <https://pandas.pydata.org/docs/dev/user_guide/migration.html#the-new-string-data-type>`__.
+:ref:`migration guide for the new string data type <string_migration_guide>`.
 
 This new data type will use the ``pyarrow`` library under the hood, if installed,
 to provide the performance improvements. Therefore we strongly recommend to
@@ -110,7 +110,7 @@ DataFrame.
 
 For more details, see the
 
-`Copy-on-Write migration guide <https://pandas.pydata.org/docs/dev/user_guide/migration.html#copy-on-write-cow>`__.
+:ref:`Copy-on-Write migration guide <copy_on_write.migration_guide>`.
 
 Obtaining pandas 3.0
 --------------------

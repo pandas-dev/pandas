@@ -6,13 +6,13 @@ Getting started
 Installation instructions
 -------------------------
 
-To install pandas, please reference the `installation page <{{ base_url }}getting_started/install.html>`__
+To install pandas, please reference the :doc:`installation page </getting_started/install>`
 from the pandas documentation.
 
 Tutorials
 ---------
 
-You can learn more about pandas in the `tutorials <{{ base_url }}getting_started/intro_tutorials/>`__,
+You can learn more about pandas in the :doc:`tutorials </getting_started/intro_tutorials/index>`,
 and more about JupyterLab in the
 `JupyterLab documentation <https://jupyterlab.readthedocs.io/en/stable/user/interface.html>`__.
 
@@ -25,7 +25,7 @@ by `Wes McKinney <https://wesmckinney.com/>`__, creator of pandas.
 .. raw:: html
 
    <a href="https://amzn.to/3DyLaJc">
-       <img alt="Python for Data Analysis" src="{{ base_url }}static/img/books/pydata_book.gif"/>
+       <img alt="Python for Data Analysis" src="static/img/books/pydata_book.gif"/>
    </a>
 
 Videos
@@ -44,7 +44,7 @@ Videos
 Cheat sheet
 -----------
 
-`pandas cheat sheet <https://pandas.pydata.org/Pandas_Cheat_Sheet.pdf>`__
+`pandas cheat sheet </Pandas_Cheat_Sheet.pdf>`__
 
 Try pandas in your browser (experimental)
 -----------------------------------------
@@ -55,5 +55,5 @@ without needing to install anything on your system.
 .. raw:: html
 
    <p>
-       <a class="btn btn-primary" href="{{ base_url }}try.html">Try it in your browser</a>
+       <a class="btn btn-primary" href="try.html">Try it in your browser</a>
    </p>
