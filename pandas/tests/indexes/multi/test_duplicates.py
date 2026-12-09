@@ -176,7 +176,7 @@ def test_duplicate_meta_data():
         assert idx.drop_duplicates().names == idx.names
 
 
-@pytest.mark.parametrize("keep", ["invalid", 0, None])
+@pytest.mark.parametrize("keep", ["invalid", 0, None, pd.NA])
 def test_drop_duplicates_invalid_keep(keep):
     mi = pd.MultiIndex.from_product([["a", "b"], [1, 2]])
     msg = re.escape('keep must be either "first", "last" or False')
