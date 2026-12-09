@@ -1,12 +1,4 @@
 {# Sidebar of the home page: releases, social media and books #}
-{%- macro release_links(release) -%}
-  <li class="small">
-    {{ release.name }} ({{ release.published.strftime("%b %d, %Y") }})<br/>
-    <a href="https://pandas.pydata.org/docs/whatsnew/{{ release.tag }}.html">changelog</a> |
-    <a href="https://pandas.pydata.org/pandas-docs/version/{{ release.short_name }}/">docs</a> |
-    <a href="{{ release.url }}">code</a>
-  </li>
-{%- endmacro %}
 <div class="pandas-home-sidebar">
   {% if releases %}
   {% set latest = releases[0] %}
@@ -45,18 +37,4 @@
       <img class="img-fluid" alt="Effective pandas 2" src="{{ pathto('static/img/books/effective_pandas_2.gif', 1) }}"/>
     </a>
   </p>
-  {% if releases and releases[1:] %}
-  <h4>Previous versions</h4>
-  <ul>
-    {% for release in releases[1:5] %}{{ release_links(release) }}{% endfor %}
-  </ul>
-  {% if releases[5:] %}
-  <p class="text-center">
-    <a data-bs-toggle="collapse" href="#show-more-releases" role="button" aria-expanded="false" aria-controls="show-more-releases">Show more</a>
-  </p>
-  <ul id="show-more-releases" class="collapse">
-    {% for release in releases[5:] %}{{ release_links(release) }}{% endfor %}
-  </ul>
-  {% endif %}
-  {% endif %}
 </div>
