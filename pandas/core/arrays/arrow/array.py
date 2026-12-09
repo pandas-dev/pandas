@@ -4244,6 +4244,19 @@ class ArrowExtensionArray(
             # For string types, fall back to parent implementation (Python path)
             # since _to_masked() doesn't support strings
             if pa.types.is_string(pa_type) or pa.types.is_large_string(pa_type):
+                if how == "rank" and not isinstance(self.dtype, StringDtype):
+                    # GH#59088 the parent implementation only handles
+                    # StringDtype, so rank as StringDtype and return the
+                    # result as double[pyarrow], like Series.rank does
+                    ranks = self.astype(StringDtype(storage="pyarrow"))._groupby_op(
+                        how=how,
+                        has_dropped_na=has_dropped_na,
+                        min_count=min_count,
+                        ngroups=ngroups,
+                        ids=ids,
+                        **kwargs,
+                    )
+                    return self._from_pyarrow_array(pa.array(ranks, from_pandas=True))
                 return super()._groupby_op(
                     how=how,
                     has_dropped_na=has_dropped_na,
