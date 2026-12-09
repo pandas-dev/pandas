@@ -77,3 +77,35 @@ def test_latex_stops_when_sphinx_fails(monkeypatch) -> None:
     assert builder.latex() == 1
     assert builder.latex(force=True) == 1
     assert commands == []
+
+
+def test_build_site_root_creates_redirects(tmp_path, monkeypatch) -> None:
+    source_path = tmp_path / "source"
+    root_path = tmp_path / "root"
+    build_path = tmp_path / "build"
+    (source_path / "about").mkdir(parents=True)
+    (source_path / "static").mkdir()
+    (source_path / "about" / "team.md").touch()
+    root_path.mkdir()
+    (root_path / "versions.json").write_text("{}", encoding="utf-8")
+    (build_path / "html").mkdir(parents=True)
+    for name in ("maintainers.json", "releases.json", "pdeps.json"):
+        (build_path / "html" / name).touch()
+    monkeypatch.setattr(make, "SOURCE_PATH", str(source_path))
+    monkeypatch.setattr(make, "ROOT_PATH", str(root_path))
+    monkeypatch.setattr(make, "BUILD_PATH", str(build_path))
+
+    make.DocBuilder._build_site_root()
+
+    redirect = (build_path / "redirects" / "about" / "team.html").read_text(
+        encoding="utf-8"
+    )
+    assert 'location.replace("/docs/about/team.html"' in redirect
+    assert (build_path / "root" / "versions.json").exists()
+
+
+def test_create_argument_parser() -> None:
+    args = make._create_argument_parser().parse_args(["--no-browser", "linkcheck"])
+
+    assert args.command == "linkcheck"
+    assert args.no_browser

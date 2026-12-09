@@ -229,32 +229,45 @@ class DocBuilder:
                 ):
                     continue
 
-                try:
-                    title = self._get_page_title(row[1])
-                except Exception:
-                    # the file can be an ipynb and not an rst, or docutils
-                    # may not be able to read the rst because it has some
-                    # sphinx specific stuff
-                    title = "this page"
+                self._write_redirect(path, row[1])
 
-                with open(path, "w", encoding="utf-8") as moved_page_fd:
-                    html = f"""\
+    def _write_redirect(self, path: str, target: str) -> None:
+        try:
+            title = self._get_page_title(target)
+        except Exception:
+            # The target can be an ipynb or contain Sphinx-specific syntax.
+            title = "this page"
+
+        with open(path, "w", encoding="utf-8") as moved_page_fd:
+            moved_page_fd.write(
+                f"""\
 <html>
     <head>
-        <meta http-equiv="refresh" content="0;URL={row[1]}.html"/>
+        <meta http-equiv="refresh" content="0;URL={target}.html"/>
     </head>
     <body>
         <p>
-            The page has been moved to <a href="{row[1]}.html">{title}</a>
+            The page has been moved to <a href="{target}.html">{title}</a>
         </p>
     </body>
 <html>"""
-
-                    moved_page_fd.write(html)
+            )
 
     @staticmethod
     def _build_site_root() -> None:
         """Create the files published at the root of https://pandas.pydata.org/."""
+        DocBuilder._validate_versions_file()
+
+        root_build_path = os.path.join(BUILD_PATH, "root")
+        redirects_build_path = os.path.join(BUILD_PATH, "redirects")
+        shutil.rmtree(root_build_path, ignore_errors=True)
+        shutil.rmtree(redirects_build_path, ignore_errors=True)
+        shutil.copytree(ROOT_PATH, root_build_path)
+        DocBuilder._copy_site_root_assets(root_build_path)
+        DocBuilder._write_site_root_redirects(redirects_build_path)
+
+    @staticmethod
+    def _validate_versions_file() -> None:
         # an invalid versions.json breaks the version switcher of all the
         # published versions of the documentation (GH#61573)
         versions_fname = os.path.join(ROOT_PATH, "versions.json")
@@ -266,11 +279,8 @@ class DocBuilder:
                     f"Invalid {versions_fname}: {err}. Ensure it is valid JSON."
                 ) from err
 
-        root_build_path = os.path.join(BUILD_PATH, "root")
-        redirects_build_path = os.path.join(BUILD_PATH, "redirects")
-        shutil.rmtree(root_build_path, ignore_errors=True)
-        shutil.rmtree(redirects_build_path, ignore_errors=True)
-        shutil.copytree(ROOT_PATH, root_build_path)
+    @staticmethod
+    def _copy_site_root_assets(root_build_path: str) -> None:
         # data fetched from GitHub for the website pages, used by later builds if
         # the GitHub API can't be used (see sphinxext/pandas_website.py)
         for fname in ("maintainers.json", "releases.json", "pdeps.json"):
@@ -281,22 +291,9 @@ class DocBuilder:
             os.path.join(root_build_path, "static", "img"),
         )
 
-        pages = {"index": ""}
-        for dirname, _, fnames in os.walk(SOURCE_PATH):
-            for fname in fnames:
-                if fname.endswith(".md"):
-                    rel_fname = os.path.relpath(
-                        os.path.join(dirname, fname), SOURCE_PATH
-                    ).replace(os.sep, "/")
-                    page = rel_fname.removesuffix(".md")
-                    target = (
-                        page.removesuffix("index")
-                        if page.endswith("/index")
-                        else f"{page}.html"
-                    )
-                    pages[page] = target
-
-        for page, target in pages.items():
+    @staticmethod
+    def _write_site_root_redirects(redirects_build_path: str) -> None:
+        for page, target in DocBuilder._get_site_pages().items():
             path = os.path.join(redirects_build_path, *page.split("/")) + ".html"
             os.makedirs(os.path.dirname(path), exist_ok=True)
             url = f"/docs/{target}"
@@ -319,6 +316,24 @@ class DocBuilder:
 </html>
 """
                 )
+
+    @staticmethod
+    def _get_site_pages() -> dict[str, str]:
+        pages = {"index": ""}
+        for dirname, _, fnames in os.walk(SOURCE_PATH):
+            for fname in fnames:
+                if fname.endswith(".md"):
+                    rel_fname = os.path.relpath(
+                        os.path.join(dirname, fname), SOURCE_PATH
+                    ).replace(os.sep, "/")
+                    page = rel_fname.removesuffix(".md")
+                    target = (
+                        page.removesuffix("index")
+                        if page.endswith("/index")
+                        else f"{page}.html"
+                    )
+                    pages[page] = target
+        return pages
 
     def html(self):
         """
@@ -399,7 +414,7 @@ class DocBuilder:
         return self._sphinx_build("linkcheck")
 
 
-def main():
+def _create_argument_parser() -> argparse.ArgumentParser:
     joined = ",".join(DOC_BUILD_COMMANDS)
     argparser = argparse.ArgumentParser(
         description="pandas documentation builder", epilog=f"Commands: {joined}"
@@ -456,7 +471,11 @@ def main():
         default=False,
         action="store_true",
     )
-    args = argparser.parse_args()
+    return argparser
+
+
+def main(argv: list[str] | None = None) -> int | None:
+    args = _create_argument_parser().parse_args(argv)
 
     if args.command not in DOC_BUILD_COMMANDS:
         joined = ", ".join(DOC_BUILD_COMMANDS)
