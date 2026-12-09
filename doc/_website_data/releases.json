@@ -1,0 +1,764 @@
+[
+  {
+    "tag_name": "v3.1.2",
+    "published_at": "2026-11-30T18:03:38Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v3.1.2/pandas-3.1.2.tar.gz"
+  },
+  {
+    "tag_name": "v3.1.1",
+    "published_at": "2026-11-04T15:46:25Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v3.1.1/pandas-3.1.1.tar.gz"
+  },
+  {
+    "tag_name": "v3.1.0",
+    "published_at": "2026-10-22T13:20:42Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v3.1.0/pandas-3.1.0.tar.gz"
+  },
+  {
+    "tag_name": "v3.1.0rc0",
+    "published_at": "2026-09-30T14:13:00Z",
+    "prerelease": true,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v3.1.0rc0/pandas-3.1.0rc0.tar.gz"
+  },
+  {
+    "tag_name": "v3.0.6",
+    "published_at": "2026-09-17T21:32:36Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v3.0.6/pandas-3.0.6.tar.gz"
+  },
+  {
+    "tag_name": "v3.0.5",
+    "published_at": "2026-07-22T21:47:08Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v3.0.5/pandas-3.0.5.tar.gz"
+  },
+  {
+    "tag_name": "v3.0.4",
+    "published_at": "2026-06-28T15:07:57Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v3.0.4/pandas-3.0.4.tar.gz"
+  },
+  {
+    "tag_name": "v3.0.3",
+    "published_at": "2026-05-11T18:23:29Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v3.0.3/pandas-3.0.3.tar.gz"
+  },
+  {
+    "tag_name": "v3.0.2",
+    "published_at": "2026-03-30T20:14:45Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v3.0.2/pandas-3.0.2.tar.gz"
+  },
+  {
+    "tag_name": "v3.0.1",
+    "published_at": "2026-02-17T21:56:03Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v3.0.1/pandas-3.0.1.tar.gz"
+  },
+  {
+    "tag_name": "v3.0.0",
+    "published_at": "2026-01-21T15:23:43Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v3.0.0/pandas-3.0.0.tar.gz"
+  },
+  {
+    "tag_name": "v3.0.0rc2",
+    "published_at": "2026-01-14T22:17:15Z",
+    "prerelease": true,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v3.0.0rc2/pandas-3.0.0rc2.tar.gz"
+  },
+  {
+    "tag_name": "v3.0.0rc1",
+    "published_at": "2025-12-19T21:38:48Z",
+    "prerelease": true,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v3.0.0rc1/pandas-3.0.0rc1.tar.gz"
+  },
+  {
+    "tag_name": "v3.0.0rc0",
+    "published_at": "2025-12-03T17:10:26Z",
+    "prerelease": true,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v3.0.0rc0/pandas-3.0.0rc0.tar.gz"
+  },
+  {
+    "tag_name": "v2.3.3",
+    "published_at": "2025-09-29T22:48:39Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v2.3.3/pandas-2.3.3.tar.gz"
+  },
+  {
+    "tag_name": "v2.3.2",
+    "published_at": "2025-08-21T10:22:44Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v2.3.2/pandas-2.3.2.tar.gz"
+  },
+  {
+    "tag_name": "v2.3.1",
+    "published_at": "2025-07-07T19:12:32Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v2.3.1/pandas-2.3.1.tar.gz"
+  },
+  {
+    "tag_name": "v2.3.0",
+    "published_at": "2025-06-05T03:17:32Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v2.3.0/pandas-2.3.0.tar.gz"
+  },
+  {
+    "tag_name": "v2.2.3",
+    "published_at": "2024-09-20T13:10:41Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v2.2.3/pandas-2.2.3.tar.gz"
+  },
+  {
+    "tag_name": "v2.2.2",
+    "published_at": "2024-04-10T19:47:02Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v2.2.2/pandas-2.2.2.tar.gz"
+  },
+  {
+    "tag_name": "v2.2.1",
+    "published_at": "2024-02-23T15:29:27Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v2.2.1/pandas-2.2.1.tar.gz"
+  },
+  {
+    "tag_name": "v2.2.0",
+    "published_at": "2024-01-20T03:33:20Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v2.2.0/pandas-2.2.0.tar.gz"
+  },
+  {
+    "tag_name": "v2.2.0rc0",
+    "published_at": "2023-12-22T19:57:46Z",
+    "prerelease": true,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v2.2.0rc0/pandas-2.2.0rc0.tar.gz"
+  },
+  {
+    "tag_name": "v2.1.4",
+    "published_at": "2023-12-08T15:39:17Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v2.1.4/pandas-2.1.4.tar.gz"
+  },
+  {
+    "tag_name": "v2.1.3",
+    "published_at": "2023-11-10T19:07:37Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v2.1.3/pandas-2.1.3.tar.gz"
+  },
+  {
+    "tag_name": "v2.1.2",
+    "published_at": "2023-10-26T21:16:59Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v2.1.2/pandas-2.1.2.tar.gz"
+  },
+  {
+    "tag_name": "v2.1.1",
+    "published_at": "2023-09-20T21:02:05Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v2.1.1/pandas-2.1.1.tar.gz"
+  },
+  {
+    "tag_name": "v2.1.0",
+    "published_at": "2023-08-30T13:24:32Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v2.1.0/pandas-2.1.0.tar.gz"
+  },
+  {
+    "tag_name": "v2.1.0rc0",
+    "published_at": "2023-08-11T18:43:29Z",
+    "prerelease": true,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v2.1.0rc0/pandas-2.1.0rc0.tar.gz"
+  },
+  {
+    "tag_name": "v2.0.3",
+    "published_at": "2023-06-28T23:24:00Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v2.0.3/pandas-2.0.3.tar.gz"
+  },
+  {
+    "tag_name": "v2.0.2",
+    "published_at": "2023-05-28T21:06:46Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v2.0.2/pandas-2.0.2.tar.gz"
+  },
+  {
+    "tag_name": "v2.0.1",
+    "published_at": "2023-04-24T00:20:53Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v2.0.1/pandas-2.0.1.tar.gz"
+  },
+  {
+    "tag_name": "v2.0.0",
+    "published_at": "2023-04-03T13:01:27Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v2.0.0/pandas-2.0.0.tar.gz"
+  },
+  {
+    "tag_name": "v2.0.0rc1",
+    "published_at": "2023-03-16T15:04:43Z",
+    "prerelease": true,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v2.0.0rc1/pandas-2.0.0rc1.tar.gz"
+  },
+  {
+    "tag_name": "v2.0.0rc0",
+    "published_at": "2023-02-20T20:32:32Z",
+    "prerelease": true,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v2.0.0rc0/pandas-2.0.0rc0.tar.gz"
+  },
+  {
+    "tag_name": "v1.5.3",
+    "published_at": "2023-01-19T03:34:05Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v1.5.3/pandas-1.5.3.tar.gz"
+  },
+  {
+    "tag_name": "v1.5.2",
+    "published_at": "2022-11-22T07:07:41Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v1.5.2/pandas-1.5.2.tar.gz"
+  },
+  {
+    "tag_name": "v1.5.1",
+    "published_at": "2022-10-19T06:04:06Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v1.5.1/pandas-1.5.1.tar.gz"
+  },
+  {
+    "tag_name": "v1.5.0",
+    "published_at": "2022-09-19T14:35:58Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v1.5.0/pandas-1.5.0.tar.gz"
+  },
+  {
+    "tag_name": "v1.4.4",
+    "published_at": "2022-08-31T12:20:17Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v1.4.4/pandas-1.4.4.tar.gz"
+  },
+  {
+    "tag_name": "v1.5.0rc0",
+    "published_at": "2022-08-24T12:21:12Z",
+    "prerelease": true,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v1.5.0rc0/pandas-1.5.0rc0.tar.gz"
+  },
+  {
+    "tag_name": "v1.4.3",
+    "published_at": "2022-06-23T13:29:00Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v1.4.3/pandas-1.4.3.tar.gz"
+  },
+  {
+    "tag_name": "v1.4.2",
+    "published_at": "2022-04-02T10:30:42Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v1.4.2/pandas-1.4.2.tar.gz"
+  },
+  {
+    "tag_name": "v1.4.1",
+    "published_at": "2022-02-12T11:19:26Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v1.4.1/pandas-1.4.1.tar.gz"
+  },
+  {
+    "tag_name": "v1.4.0",
+    "published_at": "2022-01-22T14:46:18Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v1.4.0/pandas-1.4.0.tar.gz"
+  },
+  {
+    "tag_name": "v1.4.0rc0",
+    "published_at": "2022-01-06T11:02:19Z",
+    "prerelease": true,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v1.4.0rc0/pandas-1.4.0rc0.tar.gz"
+  },
+  {
+    "tag_name": "v1.3.5",
+    "published_at": "2021-12-12T14:25:33Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v1.3.5/pandas-1.3.5.tar.gz"
+  },
+  {
+    "tag_name": "v1.3.4",
+    "published_at": "2021-10-17T16:40:24Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v1.3.4/pandas-1.3.4.tar.gz"
+  },
+  {
+    "tag_name": "v1.3.3",
+    "published_at": "2021-09-12T13:20:06Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v1.3.3/pandas-1.3.3.tar.gz"
+  },
+  {
+    "tag_name": "v1.3.2",
+    "published_at": "2021-08-15T16:13:16Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v1.3.2/pandas-1.3.2.tar.gz"
+  },
+  {
+    "tag_name": "v1.3.1",
+    "published_at": "2021-07-25T12:20:44Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v1.3.1/pandas-1.3.1.tar.gz"
+  },
+  {
+    "tag_name": "v1.3.0",
+    "published_at": "2021-07-02T11:56:41Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v1.3.0/pandas-1.3.0.tar.gz"
+  },
+  {
+    "tag_name": "v1.2.5",
+    "published_at": "2021-06-22T13:39:19Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v1.2.5/pandas-1.2.5.tar.gz"
+  },
+  {
+    "tag_name": "v1.3.0rc1",
+    "published_at": "2021-06-13T19:54:18Z",
+    "prerelease": true,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v1.3.0rc1/pandas-1.3.0rc1.tar.gz"
+  },
+  {
+    "tag_name": "v1.2.4",
+    "published_at": "2021-04-12T18:41:49Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v1.2.4/pandas-1.2.4.tar.gz"
+  },
+  {
+    "tag_name": "v1.2.3",
+    "published_at": "2021-03-02T12:03:23Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v1.2.3/pandas-1.2.3.tar.gz"
+  },
+  {
+    "tag_name": "v1.2.2",
+    "published_at": "2021-02-09T13:18:03Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v1.2.2/pandas-1.2.2.tar.gz"
+  },
+  {
+    "tag_name": "v1.2.1",
+    "published_at": "2021-01-20T13:31:00Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v1.2.1/pandas-1.2.1.tar.gz"
+  },
+  {
+    "tag_name": "v1.2.0",
+    "published_at": "2020-12-26T16:56:45Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v1.2.0/pandas-1.2.0.tar.gz"
+  },
+  {
+    "tag_name": "v1.2.0rc0",
+    "published_at": "2020-12-08T15:34:12Z",
+    "prerelease": true,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v1.2.0rc0/pandas-1.2.0rc0.tar.gz"
+  },
+  {
+    "tag_name": "v1.1.5",
+    "published_at": "2020-12-07T15:05:34Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v1.1.5/pandas-1.1.5.tar.gz"
+  },
+  {
+    "tag_name": "v1.1.4",
+    "published_at": "2020-10-30T18:41:25Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v1.1.4/pandas-1.1.4.tar.gz"
+  },
+  {
+    "tag_name": "v1.1.3",
+    "published_at": "2020-10-05T18:24:16Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v1.1.3/pandas-1.1.3.tar.gz"
+  },
+  {
+    "tag_name": "v1.1.2",
+    "published_at": "2020-09-08T18:05:20Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v1.1.2/pandas-1.1.2.tar.gz"
+  },
+  {
+    "tag_name": "v1.1.1",
+    "published_at": "2020-08-20T18:23:21Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v1.1.1/pandas-1.1.1.tar.gz"
+  },
+  {
+    "tag_name": "v1.1.0",
+    "published_at": "2020-07-28T13:44:01Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v1.1.0/pandas-1.1.0.tar.gz"
+  },
+  {
+    "tag_name": "v1.1.0rc0",
+    "published_at": "2020-07-17T19:50:14Z",
+    "prerelease": true,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v1.1.0rc0/pandas-1.1.0rc0.tar.gz"
+  },
+  {
+    "tag_name": "v1.0.5",
+    "published_at": "2020-06-17T15:59:54Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v1.0.5/pandas-1.0.5.tar.gz"
+  },
+  {
+    "tag_name": "v1.0.4",
+    "published_at": "2020-05-28T18:08:56Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v1.0.4/pandas-1.0.4.tar.gz"
+  },
+  {
+    "tag_name": "v1.0.3",
+    "published_at": "2020-03-18T15:21:41Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v1.0.3/pandas-1.0.3.tar.gz"
+  },
+  {
+    "tag_name": "v1.0.2",
+    "published_at": "2020-03-12T15:41:52Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v1.0.2/pandas-1.0.2.tar.gz"
+  },
+  {
+    "tag_name": "v1.0.1",
+    "published_at": "2020-02-05T17:17:51Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v1.0.1/pandas-1.0.1.tar.gz"
+  },
+  {
+    "tag_name": "v1.0.0",
+    "published_at": "2020-01-29T22:10:29Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v1.0.0/pandas-1.0.0.tar.gz"
+  },
+  {
+    "tag_name": "v1.0.0rc0",
+    "published_at": "2020-01-09T22:06:23Z",
+    "prerelease": true,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v1.0.0rc0/pandas-1.0.0rc0.tar.gz"
+  },
+  {
+    "tag_name": "v0.25.3",
+    "published_at": "2019-10-31T22:03:40Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v0.25.3/pandas-0.25.3.tar.gz"
+  },
+  {
+    "tag_name": "v0.25.2",
+    "published_at": "2019-10-18T18:40:46Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v0.25.2/pandas-0.25.2.tar.gz"
+  },
+  {
+    "tag_name": "v0.25.1",
+    "published_at": "2019-08-22T15:22:39Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v0.25.1/pandas-0.25.1.tar.gz"
+  },
+  {
+    "tag_name": "v0.25.0",
+    "published_at": "2019-07-18T18:49:03Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v0.25.0/pandas-0.25.0.tar.gz"
+  },
+  {
+    "tag_name": "v0.25.0rc0",
+    "published_at": "2019-07-04T04:49:50Z",
+    "prerelease": true,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v0.25.0rc0/pandas-0.25.0rc0.tar.gz"
+  },
+  {
+    "tag_name": "v0.24.2",
+    "published_at": "2019-03-12T22:12:24Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v0.24.2/pandas-0.24.2.tar.gz"
+  },
+  {
+    "tag_name": "v0.24.1",
+    "published_at": "2019-02-03T21:23:00Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v0.24.1/pandas-0.24.1.tar.gz"
+  },
+  {
+    "tag_name": "v0.24.0",
+    "published_at": "2019-01-25T16:28:36Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v0.24.0/pandas-0.24.0.tar.gz"
+  },
+  {
+    "tag_name": "v0.24.0rc1",
+    "published_at": "2019-01-11T15:31:01Z",
+    "prerelease": true,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v0.24.0rc1/pandas-0.24.0rc1.tar.gz"
+  },
+  {
+    "tag_name": "v0.23.4",
+    "published_at": "2018-08-03T19:41:27Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v0.23.4/pandas-0.23.4.tar.gz"
+  },
+  {
+    "tag_name": "v0.23.3",
+    "published_at": "2018-07-07T16:36:42Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v0.23.3/pandas-0.23.3.tar.gz"
+  },
+  {
+    "tag_name": "v0.23.2",
+    "published_at": "2018-07-05T22:21:51Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v0.23.2/pandas-0.23.2.tar.gz"
+  },
+  {
+    "tag_name": "v0.23.1",
+    "published_at": "2018-06-12T18:37:24Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v0.23.1/pandas-0.23.1.tar.gz"
+  },
+  {
+    "tag_name": "v0.23.0",
+    "published_at": "2018-05-15T20:23:25Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v0.23.0/pandas-0.23.0.tar.gz"
+  },
+  {
+    "tag_name": "v0.23.0rc2",
+    "published_at": "2018-05-02T14:50:28Z",
+    "prerelease": true,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v0.23.0rc2/pandas-0.23.0rc2.tar.gz"
+  },
+  {
+    "tag_name": "v0.23.0rc1",
+    "published_at": "2018-05-02T11:32:47Z",
+    "prerelease": true,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v0.23.0rc1/pandas-0.23.0rc1.tar.gz"
+  },
+  {
+    "tag_name": "v0.22.0",
+    "published_at": "2017-12-30T20:06:10Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v0.22.0/pandas-0.22.0.tar.gz"
+  },
+  {
+    "tag_name": "v0.21.1",
+    "published_at": "2017-12-12T12:43:30Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v0.21.1/pandas-0.21.1.tar.gz"
+  },
+  {
+    "tag_name": "v0.21.0",
+    "published_at": "2017-10-27T16:09:16Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v0.21.0/pandas-0.21.0.tar.gz"
+  },
+  {
+    "tag_name": "v0.21.0rc1",
+    "published_at": "2017-10-13T02:34:39Z",
+    "prerelease": true,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v0.21.0rc1/pandas-0.21.0rc1.tar.gz"
+  },
+  {
+    "tag_name": "v0.20.3",
+    "published_at": "2017-07-07T17:29:47Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v0.20.3/pandas-0.20.3.tar.gz"
+  },
+  {
+    "tag_name": "v0.20.2",
+    "published_at": "2017-06-04T20:58:57Z",
+    "prerelease": false,
+    "browser_download_url": ""
+  },
+  {
+    "tag_name": "v0.20.1",
+    "published_at": "2017-05-05T17:16:07Z",
+    "prerelease": false,
+    "browser_download_url": ""
+  },
+  {
+    "tag_name": "v0.20.0",
+    "published_at": "2017-05-05T02:37:00Z",
+    "prerelease": false,
+    "browser_download_url": ""
+  },
+  {
+    "tag_name": "v0.20.0rc2",
+    "published_at": "2017-05-04T15:10:30Z",
+    "prerelease": true,
+    "browser_download_url": ""
+  },
+  {
+    "tag_name": "v0.20.0rc1",
+    "published_at": "2017-04-22T03:56:17Z",
+    "prerelease": true,
+    "browser_download_url": ""
+  },
+  {
+    "tag_name": "v0.19.2",
+    "published_at": "2016-12-24T16:47:17Z",
+    "prerelease": false,
+    "browser_download_url": ""
+  },
+  {
+    "tag_name": "v0.19.1",
+    "published_at": "2016-11-03T15:29:59Z",
+    "prerelease": false,
+    "browser_download_url": ""
+  },
+  {
+    "tag_name": "v0.19.0",
+    "published_at": "2016-10-02T14:17:50Z",
+    "prerelease": false,
+    "browser_download_url": ""
+  },
+  {
+    "tag_name": "v0.19.0rc1",
+    "published_at": "2016-09-07T20:50:22Z",
+    "prerelease": true,
+    "browser_download_url": ""
+  },
+  {
+    "tag_name": "v0.18.1",
+    "published_at": "2016-05-03T14:48:48Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v0.18.1/pandas-0.18.1-cp27-cp27m-macosx_10_6_intel.macosx_10_9_intel.macosx_10_9_x86_64.macosx_10_10_intel.macosx_10_10_x86_64.whl"
+  },
+  {
+    "tag_name": "v0.18.0",
+    "published_at": "2016-03-12T15:12:32Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v0.18.0/pandas-0.18.0-cp27-cp27m-macosx_10_6_intel.macosx_10_9_intel.macosx_10_9_x86_64.macosx_10_10_intel.macosx_10_10_x86_64.whl"
+  },
+  {
+    "tag_name": "v0.18.0rc2",
+    "published_at": "2016-03-09T14:47:45Z",
+    "prerelease": true,
+    "browser_download_url": ""
+  },
+  {
+    "tag_name": "v0.18.0rc1",
+    "published_at": "2016-02-13T16:01:53Z",
+    "prerelease": true,
+    "browser_download_url": ""
+  },
+  {
+    "tag_name": "v0.17.1",
+    "published_at": "2015-11-20T16:58:08Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v0.17.1/pandas-0.17.1-cp27-none-macosx_10_6_intel.macosx_10_9_intel.macosx_10_9_x86_64.macosx_10_10_intel.macosx_10_10_x86_64.whl"
+  },
+  {
+    "tag_name": "v0.17.0",
+    "published_at": "2015-10-09T12:32:43Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v0.17.0/pandas-0.17.0-cp27-none-macosx_10_6_intel.macosx_10_9_intel.macosx_10_9_x86_64.macosx_10_10_intel.macosx_10_10_x86_64.whl"
+  },
+  {
+    "tag_name": "v0.17.0rc2",
+    "published_at": "2015-10-03T20:46:39Z",
+    "prerelease": true,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v0.17.0rc2/pandas-0.17.0rc2-cp26-none-win32.1.whl"
+  },
+  {
+    "tag_name": "v0.17.0rc1",
+    "published_at": "2015-09-11T16:52:08Z",
+    "prerelease": true,
+    "browser_download_url": ""
+  },
+  {
+    "tag_name": "v0.16.2",
+    "published_at": "2015-06-13T10:49:42Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v0.16.2/pandas-0.16.2-cp26-none-win32.whl"
+  },
+  {
+    "tag_name": "v0.16.1",
+    "published_at": "2015-05-11T01:19:26Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v0.16.1/pandas-0.16.1-cp26-none-win32.whl"
+  },
+  {
+    "tag_name": "v0.16.0",
+    "published_at": "2015-03-22T13:42:47Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v0.16.0/pandas-0.16.0-cp26-none-win32.whl"
+  },
+  {
+    "tag_name": "v0.16.0rc1",
+    "published_at": "2015-03-13T14:10:52Z",
+    "prerelease": true,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v0.16.0rc1/pandas-0.16.0rc1-cp26-none-win32.whl"
+  },
+  {
+    "tag_name": "v0.15.2",
+    "published_at": "2014-12-11T14:22:35Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v0.15.2/pandas-0.15.2-cp27-none-macosx_10_6_intel.macosx_10_9_intel.macosx_10_9_x86_64.macosx_10_10_intel.macosx_10_10_x86_64.whl"
+  },
+  {
+    "tag_name": "v0.15.2pre",
+    "published_at": "2014-11-21T16:51:47Z",
+    "prerelease": true,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v0.15.2pre/pandas-0.15.1-45-g072e40b.win-amd64-py2.6.exe"
+  },
+  {
+    "tag_name": "v0.15.1",
+    "published_at": "2014-11-08T13:23:37Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v0.15.1/pandas-0.15.1-cp27-none-macosx_10_6_intel.macosx_10_9_intel.macosx_10_9_x86_64.macosx_10_10_intel.macosx_10_10_x86_64.whl"
+  },
+  {
+    "tag_name": "v0.15.0",
+    "published_at": "2014-10-18T23:02:28Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v0.15.0/pandas-0.15.0-cp27-none-macosx_10_6_intel.macosx_10_9_intel.macosx_10_9_x86_64.whl"
+  },
+  {
+    "tag_name": "v0.15.0rc1",
+    "published_at": "2014-10-07T00:43:45Z",
+    "prerelease": true,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v0.15.0rc1/pandas-0.15.0rc1.win-amd64-py2.6.exe"
+  },
+  {
+    "tag_name": "v0.15pre",
+    "published_at": "2014-09-07T13:12:08Z",
+    "prerelease": true,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v0.15pre/pandas-0.14.1-347-g3ecb760.win-amd64-py2.6.exe"
+  },
+  {
+    "tag_name": "v0.14.1",
+    "published_at": "2014-07-10T23:56:39Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v0.14.1/pandas-0.14.1.win-amd64-py2.6.exe"
+  },
+  {
+    "tag_name": "v0.14.0",
+    "published_at": "2014-05-30T11:58:15Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v0.14.0/pandas-0.14.0.win-amd64-py2.6.exe"
+  },
+  {
+    "tag_name": "v0.14.0rc1",
+    "published_at": "2014-05-16T23:58:53Z",
+    "prerelease": true,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v0.14.0rc1/pandas-0.14.0rc1.tar.gz"
+  },
+  {
+    "tag_name": "v0.13.1",
+    "published_at": "2014-02-03T07:57:07Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v0.13.1/pandas-0.13.1.tar.gz"
+  },
+  {
+    "tag_name": "v0.13.0",
+    "published_at": "2014-01-16T11:00:01Z",
+    "prerelease": false,
+    "browser_download_url": "https://github.com/pandas-dev/pandas/releases/download/v0.13.0/pandas-0.13.0.tar.gz"
+  }
+]

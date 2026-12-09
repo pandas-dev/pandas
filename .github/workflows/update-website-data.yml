@@ -1,0 +1,52 @@
+name: Update website data
+
+on:
+  schedule:
+    # 5:10 UTC every Sunday
+    - cron: "10 5 * * 0"
+  workflow_dispatch:
+  release:
+    types: [published]
+  push:
+    branches: [main]
+    paths:
+      - doc/root/versions.json
+
+permissions: {}
+defaults:
+  run:
+    shell: bash -euox pipefail {0}
+
+concurrency:
+  group: update-website-data
+  cancel-in-progress: false
+
+jobs:
+  update:
+    if: github.repository_owner == 'pandas-dev'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+    - name: Checkout default branch
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        ref: ${{ github.event.repository.default_branch }}
+        persist-credentials: false
+
+    - name: Update website data
+      run: python scripts/update_website_data.py
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+    - name: Create pull request
+      uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
+      with:
+        commit-message: "DOC: Update website data"
+        add-paths: doc/_website_data/*.json
+        author: "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+        branch: ci/update-website-data
+        delete-branch: true
+        title: "DOC: Update website data"
+        body: "Update the GitHub-derived website data. Close and reopen this PR to trigger CI."

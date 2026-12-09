@@ -257,10 +257,9 @@ class DocBuilder:
         shutil.rmtree(root_build_path, ignore_errors=True)
         shutil.rmtree(redirects_build_path, ignore_errors=True)
         shutil.copytree(ROOT_PATH, root_build_path)
-        # data fetched from GitHub for the website pages, used by later builds if
-        # the GitHub API can't be used (see sphinxext/pandas_website.py)
+        # Preserve these URLs for older website builds' GitHub API fallbacks.
         for fname in ("maintainers.json", "releases.json", "pdeps.json"):
-            shutil.copy(os.path.join(BUILD_PATH, "html", fname), root_build_path)
+            shutil.copy(os.path.join(DOC_PATH, "_website_data", fname), root_build_path)
         # static files (e.g. the pandas logo) are also linked from other sites
         shutil.copytree(
             os.path.join(SOURCE_PATH, "static"),
