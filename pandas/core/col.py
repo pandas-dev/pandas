@@ -5,6 +5,7 @@ from collections.abc import (
     Hashable,
     Sequence,
 )
+import operator
 from typing import (
     TYPE_CHECKING,
     Any,
@@ -47,6 +48,16 @@ _OP_SYMBOLS = {
     "__xor__": "^",
     "__rxor__": "^",
 }
+
+
+def _apply_binary_op(op: str, left: Any, right: Any) -> Any:
+    # Go through the operator module instead of calling the dunder method directly,
+    # so that Python falls back to the reflected method of ``right`` when ``left``
+    # doesn't support the operation, e.g. Timestamp - Series (GH#72927).
+    if hasattr(operator, op):
+        return getattr(operator, op)(left, right)
+    # Reflected method: ``left.__rsub__(right)`` computes ``right - left``.
+    return getattr(operator, f"__{op[3:]}")(right, left)
 
 
 def _parse_args(df: DataFrame, *args: Any) -> tuple[Any, ...]:
@@ -132,15 +143,15 @@ class Expression:
     ) -> Expression:
         if isinstance(other, Expression):
             return Expression(
-                lambda df: getattr(self._eval_expression(df), op)(
-                    other._eval_expression(df)
+                lambda df: _apply_binary_op(
+                    op, self._eval_expression(df), other._eval_expression(df)
                 ),
                 repr_str,
                 needs_parenthese=needs_parentheses,
             )
         else:
             return Expression(
-                lambda df: getattr(self._eval_expression(df), op)(other),
+                lambda df: _apply_binary_op(op, self._eval_expression(df), other),
                 repr_str,
                 needs_parenthese=needs_parentheses,
             )
