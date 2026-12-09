@@ -346,7 +346,7 @@ class TestCommon:
         # validate shallow copy
         assert result_dropped is not unique_idx
 
-    @pytest.mark.parametrize("keep", ["invalid", 0, None])
+    @pytest.mark.parametrize("keep", ["invalid", 0, None, pd.NA])
     def test_drop_duplicates_invalid_keep(self, index_flat, keep):
         index = index_flat.drop_duplicates()
         msg = re.escape('keep must be either "first", "last" or False')
