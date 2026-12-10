@@ -132,6 +132,14 @@ class TestSelection:
         with pytest.raises(ValueError, match="Cannot subset columns with a tuple"):
             df.groupby("a")[("z", 9)]
 
+    def test_getitem_multiindex_partial_tuple_key_deeper_levels(self):
+        # GH#58282
+        mi = pd.MultiIndex.from_tuples([("A", 1, "x"), ("A", 1, "y"), ("k", "", "")])
+        df = pd.DataFrame([[1, 4, 1], [2, 5, 1], [3, 6, 2]], columns=mi)
+        result = df.groupby(("k", "", ""))[("A", 1)].sum()
+        expected = df.groupby(("k", "", "")).sum()[("A", 1)]
+        tm.assert_frame_equal(result, expected)
+
     def test_getitem_single_column(self):
         df = pd.DataFrame(
             {
