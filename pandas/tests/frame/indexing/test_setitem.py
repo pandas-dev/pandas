@@ -9,7 +9,6 @@ import pytest
 
 from pandas.errors import Pandas4Warning
 
-from pandas.core.dtypes.base import _registry as ea_registry
 from pandas.core.dtypes.common import is_object_dtype
 from pandas.core.dtypes.dtypes import (
     CategoricalDtype,
@@ -268,12 +267,22 @@ class TestDataFrameSetItem:
     @pytest.mark.parametrize(
         "ea_name",
         [
-            dtype.name
-            for dtype in ea_registry.dtypes
-            # property would require instantiation
-            if not isinstance(dtype.name, property)
-        ]
-        + ["datetime64[ns, UTC]", "period[D]"],
+            "category",
+            "interval",
+            "boolean",
+            "Int8",
+            "Int16",
+            "Int32",
+            "Int64",
+            "UInt8",
+            "UInt16",
+            "UInt32",
+            "UInt64",
+            "Float32",
+            "Float64",
+            "datetime64[ns, UTC]",
+            "period[D]",
+        ],
     )
     def test_setitem_with_ea_name(self, ea_name):
         # GH 38386
