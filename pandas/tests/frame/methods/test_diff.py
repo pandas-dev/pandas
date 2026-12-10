@@ -1,6 +1,8 @@
 import numpy as np
 import pytest
 
+import pandas.util._test_decorators as td
+
 import pandas as pd
 import pandas._testing as tm
 
@@ -286,7 +288,11 @@ class TestDataFrameDiff:
             ),
         ],
     )
-    def test_diff_axis1_nullable_boolean(self, periods, expected):
+    @pytest.mark.parametrize(
+        "dtype",
+        ["boolean", pytest.param("bool[pyarrow]", marks=td.skip_if_no("pyarrow"))],
+    )
+    def test_diff_axis1_nullable_boolean(self, periods, expected, dtype):
         # GH#72326 nullable boolean uses xor with NA propagation, like axis=0
         df = pd.DataFrame(
             {
@@ -294,10 +300,10 @@ class TestDataFrameDiff:
                 "b": [False, False, True],
                 "c": [True, None, True],
             },
-            dtype="boolean",
+            dtype=dtype,
         )
         result = df.diff(periods=periods, axis=1)
-        tm.assert_frame_equal(result, pd.DataFrame(expected, dtype="boolean"))
+        tm.assert_frame_equal(result, pd.DataFrame(expected, dtype=dtype))
 
     @pytest.mark.parametrize(
         "periods, expected",
