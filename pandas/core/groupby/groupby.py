@@ -63,6 +63,7 @@ from pandas.errors import (
     DataError,
     Pandas4Warning,
 )
+from pandas.errors.messages import REDUCTION_MESSAGE
 from pandas.util._decorators import cache_readonly
 from pandas.util._exceptions import find_stack_level
 from pandas.util._validators import validate_min_count
@@ -558,7 +559,7 @@ class BaseGroupBy(PandasObject, SelectionMixin[NDFrameT], GroupByIndexingMixin):
 
         Notes
         -----
-        See more `here
+        See `piping function calls in the groupby guide
         <https://pandas.pydata.org/docs/user_guide/groupby.html#piping-function-calls>`_
 
         Examples
@@ -1363,11 +1364,6 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         behavior or errors and are not supported. See :ref:`gotchas.udf-mutation`
         for more details.
 
-        Each group passed to ``func`` has a ``name`` attribute set to the group
-        key (the value of the grouping for that group). This is useful for
-        identifying the current group, for example when grouping by an external
-        grouper rather than by a column of the object.
-
         Examples
         --------
         >>> df = pd.DataFrame({"A": "a a b".split(), "B": [1, 2, 3], "C": [4, 6, 5]})
@@ -1614,7 +1610,9 @@ class GroupBy(BaseGroupBy[NDFrameT]):
                 for group in self._grouper._get_splitter(ser)
             ]
         except (TypeError, NotImplementedError) as err:
-            raise TypeError(f"{how} is not supported for {values.dtype} dtype") from err
+            raise TypeError(
+                REDUCTION_MESSAGE.format(dtype=values.dtype, name=how)
+            ) from err
         # rows in a dropped NA group are absent from results and become NA
         res = concat(results) if results else ser.iloc[:0]
         return res.reindex(range(len(ser)))._values
@@ -1662,7 +1660,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
                 # TODO: shouldn't min_count matter?
                 if alt is None or how in ["any", "all", "std", "sem"]:
                     raise TypeError(
-                        f"{how} is not supported for {values.dtype} dtype"
+                        REDUCTION_MESSAGE.format(dtype=values.dtype, name=how)
                     ) from err
             else:
                 if use_bool_fastpath and result.dtype.kind == "f":
@@ -4631,14 +4629,16 @@ class GroupBy(BaseGroupBy[NDFrameT]):
                 )
 
             # ndarray path
-            if is_object_dtype(values.dtype) or values.dtype.kind == "c":
-                # GH#43770 complex has no ordering, so no quantile
+            # GH#43770 complex has no ordering, so no quantile
+            # GH#51424 remove bool to match Series/DataFrame behavior
+            if (
+                is_object_dtype(values.dtype)
+                or values.dtype.kind == "c"
+                or is_bool_dtype(values.dtype)
+            ):
                 raise TypeError(
-                    f"dtype '{values.dtype}' does not support operation 'quantile'"
+                    REDUCTION_MESSAGE.format(dtype=values.dtype, name="quantile")
                 )
-            if is_bool_dtype(values.dtype):
-                # GH#51424 remove to match Series/DataFrame behavior
-                raise TypeError("Cannot use quantile with bool dtype")
 
             mask = isna(values)
             inference: np.dtype | None = (
@@ -5323,7 +5323,6 @@ class GroupBy(BaseGroupBy[NDFrameT]):
 
         suffix : str, optional
             A string to add to each shifted column if there are multiple periods.
-            Ignored otherwise.
 
         Returns
         -------

@@ -503,7 +503,7 @@ class Index(IndexOpsMixin, PandasObject):
 
     def __new__(
         cls,
-        data: Any = None,
+        data: Any,
         dtype: Dtype | None = None,
         copy: bool | None = None,
         name: Hashable = None,
@@ -1905,9 +1905,10 @@ class Index(IndexOpsMixin, PandasObject):
         from pandas import DataFrame
 
         if name is lib.no_default:
-            result_name = self._get_level_names()
+            # GH#18484 tuple names are labels, not a passed axis
+            result_name = Index(self._get_level_names(), tupleize_cols=False)
         else:
-            result_name = Index([name])  # type: ignore[assignment]
+            result_name = Index([name])
         result = DataFrame(self, copy=False)
         result.columns = result_name
 
@@ -3906,6 +3907,8 @@ class Index(IndexOpsMixin, PandasObject):
         except KeyError as err:
             if isinstance(casted_key, slice) or (
                 isinstance(casted_key, abc.Iterable)
+                # GH#71835 exclude 0-dim scalars that define __iter__, e.g. pint
+                and is_list_like(casted_key)
                 and any(isinstance(x, slice) for x in casted_key)
             ):
                 raise InvalidIndexError(key) from err
@@ -4475,7 +4478,10 @@ class Index(IndexOpsMixin, PandasObject):
                 idx = self
             target = idx[:0]
         else:
-            target = ensure_index(target)
+            # MultiIndex.reindex already tupleizes equal-length tuples
+            target = ensure_index(
+                target, tupleize_list=False if self._is_multi else None
+            )
 
         if level is not None and (
             isinstance(self, ABCMultiIndex) or isinstance(target, ABCMultiIndex)
@@ -4710,7 +4716,7 @@ class Index(IndexOpsMixin, PandasObject):
                 stacklevel=find_stack_level(),
             )
 
-        other = ensure_index(other)
+        other = ensure_index(other, tupleize_list=False)
         sort = sort or how == "outer"
 
         if isinstance(self, ABCDatetimeIndex) and isinstance(other, ABCDatetimeIndex):
@@ -5926,9 +5932,8 @@ class Index(IndexOpsMixin, PandasObject):
         ----------
         mask : array-like of bool
             Array of booleans denoting where values should be replaced.
-        value : scalar
-            Scalar value to use to fill holes (e.g. 0).
-            This value cannot be a list-likes.
+        value : scalar or array-like
+            Value to use to fill holes (e.g. 0).
 
         Returns
         -------
@@ -7268,7 +7273,7 @@ class Index(IndexOpsMixin, PandasObject):
         """
         Analogue to maybe_cast_indexer for get_indexer instead of get_loc.
         """
-        target_index = ensure_index(target)
+        target_index = ensure_index(target, tupleize_list=False)
         if (
             not hasattr(target, "dtype")
             and self.dtype == object
@@ -9037,7 +9042,9 @@ def ensure_index_from_sequences(
         return MultiIndex.from_arrays(sequences, names=names)
 
 
-def ensure_index(index_like: Axes, copy: bool = False) -> Index:
+def ensure_index(
+    index_like: Axes, copy: bool = False, *, tupleize_list: bool | None = None
+) -> Index:
     """
     Ensure that we have an index from some index-like object.
 
@@ -9046,6 +9053,11 @@ def ensure_index(index_like: Axes, copy: bool = False) -> Index:
     index_like : sequence
         An Index or other sequence
     copy : bool, default False
+    tupleize_list : bool or None, default None
+        Whether a list or iterator of tuples becomes a MultiIndex, as it does in
+        ``Index``. None gives an Index of tuples and warns that this will
+        change (GH#18484); pass False for inputs that are not an axis, such as
+        lookup keys.
 
     Returns
     -------
@@ -9059,14 +9071,6 @@ def ensure_index(index_like: Axes, copy: bool = False) -> Index:
     --------
     >>> ensure_index(["a", "b"])
     Index(['a', 'b'], dtype='str')
-
-    >>> ensure_index([("a", "a"), ("b", "c")])
-    Index([('a', 'a'), ('b', 'c')], dtype='object')
-
-    >>> ensure_index([["a", "a"], ["b", "c"]])
-    MultiIndex([('a', 'b'),
-            ('a', 'c')],
-           )
     """
     if isinstance(index_like, Index):
         if copy:
@@ -9089,9 +9093,33 @@ def ensure_index(index_like: Axes, copy: bool = False) -> Index:
         if index_like and lib.is_all_arraylike(index_like):
             from pandas.core.indexes.multi import MultiIndex
 
+            # GH#37670
+            warnings.warn(
+                "Passing a list of arrays as an index or columns currently "
+                "creates a MultiIndex with one level per array. In a future "
+                "version this will create an Index with one label per array, "
+                "matching pd.Index. To keep the current behavior, pass "
+                "pd.MultiIndex.from_arrays(values) instead.",
+                Pandas4Warning,
+                stacklevel=find_stack_level(),
+            )
             return MultiIndex.from_arrays(index_like)
-        else:
-            return Index(index_like, copy=copy, tupleize_cols=False)
+        if tupleize_list:
+            return Index(index_like, copy=copy)
+        if (
+            tupleize_list is None
+            and index_like
+            and all(isinstance(x, tuple) for x in index_like)
+        ):
+            warnings.warn(
+                "Passing a list of tuples as an index or columns currently "
+                "creates an Index of tuples. In a future version this will "
+                "create a MultiIndex, matching pd.Index. To keep the current "
+                "behavior, pass pd.Index(values, tupleize_cols=False) instead.",
+                Pandas4Warning,
+                stacklevel=find_stack_level(),
+            )
+        return Index(index_like, copy=copy, tupleize_cols=False)
     else:
         return Index(index_like, copy=copy)
 

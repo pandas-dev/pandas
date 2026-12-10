@@ -167,9 +167,7 @@ class BaseGroupbyTests:
 
             msg = "|".join(
                 [
-                    # period
-                    "does not support sum operations",
-                    # datetime
+                    # datetime, period
                     "does not support operation 'sum'",
                     # all others
                     re.escape(f"agg function failed [how->sum,dtype->{dtype}"),

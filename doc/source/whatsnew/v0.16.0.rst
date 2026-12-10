@@ -98,6 +98,7 @@ calculate the ratio, and plot
    <Axes: xlabel='SepalRatio', ylabel='PetalRatio'>
 
 .. image:: ../_static/whatsnew_assign.png
+  :alt: DataFrame methods and attributes displayed in tab completion
   :scale: 50 %
 
 See the :ref:`documentation <dsintro.chained_assignment>` for more. (:issue:`9229`)
