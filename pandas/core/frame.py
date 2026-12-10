@@ -47,6 +47,7 @@ from pandas._libs import (
 )
 from pandas._libs.hashtable import duplicated
 from pandas._libs.lib import is_range_indexer
+from pandas._libs.missing import NA
 from pandas._libs.tslibs import is_supported_dtype
 from pandas.compat import CHAINED_WARNING_DISABLED
 from pandas.compat._constants import (
@@ -10442,16 +10443,22 @@ class DataFrame(NDFrame, OpsMixin):
         #  to avoid constructing two potentially large/sparse DataFrames
         join_columns = left.columns.join(right.columns, how="outer")
 
+        fill_value: Scalar = np.nan
+        if len(result.columns):
+            dtype = find_common_type(list(result.dtypes))
+            if isinstance(dtype, ExtensionDtype) and dtype.na_value is NA:
+                fill_value = NA
+
         if result.columns.has_duplicates:
             # Avoid reindexing with a duplicate axis.
             # https://github.com/pandas-dev/pandas/issues/35194
             indexer, _ = result.columns.get_indexer_non_unique(join_columns)
             indexer = algorithms.unique1d(indexer)
             result = result._reindex_with_indexers(
-                {1: [join_columns, indexer]}, allow_dups=True
+                {1: [join_columns, indexer]}, fill_value=fill_value, allow_dups=True
             )
         else:
-            result = result.reindex(join_columns, axis=1)
+            result = result.reindex(join_columns, axis=1, fill_value=fill_value)
 
         return result
 

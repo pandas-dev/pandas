@@ -493,6 +493,16 @@ class TestFrameFlexComparisons:
 
 
 class TestFrameFlexArithmetic:
+    @pytest.mark.parametrize("method, values", [("add", [1.5, 2.5]), ("sub", [0.5, -1.5])])
+    def test_disjoint_nullable_columns_fractional_fill(self, method, values):
+        left = pd.DataFrame({"a": [1]}, dtype="Int64")
+        right = pd.DataFrame({"b": [2]}, dtype="Int64")
+
+        result = getattr(left, method)(right, fill_value=0.5)
+
+        expected = pd.DataFrame([values], columns=["a", "b"], dtype="Float64")
+        tm.assert_frame_equal(result, expected)
+
     def test_floordiv_axis0(self):
         # make sure we df.floordiv(ser, axis=0) matches column-wise result
         arr = np.arange(3)

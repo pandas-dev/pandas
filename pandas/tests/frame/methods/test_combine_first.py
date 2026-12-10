@@ -11,6 +11,15 @@ import pandas._testing as tm
 
 
 class TestDataFrameCombineFirst:
+    def test_disjoint_string_integer_columns(self):
+        left = pd.DataFrame({"a": ["x"]}, dtype="string[python]")
+        right = pd.DataFrame({"b": [1]})
+
+        result = left.combine_first(right)
+
+        expected = left.assign(b=1)
+        tm.assert_frame_equal(result, expected)
+
     def test_combine_first_mixed(self):
         a = pd.Series(["a", "b"], index=range(2))
         b = pd.Series(range(2), index=range(2))

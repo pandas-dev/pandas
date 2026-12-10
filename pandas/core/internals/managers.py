@@ -1004,10 +1004,8 @@ class BaseBlockManager(PandasObject):
             if blkno == -1:
                 # If we've got here, fill_value was not lib.no_default
 
-                dtype, na_fill_value = infer_dtype_from_scalar(fill_value)
-                if not use_na_proxy and (fill_value is None or fill_value is np.nan):
-                    dtype = np.dtype("float64")
-                    na_fill_value = np.nan
+                dtype, _ = infer_dtype_from_scalar(fill_value)
+                if fill_value is NA:
                     common_dtype = interleaved_dtype([blk.dtype for blk in self.blocks])
                     if (
                         isinstance(common_dtype, ExtensionDtype)
@@ -1015,14 +1013,6 @@ class BaseBlockManager(PandasObject):
                     ):
                         # Inferring from NA alone loses the extension dtype.
                         dtype = common_dtype
-                        na_fill_value = NA
-                    elif common_dtype is not None and np.issubdtype(
-                        common_dtype.type, np.floating
-                    ):
-                        # GH#45857 avoid unnecessary upcasting
-                        dtype, na_fill_value = infer_dtype_from_scalar(
-                            common_dtype.type(np.nan)
-                        )
 
                 if is_1d_only_ea_dtype(dtype) and len(mgr_locs) > 1:
                     # Handle 1D-only extension dtypes by creating separate blocks
@@ -1035,7 +1025,7 @@ class BaseBlockManager(PandasObject):
                     yield self._make_na_block(
                         placement=placement,
                         dtype=dtype,
-                        fill_value=na_fill_value,
+                        fill_value=fill_value,
                         use_na_proxy=use_na_proxy,
                     )
             else:
@@ -1091,6 +1081,16 @@ class BaseBlockManager(PandasObject):
             vals = np.empty(shape, dtype=np.void)
             nb = NumpyBlock(vals, placement, ndim=2)
             return nb
+
+        if fill_value is None or fill_value is np.nan:
+            fill_value = np.nan
+            # GH45857 avoid unnecessary upcasting
+            common_dtype = interleaved_dtype([blk.dtype for blk in self.blocks])
+            if common_dtype is not None and np.issubdtype(common_dtype.type, np.floating):
+                fill_value = common_dtype.type(fill_value)
+
+        if fill_value is not NA:
+            dtype, fill_value = infer_dtype_from_scalar(fill_value)
 
         shape = (len(placement), self.shape[1])
         block_values = make_na_array(dtype, shape, fill_value)

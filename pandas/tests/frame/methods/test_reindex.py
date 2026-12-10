@@ -994,23 +994,50 @@ class TestDataFrameSelectReindex:
         tm.assert_frame_equal(result, expected)
 
     @pytest.mark.parametrize(
-        "dtype", ["float32", "Int64", "Float64", "boolean", "int64[pyarrow]"]
+        "dtype, fill_value",
+        [
+            ("float32", np.nan),
+            ("Int64", pd.NA),
+            ("Float64", pd.NA),
+            ("boolean", pd.NA),
+            ("int64[pyarrow]", pd.NA),
+        ],
     )
     @pytest.mark.parametrize("start", [5, 10])
-    def test_reindex_without_upcasting(self, dtype, start):
+    def test_reindex_without_upcasting(self, dtype, fill_value, start):
         # GH#45857, GH#63288
         if "[pyarrow]" in dtype:
             pytest.importorskip("pyarrow")
         df = pd.DataFrame(np.zeros((10, 10)), dtype=dtype)
         columns = range(start, 15)
 
-        result = df.reindex(columns=columns)
+        result = df.reindex(columns=columns, fill_value=fill_value)
 
         expected = pd.DataFrame(
             {col: 0 if col in df.columns else None for col in columns},
             index=df.index,
             dtype=dtype,
         )
+        tm.assert_frame_equal(result, expected)
+
+    @pytest.mark.parametrize("fill_value", [None, np.nan, float("nan")])
+    def test_reindex_nullable_nan_fill(self, fill_value):
+        df = pd.DataFrame({"a": [1]}, dtype="Int64")
+
+        result = df.reindex(columns=["a", "b"], fill_value=fill_value)
+
+        expected = df.assign(b=np.nan)
+        tm.assert_frame_equal(result, expected)
+
+    @pytest.mark.parametrize("fill_value", [None, np.nan])
+    def test_reindex_nullable_object_scalar_fill(self, fill_value):
+        df = pd.DataFrame({"a": [1]}, dtype="Int64")
+
+        result = df.reindex(
+            columns=["a", "b"], fill_value=np.array(fill_value, dtype=object)
+        )
+
+        expected = df.assign(b=pd.Series([fill_value], dtype=object))
         tm.assert_frame_equal(result, expected)
 
     def test_reindex_sparse_float_columns(self):
