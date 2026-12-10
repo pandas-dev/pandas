@@ -4865,7 +4865,8 @@ class MultiIndex(Index):
             #  an Index operand, see GH#39699
             other = Index(other, tupleize_cols=False)
 
-        result_names = get_unanimous_names(self, other)
+        # other may have more levels, but the names are for a result shaped like self
+        result_names = get_unanimous_names(self, other)[: self.nlevels]
         return other, result_names
 
     # --------------------------------------------------------------------

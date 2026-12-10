@@ -418,6 +418,21 @@ def test_intersection_difference_multiindex_other_nlevels(swap):
     tm.assert_index_equal(result, left.to_flat_index())
 
 
+@pytest.mark.parametrize("swap", [False, True])
+def test_intersection_difference_empty_multiindex_other_nlevels(swap):
+    # GH#50293 a shallower self used to raise on the length of the names
+    mi2 = pd.MultiIndex.from_tuples([("a", 1), ("b", 2)], names=["x", "y"])
+    mi3 = pd.MultiIndex.from_tuples(
+        [("a", 1, "x"), ("c", 3, "y")], names=["x", "w", "z"]
+    )
+    left, right = (mi3, mi2) if swap else (mi2, mi3)
+    expected = left.rename(["x"] + [None] * (left.nlevels - 1))
+
+    tm.assert_index_equal(left.intersection(right[:0]), expected[:0])
+    tm.assert_index_equal(left[:0].intersection(right), expected[:0])
+    tm.assert_index_equal(left.difference(right[:0]), expected)
+
+
 @pytest.mark.parametrize("tz", [None, "UTC"])
 def test_union_mixed_date_timestamp(tz):
     # GH#61807, GH#68577 the combined level keeps object dtype instead of raising
