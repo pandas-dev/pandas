@@ -101,6 +101,7 @@ from pandas.core.arrays import (
     PeriodArray,
     TimedeltaArray,
 )
+from pandas.core.arrays._mixins import NDArrayBackedExtensionArray
 from pandas.core.arrays.string_ import StringDtype
 from pandas.core.base import PandasObject
 import pandas.core.common as com
@@ -138,7 +139,6 @@ if TYPE_CHECKING:
     )
 
     from pandas.core.api import Index
-    from pandas.core.arrays._mixins import NDArrayBackedExtensionArray
 
 # comparison is faster than is_object_dtype
 _dtype_obj = np.dtype("object")
@@ -1157,10 +1157,10 @@ class Block(PandasObject, libinternals.Block):
         if unstacker._is_reshape_only:
             source: ArrayLike = self.values
             unstacked: ArrayLike = new_values
-            if not isinstance(source, np.ndarray):
-                # np.asarray may box the values of an NDArrayBacked EA to object,
-                # so compare the backing ndarrays.
-                source = cast("NDArrayBackedExtensionArray", source)._ndarray
+            if isinstance(source, NDArrayBackedExtensionArray):
+                # np.may_share_memory converts time zone-aware values to a new
+                # object array, so compare the backing ndarrays.
+                source = source._ndarray
                 unstacked = new_values._ndarray
             if np.may_share_memory(unstacked, source):
                 refs = self.refs

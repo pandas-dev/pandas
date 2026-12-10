@@ -227,12 +227,17 @@ class _Unstacker:
         stride = len(self.removed_level) + self.has_nan
         self.full_shape = ngroups, stride
 
-        n = len(self.index)
+        # For each entry, its row and column in the result (lift puts NaN first).
         col_index = ensure_platform_int(self._unstacked_level_codes) + self.lift
-        # For each entry, its position in the raveled (stride, ngroups) result.
-        self._block_order = col_index * ngroups + comp_index
-        result_order = comp_index * stride + col_index
+        row_index = comp_index
+        # Its position in the result raveled column by column, as in a Block.
+        self._block_order = col_index * ngroups + row_index
+        # Its position in the result raveled row by row, the order of a reshape.
+        result_order = row_index * stride + col_index
+        # Whether the entries are already in the order of the result.
         self._is_presorted = bool((result_order[1:] > result_order[:-1]).all())
+
+        n = len(self.index)
         if not self._is_presorted:
             # Entries in strictly increasing result order cannot repeat; otherwise
             # count the result cells actually filled.
@@ -240,7 +245,7 @@ class _Unstacker:
             filled[self._block_order] = True
             if np.count_nonzero(filled) < n:
                 raise ValueError("Index contains duplicate entries, cannot reshape")
-        self.mask_all = n == ngroups * stride
+        self._has_missing = n < ngroups * stride
 
         # For each row of the result, the position of an entry of self.index
         #  belonging to it. All such entries agree on the remaining levels, so
@@ -264,7 +269,7 @@ class _Unstacker:
     @cache_readonly
     def needs_masking(self) -> npt.NDArray[np.bool_]:
         """Whether each column of the result has a missing cell."""
-        if self.mask_all:
+        if not self._has_missing:
             return np.zeros(self.full_shape[1], dtype=bool)
         return (self.source_positions == -1).any(axis=1)
 
@@ -273,7 +278,7 @@ class _Unstacker:
         """Whether unstacking only needs to reshape the values."""
         # Note: index.is_monotonic_increasing would be wrong here: it reflects
         # tuple values, which can be monotonic while the codes are not (GH#65107).
-        return self.mask_all and self._is_presorted and len(self.index) > 0
+        return not self._has_missing and self._is_presorted and len(self.index) > 0
 
     def get_result(self, obj, value_columns, fill_value) -> DataFrame:
         values = obj._values
@@ -317,7 +322,7 @@ class _Unstacker:
                 .reshape(k * width, length)
             )
 
-        if self.mask_all:
+        if not self._has_missing:
             indexer = self.source_positions.ravel()
             new_values = algos.take_nd(values, indexer, axis=1, allow_fill=False)
             return new_values.reshape(k * width, length)
