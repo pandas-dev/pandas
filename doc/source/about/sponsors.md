@@ -2,7 +2,7 @@
 
 ## NumFOCUS
 
-![](https://numfocus.org/wp-content/uploads/2018/01/optNumFocus_LRG.png)
+![NumFOCUS logo](https://numfocus.org/wp-content/uploads/2018/01/optNumFocus_LRG.png)
 
 _pandas_ is a Sponsored Project of [NumFOCUS](https://numfocus.org/), a 501(c)(3) nonprofit charity in the United States.
 NumFOCUS provides _pandas_ with fiscal, legal, and administrative support to help ensure the

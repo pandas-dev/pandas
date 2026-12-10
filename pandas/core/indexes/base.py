@@ -9071,11 +9071,6 @@ def ensure_index(
     --------
     >>> ensure_index(["a", "b"])
     Index(['a', 'b'], dtype='str')
-
-    >>> ensure_index([["a", "a"], ["b", "c"]])
-    MultiIndex([('a', 'b'),
-            ('a', 'c')],
-           )
     """
     if isinstance(index_like, Index):
         if copy:
@@ -9098,6 +9093,16 @@ def ensure_index(
         if index_like and lib.is_all_arraylike(index_like):
             from pandas.core.indexes.multi import MultiIndex
 
+            # GH#37670
+            warnings.warn(
+                "Passing a list of arrays as an index or columns currently "
+                "creates a MultiIndex with one level per array. In a future "
+                "version this will create an Index with one label per array, "
+                "matching pd.Index. To keep the current behavior, pass "
+                "pd.MultiIndex.from_arrays(values) instead.",
+                Pandas4Warning,
+                stacklevel=find_stack_level(),
+            )
             return MultiIndex.from_arrays(index_like)
         if tupleize_list:
             return Index(index_like, copy=copy)

@@ -128,7 +128,7 @@ If installed, we now require:
 |                 |                 |    X     |    X    |
 +-----------------+-----------------+----------+---------+
 
-For `optional libraries <https://pandas.pydata.org/docs/getting_started/install.html>`_ the general recommendation is to use the latest version.
+For :doc:`optional libraries </getting_started/install>` the general recommendation is to use the latest version.
 The following table lists the lowest version per library that is currently being tested throughout the development of pandas.
 Optional libraries below the lowest tested version may still work, but are not considered supported.
 
@@ -194,6 +194,7 @@ Other deprecations
 - Deprecated passing ``None`` entries in ``objs`` to :func:`concat`; filter them out before calling :func:`concat` instead (:issue:`57846`)
 - Deprecated passing ``secondary_y`` labels to :meth:`DataFrame.plot` that match no plotted column, e.g. ``df.plot(y=["a"], secondary_y=["b"])``; these were silently ignored and will raise in a future version (:issue:`13041`)
 - Deprecated passing a :class:`DataFrame` to :meth:`Series.isin` and :meth:`Index.isin`, which checks membership in the DataFrame's column labels; pass ``df.columns`` or a single column instead (:issue:`43460`)
+- Deprecated passing a list of arrays as an axis (e.g. ``pd.Series([1, 2], index=[["a", "b"], [1, 2]])``) creating a :class:`MultiIndex` with one level per array; in a future version this will create an :class:`Index` with one label per array, as :class:`Index` already does. Pass ``pd.MultiIndex.from_arrays(values)`` to keep the current behavior (:issue:`37670`)
 - Deprecated passing a list of tuples as an axis (``index=`` or ``columns=`` in the :class:`Series` and :class:`DataFrame` constructors, :meth:`DataFrame.set_axis`, :meth:`DataFrame.reindex`, or assigning to ``.index`` or ``.columns``) creating a flat :class:`Index` of tuples; in a future version this will create a :class:`MultiIndex`, as :class:`Index` already does. Pass ``pd.Index(values, tupleize_cols=False)`` to keep the tuples as labels (:issue:`18484`)
 - Deprecated passing a list-like ``name`` to :meth:`Index.copy`; pass the label itself instead (:issue:`19171`)
 - Deprecated passing a negative ``min_count`` to :meth:`DataFrame.sum`, :meth:`DataFrame.prod`, :meth:`Series.sum`, :meth:`Series.prod`, :meth:`TimedeltaIndex.sum`, the ``sum`` and ``prod`` methods of pandas arrays, and the ``sum``, ``prod``, ``min``, ``max``, ``first``, and ``last`` methods of :class:`.DataFrameGroupBy`, :class:`.SeriesGroupBy`, and :class:`.Resampler`. Pass ``min_count=0`` instead, which behaves the same (:issue:`50022`)
@@ -420,7 +421,9 @@ MultiIndex
 - Bug in :meth:`MultiIndex.append`, :func:`concat`, :meth:`DataFrame.join` and :func:`merge` emitting a spurious ``RuntimeWarning`` when :class:`MultiIndex` level values could not be sorted (:issue:`61477`)
 - Bug in :meth:`MultiIndex.from_tuples` with an object ``ndarray``, :meth:`MultiIndex.append` and :meth:`Index.map` truncating or raising ``IndexError`` on tuples of different lengths; :meth:`MultiIndex.from_tuples` now raises a ``ValueError`` for an ``ndarray`` of tuples of different lengths (:issue:`50293`)
 - Bug in :meth:`MultiIndex.intersection`, :meth:`MultiIndex.union`, :meth:`MultiIndex.difference` and :meth:`MultiIndex.symmetric_difference` with a list-like ``other`` holding non-tuple entries raising ``TypeError`` or splitting a string entry into level values; such entries are now treated like an :class:`Index` ``other`` (:issue:`39699`)
+- Bug in :meth:`MultiIndex.remove_unused_levels` reordering the remaining values of a level by their first appearance in the codes instead of keeping their order in the level (:issue:`61245`)
 - Bug in :meth:`MultiIndex.rename` raising ``TypeError`` for the ``name`` keyword documented by :meth:`Index.rename` (:issue:`33778`)
+- Bug in slicing with ``.loc`` raising ``UnsortedIndexError`` on a sorted :class:`MultiIndex` after calling :meth:`MultiIndex.remove_unused_levels` (:issue:`61245`)
 - Bug in :meth:`MultiIndex.sortlevel` sorting by the order of values in :attr:`MultiIndex.levels` instead of by the values themselves, e.g. after :meth:`MultiIndex.set_levels` or adding columns with :attr:`DataFrame.loc` (:issue:`49016`, :issue:`52683`)
 - Bug in :meth:`MultiIndex.symmetric_difference` raising ``ValueError`` when ``other`` holds non-tuple entries (:issue:`39699`)
 - Bug in :meth:`Series.map`, :meth:`Index.get_indexer`, :meth:`DataFrame.reindex` and :attr:`DataFrame.loc` with a :class:`MultiIndex` raising ``IndexError`` or matching on a prefix when looking up tuples whose length differs from the number of levels (:issue:`50293`)
@@ -608,6 +611,7 @@ Reshaping
 - Bug in :meth:`DataFrame.pivot` and :func:`pivot` with a list of ``values`` casting the pivoted columns to a common dtype, e.g. integers to ``float64`` or ``object`` (:issue:`43547`)
 - Bug in :meth:`DataFrame.pivot`, :meth:`DataFrame.pivot_table`, :meth:`DataFrame.unstack` and :meth:`Series.unstack` raising ``TypeError`` on complex data when the result has missing cells (:issue:`25221`)
 - Bug in :meth:`DataFrame.stack` where missing labels in the result's :class:`MultiIndex` could not be found by lookups such as ``.loc``; unstacking such a result now places the missing label first unless ``sort=False`` is passed (:issue:`40366`)
+- Bug in :meth:`DataFrame.unstack` and :meth:`Series.unstack` with ``sort=True`` not ordering the result rows and columns by the order of the levels when the levels have values that no row uses (:issue:`61245`)
 
 Sparse
 ^^^^^^

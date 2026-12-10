@@ -1602,7 +1602,7 @@ See the :ref:`visualization documentation<visualization.box>` for more.
 .. warning::
 
   For historical reasons, ``df.groupby("g").boxplot()`` is not equivalent
-  to ``df.boxplot(by="g")``. See :ref:`here<visualization.box.return>` for
+  to ``df.boxplot(by="g")``. See :ref:`boxplot return types <visualization.box.return>` for
   an explanation.
 
 .. _groupby.pipe:
@@ -1613,7 +1613,7 @@ Piping function calls
 Similar to the functionality provided by ``DataFrame`` and ``Series``, functions
 that take ``GroupBy`` objects can be chained together using a ``pipe`` method to
 allow for a cleaner, more readable syntax. To read about ``.pipe`` in general terms,
-see :ref:`here <basics.pipe>`.
+see :ref:`basics.pipe`.
 
 Combining ``.groupby`` and ``.pipe`` is often useful when you need to reuse
 GroupBy objects.

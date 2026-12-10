@@ -757,8 +757,8 @@ class TestDataFrameReshape:
     @pytest.mark.parametrize(
         "level, idces, col_level, idx_level",
         (
-            (0, [13, 16, 6, 9, 2, 5, 8, 11], [np.nan, "a", 2], [np.nan, 5, 1]),
-            (1, [8, 11, 1, 4, 12, 15, 13, 16], [np.nan, 5, 1], [np.nan, "a", 2]),
+            (0, [7, 10, 12, 15, 2, 5, 14, 17], [np.nan, "a", 2], [np.nan, 1, 5]),
+            (1, [7, 10, 2, 5, 12, 15, 14, 17], [np.nan, 1, 5], [np.nan, "a", 2]),
         ),
     )
     def test_unstack_unused_levels_mixed_with_nan(
@@ -2550,12 +2550,14 @@ class TestStackUnstackMultiLevel:
 
     def test_unstack_multiple_hierarchical(self, future_stack):
         df = pd.DataFrame(
-            index=[
-                [0, 0, 0, 0, 1, 1, 1, 1],
-                [0, 0, 1, 1, 0, 0, 1, 1],
-                [0, 1, 0, 1, 0, 1, 0, 1],
-            ],
-            columns=[[0, 0, 1, 1], [0, 1, 0, 1]],
+            index=pd.MultiIndex.from_arrays(
+                [
+                    [0, 0, 0, 0, 1, 1, 1, 1],
+                    [0, 0, 1, 1, 0, 0, 1, 1],
+                    [0, 1, 0, 1, 0, 1, 0, 1],
+                ]
+            ),
+            columns=pd.MultiIndex.from_arrays([[0, 0, 1, 1], [0, 1, 0, 1]]),
         )
 
         df.index.names = ["a", "b", "c"]
@@ -2610,7 +2612,7 @@ class TestStackUnstackMultiLevel:
         # GH#26314: Change ValueError to PerformanceWarning
         df = pd.DataFrame(
             np.zeros((2**16, 1)),
-            index=[np.arange(2**16), np.arange(2**16)],
+            index=pd.MultiIndex.from_arrays([np.arange(2**16), np.arange(2**16)]),
         )
         msg = f"may generate {2**32} cells"
         with tm.assert_produces_warning(performance_warning, match=msg):
@@ -3162,6 +3164,22 @@ def test_stack_na_label_lookup(na_in, labels):
     # like any MultiIndex, unstack puts the -1 coded label first
     unstacked = result.unstack(level=0 if na_in == "index" else 1)
     tm.assert_index_equal(unstacked.columns, labels.take([1, 0, 2]))
+
+
+def test_unstack_sort_unused_level_values():
+    # GH#61245 sort=True orders rows and columns by level order even when the
+    #  levels have values that no row uses
+    mi = pd.MultiIndex(
+        levels=[[1, 3, 5, 7], [1, 3, 5, 7]], codes=[[2, 2, 0], [2, 0, 2]]
+    )
+    ser = pd.Series([10, 20, 30], index=mi)
+    result = ser.unstack()
+    expected = pd.DataFrame(
+        [[np.nan, 30.0], [20.0, 10.0]],
+        index=pd.Index([1, 5]),
+        columns=pd.Index([1, 5]),
+    )
+    tm.assert_frame_equal(result, expected)
 
 
 def test_unstack_datetime_fill_value_cannot_be_held():

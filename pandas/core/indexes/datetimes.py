@@ -2140,9 +2140,8 @@ class DatetimeIndex(DatetimeTimedeltaMixin):
         Parameters
         ----------
         freq : str, Timedelta, datetime.timedelta, or DateOffset, default 's'
-            Frequency strings can have multiples, e.g. '5h'. See
-            :ref:`here <timeseries.offset_aliases>` for a list of
-            frequency aliases.
+            Frequency strings can have multiples, e.g. '5h'. See the
+            :ref:`complete list of frequency aliases <timeseries.offset_aliases>`.
 
         Returns
         -------
@@ -2646,9 +2645,8 @@ def date_range(
     periods : int, optional
         Number of periods to generate.
     freq : str, Timedelta, datetime.timedelta, or DateOffset, default 'D'
-        Frequency strings can have multiples, e.g. '5h'. See
-        :ref:`here <timeseries.offset_aliases>` for a list of
-        frequency aliases.
+        Frequency strings can have multiples, e.g. '5h'. See the
+        :ref:`complete list of frequency aliases <timeseries.offset_aliases>`.
     tz : str or tzinfo, optional
         Time zone name for returning localized DatetimeIndex, for example
         'Asia/Hong_Kong'. By default, the resulting DatetimeIndex is

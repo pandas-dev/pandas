@@ -2534,9 +2534,7 @@ class MultiIndex(Index):
 
         changed = False
         for lev, level_codes in zip(self.levels, self.codes, strict=True):
-            # Since few levels are typically unused, bincount() is more
-            # efficient than unique() - however it only accepts positive values
-            # (and drops order):
+            # The used codes in increasing order, with -1 (NA) first if present.
             uniques = np.where(np.bincount(level_codes + 1) > 0)[0] - 1
             has_na = int(len(uniques) and (uniques[0] == -1))
 
@@ -2545,16 +2543,6 @@ class MultiIndex(Index):
                     break
                 # We have unused levels
                 changed = True
-
-                # Recalculate uniques, now preserving order.
-                # Can easily be cythonized by exploiting the already existing
-                # "uniques" and stop parsing "level_codes" when all items
-                # are found:
-                uniques = algos.unique(level_codes)
-                if has_na:
-                    na_idx = np.where(uniques == -1)[0]
-                    # Just ensure that -1 is in first position:
-                    uniques[[0, na_idx[0]]] = uniques[[na_idx[0], 0]]
 
                 # codes get mapped from uniques to 0:len(uniques)
                 # -1 (if present) is mapped to last position

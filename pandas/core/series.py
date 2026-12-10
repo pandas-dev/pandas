@@ -1909,7 +1909,8 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             are forwarded to ``urllib.request.Request`` as header options. For other
             URLs (e.g. starting with "s3://", and "gcs://") the key-value pairs are
             forwarded to ``fsspec.open``. Please see ``fsspec`` and ``urllib`` for more
-            details, and for more examples on storage options refer `here
+            details, and for more examples on storage options refer to the
+            `remote file storage options guide
             <https://pandas.pydata.org/docs/user_guide/io.html?
             highlight=storage_options#reading-writing-remote-files>`_.
 
@@ -4534,7 +4535,9 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         ...     np.array(["qux", "qux", "foo", "foo", "baz", "baz", "bar", "bar"]),
         ...     np.array(["two", "one", "two", "one", "two", "one", "two", "one"]),
         ... ]
-        >>> s = pd.Series([1, 2, 3, 4, 5, 6, 7, 8], index=arrays)
+        >>> s = pd.Series(
+        ...     [1, 2, 3, 4, 5, 6, 7, 8], index=pd.MultiIndex.from_arrays(arrays)
+        ... )
         >>> s.sort_index(level=1)
         bar  one    8
         baz  one    6
@@ -4897,11 +4900,13 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         --------
         >>> s = pd.Series(
         ...     ["A", "B", "A", "C"],
-        ...     index=[
-        ...         ["Final exam", "Final exam", "Coursework", "Coursework"],
-        ...         ["History", "Geography", "History", "Geography"],
-        ...         ["January", "February", "March", "April"],
-        ...     ],
+        ...     index=pd.MultiIndex.from_arrays(
+        ...         [
+        ...             ["Final exam", "Final exam", "Coursework", "Coursework"],
+        ...             ["History", "Geography", "History", "Geography"],
+        ...             ["January", "February", "March", "April"],
+        ...         ]
+        ...     ),
         ... )
         >>> s
         Final exam  History    January     A
@@ -4977,7 +4982,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         ...     np.array(["dog", "dog", "cat", "cat", "bird", "bird"]),
         ...     np.array(["white", "black", "white", "black", "white", "black"]),
         ... ]
-        >>> s = pd.Series([1, 2, 3, 3, 5, 2], index=arrays)
+        >>> s = pd.Series([1, 2, 3, 3, 5, 2], index=pd.MultiIndex.from_arrays(arrays))
         >>> s
         dog   white    1
               black    2

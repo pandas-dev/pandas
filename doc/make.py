@@ -263,8 +263,8 @@ class DocBuilder:
             shutil.copy(os.path.join(BUILD_PATH, "html", fname), root_build_path)
         # static files (e.g. the pandas logo) are also linked from other sites
         shutil.copytree(
-            os.path.join(SOURCE_PATH, "static"),
-            os.path.join(root_build_path, "static"),
+            os.path.join(SOURCE_PATH, "_static", "img"),
+            os.path.join(root_build_path, "static", "img"),
         )
 
         pages = {"index": ""}

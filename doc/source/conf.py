@@ -26,6 +26,27 @@ from sphinx.ext.autosummary import _import_by_name
 logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
+# Monkey-patch inspect.getfile to find the source of re-exported classes.
+#
+# On Python 3.13+, inspect reads a class's source from the file of its
+# __module__ at __firstlineno__, so a class whose __module__ is set to a
+# public module (e.g. "pandas") gets lines from the wrong file. This breaks
+# numpydoc validation (https://github.com/numpy/numpydoc/issues/511), autodoc
+# signatures and linkcode_resolve. Classes record their defining module in
+# _module_source.
+# ---------------------------------------------------------------------------
+_original_inspect_getfile = inspect.getfile
+
+
+def _pandas_getfile(obj):
+    if isinstance(obj, type) and "_module_source" in vars(obj):
+        return sys.modules[obj._module_source].__file__
+    return _original_inspect_getfile(obj)
+
+
+inspect.getfile = _pandas_getfile
+
+# ---------------------------------------------------------------------------
 # Monkey-patch numpydoc validation to include pandas-specific checks.
 #
 # numpydoc has no plugin system, so we inject four custom error codes into its
@@ -594,7 +615,7 @@ html_theme_options = {
 
 # The name of an image file (relative to this directory) to place at the top
 # of the sidebar.
-html_logo = "static/img/pandas.svg"
+html_logo = "_static/img/pandas.svg"
 
 # Add any paths that contain custom static files (such as style sheets) here,
 # relative to this directory. They are copied after the builtin static files,
@@ -609,7 +630,7 @@ html_css_files = [
 # The name of an image file (within the static path) to use as favicon of the
 # docs.  This file should be a Windows icon file (.ico) being 16x16 or 32x32
 # pixels large.
-html_favicon = "static/img/favicon.ico"
+html_favicon = "_static/img/favicon.ico"
 
 # If not '', a 'Last updated on:' timestamp is inserted at every page bottom,
 # using the given strftime format.
@@ -917,14 +938,13 @@ latex_documents = [
 # latex_use_modindex = True
 
 
-if include_api:
-    intersphinx_mapping = {
-        "dateutil": ("https://dateutil.readthedocs.io/en/stable/", None),
-        "matplotlib": ("https://matplotlib.org/stable/", None),
-        "numpy": ("https://numpy.org/doc/stable/", None),
-        "python": ("https://docs.python.org/3/", None),
-        "pyarrow": ("https://arrow.apache.org/docs/", None),
-    }
+intersphinx_mapping = {
+    "dateutil": ("https://dateutil.readthedocs.io/en/stable/", None),
+    "matplotlib": ("https://matplotlib.org/stable/", None),
+    "numpy": ("https://numpy.org/doc/stable/", None),
+    "python": ("https://docs.python.org/3/", None),
+    "pyarrow": ("https://arrow.apache.org/docs/", None),
+}
 
 # extlinks alias
 extlinks = {
@@ -1125,10 +1145,6 @@ def linkcode_resolve(domain, info) -> str | None:
         except AttributeError:
             return None
 
-    if isinstance(obj, type):
-        if hasattr(obj, "_module_source"):
-            obj.__module__, obj._module_source = obj._module_source, obj.__module__
-
     try:
         fn = inspect.getsourcefile(inspect.unwrap(obj))
     except TypeError:
@@ -1155,9 +1171,6 @@ def linkcode_resolve(domain, info) -> str | None:
         linespec = ""
 
     fn = os.path.relpath(fn, start=os.path.dirname(pandas.__file__))
-
-    if isinstance(obj, type) and hasattr(obj, "_module_source"):
-        obj.__module__, obj._module_source = obj._module_source, obj.__module__
 
     if "+" in full_version:
         return f"https://github.com/pandas-dev/pandas/blob/main/pandas/{fn}{linespec}"

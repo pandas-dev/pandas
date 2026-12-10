@@ -1190,9 +1190,9 @@ def read_html(
 
         is *not* a valid attribute dictionary because 'asdf' is not a valid
         HTML attribute even if it is a valid XML attribute.  Valid HTML 4.01
-        table attributes can be found `here
+        table attributes are listed in the `HTML 4.01 table specification
         <http://www.w3.org/TR/REC-html40/struct/tables.html#h-11.2>`__. A
-        working draft of the HTML 5 spec can be found `here
+        working draft of the HTML 5 spec is available in the `HTML Living Standard
         <https://html.spec.whatwg.org/multipage/tables.html>`__. It contains the
         latest information on table attributes for the modern web.
 
@@ -1258,7 +1258,8 @@ def read_html(
         are forwarded to ``urllib.request.Request`` as header options. For other
         URLs (e.g. starting with "s3://", and "gcs://") the key-value pairs are
         forwarded to ``fsspec.open``. Please see ``fsspec`` and ``urllib`` for more
-        details, and for more examples on storage options refer `here
+        details, and for more examples on storage options refer to the
+        `remote file storage options guide
         <https://pandas.pydata.org/docs/user_guide/io.html?
         highlight=storage_options#reading-writing-remote-files>`_.
 
