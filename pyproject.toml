@@ -402,7 +402,7 @@ exclude = [
 # relative imports allowed for asv_bench
 "asv_bench/*" = ["TID", "NPY002"]
 # to be enabled gradually
-"pandas/tests/*" = ["B028", "FLY"]
+"pandas/tests/*" = ["FLY"]
 # Keep this one enabled. pandas/_typing.py names np.random.RandomState inside
 # the seed-accepting union type it exports for callers to annotate with.
 "pandas/_typing.py" = ["TC", "TID251"]

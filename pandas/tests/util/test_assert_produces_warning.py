@@ -38,8 +38,8 @@ def pair_different_warnings(request):
 
 
 def f():
-    warnings.warn("f1", FutureWarning)  # pdlint: ignore[warning_class]
-    warnings.warn("f2", RuntimeWarning)
+    warnings.warn("f1", FutureWarning, stacklevel=1)  # pdlint: ignore[warning_class]
+    warnings.warn("f2", RuntimeWarning, stacklevel=1)
 
 
 def test_assert_produces_warning_honors_filter():
@@ -85,7 +85,7 @@ def test_assert_produces_warning_honors_filter():
 )
 def test_catch_warning_category_and_match(category, message, match):
     with tm.assert_produces_warning(category, match=match):
-        warnings.warn(message, category)
+        warnings.warn(message, category, stacklevel=1)
 
 
 def test_fail_to_match_runtime_warning():
@@ -99,8 +99,8 @@ def test_fail_to_match_runtime_warning():
     )
     with pytest.raises(AssertionError, match=unmatched):
         with tm.assert_produces_warning(category, match=match):
-            warnings.warn("This is not a match.", category)
-            warnings.warn("Another unmatched warning.", category)
+            warnings.warn("This is not a match.", category, stacklevel=1)
+            warnings.warn("Another unmatched warning.", category, stacklevel=1)
 
 
 def test_fail_to_match_future_warning():
@@ -114,8 +114,8 @@ def test_fail_to_match_future_warning():
     )
     with pytest.raises(AssertionError, match=unmatched):
         with tm.assert_produces_warning(category, match=match):
-            warnings.warn("This is not a match.", category)
-            warnings.warn("Another unmatched warning.", category)
+            warnings.warn("This is not a match.", category, stacklevel=1)
+            warnings.warn("Another unmatched warning.", category, stacklevel=1)
 
 
 def test_fail_to_match_resource_warning():
@@ -129,8 +129,8 @@ def test_fail_to_match_resource_warning():
     )
     with pytest.raises(AssertionError, match=unmatched):
         with tm.assert_produces_warning(category, match=match):
-            warnings.warn("This is not a match.", category)
-            warnings.warn("Another unmatched warning.", category)
+            warnings.warn("This is not a match.", category, stacklevel=1)
+            warnings.warn("Another unmatched warning.", category, stacklevel=1)
 
 
 def test_fail_to_catch_actual_warning(pair_different_warnings):
@@ -140,7 +140,7 @@ def test_fail_to_catch_actual_warning(pair_different_warnings):
         # match=None: the expected class is never emitted, so the message
         #  assertion is unreachable -- that is what this test is checking.
         with tm.assert_produces_warning(expected_category, match=None):
-            warnings.warn("warning message", actual_category)
+            warnings.warn("warning message", actual_category, stacklevel=1)
 
 
 def test_ignore_extra_warning(pair_different_warnings):
@@ -148,8 +148,8 @@ def test_ignore_extra_warning(pair_different_warnings):
     with tm.assert_produces_warning(
         expected_category, raise_on_extra_warnings=False, match="Expected warning"
     ):
-        warnings.warn("Expected warning", expected_category)
-        warnings.warn("Unexpected warning OK", extra_category)
+        warnings.warn("Expected warning", expected_category, stacklevel=1)
+        warnings.warn("Unexpected warning OK", extra_category, stacklevel=1)
 
 
 def test_raise_on_extra_warning(pair_different_warnings):
@@ -157,32 +157,32 @@ def test_raise_on_extra_warning(pair_different_warnings):
     match = r"Caused unexpected warning\(s\)"
     with pytest.raises(AssertionError, match=match):
         with tm.assert_produces_warning(expected_category, match="Expected warning"):
-            warnings.warn("Expected warning", expected_category)
-            warnings.warn("Unexpected warning NOT OK", extra_category)
+            warnings.warn("Expected warning", expected_category, stacklevel=1)
+            warnings.warn("Unexpected warning NOT OK", extra_category, stacklevel=1)
 
 
 def test_same_category_different_messages_first_match():
     category = UserWarning
     with tm.assert_produces_warning(category, match=r"^Match this"):
-        warnings.warn("Match this", category)
-        warnings.warn("Do not match that", category)
-        warnings.warn("Do not match that either", category)
+        warnings.warn("Match this", category, stacklevel=1)
+        warnings.warn("Do not match that", category, stacklevel=1)
+        warnings.warn("Do not match that either", category, stacklevel=1)
 
 
 def test_same_category_different_messages_last_match():
     category = DeprecationWarning
     with tm.assert_produces_warning(category, match=r"^Match this"):
-        warnings.warn("Do not match that", category)
-        warnings.warn("Do not match that either", category)
-        warnings.warn("Match this", category)
+        warnings.warn("Do not match that", category, stacklevel=1)
+        warnings.warn("Do not match that either", category, stacklevel=1)
+        warnings.warn("Match this", category, stacklevel=1)
 
 
 def test_match_multiple_warnings():
     # https://github.com/pandas-dev/pandas/issues/47829
     category = (FutureWarning, UserWarning)
     with tm.assert_produces_warning(category, match=r"^Match this"):
-        warnings.warn("Match this", FutureWarning)  # pdlint: ignore[warning_class]
-        warnings.warn("Match this too", UserWarning)
+        warnings.warn("Match this", FutureWarning, stacklevel=1)  # pdlint: ignore[warning_class]
+        warnings.warn("Match this too", UserWarning, stacklevel=1)
 
 
 def test_must_match_multiple_warnings():
@@ -191,7 +191,7 @@ def test_must_match_multiple_warnings():
     msg = "Did not see expected warning of class 'UserWarning'"
     with pytest.raises(AssertionError, match=msg):
         with tm.assert_produces_warning(category, match=r"^Match this"):
-            warnings.warn("Match this", FutureWarning)  # pdlint: ignore[warning_class]
+            warnings.warn("Match this", FutureWarning, stacklevel=1)  # pdlint: ignore[warning_class]
 
 
 def test_must_match_multiple_warnings_messages():
@@ -200,8 +200,8 @@ def test_must_match_multiple_warnings_messages():
     msg = r"The emitted warning messages are \[UserWarning\('Not this'\)\]"
     with pytest.raises(AssertionError, match=msg):
         with tm.assert_produces_warning(category, match=r"^Match this"):
-            warnings.warn("Match this", FutureWarning)  # pdlint: ignore[warning_class]
-            warnings.warn("Not this", UserWarning)
+            warnings.warn("Match this", FutureWarning, stacklevel=1)  # pdlint: ignore[warning_class]
+            warnings.warn("Not this", UserWarning, stacklevel=1)
 
 
 def test_allow_partial_match_for_multiple_warnings():
@@ -210,7 +210,7 @@ def test_allow_partial_match_for_multiple_warnings():
     with tm.assert_produces_warning(
         category, match=r"^Match this", must_find_all_warnings=False
     ):
-        warnings.warn("Match this", FutureWarning)  # pdlint: ignore[warning_class]
+        warnings.warn("Match this", FutureWarning, stacklevel=1)  # pdlint: ignore[warning_class]
 
 
 def test_allow_partial_match_for_multiple_warnings_messages():
@@ -219,16 +219,16 @@ def test_allow_partial_match_for_multiple_warnings_messages():
     with tm.assert_produces_warning(
         category, match=r"^Match this", must_find_all_warnings=False
     ):
-        warnings.warn("Match this", FutureWarning)  # pdlint: ignore[warning_class]
-        warnings.warn("Not this", UserWarning)
+        warnings.warn("Match this", FutureWarning, stacklevel=1)  # pdlint: ignore[warning_class]
+        warnings.warn("Not this", UserWarning, stacklevel=1)
 
 
 def test_right_category_wrong_match_raises(pair_different_warnings):
     target_category, other_category = pair_different_warnings
     with pytest.raises(AssertionError, match="Did not see warning.*matching"):
         with tm.assert_produces_warning(target_category, match=r"^Match this"):
-            warnings.warn("Do not match it", target_category)
-            warnings.warn("Match this", other_category)
+            warnings.warn("Do not match it", target_category, stacklevel=1)
+            warnings.warn("Match this", other_category, stacklevel=1)
 
 
 @pytest.mark.parametrize("false_or_none", [False, None])
@@ -263,7 +263,7 @@ def test_raises_during_exception():
     with pytest.raises(AssertionError, match=msg):
         with tm.assert_produces_warning(UserWarning, match=None):
             warnings.warn(
-                "FutureWarning", FutureWarning
+                "FutureWarning", FutureWarning, stacklevel=1
             )  # pdlint: ignore[warning_class]
             raise IndexError
 
@@ -271,7 +271,7 @@ def test_raises_during_exception():
     with pytest.raises(AssertionError, match=msg):
         with tm.assert_produces_warning(None):
             warnings.warn(
-                "FutureWarning", FutureWarning
+                "FutureWarning", FutureWarning, stacklevel=1
             )  # pdlint: ignore[warning_class]
             raise SystemError
 
@@ -284,6 +284,6 @@ def test_passes_during_exception():
     with pytest.raises(ValueError, match="Error"):
         with tm.assert_produces_warning(FutureWarning, match="FutureWarning"):
             warnings.warn(
-                "FutureWarning", FutureWarning
+                "FutureWarning", FutureWarning, stacklevel=1
             )  # pdlint: ignore[warning_class]
             raise ValueError("Error")
