@@ -307,6 +307,7 @@ Timezones
 
 Numeric
 ^^^^^^^
+- Bug in :meth:`DataFrame.reindex` and :class:`DataFrame` arithmetic creating ``float64`` columns filled with ``NaN`` instead of preserving a common nullable dtype that uses ``NA`` (:issue:`63288`)
 - Bug in :meth:`DataFrame.clip` raising when a bound was a 0-dimensional NumPy array (e.g. ``np.array(15)``); it is now treated as the scalar it holds, as in :meth:`Series.clip` (:issue:`72489`)
 - Bug in :meth:`DataFrame.corr` silently computing the Pearson correlation when passed a nullable or pyarrow-backed array instead of a ``method``; this now raises a ``TypeError`` pointing to :meth:`DataFrame.corrwith` (:issue:`11260`)
 - Bug in :meth:`DataFrame.idxmax` with a nullable ``boolean`` column containing missing values returning the first ``False`` row instead of the first ``True`` row (:issue:`71833`)

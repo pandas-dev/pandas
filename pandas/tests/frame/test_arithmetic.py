@@ -2120,12 +2120,38 @@ def test_dataframe_operation_with_non_numeric_types(df, col_dtype):
     tm.assert_frame_equal(result, expected)
 
 
-def test_arith_reindex_with_duplicates():
+@pytest.mark.parametrize("dtype", [None, "Int64", "int64[pyarrow]"])
+def test_arith_reindex_with_duplicates(dtype):
     # https://github.com/pandas-dev/pandas/issues/35194
-    df1 = pd.DataFrame(data=[[0]], columns=["second"])
-    df2 = pd.DataFrame(data=[[0, 0, 0]], columns=["first", "second", "second"])
+    if dtype == "int64[pyarrow]":
+        pytest.importorskip("pyarrow")
+    df1 = pd.DataFrame(data=[[0]], columns=["second"], dtype=dtype)
+    df2 = pd.DataFrame(
+        data=[[0, 0, 0]], columns=["first", "second", "second"], dtype=dtype
+    )
     result = df1 + df2
-    expected = pd.DataFrame([[np.nan, 0, 0]], columns=["first", "second", "second"])
+    expected = pd.DataFrame(
+        [[np.nan, 0, 0]], columns=["first", "second", "second"], dtype=dtype
+    )
+    tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize("dtype", ["Int64", "Float64", "int64[pyarrow]"])
+@pytest.mark.parametrize("op", [operator.add, operator.truediv])
+def test_arith_reindex_preserves_nullable_dtype(dtype, op):
+    # GH#63288
+    if "[pyarrow]" in dtype:
+        pytest.importorskip("pyarrow")
+    left = pd.DataFrame({"a": [1, 2, 3], "b": [4, 5, 6]}, dtype=dtype)
+    right = pd.DataFrame(
+        {"b": [5, 6], "c": [7, 8], "d": [9, 10]}, index=[1, 2], dtype=dtype
+    )
+
+    result = op(left, right)
+
+    shared = op(left["b"], right["b"])
+    missing = pd.Series(None, index=shared.index, dtype=shared.dtype)
+    expected = pd.DataFrame({"a": missing, "b": shared, "c": missing, "d": missing})
     tm.assert_frame_equal(result, expected)
 
 

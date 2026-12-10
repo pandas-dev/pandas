@@ -993,11 +993,33 @@ class TestDataFrameSelectReindex:
         expected = df.iloc[[1]]
         tm.assert_frame_equal(result, expected)
 
-    def test_reindex_without_upcasting(self):
-        # GH45857
-        df = pd.DataFrame(np.zeros((10, 10), dtype=np.float32))
-        result = df.reindex(columns=np.arange(5, 15))
-        assert result.dtypes.eq(np.float32).all()
+    @pytest.mark.parametrize(
+        "dtype", ["float32", "Int64", "Float64", "boolean", "int64[pyarrow]"]
+    )
+    @pytest.mark.parametrize("start", [5, 10])
+    def test_reindex_without_upcasting(self, dtype, start):
+        # GH#45857, GH#63288
+        if "[pyarrow]" in dtype:
+            pytest.importorskip("pyarrow")
+        df = pd.DataFrame(np.zeros((10, 10)), dtype=dtype)
+        columns = range(start, 15)
+
+        result = df.reindex(columns=columns)
+
+        expected = pd.DataFrame(
+            {col: 0 if col in df.columns else None for col in columns},
+            index=df.index,
+            dtype=dtype,
+        )
+        tm.assert_frame_equal(result, expected)
+
+    def test_reindex_sparse_float_columns(self):
+        df = pd.DataFrame({"a": pd.arrays.SparseArray([1, 2], dtype=np.float32)})
+
+        result = df.reindex(columns=["a", "b", "c"])
+
+        expected = df.assign(b=np.float32(np.nan), c=np.float32(np.nan))
+        tm.assert_frame_equal(result, expected)
 
     def test_reindex_multi(self):
         df = pd.DataFrame(np.random.default_rng(2).standard_normal((3, 3)))
