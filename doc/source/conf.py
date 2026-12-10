@@ -26,6 +26,27 @@ from sphinx.ext.autosummary import _import_by_name
 logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
+# Monkey-patch inspect.getfile to find the source of re-exported classes.
+#
+# On Python 3.13+, inspect reads a class's source from the file of its
+# __module__ at __firstlineno__, so a class whose __module__ is set to a
+# public module (e.g. "pandas") gets lines from the wrong file. This breaks
+# numpydoc validation (https://github.com/numpy/numpydoc/issues/511), autodoc
+# signatures and linkcode_resolve. Classes record their defining module in
+# _module_source.
+# ---------------------------------------------------------------------------
+_original_inspect_getfile = inspect.getfile
+
+
+def _pandas_getfile(obj):
+    if isinstance(obj, type) and "_module_source" in vars(obj):
+        return sys.modules[obj._module_source].__file__
+    return _original_inspect_getfile(obj)
+
+
+inspect.getfile = _pandas_getfile
+
+# ---------------------------------------------------------------------------
 # Monkey-patch numpydoc validation to include pandas-specific checks.
 #
 # numpydoc has no plugin system, so we inject four custom error codes into its
@@ -1124,10 +1145,6 @@ def linkcode_resolve(domain, info) -> str | None:
         except AttributeError:
             return None
 
-    if isinstance(obj, type):
-        if hasattr(obj, "_module_source"):
-            obj.__module__, obj._module_source = obj._module_source, obj.__module__
-
     try:
         fn = inspect.getsourcefile(inspect.unwrap(obj))
     except TypeError:
@@ -1154,9 +1171,6 @@ def linkcode_resolve(domain, info) -> str | None:
         linespec = ""
 
     fn = os.path.relpath(fn, start=os.path.dirname(pandas.__file__))
-
-    if isinstance(obj, type) and hasattr(obj, "_module_source"):
-        obj.__module__, obj._module_source = obj._module_source, obj.__module__
 
     if "+" in full_version:
         return f"https://github.com/pandas-dev/pandas/blob/main/pandas/{fn}{linespec}"
