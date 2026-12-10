@@ -3080,7 +3080,10 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
 
     def __getitem__(self, key) -> DataFrameGroupBy | SeriesGroupBy:
         # per GH 23566
-        if isinstance(key, tuple) and len(key) > 1:
+        if isinstance(key, tuple) and len(key) > 1 and key not in self.obj.columns:
+            # a tuple that is a column label (MultiIndex columns) selects that
+            # column like DataFrame.__getItem__ (#GH58282), other tuple raises
+
             # if len == 1, then it becomes a SeriesGroupBy and this is actually
             # valid syntax, so don't raise
             raise ValueError(

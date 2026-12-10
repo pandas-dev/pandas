@@ -117,6 +117,15 @@ class TestSelection:
         expected = df.groupby(("k", "")).sum()[("A",)]
         tm.assert_frame_equal(result, expected)
 
+    def test_getitem_multiindex_full_tuple_key(self):
+        # GH#58282
+        df = pd.DataFrame({"a": [1, 1, 2], "b": [3, 4, 5], "c": [6, 7, 8]})
+        df = df.set_index("a")
+        df.columns = pd.MultiIndex.from_tuples([("b", 1), ("c", 2)])
+        result = df.groupby("a")[("b", 1)].sum()
+        expected = df.groupby("a").sum()[("b", 1)]
+        tm.assert_series_equal(result, expected)
+
     def test_getitem_single_column(self):
         df = pd.DataFrame(
             {
