@@ -68,8 +68,7 @@ but which do run during continuous integration. You can trigger them manually wi
 
 .. note::
 
-    If you have conflicting installations of ``virtualenv``, then you may get an
-    error - see `here <https://github.com/pypa/virtualenv/issues/1875>`_.
+    `Conflicting virtualenv installations may cause an error <https://github.com/pypa/virtualenv/issues/1875>`_.
 
     Also, due to a `bug in virtualenv <https://github.com/pypa/virtualenv/issues/1986>`_,
     you may run into issues if you're using conda. To solve this, you can downgrade
@@ -277,6 +276,7 @@ then you will get a red 'X', where you can click through to see the individual f
 This is an example of a green build.
 
 .. image:: ../_static/ci.png
+   :alt: Example GitHub pull request checks with a green build
 
 .. _contributing.tdd:
 
@@ -850,8 +850,8 @@ Performance matters and it is worth considering whether your code has introduced
 performance regressions. pandas is in the process of migrating to
 `asv benchmarks <https://github.com/airspeed-velocity/asv>`__
 to enable easy monitoring of the performance of critical pandas operations.
-These benchmarks are all found in the ``pandas/asv_bench`` directory, and the
-test results can be found `here <https://pandas.pydata.org/asv-runner/>`__.
+These benchmarks live in the ``pandas/asv_bench`` directory.
+`View their results on the pandas ASV runner <https://pandas.pydata.org/asv-runner/>`__.
 
 To use all features of asv, you will need either ``conda`` or
 ``virtualenv``. For more details please check the `asv installation

@@ -318,7 +318,7 @@ class Resampler(BaseGroupBy[Any], PandasObject):
 
         Notes
         -----
-        See more `here
+        See `piping function calls in the groupby guide
         <https://pandas.pydata.org/docs/user_guide/groupby.html#piping-function-calls>`_
 
         Examples
@@ -895,7 +895,7 @@ class Resampler(BaseGroupBy[Any], PandasObject):
             * 'from_derivatives': Refers to
               `scipy.interpolate.BPoly.from_derivatives`.
 
-        axis : {0 or 'index', 1 or 'columns', None}, default None
+        axis : {0 or 'index', 1 or 'columns'}, default 0
             Axis to interpolate along. For `Series` this parameter is unused
             and defaults to 0.
         limit : int, optional
@@ -2081,11 +2081,9 @@ class _GroupByMixin(PandasObject, SelectionMixin[Any]):
             and len(result) == 0
             and not isinstance(result.index, PeriodIndex)
         ):
-            levels = [
-                result.index.get_level_values(i) for i in range(result.index.nlevels)
-            ]
-            levels.append(_asfreq_compat(self.obj.index[:0], freq=self.freq))
-            result = result.set_axis(MultiIndex.from_arrays(levels))
+            result = result.set_index(
+                _asfreq_compat(self.obj.index[:0], freq=self.freq), append=True
+            )
 
         return self._wrap_result(result)
 

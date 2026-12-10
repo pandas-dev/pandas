@@ -927,10 +927,10 @@ class AttributeConflictWarning(Warning):
     --------
     >>> idx1 = pd.Index(["a", "b"], name="name1")
     >>> df1 = pd.DataFrame([[1, 2], [3, 4]], index=idx1)
-    >>> df1.to_hdf("file", "data", "w", append=True)  # doctest: +SKIP
+    >>> df1.to_hdf("file", key="data", mode="w", append=True)  # doctest: +SKIP
     >>> idx2 = pd.Index(["c", "d"], name="name2")
     >>> df2 = pd.DataFrame([[5, 6], [7, 8]], index=idx2)
-    >>> df2.to_hdf("file", "data", "a", append=True)  # doctest: +SKIP
+    >>> df2.to_hdf("file", key="data", mode="a", append=True)  # doctest: +SKIP
     AttributeConflictWarning: the [index_name] attribute of the existing index is
     [name1] which conflicts with the new [name2]...
     """

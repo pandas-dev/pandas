@@ -271,13 +271,13 @@ class BaseComparisonOpsTests(BaseOpsUtil):
             self._check_length_zero(ser, op, other, expected)
 
         else:
-            exc = None
+            exc_type = None
             try:
                 result = op(ser, other)
             except Exception as err:
-                exc = err
+                exc_type = type(err)
 
-            if exc is None:
+            if exc_type is None:
                 # Didn't error, then should match pointwise behavior
                 expected = self._combine(ser, other, op)
                 expected = self._cast_pointwise_result(
@@ -288,7 +288,7 @@ class BaseComparisonOpsTests(BaseOpsUtil):
                 self._check_length_zero(ser, op, other, expected)
                 self._check_frame_op_axis0(ser, other, op.__name__, result)
             else:
-                with pytest.raises(type(exc)):
+                with pytest.raises(exc_type):
                     self._combine(ser, other, op)
 
     def test_compare_scalar(self, data, comparison_op):
@@ -328,14 +328,11 @@ class BaseUnaryOpsTests(BaseOpsUtil):
             ufunc
         ]
 
-        exc = None
         try:
             result = getattr(data, attr)()
         except Exception as err:
-            exc = err
-
             # if __pos__ raised, then so should the ufunc
-            with pytest.raises((type(exc), TypeError)):
+            with pytest.raises((type(err), TypeError)):
                 ufunc(data)
         else:
             alt = ufunc(data)

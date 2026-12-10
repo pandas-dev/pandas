@@ -2516,3 +2516,48 @@ def test_arithmetic_mismatched_datetime_units(axis):
     result2 = df2 + df
     expected2 = (values * 2).set_axis(right, axis=axis)
     tm.assert_frame_equal(result2, expected2)
+
+
+@pytest.mark.parametrize(
+    "opname",
+    [
+        "eq",
+        "ne",
+        "lt",
+        "le",
+        "gt",
+        "ge",
+        "add",
+        "radd",
+        "sub",
+        "subtract",
+        "rsub",
+        "mul",
+        "multiply",
+        "rmul",
+        "truediv",
+        "div",
+        "divide",
+        "rtruediv",
+        "rdiv",
+        "floordiv",
+        "rfloordiv",
+        "mod",
+        "rmod",
+        "pow",
+        "rpow",
+        "divmod",
+        "rdivmod",
+    ],
+)
+def test_flex_method_positional_args_deprecated(frame_or_series, opname):
+    # the second positional argument is level for Series but axis for DataFrame
+    obj = frame_or_series([1, 2])
+    if not hasattr(obj, opname):
+        pytest.skip(f"{frame_or_series.__name__} has no {opname}")
+    method = getattr(obj, opname)
+    second = None if frame_or_series is pd.Series else "columns"
+
+    msg = "except for the argument 'other' will be keyword-only"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        method(obj, second)

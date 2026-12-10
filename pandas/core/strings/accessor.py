@@ -643,7 +643,7 @@ class StringMethods(NoNewAttributesMixin):
         >>> idx.str.cat(pd.Series(["x", "y", "z"]).to_numpy())
         Index(['ax', 'by', 'cz'], dtype='str')
 
-        For more examples, see :ref:`here <text.concatenate>`.
+        For more examples, see :ref:`string concatenation <text.concatenate>`.
         """
         # TODO: dispatch
         from pandas import (
@@ -1096,7 +1096,7 @@ class StringMethods(NoNewAttributesMixin):
 
         Parameters
         ----------
-        sep : str, default whitespace
+        sep : str, default " "
             String to split on.
         expand : bool, default True
             If True, return DataFrame/MultiIndex expanding dimensionality.

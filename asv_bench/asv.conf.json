@@ -38,5 +38,5 @@
         ".*": "0409521665"
     },
     "build_command":
-    ["python -m build -Cbuilddir=builddir --no-isolation --wheel --outdir {build_cache_dir} {build_dir}"]
+    ["python -m build -Cbuild-dir=builddir --no-isolation --wheel --outdir {build_cache_dir} {build_dir}"]
 }

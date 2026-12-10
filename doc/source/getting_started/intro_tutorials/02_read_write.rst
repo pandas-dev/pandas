@@ -29,6 +29,7 @@ How do I read and write tabular data?
 =====================================
 
 .. image:: ../../_static/schemas/02_io_readwrite.svg
+   :alt: Diagram showing pandas reading and writing tabular data
    :align: center
 
 .. raw:: html

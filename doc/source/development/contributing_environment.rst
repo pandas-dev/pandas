@@ -128,7 +128,7 @@ Consult the `docs <https://github.com/pyenv/pyenv>`_ for setting up pyenv.
 
    # Create a virtual environment
    # Use an ENV_DIR of your choice. We'll use ~/.pyenv/versions/pandas-dev
-   pyenv virtualenv 3.11 pandas-dev
+   pyenv virtualenv 3.12 pandas-dev
 
    # Activate the virtualenv
    pyenv activate pandas-dev
@@ -199,7 +199,7 @@ Additional Meson options can be passed to the ``pip install`` command to modify 
 Helpful options include:
 
 * ``-Ceditable-verbose=true``: Print verbose logs during rebuild, even during ``import``.
-* ``-Cbuilddir="your builddir here"``: Specify a different build directory for the C extensions.
+* ``-Cbuild-dir="your build-dir here"``: Specify a different build directory for the C extensions.
 * ``-Csetup-args="-Ddebug=true"``: Compile the C extensions with debug symbols.
 
 .. note::

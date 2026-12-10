@@ -214,23 +214,23 @@ class Dim2CompatTests:
     def test_reductions_2d_axis_none(self, data, method):
         arr2d = data.reshape(1, -1)
 
-        err_expected = None
-        err_result = None
+        err_expected_type = None
+        err_result_type = None
         try:
             expected = getattr(data, method)()
         except Exception as err:
             # if the 1D reduction is invalid, the 2D reduction should be as well
-            err_expected = err
+            err_expected_type = type(err)
             try:
                 result = getattr(arr2d, method)(axis=None)
             except Exception as err2:
-                err_result = err2
+                err_result_type = type(err2)
 
         else:
             result = getattr(arr2d, method)(axis=None)
 
-        if err_result is not None or err_expected is not None:
-            assert type(err_result) == type(err_expected)
+        if err_result_type is not None or err_expected_type is not None:
+            assert err_result_type == err_expected_type
             return
 
         assert is_matching_na(result, expected) or result == expected
