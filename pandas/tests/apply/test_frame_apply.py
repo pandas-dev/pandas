@@ -2000,7 +2000,7 @@ def test_nuisance_depr_passes_through_warnings():
     # the user.
 
     def expected_warning(x):
-        warnings.warn("Hello, World!")
+        warnings.warn("Hello, World!", stacklevel=1)
         return x.sum()
 
     df = pd.DataFrame({"a": [1, 2, 3]})

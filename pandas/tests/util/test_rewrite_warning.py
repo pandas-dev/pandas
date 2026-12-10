@@ -39,4 +39,5 @@ def test_rewrite_warning(target_category, target_message, hit, new_category):
             warnings.warn(
                 message="Target message",
                 category=FutureWarning,  # pdlint: ignore[warning_class]
+                stacklevel=1,
             )
