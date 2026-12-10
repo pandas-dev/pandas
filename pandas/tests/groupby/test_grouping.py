@@ -107,6 +107,8 @@ class TestSelection:
         # per GH 23566 enforced deprecation raises a ValueError
         with pytest.raises(ValueError, match="Cannot subset columns with a tuple"):
             df.groupby("A")["C", "D"].mean()
+        with pytest.raises(ValueError, match="Cannot subset columns with a tuple"):
+            df.groupby("A")[["C"], "D"]
 
     def test_getitem_multiindex_partial_tuple_key(self):
         # GH#13914
@@ -125,6 +127,10 @@ class TestSelection:
         result = df.groupby("a")[("b", 1)].sum()
         expected = df.groupby("a").sum()[("b", 1)]
         tm.assert_series_equal(result, expected)
+
+        # a tuple that is not a column label still raises
+        with pytest.raises(ValueError, match="Cannot subset columns with a tuple"):
+            df.groupby("a")[("z", 9)]
 
     def test_getitem_single_column(self):
         df = pd.DataFrame(
