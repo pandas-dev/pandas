@@ -405,22 +405,8 @@ def test_symmetric_difference_multiindex_other_nlevels(result_name):
 
 @pytest.mark.parametrize("swap", [False, True])
 def test_intersection_difference_multiindex_other_nlevels(swap):
-    # GH#50293 tuples of different lengths never match; a shallower self used
-    #  to raise, a deeper one matched on a prefix
-    mi2 = pd.MultiIndex.from_tuples([("a", 1), ("b", 2)])
-    mi3 = pd.MultiIndex.from_tuples([("a", 1, "x"), ("c", 3, "y")])
-    left, right = (mi3, mi2) if swap else (mi2, mi3)
-
-    result = left.intersection(right)
-    tm.assert_index_equal(result, pd.Index([], dtype=object))
-
-    result = left.difference(right)
-    tm.assert_index_equal(result, left.to_flat_index())
-
-
-@pytest.mark.parametrize("swap", [False, True])
-def test_intersection_difference_empty_multiindex_other_nlevels(swap):
-    # GH#50293 a shallower self used to raise on the length of the names
+    # GH#50293 tuples of different lengths never match and the result keeps
+    #  self's levels; a shallower self used to raise, a deeper one matched on a prefix
     mi2 = pd.MultiIndex.from_tuples([("a", 1), ("b", 2)], names=["x", "y"])
     mi3 = pd.MultiIndex.from_tuples(
         [("a", 1, "x"), ("c", 3, "y")], names=["x", "w", "z"]
@@ -428,9 +414,12 @@ def test_intersection_difference_empty_multiindex_other_nlevels(swap):
     left, right = (mi3, mi2) if swap else (mi2, mi3)
     expected = left.rename(["x"] + [None] * (left.nlevels - 1))
 
+    tm.assert_index_equal(left.intersection(right), expected[:0])
+    tm.assert_index_equal(left.difference(right), expected)
     tm.assert_index_equal(left.intersection(right[:0]), expected[:0])
     tm.assert_index_equal(left[:0].intersection(right), expected[:0])
     tm.assert_index_equal(left.difference(right[:0]), expected)
+    tm.assert_index_equal(left.symmetric_difference(right[:0]), expected)
 
 
 @pytest.mark.parametrize("tz", [None, "UTC"])

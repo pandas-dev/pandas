@@ -3538,11 +3538,7 @@ class Index(IndexOpsMixin, PandasObject):
 
             return Index([], dtype=dtype, name=result_name)
 
-        if self._is_multi and other._is_multi and self.nlevels != other.nlevels:
-            # compare the tuples, GH#50293
-            return self.to_flat_index().intersection(other.to_flat_index(), sort=sort)
-
-        if not self._should_compare(other):
+        elif not self._should_compare(other):
             # We can infer that the intersection is empty.
             if isinstance(self, ABCMultiIndex):
                 return self[:0].rename(result_name)
@@ -3698,10 +3694,6 @@ class Index(IndexOpsMixin, PandasObject):
                 return result.sort_values()
             return result
 
-        if self._is_multi and other._is_multi and self.nlevels != other.nlevels:
-            # compare the tuples, GH#50293
-            return self.to_flat_index().difference(other.to_flat_index(), sort=sort)
-
         if not self._should_compare(other):
             # Nothing matches -> difference is everything
             result = self.unique().rename(result_name)
@@ -3808,7 +3800,12 @@ class Index(IndexOpsMixin, PandasObject):
         if result_name is None:
             result_name = result_name_update
 
-        if self._is_multi and other._is_multi and self.nlevels != other.nlevels:
+        if (
+            self._is_multi
+            and other._is_multi
+            and self.nlevels != other.nlevels
+            and len(other)
+        ):
             # compare the tuples, GH#50293
             name = None if is_list_like(result_name) else result_name
             return self.to_flat_index().symmetric_difference(
