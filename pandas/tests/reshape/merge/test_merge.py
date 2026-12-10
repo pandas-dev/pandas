@@ -1456,6 +1456,62 @@ class TestMerge:
             result = left.merge(right, left_on="key", right_index=True, how=how)
         tm.assert_frame_equal(result, expected)
 
+    @pytest.mark.parametrize("how", ["right", "outer"])
+    @pytest.mark.parametrize("mirrored", [False, True])
+    @pytest.mark.parametrize(
+        "index, expected_index",
+        [
+            (pd.Index(["x", "y"]), pd.Index(["x", "y", np.nan])),
+            (pd.Index([10, 11]), pd.Index([10, 11, np.nan])),
+            (pd.Index([True, False]), pd.Index([True, False, np.nan], dtype=object)),
+            (
+                pd.date_range("2026-01-01", periods=2, unit="ns"),
+                pd.DatetimeIndex(["2026-01-01", "2026-01-02", "NaT"], dtype="M8[ns]"),
+            ),
+            (
+                pd.MultiIndex.from_tuples([("x", 10), ("y", 11)]),
+                pd.MultiIndex.from_tuples([("x", 10), ("y", 11), (np.nan, np.nan)]),
+            ),
+        ],
+    )
+    def test_merge_multiindex_unmatched_rows_missing_label(
+        self, how, mirrored, index, expected_index
+    ):
+        # unmatched rows of the MultiIndex-ed frame get a missing index label,
+        # not the last label of the other frame
+        left = pd.DataFrame({"k1": [1, 2], "k2": [3, 4]}, index=index)
+        right = pd.DataFrame(
+            {"b": [5, 6, 7]},
+            index=pd.MultiIndex.from_tuples([(1, 3), (2, 4), (8, 9)]),
+        )
+        expected = pd.DataFrame(
+            {"k1": [1, 2, 8], "k2": [3, 4, 9], "b": [5, 6, 7]},
+            index=expected_index,
+        )
+
+        if mirrored:
+            how = "left" if how == "right" else how
+            result = right.merge(left, left_index=True, right_on=["k1", "k2"], how=how)
+            expected = expected[["b", "k1", "k2"]]
+        else:
+            result = left.merge(right, left_on=["k1", "k2"], right_index=True, how=how)
+        tm.assert_frame_equal(result, expected)
+
+    @pytest.mark.parametrize("how", ["right", "outer"])
+    def test_merge_empty_multiindex_keeps_index_dtype(self, how):
+        # no row needs a missing label, so the integer index is not upcast
+        left = pd.DataFrame({"k1": [1, 2], "k2": [3, 4]}, index=[10, 11])
+        right = pd.DataFrame(
+            {"b": np.array([], dtype=np.float64)},
+            index=pd.MultiIndex.from_arrays([[], []]),
+        )
+        result = left.merge(right, left_on=["k1", "k2"], right_index=True, how=how)
+
+        expected = left.assign(b=np.nan)
+        if how == "right":
+            expected = expected.iloc[:0]
+        tm.assert_frame_equal(result, expected)
+
     @pytest.mark.parametrize("how", ["left", "right"])
     def test_merge_preserves_row_order(self, how):
         # GH 27453
