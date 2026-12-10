@@ -35,6 +35,7 @@ authors to coordinate on the namespace.
   | [staircase](https://www.staircase.dev/)                              | `sc`       | `Series`, `DataFrame` |
   | [woodwork](https://github.com/alteryx/woodwork)                      | `ww`       | `Series`, `DataFrame` |
   | [pd-money](https://github.com/aalhajmee/pd-money)                     | `money`    | `Series`              |
+  | [freshdata](https://freshcode-org.github.io/freshdata/)              | `freshdata` | `DataFrame`           |
 
 ### Data types
 
@@ -402,6 +403,14 @@ df = pd.read_csv("big.csv")  # use all your cores!
 
 
 ## Data cleaning and validation for pandas
+
+#### [freshdata](https://freshcode-org.github.io/freshdata/)
+
+freshdata builds a dry-run cleaning plan for a DataFrame, with steps such as imputation,
+outlier clipping, whitespace stripping, duplicate removal and column renaming. The plan can be
+read and compared with another plan before it is applied. After `import freshdata`, the
+`freshdata` accessor provides the functions as DataFrame methods, for example
+`df.freshdata.suggest_plan()`.
 
 #### [Pandera](https://pandera.readthedocs.io/en/stable/)
 
