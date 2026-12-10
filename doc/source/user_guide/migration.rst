@@ -25,7 +25,7 @@ optimizations that become possible through CoW are implemented and supported. Al
 optimizations are supported starting from pandas 2.1.
 
 CoW will lead to more predictable behavior since it is not possible to update more than
-one object with one statement, e.g. indexing operations or methods won't have side-effects. Additionally, through
+one object with one statement, e.g. indexing operations or methods won't have side-effects. Additionally, by
 delaying copies as long as possible, the average performance and memory usage will improve.
 
 Previous behavior

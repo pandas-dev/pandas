@@ -104,7 +104,7 @@ clearly state why as part of the pull request.  Also, be careful when changing m
 signatures and add deprecation warnings where needed. Also, add the deprecated sphinx
 directive to the deprecated functions or methods.
 
-If a function with the same arguments as the one being deprecated exist, you can use
+If a function with the same arguments as the one being deprecated exists, you can use
 the ``pandas.util._decorators.deprecate``:
 
 .. code-block:: python
@@ -141,7 +141,7 @@ Otherwise, you need to do it manually:
 You'll also need to
 
 1. Write a new test that asserts a warning is issued when calling with the deprecated argument
-2. Update all of pandas existing tests and code to use the new argument
+2. Update all of pandas' existing tests and code to use the new argument
 
 See :ref:`contributing.warnings` for more.
 

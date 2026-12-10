@@ -85,7 +85,7 @@ using the `prun ipython magic function <https://ipython.readthedocs.io/en/stable
    # most time consuming 4 calls
    %prun -l 4 df.apply(lambda x: integrate_f(x['a'], x['b'], x['N']), axis=1)
 
-By far the majority of time is spend inside either ``integrate_f`` or ``f``,
+By far the majority of time is spent inside either ``integrate_f`` or ``f``,
 hence we'll concentrate our efforts cythonizing these two functions.
 
 .. _enhancingperf.plain:

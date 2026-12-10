@@ -448,7 +448,7 @@ column as a Series (in practice, it will still be a view of course, but behave a
 through Copy-on-Write). In the above example, mutating `s` will no longer modify the
 parent `df`.
 
-This situation is similar as the "chained assignment" case above, except with
+This situation is similar to the "chained assignment" case above, except with
 an explicit intermediate variable. To actually change the original DataFrame,
 the solution is the same: mutate directly the DataFrame in a single step.
 For example:

@@ -2559,7 +2559,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             ]
         }
 
-        Encoding/decoding a Dataframe using ``'records'`` formatted JSON.
+        Encoding/decoding a DataFrame using ``'records'`` formatted JSON.
         Note that index labels are not preserved with this encoding.
 
         >>> result = df.to_json(orient="records")
@@ -2595,7 +2595,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         >>> ser.to_json(orient="split")
         '{"name":null,"index":[0,1,2],"data":[1,2,3]}'
 
-        Encoding/decoding a Dataframe using ``'index'`` formatted JSON:
+        Encoding/decoding a DataFrame using ``'index'`` formatted JSON:
 
         >>> result = df.to_json(orient="index")
         >>> parsed = loads(result)
@@ -2611,7 +2611,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             }
         }
 
-        Encoding/decoding a Dataframe using ``'columns'`` formatted JSON:
+        Encoding/decoding a DataFrame using ``'columns'`` formatted JSON:
 
         >>> result = df.to_json(orient="columns")
         >>> parsed = loads(result)
@@ -2627,7 +2627,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             }
         }
 
-        Encoding/decoding a Dataframe using ``'values'`` formatted JSON:
+        Encoding/decoding a DataFrame using ``'values'`` formatted JSON:
 
         >>> result = df.to_json(orient="values")
         >>> parsed = loads(result)
@@ -6263,7 +6263,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         ignore_index: bool = False,
     ) -> Self:
         """
-        Return a random sample of items from an axis of object.
+        Return a random sample of items from an axis of the object.
 
         You can use `random_state` for reproducibility.
 
@@ -8126,7 +8126,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         DataFrame.fillna : Fill NA values.
         Series.where : Replace values based on boolean condition.
         DataFrame.where : Replace values based on boolean condition.
-        DataFrame.map: Apply a function to a Dataframe elementwise.
+        DataFrame.map: Apply a function to a DataFrame elementwise.
         Series.map: Map values of Series according to an input mapping or function.
         Series.str.replace : Simple string replacement.
 

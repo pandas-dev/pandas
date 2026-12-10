@@ -6475,7 +6475,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
 
     def pop(self, item: Hashable) -> Any:
         """
-        Return item and drops from series. Raise KeyError if not found.
+        Return item and drop it from series. Raise KeyError if not found.
 
         The Series is modified in place, and the value corresponding to the
         given label is removed and returned.
@@ -9263,7 +9263,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         Return whether any element is True, potentially over an axis.
 
         Returns False unless there is at least one element within a series or
-        along a Dataframe axis that is True or equivalent (e.g. non-zero or
+        along a DataFrame axis that is True or equivalent (e.g. non-zero or
         non-empty).
 
         Parameters
@@ -9396,7 +9396,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         Return whether all elements are True, potentially over an axis.
 
         Returns True unless there at least one element within a series or
-        along a Dataframe axis that is False or equivalent (e.g. zero or
+        along a DataFrame axis that is False or equivalent (e.g. zero or
         empty).
 
         Parameters

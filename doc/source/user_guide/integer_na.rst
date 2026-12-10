@@ -97,7 +97,7 @@ the appropriate type. It's better to use
 Operations
 ----------
 
-Operations involving an integer array will behave similar to NumPy arrays.
+Operations involving an integer array will behave similarly to NumPy arrays.
 Missing values will be propagated, and the data will be coerced to another
 dtype if needed.
 
