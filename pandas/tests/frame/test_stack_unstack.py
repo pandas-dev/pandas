@@ -3183,7 +3183,7 @@ def test_unstack_sort_unused_level_values():
 
 
 def test_unstack_datetime_fill_value_cannot_be_held():
-    # GH#???
+    # GH#72941
     mi = pd.MultiIndex.from_tuples([("x", "a"), ("x", "b"), ("y", "a")])
     ser = pd.Series(pd.date_range("2020-01-01", periods=3), index=mi)
     with pytest.raises(TypeError, match="fill_value 0 cannot be held by dtype"):
@@ -3191,7 +3191,7 @@ def test_unstack_datetime_fill_value_cannot_be_held():
 
 
 def test_unstack_unused_fill_value_keeps_dtype():
-    # GH#??? no cell is missing, so fill_value does not affect the dtype
+    # GH#72941 no cell is missing, so fill_value does not affect the dtype
     mi = pd.MultiIndex.from_tuples([("x", "b"), ("x", "a")])
     dti = pd.date_range("2020-01-01", periods=2)
     df = pd.DataFrame({"v": dti}, index=mi)
