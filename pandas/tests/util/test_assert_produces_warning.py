@@ -181,7 +181,9 @@ def test_match_multiple_warnings():
     # https://github.com/pandas-dev/pandas/issues/47829
     category = (FutureWarning, UserWarning)
     with tm.assert_produces_warning(category, match=r"^Match this"):
-        warnings.warn("Match this", FutureWarning, stacklevel=1)  # pdlint: ignore[warning_class]
+        warnings.warn(
+            "Match this", FutureWarning, stacklevel=1
+        )  # pdlint: ignore[warning_class]
         warnings.warn("Match this too", UserWarning, stacklevel=1)
 
 
@@ -191,7 +193,9 @@ def test_must_match_multiple_warnings():
     msg = "Did not see expected warning of class 'UserWarning'"
     with pytest.raises(AssertionError, match=msg):
         with tm.assert_produces_warning(category, match=r"^Match this"):
-            warnings.warn("Match this", FutureWarning, stacklevel=1)  # pdlint: ignore[warning_class]
+            warnings.warn(
+                "Match this", FutureWarning, stacklevel=1
+            )  # pdlint: ignore[warning_class]
 
 
 def test_must_match_multiple_warnings_messages():
@@ -200,7 +204,9 @@ def test_must_match_multiple_warnings_messages():
     msg = r"The emitted warning messages are \[UserWarning\('Not this'\)\]"
     with pytest.raises(AssertionError, match=msg):
         with tm.assert_produces_warning(category, match=r"^Match this"):
-            warnings.warn("Match this", FutureWarning, stacklevel=1)  # pdlint: ignore[warning_class]
+            warnings.warn(
+                "Match this", FutureWarning, stacklevel=1
+            )  # pdlint: ignore[warning_class]
             warnings.warn("Not this", UserWarning, stacklevel=1)
 
 
@@ -210,7 +216,9 @@ def test_allow_partial_match_for_multiple_warnings():
     with tm.assert_produces_warning(
         category, match=r"^Match this", must_find_all_warnings=False
     ):
-        warnings.warn("Match this", FutureWarning, stacklevel=1)  # pdlint: ignore[warning_class]
+        warnings.warn(
+            "Match this", FutureWarning, stacklevel=1
+        )  # pdlint: ignore[warning_class]
 
 
 def test_allow_partial_match_for_multiple_warnings_messages():
@@ -219,7 +227,9 @@ def test_allow_partial_match_for_multiple_warnings_messages():
     with tm.assert_produces_warning(
         category, match=r"^Match this", must_find_all_warnings=False
     ):
-        warnings.warn("Match this", FutureWarning, stacklevel=1)  # pdlint: ignore[warning_class]
+        warnings.warn(
+            "Match this", FutureWarning, stacklevel=1
+        )  # pdlint: ignore[warning_class]
         warnings.warn("Not this", UserWarning, stacklevel=1)
 
 
