@@ -1823,11 +1823,11 @@ class ArrowExtensionArray(
             at least one element that is truthy, otherwise NA will be returned
             if there are NA's present.
         axis : int or None, default 0
-            The axis to reduce over; for a 1-D array this must be 0 or None.
+            Must be 0 or None. Accepted for compatibility with NumPy.
         **kwargs
             Additional keyword arguments accepted for compatibility with NumPy.
-            They are validated with ``nv.validate_any``; non-default values
-            (e.g. ``out`` or ``keepdims``) raise.
+            Only the NumPy defaults ``out=None`` and ``keepdims=False`` are
+            accepted; other values raise.
 
         Returns
         -------
@@ -1902,11 +1902,11 @@ class ArrowExtensionArray(
             at least one element that is falsey, otherwise NA will be returned
             if there are NA's present.
         axis : int or None, default 0
-            The axis to reduce over; for a 1-D array this must be 0 or None.
+            Must be 0 or None. Accepted for compatibility with NumPy.
         **kwargs
             Additional keyword arguments accepted for compatibility with NumPy.
-            They are validated with ``nv.validate_all``; non-default values
-            (e.g. ``out`` or ``keepdims``) raise.
+            Only the NumPy defaults ``out=None`` and ``keepdims=False`` are
+            accepted; other values raise.
 
         Returns
         -------
