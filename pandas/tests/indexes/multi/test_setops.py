@@ -405,8 +405,8 @@ def test_symmetric_difference_multiindex_other_nlevels(result_name):
 
 @pytest.mark.parametrize("swap", [False, True])
 def test_intersection_difference_multiindex_other_nlevels(swap):
-    # GH#50293 tuples of different lengths never match and the result keeps
-    #  self's levels; a shallower self used to raise, a deeper one matched on a prefix
+    # GH#50293 tuples of different lengths never match; these used to raise or
+    #  match on a prefix
     mi2 = pd.MultiIndex.from_tuples([("a", 1), ("b", 2)], names=["x", "y"])
     mi3 = pd.MultiIndex.from_tuples(
         [("a", 1, "x"), ("c", 3, "y")], names=["x", "w", "z"]
