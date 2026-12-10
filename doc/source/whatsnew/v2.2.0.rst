@@ -475,7 +475,7 @@ index levels when joining on two indexes with different levels (:issue:`34133`).
 
 Increased minimum versions for dependencies
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-For `optional dependencies <https://pandas.pydata.org/docs/getting_started/install.html>`_ the general recommendation is to use the latest version.
+For :doc:`optional dependencies </getting_started/install>` the general recommendation is to use the latest version.
 Optional dependencies below the lowest tested version may still work but are not considered supported.
 The following table lists the optional dependencies that have had their minimum tested version increased.
 
@@ -851,7 +851,7 @@ Conversion
 ^^^^^^^^^^
 - Bug in :meth:`DataFrame.astype` when called with ``str`` on unpickled array - the array might change in-place (:issue:`54654`)
 - Bug in :meth:`DataFrame.astype` where ``errors="ignore"`` had no effect for extension types (:issue:`54654`)
-- Bug in :meth:`DataFrame.loc` was not throwing "incompatible dtype warning" (see `PDEP6 <https://pandas.pydata.org/pdeps/0006-ban-upcasting.html>`_) when assigning a ``Series`` with a different dtype using a full column setter (e.g. ``df.loc[:, 'a'] = incompatible_value``) (:issue:`39584`)
+- Bug in :meth:`DataFrame.loc` was not throwing "incompatible dtype warning" (see :doc:`PDEP6 </pdeps/0006-ban-upcasting>`) when assigning a ``Series`` with a different dtype using a full column setter (e.g. ``df.loc[:, 'a'] = incompatible_value``) (:issue:`39584`)
 - Bug in :meth:`Series.convert_dtypes` not converting all NA column to ``null[pyarrow]`` (:issue:`55346`)
 
 Strings

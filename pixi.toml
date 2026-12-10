@@ -1,15 +1,15 @@
 [workspace]
 channels = ["conda-forge"]
 # pixi's default macOS is too old for psycopg2's Python 3.15 builds (libpq >=18.6 needs macOS >=13.3)
-platforms = ["linux-64", "linux-aarch64", { platform = "osx-64", macos = "13.3" }, { platform = "osx-arm64", macos = "13.3" }, "win-64"]
+platforms = ["linux-64", "linux-aarch64", { subdir = "osx-64", macos = "13.3" }, { subdir = "osx-arm64", macos = "13.3" }, "win-64"]
 name = "pandas"
-requires-pixi = ">=0.82.1"
+requires-pixi = ">=0.85.0"
 
 [dependencies]
 # Build dependencies
 versioneer = ">=0.29"
-cython = ">3.1.0,<4.0.0a0"
-meson = ">=1.2.3,<2"
+cython = ">=3.2.4,<4.0.0a0"
+meson = ">=1.7.0,<2"
 meson-python = ">=0.19.0,<1"
 pip = ">=26"
 # https://github.com/mesonbuild/meson/issues/15740#issuecomment-5406526307
@@ -28,9 +28,6 @@ numpy = ">=2.0.2,<3"
 
 [target.win.dependencies]
 tzdata = ">=2023.3"
-
-[feature.py311.dependencies]
-python = "3.11.*"
 
 [feature.py312.dependencies]
 python = "3.12.*"
@@ -107,35 +104,30 @@ pyiceberg = ">=0.9.1"
 # Test latest N releases of pyarrow and numpy across the tested Python versions
 # The latest Python release should test the latest pyarrow and numpy version (unpinned)
 [environments]
-py311 = { features = ["py311", "test-base", "test-clipboard", "test-network", "optional-dependencies", "optional-dependencies-no-py315", "default-compiler"], dependencies = { numpy = "2.1.*", pyarrow = "22.*" } }
 py312 = { features = ["py312", "test-base", "test-clipboard", "test-network", "optional-dependencies", "optional-dependencies-no-py315", "default-compiler"], dependencies = { numpy = "2.2.*", pyarrow = "23.*" } }
 py313 = { features = ["py313", "test-base", "test-clipboard", "test-network", "optional-dependencies", "optional-dependencies-no-py315", "default-compiler"], dependencies = { numpy = "2.3.*", pyarrow = "24.*" } }
 py314 = { features = ["py314", "test-base", "test-clipboard", "test-network", "optional-dependencies", "optional-dependencies-no-py315", "default-compiler"], dependencies = { numpy = "2.4.*", pyarrow = "25.*" } }
 py315 = { features = ["py315", "numpy", "test-base", "test-network", "pyarrow", "optional-dependencies", "default-compiler"] }
-no-pyarrow = { features = ["py313", "numpy", "test-base", "test-clipboard", "test-network", "optional-dependencies", "optional-dependencies-no-py315", "default-compiler"] }
+no-pyarrow = { features = ["py314", "numpy", "test-base", "test-clipboard", "test-network", "optional-dependencies", "optional-dependencies-no-py315", "default-compiler"] }
 
 [environments.minimum-versions]
-features = ["py311", "numpy", "test-base", "test-clipboard", "test-network", "pyarrow", "optional-dependencies", "optional-dependencies-no-py315", "default-compiler"]
+features = ["py312", "numpy", "test-base", "test-clipboard", "test-network", "pyarrow", "optional-dependencies", "optional-dependencies-no-py315", "default-compiler"]
 solve-strategy = "lowest-direct"
-
-[environments.minimum-versions.dependencies]
-# Avoid <3.11.5, soupsieve>=3.0 (for bs4) uses regex pattern supported by Python 3.11.5
-python = ">=3.11.5,<3.12"
 
 [environments.py314-freethreading]
 features = ["numpy", "test-base", "default-compiler"]
 dependencies = { python-freethreading = "3.14.*" }
 
 [environments.numpy-nightly]
-features = ["py313", "test-base", "pyarrow", "default-compiler"]
+features = ["py315", "test-base", "pyarrow", "default-compiler"]
 pypi-dependencies = { numpy = { version = "*", index = "https://pypi.anaconda.org/scientific-python-nightly-wheels/simple" } }
 
 [environments.pyarrow-nightly]
-features = ["py313", "numpy", "test-base", "default-compiler"]
+features = ["py315", "numpy", "test-base", "default-compiler"]
 pypi-dependencies = { pyarrow = { version = "*", index = "https://pypi.anaconda.org/scientific-python-nightly-wheels/simple" } }
 
 [environments.downstream]
-features = ["py313", "numpy", "test-base", "default-compiler"]
+features = ["py315", "numpy", "test-base", "default-compiler"]
 
 [environments.downstream.dependencies]
 cftime = "*"
@@ -148,14 +140,14 @@ pyyaml = "*"
 xarray = ">=2025.7.1"
 
 [environments.asv]
-features = ["py313", "numpy", "pyarrow", "optional-dependencies", "optional-dependencies-no-py315", "default-compiler"]
+features = ["py315", "numpy", "pyarrow", "optional-dependencies", "default-compiler"]
 
 [environments.asv.dependencies]
 asv = ">=0.6.6"
 py-rattler = "*"  # for environment_type in asv.conf.json
 
 [environments.doctests]
-features = ["py313", "numpy", "test-base", "pyarrow", "optional-dependencies", "optional-dependencies-no-py315", "default-compiler"]
+features = ["py315", "numpy", "test-base", "pyarrow", "optional-dependencies", "default-compiler"]
 
 [environments.doctests.dependencies]
 pytest-cython = ">=0.4.0"
@@ -178,10 +170,10 @@ types-PyMySQL = "*"
 types-pytz = "*"
 types-PyYAML = "*"
 
-[environments.docs-and-web]
-features = ["py312", "numpy", "pyarrow", "optional-dependencies", "optional-dependencies-no-py315", "default-compiler"]
+[environments.docs]
+features = ["py315", "numpy", "pyarrow", "optional-dependencies", "default-compiler"]
 
-[environments.docs-and-web.dependencies]
+[environments.docs.dependencies]
 gitpython = "*" # obtain contributors from git for whatsnew
 ipykernel = "*" # used in doc/source/user_guide/style.ipynb
 ipywidgets = "*" # used in doc/source/user_guide/style.ipynb
@@ -191,15 +183,16 @@ nbsphinx = "*"
 numpydoc = "*"
 pandoc = "*"
 seaborn = "*" # used in doc/source/user_guide/style.ipynb
+setuptools = "*" # provides distutils for the %%cython magic in doc/source/user_guide/enhancingperf.rst
 sphinx = "*"
 sphinx-design = ">=0.8.0"
 sphinx-copybutton = "*"
-pydata-sphinx-theme = "==0.20.0"
+pydata-sphinx-theme = "==0.25.0"
 feedparser = "*"
 jinja2 = "*"
 jupyterlite-core = "*"
 jupyterlite-pyodide-kernel = "*"
-markdown = "*"
+myst-parser = "*"
 packaging = "*"
 pygments = "*" # Code highlighting
 pytest = "*"
@@ -207,7 +200,7 @@ pyyaml = "*"
 requests = "*"
 
 [environments.mingw]
-features = ["py313", "numpy", "test-base", "test-clipboard", "test-network", "pyarrow", "optional-dependencies", "optional-dependencies-no-py315"]
+features = ["py315", "numpy", "test-base", "test-network", "pyarrow", "optional-dependencies"]
 platforms = ["win-64"]
 activation = { env = { CC = "gcc", CXX = "g++" } }
 
@@ -222,7 +215,7 @@ mingw-w64-ucrt-x86_64-headers-git = { version = "==12.0.0.r4.gg4f2fc60ca", build
 mingw-w64-ucrt-x86_64-winpthreads-git = { version = "==12.0.0.r4.gg4f2fc60ca", build = "hd8ed1ab_10" }
 
 [environments.sanitizers]
-features = ["py313", "numpy", "test-base", "pyarrow", "optional-dependencies", "optional-dependencies-no-py315"]
+features = ["py315", "numpy", "test-base", "pyarrow", "optional-dependencies"]
 platforms = ["linux-64"]
 dependencies = { clang = "*", clangxx = "*", compiler-rt = "*" }
 activation = { env = { CC = "clang", CXX = "clang++", ASAN_OPTIONS = "detect_leaks=0", UBSAN_OPTIONS = "halt_on_error=1:suppressions=$PIXI_PROJECT_ROOT/ci/suppressions/ubsan.txt" } }
@@ -236,12 +229,12 @@ cmd = "python -m pip uninstall -y pandas || true"
 [tasks.build-pandas]
 description = "Build pandas in editable mode into the selected environment"
 args = [{ arg = "werror", default = "true", choices = ["true", "false"] }]
-# py314-freethreading and minimum-versions: Cython <3.2 triggers
-#   pyatomic_gcc.h __atomic_fetch_add_8 -Werror=stringop-overflow; remove once Cython >=3.2
+# py314-freethreading: GCC reports -Werror=stringop-overflow in the
+#   pyatomic_gcc.h atomics that free-threaded Py_INCREF inlines
 cmd = """\
 python -m pip install --verbose --editable . --no-build-isolation --no-deps \
---config-settings builddir=build/$PIXI_ENVIRONMENT_NAME \
-{% if werror == 'true' and pixi.environment.name not in ['py314-freethreading', 'minimum-versions'] %}-Csetup-args=--werror{% endif %} \
+--config-settings build-dir=build/$PIXI_ENVIRONMENT_NAME \
+{% if werror == 'true' and pixi.environment.name != 'py314-freethreading' %}-Csetup-args=--werror{% endif %} \
 {% if pixi.is_win and pixi.environment.name != 'mingw' %}-Csetup-args=--vsenv{% endif %} \
 {% if pixi.environment.name == 'py315' and not pixi.is_win %}-Csetup-args=-Dcpp_args=-Wno-missing-field-initializers{% endif %}"""
 depends-on = ["uninstall-pandas"]
@@ -367,7 +360,7 @@ cmd = [
   "doc/make.py",
   "clean",
 ]
-default-environment = "docs-and-web"
+default-environment = "docs"
 
 [tasks.ci-test-nbconvert-doc-notebooks]
 description = "Execute the notebooks in the documentation"
@@ -384,7 +377,7 @@ cmd = [
   ">",
   "/dev/null",
 ]
-default-environment = "docs-and-web"
+default-environment = "docs"
 
 [tasks.ci-build-documentation]
 description = "Build the documentation with warnings as errors"
@@ -397,30 +390,20 @@ cmd = [
   "--warnings-are-errors",
   "{{ doc_type }}",
 ]
-default-environment = "docs-and-web"
+default-environment = "docs"
 
 [tasks.ci-test-website]
-description = "Run the tests of the website"
+description = "Run the tests of the website Sphinx extension"
 cmd = [
   "python",
   "-m",
   "pytest",
-  "web",
+  "doc/sphinxext/tests",
 ]
-default-environment = "docs-and-web"
-
-[tasks.ci-build-website]
-description = "Build the website into web/build"
-cmd = [
-  "python",
-  "web/pandas_web.py",
-  "web/pandas",
-  "--target-path=web/build",
-]
-default-environment = "docs-and-web"
+default-environment = "docs"
 
 [tasks.ci-build-interactive_terminal]
-description = "Build the JupyterLite interactive terminal of the website"
+description = "Build the JupyterLite interactive terminal of the documentation"
 cmd = [
   "python",
   "-m",
@@ -428,5 +411,5 @@ cmd = [
   "lite",
   "build",
 ]
-cwd = "web/interactive_terminal/"
-default-environment = "docs-and-web"
+cwd = "doc/interactive_terminal/"
+default-environment = "docs"

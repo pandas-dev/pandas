@@ -947,6 +947,7 @@ There are several time/date properties that one can access from ``Timestamp`` or
     date,"Returns datetime.date (does not contain timezone information)"
     time,"Returns datetime.time (does not contain timezone information)"
     timetz,"Returns datetime.time as local time with timezone information"
+    fold,"Logical indicating if the wall time is the second occurrence of a repeated time"
     dayofyear,"The ordinal day of year"
     day_of_year,"The ordinal day of year"
     dayofweek,"The number of the day of the week with Monday=0, Sunday=6"
@@ -1175,7 +1176,7 @@ used exactly like a ``Timedelta`` - see the
 
 .. ipython:: python
 
-   s - pd.offsets.Day(2)
+   s - pd.offsets.Hour(48)
    td = s - pd.Series(pd.date_range("2011-12-29", "2011-12-31"))
    td
    td + pd.offsets.Minute(15)
@@ -1942,13 +1943,6 @@ the end of the interval.
 
         s.resample("B", label="right", closed="right").last().dt.day_name()
 
-The ``axis`` parameter can be set to 0 or 1 and allows you to resample the
-specified axis for a ``DataFrame``.
-
-``kind`` can be set to 'timestamp' or 'period' to convert the resulting index
-to/from timestamp and time span representations. By default ``resample``
-retains the input representation.
-
 ``convention`` can be set to 'start' or 'end' when resampling period data
 (detail below). It specifies how low frequency periods are converted to higher
 frequency periods.
@@ -2184,6 +2178,7 @@ Backward resample
 Instead of adjusting the beginning of bins, sometimes we need to fix the end of the bins to make a backward resample with a given ``freq``. The backward resample sets ``closed`` to ``'right'`` by default since the last value should be considered as the edge point for the last bin.
 
 We can set ``origin`` to ``'end'``. The value for a specific ``Timestamp`` index stands for the resample result from the current ``Timestamp`` minus ``freq`` to the current ``Timestamp`` with a right close.
+If ``origin`` is ignored for the given ``freq`` (e.g. ``"MS"``), ``closed`` and ``label`` keep their usual defaults.
 
 .. ipython:: python
 
@@ -2686,7 +2681,7 @@ you can use the ``tz_convert`` method.
     Be aware that a time zone definition across versions of time zone libraries may not
     be considered equal.  This may cause problems when working with stored data that
     is localized using one version and operated on with a different version.
-    See :ref:`here<io.hdf5-notes>` for how to handle such a situation.
+    See the :ref:`HDF5 notes and caveats <io.hdf5-notes>` for how to handle this situation.
 
 .. warning::
 
@@ -2744,7 +2739,7 @@ Due to daylight saving time, one wall clock time can occur twice when shifting
 from summer to winter time; fold describes whether the datetime-like corresponds
 to the first (0) or the second time (1) the wall clock hits the ambiguous time.
 Fold is supported only for constructing from naive ``datetime.datetime``
-(see `datetime documentation <https://docs.python.org/3/library/datetime.html>`__ for details) or from :class:`Timestamp`
+(see :external+python:py:mod:`datetime documentation <datetime>` for details) or from :class:`Timestamp`
 or for constructing from components (see below). Fold is supported with ``zoneinfo`` and ``dateutil``
 timezones. We recommend using :meth:`Timestamp.tz_localize` when localizing ambiguous datetimes
 if you need direct control over how they are handled.

@@ -21,7 +21,7 @@ Libraries can use the decorators
 :func:`pandas.api.extensions.register_index_accessor`, to add additional
 "namespaces" to pandas objects. All of these follow a similar convention: you
 decorate a class, providing the name of attribute to add. The class's
-``__init__`` method gets the object being decorated. For example:
+``__init__`` method gets the object the attribute is accessed on. For example:
 
 .. code-block:: python
 
@@ -60,7 +60,7 @@ Now users can access your methods using the ``geo`` namespace:
 
 This can be a convenient way to extend pandas objects without subclassing them.
 If you write a custom accessor, make a pull request adding it to our
-`ecosystem <https://pandas.pydata.org/community/ecosystem.html>`_ page.
+:doc:`ecosystem </community/ecosystem>` page.
 
 We highly recommend validating the data in your accessor's ``__init__``.
 In our ``GeoAccessor``, we validate that the data contains the expected columns,
@@ -81,6 +81,27 @@ as a class attribute instead:
 
    class GeoDataFrame(pd.DataFrame):
        plot = pd.api.extensions.Accessor("plot", GeoPlotAccessor)
+
+The same assignment adds an accessor to classes that have no ``register_*_accessor``
+decorator, such as the groupby, resample and window classes in ``pandas.api.typing``.
+The accessor's ``__init__`` then receives the groupby, resample or window object:
+
+.. code-block:: python
+
+   class SpanAccessor:
+       def __init__(self, groupby):
+           self._groupby = groupby
+
+       def __call__(self):
+           return self._groupby.max() - self._groupby.min()
+
+   pd.api.typing.DataFrameGroupBy.span = pd.api.extensions.Accessor(
+       "span", SpanAccessor
+   )
+   df.groupby("key").span()
+
+Unlike the decorators, this assignment does not warn if it replaces an existing
+attribute.
 
 
 .. _extending.extension-types:
@@ -105,7 +126,7 @@ objects). Many methods like :func:`pandas.isna` will dispatch to the extension
 type's implementation.
 
 If you're building a library that implements the interface, please publicize it
-on `the ecosystem page <https://pandas.pydata.org/community/ecosystem.html>`_.
+on :doc:`the ecosystem page </community/ecosystem>`.
 
 The interface consists of two classes.
 
@@ -240,8 +261,7 @@ and re-boxes it if necessary.
 
 If applicable, we highly recommend that you implement ``__array_ufunc__`` in your
 extension array to avoid coercion to an ndarray. See
-`the NumPy documentation <https://numpy.org/doc/stable/reference/generated/numpy.lib.mixins.NDArrayOperatorsMixin.html>`__
-for an example.
+:external+numpy:py:class:`numpy.lib.mixins.NDArrayOperatorsMixin` for an example.
 
 As part of your implementation, we require that you defer to pandas when a pandas
 container (:class:`Series`, :class:`DataFrame`, :class:`Index`) is detected in ``inputs``.
@@ -328,7 +348,7 @@ Subclassing pandas data structures
 
   1. Extensible method chains with :ref:`pipe <basics.pipe>`
 
-  2. Use *composition*. See `here <https://en.wikipedia.org/wiki/Composition_over_inheritance>`_.
+  2. Use `composition over inheritance <https://en.wikipedia.org/wiki/Composition_over_inheritance>`_.
 
   3. Extending by :ref:`registering an accessor <extending.register-accessors>`
 

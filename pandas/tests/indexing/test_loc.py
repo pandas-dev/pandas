@@ -1944,7 +1944,9 @@ class TestLocWithMultiIndex:
     def test_loc_getitem_multilevel_index_order(self, dim, keys, expected):
         # GH#22797
         # Try to respect order of keys given for MultiIndex.loc
-        kwargs = {dim: [["c", "a", "a", "b", "b"], [1, 1, 2, 1, 2]]}
+        kwargs = {
+            dim: pd.MultiIndex.from_arrays([["c", "a", "a", "b", "b"], [1, 1, 2, 1, 2]])
+        }
         df = pd.DataFrame(np.arange(25).reshape(5, 5), **kwargs)
         exp_index = pd.MultiIndex.from_arrays(expected)
         if dim == "index":
@@ -2163,7 +2165,10 @@ class TestLocWithMultiIndex:
     @pytest.mark.parametrize("lt_value", [30, 10])
     def test_loc_multiindex_levels_contain_values_not_in_index_anymore(self, lt_value):
         # GH#41170
-        df = pd.DataFrame({"a": [12, 23, 34, 45]}, index=[list("aabb"), [0, 1, 2, 3]])
+        df = pd.DataFrame(
+            {"a": [12, 23, 34, 45]},
+            index=pd.MultiIndex.from_arrays([list("aabb"), [0, 1, 2, 3]]),
+        )
         with pytest.raises(KeyError, match=r"\['b'\] not in index"):
             df.loc[df["a"] < lt_value, :].loc[["b"], :]
 
@@ -2208,6 +2213,41 @@ class TestLocSetitemWithExpansion:
         ser = df["A"].iloc[:-1]
         ser.loc[item] = 1
         tm.assert_index_equal(ser.index, exp_index)
+
+    def test_loc_setitem_with_expansion_zero_dim_iterable_key(self, frame_or_series):
+        # GH#71835 a missing label that defines __iter__ but has ndim == 0
+        #  (e.g. a scalar pint Quantity) is a scalar, not a list-like
+        class Quantity:
+            # mimics pint's Quantity: __iter__ delegates to the magnitude,
+            #  so it raises TypeError when the magnitude is a scalar
+            ndim = 0
+
+            def __init__(self, magnitude):
+                self.magnitude = magnitude
+
+            def __iter__(self):
+                return iter(self.magnitude)
+
+            def __eq__(self, other):
+                return isinstance(other, Quantity) and self.magnitude == other.magnitude
+
+            def __hash__(self):
+                return hash(self.magnitude)
+
+            def __repr__(self):
+                return f"Quantity({self.magnitude})"
+
+        idx = pd.Index([Quantity(1.0), Quantity(2.0)], dtype=object)
+        obj = frame_or_series([0, 1], index=idx)
+        key = Quantity(3.0)
+
+        with pytest.raises(KeyError, match=re.escape("Quantity(3.0)")):
+            obj.loc[key]
+
+        obj.loc[key] = 2
+
+        expected = frame_or_series([0, 1, 2], index=pd.Index([*idx, key], dtype=object))
+        tm.assert_equal(obj, expected)
 
     @pytest.mark.parametrize("dtype", ["Int64", "int64[pyarrow]"])
     def test_loc_setitem_with_expansion_fractional_not_truncated(self, dtype):

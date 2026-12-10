@@ -1231,7 +1231,10 @@ class TestExcelWriter:
         # GH#19395 reading a sheet with duplicate MultiIndex columns used to
         # raise an uninformative "Length of new names must be 1" ValueError;
         # now the duplicate is mangled like read_csv does.
-        df = pd.DataFrame([[0, 1], [2, 3]], columns=[["A", "A"], ["A", "A"]])
+        df = pd.DataFrame(
+            [[0, 1], [2, 3]],
+            columns=pd.MultiIndex.from_arrays([["A", "A"], ["A", "A"]]),
+        )
         df.to_excel(tmp_excel)
 
         result = pd.read_excel(tmp_excel, header=[0, 1], index_col=0)
@@ -1802,3 +1805,12 @@ def test_subclass_attr(klass):
     attrs_base = {name for name in dir(ExcelWriter) if not name.startswith("_")}
     attrs_klass = {name for name in dir(klass) if not name.startswith("_")}
     assert not attrs_base.symmetric_difference(attrs_klass)
+
+
+def test_to_excel_tuple_columns_no_warning(tmp_path):
+    # GH#18484 columns= selects existing columns
+    pytest.importorskip("openpyxl")
+    tuples = [(0, 1), (3, 4)]
+    df = pd.DataFrame([[1, 2]], columns=pd.Index(tuples, tupleize_cols=False))
+    with tm.assert_produces_warning(None):
+        df.to_excel(tmp_path / "test.xlsx", columns=tuples)

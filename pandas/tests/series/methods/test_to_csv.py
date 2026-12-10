@@ -106,7 +106,7 @@ class TestSeriesToCSV:
         # Series.to_csv() was returning None, inconsistent with
         # DataFrame.to_csv() which returned string
         s = pd.Series([1, 2, 3])
-        csv_str = s.to_csv(path_or_buf=None, header=False)
+        csv_str = s.to_csv(None, header=False)
         assert isinstance(csv_str, str)
 
     @pytest.mark.parametrize(

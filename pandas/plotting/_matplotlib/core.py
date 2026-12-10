@@ -39,7 +39,6 @@ from pandas.core.dtypes.common import (
     is_any_real_numeric_dtype,
     is_bool,
     is_bool_dtype,
-    is_float,
     is_float_dtype,
     is_hashable,
     is_integer,
@@ -1904,13 +1903,12 @@ class LinePlot(MPLPlot):
             ax._stacker_neg_prior[stacking_id] += values  # type: ignore[attr-defined]
 
     def _post_plot_logic(self, ax: Axes, data) -> None:
-        def get_label(i):
-            if is_float(i) and i.is_integer():
-                i = int(i)
-            try:
-                return pprint_thing(data.index[i])
-            except Exception:
+        def get_label(tick):
+            # AutoLocator ticks carry float noise, e.g. 1.0000000000000002, GH#31548
+            pos = round(tick)
+            if abs(tick - pos) > 1e-6 or not 0 <= pos < len(data.index):
                 return ""
+            return pprint_thing(data.index[pos])
 
         if self._need_to_set_index:
             xticks = ax.get_xticks()

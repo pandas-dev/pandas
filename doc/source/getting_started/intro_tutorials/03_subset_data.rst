@@ -37,6 +37,7 @@ How do I select specific columns from a ``DataFrame``?
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 .. image:: ../../_static/schemas/03_subset_columns.svg
+   :alt: Diagram showing selection of specific table columns
    :align: center
 
 .. raw:: html
@@ -134,6 +135,7 @@ How do I filter specific rows from a ``DataFrame``?
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 .. image:: ../../_static/schemas/03_subset_rows.svg
+   :alt: Diagram showing selection of specific table rows
    :align: center
 
 .. raw:: html
@@ -276,6 +278,7 @@ How do I select specific rows and columns from a ``DataFrame``?
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 .. image:: ../../_static/schemas/03_subset_columns_rows.svg
+   :alt: Diagram showing selection of specific rows and columns from a table
    :align: center
 
 .. raw:: html

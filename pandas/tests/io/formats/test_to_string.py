@@ -28,7 +28,7 @@ class TestDataFrameToStringFormatters:
         # GH 57280
         msg = (
             "Starting with pandas version 4.0 all arguments of Series.to_string "
-            "except for the argument 'buf' will be keyword-only."
+            "except for the argument 'destination' will be keyword-only."
         )
         s = pd.Series(["a", "b"])
         with tm.assert_produces_warning(Pandas4Warning, match=msg):
@@ -215,7 +215,7 @@ class TestDataFrameToStringColSpace:
 
         df = pd.DataFrame({"tups": list(zip(range(10), range(10), strict=True))})
         repr(df)
-        df.to_string(col_space=10, buf=buf)
+        df.to_string(buf, col_space=10)
 
 
 class TestDataFrameToStringHeader:
@@ -787,7 +787,7 @@ class TestDataFrameToString:
         df = pd.DataFrame({"\u03c3": np.arange(10.0)})
 
         buf = StringIO()
-        df.to_string(buf=buf)
+        df.to_string(buf)
         buf.getvalue()
 
         buf = StringIO()
@@ -917,7 +917,7 @@ class TestDataFrameToString:
         s = biggie.to_string()
 
         buf = StringIO()
-        retval = biggie.to_string(buf=buf)
+        retval = biggie.to_string(buf)
         assert retval is None
         assert buf.getvalue() == s
 
@@ -1044,7 +1044,7 @@ class TestDataFrameToString:
         unicode_values = ["\u03c3"] * 10
         unicode_values = np.array(unicode_values, dtype=object)
         df = pd.DataFrame({"unicode": unicode_values})
-        df.to_string(col_space=10, buf=buf)
+        df.to_string(buf, col_space=10)
 
         # it works!
         repr(df)
@@ -1205,7 +1205,7 @@ class TestSeriesToString:
 
         s = ts.to_string()
 
-        retval = ts.to_string(buf=buf)
+        retval = ts.to_string(buf)
         assert retval is None
         assert buf.getvalue().strip() == s
 
@@ -1382,3 +1382,73 @@ def test_to_string_ansi_escapes_aligned(east_asian_width):
         for obj, plain in [(colored, df), (colored.iloc[:, 0], df["a"])]:
             result = re.sub(r"\x1b\[\d+m", "", obj.to_string())
             assert result == plain.to_string()
+
+
+@pytest.mark.parametrize("method", ["to_string", "to_html"])
+@pytest.mark.parametrize(
+    "dtype, value, python_type",
+    [
+        ("int64", 1, int),
+        ("float64", 1.5, float),
+        ("complex128", 1 + 2j, complex),
+        ("Int64", 1, int),
+        ("Sparse[int64]", 1, int),
+        ("longdouble", 1.5, np.longdouble),
+    ],
+)
+def test_formatters_python_scalars(
+    method, dtype, value, python_type, using_python_scalars
+):
+    # GH#64266
+    df = pd.DataFrame({"a": pd.Series([value], dtype=dtype)})
+    args = []
+    getattr(df, method)(formatters={"a": lambda x: args.append(x) or str(x)})
+    assert args == [value]
+    if using_python_scalars:
+        assert type(args[0]) is python_type
+
+
+@pytest.mark.parametrize("method", ["to_string", "to_html", "repr"])
+@pytest.mark.parametrize(
+    "dtype, value, python_type",
+    [
+        ("float64", 1.5, float),
+        ("complex128", 1 + 2j, complex),
+        ("Sparse[float64]", 1.5, float),
+        ("longdouble", 1.5, np.longdouble),
+    ],
+)
+def test_float_format_python_scalars(
+    method, dtype, value, python_type, using_python_scalars
+):
+    # GH#64266
+    df = pd.DataFrame({"a": pd.Series([value], dtype=dtype)})
+    args = []
+
+    def float_format(x):
+        args.append(x)
+        return str(x)
+
+    if method == "repr":
+        with pd.option_context("display.float_format", float_format):
+            repr(df)
+    else:
+        getattr(df, method)(float_format=float_format)
+    assert args == [value]
+    if using_python_scalars:
+        assert type(args[0]) is python_type
+
+
+def test_formatters_object_dtype_preserves_numpy_scalars():
+    # GH#64266
+    val = np.float32(1.5)
+    df = pd.DataFrame({"a": pd.Series([val], dtype=object)})
+    args = []
+    df.to_string(formatters={"a": lambda x: args.append(x) or str(x)})
+    assert len(args) == 1
+    assert args[0] is val
+
+    args = []
+    df.to_string(float_format=lambda x: args.append(x) or str(x))
+    assert len(args) == 1
+    assert args[0] is val
