@@ -381,6 +381,21 @@ def test_describe_numeric_data(pa_type):
     tm.assert_series_equal(result, expected)
 
 
+@pytest.mark.parametrize(
+    ("pa_type", "numpy_dtype"),
+    [(pa.int64(), "int64"), (pa.uint64(), "uint64")],
+)
+def test_describe_large_integer_data(pa_type, numpy_dtype):
+    # GH#72568
+    data = pd.Series([2**53 + 1, 3], dtype=ArrowDtype(pa_type))
+
+    result = data.describe()
+    expected = pd.Series([2**53 + 1, 3], dtype=numpy_dtype).describe()
+    expected = expected.astype(ArrowDtype(pa.float64()))
+
+    tm.assert_series_equal(result, expected)
+
+
 @pytest.mark.parametrize("pa_type", tm.TIMEDELTA_PYARROW_DTYPES)
 def test_describe_timedelta_data(pa_type):
     # GH53001
