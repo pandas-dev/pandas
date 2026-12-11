@@ -3673,6 +3673,62 @@ cdef class WeekOfMonthMixin(SingleConstructorOffset):
         to_day = self._get_offset_day(shifted)
         return _shift_day(shifted, to_day - shifted.day)
 
+    @cython.wraparound(False)
+    @cython.boundscheck(False)
+    def _add_datetime_ndarray(self, dtarr: np.ndarray) -> np.ndarray:
+        cdef:
+            ndarray i8other = dtarr.view("i8")
+            Py_ssize_t _, count = dtarr.size
+            int64_t val, res_val
+            ndarray out = cnp.PyArray_EMPTY(
+                i8other.ndim, i8other.shape, cnp.NPY_INT64, 0
+            )
+            npy_datetimestruct dts
+            int64_t months, n = self._n
+            int week = self._week, weekday = self._weekday
+            NPY_DATETIMEUNIT reso = get_unit_from_dtype(dtarr.dtype)
+            cnp.broadcast mi = cnp.PyArray_MultiIterNew2(out, i8other)
+            bint lands_on_nat = False
+
+        try:
+            with nogil:
+                for _ in range(count):
+                    # Analogous to: val = i8other[i]
+                    val = (<int64_t*>cnp.PyArray_MultiIter_DATA(mi, 1))[0]
+
+                    if val == NPY_NAT:
+                        res_val = NPY_NAT
+                    else:
+                        # See also: WeekOfMonthMixin._add_datetime
+                        pandas_datetime_to_datetimestruct(val, reso, &dts)
+                        months = roll_convention(
+                            dts.day,
+                            n,
+                            _week_of_month_day(dts.year, dts.month, week, weekday),
+                        )
+                        dts.year = year_add_months(dts, months)
+                        dts.month = month_add_months(dts, months)
+                        dts.day = _week_of_month_day(
+                            dts.year, dts.month, week, weekday
+                        )
+                        res_val = npy_datetimestruct_to_datetime(reso, &dts)
+                        if res_val == NPY_NAT:
+                            # GH#66552 indistinguishable from a missing value
+                            lands_on_nat = True
+                            break
+
+                    # Analogous to: out[i] = res_val
+                    (<int64_t*>cnp.PyArray_MultiIter_DATA(mi, 0))[0] = res_val
+
+                    cnp.PyArray_MultiIter_NEXT(mi)
+        except OverflowError as err:
+            # GH#66549 dts holds the unrepresentable result
+            _raise_out_of_bounds(&dts, reso, err)
+        if lands_on_nat:
+            _raise_out_of_bounds(&dts, reso, None)
+
+        return out
+
     def is_on_offset(self, dt: datetime) -> bool:
         """
         Return boolean whether a timestamp intersects with this frequency.
@@ -8269,6 +8325,24 @@ cdef int month_add_months(npy_datetimestruct dts, int64_t months) noexcept nogil
     cdef:
         int64_t new_month = (dts.month + months) % 12
     return 12 if new_month == 0 else <int>new_month
+
+
+cdef int _week_of_month_day(
+    int64_t year, int month, int week, int weekday
+) noexcept nogil:
+    """
+    Day of the month on which WeekOfMonth (week 0-3) or LastWeekOfMonth
+    (week -1) falls, as their _get_offset_day.
+    """
+    cdef:
+        int days_in_month
+
+    if week == -1:
+        days_in_month = get_days_in_month(year, month)
+        return days_in_month - (
+            dayofweek(year, month, days_in_month) - weekday
+        ) % 7
+    return 1 + (weekday - dayofweek(year, month, 1)) % 7 + week * 7
 
 
 cdef ndarray _shift_quarters_out_of_range(
