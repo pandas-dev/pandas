@@ -346,7 +346,34 @@ class _BaseXMLFormatter:
     def write_output(self) -> str | None:
         xml_doc = self._build_tree()
 
-        if self.path_or_buffer is not None:
+        if isinstance(self.path_or_buffer, io.TextIOBase):
+            # text buffers take the decoded document, as in to_csv and to_json
+            text = xml_doc.decode(self.encoding)
+            # the stream encodes the text itself, so it must give the same bytes
+            # as writing xml_doc to a binary file
+            buffer_encoding = getattr(self.path_or_buffer, "encoding", None)
+            if buffer_encoding is not None:
+                try:
+                    same_bytes = text.encode(buffer_encoding) == xml_doc
+                except UnicodeEncodeError:
+                    same_bytes = False
+                if not same_bytes:
+                    raise ValueError(
+                        f"A text buffer with encoding '{buffer_encoding}' would "
+                        "not write the same bytes as "
+                        f"encoding='{self.encoding}'. Open the file in binary "
+                        "mode instead."
+                    )
+            with get_handle(
+                self.path_or_buffer,
+                "w",
+                compression=self.compression,
+                storage_options=self.storage_options,
+            ) as text_handles:
+                text_handles.handle.write(text)
+            return None
+
+        elif self.path_or_buffer is not None:
             with get_handle(
                 self.path_or_buffer,
                 "wb",
