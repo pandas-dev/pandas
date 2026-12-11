@@ -1277,13 +1277,55 @@ class TestSeriesReductions:
             isinstance(any_string_dtype, pd.StringDtype)
             and any_string_dtype.na_value is pd.NA
         ):
-            # the nullable string dtype currently still raise an error
-            # https://github.com/pandas-dev/pandas/issues/51939
+            # GH#51939 pd.NA is not truthy or falsy, follow Kleene logic as
+            #  the nullable boolean dtype does
+            ser = pd.Series(["", "a"], dtype=any_string_dtype)
+            assert ser.any()
+            assert not ser.all()
+            assert ser.any(skipna=False)
+            assert not ser.all(skipna=False)
+
             ser = pd.Series(["a", "b"], dtype=any_string_dtype)
-            with pytest.raises(TypeError):
-                ser.any()
-            with pytest.raises(TypeError):
-                ser.all()
+            assert ser.any()
+            assert ser.all()
+            assert ser.any(skipna=False)
+            assert ser.all(skipna=False)
+
+            ser = pd.Series([pd.NA, "a"], dtype=any_string_dtype)
+            assert ser.any()
+            assert ser.all()
+            assert ser.any(skipna=False)
+            assert ser.all(skipna=False) is pd.NA
+
+            ser = pd.Series([pd.NA, ""], dtype=any_string_dtype)
+            assert not ser.any()
+            assert not ser.all()
+            assert ser.any(skipna=False) is pd.NA
+            assert not ser.all(skipna=False)
+
+            ser = pd.Series([], dtype=any_string_dtype)
+            assert not ser.any()
+            assert ser.all()
+            assert not ser.any(skipna=False)
+            assert ser.all(skipna=False)
+
+            ser = pd.Series([pd.NA], dtype=any_string_dtype)
+            assert not ser.any()
+            assert ser.all()
+            assert ser.any(skipna=False) is pd.NA
+            assert ser.all(skipna=False) is pd.NA
+
+            df = pd.DataFrame(
+                {
+                    "a": pd.Series(["a", "b"], dtype=any_string_dtype),
+                    "b": pd.Series(["c", pd.NA], dtype=any_string_dtype),
+                }
+            )
+            expected = pd.Series([True, True], index=["a", "b"], dtype="boolean")
+            tm.assert_series_equal(df.any(), expected)
+            tm.assert_series_equal(df.all(), expected)
+            expected = pd.Series([True, pd.NA], index=["a", "b"], dtype="boolean")
+            tm.assert_series_equal(df.all(skipna=False), expected)
             return
 
         ser = pd.Series(["", "a"], dtype=any_string_dtype)
