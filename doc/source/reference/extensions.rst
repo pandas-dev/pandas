@@ -94,6 +94,11 @@ objects.
       api.extensions.ExtensionDtype.na_value
       api.extensions.ExtensionDtype.type
 
+.. autosummary::
+   :toctree: api/
+
+   api.extensions.ExtensionDtype.index_class
+
 Additionally, we have some utility methods for ensuring your object
 behaves correctly.
 
