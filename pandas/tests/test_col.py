@@ -73,6 +73,23 @@ def test_col_simple(
     assert str(expr) == expected_str
 
 
+def test_ufunc_dtype_keyword() -> None:
+    # GH#72487
+    df = pd.DataFrame({"a": [1.0, 3.0, 5.0]})
+    result = df.assign(b=np.add(pd.col("a"), 1, dtype="float32"))
+    expected = df.assign(b=np.array([2.0, 4.0, 6.0], dtype="float32"))
+    tm.assert_frame_equal(result, expected)
+
+
+def test_ufunc_where_keyword() -> None:
+    # GH#72487
+    df = pd.DataFrame({"a": [1.0, 3.0, 5.0]})
+    expr = np.add(pd.col("a"), 1, where=pd.col("a") > 2, out=np.zeros(len(df)))
+    result = df.assign(b=expr)
+    expected = df.assign(b=[0.0, 4.0, 6.0])
+    tm.assert_frame_equal(result, expected)
+
+
 @pytest.mark.parametrize(
     ("op", "expected_values", "expected_str"),
     [
