@@ -320,6 +320,15 @@ class TestReductions:
             assert type(res) == type(MAX)
 
 
+    @pytest.mark.parametrize("method", ["min", "max"])
+    @pytest.mark.parametrize("skipna", [True, False])
+    def test_min_max_all_na(self, method, skipna):
+        # GH#72547
+        arr = pd.array([np.nan, np.nan], dtype="interval[float64, right]")
+        result = getattr(arr, method)(skipna=skipna)
+        assert np.isnan(result)
+
+
 def test_fillna_non_scalar_raises():
     arr = IntervalArray.from_tuples([None, (0, 1)])
     msg = "'value' should be an interval type, got <class 'list'> instead."
