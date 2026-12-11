@@ -344,8 +344,14 @@ class TimedeltaArray(dtl.TimelikeOps):
             start_i8 = start._value if start is not None else None
             end_i8 = end._value if end is not None else None
         else:
-            index = np.linspace(start._value, end._value, periods).astype("i8")
-            # float64 rounding can move the first/last values off start/end, so
+            # Space the offsets from start, as DatetimeArray._generate_range
+            #  does, so that values far from zero keep their precision
+            index = (
+                np.linspace(0, end._value - start._value, periods, dtype="int64")
+                + start._value
+            )
+            # The first value is exactly start, but float64 rounding can still
+            #  move the last value off end when end - start exceeds 2**53, so
             #  trim by position; a single value stands for start, not end
             if start == end:
                 start_i8 = end_i8 = start._value
