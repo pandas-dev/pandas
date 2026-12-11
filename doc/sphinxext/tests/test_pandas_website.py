@@ -2,11 +2,13 @@ import datetime
 import pathlib
 import sys
 from types import SimpleNamespace
+import time
 from unittest.mock import (  # noqa: TID251
     mock_open,
     patch,
 )
 
+import feedparser
 import pytest
 import requests
 
@@ -168,6 +170,55 @@ def test_copy_static(tmp_path: pathlib.Path) -> None:
     copy_static(app, None)
 
     assert (output / "static" / "img" / "books" / "book.gif").read_bytes() == b"book"
+
+
+@pytest.mark.skipif(not hasattr(time, "tzset"), reason="requires time.tzset")
+@pytest.mark.parametrize("timezone", ["UTC", "EST5EDT"])
+def test_web_preprocessor_blog_feed_dates_are_utc(
+    tmp_path: pathlib.Path, monkeypatch, timezone: str
+) -> None:
+    posts_path = tmp_path / "blog"
+    posts_path.mkdir()
+    (posts_path / "local.md").write_text(
+        "---\ntitle: Local post\ndate: 2024-07-20\n---\n# Local post\n",
+        encoding="utf-8",
+    )
+    feed = feedparser.parse(
+        """\
+<rss version="2.0"><channel><title>Feed</title>
+<item><title>Summer</title><link>https://example.com/summer</link>
+<description>Summer post</description>
+<pubDate>Fri, 19 Jul 2024 20:30:00 -0400</pubDate></item>
+<item><title>Winter</title><link>https://example.com/winter</link>
+<description>Winter post</description>
+<pubDate>Sat, 20 Jan 2024 00:30:00 GMT</pubDate></item>
+</channel></rss>
+"""
+    )
+    context = {
+        "source_path": tmp_path,
+        "blog": {
+            "posts_path": "blog",
+            "author": "pandas team",
+            "feed_name": "pandas blog",
+            "feed": ["https://example.com/feed"],
+            "num_posts": 10,
+        },
+    }
+    try:
+        with monkeypatch.context() as m:
+            m.setenv("TZ", timezone)
+            time.tzset()
+            m.setattr(feedparser, "parse", lambda url: feed)
+            posts = Preprocessors.blog_add_posts(context)["blog"]["posts"]
+    finally:
+        time.tzset()
+
+    assert [(post["title"], post["published"]) for post in posts] == [
+        ("Summer", datetime.datetime(2024, 7, 20, 0, 30)),
+        ("Local post", datetime.datetime(2024, 7, 20)),
+        ("Winter", datetime.datetime(2024, 1, 20, 0, 30)),
+    ]
 
 
 def test_legacy_heading_ids() -> None:
