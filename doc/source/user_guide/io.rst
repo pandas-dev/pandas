@@ -1772,7 +1772,7 @@ with optional parameters:
      ``table``, adhering to the JSON `Table Schema`_
 
 * ``date_format`` : string, type of date conversion, 'epoch' for timestamp, 'iso' for ISO8601.
-* ``double_precision`` : The number of decimal places to use when encoding floating point values, default 10.
+* ``double_precision`` : The number of decimal places to use when encoding floating point values, default 10. If ``None``, floating point values are written with the shortest representation that round-trips exactly.
 * ``force_ascii`` : force encoded string to be ASCII, default True.
 * ``date_unit`` : The time unit to encode to, governs timestamp and ISO8601 precision. One of 's', 'ms', 'us' or 'ns' for seconds, milliseconds, microseconds and nanoseconds respectively. Default 'ms'.
 * ``default_handler`` : The handler to call if an object cannot otherwise be converted to a suitable format for JSON. Takes a single argument, which is the object to convert, and returns a serializable object.

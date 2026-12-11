@@ -811,8 +811,7 @@ void Buffer_AppendLongUnchecked(JSONObjectEncoder *enc, JSINT64 value) {
   enc->offset += (wstr - (enc->offset));
 }
 
-int Buffer_AppendDoubleUnchecked(JSOBJ obj, JSONObjectEncoder *enc,
-                                 double value) {
+static void Buffer_AppendDoubleDecimals(JSONObjectEncoder *enc, double value) {
   /* if input is beyond the thresholds, revert to exponential */
   const double thres_max = (double)1e16 - 1;
   const double thres_min = (double)1e-15;
@@ -826,16 +825,6 @@ int Buffer_AppendDoubleUnchecked(JSOBJ obj, JSONObjectEncoder *enc,
   unsigned long long frac;
   int neg;
   double pow10;
-
-  if (value == HUGE_VAL || value == -HUGE_VAL) {
-    SetError(obj, enc, "Invalid Inf value when encoding double");
-    return FALSE;
-  }
-
-  if (!(value == value)) {
-    SetError(obj, enc, "Invalid Nan value when encoding double");
-    return FALSE;
-  }
 
   /* we'll work in positive values and deal with the
   negative sign issue later */
@@ -873,7 +862,7 @@ int Buffer_AppendDoubleUnchecked(JSOBJ obj, JSONObjectEncoder *enc,
       }
     }
     enc->offset += count;
-    return TRUE;
+    return;
   }
 
   pow10 = g_pow10[enc->doublePrecision];
@@ -949,7 +938,120 @@ int Buffer_AppendDoubleUnchecked(JSOBJ obj, JSONObjectEncoder *enc,
   }
   strreverse(str, wstr - 1);
   enc->offset += (wstr - (enc->offset));
+}
 
+// Defined in dragonbox_wrappers.cpp
+void dragonbox_to_decimal(double value, uint64_t *significand, int *exponent);
+void dragonbox_to_decimal_float(float value, uint64_t *significand,
+                                int *exponent);
+
+/*
+Write the shortest representation of a finite value that round-trips exactly,
+laid out the same way as orjson: positional notation when the decimal exponent
+is in [-5, 16) ([-6, 13) for float32), and scientific notation otherwise. When
+isFloat32 is true, value must hold a float32 value, and the result is the
+shortest representation that round-trips to that float32 value. */
+static void Buffer_AppendDoubleShortest(JSONObjectEncoder *enc, double value,
+                                        int isFloat32) {
+  char *wstr = enc->offset;
+  if (signbit(value)) {
+    *wstr++ = '-';
+    value = -value;
+  }
+
+  // Integers below 2**53 (2**24 for float32) are exact, so their shortest
+  // representation is their digits
+  const double exactIntegerLimit = isFloat32 ? 16777216.0 : 9007199254740992.0;
+  if (value < exactIntegerLimit && value == (double)(uint64_t)value) {
+    uint64_t whole = (uint64_t)value;
+    char *start = wstr;
+    do {
+      *wstr++ = (char)('0' + whole % 10);
+      whole /= 10;
+    } while (whole > 0);
+    strreverse(start, wstr - 1);
+    *wstr++ = '.';
+    *wstr++ = '0';
+    enc->offset = wstr;
+    return;
+  }
+
+  uint64_t significand;
+  int significandExponent;
+  if (isFloat32) {
+    dragonbox_to_decimal_float((float)value, &significand,
+                               &significandExponent);
+  } else {
+    dragonbox_to_decimal(value, &significand, &significandExponent);
+  }
+
+  // value is digits[0].digits[1:] * 10**exponent
+  char reversed[20];
+  int ndigits = 0;
+  while (significand > 0) {
+    reversed[ndigits++] = (char)('0' + significand % 10);
+    significand /= 10;
+  }
+  char digits[20];
+  for (int k = 0; k < ndigits; k++) {
+    digits[k] = reversed[ndigits - 1 - k];
+  }
+  const int exponent = significandExponent + ndigits - 1;
+
+  const int minPositionalExponent = isFloat32 ? -6 : -5;
+  const int maxPositionalExponent = isFloat32 ? 12 : 15;
+  if (exponent >= 0 && exponent <= maxPositionalExponent) {
+    for (int k = 0; k <= exponent; k++) {
+      *wstr++ = k < ndigits ? digits[k] : '0';
+    }
+    *wstr++ = '.';
+    if (ndigits > exponent + 1) {
+      for (int k = exponent + 1; k < ndigits; k++) {
+        *wstr++ = digits[k];
+      }
+    } else {
+      *wstr++ = '0';
+    }
+  } else if (exponent < 0 && exponent >= minPositionalExponent) {
+    *wstr++ = '0';
+    *wstr++ = '.';
+    for (int k = 0; k < -exponent - 1; k++) {
+      *wstr++ = '0';
+    }
+    for (int k = 0; k < ndigits; k++) {
+      *wstr++ = digits[k];
+    }
+  } else {
+    *wstr++ = digits[0];
+    if (ndigits > 1) {
+      *wstr++ = '.';
+      for (int k = 1; k < ndigits; k++) {
+        *wstr++ = digits[k];
+      }
+    }
+    wstr += snprintf(wstr, 6, "e%+d", exponent);
+  }
+  enc->offset = wstr;
+}
+
+int Buffer_AppendDoubleUnchecked(JSOBJ obj, JSONObjectEncoder *enc,
+                                 double value, int isFloat32) {
+  if (value == HUGE_VAL || value == -HUGE_VAL) {
+    SetError(obj, enc, "Invalid Inf value when encoding double");
+    return FALSE;
+  }
+
+  if (!(value == value)) {
+    SetError(obj, enc, "Invalid Nan value when encoding double");
+    return FALSE;
+  }
+
+  if (enc->doublePrecision == JSON_DOUBLE_SHORTEST) {
+    Buffer_AppendDoubleShortest(enc, value, isFloat32);
+    return TRUE;
+  }
+
+  Buffer_AppendDoubleDecimals(enc, value);
   return TRUE;
 }
 
@@ -1111,9 +1213,10 @@ void encode(JSOBJ obj, JSONObjectEncoder *enc, const char *name,
     break;
   }
 
-  case JT_DOUBLE: {
-    if (!Buffer_AppendDoubleUnchecked(obj, enc,
-                                      enc->getDoubleValue(obj, &tc))) {
+  case JT_DOUBLE:
+  case JT_FLOAT: {
+    if (!Buffer_AppendDoubleUnchecked(obj, enc, enc->getDoubleValue(obj, &tc),
+                                      tc.type == JT_FLOAT)) {
       enc->endTypeContext(obj, &tc);
       enc->level--;
       return;
@@ -1197,7 +1300,8 @@ char *JSON_EncodeObject(JSOBJ obj, JSONObjectEncoder *enc, char *_buffer,
     enc->recursionMax = JSON_MAX_RECURSION_DEPTH;
   }
 
-  if (enc->doublePrecision < 0 ||
+  if ((enc->doublePrecision < 0 &&
+       enc->doublePrecision != JSON_DOUBLE_SHORTEST) ||
       enc->doublePrecision > JSON_DOUBLE_MAX_DECIMALS) {
     enc->doublePrecision = JSON_DOUBLE_MAX_DECIMALS;
   }
