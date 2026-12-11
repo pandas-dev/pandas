@@ -34,12 +34,16 @@ from pandas.errors import (
     OutOfBoundsDatetime,
     Pandas4Warning,
 )
-from pandas.util._decorators import set_module
+from pandas.util._decorators import (
+    deprecate_first_arg_keyword,
+    set_module,
+)
 from pandas.util._exceptions import find_stack_level
 from pandas.util._validators import check_dtype_backend
 
 from pandas.core.dtypes.common import (
     ensure_str,
+    is_arrow_temporal_dtype,
     is_string_dtype,
     pandas_dtype,
 )
@@ -108,11 +112,14 @@ def _has_dt_accessor(dtype: DtypeObj) -> bool:
     """
     Whether this dtype takes the ``.dt.as_unit`` conversion below.
 
-    SparseDtype reports the subtype's kind, so the kind check alone is not
+    SparseDtype reports the subtype's kind, and of the pyarrow types only
+    timestamps and durations have ``as_unit``, so the kind check alone is not
     enough. This is not an exhaustive test for a usable ``.dt.as_unit`` -- it
     only rules out what is known to reach here. Datetime-likes it returns False
     for are scaled to date_unit by the C encoder instead.
     """
+    if isinstance(dtype, ArrowDtype):
+        return is_arrow_temporal_dtype(dtype)
     return dtype.kind in "Mm" and not isinstance(dtype, SparseDtype)
 
 
@@ -541,7 +548,8 @@ def _validate_pyarrow_engine_options(
 
 @overload
 def read_json(
-    path_or_buf: FilePath | ReadBuffer[str] | ReadBuffer[bytes],
+    source: FilePath | ReadBuffer[str] | ReadBuffer[bytes],
+    /,
     *,
     orient: str | None = ...,
     typ: Literal["frame"] = ...,
@@ -565,7 +573,8 @@ def read_json(
 
 @overload
 def read_json(
-    path_or_buf: FilePath | ReadBuffer[str] | ReadBuffer[bytes],
+    source: FilePath | ReadBuffer[str] | ReadBuffer[bytes],
+    /,
     *,
     orient: str | None = ...,
     typ: Literal["series"],
@@ -589,7 +598,8 @@ def read_json(
 
 @overload
 def read_json(
-    path_or_buf: FilePath | ReadBuffer[str] | ReadBuffer[bytes],
+    source: FilePath | ReadBuffer[str] | ReadBuffer[bytes],
+    /,
     *,
     orient: str | None = ...,
     typ: Literal["series"],
@@ -613,7 +623,8 @@ def read_json(
 
 @overload
 def read_json(
-    path_or_buf: FilePath | ReadBuffer[str] | ReadBuffer[bytes],
+    source: FilePath | ReadBuffer[str] | ReadBuffer[bytes],
+    /,
     *,
     orient: str | None = ...,
     typ: Literal["frame"] = ...,
@@ -636,8 +647,10 @@ def read_json(
 
 
 @set_module("pandas")
+@deprecate_first_arg_keyword(Pandas4Warning, "path_or_buf")
 def read_json(
-    path_or_buf: FilePath | ReadBuffer[str] | ReadBuffer[bytes],
+    source: FilePath | ReadBuffer[str] | ReadBuffer[bytes],
+    /,
     *,
     orient: str | None = None,
     typ: Literal["frame", "series"] = "frame",
@@ -668,7 +681,7 @@ def read_json(
 
     Parameters
     ----------
-    path_or_buf : a str path, path object or file-like object
+    source : a str path, path object or file-like object
         Any valid string path is acceptable. The string could be a URL. Valid
         URL schemes include http, ftp, s3, and file. For file URLs, a host is
         expected. A local file could be:
@@ -684,6 +697,10 @@ def read_json(
         By file-like object, we refer to objects with a ``read()`` method,
         such as a file handle (e.g. via builtin ``open`` function)
         or ``StringIO``.
+
+        .. versionchanged:: 3.2.0
+
+            Renamed from ``path_or_buf``. Passing it by keyword is deprecated.
 
     orient : str, optional
         Indication of expected JSON string format.
@@ -805,7 +822,7 @@ def read_json(
         If this is None, the file will be read into memory all at once.
 
     compression : str or dict, default 'infer'
-        For on-the-fly decompression of on-disk data. If 'infer' and 'path_or_buf' is
+        For on-the-fly decompression of on-disk data. If 'infer' and 'source' is
         path-like, then detect compression from the following extensions: '.gz',
         '.bz2', '.zip', '.xz', '.zst', '.tar', '.tar.gz', '.tar.xz' or '.tar.bz2'
         (otherwise no compression).
@@ -833,7 +850,8 @@ def read_json(
         are forwarded to ``urllib.request.Request`` as header options. For other
         URLs (e.g. starting with "s3://", and "gcs://") the key-value pairs are
         forwarded to ``fsspec.open``. Please see ``fsspec`` and ``urllib`` for more
-        details, and for more examples on storage options refer `here
+        details, and for more examples on storage options refer to the
+        `remote file storage options guide
         <https://pandas.pydata.org/docs/user_guide/io.html?
         highlight=storage_options#reading-writing-remote-files>`_.
 
@@ -1000,7 +1018,7 @@ def read_json(
         convert_axes = True
 
     json_reader = JsonReader(
-        path_or_buf,
+        source,
         orient=orient,
         typ=typ,
         dtype=dtype,
@@ -1811,9 +1829,11 @@ class FrameParser(Parser):
                 (tuple(col) if isinstance(col, list) else col)
                 for col in decoded["columns"]
             ]
-            decoded["columns"] = dedup_names(
-                orig_names,
-                is_potential_multi_index(orig_names, None),
+            # TODO(GH#18484): drop tupleize_cols=False when the deprecation is
+            #  enforced, which also fixes GH#50456
+            decoded["columns"] = Index(
+                dedup_names(orig_names, is_potential_multi_index(orig_names, None)),
+                tupleize_cols=False,
             )
             return DataFrame(dtype=None, **decoded)
         elif orient == "index":

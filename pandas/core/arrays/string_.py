@@ -30,6 +30,11 @@ from pandas.compat import (
 )
 from pandas.compat.numpy import function as nv
 from pandas.errors import Pandas4Warning
+from pandas.errors.messages import (
+    INVALID_SETITEM_LISTLIKE,
+    INVALID_SETITEM_VALUE,
+    REDUCTION_MESSAGE,
+)
 from pandas.util._decorators import (
     set_module,
 )
@@ -752,9 +757,10 @@ class StringArray(BaseStringArray, NumpyExtensionArray):  # type: ignore[misc]
         if isna(value):
             return self.dtype.na_value
         elif not isinstance(value, str):
+            msg = INVALID_SETITEM_VALUE.format(value=value, dtype=self.dtype)
             raise TypeError(
-                f"Invalid value '{value}' for dtype '{self.dtype}'. Value should be a "
-                f"string or missing value, got '{type(value).__name__}' instead."
+                f"{msg}. Value should be a string or missing value, "
+                f"got '{type(value).__name__}' instead."
             )
         return value
 
@@ -844,10 +850,10 @@ class StringArray(BaseStringArray, NumpyExtensionArray):  # type: ignore[misc]
             if isna(value):
                 value = self.dtype.na_value
             elif not isinstance(value, str):
+                msg = INVALID_SETITEM_VALUE.format(value=value, dtype=self.dtype)
                 raise TypeError(
-                    f"Invalid value '{value}' for dtype '{self.dtype}'. Value should "
-                    f"be a string or missing value, got '{type(value).__name__}' "
-                    "instead."
+                    f"{msg}. Value should be a string or missing value, "
+                    f"got '{type(value).__name__}' instead."
                 )
         else:
             value = extract_array(value, extract_numpy=True)
@@ -860,9 +866,10 @@ class StringArray(BaseStringArray, NumpyExtensionArray):  # type: ignore[misc]
                 # compatible, compatibility with arrow backed strings
                 value = np.asarray(value)
             if len(value) and not lib.is_string_array(value, skipna=True):
+                msg = INVALID_SETITEM_LISTLIKE.format(dtype=self.dtype)
                 raise TypeError(
-                    "Invalid value for dtype 'str'. Value should be a "
-                    "string or missing value (or array of those)."
+                    f"{msg}. Value should be a string or missing value "
+                    "(or array of those)."
                 )
         return value
 
@@ -975,7 +982,7 @@ class StringArray(BaseStringArray, NumpyExtensionArray):  # type: ignore[misc]
                 return self._from_sequence([result], dtype=self.dtype)
             return result
 
-        raise TypeError(f"Cannot perform reduction '{name}' with string dtype")
+        raise TypeError(REDUCTION_MESSAGE.format(dtype=self.dtype, name=name))
 
     def _accumulate(self, name: str, *, skipna: bool = True, **kwargs) -> StringArray:
         """
@@ -1006,7 +1013,7 @@ class StringArray(BaseStringArray, NumpyExtensionArray):  # type: ignore[misc]
         NotImplementedError : subclass does not define accumulations
         """
         if name == "cumprod":
-            msg = f"operation '{name}' not supported for dtype '{self.dtype}'"
+            msg = REDUCTION_MESSAGE.format(dtype=self.dtype, name=name)
             raise TypeError(msg)
 
         # We may need to strip out trailing NA values

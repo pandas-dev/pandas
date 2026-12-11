@@ -6,6 +6,7 @@ import pytest
 
 from pandas.compat import is_platform_arm
 from pandas.errors import Pandas4Warning
+from pandas.errors.messages import REDUCTION_MESSAGE
 
 from pandas.core.dtypes.dtypes import CategoricalDtype
 
@@ -1003,7 +1004,10 @@ def test_with_dictlike_columns_with_infer():
             [lambda x: x + 1, lambda x: 3],
             "compat",
             pd.DataFrame(
-                [[2, 3], [3, 3]], columns=[["a", "a"], ["<lambda>", "<lambda>"]]
+                [[2, 3], [3, 3]],
+                columns=pd.MultiIndex.from_arrays(
+                    [["a", "a"], ["<lambda>", "<lambda>"]]
+                ),
             ),
         ),
         (
@@ -1517,7 +1521,7 @@ def test_agg_multiple_mixed_raises():
     )
 
     # sorted index
-    msg = "does not support operation"
+    msg = REDUCTION_MESSAGE.format(dtype=".*", name=".*")
     with pytest.raises(TypeError, match=msg):
         mdf.agg(["min", "sum"])
 
@@ -1627,7 +1631,7 @@ def test_nuiscance_columns():
     )
     tm.assert_frame_equal(result, expected)
 
-    msg = "does not support operation"
+    msg = REDUCTION_MESSAGE.format(dtype=".*", name=".*")
     with pytest.raises(TypeError, match=msg):
         df.agg("sum")
 
@@ -1635,7 +1639,7 @@ def test_nuiscance_columns():
     expected = pd.Series([6, 6.0, "foobarbaz"], index=["A", "B", "C"])
     tm.assert_series_equal(result, expected)
 
-    msg = "does not support operation"
+    msg = REDUCTION_MESSAGE.format(dtype=".*", name=".*")
     with pytest.raises(TypeError, match=msg):
         df.agg(["sum"])
 
@@ -1933,6 +1937,21 @@ def test_apply_raw_zero_dim_array_results(axis):
     tm.assert_series_equal(result, expected)
 
 
+@pytest.mark.parametrize("axis", [0, 1])
+@pytest.mark.parametrize("length", [1, 4])
+@pytest.mark.parametrize("result_type", [None, "expand"])
+def test_apply_raw_list_like_result_length_differs(axis, length, result_type):
+    # GH#34822
+    df = pd.DataFrame(
+        np.arange(1, 7).reshape(2, 3), index=["x", "y"], columns=["a", "b", "c"]
+    )
+    func = lambda arr: np.arange(length) * arr[0]
+    result = df.apply(func, axis=axis, raw=True, result_type=result_type)
+    ser_func = lambda ser: func(ser.to_numpy())
+    expected = df.apply(ser_func, axis=axis, result_type="expand")
+    tm.assert_frame_equal(result, expected)
+
+
 def test_apply_raw_scalar_results_args_kwargs():
     df = pd.DataFrame(np.arange(1, 13, dtype="int64").reshape(4, 3))
     func = lambda arr, add, extra=0: arr[0] + add + extra
@@ -1996,7 +2015,7 @@ def test_nuisance_depr_passes_through_warnings():
     # the user.
 
     def expected_warning(x):
-        warnings.warn("Hello, World!")
+        warnings.warn("Hello, World!", stacklevel=1)
         return x.sum()
 
     df = pd.DataFrame({"a": [1, 2, 3]})
@@ -2087,7 +2106,8 @@ def test_agg_mapping_func_deprecated():
 
     result = df.agg([foo1, foo2], 0, 3, c=4)
     expected = pd.DataFrame(
-        [[8, 8], [9, 9], [10, 10]], columns=[["x", "x"], ["foo1", "foo2"]]
+        [[8, 8], [9, 9], [10, 10]],
+        columns=pd.MultiIndex.from_arrays([["x", "x"], ["foo1", "foo2"]]),
     )
     tm.assert_frame_equal(result, expected)
 

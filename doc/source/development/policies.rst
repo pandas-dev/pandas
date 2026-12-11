@@ -38,7 +38,7 @@ deprecation removed in the next major release (4.0.0).
 Deprecation warnings
 ^^^^^^^^^^^^^^^^^^^^
 
-Following `PDEP-17`_, pandas uses a three-stage deprecation policy:
+Following :doc:`PDEP-17 </pdeps/0017-backwards-compatibility-and-deprecation-policy>`, pandas uses a three-stage deprecation policy:
 
 1. When a deprecation is first introduced in a minor release, it emits a
    :class:`~pandas.errors.PandasDeprecationWarning`. By default, Python hides
@@ -85,4 +85,3 @@ Security policy
 To report a security vulnerability to pandas, please go to https://github.com/pandas-dev/pandas/security/policy and see the instructions there.
 
 .. _SemVer: https://semver.org
-.. _PDEP-17: https://pandas.pydata.org/pdeps/0017-backwards-compatibility-and-deprecation-policy.html

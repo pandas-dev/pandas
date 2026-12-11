@@ -59,11 +59,13 @@ from urllib.parse import (
 import warnings
 import zipfile
 
+from pandas._libs import lib
 from pandas._typing import (
     BaseBuffer,
     ReadCsvBuffer,
 )
 from pandas.compat._optional import import_optional_dependency
+from pandas.errors import Pandas4Warning
 from pandas.util._exceptions import find_stack_level
 
 from pandas.core.dtypes.common import (
@@ -374,7 +376,8 @@ def _get_filepath_or_buffer(
         are forwarded to ``urllib.request.Request`` as header options. For other
         URLs (e.g. starting with "s3://", and "gcs://") the key-value pairs are
         forwarded to ``fsspec.open``. Please see ``fsspec`` and ``urllib`` for more
-        details, and for more examples on storage options refer `here
+        details, and for more examples on storage options refer to the
+        `remote file storage options guide
         <https://pandas.pydata.org/docs/user_guide/io.html?
         highlight=storage_options#reading-writing-remote-files>`_.
 
@@ -726,6 +729,27 @@ def check_parent_directory(path: Path | str) -> None:
     parent = Path(path).parent
     if not parent.is_dir():
         raise OSError(rf"Cannot save file into a non-existent directory: '{parent}'")
+
+
+def resolve_deprecated_errors(
+    errors: str | lib.NoDefault,
+    encoding_errors: str | lib.NoDefault,
+    method_name: str,
+) -> str:
+    """
+    Resolve the deprecated ``errors`` keyword into ``encoding_errors``.
+    """
+    if errors is lib.no_default:
+        return "strict" if encoding_errors is lib.no_default else encoding_errors
+    if encoding_errors is not lib.no_default:
+        raise TypeError("Cannot pass both 'errors' and 'encoding_errors'.")
+    warnings.warn(
+        f"The 'errors' keyword in {method_name} is deprecated and will be removed "
+        f"in a future version. Use encoding_errors={errors!r} instead.",
+        Pandas4Warning,
+        stacklevel=find_stack_level(),
+    )
+    return errors
 
 
 @overload

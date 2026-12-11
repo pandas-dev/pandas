@@ -58,6 +58,7 @@ from pandas.errors.cow import (
     _chained_assignment_msg,
 )
 from pandas.util._decorators import (
+    deprecate_first_arg_keyword,
     deprecate_nonkeyword_arguments,
     set_module,
 )
@@ -426,7 +427,15 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         name = ibase.maybe_extract_name(name, data, type(self))
 
         if index is not None:
-            index = ensure_index(index)
+            # all-tuple dict keys reindex a MultiIndex, see Index.reindex
+            tupleize_list = (
+                False
+                if isinstance(data, Mapping)
+                and data
+                and all(isinstance(key, tuple) for key in data)
+                else None
+            )
+            index = ensure_index(index, tupleize_list=tupleize_list)
 
         if dtype is not None:
             dtype = self._validate_dtype(dtype)
@@ -1690,7 +1699,8 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
     @overload
     def to_string(
         self,
-        buf: None = ...,
+        destination: None = ...,
+        /,
         *,
         na_rep: str | lib.NoDefault = ...,
         float_format: fmt.FloatFormatType | None = ...,
@@ -1706,7 +1716,8 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
     @overload
     def to_string(
         self,
-        buf: FilePath | WriteBuffer[str],
+        destination: FilePath | WriteBuffer[str],
+        /,
         *,
         na_rep: str | lib.NoDefault = ...,
         float_format: fmt.FloatFormatType | None = ...,
@@ -1719,10 +1730,14 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         min_rows: int | None = ...,
     ) -> None: ...
 
-    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "buf"])
+    @deprecate_first_arg_keyword(Pandas4Warning, "buf")
+    @deprecate_nonkeyword_arguments(
+        Pandas4Warning, allowed_args=["self", "destination"]
+    )
     def to_string(
         self,
-        buf: FilePath | WriteBuffer[str] | None = None,
+        destination: FilePath | WriteBuffer[str] | None = None,
+        /,
         na_rep: str | lib.NoDefault = lib.no_default,
         float_format: fmt.FloatFormatType | None = None,
         header: bool = True,
@@ -1742,8 +1757,12 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
 
         Parameters
         ----------
-        buf : StringIO-like, optional
+        destination : StringIO-like, optional
             Buffer to write to.
+
+            .. versionchanged:: 3.2.0
+
+                Renamed from ``buf``. Passing it by keyword is deprecated.
         na_rep : str, optional
             String representation of missing values. By default ``NaN``,
             ``NaT``, ``None`` and ``NA`` are each shown as themselves.
@@ -1806,19 +1825,20 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
                 f"of result is {type(result).__name__!r}"
             )
 
-        if buf is None:
+        if destination is None:
             return result
-        elif hasattr(buf, "write"):
-            buf.write(result)
+        elif hasattr(destination, "write"):
+            destination.write(result)
         else:
-            with open(buf, "w", encoding="utf-8") as f:
+            with open(destination, "w", encoding="utf-8") as f:
                 f.write(result)
         return None
 
     @overload
     def to_markdown(
         self,
-        buf: None = ...,
+        destination: None = ...,
+        /,
         *,
         mode: str = ...,
         index: bool = ...,
@@ -1829,7 +1849,8 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
     @overload
     def to_markdown(
         self,
-        buf: IO[str],
+        destination: IO[str],
+        /,
         *,
         mode: str = ...,
         index: bool = ...,
@@ -1840,7 +1861,8 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
     @overload
     def to_markdown(
         self,
-        buf: IO[str] | None,
+        destination: IO[str] | None,
+        /,
         *,
         mode: str = ...,
         index: bool = ...,
@@ -1848,10 +1870,14 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         **kwargs,
     ) -> str | None: ...
 
-    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "buf"])
+    @deprecate_first_arg_keyword(Pandas4Warning, "buf")
+    @deprecate_nonkeyword_arguments(
+        Pandas4Warning, allowed_args=["self", "destination"]
+    )
     def to_markdown(
         self,
-        buf: IO[str] | None = None,
+        destination: IO[str] | None = None,
+        /,
         mode: str = "wt",
         index: bool = True,
         storage_options: StorageOptions | None = None,
@@ -1866,8 +1892,12 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
 
         Parameters
         ----------
-        buf : str, Path or StringIO-like, optional, default None
+        destination : str, Path or StringIO-like, optional, default None
             Buffer to write to. If None, the output is returned as a string.
+
+            .. versionchanged:: 3.2.0
+
+                Renamed from ``buf``. Passing it by keyword is deprecated.
         mode : str, optional
             Mode in which file is opened, "wt" by default.
         index : bool, optional, default True
@@ -1879,7 +1909,8 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             are forwarded to ``urllib.request.Request`` as header options. For other
             URLs (e.g. starting with "s3://", and "gcs://") the key-value pairs are
             forwarded to ``fsspec.open``. Please see ``fsspec`` and ``urllib`` for more
-            details, and for more examples on storage options refer `here
+            details, and for more examples on storage options refer to the
+            `remote file storage options guide
             <https://pandas.pydata.org/docs/user_guide/io.html?
             highlight=storage_options#reading-writing-remote-files>`_.
 
@@ -1928,7 +1959,11 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             +----+----------+
         """
         return self.to_frame().to_markdown(
-            buf, mode=mode, index=index, storage_options=storage_options, **kwargs
+            destination,
+            mode=mode,
+            index=index,
+            storage_options=storage_options,
+            **kwargs,
         )
 
     # ----------------------------------------------------------------------
@@ -4500,7 +4535,9 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         ...     np.array(["qux", "qux", "foo", "foo", "baz", "baz", "bar", "bar"]),
         ...     np.array(["two", "one", "two", "one", "two", "one", "two", "one"]),
         ... ]
-        >>> s = pd.Series([1, 2, 3, 4, 5, 6, 7, 8], index=arrays)
+        >>> s = pd.Series(
+        ...     [1, 2, 3, 4, 5, 6, 7, 8], index=pd.MultiIndex.from_arrays(arrays)
+        ... )
         >>> s.sort_index(level=1)
         bar  one    8
         baz  one    6
@@ -4863,11 +4900,13 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         --------
         >>> s = pd.Series(
         ...     ["A", "B", "A", "C"],
-        ...     index=[
-        ...         ["Final exam", "Final exam", "Coursework", "Coursework"],
-        ...         ["History", "Geography", "History", "Geography"],
-        ...         ["January", "February", "March", "April"],
-        ...     ],
+        ...     index=pd.MultiIndex.from_arrays(
+        ...         [
+        ...             ["Final exam", "Final exam", "Coursework", "Coursework"],
+        ...             ["History", "Geography", "History", "Geography"],
+        ...             ["January", "February", "March", "April"],
+        ...         ]
+        ...     ),
         ... )
         >>> s
         Final exam  History    January     A
@@ -4943,7 +4982,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         ...     np.array(["dog", "dog", "cat", "cat", "bird", "bird"]),
         ...     np.array(["white", "black", "white", "black", "white", "black"]),
         ... ]
-        >>> s = pd.Series([1, 2, 3, 3, 5, 2], index=arrays)
+        >>> s = pd.Series([1, 2, 3, 3, 5, 2], index=pd.MultiIndex.from_arrays(arrays))
         >>> s
         dog   white    1
               black    2
@@ -7675,6 +7714,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
 
             return op(self, other)
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def eq(
         self,
         other,
@@ -7745,6 +7785,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             other, operator.eq, level=level, fill_value=fill_value, axis=axis
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def ne(self, other, level=None, fill_value=None, axis: Axis = 0) -> Series:
         """
         Return Not equal to of series and other, element-wise (binary operator `ne`).
@@ -7809,6 +7850,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             other, operator.ne, level=level, fill_value=fill_value, axis=axis
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def le(self, other, level=None, fill_value=None, axis: Axis = 0) -> Series:
         """
         Return Less than or equal to of series and other, \
@@ -7877,6 +7919,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             other, operator.le, level=level, fill_value=fill_value, axis=axis
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def lt(self, other, level=None, fill_value=None, axis: Axis = 0) -> Series:
         """
         Return Less than of series and other, element-wise (binary operator `lt`).
@@ -7944,6 +7987,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             other, operator.lt, level=level, fill_value=fill_value, axis=axis
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def ge(self, other, level=None, fill_value=None, axis: Axis = 0) -> Series:
         """
         Return Greater than or equal to of series and other, \
@@ -8013,6 +8057,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             other, operator.ge, level=level, fill_value=fill_value, axis=axis
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def gt(self, other, level=None, fill_value=None, axis: Axis = 0) -> Series:
         """
         Return Greater than of series and other, element-wise (binary operator `gt`).
@@ -8080,6 +8125,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             other, operator.gt, level=level, fill_value=fill_value, axis=axis
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def add(self, other, level=None, fill_value=None, axis: Axis = 0) -> Series:
         """
         Return Addition of series and other, element-wise (binary operator `add`).
@@ -8142,6 +8188,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             other, operator.add, level=level, fill_value=fill_value, axis=axis
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def radd(self, other, level=None, fill_value=None, axis: Axis = 0) -> Series:
         """
         Return Addition of series and other, element-wise (binary operator `radd`).
@@ -8206,6 +8253,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             other, roperator.radd, level=level, fill_value=fill_value, axis=axis
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def sub(self, other, level=None, fill_value=None, axis: Axis = 0) -> Series:
         """
         Return Subtraction of series and other, element-wise (binary operator `sub`).
@@ -8272,6 +8320,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
 
     subtract = sub
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def rsub(self, other, level=None, fill_value=None, axis: Axis = 0) -> Series:
         """
         Return Subtraction of series and other, element-wise (binary operator `rsub`).
@@ -8336,6 +8385,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             other, roperator.rsub, level=level, fill_value=fill_value, axis=axis
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def mul(
         self,
         other,
@@ -8412,6 +8462,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
 
     multiply = mul
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def rmul(self, other, level=None, fill_value=None, axis: Axis = 0) -> Series:
         """
         Return Multiplication of series and other, \
@@ -8477,6 +8528,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             other, roperator.rmul, level=level, fill_value=fill_value, axis=axis
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def truediv(self, other, level=None, fill_value=None, axis: Axis = 0) -> Series:
         """
         Return Floating division of series and other, \
@@ -8543,6 +8595,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
     div = truediv
     divide = truediv
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def rtruediv(self, other, level=None, fill_value=None, axis: Axis = 0) -> Series:
         """
         Return Floating division of series and other, \
@@ -8610,6 +8663,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
 
     rdiv = rtruediv
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def floordiv(self, other, level=None, fill_value=None, axis: Axis = 0) -> Series:
         """
         Return Integer division of series and other, \
@@ -8675,6 +8729,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             other, operator.floordiv, level=level, fill_value=fill_value, axis=axis
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def rfloordiv(self, other, level=None, fill_value=None, axis: Axis = 0) -> Series:
         """
         Return Integer division of series and other, \
@@ -8740,6 +8795,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             other, roperator.rfloordiv, level=level, fill_value=fill_value, axis=axis
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def mod(self, other, level=None, fill_value=None, axis: Axis = 0) -> Series:
         """
         Return Modulo of series and other, element-wise (binary operator `mod`).
@@ -8802,6 +8858,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             other, operator.mod, level=level, fill_value=fill_value, axis=axis
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def rmod(self, other, level=None, fill_value=None, axis: Axis = 0) -> Series:
         """
         Return Modulo of series and other, \
@@ -8867,6 +8924,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             other, roperator.rmod, level=level, fill_value=fill_value, axis=axis
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def pow(self, other, level=None, fill_value=None, axis: Axis = 0) -> Series:
         """
         Return Exponential power of series and other, \
@@ -8932,6 +8990,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             other, operator.pow, level=level, fill_value=fill_value, axis=axis
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def rpow(self, other, level=None, fill_value=None, axis: Axis = 0) -> Series:
         """
         Return Exponential power of series and other, \
@@ -8997,6 +9056,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             other, roperator.rpow, level=level, fill_value=fill_value, axis=axis
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def divmod(self, other, level=None, fill_value=None, axis: Axis = 0) -> Series:
         """
         Return Integer division and modulo of series and other, \
@@ -9068,6 +9128,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             other, divmod, level=level, fill_value=fill_value, axis=axis
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def rdivmod(self, other, level=None, fill_value=None, axis: Axis = 0) -> Series:
         """
         Return Integer division and modulo of series and other, \

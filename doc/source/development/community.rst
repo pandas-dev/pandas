@@ -6,10 +6,10 @@ Contributor community
 
 pandas is a community-driven open source project developed by a large group
 of `contributors <https://github.com/pandas-dev/pandas/graphs/contributors>`_
-and a smaller group of `maintainers <https://pandas.pydata.org/about/team.html>`_.
+and a smaller group of :doc:`maintainers </about/team>`.
 The pandas leadership has made a strong commitment to creating an open,
-inclusive, and positive community. Please read the pandas `Code of Conduct
-<https://pandas.pydata.org/community/coc.html>`_ for guidance on how to
+inclusive, and positive community. Please read the pandas :doc:`Code of Conduct
+</community/coc>` for guidance on how to
 interact with others in a way that makes the community thrive.
 
 We offer several meetings and communication channels to share knowledge and
@@ -100,7 +100,7 @@ The pandas mailing list `pandas-dev@python.org <mailto://pandas-dev@python
 conversations and to engage people in the wider community who might not
 be active on the issue tracker but we would like to include in discussions.
 
-Join the mailing list and view the archives `here <https://mail.python.org/mailman/listinfo/pandas-dev>`_.
+`Join the pandas-dev mailing list and browse its archives <https://mail.python.org/mailman/listinfo/pandas-dev>`_.
 
 .. _community.slack:
 
@@ -115,7 +115,7 @@ mailing list or GitHub.
 
 If this sounds like the right place for you, you are welcome to join using
 `this link <https://join.slack.com/t/pandas-dev-community/shared_invite/zt-49d16eik3-HmDn2YhetUE~iAKTodI8kA>`_!
-Please remember to follow our `Code of Conduct <https://pandas.pydata.org/community/coc.html>`_,
+Please remember to follow our :doc:`Code of Conduct </community/coc>`,
 and be aware that our admins are monitoring for irrelevant messages and will remove folks who use
 our
 slack for spam, advertisements and messages not related to the pandas contributing community. And
