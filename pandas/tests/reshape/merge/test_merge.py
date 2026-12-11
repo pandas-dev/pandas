@@ -1477,7 +1477,7 @@ class TestMerge:
     def test_merge_multiindex_unmatched_rows_missing_label(
         self, how, mirrored, index, expected_index
     ):
-        # unmatched rows of the MultiIndex-ed frame get a missing index label,
+        # GH#72963 unmatched rows of the MultiIndex-ed frame get a missing label,
         # not the last label of the other frame
         left = pd.DataFrame({"k1": [1, 2], "k2": [3, 4]}, index=index)
         right = pd.DataFrame(
@@ -1499,7 +1499,7 @@ class TestMerge:
 
     @pytest.mark.parametrize("how", ["right", "outer"])
     def test_merge_empty_multiindex_keeps_index_dtype(self, how):
-        # no row needs a missing label, so the integer index is not upcast
+        # GH#72963 no row needs a missing label, so the int index is not upcast
         left = pd.DataFrame({"k1": [1, 2], "k2": [3, 4]}, index=[10, 11])
         right = pd.DataFrame(
             {"b": np.array([], dtype=np.float64)},
