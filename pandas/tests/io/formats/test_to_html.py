@@ -787,6 +787,25 @@ def test_to_html_render_links(render_links, expected, datapath):
     assert result == expected
 
 
+def test_to_html_render_links_escapes_href():
+    # GH 66080: quotes and ampersands in the URL must be escaped in the
+    # href attribute so they cannot break out of it
+    url = 'http://example.com/search?q=a"b&lang=en'
+    df = pd.DataFrame({"url": [url]})
+    result = df.to_html(render_links=True, escape=True)
+    assert 'href="http://example.com/search?q=a&quot;b&amp;lang=en"' in result
+    assert 'href="http://example.com/search?q=a"b&lang=en"' not in result
+
+
+def test_to_html_escapes_nested_object_repr():
+    # GH 66080: the repr of nested objects must still be escaped in the cell
+    df = pd.DataFrame({"value": [{"<key>": "<value>"}]})
+    result = df.to_html()
+    assert "&lt;key&gt;" in result
+    assert "&lt;value&gt;" in result
+    assert "<key>" not in result
+
+
 @pytest.mark.parametrize(
     "method,expected",
     [
