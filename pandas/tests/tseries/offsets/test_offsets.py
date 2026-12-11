@@ -508,7 +508,6 @@ class TestCommon:
                 Easter,
                 WeekOfMonth,
                 LastWeekOfMonth,
-                CustomBusinessDay,
                 BusinessHour,
                 CustomBusinessHour,
                 CustomBusinessMonthBegin,

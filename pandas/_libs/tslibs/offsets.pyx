@@ -96,7 +96,10 @@ from pandas._libs.tslibs.np_datetime cimport (
 
 import_pandas_datetime()
 
-from pandas._libs.tslibs.np_datetime import OutOfBoundsDatetime
+from pandas._libs.tslibs.np_datetime import (
+    OutOfBoundsDatetime,
+    OutOfBoundsTimedelta,
+)
 
 from .dtypes cimport PeriodDtypeCode
 from .timedeltas cimport (
@@ -7165,7 +7168,46 @@ cdef class CustomBusinessDay(BusinessDay):
         # GH#52534
         raise ValueError(f"{self.base} is not supported as period frequency")
 
-    _add_datetime_ndarray = BaseOffset._add_datetime_ndarray
+    def _add_datetime_ndarray(self, dtarr: np.ndarray) -> np.ndarray:
+        if Timedelta(self._offset).nanoseconds:
+            # the scalar path drops the sub-microsecond part of self.offset
+            raise NotImplementedError(
+                "CustomBusinessDay with a sub-microsecond offset "
+                "does not have a vectorized implementation"
+            )
+
+        offset_value = 0
+        if self._offset:
+            dtarr, delta = _match_reso(dtarr, Timedelta(self._offset))
+            offset_value = delta._value
+        reso = get_unit_from_dtype(dtarr.dtype)
+
+        i8other = dtarr.view("i8")
+        nat_mask = i8other == NPY_NAT
+        days = i8other // periods_per_day(reso)
+        days[nat_mask] = NPY_NAT
+
+        roll = "forward" if self._n <= 0 else "backward"
+        shifted = np.busday_offset(
+            days.view("M8[D]"), self._n, roll=roll, busdaycal=self._calendar
+        )
+        day_shift = shifted.view("i8") - days
+        day_shift[nat_mask] = NPY_NAT
+
+        # GH#66549 add the shift in one pass, so an out-of-bounds intermediate
+        #  does not reject a representable result
+        try:
+            shift = astype_overflowsafe(
+                day_shift.view("m8[D]"), np.dtype(f"m8[{npy_unit_to_abbrev(reso)}]")
+            ).view("i8")
+            if offset_value:
+                shift = add_overflowsafe(shift, np.array(offset_value, dtype="i8"))
+            res = add_overflowsafe(i8other, shift)
+        except (OverflowError, OutOfBoundsTimedelta) as err:
+            raise OutOfBoundsDatetime(
+                f"Out of bounds {npy_unit_to_attrname[reso]} timestamp"
+            ) from err
+        return res.view(dtarr.dtype)
 
     def __init__(
         self,
