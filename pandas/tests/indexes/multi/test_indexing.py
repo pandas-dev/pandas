@@ -1409,8 +1409,8 @@ def test_get_locs_list_like_categorical_level():
 @pytest.mark.parametrize(
     "keys, match",
     [
-        ((["a", "b"], slice(None)), "['a', 'b']"),
-        ((["b"], slice(None)), "['b']"),
+        ((["a", "b"], slice(None)), "'b'"),
+        ((["b"], slice(None)), "'b'"),
     ],
 )
 def test_get_locs_list_like_unused_level_raises(keys, match):
@@ -1418,7 +1418,7 @@ def test_get_locs_list_like_unused_level_raises(keys, match):
     #  just as it is when passed as a scalar
     idx = pd.MultiIndex.from_product([["a", "b"], [1, 2, 3]])[:3]
     assert "b" in idx.levels[0]
-    with pytest.raises(KeyError, match=re.escape(match)):
+    with pytest.raises(KeyError, match=rf"^{re.escape(match)}$"):
         idx.get_locs(keys)
 
 
@@ -1432,7 +1432,7 @@ def test_get_locs_list_like_nan_code_vs_last_level_label():
     # ...and make an unused last label look used
     idx = pd.MultiIndex.from_arrays([["a"] * 4, [1.0, np.nan, 1.0, 2.0]])[:3]
     assert 2.0 in idx.levels[1]
-    with pytest.raises(KeyError, match=re.escape("[2.0]")):
+    with pytest.raises(KeyError, match=r"^2\.0$"):
         idx.get_locs((["a"], [2.0]))
 
 
@@ -1450,7 +1450,7 @@ def test_get_locs_list_like_na_label_against_na_in_level():
     tm.assert_numpy_array_equal(result, expected)
 
     # and a genuinely missing label alongside it must still raise
-    with pytest.raises(KeyError, match=re.escape("[nan, 9.9]")):
+    with pytest.raises(KeyError, match=r"^9\.9$"):
         idx.get_locs((slice(None), [np.nan, 9.9]))
 
 
@@ -1581,7 +1581,7 @@ def test_get_locs_list_like_wide_level():
     result = idx.get_locs((["a", "b"], slice(None)))
     tm.assert_numpy_array_equal(result, np.array([0, 1], dtype=np.intp))
 
-    with pytest.raises(KeyError, match=re.escape("['a', 'c']")):
+    with pytest.raises(KeyError, match=r"^'c'$"):
         idx.get_locs((["a", "c"], slice(None)))
 
 
