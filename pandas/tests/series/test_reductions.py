@@ -405,3 +405,18 @@ def test_complex_index_minmax_nan_result_deprecated(
     with tm.assert_produces_warning(Pandas4Warning, match=msg):
         result = getattr(idx, func)(skipna=skipna)
     assert np.isnan(result)
+
+
+@pytest.mark.parametrize("func", ["mean", "std", "var", "sem"])
+def test_empty_complex_reductions_no_warning(func, complex_dtype):
+    # GH#72552
+    ser = pd.Series([], dtype=complex_dtype)
+    with tm.assert_produces_warning(None):
+        result = getattr(ser, func)()
+    assert np.isnan(result)
+
+    df = pd.DataFrame(columns=["a", "b"], dtype=complex_dtype)
+    with tm.assert_produces_warning(None):
+        df_result = getattr(df, func)()
+    expected = pd.Series([np.nan, np.nan], index=["a", "b"], dtype="float64")
+    tm.assert_series_equal(df_result, expected)
