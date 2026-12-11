@@ -18,10 +18,14 @@ import re
 import sys
 import warnings
 
+from docutils import nodes
 import jinja2
 from numpydoc.docscrape import NumpyDocString
 import numpydoc.validate
-from sphinx.ext.autosummary import _import_by_name
+from sphinx.ext.autosummary import (
+    _import_by_name,
+    autosummary_toc,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -1314,12 +1318,45 @@ def resolve_pandas_toplevel_xref(app, env, node, contnode):
     )
 
 
+def sort_autosummary_toctrees(app, doctree) -> None:
+    """
+    Merge a page's autosummary toctrees into alphabetical, deduplicated lists.
+
+    These hidden toctrees feed the sidebar and prev/next links, so the page's
+    own tables keep their topical grouping, see GH#59164.
+    """
+    groups: dict[tuple, list] = {}
+    for node in doctree.findall(autosummary_toc):
+        sections = []
+        parent = node.parent
+        while parent is not None:
+            if isinstance(parent, nodes.section):
+                sections.append(parent)
+            parent = parent.parent
+        # per top-level section, keep title-level toctrees apart from subsection
+        # ones: reference/index.rst's maxdepth-2 toctree lists title-level entries
+        top = sections[-1] if sections else None
+        groups.setdefault((top, len(sections) > 1), []).append(node)
+    for tocnodes in groups.values():
+        docnames = sorted(
+            {docname for node in tocnodes for docname in node[0]["includefiles"]},
+            key=str.lower,
+        )
+        toctree = tocnodes[0][0]
+        toctree["includefiles"] = docnames
+        toctree["entries"] = [(None, docname) for docname in docnames]
+        for node in tocnodes[1:]:
+            node.parent.remove(node)
+
+
 def setup(app) -> None:
     app.connect("source-read", rstjinja)
     app.connect("autodoc-process-docstring", remove_flags_docstring)
     app.connect("autodoc-process-docstring", process_class_docstrings)
     app.connect("autodoc-process-docstring", process_business_alias_docstrings)
     app.connect("missing-reference", resolve_pandas_toplevel_xref)
+    # before the toctree collector (default priority 500) records the toctrees
+    app.connect("doctree-read", sort_autosummary_toctrees, priority=400)
     app.add_autodocumenter(AccessorDocumenter)
     app.add_autodocumenter(AccessorAttributeDocumenter)
     app.add_autodocumenter(AccessorMethodDocumenter)
