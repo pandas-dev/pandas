@@ -5520,6 +5520,12 @@ class Index(IndexOpsMixin, PandasObject):
                 pa_type = vals._pa_array.type
                 if pa.types.is_timestamp(pa_type) or pa.types.is_duration(pa_type):
                     return False
+            if isinstance(dtype, ArrowDtype):
+                import pyarrow as pa
+
+                if pa.types.is_boolean(dtype.pyarrow_dtype):
+                    # bool[pyarrow] has a MaskedBoolEngine registered (GH#66626)
+                    return False
             # Numeric types other than decimal go to the engine as-is
             return not is_numeric_dtype(dtype) or dtype.kind == "O"
         # TODO(ExtensionIndex): remove special-case, just use self._values
