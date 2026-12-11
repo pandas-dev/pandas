@@ -151,6 +151,9 @@ def ensure_string_array(
 def convert_nans_to_NA(
     arr: npt.NDArray[np.object_],
 ) -> npt.NDArray[np.object_]: ...
+def convert_nulls_to_nan(
+    arr: npt.NDArray[np.object_],
+) -> npt.NDArray[np.object_]: ...
 def fast_zip(ndarrays: list[np.ndarray]) -> npt.NDArray[np.object_]: ...
 
 # TODO: can we be more specific about rows?
