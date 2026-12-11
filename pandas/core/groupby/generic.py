@@ -1176,8 +1176,15 @@ class SeriesGroupBy(GroupBy[Series]):
         if na_bin is not None:
             lab = np.where(lab == -1, na_bin, lab)
 
+        if normalize and dropna:
+            # GH#44946, see value_counts_internal in algorithms.py;
+            #  both missing and outside-bin values get lab == -1 from cut
+            non_na = np.asarray(notna(val), dtype=bool)
+
         sorter = np.lexsort((lab, ids))
         ids, lab = ids[sorter], lab[sorter]
+        if normalize and dropna:
+            non_na = non_na[sorter]
 
         # group boundaries are where group ids change
         idchanges = 1 + np.nonzero(ids[1:] != ids[:-1])[0]
@@ -1219,11 +1226,13 @@ class SeriesGroupBy(GroupBy[Series]):
 
         if normalize:
             out = out.astype("float")
-            # NA values stay in the denominator to match Series.value_counts
-            d = np.diff(np.r_[idx, len(ids)])
-            acc = rep(d)
             if dropna:
-                acc = acc[mask]
+                # GH#44946, see value_counts_internal in algorithms.py
+                d = np.add.reduceat(non_na.astype(np.int64), idx)
+                acc = rep(d)[mask]
+            else:
+                d = np.diff(np.r_[idx, len(ids)])
+                acc = rep(d)
             out /= acc
 
         # for compat. with libgroupby.value_counts need to ensure every
