@@ -273,7 +273,7 @@ if TYPE_CHECKING:
         UpdateJoin,
         ValueKeyFunc,
         WriteBuffer,
-        XMLParsers,
+        XMLEngine,
         npt,
     )
 
@@ -3544,7 +3544,8 @@ class DataFrame(NDFrame, OpsMixin):
         encoding: str = ...,
         xml_declaration: bool | None = ...,
         pretty_print: bool | None = ...,
-        parser: XMLParsers | None = ...,
+        engine: XMLEngine | lib.NoDefault = ...,
+        parser: XMLEngine | lib.NoDefault = ...,
         stylesheet: FilePath | ReadBuffer[str] | ReadBuffer[bytes] | None = ...,
         compression: CompressionOptions = ...,
         storage_options: StorageOptions | None = ...,
@@ -3567,7 +3568,8 @@ class DataFrame(NDFrame, OpsMixin):
         encoding: str = ...,
         xml_declaration: bool | None = ...,
         pretty_print: bool | None = ...,
-        parser: XMLParsers | None = ...,
+        engine: XMLEngine | lib.NoDefault = ...,
+        parser: XMLEngine | lib.NoDefault = ...,
         stylesheet: FilePath | ReadBuffer[str] | ReadBuffer[bytes] | None = ...,
         compression: CompressionOptions = ...,
         storage_options: StorageOptions | None = ...,
@@ -3590,7 +3592,8 @@ class DataFrame(NDFrame, OpsMixin):
         encoding: str = "utf-8",
         xml_declaration: bool | None = True,
         pretty_print: bool | None = True,
-        parser: XMLParsers | None = "lxml",
+        engine: XMLEngine | lib.NoDefault = lib.no_default,
+        parser: XMLEngine | lib.NoDefault = lib.no_default,
         stylesheet: FilePath | ReadBuffer[str] | ReadBuffer[bytes] | None = None,
         compression: CompressionOptions = "infer",
         storage_options: StorageOptions | None = None,
@@ -3655,10 +3658,18 @@ class DataFrame(NDFrame, OpsMixin):
         pretty_print : bool, default True
             Whether output should be pretty printed with indentation and
             line breaks.
-        parser : {'lxml','etree'}, default 'lxml'
+        engine : {'lxml','etree'}, default 'lxml'
             Parser module to use for building of tree. Only 'lxml' and
             'etree' are supported. With 'lxml', the ability to use XSLT
             stylesheet is supported.
+
+            .. versionadded:: 3.2.0
+
+        parser : {'lxml','etree'}, optional
+            Alias of ``engine``.
+
+            .. deprecated:: 3.2.0
+                Use ``engine`` instead.
         stylesheet : str, path object or file-like object, optional
             A URL, file-like object, or a raw string containing an XSLT
             script used to transform the raw XML output. Script should use
@@ -3773,24 +3784,26 @@ class DataFrame(NDFrame, OpsMixin):
             EtreeXMLFormatter,
             LxmlXMLFormatter,
         )
+        from pandas.io.xml import validate_xml_engine
 
+        engine = validate_xml_engine(engine, parser, "DataFrame.to_xml")
         lxml = import_optional_dependency("lxml.etree", errors="ignore")
 
         TreeBuilder: type[EtreeXMLFormatter | LxmlXMLFormatter]
 
-        if parser == "lxml":
+        if engine == "lxml":
             if lxml is not None:
                 TreeBuilder = LxmlXMLFormatter
             else:
                 raise ImportError(
-                    "lxml not found, please install or use the etree parser."
+                    "lxml not found, please install or use the etree engine."
                 )
 
-        elif parser == "etree":
+        elif engine == "etree":
             TreeBuilder = EtreeXMLFormatter
 
         else:
-            raise ValueError("Values for parser can only be lxml or etree.")
+            raise ValueError("Values for engine can only be lxml or etree.")
 
         xml_formatter = TreeBuilder(
             self,
