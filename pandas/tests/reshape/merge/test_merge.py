@@ -1353,6 +1353,84 @@ class TestMerge:
         with pytest.raises(MergeError, match="Duplicates in right:\n  key\n   1 ..."):
             merge(right, left, validate="1:1")
 
+    @pytest.mark.parametrize("func", ["merge", "join"])
+    def test_merge_validate_multiindex_overlapping_level(self, func):
+        # GH#42272 validate checks the keys actually joined on, i.e. the
+        #  levels the indexes have in common, not the whole index
+        mi = pd.MultiIndex.from_arrays(
+            [[1, 1, 1], [0, 1, 2]], names=["shared", "unique_in_mi"]
+        )
+        multi = pd.DataFrame({"a": range(3)}, index=mi)
+        single = pd.DataFrame({"b": range(2)}, index=pd.Index([1, 2], name="shared"))
+
+        def do(left, right, validate):
+            if func == "merge":
+                return merge(
+                    left, right, left_index=True, right_index=True, validate=validate
+                )
+            return left.join(right, validate=validate)
+
+        msg = "Merge keys are not unique in left dataset; not a one-to-one merge"
+        with pytest.raises(MergeError, match=msg):
+            do(multi, single, "1:1")
+        with pytest.raises(MergeError, match="not a one-to-many merge"):
+            do(multi, single, "1:m")
+        assert len(do(multi, single, "m:1")) == 3
+        assert len(do(multi, single, "m:m")) == 3
+
+        msg = "Merge keys are not unique in right dataset; not a one-to-one merge"
+        with pytest.raises(MergeError, match=msg):
+            do(single, multi, "1:1")
+        with pytest.raises(MergeError, match="not a many-to-one merge"):
+            do(single, multi, "m:1")
+        assert len(do(single, multi, "1:m")) == 3
+        assert len(do(single, multi, "m:m")) == 3
+
+    @pytest.mark.parametrize("func", ["merge", "join"])
+    def test_merge_validate_multiindex_overlapping_level_unique(self, func):
+        # GH#42272 no error when the keys joined on are unique
+        mi = pd.MultiIndex.from_arrays([[1, 2], [0, 1]], names=["shared", "other"])
+        multi = pd.DataFrame({"a": range(2)}, index=mi)
+        single = pd.DataFrame({"b": range(2)}, index=pd.Index([1, 2], name="shared"))
+        if func == "merge":
+            result = merge(
+                multi, single, left_index=True, right_index=True, validate="1:1"
+            )
+        else:
+            result = multi.join(single, validate="1:1")
+        assert len(result) == 2
+
+    def test_merge_validate_multiindex_partial_overlap(self):
+        # GH#42272 two MultiIndexes sharing only some of their levels
+        left = pd.DataFrame(
+            {"a": range(3)},
+            index=pd.MultiIndex.from_arrays(
+                [[1, 1, 1], [0, 1, 2]], names=["shared", "left_only"]
+            ),
+        )
+        right = pd.DataFrame(
+            {"b": range(2)},
+            index=pd.MultiIndex.from_arrays(
+                [[1, 2], [0, 0]], names=["shared", "right_only"]
+            ),
+        )
+        msg = "Merge keys are not unique in left dataset; not a one-to-one merge"
+        with pytest.raises(MergeError, match=msg):
+            merge(left, right, left_index=True, right_index=True, validate="1:1")
+        result = merge(left, right, left_index=True, right_index=True, validate="m:1")
+        assert len(result) == 3
+
+    def test_merge_validate_multiindex_unnamed_overlap(self):
+        # GH#42272 an unnamed level is joined on like a named one
+        mi = pd.MultiIndex.from_arrays([[1, 1, 1], [0, 1, 2]], names=[None, "b"])
+        left = pd.DataFrame({"x": range(3)}, index=mi)
+        right = pd.DataFrame({"y": range(2)}, index=pd.Index([1, 2]))
+        msg = "Merge keys are not unique in left dataset; not a one-to-one merge"
+        with pytest.raises(MergeError, match=msg):
+            merge(left, right, left_index=True, right_index=True, validate="1:1")
+        result = merge(left, right, left_index=True, right_index=True, validate="m:1")
+        assert len(result) == 3
+
     def test_merge_two_empty_df_no_division_error(self):
         # GH17776, PR #17846
         a = pd.DataFrame({"a": [], "b": [], "c": []})
