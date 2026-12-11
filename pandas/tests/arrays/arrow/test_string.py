@@ -1017,3 +1017,46 @@ def test_str_extract_flags(expand):
     if expand:
         expected = expected.to_frame()
     tm.assert_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "method, args",
+    [
+        ("upper", ()),
+        ("len", ()),
+        ("contains", ("a",)),
+        ("startswith", ("b",)),
+        ("replace", ("a", "z")),
+    ],
+)
+def test_str_accessor_dictionary_encoded(method, args):
+    # GH#69462 - .str should work on dictionary-encoded strings and give the
+    # same values as the plain (decoded) Arrow string dtype
+    values = ["apple", "banana", "apple", None, "cherry"]
+    dict_dtype = ArrowDtype(pa.dictionary(pa.int32(), pa.string()))
+    ser = pd.Series(values, dtype=dict_dtype)
+    result = getattr(ser.str, method)(*args)
+    plain = pd.Series(values, dtype=ArrowDtype(pa.string()))
+    expected = getattr(plain.str, method)(*args)
+    tm.assert_series_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "dictionary",
+    [
+        pa.array([1, 2]),
+        pa.array([[1], [2]]),
+        pa.array([{"a": 1}, {"a": 2}]),
+        pa.array(["a", "b"], type=pa.string_view()),
+    ],
+    ids=["int64", "list", "struct", "string_view"],
+)
+def test_dictionary_unsupported_value_type_no_accessors(dictionary):
+    # GH#69462 - accessor lookups must still raise AttributeError (so hasattr
+    # and dir work) when the dictionary values are not string/datetimelike
+    indices = pa.array([0, 1, 0], type=pa.int32())
+    arr = pa.DictionaryArray.from_arrays(indices, dictionary)
+    ser = pd.Series(arr, dtype=ArrowDtype(arr.type))
+    assert not hasattr(ser, "str")
+    assert not hasattr(ser, "dt")
+    dir(ser)
