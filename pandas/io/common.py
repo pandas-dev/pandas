@@ -39,8 +39,6 @@ from typing import (
     IO,
     TYPE_CHECKING,
     Any,
-    AnyStr,
-    Generic,
     Literal,
     TypeVar,
     cast,
@@ -117,7 +115,7 @@ class IOArgs:
 
 
 @dataclasses.dataclass
-class IOHandles(Generic[AnyStr]):
+class IOHandles[AnyStr: (bytes, str)]:
     """
     Return value of io/common.py:get_handle
 
