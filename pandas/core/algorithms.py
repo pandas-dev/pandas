@@ -1076,6 +1076,7 @@ def value_counts_internal(
     normalize: bool = False,
     bins=None,
     dropna: bool = True,
+    observed: bool = False,
 ) -> Series:
     from pandas import (
         DatetimeIndex,
@@ -1118,6 +1119,9 @@ def value_counts_internal(
             result = Series(values, copy=False)._values.value_counts(dropna=dropna)
             result.name = name
             result.index.name = index_name
+
+            if observed and isinstance(values.dtype, CategoricalDtype):
+                result = result[result != 0]
 
         elif isinstance(values, ABCMultiIndex):
             # GH49558

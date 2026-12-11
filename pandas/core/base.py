@@ -1119,6 +1119,7 @@ class IndexOpsMixin(OpsMixin):
         ascending: bool = False,
         bins=None,
         dropna: bool = True,
+        observed: bool = False,
     ) -> Series:
         """
         Return a Series containing counts of unique values.
@@ -1146,6 +1147,9 @@ class IndexOpsMixin(OpsMixin):
             a convenience for ``pd.cut``, only works with numeric data.
         dropna : bool, default True
             Don't include counts of NaN.
+        observed : bool, default False
+            If True, only include observed categories in the result.
+            If False, include all categories, including unobserved categories.
 
         Returns
         -------
@@ -1239,6 +1243,7 @@ class IndexOpsMixin(OpsMixin):
             normalize=normalize,
             bins=bins,
             dropna=dropna,
+            observed=observed,
         )
 
     def unique(self):

@@ -1045,6 +1045,7 @@ class SeriesGroupBy(GroupBy[Series]):
         ascending: bool = False,
         bins=None,
         dropna: bool = True,
+        observed: bool = False,
     ) -> Series | DataFrame:
         """
         Return a Series or DataFrame containing counts of unique rows.
@@ -1066,6 +1067,8 @@ class SeriesGroupBy(GroupBy[Series]):
             a convenience for pd.cut, only works with numeric data.
         dropna : bool, default True
             Don't include counts of rows that contain NA values.
+        observed : bool, default False
+            Include only observed values for categorical groupers.
 
         Returns
         -------
@@ -1131,7 +1134,11 @@ class SeriesGroupBy(GroupBy[Series]):
 
         if bins is None:
             result = self._value_counts(
-                normalize=normalize, sort=sort, ascending=ascending, dropna=dropna
+                normalize=normalize,
+                sort=sort,
+                ascending=ascending,
+                dropna=dropna,
+                observed=observed,
             )
             result.name = name
             return result
@@ -3472,6 +3479,7 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
         sort: bool = True,
         ascending: bool = False,
         dropna: bool = True,
+        observed: bool = False,
     ) -> DataFrame | Series:
         """
         Return a Series or DataFrame containing counts of unique rows.
@@ -3497,6 +3505,9 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
             Sort in ascending order.
         dropna : bool, default True
             Don't include counts of rows that contain NA values.
+        observed : bool, default False
+            If True, only show observed values for categorical groupers.
+            If False, also show unobserved categorical values.
 
         Returns
         -------
@@ -3585,7 +3596,7 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
         3    male       low      US        0.25
         4    male    medium      FR        0.25
         """
-        return self._value_counts(subset, normalize, sort, ascending, dropna)
+        return self._value_counts(subset, normalize, sort, ascending, dropna, observed)
 
     def take(
         self,
