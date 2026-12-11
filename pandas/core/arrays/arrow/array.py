@@ -64,6 +64,7 @@ from pandas.core.dtypes.common import (
     is_arrow_temporal_dtype,
     is_bool_dtype,
     is_float_dtype,
+    is_hashable,
     is_integer,
     is_list_like,
     is_numeric_dtype,
@@ -281,6 +282,7 @@ if TYPE_CHECKING:
     from collections.abc import (
         Callable,
         Hashable,
+        Iterable,
         Sequence,
     )
 
@@ -537,6 +539,105 @@ def _unwrap_storage_type(pa_type: pa.DataType) -> pa.DataType:
     if pa.types.is_run_end_encoded(pa_type):
         pa_type = pa_type.value_type
     return pa_type
+
+
+def _boolean_isin_scalar_keys(values: Iterable) -> set[bool | None]:
+    """Compare individual candidates without coercing them to a common dtype."""
+    keys: set[bool | None] = set()
+    boolean_keys: dict[Hashable, bool] = {False: False, True: True}
+    encoded = (pa.DictionaryScalar, pa.RunEndEncodedScalar, pa.UnionScalar)
+    # A missing categorical code yields NaN when iterating its values.
+    nan_is_na = is_nan_na() or isinstance(
+        getattr(values, "dtype", None), CategoricalDtype
+    )
+    for value in values:
+        if isinstance(value, pa.Scalar):
+            while isinstance(value, encoded):
+                value = value.value
+            if value is None or not value.is_valid:
+                value = None
+            elif (
+                ArrowDtype(value.type)._is_numeric
+                or pa.types.is_boolean(value.type)
+                or isinstance(value, pa.ExtensionScalar)
+            ):
+                value = value.as_py()
+            else:
+                continue
+        elif is_scalar(value) and isna(value):
+            if not nan_is_na and lib.is_float(value):
+                continue
+            value = None
+
+        if value is None:
+            keys.add(None)
+        elif not isinstance(value, np.timedelta64) and is_hashable(value):
+            key = boolean_keys.get(value)
+            if key is not None:
+                keys.add(key)
+        if len(keys) == 3:
+            break
+    return keys
+
+
+def _boolean_isin_values(values: pa.Array | pa.ChunkedArray) -> pa.Array:
+    """Return the boolean keys that compare equal to candidates in values."""
+    keys: set[bool | None] = set()
+    chunks = values.iterchunks() if isinstance(values, pa.ChunkedArray) else [values]
+    for chunk in chunks:
+        if len(keys) == 3:
+            break
+        if pa.types.is_dictionary(chunk.type):
+            dictionary = chunk.dictionary
+            if ArrowDtype(dictionary.type)._is_numeric or pa.types.is_boolean(
+                dictionary.type
+            ):
+                indices = chunk.indices
+                # Bound the number of decoded values for repeated indices.
+                if len(indices) > len(dictionary):
+                    indices = pc.unique(indices)
+                chunk = dictionary.take(indices)
+            elif (
+                _is_varbinary_type(dictionary.type)
+                or pa.types.is_string_view(dictionary.type)
+                or pa.types.is_binary_view(dictionary.type)
+            ):
+                # Only a null index or a referenced null entry can match.
+                if chunk.null_count or (
+                    dictionary.null_count
+                    and pc.any(dictionary.is_null().take(chunk.indices)).as_py()
+                ):
+                    keys.add(None)
+                continue
+            else:
+                chunk = pc.unique(chunk)
+        elif pa.types.is_run_end_encoded(chunk.type):
+            chunk = chunk.values.slice(
+                chunk.find_physical_offset(), chunk.find_physical_length()
+            )
+
+        if chunk.null_count:
+            keys.add(None)
+        if pa.types.is_decimal(chunk.type):
+            # Keep decimals in Arrow; a NumPy conversion boxes every value.
+            dtype = chunk.type
+            if dtype.bit_width < 128:  # index has no decimal32/64 kernel
+                chunk = chunk.cast(pa.decimal128(dtype.precision, dtype.scale))
+            if pc.index(chunk, 0).as_py() >= 0:
+                keys.add(False)
+            if 0 <= dtype.scale < dtype.precision and pc.index(chunk, 1).as_py() >= 0:
+                keys.add(True)
+        elif ArrowDtype(chunk.type)._is_numeric or pa.types.is_boolean(chunk.type):
+            numbers = np.asarray(chunk)
+            keys.update(key for key in (False, True) if key in numbers)
+        elif (
+            pa.types.is_dictionary(chunk.type)
+            or pa.types.is_union(chunk.type)
+            or pa.types.is_run_end_encoded(chunk.type)
+            or isinstance(chunk.type, pa.BaseExtensionType)
+        ):
+            keys.update(_boolean_isin_scalar_keys(chunk))
+    return pa.array(list(keys), type=pa.bool_())
 
 
 @set_module("pandas.arrays")
@@ -2166,13 +2267,53 @@ class ArrowExtensionArray(
             self._validate_setitem_value(item)
         return super().insert(loc, item)
 
+    def _boolean_isin_value_set(self, values: ArrayLike) -> pa.Array | pa.ChunkedArray:
+        dtype = getattr(values, "dtype", None)
+        if isinstance(
+            dtype, CategoricalDtype
+        ) and dtype.categories.inferred_type.startswith("mixed"):
+            values = np.where(isna(values), None, values)
+
+        if (
+            isinstance(values, (list, tuple))
+            or getattr(values, "dtype", None) == object
+        ):
+            inferred = lib.infer_dtype(values, skipna=True)
+            if inferred in ("floating", "mixed-integer-float", "complex", "decimal"):
+                # Compare with the original precision, including numpy.longdouble.
+                numbers = np.asarray(values, dtype=object)
+                mask = isna(numbers)
+                keys = _boolean_isin_scalar_keys(numbers[mask])
+                numbers = numbers[~mask]
+                keys.update(key for key in (False, True) if key in numbers)
+                return pa.array(list(keys), type=pa.bool_())
+            if inferred.startswith("mixed"):
+                # Arrow can turn 1 into a date or truncate 1.5 to 1 in a mixed list.
+                return pa.array(
+                    list(_boolean_isin_scalar_keys(values)), type=pa.bool_()
+                )
+
+        try:
+            value_set = self._box_pa_array(values)
+        except pa.ArrowNotImplementedError:
+            # e.g. numpy.longdouble has no Arrow equivalent.
+            return pa.array(list(_boolean_isin_scalar_keys(values)), type=pa.bool_())
+        if pa.types.is_boolean(value_set.type) or (
+            not pa_version_under18p0 and value_set.type == pa.bool8()
+        ):
+            return value_set
+        return _boolean_isin_values(value_set)
+
     def isin(self, values: ArrayLike) -> npt.NDArray[np.bool_]:
         # short-circuit to return all False array.
         if not len(values):
             return np.zeros(len(self), dtype=bool)
 
         try:
-            value_set = self._box_pa(values)
+            if pa.types.is_boolean(self._pa_array.type):
+                value_set = self._boolean_isin_value_set(values)
+            else:
+                value_set = self._box_pa_array(values)
             result = pc.is_in(self._pa_array, value_set=value_set)
         except (pa.ArrowInvalid, pa.ArrowTypeError, OverflowError):
             # pyarrow cannot box e.g. [1, 2**63], ["a", 1] or [2**53 + 1, 1.5];
