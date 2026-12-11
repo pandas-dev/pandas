@@ -65,6 +65,7 @@ from pandas.core.dtypes.generic import (
 from pandas.core.dtypes.missing import isna
 
 import pandas.core.common as com
+from pandas.core.indexes.base import Index
 
 from pandas.io.formats.printing import pprint_thing
 from pandas.plotting._matplotlib import tools
@@ -110,7 +111,6 @@ if TYPE_CHECKING:
 
     from pandas import (
         DataFrame,
-        Index,
         Series,
     )
 
@@ -188,6 +188,7 @@ class MPLPlot(ABC):
         stacked: bool = False,
         label: Hashable | None = None,
         style=None,
+        _errorbar_columns: Index | list[Hashable] | None = None,
         **kwds,
     ) -> None:
         # if users assign an empty list or tuple, raise `ValueError`
@@ -287,8 +288,13 @@ class MPLPlot(ABC):
         xerr = kwds.pop("xerr", None)
         yerr = kwds.pop("yerr", None)
         nseries = self._get_nseries(data)
-        xerr, data = type(self)._parse_errorbars("xerr", xerr, data, nseries)
-        yerr, data = type(self)._parse_errorbars("yerr", yerr, data, nseries)
+        self._errorbar_columns = (
+            Index(_errorbar_columns, tupleize_cols=False)
+            if _errorbar_columns is not None
+            else None
+        )
+        xerr, data = self._parse_errorbars("xerr", xerr, data, nseries)
+        yerr, data = self._parse_errorbars("yerr", yerr, data, nseries)
         self.errors = {"xerr": xerr, "yerr": yerr}
         self.data = data
 
@@ -782,6 +788,13 @@ class MPLPlot(ABC):
         if is_empty:
             raise TypeError("no numeric data to plot")
 
+        if (
+            self._errorbar_columns is not None
+            and numeric_data.shape[1] != data.shape[1]
+        ):
+            positions = data._mgr._get_data_subset_indices(predicate_for_plottability)
+            self._errorbar_columns = self._errorbar_columns.take(positions)
+
         self.data = numeric_data.apply(type(self)._convert_to_ndarray)
         self._validate_secondary_y()
 
@@ -1231,9 +1244,8 @@ class MPLPlot(ABC):
 
     # TODO: tighter typing for first return?
     @final
-    @staticmethod
     def _parse_errorbars(
-        label: str, err, data: NDFrameT, nseries: int
+        self, label: str, err, data: NDFrameT, nseries: int
     ) -> tuple[Any, NDFrameT]:
         """
         Look for error keyword arguments and return the actual errorbar data
@@ -1277,7 +1289,11 @@ class MPLPlot(ABC):
         # errors are a column in the dataframe
         elif isinstance(err, str):
             evalues = data[err]._values
-            data = data[data.columns.drop(err)]
+            columns = data.columns.drop(err)
+            if self._errorbar_columns is not None:
+                positions = data.columns.get_indexer_for(columns)
+                self._errorbar_columns = self._errorbar_columns.take(positions)
+            data = data[columns]
             err = np.atleast_2d(evalues)
             err = np.tile(err, (nseries, 1))
 
@@ -1337,7 +1353,19 @@ class MPLPlot(ABC):
                 err = self.errors[kw]
                 # user provided label-matched dataframe of errors
                 if isinstance(err, (ABCDataFrame, dict)):
-                    if label is not None and label in err.keys():
+                    columns = self._errorbar_columns if index is not None else None
+                    if (
+                        columns is not None
+                        and index is not None
+                        and columns[index] in err.keys()
+                    ):
+                        err = err[columns[index]]
+                    elif (
+                        label is not None
+                        and label in err.keys()
+                        and (columns is None or label not in columns)
+                    ):
+                        # Continue to accept legend keys that don't name another column.
                         err = err[label]
                     else:
                         err = None
