@@ -1819,7 +1819,7 @@ class DataFrame(NDFrame, OpsMixin):
                         )
                         and all(is_scalar(value) for value in data.values())
                     )
-                    index = ensure_index(keys, tupleize_list=tupleize) 2e66d5fbe77f10d936f9e4b720cfd59f3fda3277
+                    index = ensure_index(keys, tupleize_list=tupleize) 
                     # error: Incompatible types in assignment (expression has type
                     # "List[Any]", variable has type "Dict[Any, Any]")
                     data = list(data.values())  # type: ignore[assignment]
