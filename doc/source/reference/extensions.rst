@@ -87,13 +87,17 @@ objects.
       api.extensions.ExtensionDtype.construct_array_type
       api.extensions.ExtensionDtype.construct_from_string
       api.extensions.ExtensionDtype.empty
-      api.extensions.ExtensionDtype.index_class
       api.extensions.ExtensionDtype.is_dtype
       api.extensions.ExtensionDtype.kind
       api.extensions.ExtensionDtype.name
       api.extensions.ExtensionDtype.names
       api.extensions.ExtensionDtype.na_value
       api.extensions.ExtensionDtype.type
+
+.. autosummary::
+   :toctree: api/
+
+   api.extensions.ExtensionDtype.index_class
 
 Additionally, we have some utility methods for ensuring your object
 behaves correctly.
