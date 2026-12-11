@@ -3468,9 +3468,7 @@ class MultiIndex(Index):
         """
         Find all rows whose first `nlev` levels match each key, in key order.
         """
-        trunc = MultiIndex(
-            levels=self.levels[:nlev], codes=self.codes[:nlev], verify_integrity=False
-        )
+        trunc = self._keep_leading_levels(nlev)
         indexer, missing = trunc.get_indexer_non_unique(keyarr)
         if len(missing):
             keys = ensure_index(keyarr)
@@ -3479,6 +3477,17 @@ class MultiIndex(Index):
             not_found = list(keys[missing].unique())
             raise KeyError(f"{not_found} not in index")
         return self[indexer], indexer
+
+    def _keep_leading_levels(self, nlevels: int) -> MultiIndex:
+        """
+        Return a MultiIndex with only the first ``nlevels`` levels.
+        """
+        return type(self)(
+            levels=self.levels[:nlevels],
+            codes=self.codes[:nlevels],
+            names=self.names[:nlevels],
+            verify_integrity=False,
+        )
 
     def _raise_if_missing(self, key, indexer, axis_name: str) -> None:
         keyarr = key
@@ -4871,7 +4880,8 @@ class MultiIndex(Index):
             #  an Index operand, see GH#39699
             other = Index(other, tupleize_cols=False)
 
-        result_names = get_unanimous_names(self, other)
+        # other may have more levels, but the names are for a result shaped like self
+        result_names = get_unanimous_names(self, other)[: self.nlevels]
         return other, result_names
 
     # --------------------------------------------------------------------
@@ -5116,7 +5126,13 @@ class MultiIndex(Index):
             algos.warn_dataframe_isin_values(values)
             if len(values) == 0:
                 return np.zeros((len(self),), dtype=np.bool_)
-            if not isinstance(values, MultiIndex):
+            if isinstance(values, MultiIndex):
+                if values.nlevels > self.nlevels:
+                    raise ValueError(
+                        "MultiIndex.isin expects a MultiIndex with at most "
+                        f"{self.nlevels} levels; got nlevels={values.nlevels}."
+                    )
+            else:
                 # GH#20252, GH#26622 from_tuples silently gives wrong results
                 #  for elements that aren't tuple-likes of length nlevels.
                 for position, value in enumerate(values):
@@ -5133,7 +5149,9 @@ class MultiIndex(Index):
                         "level, pass the level= argument."
                     )
                 values = MultiIndex.from_tuples(values)
-            return values.unique().get_indexer_for(self) != -1
+            # a shallower MultiIndex matches on the leading levels
+            target = values._drop_extra_levels(self)
+            return values.unique().get_indexer_for(target) != -1
         else:
             num = self._get_level_number(level)
             levs = self.get_level_values(num)

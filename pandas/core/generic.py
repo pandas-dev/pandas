@@ -10754,6 +10754,13 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         cond_for_ea = cond
         cond = -cond if inplace else cond
         if not cond._info_axis.equals(self._info_axis):
+            if cond._info_axis.nlevels != self._info_axis.nlevels:
+                # align kept the extra levels of cond, so no label would match
+                raise ValueError(
+                    f"Cannot align cond: its {self._info_axis_name} has "
+                    f"{cond._info_axis.nlevels} levels, expected "
+                    f"{self._info_axis.nlevels}"
+                )
             cond = cond.reindex(self._info_axis, axis=self._info_axis_number)
 
         # try to align with other

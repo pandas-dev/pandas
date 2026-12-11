@@ -3848,7 +3848,7 @@ def check_bool_indexer(index: Index, key) -> np.ndarray:
     """
     result = key
     if isinstance(key, ABCSeries) and not key.index.equals(index):
-        indexer = result.index.get_indexer_for(index)
+        indexer = result.index.get_indexer_for(result.index._drop_extra_levels(index))
         if -1 in indexer:
             raise IndexingError(
                 "Unalignable boolean Series provided as "
