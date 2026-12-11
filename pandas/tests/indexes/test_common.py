@@ -346,6 +346,17 @@ class TestCommon:
         # validate shallow copy
         assert result_dropped is not unique_idx
 
+    @pytest.mark.parametrize("keep", ["invalid", 0, None, pd.NA])
+    def test_drop_duplicates_invalid_keep(self, index_flat, keep):
+        index = index_flat.drop_duplicates()
+        msg = re.escape('keep must be either "first", "last" or False')
+
+        with pytest.raises(ValueError, match=msg):
+            index.duplicated(keep=keep)
+
+        with pytest.raises(ValueError, match=msg):
+            index.drop_duplicates(keep=keep)
+
     def test_drop_duplicates_inplace(self, index):
         msg = r"drop_duplicates\(\) got an unexpected keyword argument"
         with pytest.raises(TypeError, match=msg):

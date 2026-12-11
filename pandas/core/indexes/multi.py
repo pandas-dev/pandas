@@ -2037,6 +2037,8 @@ class MultiIndex(Index):
         >>> mi.duplicated(keep=False)
         array([ True, False, False,  True])
         """
+        ibase.validate_keep(keep)
+
         shape = tuple(len(lev) for lev in self.levels)
         ids = get_group_index(self.codes, shape, sort=False, xnull=False)
 
