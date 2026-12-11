@@ -349,6 +349,7 @@ class TestFromDict:
         )
         tm.assert_frame_equal(result, expected)
 
+
 def test_from_dict_orient_index_scalar_with_tuple_key():
 
     # GH#29541
