@@ -19,6 +19,12 @@ if TYPE_CHECKING:
 
 from pandas.core._numba.kernels.shared import is_monotonic_increasing
 
+# Consider an operation ill-conditioned if it will only have up to 3
+# significant digits in base 10 remaining.
+# https://en.wikipedia.org/wiki/Condition_number
+# Mirrors InvCondTol in pandas/_libs/window/aggregations.pyx (GH#63048)
+InvCondTol = np.finfo(np.float64).eps * 1e3
+
 
 @numba.jit(nogil=True, parallel=False)
 def add_var(
@@ -86,6 +92,7 @@ def sliding_var(
     ssqdm_x = 0.0
     compensation_add = 0.0
     compensation_remove = 0.0
+    numerically_unstable = False
 
     min_periods = max(min_periods, 1)
     is_monotonic_increasing_bounds = is_monotonic_increasing(
@@ -122,11 +129,49 @@ def sliding_var(
         else:
             for j in range(start[i - 1], s):
                 val = values[j]
+                prev_m2 = ssqdm_x
                 nobs, mean_x, ssqdm_x, compensation_remove = remove_var(
                     val, nobs, mean_x, ssqdm_x, compensation_remove
                 )
+                if nobs and not np.isnan(val) and prev_m2 * InvCondTol > ssqdm_x:
+                    # possible catastrophic cancellation, GH#63048
+                    numerically_unstable = True
 
             for j in range(end[i - 1], e):
+                val = values[j]
+                prev_m2 = ssqdm_x
+                (
+                    nobs,
+                    mean_x,
+                    ssqdm_x,
+                    compensation_add,
+                    num_consecutive_same_value,
+                    prev_value,
+                ) = add_var(
+                    val,
+                    nobs,
+                    mean_x,
+                    ssqdm_x,
+                    compensation_add,
+                    num_consecutive_same_value,
+                    prev_value,
+                )
+                if nobs and not np.isnan(val) and prev_m2 * InvCondTol > ssqdm_x:
+                    # possible catastrophic cancellation, GH#63048
+                    numerically_unstable = True
+
+        if numerically_unstable:
+            # Recompute the window from scratch, as roll_var does
+            # in pandas/_libs/window/aggregations.pyx (GH#63048)
+            nobs = 0
+            mean_x = 0.0
+            ssqdm_x = 0.0
+            compensation_add = 0.0
+            compensation_remove = 0.0
+            prev_value = values[s]
+            num_consecutive_same_value = 0
+
+            for j in range(s, e):
                 val = values[j]
                 (
                     nobs,
@@ -144,6 +189,7 @@ def sliding_var(
                     num_consecutive_same_value,
                     prev_value,
                 )
+            numerically_unstable = False
 
         if nobs >= min_periods and nobs > ddof:
             if nobs == 1 or num_consecutive_same_value >= nobs:

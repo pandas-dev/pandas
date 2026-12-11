@@ -202,6 +202,23 @@ class TestEngine:
         expected = getattr(expand, method)(engine="cython", **kwargs)
         tm.assert_equal(result, expected)
 
+    @pytest.mark.parametrize("ddof", [0, 1])
+    def test_rolling_var_std_numba_level_shift(self, ddof):
+        # GH#72627
+        x = [
+            3, -1, 3, -1, 3,
+            4294967299, 4294967295, 4294967299, 4294967295, 4294967299,
+            4294967299, 4294967295, 4294967299, 4294967295, 4294967299,
+        ]
+        ser = pd.Series(x, dtype="float64")
+        result = ser.rolling(5).var(ddof=ddof, engine="numba")
+        expected = ser.rolling(5).var(ddof=ddof, engine="cython")
+        tm.assert_series_equal(result, expected)
+
+        result = ser.rolling(5).std(ddof=ddof, engine="numba")
+        expected = ser.rolling(5).std(ddof=ddof, engine="cython")
+        tm.assert_series_equal(result, expected)
+
     @pytest.mark.parametrize("jit", [True, False])
     def test_cache_apply(self, jit, nogil, parallel, step):
         # Test that the functions are cached correctly if we switch functions
