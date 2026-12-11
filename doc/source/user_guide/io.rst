@@ -99,6 +99,14 @@ header : int or list of ints, default ``'infer'``
 names : array-like, default ``None``
   List of column names to use. If file contains no header row, then you should
   explicitly pass ``header=None``. Duplicates in this list are not allowed.
+
+  .. deprecated:: 3.2.0
+     Set the labels on the result instead, e.g. ``df.columns = names``,
+     passing ``header=None`` if the data has no header row and keying
+     options such as ``dtype`` or ``usecols`` by column position or by the
+     file's own header labels. Labels for index columns go on
+     ``df.index.names``. To read rows with more fields than the first row,
+     see :ref:`io.bad_lines`.
 index_col : int, str, sequence of int / str, or False, optional, default ``None``
   Column(s) to use as the row labels of the ``DataFrame``, either given as
   string name or column index. If a sequence of int / str is given, a
@@ -557,15 +565,18 @@ used as the column names:
     print(data)
     pd.read_csv(StringIO(data))
 
-By specifying the ``names`` argument in conjunction with ``header`` you can
-indicate other names to use and whether or not to throw away the header row (if
-any):
+To use other column labels, set them on the result. ``header=None`` reads the
+header row as data instead:
 
 .. ipython:: python
 
     print(data)
-    pd.read_csv(StringIO(data), names=["foo", "bar", "baz"], header=0)
-    pd.read_csv(StringIO(data), names=["foo", "bar", "baz"], header=None)
+    df = pd.read_csv(StringIO(data))
+    df.columns = ["foo", "bar", "baz"]
+    df
+    df = pd.read_csv(StringIO(data), header=None)
+    df.columns = ["foo", "bar", "baz"]
+    df
 
 If the header is in a row other than the first, pass the row number to
 ``header``. This will skip the preceding rows:
@@ -1160,13 +1171,21 @@ data that appear in some lines but not others:
 
    pd.read_csv(StringIO(data), usecols=[0, 1, 2])
 
-In case you want to keep all data including the lines with too many fields, you can
-specify a sufficient number of ``names``. This ensures that lines with not enough
-fields are filled with ``NaN``.
+To keep all the data, including the lines with too many fields, pad the
+shorter lines to the widest one before parsing. The added header cells are
+blank, so their columns are labelled like other unnamed columns:
 
 .. ipython:: python
 
-   pd.read_csv(StringIO(data), names=['a', 'b', 'c', 'd'])
+   import csv
+
+   data = "a,b,c\n1,2,3\n4,5,6,7\n8,9,10"
+   rows = list(csv.reader(StringIO(data)))
+   width = max(map(len, rows))
+   padded = StringIO()
+   csv.writer(padded).writerows(row + [""] * (width - len(row)) for row in rows)
+   padded.seek(0)
+   pd.read_csv(padded)
 
 .. _io.dialect:
 
