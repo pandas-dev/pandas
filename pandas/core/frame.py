@@ -76,6 +76,7 @@ from pandas.util._validators import (
     validate_ascending,
     validate_bool_kwarg,
     validate_percentile,
+    validate_rename_errors,
 )
 
 from pandas.core.dtypes.cast import (
@@ -7324,6 +7325,7 @@ class DataFrame(NDFrame, OpsMixin):
         2  2  5
         4  3  6
         """
+        validate_rename_errors(errors)
         inplace = self._check_inplace_deprecation(inplace, "rename")
         self._check_copy_deprecation(copy)
 

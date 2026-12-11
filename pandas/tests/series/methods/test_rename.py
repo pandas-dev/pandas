@@ -174,6 +174,14 @@ class TestRename:
         expected = pd.Index(pd.array([9, 2, 3], dtype="Int64"), name="id")
         tm.assert_index_equal(result.index, expected)
 
+    @pytest.mark.parametrize("index", [{"missing": "b"}, "new_name"])
+    def test_rename_invalid_errors(self, index):
+        # GH#72530
+        ser = pd.Series([1], index=["a"])
+        msg = "errors must be one of 'ignore' or 'raise'"
+        with pytest.raises(ValueError, match=msg):
+            ser.rename(index, errors="bogus")
+
     def test_rename_error_arg(self):
         # GH 46889
         ser = pd.Series(["foo", "bar"])

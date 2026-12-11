@@ -69,6 +69,7 @@ from pandas.util._validators import (
     validate_ascending,
     validate_bool_kwarg,
     validate_percentile,
+    validate_rename_errors,
 )
 
 from pandas.core.dtypes.astype import astype_is_view
@@ -5858,6 +5859,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         5    3
         dtype: int64
         """
+        validate_rename_errors(errors)
         inplace = self._check_inplace_deprecation(inplace, "rename")
         self._check_copy_deprecation(copy)
         if axis is not None:

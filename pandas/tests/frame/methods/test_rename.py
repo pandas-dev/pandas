@@ -233,6 +233,15 @@ class TestRename:
         )
         tm.assert_frame_equal(df, expected)
 
+    @pytest.mark.parametrize("columns", [{"a": "b"}, str.upper])
+    @pytest.mark.parametrize("errors", ["bogus", pd.NA])
+    def test_rename_invalid_errors(self, columns, errors):
+        # GH#72530
+        df = pd.DataFrame({"a": [1]})
+        msg = "errors must be one of 'ignore' or 'raise'"
+        with pytest.raises(ValueError, match=msg):
+            df.rename(columns=columns, errors=errors)
+
     def test_rename_errors_raises(self):
         df = pd.DataFrame(columns=["A", "B", "C", "D"])
         with pytest.raises(KeyError, match="'E'] not found in axis"):
