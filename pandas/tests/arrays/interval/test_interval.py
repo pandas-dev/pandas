@@ -319,7 +319,6 @@ class TestReductions:
             assert res == MAX
             assert type(res) == type(MAX)
 
-
     @pytest.mark.parametrize("method", ["min", "max"])
     @pytest.mark.parametrize("skipna", [True, False])
     def test_min_max_all_na(self, method, skipna):
