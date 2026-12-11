@@ -415,6 +415,7 @@ def dict_to_mgr(
     Used in DataFrame.__init__
     """
     arrays: Sequence[Any]
+    has_empty_list = False
 
     if columns is not None:
         columns = ensure_index(columns)
@@ -435,6 +436,8 @@ def dict_to_mgr(
                 continue
             array = data_values[idx]
             arrays[i] = array
+            if type(array) is list and not array:
+                has_empty_list = True
             if is_scalar(array) and isna(array):
                 midxs.add(i)
 
@@ -464,7 +467,12 @@ def dict_to_mgr(
     else:
         keys = maybe_sequence_to_range(list(data.keys()))
         columns = Index(keys) if keys else default_index(0)
-        arrays = [com.maybe_iterable_to_list(data[k]) for k in keys]
+        arrays = []
+        for k in keys:
+            val = data[k]
+            if type(val) is list and not val:
+                has_empty_list = True
+            arrays.append(com.maybe_iterable_to_list(val))
 
     if copy:
         # We only need to copy arrays that will not get consolidated, i.e.
@@ -485,7 +493,20 @@ def dict_to_mgr(
             for x in arrays
         ]
 
-    return arrays_to_mgr(arrays, columns, index, dtype=dtype, consolidate=copy)
+    mgr = arrays_to_mgr(arrays, columns, index, dtype=dtype, consolidate=copy)
+    if dtype is None and has_empty_list and len(mgr.axes[1]) == 0:
+        warnings.warn(
+            "Dtype inference when constructing a DataFrame from a dict "
+            "containing empty lists without specifying a dtype is "
+            "deprecated and will change from float64 to object in a "
+            "future version. Pass dtype='float64' to apply float64 to the "
+            "whole DataFrame, or pass a typed array such as "
+            "{'a': np.array([], dtype='float64')} to preserve the dtypes "
+            "of other columns.",
+            Pandas4Warning,
+            stacklevel=find_stack_level(),
+        )
+    return mgr
 
 
 def nested_data_to_arrays(
