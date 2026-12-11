@@ -14,6 +14,8 @@ from pandas._libs import (
     lib,
     missing as libmissing,
 )
+from pandas._libs.tslibs import periods_per_day
+from pandas._libs.tslibs.dtypes import abbrev_to_npy_unit
 from pandas.compat import (
     HAS_PYARROW,
     PYARROW_MIN_VERSION,
@@ -51,6 +53,8 @@ if HAS_PYARROW:
     import pyarrow as pa
     import pyarrow.compute as pc
 
+    from pandas.core.arrays.arrow.array import floor_div_int64
+
 
 if TYPE_CHECKING:
     from collections.abc import (
@@ -81,6 +85,20 @@ def _check_pyarrow_available() -> None:
         raise ImportError(msg)
 
 
+def _strip_zero_fraction(result: pa.ChunkedArray, *, nanos: bool) -> pa.ChunkedArray:
+    """
+    Shorten fractional seconds of 9 digits (``nanos``) or 6 as ``str(Timestamp)``
+    and ``str(Timedelta)`` do: 9 digits, 6, or none.
+    """
+    for zeros in ["000", ".000000"] if nanos else [".000000"]:
+        result = pc.if_else(
+            pc.ends_with(result, zeros),
+            pc.utf8_slice_codeunits(result, 0, -len(zeros)),
+            result,
+        )
+    return result
+
+
 def _timestamp_to_string(pa_array: pa.ChunkedArray) -> pa.ChunkedArray | None:
     """
     Format time zone-naive or UTC timestamps as ``str(Timestamp)`` does, or
@@ -101,14 +119,9 @@ def _timestamp_to_string(pa_array: pa.ChunkedArray) -> pa.ChunkedArray | None:
             # Arrow writes other years differently
             return None
         pa_array = pa_array.cast(pa.timestamp("us"))
-    result = pc.cast(pa_array, pa.large_string())
-    # str(Timestamp) shows 9 fractional digits, 6, or none
-    for zeros in ["000", ".000000"] if pa_type.unit == "ns" else [".000000"]:
-        result = pc.if_else(
-            pc.ends_with(result, zeros),
-            pc.utf8_slice_codeunits(result, 0, -len(zeros)),
-            result,
-        )
+    result = _strip_zero_fraction(
+        pc.cast(pa_array, pa.large_string()), nanos=pa_type.unit == "ns"
+    )
     if pa_type.tz is not None:
         result = pc.binary_join_element_wise(
             result,
@@ -116,6 +129,30 @@ def _timestamp_to_string(pa_array: pa.ChunkedArray) -> pa.ChunkedArray | None:
             pa.scalar("", pa.large_string()),
         )
     return result
+
+
+def _duration_to_string(pa_array: pa.ChunkedArray) -> pa.ChunkedArray:
+    """
+    Format durations as ``str(Timedelta)`` does.
+    """
+    values = pa_array.cast(pa.int64())
+    per_day = periods_per_day(abbrev_to_npy_unit(pa_array.type.unit))
+    days = floor_div_int64(values, per_day)
+    # the rest of the day, formatted by Arrow as a time of day
+    time_of_day = pc.multiply(
+        pc.subtract(values, pc.multiply(days, per_day)), periods_per_day() // per_day
+    )
+    time_of_day = pc.cast(time_of_day.cast(pa.time64("ns")), pa.large_string())
+    return pc.binary_join_element_wise(
+        pc.cast(days, pa.large_string()),
+        pc.if_else(
+            pc.less(days, 0),
+            pa.scalar(" days +", pa.large_string()),
+            pa.scalar(" days ", pa.large_string()),
+        ),
+        _strip_zero_fraction(time_of_day, nanos=True),
+        pa.scalar("", pa.large_string()),
+    )
 
 
 # Matches a `\Z` that is an end-of-string assertion rather than an escaped
@@ -317,6 +354,8 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
                 pa_arr = None
                 if pa.types.is_timestamp(pa_type):
                     pa_arr = _timestamp_to_string(scalars._pa_array)
+                elif pa.types.is_duration(pa_type):
+                    pa_arr = _duration_to_string(scalars._pa_array)
                 if pa_arr is None:
                     # Fall back for types where PyArrow's string representation
                     # differs from Python's str()
