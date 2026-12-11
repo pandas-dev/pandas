@@ -357,8 +357,6 @@ ignore = [
   "UP040", # 139 errors
   # non-pep695-generic-class
   "UP046", # 10 errors
-  # non-pep695-generic-function
-  "UP047", # 20 errors
 ]
 
 exclude = [
