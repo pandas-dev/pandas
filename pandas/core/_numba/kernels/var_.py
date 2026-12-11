@@ -19,6 +19,9 @@ if TYPE_CHECKING:
 
 from pandas.core._numba.kernels.shared import is_monotonic_increasing
 
+# Match the cancellation threshold in the Cython rolling variance kernel.
+_INV_COND_TOL = np.finfo(np.float64).eps * 1e3
+
 
 @numba.jit(nogil=True, parallel=False)
 def add_var(
@@ -94,15 +97,61 @@ def sliding_var(
 
     output = np.empty(N, dtype=result_dtype)
 
+    prev_value = np.nan
+    num_consecutive_same_value = 0
+
     for i in range(N):
         s = start[i]
         e = end[i]
-        if i == 0 or not is_monotonic_increasing_bounds:
-            prev_value = values[s]
+        requires_recompute = (
+            i == 0 or not is_monotonic_increasing_bounds or s >= end[i - 1]
+        )
+        numerically_unstable = False
+        if not requires_recompute:
+            for j in range(start[i - 1], s):
+                prev_m2 = ssqdm_x
+                prev_nobs = nobs
+                nobs, mean_x, ssqdm_x, compensation_remove = remove_var(
+                    values[j], nobs, mean_x, ssqdm_x, compensation_remove
+                )
+                if nobs != prev_nobs:
+                    if nobs == 0:
+                        numerically_unstable = False
+                    elif prev_m2 * _INV_COND_TOL > ssqdm_x:
+                        numerically_unstable = True
+
+            for j in range(end[i - 1], e):
+                prev_m2 = ssqdm_x
+                prev_nobs = nobs
+                (
+                    nobs,
+                    mean_x,
+                    ssqdm_x,
+                    compensation_add,
+                    num_consecutive_same_value,
+                    prev_value,
+                ) = add_var(
+                    values[j],
+                    nobs,
+                    mean_x,
+                    ssqdm_x,
+                    compensation_add,
+                    num_consecutive_same_value,
+                    prev_value,
+                )
+                if nobs != prev_nobs and prev_m2 * _INV_COND_TOL > ssqdm_x:
+                    numerically_unstable = True
+
+        if requires_recompute or numerically_unstable:
+            nobs = 0
+            mean_x = 0.0
+            ssqdm_x = 0.0
+            compensation_add = 0.0
+            compensation_remove = 0.0
+            prev_value = np.nan
             num_consecutive_same_value = 0
 
             for j in range(s, e):
-                val = values[j]
                 (
                     nobs,
                     mean_x,
@@ -111,32 +160,7 @@ def sliding_var(
                     num_consecutive_same_value,
                     prev_value,
                 ) = add_var(
-                    val,
-                    nobs,
-                    mean_x,
-                    ssqdm_x,
-                    compensation_add,
-                    num_consecutive_same_value,
-                    prev_value,
-                )
-        else:
-            for j in range(start[i - 1], s):
-                val = values[j]
-                nobs, mean_x, ssqdm_x, compensation_remove = remove_var(
-                    val, nobs, mean_x, ssqdm_x, compensation_remove
-                )
-
-            for j in range(end[i - 1], e):
-                val = values[j]
-                (
-                    nobs,
-                    mean_x,
-                    ssqdm_x,
-                    compensation_add,
-                    num_consecutive_same_value,
-                    prev_value,
-                ) = add_var(
-                    val,
+                    values[j],
                     nobs,
                     mean_x,
                     ssqdm_x,
@@ -154,12 +178,6 @@ def sliding_var(
             result = np.nan
 
         output[i] = result
-
-        if not is_monotonic_increasing_bounds:
-            nobs = 0
-            mean_x = 0.0
-            ssqdm_x = 0.0
-            compensation_remove = 0.0
 
     # na_position is empty list since float64 can already hold nans
     # Do list comprehension, since numba cannot figure out that na_pos is
