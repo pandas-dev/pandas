@@ -1801,6 +1801,15 @@ class DataFrame(NDFrame, OpsMixin):
                     )
                 else:
                     index = list(data.keys())
+                    if (
+                        isinstance(index[0], tuple)
+                        and all(
+                            isinstance(key, tuple) and len(key) == len(index[0])
+                            for key in index
+                        )
+                        and all(is_scalar(value) for value in data.values())
+                    ):
+                        index = Index(index)
                     # error: Incompatible types in assignment (expression has type
                     # "List[Any]", variable has type "Dict[Any, Any]")
                     data = list(data.values())  # type: ignore[assignment]
