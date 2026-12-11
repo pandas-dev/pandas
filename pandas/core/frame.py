@@ -16787,6 +16787,16 @@ class DataFrame(NDFrame, OpsMixin):
         * `Kendall rank correlation coefficient <https://en.wikipedia.org/wiki/Kendall_rank_correlation_coefficient>`_
         * `Spearman's rank correlation coefficient <https://en.wikipedia.org/wiki/Spearman%27s_rank_correlation_coefficient>`_
 
+        Because each pair of columns uses only the rows where both are non-null,
+        different entries of the result can be computed from different rows
+        when the data contain missing values. The returned correlation matrix
+        is then not guaranteed to be positive semi-definite, and may be
+        non-invertible, even though each Pearson, Kendall or Spearman entry
+        lies between -1 and 1. This matters for applications that require a
+        valid correlation matrix, such as matrix factorization or portfolio
+        optimization. See :meth:`DataFrame.cov` for the same caveat on the
+        covariance matrix.
+
         Examples
         --------
         >>> def histogram_intersection(a, b):
@@ -16808,6 +16818,25 @@ class DataFrame(NDFrame, OpsMixin):
               dogs  cats
         dogs   1.0   NaN
         cats   NaN   1.0
+
+        With missing values in different rows, each pair below is computed
+        from different observations, and the result is not positive
+        semi-definite:
+
+        >>> df = pd.DataFrame(
+        ...     {
+        ...         "a": [1.0, 2.0, 3.0, 4.0, np.nan, np.nan],
+        ...         "b": [1.0, 2.0, np.nan, np.nan, 4.0, 3.0],
+        ...         "c": [np.nan, np.nan, 1.0, 2.0, 3.0, 4.0],
+        ...     }
+        ... )
+        >>> df.corr()
+             a    b    c
+        a  1.0  1.0  1.0
+        b  1.0  1.0 -1.0
+        c  1.0 -1.0  1.0
+        >>> bool((np.linalg.eigvalsh(df.corr()) < 0).any())
+        True
         """  # noqa: E501
         if is_list_like(method) and not callable(method):
             raise TypeError(
@@ -16918,6 +16947,14 @@ class DataFrame(NDFrame, OpsMixin):
         -----
         Returns the covariance matrix of the DataFrame's time series.
         The covariance is normalized by N-ddof.
+
+        When data are missing, each entry is computed from pairwise complete
+        observations: for every pair of columns, only the rows where both are
+        non-null are used, and both the means used for centering and N are
+        taken from those rows. In this case the divisor is N - 1 regardless of
+        ``ddof``. This can give different results from
+        :func:`numpy.ma.cov`, which centers each column on the mean of all of
+        its own non-null values.
 
         For DataFrames that have Series that are missing data (assuming that
         data is `missing at random
