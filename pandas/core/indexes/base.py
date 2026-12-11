@@ -8457,12 +8457,7 @@ class Index(IndexOpsMixin, PandasObject):
                     "dtype": None,
                     **changed,
                 }
-                # error: Argument 1 to "reduce" of "_UFunc_Nin2_Nout1" has
-                # incompatible type "ExtensionArray | ndarray[...]"
-                result = ufunc.reduce(
-                    self._values,  # type: ignore[arg-type]
-                    **reduce_kwargs,
-                )
+                result = ufunc.reduce(self._values, **reduce_kwargs)
                 result = maybe_unbox_numpy_scalar(
                     lib.item_from_zerodim(result), object_with_dtype=self
                 )
