@@ -20,7 +20,6 @@ from typing import (
     TYPE_CHECKING,
     Any,
     Concatenate,
-    TypeVar,
     cast,
     overload,
 )
@@ -490,13 +489,10 @@ def random_state(
         )
 
 
-_T = TypeVar("_T")  # Secondary TypeVar for use in pipe's type hints
-
-
 @overload
-def pipe(
-    obj: _T,
-    func: Callable[Concatenate[_T, P], T],
+def pipe[ObjT](
+    obj: ObjT,
+    func: Callable[Concatenate[ObjT, P], T],
     *args: P.args,
     **kwargs: P.kwargs,
 ) -> T: ...
@@ -511,9 +507,9 @@ def pipe(
 ) -> T: ...
 
 
-def pipe(
-    obj: _T,
-    func: Callable[Concatenate[_T, P], T] | tuple[Callable[..., T], str],
+def pipe[ObjT](
+    obj: ObjT,
+    func: Callable[Concatenate[ObjT, P], T] | tuple[Callable[..., T], str],
     *args: Any,
     **kwargs: Any,
 ) -> T:
