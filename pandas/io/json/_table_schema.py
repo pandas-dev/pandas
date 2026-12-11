@@ -30,12 +30,14 @@ from pandas.core.dtypes.common import (
     is_integer_dtype,
     is_numeric_dtype,
     is_string_dtype,
+    pandas_dtype,
 )
 from pandas.core.dtypes.dtypes import (
     CategoricalDtype,
     DatetimeTZDtype,
     ExtensionDtype,
     PeriodDtype,
+    SparseDtype,
 )
 
 from pandas import (
@@ -460,6 +462,27 @@ def parse_table_schema(json, precise_float: bool) -> DataFrame:
     # pandas<1.5 appended, so parse as UTC and then drop the tz; GH#52595
     naive = {name for name, dtype in dtypes.items() if dtype == "datetime64[ns]"}
     dtypes.update(dict.fromkeys(naive, "datetime64[ns, UTC]"))
+
+    if data:
+        for pos, field in enumerate(schema["fields"]):
+            if (
+                "extDtype" in field
+                and df[pos].dtype.kind == "f"
+                and is_integer_dtype(dtypes[pos])
+                and isinstance(dtype := pandas_dtype(dtypes[pos]), ExtensionDtype)
+                and not isinstance(dtype, SparseDtype)
+            ):
+                # DataFrame inference may promote decoded integers with nulls
+                # to float64 before the schema's dtype comes into effect.
+                if dict_records:
+                    raw = [record.get(keys[pos]) for record in data]
+                elif isinstance(data[0], list):
+                    raw = [
+                        record[pos] if pos < len(record) else None for record in data
+                    ]
+                else:
+                    raw = data
+                df.isetitem(pos, np.array(raw, dtype=object))
 
     with option_context("future.distinguish_nan_and_na", False):
         df = df.astype(dtypes)
