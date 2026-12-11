@@ -3079,10 +3079,14 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
         return self._apply_filter(indices, dropna)
 
     def __getitem__(self, key) -> DataFrameGroupBy | SeriesGroupBy:
-        # per GH 23566
-        if isinstance(key, tuple) and len(key) > 1:
-            # if len == 1, then it becomes a SeriesGroupBy and this is actually
-            # valid syntax, so don't raise
+        # GH#58282: a tuple that is a column label (e.g. MultiIndex columns)
+        # selects that column like DataFrame.__getitem__; any other tuple with
+        # more than one element raises (GH 23566)
+        if (
+            isinstance(key, tuple)
+            and len(key) > 1
+            and not (is_hashable(key) and key in self.obj.columns)
+        ):
             raise ValueError(
                 "Cannot subset columns with a tuple with more than one element. "
                 "Use a list instead."

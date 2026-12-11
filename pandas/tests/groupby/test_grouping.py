@@ -107,6 +107,8 @@ class TestSelection:
         # per GH 23566 enforced deprecation raises a ValueError
         with pytest.raises(ValueError, match="Cannot subset columns with a tuple"):
             df.groupby("A")["C", "D"].mean()
+        with pytest.raises(ValueError, match="Cannot subset columns with a tuple"):
+            df.groupby("A")[["C"], "D"]
 
     def test_getitem_multiindex_partial_tuple_key(self):
         # GH#13914
@@ -115,6 +117,42 @@ class TestSelection:
         with tm.assert_produces_warning(None):
             result = df.groupby(("k", ""))[("A",)].sum()
         expected = df.groupby(("k", "")).sum()[("A",)]
+        tm.assert_frame_equal(result, expected)
+
+    def test_getitem_multiindex_full_tuple_key(self):
+        # GH#58282
+        df = pd.DataFrame({"a": [1, 1, 2], "b": [3, 4, 5], "c": [6, 7, 8]})
+        df = df.set_index("a")
+        df.columns = pd.MultiIndex.from_tuples([("b", 1), ("c", 2)])
+        result = df.groupby("a")[("b", 1)].sum()
+        expected = pd.Series([7, 5], index=pd.Index([1, 2], name="a"), name=("b", 1))
+        tm.assert_series_equal(result, expected)
+
+        # a tuple that is not a column label still raises
+        with pytest.raises(ValueError, match="Cannot subset columns with a tuple"):
+            df.groupby("a")[("z", 9)]
+
+    def test_getitem_multiindex_partial_tuple_key_deeper_levels(self):
+        # GH#58282
+        mi = pd.MultiIndex.from_tuples([("A", 1, "x"), ("A", 1, "y"), ("k", "", "")])
+        df = pd.DataFrame([[1, 4, 1], [2, 5, 1], [3, 6, 2]], columns=mi)
+        result = df.groupby(("k", "", ""))[("A", 1)].sum()
+        expected = pd.DataFrame(
+            {"x": [3, 3], "y": [9, 6]}, index=pd.Index([1, 2], name=("k", "", ""))
+        )
+        tm.assert_frame_equal(result, expected)
+
+    def test_getitem_multiindex_full_tuple_key_duplicate_columns(self):
+        # GH#58282 a key matching duplicate columns selects all of them
+        df = pd.DataFrame({"a": [1, 1, 2], "b": [3, 4, 5], "c": [6, 7, 8]})
+        df = df.set_index("a")
+        df.columns = pd.MultiIndex.from_tuples([("b", 1), ("b", 1)])
+        result = df.groupby("a")[("b", 1)].sum()
+        expected = pd.DataFrame(
+            [[7, 13], [5, 8]],
+            index=pd.Index([1, 2], name="a"),
+            columns=pd.MultiIndex.from_tuples([("b", 1), ("b", 1)]),
+        )
         tm.assert_frame_equal(result, expected)
 
     def test_getitem_single_column(self):
