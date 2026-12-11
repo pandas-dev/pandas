@@ -635,6 +635,27 @@ class TestCommon:
         expected = pd.DatetimeIndex([x + off for x in dti], dtype="datetime64[us]")
         tm.assert_index_equal(result, expected)
 
+    @pytest.mark.parametrize(
+        "offset_class",
+        [
+            BDay,
+            CustomBusinessDay,
+            CustomBusinessMonthBegin,
+            CustomBusinessMonthEnd,
+        ],
+    )
+    @pytest.mark.parametrize("nanos, offset_nanos", [(0, 5), (3, 5), (3, -5)])
+    def test_add_offset_parameter_nanoseconds(self, offset_class, nanos, offset_nanos):
+        # GH#72896 - the sub-microsecond parts of the timestamp and of the offset
+        #  parameter are each added once
+        ts = Timestamp("2020-01-02 10:00")
+        off = offset_class(2, offset=Timedelta(offset_nanos, "ns"))
+
+        result = ts + Timedelta(nanos, "ns") + off
+
+        expected = ts + offset_class(2) + Timedelta(nanos + offset_nanos, "ns")
+        assert result == expected
+
 
 class TestDateOffset:
     def test_repr(self):
