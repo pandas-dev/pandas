@@ -3931,7 +3931,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         /,
         *,
         sep: str = ...,
-        na_rep: str = ...,
+        na_rep: str | None = ...,
         float_format: str | Callable[..., Any] | None = ...,
         columns: Axes | None = ...,
         header: bool | list[str] = ...,
@@ -3960,7 +3960,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         /,
         *,
         sep: str = ...,
-        na_rep: str = ...,
+        na_rep: str | None = ...,
         float_format: str | Callable[..., Any] | None = ...,
         columns: Axes | None = ...,
         header: bool | list[str] = ...,
@@ -3990,7 +3990,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         /,
         *,
         sep: str = ",",
-        na_rep: str = "",
+        na_rep: str | None = "",
         float_format: str | Callable[..., Any] | None = None,
         columns: Axes | None = None,
         header: bool | list[str] = True,
@@ -4033,8 +4033,10 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                 Renamed from ``path_or_buf``. Passing it by keyword is deprecated.
         sep : str, default ','
             String of length 1. Field delimiter for the output file.
-        na_rep : str, default ''
-            Missing data representation.
+        na_rep : str or None, default ''
+            Missing data representation. If None, missing values are written as
+            empty fields, which ``csv.QUOTE_NOTNULL`` and ``csv.QUOTE_STRINGS``
+            leave unquoted.
         float_format : str, Callable, default None
             Format string for floating point numbers. If a Callable is given, it takes
             precedence over other numeric formatting parameters, like decimal.
