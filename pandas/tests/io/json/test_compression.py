@@ -17,7 +17,7 @@ def test_compression_roundtrip(compression, temp_file):
         columns=["X", "Y", "Z"],
     )
 
-    df.to_json(temp_file, compression=compression)
+    df.to_json(temp_file, compression=compression, double_precision=None)
     tm.assert_frame_equal(df, pd.read_json(temp_file, compression=compression))
 
     # explicitly ensure file was compressed.

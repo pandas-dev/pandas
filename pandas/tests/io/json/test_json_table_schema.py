@@ -284,7 +284,7 @@ class TestTableOrient:
     def test_to_json(self, df_table, using_infer_string):
         df = df_table
         df.index.name = "idx"
-        result = df.to_json(orient="table", date_format="iso")
+        result = df.to_json(orient="table", date_format="iso", double_precision=None)
         result = json.loads(result, object_pairs_hook=OrderedDict)
 
         assert "pandas_version" in result["schema"]
@@ -376,7 +376,7 @@ class TestTableOrient:
 
     def test_to_json_float_index(self):
         data = pd.Series(1, index=[1.0, 2.0])
-        result = data.to_json(orient="table", date_format="iso")
+        result = data.to_json(orient="table", date_format="iso", double_precision=None)
         result = json.loads(result, object_pairs_hook=OrderedDict)
         result["schema"].pop("pandas_version")
 
@@ -471,11 +471,13 @@ class TestTableOrient:
         )
         with pytest.raises(ValueError, match=error_msg):
             with tm.assert_produces_warning(Pandas4Warning, match=warning_msg):
-                df_table.to_json(orient="table", date_format="epoch")
+                df_table.to_json(
+                    orient="table", date_format="epoch", double_precision=None
+                )
 
         # others work
-        df_table.to_json(orient="table", date_format="iso")
-        df_table.to_json(orient="table")
+        df_table.to_json(orient="table", date_format="iso", double_precision=None)
+        df_table.to_json(orient="table", double_precision=None)
 
     def test_convert_pandas_type_to_json_field_int(self, index_or_series):
         kind = index_or_series
@@ -706,7 +708,7 @@ class TestTableOrient:
     def test_falsy_series_name(self, name):
         # GH#19129 only an unnamed Series gets the "values" placeholder
         ser = pd.Series([1.0, 2.0], name=name)
-        result = json.loads(ser.to_json(orient="table"))
+        result = json.loads(ser.to_json(orient="table", double_precision=None))
         assert result["schema"]["fields"][1]["name"] == name
 
     def test_mi_non_string_level_names(self):
@@ -765,7 +767,7 @@ class TestTableOrientReader:
     )
     def test_read_json_table_orient(self, index_nm, vals):
         df = pd.DataFrame(vals, index=pd.Index(range(4), name=index_nm))
-        out = StringIO(df.to_json(orient="table"))
+        out = StringIO(df.to_json(orient="table", double_precision=None))
         result = pd.read_json(out, orient="table")
         tm.assert_frame_equal(df, result)
 
@@ -825,7 +827,7 @@ class TestTableOrientReader:
                 (pd.Period(f"2022Q{q}") for q in range(1, 5)), name=index_nm
             ),
         )
-        out = StringIO(df.to_json(orient="table"))
+        out = StringIO(df.to_json(orient="table", double_precision=None))
         result = pd.read_json(out, orient="table")
         tm.assert_frame_equal(df, result)
 
@@ -867,7 +869,7 @@ class TestTableOrientReader:
     def test_read_json_table_timezones_orient(self, idx, vals):
         # GH 35973
         df = pd.DataFrame(vals, index=idx)
-        out = StringIO(df.to_json(orient="table"))
+        out = StringIO(df.to_json(orient="table", double_precision=None))
         result = pd.read_json(out, orient="table")
         tm.assert_frame_equal(df, result)
 
@@ -889,7 +891,7 @@ class TestTableOrientReader:
             index=pd.Index(range(4), name="idx"),
         )
 
-        out = StringIO(df.to_json(orient="table"))
+        out = StringIO(df.to_json(orient="table", double_precision=None))
         result = pd.read_json(out, orient="table")
         tm.assert_frame_equal(df, result)
 
@@ -918,7 +920,7 @@ class TestTableOrientReader:
             index=pd.Index(arr[::-1], name="idx"),
         )
 
-        out = df.to_json(orient="table")
+        out = df.to_json(orient="table", double_precision=None)
 
         assert json.loads(out)["schema"]["fields"][1] == {
             "name": "a",
@@ -938,7 +940,7 @@ class TestTableOrientReader:
                 0.1 + 0.2j,
             ]
         )
-        out = pd.DataFrame({"a": arr}).to_json(orient="table")
+        out = pd.DataFrame({"a": arr}).to_json(orient="table", double_precision=None)
         result = pd.read_json(StringIO(out), orient="table")["a"].to_numpy()
         tm.assert_numpy_array_equal(result.real, arr.real)
         tm.assert_numpy_array_equal(result.imag, arr.imag)
@@ -955,7 +957,7 @@ class TestTableOrientReader:
         # GH#50782
         arr = pd.arrays.SparseArray(np.array(values, dtype=np.complex128))
         df = pd.DataFrame({"a": arr})
-        out = df.to_json(orient="table")
+        out = df.to_json(orient="table", double_precision=None)
         result = pd.read_json(StringIO(out), orient="table")
         tm.assert_series_equal(result["a"], df["a"], check_index_type=False)
 
@@ -992,7 +994,7 @@ class TestTableOrientReader:
         # GH#51375
         df = pd.DataFrame({"x": [null, null], "y": [1.0, 2.0]})
         df["x"] = df["x"].astype(object)
-        out = StringIO(df.to_json(orient="table"))
+        out = StringIO(df.to_json(orient="table", double_precision=None))
         result = pd.read_json(out, orient="table")
         expected = pd.DataFrame(
             {"x": pd.Series([np.nan, np.nan], dtype=object), "y": [1.0, 2.0]}
@@ -1074,14 +1076,14 @@ class TestTableOrientReader:
             np.arange(2 * len(columns), dtype=np.float64).reshape(2, len(columns)),
             columns=columns,
         )
-        out = StringIO(df.to_json(orient="table"))
+        out = StringIO(df.to_json(orient="table", double_precision=None))
         result = pd.read_json(out, orient="table")
         tm.assert_frame_equal(df, result)
 
     def test_read_json_table_orient_colliding_labels_raises(self):
         # GH#19129 the writer keys both columns as "5", losing one of them
         df = pd.DataFrame([[1.0, 2.0]], columns=[5, "5"])
-        out = StringIO(df.to_json(orient="table"))
+        out = StringIO(df.to_json(orient="table", double_precision=None))
         with pytest.raises(ValueError, match="both are keyed as"):
             pd.read_json(out, orient="table")
 
@@ -1089,7 +1091,7 @@ class TestTableOrientReader:
         # GH#19129 precise_float=False reads the schema's 0.3 as
         #  0.30000000000000004
         df = pd.DataFrame([[1.0, 2.0]], columns=[0.3, 0.7])
-        data = df.to_json(orient="table")
+        data = df.to_json(orient="table", double_precision=None)
         with pytest.raises(ValueError, match="try precise_float=True"):
             pd.read_json(StringIO(data), orient="table", precise_float=False)
 
@@ -1098,7 +1100,9 @@ class TestTableOrientReader:
 
         # to_json writes the schema name rounded to double_precision
         df = pd.DataFrame([[1.0]], columns=[1 / 3])
-        data = df.to_json(orient="table")
+        msg = "In a future version, DataFrame.to_json will write floating point"
+        with tm.assert_produces_warning(Pandas4Warning, match=msg):
+            data = df.to_json(orient="table")
         with pytest.raises(ValueError, match="rounded by to_json's double_precision"):
             pd.read_json(StringIO(data), orient="table")
 
@@ -1119,7 +1123,7 @@ class TestTableOrientReader:
     def test_read_json_table_orient_falsy_series_name(self, name):
         # GH#19129
         ser = pd.Series([1.0, 2.0], name=name)
-        out = StringIO(ser.to_json(orient="table"))
+        out = StringIO(ser.to_json(orient="table", double_precision=None))
         result = pd.read_json(out, orient="table")
         tm.assert_frame_equal(ser.to_frame(), result)
 
