@@ -494,6 +494,7 @@ def dict_to_mgr(
         ]
 
     mgr = arrays_to_mgr(arrays, columns, index, dtype=dtype, consolidate=copy)
+    # A later iterable may populate an earlier empty list before arrays_to_mgr runs.
     if dtype is None and has_empty_list and len(mgr.axes[1]) == 0:
         warnings.warn(
             "Dtype inference when constructing a DataFrame from a dict "

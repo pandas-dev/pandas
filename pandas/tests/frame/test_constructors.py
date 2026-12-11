@@ -658,6 +658,17 @@ class TestDataFrameConstructors:
             with pytest.raises(ValueError, match="Length of values"):
                 pd.DataFrame({"a": []}, index=[0, 1])
 
+        # Generator populating an earlier empty list produces a non-empty frame cleanly
+        a: list[int] = []
+
+        def rows():
+            a.append(1)
+            yield 2
+
+        with tm.assert_produces_warning(None):
+            df_mutated = pd.DataFrame({"a": a, "b": rows()})
+        tm.assert_frame_equal(df_mutated, pd.DataFrame({"a": [1], "b": [2]}))
+
     def test_constructor_dict_subclass_getitem_typed_empty(self):
         # GH#42971 dict subclass returning a typed array from __getitem__
         class Int16Columns(dict):
