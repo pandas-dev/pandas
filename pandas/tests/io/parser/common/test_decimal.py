@@ -99,3 +99,37 @@ def test_thousands_with_extension_dtype(all_parsers, dtype):
     result = parser.read_csv(StringIO(data), thousands=".", dtype={"a": dtype})
     expected = pd.DataFrame({"a": pd.array([1000, None, 2500], dtype=dtype)})
     tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "data,thousands,decimal,expected",
+    [
+        (
+            "a;b\n1,5e+3;2,5E-1\n2,5E+2;1,5e2\n",
+            None,
+            ",",
+            [[1500.0, 0.25], [250.0, 150.0]],
+        ),
+        (
+            "a;b\n1,500e+3;2\n2,000.5E+1;3\n",
+            ",",
+            ".",
+            [[1500000.0, 2], [20005.0, 3]],
+        ),
+    ],
+)
+def test_decimal_thousands_explicit_positive_exponent(
+    all_parsers, data, thousands, decimal, expected
+):
+    # GH#72900
+    parser = all_parsers
+    kwargs = {"sep": ";", "thousands": thousands, "decimal": decimal}
+
+    if parser.engine == "pyarrow" and thousands is not None:
+        msg = "The 'thousands' option is not supported with the 'pyarrow' engine"
+        with pytest.raises(ValueError, match=msg):
+            parser.read_csv(StringIO(data), **kwargs)
+        return
+
+    result = parser.read_csv(StringIO(data), **kwargs)
+    tm.assert_frame_equal(result, pd.DataFrame(expected, columns=["a", "b"]))
