@@ -2184,6 +2184,14 @@ class Index(IndexOpsMixin, PandasObject):
 
         if not is_list_like(names):
             names = [names]  # type: ignore[assignment]
+        elif (
+            not isinstance(self, ABCMultiIndex)
+            and isinstance(names, tuple)
+            and len(names) > 1
+        ):
+            # Treat multi-element tuples as scalar names for a one-dimensional
+            # Index. A one-element tuple continues to mean a single new name.
+            names = [names]
         if level is not None and not is_list_like(level):
             level = [level]
 
