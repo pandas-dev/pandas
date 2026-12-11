@@ -900,15 +900,17 @@ class SeriesGroupBy(GroupBy[Series]):
             return notna(b) and b
 
         try:
-            indices = [
-                self._get_index(name)
-                for name, group in self._grouper.get_iterator(self._obj_with_exclusions)
+            group_positions = [
+                i
+                for i, (_, group) in enumerate(
+                    self._grouper.get_iterator(self._obj_with_exclusions)
+                )
                 if true_and_notna(group)
             ]
         except (ValueError, TypeError) as err:
             raise TypeError("the filter must return a boolean result") from err
 
-        filtered = self._apply_filter(indices, dropna)
+        filtered = self._apply_filter(group_positions, dropna)
         return filtered
 
     def nunique(self, dropna: bool = True) -> Series | DataFrame:
@@ -3050,12 +3052,12 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
         3  bar  4  1.0
         5  bar  6  9.0
         """
-        indices = []
+        group_positions = []
 
         obj = self._selected_obj
         gen = self._grouper.get_iterator(obj)
 
-        for name, group in gen:
+        for i, (name, group) in enumerate(gen):
             # GH#41090 - user access of the pinned name will warn
             group._pin_deprecated_group_name(name)
             res = func(group, *args, **kwargs)
@@ -3068,7 +3070,7 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
             # interpret the result of the filter
             if is_bool(res) or (is_scalar(res) and isna(res)):
                 if notna(res) and res:
-                    indices.append(self._get_index(name))
+                    group_positions.append(i)
             else:
                 # non scalars aren't allowed
                 raise TypeError(
@@ -3076,7 +3078,7 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
                     "but expected a scalar bool"
                 )
 
-        return self._apply_filter(indices, dropna)
+        return self._apply_filter(group_positions, dropna)
 
     def __getitem__(self, key) -> DataFrameGroupBy | SeriesGroupBy:
         # per GH 23566
