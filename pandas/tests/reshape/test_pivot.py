@@ -2949,6 +2949,42 @@ class TestPivotTable:
         expected.columns.name = "g2"
         tm.assert_frame_equal(result, expected, check_dtype=False)
 
+    @pytest.mark.parametrize(
+        "kwargs, used",
+        [
+            (
+                {"index": ["first", "second"], "columns": "third"},
+                ["first", "second", "third"],
+            ),
+            (
+                {"index": "first", "columns": ["second", "third"]},
+                ["first", "second", "third"],
+            ),
+            ({"index": "first", "columns": "second"}, ["first", "second"]),
+            ({"columns": ["second", "third"]}, ["second", "third"]),
+        ],
+    )
+    @pytest.mark.parametrize("values", [None, "x", ["x", "y"]])
+    def test_pivot_table_margins_keys_in_index_levels(self, kwargs, used, values):
+        # GH#38691 index/columns keys that are MultiIndex level names
+        keys = ["first", "second", "third"]
+        df = pd.DataFrame(
+            {
+                "first": ["bar", "bar", "foo", "foo"],
+                "second": ["one", "two", "one", "two"],
+                "third": ["A", "A", "B", "B"],
+                "x": [1, 2, 3, 4],
+                "y": [5, 6, 7, 8],
+            }
+        )
+        result = df.set_index(keys).pivot_table(
+            values=values, aggfunc="sum", margins=True, **kwargs
+        )
+        expected = df[[*used, "x", "y"]].pivot_table(
+            values=values, aggfunc="sum", margins=True, **kwargs
+        )
+        tm.assert_frame_equal(result, expected)
+
 
 class TestPivot:
     def test_pivot(self):
