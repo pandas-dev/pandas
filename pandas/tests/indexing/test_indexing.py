@@ -1221,6 +1221,58 @@ def test_setitem_2d_value_wrong_shape_multi_column(value, indexer_li):
 
 
 @pytest.mark.parametrize(
+    "value, expected",
+    [
+        ([(10,), (20,), (30,)], [10, 20, 30]),
+        ([[10], [20], [30]], [10, 20, 30]),
+        (np.array([[10], [20], [30]]), [10, 20, 30]),
+        ([np.array([10]), np.array([20]), np.array([30])], [10, 20, 30]),
+        ([[10]], [10, 10, 10]),
+        (np.array([[10]]), [10, 10, 10]),
+    ],
+    ids=["tuples", "lists", "ndarray", "list-of-arrays", "lists-1x1", "ndarray-1x1"],
+)
+@pytest.mark.parametrize(
+    "a, dtype",
+    [(["x", "y", "z"], "int64"), ([0, 0, 0], "int64"), ([0, 0, 0], "Int64")],
+    ids=["mixed", "one-block", "Int64"],
+)
+def test_setitem_2d_value_one_column_broadcasts(
+    value, expected, a, dtype, indexer_li, request
+):
+    # GH#72447 a one-column 2D value broadcasts across the selected columns
+    #  however the frame's columns are stored
+    if dtype == "Int64" and isinstance(value, np.ndarray) and value.shape[0] == 1:
+        request.applymarker(
+            pytest.mark.xfail(
+                reason="a length-1 ndarray does not broadcast down an Int64 column",
+                raises=TypeError,
+                strict=True,
+            )
+        )
+    df = pd.DataFrame(
+        {"a": a, "b": pd.array([1, 2, 3], dtype), "c": pd.array([4, 5, 6], dtype)}
+    )
+    key = ["b", "c"] if indexer_li is tm.loc else [1, 2]
+
+    indexer_li(df)[:, key] = value
+    expected_df = pd.DataFrame(
+        {"a": a, "b": pd.array(expected, dtype), "c": pd.array(expected, dtype)}
+    )
+    tm.assert_frame_equal(df, expected_df)
+
+
+def test_setitem_2d_value_one_column_partial_rows(indexer_li):
+    # GH#72447 a one-column value needs one row per selected row, not per frame row
+    df = pd.DataFrame({"a": ["x", "y", "z"], "b": [1, 2, 3], "c": [4, 5, 6]})
+    key = ["b", "c"] if indexer_li is tm.loc else [1, 2]
+
+    indexer_li(df)[np.array([True, False, True]), key] = [[7], [8]]
+    expected = pd.DataFrame({"a": ["x", "y", "z"], "b": [7, 2, 8], "c": [7, 5, 8]})
+    tm.assert_frame_equal(df, expected)
+
+
+@pytest.mark.parametrize(
     "value",
     [
         [(1, 2), (3, 4)],

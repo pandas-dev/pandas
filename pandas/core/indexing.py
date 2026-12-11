@@ -2886,24 +2886,32 @@ class _iLocIndexer(_LocationIndexer):
         if is_scalar(pi) and len(value) != 1:
             # a scalar row key takes exactly one row
             raise ValueError(msg)
+        width = len(value[0]) if isinstance(value, list) else value.shape[1]
+        if width not in (1, len(ilocs)):
+            raise ValueError(msg)
+        if width == 1 and len(ilocs) > 1:
+            # broadcast only a single row or one row per selected row
+            nrows = length_of_indexer(pi, self.obj.index)
+            if len(value) not in (1, nrows):
+                raise ValueError(msg)
         if isinstance(value, list):
-            nkeys = len(ilocs)
             rows = []
             for row in value:
-                if len(row) != nkeys:
+                if len(row) != width:
                     raise ValueError(msg)
                 if type(row) is not list:
                     row = _positional_row(row)
                 rows.append(row)
             value = rows
-        elif value.shape[1] != len(ilocs):
-            raise ValueError(msg)
 
         for i, loc in enumerate(ilocs):
+            # a one-column value broadcasts across every column, as numpy
+            #  does on the single-block path
+            pos = 0 if width == 1 else i
             if isinstance(value, list):
-                value_col = [row[i] for row in value]
+                value_col = [row[pos] for row in value]
             else:
-                value_col = value[:, i]
+                value_col = value[:, pos]
                 if is_object_dtype(value_col.dtype):
                     value_col = value_col.tolist()
             self._setitem_single_column(loc, value_col, pi)
