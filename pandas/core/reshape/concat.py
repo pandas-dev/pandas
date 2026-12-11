@@ -263,7 +263,7 @@ def concat(
     The keys, levels, and names arguments are all optional.
 
     A walkthrough of how this method fits in with other tools for combining
-    pandas objects can be found `here
+    pandas objects can be found in the `guide to combining pandas objects
     <https://pandas.pydata.org/docs/user_guide/merging.html>`__.
 
     It is not recommended to build DataFrames by adding single rows in a

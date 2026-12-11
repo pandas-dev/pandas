@@ -1002,7 +1002,7 @@ class TestFillnaPad:
             [np.nan, np.nan, 3, np.nan, np.nan, np.nan, 7, np.nan, np.nan],
             [np.nan, np.nan, 3.0, 3.0, 3.0, 3.0, 7.0, np.nan, np.nan],
             "ffill",
-            {"limit_area": "inside"},
+            {"limit_area": "INSIDE"},
         ),
         (
             [np.nan, np.nan, 3, np.nan, np.nan, np.nan, 7, np.nan, np.nan],

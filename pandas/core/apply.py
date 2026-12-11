@@ -1346,7 +1346,10 @@ class FrameApply(NDFrameApply):
 
         # TODO: mixed type case
         if result.ndim == 2:
-            return self.obj._constructor(result, index=self.index, columns=self.columns)
+            # keep the original labels only where the lengths match, GH#34822
+            index = self.index if len(result) == len(self.index) else None
+            columns = self.columns if result.shape[1] == len(self.columns) else None
+            return self.obj._constructor(result, index=index, columns=columns)
         else:
             return self.obj._constructor_sliced(result, index=self.agg_axis)
 

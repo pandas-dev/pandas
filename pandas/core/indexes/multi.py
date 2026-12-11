@@ -218,8 +218,9 @@ class MultiIndex(Index):
     codes : sequence of arrays
         Integers for each level designating which label at each location.
     sortorder : optional int
-        Level of sortedness (must be lexicographically sorted by that
-        level).
+        Number of leading levels whose codes are lexicographically sorted.
+        It does not sort the data. Leave as None to infer it from the data;
+        a value that does not match the data can raise or give wrong results.
     names : optional sequence of objects
         Names for each of the index levels. (name is accepted for compat).
     copy : bool, default False
@@ -479,14 +480,19 @@ class MultiIndex(Index):
         MultiIndex. The i-th element of each array together form the i-th
         tuple in the resulting MultiIndex.
 
+        Each level holds the unique values of the corresponding array, sorted
+        when possible and excluding missing values. A Categorical keeps its
+        categories, in their order.
+
         Parameters
         ----------
         arrays : list / sequence of array-likes
             Each array-like gives one level's value for each data point.
             len(arrays) is the number of levels.
         sortorder : int or None
-            Level of sortedness (must be lexicographically sorted by that
-            level).
+            Number of leading levels whose codes are lexicographically sorted.
+            It does not sort the data. Leave as None to infer it from the data;
+            a value that does not match the data can raise or give wrong results.
         names : list / sequence of str, optional
             Names for the levels in the index.
 
@@ -555,13 +561,17 @@ class MultiIndex(Index):
         MultiIndex. The number of elements in each tuple determines the
         number of levels.
 
+        Each level holds the unique values at the corresponding tuple position,
+        sorted when possible and excluding missing values.
+
         Parameters
         ----------
         tuples : list-like of tuples
             Each tuple is the index of one row/column.
         sortorder : int or None
-            Level of sortedness (must be lexicographically sorted by that
-            level).
+            Number of leading levels whose codes are lexicographically sorted.
+            It does not sort the data. Leave as None to infer it from the data;
+            a value that does not match the data can raise or give wrong results.
         names : list / sequence of str, optional
             Names for the levels in the index.
 
@@ -637,6 +647,10 @@ class MultiIndex(Index):
         This method generates a MultiIndex containing all combinations of the
         input iterables, similar to computing the cartesian product.
 
+        Each level holds the unique values of the corresponding iterable, sorted
+        when possible and excluding missing values. A Categorical keeps its
+        categories, in their order.
+
         Parameters
         ----------
         iterables : list / sequence of iterables
@@ -645,8 +659,9 @@ class MultiIndex(Index):
             into a single label; the first occurrence determines the value
             stored in the level.
         sortorder : int or None
-            Level of sortedness (must be lexicographically sorted by that
-            level).
+            Number of leading levels whose codes are lexicographically sorted.
+            It does not sort the data. Leave as None to infer it from the data;
+            a value that does not match the data can raise or give wrong results.
         names : list / sequence of str, optional
             Names for the levels in the index.
             If not explicitly provided, names will be inferred from the
@@ -702,13 +717,18 @@ class MultiIndex(Index):
         Each column of the DataFrame becomes one level of the MultiIndex,
         with the column values used as labels.
 
+        Each level holds the unique values of the corresponding column, sorted
+        when possible and excluding missing values. A categorical column keeps
+        its categories, in their order.
+
         Parameters
         ----------
         df : DataFrame
             DataFrame to be converted to MultiIndex.
         sortorder : int, optional
-            Level of sortedness (must be lexicographically sorted by that
-            level).
+            Number of leading levels whose codes are lexicographically sorted.
+            It does not sort the data. Leave as None to infer it from the data;
+            a value that does not match the data can raise or give wrong results.
         names : list-like, optional
             If no names are provided, use the column names, or tuple of column
             names if the columns is a MultiIndex. If a sequence, overwrite
@@ -2534,9 +2554,7 @@ class MultiIndex(Index):
 
         changed = False
         for lev, level_codes in zip(self.levels, self.codes, strict=True):
-            # Since few levels are typically unused, bincount() is more
-            # efficient than unique() - however it only accepts positive values
-            # (and drops order):
+            # The used codes in increasing order, with -1 (NA) first if present.
             uniques = np.where(np.bincount(level_codes + 1) > 0)[0] - 1
             has_na = int(len(uniques) and (uniques[0] == -1))
 
@@ -2545,16 +2563,6 @@ class MultiIndex(Index):
                     break
                 # We have unused levels
                 changed = True
-
-                # Recalculate uniques, now preserving order.
-                # Can easily be cythonized by exploiting the already existing
-                # "uniques" and stop parsing "level_codes" when all items
-                # are found:
-                uniques = algos.unique(level_codes)
-                if has_na:
-                    na_idx = np.where(uniques == -1)[0]
-                    # Just ensure that -1 is in first position:
-                    uniques[[0, na_idx[0]]] = uniques[[na_idx[0], 0]]
 
                 # codes get mapped from uniques to 0:len(uniques)
                 # -1 (if present) is mapped to last position
@@ -3498,7 +3506,10 @@ class MultiIndex(Index):
         """
         lev = self.levels[0]
         codes = self._codes[0]
-        cat = Categorical.from_codes(codes=codes, categories=lev, validate=False)
+        if isinstance(lev.dtype, CategoricalDtype):
+            cat = lev._values.take(codes, allow_fill=True)
+        else:
+            cat = Categorical.from_codes(codes=codes, categories=lev, validate=False)
         ci = Index(cat, copy=False)
         return ci.get_indexer_for(target)
 

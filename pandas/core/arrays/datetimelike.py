@@ -80,6 +80,7 @@ from pandas.errors import (
     Pandas4Warning,
     PerformanceWarning,
 )
+from pandas.errors.messages import REDUCTION_MESSAGE
 from pandas.util._decorators import (
     cache_readonly,
 )
@@ -1321,7 +1322,7 @@ class DatetimeLikeArrayMixin(OpsMixin, NDArrayBackedExtensionArray):
 
     def _accumulate(self, name: str, *, skipna: bool = True, **kwargs) -> Self:
         if name not in {"cummin", "cummax"}:
-            raise TypeError(f"Accumulation {name} not supported for {type(self)}")
+            raise TypeError(REDUCTION_MESSAGE.format(dtype=self.dtype, name=name))
 
         op = getattr(datetimelike_accumulations, name)
         result = op(self.copy(), skipna=skipna, **kwargs)
@@ -1657,7 +1658,7 @@ class DatetimeLikeArrayMixin(OpsMixin, NDArrayBackedExtensionArray):
         if dtype.kind == "M":
             # Adding/multiplying datetimes is not valid
             if how in ["sum", "prod", "cumsum", "cumprod", "var", "skew", "kurt"]:
-                raise TypeError(f"datetime64 type does not support operation '{how}'")
+                raise TypeError(REDUCTION_MESSAGE.format(dtype=dtype, name=how))
             if how in ["any", "all"]:
                 # GH#34479
                 raise TypeError(nanops.dt64_any_all_msg(how))
@@ -1665,7 +1666,7 @@ class DatetimeLikeArrayMixin(OpsMixin, NDArrayBackedExtensionArray):
         elif isinstance(dtype, PeriodDtype):
             # Adding/multiplying Periods is not valid
             if how in ["sum", "prod", "cumsum", "cumprod", "var", "skew", "kurt"]:
-                raise TypeError(f"Period type does not support {how} operations")
+                raise TypeError(REDUCTION_MESSAGE.format(dtype=dtype, name=how))
             if how in ["any", "all"]:
                 # GH#34479
                 raise TypeError(
@@ -1674,7 +1675,7 @@ class DatetimeLikeArrayMixin(OpsMixin, NDArrayBackedExtensionArray):
                 )
         # timedeltas we can add but not multiply
         elif how in ["prod", "cumprod", "skew", "kurt", "var"]:
-            raise TypeError(f"timedelta64 type does not support {how} operations")
+            raise TypeError(REDUCTION_MESSAGE.format(dtype=dtype, name=how))
 
         # All of the functions implemented here are ordinal, so we can
         #  operate on the tz-naive equivalents
@@ -1704,7 +1705,7 @@ class DatetimeLikeArrayMixin(OpsMixin, NDArrayBackedExtensionArray):
             from pandas.core.arrays import TimedeltaArray
 
             if isinstance(self.dtype, PeriodDtype):
-                raise TypeError("'std' and 'sem' are not valid for PeriodDtype")
+                raise TypeError(REDUCTION_MESSAGE.format(dtype=self.dtype, name=how))
             self = cast("DatetimeArray | TimedeltaArray", self)
             new_dtype = f"m8[{self.unit}]"
             res_values = res_values.view(new_dtype)
@@ -1774,11 +1775,16 @@ class DatelikeOps(DatetimeLikeArrayMixin):
     Common ops for DatetimeIndex/PeriodIndex, but not TimedeltaIndex.
     """
 
-    def strftime(self, date_format: str) -> npt.NDArray[np.object_]:
+    def strftime(
+        self,
+        format: str | lib.NoDefault | None = lib.no_default,
+        *,
+        date_format: str | lib.NoDefault | None = lib.no_default,
+    ) -> npt.NDArray[np.object_]:
         """
-        Format the values as strings using the specified date_format.
+        Format the values as strings using the specified format.
 
-        The date_format supports the same string format as the python standard
+        The format supports the same string format as the python standard
         library. Details of the string format can be found in `python string format
         doc <https://docs.python.org/3/library/datetime.html
         #strftime-and-strptime-behavior>`__.
@@ -1793,8 +1799,14 @@ class DatelikeOps(DatetimeLikeArrayMixin):
 
         Parameters
         ----------
-        date_format : str
+        format : str or None
+            Date format string (e.g. "%Y-%m-%d"). If ``None``, use the default
+            format.
+        date_format : str or None
             Date format string (e.g. "%Y-%m-%d").
+
+            .. deprecated:: 3.2.0
+               Use ``format`` instead.
 
         Returns
         -------
@@ -1819,7 +1831,19 @@ class DatelikeOps(DatetimeLikeArrayMixin):
         2    March 10, 2018, 09:00:02 AM
         dtype: str
         """
-        result = self._format_native_types(date_format=date_format, na_rep=np.nan)
+        if date_format is not lib.no_default:
+            if format is not lib.no_default:
+                raise TypeError("Cannot pass both 'format' and 'date_format'.")
+            warnings.warn(
+                "The 'date_format' keyword in strftime is deprecated and will be "
+                "removed in a future version. Use 'format' instead.",
+                Pandas4Warning,
+                stacklevel=find_stack_level(),
+            )
+            format = date_format
+        elif format is lib.no_default:
+            raise TypeError("strftime() missing required argument: 'format'")
+        result = self._format_native_types(date_format=format, na_rep=np.nan)
         if using_string_dtype():
             from pandas import StringDtype
 

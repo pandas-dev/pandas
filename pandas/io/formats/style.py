@@ -622,7 +622,8 @@ class Styler(StylerRenderer):
             are forwarded to ``urllib.request.Request`` as header options. For other
             URLs (e.g. starting with "s3://", and "gcs://") the key-value pairs are
             forwarded to ``fsspec.open``. Please see ``fsspec`` and ``urllib`` for more
-            details, and for more examples on storage options refer `here
+            details, and for more examples on storage options refer to the
+            `remote file storage options guide
             <https://pandas.pydata.org/docs/user_guide/io.html?
             highlight=storage_options#reading-writing-remote-files>`_.
 
@@ -1836,10 +1837,14 @@ class Styler(StylerRenderer):
         >>> df = pd.DataFrame(
         ...     [[1, 2], [3, 4]],
         ...     index=["a", "b"],
-        ...     columns=[["level0", "level0"], ["level1a", "level1b"]],
+        ...     columns=pd.MultiIndex.from_arrays(
+        ...         [["level0", "level0"], ["level1a", "level1b"]]
+        ...     ),
         ... )
         >>> classes = pd.DataFrame(
-        ...     ["min-val"], index=["a"], columns=[["level0"], ["level1a"]]
+        ...     ["min-val"],
+        ...     index=["a"],
+        ...     columns=pd.MultiIndex.from_arrays([["level0"], ["level1a"]]),
         ... )
         >>> df.style.set_td_classes(classes)  # doctest: +SKIP
 

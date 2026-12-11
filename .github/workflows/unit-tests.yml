@@ -54,7 +54,7 @@ jobs:
             pytest_marker_expression: "not slow and not network and not single_cpu"
             platform: ubuntu-24.04
           - name: "Locale: it_IT"
-            environment: py313
+            environment: py315
             pytest_marker_expression: "not slow and not network and not single_cpu"
             extra_apt: "language-pack-it"
             # Use the utf8 version as the default, it has no bad side-effect.
@@ -65,7 +65,7 @@ jobs:
             extra_loc: "it_IT"
             platform: ubuntu-24.04
           - name: "Locale: zh_CN"
-            environment: py313
+            environment: py315
             pytest_marker_expression: "not slow and not network and not single_cpu"
             extra_apt: "language-pack-zh-hans"
             # Use the utf8 version as the default, it has no bad side-effect.
@@ -76,11 +76,11 @@ jobs:
             extra_loc: "zh_CN"
             platform: ubuntu-24.04
           - name: "Future configs legacy values"
-            environment: py313
+            environment: py314
             pandas_future: "legacy"
             platform: ubuntu-24.04
           - name: "Future configs upcoming values"
-            environment: py313
+            environment: py314
             pandas_future: "upcoming"
             platform: ubuntu-24.04
           - name: "Numpy Nightly"
@@ -280,7 +280,7 @@ jobs:
       - name: Build environment
         # https://github.com/numpy/numpy/issues/24703#issuecomment-1722379388
         run: |
-          /opt/python/cp313-cp313/bin/python -m venv ~/virtualenvs/pandas-dev
+          /opt/python/cp315-cp315/bin/python -m venv ~/virtualenvs/pandas-dev
           . ~/virtualenvs/pandas-dev/bin/activate
           python -m pip install --no-cache-dir -U pip wheel meson[ninja] meson-python
           python -m pip install numpy -Csetup-args="-Dallow-noblas=true"
@@ -324,7 +324,7 @@ jobs:
           apk add musl-locales
       - name: Build environment
         run: |
-          /opt/python/cp313-cp313/bin/python -m venv ~/virtualenvs/pandas-dev
+          /opt/python/cp315-cp315/bin/python -m venv ~/virtualenvs/pandas-dev
           . ~/virtualenvs/pandas-dev/bin/activate
           python -m pip install --no-cache-dir -U pip wheel meson-python meson[ninja]
           python -m pip install --no-cache-dir versioneer[toml] cython numpy python-dateutil "pytest>=8.3.4" pytest-xdist>=3.6.1 pytest-cov
@@ -424,7 +424,7 @@ jobs:
       # https://github.com/nascheme/cpython_sanity
       # not updated by Dependabot; bump with:
       #   docker pull <image>:<tag> && docker inspect --format='{{index .RepoDigests 0}}' <image>:<tag>
-      image: ghcr.io/nascheme/cpython-asan:3.14.7@sha256:5e7cfa58bbaff0a31efc199d7d39902b80f99ab526c9c74104cd909ff075fd0a
+      image: ghcr.io/nascheme/cpython-asan:3.15.2@sha256:8c7befde5d599a2fe432907e6b2ee8b441f16f22ae8b5718915e62b256a69352
       options: --shm-size=2g
     env:
       # ASan enables LSan by default on Linux; only check for leaks in the Test step

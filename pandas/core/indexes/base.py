@@ -49,6 +49,7 @@ from pandas._libs.lib import (
 )
 from pandas._libs.missing import (
     NA,
+    checknull,
     is_matching_na,
 )
 from pandas._libs.tslibs import (
@@ -6808,10 +6809,19 @@ class Index(IndexOpsMixin, PandasObject):
 
         elif self.dtype.kind == "u" and other.dtype.kind == "i":
             # GH#41873
-            if other.min() >= 0:  # type: ignore[operator]  # pyright: ignore[reportOperatorIssue]
+            # numpy uint can't hold the NAs of a masked/arrow target
+            if self._can_hold_na or not other.hasnans:
                 # lookup min as it may be cached
-                # TODO: may need itemsize check if we have non-64-bit Indexes
-                return self, other.astype(self.dtype)
+                other_min = other.min()
+                if checknull(other_min):
+                    # empty or all-NA: nothing to lose; leave an empty numpy other
+                    #  uncast so join result dtypes are unchanged
+                    can_cast = other._can_hold_na
+                else:
+                    # TODO: may need itemsize check if we have non-64-bit Indexes
+                    can_cast = other_min >= 0  # type: ignore[operator]  # pyright: ignore[reportOperatorIssue]
+                if can_cast:
+                    return self, other.astype(self.dtype)
 
         elif self._is_multi and not other._is_multi:
             try:
@@ -9071,11 +9081,6 @@ def ensure_index(
     --------
     >>> ensure_index(["a", "b"])
     Index(['a', 'b'], dtype='str')
-
-    >>> ensure_index([["a", "a"], ["b", "c"]])
-    MultiIndex([('a', 'b'),
-            ('a', 'c')],
-           )
     """
     if isinstance(index_like, Index):
         if copy:
@@ -9098,6 +9103,16 @@ def ensure_index(
         if index_like and lib.is_all_arraylike(index_like):
             from pandas.core.indexes.multi import MultiIndex
 
+            # GH#37670
+            warnings.warn(
+                "Passing a list of arrays as an index or columns currently "
+                "creates a MultiIndex with one level per array. In a future "
+                "version this will create an Index with one label per array, "
+                "matching pd.Index. To keep the current behavior, pass "
+                "pd.MultiIndex.from_arrays(values) instead.",
+                Pandas4Warning,
+                stacklevel=find_stack_level(),
+            )
             return MultiIndex.from_arrays(index_like)
         if tupleize_list:
             return Index(index_like, copy=copy)
