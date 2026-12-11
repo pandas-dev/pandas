@@ -490,7 +490,7 @@ def random_state(
 
 
 @overload
-def pipe[ObjT](
+def pipe[ObjT, **P, T](
     obj: ObjT,
     func: Callable[Concatenate[ObjT, P], T],
     *args: P.args,
@@ -507,7 +507,7 @@ def pipe(
 ) -> T: ...
 
 
-def pipe[ObjT](
+def pipe[ObjT, **P, T](
     obj: ObjT,
     func: Callable[Concatenate[ObjT, P], T] | tuple[Callable[..., T], str],
     *args: Any,

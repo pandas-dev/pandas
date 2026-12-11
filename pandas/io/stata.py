@@ -24,7 +24,6 @@ import sys
 from typing import (
     IO,
     TYPE_CHECKING,
-    AnyStr,
     Final,
     Self,
 )
