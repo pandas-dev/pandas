@@ -213,6 +213,30 @@ def test_value_counts_bins_dropna_false(index_or_series, normalize):
     tm.assert_series_equal(result, expected)
 
 
+@pytest.mark.parametrize(
+    "bins, breaks",
+    [(2, [0.997, 2.0, 3.0]), (pd.interval_range(0, 4, 2), [0, 2, 4])],
+)
+def test_value_counts_bins_normalize_dropna(index_or_series, bins, breaks):
+    # GH#44946 missing values should not count towards the denominator
+    #  when normalizing with bins and dropna=True (the default)
+    obj = index_or_series([1, 1, 3, 3, pd.NA, pd.NA], dtype="Int64")
+    result = obj.value_counts(bins=bins, normalize=True)
+    index = pd.IntervalIndex.from_breaks(breaks)
+    expected = pd.Series([0.5, 0.5], index=index, name="proportion")
+    tm.assert_series_equal(result, expected)
+
+
+def test_value_counts_bins_normalize_dropna_outside_bins(index_or_series):
+    # GH#44946 non-missing values outside the bins stay in the
+    #  normalization denominator; only missing values are excluded
+    obj = index_or_series([1, 3, 9, pd.NA], dtype="Int64")
+    result = obj.value_counts(bins=[0, 2, 4], normalize=True, sort=False)
+    index = pd.IntervalIndex.from_breaks([-0.001, 2.0, 4.0])
+    expected = pd.Series([1 / 3, 1 / 3], index=index, name="proportion")
+    tm.assert_series_equal(result, expected)
+
+
 def test_value_counts_datetime64(index_or_series, unit):
     klass = index_or_series
 

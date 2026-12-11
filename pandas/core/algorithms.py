@@ -1108,8 +1108,17 @@ def value_counts_internal(
         if dropna and (result._values == 0).all():
             result = result.iloc[0:0]
 
-        # normalizing is by len of all (regardless of dropna)
-        normalize_denominator = len(ii)
+        # With dropna=True, missing values are excluded from the result,
+        #  so they should also be excluded from the normalization
+        #  denominator; non-missing values outside the bins stay in the
+        #  denominator. With dropna=False, missing values are counted in
+        #  the NaN row, so normalize by the total length.
+        if not normalize:
+            normalize_denominator = None
+        elif dropna:
+            normalize_denominator = len(ii) - isna(values).sum()
+        else:
+            normalize_denominator = len(ii)
 
     else:
         normalize_denominator = None
