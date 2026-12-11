@@ -456,7 +456,7 @@ class TestDataFrameShift:
 
     def test_shift_empty(self):
         # Regression test for GH#8019
-        df = pd.DataFrame({"foo": []})
+        df = pd.DataFrame({"foo": []}, dtype="float64")
         rs = df.shift(-1)
 
         tm.assert_frame_equal(df, rs)

@@ -2098,7 +2098,7 @@ def test_long_rule_non_nano():
 
 def test_resample_empty_series_with_tz():
     # GH#53664
-    df = pd.DataFrame({"ts": [], "values": []}).astype(
+    df = pd.DataFrame({"ts": [], "values": []}, dtype="float64").astype(
         {"ts": "datetime64[ns, Atlantic/Faroe]"}
     )
     rs = df.resample("2MS", on="ts", closed="left", label="left")

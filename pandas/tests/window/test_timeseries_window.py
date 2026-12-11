@@ -706,9 +706,9 @@ class TestRollingTS:
 
     def test_rolling_on_empty(self):
         # GH-32385
-        df = pd.DataFrame({"column": []}, index=[])
+        df = pd.DataFrame({"column": []}, index=[], dtype="float64")
         result = df.rolling("5s").min()
-        expected = pd.DataFrame({"column": []}, index=[])
+        expected = pd.DataFrame({"column": []}, index=[], dtype="float64")
         tm.assert_frame_equal(result, expected)
 
     def test_rolling_on_multi_index_level(self):

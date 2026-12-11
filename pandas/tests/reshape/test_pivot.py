@@ -3316,7 +3316,7 @@ class TestPivot:
         # GH#62705
 
         dtype = pd.PeriodDtype(freq=freq)
-        df = pd.DataFrame({"index": [], "columns": [], "values": []})
+        df = pd.DataFrame({"index": [], "columns": [], "values": []}, dtype="float64")
         df = df.astype({"values": dtype})
         result = df.pivot(index="index", columns="columns", values="values")
 

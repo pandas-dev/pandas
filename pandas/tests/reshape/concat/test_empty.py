@@ -85,7 +85,7 @@ class TestEmptyConcat:
         expected = pd.DataFrame(
             {
                 0: pd.Series([pd.NaT] * len(values), dtype="M8[ns]").dt.tz_localize(tz),
-                1: values,
+                1: pd.Series(values, dtype=dtype),
             }
         )
         result = pd.concat([first, second], axis=1)

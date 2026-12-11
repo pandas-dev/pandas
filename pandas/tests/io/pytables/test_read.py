@@ -31,7 +31,7 @@ def test_read_missing_key_close_store(temp_h5_path):
 
 def test_read_index_error_close_store(temp_h5_path):
     # GH 25766
-    df = pd.DataFrame({"A": [], "B": []}, index=[])
+    df = pd.DataFrame({"A": [], "B": []}, index=[], dtype="float64")
     df.to_hdf(temp_h5_path, key="k1")
 
     with pytest.raises(IndexError, match=r"list index out of range"):

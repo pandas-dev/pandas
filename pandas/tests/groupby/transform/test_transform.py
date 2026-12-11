@@ -1811,7 +1811,7 @@ def test_min_all_empty_data_no_type_coercion():
                 [],
                 categories=[1, "randomcat", 100],
             ),
-            "Y": [],
+            "Y": np.array([], dtype="float64"),
         }
     )
     df["Y"] = df["Y"].astype("int32")

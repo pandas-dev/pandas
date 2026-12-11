@@ -1556,7 +1556,7 @@ def test_result_name_when_one_group(name):
 )
 def test_empty_df(method, op):
     # GH 47985
-    empty_df = pd.DataFrame({"a": [], "b": []})
+    empty_df = pd.DataFrame({"a": [], "b": []}, dtype="float64")
     gb = empty_df.groupby("a", group_keys=True)
     group = gb.b
 
