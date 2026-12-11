@@ -4037,8 +4037,8 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
 
         ddof : int, default 1
             Delta degrees of freedom.  The divisor used in calculations
-            is ``N - ddof``, where ``N`` represents the number of elements.
-            This argument is applicable only when no ``nan`` is in the dataframe.
+            is ``N - ddof``, where ``N`` is the number of pairwise complete
+            observations.
 
         numeric_only : bool, default False
             Include only `float`, `int` or `boolean` data.

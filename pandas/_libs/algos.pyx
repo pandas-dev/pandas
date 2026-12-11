@@ -358,7 +358,7 @@ def kth_smallest(numeric_t[::1] arr, Py_ssize_t k) -> numeric_t:
 @cython.boundscheck(False)
 @cython.wraparound(False)
 @cython.cdivision(True)
-def nancorr(const float64_t[:, :] mat, bint cov=False, minp=None):
+def nancorr(const float64_t[:, :] mat, bint cov=False, minp=None, float64_t ddof=1):
     cdef:
         Py_ssize_t i, xi, yi, N, K
         int64_t minpv
@@ -366,6 +366,7 @@ def nancorr(const float64_t[:, :] mat, bint cov=False, minp=None):
         uint8_t[:, :] mask
         int64_t nobs = 0
         float64_t vx, vy, dx, dy, meanx, meany, divisor, ssqdmx, ssqdmy, covxy, val
+        uint8_t[:, ::1] zero_divisor = None
         bint no_nans
 
     N, K = (<object>mat).shape
@@ -411,24 +412,61 @@ def nancorr(const float64_t[:, :] mat, bint cov=False, minp=None):
                             ssqdmy += (vy - meany) * dy
                             covxy += (vx - meanx) * dy
 
-                if nobs < minpv:
-                    result[xi, yi] = result[yi, xi] = NaN
+                if nobs == 0 or nobs < minpv:
+                    val = NaN
+                elif cov:
+                    if nobs > ddof:
+                        val = covxy / (nobs - ddof)
+                    else:
+                        val = NaN
+                        if nobs > 1:
+                            if zero_divisor is None:
+                                with gil:
+                                    zero_divisor = np.zeros((K, K), dtype=np.uint8)
+                            zero_divisor[xi, yi] = 1
                 else:
-                    divisor = (nobs - 1.0) if cov else sqrt(ssqdmx * ssqdmy)
-
-                    # clip `covxy / divisor` to ensure coeff is within bounds
+                    divisor = sqrt(ssqdmx * ssqdmy)
                     if divisor != 0:
                         val = covxy / divisor
-                        if not cov:
-                            if val > 1.0:
-                                val = 1.0
-                            elif val < -1.0:
-                                val = -1.0
-                        result[xi, yi] = result[yi, xi] = val
+                        if val > 1.0:
+                            val = 1.0
+                        elif val < -1.0:
+                            val = -1.0
                     else:
-                        result[xi, yi] = result[yi, xi] = NaN
+                        val = NaN
+                result[xi, yi] = result[yi, xi] = val
 
+    if zero_divisor is not None:
+        _fill_zero_divisor_cov(
+            np.asarray(mat).T, np.asarray(mask).T, result.base, zero_divisor
+        )
     return result.base
+
+
+def _fill_zero_divisor_cov(values, mask, result, zero_divisor):
+    # A rounding residual in the running cross-product becomes an infinity when
+    # divided by zero. Use NumPy's centered product on the complete observations.
+    left, right = np.nonzero(zero_divisor)
+    # Limit each input of shape (pairs, rows) to about 1 MiB of float64s
+    # (or one column pair for taller frames).
+    batch_size = max(1, (1 << 17) // values.shape[1])
+    for start in range(0, len(left), batch_size):
+        a = left[start:start + batch_size]
+        b = right[start:start + batch_size]
+        keep = (mask[a] & mask[b]).view(bool)
+        counts = keep.sum(axis=1)
+        for n in np.unique(counts):
+            group = counts == n
+            i, j = a[group], b[group]
+            valid = keep[group]
+            x = values[i][valid].reshape(-1, n)
+            y = values[j][valid].reshape(-1, n)
+            pair = np.stack((x, y), axis=1)
+            pair -= pair.mean(axis=2, keepdims=True)
+            with np.errstate(divide="ignore", invalid="ignore"):
+                cov = (pair @ pair.transpose(0, 2, 1))[:, 0, 1] / 0.0
+            result[i, j] = result[j, i] = cov
+
 
 # ----------------------------------------------------------------------
 # Pairwise Spearman correlation
