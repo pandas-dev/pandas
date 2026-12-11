@@ -59,7 +59,6 @@ if TYPE_CHECKING:
         AnyArrayLike,
         ArrayLike,
         NpDtype,
-        P,
         RandomState,
         T,
     )
