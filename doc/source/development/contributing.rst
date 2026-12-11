@@ -25,7 +25,7 @@ following guidelines:
 
 * You must disclose that you used an automated tool in the contribution, and be specific about which one.
 * You must fully review and modify the result of the automated tool.
-* You must ensure the contribution fully abides by all documented, contribution conventions in pandas.
+* You must ensure the contribution fully abides by all documented contribution conventions in pandas.
 * You must not use AI to speak for you when interacting with the community.
 * You must run your pull request through :ref:`pandas-review <contributing.ai.self_review>` until it reports
   ``LGTM`` or ``NITS ONLY``, or explain on the pull request why its remaining findings don't apply, before
@@ -120,7 +120,7 @@ assignment and pull request rules described in this guide do not apply there —
 check its contributing guidelines before starting.
 
 We have several :ref:`contributor community <community>` communication channels, which you are
-welcome to join, and ask questions as you figure things out. Among them are regular meetings for
+welcome to join and ask questions as you figure things out. Among them are regular meetings for
 new contributors, dev meetings, a dev mailing list, and a Slack for the contributor community.
 All pandas contributors are welcome to these spaces, where they can connect with each other. Even
 maintainers who have been with us for a long time felt just like you when they started out, and

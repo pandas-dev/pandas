@@ -75,7 +75,7 @@ Any community member can open issues to:
 - Request features, e.g. "I would like this error message to be more readable"
 - Request documentation improvements, e.g. "I found this section unclear"
 - Ask questions, e.g. "I noticed the behavior of a certain function
-  changed between versions. Is this expected?".
+  changed between versions. Is this expected?"
 
   - Ideally, your questions should be related to how pandas works rather
     than how you use pandas. `StackOverflow <https://stackoverflow.com/>`_ is

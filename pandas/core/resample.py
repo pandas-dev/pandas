@@ -1311,7 +1311,7 @@ class Resampler(BaseGroupBy[Any], PandasObject):
         Returns
         -------
         Series or DataFrame
-            Computes the maximum value in the given Series or Dataframe.
+            Computes the maximum value in the given Series or DataFrame.
 
         See Also
         --------

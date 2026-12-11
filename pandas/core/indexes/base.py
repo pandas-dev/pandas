@@ -5960,7 +5960,7 @@ class Index(IndexOpsMixin, PandasObject):
 
     def equals(self, other: Any) -> bool:
         """
-        Determine if two Index object are equal.
+        Determine if two Index objects are equal.
 
         The things that are being compared are:
 
@@ -6082,7 +6082,7 @@ class Index(IndexOpsMixin, PandasObject):
 
         See Also
         --------
-        Index.equals: Determine if two Index object are equal.
+        Index.equals: Determine if two Index objects are equal.
         Index.has_duplicates: Check if the Index has duplicate values.
         Index.is_unique: Return if the index has unique values.
 

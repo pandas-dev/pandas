@@ -9,7 +9,7 @@ Working with missing data
 Values considered "missing"
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-pandas uses different sentinel values to represent a missing (also referred to as NA)
+pandas uses different sentinel values to represent a missing value (also referred to as NA)
 depending on the data type.
 
 ``numpy.nan`` for NumPy data types. The disadvantage of using NumPy data types

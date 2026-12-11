@@ -11,7 +11,7 @@ methods. All classes and functions exposed in ``pandas.*`` namespace are public.
 
 The following subpackages are public.
 
-- ``pandas.errors``: Custom exception and warnings classes that are raised by pandas.
+- ``pandas.errors``: Custom exception and warning classes that are raised by pandas.
 - ``pandas.plotting``: Plotting public API.
 - ``pandas.testing``: Functions that are useful for writing tests involving pandas objects.
 - ``pandas.api.extensions``: Functions and classes for extending pandas objects.

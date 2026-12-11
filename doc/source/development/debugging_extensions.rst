@@ -22,7 +22,7 @@ By default building pandas from source will generate a release build. To generat
     pip install -ve . --no-build-isolation -Cbuild-dir="debug" -Csetup-args="-Dbuildtype=debug"
 
 .. note::
-   conda environments update CFLAGS/CPPFLAGS with flags that are geared towards generating releases, and may work counter towards usage in a development environment. If using conda, you should unset these environment variables via ``export CFLAGS=`` and ``export CPPFLAGS=``
+   conda environments update CFLAGS/CPPFLAGS with flags that are geared towards generating releases, and may work against their use in a development environment. If using conda, you should unset these environment variables via ``export CFLAGS=`` and ``export CPPFLAGS=``
 
 By specifying ``build-dir="debug"`` all of the targets will be built and placed in the debug directory relative to the project root. This helps to keep your debug and release artifacts separate; you are of course able to choose a different directory name or omit altogether if you do not care to separate build types.
 

@@ -22,7 +22,7 @@ We use the standard convention for referencing the matplotlib API:
 
    plt.close("all")
 
-We provide the basics in pandas to easily create decent looking plots.
+We provide the basics in pandas to easily create decent-looking plots.
 See :doc:`the ecosystem page </community/ecosystem>` for visualization
 libraries that go beyond the basics documented here.
 

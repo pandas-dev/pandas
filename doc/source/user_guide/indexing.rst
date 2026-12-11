@@ -26,7 +26,7 @@ this area.
    to learn if you already know how to deal with Python dictionaries and NumPy
    arrays. However, since the type of the data to be accessed isn't known in
    advance, directly using standard operators has some optimization limits. For
-   production code, we recommended that you take advantage of the optimized
+   production code, we recommend that you take advantage of the optimized
    pandas data access methods exposed in this chapter.
 
 See the :ref:`MultiIndex / Advanced Indexing <advanced>` for ``MultiIndex`` and more advanced indexing documentation.

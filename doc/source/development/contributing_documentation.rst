@@ -27,7 +27,7 @@ About the pandas documentation
 
 The documentation is written in **reStructuredText**, which is almost like writing
 in plain English, and built using `Sphinx <https://www.sphinx-doc.org/en/master/>`__. The
-Sphinx Documentation has an excellent `introduction to reST
+Sphinx documentation has an excellent `introduction to reST
 <https://www.sphinx-doc.org/en/master/usage/restructuredtext/basics.html>`__. Review the Sphinx docs to perform more
 complex changes to the documentation as well.
 
@@ -148,7 +148,7 @@ Then you can find the HTML output in the folder ``doc/build/html/``.
 
 The first time you build the docs, it will take quite a while because it has to run
 all the code examples and build all the generated docstring pages. In subsequent
-evocations, sphinx will try to only build the pages that have been modified.
+invocations, Sphinx will try to only build the pages that have been modified.
 
 If you want to do a full clean build, do::
 
@@ -219,7 +219,7 @@ is configured in ``pandas_website_data`` in ``doc/source/conf.py``.
 Previewing changes
 ------------------
 
-Once, the pull request is submitted, GitHub Actions will automatically build the
+Once the pull request is submitted, GitHub Actions will automatically build the
 documentation. To view the built site:
 
 #. Wait for the ``CI / Web and docs`` check to complete.

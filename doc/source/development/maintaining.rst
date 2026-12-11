@@ -17,7 +17,7 @@ pandas uses two levels of permissions: **triage** and **core** team members.
 
 Triage members can label and close issues and pull requests.
 
-Core team members can label and close issues and pull request, and can merge
+Core team members can label and close issues and pull requests, and can merge
 pull requests.
 
 GitHub publishes the full `list of permissions`_.
@@ -59,7 +59,7 @@ Here's a typical workflow for triaging a newly opened issue.
 2. **Is the necessary information provided?**
 
    Ideally reporters would fill out the issue template, but many don't.
-   If crucial information (like the version of pandas they used), is missing
+   If crucial information (like the version of pandas they used) is missing
    feel free to ask for that and label the issue with "Needs info". The
    report should follow the guidelines in :ref:`contributing.bug_reports`.
    You may want to link to that if they didn't follow the template.
@@ -258,7 +258,7 @@ in issue reports is valuable.
 
 If an older issue lacks a reproducible example, label it as "Needs Info" and
 ask them to provide one (or write one yourself if possible). If one isn't
-provide reasonably soon, close it according to the policies in :ref:`maintaining.closing`.
+provided reasonably soon, close it according to the policies in :ref:`maintaining.closing`.
 
 Cleaning up old pull requests
 -----------------------------
@@ -286,7 +286,7 @@ being helpful on the issue tracker.
 The required steps for adding a maintainer are:
 
 1. Contact the contributor and ask their interest to join.
-2. Add the contributor to the appropriate `GitHub Team <https://github.com/orgs/pandas-dev/teams>`_ if accepted the invitation.
+2. Add the contributor to the appropriate `GitHub Team <https://github.com/orgs/pandas-dev/teams>`_ if they accepted the invitation.
 
    * ``pandas-core`` is for core team members
    * ``pandas-triage`` is for pandas triage members
@@ -312,7 +312,7 @@ Only core team members can merge pull requests. We have a few guidelines.
    core team members is fine if the change is something you're very confident
    about.
 2. You should not merge pull requests that have an active discussion, or pull
-   requests that has any ``-1`` votes from a core maintainer. pandas operates
+   requests that have any ``-1`` votes from a core maintainer. pandas operates
    by consensus.
 3. For larger changes, it's good to have a +1 from at least two core team members.
 
@@ -344,7 +344,7 @@ in the next places:
 - Pip packages in the `PyPI <https://pypi.org/project/pandas/>`_
 - Conda packages in `conda-forge <https://anaconda.org/conda-forge/pandas>`_
 
-The process for releasing a new version of pandas is detailed next section.
+The process for releasing a new version of pandas is detailed in the next section.
 
 The instructions contain ``<version>`` which needs to be replaced with the version
 to be released (e.g. ``1.5.2``). Also the branch to be released ``<branch>``, which
@@ -495,7 +495,7 @@ Post-Release
    - The pandas-dev and pydata mailing lists
    - X, Mastodon, Telegram and LinkedIn
 
-7. Update this release instructions to fix anything incorrect and to update about any
+7. Update these release instructions to fix anything incorrect and to update about any
    change since the last release.
 
 .. _list of permissions: https://docs.github.com/en/organizations/managing-access-to-your-organizations-repositories/repository-roles-for-an-organization

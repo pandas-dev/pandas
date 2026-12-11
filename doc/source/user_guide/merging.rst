@@ -31,7 +31,7 @@ pandas provides various methods for combining and comparing :class:`Series` or
 :func:`~pandas.concat`
 ----------------------
 
-The :func:`~pandas.concat` function concatenates an arbitrary amount of
+The :func:`~pandas.concat` function concatenates an arbitrary number of
 :class:`Series` or :class:`DataFrame` objects along an axis while
 performing optional set logic (union or intersection) of the indexes on
 the other axes. Like ``numpy.concatenate``, :func:`~pandas.concat`

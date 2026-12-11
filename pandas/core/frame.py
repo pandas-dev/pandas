@@ -15598,7 +15598,7 @@ class DataFrame(NDFrame, OpsMixin):
         dtype: object
 
         Passing ``result_type='expand'`` will expand list-like results
-        to columns of a Dataframe
+        to columns of a DataFrame
 
         >>> df.apply(lambda x: [1, 2], axis=1, result_type="expand")
            0  1
@@ -15724,7 +15724,7 @@ class DataFrame(NDFrame, OpsMixin):
         self, func: PythonFuncType, na_action: Literal["ignore"] | None = None, **kwargs
     ) -> DataFrame:
         """
-        Apply a function to a Dataframe elementwise.
+        Apply a function to a DataFrame elementwise.
 
         .. versionadded:: 2.1.0
 
@@ -17587,7 +17587,7 @@ class DataFrame(NDFrame, OpsMixin):
         Return whether any element is True, potentially over an axis.
 
         Returns False unless there is at least one element within a series or
-        along a Dataframe axis that is True or equivalent (e.g. non-zero or
+        along a DataFrame axis that is True or equivalent (e.g. non-zero or
         non-empty).
 
         Parameters
@@ -17746,7 +17746,7 @@ class DataFrame(NDFrame, OpsMixin):
         Return whether all elements are True, potentially over an axis.
 
         Returns True unless there at least one element within a series or
-        along a Dataframe axis that is False or equivalent (e.g. zero or
+        along a DataFrame axis that is False or equivalent (e.g. zero or
         empty).
 
         Parameters

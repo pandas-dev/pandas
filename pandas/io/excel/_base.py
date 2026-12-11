@@ -243,7 +243,8 @@ def read_excel(
         Strings are used for sheet names. Integers are used in zero-indexed
         sheet positions (chart sheets do not count as a sheet position).
         Lists of strings/integers are used to request multiple sheets.
-        When ``None``, will return a dictionary containing DataFrames for each sheet.
+        When ``None`` is specified, a dictionary containing DataFrames for
+        each sheet will be returned.
 
         Available cases:
 

@@ -20,7 +20,7 @@ Libraries can use the decorators
 :func:`pandas.api.extensions.register_series_accessor`, and
 :func:`pandas.api.extensions.register_index_accessor`, to add additional
 "namespaces" to pandas objects. All of these follow a similar convention: you
-decorate a class, providing the name of attribute to add. The class's
+decorate a class, providing the name of the attribute to add. The class's
 ``__init__`` method gets the object the attribute is accessed on. For example:
 
 .. code-block:: python
@@ -209,8 +209,8 @@ for ``MyExtensionElement``, the second approach will automatically
 define the operators for ``MyExtensionArray``.
 
 A mixin class, :class:`~pandas.api.extensions.ExtensionScalarOpsMixin` supports this second
-approach.  If developing an ``ExtensionArray`` subclass, for example ``MyExtensionArray``,
-can simply include ``ExtensionScalarOpsMixin`` as a parent class of ``MyExtensionArray``,
+approach.  When developing an ``ExtensionArray`` subclass, for example ``MyExtensionArray``,
+you can simply include ``ExtensionScalarOpsMixin`` as a parent class of ``MyExtensionArray``,
 and then call the methods :meth:`~MyExtensionArray._add_arithmetic_ops` and/or
 :meth:`~MyExtensionArray._add_comparison_ops` to hook the operators into
 your ``MyExtensionArray`` class, as follows:
@@ -302,7 +302,7 @@ An ``ExtensionArray`` can support conversion to / from ``pyarrow`` arrays
 by implementing two methods: ``ExtensionArray.__arrow_array__`` and
 ``ExtensionDtype.__from_arrow__``.
 
-The ``ExtensionArray.__arrow_array__`` ensures that ``pyarrow`` knowns how
+The ``ExtensionArray.__arrow_array__`` ensures that ``pyarrow`` knows how
 to convert the specific extension array into a ``pyarrow.Array`` (also when
 included as a column in a pandas DataFrame):
 
