@@ -144,7 +144,7 @@ class CSVFormatter:
             return self._get_index_label_flat()
 
     def _get_index_label_multiindex(self) -> Sequence[Hashable]:
-        return [name or "" for name in self.obj.index.names]
+        return ["" if name is None else name for name in self.obj.index.names]
 
     def _get_index_label_flat(self) -> Sequence[Hashable]:
         index_label = self.obj.index.name

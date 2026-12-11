@@ -516,6 +516,19 @@ $1$,$2$
         assert df.to_csv(index=False) == exp
 
     @pytest.mark.parametrize(
+        "names, header",
+        [([0, 1], "0,1,v"), ([False, 1], "False,1,v"), ([0, None], "0,,v")],
+    )
+    def test_to_csv_multi_index_falsy_names(self, names, header):
+        # falsy level names are written like the single-level index name,
+        # unnamed levels still get an empty header
+        index = pd.MultiIndex.from_arrays([["a"], ["b"]], names=names)
+        df = pd.DataFrame({"v": [1]}, index=index)
+
+        expected = tm.convert_rows_list_to_csv_str([header, "a,b,1"])
+        assert df.to_csv() == expected
+
+    @pytest.mark.parametrize(
         "ind,expected",
         [
             (
