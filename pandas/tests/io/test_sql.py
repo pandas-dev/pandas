@@ -4036,6 +4036,42 @@ def test_read_sql_dtype_backend_table(
             tm.assert_frame_equal(result, expected)
 
 
+@pytest.mark.parametrize("conn", sqlalchemy_connectable)
+@pytest.mark.parametrize("all_na", [False, True], ids=["empty", "all_na"])
+def test_read_sql_table_no_values_dtype_backend(conn, request, dtype_backend, all_na):
+    # GH#72296 an empty table or all-NA columns keep the dtypes of the schema
+    conn_name = conn
+    conn = request.getfixturevalue(conn)
+    df = pd.DataFrame(
+        {
+            "a": pd.array([1, 2], dtype="Int64"),
+            "b": pd.array([1.5, 2.5], dtype="Float64"),
+            "c": pd.array([True, False], dtype="boolean"),
+            "d": pd.array(["x", "y"], dtype="string"),
+        }
+    )
+    # Same schema for both tables; only the values differ
+    df.to_sql(name="test_full", con=conn, index=False, if_exists="replace")
+    no_values = df.mask(df.notna()) if all_na else df.iloc[:0]
+    no_values.to_sql(name="test_no_values", con=conn, index=False, if_exists="replace")
+
+    expected = read_sql_table("test_full", conn, dtype_backend=dtype_backend)
+    result = read_sql_table("test_no_values", conn, dtype_backend=dtype_backend)
+
+    assert len(result) == (2 if all_na else 0)
+    assert result.isna().all(axis=None)
+    tm.assert_series_equal(result.dtypes, expected.dtypes)
+    if dtype_backend == "numpy_nullable":
+        # MySQL stores BOOLEAN as TINYINT(1), which reads back as Int64
+        bool_dtype = pd.Int64Dtype() if "mysql" in conn_name else pd.BooleanDtype()
+        assert list(result.dtypes) == [
+            pd.Int64Dtype(),
+            pd.Float64Dtype(),
+            bool_dtype,
+            pd.StringDtype(),
+        ]
+
+
 @pytest.mark.parametrize("conn", all_connectable)
 @pytest.mark.parametrize("func", ["read_sql", "read_sql_table", "read_sql_query"])
 def test_read_sql_invalid_dtype_backend_table(conn, request, func, dtype_backend_data):
