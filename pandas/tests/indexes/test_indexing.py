@@ -37,6 +37,18 @@ class E(Enum):
 
 
 class TestTake:
+    @pytest.mark.parametrize("axis", [1, "columns"])
+    def test_take_invalid_axis(self, index, axis):
+        msg = "Index.take only supports axis=None, 0 or 'index'"
+        with pytest.raises(ValueError, match=msg):
+            index.take([0], axis=axis)
+
+    @pytest.mark.parametrize("axis", [None, 0, "index"])
+    def test_take_valid_axis(self, index, axis):
+        result = index.take([], axis=axis)
+        expected = index[:0]
+        tm.assert_index_equal(result, expected)
+
     def test_take_invalid_kwargs(self, index):
         indices = [1, 2]
 

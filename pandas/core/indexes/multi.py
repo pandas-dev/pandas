@@ -2672,8 +2672,9 @@ class MultiIndex(Index):
         ----------
         indices : array-like
             Indices to be taken.
-        axis : {0 or 'index'}, optional
-            The axis over which to select values, always 0 or 'index'.
+        axis : {None, 0 or 'index'}, optional
+            The axis over which to select values. ``None``, ``0`` and ``'index'``
+            all select the only axis.
         allow_fill : bool, optional
             How to handle negative values in `indices`.
 
@@ -2719,6 +2720,7 @@ class MultiIndex(Index):
                     ('a', 1)],
                    )
         """
+        ibase.validate_index_take_axis(axis)
         nv.validate_take((), kwargs)
         indices = ensure_platform_int(indices)
 
