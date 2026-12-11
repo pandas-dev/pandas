@@ -5547,10 +5547,11 @@ class DataFrame(NDFrame, OpsMixin):
 
         Notes
         -----
-        * To select all *numeric* types, use ``np.number`` or ``'number'``.
-          These, along with ``'integer'`` and ``'signedinteger'``, currently
-          also select timedelta64 columns; this is deprecated, pass
-          ``exclude='timedelta'`` to drop them
+        * To select all *numeric* types, use ``'number'``, which selects the
+          columns that ``numeric_only=True`` keeps, minus bools. ``np.number``
+          follows the numpy hierarchy, so it also selects timedelta64 columns.
+          ``'number'``, ``'integer'`` and ``'signedinteger'`` currently select
+          timedelta64 columns too; this is deprecated
         * To select strings, use the builtin ``str``, which selects
           :class:`pandas.StringDtype` columns and :class:`pandas.ArrowDtype`
           ``string``/``large_string`` columns; the string spec ``'str'``
@@ -5663,22 +5664,24 @@ class DataFrame(NDFrame, OpsMixin):
             def matches_number(dtype_obj: DtypeObj) -> bool:
                 # All numeric dtypes, excluding bool dtypes
                 # GH#46870: BooleanDtype._is_numeric == True but should
-                # be excluded. timedelta64 is matched only by the deprecated
-                # legacy path below (GH#27881).
-                return (
-                    dtype_obj.kind != "m"
-                    and not is_bool_dtype(dtype_obj)
-                    and (
-                        (
-                            isinstance(dtype_obj, np.dtype)
-                            and issubclass(dtype_obj.type, np.number)
-                        )
-                        or (
-                            isinstance(dtype_obj, ExtensionDtype)
-                            and dtype_obj._is_numeric
-                        )
+                # be excluded
+                return not is_bool_dtype(dtype_obj) and (
+                    (
+                        isinstance(dtype_obj, np.dtype)
+                        and issubclass(dtype_obj.type, np.number)
                     )
+                    or (isinstance(dtype_obj, ExtensionDtype) and dtype_obj._is_numeric)
                 )
+
+            def matches_number_str(dtype_obj: DtypeObj) -> bool:
+                # GH#27881: the columns numeric_only keeps, minus bools
+                # (GH#46870). Sees ArrowDtype unconverted, so decimal matches.
+                # timedelta64 is matched only by the deprecated path below.
+                if dtype_obj.kind == "m" or is_bool_dtype(dtype_obj):
+                    return False
+                if isinstance(dtype_obj, np.dtype):
+                    return issubclass(dtype_obj.type, np.number)
+                return dtype_obj._is_numeric
 
             def matches_type(
                 dtype_type: type | tuple[type, ...],
@@ -5688,10 +5691,10 @@ class DataFrame(NDFrame, OpsMixin):
 
                 return func
 
-            def matches_integer(
+            def matches_integer_str(
                 dtype_type: type,
             ) -> Callable[[DtypeObj], bool]:
-                # numpy makes timedelta64 a signedinteger; see matches_number
+                # numpy makes timedelta64 a signedinteger; see matches_number_str
                 def func(dtype_obj: DtypeObj) -> bool:
                     return dtype_obj.kind != "m" and issubclass(
                         dtype_obj.type, dtype_type
@@ -5854,11 +5857,13 @@ class DataFrame(NDFrame, OpsMixin):
                     resolved.add(dtype)
                     instances.append(dtype)
 
-                elif dtype is np.number or (
-                    isinstance(dtype, str) and dtype == "number"
-                ):
+                elif dtype is np.number:
                     resolved.add(np.number)
                     funcs.append(matches_number)
+
+                elif isinstance(dtype, str) and dtype == "number":
+                    resolved.add(np.number)
+                    ea_funcs.append(matches_number_str)
 
                 elif (isinstance(dtype, str) and dtype == "int") or (dtype is int):
                     # Numpy maps int to different types (int32, int64)
@@ -5979,8 +5984,11 @@ class DataFrame(NDFrame, OpsMixin):
                     resolved.add(dtype_type)
                     if dtype_type is np.object_:
                         funcs.append(matches_object)
-                    elif dtype_type in (np.integer, np.signedinteger):
-                        funcs.append(matches_integer(dtype_type))
+                    elif isinstance(dtype, str) and dtype_type in (
+                        np.integer,
+                        np.signedinteger,
+                    ):
+                        funcs.append(matches_integer_str(dtype_type))
                     else:
                         funcs.append(matches_type(dtype_type))
 
@@ -6038,12 +6046,17 @@ class DataFrame(NDFrame, OpsMixin):
                 f"include and exclude overlap on {(include_set & exclude_set)}"
             )
 
-        # GH#27881: numpy makes timedelta64 a np.signedinteger, so these specs
-        # match timedelta64 columns, which is deprecated. The matchers above
-        # exclude them, and ``legacy`` adds them back.
-        td64_specs = {np.number, np.integer, np.signedinteger}
-        include_td64 = not include_set.isdisjoint(td64_specs)
-        exclude_td64 = not exclude_set.isdisjoint(td64_specs)
+        # GH#27881: numpy makes timedelta64 a np.signedinteger, so these string
+        # specs match timedelta64 columns, which is deprecated. The matchers
+        # above exclude them, and ``legacy`` adds them back. The numpy classes
+        # keep following the numpy hierarchy.
+        td64_specs = {"number", "integer", "signedinteger"}
+
+        def names_td64_spec(specs: tuple) -> bool:
+            return any(isinstance(spec, str) and spec in td64_specs for spec in specs)
+
+        include_td64 = names_td64_spec(include)
+        exclude_td64 = names_td64_spec(exclude)
 
         def selects(dtype: DtypeObj, legacy: bool) -> bool:
             is_legacy_td64 = legacy and dtype.kind == "m"
@@ -6071,10 +6084,9 @@ class DataFrame(NDFrame, OpsMixin):
                     if legacy_result:
                         msg = (
                             "select_dtypes currently selects timedelta64 "
-                            "columns for 'number', 'integer' and "
-                            "'signedinteger' specs (and the numpy classes "
-                            "they name). This is deprecated; in a future "
-                            "version they will not. Pass "
+                            "columns for the 'number', 'integer' and "
+                            "'signedinteger' string specs. This is deprecated; "
+                            "in a future version they will not. Pass "
                             "'timedelta' to `include` to keep selecting them, "
                             "or to `exclude` to drop them and silence this "
                             "warning."
@@ -6082,10 +6094,9 @@ class DataFrame(NDFrame, OpsMixin):
                     else:
                         msg = (
                             "select_dtypes currently drops timedelta64 "
-                            "columns for 'number', 'integer' and "
-                            "'signedinteger' specs in `exclude` (and the "
-                            "numpy classes they name). This is deprecated; in "
-                            "a future version it will not."
+                            "columns for the 'number', 'integer' and "
+                            "'signedinteger' string specs in `exclude`. This "
+                            "is deprecated; in a future version it will not."
                         )
                         if np.timedelta64 not in include_set:
                             # otherwise this advice raises the overlap error

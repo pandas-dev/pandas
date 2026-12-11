@@ -72,8 +72,7 @@ class TestSelectDtypes:
             }
         )
 
-        with tm.assert_produces_warning(Pandas4Warning, match="selects timedelta64"):
-            ri = df.select_dtypes(include=[np.number])
+        ri = df.select_dtypes(include=[np.number])
         ei = df[["b", "c", "d", "k"]]
         tm.assert_frame_equal(ri, ei)
 
@@ -191,8 +190,7 @@ class TestSelectDtypes:
             }
         )
 
-        with tm.assert_produces_warning(Pandas4Warning, match="selects timedelta64"):
-            ri = df.select_dtypes(include=np.number)
+        ri = df.select_dtypes(include=np.number)
         ei = df[["b", "c", "d", "k"]]
         tm.assert_frame_equal(ri, ei)
 
@@ -233,8 +231,7 @@ class TestSelectDtypes:
             }
         )
 
-        with tm.assert_produces_warning(Pandas4Warning, match="drops timedelta64"):
-            ri = df.select_dtypes(exclude=np.number)
+        ri = df.select_dtypes(exclude=np.number)
         ei = df[["a", "e", "f", "g", "h", "i", "j"]]
         tm.assert_frame_equal(ri, ei)
 
@@ -262,8 +259,7 @@ class TestSelectDtypes:
             }
         )
 
-        with tm.assert_produces_warning(Pandas4Warning, match="selects timedelta64"):
-            ri = df.select_dtypes(include=np.number, exclude="floating")
+        ri = df.select_dtypes(include=np.number, exclude="floating")
         ei = df[["b", "c", "k"]]
         tm.assert_frame_equal(ri, ei)
 
@@ -288,8 +284,7 @@ class TestSelectDtypes:
         ei = df[["b", "c"]]
         tm.assert_frame_equal(ri, ei)
 
-        with tm.assert_produces_warning(Pandas4Warning, match="selects timedelta64"):
-            ri = df.select_dtypes(include=[np.number, "category"], exclude="floating")
+        ri = df.select_dtypes(include=[np.number, "category"], exclude="floating")
         ei = df[["b", "c", "f", "k"]]
         tm.assert_frame_equal(ri, ei)
 
@@ -1486,21 +1481,11 @@ def test_select_dtypes_sparse_na_fill_value():
     tm.assert_frame_equal(df.select_dtypes(exclude="Sparse[float64]"), df[["b"]])
 
 
-@pytest.mark.parametrize(
-    "spec",
-    [
-        np.number,
-        "number",
-        np.integer,
-        "integer",
-        np.signedinteger,
-        "signedinteger",
-    ],
-)
+@pytest.mark.parametrize("spec", ["number", "integer", "signedinteger"])
 @pytest.mark.parametrize(
     "td_dtype", ["m8[ns]", "m8[s]", "Sparse[m8[ns]]", "duration[s][pyarrow]"]
 )
-def test_select_dtypes_numeric_spec_timedelta_deprecated(spec, td_dtype):
+def test_select_dtypes_numeric_str_spec_timedelta_deprecated(spec, td_dtype):
     # GH#27881
     if "pyarrow" in td_dtype:
         pytest.importorskip("pyarrow")
@@ -1523,7 +1508,48 @@ def test_select_dtypes_numeric_spec_timedelta_deprecated(spec, td_dtype):
     tm.assert_frame_equal(result, df[["dt"]])
 
 
-def test_select_dtypes_numeric_spec_timedelta_unit_spec():
+@pytest.mark.parametrize("spec", [np.number, np.integer, np.signedinteger])
+def test_select_dtypes_numpy_class_spec_timedelta(spec):
+    # GH#27881: the numpy classes follow the numpy hierarchy, which puts
+    # timedelta64 under np.signedinteger, so they keep selecting it
+    df = pd.DataFrame(
+        {
+            "i": [1, 2],
+            "td": pd.to_timedelta([1, 2], unit="s"),
+            "dt": pd.date_range("2016", periods=2),
+        }
+    )
+    tm.assert_frame_equal(df.select_dtypes(include=spec), df[["i", "td"]])
+    tm.assert_frame_equal(df.select_dtypes(exclude=spec), df[["dt"]])
+    tm.assert_frame_equal(df.select_dtypes(include=["number", spec]), df[["i", "td"]])
+
+
+def test_select_dtypes_number_str_matches_numeric_only():
+    # GH#27881: 'number' selects what numeric_only keeps, minus bools (GH#46870)
+    pa = pytest.importorskip("pyarrow")
+    df = pd.DataFrame(
+        {
+            "i": [1, 2],
+            "f": pd.array([1.0, 2.0], dtype="Float64"),
+            "dec": pd.array(
+                [decimal.Decimal(1), decimal.Decimal(2)],
+                dtype=pd.ArrowDtype(pa.decimal128(5, 2)),
+            ),
+            "b": [True, False],
+            "pb": pd.array([True, False], dtype="bool[pyarrow]"),
+            "s": ["a", "b"],
+        }
+    )
+    result = df.select_dtypes(include="number")
+    tm.assert_frame_equal(result, df[["i", "f", "dec"]])
+    result = df.select_dtypes(exclude="number")
+    tm.assert_frame_equal(result, df[["b", "pb", "s"]])
+    # np.number is unchanged: a decimal column has no numpy number type
+    result = df.select_dtypes(include=np.number)
+    tm.assert_frame_equal(result, df[["i", "f"]])
+
+
+def test_select_dtypes_numeric_str_spec_timedelta_unit_spec():
     # GH#27881: a unit-qualified spec covers only its own resolution, so the
     # other timedelta64 column still relies on the deprecated match
     df = pd.DataFrame(
@@ -1537,7 +1563,7 @@ def test_select_dtypes_numeric_spec_timedelta_unit_spec():
     tm.assert_frame_equal(result, df)
 
 
-def test_select_dtypes_numeric_spec_timedelta_exclude_with_include_timedelta():
+def test_select_dtypes_numeric_str_spec_timedelta_exclude_with_include_timedelta():
     # GH#27881: advising exclude='timedelta' would raise the overlap error here
     df = pd.DataFrame({"i": [1, 2], "td": pd.to_timedelta([1, 2], unit="s")})
     msg = r"drops timedelta64 .* it will not\.$"
