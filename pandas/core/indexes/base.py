@@ -6234,12 +6234,10 @@ class Index(IndexOpsMixin, PandasObject):
         >>> idx.asof_locs(where, mask)
         array([-1,  0,  0])
         """
-        # error: No overload variant of "searchsorted" of "ndarray" matches argument
-        # types "Union[ExtensionArray, ndarray[Any, Any]]", "str"
         # TODO: will be fixed when ExtensionArray.searchsorted() is fixed
         locs = self._values[mask].searchsorted(
             where._values,  # pyright: ignore[reportArgumentType]
-            side="right",  # type: ignore[call-overload]
+            side="right",
         )
         locs = np.where(locs > 0, locs - 1, 0)
 
@@ -8459,12 +8457,7 @@ class Index(IndexOpsMixin, PandasObject):
                     "dtype": None,
                     **changed,
                 }
-                # error: Argument 1 to "reduce" of "_UFunc_Nin2_Nout1" has
-                # incompatible type "ExtensionArray | ndarray[...]"
-                result = ufunc.reduce(
-                    self._values,  # type: ignore[arg-type]
-                    **reduce_kwargs,
-                )
+                result = ufunc.reduce(self._values, **reduce_kwargs)
                 result = maybe_unbox_numpy_scalar(
                     lib.item_from_zerodim(result), object_with_dtype=self
                 )
