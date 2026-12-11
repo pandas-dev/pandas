@@ -459,7 +459,9 @@ class TestRename:
 
     def test_rename_empty_nullable_index(self):
         # GH#65315
-        df = pd.DataFrame({"val": []}, index=pd.Index(pd.array([], dtype="Int64")))
+        df = pd.DataFrame(
+            {"val": []}, index=pd.Index(pd.array([], dtype="Int64")), dtype="float64"
+        )
         result = df.rename(index={})
         tm.assert_index_equal(result.index, df.index)
 

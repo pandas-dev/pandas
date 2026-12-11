@@ -582,9 +582,102 @@ class TestDataFrameConstructors:
         assert idx.names == [None]
 
     def test_constructor_dict_of_empty_lists(self):
-        # with dict of empty list and Series
-        frame = pd.DataFrame({"A": [], "B": []}, columns=["A", "B"])
+        # GH#42971 with dict of empty lists
+        msg = "constructing a DataFrame from a dict containing empty lists"
+        with tm.assert_produces_warning(Pandas4Warning, match=msg) as record:
+            frame = pd.DataFrame({"A": [], "B": []}, columns=["A", "B"])
+        assert len(record) == 1
         tm.assert_index_equal(frame.index, pd.RangeIndex(0), exact=True)
+        assert frame["A"].dtype == np.float64
+        assert frame["B"].dtype == np.float64
+
+        with tm.assert_produces_warning(Pandas4Warning, match=msg) as record:
+            frame_implicit = pd.DataFrame({"A": [], "B": []})
+        assert len(record) == 1
+        tm.assert_frame_equal(frame_implicit, frame)
+
+        # Explicit dtype opts out without warning
+        with tm.assert_produces_warning(None):
+            frame_explicit = pd.DataFrame({"A": [], "B": []}, dtype="float64")
+        tm.assert_frame_equal(frame_explicit, frame)
+
+    def test_constructor_dict_empty_lists_deprecation_cases(self):
+        # GH#42971 typed columns, exclusions, generators, and error boundaries
+        msg = "constructing a DataFrame from a dict containing empty lists"
+
+        class TypedEmptyIterable:
+            def __iter__(self):
+                return iter(())
+
+            def __array__(self, dtype=None, copy=None):
+                arr = np.array([], dtype=np.int16)
+                return arr if dtype is None else arr.astype(dtype)
+
+        # Typed non-Sized __array__ iterable preserves int16 in both orders
+        with tm.assert_produces_warning(None):
+            df_typed = pd.DataFrame(
+                {"a": TypedEmptyIterable()}, columns=["a"], index=[]
+            )
+        assert df_typed["a"].dtype == np.int16
+
+        for cols in (["a", "b"], ["b", "a"]):
+            with tm.assert_produces_warning(Pandas4Warning, match=msg) as record:
+                df_mixed_order = pd.DataFrame(
+                    {"a": TypedEmptyIterable(), "b": []}, columns=cols, index=[]
+                )
+            assert len(record) == 1
+            assert df_mixed_order["a"].dtype == np.int16
+            assert df_mixed_order["b"].dtype == np.float64
+
+        # Mixed typed Series and empty list with implicit columns
+        with tm.assert_produces_warning(Pandas4Warning, match=msg) as record:
+            df_mixed = pd.DataFrame({"a": [], "b": pd.Series([], dtype="int64")})
+        assert len(record) == 1
+        assert df_mixed["a"].dtype == np.float64
+        assert df_mixed["b"].dtype == np.int64
+
+        # Empty list excluded by columns, and empty generator with implicit columns
+        with tm.assert_produces_warning(None):
+            df_excluded = pd.DataFrame(
+                {"a": [], "b": pd.Series([], dtype="int64")}, columns=["b"]
+            )
+            df_gen = pd.DataFrame({"a": (x for x in [])})
+        assert df_excluded["b"].dtype == np.int64
+        assert df_gen["a"].dtype == np.float64
+
+        # DataFrame.from_records(dict) emits only its own deprecation warning
+        with tm.assert_produces_warning(
+            Pandas4Warning, match="Passing a dict to DataFrame.from_records"
+        ) as record:
+            df_rec = pd.DataFrame.from_records({"a": []})
+        assert len(record) == 1
+        assert df_rec["a"].dtype == np.float64
+
+        # Failing length check raises without emitting the deprecation warning
+        with tm.assert_produces_warning(None):
+            with pytest.raises(ValueError, match="Length of values"):
+                pd.DataFrame({"a": []}, index=[0, 1])
+
+        # Generator populating an earlier empty list produces a non-empty frame cleanly
+        a: list[int] = []
+
+        def rows():
+            a.append(1)
+            yield 2
+
+        with tm.assert_produces_warning(None):
+            df_mutated = pd.DataFrame({"a": a, "b": rows()})
+        tm.assert_frame_equal(df_mutated, pd.DataFrame({"a": [1], "b": [2]}))
+
+    def test_constructor_dict_subclass_getitem_typed_empty(self):
+        # GH#42971 dict subclass returning a typed array from __getitem__
+        class Int16Columns(dict):
+            def __getitem__(self, key):
+                return np.asarray(super().__getitem__(key), dtype="int16")
+
+        with tm.assert_produces_warning(None):
+            df = pd.DataFrame(Int16Columns(a=[]))
+        assert df["a"].dtype == np.int16
 
     def test_constructor_dict_with_none(self):
         # GH 14381

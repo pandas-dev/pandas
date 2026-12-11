@@ -74,7 +74,7 @@ class TestDataFrameQuantile:
 
     def test_empty(self, interp_method):
         interpolation, method = interp_method
-        q = pd.DataFrame({"x": [], "y": []}).quantile(
+        q = pd.DataFrame({"x": [], "y": []}, dtype="float64").quantile(
             0.1, axis=0, numeric_only=True, interpolation=interpolation, method=method
         )
         assert np.isnan(q["x"]) and np.isnan(q["y"])
@@ -245,7 +245,7 @@ class TestDataFrameQuantile:
         tm.assert_frame_equal(result, expected)
 
         # test degenerate case
-        df = pd.DataFrame({"x": [], "y": []})
+        df = pd.DataFrame({"x": [], "y": []}, dtype="float64")
         q = df.quantile(0.1, axis=0, interpolation="higher")
         assert np.isnan(q["x"]) and np.isnan(q["y"])
 
@@ -310,7 +310,7 @@ class TestDataFrameQuantile:
 
     def test_quantile_multi_empty(self, interp_method):
         interpolation, method = interp_method
-        result = pd.DataFrame({"x": [], "y": []}).quantile(
+        result = pd.DataFrame({"x": [], "y": []}, dtype="float64").quantile(
             [0.1, 0.9], axis=0, interpolation=interpolation, method=method
         )
         expected = pd.DataFrame(

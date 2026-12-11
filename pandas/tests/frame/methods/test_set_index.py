@@ -80,7 +80,7 @@ class TestSetIndex:
             {
                 "a": pd.Series(dtype="datetime64[ns]"),
                 "b": pd.Series(dtype="int64"),
-                "c": [],
+                "c": np.array([], dtype="float64"),
             }
         )
 

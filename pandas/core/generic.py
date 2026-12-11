@@ -1991,7 +1991,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         --------
         An example of an actual empty DataFrame. Notice the index is empty:
 
-        >>> df_empty = pd.DataFrame({"A": []})
+        >>> df_empty = pd.DataFrame({"A": []}, dtype="float64")
         >>> df_empty
         Empty DataFrame
         Columns: [A]

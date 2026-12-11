@@ -987,13 +987,13 @@ class TestWideToLong:
         df["id"] = df.index
         exp_data = {
             "X": "",
-            "A2010": [],
-            "A2011": [],
-            "B2010": [],
-            "id": [],
-            "year": [],
-            "A": [],
-            "B": [],
+            "A2010": np.array([], dtype="float64"),
+            "A2011": np.array([], dtype="float64"),
+            "B2010": np.array([], dtype="float64"),
+            "id": np.array([], dtype="float64"),
+            "year": np.array([], dtype="float64"),
+            "A": np.array([], dtype="float64"),
+            "B": np.array([], dtype="float64"),
         }
         expected = pd.DataFrame(exp_data).astype({"year": np.int64})
         expected = expected.set_index(["id", "year"])[
@@ -1050,13 +1050,13 @@ class TestWideToLong:
         df["id"] = df.index
         exp_data = {
             "X": "",
-            "Aone": [],
-            "Atwo": [],
-            "Bone": [],
-            "id": [],
-            "year": [],
-            "A": [],
-            "B": [],
+            "Aone": np.array([], dtype="float64"),
+            "Atwo": np.array([], dtype="float64"),
+            "Bone": np.array([], dtype="float64"),
+            "id": np.array([], dtype="float64"),
+            "year": np.array([], dtype="float64"),
+            "A": np.array([], dtype="float64"),
+            "B": np.array([], dtype="float64"),
         }
         expected = pd.DataFrame(exp_data).astype({"year": np.int64})
 

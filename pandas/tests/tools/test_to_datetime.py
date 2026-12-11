@@ -2699,7 +2699,7 @@ class TestToDatetimeDataFrame:
 
     def test_dataframe_empty(self):
         # Empty DataFrame should produce empty Series
-        df = pd.DataFrame({"year": [], "month": [], "day": []})
+        df = pd.DataFrame({"year": [], "month": [], "day": []}, dtype="float64")
         result = pd.to_datetime(df)
         expected = pd.Series([], dtype="datetime64[us]")
         tm.assert_series_equal(result, expected)

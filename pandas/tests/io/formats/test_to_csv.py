@@ -1041,7 +1041,7 @@ def test_unicode_format():
 
 
 def test_empty_dataframe():
-    df = pd.DataFrame({"A": []})
+    df = pd.DataFrame({"A": []}, dtype="float64")
     result = df.to_csv(float_format="{:.2f}", lineterminator="\n")
     expected = ",A\n"
     assert result == expected

@@ -471,7 +471,7 @@ class TestPandasContainer:
 
     def test_frame_empty_to_json(self):
         # GH 7445
-        df = pd.DataFrame({"test": []}, index=[])
+        df = pd.DataFrame({"test": []}, index=[], dtype="float64")
         result = df.to_json(orient="columns")
         expected = '{"test":{}}'
         assert result == expected

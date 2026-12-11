@@ -395,7 +395,7 @@ class TestMerge:
 
     def test_left_merge_empty_dataframe(self):
         left = pd.DataFrame({"key": [1], "value": [2]})
-        right = pd.DataFrame({"key": []})
+        right = pd.DataFrame({"key": []}, dtype="float64")
 
         result = merge(left, right, on="key", how="left")
         tm.assert_frame_equal(result, left)
@@ -1355,7 +1355,7 @@ class TestMerge:
 
     def test_merge_two_empty_df_no_division_error(self):
         # GH17776, PR #17846
-        a = pd.DataFrame({"a": [], "b": [], "c": []})
+        a = pd.DataFrame({"a": [], "b": [], "c": []}, dtype="float64")
         with np.errstate(divide="raise"):
             merge(a, a, on=("a", "b"))
 
