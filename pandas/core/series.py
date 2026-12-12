@@ -9640,7 +9640,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
     @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def sum(
         self,
-        axis: Axis | None = None,
+        axis: Axis | None = 0,
         skipna: bool = True,
         numeric_only: bool = False,
         min_count: int = 0,
@@ -9742,7 +9742,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
     @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def prod(
         self,
-        axis: Axis | None = None,
+        axis: Axis | None = 0,
         skipna: bool = True,
         numeric_only: bool = False,
         min_count: int = 0,
@@ -9971,7 +9971,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
     @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def sem(
         self,
-        axis: Axis | None = None,
+        axis: Axis | None = 0,
         skipna: bool = True,
         ddof: int = 1,
         numeric_only: bool = False,
@@ -10030,7 +10030,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
     @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def var(
         self,
-        axis: Axis | None = None,
+        axis: Axis | None = 0,
         skipna: bool = True,
         ddof: int = 1,
         numeric_only: bool = False,
@@ -10117,7 +10117,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
     @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def std(
         self,
-        axis: Axis | None = None,
+        axis: Axis | None = 0,
         skipna: bool = True,
         ddof: int = 1,
         numeric_only: bool = False,
