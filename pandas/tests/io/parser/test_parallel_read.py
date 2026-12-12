@@ -19,6 +19,7 @@ import mmap
 import os
 import re
 import sqlite3
+import threading
 from typing import TYPE_CHECKING
 import warnings
 
@@ -1433,7 +1434,6 @@ def test_parallel_implicit_index_matches_serial(tmp_path, monkeypatch):
         {"usecols": [3, 1]},
         {"usecols": lambda name: name in {"c", "d"}},
         {"usecols": ["b", "d"], "dtype": {"b": "float32", "c": "float32"}},
-        {"usecols": [1, 2], "converters": {2: str.upper}},
         {"usecols": ["y", "w"], "names": ["w", "x", "y", "z"], "header": 0},
         # negative index_col counts from the end of the kept columns
         {"usecols": ["b", "d"], "index_col": -1},
@@ -1496,7 +1496,6 @@ def test_parallel_index_col_matches_serial(tmp_path, monkeypatch, index_col):
     "kwargs",
     [
         {"dtype": {"a": "float64"}},
-        {"converters": {"a": lambda val: f"<{val}>"}},
         {"na_values": {"a": ["3"]}},
         {"dtype_backend": "numpy_nullable"},
         {"header": None, "names": ["a", "b"]},
@@ -1733,11 +1732,8 @@ def test_parallel_ragged_line_at_chunk_start_skip_matches_serial(tmp_path, monke
 
 
 @pytest.mark.skipif(WASM, reason="WASM stays serial, so the spy sees no call")
-@pytest.mark.parametrize(
-    "kwargs", [{"dtype": {"a": "int64"}}, {"converters": {"a": int}}]
-)
 def test_parallel_quoted_newline_at_chunk_boundary_converts_like_serial(
-    tmp_path, monkeypatch, kwargs
+    tmp_path, monkeypatch
 ):
     # A boundary inside a quoted newline: the chunk before it fails to tokenize
     # and the chunk after fails to convert its misaligned first line, an error
@@ -1752,6 +1748,7 @@ def test_parallel_quoted_newline_at_chunk_boundary_converts_like_serial(
         fd.seek(boundary - 7)
         fd.write(b'"multi\nmore of note"')
     seen = _spy_on_chunk_offsets(monkeypatch)
+    kwargs = {"dtype": {"a": "int64"}}
 
     with pd.option_context("mode.max_threads", 1):
         expected = pd.read_csv(path, **kwargs)
@@ -1892,100 +1889,39 @@ def _track_parallel(monkeypatch) -> list[str]:
     return outcomes
 
 
-def _converter_dtype_warning(name: str) -> str:
-    return (
-        f"Both a converter and dtype were specified for column {name} - "
-        "only the converter will be used."
-    )
-
-
-# one column, then two: de-duplicating the collected warnings must not
-# collapse the distinct ones
-@pytest.mark.parametrize("names", [["col1"], ["col1", "col2"]])
-@pytest.mark.skipif(WASM, reason="WASM stays serial, so no chunk repeats the warning")
-def test_parallel_converter_dtype_warns_once(tmp_path, monkeypatch, names):
-    # The converter+dtype ParserWarning was raised once per chunk, from a pool
-    # thread whose stacklevel walk lands in threading internals (GH#66259).
-    raw = b"col1,col2\n" + b"".join(f"{i},{i * 2}\n".encode() for i in range(500))
-    path = tmp_path / "converter.csv"
-    path.write_bytes(raw)
-    kwargs = {
-        "converters": dict.fromkeys(names, int),
-        "dtype": dict.fromkeys(names, "int64"),
-    }
-    outcomes = _track_parallel(monkeypatch)
-
-    result, recorded = _warnings_from(
-        _read_forced_parallel, path, monkeypatch, **kwargs
-    )
-
-    expected, _ = _warnings_from(pd.read_csv, io.BytesIO(raw), **kwargs)
-    assert outcomes == ["used"]
-    tm.assert_frame_equal(result, expected)
-    assert [str(warning.message) for warning in recorded] == [
-        _converter_dtype_warning(name) for name in names
-    ]
-    assert recorded[0].category is ParserWarning
-    # the caller's frame, not a worker thread's
-    assert recorded[0].filename == __file__
-
-
 @pytest.mark.skipif(WASM, reason="WASM stays serial, so the gather never runs")
 def test_parallel_gather_exception_still_warns(tmp_path, monkeypatch):
     # An exception the caller does not answer with a serial read must not carry
     # the collected warnings off with it - this read is their only chance to be
     # raised (GH#66259).  A chunk's own error falls back to serial, so this
     # fails the gather instead.
-    raw = b"col1,col2\n" + b"".join(f"{i},{i * 2}\n".encode() for i in range(1000))
+    # a string column is gathered by _concatenate_chunks
+    raw = b"col1,col2\n" + b"".join(f"{i},s{i}\n".encode() for i in range(1000))
     path = tmp_path / "boom.csv"
     path.write_bytes(raw)
+    original = _readers._read_csv_chunks
+
+    def collect_warning(filepath, kwds, n_workers, warning_sink):
+        warning_sink.append(("collected", ParserWarning))
+        return original(filepath, kwds, n_workers, warning_sink)
 
     def boom(*args, **kwargs):
         raise RuntimeError("boom")
 
+    monkeypatch.setattr(_readers, "_read_csv_chunks", collect_warning)
     monkeypatch.setattr(_readers, "_concatenate_chunks", boom)
-    kwargs = {"converters": {"col1": int}, "dtype": {"col1": "int64"}}
     outcomes = _track_parallel(monkeypatch)
     with warnings.catch_warnings(record=True) as recorded:
         warnings.simplefilter("always")
         with pytest.raises(RuntimeError, match="boom"):
-            _read_forced_parallel(path, monkeypatch, **kwargs)
+            _read_forced_parallel(path, monkeypatch)
 
     assert outcomes == ["raised"]
-    assert [str(warning.message) for warning in recorded] == [
-        _converter_dtype_warning("col1")
-    ]
+    assert [str(warning.message) for warning in recorded] == ["collected"]
 
 
-@pytest.mark.skipif(WASM, reason="WASM stays serial, so no worker raises")
-def test_parallel_worker_exception_falls_back_to_serial(tmp_path, monkeypatch):
-    # The serial read raises the error, and the collected warning once.
-    raw = b"col1,col2\n" + b"".join(f"{i},{i * 2}\n".encode() for i in range(1000))
-    path = tmp_path / "boom.csv"
-    path.write_bytes(raw)
-
-    def boom(value):
-        if value == "1400":
-            raise RuntimeError("boom")
-        return value
-
-    kwargs = {"converters": {"col1": int, "col2": boom}, "dtype": {"col1": "int64"}}
-    outcomes = _track_parallel(monkeypatch)
-    with warnings.catch_warnings(record=True) as recorded:
-        warnings.simplefilter("always")
-        with pytest.raises(RuntimeError, match="boom"):
-            _read_forced_parallel(path, monkeypatch, **kwargs)
-
-    assert outcomes == ["declined"]
-    assert [str(warning.message) for warning in recorded] == [
-        _converter_dtype_warning("col1")
-    ]
-
-
-@pytest.mark.skipif(WASM, reason="WASM stays serial, so no worker raises")
-def test_parallel_thread_affine_converter_falls_back_to_serial(tmp_path, monkeypatch):
-    # A converter using a SQLite connection fails on a worker thread; the
-    # serial read on the caller's thread succeeds (GH#68505).
+def test_parallel_thread_affine_converter_reads_serially(tmp_path, monkeypatch):
+    # A converter using a SQLite connection fails on a worker thread (GH#68505).
     raw = b"col1,col2\n" + b"".join(f"{i},{i * 2}\n".encode() for i in range(1000))
     path = tmp_path / "sqlite.csv"
     path.write_bytes(raw)
@@ -2001,9 +1937,37 @@ def test_parallel_thread_affine_converter_falls_back_to_serial(tmp_path, monkeyp
     finally:
         connection.close()
 
-    assert outcomes == ["declined"]
+    assert outcomes == []
     expected = pd.read_csv(io.BytesIO(raw))
     tm.assert_frame_equal(result, expected)
+
+
+def test_parallel_converters_read_serially_in_row_order(tmp_path, monkeypatch):
+    # Converters are called in row order on the calling thread, as in 3.0.
+    # Worker threads made a converter that retakes the GIL per value
+    # (np.fromstring) up to ~150x slower than a serial read (GH#72466).
+    raw = b"a,b\n" + b"".join(f"{i},{i}\n".encode() for i in range(8000))
+    path = tmp_path / "conv.csv"
+    path.write_bytes(raw)
+    calls: list[tuple[str, int]] = []
+
+    def record(value):
+        calls.append((value, threading.get_ident()))
+        return int(value)
+
+    outcomes = _track_parallel(monkeypatch)
+    result = _read_forced_parallel(path, monkeypatch, converters={"a": record})
+
+    assert outcomes == []
+    assert calls == [(str(i), threading.get_ident()) for i in range(8000)]
+    tm.assert_frame_equal(result, pd.read_csv(io.BytesIO(raw)))
+
+
+def test_parallel_non_dict_converters_raise_like_serial(tmp_path, monkeypatch):
+    path = tmp_path / "conv.csv"
+    path.write_bytes(b"a,b\n1,2\n")
+    with pytest.raises(TypeError, match="Type converters must be a dict"):
+        _read_forced_parallel(path, monkeypatch, converters=pd.Series({"a": str}))
 
 
 def test_parallel_bad_value_raises_like_serial(tmp_path, monkeypatch):
@@ -2026,9 +1990,10 @@ def test_parallel_chunk_failure_unmaps_the_file(tmp_path, monkeypatch):
     # A failed chunk must not leave the file mapped: the workers hold
     # memoryview slices of the mapping, so they are closed before it is
     # (GH#66259).
-    raw = b"col1,col2\n" + b"".join(f"{i},{i * 2}\n".encode() for i in range(1000))
+    rows = [f"{i},{i * 2}" for i in range(1000)]
+    rows[1400 // 2] = "700,x1400"
     path = tmp_path / "boom.csv"
-    path.write_bytes(raw)
+    path.write_bytes(("col1,col2\n" + "\n".join(rows) + "\n").encode())
 
     mapped: list[mmap.mmap] = []
 
@@ -2038,45 +2003,11 @@ def test_parallel_chunk_failure_unmaps_the_file(tmp_path, monkeypatch):
 
     monkeypatch.setattr(mmap, "mmap", TrackingMmap)
 
-    def boom(value):
-        if value == "1400":
-            raise RuntimeError("boom")
-        return value
-
-    with pytest.raises(RuntimeError, match="boom"):
-        _read_forced_parallel(path, monkeypatch, converters={"col2": boom})
+    with pytest.raises(ValueError, match="x1400"):
+        _read_forced_parallel(path, monkeypatch, dtype={"col2": "int64"})
 
     assert len(mapped) == 1
     assert mapped[0].closed
-
-
-@pytest.mark.skipif(WASM, reason="WASM stays serial, so there is no attempt to decline")
-def test_parallel_fallback_does_not_repeat_c_layer_warning(tmp_path, monkeypatch):
-    # A parallel attempt that hands back to serial must not leave its own copy
-    # of a warning behind: the name-inference read hits the same converter+dtype
-    # warning the replacing serial read raises (GH#66259).
-    raw = (
-        b"col1,col2\n"
-        + b"".join(f"{i},{i * 2}\n".encode() for i in range(950))
-        # col2 is str in the last chunk only, so the per-chunk dtypes disagree
-        # and the parallel path declines after inferring the column names
-        + b"".join(f"{i},x{i}\n".encode() for i in range(50))
-    )
-    path = tmp_path / "fallback.csv"
-    path.write_bytes(raw)
-    kwargs = {"converters": {"col1": int}, "dtype": {"col1": "int64"}}
-    outcomes = _track_parallel(monkeypatch)
-
-    result, recorded = _warnings_from(
-        _read_forced_parallel, path, monkeypatch, **kwargs
-    )
-
-    expected, _ = _warnings_from(pd.read_csv, io.BytesIO(raw), **kwargs)
-    assert outcomes == ["declined"]
-    tm.assert_frame_equal(result, expected)
-    assert [str(warning.message) for warning in recorded] == [
-        _converter_dtype_warning("col1")
-    ]
 
 
 @pytest.mark.skipif(

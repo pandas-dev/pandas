@@ -1561,6 +1561,8 @@ considerably. This happens automatically when all of the following hold:
 * no options are passed that require parsing the file as a whole, such as
   ``iterator``, ``chunksize``, ``nrows``, ``parse_dates``,
   list/callable ``skiprows``, multi-row headers, or non-UTF-8 encodings
+* ``converters`` is not passed, so converters are always called in row order
+  on the calling thread
 
 Calls that are not eligible fall back to the serial path, and the result is
 always identical to a serial read.
