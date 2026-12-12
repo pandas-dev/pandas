@@ -1135,7 +1135,10 @@ def test_registry(dtype):
         ("interval[datetime64[ns], left]", IntervalDtype("datetime64[ns]", "left")),
         ("period[D]", PeriodDtype("D")),
         ("category", CategoricalDtype()),
-        ("datetime64[ns, America/New_York]", DatetimeTZDtype("ns", tz="America/New_York")),
+        (
+            "datetime64[ns, America/New_York]",
+            DatetimeTZDtype("ns", tz="America/New_York"),
+        ),
     ],
 )
 def test_registry_find(dtype, expected):
