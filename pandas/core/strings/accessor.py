@@ -17,6 +17,7 @@ from pandas._config import using_string_dtype
 
 from pandas._libs import lib
 from pandas.util._exceptions import find_stack_level
+from pandas.util._validators import validate_bool_kwarg
 
 from pandas.core.dtypes.common import (
     ensure_object,
@@ -931,6 +932,9 @@ class StringMethods(NoNewAttributesMixin):
                        0
         0  foojpgbar.jpg
         """
+        if regex is not None:
+            validate_bool_kwarg(regex, "regex")
+            regex = bool(regex)
         if regex is False and is_re(pat):
             raise ValueError(
                 "Cannot use a compiled regex as replacement pattern with regex=False"
@@ -1536,6 +1540,9 @@ class StringMethods(NoNewAttributesMixin):
         4    False
         dtype: bool
         """
+        validate_bool_kwarg(regex, "regex")
+        if regex is not None:
+            regex = bool(regex)
         if regex:
             try:
                 has_groups = re.compile(pat).groups
@@ -1813,6 +1820,9 @@ class StringMethods(NoNewAttributesMixin):
         if not isinstance(pat, dict) and not (isinstance(repl, str) or callable(repl)):
             raise TypeError("repl must be a string or callable")
 
+        validate_bool_kwarg(regex, "regex")
+        if regex is not None:
+            regex = bool(regex)
         is_compiled_re = is_re(pat)
         if regex or regex is None:
             if is_compiled_re and (case is not None or flags != 0):

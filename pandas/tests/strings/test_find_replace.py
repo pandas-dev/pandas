@@ -984,6 +984,34 @@ def test_replace_compiled_regex_unicode(any_string_dtype):
     tm.assert_series_equal(result, expected)
 
 
+@pytest.mark.parametrize("regex", ["x", 1])
+@pytest.mark.parametrize(
+    "method, args",
+    [("contains", (".",)), ("replace", (".", "")), ("split", (".",))],
+)
+def test_str_regex_not_bool_raises(any_string_dtype, method, args, regex):
+    ser = pd.Series(["a.b", "c"], dtype=any_string_dtype)
+    msg = 'For argument "regex" expected type bool'
+    with pytest.raises(ValueError, match=msg):
+        getattr(ser.str, method)(*args, regex=regex)
+
+
+@pytest.mark.parametrize("regex", [np.bool_(False), None])
+def test_str_contains_regex_numpy_bool_or_none(any_string_dtype, regex):
+    # None keeps its previous meaning (falsy)
+    ser = pd.Series(["a.b", "c"], dtype=any_string_dtype)
+    result = ser.str.contains(".", regex=regex)
+    expected = pd.Series([True, False], dtype=result.dtype)
+    tm.assert_series_equal(result, expected)
+
+
+def test_str_split_compiled_regex_numpy_false_raises(any_string_dtype):
+    ser = pd.Series(["a.b", "c"], dtype=any_string_dtype)
+    msg = "Cannot use a compiled regex as replacement pattern with regex=False"
+    with pytest.raises(ValueError, match=msg):
+        ser.str.split(re.compile(r"\."), regex=np.bool_(False))
+
+
 def test_replace_compiled_regex_raises(any_string_dtype):
     # case and flags provided to str.replace will have no effect
     # and will produce warnings
