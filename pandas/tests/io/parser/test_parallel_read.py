@@ -29,6 +29,7 @@ from pandas._libs import parsers as _parsers
 from pandas.compat import WASM
 from pandas.errors import (
     EmptyDataError,
+    Pandas4Warning,
     ParserError,
     ParserWarning,
 )
@@ -495,7 +496,6 @@ class TestReadCsvParallel:
             "dialect": None,
             "on_bad_lines": "error",
             "low_memory": True,
-            "memory_map": False,
             "float_precision": None,
             "storage_options": None,
             "dtype_backend": lib.no_default,
@@ -810,6 +810,19 @@ def test_read_csv_parallel_non_bool_memory_map(tmp_path, monkeypatch):
     with pd.option_context("mode.max_threads", 4):
         with pytest.raises(ValueError, match=msg):
             pd.read_csv(path, memory_map="False")
+
+
+def test_read_csv_parallel_memory_map_deprecated(tmp_path, monkeypatch):
+    # GH#72482 the parallel path ignores memory_map, but must still warn
+    path = tmp_path / "big.csv"
+    _make_large_csv(path)
+    monkeypatch.setattr(_readers, "_PARALLEL_READ_MIN_BYTES", 1)
+
+    msg = "The 'memory_map' argument is deprecated"
+    with pd.option_context("mode.max_threads", 4):
+        with tm.assert_produces_warning(Pandas4Warning, match=msg):
+            result = pd.read_csv(path, memory_map=True)
+    tm.assert_frame_equal(result, pd.read_csv(path))
 
 
 @pytest.mark.skipif(WASM, reason="WASM stays serial, so the spy sees no call")

@@ -208,6 +208,8 @@ class _Fwf_Defaults(TypedDict):
 
 _fwf_defaults: _Fwf_Defaults = {"colspecs": "infer", "infer_nrows": 100, "widths": None}
 _c_unsupported = {"skipfooter"}
+# GH#68705, GH#72482
+_deprecated_kwargs = ("cache_dates", "memory_map")
 _python_unsupported = {"low_memory", "float_precision"}
 
 # Documented as `bool` and consumed for their truthiness, so an unvalidated
@@ -363,8 +365,9 @@ def _read(
     filepath_or_buffer: FilePath | ReadCsvBuffer[bytes] | ReadCsvBuffer[str], kwds
 ) -> DataFrame | TextFileReader:
     """Generic reader of line files."""
-    if kwds.get("cache_dates") is lib.no_default:
-        del kwds["cache_dates"]
+    for kwd in _deprecated_kwargs:
+        if kwds.get(kwd) is lib.no_default:
+            del kwds[kwd]
     # before the `iterator` peek below, which reads it for truthiness
     _validate_bool_kwargs(kwds)
 
@@ -413,14 +416,14 @@ def _read(
             stacklevel=find_stack_level(),
         )
 
-    if "cache_dates" in kwds:
-        # GH#68705
-        warnings.warn(
-            "The 'cache_dates' argument is deprecated and will be removed in a "
-            "future version.",
-            Pandas4Warning,
-            stacklevel=find_stack_level(),
-        )
+    for kwd in _deprecated_kwargs:
+        if kwd in kwds:
+            warnings.warn(
+                f"The {kwd!r} argument is deprecated and will be removed in a "
+                "future version.",
+                Pandas4Warning,
+                stacklevel=find_stack_level(),
+            )
 
     # For large local uncompressed files with the C engine, attempt parallel reading.
     # Each worker gets its own view of the mmapped file and its own TextReader so
@@ -1454,7 +1457,7 @@ def read_csv(
     on_bad_lines: str = "error",
     # Internal
     low_memory: bool = _c_parser_defaults["low_memory"],
-    memory_map: bool = False,
+    memory_map: bool | lib.NoDefault = lib.no_default,
     float_precision: Literal["high", "legacy", "round_trip"] | None = None,
     storage_options: StorageOptions | None = None,
     dtype_backend: DtypeBackend | lib.NoDefault = lib.no_default,
@@ -1828,8 +1831,11 @@ def read_csv(
         chunks. (Only valid with C parser).
     memory_map : bool, default False
         If a filepath is provided for ``source``, map the file object
-        directly onto memory and access the data directly from there. Using this
-        option can improve performance because there is no longer any I/O overhead.
+        directly onto memory and access the data directly from there.
+
+        .. deprecated:: 3.2.0
+            The ``memory_map`` argument has no performance benefit and will be
+            removed in a future version.
     float_precision : {'high', 'legacy', 'round_trip'}, optional
         Specifies which converter the C engine should use for floating-point
         values. The options are ``None`` or ``'high'`` for the ordinary converter,
@@ -2084,7 +2090,7 @@ def read_table(
     on_bad_lines: str = "error",
     # Internal
     low_memory: bool = _c_parser_defaults["low_memory"],
-    memory_map: bool = False,
+    memory_map: bool | lib.NoDefault = lib.no_default,
     float_precision: Literal["high", "legacy", "round_trip"] | None = None,
     storage_options: StorageOptions | None = None,
     dtype_backend: DtypeBackend | lib.NoDefault = lib.no_default,
@@ -2454,8 +2460,11 @@ def read_table(
         chunks. (Only valid with C parser).
     memory_map : bool, default False
         If a filepath is provided for ``source``, map the file object
-        directly onto memory and access the data directly from there. Using this
-        option can improve performance because there is no longer any I/O overhead.
+        directly onto memory and access the data directly from there.
+
+        .. deprecated:: 3.2.0
+            The ``memory_map`` argument has no performance benefit and will be
+            removed in a future version.
     float_precision : {'high', 'legacy', 'round_trip'}, optional
         Specifies which converter the C engine should use for floating-point
         values. The options are ``None`` or ``'high'`` for the ordinary converter,

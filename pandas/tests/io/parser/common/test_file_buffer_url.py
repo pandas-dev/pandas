@@ -18,6 +18,7 @@ import pytest
 
 from pandas.errors import (
     EmptyDataError,
+    Pandas4Warning,
     ParserError,
 )
 import pandas.util._test_decorators as td
@@ -364,6 +365,9 @@ def test_read_csv_file_handle(all_parsers, io_class, encoding):
     assert not handle.closed
 
 
+@pytest.mark.filterwarnings(
+    "ignore:The 'memory_map' argument is deprecated:pandas.errors.Pandas4Warning"
+)
 def test_memory_map_compression(all_parsers, compression, temp_file):
     """
     Support memory map for compressed files.
@@ -442,6 +446,9 @@ def test_file_descriptor_leak(all_parsers, temp_file):
         parser.read_csv(path)
 
 
+@pytest.mark.filterwarnings(
+    "ignore:The 'memory_map' argument is deprecated:pandas.errors.Pandas4Warning"
+)
 def test_memory_map(all_parsers, datapath):
     mmap_file = datapath("io", "parser", "data", "test_mmap.csv")
     parser = all_parsers
@@ -458,3 +465,14 @@ def test_memory_map(all_parsers, datapath):
 
     result = parser.read_csv(mmap_file, memory_map=True)
     tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize("reader", [pd.read_csv, pd.read_table, pd.read_fwf])
+@pytest.mark.parametrize("memory_map", [True, False])
+def test_memory_map_deprecated(reader, memory_map, temp_file):
+    # GH#72482
+    temp_file.write_text("a\n1\n", encoding="utf-8")
+    msg = "The 'memory_map' argument is deprecated"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        result = reader(temp_file, memory_map=memory_map)
+    tm.assert_frame_equal(result, pd.DataFrame({"a": [1]}))

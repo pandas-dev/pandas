@@ -220,8 +220,11 @@ low_memory : boolean, default ``True``
   (Only valid with C parser)
 memory_map : boolean, default False
   If a filepath is provided for ``source``, map the file object
-  directly onto memory and access the data directly from there. Using this
-  option can improve performance because there is no longer any I/O overhead.
+  directly onto memory and access the data directly from there.
+
+  .. deprecated:: 3.2.0
+     The ``memory_map`` argument has no performance benefit and will be
+     removed in a future version.
 
 NA and missing data handling
 ++++++++++++++++++++++++++++
