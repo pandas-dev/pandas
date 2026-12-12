@@ -119,13 +119,12 @@ skip
     parser = all_parsers
 
     if parser.engine == "pyarrow":
-        msg = "The 'iterator' option is not supported with the 'pyarrow' engine"
+        msg = "The 'chunksize' option is not supported with the 'pyarrow' engine"
         with pytest.raises(ValueError, match=msg):
             parser.read_csv(
                 StringIO(data),
                 header=1,
                 comment="#",
-                iterator=True,
                 chunksize=1,
                 skiprows=[2],
             )
@@ -133,7 +132,7 @@ skip
 
     msg = "Expected 3 fields in line 6, saw 5"
     with parser.read_csv(
-        StringIO(data), header=1, comment="#", iterator=True, chunksize=1, skiprows=[2]
+        StringIO(data), header=1, comment="#", chunksize=1, skiprows=[2]
     ) as reader:
         with pytest.raises(ParserError, match=msg):
             reader.read(nrows)

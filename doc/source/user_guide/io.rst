@@ -216,7 +216,7 @@ low_memory : boolean, default ``True``
   which can silently lose precision or mix types with a ``DtypeWarning``.
   Specify the type with the ``dtype`` parameter to avoid both.
   Note that the entire file is read into a single ``DataFrame`` regardless,
-  use the ``chunksize`` or ``iterator`` parameter to return the data in chunks.
+  use the ``chunksize`` parameter to return the data in chunks.
   (Only valid with C parser)
 memory_map : boolean, default False
   If a filepath is provided for ``source``, map the file object
@@ -289,6 +289,9 @@ Iteration
 iterator : boolean, default ``False``
   Return ``TextFileReader`` object for iteration or getting chunks with
   ``get_chunk()``.
+
+  .. deprecated:: 3.2.0
+     Omit it, and pass ``chunksize`` to read the file in chunks.
 chunksize : int, default ``None``
   Return ``TextFileReader`` object for iteration. See :ref:`iterating and chunking
   <io.chunking>` below.
@@ -1491,11 +1494,11 @@ value will be an iterable object of type ``TextFileReader``:
        for chunk in reader:
            print(chunk)
 
-Specifying ``iterator=True`` will also return the ``TextFileReader`` object:
+Pass a size to ``get_chunk`` to read a chunk of a different size:
 
 .. ipython:: python
 
-   with pd.read_csv("tmp.csv", iterator=True) as reader:
+   with pd.read_csv("tmp.csv", chunksize=4) as reader:
        print(reader.get_chunk(5))
 
 .. ipython:: python
