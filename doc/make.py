@@ -13,21 +13,19 @@ Usage
 """
 
 import argparse
-import csv
 import importlib
+import json
 import os
 import shutil
 import subprocess
 import sys
 import webbrowser
 
-import docutils
-import docutils.parsers.rst
-
 DOC_PATH = os.path.dirname(os.path.abspath(__file__))
 SOURCE_PATH = os.path.join(DOC_PATH, "source")
 BUILD_PATH = os.path.join(DOC_PATH, "build")
-REDIRECTS_FILE = os.path.join(DOC_PATH, "redirects.csv")
+# Files published at the root of https://pandas.pydata.org/, outside the docs
+ROOT_PATH = os.path.join(DOC_PATH, "root")
 
 
 class DocBuilder:
@@ -162,78 +160,73 @@ class DocBuilder:
         url = os.path.join("file://", DOC_PATH, "build", "html", single_doc_html)
         webbrowser.open(url, new=2)
 
-    def _get_page_title(self, page):
-        """
-        Open the rst file `page` and extract its title.
-        """
-        fname = os.path.join(SOURCE_PATH, f"{page}.rst")
-        doc = docutils.utils.new_document(
-            "<doc>",
-            docutils.frontend.get_default_settings(docutils.parsers.rst.Parser),
+    @staticmethod
+    def _build_site_root() -> None:
+        """Create the files published at the root of https://pandas.pydata.org/."""
+        # an invalid versions.json breaks the version switcher of all the
+        # published versions of the documentation (GH#61573)
+        versions_fname = os.path.join(ROOT_PATH, "versions.json")
+        with open(versions_fname, encoding="utf-8") as f:
+            try:
+                json.load(f)
+            except json.JSONDecodeError as err:
+                raise RuntimeError(
+                    f"Invalid {versions_fname}: {err}. Ensure it is valid JSON."
+                ) from err
+
+        root_build_path = os.path.join(BUILD_PATH, "root")
+        redirects_build_path = os.path.join(BUILD_PATH, "redirects")
+        shutil.rmtree(root_build_path, ignore_errors=True)
+        shutil.rmtree(redirects_build_path, ignore_errors=True)
+        shutil.copytree(ROOT_PATH, root_build_path)
+        # data fetched from GitHub for the website pages, used by later builds if
+        # the GitHub API can't be used (see sphinxext/pandas_website.py)
+        for fname in ("maintainers.json", "releases.json", "pdeps.json"):
+            shutil.copy(os.path.join(BUILD_PATH, "html", fname), root_build_path)
+        # static files (e.g. the pandas logo) are also linked from other sites
+        shutil.copytree(
+            os.path.join(SOURCE_PATH, "_static", "img"),
+            os.path.join(root_build_path, "static", "img"),
         )
-        with open(fname, encoding="utf-8") as f:
-            data = f.read()
 
-        parser = docutils.parsers.rst.Parser()
-        # do not generate any warning when parsing the rst
-        with open(os.devnull, "a", encoding="utf-8") as f:
-            doc.reporter.stream = f
-            parser.parse(data, doc)
+        pages = {"index": ""}
+        for dirname, _, fnames in os.walk(SOURCE_PATH):
+            for fname in fnames:
+                if fname.endswith(".md"):
+                    rel_fname = os.path.relpath(
+                        os.path.join(dirname, fname), SOURCE_PATH
+                    ).replace(os.sep, "/")
+                    page = rel_fname.removesuffix(".md")
+                    target = (
+                        page.removesuffix("index")
+                        if page.endswith("/index")
+                        else f"{page}.html"
+                    )
+                    pages[page] = target
 
-        section = next(
-            node for node in doc.children if isinstance(node, docutils.nodes.section)
-        )
-        title = next(
-            node for node in section.children if isinstance(node, docutils.nodes.title)
-        )
-
-        return title.astext()
-
-    def _add_redirects(self) -> None:
-        """
-        Create in the build directory an html file with a redirect,
-        for every row in REDIRECTS_FILE.
-        """
-        html_path = os.path.join(BUILD_PATH, "html")
-        # some redirects are to files in the generated folder, so ensure this exists
-        os.makedirs(os.path.join(html_path, "generated"), exist_ok=True)
-
-        with open(REDIRECTS_FILE, encoding="utf-8") as mapping_fd:
-            reader = csv.reader(mapping_fd)
-            for row in reader:
-                if not row or row[0].strip().startswith("#"):
-                    continue
-
-                path = os.path.join(html_path, *row[0].split("/")) + ".html"
-
-                if not self.include_api and (
-                    os.path.join(html_path, "reference") in path
-                    or os.path.join(html_path, "generated") in path
-                ):
-                    continue
-
-                try:
-                    title = self._get_page_title(row[1])
-                except Exception:
-                    # the file can be an ipynb and not an rst, or docutils
-                    # may not be able to read the rst because it has some
-                    # sphinx specific stuff
-                    title = "this page"
-
-                with open(path, "w", encoding="utf-8") as moved_page_fd:
-                    html = f"""\
+        for page, target in pages.items():
+            path = os.path.join(redirects_build_path, *page.split("/")) + ".html"
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            url = f"/docs/{target}"
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(
+                    f"""\
+<!DOCTYPE html>
 <html>
     <head>
-        <meta http-equiv="refresh" content="0;URL={row[1]}.html"/>
+        <!-- keep the query and the fragment, e.g. links to a section -->
+        <script>
+            location.replace("{url}" + location.search + location.hash);
+        </script>
+        <noscript><meta http-equiv="refresh" content="0;URL={url}"/></noscript>
+        <link rel="canonical" href="https://pandas.pydata.org{url}"/>
     </head>
     <body>
-        <p>
-            The page has been moved to <a href="{row[1]}.html">{title}</a>
-        </p>
+        <p>The page has been moved to <a href="{url}">{url}</a>.</p>
     </body>
-<html>"""
-
-                    moved_page_fd.write(html)
+</html>
+"""
+                )
 
     def html(self):
         """
@@ -249,7 +242,8 @@ class DocBuilder:
                 if not self.no_browser:
                     self._open_browser(self.single_doc_html)
             else:
-                self._add_redirects()
+                if not self.whatsnew:
+                    self._build_site_root()
                 if self.whatsnew and not self.no_browser:
                     self._open_browser(os.path.join("whatsnew", "index.html"))
 

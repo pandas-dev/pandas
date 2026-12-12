@@ -83,8 +83,8 @@ the method :meth:`MultiIndex.from_frame`. This is a complementary method to
    )
    pd.MultiIndex.from_frame(df)
 
-As a convenience, you can pass a list of arrays directly into ``Series`` or
-``DataFrame`` to construct a ``MultiIndex`` automatically:
+To build a ``MultiIndex`` from one array per level, use
+:meth:`MultiIndex.from_arrays`:
 
 .. ipython:: python
 
@@ -92,10 +92,14 @@ As a convenience, you can pass a list of arrays directly into ``Series`` or
        np.array(["bar", "bar", "baz", "baz", "foo", "foo", "qux", "qux"]),
        np.array(["one", "two", "one", "two", "one", "two", "one", "two"]),
    ]
-   s = pd.Series(np.random.randn(8), index=arrays)
-   s
-   df = pd.DataFrame(np.random.randn(8, 4), index=arrays)
+   df = pd.DataFrame(np.random.randn(8, 4), index=pd.MultiIndex.from_arrays(arrays))
    df
+
+.. deprecated:: 3.2.0
+
+   Passing a list of arrays directly as ``index`` or ``columns`` to construct a
+   ``MultiIndex`` is deprecated; in a future version it will behave like
+   ``pd.Index(arrays)``. Use :meth:`MultiIndex.from_arrays` instead.
 
 All of the ``MultiIndex`` constructors accept a ``names`` argument which stores
 string names for the levels themselves. If no names are provided, ``None`` will
@@ -124,11 +128,11 @@ bit easier on the eyes. Note that how the index is displayed can be controlled u
        df
 
 It's worth keeping in mind that there's nothing preventing you from using
-tuples as atomic labels on an axis:
+tuples as atomic labels on an axis, by passing ``tupleize_cols=False``:
 
 .. ipython:: python
 
-   pd.Series(np.random.randn(8), index=tuples)
+   pd.Series(np.random.randn(8), index=pd.Index(tuples, tupleize_cols=False))
 
 The reason that the ``MultiIndex`` matters is that it can allow you to do
 grouping, selection, and reshaping operations as we will describe below and in
@@ -772,8 +776,9 @@ Index types
 -----------
 
 We have discussed ``MultiIndex`` in the previous sections pretty extensively.
-Documentation about ``DatetimeIndex`` and ``PeriodIndex`` are shown :ref:`here <timeseries.overview>`,
-and documentation about ``TimedeltaIndex`` is found :ref:`here <timedeltas.index>`.
+See the :ref:`time series overview <timeseries.overview>` for ``DatetimeIndex``
+and ``PeriodIndex`` documentation, and the :ref:`TimedeltaIndex documentation
+<timedeltas.index>` for ``TimedeltaIndex``.
 
 In the following sub-sections we will highlight some other index types.
 
@@ -880,7 +885,7 @@ RangeIndex
 ~~~~~~~~~~
 
 :class:`RangeIndex` is a sub-class of :class:`Index`  that provides the default index for all :class:`DataFrame` and :class:`Series` objects.
-``RangeIndex`` is an optimized version of ``Index`` that can represent a monotonic ordered set. These are analogous to Python `range types <https://docs.python.org/3/library/stdtypes.html#typesseq-range>`__.
+``RangeIndex`` is an optimized version of ``Index`` that can represent a monotonic ordered set. These are analogous to Python :external+python:py:class:`range types <range>`.
 A ``RangeIndex`` will always have an ``int64`` dtype.
 
 .. ipython:: python

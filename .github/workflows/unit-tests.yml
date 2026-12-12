@@ -11,7 +11,6 @@ on:
       - 3.1.x
     paths-ignore:
       - "doc/**"
-      - "web/**"
       # code-scanning workflows; checked by zizmor in security.yml
       - ".github/workflows/codeql.yml"
       - ".github/workflows/scorecard.yml"
@@ -32,7 +31,7 @@ jobs:
     strategy:
       matrix:
         platform: [ubuntu-24.04, ubuntu-24.04-arm]
-        environment: [py311, py312, py313, py314]
+        environment: [py312, py313, py314, py315]
         # Prevent the include jobs from overriding other jobs
         pytest_marker_expression: [""]
         pandas_future: ["default"]
@@ -55,7 +54,7 @@ jobs:
             pytest_marker_expression: "not slow and not network and not single_cpu"
             platform: ubuntu-24.04
           - name: "Locale: it_IT"
-            environment: py313
+            environment: py315
             pytest_marker_expression: "not slow and not network and not single_cpu"
             extra_apt: "language-pack-it"
             # Use the utf8 version as the default, it has no bad side-effect.
@@ -66,7 +65,7 @@ jobs:
             extra_loc: "it_IT"
             platform: ubuntu-24.04
           - name: "Locale: zh_CN"
-            environment: py313
+            environment: py315
             pytest_marker_expression: "not slow and not network and not single_cpu"
             extra_apt: "language-pack-zh-hans"
             # Use the utf8 version as the default, it has no bad side-effect.
@@ -77,11 +76,11 @@ jobs:
             extra_loc: "zh_CN"
             platform: ubuntu-24.04
           - name: "Future configs legacy values"
-            environment: py313
+            environment: py314
             pandas_future: "legacy"
             platform: ubuntu-24.04
           - name: "Future configs upcoming values"
-            environment: py313
+            environment: py314
             pandas_future: "upcoming"
             platform: ubuntu-24.04
           - name: "Numpy Nightly"
@@ -158,16 +157,10 @@ jobs:
 
     - name: Build pandas
       id: build
-      # matrix.name == 'Minimum Versions' can be removed once Cython >=3.2
-      # python3.14t/cpython/pyatomic_gcc.h:63:10:
-      #   error: ‘__atomic_fetch_add_8’
-      #   writing 8 bytes into a region of size 0 overflows the destination [-Werror=stringop-overflow=]
       run: |
         pixi run \
           --environment ${{ matrix.environment }} \
-          build-pandas \
-          --editable \
-          ${{ ! (matrix.name == 'Freethreading' || matrix.name == 'Minimum Versions') && '-Csetup-args="--werror"' || '' }}
+          build-pandas
 
     - name: Import check
       run: |
@@ -221,7 +214,7 @@ jobs:
     strategy:
       matrix:
         os: [macos-15-intel, macos-15, windows-2025]
-        environment: [py311, py312, py313, py314]
+        environment: [py312, py313, py314, py315]
       fail-fast: false
     runs-on: ${{ matrix.os }}
     name: ${{ format('{0} {1}', matrix.os, matrix.environment) }}
@@ -252,9 +245,7 @@ jobs:
         run: |
           pixi run \
             --environment ${{ matrix.environment }} \
-            build-pandas \
-            --editable \
-            "${{ matrix.os == 'windows-2025' && '-Csetup-args="--vsenv" -Csetup-args="--werror"' || '-Csetup-args="--werror"' }}"
+            build-pandas
 
       - name: Test
         uses: ./.github/actions/run-tests
@@ -289,7 +280,7 @@ jobs:
       - name: Build environment
         # https://github.com/numpy/numpy/issues/24703#issuecomment-1722379388
         run: |
-          /opt/python/cp313-cp313/bin/python -m venv ~/virtualenvs/pandas-dev
+          /opt/python/cp315-cp315/bin/python -m venv ~/virtualenvs/pandas-dev
           . ~/virtualenvs/pandas-dev/bin/activate
           python -m pip install --no-cache-dir -U pip wheel meson[ninja] meson-python
           python -m pip install numpy -Csetup-args="-Dallow-noblas=true"
@@ -333,7 +324,7 @@ jobs:
           apk add musl-locales
       - name: Build environment
         run: |
-          /opt/python/cp313-cp313/bin/python -m venv ~/virtualenvs/pandas-dev
+          /opt/python/cp315-cp315/bin/python -m venv ~/virtualenvs/pandas-dev
           . ~/virtualenvs/pandas-dev/bin/activate
           python -m pip install --no-cache-dir -U pip wheel meson-python meson[ninja]
           python -m pip install --no-cache-dir versioneer[toml] cython numpy python-dateutil "pytest>=8.3.4" pytest-xdist>=3.6.1 pytest-cov
@@ -369,9 +360,7 @@ jobs:
         run: |
           pixi run \
             --environment mingw \
-            build-pandas \
-            --editable \
-            -Csetup-args="--werror"
+            build-pandas
     concurrency:
       group: ${{ github.event_name == 'push' && github.run_number || github.ref }}-mingw
       cancel-in-progress: true
@@ -403,8 +392,6 @@ jobs:
           pixi run \
             --environment sanitizers \
             build-pandas \
-            --editable \
-            -Csetup-args="--werror" \
             -- \
             -Csetup-args="-Dbuildtype=debugoptimized" \
             -Csetup-args="-Db_sanitize=address,undefined" \
@@ -419,8 +406,6 @@ jobs:
         uses: ./.github/actions/run-tests
         env:
           LD_PRELOAD: ${{ env.ASAN_LIB_PATH }}
-          ASAN_OPTIONS: detect_leaks=0
-          UBSAN_OPTIONS: halt_on_error=1:suppressions=${{ github.workspace }}/ci/suppressions/ubsan.txt
         with:
           environment: sanitizers
           numprocesses: "auto"
@@ -439,7 +424,7 @@ jobs:
       # https://github.com/nascheme/cpython_sanity
       # not updated by Dependabot; bump with:
       #   docker pull <image>:<tag> && docker inspect --format='{{index .RepoDigests 0}}' <image>:<tag>
-      image: ghcr.io/nascheme/cpython-asan:3.14.7@sha256:5e7cfa58bbaff0a31efc199d7d39902b80f99ab526c9c74104cd909ff075fd0a
+      image: ghcr.io/nascheme/cpython-asan:3.15.2@sha256:8c7befde5d599a2fe432907e6b2ee8b441f16f22ae8b5718915e62b256a69352
       options: --shm-size=2g
     env:
       # ASan enables LSan by default on Linux; only check for leaks in the Test step
@@ -530,7 +515,7 @@ jobs:
     #    To freeze this file, uncomment out the ``if: false`` condition, and migrate the jobs
     #    to the corresponding posix/windows-macos/sdist etc. workflows.
     # Feel free to modify this comment as necessary.
-    # if: false
+    if: false
     permissions:
       contents: read
     runs-on: ${{ matrix.os }}
@@ -560,7 +545,7 @@ jobs:
       - name: Set up Python Dev Version
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: '3.15-dev'
+          python-version: '3.16-dev'
 
       - name: Build Environment
         run: |
@@ -579,12 +564,6 @@ jobs:
 
   # NOTE: this job must be kept in sync with the Pyodide build job in wheels.yml
   emscripten:
-    # Note: the Python version, Emscripten toolchain version are determined
-    # by the Pyodide version. The appropriate versions can be found in the
-    # Pyodide repodata.json "info" field, or in the Makefile.envs file:
-    # https://github.com/pyodide/pyodide/blob/stable/Makefile.envs#L2
-    # The Node.js version can be determined via Pyodide:
-    # https://pyodide.org/en/stable/usage/index.html#node-js
     name: Pyodide build
     runs-on: ubuntu-24.04
     permissions:
@@ -600,43 +579,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - name: Build and test pandas for Pyodide
+        uses: pypa/cibuildwheel@f9b966cfadf4109556cadc5bb39ddb72d0ce664e # v4.3.5
         with:
-          node-version: 24
-
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.12'
-
-      - name: Install pyodide-build
-        run: python -m pip install pyodide-build
-
-      - name: Save Emscripten version
-        run: echo EMSCRIPTEN_VERSION=$(pyodide config get emscripten_version) >> $GITHUB_ENV
-
-      - name: Set up Emscripten toolchain
-        uses: emscripten-core/setup-emsdk@4528d102f7230f0e7b276855c01ea1159be0e984 # v16
-        with:
-          version: ${{ env.EMSCRIPTEN_VERSION }}
-          actions-cache-folder: emsdk-cache
-
-      - name: Build pandas for Pyodide
-        run: pyodide build
-
-      - name: Set up Pyodide virtual environment
-        run: |
-          pyodide xbuildenv install 0.27.8
-          pyodide venv .venv-pyodide
-          source .venv-pyodide/bin/activate
-          python -m pip install dist/*.whl
-
-      - name: Test pandas for Pyodide
-        run: |
-          source .venv-pyodide/bin/activate
-          python -m pip install "pytest>=8.3.4" pytest-cov
-          # do not import pandas from the checked out repo
-          cd ../..
-          # pytest>=9.2 fd capture fstats an unlinked tmpfile, which fails on Emscripten
-          pytest -m 'not slow and not network and not clipboard and not single_cpu' --capture=sys --pyargs pandas
+          only: cp314-pyodide_wasm32

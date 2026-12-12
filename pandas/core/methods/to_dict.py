@@ -10,15 +10,21 @@ import warnings
 
 import numpy as np
 
+from pandas._config import using_python_scalars
+
 from pandas._libs import (
     lib,
     missing as libmissing,
 )
 from pandas.util._exceptions import find_stack_level
 
-from pandas.core.dtypes.cast import maybe_box_native
+from pandas.core.dtypes.cast import (
+    maybe_box_native,
+    na_to_none,
+)
 from pandas.core.dtypes.dtypes import (
     BaseMaskedDtype,
+    CategoricalDtype,
     ExtensionDtype,
 )
 
@@ -26,17 +32,24 @@ from pandas.core import common as com
 
 if TYPE_CHECKING:
     from collections.abc import (
+        Callable,
         Generator,
         Hashable,
     )
 
     from pandas._typing import MutableMappingT
 
-    from pandas import DataFrame
+    from pandas import (
+        DataFrame,
+        Series,
+    )
 
 
 def create_data_for_split(
-    df: DataFrame, are_all_object_dtype_cols: bool, object_dtype_indices: list[int]
+    df: DataFrame,
+    are_all_object_dtype_cols: bool,
+    object_dtype_indices: list[int],
+    box: Callable[[Any], Any],
 ) -> Generator[list[Any]]:
     """
     Simple helper method to create data for to ``to_dict(orient="split")``
@@ -44,7 +57,7 @@ def create_data_for_split(
     """
     if are_all_object_dtype_cols:
         for tup in df.itertuples(index=False, name=None):
-            yield list(map(maybe_box_native, tup))
+            yield list(map(box, tup))
     else:
         for tup in df.itertuples(index=False, name=None):
             data = list(tup)
@@ -52,7 +65,7 @@ def create_data_for_split(
                 # If we have object_dtype_cols, apply maybe_box_naive after
                 # for perf
                 for i in object_dtype_indices:
-                    data[i] = maybe_box_native(data[i])
+                    data[i] = box(data[i])
             yield data
 
 
@@ -175,13 +188,19 @@ def to_dict(
     if orient == "dict":
         return into_c((k, v.to_dict(into=into)) for k, v in df.items())
 
+    python_scalars = using_python_scalars()
     box_native_indices = [
         i
         for i, col_dtype in enumerate(df.dtypes.values)
-        if col_dtype == np.dtype(object) or isinstance(col_dtype, ExtensionDtype)
+        if (col_dtype == np.dtype(object) and not python_scalars)
+        or isinstance(col_dtype, ExtensionDtype)
     ]
 
     are_all_object_dtype_cols = len(box_native_indices) == len(df.dtypes)
+
+    # Under future.python_scalars, itertuples only gives NumPy scalars for
+    # columns whose dtype has kind "O", where they are stored values.
+    box = na_to_none if python_scalars else maybe_box_native
 
     if orient == "list":
         object_dtype_indices_as_set: set[int] = set(box_native_indices)
@@ -191,13 +210,23 @@ def to_dict(
             else libmissing.NA
             for col_dtype in df.dtypes.values
         )
+
+        def column_values(i: int, box_na_value: object, ser: Series) -> list[object]:
+            if python_scalars and ser.dtype == np.dtype(object):
+                return ser._values.tolist()
+            if python_scalars and ser.dtype.kind == "O":
+                # to_numpy on a Categorical with e.g. integer categories gives
+                # NumPy scalars, where iterating it gives Python scalars
+                values = (
+                    ser if isinstance(ser.dtype, CategoricalDtype) else ser.to_numpy()
+                )
+                return list(map(na_to_none, values))
+            if i in object_dtype_indices_as_set:
+                return list(map(maybe_box_native, ser.to_numpy(na_value=box_na_value)))
+            return list(map(maybe_box_native, ser.to_numpy()))
+
         return into_c(
-            (
-                k,
-                list(map(maybe_box_native, v.to_numpy(na_value=box_na_value)))
-                if i in object_dtype_indices_as_set
-                else list(map(maybe_box_native, v.to_numpy())),
-            )
+            (k, column_values(i, box_na_value, v))
             for i, (box_na_value, (k, v)) in enumerate(
                 zip(box_na_values, df.items(), strict=True)
             )
@@ -205,7 +234,9 @@ def to_dict(
 
     elif orient == "split":
         data = list(
-            create_data_for_split(df, are_all_object_dtype_cols, box_native_indices)
+            create_data_for_split(
+                df, are_all_object_dtype_cols, box_native_indices, box
+            )
         )
 
         return into_c(
@@ -217,17 +248,22 @@ def to_dict(
         )
 
     elif orient == "tight":
+        if python_scalars:
+            data = list(
+                create_data_for_split(
+                    df, are_all_object_dtype_cols, box_native_indices, box
+                )
+            )
+        else:
+            data = [
+                list(map(maybe_box_native, t))
+                for t in df.itertuples(index=False, name=None)
+            ]
         return into_c(
             ((("index", df.index.tolist()),) if index else ())
             + (
                 ("columns", df.columns.tolist()),
-                (
-                    "data",
-                    [
-                        list(map(maybe_box_native, t))
-                        for t in df.itertuples(index=False, name=None)
-                    ],
-                ),
+                ("data", data),
             )
             + ((("index_names", list(df.index.names)),) if index else ())
             + (("column_names", list(df.columns.names)),)
@@ -237,7 +273,7 @@ def to_dict(
         columns = df.columns.tolist()
         if are_all_object_dtype_cols:
             return [
-                into_c(zip(columns, map(maybe_box_native, row), strict=True))
+                into_c(zip(columns, map(box, row), strict=True))
                 for row in df.itertuples(index=False, name=None)
             ]
         else:
@@ -254,7 +290,7 @@ def to_dict(
                 }
                 for row in data:
                     for col in object_dtype_cols:
-                        row[col] = maybe_box_native(row[col])
+                        row[col] = box(row[col])
             return data  # type: ignore[return-value]
 
     elif orient == "index":
@@ -265,7 +301,7 @@ def to_dict(
             return into_c(
                 (
                     t[0],
-                    into_c(zip(df.columns, map(maybe_box_native, t[1:]), strict=True)),
+                    into_c(zip(df.columns, map(box, t[1:]), strict=True)),
                 )
                 for t in df.itertuples(name=None)
             )
@@ -277,9 +313,7 @@ def to_dict(
                     into_c(
                         (
                             column,
-                            maybe_box_native(v)
-                            if i in object_dtype_indices_as_set
-                            else v,
+                            box(v) if i in object_dtype_indices_as_set else v,
                         )
                         for i, (column, v) in enumerate(
                             zip(columns, t[1:], strict=True)

@@ -27,6 +27,7 @@ from pandas._libs import (
     algos,
     groupby as libgroupby,
     lib,
+    missing as libmissing,
 )
 from pandas._libs.tslibs import (
     BaseOffset,
@@ -45,6 +46,7 @@ from pandas._libs.tslibs import (
     ints_to_pydatetime,
     ints_to_pytimedelta,
     periods_per_day,
+    tz_compare,
 )
 from pandas._libs.tslibs.fields import (
     RoundTo,
@@ -74,8 +76,15 @@ from pandas.compat.numpy import function as nv
 from pandas.errors import (
     AbstractMethodError,
     InvalidComparison,
+    OutOfBoundsDatetime,
+    OutOfBoundsTimedelta,
     Pandas4Warning,
     PerformanceWarning,
+)
+from pandas.errors.messages import (
+    INVALID_SETITEM_LISTLIKE,
+    INVALID_SETITEM_VALUE,
+    REDUCTION_MESSAGE,
 )
 from pandas.util._decorators import (
     cache_readonly,
@@ -103,6 +112,7 @@ from pandas.core.dtypes.generic import (
     ABCMultiIndex,
 )
 from pandas.core.dtypes.missing import (
+    array_equivalent,
     is_valid_na_for_dtype,
     isna,
 )
@@ -598,20 +608,20 @@ class DatetimeLikeArrayMixin(OpsMixin, NDArrayBackedExtensionArray):
         str
         """
         if hasattr(value, "dtype") and getattr(value, "ndim", 0) > 0:
+            prefix = INVALID_SETITEM_LISTLIKE.format(dtype=self.dtype)
             msg_got = f"{value.dtype} array"
         else:
+            if libmissing.checknull(value):
+                # a wrong-kind NA prints as e.g. 'NaT', contradicting the hint below
+                prefix = INVALID_SETITEM_LISTLIKE.format(dtype=self.dtype)
+            else:
+                prefix = INVALID_SETITEM_VALUE.format(value=value, dtype=self.dtype)
             msg_got = f"'{type(value).__name__}'"
         if allow_listlike:
-            msg = (
-                f"value should be a '{self._scalar_type.__name__}', 'NaT', "
-                f"or array of those. Got {msg_got} instead."
-            )
+            expected = f"a '{self._scalar_type.__name__}', 'NaT', or array of those"
         else:
-            msg = (
-                f"value should be a '{self._scalar_type.__name__}' or 'NaT'. "
-                f"Got {msg_got} instead."
-            )
-        return msg
+            expected = f"a '{self._scalar_type.__name__}' or 'NaT'"
+        return f"{prefix}. Value should be {expected}, got {msg_got} instead."
 
     def _validate_listlike(self, value, allow_object: bool = False):
         if isinstance(value, np.ndarray) and value.ndim == 2:
@@ -1317,7 +1327,7 @@ class DatetimeLikeArrayMixin(OpsMixin, NDArrayBackedExtensionArray):
 
     def _accumulate(self, name: str, *, skipna: bool = True, **kwargs) -> Self:
         if name not in {"cummin", "cummax"}:
-            raise TypeError(f"Accumulation {name} not supported for {type(self)}")
+            raise TypeError(REDUCTION_MESSAGE.format(dtype=self.dtype, name=name))
 
         op = getattr(datetimelike_accumulations, name)
         result = op(self.copy(), skipna=skipna, **kwargs)
@@ -1653,7 +1663,7 @@ class DatetimeLikeArrayMixin(OpsMixin, NDArrayBackedExtensionArray):
         if dtype.kind == "M":
             # Adding/multiplying datetimes is not valid
             if how in ["sum", "prod", "cumsum", "cumprod", "var", "skew", "kurt"]:
-                raise TypeError(f"datetime64 type does not support operation '{how}'")
+                raise TypeError(REDUCTION_MESSAGE.format(dtype=dtype, name=how))
             if how in ["any", "all"]:
                 # GH#34479
                 raise TypeError(nanops.dt64_any_all_msg(how))
@@ -1661,7 +1671,7 @@ class DatetimeLikeArrayMixin(OpsMixin, NDArrayBackedExtensionArray):
         elif isinstance(dtype, PeriodDtype):
             # Adding/multiplying Periods is not valid
             if how in ["sum", "prod", "cumsum", "cumprod", "var", "skew", "kurt"]:
-                raise TypeError(f"Period type does not support {how} operations")
+                raise TypeError(REDUCTION_MESSAGE.format(dtype=dtype, name=how))
             if how in ["any", "all"]:
                 # GH#34479
                 raise TypeError(
@@ -1670,7 +1680,7 @@ class DatetimeLikeArrayMixin(OpsMixin, NDArrayBackedExtensionArray):
                 )
         # timedeltas we can add but not multiply
         elif how in ["prod", "cumprod", "skew", "kurt", "var"]:
-            raise TypeError(f"timedelta64 type does not support {how} operations")
+            raise TypeError(REDUCTION_MESSAGE.format(dtype=dtype, name=how))
 
         # All of the functions implemented here are ordinal, so we can
         #  operate on the tz-naive equivalents
@@ -1700,7 +1710,7 @@ class DatetimeLikeArrayMixin(OpsMixin, NDArrayBackedExtensionArray):
             from pandas.core.arrays import TimedeltaArray
 
             if isinstance(self.dtype, PeriodDtype):
-                raise TypeError("'std' and 'sem' are not valid for PeriodDtype")
+                raise TypeError(REDUCTION_MESSAGE.format(dtype=self.dtype, name=how))
             self = cast("DatetimeArray | TimedeltaArray", self)
             new_dtype = f"m8[{self.unit}]"
             res_values = res_values.view(new_dtype)
@@ -1770,13 +1780,17 @@ class DatelikeOps(DatetimeLikeArrayMixin):
     Common ops for DatetimeIndex/PeriodIndex, but not TimedeltaIndex.
     """
 
-    def strftime(self, date_format: str) -> npt.NDArray[np.object_]:
+    def strftime(
+        self,
+        format: str | lib.NoDefault | None = lib.no_default,
+        *,
+        date_format: str | lib.NoDefault | None = lib.no_default,
+    ) -> npt.NDArray[np.object_]:
         """
-        Convert to Index using specified date_format.
+        Format the values as strings using the specified format.
 
-        Return an Index of formatted strings specified by date_format, which
-        supports the same string format as the python standard library. Details
-        of the string format can be found in `python string format
+        The format supports the same string format as the python standard
+        library. Details of the string format can be found in `python string format
         doc <https://docs.python.org/3/library/datetime.html
         #strftime-and-strptime-behavior>`__.
 
@@ -1785,37 +1799,56 @@ class DatelikeOps(DatetimeLikeArrayMixin):
         preferably replaced with their supported equivalents (such as `"%H:%M"`,
         `"%I:%M:%S %p"`).
 
-        Note that `PeriodIndex` support additional directives, detailed in
+        Period values support additional directives, detailed in
         `Period.strftime`.
 
         Parameters
         ----------
-        date_format : str
-            Date format string (e.g. "%%Y-%%m-%%d").
+        format : str or None
+            Date format string (e.g. "%Y-%m-%d"). If ``None``, use the default
+            format.
+        date_format : str or None
+            Date format string (e.g. "%Y-%m-%d").
+
+            .. deprecated:: 3.2.0
+               Use ``format`` instead.
 
         Returns
         -------
-        ndarray[object]
-            NumPy ndarray of formatted strings.
+        Series or array
+            The formatted strings.
 
         See Also
         --------
         to_datetime : Convert the given argument to datetime.
-        DatetimeIndex.normalize : Return DatetimeIndex with times to midnight.
-        DatetimeIndex.round : Round the DatetimeIndex to the specified freq.
-        DatetimeIndex.floor : Floor the DatetimeIndex to the specified freq.
+        DatetimeIndex.strftime : Format a DatetimeIndex as strings.
         Timestamp.strftime : Format a single Timestamp.
         Period.strftime : Format a single Period.
 
         Examples
         --------
-        >>> rng = pd.date_range(pd.Timestamp("2018-03-10 09:00"), periods=3, freq="s")
-        >>> rng.strftime("%B %d, %Y, %r")
-        Index(['March 10, 2018, 09:00:00 AM', 'March 10, 2018, 09:00:01 AM',
-               'March 10, 2018, 09:00:02 AM'],
-              dtype='str')
+        >>> ser = pd.Series(
+        ...     pd.date_range(pd.Timestamp("2018-03-10 09:00"), periods=3, freq="s")
+        ... )
+        >>> ser.dt.strftime("%B %d, %Y, %r")
+        0    March 10, 2018, 09:00:00 AM
+        1    March 10, 2018, 09:00:01 AM
+        2    March 10, 2018, 09:00:02 AM
+        dtype: str
         """
-        result = self._format_native_types(date_format=date_format, na_rep=np.nan)
+        if date_format is not lib.no_default:
+            if format is not lib.no_default:
+                raise TypeError("Cannot pass both 'format' and 'date_format'.")
+            warnings.warn(
+                "The 'date_format' keyword in strftime is deprecated and will be "
+                "removed in a future version. Use 'format' instead.",
+                Pandas4Warning,
+                stacklevel=find_stack_level(),
+            )
+            format = date_format
+        elif format is lib.no_default:
+            raise TypeError("strftime() missing required argument: 'format'")
+        result = self._format_native_types(date_format=format, na_rep=np.nan)
         if using_string_dtype():
             from pandas import StringDtype
 
@@ -1916,7 +1949,7 @@ class TimelikeOps(DatetimeLikeArrayMixin):
     @cache_readonly
     def unit(self) -> TimeUnit:
         """
-        The precision unit of the datetime data.
+        The precision unit of the datetime or timedelta data.
 
         Returns the precision unit for the dtype.
         It means the smallest time frame that can be stored within this dtype.
@@ -1928,14 +1961,14 @@ class TimelikeOps(DatetimeLikeArrayMixin):
 
         See Also
         --------
-        TimelikeOps.as_unit : Converts to a specific unit.
+        Series.dt.as_unit : Converts to a specific unit.
 
         Examples
         --------
-        >>> idx = pd.DatetimeIndex(["2020-01-02 01:02:03.004005006"])
-        >>> idx.unit
+        >>> ser = pd.Series(pd.to_datetime(["2020-01-02 01:02:03.004005006"]))
+        >>> ser.dt.unit
         'ns'
-        >>> idx.as_unit("s").unit
+        >>> ser.dt.as_unit("s").dt.unit
         's'
         """
         # error: Incompatible return value type (got "str", expected
@@ -1966,23 +1999,25 @@ class TimelikeOps(DatetimeLikeArrayMixin):
 
         Examples
         --------
-        For :class:`pandas.DatetimeIndex`:
+        For datetime values:
 
-        >>> idx = pd.DatetimeIndex(["2020-01-02 01:02:03.004005006"])
-        >>> idx
-        DatetimeIndex(['2020-01-02 01:02:03.004005006'],
-                      dtype='datetime64[ns]', freq=None)
-        >>> idx.as_unit("s")
-        DatetimeIndex(['2020-01-02 01:02:03'], dtype='datetime64[s]', freq=None)
+        >>> ser = pd.Series(pd.to_datetime(["2020-01-02 01:02:03.004005006"]))
+        >>> ser
+        0   2020-01-02 01:02:03.004005006
+        dtype: datetime64[ns]
+        >>> ser.dt.as_unit("s")
+        0   2020-01-02 01:02:03
+        dtype: datetime64[s]
 
-        For :class:`pandas.TimedeltaIndex`:
+        For timedelta values:
 
-        >>> tdelta_idx = pd.to_timedelta(["1 day 3 min 2 us 42 ns"])
-        >>> tdelta_idx
-        TimedeltaIndex(['1 days 00:03:00.000002042'],
-                        dtype='timedelta64[ns]', freq=None)
-        >>> tdelta_idx.as_unit("s")
-        TimedeltaIndex(['1 days 00:03:00'], dtype='timedelta64[s]', freq=None)
+        >>> tdelta_ser = pd.Series(pd.to_timedelta(["1 day 3 min 2 us 42 ns"]))
+        >>> tdelta_ser
+        0   1 days 00:03:00.000002042
+        dtype: timedelta64[ns]
+        >>> tdelta_ser.dt.as_unit("s")
+        0   1 days 00:03:00
+        dtype: timedelta64[s]
         """
         if unit not in ["s", "ms", "us", "ns"]:
             raise ValueError("Supported units are 's', 'ms', 'us', 'ns'")
@@ -2000,6 +2035,20 @@ class TimelikeOps(DatetimeLikeArrayMixin):
             new_values,
             dtype=new_dtype,
         )
+
+    def equals(self, other) -> bool:
+        if type(self) is not type(other):
+            return False
+        left, right = self, other
+        if self.dtype != other.dtype:
+            if self.dtype.kind == "M" and not tz_compare(self.tz, other.tz):  # type: ignore[attr-defined]
+                return False
+            # GH#55694 values differing only in resolution compare as equal
+            try:
+                left, right = self._ensure_matching_resos(other)
+            except (OutOfBoundsDatetime, OutOfBoundsTimedelta):
+                return False
+        return bool(array_equivalent(left._ndarray, right._ndarray, dtype_equal=True))
 
     # TODO: annotate other as DatetimeArray | TimedeltaArray | Timestamp | Timedelta
     #  with the return type matching input type.  TypeVar?
@@ -2068,7 +2117,7 @@ class TimelikeOps(DatetimeLikeArrayMixin):
             :ref:`frequency aliases <timeseries.offset_aliases>` for
             a list of possible `freq` values.
         ambiguous : 'infer', bool-ndarray, 'NaT', default 'raise'
-            Only relevant for DatetimeIndex:
+            Only relevant for datetime values:
 
             - 'infer' will attempt to infer fall dst-transition hours based on
               order. Requires that the timestamps are monotonically increasing.
@@ -2141,13 +2190,13 @@ class TimelikeOps(DatetimeLikeArrayMixin):
         When rounding near a daylight savings time transition, use ``ambiguous`` or
         ``nonexistent`` to control how the timestamp should be re-localized.
 
-        >>> rng_tz = pd.DatetimeIndex(["2021-10-31 03:30:00"], tz="Europe/Amsterdam")
+        >>> rng_tz = pd.DatetimeIndex(["2021-10-31 01:30:00"], tz="Europe/Amsterdam")
 
-        >>> rng_tz.floor("2h", ambiguous=False)
+        >>> rng_tz.round("2h", ambiguous=False)
         DatetimeIndex(['2021-10-31 02:00:00+01:00'],
                       dtype='datetime64[us, Europe/Amsterdam]', freq=None)
 
-        >>> rng_tz.floor("2h", ambiguous=True)
+        >>> rng_tz.round("2h", ambiguous=True)
         DatetimeIndex(['2021-10-31 02:00:00+02:00'],
                       dtype='datetime64[us, Europe/Amsterdam]', freq=None)
         """
@@ -2174,7 +2223,7 @@ class TimelikeOps(DatetimeLikeArrayMixin):
             :ref:`frequency aliases <timeseries.offset_aliases>` for
             a list of possible `freq` values.
         ambiguous : 'infer', bool-ndarray, 'NaT', default 'raise'
-            Only relevant for DatetimeIndex:
+            Only relevant for datetime values:
 
             - 'infer' will attempt to infer fall dst-transition hours based on
               order. Requires that the timestamps are monotonically increasing.
@@ -2280,7 +2329,7 @@ class TimelikeOps(DatetimeLikeArrayMixin):
             :ref:`frequency aliases <timeseries.offset_aliases>` for
             a list of possible `freq` values.
         ambiguous : 'infer', bool-ndarray, 'NaT', default 'raise'
-            Only relevant for DatetimeIndex:
+            Only relevant for datetime values:
 
             - 'infer' will attempt to infer fall dst-transition hours based on
               order. Requires that the timestamps are monotonically increasing.

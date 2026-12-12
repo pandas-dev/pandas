@@ -83,7 +83,7 @@ to install pandas with the optional dependencies to read Excel files.
 The full list of extras that can be installed can be found in the :ref:`dependency section.<install.optional_dependencies>`
 
 Additionally, it is recommended to install and run pandas from a virtual environment, for example,
-using the Python standard library's `venv <https://docs.python.org/3/library/venv.html>`__
+using the Python standard library's :external+python:py:mod:`venv`
 
 .. _install.source:
 
@@ -187,7 +187,7 @@ Installable with ``pip install "pandas[performance]"``
 ===================================================== ================== ================== ===================================================================================================================================================================================
 Dependency                                            Minimum Version    pip extra          Notes
 ===================================================== ================== ================== ===================================================================================================================================================================================
-`numexpr <https://github.com/pydata/numexpr>`__       2.11.0             performance        Accelerates certain numerical operations by using multiple cores as well as smart chunking and caching to achieve large speedups
+`numexpr <https://github.com/pydata/numexpr>`__       2.14.2             performance        Accelerates certain numerical operations by using multiple cores as well as smart chunking and caching to achieve large speedups
 `bottleneck <https://github.com/pydata/bottleneck>`__ 1.5.0              performance        Accelerates certain types of ``nan`` by using specialized cython routines to achieve large speedup.
 `numba <https://github.com/numba/numba>`__            0.61.2             performance        Alternative execution engine for operations that accept ``engine="numba"`` using a JIT compiler that translates Python functions to optimized machine code using the LLVM compiler.
 ===================================================== ================== ================== ===================================================================================================================================================================================

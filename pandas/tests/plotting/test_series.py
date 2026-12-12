@@ -1110,3 +1110,36 @@ class TestSeriesPlots:
         x_limits = ax.get_xlim()
         assert x_limits[0] <= bar_xticks[0][0]
         assert x_limits[1] >= bar_xticks[-1][0]
+
+
+def test_secondary_y_shared_list_across_series_no_warning():
+    # GH#13041 one secondary_y list for several Series plotted onto shared axes
+    df = pd.DataFrame({"a": [1, 2], "b": [30, 40]})
+    ax = None
+    with tm.assert_produces_warning(None):
+        for col in ["a", "b"]:
+            ax = df[col].plot(secondary_y=["b"], ax=ax)
+    assert len(ax.left_ax.get_lines()) == 1
+    assert len(ax.left_ax.right_ax.get_lines()) == 1
+
+
+@pytest.mark.parametrize(
+    "length, expected",
+    [
+        # GH#31548 the tick at 1.0000000000000002 was left unlabeled
+        (2, {0: "r0", 1: "r1"}),
+        # the out-of-view tick at -20 was labeled with index[-20]
+        (100, {0: "r0", 20: "r20", 40: "r40", 60: "r60", 80: "r80"}),
+    ],
+)
+def test_string_index_ticks_labeled_by_position(length, expected):
+    ser = pd.Series(range(length), index=[f"r{i}" for i in range(length)])
+    ax = ser.plot()
+    ax.get_figure().canvas.draw()
+
+    labels = {
+        round(tick): label.get_text()
+        for tick, label in zip(ax.get_xticks(), ax.get_xticklabels(), strict=True)
+        if label.get_text()
+    }
+    assert labels == expected

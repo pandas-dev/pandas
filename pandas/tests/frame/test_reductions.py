@@ -14,6 +14,7 @@ from pandas.compat import (
     is_platform_windows,
 )
 from pandas.errors import Pandas4Warning
+from pandas.errors.messages import REDUCTION_MESSAGE
 import pandas.util._test_decorators as td
 
 import pandas as pd
@@ -265,7 +266,7 @@ class TestDataFrameAnalytics:
                 msg = r"unsupported operand type\(s\) for \+: 'float' and 'str'"
             elif opname in ["min", "max"]:
                 msg = "'[><]=' not supported between instances of 'float' and 'str'"
-            msg = "|".join([msg, "does not support", "Cannot perform reduction"])
+            msg = "|".join([msg, REDUCTION_MESSAGE.format(dtype=".*", name=".*")])
             with pytest.raises(TypeError, match=msg):
                 getattr(float_string_frame, opname)(axis=axis)
         if opname != "nunique":
@@ -427,8 +428,7 @@ class TestDataFrameAnalytics:
                 "Could not convert",
                 "could not convert",
                 "can't multiply sequence by non-int",
-                "does not support",
-                "Cannot perform",
+                REDUCTION_MESSAGE.format(dtype=".*", name=".*"),
             ]
         )
         with pytest.raises(TypeError, match=msg):
@@ -507,8 +507,7 @@ class TestDataFrameAnalytics:
             match="|".join(
                 [
                     "unsupported operand type",
-                    "does not support",
-                    "Cannot perform",
+                    REDUCTION_MESSAGE.format(dtype=".*", name=".*"),
                     "Could not convert",
                 ]
             ),
@@ -989,7 +988,9 @@ class TestDataFrameAnalytics:
         df = pd.DataFrame(
             {"A": pd.date_range("2000", periods=4), "B": [1, 2, 3, 4]}
         ).reindex([2, 3, 4])
-        with pytest.raises(TypeError, match="does not support operation 'sum'"):
+        with pytest.raises(
+            TypeError, match=REDUCTION_MESSAGE.format(dtype=".*", name="sum")
+        ):
             df.sum()
 
     def test_mean_corner(self, float_frame):
@@ -1486,13 +1487,13 @@ class TestDataFrameAnalytics:
 
         if any(isinstance(x, pd.CategoricalDtype) for x in data.dtypes):
             with pytest.raises(
-                TypeError, match=".* dtype category does not support operation"
+                TypeError, match=REDUCTION_MESSAGE.format(dtype="category", name=".*")
             ):
                 func(data)
 
             # method version
             with pytest.raises(
-                TypeError, match=".* dtype category does not support operation"
+                TypeError, match=REDUCTION_MESSAGE.format(dtype="category", name=".*")
             ):
                 getattr(pd.DataFrame(data), func.__name__)(axis=None)
         if data.dtypes.apply(lambda x: x.kind == "M").any():
@@ -1954,36 +1955,40 @@ class TestDataFrameReductions:
         return request.param
 
     @pytest.mark.parametrize(
-        "method", ["sum", "prod", "min", "max", "mean", "any", "all"]
-    )
-    @pytest.mark.parametrize(
-        "kwargs", [{}, {"min_count": 2}], ids=["default", "min_count"]
+        "method, kwargs",
+        [
+            *(
+                pytest.param(method, {}, id=f"{method}-default")
+                for method in ["sum", "prod", "min", "max", "mean", "any", "all"]
+            ),
+            *(
+                pytest.param(method, {"min_count": 2}, id=f"{method}-min_count")
+                for method in ["sum", "prod"]
+            ),
+        ],
     )
     def test_reduce_axis1_multiblock_exhaustive(
         self, reduction_block_1, reduction_block_2, method, skipna, kwargs
     ):
         # GH#51474 - exhaustive test: axis=1 result must match transpose path,
         # whether that is a successful result or a raised exception.
-        if "min_count" in kwargs and method not in ("sum", "prod"):
-            pytest.skip("min_count only applies to sum/prod")
-
         df = pd.concat([reduction_block_1, reduction_block_2], axis=1)
         assert len(df._mgr.blocks) > 1
         kw = {"skipna": skipna, **kwargs}
 
-        transpose_err = None
+        transpose_raised = False
         try:
             expected = getattr(df.T, method)(**kw)
-        except (TypeError, ValueError, AttributeError, RuntimeWarning) as err:
-            transpose_err = err
+        except (TypeError, ValueError, AttributeError, RuntimeWarning):
+            transpose_raised = True
 
-        axis1_err = None
+        axis1_raised = False
         try:
             result = getattr(df, method)(axis=1, **kw)
-        except (TypeError, ValueError, AttributeError, RuntimeWarning) as err:
-            axis1_err = err
+        except (TypeError, ValueError, AttributeError, RuntimeWarning):
+            axis1_raised = True
 
-        if transpose_err is not None or axis1_err is not None:
+        if transpose_raised or axis1_raised:
             # At least one path raises — acceptable.  Mixed-dtype frames
             # may raise on one path (e.g. axis=1 with datetime64 + any)
             # but succeed on the other (transpose coerces to object first).
@@ -2013,35 +2018,41 @@ class TestDataFrameReductions:
             )
 
     @pytest.mark.parametrize(
-        "method",
+        "method, kwargs",
         [
-            "sum",
-            "prod",
-            "min",
-            "max",
-            "mean",
-            "any",
-            "all",
-            "median",
-            "std",
-            "var",
-            "sem",
-            "skew",
-            "kurt",
+            *(
+                pytest.param(method, {}, id=f"{method}-default")
+                for method in [
+                    "sum",
+                    "prod",
+                    "min",
+                    "max",
+                    "mean",
+                    "any",
+                    "all",
+                    "median",
+                    "std",
+                    "var",
+                    "sem",
+                    "skew",
+                    "kurt",
+                ]
+            ),
+            *(
+                pytest.param(method, {"min_count": 2}, id=f"{method}-min_count")
+                for method in ["sum", "prod"]
+            ),
+            *(
+                pytest.param(method, {"min_count": 5}, id=f"{method}-min_count_high")
+                for method in ["sum", "prod"]
+            ),
         ],
-    )
-    @pytest.mark.parametrize(
-        "kwargs",
-        [{}, {"min_count": 2}, {"min_count": 5}],
-        ids=["default", "min_count", "min_count_high"],
     )
     def test_reduce_axis1_single_block_exhaustive(
         self, reduction_block_1, method, skipna, kwargs
     ):
         # GH#51474: single-block fastpath must match the transpose path,
         # result or raised exception alike.
-        if "min_count" in kwargs and method not in ("sum", "prod"):
-            pytest.skip("min_count only applies to sum/prod")
         df = reduction_block_1
         if len(df._mgr.blocks) != 1:
             # 1D EA columns don't consolidate; covered by the multiblock test
@@ -2053,27 +2064,26 @@ class TestDataFrameReductions:
         try:
             expected = getattr(df.T, method)(**kw)
         except (TypeError, ValueError) as err:
-            transpose_err = err
+            transpose_err = (type(err), str(err))
 
         if isinstance(df._mgr.blocks[0].values, np.ndarray):
             # numpy block: identical computation, so match exactly incl. dtype
             if transpose_err is not None:
-                with pytest.raises(
-                    type(transpose_err), match=re.escape(str(transpose_err))
-                ):
+                err_type, err_msg = transpose_err
+                with pytest.raises(err_type, match=re.escape(err_msg)):
                     getattr(df, method)(axis=1, **kw)
             else:
                 result = getattr(df, method)(axis=1, **kw)
                 tm.assert_series_equal(result, expected, check_names=False)
         else:
             # 2D EA block: paths differ; mirror the multiblock test's lax compare
-            axis1_err = None
+            axis1_raised = False
             result = None
             try:
                 result = getattr(df, method)(axis=1, **kw)
-            except (TypeError, ValueError) as err:
-                axis1_err = err
-            if transpose_err is not None or axis1_err is not None:
+            except (TypeError, ValueError):
+                axis1_raised = True
+            if transpose_err is not None or axis1_raised:
                 return
             result_na = pd.isna(result)
             expected_na = pd.isna(expected)
@@ -2264,19 +2274,29 @@ class TestNuisanceColumns:
         df = ser.to_frame()
 
         # Double-check the Series behavior is to raise
-        with pytest.raises(TypeError, match="does not support operation"):
+        with pytest.raises(
+            TypeError, match=REDUCTION_MESSAGE.format(dtype=".*", name=".*")
+        ):
             getattr(ser, all_boolean_reductions)()
 
-        with pytest.raises(TypeError, match="does not support operation"):
+        with pytest.raises(
+            TypeError, match=REDUCTION_MESSAGE.format(dtype=".*", name=".*")
+        ):
             getattr(np, all_boolean_reductions)(ser)
 
-        with pytest.raises(TypeError, match="does not support operation"):
+        with pytest.raises(
+            TypeError, match=REDUCTION_MESSAGE.format(dtype=".*", name=".*")
+        ):
             getattr(df, all_boolean_reductions)(bool_only=False)
 
-        with pytest.raises(TypeError, match="does not support operation"):
+        with pytest.raises(
+            TypeError, match=REDUCTION_MESSAGE.format(dtype=".*", name=".*")
+        ):
             getattr(df, all_boolean_reductions)(bool_only=None)
 
-        with pytest.raises(TypeError, match="does not support operation"):
+        with pytest.raises(
+            TypeError, match=REDUCTION_MESSAGE.format(dtype=".*", name=".*")
+        ):
             getattr(np, all_boolean_reductions)(df, axis=0)
 
     def test_median_categorical_dtype_nuisance_column(self):
@@ -2285,22 +2305,32 @@ class TestNuisanceColumns:
         ser = df["A"]
 
         # Double-check the Series behavior is to raise
-        with pytest.raises(TypeError, match="does not support operation"):
+        with pytest.raises(
+            TypeError, match=REDUCTION_MESSAGE.format(dtype=".*", name=".*")
+        ):
             ser.median()
 
-        with pytest.raises(TypeError, match="does not support operation"):
+        with pytest.raises(
+            TypeError, match=REDUCTION_MESSAGE.format(dtype=".*", name=".*")
+        ):
             df.median(numeric_only=False)
 
-        with pytest.raises(TypeError, match="does not support operation"):
+        with pytest.raises(
+            TypeError, match=REDUCTION_MESSAGE.format(dtype=".*", name=".*")
+        ):
             df.median()
 
         # same thing, but with an additional non-categorical column
         df["B"] = df["A"].astype(int)
 
-        with pytest.raises(TypeError, match="does not support operation"):
+        with pytest.raises(
+            TypeError, match=REDUCTION_MESSAGE.format(dtype=".*", name=".*")
+        ):
             df.median(numeric_only=False)
 
-        with pytest.raises(TypeError, match="does not support operation"):
+        with pytest.raises(
+            TypeError, match=REDUCTION_MESSAGE.format(dtype=".*", name=".*")
+        ):
             df.median()
 
         # TODO: np.median(df, axis=0) gives np.array([2.0, 2.0]) instead
@@ -2870,7 +2900,7 @@ def test_interval_reduction_skipna_false_axis1(method):
 def test_frame_mixed_numeric_object_with_timestamp(ts_value):
     # GH 13912
     df = pd.DataFrame({"a": [1], "b": [1.1], "c": ["foo"], "d": [ts_value]})
-    msg = "|".join(["does not support operation", "Cannot perform"])
+    msg = REDUCTION_MESSAGE.format(dtype=".*", name=".*")
     with pytest.raises(TypeError, match=msg):
         df.sum()
 
@@ -2979,7 +3009,6 @@ def test_fails_on_non_numeric(kernel):
     args = (df,) if kernel == "corrwith" else ()
     msg = "|".join(
         [
-            "not allowed for this dtype",
             "argument must be a string or a number",
             "not supported between instances of",
             "unsupported operand type",
@@ -3075,6 +3104,34 @@ def test_numeric_ea_axis_1(
         if not skipna and method == "all":
             # GH#65710 Kleene "all" on (truthy, NA) row returns NA
             expected.iloc[2] = pd.NA
+    tm.assert_series_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "dtype, expected_dtype",
+    [
+        ("Int8", "Int64"),
+        ("UInt8", "UInt64"),
+        pytest.param("int8[pyarrow]", "int64[pyarrow]", marks=td.skip_if_no("pyarrow")),
+    ],
+)
+@pytest.mark.parametrize("method", ["sum", "prod"])
+def test_numeric_ea_axis_1_overflow(method, dtype, expected_dtype):
+    # The result keeps the input dtype only when every value fits in it
+    df = pd.DataFrame(
+        {
+            "a": pd.array([100, 1, 1], dtype=dtype),
+            "b": pd.array([100, 1, None], dtype=dtype),
+            "c": pd.array([100, 1, 1], dtype=dtype),
+        }
+    )
+    result = getattr(df, method)(axis=1)
+    expected_values = [300, 3, 2] if method == "sum" else [1_000_000, 1, 1]
+    expected = pd.Series(expected_values, dtype=expected_dtype)
+    tm.assert_series_equal(result, expected)
+
+    result = getattr(df.iloc[1:], method)(axis=1)
+    expected = pd.Series(expected_values[1:], index=[1, 2], dtype=dtype)
     tm.assert_series_equal(result, expected)
 
 

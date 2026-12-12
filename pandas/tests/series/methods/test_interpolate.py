@@ -404,7 +404,7 @@ class TestSeriesInterpolateData:
         s = pd.Series([np.nan, np.nan, 3, np.nan, np.nan, np.nan, 7, np.nan, np.nan])
 
         expected = pd.Series([np.nan, np.nan, 3.0, 4.0, 5.0, 6.0, 7.0, np.nan, np.nan])
-        result = s.interpolate(method="linear", limit_area="inside")
+        result = s.interpolate(method="linear", limit_area="INSIDE")
         tm.assert_series_equal(result, expected)
 
         expected = pd.Series(
@@ -424,7 +424,7 @@ class TestSeriesInterpolateData:
         expected = pd.Series(
             [np.nan, np.nan, 3.0, np.nan, np.nan, np.nan, 7.0, 7.0, 7.0]
         )
-        result = s.interpolate(method="linear", limit_area="outside")
+        result = s.interpolate(method="linear", limit_area="OutSide")
         tm.assert_series_equal(result, expected)
 
         expected = pd.Series(
@@ -450,9 +450,11 @@ class TestSeriesInterpolateData:
         tm.assert_series_equal(result, expected)
 
         # raises an error even if limit type is wrong.
-        msg = r"Invalid limit_area: expecting one of \['inside', 'outside'\], got abc"
-        with pytest.raises(ValueError, match=msg):
+        msg = r"Invalid limit_area: expecting one of \['inside', 'outside'\], got"
+        with pytest.raises(ValueError, match=f"{msg} abc"):
             s.interpolate(method="linear", limit_area="abc")
+        with pytest.raises(ValueError, match=f"{msg} 1"):
+            s.interpolate(limit_area=1)
 
     @pytest.mark.parametrize(
         "data, kwargs",
@@ -704,7 +706,7 @@ class TestSeriesInterpolateData:
         # GH#34601 bbox is in index units, so the index is not shifted
         pytest.importorskip("scipy")
         # multiples of 2**8 above 2**60 are exact as float64
-        index = 2**60 + np.array([0, 1, 3, 4, 7, 9]) * 2**8
+        index = 2**60 + np.array([0, 1, 3, 4, 7, 9], dtype=np.int64) * 2**8
         bbox = [index[0], index[-1]]
         ser = pd.Series([0, np.nan, 1, 4, np.nan, 2], index=index)
         result = ser.interpolate(method="spline", order=2, bbox=bbox)

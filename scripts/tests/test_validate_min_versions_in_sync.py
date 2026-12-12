@@ -81,6 +81,22 @@ def test_get_toml_map_from_expands_nested_extras() -> None:
     }
 
 
+def test_get_toml_map_from_ignores_environment_markers() -> None:
+    toml_dic = {
+        "project": {
+            "optional-dependencies": {
+                "performance": [
+                    "bottleneck>=1.5.0",
+                    "numexpr>=2.11.0,!=2.14.1; sys_platform != 'emscripten'",
+                ],
+                "all": ["pandas[performance]"],
+            }
+        }
+    }
+    result = get_toml_map_from(toml_dic)
+    assert result == {"bottleneck": "1.5.0", "numexpr": "2.11.0"}
+
+
 def test_get_toml_map_from_conflicting_versions_raises() -> None:
     toml_dic = {
         "project": {
@@ -139,6 +155,9 @@ def test_get_versions_from_ci_parses_pixi_toml() -> None:
         blosc = ">=1.21.3"
         pytables = ">=3.10.1"
         zstandard = ">=0.23.0"
+
+        [feature.optional-dependencies-no-py315.dependencies]
+        fastparquet = ">=2024.11.0"
         """
     ).splitlines()
 
@@ -150,6 +169,7 @@ def test_get_versions_from_ci_parses_pixi_toml() -> None:
     }
     assert optional == {
         "beautifulsoup4": "4.12.3",
+        "fastparquet": "2024.11.0",
         "pyarrow": "16.0.0",
         "pytest": "8.3.4",
         "pytables": "3.10.1",

@@ -1223,25 +1223,85 @@ def test_setitem_2d_value_wrong_shape_multi_column(value, indexer_li):
 @pytest.mark.parametrize(
     "value",
     [
+        [(1, 2), (3, 4)],
         [(1, 2, 3), (4, 5, 6)],
-        [[1, 2, 3], [4, 5, 6]],
-        np.array([[1, 2, 3], [4, 5, 6]]),
+        [[1, 2], [3, 4]],
+        [np.array([1, 2]), np.array([3, 4])],
+        ((1, 2), (3, 4)),
+        [[1, 2], [3]],
+        [(1, 2), 5],
+        [(5,)],
+        [[1, 2]],
+        [np.array([1, 2])],
     ],
-    ids=["tuples", "lists", "ndarray"],
+    ids=[
+        "tuples",
+        "tuples-wide",
+        "lists",
+        "ndarrays",
+        "tuple-of-tuples",
+        "ragged",
+        "mixed-nesting",
+        "1-col-tuple",
+        "1-col-list",
+        "1-col-ndarray",
+    ],
 )
-def test_setitem_2d_value_scalar_row_multi_column(value, indexer_li):
-    # GH#65264 one nested value per column under a scalar row key is a 2D value
-    #  on the split path, so a row that is not len(key) long has to raise
-    df = pd.DataFrame(
-        {
-            "a": np.array([None] * 3, dtype=object),
-            "b": np.array([None] * 3, dtype=object),
-            "c": [1, 2, 3],
-        }
-    )
-    key = ["a", "b"] if indexer_li is tm.loc else [0, 1]
+# a third int column makes the frame multi-block, so the setitem takes the
+#  split path
+@pytest.mark.parametrize("mixed", [True, False], ids=["mixed", "object"])
+def test_setitem_nested_values_scalar_row_column_list(value, mixed, indexer_li):
+    # GH#72446 under a scalar row key each element goes to one column,
+    #  whatever the frame's block layout; the split path used to transpose
+    #  or unpack the value into the cells
+    data = {
+        "a": np.array([None] * 3, dtype=object),
+        "b": np.array([None] * 3, dtype=object),
+    }
+    if mixed:
+        data["c"] = [1, 2, 3]
+    df = pd.DataFrame(data)
+    ncols = len(value)
+    key = ["a", "b"][:ncols] if indexer_li is tm.loc else [0, 1][:ncols]
 
-    msg = "Must have equal len keys and value when setting with an ndarray"
+    indexer_li(df)[0, key] = value
+
+    for i in range(ncols):
+        assert df.iloc[0, i] is value[i]
+    assert df.iloc[1:, :2].isna().all().all()
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        np.array([[1, 2], [3, 4]]),
+        np.array([[1, 2, 3], [4, 5, 6]]),
+        [[1, 2], [3, 4], [5, 6]],
+        [[1], [2]],
+        np.array([[1], [2]]),
+    ],
+    ids=["2d-ndarray", "2d-ndarray-wide", "lists-tall", "1-col-lists", "1-col-ndarray"],
+)
+@pytest.mark.parametrize("mixed", [True, False], ids=["mixed", "object"])
+def test_setitem_2d_value_scalar_row_column_list_raises(value, mixed, indexer_li):
+    # GH#72446 a value with more than one row can't fill a single row, and the
+    #  split path used to write it into the cells column by column
+    data = {
+        "a": np.array([None] * 3, dtype=object),
+        "b": np.array([None] * 3, dtype=object),
+    }
+    if mixed:
+        data["c"] = [1, 2, 3]
+    df = pd.DataFrame(data)
+    ncols = min(len(value[0]), 2)
+    key = ["a", "b"][:ncols] if indexer_li is tm.loc else [0, 1][:ncols]
+
+    msg = "|".join(
+        [
+            "Must have equal len keys and value when setting with an ndarray",
+            "setting an array element with a sequence",
+        ]
+    )
     with pytest.raises(ValueError, match=msg):
         indexer_li(df)[0, key] = value
 

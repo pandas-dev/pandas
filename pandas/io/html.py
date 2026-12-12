@@ -6,6 +6,7 @@ HTML IO.
 
 from __future__ import annotations
 
+import codecs
 from collections import abc
 import numbers
 import re
@@ -22,8 +23,12 @@ from pandas.compat._optional import import_optional_dependency
 from pandas.errors import (
     AbstractMethodError,
     EmptyDataError,
+    Pandas4Warning,
 )
-from pandas.util._decorators import set_module
+from pandas.util._decorators import (
+    deprecate_first_arg_keyword,
+    set_module,
+)
 from pandas.util._validators import check_dtype_backend
 
 from pandas.core.dtypes.common import is_list_like
@@ -47,12 +52,19 @@ if TYPE_CHECKING:
         Callable,
         Hashable,
         Iterable,
+        Iterator,
         Mapping,
         Sequence,
     )
 
+    from bs4 import (
+        BeautifulSoup,
+        Tag,
+    )
+
     from pandas._typing import (
         BaseBuffer,
+        DtypeArg,
         DtypeBackend,
         FilePath,
         HTMLFlavors,
@@ -595,6 +607,26 @@ class _BeautifulSoupHtml5LibFrameParser(_HtmlFrameParser):
     :class:`pandas.io.html._HtmlFrameParser`.
     """
 
+    def parse_tables(
+        self,
+    ) -> Iterator[tuple[list[list[Any]], list[list[Any]], list[list[Any]]]]:
+        soup = self._build_doc()
+        try:
+            tables = self._parse_tables(soup, self.match, self.attrs)
+        except Exception:
+            soup.decompose()
+            raise
+        return self._iter_parsed_tables(soup, tables)
+
+    def _iter_parsed_tables(
+        self, soup: BeautifulSoup, tables: list[Tag]
+    ) -> Iterator[tuple[list[list[Any]], list[list[Any]], list[list[Any]]]]:
+        try:
+            for table in tables:
+                yield self._parse_thead_tbody_tfoot(table)
+        finally:
+            soup.decompose()
+
     def _parse_tables(self, document, match, attrs):
         element_name = "table"
         tables = document.find_all(element_name, attrs=attrs)
@@ -787,7 +819,12 @@ class _LxmlFrameParser(_HtmlFrameParser):
             parse,
         )
 
-        parser = HTMLParser(recover=True, encoding=self.encoding)
+        try:
+            parser = HTMLParser(recover=True, encoding=self.encoding)
+        except LookupError:
+            parser = HTMLParser(
+                recover=True, encoding=codecs.lookup(self.encoding).name
+            )
 
         if is_url(self.io):
             with get_handle(self.io, "r", storage_options=self.storage_options) as f:
@@ -1061,8 +1098,10 @@ def _parse(
 
 
 @set_module("pandas")
+@deprecate_first_arg_keyword(Pandas4Warning, "io")
 def read_html(
-    io: FilePath | ReadBuffer[str],
+    source: FilePath | ReadBuffer[str],
+    /,
     *,
     match: str | Pattern[str] = ".+",
     flavor: HTMLFlavors | Sequence[HTMLFlavors] | None = None,
@@ -1074,6 +1113,7 @@ def read_html(
     thousands: str | None = ",",
     encoding: str | None = None,
     decimal: str = ".",
+    dtype: DtypeArg | None = None,
     converters: Mapping[Hashable, Callable[..., Any]] | None = None,
     na_values: Iterable[object] | None = None,
     keep_default_na: bool = True,
@@ -1096,12 +1136,16 @@ def read_html(
 
     Parameters
     ----------
-    io : str, path object, or file-like object
+    source : str, path object, or file-like object
         String path, path object (implementing ``os.PathLike[str]``), or file-like
         object implementing a string ``read()`` function.
         The string can represent a URL. Note that
         lxml only accepts the http, ftp and file url protocols. If you have a
         URL that starts with ``'https'`` you might try removing the ``'s'``.
+
+        .. versionchanged:: 3.2.0
+
+            Renamed from ``io``. Passing it by keyword is deprecated.
 
     match : str or compiled regular expression, optional
         The set of tables containing text matching this regex or string will be
@@ -1146,9 +1190,9 @@ def read_html(
 
         is *not* a valid attribute dictionary because 'asdf' is not a valid
         HTML attribute even if it is a valid XML attribute.  Valid HTML 4.01
-        table attributes can be found `here
+        table attributes are listed in the `HTML 4.01 table specification
         <http://www.w3.org/TR/REC-html40/struct/tables.html#h-11.2>`__. A
-        working draft of the HTML 5 spec can be found `here
+        working draft of the HTML 5 spec is available in the `HTML Living Standard
         <https://html.spec.whatwg.org/multipage/tables.html>`__. It contains the
         latest information on table attributes for the modern web.
 
@@ -1167,6 +1211,14 @@ def read_html(
     decimal : str, default '.'
         Character to recognize as decimal point (e.g. use ',' for European
         data).
+
+    dtype : dtype or dict of {Hashable : dtype}, optional
+        Data type(s) to apply to either the whole table or individual columns,
+        e.g. ``{"a": np.float64, "b": np.int32, "c": "Int64"}``. Use ``str``
+        to preserve values such as leading zeros. If ``converters`` are
+        specified, they will be applied INSTEAD of ``dtype`` conversion.
+
+        .. versionadded:: 3.2.0
 
     converters : dict, default None
         Dict of functions for converting values in certain columns. Keys can
@@ -1206,7 +1258,8 @@ def read_html(
         are forwarded to ``urllib.request.Request`` as header options. For other
         URLs (e.g. starting with "s3://", and "gcs://") the key-value pairs are
         forwarded to ``fsspec.open``. Please see ``fsspec`` and ``urllib`` for more
-        details, and for more examples on storage options refer `here
+        details, and for more examples on storage options refer to the
+        `remote file storage options guide
         <https://pandas.pydata.org/docs/user_guide/io.html?
         highlight=storage_options#reading-writing-remote-files>`_.
 
@@ -1271,11 +1324,11 @@ def read_html(
     validate_header_arg(header)
     check_dtype_backend(dtype_backend)
 
-    io = stringify_path(io)
+    source = stringify_path(source)
 
     return _parse(
         flavor=flavor,
-        io=io,
+        io=source,
         match=match,
         header=header,
         index_col=index_col,
@@ -1285,6 +1338,7 @@ def read_html(
         attrs=attrs,
         encoding=encoding,
         decimal=decimal,
+        dtype=dtype,
         converters=converters,
         na_values=na_values,
         keep_default_na=keep_default_na,

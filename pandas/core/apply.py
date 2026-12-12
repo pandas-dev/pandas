@@ -56,6 +56,7 @@ from pandas.core.dtypes.generic import (
 from pandas.core._numba.executor import generate_apply_looper
 import pandas.core.common as com
 from pandas.core.construction import ensure_wrapped_if_datetimelike
+from pandas.core.indexes.api import ensure_index
 from pandas.core.reshape.concat import concat
 from pandas.core.util.numba_ import (
     get_jit_arguments,
@@ -559,7 +560,10 @@ class Apply(metaclass=abc.ABCMeta):
     def wrap_results_list_like(
         self, keys: Iterable[Hashable], results: list[Series | DataFrame]
     ):
-        from pandas import Index
+        from pandas import (
+            Index,
+            MultiIndex,
+        )
         from pandas.core.groupby.groupby import BaseGroupBy
 
         obj = self.obj
@@ -568,10 +572,20 @@ class Apply(metaclass=abc.ABCMeta):
             # GH#39609
             if isinstance(obj, ABCSeries):
                 return obj._constructor(index=Index([]), name=obj.name)
-            elif isinstance(obj, BaseGroupBy) and obj._selected_obj.ndim == 1:
-                return obj._selected_obj._constructor_expanddim(
-                    index=_groupby_result_index(obj), columns=Index([])
+            elif isinstance(obj, BaseGroupBy):
+                index = _groupby_result_index(obj)
+                selected = obj._selected_obj
+                if selected.ndim == 1:
+                    return selected._constructor_expanddim(
+                        index=index, columns=Index([])
+                    )
+                # (column, func) levels, as in a non-empty result
+                cols = selected.columns[:0]
+                arrays = [cols.get_level_values(i) for i in range(cols.nlevels)]
+                columns = MultiIndex.from_arrays(
+                    [*arrays, Index([])], names=[*cols.names, None]
                 )
+                return selected._constructor(index=index, columns=columns)
 
         try:
             return concat(results, keys=keys, axis=1, sort=False)
@@ -770,7 +784,9 @@ class Apply(metaclass=abc.ABCMeta):
             else:
                 name = None
 
-            result = Series(result_data, index=result_index, name=name)
+            # GH#18484 dict keys are labels, not a passed axis
+            index = ensure_index(result_index, tupleize_list=False)
+            result = Series(result_data, index=index, name=name)
 
         return result
 
@@ -1330,7 +1346,10 @@ class FrameApply(NDFrameApply):
 
         # TODO: mixed type case
         if result.ndim == 2:
-            return self.obj._constructor(result, index=self.index, columns=self.columns)
+            # keep the original labels only where the lengths match, GH#34822
+            index = self.index if len(result) == len(self.index) else None
+            columns = self.columns if result.shape[1] == len(self.columns) else None
+            return self.obj._constructor(result, index=index, columns=columns)
         else:
             return self.obj._constructor_sliced(result, index=self.agg_axis)
 
@@ -1922,6 +1941,8 @@ class GroupByApply(Apply):
     def agg_or_apply_list_like(
         self, op_name: Literal["agg", "apply"]
     ) -> DataFrame | Series:
+        from pandas.core.groupby.groupby import BaseGroupBy
+
         obj = self.obj
         kwargs = self.kwargs
         if op_name == "apply":
@@ -1935,6 +1956,9 @@ class GroupByApply(Apply):
             selected_obj = obj._selected_obj
         else:
             selected_obj = obj._obj_with_exclusions
+            if kwargs.get("numeric_only") and isinstance(obj, BaseGroupBy):
+                # match DataFrameGroupBy reductions, GH#53839
+                selected_obj = selected_obj._get_numeric_data()
 
         # Only set as_index=True on groupby objects, not Window or Resample
         # that inherit from this class.

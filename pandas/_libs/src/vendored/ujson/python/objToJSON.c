@@ -137,6 +137,10 @@ typedef struct __PyObjectEncoder {
   // pass-through to encode numpy data directly
   int npyType;
   void *npyValue;
+  // pass-through: whether the Python float being encoded came from a float32
+  // or float16 array, so it is written as float32. float16 is written as
+  // float32, the same as orjson.
+  int writeAsFloat32;
 
   // whether to encode datetime as ISO strings (0=epoch int, 1=ISO str)
   int datetimeIso;
@@ -705,6 +709,10 @@ static int NpyArr_iterNextItem(JSOBJ obj, JSONTypeContext *tc) {
     ((PyObjectEncoder *)tc->encoder)->npyCtxtPassthru = npyarr;
   } else {
     GET_TC(tc)->itemValue = PyArray_GETITEM(arrayobj, npyarr->dataptr);
+    // PyArray_GETITEM returns a Python float for a float32 or float16 element
+    ((PyObjectEncoder *)tc->encoder)->writeAsFloat32 =
+        PyArray_TYPE(arrayobj) == NPY_FLOAT ||
+        PyArray_TYPE(arrayobj) == NPY_HALF;
   }
 
   npyarr->dataptr += npyarr->stride;
@@ -905,7 +913,8 @@ static void PdBlock_iterBegin(JSOBJ _obj, JSONTypeContext *tc) {
     return;
   }
 
-  blkCtxt->npyCtxts = PyObject_Malloc(sizeof(NpyArrContext *) * blkCtxt->ncols);
+  // zeroed so PdBlock_iterEnd can skip columns never reached on error
+  blkCtxt->npyCtxts = PyObject_Calloc(blkCtxt->ncols, sizeof(NpyArrContext *));
   if (!blkCtxt->npyCtxts) {
     PyErr_NoMemory();
     GET_TC(tc)->iterNext = NpyArr_iterNextNone;
@@ -929,6 +938,7 @@ static void PdBlock_iterBegin(JSOBJ _obj, JSONTypeContext *tc) {
     PyObject *values = PyObject_CallMethod(array, "__array__", NULL);
     if ((!values) || (!PyArray_CheckExact(values))) {
       // Didn't get a numpy array
+      Py_XDECREF(values);
       ((JSONObjectEncoder *)tc->encoder)->errorMsg = "";
       GET_TC(tc)->iterNext = NpyArr_iterNextNone;
       goto ARR_RET;
@@ -938,6 +948,11 @@ static void PdBlock_iterBegin(JSOBJ _obj, JSONTypeContext *tc) {
 
     // init a dedicated context for this column
     NpyArr_iterBegin(obj, tc);
+    if (!GET_TC(tc)->npyarr) {
+      Py_DECREF(values);
+      GET_TC(tc)->newObj = NULL;
+      goto ARR_RET;
+    }
 
     GET_TC(tc)->itemValue = NULL;
     ((PyObjectEncoder *)tc->encoder)->npyCtxtPassthru = NULL;
@@ -958,7 +973,7 @@ static void PdBlock_iterEnd(JSOBJ obj, JSONTypeContext *tc) {
   PdBlockContext *blkCtxt = GET_TC(tc)->pdblock;
 
   if (blkCtxt) {
-    for (int i = 0; i < blkCtxt->ncols; i++) {
+    for (int i = 0; blkCtxt->npyCtxts && i < blkCtxt->ncols; i++) {
       npyarr = blkCtxt->npyCtxts[i];
       if (npyarr) {
         if (npyarr->array) {
@@ -1717,6 +1732,8 @@ static void Object_beginTypeContext(JSOBJ _obj, JSONTypeContext *tc) {
 
   PyObject *obj = (PyObject *)_obj;
   PyObjectEncoder *enc = (PyObjectEncoder *)tc->encoder;
+  const int asFloat32 = enc->writeAsFloat32;
+  enc->writeAsFloat32 = 0;
 
   if (PyBool_Check(obj)) {
     tc->type = (obj == Py_True) ? JT_TRUE : JT_FALSE;
@@ -1796,7 +1813,7 @@ static void Object_beginTypeContext(JSOBJ _obj, JSONTypeContext *tc) {
       tc->type = JT_NULL;
     } else {
       pc->doubleValue = val;
-      tc->type = JT_DOUBLE;
+      tc->type = asFloat32 ? JT_FLOAT : JT_DOUBLE;
     }
     return;
   } else if (PyBytes_Check(obj)) {
@@ -1953,7 +1970,11 @@ static void Object_beginTypeContext(JSOBJ _obj, JSONTypeContext *tc) {
   } else if (PyArray_IsScalar(obj, Float) || PyArray_IsScalar(obj, Double)) {
     PyArray_CastScalarToCtype(obj, &(pc->doubleValue),
                               PyArray_DescrFromType(NPY_DOUBLE));
-    tc->type = JT_DOUBLE;
+    if (npy_isnan(pc->doubleValue) || npy_isinf(pc->doubleValue)) {
+      tc->type = JT_NULL;
+    } else {
+      tc->type = PyArray_IsScalar(obj, Float) ? JT_FLOAT : JT_DOUBLE;
+    }
     return;
   } else if (PyArray_CheckScalar(obj)) {
     PyErr_Format(PyExc_TypeError,
@@ -2368,6 +2389,7 @@ PyObject *objToJSON(PyObject *Py_UNUSED(self), PyObject *args,
 
   PyObject *oinput = NULL;
   PyObject *oensureAscii = NULL;
+  PyObject *odoublePrecision = NULL;
   int idoublePrecision = 10; // default double precision setting
   PyObject *oencodeHTMLChars = NULL;
   char *sOrient = NULL;
@@ -2405,6 +2427,7 @@ PyObject *objToJSON(PyObject *Py_UNUSED(self), PyObject *args,
       .blkCtxtPassthru = NULL,
       .npyType = -1,
       .npyValue = NULL,
+      .writeAsFloat32 = 0,
       .datetimeIso = 0,
       .datetimeUnit = NPY_FR_ms,
       .valueUnit = NPY_FR_ns,
@@ -2413,8 +2436,8 @@ PyObject *objToJSON(PyObject *Py_UNUSED(self), PyObject *args,
   };
   JSONObjectEncoder *encoder = (JSONObjectEncoder *)&pyEncoder;
 
-  if (!PyArg_ParseTupleAndKeywords(args, kwargs, "O|OiOssOOi", kwlist, &oinput,
-                                   &oensureAscii, &idoublePrecision,
+  if (!PyArg_ParseTupleAndKeywords(args, kwargs, "O|OOOssOOi", kwlist, &oinput,
+                                   &oensureAscii, &odoublePrecision,
                                    &oencodeHTMLChars, &sOrient, &sdateFormat,
                                    &oisoDates, &odefHandler, &indent)) {
     return NULL;
@@ -2428,12 +2451,21 @@ PyObject *objToJSON(PyObject *Py_UNUSED(self), PyObject *args,
     encoder->encodeHTMLChars = 1;
   }
 
-  if (idoublePrecision > JSON_DOUBLE_MAX_DECIMALS || idoublePrecision < 0) {
-    PyErr_Format(
-        PyExc_ValueError,
-        "Invalid value '%d' for option 'double_precision', max is '%u'",
-        idoublePrecision, JSON_DOUBLE_MAX_DECIMALS);
-    return NULL;
+  if (odoublePrecision == Py_None) {
+    idoublePrecision = JSON_DOUBLE_SHORTEST;
+  } else if (odoublePrecision != NULL) {
+    const long ldoublePrecision = PyLong_AsLong(odoublePrecision);
+    if (ldoublePrecision == -1 && PyErr_Occurred()) {
+      return NULL;
+    }
+    if (ldoublePrecision > JSON_DOUBLE_MAX_DECIMALS || ldoublePrecision < 0) {
+      PyErr_Format(
+          PyExc_ValueError,
+          "Invalid value '%ld' for option 'double_precision', max is '%u'",
+          ldoublePrecision, JSON_DOUBLE_MAX_DECIMALS);
+      return NULL;
+    }
+    idoublePrecision = (int)ldoublePrecision;
   }
   encoder->doublePrecision = idoublePrecision;
 
