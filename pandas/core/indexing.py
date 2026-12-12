@@ -2801,6 +2801,8 @@ class _iLocIndexer(_LocationIndexer):
         # eg. don't pass through np.array(0)
         if is_list_like_indexer(value) and getattr(value, "ndim", 1) > 0:
             if isinstance(value, ABCDataFrame):
+                if name == "loc" and lplane_indexer == 0 and com.is_bool_indexer(pi):
+                    indexer = (pi.nonzero()[0], info_axis)
                 self._setitem_with_indexer_frame_value(indexer, value, name)
 
             elif self._is_scalar_access(indexer) and is_object_dtype(
@@ -2985,11 +2987,7 @@ class _iLocIndexer(_LocationIndexer):
             is_array_like_deprecate_non_pandas(pi) and len(pi) == 0
         )
 
-        if is_null_setter:
-            # no-op, don't cast dtype later
-            return
-
-        elif is_full_setter:
+        if is_full_setter and not is_null_setter:
             if (
                 self.obj.empty
                 and is_list_like(value)
@@ -3039,7 +3037,9 @@ class _iLocIndexer(_LocationIndexer):
                     value, len(self.obj)
                 )
                 self.obj.isetitem(loc, new_arr)
-            self.obj._mgr.column_setitem(loc, plane_indexer, value)
+            # An empty selection still needs to initialize new columns.
+            if not is_null_setter:
+                self.obj._mgr.column_setitem(loc, plane_indexer, value)
 
     def _setitem_single_block(self, indexer, value, name: str) -> None:
         """
