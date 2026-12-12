@@ -4972,11 +4972,6 @@ class GroupBy(BaseGroupBy[NDFrameT]):
 
         Parameters
         ----------
-        numeric_only : bool, default False
-            Include only float, int, boolean columns.
-        skipna : bool, default True
-            Exclude NA/null values. If an entire row/column is NA, the result
-            will be NA.
         *args : tuple
             Positional arguments to be passed to `func`.
 
@@ -4984,6 +4979,11 @@ class GroupBy(BaseGroupBy[NDFrameT]):
                 Passing ``*args`` to GroupBy.cumprod is deprecated
                 and will be removed in a future version of pandas.
 
+        numeric_only : bool, default False
+            Include only float, int, boolean columns.
+        skipna : bool, default True
+            Exclude NA/null values. If an entire row/column is NA, the result
+            will be NA.
         **kwargs : dict
             Additional keyword arguments to be passed to the function.
 
@@ -5064,11 +5064,6 @@ class GroupBy(BaseGroupBy[NDFrameT]):
 
         Parameters
         ----------
-        numeric_only : bool, default False
-            Include only float, int, boolean columns.
-        skipna : bool, default True
-            Exclude NA/null values. If an entire row/column is NA, the result
-            will be NA.
         *args : tuple
             Positional arguments to be passed to `func`.
 
@@ -5076,6 +5071,11 @@ class GroupBy(BaseGroupBy[NDFrameT]):
                 Passing ``*args`` to GroupBy.cumsum is deprecated
                 and will be removed in a future version of pandas.
 
+        numeric_only : bool, default False
+            Include only float, int, boolean columns.
+        skipna : bool, default True
+            Exclude NA/null values. If an entire row/column is NA, the result
+            will be NA.
         **kwargs : dict
             Additional keyword arguments to be passed to the function.
 
