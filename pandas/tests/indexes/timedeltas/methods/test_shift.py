@@ -1,6 +1,9 @@
 import pytest
 
-from pandas.errors import NullFrequencyError
+from pandas.errors import (
+    NullFrequencyError,
+    Pandas4Warning,
+)
 
 import pandas as pd
 import pandas._testing as tm
@@ -50,6 +53,15 @@ class TestTimedeltaIndexShift:
             freq="D",
             dtype="m8[us]",
         )
+        tm.assert_index_equal(result, expected)
+
+    def test_tdi_shift_non_integer_periods_deprecated(self):
+        # GH#73002
+        tdi = pd.timedelta_range("1h", periods=3, freq="h")
+        expected = pd.timedelta_range("150min", periods=3, freq="h")
+        msg = "Passing a non-integer 'periods' to shift is deprecated"
+        with tm.assert_produces_warning(Pandas4Warning, match=msg):
+            result = tdi.shift(1.5)
         tm.assert_index_equal(result, expected)
 
     def test_tdi_shift_nonstandard_freq(self):

@@ -3,7 +3,10 @@ import zoneinfo
 
 import pytest
 
-from pandas.errors import NullFrequencyError
+from pandas.errors import (
+    NullFrequencyError,
+    Pandas4Warning,
+)
 
 import pandas as pd
 import pandas._testing as tm
@@ -177,3 +180,32 @@ class TestDatetimeIndexShift:
         dti = pd.date_range(start="2016-10-21", end="2016-10-21", freq="BME", unit=unit)
         result = dti.shift(1)
         tm.assert_index_equal(result, dti)
+
+    def test_shift_non_integer_periods_deprecated(self, unit):
+        # GH#73002
+        dti = pd.date_range("2020-01-01", periods=3, freq="h", unit=unit)
+        expected = pd.date_range("2020-01-01 01:30", periods=3, freq="h", unit=unit)
+        msg = "Passing a non-integer 'periods' to shift is deprecated"
+        # exactly one warning: not also the Tick * float deprecation
+        with tm.assert_produces_warning(Pandas4Warning, match=msg) as record:
+            result = dti.shift(1.5)
+        assert len(record) == 1
+        tm.assert_index_equal(result, expected)
+
+        with tm.assert_produces_warning(Pandas4Warning, match=msg) as record:
+            result = dti.shift(1.5, freq="min")
+        assert len(record) == 1
+        tm.assert_index_equal(result, dti + pd.offsets.Second(90))
+
+        ser = pd.Series(range(3), index=dti)
+        with tm.assert_produces_warning(Pandas4Warning, match=msg):
+            result = ser.shift(1.5, freq="h")
+        tm.assert_index_equal(result.index, expected)
+
+        ser = pd.Series(dti)
+        with tm.assert_produces_warning(Pandas4Warning, match=msg):
+            result = ser.dt.shift(1.5)
+        tm.assert_series_equal(result, pd.Series(expected))
+
+        # integer-valued float is not deprecated
+        tm.assert_index_equal(dti.shift(2.0), dti.shift(2))

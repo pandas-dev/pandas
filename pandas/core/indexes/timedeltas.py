@@ -24,6 +24,7 @@ from pandas._libs.tslibs import (
     to_offset,
 )
 from pandas._libs.tslibs.dtypes import abbrev_to_npy_unit
+from pandas._libs.tslibs.offsets import tick_mul_float
 from pandas._libs.tslibs.timedeltas import parse_timedelta_string_reso
 from pandas.errors import Pandas4Warning
 from pandas.util._decorators import set_module
@@ -826,9 +827,14 @@ class TimedeltaIndex(DatetimeTimedeltaMixin):
         if op in (operator.mul, rmul):
             if bool(isna(other)):
                 return None
-            # error: No overload variant of "__mul__" of "BaseOffset"
-            # matches argument type "object"
-            new_freq = freq * other  # type: ignore[operator]
+            new_freq: Day | Tick
+            if isinstance(freq, Tick) and lib.is_float(other):
+                # Tick * float is deprecated; keep the exact freq
+                new_freq = tick_mul_float(freq, other)
+            else:
+                # error: No overload variant of "__mul__" of "BaseOffset"
+                # matches argument type "object"
+                new_freq = freq * other  # type: ignore[operator]
             if new_freq.n == 0:
                 # GH#51575 Better to have no freq than an incorrect one
                 return None

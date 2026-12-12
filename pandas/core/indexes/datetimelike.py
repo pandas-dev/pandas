@@ -41,6 +41,7 @@ from pandas._libs.tslibs.dtypes import abbrev_to_npy_unit
 from pandas._libs.tslibs.offsets import (
     RelativeDeltaOffset,
     Week,
+    tick_mul_float,
 )
 from pandas.compat.numpy import function as nv
 from pandas.errors import (
@@ -1134,11 +1135,27 @@ class DatetimeTimedeltaMixin(DatetimeIndexOpsMixin, ABC):
         Index.shift : Shift values of Index.
         PeriodIndex.shift : Shift values of PeriodIndex.
         """
+        non_integer = lib.is_float(periods) and not float(periods).is_integer()
+        if non_integer:
+            warnings.warn(
+                "Passing a non-integer 'periods' to shift is deprecated and will "
+                "raise in a future version. Pass an integer with a "
+                "higher-resolution freq instead, e.g. shift(3, freq='30min') "
+                "instead of shift(1.5, freq='h').",
+                Pandas4Warning,
+                stacklevel=find_stack_level(),
+            )
+
+        def _offset(off):
+            if non_integer and isinstance(off, Tick):
+                # avoid also warning about deprecated Tick * float
+                return tick_mul_float(off, periods)
+            return periods * off
+
         if freq is not None and freq != self.freq:
             if isinstance(freq, str):
                 freq = to_offset(freq)
-            offset = periods * freq
-            return self + offset
+            return self + _offset(freq)
 
         if periods == 0 or len(self) == 0:
             # GH#14811 empty case
@@ -1147,8 +1164,9 @@ class DatetimeTimedeltaMixin(DatetimeIndexOpsMixin, ABC):
         if self.freq is None:
             raise NullFrequencyError("Cannot shift with no freq")
 
-        start = self[0] + periods * self.freq
-        end = self[-1] + periods * self.freq
+        offset = _offset(self.freq)
+        start = self[0] + offset
+        end = self[-1] + offset
 
         # Note: in the DatetimeTZ case, _generate_range will infer the
         #  appropriate timezone from `start` and `end`, so tz does not need
