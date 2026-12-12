@@ -4680,8 +4680,7 @@ class ArrowExtensionArray(
         Raises ``AttributeError`` for non-duration dtypes so the duration
         component accessors (``_dt_days``, ``_dt_seconds``, etc.) are rejected
         for e.g. ``timestamp[pyarrow]`` instead of silently treating the
-        underlying int64 as a duration. The ``dt`` dispatcher turns this into
-        the usual "dt.<name> is not supported for <dtype>" error.
+        underlying int64 as a duration.
         """
         pa_type = self._pa_array.type
         if not pa.types.is_duration(pa_type):
