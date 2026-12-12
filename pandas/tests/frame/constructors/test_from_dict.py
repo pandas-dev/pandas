@@ -348,3 +348,16 @@ class TestFromDict:
             columns=["alpha"],
         )
         tm.assert_frame_equal(result, expected)
+
+
+def test_from_dict_orient_index_scalar_with_tuple_key():
+
+    # GH#29541
+    data = {("a", "b"): 1, ("c", "d"): 2}
+    result = pd.DataFrame.from_dict(data, orient="index", columns=["count"])
+
+    expected = pd.DataFrame(
+        {"count": [1, 2]},
+        index=pd.MultiIndex.from_tuples([("a", "b"), ("c", "d")]),
+    )
+    tm.assert_frame_equal(result, expected)

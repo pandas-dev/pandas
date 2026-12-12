@@ -1809,8 +1809,17 @@ class DataFrame(NDFrame, OpsMixin):
                         dict(zip(index, data.values(), strict=True))
                     )
                 else:
-                    # GH#18484 the deprecation covers passed axes, not dict keys
-                    index = ensure_index(list(data.keys()), tupleize_list=False)
+                    keys = list(data.keys())
+                    first_key = keys[0]
+                    tupleize = (
+                        isinstance(first_key, tuple)
+                        and all(
+                            isinstance(key, tuple) and len(key) == len(first_key)
+                            for key in keys
+                        )
+                        and all(is_scalar(value) for value in data.values())
+                    )
+                    index = ensure_index(keys, tupleize_list=tupleize)
                     # error: Incompatible types in assignment (expression has type
                     # "List[Any]", variable has type "Dict[Any, Any]")
                     data = list(data.values())  # type: ignore[assignment]
