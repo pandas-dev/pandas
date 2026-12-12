@@ -121,6 +121,33 @@ class TestSAS7BDAT:
         tm.assert_frame_equal(d1, d2)
 
 
+def test_iterator_read_zero_rows_before_eof(dirpath: Path) -> None:
+    # GH#72550
+    fname = os.path.join(dirpath, "test7.sas7bdat")
+    with pd.read_sas(fname, iterator=True, encoding="latin-1") as reader:
+        assert reader.read(0).empty
+        assert len(reader.read(1)) == 1
+
+
+def test_iterator_read_zero_rows_after_eof(dirpath: Path) -> None:
+    # GH#72550
+    fname = os.path.join(dirpath, "test7.sas7bdat")
+    with pd.read_sas(fname, iterator=True, encoding="latin-1") as reader:
+        reader.read()
+        assert reader.read(1).empty
+        assert reader.read(0).empty
+
+
+
+@pytest.mark.parametrize("encoding", [None, "utf8"])
+def test_iterator_read_zero_rows_on_empty_file(datapath, encoding):
+    fname = datapath("io", "sas", "data", "zero_rows.sas7bdat")
+    str_value = b"a" if encoding is None else "a"
+    expected = pd.DataFrame([{"char_field": str_value, "num_field": 1.0}]).iloc[:0]
+    with pd.read_sas(fname, iterator=True, encoding=encoding) as reader:
+        result = reader.read(0)
+    tm.assert_frame_equal(result, expected)
+
 def test_encoding_options(datapath):
     fname = datapath("io", "sas", "data", "test1.sas7bdat")
     df1 = pd.read_sas(fname, encoding=None)

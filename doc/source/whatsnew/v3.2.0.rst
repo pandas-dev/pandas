@@ -470,6 +470,7 @@ I/O
 - Bug in :func:`read_json` with ``precise_float=True`` raising ``ValueError`` for values that overflow or underflow, such as ``1e400`` or ``1e-400``, and for subnormal values such as ``1e-320``; these are now read as ``inf``, ``0.0`` and the closest subnormal value (:issue:`62464`)
 - Bug in :func:`read_orc` raising whenever ``filesystem`` was passed (:issue:`58746`)
 - Bug in :func:`read_sas` exhausting memory instead of raising ``ValueError`` on a SAS7BDAT file that claims more rows than it can hold, when read from an uncompressed file, a zip archive, or a ``BytesIO`` (:issue:`70721`)
+- Bug in :func:`read_sas` raising ``AssertionError`` when calling ``read(0)`` on an exhausted SAS7BDAT iterator (:issue:`72550`)
 - Bug in :func:`read_sas` returning rows that were deleted from an uncompressed SAS7BDAT file (:issue:`15963`)
 - Bug in :func:`read_sas` with ``chunksize`` yielding no chunks for a SAS7BDAT file when ``index`` was its only column (:issue:`37088`)
 - Bug in :func:`read_sas` with ``format="xport"`` reading zeros as ``5.397605e-79`` (:issue:`50670`)
