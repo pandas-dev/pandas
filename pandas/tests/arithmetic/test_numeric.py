@@ -341,7 +341,9 @@ class TestNumericArraylikeArithmeticWithDatetimeLike:
             with pytest.raises(TypeError, match=msg):
                 three_days / index
         else:
-            result = three_days / index
+            warn = Pandas4Warning if isinstance(three_days, pd.offsets.Tick) else None
+            with tm.assert_produces_warning(warn, match="Dividing"):
+                result = three_days / index
             tm.assert_equal(result, expected)
             msg = "cannot use operands with types dtype"
 

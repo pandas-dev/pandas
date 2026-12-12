@@ -1527,6 +1527,18 @@ cdef class Tick(SingleConstructorOffset):
             # cython semantics mean the args are sometimes swapped
             result = other._as_pd_timedelta.__rtruediv__(self)
         else:
+            if util.is_array(other) and other.ndim > 0 and other.dtype.kind in "iuf":
+                from pandas.errors import Pandas4Warning
+
+                warnings.warn(
+                    f"Dividing {type(self).__name__} by a numeric array "
+                    "returns timedelta64 values. In a future version this will "
+                    "return an object-dtype array of offsets, matching "
+                    "multiplication. To keep the current behavior, divide "
+                    "pd.Timedelta(offset) instead.",
+                    Pandas4Warning,
+                    stacklevel=find_stack_level(),
+                )
             result = self._as_pd_timedelta.__truediv__(other)
         return _wrap_timedelta_result(result)
 
