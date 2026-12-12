@@ -101,13 +101,11 @@ documentation build via ``numpydoc_validation_checks`` in ``doc/source/conf.py``
 Updating a pandas docstring
 -----------------------------
 
-When improving a single function or method's docstring, it is not necessarily
-needed to build the full documentation (see next section).
-You can validate a single docstring — including both standard numpydoc checks and
-pandas-specific conventions (GL04, PD01, SA05, EX04) — by building a single-page
-doc::
+You can check a docstring's standard numpydoc and pandas-specific validation warnings (GL04, PD01, SA05, EX04) by building its generated API page::
 
-    python doc/make.py --warnings-are-errors --no-browser --single pandas.DataFrame.mean
+    pixi run --environment docs sphinx-build -M html doc/source doc/build doc/source/reference/api/pandas.DataFrame.mean.rst
+
+See :ref:`contributing.howto-build-docs` for the limitations of selected-page builds.
 
 Check the :ref:`pandas docstring guide <docstring>` for a detailed guide
 on how to format the docstring.
@@ -139,57 +137,38 @@ First, you need to have a development environment to be able to build pandas
 Building the documentation
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-So how do you build the docs? Navigate to your local
-``doc/`` directory in the console and run::
+Build the documentation using the Pixi docs environment::
 
-    python make.py html
+    pixi run docs-html
 
 Then you can find the HTML output in the folder ``doc/build/html/``.
 
-The first time you build the docs, it will take quite a while because it has to run
-all the code examples and build all the generated docstring pages. In subsequent
-evocations, sphinx will try to only build the pages that have been modified.
+CI runs ``pixi run docs-site-root`` to assemble the separate website root files after the full documentation build.
+
+A first full build can take quite a while because it runs all the code examples and builds all the generated docstring pages. Subsequent builds reuse Sphinx's environment and generally rebuild only modified pages.
 
 If you want to do a full clean build, do::
 
-    python make.py clean
-    python make.py html
+    pixi run docs-clean
+    pixi run docs-html
 
 .. tip::
-  If ``python make.py html`` exits with an error status,
-  try running the command ``python make.py html --num-jobs=1``
+  If ``pixi run docs-html`` exits with an error status,
+  try running ``pixi run docs-html 1``
   to identify the cause of the error.
 
-You can tell ``make.py`` to compile only a single section of the docs, greatly
-reducing the turn-around time for checking your changes.
+You can ask Sphinx to build selected source files, even without a previous full build::
 
-::
+    pixi run --environment docs sphinx-build -M html doc/source doc/build doc/source/development/contributing_documentation.rst
 
-    # omit autosummary and API section
-    python make.py clean
-    python make.py --no-api
-
-    # compile the docs with only a single section, relative to the "source" folder.
-    # For example, compiling only this guide (doc/source/development/contributing.rst)
-    python make.py clean
-    python make.py --single development/contributing.rst
-
-    # compile the reference docs for a single function
-    python make.py clean
-    python make.py --single pandas.DataFrame.join
-
-    # compile whatsnew and API section (to resolve links in the whatsnew)
-    python make.py clean
-    python make.py --whatsnew
-
-For comparison, a full documentation build may take 15 minutes, but a single
-section may take 15 seconds. Subsequent builds, which only process portions
-you have changed, will be faster.
+On a fresh build, Sphinx reads all source files and generates API source files, even when filenames are specified, so the first build can still take a while. It may warn that the search index is incomplete; using ``-W`` treats this warning as an error. Website rendering fetches blog feeds during builds.
 
 The build will automatically use the number of cores available on your machine
 to speed up the documentation build. You can override this::
 
-    python make.py html --num-jobs 4
+    pixi run docs-html 4
+
+The optional second argument treats warnings as errors, for example ``pixi run docs-html auto true``. Use ``pixi run docs-latex`` to build a PDF, ``pixi run docs-linkcheck`` to check external links, and ``pixi run docs-zip`` to archive an existing HTML build.
 
 Open the following file in a web browser to see the full documentation you
 just built ``doc/build/html/index.html``.

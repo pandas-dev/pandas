@@ -8,7 +8,7 @@
 pandas documentation
 ********************
 
-**Date**: |today| **Version**: {% raw %}{{ full_version }}{% endraw %}
+**Date**: |today| **Version**: {{ full_version }}
 
 **Download documentation**: `Zipped HTML <pandas.zip>`__
 
@@ -26,7 +26,6 @@ the version switcher at the top of the page.
 easy-to-use data structures and data analysis tools for the `Python <https://www.python.org/>`__
 programming language.
 
-{% if not single_doc or single_doc == "index.rst" -%}
 .. grid:: 1 2 2 2
     :gutter: 4
     :padding: 2 2 0 0
@@ -106,10 +105,9 @@ programming language.
 
                 To the development guide
 
-{% endif %}
-{% if not single_doc -%}
+
 .. raw:: html
-{% raw %}
+
     {% if sponsors %}
     <section class="pandas-sponsors">
         <h2>With the support of:</h2>
@@ -129,48 +127,23 @@ programming language.
         <p class="mt-4">The full list of companies supporting <i>pandas</i> is available in the <a href="about/sponsors.html">sponsors page</a>.</p>
     </section>
     {% endif %}
-{% endraw %}
-{% endif %}
-{% if single_doc and single_doc.endswith('.rst') -%}
-.. toctree::
-    :maxdepth: 3
-    :titlesonly:
 
-    {{ single_doc[:-4] }}
-{# Accessor methods start with a class (e.g. Series.str.upper); dotted names starting
-   with a module (e.g. tseries.offsets..., core.groupby...) are regular objects. #}
-{% elif single_doc and ((single_doc.count('.') <= 1) or single_doc[0].islower()) -%}
-.. autosummary::
-    :toctree: reference/api/
 
-    {{ single_doc }}
-{% elif single_doc %}
-.. autosummary::
-    :toctree: reference/api/
-    :template: autosummary/accessor_method.rst
-
-    {{ single_doc }}
-{% else -%}
 .. toctree::
     :maxdepth: 3
     :hidden:
     :titlesonly:
-{% endif %}
-{% if not single_doc %}
+
+
     getting_started/index
     user_guide/index
-    {% endif -%}
-    {% if include_api -%}
     reference/index
-    {% endif -%}
-    {% if not single_doc -%}
     development/index
     whatsnew/index
-{% endif %}
-{% if include_website %}
+
+
 .. toctree::
     :hidden:
 
     About us <about/index>
     community/index
-{% endif %}
