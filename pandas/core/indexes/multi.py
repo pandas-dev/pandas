@@ -42,6 +42,7 @@ from pandas.errors import (
 )
 from pandas.util._decorators import (
     cache_readonly,
+    deprecate_nonkeyword_arguments,
     set_module,
 )
 from pandas.util._exceptions import find_stack_level
@@ -1982,6 +1983,7 @@ class MultiIndex(Index):
         # monotonic decreasing if and only if reverse is monotonic increasing
         return self[::-1].is_monotonic_increasing
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def duplicated(self, keep: DropKeep = "first") -> npt.NDArray[np.bool_]:
         """
         Indicate duplicate index values.
