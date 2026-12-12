@@ -1528,6 +1528,17 @@ class ArrowExtensionArray(
             raise TypeError(self._op_method_error_message(other_original, op)) from err
 
         if (
+            isinstance(other, (pa.Array, pa.ChunkedArray))
+            and len(other) == 1
+            and len(self) != 1
+        ):
+            # GH#60073 pyarrow does not broadcast a length-1 array against a
+            #  longer array; converting it to a scalar broadcasts like
+            #  numpy-backed and masked dtypes. Comparisons are excluded:
+            #  they keep their length check in _cmp_method.
+            other = other[0]
+
+        if (
             pa.types.is_string(pa_type)
             or pa.types.is_large_string(pa_type)
             or pa.types.is_binary(pa_type)
