@@ -118,6 +118,44 @@ def test_matmul():
     assert str(expr) == "[3, 4] @ col('a')"
 
 
+@pytest.mark.parametrize(
+    ("expr", "expected_values", "expected_str"),
+    [
+        (
+            pd.col("a").max() - pd.col("a"),
+            pd.to_timedelta(["2D", "1D", "0D"]),
+            "col('a').max() - col('a')",
+        ),
+        (
+            pd.col("a").max() > pd.col("a"),
+            [True, True, False],
+            "col('a').max() > col('a')",
+        ),
+    ],
+)
+def test_binary_op_falls_back_to_reflected(
+    expr: Expression, expected_values: list[object], expected_str: str
+) -> None:
+    # https://github.com/pandas-dev/pandas/issues/72927
+    # Timestamp.__sub__ and Timestamp.__gt__ return NotImplemented for a Series,
+    # so the result must come from the Series' reflected operation.
+    dates = pd.to_datetime(["2013-01-01", "2013-01-02", "2013-01-03"])
+    df = pd.DataFrame({"a": dates})
+    result = df.assign(b=expr)
+    expected = pd.DataFrame({"a": dates, "b": expected_values})
+    tm.assert_frame_equal(result, expected)
+    assert str(expr) == expected_str
+
+
+def test_binary_op_when_left_operand_raises() -> None:
+    # https://github.com/pandas-dev/pandas/issues/72927
+    # str.__add__ raises TypeError for a Series instead of returning NotImplemented.
+    df = pd.DataFrame({"s": ["x", "y", "z"]})
+    result = df.assign(c=pd.col("s").max() + pd.col("s"))
+    expected = pd.DataFrame({"s": ["x", "y", "z"], "c": ["zx", "zy", "zz"]})
+    tm.assert_frame_equal(result, expected)
+
+
 def test_frame_getitem() -> None:
     # https://github.com/pandas-dev/pandas/pull/63439
     df = pd.DataFrame({"a": [1, 2], "b": [3, 4]})
