@@ -1376,3 +1376,23 @@ def test_melt_positional_args_deprecated(func, msg):
         result = func(df, "a")
     expected = pd.DataFrame({"a": [1, 2], "variable": ["b", "b"], "value": [3, 4]})
     tm.assert_frame_equal(result, expected)
+
+
+def test_wide_to_long_positional_args_deprecated():
+    # GH#72992
+    df = pd.DataFrame({"id": [1, 2], "A_1": [3, 4]})
+    msg = "except for the arguments 'df', 'stubnames', 'i' and 'j'"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        result = pd.wide_to_long(df, "A", "id", "year", "_")
+    expected = pd.wide_to_long(df, "A", "id", "year", sep="_")
+    tm.assert_frame_equal(result, expected)
+
+
+def test_lreshape_positional_args_deprecated():
+    # GH#72992
+    df = pd.DataFrame({"a1": [1.0, np.nan], "a2": [3.0, 4.0]})
+    msg = "except for the arguments 'data' and 'groups'"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        result = pd.lreshape(df, {"a": ["a1", "a2"]}, False)
+    expected = pd.lreshape(df, {"a": ["a1", "a2"]}, dropna=False)
+    tm.assert_frame_equal(result, expected)

@@ -295,6 +295,7 @@ def melt(
 
 
 @set_module("pandas")
+@deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["data", "groups"])
 def lreshape(
     data: DataFrame, groups: dict[Any, list[Any]], dropna: bool = True
 ) -> DataFrame:
@@ -386,6 +387,9 @@ def lreshape(
 
 
 @set_module("pandas")
+@deprecate_nonkeyword_arguments(
+    Pandas4Warning, allowed_args=["df", "stubnames", "i", "j"]
+)
 def wide_to_long(
     df: DataFrame, stubnames, i, j, sep: str = "", suffix: str = r"\d+"
 ) -> DataFrame:
