@@ -274,7 +274,7 @@ def test_series_consistency(request, groupby_func):
 @pytest.mark.parametrize(
     "method, args",
     [
-        # GH#00000 these silently bound numeric_only, ddof and skipna
+        # GH#72993 these silently bound numeric_only, ddof and skipna
         ("sum", (True,)),
         ("std", (0,)),
         ("any", (False,)),
