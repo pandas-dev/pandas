@@ -479,6 +479,20 @@ def test_zero_rows(datapath, encoding):
     tm.assert_frame_equal(result, expected)
 
 
+@pytest.mark.parametrize("at_end", [False, True])
+def test_read_zero_rows(datapath, at_end):
+    # GH#72550 read(0) used to read a page even when the reader was exhausted
+    fname = datapath("io", "sas", "data", "test7.sas7bdat")
+    with pd.read_sas(fname, encoding=None, iterator=True) as reader:
+        if at_end:
+            reader.read()
+        result = reader.read(0)
+    assert len(result) == 0
+    if not at_end:
+        # Reading zero rows from a live reader still exposes the columns.
+        assert len(result.columns) > 0
+
+
 def test_corrupt_read(datapath):
     # We don't really care about the exact failure, the important thing is
     # that the resource should be cleaned up afterwards (BUG #35566)
