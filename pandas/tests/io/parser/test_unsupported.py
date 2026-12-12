@@ -164,10 +164,11 @@ x   q   30      3    -0.6662 -0.5243 -0.3580  0.89145  2.5838"""
             elif default == "on_bad_lines":
                 kwargs[default] = "warn"
 
-            warn = Pandas4Warning if default == "float_precision" else None
+            deprecated = default in ("float_precision", "memory_map")
+            warn = Pandas4Warning if deprecated else None
             with pytest.raises(ValueError, match=msg):
                 with tm.assert_produces_warning(
-                    warn, match="float_precision", check_stacklevel=False
+                    warn, match=default, check_stacklevel=False
                 ):
                     read_csv(StringIO(data), engine="pyarrow", **kwargs)
 
