@@ -568,9 +568,13 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        build: [cp314-pyodide_wasm32, cp315-pyodide_wasm32]
     concurrency:
       # https://github.community/t/concurrecy-not-work-for-push/183068/7
-      group: ${{ github.event_name == 'push' && github.run_number || github.ref }}-wasm
+      group: ${{ github.event_name == 'push' && github.run_number || github.ref }}-wasm-${{ matrix.build }}
       cancel-in-progress: true
     steps:
       - name: Checkout pandas Repo
@@ -580,6 +584,6 @@ jobs:
           persist-credentials: false
 
       - name: Build and test pandas for Pyodide
-        uses: pypa/cibuildwheel@f9b966cfadf4109556cadc5bb39ddb72d0ce664e # v4.3.5
+        uses: pypa/cibuildwheel@c00fd09edf27d24e38c7ca523f71e198115bee93 # v4.4.0
         with:
-          only: cp314-pyodide_wasm32
+          only: ${{ matrix.build }}
