@@ -290,9 +290,9 @@ Datetimelike
 - Bug in :meth:`Series.to_numpy` and :meth:`Index.to_numpy` with a unit-less ``"datetime64"`` dtype on timezone-aware data raising ``TypeError`` when missing values were present, and otherwise converting to microseconds, losing nanoseconds (:issue:`59772`)
 - Bug in :meth:`~pandas.tseries.offsets.BaseOffset.is_month_start`, :meth:`~pandas.tseries.offsets.BaseOffset.is_month_end`, :meth:`~pandas.tseries.offsets.BaseOffset.is_quarter_start`, :meth:`~pandas.tseries.offsets.BaseOffset.is_quarter_end`, :meth:`~pandas.tseries.offsets.BaseOffset.is_year_start`, and :meth:`~pandas.tseries.offsets.BaseOffset.is_year_end` segfaulting when passed ``None``; these now raise ``TypeError`` (:issue:`72915`)
 - Bug in ``!=`` between a :class:`Tick` offset such as :class:`Hour` and an array-like of ``timedelta64`` values or ``pd.NA`` raising ``ValueError`` or ``TypeError`` (:issue:`71162`)
+- Bug in adding a ``datetime.timedelta`` to :class:`~pandas.tseries.offsets.CustomBusinessDay` returning a :class:`~pandas.tseries.offsets.BusinessDay`, losing the custom calendar settings (:issue:`72731`)
 - Bug in addition and subtraction of ``datetime64``, ``timedelta64`` or ``period`` data with an object-dtype list or array of a different length, such as one of :class:`DateOffset` objects, raising ``AssertionError`` instead of ``ValueError`` (:issue:`37086`)
 - Bug in comparisons, indexing, setitem and :meth:`Series.astype` to :class:`CategoricalDtype` with datetime, timedelta or period values not parsing :class:`ArrowDtype` ``string`` and ``large_string`` values the way :class:`StringDtype` values are parsed (:issue:`62051`)
-- Bug in adding a ``datetime.timedelta`` to :class:`~pandas.tseries.offsets.CustomBusinessDay` returning a :class:`~pandas.tseries.offsets.BusinessDay`, losing the custom calendar settings (:issue:`72731`)
 
 Timedelta
 ^^^^^^^^^

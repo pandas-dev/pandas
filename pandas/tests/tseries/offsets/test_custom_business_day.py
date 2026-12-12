@@ -55,8 +55,8 @@ class TestCustomBusinessDay:
         assert result.holidays == cbd.holidays
         assert result.offset == timedelta(days=1, hours=2)
 
-        assert np.array_equal(result.calendar.weekmask, cbd.calendar.weekmask)
-        assert np.array_equal(result.calendar.holidays, cbd.calendar.holidays)
+        tm.assert_numpy_array_equal(result.calendar.weekmask, cbd.calendar.weekmask)
+        tm.assert_numpy_array_equal(result.calendar.holidays, cbd.calendar.holidays)
 
     def test_add_timedelta_preserves_custom_calendar(self):
         calendar = np.busdaycalendar(
@@ -68,8 +68,8 @@ class TestCustomBusinessDay:
         result = cbd + timedelta(days=1)
 
         assert isinstance(result, CDay)
-        assert np.array_equal(result.calendar.weekmask, calendar.weekmask)
-        assert np.array_equal(result.calendar.holidays, calendar.holidays)
+        tm.assert_numpy_array_equal(result.calendar.weekmask, calendar.weekmask)
+        tm.assert_numpy_array_equal(result.calendar.holidays, calendar.holidays)
         assert result.offset == timedelta(days=1, hours=2)
 
     def test_holidays(self):
