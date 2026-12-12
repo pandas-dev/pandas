@@ -61,7 +61,6 @@ Weighted window functions
    Window.sum
    Window.var
    Window.std
-   Window.aggregate
 
 .. _api.functions_expanding:
 
@@ -111,7 +110,6 @@ Exponentially-weighted window functions
    ExponentialMovingWindow.var
    ExponentialMovingWindow.corr
    ExponentialMovingWindow.cov
-   ExponentialMovingWindow.aggregate
 
 .. _api.indexers_window:
 
