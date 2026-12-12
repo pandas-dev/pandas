@@ -628,7 +628,7 @@ def _can_parallelize_csv(filepath_or_buffer, kwds: Mapping[str, Any]) -> bool:
         return False
 
     # Converters are user code: they may keep state, need the calling thread, or
-    # retake the GIL per value (np.fromstring) and stall the workers.  GH#72466
+    # slow down sharply when run from worker threads (np.fromstring).  GH#72466
     # A non-dict goes serial too, which raises the TypeError for it.
     converters = kwds.get("converters")
     if converters is not None and (not isinstance(converters, dict) or converters):

@@ -279,6 +279,13 @@ class TestCanParallelizeCsv:
         assert _can_parallelize_csv(path, self._kwds(on_bad_lines=method.BLHM_ERROR))
         assert _can_parallelize_csv(path, self._kwds(on_bad_lines=method.BLHM_SKIP))
 
+    def test_rejects_converters(self, tmp_path, monkeypatch):
+        path = tmp_path / "data.csv"
+        path.write_text("a,b\n1,2\n", encoding="utf-8")
+        monkeypatch.setattr(_readers, "_PARALLEL_READ_MIN_BYTES", 1)
+        assert not _can_parallelize_csv(path, self._kwds(converters={"a": int}))
+        assert _can_parallelize_csv(path, self._kwds(converters={}))
+
     def test_rejects_blank_line_in_preamble(self, tmp_path, monkeypatch):
         # A blank line before the header shifts where pandas locates the
         # header relative to the physical line count (GH#64347).
@@ -1943,9 +1950,7 @@ def test_parallel_thread_affine_converter_reads_serially(tmp_path, monkeypatch):
 
 
 def test_parallel_converters_read_serially_in_row_order(tmp_path, monkeypatch):
-    # Converters are called in row order on the calling thread, as in 3.0.
-    # Worker threads made a converter that retakes the GIL per value
-    # (np.fromstring) up to ~150x slower than a serial read (GH#72466).
+    # Converters are called in row order on the calling thread, as in 3.0 (GH#72466).
     raw = b"a,b\n" + b"".join(f"{i},{i}\n".encode() for i in range(8000))
     path = tmp_path / "conv.csv"
     path.write_bytes(raw)
