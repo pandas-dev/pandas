@@ -5674,14 +5674,9 @@ class DataFrame(NDFrame, OpsMixin):
                 )
 
             def matches_number_str(dtype_obj: DtypeObj) -> bool:
-                # GH#27881: the columns numeric_only keeps, minus bools
-                # (GH#46870). Sees ArrowDtype unconverted, so decimal matches.
+                # GH#27881: sees ArrowDtype unconverted, so decimal matches.
                 # timedelta64 is matched only by the deprecated path below.
-                if dtype_obj.kind == "m" or is_bool_dtype(dtype_obj):
-                    return False
-                if isinstance(dtype_obj, np.dtype):
-                    return issubclass(dtype_obj.type, np.number)
-                return dtype_obj._is_numeric
+                return dtype_obj.kind != "m" and matches_number(dtype_obj)
 
             def matches_type(
                 dtype_type: type | tuple[type, ...],
