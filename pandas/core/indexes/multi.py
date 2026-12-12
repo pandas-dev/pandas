@@ -471,7 +471,7 @@ class MultiIndex(Index):
         cls,
         arrays,
         sortorder: int | None = None,
-        names: Sequence[Hashable] | Hashable | lib.NoDefault = lib.no_default,
+        names: Sequence[Hashable] | lib.NoDefault | None = lib.no_default,
     ) -> MultiIndex:
         """
         Convert arrays to MultiIndex.
@@ -552,7 +552,7 @@ class MultiIndex(Index):
         cls,
         tuples: Iterable[tuple[Hashable, ...]],
         sortorder: int | None = None,
-        names: Sequence[Hashable] | Hashable | None = None,
+        names: Sequence[Hashable] | None = None,
     ) -> MultiIndex:
         """
         Convert list of tuples to MultiIndex.
@@ -618,9 +618,7 @@ class MultiIndex(Index):
         if len(tuples) == 0:
             if names is None:
                 raise TypeError("Cannot infer number of levels from empty list")
-            # error: Argument 1 to "len" has incompatible type "Hashable";
-            # expected "Sized"
-            arrays = [[]] * len(names)  # type: ignore[arg-type]
+            arrays = [[]] * len(names)
         elif isinstance(tuples, (np.ndarray, Index)):
             if isinstance(tuples, Index):
                 tuples = np.asarray(tuples._values)
@@ -639,7 +637,7 @@ class MultiIndex(Index):
         cls,
         iterables: Sequence[Iterable[Hashable]],
         sortorder: int | None = None,
-        names: Sequence[Hashable] | Hashable | lib.NoDefault = lib.no_default,
+        names: Sequence[Hashable] | lib.NoDefault | None = lib.no_default,
     ) -> MultiIndex:
         """
         Make a MultiIndex from the cartesian product of multiple iterables.
@@ -709,7 +707,7 @@ class MultiIndex(Index):
         cls,
         df: DataFrame,
         sortorder: int | None = None,
-        names: Sequence[Hashable] | Hashable | None = None,
+        names: Sequence[Hashable] | None = None,
     ) -> MultiIndex:
         """
         Make a MultiIndex from a DataFrame.

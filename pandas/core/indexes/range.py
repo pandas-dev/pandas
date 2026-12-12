@@ -970,7 +970,7 @@ class RangeIndex(Index):
     # --------------------------------------------------------------------
     # Set Operations
 
-    def _intersection(self, other: Index, sort: bool = False) -> Index:
+    def _intersection(self, other: Index, sort: bool | None = False) -> Index:
         # caller is responsible for checking self and other are both non-empty
 
         if not isinstance(other, RangeIndex):
