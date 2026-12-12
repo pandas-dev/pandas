@@ -600,3 +600,28 @@ def test_rank_complex_raises(frame_or_series):
     msg = REDUCTION_MESSAGE.format(dtype="complex128", name="rank")
     with pytest.raises(TypeError, match=msg):
         obj.rank()
+
+
+@pytest.mark.parametrize("method", ["average", "min", "max", "dense"])
+def test_rank_object_raises_in_comparison(frame_or_series, method):
+    # GH#71768: an exception raised while comparing two object-dtype elements
+    # (here: from Truth.__bool__ inside Item.__ne__) used to be swallowed by
+    # the noexcept rank kernel, silently returning meaningless ranks; it must
+    # propagate to the caller instead.
+    class Truth:
+        def __bool__(self):
+            raise RuntimeError("Truth.__bool__")
+
+    class Item:
+        def __init__(self, v):
+            self.v = v
+
+        def __lt__(self, other):
+            return self.v < other.v
+
+        def __ne__(self, other):
+            return Truth()
+
+    obj = frame_or_series([Item(1), Item(2), Item(2)], index=range(3))
+    with pytest.raises(RuntimeError, match="Truth.__bool__"):
+        obj.rank(method=method)
