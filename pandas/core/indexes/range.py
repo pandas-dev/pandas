@@ -34,6 +34,7 @@ from pandas.util._decorators import (
     set_module,
 )
 from pandas.util._exceptions import find_stack_level
+from pandas.util._validators import validate_scalar_ascending
 
 from pandas.core.dtypes.base import ExtensionDtype
 from pandas.core.dtypes.cast import maybe_unbox_numpy_scalar
@@ -940,6 +941,7 @@ class RangeIndex(Index):
         na_position: NaPosition = "last",
         key: Callable[..., Any] | None = None,
     ) -> Self | tuple[Self, np.ndarray]:
+        ascending = validate_scalar_ascending(ascending, "Index")
         if key is not None:
             return super().sort_values(
                 return_indexer=return_indexer,
