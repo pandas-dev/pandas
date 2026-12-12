@@ -507,6 +507,7 @@ I/O
 - Bug in :func:`read_excel` with ``dtype_backend="pyarrow"`` raising ``pyarrow.ArrowInvalid`` for columns with mixed types (e.g. integers and strings); such columns now fall back to object dtype, matching the default behaviour without ``dtype_backend="pyarrow"`` (:issue:`63830`)
 - Bug in :func:`read_json` accepting invalid ``orient`` values instead of raising ``ValueError`` (:issue:`72530`)
 - Bug in :func:`read_json` with ``orient="table"`` raising for a tz-naive ``datetime`` field whose values carry a UTC offset, such as files written by pandas before 1.5; the values are now converted to UTC (:issue:`52595`)
+- Bug in :func:`read_json` with ``orient="table"`` losing precision or overflowing for nullable and PyArrow integer columns containing missing values and integers outside the exact ``float64`` range (:issue:`72962`)
 - Bug in :func:`read_json` with ``typ="series"`` returning ``datetime64`` dtype for all-null data instead of ``float64``, matching ``DataFrame`` columns (:issue:`35464`)
 - Bug in :func:`read_sas` raising ``IndexError`` or reading the wrong format or label for SAS7BDAT files with columns renamed or relabeled after the file was written (:issue:`60809`)
 - Bug in :func:`read_sql_query` and :func:`read_sql_table` with a SQLAlchemy connection returning column labels that require ``sqlalchemy`` to unpickle (:issue:`52816`)
