@@ -1370,7 +1370,7 @@ def test_wide_to_long_no_values_deprecation():
     ],
 )
 def test_melt_positional_args_deprecated(func, msg):
-    # GH#00000
+    # GH#72992
     df = pd.DataFrame({"a": [1, 2], "b": [3, 4]})
     with tm.assert_produces_warning(Pandas4Warning, match=msg):
         result = func(df, "a")

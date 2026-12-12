@@ -922,7 +922,7 @@ def test_crosstab_categorical_level_aggfunc(aggfunc, expected_values):
 
 
 def test_crosstab_positional_args_deprecated():
-    # GH#00000
+    # GH#72992
     index = np.array([1, 1, 2])
     columns = np.array([3, 4, 3])
     values = np.array([5, 6, 7])

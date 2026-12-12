@@ -3425,7 +3425,7 @@ def test_pivot_complex_missing_cells(method):
     ],
 )
 def test_pivot_table_positional_args_deprecated(func, msg):
-    # GH#00000
+    # GH#72992
     df = pd.DataFrame({"a": [1, 1, 2], "b": [1, 2, 3]})
     with tm.assert_produces_warning(Pandas4Warning, match=msg):
         result = func(df, "b", "a")

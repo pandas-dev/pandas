@@ -377,7 +377,7 @@ def test_qcut_contains(scale, q, precision):
 
 
 def test_qcut_positional_args_deprecated():
-    # GH#00000
+    # GH#72992
     msg = "all arguments of qcut except for the arguments 'x' and 'q'"
     with tm.assert_produces_warning(Pandas4Warning, match=msg):
         result = pd.qcut([1, 2, 3, 4], 2, False)

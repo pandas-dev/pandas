@@ -1026,7 +1026,7 @@ def test_cut_int_bins_datetimelike_range_below_1000_units(
 
 
 def test_cut_positional_args_deprecated():
-    # GH#00000
+    # GH#72992
     msg = "all arguments of cut except for the arguments 'x' and 'bins'"
     with tm.assert_produces_warning(Pandas4Warning, match=msg):
         result = pd.cut([1, 2, 3], [0, 2, 4], False)

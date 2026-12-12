@@ -703,7 +703,7 @@ class TestDataFrameJoin:
 
 
 def test_join_positional_args_deprecated():
-    # GH#00000
+    # GH#72992
     left = pd.DataFrame({"a": [1, 2]})
     right = pd.DataFrame({"b": [3, 4]})
     msg = "all arguments of DataFrame.join except for the argument 'other'"

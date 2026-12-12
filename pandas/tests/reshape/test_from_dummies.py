@@ -499,7 +499,7 @@ def test_object_dtype_preserved():
 
 
 def test_from_dummies_positional_args_deprecated():
-    # GH#00000
+    # GH#72992
     dummies = pd.DataFrame({"col_a": [1, 0], "col_b": [0, 1]})
     msg = "all arguments of from_dummies except for the argument 'data'"
     with tm.assert_produces_warning(Pandas4Warning, match=msg):

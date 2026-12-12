@@ -792,7 +792,7 @@ class TestGetDummies:
 
 
 def test_get_dummies_positional_args_deprecated():
-    # GH#00000
+    # GH#72992
     ser = pd.Series(["a", "b"])
     msg = "all arguments of get_dummies except for the argument 'data'"
     with tm.assert_produces_warning(Pandas4Warning, match=msg):

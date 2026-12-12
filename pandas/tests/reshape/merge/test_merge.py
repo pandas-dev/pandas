@@ -3599,7 +3599,7 @@ def test_merge_sort_false_range_like_span_exceeds_int64_max(how):
     ],
 )
 def test_merge_positional_args_deprecated(func, msg, extra):
-    # GH#00000
+    # GH#72992
     left = pd.DataFrame({"key": [1, 2], "a": [3, 4]})
     right = pd.DataFrame({"key": [1, 2], "b": [5, 6]})
     with tm.assert_produces_warning(Pandas4Warning, match=msg):
