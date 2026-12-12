@@ -1471,8 +1471,7 @@ def test_unstack_sort_false_nan_series(levels2):
 
 def test_unstack_sort_false_unsorted_with_gaps():
     # Unsorted MI with missing combinations, unstacking non-last level
-    # with sort=False. Exercises the identity=False, mask_all=False,
-    # sort=False path through _Unstacker.get_new_values.
+    # with sort=False.
     index = pd.MultiIndex.from_tuples([("b", 1), ("a", 2), ("b", 2)], names=["x", "y"])
     ser = pd.Series([10, 20, 30], index=index)
     result = ser.unstack(level=0, sort=False)
@@ -3179,5 +3178,27 @@ def test_unstack_sort_unused_level_values():
         [[np.nan, 30.0], [20.0, 10.0]],
         index=pd.Index([1, 5]),
         columns=pd.Index([1, 5]),
+    )
+    tm.assert_frame_equal(result, expected)
+
+
+def test_unstack_datetime_fill_value_cannot_be_held():
+    # GH#72941
+    mi = pd.MultiIndex.from_tuples([("x", "a"), ("x", "b"), ("y", "a")])
+    ser = pd.Series(pd.date_range("2020-01-01", periods=3), index=mi)
+    with pytest.raises(TypeError, match="fill_value 0 cannot be held by dtype"):
+        ser.unstack(fill_value=0)
+
+
+def test_unstack_unused_fill_value_keeps_dtype():
+    # GH#72941 no cell is missing, so fill_value does not affect the dtype
+    mi = pd.MultiIndex.from_tuples([("x", "b"), ("x", "a")])
+    dti = pd.date_range("2020-01-01", periods=2)
+    df = pd.DataFrame({"v": dti}, index=mi)
+    result = df.unstack(fill_value=0)
+    expected = pd.DataFrame(
+        [[dti[1], dti[0]]],
+        index=["x"],
+        columns=pd.MultiIndex.from_tuples([("v", "a"), ("v", "b")]),
     )
     tm.assert_frame_equal(result, expected)

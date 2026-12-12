@@ -102,6 +102,7 @@ from pandas.core.arrays import (
     PeriodArray,
     TimedeltaArray,
 )
+from pandas.core.arrays._mixins import NDArrayBackedExtensionArray
 from pandas.core.arrays.string_ import StringDtype
 from pandas.core.base import PandasObject
 import pandas.core.common as com
@@ -139,7 +140,6 @@ if TYPE_CHECKING:
     )
 
     from pandas.core.api import Index
-    from pandas.core.arrays._mixins import NDArrayBackedExtensionArray
 
 # comparison is faster than is_object_dtype
 _dtype_obj = np.dtype("object")
@@ -1135,7 +1135,6 @@ class Block(PandasObject, libinternals.Block):
         unstacker,
         fill_value,
         new_placement: npt.NDArray[np.intp],
-        needs_masking: npt.NDArray[np.bool_],
     ):
         """
         Return a list of unstacked blocks of self
@@ -1143,37 +1142,31 @@ class Block(PandasObject, libinternals.Block):
         Parameters
         ----------
         unstacker : reshape._Unstacker
-        fill_value : int
-            Only used in ExtensionBlock._unstack
+        fill_value : scalar
+            Value for result cells that no entry lands in.
         new_placement : np.ndarray[np.intp]
-        needs_masking : np.ndarray[bool]
-            Only used in ExtensionBlock._unstack
 
         Returns
         -------
         blocks : list of Block
             New blocks of unstacked values.
         """
-        new_values = unstacker.get_new_values(self.values.T, fill_value=fill_value)
-        new_values = new_values.T
+        new_values = unstacker.unstack_block_values(self.values, fill_value=fill_value)
 
-        # get_new_values can return a view of self.values on the identity-indexer
-        #  fast path (see _Unstacker._make_sorted_values); every other path copies
-        #  via take_nd.  Gate on that, then the O(1) may_share_memory, so CoW
-        #  tracks the reference.  GH#65107.  For NDArrayBacked EAs (e.g. tz-aware
-        #  datetime, period) np.asarray boxes to object, so may_share_memory on
-        #  the EA objects is always False; compare the backing ._ndarray instead
-        #  as get_result does, else the shared view goes untracked.  GH#65748
-        if isinstance(self.values, np.ndarray):
-            source, unstacked = self.values, new_values
-        else:
-            values = cast("NDArrayBackedExtensionArray", self.values)
-            source, unstacked = values._ndarray, new_values._ndarray
-
-        if unstacker._indexer_is_identity and np.may_share_memory(unstacked, source):
-            refs = self.refs
-        else:
-            refs = None
+        # unstack_block_values returns a view of self.values when the unstack is
+        # a pure reshape; every other path copies. Track the reference for CoW in
+        # that case (GH#65107, GH#65748).
+        refs = None
+        if unstacker._is_reshape_only:
+            source: ArrayLike = self.values
+            unstacked: ArrayLike = new_values
+            if isinstance(source, NDArrayBackedExtensionArray):
+                # np.may_share_memory converts time zone-aware values to a new
+                # object array, so compare the backing ndarrays.
+                source = source._ndarray
+                unstacked = new_values._ndarray
+            if np.may_share_memory(unstacked, source):
+                refs = self.refs
 
         bp = BlockPlacement(new_placement)
         blocks = [new_block_2d(new_values, placement=bp, refs=refs)]
@@ -2322,22 +2315,19 @@ class ExtensionBlock(EABackedBlock):
         unstacker,
         fill_value,
         new_placement: npt.NDArray[np.intp],
-        needs_masking: npt.NDArray[np.bool_],
     ):
         # ExtensionArray-safe unstack.
         # We override Block._unstack, which unstacks directly on the
         # values of the array. For EA-backed blocks, this would require
         # converting to a 2-D ndarray of objects.
-        # Instead, we unstack an ndarray of integer positions, followed by
-        # a `take` on the actual values.
+        # Instead, we take the actual values at the positions each result
+        # cell comes from.
 
         # Caller is responsible for ensuring self.shape[-1] == len(unstacker.index)
-        new_values = unstacker.arange_result
-
-        # needs_masking[i] calculated once in BlockManager.unstack tells
-        #  us if there are any -1s in the relevant indices.  When False,
-        #  that allows us to go through a faster path in 'take', among
-        #  other things avoiding e.g. Categorical._validate_scalar.
+        # needs_masking[i] tells us if there are any -1s in the relevant indices.
+        # When False, that allows us to go through a faster path in 'take', among
+        # other things avoiding e.g. Categorical._validate_scalar.
+        needs_masking = unstacker.needs_masking
         blocks = [
             # TODO: could cast to object depending on fill_value?
             type(self)(
@@ -2348,7 +2338,7 @@ class ExtensionBlock(EABackedBlock):
                 ndim=2,
             )
             for i, (indices, place) in enumerate(
-                zip(new_values.T, new_placement, strict=True)
+                zip(unstacker.source_positions, new_placement, strict=True)
             )
         ]
         return blocks
