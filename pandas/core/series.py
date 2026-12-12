@@ -7219,8 +7219,8 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
                 <https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace>`__
                 for more details.
 
-        how : str, optional
-            Not in use. Kept for compatibility.
+        how : {'any', 'all', None}, default None
+            Kept for DataFrame compatibility. All three choices behave identically.
         ignore_index : bool, default ``False``
             If ``True``, the resulting axis will be labeled 0, 1, …, n - 1.
 
@@ -7278,6 +7278,9 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         ignore_index = validate_bool_kwarg(ignore_index, "ignore_index")
         # Validate the axis parameter
         self._get_axis_number(axis or 0)
+
+        if how is not None and (not isinstance(how, str) or how not in ("any", "all")):
+            raise ValueError(f"how must be None, 'any', or 'all', got {how!r}")
 
         if self._can_hold_na:
             result = remove_na_arraylike(self)
