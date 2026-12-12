@@ -26,7 +26,7 @@ class TestTimedeltaIndexArithmetic:
         tm.assert_index_equal(result3, expected3)
 
     def test_mul_float_freq(self):
-        # GH#73002 no deprecation warning for Tick * float, freq stays exact
+        # GH#73008 no deprecation warning for Tick * float, freq stays exact
         tdi = pd.timedelta_range("1h", periods=3, freq="h")
         result = tdi * 1.5
         expected = pd.timedelta_range("90min", periods=3, freq="90min")

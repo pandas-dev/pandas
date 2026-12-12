@@ -182,7 +182,7 @@ class TestDatetimeIndexShift:
         tm.assert_index_equal(result, dti)
 
     def test_shift_non_integer_periods_deprecated(self, unit):
-        # GH#73002
+        # GH#73008
         dti = pd.date_range("2020-01-01", periods=3, freq="h", unit=unit)
         expected = pd.date_range("2020-01-01 01:30", periods=3, freq="h", unit=unit)
         msg = "Passing a non-integer 'periods' to shift is deprecated"

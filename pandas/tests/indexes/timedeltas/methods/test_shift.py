@@ -56,7 +56,7 @@ class TestTimedeltaIndexShift:
         tm.assert_index_equal(result, expected)
 
     def test_tdi_shift_non_integer_periods_deprecated(self):
-        # GH#73002
+        # GH#73008
         tdi = pd.timedelta_range("1h", periods=3, freq="h")
         expected = pd.timedelta_range("150min", periods=3, freq="h")
         msg = "Passing a non-integer 'periods' to shift is deprecated"

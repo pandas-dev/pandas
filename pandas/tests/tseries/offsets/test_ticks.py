@@ -285,7 +285,7 @@ def test_tick_mul_float():
     assert result == expected
     assert isinstance(result, Micro)
 
-    # Case where we bump up to the next type, deprecated GH#73002
+    # Case where we bump up to the next type, deprecated GH#73008
     msg = "Multiplying Micro by a float that does not give an integer multiple"
     with tm.assert_produces_warning(Pandas4Warning, match=msg):
         result = off * 1.25
