@@ -15,7 +15,11 @@ from pandas._libs import (
     lib,
     missing as libmissing,
 )
-from pandas.util._decorators import set_module
+from pandas.errors import Pandas4Warning
+from pandas.util._decorators import (
+    deprecate_nonkeyword_arguments,
+    set_module,
+)
 from pandas.util._validators import check_dtype_backend
 
 from pandas.core.dtypes.cast import maybe_downcast_numeric
@@ -49,6 +53,7 @@ if TYPE_CHECKING:
 
 
 @set_module("pandas")
+@deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["arg"])
 def to_numeric(
     arg,
     errors: DateTimeErrorChoices = "raise",

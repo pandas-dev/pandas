@@ -430,8 +430,8 @@ class TestAstype:
         df = pd.DataFrame({"a": dti, "b": dti})
         result = df.astype(
             {
-                "a": pd.DatetimeTZDtype("ns", UTC),
-                "b": pd.DatetimeTZDtype("ns", zoneinfo.ZoneInfo("UTC")),
+                "a": pd.DatetimeTZDtype("ns", tz=UTC),
+                "b": pd.DatetimeTZDtype("ns", tz=zoneinfo.ZoneInfo("UTC")),
             }
         )
         assert result["a"].dt.tz is UTC
