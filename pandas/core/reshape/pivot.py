@@ -110,6 +110,8 @@ def pivot_table(
         Do not include columns whose entries are all NaN. If True,
 
         * rows with an NA value in any column will be omitted before computing margins,
+          except when the aggregation has no values level (e.g. ``aggfunc="size"``),
+          in which case only rows with an NA group key are omitted,
         * index/column keys containing NA values will be dropped (see ``dropna``
           parameter in :meth:``DataFrame.groupby``).
 
@@ -356,6 +358,9 @@ def __internal_pivot_table(
         )
 
     agged = grouped.agg(aggfunc, **kwargs)
+    # GH#27799 aggregations that count rows rather than reducing the value
+    # columns (e.g. "size") return a Series, so the result has no values level
+    no_values_level = isinstance(agged, ABCSeries)
 
     if dropna and isinstance(agged, ABCDataFrame) and len(agged.columns):
         agged = agged.dropna(how="all")
@@ -397,7 +402,25 @@ def __internal_pivot_table(
             table = table.astype(np.int64)
 
     if margins:
-        if dropna:
+        margin_observed = dropna
+        if no_values_level:
+            # The table has no values level, but value columns may still have
+            # been selected or auto-filled. Use the no-values margins path and
+            # only drop NA group keys so the margins count the same rows and
+            # groups as the table.
+            if values:
+                margin_observed = observed
+                if dropna:
+                    key_cols = []
+                    for key in keys:
+                        try:
+                            if key in data.columns:
+                                key_cols.append(key)
+                        except TypeError:
+                            pass
+                    data = data.dropna(subset=key_cols)
+            values = []
+        elif dropna:
             data = data[data.notna().all(axis=1)]
         table = _add_margins(
             table,
@@ -407,14 +430,19 @@ def __internal_pivot_table(
             cols=columns,
             aggfunc=aggfunc,
             kwargs=kwargs,
-            observed=dropna,
+            observed=margin_observed,
             margins_name=margins_name,
             fill_value=fill_value,
             dropna=dropna,
         )
 
     # discard the top level
-    if values_passed and not values_multi and table.columns.nlevels > 1:
+    if (
+        values_passed
+        and not values_multi
+        and not no_values_level
+        and table.columns.nlevels > 1
+    ):
         table.columns = table.columns.droplevel(0)
     if len(index) == 0 and len(columns) > 0:
         table = table.T

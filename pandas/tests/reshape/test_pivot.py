@@ -3343,6 +3343,139 @@ class TestPivot:
         )
         tm.assert_frame_equal(result, expected)
 
+    @pytest.mark.parametrize("values", [None, "C", ["C"]])
+    def test_pivot_table_size_margins(self, values):
+        # GH#27799
+        df = pd.DataFrame(
+            {
+                "A": ["a", "a", "b", "b", "b"],
+                "B": ["x", "y", "x", "x", "x"],
+                "C": range(5),
+            }
+        )
+        result = df.pivot_table(
+            index="A",
+            columns="B",
+            values=values,
+            aggfunc="size",
+            fill_value=0,
+            margins=True,
+        )
+        expected = pd.DataFrame(
+            {"x": [1, 3, 4], "y": [1, 0, 1], "All": [2, 3, 5]},
+            index=pd.Index(["a", "b", "All"], name="A"),
+        )
+        expected.columns.name = "B"
+        tm.assert_frame_equal(result, expected)
+
+    def test_pivot_table_size_margins_no_columns(self):
+        # GH#27799
+        df = pd.DataFrame({"A": ["a", "a", "b"], "C": range(3)})
+        result = df.pivot_table(index="A", values="C", aggfunc="size", margins=True)
+        expected = pd.Series(
+            [2, 1, 3], index=pd.Index(["a", "b", "All"], name="A"), dtype="int64"
+        )
+        tm.assert_series_equal(result, expected)
+
+    def test_pivot_table_size_margins_multiple_columns(self):
+        # GH#27799 "size" has no values level, so no column level is dropped
+        df = pd.DataFrame(
+            {
+                "A": ["a", "a", "b"],
+                "B": ["x", "y", "x"],
+                "E": ["p", "p", "q"],
+                "C": range(3),
+            }
+        )
+        result = df.pivot_table(
+            index="A",
+            columns=["B", "E"],
+            values="C",
+            aggfunc="size",
+            fill_value=0,
+            margins=True,
+        )
+        expected_columns = pd.MultiIndex.from_tuples(
+            [("x", "p"), ("x", "q"), ("y", "p"), ("All", "")], names=["B", "E"]
+        )
+        expected = pd.DataFrame(
+            [[1, 0, 1, 2], [0, 1, 0, 1], [1, 1, 1, 3]],
+            index=pd.Index(["a", "b", "All"], name="A"),
+            columns=expected_columns,
+        )
+        tm.assert_frame_equal(result, expected)
+
+    def test_pivot_table_size_multiple_columns_no_margins(self):
+        # GH#27799 "size" has no values level, so no column level is dropped
+        df = pd.DataFrame(
+            {
+                "A": ["a", "a", "b"],
+                "B": ["x", "y", "x"],
+                "E": ["p", "p", "q"],
+                "C": range(3),
+            }
+        )
+        result = df.pivot_table(
+            index="A",
+            columns=["B", "E"],
+            values="C",
+            aggfunc="size",
+            fill_value=0,
+        )
+        expected_columns = pd.MultiIndex.from_tuples(
+            [("x", "p"), ("x", "q"), ("y", "p")], names=["B", "E"]
+        )
+        expected = pd.DataFrame(
+            [[1, 0, 1], [0, 1, 0]],
+            index=pd.Index(["a", "b"], name="A"),
+            columns=expected_columns,
+        )
+        tm.assert_frame_equal(result, expected)
+
+    def test_pivot_table_size_margins_missing_keys(self):
+        # GH#27799 only rows with a missing group key are left out of the
+        # margins, as they are left out of the table
+        df = pd.DataFrame(
+            {
+                "A": ["a", "a", "b", None],
+                "B": ["x", "y", "x", "x"],
+                "C": [1.0, np.nan, 3.0, 4.0],
+            }
+        )
+        result = df.pivot_table(
+            index="A", columns="B", values="C", aggfunc="size", margins=True
+        )
+        expected = pd.DataFrame(
+            {"x": [1.0, 1.0, 2.0], "y": [1.0, np.nan, 1.0], "All": [2, 1, 3]},
+            index=pd.Index(["a", "b", "All"], name="A"),
+        )
+        expected.columns.name = "B"
+        tm.assert_frame_equal(result, expected)
+
+    def test_pivot_table_size_margins_unobserved_categories(self):
+        # GH#27799
+        df = pd.DataFrame(
+            {
+                "A": pd.Categorical(["a", "a", "b"], categories=["a", "b", "z"]),
+                "B": ["x", "y", "x"],
+                "C": [1, 2, 3],
+            }
+        )
+        result = df.pivot_table(
+            index="A",
+            columns="B",
+            values="C",
+            aggfunc="size",
+            margins=True,
+            observed=False,
+        )
+        expected = pd.DataFrame(
+            {"x": [1, 1, 0, 2], "y": [1, 0, 0, 1], "All": [2, 1, 0, 3]},
+            index=pd.Index(["a", "b", "z", "All"], name="A"),
+        )
+        expected.columns.name = "B"
+        tm.assert_frame_equal(result, expected)
+
 
 def test_pivot_non_column_label_raises_gh35785():
     # GH#35785
