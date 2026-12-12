@@ -1534,8 +1534,8 @@ cdef class Tick(SingleConstructorOffset):
                     f"Dividing {type(self).__name__} by a numeric array "
                     "returns timedelta64 values. In a future version this will "
                     "return an object-dtype array of offsets, matching "
-                    "multiplication. To keep the current behavior, divide "
-                    "pd.Timedelta(offset) instead.",
+                    "division of an object-dtype Series of offsets. To keep "
+                    "the current behavior, divide pd.Timedelta(offset) instead.",
                     Pandas4Warning,
                     stacklevel=find_stack_level(),
                 )
