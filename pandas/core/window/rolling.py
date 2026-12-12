@@ -1234,12 +1234,15 @@ class Window(BaseWindow):
         """
         Aggregate using one or more operations over the specified axis.
 
+        A user-defined function is called with the ``Window`` object, not with the
+        values of each window, and should return the result of the aggregation.
+
         Parameters
         ----------
         func : function, str, list or dict
-            Function to use for aggregating the data. If a function, must either
-            work when passed a Series/DataFrame or
-            when passed to Series/DataFrame.apply.
+            Function to use for aggregating the data. If a function, it is called
+            with the ``Window`` object and should return the result of the
+            aggregation.
 
             Accepted combinations are:
 
@@ -1282,8 +1285,6 @@ class Window(BaseWindow):
         Functions that mutate the passed object can produce unexpected
         behavior or errors and are not supported. See :ref:`gotchas.udf-mutation`
         for more details.
-
-        A passed user-defined-function will be passed a Series for evaluation.
 
         If ``func`` defines an index relabeling, ``axis`` must be ``0`` or ``index``.
 
