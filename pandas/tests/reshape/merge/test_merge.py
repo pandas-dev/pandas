@@ -3583,3 +3583,26 @@ def test_merge_sort_false_range_like_span_exceeds_int64_max(how):
     else:
         expected = pd.DataFrame({"k": other_k, "v": [2.0, np.nan, 1.0], "w": [0, 1, 2]})
     tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "func, msg, extra",
+    [
+        (merge, "merge except for the arguments 'left' and 'right'", "inner"),
+        (
+            pd.DataFrame.merge,
+            "DataFrame.merge except for the argument 'right'",
+            "inner",
+        ),
+        (pd.merge_ordered, "merge_ordered except for the arguments 'left' and", "key"),
+        (pd.merge_asof, "merge_asof except for the arguments 'left' and", "key"),
+    ],
+)
+def test_merge_positional_args_deprecated(func, msg, extra):
+    # GH#00000
+    left = pd.DataFrame({"key": [1, 2], "a": [3, 4]})
+    right = pd.DataFrame({"key": [1, 2], "b": [5, 6]})
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        result = func(left, right, extra)
+    expected = pd.DataFrame({"key": [1, 2], "a": [3, 4], "b": [5, 6]})
+    tm.assert_frame_equal(result, expected)

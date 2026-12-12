@@ -3,6 +3,8 @@ import re
 import numpy as np
 import pytest
 
+from pandas.errors import Pandas4Warning
+
 import pandas as pd
 import pandas._testing as tm
 
@@ -146,7 +148,7 @@ class TestMelt:
     def test_single_vars_work_with_multiindex(
         self, id_vars, value_vars, col_level, expected, df1
     ):
-        result = df1.melt(id_vars, value_vars, col_level=col_level)
+        result = df1.melt(id_vars=id_vars, value_vars=value_vars, col_level=col_level)
         expected = pd.DataFrame(expected)
         tm.assert_frame_equal(result, expected)
 
@@ -305,7 +307,7 @@ class TestMelt:
     def test_preserve_category(self):
         # GH 15853
         data = pd.DataFrame({"A": [1, 2], "B": pd.Categorical(["X", "Y"])})
-        result = pd.melt(data, ["B"], ["A"])
+        result = pd.melt(data, id_vars=["B"], value_vars=["A"])
         expected = pd.DataFrame(
             {"B": pd.Categorical(["X", "Y"]), "variable": ["A", "A"], "value": [1, 2]}
         )
@@ -325,26 +327,26 @@ class TestMelt:
         # Try to melt with missing `value_vars` column name
         msg = "The following id_vars or value_vars are not present in the DataFrame:"
         with pytest.raises(KeyError, match=msg):
-            df.melt(["a", "b"], ["C", "d"])
+            df.melt(id_vars=["a", "b"], value_vars=["C", "d"])
 
         # Try to melt with missing `id_vars` column name
         with pytest.raises(KeyError, match=msg):
-            df.melt(["A", "b"], ["c", "d"])
+            df.melt(id_vars=["A", "b"], value_vars=["c", "d"])
 
         # Multiple missing
         with pytest.raises(
             KeyError,
             match=msg,
         ):
-            df.melt(["a", "b", "not_here", "or_there"], ["c", "d"])
+            df.melt(id_vars=["a", "b", "not_here", "or_there"], value_vars=["c", "d"])
 
         # Multiindex melt fails if column is missing from multilevel melt
         df.columns = pd.MultiIndex.from_arrays([list("ABCD"), list("abcd")])
         with pytest.raises(KeyError, match=msg):
-            df.melt([("E", "a")], [("B", "b")])
+            df.melt(id_vars=[("E", "a")], value_vars=[("B", "b")])
         # Multiindex fails if column is missing from single level melt
         with pytest.raises(KeyError, match=msg):
-            df.melt(["A"], ["F"], col_level=0)
+            df.melt(id_vars=["A"], value_vars=["F"], col_level=0)
 
     def test_melt_mixed_int_str_id_vars(self):
         # GH 29718
@@ -1358,3 +1360,19 @@ def test_wide_to_long_no_values_deprecation():
     )
     with tm.assert_produces_warning(None):
         pd.wide_to_long(df, ["A"], i=["id1", "id2"], j="n")
+
+
+@pytest.mark.parametrize(
+    "func, msg",
+    [
+        (pd.melt, "all arguments of melt except for the argument 'frame'"),
+        (pd.DataFrame.melt, "all arguments of DataFrame.melt will be"),
+    ],
+)
+def test_melt_positional_args_deprecated(func, msg):
+    # GH#00000
+    df = pd.DataFrame({"a": [1, 2], "b": [3, 4]})
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        result = func(df, "a")
+    expected = pd.DataFrame({"a": [1, 2], "variable": ["b", "b"], "value": [3, 4]})
+    tm.assert_frame_equal(result, expected)

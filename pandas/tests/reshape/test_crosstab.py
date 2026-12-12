@@ -1,6 +1,8 @@
 import numpy as np
 import pytest
 
+from pandas.errors import Pandas4Warning
+
 import pandas as pd
 import pandas._testing as tm
 
@@ -211,13 +213,18 @@ class TestCrosstab:
         values = np.random.default_rng(2).standard_normal(100)
 
         table = pd.crosstab(
-            [a, b], c, values, aggfunc="sum", rownames=["foo", "bar"], colnames=["baz"]
+            [a, b],
+            c,
+            values=values,
+            aggfunc="sum",
+            rownames=["foo", "bar"],
+            colnames=["baz"],
         )
 
         df = pd.DataFrame({"foo": a, "bar": b, "baz": c, "values": values})
 
         expected = df.pivot_table(
-            "values", index=["foo", "bar"], columns="baz", aggfunc="sum"
+            values="values", index=["foo", "bar"], columns="baz", aggfunc="sum"
         )
         tm.assert_frame_equal(table, expected)
 
@@ -442,7 +449,7 @@ class TestCrosstab:
             columns=pd.Index([3, 4, "All"], name="b"),
         )
         test_case = pd.crosstab(
-            df.a, df.b, df.c, aggfunc="count", normalize="all", margins=True
+            df.a, df.b, values=df.c, aggfunc="count", normalize="all", margins=True
         )
         tm.assert_frame_equal(test_case, norm_counts)
 
@@ -456,7 +463,7 @@ class TestCrosstab:
             columns=pd.Index([3, 4, "All"], name="b", dtype="object"),
         )
         test_case = pd.crosstab(
-            df.a, df.b, df.c, aggfunc=np.sum, normalize="all", margins=True
+            df.a, df.b, values=df.c, aggfunc=np.sum, normalize="all", margins=True
         )
         tm.assert_frame_equal(test_case, norm_sum)
 
@@ -911,4 +918,16 @@ def test_crosstab_categorical_level_aggfunc(aggfunc, expected_values):
     expected = pd.DataFrame(
         {0: expected_values}, index=index, columns=pd.Index([0], name="col")
     )
+    tm.assert_frame_equal(result, expected)
+
+
+def test_crosstab_positional_args_deprecated():
+    # GH#00000
+    index = np.array([1, 1, 2])
+    columns = np.array([3, 4, 3])
+    values = np.array([5, 6, 7])
+    msg = "all arguments of crosstab except for the arguments 'index' and 'columns'"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        result = pd.crosstab(index, columns, values, aggfunc="sum")
+    expected = pd.crosstab(index, columns, values=values, aggfunc="sum")
     tm.assert_frame_equal(result, expected)

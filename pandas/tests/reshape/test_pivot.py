@@ -11,6 +11,7 @@ import pytest
 
 from pandas._config import using_string_dtype
 
+from pandas.errors import Pandas4Warning
 from pandas.errors.messages import REDUCTION_MESSAGE
 
 import pandas as pd
@@ -148,10 +149,16 @@ class TestPivotTable:
             }
         )
         pv_col = df.pivot_table(
-            "quantity", "month", ["customer", "product"], dropna=False
+            values="quantity",
+            index="month",
+            columns=["customer", "product"],
+            dropna=False,
         )
         pv_ind = df.pivot_table(
-            "quantity", ["customer", "product"], "month", dropna=False
+            values="quantity",
+            index=["customer", "product"],
+            columns="month",
+            dropna=False,
         )
 
         m = pd.MultiIndex.from_tuples(
@@ -414,13 +421,13 @@ class TestPivotTable:
         tm.assert_series_equal(result, expected)
 
     def test_pass_array(self, data):
-        result = data.pivot_table("D", index=data.A, columns=data.C)
-        expected = data.pivot_table("D", index="A", columns="C")
+        result = data.pivot_table(values="D", index=data.A, columns=data.C)
+        expected = data.pivot_table(values="D", index="A", columns="C")
         tm.assert_frame_equal(result, expected)
 
     def test_pass_function(self, data):
-        result = data.pivot_table("D", index=lambda x: x // 5, columns=data.C)
-        expected = data.pivot_table("D", index=data.index // 5, columns="C")
+        result = data.pivot_table(values="D", index=lambda x: x // 5, columns=data.C)
+        expected = data.pivot_table(values="D", index=data.index // 5, columns="C")
         tm.assert_frame_equal(result, expected)
 
     def test_pivot_table_multiple(self, data):
@@ -1216,7 +1223,7 @@ class TestPivotTable:
             }
         )
 
-        table = data.pivot_table("value", index="a", columns=["b", "c"])
+        table = data.pivot_table(values="value", index="a", columns=["b", "c"])
 
         grouped = data.groupby(["a", "b", "c"])["value"].mean()
         expected = grouped.unstack("b").unstack("c").dropna(axis=1, how="all")
@@ -1265,7 +1272,7 @@ class TestPivotTable:
         df = pd.DataFrame(items)
 
         pivoted = df.pivot_table(
-            "Price",
+            values="Price",
             index=["Month", "Day"],
             columns=["Index", "Symbol", "Year"],
             aggfunc="mean",
@@ -2027,7 +2034,9 @@ class TestPivotTable:
         expected.index = pd.Index([0, 1, "All"], name="y")
         expected.columns = pd.Index([0, 1, "All"], name="z")
 
-        table = df.pivot_table("x", "y", "z", dropna=observed, margins=True)
+        table = df.pivot_table(
+            values="x", index="y", columns="z", dropna=observed, margins=True
+        )
         tm.assert_frame_equal(table, expected)
 
     def test_categorical_margins_category(self, observed):
@@ -2042,7 +2051,12 @@ class TestPivotTable:
         df.y = df.y.astype("category")
         df.z = df.z.astype("category")
         table = df.pivot_table(
-            "x", "y", "z", dropna=observed, margins=True, observed=False
+            values="x",
+            index="y",
+            columns="z",
+            dropna=observed,
+            margins=True,
+            observed=False,
         )
         tm.assert_frame_equal(table, expected)
 
@@ -2110,7 +2124,7 @@ class TestPivotTable:
         )
         df["C1"] = df["C1"].astype("category")
         result = df.pivot_table(
-            "V",
+            values="V",
             index="C1",
             columns="C2",
             dropna=observed,
@@ -2181,7 +2195,7 @@ class TestPivotTable:
             {"col1": [3, 4, 5], "col2": ["C", "D", "E"], "col3": [1, 3, 9]}
         )
 
-        result = df.pivot_table("col1", index=["col3", "col2"], aggfunc="sum")
+        result = df.pivot_table(values="col1", index=["col3", "col2"], aggfunc="sum")
         m = pd.MultiIndex.from_arrays(
             [[1, 3, 9], ["C", "D", "E"]], names=["col3", "col2"]
         )
@@ -2189,7 +2203,9 @@ class TestPivotTable:
 
         tm.assert_frame_equal(result, expected)
 
-        result = df.pivot_table("col1", index="col3", columns="col2", aggfunc="sum")
+        result = df.pivot_table(
+            values="col1", index="col3", columns="col2", aggfunc="sum"
+        )
         expected = pd.DataFrame(
             [[3, np.nan, np.nan], [np.nan, 4, np.nan], [np.nan, np.nan, 5]],
             index=pd.Index([1, 3, 9], name="col3"),
@@ -2198,7 +2214,7 @@ class TestPivotTable:
 
         tm.assert_frame_equal(result, expected)
 
-        result = df.pivot_table("col1", index="col3", aggfunc=["sum"])
+        result = df.pivot_table(values="col1", index="col3", aggfunc=["sum"])
         m = pd.MultiIndex.from_arrays([["sum"], ["col1"]])
         expected = pd.DataFrame(
             [3, 4, 5], index=pd.Index([1, 3, 9], name="col3"), columns=m
@@ -2460,7 +2476,7 @@ class TestPivotTable:
 
         df = pd.DataFrame({"X": [0, 0, 1, 1], "Y": [0, 1, 0, 1], "Z": [10, 20, 30, 40]})
         with pytest.raises(KeyError, match="notpresent"):
-            df.pivot_table("notpresent", "X", "Y", aggfunc=agg)
+            df.pivot_table(values="notpresent", index="X", columns="Y", aggfunc=agg)
 
     def test_pivot_table_multiindex_columns_doctest_case(self):
         # The relevant characteristic is that the call
@@ -3398,4 +3414,20 @@ def test_pivot_complex_missing_cells(method):
         index=pd.Index([0, 1], name="a"),
         columns=pd.Index([0, 1], name="b"),
     )
+    tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "func, msg",
+    [
+        (pivot_table, "all arguments of pivot_table except for the argument 'data'"),
+        (pd.DataFrame.pivot_table, "all arguments of DataFrame.pivot_table will be"),
+    ],
+)
+def test_pivot_table_positional_args_deprecated(func, msg):
+    # GH#00000
+    df = pd.DataFrame({"a": [1, 1, 2], "b": [1, 2, 3]})
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        result = func(df, "b", "a")
+    expected = pd.DataFrame({"b": [1.5, 3.0]}, index=pd.Index([1, 2], name="a"))
     tm.assert_frame_equal(result, expected)

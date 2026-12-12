@@ -5,7 +5,10 @@ import zoneinfo
 import numpy as np
 import pytest
 
-from pandas.errors import MergeError
+from pandas.errors import (
+    MergeError,
+    Pandas4Warning,
+)
 
 import pandas as pd
 import pandas._testing as tm
@@ -697,3 +700,14 @@ class TestDataFrameJoin:
         )
 
         tm.assert_frame_equal(df_joined, expected)
+
+
+def test_join_positional_args_deprecated():
+    # GH#00000
+    left = pd.DataFrame({"a": [1, 2]})
+    right = pd.DataFrame({"b": [3, 4]})
+    msg = "all arguments of DataFrame.join except for the argument 'other'"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        result = left.join(right, None, "inner")
+    expected = pd.DataFrame({"a": [1, 2], "b": [3, 4]})
+    tm.assert_frame_equal(result, expected)

@@ -3,6 +3,8 @@ import os
 import numpy as np
 import pytest
 
+from pandas.errors import Pandas4Warning
+
 import pandas as pd
 import pandas._testing as tm
 from pandas.api.types import CategoricalDtype
@@ -372,3 +374,11 @@ def test_qcut_contains(scale, q, precision):
 
     for value, bucket in zip(arr, result, strict=True):
         assert value in bucket
+
+
+def test_qcut_positional_args_deprecated():
+    # GH#00000
+    msg = "all arguments of qcut except for the arguments 'x' and 'q'"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        result = pd.qcut([1, 2, 3, 4], 2, False)
+    tm.assert_numpy_array_equal(result, np.array([0, 0, 1, 1]))

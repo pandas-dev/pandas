@@ -1,6 +1,8 @@
 import numpy as np
 import pytest
 
+from pandas.errors import Pandas4Warning
+
 import pandas as pd
 import pandas._testing as tm
 
@@ -493,4 +495,14 @@ def test_object_dtype_preserved():
     df.columns = df.columns.astype("object")
     result = pd.from_dummies(df, default_category="z")
     expected = pd.DataFrame({"": ["x", "y", "z"]}, dtype="object")
+    tm.assert_frame_equal(result, expected)
+
+
+def test_from_dummies_positional_args_deprecated():
+    # GH#00000
+    dummies = pd.DataFrame({"col_a": [1, 0], "col_b": [0, 1]})
+    msg = "all arguments of from_dummies except for the argument 'data'"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        result = pd.from_dummies(dummies, "_")
+    expected = pd.DataFrame({"col": ["a", "b"]})
     tm.assert_frame_equal(result, expected)

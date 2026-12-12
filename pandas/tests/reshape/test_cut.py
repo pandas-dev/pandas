@@ -1,6 +1,8 @@
 import numpy as np
 import pytest
 
+from pandas.errors import Pandas4Warning
+
 import pandas as pd
 import pandas._testing as tm
 from pandas.api.types import CategoricalDtype
@@ -1021,3 +1023,12 @@ def test_cut_int_bins_datetimelike_range_below_1000_units(
     tm.assert_numpy_array_equal(
         result.cat.codes.to_numpy(), np.array(expected_codes, dtype=np.int8)
     )
+
+
+def test_cut_positional_args_deprecated():
+    # GH#00000
+    msg = "all arguments of cut except for the arguments 'x' and 'bins'"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        result = pd.cut([1, 2, 3], [0, 2, 4], False)
+    expected = pd.cut([1, 2, 3], [0, 2, 4], right=False)
+    tm.assert_categorical_equal(result, expected)

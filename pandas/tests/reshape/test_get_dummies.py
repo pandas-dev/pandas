@@ -4,6 +4,7 @@ import unicodedata
 import numpy as np
 import pytest
 
+from pandas.errors import Pandas4Warning
 import pandas.util._test_decorators as td
 
 from pandas.core.dtypes.common import is_integer_dtype
@@ -788,3 +789,13 @@ class TestGetDummies:
         df.attrs = {"hello": "world"}
         result = pd.get_dummies(df)
         assert result.attrs == {"hello": "world"}
+
+
+def test_get_dummies_positional_args_deprecated():
+    # GH#00000
+    ser = pd.Series(["a", "b"])
+    msg = "all arguments of get_dummies except for the argument 'data'"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        result = pd.get_dummies(ser, "p")
+    expected = pd.get_dummies(ser, prefix="p")
+    tm.assert_frame_equal(result, expected)
