@@ -1833,7 +1833,7 @@ def test_mean_numeric_only_validates_bool():
 
     msg = "numeric_only accepts only Boolean values"
     with pytest.raises(ValueError, match=msg):
-        df.groupby(["A"]).mean(["B"])
+        df.groupby(["A"]).mean(numeric_only=["B"])
 
     with pytest.raises(ValueError, match=msg):
         df.groupby(["A"]).mean(numeric_only="True")

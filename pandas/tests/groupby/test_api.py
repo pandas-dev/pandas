@@ -9,7 +9,10 @@ import inspect
 
 import pytest
 
+from pandas.errors import Pandas4Warning
+
 import pandas as pd
+import pandas._testing as tm
 from pandas.core.groupby.base import (
     groupby_other_methods,
     reduction_kernels,
@@ -265,3 +268,70 @@ def test_series_consistency(request, groupby_func):
     result -= exclude_result
     expected -= exclude_expected
     assert result == expected
+
+
+@pytest.mark.parametrize("as_series", [True, False])
+@pytest.mark.parametrize(
+    "method, args",
+    [
+        # GH#00000 these silently bound numeric_only, ddof and skipna
+        ("sum", (True,)),
+        ("std", (0,)),
+        ("any", (False,)),
+        ("all", (True,)),
+        ("mean", (False,)),
+        ("median", (False,)),
+        ("var", (1,)),
+        ("sem", (1,)),
+        ("prod", (False,)),
+        ("min", (False,)),
+        ("max", (False,)),
+        ("first", (False,)),
+        ("last", (False,)),
+        ("ohlc", (False,)),
+        ("rank", ("average",)),
+        ("cumprod", (False,)),
+        ("cumsum", (False,)),
+        ("cummin", (False,)),
+        ("cummax", (False,)),
+        ("ngroup", (True,)),
+        ("cumcount", (True,)),
+        ("ffill", (None,)),
+        ("bfill", (None,)),
+        ("idxmin", (True,)),
+        ("idxmax", (True,)),
+        ("skew", (True,)),
+        ("kurt", (True,)),
+        ("quantile", (0.5, "linear")),
+        ("shift", (1, None)),
+        ("pct_change", (1, None)),
+    ],
+)
+def test_positional_args_deprecated(method, args, as_series):
+    df = pd.DataFrame({"a": [1, 1, 2, 2], "b": [1.0, 2.0, 3.0, 5.0]})
+    gb = df.groupby("a")
+    if as_series:
+        gb = gb["b"]
+    msg = f"all arguments of {type(gb).__name__}.{method} "
+    with tm.assert_produces_warning(Pandas4Warning, match=msg) as record:
+        getattr(gb, method)(*args)
+    assert len(record) == 1
+
+
+@pytest.mark.parametrize(
+    "as_series, method, args",
+    [
+        (False, "nunique", (True,)),
+        (False, "value_counts", (None, False)),
+        (True, "value_counts", (False,)),
+    ],
+)
+def test_positional_args_deprecated_class_specific(as_series, method, args):
+    df = pd.DataFrame({"a": [1, 1, 2, 2], "b": [1.0, 2.0, 3.0, 5.0]})
+    gb = df.groupby("a")
+    if as_series:
+        gb = gb["b"]
+    msg = f"all arguments of {type(gb).__name__}.{method} "
+    with tm.assert_produces_warning(Pandas4Warning, match=msg) as record:
+        getattr(gb, method)(*args)
+    assert len(record) == 1
