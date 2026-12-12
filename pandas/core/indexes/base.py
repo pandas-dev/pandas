@@ -174,6 +174,8 @@ from pandas.core.construction import (
 from pandas.core.indexers import (
     disallow_ndim_indexing,
     is_valid_positional_slice,
+    maybe_convert_indices,
+    validate_indices,
 )
 from pandas.core.indexes.frozen import FrozenList
 from pandas.core.missing import clean_reindex_fill_method
@@ -1356,6 +1358,12 @@ class Index(IndexOpsMixin, PandasObject):
             # algos.take does not understand the no_default sentinel; it will
             # ignore fill_value anyway since allow_fill is False.
             fill_value = None
+
+        # same bounds checks (and wording) as Series.take
+        if allow_fill:
+            validate_indices(indices, len(self))
+        else:
+            indices = maybe_convert_indices(indices, len(self))
 
         if indices.ndim == 1 and lib.is_range_indexer(indices, len(self)):
             return self.copy()
