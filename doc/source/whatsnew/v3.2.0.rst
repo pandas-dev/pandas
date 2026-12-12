@@ -440,6 +440,7 @@ I/O
 - Bug in :class:`DataFrame` repr and :meth:`DataFrame.to_string` where numeric column labels of differing widths were misaligned with their column's values (:issue:`8300`)
 - Bug in :class:`Series`, :class:`DataFrame` and :class:`Index` repr ignoring a custom ``__repr__`` on container subclasses (including namedtuples) (:issue:`18843`)
 - Bug in :func:`json_normalize` accepting invalid ``errors`` values instead of raising ``ValueError`` (:issue:`72530`)
+- Bug in :func:`json_normalize` raising ``KeyError`` when mapping keys at nested levels are non-string types such as integers and ``max_level`` is specified (:issue:`71755`)
 - Bug in :func:`json_normalize` where a ``meta`` path not following ``record_path`` raised ``KeyError`` or silently returned a same-named field from the wrong object (:issue:`60254`)
 - Bug in :func:`read_csv` and :func:`read_table` with ``sep=None`` taking a letter, digit or quote character as the separator, which split single-column files and misread headers such as ``name|value`` (:issue:`53035`)
 - Bug in :func:`read_csv` silently misparsing non-ASCII ``thousands`` and ``decimal`` markers with the C engine; these now fall back to the Python engine with a :class:`errors.ParserWarning`, or raise ``ValueError`` if ``engine="c"`` is explicitly specified (:issue:`71158`)
