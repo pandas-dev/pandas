@@ -96,6 +96,7 @@ class TestTake:
         pd.Index([1, 2, 3], dtype="Int64"),
         pd.Index(["a", "b", "c"], dtype=object),
         pd.Index(["a", "b", "c"], dtype="str"),
+        pd.MultiIndex.from_arrays([[1, 2, 3], [4, 5, 6]]),
     ],
     ids=lambda idx: f"{type(idx).__name__}-{idx.dtype}",
 )
@@ -106,7 +107,7 @@ def test_take_out_of_bounds_matches_series(index, indices, allow_fill):
     # Index.take raises the same IndexError message as Series.take
     msg = "indices are out-of-bounds"
     with pytest.raises(IndexError, match=msg):
-        pd.Series(index).take(indices)
+        pd.Series(range(3), index=index).take(indices)
     with pytest.raises(IndexError, match=msg):
         index.take(indices, allow_fill=allow_fill)
 

@@ -174,8 +174,6 @@ from pandas.core.construction import (
 from pandas.core.indexers import (
     disallow_ndim_indexing,
     is_valid_positional_slice,
-    maybe_convert_indices,
-    validate_indices,
 )
 from pandas.core.indexes.frozen import FrozenList
 from pandas.core.missing import clean_reindex_fill_method
@@ -1359,23 +1357,23 @@ class Index(IndexOpsMixin, PandasObject):
             # ignore fill_value anyway since allow_fill is False.
             fill_value = None
 
-        # same bounds checks (and wording) as Series.take
-        if allow_fill:
-            validate_indices(indices, len(self))
-        else:
-            indices = maybe_convert_indices(indices, len(self))
-
         if indices.ndim == 1 and lib.is_range_indexer(indices, len(self)):
             return self.copy()
 
         values = self._values
-        if isinstance(values, np.ndarray):
-            taken = algos.take(
-                values, indices, allow_fill=allow_fill, fill_value=fill_value
-            )
-        else:
-            # algos.take passes 'axis' keyword which not all EAs accept
-            taken = values.take(indices, allow_fill=allow_fill, fill_value=fill_value)
+        try:
+            if isinstance(values, np.ndarray):
+                taken = algos.take(
+                    values, indices, allow_fill=allow_fill, fill_value=fill_value
+                )
+            else:
+                # algos.take passes 'axis' keyword which not all EAs accept
+                taken = values.take(
+                    indices, allow_fill=allow_fill, fill_value=fill_value
+                )
+        except IndexError as err:
+            # same wording as Series.take
+            raise IndexError("indices are out-of-bounds") from err
         return self._constructor._simple_new(taken, name=self.name)  # pyright: ignore[reportArgumentType]
 
     def repeat(self, repeats: int | Sequence[int], axis: None = None) -> Self:
