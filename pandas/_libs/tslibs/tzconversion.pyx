@@ -357,12 +357,9 @@ timedelta-like}
 
     result = cnp.PyArray_EMPTY(vals.ndim, vals.shape, cnp.NPY_INT64, 0)
 
-    # NB: both loops below shift via _shift_to_utc rather than a bare subtraction,
-    #  matching the scalar tz_localize_to_utc_single; without it a wall time whose
-    #  UTC instant is out of bounds wraps int64 silently.  Landing exactly on the
-    #  NaT sentinel is out of bounds too, but _shift_to_utc cannot reject it there:
-    #  the Timestamp(..., tz=) constructor shares that helper and relies on catching
-    #  the sentinel downstream to keep its own error message.
+    # _shift_to_utc raises on overflow but can return NPY_NAT, which is also out
+    # of bounds. The check is not in _shift_to_utc because Timestamp(..., tz=)
+    # relies on catching NPY_NAT later to keep its own error message.
     if info.use_tzinfo_api:
         for i in range(n):
             v = vals[i]
