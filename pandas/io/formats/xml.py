@@ -15,7 +15,7 @@ from typing import (
 from pandas.errors import AbstractMethodError
 from pandas.util._decorators import cache_readonly
 
-from pandas.core.dtypes.common import is_list_like
+from pandas.core.dtypes.common import is_bool, is_bool_dtype, is_list_like
 from pandas.core.dtypes.missing import isna
 
 from pandas.io.common import (
@@ -223,11 +223,28 @@ class _BaseXMLFormatter:
         if self.index:
             df = df.reset_index()
 
+        # Save the dtypes before na_rep can convert boolean columns to object.
+        dtypes = df.dtypes
+        if not df.columns.is_unique:
+            # to_dict retains the last value for a repeated column label.
+            dtypes = dtypes[~df.columns.duplicated(keep="last")]
         if self.na_rep is not None:
             # cast so a string fill value works for any dtype, GH#54872
             df = df.astype(object).fillna(self.na_rep)
 
-        return df.to_dict(orient="index")
+        rows = df.to_dict(orient="index")
+        # Use the actual dictionary keys, since NaN column labels do not
+        # compare equal to themselves.
+        columns = next(iter(rows.values()), {})
+        bool_cols = [col for col in columns if is_bool_dtype(dtypes[col])]
+        if bool_cols:
+            for row in rows.values():
+                for col in bool_cols:
+                    value = row.get(col)
+                    # Preserve missing values and user-supplied na_rep strings.
+                    if is_bool(value):
+                        row[col] = "true" if value else "false"
+        return rows
 
     @final
     def _handle_indexes(self) -> None:
