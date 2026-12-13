@@ -1391,3 +1391,89 @@ def test_dti_constructor_float_out_of_bounds(value, unit):
     # the timedelta64 peer already raised; the datetime64 message now matches it
     with pytest.raises(OutOfBoundsTimedelta, match=msg):
         pd.TimedeltaIndex(arr, dtype=f"m8[{unit}]")
+
+
+@pytest.mark.parametrize("unit", ["s", "ms", "us"])
+@pytest.mark.parametrize(
+    "stamp,offset_minutes",
+    [
+        ("10000-03-05T12:00:01", 0),
+        ("10001-03-05T12:00:01", 345),
+        ("0000-03-05T12:00:01", -330),
+    ],
+)
+def test_tz_aware_timestamp_outside_python_datetime_range(unit, stamp, offset_minutes):
+    # GH#71371: an aware Timestamp must retain its UTC instant rather than
+    # round-tripping through a Python datetime's substitute year.
+    tz = timezone(timedelta(minutes=offset_minutes))
+    ts = pd.Timestamp(np.datetime64(stamp, unit)).tz_localize(tz)
+    expected = pd.DatetimeIndex(np.array([ts.asm8])).tz_localize("UTC").tz_convert(tz)
+
+    inferred = [
+        pd.Series([ts]).array,
+        pd.DatetimeIndex([ts]).array,
+        pd.array([ts]),
+        pd.to_datetime([ts]).array,
+    ]
+    for result in inferred:
+        tm.assert_extension_array_equal(result, expected.array)
+
+    utc_expected = expected.tz_convert("UTC")
+    dtype = utc_expected.dtype
+    explicit = [
+        pd.Series([ts], dtype=dtype).array,
+        pd.Series([ts], dtype=object).astype(dtype).array,
+        pd.DatetimeIndex([ts], dtype=dtype).array,
+        pd.array([ts], dtype=dtype),
+    ]
+    for result in explicit:
+        tm.assert_extension_array_equal(result, utc_expected.array)
+
+
+def test_tz_aware_timestamp_outside_python_datetime_range_cast_unit():
+    ts = pd.Timestamp(
+        np.datetime64("10000-03-05T12:00:01.123456", "us"),
+        tz=timezone(timedelta(hours=5, minutes=45)),
+    )
+    expected = pd.DatetimeIndex(np.array([ts.asm8], dtype="M8[ms]")).tz_localize("UTC")
+
+    result = pd.Series([ts], dtype="datetime64[ms, UTC]")
+    tm.assert_series_equal(result, pd.Series(expected))
+
+
+@pytest.mark.parametrize(
+    "utc_stamp,source_offset,target_offset,target_year",
+    [
+        ("9999-12-31T23:30", 0, 2, 10000),
+        ("0001-01-01T00:30", 0, -2, 0),
+        ("9999-12-31T23:30", 2, 0, 9999),
+        ("0001-01-01T00:30", -2, 0, 1),
+        ("10000-01-01T00:30", -2, 0, 10000),
+        ("0000-12-31T23:30", 2, 0, 0),
+    ],
+)
+def test_tz_aware_timestamp_outside_python_datetime_range_timezone_change(
+    utc_stamp, source_offset, target_offset, target_year
+):
+    source = timezone(timedelta(hours=source_offset))
+    target = timezone(timedelta(hours=target_offset))
+    instants = np.array([utc_stamp], dtype="M8[us]")
+    ts = pd.Timestamp(instants[0], tz="UTC").tz_convert(source)
+    dtype = pd.DatetimeTZDtype("us", target)
+    expected = pd.DatetimeIndex(instants).tz_localize("UTC").tz_convert(target)
+
+    result = pd.Series([ts], dtype=dtype)
+    tm.assert_series_equal(result, pd.Series(expected))
+    assert result.iloc[0].year == target_year
+
+
+@pytest.mark.parametrize(
+    "value,offset",
+    [(np.iinfo("int64").max, 1), (np.iinfo("int64").min + 1, -1)],
+)
+def test_tz_aware_timestamp_outside_python_datetime_range_wall_overflow(value, offset):
+    ts = pd.Timestamp(value, unit="us", tz="UTC")
+    dtype = pd.DatetimeTZDtype("us", timezone(timedelta(hours=offset)))
+
+    with pytest.raises(OutOfBoundsDatetime):
+        pd.Series([ts], dtype=dtype)

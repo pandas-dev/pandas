@@ -1007,16 +1007,12 @@ cdef int64_t parse_pydatetime(
     ------
     OutOfBoundsDatetime
     """
-    cdef:
-        _TSObject _ts
-        int64_t result
-
+    if isinstance(val, _Timestamp) and (
+        val.tzinfo is None or not (1 <= (<_Timestamp>val)._year <= 9999)
+    ):
+        # GH#71371: the Python datetime fields use a substitute year outside
+        # their representable range; the Timestamp's value is already UTC.
+        return (<_Timestamp>val)._as_creso(creso, round_ok=True)._value
     if val.tzinfo is not None:
-        _ts = convert_datetime_to_tsobject(val, None, nanos=0, reso=creso)
-        result = _ts.value
-    else:
-        if isinstance(val, _Timestamp):
-            result = (<_Timestamp>val)._as_creso(creso, round_ok=True)._value
-        else:
-            result = pydatetime_to_dt64(val, dts, reso=creso)
-    return result
+        return convert_datetime_to_tsobject(val, None, nanos=0, reso=creso).value
+    return pydatetime_to_dt64(val, dts, reso=creso)

@@ -737,6 +737,22 @@ def array_to_datetime_with_tz(
                         dt, tz, nanos=tsobj.dts.ps // 1000, reso=tsobj.creso
                     )
                     is_wall = False
+            elif (
+                isinstance(item, _Timestamp)
+                and item.tzinfo is not None
+                and not (1 < (<_Timestamp>item)._year < 9999)
+            ):
+                # GH#71371: the result timezone changes only the display of
+                # an already-aware Timestamp, not its stored UTC instant.
+                # Include boundary years: changing the timezone can move
+                # a timestamp in year 1 or 9999 outside datetime's range.
+                if tz is not None:
+                    # Keep the target wall time overflow check without
+                    # reading the converted Timestamp's datetime fields.
+                    item.astimezone(tz)
+                tsobj = _TSObject()
+                tsobj.value = (<_Timestamp>item)._value
+                tsobj.creso = (<_Timestamp>item)._creso
             else:
                 tsobj = convert_to_tsobject(
                     item,
