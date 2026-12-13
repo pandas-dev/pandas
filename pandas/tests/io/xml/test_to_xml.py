@@ -490,6 +490,14 @@ def test_bool_duplicate_column_label(parser):
     assert "<flag>false</flag>" in output
 
 
+@pytest.mark.parametrize("label", [int, frozenset({"foo"}), ()])
+def test_bool_unselected_column_label(parser, label):
+    # GH#68026
+    df = pd.DataFrame([[1, True]], columns=[label, "flag"])
+    output = df.to_xml(index=False, elem_cols=["flag"], parser=parser)
+    assert "<flag>true</flag>" in output
+
+
 def test_bool_index(parser):
     # GH#68026
     df = pd.DataFrame({"a": [1, 2]}, index=pd.Index([True, False], name="flag"))

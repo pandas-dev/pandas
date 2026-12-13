@@ -240,7 +240,7 @@ class _BaseXMLFormatter:
         # Use the actual dictionary keys, since NaN column labels do not
         # compare equal to themselves.
         columns: dict[str, Any] = next(iter(rows.values()), {})
-        bool_cols = [col for col in columns if is_bool_dtype(dtypes[col])]
+        bool_cols = [col for col in columns if is_bool_dtype(dtypes._get_value(col))]
         if bool_cols:
             for row in rows.values():
                 for col in bool_cols:
