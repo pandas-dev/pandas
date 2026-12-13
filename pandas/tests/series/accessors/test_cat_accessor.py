@@ -32,6 +32,67 @@ class TestCatAccessor:
         assert result == expected
 
     @pytest.mark.parametrize(
+        "method, args",
+        [
+            ("rename_categories", (["x", "y", "unused"],)),
+            ("reorder_categories", (["b", "a", "unused"],)),
+            ("add_categories", (["new"],)),
+            ("remove_categories", (["unused"],)),
+            ("remove_unused_categories", ()),
+            ("set_categories", (["b", "a", "other"],)),
+            ("set_categories", (["x", "y"], None, True)),
+            ("as_ordered", ()),
+            ("as_unordered", ()),
+        ],
+    )
+    @pytest.mark.parametrize("ordered", [True, False])
+    def test_cat_accessor_reuses_new_codes(self, method, args, ordered, monkeypatch):
+        # GH#52510: the delegated method already owns a copy of the codes.
+        cat = pd.Categorical(
+            ["a", "b", None, "a"], categories=["a", "b", "unused"], ordered=ordered
+        )
+        ser = pd.Series(cat, index=list("abcd"), name="A")
+        expected_array = getattr(cat, method)(*args)
+        expected = pd.Series(expected_array, index=ser.index, name=ser.name)
+
+        copied = []
+        original_copy = pd.Categorical.copy
+
+        def record_copy(categorical, order="C"):
+            result = original_copy(categorical, order=order)
+            copied.append(result)
+            return result
+
+        monkeypatch.setattr(pd.Categorical, "copy", record_copy)
+        result = getattr(ser.cat, method)(*args)
+
+        tm.assert_series_equal(result, expected)
+        assert len(copied) == 1
+        assert np.shares_memory(result.array.codes, copied[0].codes)
+        assert not np.shares_memory(result.array.codes, ser.array.codes)
+
+        ser.iloc[0] = np.nan
+        tm.assert_series_equal(result, expected)
+        result.iloc[1] = np.nan
+        assert ser.iloc[1] == "b"
+
+    @pytest.mark.parametrize("method", ["set_categories", "reorder_categories"])
+    def test_cat_accessor_same_categories_result_is_writable(self, method):
+        ser = pd.Series(pd.Categorical(["a", "b"], categories=["a", "b"]))
+        result = getattr(ser.cat, method)(ser.cat.categories)
+        result.iloc[0] = "b"
+        assert ser.iloc[0] == "a"
+        assert result.iloc[0] == "b"
+
+    def test_cat_codes_result_does_not_share_codes(self):
+        ser = pd.Series(pd.Categorical(["a", "b"], categories=["a", "b"]))
+        codes = ser.cat.codes
+        codes.iloc[0] = 1
+        assert ser.iloc[0] == "a"
+        ser.iloc[1] = "a"
+        assert codes.iloc[1] == 1
+
+    @pytest.mark.parametrize(
         "categories",
         [pd.Index([1, 2], dtype="Int64"), pd.Index(["a", "b"], dtype=object)],
     )
