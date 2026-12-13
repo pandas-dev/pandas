@@ -9,6 +9,7 @@ import pytest
 from pandas.errors import Pandas4Warning
 from pandas.errors.messages import REDUCTION_MESSAGE
 
+from pandas.core.dtypes.cast import ensure_dtype_can_hold_na
 from pandas.core.dtypes.dtypes import NumpyEADtype
 
 import pandas as pd
@@ -100,6 +101,24 @@ def test_can_hold_na(dtype, expected):
     # GH#72442
     dtype = NumpyEADtype(dtype)
     assert dtype._can_hold_na is expected
+
+
+@pytest.mark.parametrize(
+    "dtype, expected",
+    [
+        ("int64", "float64"),
+        ("uint8", "float64"),
+        ("bool", "object"),
+        ("str", "object"),
+        ("float64", "float64"),
+        ("object", "object"),
+    ],
+)
+def test_ensure_dtype_can_hold_na(dtype, expected):
+    # GH#72442 same promotion as the wrapped numpy dtype, kept as NumpyEADtype
+    result = ensure_dtype_can_hold_na(NumpyEADtype(dtype))
+    assert isinstance(result, NumpyEADtype)
+    assert result == NumpyEADtype(expected)
 
 
 def test_repr():
