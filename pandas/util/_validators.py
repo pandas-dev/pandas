@@ -419,7 +419,11 @@ def validate_scalar_ascending(ascending: Any, obj_name: str) -> bool:
                 f"Length of ascending ({len(ascending)}) must be 1 for {obj_name}"
             )
         ascending = ascending[0]
-    return bool(validate_ascending(ascending))
+    return bool(
+        validate_bool_kwarg(
+            ascending, "ascending", none_allowed=False, int_allowed=True
+        )
+    )
 
 
 def validate_inclusive(inclusive: str | None) -> tuple[bool, bool]:

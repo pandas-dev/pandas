@@ -457,6 +457,8 @@ def test_sort_values_ascending_list(index):
         index.sort_values(ascending=[True, False])
     with pytest.raises(ValueError, match="expected type bool"):
         index.sort_values(ascending="a")
+    with pytest.raises(ValueError, match="expected type bool"):
+        index.sort_values(ascending=[[False]])
 
 
 @pytest.mark.parametrize("na_position", ["first", "last"])
