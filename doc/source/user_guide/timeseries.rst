@@ -276,6 +276,19 @@ option, see the Python `datetime documentation`_.
 
 .. _datetime documentation: https://docs.python.org/3/library/datetime.html#strftime-and-strptime-behavior
 
+If no ``format`` is passed and the first non-null element is a string, pandas
+tries to infer the format from that element and, if it can, uses it to parse all
+elements (see :ref:`io.dayfirst`). With ``errors="coerce"``, elements that do not
+match the inferred format become ``NaT``; otherwise, a ``ValueError`` is raised.
+A common case is ISO8601 strings with and without fractional seconds, since
+:meth:`datetime.datetime.isoformat` omits the fractional part when the
+microsecond is 0. Pass ``format="ISO8601"`` to parse any ISO8601 strings, or
+``format="mixed"`` to infer the format of each element individually.
+
+.. ipython:: python
+
+    pd.to_datetime(["2010-11-12 00:00:00.500", "2010-11-12 00:00:01"], format="ISO8601")
+
 Assembling datetime from multiple DataFrame columns
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -593,7 +606,7 @@ The ``DatetimeIndex`` class contains many time series related optimizations:
 * Unioning of overlapping ``DatetimeIndex`` objects with the same frequency is
   very fast (important for fast data alignment).
 * Quick access to date fields via properties such as ``year``, ``month``, etc.
-* Regularization functions like ``snap`` and very fast ``asof`` logic.
+* Very fast ``asof`` logic.
 
 ``DatetimeIndex`` objects have all the basic functionality of regular ``Index``
 objects, and a smorgasbord of advanced time series specific methods for easy
@@ -934,6 +947,7 @@ There are several time/date properties that one can access from ``Timestamp`` or
     date,"Returns datetime.date (does not contain timezone information)"
     time,"Returns datetime.time (does not contain timezone information)"
     timetz,"Returns datetime.time as local time with timezone information"
+    fold,"Logical indicating if the wall time is the second occurrence of a repeated time"
     dayofyear,"The ordinal day of year"
     day_of_year,"The ordinal day of year"
     dayofweek,"The number of the day of the week with Monday=0, Sunday=6"
@@ -1162,7 +1176,7 @@ used exactly like a ``Timedelta`` - see the
 
 .. ipython:: python
 
-   s - pd.offsets.Day(2)
+   s - pd.offsets.Hour(48)
    td = s - pd.Series(pd.date_range("2011-12-29", "2011-12-31"))
    td
    td + pd.offsets.Minute(15)
@@ -1305,6 +1319,20 @@ results in ``ValueError``.
     pd.Timestamp("2014-08-01 09:00") + bh
     pd.Timestamp("2014-08-01 18:00") + bh
 
+Each business hour is 60 minutes of business time; any part of an hour that
+does not fit before closing continues from the next opening. If the business
+hours are not a whole number of hours long, a ``date_range`` therefore no
+longer lines up with the opening time after the first day.
+
+.. ipython:: python
+
+    bh = pd.offsets.BusinessHour(start="09:30", end="16:00")
+    pd.date_range("2014-08-01 09:30", periods=9, freq=bh)
+
+A 24-hour business day cannot be expressed with ``BusinessHour``. For hourly
+timestamps around the clock on weekdays only, filter an hourly range instead,
+e.g. ``dti[dti.day_of_week < 5]``.
+
 Passing ``start`` time later than ``end`` represents midnight business hour.
 In this case, business hour exceeds midnight and overlap to the next day.
 Valid business hours are distinguished by whether it started from valid ``BusinessDay``.
@@ -1384,6 +1412,15 @@ You can use keyword arguments supported by either ``BusinessHour`` and ``CustomB
 
     # Monday is skipped because it's a holiday, business hour starts from 10:00
     dt + bhour_mon * 2
+
+.. _timeseries.custom_offsets:
+
+Writing your own offset
+~~~~~~~~~~~~~~~~~~~~~~~
+
+To define an offset none of the built-in ones cover, subclass
+:class:`~pandas.tseries.offsets.BaseOffset`. Its docstring lists the methods to
+override and gives an example.
 
 .. _timeseries.offset_aliases:
 
@@ -1857,6 +1894,18 @@ end of the interval is closed:
 
    ts.resample("5Min", closed="left").mean()
 
+For the end-anchored offsets 'ME', 'YE', 'QE', 'BME', 'BYE', 'BQE', and 'W',
+``closed="right"`` puts the whole last day of each period in its bin, while
+with ``closed="left"`` the bin edge is midnight at the start of that day, so
+timestamps on that day fall in the next bin:
+
+.. ipython:: python
+
+   idx = pd.date_range("2011-01-30", "2011-02-01", freq="12h")
+   ser = pd.Series(range(len(idx)), index=idx)
+   ser.resample("ME", closed="right").count()
+   ser.resample("ME", closed="left").count()
+
 Parameters like ``label`` are used to manipulate the resulting labels.
 ``label`` specifies whether the result is labeled with the beginning or
 the end of the interval.
@@ -1893,13 +1942,6 @@ the end of the interval.
     .. ipython:: python
 
         s.resample("B", label="right", closed="right").last().dt.day_name()
-
-The ``axis`` parameter can be set to 0 or 1 and allows you to resample the
-specified axis for a ``DataFrame``.
-
-``kind`` can be set to 'timestamp' or 'period' to convert the resulting index
-to/from timestamp and time span representations. By default ``resample``
-retains the input representation.
 
 ``convention`` can be set to 'start' or 'end' when resampling period data
 (detail below). It specifies how low frequency periods are converted to higher
@@ -2136,6 +2178,7 @@ Backward resample
 Instead of adjusting the beginning of bins, sometimes we need to fix the end of the bins to make a backward resample with a given ``freq``. The backward resample sets ``closed`` to ``'right'`` by default since the last value should be considered as the edge point for the last bin.
 
 We can set ``origin`` to ``'end'``. The value for a specific ``Timestamp`` index stands for the resample result from the current ``Timestamp`` minus ``freq`` to the current ``Timestamp`` with a right close.
+If ``origin`` is ignored for the given ``freq`` (e.g. ``"MS"``), ``closed`` and ``label`` keep their usual defaults.
 
 .. ipython:: python
 
@@ -2181,6 +2224,40 @@ Because ``freq`` represents a span of ``Period``, it cannot be negative like "-3
    pd.Period("2012-1-1 19:00", freq="h")
 
    pd.Period("2012-1-1 19:00", freq="5h")
+
+A ``Period`` starts at the beginning of its frequency's base unit, so any finer
+time information is discarded: a ``"D"`` period always starts at midnight.
+To represent a day-long span starting at another time, use a multiple of a finer
+frequency such as ``"24h"``; to group timestamps into days starting at 08:00, use
+``resample("D", offset="8h")`` instead. ``pd.DateOffset`` objects such as
+``pd.DateOffset(days=1)`` are not supported as a ``Period`` frequency.
+
+.. ipython:: python
+
+   period = pd.Period("2012-1-1 08:00", freq="D")
+   period.start_time, period.end_time
+
+   period = pd.Period("2012-1-1 08:00", freq="24h")
+   period.start_time, period.end_time
+
+A multiplied frequency sets only the length of the span, not a grid the span
+aligns to: a ``"2Q"`` period can start in any quarter. Converting a timestamp
+with a multiplied frequency starts the span at the base unit containing that
+timestamp, so ``to_period("2h")`` does not group timestamps into
+2-hour bins. For a fixed frequency such as ``"2h"``, floor the timestamps
+first (or use :meth:`~Series.resample`) to get aligned bins. For ``"2Q"``,
+shift each quarter back to the start of its half-year.
+
+.. ipython:: python
+
+   pd.Period("2017-05-01", freq="2Q")
+
+   dti = pd.date_range("2016-01-01", periods=4, freq="h")
+   dti.to_period("2h")
+   dti.floor("2h").to_period("2h")
+
+   q = pd.date_range("2017-02-01", periods=4, freq="3MS").to_period("Q")
+   (q - (q.quarter - 1) % 2).asfreq("2Q")
 
 Adding and subtracting integers from periods shifts the period by its own
 frequency. Arithmetic is not allowed between ``Period`` with different ``freq`` (span).
@@ -2604,7 +2681,7 @@ you can use the ``tz_convert`` method.
     Be aware that a time zone definition across versions of time zone libraries may not
     be considered equal.  This may cause problems when working with stored data that
     is localized using one version and operated on with a different version.
-    See :ref:`here<io.hdf5-notes>` for how to handle such a situation.
+    See the :ref:`HDF5 notes and caveats <io.hdf5-notes>` for how to handle this situation.
 
 .. warning::
 
@@ -2662,7 +2739,7 @@ Due to daylight saving time, one wall clock time can occur twice when shifting
 from summer to winter time; fold describes whether the datetime-like corresponds
 to the first (0) or the second time (1) the wall clock hits the ambiguous time.
 Fold is supported only for constructing from naive ``datetime.datetime``
-(see `datetime documentation <https://docs.python.org/3/library/datetime.html>`__ for details) or from :class:`Timestamp`
+(see :external+python:py:mod:`datetime documentation <datetime>` for details) or from :class:`Timestamp`
 or for constructing from components (see below). Fold is supported with ``zoneinfo`` and ``dateutil``
 timezones. We recommend using :meth:`Timestamp.tz_localize` when localizing ambiguous datetimes
 if you need direct control over how they are handled.

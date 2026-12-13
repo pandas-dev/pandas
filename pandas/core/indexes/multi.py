@@ -8,6 +8,7 @@ from collections.abc import (
     Iterable,
     Sequence,
 )
+from copy import deepcopy
 from functools import wraps
 from itertools import zip_longest
 from sys import getsizeof
@@ -217,8 +218,9 @@ class MultiIndex(Index):
     codes : sequence of arrays
         Integers for each level designating which label at each location.
     sortorder : optional int
-        Level of sortedness (must be lexicographically sorted by that
-        level).
+        Number of leading levels whose codes are lexicographically sorted.
+        It does not sort the data. Leave as None to infer it from the data;
+        a value that does not match the data can raise or give wrong results.
     names : optional sequence of objects
         Names for each of the index levels. (name is accepted for compat).
     copy : bool, default False
@@ -277,7 +279,7 @@ class MultiIndex(Index):
     Notes
     -----
     See the `user guide
-    <https://pandas.pydata.org/pandas-docs/stable/user_guide/advanced.html>`__
+    <https://pandas.pydata.org/docs/user_guide/advanced.html>`__
     for more.
 
     Examples
@@ -478,14 +480,19 @@ class MultiIndex(Index):
         MultiIndex. The i-th element of each array together form the i-th
         tuple in the resulting MultiIndex.
 
+        Each level holds the unique values of the corresponding array, sorted
+        when possible and excluding missing values. A Categorical keeps its
+        categories, in their order.
+
         Parameters
         ----------
         arrays : list / sequence of array-likes
             Each array-like gives one level's value for each data point.
             len(arrays) is the number of levels.
         sortorder : int or None
-            Level of sortedness (must be lexicographically sorted by that
-            level).
+            Number of leading levels whose codes are lexicographically sorted.
+            It does not sort the data. Leave as None to infer it from the data;
+            a value that does not match the data can raise or give wrong results.
         names : list / sequence of str, optional
             Names for the levels in the index.
 
@@ -554,13 +561,17 @@ class MultiIndex(Index):
         MultiIndex. The number of elements in each tuple determines the
         number of levels.
 
+        Each level holds the unique values at the corresponding tuple position,
+        sorted when possible and excluding missing values.
+
         Parameters
         ----------
         tuples : list-like of tuples
             Each tuple is the index of one row/column.
         sortorder : int or None
-            Level of sortedness (must be lexicographically sorted by that
-            level).
+            Number of leading levels whose codes are lexicographically sorted.
+            It does not sort the data. Leave as None to infer it from the data;
+            a value that does not match the data can raise or give wrong results.
         names : list / sequence of str, optional
             Names for the levels in the index.
 
@@ -636,6 +647,10 @@ class MultiIndex(Index):
         This method generates a MultiIndex containing all combinations of the
         input iterables, similar to computing the cartesian product.
 
+        Each level holds the unique values of the corresponding iterable, sorted
+        when possible and excluding missing values. A Categorical keeps its
+        categories, in their order.
+
         Parameters
         ----------
         iterables : list / sequence of iterables
@@ -644,8 +659,9 @@ class MultiIndex(Index):
             into a single label; the first occurrence determines the value
             stored in the level.
         sortorder : int or None
-            Level of sortedness (must be lexicographically sorted by that
-            level).
+            Number of leading levels whose codes are lexicographically sorted.
+            It does not sort the data. Leave as None to infer it from the data;
+            a value that does not match the data can raise or give wrong results.
         names : list / sequence of str, optional
             Names for the levels in the index.
             If not explicitly provided, names will be inferred from the
@@ -701,13 +717,18 @@ class MultiIndex(Index):
         Each column of the DataFrame becomes one level of the MultiIndex,
         with the column values used as labels.
 
+        Each level holds the unique values of the corresponding column, sorted
+        when possible and excluding missing values. A categorical column keeps
+        its categories, in their order.
+
         Parameters
         ----------
         df : DataFrame
             DataFrame to be converted to MultiIndex.
         sortorder : int, optional
-            Level of sortedness (must be lexicographically sorted by that
-            level).
+            Number of leading levels whose codes are lexicographically sorted.
+            It does not sort the data. Leave as None to infer it from the data;
+            a value that does not match the data can raise or give wrong results.
         names : list-like, optional
             If no names are provided, use the column names, or tuple of column
             names if the columns is a MultiIndex. If a sequence, overwrite
@@ -783,7 +804,15 @@ class MultiIndex(Index):
                 vals = vals.astype(object)
 
             array_vals = np.asarray(vals)
-            array_vals = algos.take_nd(array_vals, codes, fill_value=index._na_value)
+            if array_vals.dtype.kind in "iu" and (mask := codes == -1).any():
+                # filling NaN via take_nd would cast to float64, GH#24375
+                filled = np.full(len(codes), index._na_value, dtype=object)
+                filled[~mask] = array_vals.take(codes[~mask])
+                array_vals = filled
+            else:
+                array_vals = algos.take_nd(
+                    array_vals, codes, fill_value=index._na_value
+                )
             values.append(array_vals)
 
         arr = lib.fast_zip(values)
@@ -956,14 +985,17 @@ class MultiIndex(Index):
 
         if level is None:
             new_levels = FrozenList(
-                ensure_index(lev, copy=copy)._view() for lev in levels
+                ensure_index(lev, copy=copy, tupleize_list=False)._view()
+                for lev in levels
             )
             level_numbers: range | list[int] = range(len(new_levels))
         else:
             level_numbers = [self._get_level_number(lev) for lev in level]
             new_levels_list = list(self._levels)
             for lev_num, lev in zip(level_numbers, levels, strict=True):
-                new_levels_list[lev_num] = ensure_index(lev, copy=copy)._view()
+                new_levels_list[lev_num] = ensure_index(
+                    lev, copy=copy, tupleize_list=False
+                )._view()
             new_levels = FrozenList(new_levels_list)
 
         if verify_integrity:
@@ -1378,6 +1410,31 @@ class MultiIndex(Index):
 
     # --------------------------------------------------------------------
 
+    def _validate_names(
+        self,
+        name: Hashable = None,
+        names: Sequence[Hashable] | None = None,
+    ) -> list[Hashable]:
+        """
+        Validate the ``name`` or ``names`` passed to ``copy``.
+        """
+        if names is not None and name is not None:
+            raise TypeError("Can only provide one of `names` and `name`")
+        if names is not None:
+            if not is_list_like(names):
+                raise TypeError("Must pass list-like as `names`.")
+            new_names = list(names)
+        elif not is_list_like(name):
+            new_names = [name]
+        else:
+            new_names = list(cast("Iterable[Hashable]", name))
+
+        if len(new_names) != self.nlevels:
+            raise ValueError(
+                f"Length of new names must be {self.nlevels}, got {len(new_names)}"
+            )
+        return new_names
+
     # error: Signature of "copy" incompatible with supertype "Index"
     def copy(  # type: ignore[override]
         self,
@@ -1434,13 +1491,14 @@ class MultiIndex(Index):
         MultiIndex([('a', 'b', 'c')],
                    )
         """
-        names = self._validate_names(name=name, names=names, deep=deep)
+        if names is None and name is None:
+            names = deepcopy(self.names) if deep else self.names
+        else:
+            names = self._validate_names(name=name, names=names)
         keep_id = not deep
         levels, codes = None, None
 
         if deep:
-            from copy import deepcopy
-
             levels = deepcopy(self.levels)
             codes = deepcopy(self.codes)
 
@@ -2173,6 +2231,32 @@ class MultiIndex(Index):
             level = self._get_level_number(level)
             return self._get_level_values(level=level, unique=True)
 
+    def to_list(self) -> list[Any]:
+        """
+        Return a list of the elements of the MultiIndex.
+
+        The list will be a list of tuples, with the length of each tuple corresponding
+        to the number of levels in the MultiIndex.
+
+        Returns
+        -------
+        list
+            A list of tuples representing the MultiIndex elements.
+
+        See Also
+        --------
+        Index.to_list : Return a list of the values for an Index.
+
+        Examples
+        --------
+        >>> mi = pd.MultiIndex.from_product([["a", "b"], ["apple", "banana"]])
+        >>> mi.to_list()
+        [('a', 'apple'), ('a', 'banana'), ('b', 'apple'), ('b', 'banana')]
+        """
+        return super().to_list()
+
+    tolist = to_list
+
     def to_frame(
         self,
         index: bool = True,
@@ -2256,7 +2340,8 @@ class MultiIndex(Index):
             {level: self._get_level_values(level) for level in range(len(self.levels))},
             copy=False,
         )
-        result.columns = idx_names
+        # GH#18484 tuple names are labels, not a passed axis
+        result.columns = ensure_index(idx_names, tupleize_list=False)
 
         if index:
             result.index = self
@@ -2279,11 +2364,8 @@ class MultiIndex(Index):
         See Also
         --------
         MultiIndex.from_tuples : Convert flat index back to MultiIndex.
-
-        Notes
-        -----
-        This method will simply return the caller if called by anything other
-        than a MultiIndex.
+        Index.to_flat_index : Same method on a regular Index, which returns
+            the Index unchanged.
 
         Examples
         --------
@@ -2472,9 +2554,7 @@ class MultiIndex(Index):
 
         changed = False
         for lev, level_codes in zip(self.levels, self.codes, strict=True):
-            # Since few levels are typically unused, bincount() is more
-            # efficient than unique() - however it only accepts positive values
-            # (and drops order):
+            # The used codes in increasing order, with -1 (NA) first if present.
             uniques = np.where(np.bincount(level_codes + 1) > 0)[0] - 1
             has_na = int(len(uniques) and (uniques[0] == -1))
 
@@ -2483,16 +2563,6 @@ class MultiIndex(Index):
                     break
                 # We have unused levels
                 changed = True
-
-                # Recalculate uniques, now preserving order.
-                # Can easily be cythonized by exploiting the already existing
-                # "uniques" and stop parsing "level_codes" when all items
-                # are found:
-                uniques = algos.unique(level_codes)
-                if has_na:
-                    na_idx = np.where(uniques == -1)[0]
-                    # Just ensure that -1 is in first position:
-                    uniques[[0, na_idx[0]]] = uniques[[na_idx[0], 0]]
 
                 # codes get mapped from uniques to 0:len(uniques)
                 # -1 (if present) is mapped to last position
@@ -2740,14 +2810,14 @@ class MultiIndex(Index):
             levels = []
             names = []
             for i in range(self.nlevels):
-                level_values = self.levels[i]
                 with warnings.catch_warnings():
                     # levels need not be sortable, GH#61477
                     warnings.filterwarnings(
                         "ignore", ".*sort order is undefined", RuntimeWarning
                     )
-                    for mi in other:
-                        level_values = level_values.union(mi.levels[i])
+                    level_values = _union_levels(
+                        [mi.levels[i] for mi in [self, *other]]
+                    )
                 level_codes = [
                     recode_for_categories(
                         mi.codes[i], mi.levels[i], level_values, copy=False
@@ -3292,30 +3362,23 @@ class MultiIndex(Index):
         ]
         sortorder = None
 
-        # Validate that levels being sorted have comparable types (GH#21136).
-        # Since we sort by integer codes rather than actual values, we need
-        # to ensure the level values are sortable; otherwise the code-based
-        # sort silently produces a meaningless ordering.
-        # After _sort_levels_monotonic (called before sortlevel in the
-        # standard path), a level that is still non-monotonic with object
-        # dtype must contain incomparable types.
+        # We sort by codes, so the levels must be sorted first (GH#52683).
+        mi = self._sort_levels_monotonic()
+
+        # raise for incomparable object levels rather than sort by position (GH#21136)
         for lev_num in level:
-            lev_values = self.levels[lev_num]
-            if (
-                lev_values.dtype == object
-                and not lev_values.is_monotonic_increasing
-                and not lev_values.is_monotonic_decreasing
-            ):
+            lev_values = mi.levels[lev_num]
+            if lev_values.dtype == object and not lev_values.is_monotonic_increasing:
                 lev_values.argsort()
 
-        codes = [self.codes[lev] for lev in level]
+        codes = [mi.codes[lev] for lev in level]
         # we have a directed ordering via ascending
         if isinstance(ascending, list):
             if not len(level) == len(ascending):
                 raise ValueError("level must have same length as ascending")
         elif sort_remaining:
             codes.extend(
-                [self.codes[lev] for lev in range(len(self.levels)) if lev not in level]
+                [mi.codes[lev] for lev in range(mi.nlevels) if lev not in level]
             )
         else:
             sortorder = level[0]
@@ -3325,12 +3388,12 @@ class MultiIndex(Index):
         )
 
         indexer = ensure_platform_int(indexer)
-        new_codes = [level_codes.take(indexer) for level_codes in self.codes]
+        new_codes = [level_codes.take(indexer) for level_codes in mi.codes]
 
         new_index = MultiIndex(
             codes=new_codes,
-            levels=self.levels,
-            names=self.names,
+            levels=mi.levels,
+            names=mi.names,
             sortorder=sortorder,
             verify_integrity=False,
         )
@@ -3389,7 +3452,33 @@ class MultiIndex(Index):
             self._raise_if_missing(key, indexer, axis_name)
             return self[indexer], indexer
 
+        if len(keyarr) and 0 < len(keyarr[0]) < self.nlevels:
+            nlev = len(keyarr[0])
+            if isinstance(keyarr, MultiIndex) or all(
+                isinstance(tup, tuple) and len(tup) == nlev for tup in keyarr
+            ):
+                # GH#16083 partial tuples select on the first nlev levels
+                return self._get_indexer_partial_tuples(keyarr, nlev, axis_name)
+
         return super()._get_indexer_strict(key, axis_name)
+
+    def _get_indexer_partial_tuples(
+        self, keyarr, nlev: int, axis_name: str
+    ) -> tuple[Index, npt.NDArray[np.intp]]:
+        """
+        Find all rows whose first `nlev` levels match each key, in key order.
+        """
+        trunc = MultiIndex(
+            levels=self.levels[:nlev], codes=self.codes[:nlev], verify_integrity=False
+        )
+        indexer, missing = trunc.get_indexer_non_unique(keyarr)
+        if len(missing):
+            keys = ensure_index(keyarr)
+            if len(missing) == len(keys):
+                raise KeyError(f"None of [{keys}] are in the [{axis_name}]")
+            not_found = list(keys[missing].unique())
+            raise KeyError(f"{not_found} not in index")
+        return self[indexer], indexer
 
     def _raise_if_missing(self, key, indexer, axis_name: str) -> None:
         keyarr = key
@@ -3417,7 +3506,10 @@ class MultiIndex(Index):
         """
         lev = self.levels[0]
         codes = self._codes[0]
-        cat = Categorical.from_codes(codes=codes, categories=lev, validate=False)
+        if isinstance(lev.dtype, CategoricalDtype):
+            cat = lev._values.take(codes, allow_fill=True)
+        else:
+            cat = Categorical.from_codes(codes=codes, categories=lev, validate=False)
         ci = Index(cat, copy=False)
         return ci.get_indexer_for(target)
 
@@ -3491,7 +3583,8 @@ class MultiIndex(Index):
         end : label or tuple
             If None, defaults to the end
         step : int or None
-            Slice step
+            If None, defaults to 1. Only the sign is used: a negative ``step``
+            gives bounds for a reversed slice.
 
         Returns
         -------
@@ -3567,9 +3660,13 @@ class MultiIndex(Index):
                     raise TypeError(f"Level type mismatch: {lab}")
                 if side == "right" and loc >= 0:
                     loc -= 1
-                return start + algos.searchsorted(section, loc, side=side)
-
-            idx = self._get_loc_single_level_index(lev, lab)
+                if not (0 <= loc < len(lev) and lev[loc] == lab):
+                    return start + algos.searchsorted(section, loc, side=side)
+                # GH#55969 lab equals a level value the lookup missed, e.g.
+                #  np.datetime64 vs datetime.date
+                idx = loc
+            else:
+                idx = self._get_loc_single_level_index(lev, lab)
             if isinstance(idx, slice) and k < n - 1:
                 # Get start and end value from slice, necessary when a non-integer
                 # interval is given as input GH#37707
@@ -4072,6 +4169,11 @@ class MultiIndex(Index):
                 # it was a string sliced)
                 start = getattr(start, "start", start)
                 stop = getattr(stop, "stop", stop)
+                if level == 0 and self._lexsort_depth > 0 and step is None:
+                    # GH#52714 sorted, so can return slice object -> view
+                    i = algos.searchsorted(level_codes, start, side="left")
+                    j = algos.searchsorted(level_codes, stop, side="left")
+                    return slice(i, j, step)
                 return convert_indexer(start, stop, step)
 
             elif level > 0 or self._lexsort_depth == 0 or step is not None:
@@ -4169,6 +4271,16 @@ class MultiIndex(Index):
 
         >>> mi.get_locs([[True, False, True], slice("e", "f")])  # doctest: +SKIP
         array([2], dtype=int64)
+        """
+        locs = self._get_locs(seq)
+        if isinstance(locs, slice):
+            return np.arange(*locs.indices(len(self)), dtype=np.intp)
+        return locs
+
+    def _get_locs(self, seq) -> slice | npt.NDArray[np.intp]:
+        """
+        Like get_locs, but return a slice when the selected rows are contiguous
+        and that is known without building a mask, so .loc can return a view.
         """
 
         # GH#45762 Checked first: an Ellipsis is never supported at all, so
@@ -4316,7 +4428,7 @@ class MultiIndex(Index):
                     else:
                         level_unique = level_index._index_as_unique
                     try:
-                        target = ensure_index(k)
+                        target = ensure_index(k, tupleize_list=False)
                     except (NotImplementedError, ValueError):
                         # GH#64807 an Index cannot hold the key at all (float16,
                         #  or a timedelta64 with a month/year unit), so only the
@@ -4427,6 +4539,13 @@ class MultiIndex(Index):
             else:
                 # a slice or a single label
                 lvl_indexer = self._get_level_indexer(k, level=i, indexer=indexer)
+                if (
+                    indexer is None
+                    and isinstance(lvl_indexer, slice)
+                    and all(com.is_null_slice(x) for x in seq[i + 1 :])
+                ):
+                    # GH#52714 no later level narrows this, so skip the mask
+                    return lvl_indexer
 
             # update indexer
             lvl_indexer = _to_bool_indexer(lvl_indexer)
@@ -4729,22 +4848,30 @@ class MultiIndex(Index):
             return result.set_names(result_names)
 
     def _convert_can_do_setop(self, other):
-        result_names = self.names
-
         if not isinstance(other, Index):
             if len(other) == 0:
                 return self[:0], self.names
-            else:
-                msg = "other must be a MultiIndex or a list of tuples"
+            # from_tuples would split a str/bytes-like entry into its elements
+            #  and treat it as a tuple of level values, see GH#39699
+            if not any(
+                issubclass(entry_type, (str, bytes, bytearray, memoryview))
+                for entry_type in set(map(type, other))
+            ):
                 try:
                     other = MultiIndex.from_tuples(other, names=self.names)
                 except (ValueError, TypeError) as err:
-                    # ValueError raised by tuples_to_object_array if we
-                    #  have non-object dtype
-                    raise TypeError(msg) from err
-        else:
-            result_names = get_unanimous_names(self, other)
+                    # wrong-length rows raise rather than becoming flat labels
+                    if all(is_list_like(entry) for entry in other):
+                        raise TypeError(
+                            "other must be a MultiIndex or a list of tuples"
+                        ) from err
+                else:
+                    return other, self.names
+            # entries are not all tuples; treat them as flat labels, matching
+            #  an Index operand, see GH#39699
+            other = Index(other, tupleize_cols=False)
 
+        result_names = get_unanimous_names(self, other)
         return other, result_names
 
     # --------------------------------------------------------------------
@@ -4986,6 +5113,7 @@ class MultiIndex(Index):
             values = list(values)
 
         if level is None:
+            algos.warn_dataframe_isin_values(values)
             if len(values) == 0:
                 return np.zeros((len(self),), dtype=np.bool_)
             if not isinstance(values, MultiIndex):
@@ -5135,6 +5263,25 @@ class MultiIndex(Index):
 def _raise_key_length_error(key_length: int, nlevels: int) -> NoReturn:
     """One spelling of the over-long-key message for every site that raises it."""
     raise KeyError(f"Key length ({key_length}) exceeds index depth ({nlevels})")
+
+
+def _union_levels(levels: list[Index]) -> Index:
+    if is_object_dtype(levels[0].dtype) or not lib.dtypes_all_equal(
+        [level.dtype for level in levels]
+    ):
+        # Mixed dtypes can change the result dtype. Object values can be
+        # unorderable, so intermediate unions also depend on the original order.
+        result = levels[0]
+        for level in levels[1:]:
+            result = result.union(level)
+        return result
+
+    while len(levels) > 1:
+        pairs = [levels[i].union(levels[i + 1]) for i in range(0, len(levels) - 1, 2)]
+        if len(levels) % 2:
+            pairs.append(levels[-1])
+        levels = pairs
+    return levels[0]
 
 
 def _lexsort_depth(codes: list[np.ndarray], nlevels: int) -> int:

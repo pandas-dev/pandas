@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Sequence
 import inspect
 import re
 from typing import (
@@ -30,6 +31,7 @@ from pandas.errors import (
     OutOfBoundsDatetime,
     Pandas4Warning,
 )
+from pandas.errors.messages import INVALID_SETITEM_VALUE
 from pandas.util._decorators import cache_readonly
 from pandas.util._exceptions import find_stack_level
 from pandas.util._validators import validate_bool_kwarg
@@ -107,6 +109,7 @@ from pandas.core.computation import expressions
 from pandas.core.construction import (
     ensure_wrapped_if_datetimelike,
     extract_array,
+    warn_non_native_byteorder,
 )
 from pandas.core.indexers import (
     check_setitem_lengths,
@@ -120,7 +123,6 @@ if TYPE_CHECKING:
         Callable,
         Generator,
         Iterable,
-        Sequence,
     )
 
     from pandas._typing import (
@@ -482,7 +484,9 @@ class Block(PandasObject, libinternals.Block):
             raise_on_upcast = False
 
         if raise_on_upcast:
-            raise TypeError(f"Invalid value '{other}' for dtype '{self.values.dtype}'")
+            raise TypeError(
+                INVALID_SETITEM_VALUE.format(value=other, dtype=self.values.dtype)
+            )
         if self.values.dtype == new_dtype:
             raise AssertionError(
                 f"Did not expect new dtype {new_dtype} to equal self.dtype "
@@ -1876,6 +1880,16 @@ class EABackedBlock(Block):
 
         if other is lib.no_default:
             other = self.fill_value
+        elif (
+            arr.ndim == 2
+            and is_list_like(other)
+            and isinstance(other, Sequence)
+            and not isinstance(other, tuple)
+            and len(other) == len(arr)
+        ):
+            # GH#70533 line up a list against the rows, as for a Series, rather
+            #  than letting it broadcast across the columns
+            other = construct_1d_object_array_from_listlike(other).reshape(-1, 1)
 
         icond, noop = validate_putmask(arr, ~cond)
         if noop:
@@ -2444,6 +2458,8 @@ def maybe_coerce_values(values: ArrayLike) -> ArrayLike:
 
         if issubclass(values.dtype.type, str):
             values = np.array(values, dtype=object)
+        elif isinstance(values, np.ndarray):
+            warn_non_native_byteorder(values)
 
     return values
 

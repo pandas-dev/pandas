@@ -836,3 +836,14 @@ b,j,y
     )
     expected = pd.DataFrame([["a", "i"], ["b", "j"]], dtype="string[pyarrow]")
     tm.assert_frame_equal(result, expected)
+
+
+def test_tuple_names_no_warning_pyarrow(pyarrow_parser_only):
+    # GH#18484 names= is user-passed but becomes a MultiIndex already
+    parser = pyarrow_parser_only
+    tuples = [(0, 1), (3, 4)]
+    with tm.assert_produces_warning(None):
+        result = parser.read_csv(
+            StringIO("1,2\n3,4"), names=tuples, dtype={(0, 1): float}
+        )
+    tm.assert_index_equal(result.columns, pd.MultiIndex.from_tuples(tuples))

@@ -26,6 +26,7 @@ representation of the data for further data processing or data summarization.
 -----------------------------------------------------
 
 .. image:: ../_static/reshaping_pivot.png
+   :alt: Diagram comparing stacked records with pivoted columns
 
 :func:`~pandas.pivot`
 ~~~~~~~~~~~~~~~~~~~~~
@@ -171,6 +172,7 @@ as having a multi-level index:
 -------------------------------------------------------
 
 .. image:: ../_static/reshaping_stack.png
+   :alt: Diagram showing DataFrame column levels moved to the row index by stack
 
 Closely related to the :meth:`~DataFrame.pivot` method are the related
 :meth:`~DataFrame.stack` and :meth:`~DataFrame.unstack` methods available on
@@ -186,6 +188,7 @@ Closely related to the :meth:`~DataFrame.pivot` method are the related
   :class:`DataFrame` with a new inner-most level of column labels.
 
 .. image:: ../_static/reshaping_unstack.png
+   :alt: Diagram showing DataFrame row index levels moved to the column axis by unstack
 
 .. ipython:: python
 
@@ -205,7 +208,7 @@ produce either:
 * A :class:`DataFrame`, in the case of a :class:`MultiIndex` in the columns.
 
 If the columns have a :class:`MultiIndex`, you can choose which level to stack. The
-stacked level becomes the new lowest level in a :class:`MultiIndex` on the columns:
+stacked level becomes the new inner-most level of the row index:
 
 .. ipython:: python
 
@@ -225,6 +228,7 @@ unstacks the **last level**:
 .. _reshaping.unstack_by_name:
 
 .. image:: ../_static/reshaping_unstack_1.png
+   :alt: Diagram comparing unstack with level selected by its index name
 
 If the indexes have names, you can use the level names instead of specifying
 the level numbers:
@@ -235,6 +239,7 @@ the level numbers:
 
 
 .. image:: ../_static/reshaping_unstack_0.png
+   :alt: Diagram comparing unstack with level selected by its level number
 
 Notice that the :meth:`~DataFrame.unstack` method implicitly sorts the index levels involved,
 while :meth:`~DataFrame.stack` preserves the order of the stacked column level. Because
@@ -248,7 +253,7 @@ while :meth:`~DataFrame.stack` preserves the order of the stacked column level. 
    index = pd.MultiIndex.from_product([[2, 1], ["a", "b"]])
    df = pd.DataFrame(np.random.randn(4), index=index, columns=["A"])
    df
-   all(df.unstack().stack() == df.sort_index())
+   df.unstack().stack().equals(df.sort_index())
 
 .. _reshaping.stack_multiple:
 
@@ -322,6 +327,7 @@ The missing value can be filled with a specific value with the ``fill_value`` ar
 -----------------------------------------------------
 
 .. image:: ../_static/reshaping_melt.png
+   :alt: Diagram showing identifier columns retained and measured columns converted to rows
 
 The top-level :func:`~pandas.melt` function and the corresponding :meth:`DataFrame.melt`
 are useful to reshape a :class:`DataFrame` into a format where one or more columns
@@ -492,7 +498,7 @@ The values can be cast to a different type using the ``dtype`` argument.
     pd.get_dummies(df, dtype=np.float32).dtypes
 
 :func:`~pandas.from_dummies` converts the output of :func:`~pandas.get_dummies` back into
-a :class:`Series` of categorical values from indicator values.
+a :class:`DataFrame` of categorical values from indicator values.
 
 .. ipython:: python
 

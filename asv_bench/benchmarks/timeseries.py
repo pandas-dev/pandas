@@ -294,4 +294,21 @@ class DatetimeAccessor:
         self.series.dt.year
 
 
+class ArrowDatetimeAccessor:
+    params = ["timestamp[ns][pyarrow]", "timestamp[ns, tz=UTC][pyarrow]"]
+    param_names = ["dtype"]
+
+    def setup(self, dtype):
+        N = 100000
+        self.series = Series(
+            date_range(start="1/1/2000", periods=N, freq="min"), dtype=dtype
+        )
+
+    def time_dt_accessor_year(self, dtype):
+        self.series.dt.year
+
+    def time_dt_accessor_is_month_end(self, dtype):
+        self.series.dt.is_month_end
+
+
 from .pandas_vb_common import setup  # noqa: F401 isort:skip

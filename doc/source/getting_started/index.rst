@@ -7,7 +7,7 @@ Getting started
 ===============
 
 To quickly try pandas in your browser without installing anything, you can use
-the `Try pandas online <https://pandas.pydata.org/try.html>`__ page.
+the :doc:`Try pandas online </try>` page.
 
 Installation
 ------------
@@ -22,11 +22,11 @@ Installation
 
         pandas can be installed via conda from `conda-forge <https://anaconda.org/conda-forge/pandas>`__.
 
-        ++++++++++++++++++++++
+        .. card-footer::
 
-        .. code-block:: bash
+            .. code-block:: bash
 
-            conda install -c conda-forge pandas
+                conda install -c conda-forge pandas
 
     .. grid-item-card:: Prefer pip?
         :class-card: install-card
@@ -35,11 +35,11 @@ Installation
 
         pandas can be installed via pip from `PyPI <https://pypi.org/project/pandas>`__.
 
-        ++++
+        .. card-footer::
 
-        .. code-block:: bash
+            .. code-block:: bash
 
-            pip install pandas
+                pip install pandas
 
     .. grid-item-card:: In-depth instructions?
         :class-card: install-card
@@ -49,15 +49,15 @@ Installation
         Installing a specific version? Installing from source? Check the advanced
         installation page.
 
-        +++
+        .. card-footer::
 
-        .. button-ref:: install
-            :ref-type: ref
-            :click-parent:
-            :color: secondary
-            :expand:
+            .. button-ref:: install
+                :ref-type: ref
+                :click-parent:
+                :color: secondary
+                :expand:
 
-            Learn more
+                Learn more
 
 
 .. _gentle_intro:
@@ -93,6 +93,7 @@ When working with tabular data, such as data stored in spreadsheets or databases
 to explore, clean, and process your data. In pandas, a data table is called a :class:`DataFrame`.
 
 .. image:: ../_static/schemas/01_table_dataframe.svg
+   :alt: Diagram of a DataFrame with labeled rows and columns
    :align: center
 
 .. raw:: html
@@ -140,6 +141,7 @@ pandas supports the integration with many file formats or data sources out of th
 data sources is provided by functions with the prefix, ``read_*``. Similarly, the ``to_*`` methods are used to store data.
 
 .. image:: ../_static/schemas/02_io_readwrite.svg
+   :alt: Diagram showing pandas reading and writing tabular data
    :align: center
 
 .. raw:: html
@@ -187,6 +189,7 @@ Selecting or filtering specific rows and/or columns? Filtering the data on a par
 data you need are available in pandas.
 
 .. image:: ../_static/schemas/03_subset_columns_rows.svg
+   :alt: Diagram showing selection of rows and columns from a table
    :align: center
 
 .. raw:: html
@@ -234,6 +237,7 @@ pandas provides plotting for your data right out of the box with the power of Ma
 corresponding to your data.
 
 .. image:: ../_static/schemas/04_plot_overview.svg
+   :alt: Overview of pandas plotting types, including line, bar, scatter, and box plots
    :align: center
 
 .. raw:: html
@@ -281,6 +285,7 @@ There's no need to loop over all rows of your data table to do calculations. Col
 Adding a column to a :class:`DataFrame` based on existing data in other columns is straightforward.
 
 .. image:: ../_static/schemas/05_newcolumn_2.svg
+   :alt: Diagram showing a derived column added to a table
    :align: center
 
 .. raw:: html
@@ -328,6 +333,7 @@ Basic statistics (mean, median, min, max, counts...) are easily calculable acros
 data set, a sliding window of the data, or grouped by categories. The latter is also known as the split-apply-combine approach.
 
 .. image:: ../_static/schemas/06_groupby.svg
+   :alt: Diagram showing data split into groups, summarized, and combined
    :align: center
 
 .. raw:: html
@@ -375,6 +381,7 @@ Change the structure of your data table in a variety of ways. You can use :func:
  to go from long to wide format. With aggregations built-in, a pivot table can be created with a single command.
 
 .. image:: ../_static/schemas/07_melt.svg
+   :alt: Diagram showing tables reshaped from wide to long format
    :align: center
 
 .. raw:: html
@@ -421,6 +428,7 @@ Change the structure of your data table in a variety of ways. You can use :func:
 Multiple tables can be concatenated column wise or row wise with pandas' database-like join and merge operations.
 
 .. image:: ../_static/schemas/08_concat_row.svg
+   :alt: Diagram showing tables concatenated by rows
    :align: center
 
 .. raw:: html
@@ -557,15 +565,15 @@ the pandas-equivalent operations compared to software you already know:
         `tidyverse <https://www.tidyverse.org>`__ which use and extend ``data.frame``
         for convenient data handling functionalities similar to pandas.
 
-        +++
+        .. card-footer::
 
-        .. button-ref:: compare_with_r
-            :ref-type: ref
-            :click-parent:
-            :color: secondary
-            :expand:
+            .. button-ref:: compare_with_r
+                :ref-type: ref
+                :click-parent:
+                :color: secondary
+                :expand:
 
-            Learn more
+                Learn more
 
     .. grid-item-card::
         :img-top: ../_static/logo_sql.svg
@@ -576,15 +584,15 @@ the pandas-equivalent operations compared to software you already know:
         Already familiar with ``SELECT``, ``GROUP BY``, ``JOIN``, etc.?
         Many SQL manipulations have equivalents in pandas.
 
-        +++
+        .. card-footer::
 
-        .. button-ref:: compare_with_sql
-            :ref-type: ref
-            :click-parent:
-            :color: secondary
-            :expand:
+            .. button-ref:: compare_with_sql
+                :ref-type: ref
+                :click-parent:
+                :color: secondary
+                :expand:
 
-            Learn more
+                Learn more
 
     .. grid-item-card::
         :img-top: ../_static/logo_stata.svg
@@ -596,15 +604,15 @@ the pandas-equivalent operations compared to software you already know:
         statistical software suite corresponds to the pandas ``DataFrame``.
         Many of the operations known from STATA have an equivalent in pandas.
 
-        +++
+        .. card-footer::
 
-        .. button-ref:: compare_with_stata
-            :ref-type: ref
-            :click-parent:
-            :color: secondary
-            :expand:
+            .. button-ref:: compare_with_stata
+                :ref-type: ref
+                :click-parent:
+                :color: secondary
+                :expand:
 
-            Learn more
+                Learn more
 
     .. grid-item-card::
         :img-top: ../_static/spreadsheets/logo_excel.svg
@@ -616,15 +624,15 @@ the pandas-equivalent operations compared to software you already know:
         or other spreadsheet programs will find that many of the concepts are
         transferable to pandas.
 
-        +++
+        .. card-footer::
 
-        .. button-ref:: compare_with_spreadsheets
-            :ref-type: ref
-            :click-parent:
-            :color: secondary
-            :expand:
+            .. button-ref:: compare_with_spreadsheets
+                :ref-type: ref
+                :click-parent:
+                :color: secondary
+                :expand:
 
-            Learn more
+                Learn more
 
     .. grid-item-card::
         :img-top: ../_static/logo_sas.svg
@@ -637,22 +645,22 @@ the pandas-equivalent operations compared to software you already know:
         Also SAS vectorized operations such as filtering or string processing operations
         have similar functions in pandas.
 
-        +++
+        .. card-footer::
 
-        .. button-ref:: compare_with_sas
-            :ref-type: ref
-            :click-parent:
-            :color: secondary
-            :expand:
+            .. button-ref:: compare_with_sas
+                :ref-type: ref
+                :click-parent:
+                :color: secondary
+                :expand:
 
-            Learn more
+                Learn more
 
 Tutorials
 ---------
 
 For a quick overview of pandas functionality, see :ref:`10 Minutes to pandas<10min>`.
 
-You can also reference the pandas `cheat sheet <https://pandas.pydata.org/Pandas_Cheat_Sheet.pdf>`_
+You can also reference the pandas `cheat sheet </Pandas_Cheat_Sheet.pdf>`_
 for a succinct guide for manipulating data with pandas.
 
 The community produces a wide variety of tutorials available online. Some of the
@@ -671,3 +679,4 @@ material is enlisted in the community contributed :ref:`communitytutorials`.
     intro_tutorials/index
     comparison/index
     tutorials
+    Try pandas online </try>

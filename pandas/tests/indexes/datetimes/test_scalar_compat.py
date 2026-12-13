@@ -9,10 +9,11 @@ from datetime import (
     time,
 )
 import locale
-import unicodedata
 
 import numpy as np
 import pytest
+
+from pandas._config import using_string_dtype
 
 from pandas._libs.tslibs import timezones
 from pandas.errors import Pandas4Warning
@@ -80,6 +81,32 @@ class TestDatetimeIndexOps:
         result = index.timetz
 
         tm.assert_numpy_array_equal(result, expected)
+
+    def test_dti_fold(self, tz_naive_fixture, unit):
+        # GH#47130 match Timestamp.fold, with NaT as False
+        tz = timezones.maybe_get_tz(tz_naive_fixture)
+        utc = pd.date_range(
+            "2020-11-01 04:00", periods=12, freq="30min", tz="UTC", unit=unit
+        )
+        index = utc.tz_localize(None) if tz is None else utc.tz_convert(tz)
+        index = index.insert(1, pd.NaT)
+
+        expected = np.array([ts is not pd.NaT and bool(ts.fold) for ts in index])
+        tm.assert_numpy_array_equal(index.fold, expected)
+        result = index._data.reshape(-1, 1).fold
+        tm.assert_numpy_array_equal(result, expected.reshape(-1, 1))
+
+    @pytest.mark.parametrize("tz", ["US/Eastern", "dateutil/US/Eastern"])
+    def test_dti_fold_ambiguous(self, tz):
+        # GH#47130
+        index = pd.date_range(
+            "2020-11-01 05:00", periods=3, freq="h", tz="UTC"
+        ).tz_convert(tz)
+        expected = np.array([False, True, False])
+        tm.assert_numpy_array_equal(index.fold, expected)
+
+        result = index.tz_localize(None).tz_localize(tz, ambiguous=~index.fold)
+        tm.assert_index_equal(result, index, check_freq=False)
 
     @pytest.mark.parametrize(
         "field",
@@ -190,23 +217,39 @@ class TestDatetimeIndexOps:
         dti = pd.date_range(freq="ME", start="2012", end="2013")
         result = dti.month_name(locale=time_locale)
         expected = pd.Index([month.capitalize() for month in expected_months])
-
-        # work around different normalization schemes GH#22342
-        result = result.str.normalize("NFD")
-        expected = expected.str.normalize("NFD")
-
         tm.assert_index_equal(result, expected)
 
         for item, expected in zip(dti, expected_months, strict=True):
             result = item.month_name(locale=time_locale)
-            expected = expected.capitalize()
-
-            result = unicodedata.normalize("NFD", result)
-            expected = unicodedata.normalize("NFD", result)
-
-            assert result == expected
+            assert result == expected.capitalize()
         dti = dti.append(pd.DatetimeIndex([pd.NaT]))
         assert np.isnan(dti.month_name(locale=time_locale)[-1])
+
+    def test_day_name_month_name_dotted_capital_i(self, monkeypatch):
+        # GH#22342 "İ".lower() is two code points; the names must match calendar's
+        #  spelling, not a decomposed "I" + U+0307
+        days = ["İsnin", *calendar.day_name[1:]]
+        months = [*calendar.month_name[:6], "İyun", "İyul", *calendar.month_name[8:]]
+        monkeypatch.setattr(calendar, "day_name", days)
+        monkeypatch.setattr(calendar, "month_name", months)
+        dti = pd.DatetimeIndex(["2017-06-05", "2017-07-05"])  # a Monday
+
+        result = dti.day_name(locale="C")
+        tm.assert_index_equal(result, pd.Index(["İsnin", days[2].capitalize()]))
+        assert dti[0].day_name(locale="C") == "İsnin"
+
+        result = dti.month_name(locale="C")
+        tm.assert_index_equal(result, pd.Index(["İyun", "İyul"]))
+        assert dti[0].month_name(locale="C") == "İyun"
+
+    @pytest.mark.skipif(
+        not tm.can_set_locale("se_FI", locale.LC_TIME), reason="se_FI not installed"
+    )
+    def test_month_name_locale_unknown_to_python(self):
+        # GH#22342 a locale name that locale.getlocale cannot parse
+        with tm.set_locale("se_FI", locale.LC_TIME):
+            expected = calendar.month_name[6].capitalize()
+        assert pd.Timestamp("2017-06-05").month_name(locale="se_FI") == expected
 
     def test_dti_week(self):
         # GH#6538: Check that DatetimeIndex and its TimeStamp elements
@@ -538,3 +581,17 @@ def test_day_of_year_and_is_leap_year_beyond_int32():
     assert dti[0].is_leap_year
     assert dti.is_leap_year[0]
     assert pd.Series(dti).dt.is_leap_year[0]
+
+
+@pytest.mark.parametrize(
+    "method, name", [("month_name", "June"), ("day_name", "Monday")]
+)
+def test_day_name_month_name_respects_string_storage(string_storage, method, name):
+    # month_name/day_name raised under mode.string_storage="python", see GH#72631
+    dti = pd.DatetimeIndex(["2017-06-05", "NaT"])
+    with pd.option_context("mode.string_storage", string_storage):
+        result = getattr(dti, method)()
+        expected = pd.Index([name, np.nan], dtype=object)
+        if using_string_dtype():
+            expected = expected.astype(pd.StringDtype(string_storage, na_value=np.nan))
+    tm.assert_index_equal(result, expected)
