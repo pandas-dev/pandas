@@ -1,7 +1,10 @@
 import numpy as np
 import pytest
 
-from pandas.errors import InvalidIndexError
+from pandas.errors import (
+    InvalidIndexError,
+    Pandas4Warning,
+)
 import pandas.util._test_decorators as td
 
 from pandas.core.dtypes.common import is_integer
@@ -22,7 +25,8 @@ def test_where_mask_cannot_hold_na_dtype(method, cond, dtype):
     # GH#52373
     ser = pd.Series(np.array([b"a", b"b", b"c"], dtype=dtype))
 
-    result = getattr(ser, method)(cond)
+    with tm.assert_produces_warning(Pandas4Warning, match="incompatible with"):
+        result = getattr(ser, method)(cond)
 
     expected = pd.Series([b"a", np.nan, b"c"], dtype=object)
     tm.assert_series_equal(result, expected)
@@ -389,7 +393,8 @@ def test_where_other_with_duplicate_labels_raises():
 def test_where_numeric_with_string():
     # GH 9280
     s = pd.Series([1, 2, 3])
-    w = s.where(s > 1, "X")
+    with tm.assert_produces_warning(Pandas4Warning, match="incompatible with"):
+        w = s.where(s > 1, "X")
 
     assert not is_integer(w[0])
     assert is_integer(w[1])
@@ -397,14 +402,16 @@ def test_where_numeric_with_string():
     assert isinstance(w[0], str)
     assert w.dtype == "object"
 
-    w = s.where(s > 1, ["X", "Y", "Z"])
+    with tm.assert_produces_warning(Pandas4Warning, match="incompatible with"):
+        w = s.where(s > 1, ["X", "Y", "Z"])
     assert not is_integer(w[0])
     assert is_integer(w[1])
     assert is_integer(w[2])
     assert isinstance(w[0], str)
     assert w.dtype == "object"
 
-    w = s.where(s > 1, np.array(["X", "Y", "Z"]))
+    with tm.assert_produces_warning(Pandas4Warning, match="incompatible with"):
+        w = s.where(s > 1, np.array(["X", "Y", "Z"]))
     assert not is_integer(w[0])
     assert is_integer(w[1])
     assert is_integer(w[2])

@@ -347,7 +347,14 @@ class TestWhereCoercion(CoercionBase):
     ):
         """test coercion triggered by where"""
         target = original.copy()
-        res = target.where(cond, values)
+        # GH#72504 Index.where is not deprecated
+        warn = (
+            Pandas4Warning
+            if isinstance(original, pd.Series) and original.dtype != expected_dtype
+            else None
+        )
+        with tm.assert_produces_warning(warn, match="incompatible with"):
+            res = target.where(cond, values)
         tm.assert_equal(res, expected)
         assert res.dtype == expected_dtype
 

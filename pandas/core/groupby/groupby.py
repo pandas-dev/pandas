@@ -1782,7 +1782,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
             mask[indices.astype(int)] = True
             # mask fails to broadcast when passed to where; broadcast manually.
             mask = np.tile(mask, [*self._selected_obj.shape[1:], 1]).T
-            filtered = self._selected_obj.where(mask)  # Fill with NaNs.
+            filtered = self._selected_obj._where(mask)  # Fill with NaNs.
         return filtered
 
     @final

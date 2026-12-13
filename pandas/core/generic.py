@@ -7786,7 +7786,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             else:
                 new_data = self._mgr.fillna(value=value, limit=limit, inplace=inplace)
         elif isinstance(value, ABCDataFrame) and self.ndim == 2:
-            new_data = self.where(self.notna(), value)._mgr
+            new_data = self._where(self.notna(), value)._mgr
         else:
             raise ValueError(
                 "Invalid fill value: expected scalar, dict, Series or DataFrame; "
@@ -9217,10 +9217,10 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
         if lower is not None:
             cond = mask | (self >= lower)
-            result = result.where(cond, lower, inplace=inplace)
+            result = result._where(cond, lower, inplace=inplace)
         if upper is not None:
             cond = mask | (self <= upper)
-            result = result.where(cond, upper, inplace=inplace)
+            result = result._where(cond, upper, inplace=inplace)
 
         return result
 
@@ -9259,7 +9259,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         subset = method(threshold_inf, axis=axis) | isna(self)
 
         # GH 40420
-        return self.where(subset, threshold, axis=axis, inplace=inplace)
+        return self._where(subset, threshold, axis=axis, inplace=inplace)
 
     @final
     def clip(
@@ -10328,8 +10328,8 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                 mask = mask[mask]
 
         if not keep_equal:
-            self = self.where(mask)
-            other = other.where(mask)
+            self = self._where(mask)
+            other = other._where(mask)
 
         if not isinstance(result_names, tuple):
             raise TypeError(
@@ -10681,10 +10681,14 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         inplace: bool = False,
         axis: Axis | None = None,
         level=None,
+        warn_on_upcast: bool = False,
     ) -> Self:
         """
-        Equivalent to public method `where`, except that `other` is not
-        applied as a function even if callable. Used in __setitem__.
+        Equivalent to public method `where`, with a few exceptions.
+
+        `other` is not applied as a function even if callable, NA values in a
+        nullable boolean `cond` are not filled for the caller, and a result that
+        requires upcasting only warns when `warn_on_upcast` is True.
         """
         inplace = validate_bool_kwarg(inplace, "inplace")
 
@@ -10798,6 +10802,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                                 self.iloc[:, i]._where(
                                     cond_for_ea.iloc[:, i],
                                     other,
+                                    warn_on_upcast=warn_on_upcast,
                                 )
                                 for i in range(self.shape[1])
                             ]
@@ -10807,6 +10812,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                                 self.iloc[:, i]._where(
                                     cond_for_ea.iloc[:, i],
                                     other[i : i + 1].repeat(len(self)),
+                                    warn_on_upcast=warn_on_upcast,
                                 )
                                 for i in range(self.shape[1])
                             ]
@@ -10892,6 +10898,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                 other=other,
                 cond=cond,
                 align=align,
+                warn_on_upcast=warn_on_upcast,
             )
             result = self._constructor_from_mgr(new_data, axes=new_data.axes)
             return result.__finalize__(self)
@@ -10933,6 +10940,13 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             If not specified, entries will be filled with the corresponding
             NULL value (``np.nan`` for numpy dtypes, ``pd.NA`` for extension
             dtypes).
+
+            .. deprecated:: 3.2.0
+                Passing values that the dtype of the object cannot hold is
+                deprecated and will raise a ``TypeError`` in a future version,
+                except for NA values with integer dtypes. Cast the object to a
+                dtype that can hold the values first.
+
         inplace : bool, default False
             Whether to perform the operation in place on the data.
         axis : int, default None
@@ -11069,7 +11083,14 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
         cond = _fill_bool_ea_na(common.apply_if_callable(cond, self))
         other = common.apply_if_callable(other, self)
-        return self._where(cond, other, inplace=inplace, axis=axis, level=level)
+        return self._where(
+            cond,
+            other,
+            inplace=inplace,
+            axis=axis,
+            level=level,
+            warn_on_upcast=True,
+        )
 
     @final
     def mask(
@@ -11107,6 +11128,13 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             If not specified, entries will be filled with the corresponding
             NULL value (``np.nan`` for numpy dtypes, ``pd.NA`` for extension
             dtypes).
+
+            .. deprecated:: 3.2.0
+                Passing values that the dtype of the object cannot hold is
+                deprecated and will raise a ``TypeError`` in a future version,
+                except for NA values with integer dtypes. Cast the object to a
+                dtype that can hold the values first.
+
         inplace : bool, default False
             Whether to perform the operation in place on the data.
         axis : int, default None
@@ -11254,6 +11282,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             inplace=inplace,
             axis=axis,
             level=level,
+            warn_on_upcast=True,
         )
 
     def shift(

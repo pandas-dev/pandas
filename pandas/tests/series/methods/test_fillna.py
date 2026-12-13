@@ -138,10 +138,12 @@ class TestSeriesFillNA:
         )
         tm.assert_series_equal(result, expected)
 
-        result = ser.where([True, False], pd.Timestamp("20130101", tz="US/Eastern"))
+        with tm.assert_produces_warning(Pandas4Warning, match="incompatible with"):
+            result = ser.where([True, False], pd.Timestamp("20130101", tz="US/Eastern"))
         tm.assert_series_equal(result, expected)
 
-        result = ser.where([True, False], pd.Timestamp("20130101", tz="US/Eastern"))
+        with tm.assert_produces_warning(Pandas4Warning, match="incompatible with"):
+            result = ser.where([True, False], pd.Timestamp("20130101", tz="US/Eastern"))
         tm.assert_series_equal(result, expected)
 
         # with a non-datetime

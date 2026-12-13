@@ -4,6 +4,8 @@ Tests for DataFrame.mask; tests DataFrame.where as a side-effect.
 
 import numpy as np
 
+from pandas.errors import Pandas4Warning
+
 import pandas as pd
 import pandas._testing as tm
 
@@ -82,7 +84,8 @@ class TestDataFrameMask:
         bools = df > 0
         mask = pd.isna(df)
         expected = bools.astype(object).mask(mask)
-        result = bools.mask(mask)
+        with tm.assert_produces_warning(Pandas4Warning, match="incompatible with"):
+            result = bools.mask(mask)
         tm.assert_frame_equal(result, expected)
 
 

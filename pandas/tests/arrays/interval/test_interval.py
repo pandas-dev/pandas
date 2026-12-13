@@ -3,6 +3,7 @@ import re
 import numpy as np
 import pytest
 
+from pandas.errors import Pandas4Warning
 import pandas.util._test_decorators as td
 
 import pandas as pd
@@ -78,7 +79,8 @@ class TestMethods:
         with pytest.raises(ValueError, match=match):
             ser.array._where(mask, other)
 
-        res = ser.where(mask, other=other)
+        with tm.assert_produces_warning(Pandas4Warning, match="incompatible with"):
+            res = ser.where(mask, other=other)
         expected = ser.astype(object).where(mask, other)
         tm.assert_series_equal(res, expected)
 

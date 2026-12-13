@@ -437,7 +437,9 @@ class Block(PandasObject, libinternals.Block):
     # Up/Down-casting
 
     @final
-    def coerce_to_target_dtype(self, other, raise_on_upcast: bool) -> Block:
+    def coerce_to_target_dtype(
+        self, other, raise_on_upcast: bool, warn_on_upcast: bool = False
+    ) -> Block:
         """
         coerce the current block to a dtype compat for other
         we will return a block, possibly object, and not raise
@@ -473,7 +475,7 @@ class Block(PandasObject, libinternals.Block):
                 isinstance(other, (np.datetime64, np.timedelta64)) and np.isnat(other)
             )
         ):
-            raise_on_upcast = False
+            raise_on_upcast = warn_on_upcast = False
         elif (
             isinstance(other, np.ndarray)
             and other.ndim == 1
@@ -481,7 +483,7 @@ class Block(PandasObject, libinternals.Block):
             and is_float_dtype(other.dtype)
             and lib.has_only_ints_or_nan(other)
         ):
-            raise_on_upcast = False
+            raise_on_upcast = warn_on_upcast = False
 
         if raise_on_upcast:
             raise TypeError(
@@ -492,6 +494,17 @@ class Block(PandasObject, libinternals.Block):
                 f"Did not expect new dtype {new_dtype} to equal self.dtype "
                 f"{self.values.dtype}. Please report a bug at "
                 "https://github.com/pandas-dev/pandas/issues."
+            )
+        if warn_on_upcast:
+            # GH#72504
+            warnings.warn(
+                f"Calling 'where' or 'mask' with replacement values that are "
+                f"incompatible with dtype '{self.dtype}' is deprecated. In a future "
+                f"version this will raise a TypeError instead of casting the result "
+                f"to dtype '{new_dtype}'. Explicitly cast to a compatible dtype "
+                f"first.",
+                Pandas4Warning,
+                stacklevel=find_stack_level(),
             )
         try:
             return self.astype(new_dtype)
@@ -1324,7 +1337,7 @@ class Block(PandasObject, libinternals.Block):
                     res_blocks.extend(rbs)
                 return res_blocks
 
-    def where(self, other, cond) -> list[Block]:
+    def where(self, other, cond, warn_on_upcast: bool = False) -> list[Block]:
         """
         evaluate the block; return result block(s) from the result
 
@@ -1332,6 +1345,9 @@ class Block(PandasObject, libinternals.Block):
         ----------
         other : an ndarray/object
         cond : np.ndarray[bool], SparseArray[bool], or BooleanArray
+        warn_on_upcast : bool, default False
+            Whether to emit a deprecation warning if the block's dtype cannot
+            hold ``other``.
 
         Returns
         -------
@@ -1370,7 +1386,13 @@ class Block(PandasObject, libinternals.Block):
             if self.ndim == 1 or self.shape[0] == 1:
                 # no need to split columns
 
-                block = self.coerce_to_target_dtype(other, raise_on_upcast=False)
+                if isinstance(other, np.ndarray):
+                    # coerce_to_target_dtype only allows NaN in integer dtypes
+                    #  when other is 1D
+                    other = other.ravel()
+                block = self.coerce_to_target_dtype(
+                    other, raise_on_upcast=False, warn_on_upcast=warn_on_upcast
+                )
                 return block.where(orig_other, cond)
 
             else:
@@ -1384,7 +1406,7 @@ class Block(PandasObject, libinternals.Block):
                         oth = other[:, i : i + 1]
 
                     submask = cond[:, i : i + 1]
-                    rbs = nb.where(oth, submask)
+                    rbs = nb.where(oth, submask, warn_on_upcast=warn_on_upcast)
                     res_blocks.extend(rbs)
                 return res_blocks
 
@@ -1868,7 +1890,7 @@ class EABackedBlock(Block):
         return self.values, indexer, value
 
     @final
-    def where(self, other, cond) -> list[Block]:
+    def where(self, other, cond, warn_on_upcast: bool = False) -> list[Block]:
         arr = self.values.T
 
         cond = extract_bool_array(cond)
@@ -1905,7 +1927,11 @@ class EABackedBlock(Block):
             if self.ndim == 1 or self.shape[0] == 1:
                 if isinstance(self.dtype, (IntervalDtype, StringDtype)):
                     # TestSetitemFloatIntervalWithIntIntervalValues
-                    blk = self.coerce_to_target_dtype(orig_other, raise_on_upcast=False)
+                    blk = self.coerce_to_target_dtype(
+                        orig_other,
+                        raise_on_upcast=False,
+                        warn_on_upcast=warn_on_upcast,
+                    )
                     if (
                         self.ndim == 2
                         and isinstance(orig_cond, np.ndarray)
@@ -1918,7 +1944,11 @@ class EABackedBlock(Block):
                 elif isinstance(self, NDArrayBackedExtensionBlock):
                     # NB: not (yet) the same as
                     #  isinstance(values, NDArrayBackedExtensionArray)
-                    blk = self.coerce_to_target_dtype(orig_other, raise_on_upcast=False)
+                    blk = self.coerce_to_target_dtype(
+                        orig_other,
+                        raise_on_upcast=False,
+                        warn_on_upcast=warn_on_upcast,
+                    )
                     return blk.where(orig_other, orig_cond)
 
                 else:
@@ -1936,7 +1966,7 @@ class EABackedBlock(Block):
                         n = orig_other[:, i : i + 1]
 
                     submask = orig_cond[:, i : i + 1]
-                    rbs = nb.where(n, submask)
+                    rbs = nb.where(n, submask, warn_on_upcast=warn_on_upcast)
                     res_blocks.extend(rbs)
                 return res_blocks
 
