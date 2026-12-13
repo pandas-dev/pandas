@@ -1340,11 +1340,8 @@ class TestReaders:
         )
         tm.assert_frame_equal(result, expected)
 
-    def test_read_excel_multiindex_header_usecols_index_names_row(
-        self, request, engine, read_ext
-    ):
+    def test_read_excel_multiindex_header_usecols_index_names_row(self, read_ext):
         # GH#25449
-        xfail_datetimes_with_pyxlsb(engine, request)
         mi_file = "testmultiindex" + read_ext
         result = pd.read_excel(
             mi_file,

@@ -889,16 +889,22 @@ class BaseExcelReader(Generic[_WorkbookT]):
             and not is_len_one_list_header
             and index_col is not None
             and is_list_like(usecols)
-            and len(usecols) > 0
-            and all(is_integer(col) and col >= 0 for col in usecols)
-            and max(usecols) < len(data[0])
         ):
-            used = sorted(int(col) for col in usecols)
-            if is_integer(index_col):
-                if index_col < len(used):
-                    sheet_index_col = used[index_col]
-            elif all(col < len(used) for col in index_col):
-                sheet_index_col = [used[col] for col in index_col]
+            usecols_list = list(cast("Iterable[Any]", usecols))
+            if (
+                usecols_list
+                and all(is_integer(col) and col >= 0 for col in usecols_list)
+                and max(usecols_list) < len(data[0])
+            ):
+                used = sorted(int(col) for col in usecols_list)
+                if is_integer(index_col):
+                    pos = cast("int", index_col)
+                    if pos < len(used):
+                        sheet_index_col = used[pos]
+                else:
+                    positions = list(cast("Sequence[int]", index_col))
+                    if all(pos < len(used) for pos in positions):
+                        sheet_index_col = [used[pos] for pos in positions]
 
         # forward fill and pull out names for MultiIndex column
         header_names = None
@@ -924,7 +930,7 @@ class BaseExcelReader(Generic[_WorkbookT]):
 
                 data[row], control_row = fill_mi_header(data[row], control_row)
 
-            if index_col is not None:
+            if sheet_index_col is not None:
                 for row in header:
                     header_name, _ = pop_header_name(
                         data[row + offset], sheet_index_col
