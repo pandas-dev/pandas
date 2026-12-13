@@ -1909,7 +1909,8 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             are forwarded to ``urllib.request.Request`` as header options. For other
             URLs (e.g. starting with "s3://", and "gcs://") the key-value pairs are
             forwarded to ``fsspec.open``. Please see ``fsspec`` and ``urllib`` for more
-            details, and for more examples on storage options refer `here
+            details, and for more examples on storage options refer to the
+            `remote file storage options guide
             <https://pandas.pydata.org/docs/user_guide/io.html?
             highlight=storage_options#reading-writing-remote-files>`_.
 
@@ -4534,7 +4535,9 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         ...     np.array(["qux", "qux", "foo", "foo", "baz", "baz", "bar", "bar"]),
         ...     np.array(["two", "one", "two", "one", "two", "one", "two", "one"]),
         ... ]
-        >>> s = pd.Series([1, 2, 3, 4, 5, 6, 7, 8], index=arrays)
+        >>> s = pd.Series(
+        ...     [1, 2, 3, 4, 5, 6, 7, 8], index=pd.MultiIndex.from_arrays(arrays)
+        ... )
         >>> s.sort_index(level=1)
         bar  one    8
         baz  one    6
@@ -4897,11 +4900,13 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         --------
         >>> s = pd.Series(
         ...     ["A", "B", "A", "C"],
-        ...     index=[
-        ...         ["Final exam", "Final exam", "Coursework", "Coursework"],
-        ...         ["History", "Geography", "History", "Geography"],
-        ...         ["January", "February", "March", "April"],
-        ...     ],
+        ...     index=pd.MultiIndex.from_arrays(
+        ...         [
+        ...             ["Final exam", "Final exam", "Coursework", "Coursework"],
+        ...             ["History", "Geography", "History", "Geography"],
+        ...             ["January", "February", "March", "April"],
+        ...         ]
+        ...     ),
         ... )
         >>> s
         Final exam  History    January     A
@@ -4977,7 +4982,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         ...     np.array(["dog", "dog", "cat", "cat", "bird", "bird"]),
         ...     np.array(["white", "black", "white", "black", "white", "black"]),
         ... ]
-        >>> s = pd.Series([1, 2, 3, 3, 5, 2], index=arrays)
+        >>> s = pd.Series([1, 2, 3, 3, 5, 2], index=pd.MultiIndex.from_arrays(arrays))
         >>> s
         dog   white    1
               black    2
@@ -7214,8 +7219,8 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
                 <https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace>`__
                 for more details.
 
-        how : str, optional
-            Not in use. Kept for compatibility.
+        how : {'any', 'all', None}, default None
+            Kept for DataFrame compatibility. All three choices behave identically.
         ignore_index : bool, default ``False``
             If ``True``, the resulting axis will be labeled 0, 1, …, n - 1.
 
@@ -7273,6 +7278,9 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         ignore_index = validate_bool_kwarg(ignore_index, "ignore_index")
         # Validate the axis parameter
         self._get_axis_number(axis or 0)
+
+        if how is not None and (not isinstance(how, str) or how not in ("any", "all")):
+            raise ValueError(f"how must be None, 'any', or 'all', got {how!r}")
 
         if self._can_hold_na:
             result = remove_na_arraylike(self)

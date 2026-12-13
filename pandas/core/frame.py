@@ -2643,7 +2643,8 @@ class DataFrame(NDFrame, OpsMixin):
             are forwarded to ``urllib.request.Request`` as header options. For other
             URLs (e.g. starting with "s3://", and "gcs://") the key-value pairs are
             forwarded to ``fsspec.open``. Please see ``fsspec`` and ``urllib`` for more
-            details, and for more examples on storage options refer `here
+            details, and for more examples on storage options refer to the
+            `remote file storage options guide
             <https://pandas.pydata.org/docs/user_guide/io.html?
             highlight=storage_options#reading-writing-remote-files>`_.
 
@@ -2844,7 +2845,8 @@ class DataFrame(NDFrame, OpsMixin):
             are forwarded to ``urllib.request.Request`` as header options. For other
             URLs (e.g. starting with "s3://", and "gcs://") the key-value pairs are
             forwarded to ``fsspec.open``. Please see ``fsspec`` and ``urllib`` for more
-            details, and for more examples on storage options refer `here
+            details, and for more examples on storage options refer to the
+            `remote file storage options guide
             <https://pandas.pydata.org/docs/user_guide/io.html?
             highlight=storage_options#reading-writing-remote-files>`_.
 
@@ -3008,7 +3010,8 @@ class DataFrame(NDFrame, OpsMixin):
             are forwarded to ``urllib.request.Request`` as header options. For other
             URLs (e.g. starting with "s3://", and "gcs://") the key-value pairs are
             forwarded to ``fsspec.open``. Please see ``fsspec`` and ``urllib`` for more
-            details, and for more examples on storage options refer `here
+            details, and for more examples on storage options refer to the
+            `remote file storage options guide
             <https://pandas.pydata.org/docs/user_guide/io.html?
             highlight=storage_options#reading-writing-remote-files>`_.
         filesystem : fsspec or pyarrow filesystem, default None
@@ -3191,8 +3194,8 @@ class DataFrame(NDFrame, OpsMixin):
 
         Notes
         -----
-        * Find more information on ORC
-          `here <https://en.wikipedia.org/wiki/Apache_ORC>`__.
+        * Find more information on the `Apache ORC format
+          <https://en.wikipedia.org/wiki/Apache_ORC>`__.
         * Before using this function you should read the :ref:`user guide about
           ORC <io.orc>` and :ref:`install optional dependencies <install.warn_orc>`.
         * This function requires `pyarrow <https://arrow.apache.org/docs/python/>`_
@@ -3684,7 +3687,8 @@ class DataFrame(NDFrame, OpsMixin):
             are forwarded to ``urllib.request.Request`` as header options. For other
             URLs (e.g. starting with "s3://", and "gcs://") the key-value pairs are
             forwarded to ``fsspec.open``. Please see ``fsspec`` and ``urllib`` for more
-            details, and for more examples on storage options refer `here
+            details, and for more examples on storage options refer to the
+            `remote file storage options guide
             <https://pandas.pydata.org/docs/user_guide/io.html?
             highlight=storage_options#reading-writing-remote-files>`_.
 
@@ -10157,11 +10161,13 @@ class DataFrame(NDFrame, OpsMixin):
         --------
         >>> df = pd.DataFrame(
         ...     {"Grade": ["A", "B", "A", "C"]},
-        ...     index=[
-        ...         ["Final exam", "Final exam", "Coursework", "Coursework"],
-        ...         ["History", "Geography", "History", "Geography"],
-        ...         ["January", "February", "March", "April"],
-        ...     ],
+        ...     index=pd.MultiIndex.from_arrays(
+        ...         [
+        ...             ["Final exam", "Final exam", "Coursework", "Coursework"],
+        ...             ["History", "Geography", "History", "Geography"],
+        ...             ["January", "February", "March", "April"],
+        ...         ]
+        ...     ),
         ... )
         >>> df
                                             Grade
@@ -10887,10 +10893,12 @@ class DataFrame(NDFrame, OpsMixin):
         ...         "cost": [250, 150, 100, 150, 300, 220],
         ...         "revenue": [100, 250, 300, 200, 175, 225],
         ...     },
-        ...     index=[
-        ...         ["Q1", "Q1", "Q1", "Q2", "Q2", "Q2"],
-        ...         ["A", "B", "C", "A", "B", "C"],
-        ...     ],
+        ...     index=pd.MultiIndex.from_arrays(
+        ...         [
+        ...             ["Q1", "Q1", "Q1", "Q2", "Q2", "Q2"],
+        ...             ["A", "B", "C", "A", "B", "C"],
+        ...         ]
+        ...     ),
         ... )
         >>> df_multindex
               cost  revenue
@@ -11044,10 +11052,12 @@ class DataFrame(NDFrame, OpsMixin):
         ...         "cost": [250, 150, 100, 150, 300, 220],
         ...         "revenue": [100, 250, 300, 200, 175, 225],
         ...     },
-        ...     index=[
-        ...         ["Q1", "Q1", "Q1", "Q2", "Q2", "Q2"],
-        ...         ["A", "B", "C", "A", "B", "C"],
-        ...     ],
+        ...     index=pd.MultiIndex.from_arrays(
+        ...         [
+        ...             ["Q1", "Q1", "Q1", "Q2", "Q2", "Q2"],
+        ...             ["A", "B", "C", "A", "B", "C"],
+        ...         ]
+        ...     ),
         ... )
         >>> df_multindex
               cost  revenue
@@ -11195,10 +11205,11 @@ class DataFrame(NDFrame, OpsMixin):
 
         Compare to a MultiIndex by level.
 
-        >>> df_multindex = pd.DataFrame({'cost': [250, 150, 100, 150, 300, 220],
-        ...                              'revenue': [100, 250, 300, 200, 175, 225]},
-        ...                             index=[['Q1', 'Q1', 'Q1', 'Q2', 'Q2', 'Q2'],
-        ...                                    ['A', 'B', 'C', 'A', 'B', 'C']])
+        >>> df_multindex = pd.DataFrame(
+        ...     {'cost': [250, 150, 100, 150, 300, 220],
+        ...      'revenue': [100, 250, 300, 200, 175, 225]},
+        ...     index=pd.MultiIndex.from_arrays([['Q1', 'Q1', 'Q1', 'Q2', 'Q2', 'Q2'],
+        ...                                      ['A', 'B', 'C', 'A', 'B', 'C']]))
         >>> df_multindex
               cost  revenue
         Q1 A   250      100
@@ -11351,10 +11362,12 @@ class DataFrame(NDFrame, OpsMixin):
         ...         "cost": [250, 150, 100, 150, 300, 220],
         ...         "revenue": [100, 250, 300, 200, 175, 225],
         ...     },
-        ...     index=[
-        ...         ["Q1", "Q1", "Q1", "Q2", "Q2", "Q2"],
-        ...         ["A", "B", "C", "A", "B", "C"],
-        ...     ],
+        ...     index=pd.MultiIndex.from_arrays(
+        ...         [
+        ...             ["Q1", "Q1", "Q1", "Q2", "Q2", "Q2"],
+        ...             ["A", "B", "C", "A", "B", "C"],
+        ...         ]
+        ...     ),
         ... )
         >>> df_multindex
               cost  revenue
@@ -11502,10 +11515,11 @@ class DataFrame(NDFrame, OpsMixin):
 
         Compare to a MultiIndex by level.
 
-        >>> df_multindex = pd.DataFrame({'cost': [250, 150, 100, 150, 300, 220],
-        ...                              'revenue': [100, 250, 300, 200, 175, 225]},
-        ...                             index=[['Q1', 'Q1', 'Q1', 'Q2', 'Q2', 'Q2'],
-        ...                                    ['A', 'B', 'C', 'A', 'B', 'C']])
+        >>> df_multindex = pd.DataFrame(
+        ...     {'cost': [250, 150, 100, 150, 300, 220],
+        ...      'revenue': [100, 250, 300, 200, 175, 225]},
+        ...     index=pd.MultiIndex.from_arrays([['Q1', 'Q1', 'Q1', 'Q2', 'Q2', 'Q2'],
+        ...                                      ['A', 'B', 'C', 'A', 'B', 'C']]))
         >>> df_multindex
               cost  revenue
         Q1 A   250      100
@@ -11658,10 +11672,12 @@ class DataFrame(NDFrame, OpsMixin):
         ...         "cost": [250, 150, 100, 150, 300, 220],
         ...         "revenue": [100, 250, 300, 200, 175, 225],
         ...     },
-        ...     index=[
-        ...         ["Q1", "Q1", "Q1", "Q2", "Q2", "Q2"],
-        ...         ["A", "B", "C", "A", "B", "C"],
-        ...     ],
+        ...     index=pd.MultiIndex.from_arrays(
+        ...         [
+        ...             ["Q1", "Q1", "Q1", "Q2", "Q2", "Q2"],
+        ...             ["A", "B", "C", "A", "B", "C"],
+        ...         ]
+        ...     ),
         ... )
         >>> df_multindex
               cost  revenue
@@ -14927,7 +14943,7 @@ class DataFrame(NDFrame, OpsMixin):
 
         If you have multi-index columns:
 
-        >>> df.columns = [list("ABC"), list("DEF")]
+        >>> df.columns = pd.MultiIndex.from_arrays([list("ABC"), list("DEF")])
         >>> df
         A  B  C
         D  E  F

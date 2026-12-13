@@ -279,7 +279,7 @@ If closing the pull request, then please comment on the original issue that
 Becoming a pandas maintainer
 ----------------------------
 
-The full process is outlined in our `governance documents`_. In summary,
+The full process is outlined in our :doc:`governance documents </about/governance>`. In summary,
 we're happy to give triage permissions to anyone who shows interest by
 being helpful on the issue tracker.
 
@@ -296,7 +296,7 @@ If adding to ``pandas-core``, there are two additional steps:
 3. Add the contributor to the pandas Google group.
 4. Create a pull request to add the contributor's GitHub handle to ``pandas_website_data`` in ``pandas-dev/pandas/doc/source/conf.py``.
 
-The current list of core-team members is on the `team page <https://pandas.pydata.org/about/team.html>`__.
+The current list of core-team members is on the :doc:`team page </about/team>`.
 
 
 .. _maintaining.merging:
@@ -498,5 +498,4 @@ Post-Release
 7. Update this release instructions to fix anything incorrect and to update about any
    change since the last release.
 
-.. _governance documents: https://pandas.pydata.org/about/governance.html
 .. _list of permissions: https://docs.github.com/en/organizations/managing-access-to-your-organizations-repositories/repository-roles-for-an-organization

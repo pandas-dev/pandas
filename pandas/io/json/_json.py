@@ -130,7 +130,7 @@ def to_json(
     obj: NDFrame,
     orient: str | None = ...,
     date_format: str = ...,
-    double_precision: int = ...,
+    double_precision: int | None = ...,
     force_ascii: bool = ...,
     date_unit: str = ...,
     default_handler: Callable[[Any], JSONSerializable] | None = ...,
@@ -149,7 +149,7 @@ def to_json(
     obj: NDFrame,
     orient: str | None = ...,
     date_format: str = ...,
-    double_precision: int = ...,
+    double_precision: int | None = ...,
     force_ascii: bool = ...,
     date_unit: str = ...,
     default_handler: Callable[[Any], JSONSerializable] | None = ...,
@@ -167,7 +167,7 @@ def to_json(
     obj: NDFrame,
     orient: str | None = None,
     date_format: str = "epoch",
-    double_precision: int = 10,
+    double_precision: int | None = 10,
     force_ascii: bool = True,
     date_unit: str = "ms",
     default_handler: Callable[[Any], JSONSerializable] | None = None,
@@ -290,7 +290,7 @@ class Writer(ABC):
         obj: NDFrame,
         orient: str | None,
         date_format: str,
-        double_precision: int,
+        double_precision: int | None,
         ensure_ascii: bool,
         date_unit: str,
         index: bool,
@@ -398,7 +398,7 @@ class JSONTableWriter(FrameWriter):
         obj,
         orient: str | None,
         date_format: str,
-        double_precision: int,
+        double_precision: int | None,
         ensure_ascii: bool,
         date_unit: str,
         index: bool,
@@ -850,7 +850,8 @@ def read_json(
         are forwarded to ``urllib.request.Request`` as header options. For other
         URLs (e.g. starting with "s3://", and "gcs://") the key-value pairs are
         forwarded to ``fsspec.open``. Please see ``fsspec`` and ``urllib`` for more
-        details, and for more examples on storage options refer `here
+        details, and for more examples on storage options refer to the
+        `remote file storage options guide
         <https://pandas.pydata.org/docs/user_guide/io.html?
         highlight=storage_options#reading-writing-remote-files>`_.
 

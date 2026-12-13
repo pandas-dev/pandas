@@ -743,6 +743,22 @@ def test_map_nullable_integer_precision(dtype):
 
 
 @pytest.mark.parametrize(
+    "mapper",
+    [
+        pd.Series(["a", "b", "c"], index=np.array([1, 2, 3], dtype="uint32")),
+        {1: "a", 2: "b", 3: "c", 2**63: "z"},  # keys infer to uint64
+    ],
+)
+@pytest.mark.parametrize("na_action", [None, "ignore"])
+def test_map_nullable_int_with_na_uint_index_mapper(mapper, na_action):
+    # GH#72633
+    ser = pd.Series([1, None, 3], dtype="Int64")
+    result = ser.map(mapper, na_action=na_action)
+    expected = pd.Series(["a", np.nan, "c"])
+    tm.assert_series_equal(result, expected)
+
+
+@pytest.mark.parametrize(
     "dtype",
     [
         "Int64",

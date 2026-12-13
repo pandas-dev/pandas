@@ -27,6 +27,7 @@ from pandas._libs import (
     algos,
     groupby as libgroupby,
     lib,
+    missing as libmissing,
 )
 from pandas._libs.tslibs import (
     BaseOffset,
@@ -79,6 +80,11 @@ from pandas.errors import (
     OutOfBoundsTimedelta,
     Pandas4Warning,
     PerformanceWarning,
+)
+from pandas.errors.messages import (
+    INVALID_SETITEM_LISTLIKE,
+    INVALID_SETITEM_VALUE,
+    REDUCTION_MESSAGE,
 )
 from pandas.util._decorators import (
     cache_readonly,
@@ -602,20 +608,20 @@ class DatetimeLikeArrayMixin(OpsMixin, NDArrayBackedExtensionArray):
         str
         """
         if hasattr(value, "dtype") and getattr(value, "ndim", 0) > 0:
+            prefix = INVALID_SETITEM_LISTLIKE.format(dtype=self.dtype)
             msg_got = f"{value.dtype} array"
         else:
+            if libmissing.checknull(value):
+                # a wrong-kind NA prints as e.g. 'NaT', contradicting the hint below
+                prefix = INVALID_SETITEM_LISTLIKE.format(dtype=self.dtype)
+            else:
+                prefix = INVALID_SETITEM_VALUE.format(value=value, dtype=self.dtype)
             msg_got = f"'{type(value).__name__}'"
         if allow_listlike:
-            msg = (
-                f"value should be a '{self._scalar_type.__name__}', 'NaT', "
-                f"or array of those. Got {msg_got} instead."
-            )
+            expected = f"a '{self._scalar_type.__name__}', 'NaT', or array of those"
         else:
-            msg = (
-                f"value should be a '{self._scalar_type.__name__}' or 'NaT'. "
-                f"Got {msg_got} instead."
-            )
-        return msg
+            expected = f"a '{self._scalar_type.__name__}' or 'NaT'"
+        return f"{prefix}. Value should be {expected}, got {msg_got} instead."
 
     def _validate_listlike(self, value, allow_object: bool = False):
         if isinstance(value, np.ndarray) and value.ndim == 2:
@@ -1321,7 +1327,7 @@ class DatetimeLikeArrayMixin(OpsMixin, NDArrayBackedExtensionArray):
 
     def _accumulate(self, name: str, *, skipna: bool = True, **kwargs) -> Self:
         if name not in {"cummin", "cummax"}:
-            raise TypeError(f"Accumulation {name} not supported for {type(self)}")
+            raise TypeError(REDUCTION_MESSAGE.format(dtype=self.dtype, name=name))
 
         op = getattr(datetimelike_accumulations, name)
         result = op(self.copy(), skipna=skipna, **kwargs)
@@ -1657,7 +1663,7 @@ class DatetimeLikeArrayMixin(OpsMixin, NDArrayBackedExtensionArray):
         if dtype.kind == "M":
             # Adding/multiplying datetimes is not valid
             if how in ["sum", "prod", "cumsum", "cumprod", "var", "skew", "kurt"]:
-                raise TypeError(f"datetime64 type does not support operation '{how}'")
+                raise TypeError(REDUCTION_MESSAGE.format(dtype=dtype, name=how))
             if how in ["any", "all"]:
                 # GH#34479
                 raise TypeError(nanops.dt64_any_all_msg(how))
@@ -1665,7 +1671,7 @@ class DatetimeLikeArrayMixin(OpsMixin, NDArrayBackedExtensionArray):
         elif isinstance(dtype, PeriodDtype):
             # Adding/multiplying Periods is not valid
             if how in ["sum", "prod", "cumsum", "cumprod", "var", "skew", "kurt"]:
-                raise TypeError(f"Period type does not support {how} operations")
+                raise TypeError(REDUCTION_MESSAGE.format(dtype=dtype, name=how))
             if how in ["any", "all"]:
                 # GH#34479
                 raise TypeError(
@@ -1674,7 +1680,7 @@ class DatetimeLikeArrayMixin(OpsMixin, NDArrayBackedExtensionArray):
                 )
         # timedeltas we can add but not multiply
         elif how in ["prod", "cumprod", "skew", "kurt", "var"]:
-            raise TypeError(f"timedelta64 type does not support {how} operations")
+            raise TypeError(REDUCTION_MESSAGE.format(dtype=dtype, name=how))
 
         # All of the functions implemented here are ordinal, so we can
         #  operate on the tz-naive equivalents
@@ -1704,7 +1710,7 @@ class DatetimeLikeArrayMixin(OpsMixin, NDArrayBackedExtensionArray):
             from pandas.core.arrays import TimedeltaArray
 
             if isinstance(self.dtype, PeriodDtype):
-                raise TypeError("'std' and 'sem' are not valid for PeriodDtype")
+                raise TypeError(REDUCTION_MESSAGE.format(dtype=self.dtype, name=how))
             self = cast("DatetimeArray | TimedeltaArray", self)
             new_dtype = f"m8[{self.unit}]"
             res_values = res_values.view(new_dtype)

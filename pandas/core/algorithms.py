@@ -26,6 +26,7 @@ from pandas._libs import (
 )
 from pandas._libs.missing import NA
 from pandas.errors import Pandas4Warning
+from pandas.errors.messages import REDUCTION_MESSAGE
 from pandas.util._decorators import set_module
 from pandas.util._exceptions import find_stack_level
 
@@ -352,7 +353,7 @@ def _check_object_for_strings(values: np.ndarray) -> str:
 
 
 @overload
-def unique(values: T) -> T: ...
+def unique[T: Index | Categorical | ExtensionArray](values: T) -> T: ...
 @overload
 def unique(values: np.ndarray | Series) -> np.ndarray: ...
 
@@ -1306,7 +1307,7 @@ def rank(
     """
     if values.dtype.kind == "c":
         # GH#43770 complex has no natural ordering
-        raise TypeError(f"dtype '{values.dtype}' does not support operation 'rank'")
+        raise TypeError(REDUCTION_MESSAGE.format(dtype=values.dtype, name="rank"))
 
     is_datetimelike = needs_i8_conversion(values.dtype)
     values = _ensure_data(values)
