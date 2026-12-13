@@ -2256,7 +2256,8 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             are forwarded to ``urllib.request.Request`` as header options. For other
             URLs (e.g. starting with "s3://", and "gcs://") the key-value pairs are
             forwarded to ``fsspec.open``. Please see ``fsspec`` and ``urllib`` for more
-            details, and for more examples on storage options refer `here
+            details, and for more examples on storage options refer to the
+            `remote file storage options guide
             <https://pandas.pydata.org/docs/user_guide/io.html?
             highlight=storage_options#reading-writing-remote-files>`_.
 
@@ -2373,7 +2374,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             Literal["split", "records", "index", "table", "columns", "values"] | None
         ) = None,
         date_format: str | None = None,
-        double_precision: int = 10,
+        double_precision: int | None = 10,
         force_ascii: bool = True,
         date_unit: TimeUnit = "ms",
         default_handler: Callable[[Any], JSONSerializable] | None = None,
@@ -2443,10 +2444,16 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                 'epoch' date format is deprecated and will be removed in a future
                 version, please use 'iso' instead.
 
-        double_precision : int, default 10
+        double_precision : int or None, default 10
             The number of decimal places to use when encoding
             floating point values. The possible maximal value is 15.
             Passing double_precision greater than 15 will raise a ValueError.
+            If None, floating point values are written with the shortest
+            representation that round-trips exactly; float16 values are
+            written with the shortest representation as float32.
+
+            .. versionchanged:: 3.2.0
+                Added support for None.
         force_ascii : bool, default True
             Force encoded string to be ASCII.
         date_unit : str, default 'ms' (milliseconds)
@@ -2494,7 +2501,8 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             are forwarded to ``urllib.request.Request`` as header options. For other
             URLs (e.g. starting with "s3://", and "gcs://") the key-value pairs are
             forwarded to ``fsspec.open``. Please see ``fsspec`` and ``urllib`` for more
-            details, and for more examples on storage options refer `here
+            details, and for more examples on storage options refer to the
+            `remote file storage options guide
             <https://pandas.pydata.org/docs/user_guide/io.html?
             highlight=storage_options#reading-writing-remote-files>`_.
 
@@ -2981,7 +2989,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             Using SQLAlchemy makes it possible to use any DB supported by that
             library. Legacy support is provided for sqlite3.Connection objects. The user
             is responsible for engine disposal and connection closure for the SQLAlchemy
-            connectable. See `here \
+            connectable. See the `SQLAlchemy connection documentation \
                 <https://docs.sqlalchemy.org/en/20/core/connections.html>`_.
             If passing a sqlalchemy.engine.Connection which is already in a transaction,
             the transaction will not be committed.  If passing a sqlite3.Connection,
@@ -3272,7 +3280,8 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             are forwarded to ``urllib.request.Request`` as header options. For other
             URLs (e.g. starting with "s3://", and "gcs://") the key-value pairs are
             forwarded to ``fsspec.open``. Please see ``fsspec`` and ``urllib`` for more
-            details, and for more examples on storage options refer `here
+            details, and for more examples on storage options refer to the
+            `remote file storage options guide
             <https://pandas.pydata.org/docs/user_guide/io.html?
             highlight=storage_options#reading-writing-remote-files>`_.
 
@@ -4126,7 +4135,8 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             are forwarded to ``urllib.request.Request`` as header options. For other
             URLs (e.g. starting with "s3://", and "gcs://") the key-value pairs are
             forwarded to ``fsspec.open``. Please see ``fsspec`` and ``urllib`` for more
-            details, and for more examples on storage options refer `here
+            details, and for more examples on storage options refer to the
+            `remote file storage options guide
             <https://pandas.pydata.org/docs/user_guide/io.html?
             highlight=storage_options#reading-writing-remote-files>`_.
 
@@ -7518,6 +7528,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             axis = 0
         axis = self._get_axis_number(axis)
         method = clean_fill_method(method)
+        limit_area = missing.validate_limit_area(limit_area)
 
         if axis == 1:
             if not self._mgr.is_single_block and inplace:

@@ -757,8 +757,8 @@ class TestDataFrameReshape:
     @pytest.mark.parametrize(
         "level, idces, col_level, idx_level",
         (
-            (0, [13, 16, 6, 9, 2, 5, 8, 11], [np.nan, "a", 2], [np.nan, 5, 1]),
-            (1, [8, 11, 1, 4, 12, 15, 13, 16], [np.nan, 5, 1], [np.nan, "a", 2]),
+            (0, [7, 10, 12, 15, 2, 5, 14, 17], [np.nan, "a", 2], [np.nan, 1, 5]),
+            (1, [7, 10, 2, 5, 12, 15, 14, 17], [np.nan, 1, 5], [np.nan, "a", 2]),
         ),
     )
     def test_unstack_unused_levels_mixed_with_nan(
@@ -2551,12 +2551,14 @@ class TestStackUnstackMultiLevel:
 
     def test_unstack_multiple_hierarchical(self, future_stack):
         df = pd.DataFrame(
-            index=[
-                [0, 0, 0, 0, 1, 1, 1, 1],
-                [0, 0, 1, 1, 0, 0, 1, 1],
-                [0, 1, 0, 1, 0, 1, 0, 1],
-            ],
-            columns=[[0, 0, 1, 1], [0, 1, 0, 1]],
+            index=pd.MultiIndex.from_arrays(
+                [
+                    [0, 0, 0, 0, 1, 1, 1, 1],
+                    [0, 0, 1, 1, 0, 0, 1, 1],
+                    [0, 1, 0, 1, 0, 1, 0, 1],
+                ]
+            ),
+            columns=pd.MultiIndex.from_arrays([[0, 0, 1, 1], [0, 1, 0, 1]]),
         )
 
         df.index.names = ["a", "b", "c"]
@@ -2611,7 +2613,7 @@ class TestStackUnstackMultiLevel:
         # GH#26314: Change ValueError to PerformanceWarning
         df = pd.DataFrame(
             np.zeros((2**16, 1)),
-            index=[np.arange(2**16), np.arange(2**16)],
+            index=pd.MultiIndex.from_arrays([np.arange(2**16), np.arange(2**16)]),
         )
         msg = f"may generate {2**32} cells"
         with tm.assert_produces_warning(performance_warning, match=msg):
@@ -3163,3 +3165,65 @@ def test_stack_na_label_lookup(na_in, labels):
     # like any MultiIndex, unstack puts the -1 coded label first
     unstacked = result.unstack(level=0 if na_in == "index" else 1)
     tm.assert_index_equal(unstacked.columns, labels.take([1, 0, 2]))
+
+
+def test_stack_mixed_extension_dtypes():
+    # GH#72640 the result has the common dtype of the columns, not object
+    df = pd.DataFrame(
+        {
+            "a": pd.array([1, 2], dtype="Int64"),
+            "b": pd.array([1.5, None], dtype="Float64"),
+        }
+    )
+    result = df.stack()
+    expected = pd.Series(
+        pd.array([1.0, 1.5, 2.0, None], dtype="Float64"),
+        index=pd.MultiIndex.from_product([[0, 1], ["a", "b"]]),
+    )
+    tm.assert_series_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "dtype", ["int64", "Int64", "category", "datetime64[ns, UTC]", "str"]
+)
+def test_stack_empty_frame_keeps_dtype(dtype):
+    # GH#72640 no rows, so nothing is missing and the dtype stays
+    columns = pd.MultiIndex.from_tuples([("A", "x"), ("B", "x"), ("B", "y")])
+    df = pd.DataFrame({col: pd.Series([], dtype=dtype) for col in columns})
+    result = df.stack(0)
+    expected = pd.DataFrame(
+        {"x": pd.Series([], dtype=dtype), "y": pd.Series([], dtype=dtype)},
+        index=pd.MultiIndex(
+            levels=[pd.RangeIndex(0), pd.Index(["A", "B"])], codes=[[], []]
+        ),
+    )
+    tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize("other", [1, 1.5])
+def test_stack_bool_with_numeric(other):
+    # GH#72640 bool values are not converted to numbers
+    columns = pd.MultiIndex.from_tuples([("A", "x"), ("B", "x")])
+    df = pd.DataFrame([[other, True]], columns=columns)
+    result = df.stack(0)
+    expected = pd.DataFrame(
+        {"x": np.array([other, True], dtype=object)},
+        index=pd.MultiIndex.from_tuples([(0, "A"), (0, "B")]),
+    )
+    tm.assert_frame_equal(result, expected)
+
+
+def test_unstack_sort_unused_level_values():
+    # GH#61245 sort=True orders rows and columns by level order even when the
+    #  levels have values that no row uses
+    mi = pd.MultiIndex(
+        levels=[[1, 3, 5, 7], [1, 3, 5, 7]], codes=[[2, 2, 0], [2, 0, 2]]
+    )
+    ser = pd.Series([10, 20, 30], index=mi)
+    result = ser.unstack()
+    expected = pd.DataFrame(
+        [[np.nan, 30.0], [20.0, 10.0]],
+        index=pd.Index([1, 5]),
+        columns=pd.Index([1, 5]),
+    )
+    tm.assert_frame_equal(result, expected)

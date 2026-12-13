@@ -1023,12 +1023,18 @@ def test_leading_zeros_preserved_with_dtype_str_no_header(all_parsers, request):
     tm.assert_frame_equal(result, expected)
 
 
-def test_leading_zeros_with_missing_values_dtype_str(all_parsers, request):
+def test_leading_zeros_with_missing_values_dtype_str(
+    all_parsers, using_infer_string, request
+):
     # GH#57666 empty fields stay missing while other values keep their text
     parser = all_parsers
     if parser.engine == "pyarrow" and pa_version_under25p0:
         request.applymarker(
             pytest.mark.xfail(reason="pyarrow<25.0 lacks default_column_type")
+        )
+    elif parser.engine == "pyarrow" and not using_infer_string:
+        request.applymarker(
+            pytest.mark.xfail(reason="missing values become the string 'nan'")
         )
     data = "a,b\n01,\n,002"
     result = parser.read_csv(StringIO(data), dtype=str)

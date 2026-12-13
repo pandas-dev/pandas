@@ -2,6 +2,7 @@ import numpy as np
 import pytest
 
 from pandas.errors import InvalidIndexError
+import pandas.util._test_decorators as td
 
 import pandas as pd
 import pandas._testing as tm
@@ -319,6 +320,31 @@ class TestGetIndexer:
         indexer = index_large.get_indexer(target, method="backfill")
         expected = np.array([0, 1, 1, 2, 3, 4, -1, -1, -1, -1], dtype=np.intp)
         tm.assert_numpy_array_equal(indexer, expected)
+
+    @pytest.mark.parametrize(
+        "uint_dtype",
+        [
+            "uint64",
+            "UInt64",
+            pytest.param("uint64[pyarrow]", marks=td.skip_if_no("pyarrow")),
+        ],
+    )
+    @pytest.mark.parametrize(
+        "dtype",
+        ["Int64", pytest.param("int64[pyarrow]", marks=td.skip_if_no("pyarrow"))],
+    )
+    @pytest.mark.parametrize(
+        "values, expected",
+        [([3, None, 2**53 + 1], [1, -1, 0]), ([None, None], [-1, -1])],
+    )
+    def test_get_indexer_uint_with_na_target(self, uint_dtype, dtype, values, expected):
+        # GH#72633 signed target holding NA; values above 2**53 must match exactly
+        index = pd.Index(np.array([2**53 + 1, 3, 2**53], dtype=np.uint64)).astype(
+            uint_dtype
+        )
+        target = pd.Index(values, dtype=dtype)
+        result = index.get_indexer(target)
+        tm.assert_numpy_array_equal(result, np.array(expected, dtype=np.intp))
 
     @pytest.mark.parametrize("val, val2", [(4, 5), (4, 4), (4, pd.NA), (pd.NA, pd.NA)])
     def test_get_loc_masked(self, val, val2, any_numeric_ea_and_arrow_dtype):
