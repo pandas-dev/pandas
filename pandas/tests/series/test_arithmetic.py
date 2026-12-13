@@ -515,6 +515,9 @@ class TestSeriesFlexComparison:
     )
     def test_comparison_flex_object_na(self, opname, equal, missing, na_value):
         # GH#20442 match the operators, which treat None and NA as missing
+        if na_value is pd.NA:
+            # GH#63328 preserve NA after comparison
+            missing = na_value
         left = pd.Series([1, na_value, 3], dtype=object)
         right = pd.Series([1, na_value, na_value], dtype=object)
         expected = pd.Series([equal, missing, missing])
