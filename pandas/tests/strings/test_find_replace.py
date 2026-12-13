@@ -996,13 +996,19 @@ def test_str_regex_not_bool_raises(any_string_dtype, method, args, regex):
         getattr(ser.str, method)(*args, regex=regex)
 
 
-@pytest.mark.parametrize("regex", [np.bool_(False), None])
-def test_str_contains_regex_numpy_bool_or_none(any_string_dtype, regex):
-    # None keeps its previous meaning (falsy)
+def test_str_replace_regex_numpy_false(any_string_dtype):
     ser = pd.Series(["a.b", "c"], dtype=any_string_dtype)
-    result = ser.str.contains(".", regex=regex)
-    expected = pd.Series([True, False], dtype=result.dtype)
+    result = ser.str.replace(".", "", regex=np.bool_(False), case=False)
+    expected = pd.Series(["ab", "c"], dtype=any_string_dtype)
     tm.assert_series_equal(result, expected)
+
+
+def test_str_split_regex_numpy_true(any_string_dtype):
+    ser = pd.Series(["a.b"], dtype=any_string_dtype)
+    result = ser.str.split(".", regex=np.bool_(True))
+    expected = ser.str.split(".", regex=True)
+    tm.assert_series_equal(result, expected)
+    assert result.iloc[0] == ["", "", "", ""]
 
 
 def test_str_split_compiled_regex_numpy_false_raises(any_string_dtype):
