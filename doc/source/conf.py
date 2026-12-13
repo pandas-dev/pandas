@@ -196,6 +196,9 @@ pattern = os.environ.get("SPHINX_PATTERN")
 if pattern:
     # Sphinx uses "/"-separated docnames, see GH#26574
     pattern = pattern.replace(os.sep, "/")
+if pattern is None:
+    extensions.append("sphinxext.rediraffe")
+    rediraffe_redirects = "../redirects.txt"
 single_doc = pattern is not None and pattern not in ("-api", "whatsnew")
 include_api = pattern is None or pattern == "whatsnew"
 # The website pages fetch data from GitHub and blog feeds, so they are only built
