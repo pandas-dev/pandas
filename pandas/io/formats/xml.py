@@ -15,7 +15,11 @@ from typing import (
 from pandas.errors import AbstractMethodError
 from pandas.util._decorators import cache_readonly
 
-from pandas.core.dtypes.common import is_bool, is_bool_dtype, is_list_like
+from pandas.core.dtypes.common import (
+    is_bool,
+    is_bool_dtype,
+    is_list_like,
+)
 from pandas.core.dtypes.missing import isna
 
 from pandas.io.common import (
