@@ -209,3 +209,20 @@ class TestDatetimeIndexShift:
 
         # integer-valued float is not deprecated
         tm.assert_index_equal(dti.shift(2.0), dti.shift(2))
+
+    def test_shift_non_integer_periods_raising_no_warning(self):
+        # GH#73008 calls that already raise don't also warn
+        dti = pd.date_range("2020-01-01", periods=3, freq="D")
+        with tm.assert_produces_warning(None):
+            with pytest.raises(TypeError, match="unsupported operand"):
+                dti.shift(1.5)
+            with pytest.raises(TypeError, match="unsupported operand"):
+                dti.shift(1.5, freq="D")
+            with pytest.raises(NullFrequencyError, match="Cannot shift with no freq"):
+                pd.DatetimeIndex(dti[[0, 2]]).shift(1.5)
+
+        # empty index doesn't raise today, so it warns
+        msg = "Passing a non-integer 'periods' to shift is deprecated"
+        with tm.assert_produces_warning(Pandas4Warning, match=msg):
+            result = dti[:0].shift(1.5)
+        tm.assert_index_equal(result, dti[:0])

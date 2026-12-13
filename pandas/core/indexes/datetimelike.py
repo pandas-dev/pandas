@@ -1136,21 +1136,27 @@ class DatetimeTimedeltaMixin(DatetimeIndexOpsMixin, ABC):
         PeriodIndex.shift : Shift values of PeriodIndex.
         """
         non_integer = lib.is_float(periods) and not float(periods).is_integer()
-        if non_integer:
-            warnings.warn(
-                "Passing a non-integer 'periods' to shift is deprecated and will "
-                "raise in a future version. Pass an integer with a "
-                "higher-resolution freq instead, e.g. shift(3, freq='30min') "
-                "instead of shift(1.5, freq='h').",
-                Pandas4Warning,
-                stacklevel=find_stack_level(),
-            )
+
+        def _warn_non_integer():
+            # only warn for calls that don't already raise
+            if non_integer:
+                warnings.warn(
+                    "Passing a non-integer 'periods' to shift is deprecated and "
+                    "will raise in a future version. Pass an integer with a "
+                    "higher-resolution freq instead, e.g. shift(3, freq='30min') "
+                    "instead of shift(1.5, freq='h').",
+                    Pandas4Warning,
+                    stacklevel=find_stack_level(),
+                )
 
         def _offset(off):
             if non_integer and isinstance(off, Tick):
                 # avoid also warning about deprecated Tick * float
-                return tick_mul_float(off, periods)
-            return periods * off
+                result = tick_mul_float(off, periods)
+            else:
+                result = periods * off
+            _warn_non_integer()
+            return result
 
         if freq is not None and freq != self.freq:
             if isinstance(freq, str):
@@ -1159,6 +1165,7 @@ class DatetimeTimedeltaMixin(DatetimeIndexOpsMixin, ABC):
 
         if periods == 0 or len(self) == 0:
             # GH#14811 empty case
+            _warn_non_integer()
             return self.copy()
 
         if self.freq is None:
