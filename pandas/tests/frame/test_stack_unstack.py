@@ -3167,6 +3167,52 @@ def test_stack_na_label_lookup(na_in, labels):
     tm.assert_index_equal(unstacked.columns, labels.take([1, 0, 2]))
 
 
+def test_stack_mixed_extension_dtypes():
+    # GH#72640 the result has the common dtype of the columns, not object
+    df = pd.DataFrame(
+        {
+            "a": pd.array([1, 2], dtype="Int64"),
+            "b": pd.array([1.5, None], dtype="Float64"),
+        }
+    )
+    result = df.stack()
+    expected = pd.Series(
+        pd.array([1.0, 1.5, 2.0, None], dtype="Float64"),
+        index=pd.MultiIndex.from_product([[0, 1], ["a", "b"]]),
+    )
+    tm.assert_series_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "dtype", ["int64", "Int64", "category", "datetime64[ns, UTC]", "str"]
+)
+def test_stack_empty_frame_keeps_dtype(dtype):
+    # GH#72640 no rows, so nothing is missing and the dtype stays
+    columns = pd.MultiIndex.from_tuples([("A", "x"), ("B", "x"), ("B", "y")])
+    df = pd.DataFrame({col: pd.Series([], dtype=dtype) for col in columns})
+    result = df.stack(0)
+    expected = pd.DataFrame(
+        {"x": pd.Series([], dtype=dtype), "y": pd.Series([], dtype=dtype)},
+        index=pd.MultiIndex(
+            levels=[pd.RangeIndex(0), pd.Index(["A", "B"])], codes=[[], []]
+        ),
+    )
+    tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize("other", [1, 1.5])
+def test_stack_bool_with_numeric(other):
+    # GH#72640 bool values are not converted to numbers
+    columns = pd.MultiIndex.from_tuples([("A", "x"), ("B", "x")])
+    df = pd.DataFrame([[other, True]], columns=columns)
+    result = df.stack(0)
+    expected = pd.DataFrame(
+        {"x": np.array([other, True], dtype=object)},
+        index=pd.MultiIndex.from_tuples([(0, "A"), (0, "B")]),
+    )
+    tm.assert_frame_equal(result, expected)
+
+
 def test_unstack_sort_unused_level_values():
     # GH#61245 sort=True orders rows and columns by level order even when the
     #  levels have values that no row uses

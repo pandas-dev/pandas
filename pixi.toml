@@ -198,6 +198,7 @@ pygments = "*" # Code highlighting
 pytest = "*"
 pyyaml = "*"
 requests = "*"
+sphinxext-rediraffe = "*"
 
 [environments.mingw]
 features = ["py315", "numpy", "test-base", "test-network", "pyarrow", "optional-dependencies"]
