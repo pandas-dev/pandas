@@ -680,6 +680,31 @@ def test_multi_index_blank_labels_roundtrip(all_parsers):
     tm.assert_frame_equal(result, expected)
 
 
+@pytest.mark.parametrize(
+    "kwargs, expected",
+    [
+        pytest.param(
+            {"dtype": {("k", "Unnamed: 2_level_1"): str}}, ["003"], id="dtype"
+        ),
+        pytest.param(
+            {"converters": {("k", "Unnamed: 2_level_1"): lambda x: f"id:{x}"}},
+            ["id:003"],
+            id="converter",
+        ),
+    ],
+)
+def test_multi_index_blank_label_negative_index_col_conversion(
+    c_parser_only, kwargs, expected
+):
+    # GH#59560
+    data = "g,h,k\ng2,h2,\n001,002,003\n"
+    result = c_parser_only.read_csv(
+        StringIO(data), header=[0, 1], index_col=-1, **kwargs
+    )
+
+    assert result.index.tolist() == expected
+
+
 @skip_pyarrow  # CSV parse error: Expected 2 columns, got 3
 def test_names_longer_than_header_but_equal_with_data_rows(all_parsers):
     # GH#38453

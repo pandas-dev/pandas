@@ -2261,7 +2261,7 @@ cdef class TextReader:
         return entry[1]
 
     cdef _get_column_name(self, Py_ssize_t i, Py_ssize_t nused):
-        cdef int64_t j
+        cdef int64_t j, header_width
         if self.has_usecols and self.names is not None:
             if (not callable(self.usecols) and
                     len(self.names) == len(self.usecols)):
@@ -2271,13 +2271,19 @@ cdef class TextReader:
         else:
             if self.header is not None:
                 j = i - self.leading_cols
+                header_width = len(self.header[0])
                 # generate extra (bogus) headers if there are more columns than headers
                 # These should be strings, not integers, because otherwise we might get
                 # issues with callables as usecols GH#46997
-                if j >= len(self.header[0]):
+                if j >= header_width:
                     return str(j)
                 elif self.has_mi_columns:
-                    if self.index_col is not None and j in self.index_col:
+                    # With leading columns, index positions are dictionary keys.
+                    if self.index_col is not None and (
+                        j in self.index_col
+                        or (self.leading_cols == 0 and 0 <= j
+                            and j - header_width in self.index_col)
+                    ):
                         # Keep the keys used by dtype/converters for row-index fields.
                         return tuple(
                             f"Unnamed: {j}_level_{level}" if row[j] == "" else row[j]
