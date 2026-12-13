@@ -510,8 +510,8 @@ def _can_parallelize_csv(filepath_or_buffer, kwds: Mapping[str, Any]) -> bool:
       literal newline would be split mid-field.
     * ``parse_dates`` is unset - datetime format inference is per-chunk and may
       disagree with the serial whole-column inference.
-    * ``converters`` is unset - user code may depend on row order or on the
-      calling thread, or stall the workers by retaking the GIL per value.
+    * ``converters`` is unset or empty - user code may keep state, depend on
+      row order or the calling thread, or run much slower on worker threads.
     * ``low_memory`` is truthy - a falsy ``low_memory`` guarantees whole-file
       type inference, which per-chunk parallel reading cannot honour.
     * ``storage_options`` is ``None`` - it raises for local paths in the serial

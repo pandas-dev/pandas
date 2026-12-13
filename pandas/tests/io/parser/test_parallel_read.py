@@ -1996,7 +1996,7 @@ def test_parallel_chunk_failure_unmaps_the_file(tmp_path, monkeypatch):
     # memoryview slices of the mapping, so they are closed before it is
     # (GH#66259).
     rows = [f"{i},{i * 2}" for i in range(1000)]
-    rows[1400 // 2] = "700,x1400"
+    rows[700] = "700,x1400"
     path = tmp_path / "boom.csv"
     path.write_bytes(("col1,col2\n" + "\n".join(rows) + "\n").encode())
 
