@@ -239,7 +239,7 @@ class _BaseXMLFormatter:
         rows = df.to_dict(orient="index")
         # Use the actual dictionary keys, since NaN column labels do not
         # compare equal to themselves.
-        columns = next(iter(rows.values()), {})
+        columns: dict[str, Any] = next(iter(rows.values()), {})
         bool_cols = [col for col in columns if is_bool_dtype(dtypes[col])]
         if bool_cols:
             for row in rows.values():
