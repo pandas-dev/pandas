@@ -13,6 +13,7 @@ import numpy as np
 import pytest
 
 from pandas._libs.tslibs import timezones
+from pandas.compat.pyarrow import pa_version_under26p0
 from pandas.errors import (
     OutOfBoundsDatetime,
     OutOfBoundsTimedelta,
@@ -960,7 +961,11 @@ def test_dt_normalize_duration():
     # unlike NumPy-backed timedeltas, kept for backward compatibility
     ser = pd.Series([timedelta(1, 2, 3), None], dtype=ArrowDtype(pa.duration("ns")))
     assert "normalize" in dir(ser.dt)
-    tm.assert_series_equal(ser.dt.normalize(), ser.dt.floor("D"))
+    if pa_version_under26p0:
+        with pytest.raises(pa.ArrowNotImplementedError, match="floor_temporal"):
+            ser.dt.normalize()
+    else:
+        tm.assert_series_equal(ser.dt.normalize(), ser.dt.floor("D"))
 
 
 def test_dt_to_pytimedelta():
