@@ -3917,14 +3917,9 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
                 na_value_for_dtype(self.dtype, compat=False)
             )
 
-        def values_for_func(obj: Series) -> list[object] | ArrayLike:
-            # Converting long double values to float/complex would lose
-            # precision and change the result dtype.
-            if using_python_scalars() and obj.dtype.type not in (
-                np.longdouble,
-                np.clongdouble,
-            ):
-                return list(obj)
+        def values_for_func(obj: Series) -> ArrayLike:
+            if using_python_scalars():
+                return np.asarray(obj, dtype=object)
             return obj._values
 
         if isinstance(other, Series):

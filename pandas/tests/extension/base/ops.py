@@ -78,13 +78,12 @@ class BaseOpsUtil:
                 raise NotImplementedError
             return self._combine(obj.iloc[:, 0], other, op).to_frame()
 
+        name = ops.get_op_result_name(obj, other)
         if isinstance(other, pd.Series):
             obj, other = obj.align(other)
             rvalues = other._values
-            name = obj.name if obj.name == other.name else None
         else:
             rvalues = [other] * len(obj)
-            name = obj.name
         values = np.empty(len(obj), dtype=object)
         with np.errstate(all="ignore"):
             values[:] = [op(a, b) for a, b in zip(obj._values, rvalues, strict=True)]
