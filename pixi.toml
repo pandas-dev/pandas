@@ -124,8 +124,8 @@ pypi-dependencies = { numpy = { version = "*", index = "https://pypi.anaconda.or
 
 [environments.pyarrow-nightly]
 features = ["py315", "numpy", "test-base", "default-compiler"]
-# pyarrow nightlies no longer ship macOS x86_64 wheels
-platforms = ["linux-64", "linux-aarch64", "osx-arm64-macos-13-3", "win-64"]
+# CI only runs this on linux-64
+platforms = ["linux-64"]
 pypi-dependencies = { pyarrow = { version = "*", index = "https://pypi.anaconda.org/scientific-python-nightly-wheels/simple" } }
 
 [environments.downstream]
