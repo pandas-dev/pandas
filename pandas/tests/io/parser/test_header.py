@@ -654,19 +654,29 @@ def test_multi_index_unnamed(all_parsers, index_col, columns):
         return
 
     result = parser.read_csv(StringIO(data), header=header, index_col=index_col)
-    exp_columns = []
+    expected_columns = pd.MultiIndex.from_arrays([columns or ["", ""], ["0", "1"]])
+    expected = pd.DataFrame([[2, 3], [4, 5]], columns=expected_columns)
+    tm.assert_frame_equal(result, expected)
 
-    if columns is None:
-        columns = ["", "", ""]
 
-    for i, col in enumerate(columns):
-        if not col:  # Unnamed.
-            col = f"Unnamed: {i if index_col is None else i + 1}_level_0"
+@skip_pyarrow  # Does not support a list of integers for header
+def test_multi_index_blank_labels_roundtrip(all_parsers):
+    # GH#59560: Preserve distinct tuples, even when a label looks like a placeholder.
+    tuples = [("a", ""), ("b", "Unnamed: 2_level_1"), ("c", ""), ("c", "")]
+    names = ["group", "label"]
+    df = pd.DataFrame(
+        [[1, 2, 3, 4]],
+        index=pd.Index(["row"], name="record"),
+        columns=pd.MultiIndex.from_tuples(tuples, names=names),
+    )
+    expected_columns = pd.MultiIndex.from_tuples(
+        [*tuples[:2], ("c", "Unnamed: 3_level_1"), ("c", "Unnamed: 4_level_1")],
+        names=names,
+    )
+    expected = df.set_axis(expected_columns, axis=1)
 
-        exp_columns.append(col)
+    result = all_parsers.read_csv(StringIO(df.to_csv()), header=[0, 1], index_col=0)
 
-    columns = pd.MultiIndex.from_tuples(zip(exp_columns, ["0", "1"], strict=False))
-    expected = pd.DataFrame([[2, 3], [4, 5]], columns=columns)
     tm.assert_frame_equal(result, expected)
 
 

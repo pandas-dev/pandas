@@ -625,6 +625,9 @@ class PythonParser(ParserBase):
         if self.header is not None:
             header = self.header
             have_mi_columns = self._have_mi_columns
+            # Nested rows (e.g. Excel and HTML) and fixed-width input retain
+            # their per-cell placeholders. CSV blanks are resolved by tuple.
+            csv_header = not isinstance(self.data, (list, FixedWidthReader))
 
             if isinstance(header, (list, tuple, np.ndarray)):
                 # we have a mi columns, so read an extra line
@@ -673,10 +676,12 @@ class PythonParser(ParserBase):
 
                 for i, c in enumerate(line):
                     if c == "":
-                        if have_mi_columns:
+                        if not have_mi_columns:
+                            col_name = f"Unnamed: {i}"
+                        elif not csv_header:
                             col_name = f"Unnamed: {i}_level_{level}"
                         else:
-                            col_name = f"Unnamed: {i}"
+                            col_name = ""
 
                         this_unnamed_cols.append(i)
                         this_columns.append(col_name)

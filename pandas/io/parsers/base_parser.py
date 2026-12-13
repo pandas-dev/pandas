@@ -1,6 +1,9 @@
 from __future__ import annotations
 
-from collections import defaultdict
+from collections import (
+    Counter,
+    defaultdict,
+)
 from copy import copy
 import csv
 from enum import Enum
@@ -290,11 +293,34 @@ class ParserBase:
         if not all(len(header_iter) == field_count for header_iter in header[1:]):
             raise ParserError("Header rows must have an equal number of columns.")
 
-        def extract(r):
-            return tuple(r[i] for i in range(field_count) if i not in sic)
+        columns = {
+            i: col for i, col in enumerate(zip(*header, strict=True)) if i not in sic
+        }
+        if "" in self.unnamed_cols:
+            # GH#59560: only repeated CSV tuples need placeholders. Reserve
+            # literal tuples before generating any names, even for later fields.
+            counts = Counter(columns.values())
+            occupied = set(counts)
+            for i, col in columns.items():
+                if counts[col] == 1 or "" not in col:
+                    continue
+                candidate = list(col)
+                for level, label in enumerate(col):
+                    if label == "":
+                        candidate[level] = f"Unnamed: {i}_level_{level}"
+                level = col.index("")
+                placeholder = candidate[level]
+                suffix = 0
+                while tuple(candidate) in occupied:
+                    suffix += 1
+                    candidate[level] = f"{placeholder}.{suffix}"
+                columns[i] = tuple(candidate)
+                occupied.add(columns[i])
+                # The C reader also uses the header rows for dtype lookup.
+                for row, label in zip(header, candidate, strict=True):
+                    row[i] = label
 
-        columns = list(zip(*(extract(r) for r in header), strict=True))
-        names = columns.copy()
+        names = list(columns.values())
         for single_ic in sorted(ic):
             names.insert(single_ic, single_ic)
 
