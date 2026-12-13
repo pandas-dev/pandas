@@ -1299,6 +1299,65 @@ class TestReaders:
         expected = pd.read_excel(mi_file, header=[0, 1], **kwargs).swaplevel(axis=1)
         tm.assert_frame_equal(result, expected)
 
+    @pytest.mark.parametrize("usecols", ["A,C,E", [0, 2, 4]])
+    def test_read_excel_multiindex_header_usecols(self, read_ext, usecols):
+        # GH#25449
+        mi_file = "testmultiindex" + read_ext
+        result = pd.read_excel(
+            mi_file,
+            sheet_name="mi_column",
+            header=[0, 1],
+            index_col=0,
+            usecols=usecols,
+        )
+        expected = pd.DataFrame(
+            {
+                ("foo", "b"): [2.5, 3.5, 4.5, 5.5],
+                ("bar", "b"): [True, False, False, True],
+            }
+        )
+        tm.assert_frame_equal(result, expected)
+
+    @pytest.mark.parametrize("usecols", ["B,C,E", [1, 2, 4]])
+    def test_read_excel_multiindex_header_usecols_index_col_not_first(
+        self, read_ext, usecols
+    ):
+        # GH#25449
+        mi_file = "testmultiindex" + read_ext
+        result = pd.read_excel(
+            mi_file,
+            sheet_name="mi_column_name",
+            header=[0, 1],
+            index_col=0,
+            usecols=usecols,
+        )
+        expected = pd.DataFrame(
+            [[2.5, True], [3.5, False], [4.5, False], [5.5, True]],
+            index=pd.Index([1, 2, 3, 4]),
+            columns=pd.MultiIndex.from_tuples(
+                [("foo", "b"), ("bar", "b")], names=["foo", "a"]
+            ),
+        )
+        tm.assert_frame_equal(result, expected)
+
+    def test_read_excel_multiindex_header_usecols_index_names_row(
+        self, request, engine, read_ext
+    ):
+        # GH#25449
+        xfail_datetimes_with_pyxlsb(engine, request)
+        mi_file = "testmultiindex" + read_ext
+        result = pd.read_excel(
+            mi_file,
+            sheet_name="both_name",
+            header=[0, 1],
+            index_col=0,
+            usecols=[1, 2, 3, 4],
+        )
+        expected = pd.read_excel(
+            mi_file, sheet_name="both_name", header=[0, 1], index_col=1
+        ).iloc[:, [1, 2, 3]]
+        tm.assert_frame_equal(result, expected)
+
     @pytest.mark.parametrize(
         "sheet_name,idx_lvl2",
         [

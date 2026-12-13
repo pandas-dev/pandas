@@ -316,11 +316,15 @@ class PythonParser(ParserBase):
 
         # handle new style for names in index
         indexnamerow = None
-        if self.has_index_names and sum(
-            int(v == "" or v is None) for v in content[0]
-        ) == len(columns):
-            indexnamerow = content[0]
-            content = content[1:]
+        if self.has_index_names:
+            first_row = content[0]
+            if self.usecols is not None and self._col_indices is not None:
+                first_row = [
+                    first_row[i] for i in self._col_indices if i < len(first_row)
+                ]
+            if sum(int(v == "" or v is None) for v in first_row) == len(columns):
+                indexnamerow = first_row
+                content = content[1:]
 
         alldata = self._rows_to_cols(content)
         data, columns = self._exclude_implicit_index(alldata)

@@ -881,6 +881,25 @@ class BaseExcelReader(Generic[_WorkbookT]):
         if is_len_one_list_header:
             header = cast("Sequence[int]", header)[0]
 
+        # index_col counts positions within usecols, but the header and index
+        # preprocessing below works on whole sheet rows
+        sheet_index_col = index_col
+        if (
+            is_list_header
+            and not is_len_one_list_header
+            and index_col is not None
+            and is_list_like(usecols)
+            and len(usecols) > 0
+            and all(is_integer(col) and col >= 0 for col in usecols)
+            and max(usecols) < len(data[0])
+        ):
+            used = sorted(int(col) for col in usecols)
+            if is_integer(index_col):
+                if index_col < len(used):
+                    sheet_index_col = used[index_col]
+            elif all(col < len(used) for col in index_col):
+                sheet_index_col = [used[col] for col in index_col]
+
         # forward fill and pull out names for MultiIndex column
         header_names = None
         if header is not None and is_list_like(header):
@@ -907,7 +926,9 @@ class BaseExcelReader(Generic[_WorkbookT]):
 
             if index_col is not None:
                 for row in header:
-                    header_name, _ = pop_header_name(data[row + offset], index_col)
+                    header_name, _ = pop_header_name(
+                        data[row + offset], sheet_index_col
+                    )
                     header_names.append(header_name)
 
         # If there is a MultiIndex header and an index then there is also
@@ -915,11 +936,11 @@ class BaseExcelReader(Generic[_WorkbookT]):
         has_index_names = False
         if is_list_header and not is_len_one_list_header and index_col is not None:
             index_col_set: set[int]
-            if isinstance(index_col, int):
-                index_col_set = {index_col}
+            if isinstance(sheet_index_col, int):
+                index_col_set = {sheet_index_col}
             else:
-                assert isinstance(index_col, Sequence)
-                index_col_set = set(index_col)
+                assert isinstance(sheet_index_col, Sequence)
+                index_col_set = set(sheet_index_col)
 
             # We have to handle mi without names. If any of the entries in the data
             # columns are not empty, this is a regular row
@@ -950,9 +971,9 @@ class BaseExcelReader(Generic[_WorkbookT]):
             # Check if we have an empty dataset
             # before trying to collect data.
             if offset < len(data):
-                assert isinstance(index_col, Sequence)
+                assert isinstance(sheet_index_col, Sequence)
 
-                for col in index_col:
+                for col in sheet_index_col:
                     last = data[offset][col]
 
                     for row in range(offset + 1, len(data)):
