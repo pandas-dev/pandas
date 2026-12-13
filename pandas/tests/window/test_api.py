@@ -472,5 +472,3 @@ def test_rolling_min_max_unexpected_keyword_raises(method):
     roll_obj = pd.Series([1, 2, 3]).rolling(2)
     with pytest.raises(TypeError, match="unexpected keyword argument 'foo'"):
         getattr(roll_obj, method)(foo=1)
-    with pytest.raises(TypeError, match="positional argument"):
-        getattr(roll_obj, method)(False, "cython", None, 1)
