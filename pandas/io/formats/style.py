@@ -19,6 +19,8 @@ import numpy as np
 from pandas._config.config import _global_config as config
 
 from pandas.compat._optional import import_optional_dependency
+from pandas.errors import Pandas4Warning
+from pandas.util._decorators import deprecate_first_arg_keyword
 
 import pandas as pd
 from pandas import (
@@ -530,9 +532,11 @@ class Styler(StylerRenderer):
 
         return self
 
+    @deprecate_first_arg_keyword(Pandas4Warning, "excel_writer")
     def to_excel(
         self,
-        excel_writer: FilePath | WriteExcelBuffer | ExcelWriter[Any],
+        destination: FilePath | WriteExcelBuffer | ExcelWriter[Any],
+        /,
         sheet_name: str = "Sheet1",
         na_rep: str = "",
         float_format: str | None = None,
@@ -566,8 +570,12 @@ class Styler(StylerRenderer):
 
         Parameters
         ----------
-        excel_writer : path-like, file-like, or ExcelWriter object
+        destination : path-like, file-like, or ExcelWriter object
             File path or existing ExcelWriter.
+
+            .. versionchanged:: 3.2.0
+
+                Renamed from ``excel_writer``. Passing it by keyword is deprecated.
         sheet_name : str, default 'Sheet1'
             Name of sheet which will contain DataFrame.
         na_rep : str, default ''
@@ -614,7 +622,8 @@ class Styler(StylerRenderer):
             are forwarded to ``urllib.request.Request`` as header options. For other
             URLs (e.g. starting with "s3://", and "gcs://") the key-value pairs are
             forwarded to ``fsspec.open``. Please see ``fsspec`` and ``urllib`` for more
-            details, and for more examples on storage options refer `here
+            details, and for more examples on storage options refer to the
+            `remote file storage options guide
             <https://pandas.pydata.org/docs/user_guide/io.html?
             highlight=storage_options#reading-writing-remote-files>`_.
 
@@ -715,7 +724,7 @@ class Styler(StylerRenderer):
             autofilter=autofilter,
         )
         formatter.write(
-            excel_writer,
+            destination,
             sheet_name=sheet_name,
             startrow=startrow,
             startcol=startcol,
@@ -727,7 +736,8 @@ class Styler(StylerRenderer):
     @overload
     def to_latex(
         self,
-        buf: FilePath | WriteBuffer[str],
+        destination: FilePath | WriteBuffer[str],
+        /,
         *,
         column_format: str | None = ...,
         position: str | None = ...,
@@ -749,7 +759,8 @@ class Styler(StylerRenderer):
     @overload
     def to_latex(
         self,
-        buf: None = ...,
+        destination: None = ...,
+        /,
         *,
         column_format: str | None = ...,
         position: str | None = ...,
@@ -768,9 +779,11 @@ class Styler(StylerRenderer):
         convert_css: bool = ...,
     ) -> str: ...
 
+    @deprecate_first_arg_keyword(Pandas4Warning, "buf")
     def to_latex(
         self,
-        buf: FilePath | WriteBuffer[str] | None = None,
+        destination: FilePath | WriteBuffer[str] | None = None,
+        /,
         *,
         column_format: str | None = None,
         position: str | None = None,
@@ -798,10 +811,14 @@ class Styler(StylerRenderer):
 
         Parameters
         ----------
-        buf : str, path object, file-like object, or None, default None
+        destination : str, path object, file-like object, or None, default None
             String, path object (implementing ``os.PathLike[str]``), or file-like
             object implementing a string ``write()`` function. If None, the result
             is returned as a string.
+
+            .. versionchanged:: 3.2.0
+
+                Renamed from ``buf``. Passing it by keyword is deprecated.
         column_format : str, optional
             The LaTeX column specification placed in location:
 
@@ -894,7 +911,8 @@ class Styler(StylerRenderer):
         Returns
         -------
         str or None
-            If `buf` is None, returns the result as a string. Otherwise returns `None`.
+            If `destination` is None, returns the result as a string. Otherwise
+            returns `None`.
 
         See Also
         --------
@@ -1336,15 +1354,16 @@ class Styler(StylerRenderer):
 
         encoding = (
             (encoding or config["styler"]["render"]["encoding"])
-            if isinstance(buf, str)  # i.e. a filepath
+            if isinstance(destination, str)  # i.e. a filepath
             else encoding
         )
-        return save_to_buffer(latex, buf=buf, encoding=encoding)
+        return save_to_buffer(latex, buf=destination, encoding=encoding)
 
     @overload
     def to_typst(
         self,
-        buf: FilePath | WriteBuffer[str],
+        destination: FilePath | WriteBuffer[str],
+        /,
         *,
         encoding: str | None = ...,
         sparse_index: bool | None = ...,
@@ -1356,7 +1375,8 @@ class Styler(StylerRenderer):
     @overload
     def to_typst(
         self,
-        buf: None = ...,
+        destination: None = ...,
+        /,
         *,
         encoding: str | None = ...,
         sparse_index: bool | None = ...,
@@ -1365,9 +1385,11 @@ class Styler(StylerRenderer):
         max_columns: int | None = ...,
     ) -> str: ...
 
+    @deprecate_first_arg_keyword(Pandas4Warning, "buf")
     def to_typst(
         self,
-        buf: FilePath | WriteBuffer[str] | None = None,
+        destination: FilePath | WriteBuffer[str] | None = None,
+        /,
         *,
         encoding: str | None = None,
         sparse_index: bool | None = None,
@@ -1382,10 +1404,14 @@ class Styler(StylerRenderer):
 
         Parameters
         ----------
-        buf : str, path object, file-like object, optional
+        destination : str, path object, file-like object, optional
             String, path object (implementing ``os.PathLike[str]``), or file-like
             object implementing a string ``write()`` function. If ``None``, the result
             is returned as a string.
+
+            .. versionchanged:: 3.2.0
+
+                Renamed from ``buf``. Passing it by keyword is deprecated.
         encoding : str, optional
               Character encoding setting for file output (and meta tags if available).
               Defaults to ``pandas.options.styler.render.encoding`` value of "utf-8".
@@ -1411,12 +1437,12 @@ class Styler(StylerRenderer):
         Returns
         -------
         str or None
-            If `buf` is None, returns the result as a string. Otherwise returns `None`.
+            If `destination` is None, returns the result as a string. Otherwise
+            returns `None`.
 
         See Also
         --------
-        DataFrame.to_typst : Write a DataFrame to a file,
-            buffer or string in Typst format.
+        Styler.to_latex : Write Styler to a file, buffer or string in LaTeX format.
 
         Examples
         --------
@@ -1447,13 +1473,16 @@ class Styler(StylerRenderer):
             max_cols=max_columns,
         )
         return save_to_buffer(
-            text, buf=buf, encoding=(encoding if buf is not None else None)
+            text,
+            buf=destination,
+            encoding=(encoding if destination is not None else None),
         )
 
     @overload
     def to_html(
         self,
-        buf: FilePath | WriteBuffer[str],
+        destination: FilePath | WriteBuffer[str],
+        /,
         *,
         table_uuid: str | None = ...,
         table_attributes: str | None = ...,
@@ -1472,7 +1501,8 @@ class Styler(StylerRenderer):
     @overload
     def to_html(
         self,
-        buf: None = ...,
+        destination: None = ...,
+        /,
         *,
         table_uuid: str | None = ...,
         table_attributes: str | None = ...,
@@ -1488,9 +1518,11 @@ class Styler(StylerRenderer):
         **kwargs,
     ) -> str: ...
 
+    @deprecate_first_arg_keyword(Pandas4Warning, "buf")
     def to_html(
         self,
-        buf: FilePath | WriteBuffer[str] | None = None,
+        destination: FilePath | WriteBuffer[str] | None = None,
+        /,
         *,
         table_uuid: str | None = None,
         table_attributes: str | None = None,
@@ -1514,10 +1546,14 @@ class Styler(StylerRenderer):
 
         Parameters
         ----------
-        buf : str, path object, file-like object, optional
+        destination : str, path object, file-like object, optional
             String, path object (implementing ``os.PathLike[str]``), or file-like
             object implementing a string ``write()`` function. If ``None``, the result
             is returned as a string.
+
+            .. versionchanged:: 3.2.0
+
+                Renamed from ``buf``. Passing it by keyword is deprecated.
         table_uuid : str, optional
             Id attribute assigned to the <table> HTML element in the format:
 
@@ -1570,7 +1606,8 @@ class Styler(StylerRenderer):
         Returns
         -------
         str or None
-            If `buf` is None, returns the result as a string. Otherwise returns `None`.
+            If `destination` is None, returns the result as a string. Otherwise
+            returns `None`.
 
         See Also
         --------
@@ -1625,13 +1662,16 @@ class Styler(StylerRenderer):
         )
 
         return save_to_buffer(
-            html, buf=buf, encoding=(encoding if buf is not None else None)
+            html,
+            buf=destination,
+            encoding=(encoding if destination is not None else None),
         )
 
     @overload
     def to_string(
         self,
-        buf: FilePath | WriteBuffer[str],
+        destination: FilePath | WriteBuffer[str],
+        /,
         *,
         encoding: str | None = ...,
         sparse_index: bool | None = ...,
@@ -1644,7 +1684,8 @@ class Styler(StylerRenderer):
     @overload
     def to_string(
         self,
-        buf: None = ...,
+        destination: None = ...,
+        /,
         *,
         encoding: str | None = ...,
         sparse_index: bool | None = ...,
@@ -1654,9 +1695,11 @@ class Styler(StylerRenderer):
         delimiter: str = ...,
     ) -> str: ...
 
+    @deprecate_first_arg_keyword(Pandas4Warning, "buf")
     def to_string(
         self,
-        buf: FilePath | WriteBuffer[str] | None = None,
+        destination: FilePath | WriteBuffer[str] | None = None,
+        /,
         *,
         encoding: str | None = None,
         sparse_index: bool | None = None,
@@ -1674,10 +1717,14 @@ class Styler(StylerRenderer):
 
         Parameters
         ----------
-        buf : str, path object, file-like object, optional
+        destination : str, path object, file-like object, optional
             String, path object (implementing ``os.PathLike[str]``), or file-like
             object implementing a string ``write()`` function. If ``None``, the result
             is returned as a string.
+
+            .. versionchanged:: 3.2.0
+
+                Renamed from ``buf``. Passing it by keyword is deprecated.
         encoding : str, optional
               Character encoding setting for file output (and meta tags if available).
               Defaults to ``pandas.options.styler.render.encoding`` value of "utf-8".
@@ -1705,7 +1752,8 @@ class Styler(StylerRenderer):
         Returns
         -------
         str or None
-            If `buf` is None, returns the result as a string. Otherwise returns `None`.
+            If `destination` is None, returns the result as a string. Otherwise
+            returns `None`.
 
         See Also
         --------
@@ -1732,7 +1780,9 @@ class Styler(StylerRenderer):
             delimiter=delimiter,
         )
         return save_to_buffer(
-            text, buf=buf, encoding=(encoding if buf is not None else None)
+            text,
+            buf=destination,
+            encoding=(encoding if destination is not None else None),
         )
 
     def set_td_classes(self, classes: DataFrame) -> Styler:
@@ -1787,10 +1837,14 @@ class Styler(StylerRenderer):
         >>> df = pd.DataFrame(
         ...     [[1, 2], [3, 4]],
         ...     index=["a", "b"],
-        ...     columns=[["level0", "level0"], ["level1a", "level1b"]],
+        ...     columns=pd.MultiIndex.from_arrays(
+        ...         [["level0", "level0"], ["level1a", "level1b"]]
+        ...     ),
         ... )
         >>> classes = pd.DataFrame(
-        ...     ["min-val"], index=["a"], columns=[["level0"], ["level1a"]]
+        ...     ["min-val"],
+        ...     index=["a"],
+        ...     columns=pd.MultiIndex.from_arrays([["level0"], ["level1a"]]),
         ... )
         >>> df.style.set_td_classes(classes)  # doctest: +SKIP
 
@@ -3161,7 +3215,9 @@ class Styler(StylerRenderer):
         # Returns a boolean mask indicating where `self.data` has numerical columns.
         # Choosing a mask as opposed to the column names also works for
         # boolean column labels (GH47838).
-        return self.data.columns.isin(self.data.select_dtypes(include=np.number))  # type: ignore[arg-type]
+        return self.data.columns.isin(
+            self.data.select_dtypes(include=np.number).columns
+        )
 
     def background_gradient(
         self,
