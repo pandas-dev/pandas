@@ -3,6 +3,7 @@ import pytest
 from pandas.errors import UnsortedIndexError
 
 import pandas as pd
+import pandas._testing as tm
 
 
 class TestIsLexsorted:
@@ -75,7 +76,7 @@ class TestLexsortDepthMissingValues:
                 [("LBR", "9", 2027), ("LBR", "9", 2030)], names=["a", "b", "c"]
             ),
         )
-        pd.testing.assert_series_equal(result, expected)
+        tm.assert_series_equal(result, expected)
 
     def test_loc_slice_with_missing_values_first(self):
         # na_position="first" matches the order the codes compare in, so this
