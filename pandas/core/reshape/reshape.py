@@ -335,20 +335,17 @@ class _Unstacker:
         # entry to its cell, which needs no work per missing cell beyond the fill.
         shape = (k, width * length)
         dtype = values.dtype
-        if isinstance(dtype, ExtensionDtype):
+        if isinstance(dtype, ExtensionDtype) or dtype.kind in "mM":
             # GH#41875
-            # We are assuming that fill_value can be held by this dtype,
-            # unlike the non-EA case that promotes.
-            new_values = dtype.construct_array_type()._empty(shape, dtype=dtype)
+            # Setting fill_value raises if this dtype cannot hold it, unlike the
+            # other NumPy dtypes, which promote.
+            values = ensure_wrapped_if_datetimelike(values)
+            new_values = type(values)._empty(shape, dtype=dtype)
             new_values[:] = fill_value
             source, target = values._ndarray, new_values._ndarray
         else:
             new_dtype, fill_value = maybe_promote(dtype, fill_value)
             if new_dtype != dtype:
-                if dtype.kind in "mM":
-                    raise TypeError(
-                        f"fill_value {fill_value!r} cannot be held by dtype {dtype}"
-                    )
                 if dtype.kind not in "iub" or not isna(fill_value):
                     warnings.warn(
                         # GH#12189, GH#53868
@@ -357,10 +354,9 @@ class _Unstacker:
                         Pandas4Warning,
                         stacklevel=find_stack_level(),
                     )
-            target = np.empty(shape, dtype=new_dtype)
-            target.fill(fill_value)
-            source = values if isinstance(values, np.ndarray) else values._ndarray
-            new_values = ensure_wrapped_if_datetimelike(target)
+            new_values = np.empty(shape, dtype=new_dtype)
+            new_values.fill(fill_value)
+            source, target = values, new_values
 
         for i in range(k):
             target[i, self._block_order] = source[i]

@@ -3232,8 +3232,62 @@ def test_unstack_datetime_fill_value_cannot_be_held():
     # GH#72941
     mi = pd.MultiIndex.from_tuples([("x", "a"), ("x", "b"), ("y", "a")])
     ser = pd.Series(pd.date_range("2020-01-01", periods=3), index=mi)
-    with pytest.raises(TypeError, match="fill_value 0 cannot be held by dtype"):
+    with pytest.raises(TypeError, match="Invalid value '0' for dtype 'datetime64"):
         ser.unstack(fill_value=0)
+
+
+@pytest.mark.parametrize("fill_unit", ["s", "us", "ns"])
+@pytest.mark.parametrize("unit", ["s", "us", "ns"])
+@pytest.mark.parametrize(
+    "values, fill_value",
+    [
+        (pd.date_range("2020-01-01", periods=3), pd.Timestamp("2020-01-05")),
+        (
+            pd.date_range("2020-01-01", periods=3, tz="UTC"),
+            pd.Timestamp("2020-01-05", tz="UTC"),
+        ),
+        (pd.timedelta_range("1 day", periods=3), pd.Timedelta("5 days")),
+    ],
+)
+def test_unstack_datetimelike_fill_value_different_unit(
+    values, fill_value, unit, fill_unit
+):
+    # GH#72941
+    mi = pd.MultiIndex.from_tuples([("x", "a"), ("x", "b"), ("y", "a")])
+    values = values.as_unit(unit)
+    fill_value = fill_value.as_unit(fill_unit)
+    ser = pd.Series(values, index=mi)
+    result = ser.unstack(fill_value=fill_value)
+    expected = pd.DataFrame(
+        {"a": values[[0, 2]], "b": [values[1], fill_value.as_unit(unit)]},
+        index=["x", "y"],
+    )
+    tm.assert_frame_equal(result, expected)
+
+    result = ser.to_frame("v").unstack(fill_value=fill_value)
+    expected.columns = pd.MultiIndex.from_product([["v"], ["a", "b"]])
+    tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "values, fill_value",
+    [
+        (
+            pd.date_range("2020-01-01", periods=3, unit="s"),
+            pd.Timestamp("2020-01-05 00:00:00.5"),
+        ),
+        (
+            pd.timedelta_range("1 day", periods=3, unit="s"),
+            pd.Timedelta("5 days 00:00:00.5"),
+        ),
+    ],
+)
+def test_unstack_datetimelike_fill_value_lossy_unit_raises(values, fill_value):
+    # GH#72941
+    mi = pd.MultiIndex.from_tuples([("x", "a"), ("x", "b"), ("y", "a")])
+    ser = pd.Series(values, index=mi)
+    with pytest.raises(ValueError, match="Cannot losslessly convert units"):
+        ser.unstack(fill_value=fill_value)
 
 
 def test_unstack_unused_fill_value_keeps_dtype():
