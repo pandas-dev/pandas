@@ -152,6 +152,7 @@ from signature_overrides import apply_signature_overrides
 extensions = [
     "contributors",  # custom pandas extension
     "pandas_website",  # custom pandas extension
+    "partial_build",  # custom pandas extension
     "rst_list_indentation",  # custom pandas extension
     "IPython.sphinxext.ipython_directive",
     "IPython.sphinxext.ipython_console_highlighting",

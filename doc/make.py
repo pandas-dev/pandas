@@ -99,7 +99,7 @@ def main(args: list[str]) -> None:
     if args:
         raise SystemExit(
             f"make.py no longer takes commands (got {' '.join(args)}). "
-            "Use `pixi run docs-html`, `docs-clean`, "
+            "Use `pixi run docs-html`, `docs-single-page-html`, `docs-clean`, "
             "`docs-linkcheck` or `docs-zip`."
         )
     build_site_root()

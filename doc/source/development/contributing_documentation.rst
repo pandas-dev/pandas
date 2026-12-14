@@ -103,7 +103,7 @@ Updating a pandas docstring
 
 You can check a docstring's standard numpydoc and pandas-specific validation warnings (GL04, PD01, SA05, EX04) by building its generated API page::
 
-    pixi run --environment docs sphinx-build -M html doc/source doc/build doc/source/reference/api/pandas.DataFrame.mean.rst
+    pixi run docs-single-page-html reference/api/pandas.DataFrame.mean.rst
 
 See :ref:`contributing.howto-build-docs` for the limitations of selected-page builds.
 
@@ -157,11 +157,11 @@ If you want to do a full clean build, do::
   try running ``pixi run docs-html no-warnings-as-errors 1``
   to identify the cause of the error.
 
-You can ask Sphinx to build selected source files, even without a previous full build::
+You can build only the pages you are working on, without a full build first. Name source files or pandas objects::
 
-    pixi run --environment docs sphinx-build -M html doc/source doc/build doc/source/development/contributing_documentation.rst
+    pixi run docs-single-page-html doc/source/development/contributing_documentation.rst pandas.DataFrame.mean
 
-On a fresh build, Sphinx reads all source files and generates API source files, even when filenames are specified, so the first build can still take a while. It may warn that the search index is incomplete; using ``-W`` treats this warning as an error. Website rendering fetches blog feeds during builds.
+Add ``warnings-as-errors`` to fail on warnings, which needs a network connection. Links to pages that weren't built are broken, and aren't checked.
 
 To fail on warnings, as CI does, run ``pixi run docs-html warnings-as-errors``. Use ``pixi run docs-linkcheck`` to check external links.
 

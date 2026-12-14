@@ -367,6 +367,17 @@ cmd = [
 ]
 default-environment = "docs"
 
+[tasks.docs-single-page-html]
+description = "Build only the pages you name (source files or pandas objects), without a full build first"
+cwd = "doc"
+env = { LC_ALL = "C", MPLBACKEND = "module://matplotlib.backends.backend_agg", PYTHONPATH = ".." }
+# Pixi appends the page names, and an optional warnings-as-errors, to the command
+cmd = [
+  "python",
+  "sphinxext/partial_build.py",
+]
+default-environment = "docs"
+
 [tasks.docs-clean]
 description = "Remove documentation build output and generated API sources"
 cwd = "doc"

@@ -121,6 +121,16 @@ jobs:
         pixi run \
           ci-test-website
 
+    # Before the full build, to check that it isn't needed
+    - name: Test build single page doc
+      run: |
+        pixi run \
+          docs-single-page-html \
+          pandas.Series.value_counts \
+          pandas.Series.str.split \
+          doc/source/development/internals.rst \
+          warnings-as-errors
+
     - name: Test nbconvert doc notebooks
       run: |
         pixi run \
@@ -130,17 +140,6 @@ jobs:
       run: |
         pixi run \
           docs-html warnings-as-errors
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-    # Run after the full build so -W doesn't fail on an incomplete search index.
-    - name: Test build single page doc
-      run: |
-        pixi run --environment docs sphinx-build -M html \
-          doc/source doc/build -W \
-          doc/source/reference/api/pandas.Series.value_counts.rst \
-          doc/source/reference/api/pandas.Series.str.split.rst \
-          doc/source/development/internals.rst
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
