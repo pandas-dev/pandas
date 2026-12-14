@@ -136,13 +136,17 @@ jobs:
         pixi run \
           ci-test-nbconvert-doc-notebooks
 
+    # A tag is created before its GitHub release, and the data is only
+    # refreshed on main, so the data committed at the tag is out of date
+    - name: Use the latest website data
+      run: git checkout origin/main -- doc/github_data.json
+      if: env.PUBLISH_PROD == 'true'
+
     - name: Build documentation
       run: |
         pixi run \
           ci-build-documentation \
           html
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
     - name: Build the interactive terminal
       run: |
