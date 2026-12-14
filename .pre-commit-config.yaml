@@ -188,6 +188,16 @@ repos:
         entry: '^\s*\.\. ipython'
         types: [rst]
         files: ^doc/source/whatsnew/
+    # help() and IDE tooltips show these as raw markup. Link to the full
+    # https://pandas.pydata.org/docs/ URL instead, which the docs build localizes
+    # (see doc/sphinxext/local_docs_links.py).
+    -   id: no-sphinx-link-roles-in-library
+        name: Link to docs pages with full URLs rather than Sphinx roles
+        language: pygrep
+        # also relative links, which lead nowhere outside the built docs
+        entry: ':(std:)?(ref|doc):`|<(?!https?://)[^<>` ]*\.(html|rst|md|ipynb)\b[^<>` ]*>`_'
+        files: ^pandas/.*\.(py|pyi|pyx|pxd|pxi|pxi\.in)$
+        exclude: ^pandas/tests/
     -   id: unwanted-patterns-in-tests
         name: Unwanted patterns in tests
         language: pygrep
