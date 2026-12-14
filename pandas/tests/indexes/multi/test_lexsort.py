@@ -1,7 +1,8 @@
-import pandas as pd
 import pytest
 
 from pandas.errors import UnsortedIndexError
+
+import pandas as pd
 
 
 class TestIsLexsorted:
