@@ -92,7 +92,7 @@ operations such as extracting the year or day of the week. The
 
     ::
 
-        pd.read_csv("../data/air_quality_no2_long.csv", parse_dates=["datetime"])
+        pd.read_csv("../data/air_quality_no2_long.csv", parse_dates=["date.utc"])
 
 Why are :class:`pandas.Timestamp` objects useful? Here are some examples.
 
@@ -294,7 +294,7 @@ another frequency, such as from every second to every 5 minutes.
 
 The :meth:`~Series.resample` method is similar to a groupby operation:
 
--  It groups by time, using a string such as ``M`` or ``5H`` for the
+-  It groups by time, using a string such as ``MS`` or ``5h`` for the
    new frequency.
 -  It needs an aggregation function, such as ``mean`` or ``max``.
 

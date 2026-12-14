@@ -91,7 +91,7 @@ attribute:
     titanic.dtypes
 
 The ``dtypes`` attribute lists each column's data type. This ``DataFrame``
-contains integers (``int64``), floats (``float64``), and strings (``object``).
+contains integers (``int64``), floats (``float64``), and strings (``str``).
 
 .. note::
     ``dtypes`` is an attribute, so it has no parentheses. Attributes describe
@@ -124,7 +124,7 @@ the sheet is named *passengers* instead of the default *Sheet1*, and
         </li>
     </ul>
 
-The matching function, :meth:`~DataFrame.read_excel`, loads the data back
+The matching function, :func:`~pandas.read_excel`, loads the data back
 into a ``DataFrame``:
 
 .. ipython:: python
@@ -164,7 +164,7 @@ The :meth:`~DataFrame.info` method gives a technical summary of a
    (``non-null``). Some columns have missing values, so they have fewer
    than 891 ``non-null`` values.
 -  The columns ``Name``, ``Sex``, ``Ticket``, ``Cabin``, and ``Embarked``
-   contain text (``object``). The other columns contain numbers: whole
+   contain text (``str``). The other columns contain numbers: whole
    numbers (``int64``) or decimals (``float64``).
 -  The ``dtypes`` line counts how many columns have each data type.
 -  The last line shows about how much memory the ``DataFrame`` uses.

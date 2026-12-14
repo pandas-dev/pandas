@@ -1061,7 +1061,7 @@ datetime-like intervals:
 
    pd.interval_range(end=pd.Timedelta("3 days"), periods=3)
 
-The ``freq`` parameter can used to specify non-default frequencies, and can use a variety
+The ``freq`` parameter can be used to specify non-default frequencies, and can use a variety
 of :ref:`frequency aliases <timeseries.offset_aliases>` with datetime-like intervals:
 
 .. ipython:: python

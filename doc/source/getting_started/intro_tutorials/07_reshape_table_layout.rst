@@ -51,8 +51,8 @@ The data set has these columns:
 -  value: the measured value
 -  unit: the unit of the measured value, in this case ‘µg/m³’
 
-The index of the ``DataFrame`` is ``datetime``, the time of each
-measurement.
+The ``date.utc`` column, the time of each measurement, is the index of the
+``DataFrame``.
 
 .. note::
     The data uses *long format*: each observation has its own row, and each
