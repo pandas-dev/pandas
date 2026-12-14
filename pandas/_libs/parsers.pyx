@@ -503,6 +503,7 @@ cdef class TextReader:
         object converters
         object na_values  # dict[hashable, set[str]] | list[str]
         list header  # list[list[non-negative integers]]
+        dict blank_header_labels
         object index_col
         object skiprows
         object dtype
@@ -2262,6 +2263,7 @@ cdef class TextReader:
 
     cdef _get_column_name(self, Py_ssize_t i, Py_ssize_t nused):
         cdef int64_t j, header_width
+        cdef tuple raw_name
         if self.has_usecols and self.names is not None:
             if (not callable(self.usecols) and
                     len(self.names) == len(self.usecols)):
@@ -2278,18 +2280,22 @@ cdef class TextReader:
                 if j >= header_width:
                     return str(j)
                 elif self.has_mi_columns:
-                    # With leading columns, index positions are dictionary keys.
+                    raw_name = tuple(row[j] for row in self.header)
+                    # Index positions are physical; placeholders use header offsets.
                     if self.index_col is not None and (
-                        j in self.index_col
-                        or (self.leading_cols == 0 and 0 <= j
-                            and j - header_width in self.index_col)
-                    ):
-                        # Keep the keys used by dtype/converters for row-index fields.
-                        return tuple(
-                            f"Unnamed: {j}_level_{level}" if row[j] == "" else row[j]
-                            for level, row in enumerate(self.header)
+                        i in self.index_col
+                        or (
+                            self.leading_cols == 0
+                            and i - self.table_width in self.index_col
                         )
-                    return tuple(header_row[j] for header_row in self.header)
+                    ):
+                        return tuple(
+                            f"Unnamed: {j}_level_{level}" if label == "" else label
+                            for level, label in enumerate(raw_name)
+                        )
+                    if self.blank_header_labels is not None:
+                        return self.blank_header_labels.get(j, raw_name)
+                    return raw_name
                 else:
                     return self.header[0][j]
             else:

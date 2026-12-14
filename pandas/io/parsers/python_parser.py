@@ -162,23 +162,20 @@ class PythonParser(ParserBase):
             self.unnamed_cols,
         ) = self._infer_columns()
 
-        # Now self.columns has the set of columns that we will process.
-        # The original set is stored in self.original_columns.
-        # error: Cannot determine type of 'index_names'
-        (
-            self.columns,
-            self.index_names,
-            self.col_names,
-            _,
-        ) = self._extract_multi_indexer_columns(
-            columns,
-            self.index_names,
+        # Signed positions need the existing implicit-index probe before binding.
+        defer_header = (
+            len(columns) > 1
+            and "" in self.unnamed_cols
+            and any("" in row for row in columns[:-1])
+            and self.index_col
+            and any(i < 0 for i in self.index_col)
         )
+        if not defer_header:
+            self._set_header_names(columns)
 
-        # get popped off for index
-        self.orig_names: list[Hashable] = list(self.columns)
-
-        index_names, self.orig_names, self.columns = self._get_index_name()
+        index_names, self.orig_names, self.columns = self._get_index_name(
+            columns if defer_header else None
+        )
         if self.index_names is None:
             self.index_names = index_names
 
@@ -189,6 +186,16 @@ class PythonParser(ParserBase):
 
         if len(self.decimal) != 1:
             raise ValueError("Only length-1 decimal markers supported")
+
+    def _set_header_names(
+        self, header: list[list[Scalar | None]], *, index_width: int | None = None
+    ) -> None:
+        names, self.index_names, self.col_names, _ = (
+            self._extract_multi_indexer_columns(
+                header, self.index_names, index_width=index_width
+            )
+        )
+        self.orig_names = list(names)
 
     @cache_readonly
     def num(self) -> re.Pattern[str]:
@@ -1137,7 +1144,7 @@ class PythonParser(ParserBase):
         )
 
     def _get_index_name(
-        self,
+        self, deferred_header: list[list[Scalar | None]] | None = None
     ) -> tuple[Sequence[Hashable] | None, list[Hashable], list[Hashable]]:
         """
         Try several cases to get lines:
@@ -1150,10 +1157,6 @@ class PythonParser(ParserBase):
         1 lists index columns and row 0 lists normal columns.
         2) Get index from the columns if it was listed.
         """
-        columns: Sequence[Hashable] = self.orig_names
-        orig_names = list(columns)
-        columns = list(columns)
-
         line: list[Scalar] | None
         if self._header_line is not None:
             line = self._header_line
@@ -1178,33 +1181,36 @@ class PythonParser(ParserBase):
             if first_row is not None:
                 self._first_row_len = len(first_row)
 
-        # implicitly index_col=0 b/c 1 fewer column names
         implicit_first_cols = 0
-        if line is not None:
-            # leave it 0, #2442
-            # Case 1
-            index_col = self.index_col
-            if index_col is not False:
-                implicit_first_cols = len(line) - self.num_original_columns
-
-            # Case 0
-            if (
+        separate_index_row = False
+        if line is not None and self.index_col is not False:
+            implicit_first_cols = len(line) - self.num_original_columns
+            separate_index_row = (
                 next_line is not None
                 and self.header is not None
-                and index_col is not False
-            ):
-                if len(next_line) == len(line) + self.num_original_columns:
-                    # column and index names on diff rows
-                    self.index_col = list(range(len(line)))
-                    self.buf = self.buf[1:]
+                and len(next_line) == len(line) + self.num_original_columns
+            )
 
-                    for c in reversed(line):
-                        columns.insert(0, c)
+        if deferred_header is not None:
+            index_width = (
+                self.num_original_columns
+                if implicit_first_cols <= 0 and not separate_index_row
+                else None
+            )
+            self._set_header_names(deferred_header, index_width=index_width)
 
-                    # Update list of original names to include all indices.
-                    orig_names = list(columns)
-                    self.num_original_columns = len(columns)
-                    return line, orig_names, columns
+        assert self.orig_names is not None
+        orig_names = list(self.orig_names)
+        columns = list(orig_names)
+
+        # Case 0: column and index names on different rows.
+        if separate_index_row:
+            assert line is not None
+            self.index_col = list(range(len(line)))
+            self.buf = self.buf[1:]
+            columns[:0] = line
+            self.num_original_columns = len(columns)
+            return line, list(columns), columns
 
         if implicit_first_cols > 0:
             # Case 1

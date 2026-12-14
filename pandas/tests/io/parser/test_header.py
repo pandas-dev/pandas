@@ -684,10 +684,10 @@ def test_multi_index_blank_labels_roundtrip(all_parsers):
     "kwargs, expected",
     [
         pytest.param(
-            {"dtype": {("k", "Unnamed: 2_level_1"): str}}, ["003"], id="dtype"
+            {"dtype": {("g", "Unnamed: 2_level_1"): str}}, ["003"], id="dtype"
         ),
         pytest.param(
-            {"converters": {("k", "Unnamed: 2_level_1"): lambda x: f"id:{x}"}},
+            {"converters": {("g", "Unnamed: 2_level_1"): lambda x: f"id:{x}"}},
             ["id:003"],
             id="converter",
         ),
@@ -697,12 +697,75 @@ def test_multi_index_blank_label_negative_index_col_conversion(
     c_parser_only, kwargs, expected
 ):
     # GH#59560
-    data = "g,h,k\ng2,h2,\n001,002,003\n"
+    data = "g,g,g\n,Unnamed: 2_level_1,\n001,002,003\n"
     result = c_parser_only.read_csv(
         StringIO(data), header=[0, 1], index_col=-1, **kwargs
     )
 
     assert result.index.tolist() == expected
+
+
+@skip_pyarrow  # Does not support a list of integers for header
+def test_multi_index_blank_label_literal_suffix_dtype(all_parsers):
+    # GH#59560
+    unnamed = "Unnamed: 2_level_1"
+    label = ("g", f"{unnamed}.1.1")
+    data = f"g,g,g,g,g\n{unnamed},{unnamed},,,{unnamed}.1.1\n001,002,003,004,005\n"
+    result = all_parsers.read_csv(StringIO(data), header=[0, 1], dtype={label: str})
+
+    assert result[label].tolist() == ["005"]
+
+
+@pytest.mark.parametrize(
+    "kwargs, expected",
+    [
+        pytest.param(
+            {"dtype": {("g", "Unnamed: 0_level_1"): str}}, ["002", "005"], id="dtype"
+        ),
+        pytest.param(
+            {"converters": {("g", "Unnamed: 0_level_1"): lambda x: f"id:{x}"}},
+            ["id:002", "id:005"],
+            id="converter",
+        ),
+    ],
+)
+def test_multi_index_blank_label_wide_row_index_conversion(
+    c_parser_only, kwargs, expected
+):
+    # GH#59560
+    data = "g,h\n,z\n001,002,003\n004,005,006\n"
+    result = c_parser_only.read_csv(
+        StringIO(data), header=[0, 1], index_col=1, **kwargs
+    )
+
+    assert result.index.tolist() == expected
+
+
+@skip_pyarrow  # Does not support a list of integers for header
+@pytest.mark.parametrize("index_col", [0, -2])
+def test_multi_index_blank_label_with_signed_index_col(all_parsers, index_col):
+    # GH#59560
+    data = "g,g\n,\n001,002\n"
+    result = all_parsers.read_csv(StringIO(data), header=[0, 1], index_col=index_col)
+
+    assert result[("g", "")].tolist() == [2]
+
+
+@skip_pyarrow  # Does not support a list of integers for header
+def test_multi_index_blank_label_with_int8_negative_index_col(all_parsers):
+    width = 128
+    data = "\n".join(
+        [
+            ",".join(f"g{i}" for i in range(width)),
+            ",".join([""] + ["v"] * (width - 1)),
+            ",".join(str(i) for i in range(width)),
+        ]
+    )
+
+    result = all_parsers.read_csv(StringIO(data), header=[0, 1], index_col=np.int8(-1))
+
+    assert result.index.tolist() == [127]
+    assert result[("g0", "")].tolist() == [0]
 
 
 @skip_pyarrow  # CSV parse error: Expected 2 columns, got 3
