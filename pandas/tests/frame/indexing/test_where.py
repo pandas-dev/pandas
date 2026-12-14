@@ -3,6 +3,7 @@ from datetime import datetime
 import numpy as np
 import pytest
 
+from pandas.errors import Pandas4Warning
 import pandas.util._test_decorators as td
 
 from pandas.core.dtypes.common import is_scalar
@@ -713,7 +714,8 @@ class TestDataFrameIndexingWhere:
         mask = np.ones(df.shape, dtype=bool)
         mask[1, :] = False
 
-        result1 = df.where(mask, ser, axis=0)
+        with tm.assert_produces_warning(Pandas4Warning, match="incompatible with"):
+            result1 = df.where(mask, ser, axis=0)
         expected1 = pd.DataFrame(
             {"A": [1, pd.NA, 3], "B": [4, pd.NA, 6]}, dtype="Int64"
         )
@@ -722,11 +724,13 @@ class TestDataFrameIndexingWhere:
         ser2 = pd.Series(arr[:2], index=["A", "B"])
         expected2 = pd.DataFrame({"A": [1, 7, 3], "B": [4, pd.NA, 6]})
         expected2["B"] = expected2["B"].astype("Int64")
-        result2 = df.where(mask, ser2, axis=1)
+        with tm.assert_produces_warning(Pandas4Warning, match="incompatible with"):
+            result2 = df.where(mask, ser2, axis=1)
         tm.assert_frame_equal(result2, expected2)
 
         result3 = df.copy()
-        result3.mask(mask, ser, axis=0, inplace=True)
+        with tm.assert_produces_warning(Pandas4Warning, match="incompatible with"):
+            result3.mask(mask, ser, axis=0, inplace=True)
         expected3 = pd.DataFrame(
             {
                 "A": pd.array([7, 2, 9], dtype="Int64"),
@@ -735,7 +739,8 @@ class TestDataFrameIndexingWhere:
         )
         tm.assert_frame_equal(result3, expected3)
         result4 = df.copy()
-        result4.mask(mask, ser2, axis=1, inplace=True)
+        with tm.assert_produces_warning(Pandas4Warning, match="incompatible with"):
+            result4.mask(mask, ser2, axis=1, inplace=True)
         expected4 = pd.DataFrame(
             {"A": [7, 2, 7], "B": pd.array([pd.NA, 5, pd.NA], dtype="Int64")}
         )
@@ -755,7 +760,8 @@ class TestDataFrameIndexingWhere:
         # GH#45768
         obj = frame_or_series([pd.Interval(0, 0)] * 2)
         other = frame_or_series([1.0, 2.0], dtype=object)
-        res = obj.where(~obj.notna(), other)
+        with tm.assert_produces_warning(Pandas4Warning, match="incompatible with"):
+            res = obj.where(~obj.notna(), other)
         tm.assert_equal(res, other)
 
         with pytest.raises(TypeError, match="Invalid value"):
@@ -803,7 +809,8 @@ def test_where_int_downcasting_deprecated():
     mask = np.zeros(arr.shape, dtype=bool)
     mask[:, 0] = True
 
-    res = df.where(mask, 2**17)
+    with tm.assert_produces_warning(Pandas4Warning, match="incompatible with"):
+        res = df.where(mask, 2**17)
 
     expected = pd.DataFrame({0: arr[:, 0], 1: np.array([2**17] * 3, dtype=np.int32)})
     tm.assert_frame_equal(res, expected)
@@ -885,7 +892,9 @@ def test_where_listlike_scalar_other(any_string_dtype, other):
     # GH#37681, GH#63842 a tuple is a valid scalar and a dict is keyed, not
     #  positional, so -- as for object dtype -- either is filled in whole
     ser = pd.Series(["a", "b", "c"], dtype=any_string_dtype)
-    result = ser.where(pd.Series([True, False, True]), other)
+    warn = None if any_string_dtype == object else Pandas4Warning
+    with tm.assert_produces_warning(warn, match="incompatible with"):
+        result = ser.where(pd.Series([True, False, True]), other)
     expected = pd.Series(["a", other, "c"], dtype=object)
     tm.assert_series_equal(result, expected)
 
@@ -1024,7 +1033,8 @@ def test_where_listlike_other_not_coerced_to_dtype(any_string_dtype):
     # GH#63842 the list is not run through _from_sequence, which would turn 9
     #  into "9" rather than upcasting
     ser = pd.Series(pd.array(["a", "b", "c", "d"], dtype=any_string_dtype))
-    result = ser.where(pd.Series([True, False, True, False]), [9, 8, 7, 6])
+    with tm.assert_produces_warning(Pandas4Warning, match="incompatible with"):
+        result = ser.where(pd.Series([True, False, True, False]), [9, 8, 7, 6])
     tm.assert_series_equal(result, pd.Series(["a", 8, "c", 6], dtype=object))
 
 
@@ -1040,7 +1050,8 @@ def test_where_bool_comparison():
     df_mask = pd.DataFrame(
         {"AAA": [True] * 4, "BBB": [False] * 4, "CCC": [True, False, True, False]}
     )
-    result = df_mask.where(df_mask == False)  # noqa: E712
+    with tm.assert_produces_warning(Pandas4Warning, match="incompatible with"):
+        result = df_mask.where(df_mask == False)  # noqa: E712
     expected = pd.DataFrame(
         {
             "AAA": np.array([np.nan] * 4, dtype=object),
@@ -1123,11 +1134,13 @@ def test_where_period_invalid_na(frame_or_series, as_cat, request):
         # With PeriodDtype, ser[i] = tdnat coerces instead of raising,
         #  so for consistency, ser[mask] = tdnat must as well
         expected = obj.astype(object).where(mask, tdnat)
-        result = obj.where(mask, tdnat)
+        with tm.assert_produces_warning(Pandas4Warning, match="incompatible with"):
+            result = obj.where(mask, tdnat)
         tm.assert_equal(result, expected)
 
         expected = obj.astype(object).mask(mask, tdnat)
-        result = obj.mask(mask, tdnat)
+        with tm.assert_produces_warning(Pandas4Warning, match="incompatible with"):
+            result = obj.mask(mask, tdnat)
         tm.assert_equal(result, expected)
 
         with pytest.raises(TypeError, match="Invalid value"):
@@ -1181,7 +1194,8 @@ def test_where_downcast_to_td64():
     td = pd.Timedelta(days=1)
     expected = pd.Series([td, td, td], dtype="m8[ns]")
 
-    res2 = ser.where(mask, td)
+    with tm.assert_produces_warning(Pandas4Warning, match="incompatible with"):
+        res2 = ser.where(mask, td)
     expected2 = expected.astype(object)
     tm.assert_series_equal(res2, expected2)
 
@@ -1189,10 +1203,14 @@ def test_where_downcast_to_td64():
 def _check_where_equivalences(df, mask, other, expected):
     # similar to tests.series.indexing.test_setitem.SetitemCastingEquivalences
     #  but with DataFrame in mind and less fleshed-out
-    res = df.where(mask, other)
+    warn = None if mask.all() else Pandas4Warning
+    msg = "incompatible with dtype"
+    with tm.assert_produces_warning(warn, match=msg):
+        res = df.where(mask, other)
     tm.assert_frame_equal(res, expected)
 
-    res = df.mask(~mask, other)
+    with tm.assert_produces_warning(warn, match=msg):
+        res = df.mask(~mask, other)
     tm.assert_frame_equal(res, expected)
 
     # Note: frame.mask(~mask, other, inplace=True) takes some more work bc
@@ -1250,7 +1268,9 @@ def test_where_producing_ea_cond_for_np_dtype():
 def test_where_int_overflow(replacement):
     # GH 31687
     df = pd.DataFrame([[1.0, 2e25, "nine"], [np.nan, 0.1, None]])
-    result = df.where(pd.notnull(df), replacement)
+    warn = None if replacement is None else Pandas4Warning
+    with tm.assert_produces_warning(warn, match="incompatible with"):
+        result = df.where(pd.notnull(df), replacement)
     expected = pd.DataFrame([[1.0, 2e25, "nine"], [replacement, 0.1, replacement]])
 
     tm.assert_frame_equal(result, expected)
@@ -1271,7 +1291,8 @@ def test_where_other_nullable_dtype():
     # other is a Series with nullable dtype, matching Series.where behavior
     df = pd.DataFrame([1, 2, 3], dtype="int64")
     other = pd.Series([pd.NA, pd.NA, pd.NA], dtype="Int64")
-    result = df.where(df > 1, other, axis=0)
+    with tm.assert_produces_warning(Pandas4Warning, match="incompatible with"):
+        result = df.where(df > 1, other, axis=0)
     expected = pd.DataFrame({0: pd.Series([pd.NA, 2, 3], dtype="Int64")})
     tm.assert_frame_equal(result, expected)
 
@@ -1487,4 +1508,71 @@ def test_where_object_cond_with_na_independent_of_inplace(inplace):
     result = df.where(cond, 99, inplace=inplace)
     if inplace:
         result = df
+    tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize("method", ["where", "mask"])
+def test_where_mask_upcast_deprecated(method):
+    # GH#72504
+    df = pd.DataFrame({"a": [1, 2, 3], "b": [1.0, 2.0, 3.0], "c": [4, 5, 6]})
+    cond = np.array([[False, False, True], [True, True, True], [True, True, True]])
+    if method == "mask":
+        cond = ~cond
+
+    # only the column that is upcast is named in the message
+    msg = "incompatible with dtype 'int64'.* to dtype 'float64'"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        result = getattr(df, method)(cond, 1.5)
+    expected = pd.DataFrame({"a": [1.5, 2, 3], "b": [1.5, 2.0, 3.0], "c": [4, 5, 6]})
+    tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "other", [np.nan, pd.DataFrame({"a": [np.nan, 5.0], "b": [6.0, 7.0]})]
+)
+def test_where_nan_into_integer_no_warning(other):
+    # GH#72504 integer dtypes are still cast to float to hold NaN
+    df = pd.DataFrame({"a": [1, 2], "b": [3, 4]})
+    cond = np.array([[False, True], [True, True]])
+    with tm.assert_produces_warning(None):
+        result = df.where(cond, other)
+    expected = pd.DataFrame({"a": [np.nan, 2.0], "b": [3, 4]})
+    tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "func, expected",
+    [
+        (
+            lambda df: df[pd.DataFrame({"a": [True, False]})],
+            pd.DataFrame({"a": [True, np.nan]}, dtype=object),
+        ),
+        (
+            lambda df: df.compare(pd.DataFrame({"a": [True, True]}), keep_shape=True),
+            pd.DataFrame(
+                [[np.nan, np.nan], [False, True]],
+                columns=pd.MultiIndex.from_tuples([("a", "self"), ("a", "other")]),
+                dtype=object,
+            ),
+        ),
+        (
+            lambda df: df.groupby([0, 1]).filter(lambda x: x["a"].all(), dropna=False),
+            pd.DataFrame({"a": [True, np.nan]}, dtype=object),
+        ),
+        (
+            lambda df: df.astype("int64").clip(lower=0.5),
+            pd.DataFrame({"a": [1.0, 0.5]}),
+        ),
+        (
+            lambda df: df.astype("int64").clip(lower=pd.Series([0.5, 0.5]), axis=0),
+            pd.DataFrame({"a": [1.0, 0.5]}),
+        ),
+    ],
+    ids=["getitem", "compare", "groupby_filter", "clip_scalar", "clip_series"],
+)
+def test_where_internal_callers_no_upcast_warning(func, expected):
+    # GH#72504 only calling where/mask directly is deprecated
+    df = pd.DataFrame({"a": [True, False]})
+    with tm.assert_produces_warning(None):
+        result = func(df)
     tm.assert_frame_equal(result, expected)

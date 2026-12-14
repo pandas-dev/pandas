@@ -1299,7 +1299,9 @@ def test_where_mask_noop_on_single_column(dtype, val, func):
     df = pd.DataFrame({"a": [1, 2, 3], "b": [-4, -5, -6]}, dtype=dtype)
     df_orig = df.copy()
 
-    result = func(df, val)
+    warn = Pandas4Warning if dtype == "int64" else None
+    with tm.assert_produces_warning(warn, match="incompatible with"):
+        result = func(df, val)
     assert np.shares_memory(get_array(df, "b"), get_array(result, "b"))
     assert not np.shares_memory(get_array(df, "a"), get_array(result, "a"))
 

@@ -441,7 +441,8 @@ class TestSetitemBooleanMask:
         with pytest.raises(TypeError, match="Invalid value"):
             ser.mask(mask, alt, inplace=True)
 
-        res = ser.where(~mask, pd.Series(alt))
+        with tm.assert_produces_warning(Pandas4Warning, match="incompatible with"):
+            res = ser.where(~mask, pd.Series(alt))
         expected = pd.Series([999, 2, 1001])
         tm.assert_series_equal(res, expected)
 
@@ -464,7 +465,8 @@ class TestSetitemBooleanMask:
 
         # TODO: ser.where(~mask, alt) unnecessarily upcasts to int64
         ser3 = orig.copy()
-        res = ser3.where(~mask, alt)
+        with tm.assert_produces_warning(Pandas4Warning, match="incompatible with"):
+            res = ser3.where(~mask, alt)
         tm.assert_series_equal(res, expected, check_dtype=False)
 
 
@@ -840,6 +842,12 @@ class SetitemCastingEquivalents:
             return pytest.raises(TypeError, match="Invalid value")
         return contextlib.nullcontext()
 
+    @staticmethod
+    def _where_warn_ctx(raises: bool) -> contextlib.AbstractContextManager[object]:
+        # GH#72504 where upcasts with a warning in the cases where setitem raises
+        warn = Pandas4Warning if raises else None
+        return tm.assert_produces_warning(warn, match="incompatible with")
+
     def test_int_key(self, obj, key, expected, raises, val, indexer_sli, is_inplace):
         if not isinstance(key, int):
             pytest.skip("Not relevant for int key")
@@ -931,7 +939,8 @@ class SetitemCastingEquivalents:
         obj = obj.copy()
         arr = obj._values
 
-        res = obj.where(~mask, val)
+        with self._where_warn_ctx(raises):
+            res = obj.where(~mask, val)
 
         if val is pd.NA and res.dtype == object:
             expected = expected.fillna(pd.NA)
@@ -951,8 +960,10 @@ class SetitemCastingEquivalents:
             # see test_series_where
             return
 
-        res = pd.Index(obj).where(~mask, val)
-        ser_res = obj.where(~mask, val)
+        with tm.assert_produces_warning(None):
+            res = pd.Index(obj).where(~mask, val)
+        with self._where_warn_ctx(raises):
+            ser_res = obj.where(~mask, val)
         tm.assert_index_equal(res, pd.Index(ser_res, dtype=ser_res.dtype))
 
     def test_index_putmask(self, obj, key, expected, raises, val):
@@ -963,8 +974,10 @@ class SetitemCastingEquivalents:
             # see test_series_where
             return
 
-        res = pd.Index(obj).putmask(mask, val)
-        ser_res = obj.where(~mask, val)
+        with tm.assert_produces_warning(None):
+            res = pd.Index(obj).putmask(mask, val)
+        with self._where_warn_ctx(raises):
+            ser_res = obj.where(~mask, val)
         tm.assert_index_equal(res, pd.Index(ser_res, dtype=ser_res.dtype))
 
 

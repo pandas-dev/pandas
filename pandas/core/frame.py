@@ -4431,7 +4431,7 @@ class DataFrame(NDFrame, OpsMixin):
 
         # Do we have a (boolean) DataFrame?
         if isinstance(key, DataFrame):
-            return self.where(key)
+            return self._where(key)
 
         # Do we have a (boolean) 1d indexer?
         if com.is_bool_indexer(key):
@@ -13569,7 +13569,7 @@ class DataFrame(NDFrame, OpsMixin):
 
         def combiner(x: Series, y: Series):
             # GH#60128 The combiner is supposed to preserve EA Dtypes.
-            return y if y.name not in self.columns else y.where(x.isna(), x)
+            return y if y.name not in self.columns else y._where(x.isna(), x)
 
         if len(other) == 0:
             combined = self.reindex(
@@ -13772,7 +13772,7 @@ class DataFrame(NDFrame, OpsMixin):
             if mask.all():
                 continue
 
-            self.loc[index_intersection, col] = this.where(mask, that)
+            self.loc[index_intersection, col] = this._where(mask, that)
 
     # ----------------------------------------------------------------------
     # Data reshaping

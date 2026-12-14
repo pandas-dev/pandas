@@ -489,7 +489,7 @@ class BaseBlockManager(PandasObject):
         )
 
     @final
-    def where(self, other, cond, align: bool) -> Self:
+    def where(self, other, cond, align: bool, warn_on_upcast: bool = False) -> Self:
         if align:
             align_keys = ["other", "cond"]
         else:
@@ -501,6 +501,7 @@ class BaseBlockManager(PandasObject):
             align_keys=align_keys,
             other=other,
             cond=cond,
+            warn_on_upcast=warn_on_upcast,
         )
 
     @final

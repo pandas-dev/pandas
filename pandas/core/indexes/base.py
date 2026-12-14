@@ -5657,7 +5657,7 @@ class Index(IndexOpsMixin, PandasObject):
         #  references are tracked in the no-copy cases (GH#65265).
         ser = Series(self, copy=False)
         try:
-            result_ser = ser.where(cond, other)
+            result_ser = ser._where(cond, com.apply_if_callable(other, ser))
         except (TypeError, ValueError):
             # e.g. Categorical with a value not in categories;
             # find a common dtype and retry

@@ -210,7 +210,8 @@ def test_vmin_vmax_clipping(df_pos, df_neg, df_mix, values, vmin, vmax, nullify,
     vmin = None if nullify == "vmin" else vmin
     vmax = None if nullify == "vmax" else vmax
 
-    clip_df = df.where(df <= (vmax if vmax else 999), other=vmax)
+    clip_df = df.astype("float64")
+    clip_df = clip_df.where(clip_df <= (vmax if vmax else 999), other=vmax)
     clip_df = clip_df.where(clip_df >= (vmin if vmin else -999), other=vmin)
 
     result = (
