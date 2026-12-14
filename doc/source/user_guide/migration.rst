@@ -215,7 +215,7 @@ to the same variable:
 The initial object gets out of scope as soon as the result of ``reset_index`` is
 reassigned and hence ``df`` does not share data with any other object. No copy
 is necessary when modifying the object. This is generally true for all methods
-listed in :ref:`Copy-on-Write optimizations <copy_on_write.optimizations>`.
+listed in :ref:`copy_on_write.optimizations`.
 
 Previously, when operating on views, the view and the parent object was modified:
 
