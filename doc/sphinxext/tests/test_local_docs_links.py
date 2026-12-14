@@ -15,12 +15,15 @@ def build(tmp_path: pathlib.Path, link: str, exclude: str = "") -> tuple[str, st
     (source / "user_guide").mkdir(parents=True)
     (source / "reference").mkdir()
     (source / "index.rst").write_text(
-        "Test\n====\n\n.. toctree::\n\n   user_guide/io\n   reference/page\n",
+        "Test\n====\n\n.. toctree::\n\n   user_guide/io\n   reference/index\n   reference/page\n",
         encoding="utf-8",
     )
     (source / "user_guide" / "io.rst").write_text(
         "IO\n==\n\n.. _io.remote:\n\nRemote files\n------------\n\nText.\n",
         encoding="utf-8",
+    )
+    (source / "reference" / "index.rst").write_text(
+        "API reference\n=============\n", encoding="utf-8"
     )
     (source / "reference" / "page.rst").write_text(
         f"Page\n====\n\n`link <{link}>`__\n", encoding="utf-8"
@@ -74,6 +77,10 @@ def test_link_points_into_the_build(tmp_path, link, expected):
     [
         ("docs/user_guide/io.html#gone", "no anchor 'gone' in 'user_guide/io'"),
         ("docs/user_guide/gone.html", "no page 'user_guide/gone'"),
+        (
+            "docs/reference/api/pandas.Seriess.html",
+            "no page 'reference/api/pandas.Seriess'",
+        ),
     ],
 )
 def test_dead_link_warns(tmp_path, link, message):
@@ -87,8 +94,8 @@ def test_dead_link_warns(tmp_path, link, message):
     [
         # partial builds (e.g. ``make.py --single``) exclude pages
         ("docs/user_guide/io.html", "user_guide/io.rst"),
-        # API pages are generated, so their source only exists in some builds
-        ("docs/reference/api/pandas.Series.html", ""),
+        # API pages are generated, so they are unknown without the API reference
+        ("docs/reference/api/pandas.Series.html", "reference/index.rst"),
         ("docs/version/2.3/user_guide/io.html", ""),
         ("community/ecosystem.html", ""),
     ],

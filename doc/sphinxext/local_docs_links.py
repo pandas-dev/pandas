@@ -26,8 +26,6 @@ DOCS_URL = re.compile(
     r"(?P<page>[^?#]+)\.html(?:\?[^#]*)?(?:#(?P<anchor>.+))?"
 )
 SOURCE_SUFFIXES = (".rst", ".md", ".ipynb")
-# Pages without a source file to check: the API pages are generated, and ``version/`` links to another release
-UNCHECKED_PREFIXES = ("reference/api/", "version/")
 
 
 @functools.cache
@@ -44,6 +42,15 @@ def has_source(env: BuildEnvironment, page: str) -> bool:
     )
 
 
+def is_unchecked(env: BuildEnvironment, page: str) -> bool:
+    """Whether a page absent from this build can't be told apart from a dead link."""
+    # links to another release
+    if page.startswith("version/"):
+        return True
+    # API pages are generated, so are only known when the API reference is built
+    return page.startswith("reference/api/") and "reference/index" not in env.found_docs
+
+
 def localize_docs_links(app: Sphinx, doctree: nodes.document, docname: str) -> None:
     """Make links to the published docs relative, warning about dead ones."""
     if app.builder.format != "html":
@@ -55,7 +62,7 @@ def localize_docs_links(app: Sphinx, doctree: nodes.document, docname: str) -> N
         page, anchor = match["page"], match["anchor"]
         if page not in app.env.found_docs:
             # partial builds exclude pages, which are left linking to the site
-            if not (page.startswith(UNCHECKED_PREFIXES) or has_source(app.env, page)):
+            if not (is_unchecked(app.env, page) or has_source(app.env, page)):
                 logger.warning("no page %r in the docs", page, location=node)
             continue
         uri = app.builder.get_relative_uri(docname, page)
