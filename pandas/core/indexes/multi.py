@@ -3631,10 +3631,11 @@ class MultiIndex(Index):
             # GH#45762 no amount of sorting brings a key this deep into range,
             #  so the lexsort complaint below would be blaming the wrong thing
             _raise_key_length_error(len(tup), self.nlevels)
-        if len(tup) > self._lexsort_depth:
+        depth = _lexsort_depth_na_last(self.codes, self.nlevels)
+        if len(tup) > depth:
             raise UnsortedIndexError(
                 f"Key length ({len(tup)}) was greater than MultiIndex lexsort depth "
-                f"({self._lexsort_depth})"
+                f"({depth})"
             )
 
         n = len(tup)
@@ -4321,10 +4322,11 @@ class MultiIndex(Index):
 
         # must be lexsorted to at least as many levels
         true_slices = [i for (i, s) in enumerate(com.is_true_slices(seq)) if s]
-        if true_slices and true_slices[-1] >= self._lexsort_depth:
+        depth = _lexsort_depth_na_last(self.codes, self.nlevels)
+        if true_slices and true_slices[-1] >= depth:
             raise UnsortedIndexError(
                 "MultiIndex slicing requires the index to be lexsorted: slicing "
-                f"on levels {true_slices}, lexsort depth {self._lexsort_depth}"
+                f"on levels {true_slices}, lexsort depth {depth}"
             )
 
         n = len(self)
@@ -5287,6 +5289,31 @@ def _union_levels(levels: list[Index]) -> Index:
 def _lexsort_depth(codes: list[np.ndarray], nlevels: int) -> int:
     """Count depth (up to a maximum of `nlevels`) with which codes are lexsorted."""
     int64_codes = [ensure_int64(level_codes) for level_codes in codes]
+    for k in range(nlevels, 0, -1):
+        if libalgos.is_lexsorted(int64_codes[:k]):
+            return k
+    return 0
+
+
+def _lexsort_depth_na_last(codes: list[np.ndarray], nlevels: int) -> int:
+    """Count lexsort depth, counting a trailing run of missing values as sorted.
+
+    Missing values are stored as code -1, which compares smaller than every valid
+    code, so an index that ``sort_index`` put in ``na_position="last"`` order reads
+    as unsorted at the level holding the missing values. Slicing only needs the
+    levels above the slice to be in order, so count such a level as sorted when its
+    -1 codes are trailing. Interleaved missing values stay unsorted.
+    """
+    int64_codes = []
+    for level_codes in codes:
+        level_codes = ensure_int64(level_codes)
+        if len(level_codes) and (nan_mask := level_codes == -1).any():
+            n_missing = int(nan_mask.sum())
+            if int(np.argmax(nan_mask)) == len(level_codes) - n_missing:
+                level_codes = np.where(
+                    nan_mask, np.int64(len(level_codes)), level_codes
+                )
+        int64_codes.append(level_codes)
     for k in range(nlevels, 0, -1):
         if libalgos.is_lexsorted(int64_codes[:k]):
             return k
