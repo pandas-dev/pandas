@@ -493,8 +493,11 @@ class MultiIndex(Index):
             Number of leading levels whose codes are lexicographically sorted.
             It does not sort the data. Leave as None to infer it from the data;
             a value that does not match the data can raise or give wrong results.
-        names : list / sequence of str, optional
+        names : list / sequence of str or None, optional
             Names for the levels in the index.
+            If not explicitly provided, names will be inferred from the
+            elements of arrays if an element has a name attribute.
+            Pass None to leave the levels unnamed.
 
         Returns
         -------
@@ -660,10 +663,11 @@ class MultiIndex(Index):
             Number of leading levels whose codes are lexicographically sorted.
             It does not sort the data. Leave as None to infer it from the data;
             a value that does not match the data can raise or give wrong results.
-        names : list / sequence of str, optional
+        names : list / sequence of str or None, optional
             Names for the levels in the index.
             If not explicitly provided, names will be inferred from the
             elements of iterables if an element has a name attribute.
+            Pass None to leave the levels unnamed.
 
         Returns
         -------
