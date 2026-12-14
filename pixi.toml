@@ -251,7 +251,8 @@ cmd = [
   "import pandas",
   "2>/dev/null",
   "||",
-  "pixi",
+  # not "pixi", which may not be on PATH. Quoted, since the path can contain spaces.
+  '"$PIXI_EXE"',
   "run",
   "--environment",
   "$PIXI_ENVIRONMENT_NAME",
