@@ -1388,6 +1388,24 @@ def test_is_yqm_start_end():
         assert ts == value
 
 
+@pytest.mark.parametrize(
+    "method",
+    [
+        "is_month_start",
+        "is_month_end",
+        "is_quarter_start",
+        "is_quarter_end",
+        "is_year_start",
+        "is_year_end",
+    ],
+)
+def test_is_start_end_rejects_none(method):
+    # GH#72915 None used to be accepted by the Cython signature and segfault
+    offset = Day()
+    with pytest.raises(TypeError, match=r"got NoneType"):
+        getattr(offset, method)(None)
+
+
 @pytest.mark.parametrize("left", [DateOffset(1), Nano(1)])
 @pytest.mark.parametrize("right", [DateOffset(1), Nano(1)])
 def test_multiply_dateoffset_typeerror(left, right):

@@ -585,7 +585,7 @@ class DataFrameFormatter:
 
     def _initialize_columns(self, columns: Axes | None) -> Index:
         if columns is not None:
-            cols = ensure_index(columns)
+            cols = ensure_index(columns, tupleize_list=False)
             self.frame = self.frame[cols]
             return cols
         else:

@@ -1325,6 +1325,12 @@ class BlockManager(libinternals.BlockManager, BaseBlockManager):
         if self._blklocs is None and self.ndim > 1:
             self._rebuild_blknos_and_blklocs()
 
+        if value.ndim > 2:
+            # GH#53366
+            raise ValueError(
+                f"Expected a 1D array, got an array with shape {value.shape}"
+            )
+
         # Note: we exclude DTA/TDA here
         value_is_extension_type = is_1d_only_ea_dtype(value.dtype)
         if not value_is_extension_type:
@@ -1608,6 +1614,11 @@ class BlockManager(libinternals.BlockManager, BaseBlockManager):
         """
         new_axis = self.items.insert(loc, item)
 
+        if value.ndim > 2:
+            # GH#53366
+            raise ValueError(
+                f"Expected a 1D array, got an array with shape {value.shape}"
+            )
         if value.ndim == 2:
             value = value.T
             if len(value) > 1:

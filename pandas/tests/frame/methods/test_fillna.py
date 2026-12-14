@@ -866,7 +866,7 @@ def test_fillna_nones_inplace():
             [np.nan, np.nan, 3, np.nan, np.nan, np.nan, 7, np.nan, np.nan],
             [3.0, 3.0, 3.0, np.nan, np.nan, np.nan, 7.0, np.nan, np.nan],
             "bfill",
-            {"limit_area": "outside"},
+            {"limit_area": "OutSide"},
         ),
         (
             [np.nan, np.nan, 3, np.nan, np.nan, np.nan, 7, np.nan, np.nan],
@@ -882,6 +882,26 @@ def test_ffill_bfill_limit_area(data, expected_data, method, kwargs):
     expected = pd.DataFrame(expected_data)
     result = getattr(df, method)(**kwargs)
     tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "obj, method, kwargs",
+    [
+        (pd.Series([1.0, np.nan, 3.0]), "ffill", {"limit_area": "bogus"}),
+        (pd.DataFrame(), "bfill", {"limit_area": ""}),
+        (pd.Series([1]), "ffill", {"limit_area": True}),
+        (
+            pd.DataFrame({"a": [np.nan], "b": [1]}),
+            "bfill",
+            {"limit_area": pd.NA, "axis": 1, "inplace": True},
+        ),
+    ],
+)
+def test_ffill_bfill_invalid_limit_area(obj, method, kwargs):
+    # GH#72530
+    msg = r"Invalid limit_area: expecting one of \['inside', 'outside'\]"
+    with pytest.raises(ValueError, match=msg):
+        getattr(obj, method)(**kwargs)
 
 
 @pytest.mark.parametrize("test_frame", [True, False])
