@@ -258,7 +258,8 @@ jobs:
           pytest_target: 'pandas'
 
   Linux-32-bit:
-    runs-on: ubuntu-26.04
+    # Switch to ubuntu-26.04 once https://github.com/actions/runner-images/pull/15205 is deployed.
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
     container:
