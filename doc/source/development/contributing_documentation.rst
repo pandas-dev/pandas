@@ -103,9 +103,7 @@ Updating a pandas docstring
 
 You can check a docstring's standard numpydoc and pandas-specific validation warnings (GL04, PD01, SA05, EX04) by building its generated API page::
 
-    pixi run docs-single-page-html reference/api/pandas.DataFrame.mean.rst
-
-See :ref:`contributing.howto-build-docs` for the limitations of selected-page builds.
+    pixi run docs-single-page-html pandas.DataFrame.mean
 
 Check the :ref:`pandas docstring guide <docstring>` for a detailed guide
 on how to format the docstring.
@@ -133,6 +131,9 @@ Requirements
 
 First, you need to have a development environment to be able to build pandas
 (see the docs on :ref:`creating a development environment <contributing_environment>`).
+Then build pandas in the Pixi docs environment::
+
+    pixi run -e docs build-pandas
 
 Building the documentation
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -141,9 +142,7 @@ Build the documentation using the Pixi docs environment::
 
     pixi run docs-html
 
-Then you can find the HTML output in the folder ``doc/build/html/``.
-
-CI runs ``pixi run docs-site-root`` to assemble the separate website root files after the full documentation build.
+The HTML is written to ``doc/build/html/``.
 
 A first full build can take quite a while because it runs all the code examples and builds all the generated docstring pages. Subsequent builds reuse Sphinx's environment and generally rebuild only modified pages.
 
@@ -157,16 +156,13 @@ If you want to do a full clean build, do::
   try running ``pixi run docs-html no-warnings-as-errors 1``
   to identify the cause of the error.
 
+To fail on warnings, as CI does, run ``pixi run docs-html warnings-as-errors``. Use ``pixi run docs-linkcheck`` to check external links.
+
 You can build only the pages you are working on, without a full build first. Name source files or pandas objects::
 
     pixi run docs-single-page-html doc/source/development/contributing_documentation.rst pandas.DataFrame.mean
 
-Add ``warnings-as-errors`` to fail on warnings, which needs a network connection. Links to pages that weren't built are broken, and aren't checked.
-
-To fail on warnings, as CI does, run ``pixi run docs-html warnings-as-errors``. Use ``pixi run docs-linkcheck`` to check external links.
-
-Open the following file in a web browser to see the full documentation you
-just built ``doc/build/html/index.html``.
+These pages are written to ``doc/build/single/html/``. Add ``warnings-as-errors`` to fail on warnings, which needs a network connection. Links to pages that weren't built are broken, and aren't checked.
 
 And you'll have the satisfaction of seeing your new and improved documentation!
 
