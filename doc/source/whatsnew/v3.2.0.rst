@@ -277,7 +277,6 @@ Categorical
 
 Datetimelike
 ^^^^^^^^^^^^
-- Fixed storing timezone-aware :class:`Timestamp` values outside years 1 through 9999 in :class:`Series`, :class:`DatetimeIndex`, :func:`array`, and :func:`to_datetime` (:issue:`71371`)
 - Bug in :class:`Timestamp` constructor, :func:`to_datetime`, and :func:`read_csv` with ``parse_dates`` where a comma used as a date separator was read as a decimal point, silently giving a wrong result (e.g. ``"2013,11,04"`` parsed as ``2013-04-01``); such strings now raise, and :func:`read_csv` leaves the column unparsed (:issue:`17265`)
 - Bug in :func:`infer_freq` returning ``None`` for a semi-monthly :class:`DatetimeIndex`, e.g. one built with ``freq="SME"`` or ``freq="SMS"`` (:issue:`45819`)
 - Bug in :func:`to_datetime` with ``format``, :meth:`DatetimeIndex.strftime`, :meth:`Series.dt.strftime`, :meth:`PeriodIndex.strftime`, and :meth:`DataFrame.to_csv` with ``date_format`` raising ``TypeError``, and :func:`read_csv` with ``date_format`` leaving the column unparsed, when the format is a ``numpy.str_`` (:issue:`72491`)
@@ -295,6 +294,7 @@ Datetimelike
 - Bug in ``!=`` between a :class:`Tick` offset such as :class:`Hour` and an array-like of ``timedelta64`` values or ``pd.NA`` raising ``ValueError`` or ``TypeError`` (:issue:`71162`)
 - Bug in addition and subtraction of ``datetime64``, ``timedelta64`` or ``period`` data with an object-dtype list or array of a different length, such as one of :class:`DateOffset` objects, raising ``AssertionError`` instead of ``ValueError`` (:issue:`37086`)
 - Bug in comparisons, indexing, setitem and :meth:`Series.astype` to :class:`CategoricalDtype` with datetime, timedelta or period values not parsing :class:`ArrowDtype` ``string`` and ``large_string`` values the way :class:`StringDtype` values are parsed (:issue:`62051`)
+- Fixed storing timezone-aware :class:`Timestamp` values outside years 1 through 9999 in :class:`Series`, :class:`DatetimeIndex`, :func:`array`, and :func:`to_datetime` (:issue:`71371`)
 
 Timedelta
 ^^^^^^^^^
