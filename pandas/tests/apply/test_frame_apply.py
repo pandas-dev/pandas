@@ -1937,6 +1937,21 @@ def test_apply_raw_zero_dim_array_results(axis):
     tm.assert_series_equal(result, expected)
 
 
+@pytest.mark.parametrize("axis", [0, 1])
+@pytest.mark.parametrize("length", [1, 4])
+@pytest.mark.parametrize("result_type", [None, "expand"])
+def test_apply_raw_list_like_result_length_differs(axis, length, result_type):
+    # GH#34822
+    df = pd.DataFrame(
+        np.arange(1, 7).reshape(2, 3), index=["x", "y"], columns=["a", "b", "c"]
+    )
+    func = lambda arr: np.arange(length) * arr[0]
+    result = df.apply(func, axis=axis, raw=True, result_type=result_type)
+    ser_func = lambda ser: func(ser.to_numpy())
+    expected = df.apply(ser_func, axis=axis, result_type="expand")
+    tm.assert_frame_equal(result, expected)
+
+
 def test_apply_raw_scalar_results_args_kwargs():
     df = pd.DataFrame(np.arange(1, 13, dtype="int64").reshape(4, 3))
     func = lambda arr, add, extra=0: arr[0] + add + extra
@@ -2000,7 +2015,7 @@ def test_nuisance_depr_passes_through_warnings():
     # the user.
 
     def expected_warning(x):
-        warnings.warn("Hello, World!")
+        warnings.warn("Hello, World!", stacklevel=1)
         return x.sum()
 
     df = pd.DataFrame({"a": [1, 2, 3]})
@@ -2601,9 +2616,11 @@ def test_apply_sparse_not_retained():
         df.apply(lambda x: x.mean()), pd.Series([1.5, 3.5], index=["A", "B"])
     )
 
-    ts = pd.Timestamp("2020-01-01 05:00", tz="US/Eastern")
+    ts = pd.Timestamp("2020-01-01 05:00", tz="America/New_York")
     result = df.apply(lambda x: ts)
-    expected = pd.Series([ts, ts], index=["A", "B"], dtype="datetime64[us, US/Eastern]")
+    expected = pd.Series(
+        [ts, ts], index=["A", "B"], dtype="datetime64[us, America/New_York]"
+    )
     tm.assert_series_equal(result, expected)
 
 

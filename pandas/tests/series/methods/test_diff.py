@@ -64,7 +64,7 @@ class TestSeriesDiff:
     def test_diff_dt64tz(self):
         # with tz
         ser = pd.Series(
-            pd.date_range("2000-01-01 09:00:00", periods=5, tz="US/Eastern"),
+            pd.date_range("2000-01-01 09:00:00", periods=5, tz="America/New_York"),
             name="foo",
         )
         result = ser.diff()

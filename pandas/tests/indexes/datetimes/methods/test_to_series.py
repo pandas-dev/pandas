@@ -7,7 +7,7 @@ import pandas._testing as tm
 class TestToSeries:
     def test_to_series(self):
         naive = pd.DatetimeIndex(["2013-1-1 13:00", "2013-1-2 14:00"], name="B")
-        idx = naive.tz_localize("US/Pacific")
+        idx = naive.tz_localize("America/Los_Angeles")
 
         expected = pd.Series(np.array(idx.tolist(), dtype="object"), name="B")
         result = idx.to_series(index=range(2))
