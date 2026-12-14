@@ -42,11 +42,16 @@ import yaml
 if TYPE_CHECKING:
     from sphinx.application import Sphinx
 
-api_token = os.environ.get("GITHUB_TOKEN")
-if api_token is not None:
-    GITHUB_API_HEADERS = {"Authorization": f"Bearer {api_token}"}
-else:
-    GITHUB_API_HEADERS = {}
+def _get_github_api_headers() -> dict:
+    """
+    Build the headers for a GitHub API request, reading the token from the
+    environment on each call instead of caching it in a module-level global,
+    to limit how long and how widely the secret is held in memory.
+    """
+    api_token = os.environ.get("GITHUB_TOKEN")
+    if api_token is not None:
+        return {"Authorization": f"Bearer {api_token}"}
+    return {}
 
 
 class Preprocessors:
