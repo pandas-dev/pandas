@@ -684,7 +684,7 @@ def test_multi_index_blank_labels_roundtrip(all_parsers):
     "kwargs, expected",
     [
         pytest.param(
-            {"dtype": {("g", "Unnamed: 2_level_1"): str}}, ["003"], id="dtype"
+            {"dtype": {("g", "Unnamed: 2_level_1"): "string"}}, ["003"], id="dtype"
         ),
         pytest.param(
             {"converters": {("g", "Unnamed: 2_level_1"): lambda x: f"id:{x}"}},

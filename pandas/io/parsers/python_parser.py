@@ -92,6 +92,7 @@ _BOM = "\ufeff"
 
 
 class PythonParser(ParserBase):
+    orig_names: list[Hashable]
     _no_thousands_columns: set[int]
     # field counts the file itself implies; set only when index_col is False
     _first_row_len: int

@@ -298,7 +298,9 @@ class ParserBase:
                 raise IndexError("list index out of range")
             self.index_col = ic
             if len(index_names) < index_width:
-                index_names = index_names + [None] * (index_width - len(index_names))
+                index_names = list(index_names) + [None] * (
+                    index_width - len(index_names)
+                )
         index_names, _, _ = self._clean_index_names(index_names, self.index_col)
         sic = set(ic)
 
