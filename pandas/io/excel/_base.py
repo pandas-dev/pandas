@@ -224,7 +224,9 @@ def read_excel(
 
         Certain URL schemes may require additional packages. For example, S3
         URLs require the ``s3fs`` library. See
-        :ref:`install.optional_dependencies` for a full list.
+        `Optional dependencies
+        <https://pandas.pydata.org/docs/getting_started/install.html#install-optional-dependencies>`__
+        for a full list.
 
         If you want to pass in a path object, pandas accepts any ``os.PathLike``.
 
@@ -280,8 +282,9 @@ def read_excel(
         columns), the row after the last header row is expected to hold the
         index name(s) — blank if the index is unnamed — as written by
         ``to_excel``. A file lacking this separator row can lose its first
-        data row to the index name(s); see :ref:`the user guide
-        <io.excel.reading_multiindex>` for details.
+        data row to the index name(s); see `the user guide
+        <https://pandas.pydata.org/docs/user_guide/io.html#io-excel-reading-multiindex>`__
+        for details.
     usecols : str, list-like, or callable, default None
         * If None, then parse all columns.
         * If str, then indicates comma separated list of Excel column letters
@@ -460,7 +463,7 @@ def read_excel(
     -----
     For specific information on the methods used for each Excel engine, refer to the
     pandas
-    :ref:`user guide <io.excel_reader>`
+    `user guide <https://pandas.pydata.org/docs/user_guide/io.html#io-excel-reader>`__
 
     Examples
     --------
@@ -1808,8 +1811,9 @@ class ExcelFile:
             columns), the row after the last header row is expected to hold
             the index name(s) — blank if the index is unnamed — as written by
             ``to_excel``. A file lacking this separator row can lose its first
-            data row to the index name(s); see :ref:`the user guide
-            <io.excel.reading_multiindex>` for details.
+            data row to the index name(s); see `the user guide
+            <https://pandas.pydata.org/docs/user_guide/io.html#io-excel-reading-multiindex>`__
+            for details.
         usecols : str, list-like, or callable, default None
             * If None, then parse all columns.
             * If str, then indicates comma separated list of Excel column letters

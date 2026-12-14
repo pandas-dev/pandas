@@ -73,7 +73,9 @@ class Expanding(RollingAndExpandingMixin):
 
     Notes
     -----
-    See :ref:`Windowing Operations <window.expanding>` for further usage details
+    See `Windowing Operations
+    <https://pandas.pydata.org/docs/user_guide/window.html#window-expanding>`__ for
+    further usage details
     and examples.
 
     Examples
@@ -182,7 +184,9 @@ class Expanding(RollingAndExpandingMixin):
         `agg` is an alias for `aggregate`. Use the alias.
 
         Functions that mutate the passed object can produce unexpected
-        behavior or errors and are not supported. See :ref:`gotchas.udf-mutation`
+        behavior or errors and are not supported. See `Mutating with User Defined
+        Function (UDF) methods
+        <https://pandas.pydata.org/docs/user_guide/gotchas.html#gotchas-udf-mutation>`__
         for more details.
 
         A passed user-defined-function will be passed a Series for evaluation.
@@ -481,7 +485,11 @@ class Expanding(RollingAndExpandingMixin):
 
         Notes
         -----
-        See :ref:`window.numba_engine` and :ref:`enhancingperf.numba` for extended
+        See `Numba engine
+        <https://pandas.pydata.org/docs/user_guide/window.html#window-numba-engine>`__
+        and `Numba (JIT compilation)
+        <https://pandas.pydata.org/docs/user_guide/enhancingperf.html#enhancingperf-numba>`__
+        for extended
         documentation and performance considerations for the Numba engine.
 
         Examples
@@ -544,7 +552,11 @@ class Expanding(RollingAndExpandingMixin):
 
         Notes
         -----
-        See :ref:`window.numba_engine` and :ref:`enhancingperf.numba` for extended
+        See `Numba engine
+        <https://pandas.pydata.org/docs/user_guide/window.html#window-numba-engine>`__
+        and `Numba (JIT compilation)
+        <https://pandas.pydata.org/docs/user_guide/enhancingperf.html#enhancingperf-numba>`__
+        for extended
         documentation and performance considerations for the Numba engine.
 
         Examples
@@ -607,7 +619,11 @@ class Expanding(RollingAndExpandingMixin):
 
         Notes
         -----
-        See :ref:`window.numba_engine` and :ref:`enhancingperf.numba` for extended
+        See `Numba engine
+        <https://pandas.pydata.org/docs/user_guide/window.html#window-numba-engine>`__
+        and `Numba (JIT compilation)
+        <https://pandas.pydata.org/docs/user_guide/enhancingperf.html#enhancingperf-numba>`__
+        for extended
         documentation and performance considerations for the Numba engine.
 
         Examples
@@ -670,7 +686,11 @@ class Expanding(RollingAndExpandingMixin):
 
         Notes
         -----
-        See :ref:`window.numba_engine` and :ref:`enhancingperf.numba` for extended
+        See `Numba engine
+        <https://pandas.pydata.org/docs/user_guide/window.html#window-numba-engine>`__
+        and `Numba (JIT compilation)
+        <https://pandas.pydata.org/docs/user_guide/enhancingperf.html#enhancingperf-numba>`__
+        for extended
         documentation and performance considerations for the Numba engine.
 
         Examples
@@ -733,7 +753,11 @@ class Expanding(RollingAndExpandingMixin):
 
         Notes
         -----
-        See :ref:`window.numba_engine` and :ref:`enhancingperf.numba` for extended
+        See `Numba engine
+        <https://pandas.pydata.org/docs/user_guide/window.html#window-numba-engine>`__
+        and `Numba (JIT compilation)
+        <https://pandas.pydata.org/docs/user_guide/enhancingperf.html#enhancingperf-numba>`__
+        for extended
         documentation and performance considerations for the Numba engine.
 
         Examples

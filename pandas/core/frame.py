@@ -338,7 +338,9 @@ class DataFrame(NDFrame, OpsMixin):
 
     Notes
     -----
-    Please reference the :ref:`User Guide <basics.dataframe>` for more information.
+    Please reference the `User Guide
+    <https://pandas.pydata.org/docs/user_guide/dsintro.html#basics-dataframe>`__ for
+    more information.
 
     Examples
     --------
@@ -1251,7 +1253,8 @@ class DataFrame(NDFrame, OpsMixin):
         >>> df.style  # doctest: +SKIP
 
         Please see
-        `Table Visualization <../../user_guide/style.ipynb>`_ for more examples.
+        `Table Visualization
+        <https://pandas.pydata.org/docs/user_guide/style.html>`__ for more examples.
         """
         # Raise AttributeError so that inspect works even if jinja2 is not installed.
         has_jinja2 = import_optional_dependency("jinja2", errors="ignore")
@@ -2956,7 +2959,9 @@ class DataFrame(NDFrame, OpsMixin):
         This function writes the dataframe as a `parquet file
         <https://parquet.apache.org/>`_. You can choose different parquet
         backends, and have the option of compression. See
-        :ref:`the user guide <io.parquet>` for more details.
+        `the user guide
+        <https://pandas.pydata.org/docs/user_guide/io.html#io-parquet>`__ for more
+        details.
 
         Parameters
         ----------
@@ -2973,7 +2978,9 @@ class DataFrame(NDFrame, OpsMixin):
 
             Certain URL schemes may require additional packages. For example, S3
             URLs require the ``s3fs`` library. See
-            :ref:`install.optional_dependencies` for a full list.
+            `Optional dependencies
+            <https://pandas.pydata.org/docs/getting_started/install.html#install-optional-dependencies>`__
+            for a full list.
 
             .. versionchanged:: 3.2.0
 
@@ -3022,7 +3029,8 @@ class DataFrame(NDFrame, OpsMixin):
 
         **kwargs
             Additional arguments passed to the parquet library. See
-            :ref:`pandas io <io.parquet>` for more details.
+            `pandas io <https://pandas.pydata.org/docs/user_guide/io.html#io-parquet>`__
+            for more details.
 
         Returns
         -------
@@ -3152,7 +3160,9 @@ class DataFrame(NDFrame, OpsMixin):
 
             Certain URL schemes may require additional packages. For example, S3
             URLs require the ``s3fs`` library. See
-            :ref:`install.optional_dependencies` for a full list.
+            `Optional dependencies
+            <https://pandas.pydata.org/docs/getting_started/install.html#install-optional-dependencies>`__
+            for a full list.
 
             .. versionchanged:: 3.2.0
 
@@ -3196,8 +3206,10 @@ class DataFrame(NDFrame, OpsMixin):
         -----
         * Find more information on the `Apache ORC format
           <https://en.wikipedia.org/wiki/Apache_ORC>`__.
-        * Before using this function you should read the :ref:`user guide about
-          ORC <io.orc>` and :ref:`install optional dependencies <install.warn_orc>`.
+        * Before using this function you should read the `user guide about ORC
+          <https://pandas.pydata.org/docs/user_guide/io.html#io-orc>`__ and `install
+          optional dependencies
+          <https://pandas.pydata.org/docs/getting_started/install.html#install-warn-orc>`__.
         * This function requires `pyarrow <https://arrow.apache.org/docs/python/>`_
           library.
         * For supported dtypes please refer to `supported ORC features in Arrow
@@ -3911,7 +3923,9 @@ class DataFrame(NDFrame, OpsMixin):
             consume the same memory amount for corresponding dtypes. With deep
             memory introspection, a real memory usage calculation is performed
             at the cost of computational resources. See the
-            :ref:`Frequently Asked Questions <df-memory-usage>` for more
+            `Frequently Asked Questions
+            <https://pandas.pydata.org/docs/user_guide/gotchas.html#df-memory-usage>`__
+            for more
             details.
         show_counts : bool, optional
             Whether to show the non-null counts. By default, this is shown
@@ -4070,7 +4084,9 @@ class DataFrame(NDFrame, OpsMixin):
 
         Notes
         -----
-        See the :ref:`Frequently Asked Questions <df-memory-usage>` for more
+        See the `Frequently Asked Questions
+        <https://pandas.pydata.org/docs/user_guide/gotchas.html#df-memory-usage>`__ for
+        more
         details.
 
         Examples
@@ -4148,7 +4164,9 @@ class DataFrame(NDFrame, OpsMixin):
         ----------
         *args : tuple, optional
             Accepted for compatibility with NumPy.
-            See :ref:`gotchas.numpy_kwargs` for more.
+            See `NumPy compatibility kwargs
+            <https://pandas.pydata.org/docs/user_guide/gotchas.html#gotchas-numpy-kwargs>`__
+            for more.
         copy : bool, default False
             This keyword is now ignored; changing its value will have no
             impact on the method.
@@ -4162,7 +4180,7 @@ class DataFrame(NDFrame, OpsMixin):
                 pandas 3.0, this method always returns a new object using a lazy
                 copy mechanism that defers copies until necessary
                 (Copy-on-Write). See the `user guide on Copy-on-Write
-                <https://pandas.pydata.org/docs/dev/user_guide/migration.html>`__
+                <https://pandas.pydata.org/docs/user_guide/migration.html>`__
                 for more details.
 
         Returns
@@ -5206,7 +5224,9 @@ class DataFrame(NDFrame, OpsMixin):
             default of ``'pandas'`` parses code slightly different than standard
             Python. Alternatively, you can parse an expression using the
             ``'python'`` parser to retain strict Python semantics.  See the
-            :ref:`enhancing performance <enhancingperf.eval>` documentation for
+            `enhancing performance
+            <https://pandas.pydata.org/docs/user_guide/enhancingperf.html#enhancingperf-eval>`__
+            documentation for
             more details.
         engine : {'python', 'numexpr'}, default 'numexpr'
 
@@ -5241,7 +5261,7 @@ class DataFrame(NDFrame, OpsMixin):
 
                 This keyword is deprecated and will be removed in pandas 4.0.
                 See the `whatsnew note on PDEP-8
-                <https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace>`__
+                <https://pandas.pydata.org/docs/whatsnew/v3.1.0.html#deprecation-inplace>`__
                 for more details.
 
         Returns
@@ -5301,7 +5321,8 @@ class DataFrame(NDFrame, OpsMixin):
         Python keywords may not be used as identifiers.
 
         For further details and examples see the ``query`` documentation in
-        :ref:`indexing <indexing.query>`.
+        `indexing
+        <https://pandas.pydata.org/docs/user_guide/indexing.html#indexing-query>`__.
 
         *Backtick quoted variables*
 
@@ -5472,7 +5493,7 @@ class DataFrame(NDFrame, OpsMixin):
 
                 This keyword is deprecated and will be removed in pandas 4.0.
                 See the `whatsnew note on PDEP-8
-                <https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace>`__
+                <https://pandas.pydata.org/docs/whatsnew/v3.1.0.html#deprecation-inplace>`__
                 for more details.
 
         **kwargs
@@ -5497,8 +5518,8 @@ class DataFrame(NDFrame, OpsMixin):
         Notes
         -----
         For more details see the API documentation for :func:`~eval`.
-        For detailed examples see :ref:`enhancing performance with eval
-        <enhancingperf.eval>`.
+        For detailed examples see `enhancing performance with eval
+        <https://pandas.pydata.org/docs/user_guide/enhancingperf.html#enhancingperf-eval>`__.
 
         Examples
         --------
@@ -6159,7 +6180,7 @@ class DataFrame(NDFrame, OpsMixin):
                 )
             warnings.warn(
                 f"{msg}\nSee "
-                "https://pandas.pydata.org/docs/dev/user_guide/migration.html"
+                "https://pandas.pydata.org/docs/user_guide/migration.html"
                 "#string-migration-select-dtypes for details on how to write code "
                 "that works with pandas 2 and 3.",
                 Pandas4Warning,
@@ -6633,7 +6654,7 @@ class DataFrame(NDFrame, OpsMixin):
                 pandas 3.0, this method always returns a new object using a lazy
                 copy mechanism that defers copies until necessary
                 (Copy-on-Write). See the `user guide on Copy-on-Write
-                <https://pandas.pydata.org/docs/dev/user_guide/migration.html>`__
+                <https://pandas.pydata.org/docs/user_guide/migration.html>`__
                 for more details.
 
         Returns
@@ -6730,7 +6751,7 @@ class DataFrame(NDFrame, OpsMixin):
                 pandas 3.0, this method always returns a new object using a lazy
                 copy mechanism that defers copies until necessary
                 (Copy-on-Write). See the `user guide on Copy-on-Write
-                <https://pandas.pydata.org/docs/dev/user_guide/migration.html>`__
+                <https://pandas.pydata.org/docs/user_guide/migration.html>`__
                 for more details.
 
         level : int or name
@@ -6741,7 +6762,9 @@ class DataFrame(NDFrame, OpsMixin):
             aligned against the values of that single level while the
             other levels are left unchanged; passing a flat index with
             ``level`` does not form the Cartesian product of the
-            remaining levels. See :ref:`advanced.advanced_reindex` for
+            remaining levels. See `Advanced reindexing and alignment
+            <https://pandas.pydata.org/docs/user_guide/advanced.html#advanced-advanced-reindex>`__
+            for
             the intended use.
         fill_value : scalar, default np.nan
             Value to use for missing values. Defaults to NaN, but can be any
@@ -6912,7 +6935,9 @@ class DataFrame(NDFrame, OpsMixin):
         ``method="ffill"`` would leave the leading entries (before the first
         original index entry) unfilled.
 
-        See the :ref:`user guide <basics.reindexing>` for more.
+        See the `user guide
+        <https://pandas.pydata.org/docs/user_guide/basics.html#basics-reindexing>`__ for
+        more.
         """
         return super().reindex(
             labels=labels,
@@ -6983,7 +7008,8 @@ class DataFrame(NDFrame, OpsMixin):
         Remove rows or columns by specifying label names and corresponding
         axis, or by directly specifying index or column names. When using a
         multi-index, labels on different levels can be removed by specifying
-        the level. See the :ref:`user guide <advanced.shown_levels>`
+        the level. See the `user guide
+        <https://pandas.pydata.org/docs/user_guide/advanced.html#advanced-shown-levels>`__
         for more information about the now unused levels.
 
         Parameters
@@ -7010,7 +7036,7 @@ class DataFrame(NDFrame, OpsMixin):
 
                 This keyword is deprecated and will be removed in pandas 4.0.
                 See the `whatsnew note on PDEP-8
-                <https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace>`__
+                <https://pandas.pydata.org/docs/whatsnew/v3.1.0.html#deprecation-inplace>`__
                 for more details.
 
         errors : {'ignore', 'raise'}, default 'raise'
@@ -7205,7 +7231,9 @@ class DataFrame(NDFrame, OpsMixin):
         a dict / Series will be left as-is. Extra labels listed don't throw an
         error.
 
-        See the :ref:`user guide <basics.rename>` for more.
+        See the `user guide
+        <https://pandas.pydata.org/docs/user_guide/basics.html#basics-rename>`__ for
+        more.
 
         Parameters
         ----------
@@ -7233,7 +7261,7 @@ class DataFrame(NDFrame, OpsMixin):
                 pandas 3.0, this method always returns a new object using a lazy
                 copy mechanism that defers copies until necessary
                 (Copy-on-Write). See the `user guide on Copy-on-Write
-                <https://pandas.pydata.org/docs/dev/user_guide/migration.html>`__
+                <https://pandas.pydata.org/docs/user_guide/migration.html>`__
                 for more details.
 
         inplace : bool, default False
@@ -7244,7 +7272,7 @@ class DataFrame(NDFrame, OpsMixin):
 
                 This keyword is deprecated and will be removed in pandas 4.0.
                 See the `whatsnew note on PDEP-8
-                <https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace>`__
+                <https://pandas.pydata.org/docs/whatsnew/v3.1.0.html#deprecation-inplace>`__
                 for more details.
 
         level : int or level name, default None
@@ -7415,7 +7443,7 @@ class DataFrame(NDFrame, OpsMixin):
                 pandas 3.0, this method always returns a new object using a lazy
                 copy mechanism that defers copies until necessary
                 (Copy-on-Write). See the `user guide on Copy-on-Write
-                <https://pandas.pydata.org/docs/dev/user_guide/migration.html>`__
+                <https://pandas.pydata.org/docs/user_guide/migration.html>`__
                 for more details.
 
         inplace : bool, default False
@@ -7426,7 +7454,7 @@ class DataFrame(NDFrame, OpsMixin):
 
                 This keyword is deprecated and will be removed in pandas 4.0.
                 See the `whatsnew note on PDEP-8
-                <https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace>`__
+                <https://pandas.pydata.org/docs/whatsnew/v3.1.0.html#deprecation-inplace>`__
                 for more details.
 
         Returns
@@ -7899,7 +7927,7 @@ class DataFrame(NDFrame, OpsMixin):
 
                 This keyword is deprecated and will be removed in pandas 4.0.
                 See the `whatsnew note on PDEP-8
-                <https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace>`__
+                <https://pandas.pydata.org/docs/whatsnew/v3.1.0.html#deprecation-inplace>`__
                 for more details.
 
         verify_integrity : bool, default False
@@ -8197,7 +8225,7 @@ class DataFrame(NDFrame, OpsMixin):
 
                 This keyword is deprecated and will be removed in pandas 4.0.
                 See the `whatsnew note on PDEP-8
-                <https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace>`__
+                <https://pandas.pydata.org/docs/whatsnew/v3.1.0.html#deprecation-inplace>`__
                 for more details.
 
         col_level : int or str, default 0
@@ -8756,7 +8784,9 @@ class DataFrame(NDFrame, OpsMixin):
         """
         Remove missing values.
 
-        See the :ref:`User Guide <missing_data>` for more on which values are
+        See the `User Guide
+        <https://pandas.pydata.org/docs/user_guide/missing_data.html#missing-data>`__
+        for more on which values are
         considered missing, and how to work with missing data.
 
         Parameters
@@ -8789,7 +8819,7 @@ class DataFrame(NDFrame, OpsMixin):
 
                 This keyword is deprecated and will be removed in pandas 4.0.
                 See the `whatsnew note on PDEP-8
-                <https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace>`__
+                <https://pandas.pydata.org/docs/whatsnew/v3.1.0.html#deprecation-inplace>`__
                 for more details.
 
         ignore_index : bool, default ``False``
@@ -8991,7 +9021,7 @@ class DataFrame(NDFrame, OpsMixin):
 
                 This keyword is deprecated and will be removed in pandas 4.0.
                 See the `whatsnew note on PDEP-8
-                <https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace>`__
+                <https://pandas.pydata.org/docs/whatsnew/v3.1.0.html#deprecation-inplace>`__
                 for more details.
 
         ignore_index : bool, default ``False``
@@ -9295,7 +9325,7 @@ class DataFrame(NDFrame, OpsMixin):
 
                 This keyword is deprecated and will be removed in pandas 4.0.
                 See the `whatsnew note on PDEP-8
-                <https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace>`__
+                <https://pandas.pydata.org/docs/whatsnew/v3.1.0.html#deprecation-inplace>`__
                 for more details.
 
         kind : {'quicksort', 'mergesort', 'heapsort', 'stable'}, default 'quicksort'
@@ -9624,7 +9654,7 @@ class DataFrame(NDFrame, OpsMixin):
 
                 This keyword is deprecated and will be removed in pandas 4.0.
                 See the `whatsnew note on PDEP-8
-                <https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace>`__
+                <https://pandas.pydata.org/docs/whatsnew/v3.1.0.html#deprecation-inplace>`__
                 for more details.
 
         kind : {'quicksort', 'mergesort', 'heapsort', 'stable'}, default 'quicksort'
@@ -13818,10 +13848,10 @@ class DataFrame(NDFrame, OpsMixin):
             index. Only relevant for DataFrame input. as_index=False is
             effectively "SQL-style" grouped output. This argument has no effect
             on filtrations (see the `filtrations in the user guide
-            <https://pandas.pydata.org/docs/dev/user_guide/groupby.html#filtration>`_),
+            <https://pandas.pydata.org/docs/user_guide/groupby.html#filtration>`_),
             such as ``head()``, ``tail()``, ``nth()`` and in transformations
             (see the `transformations in the user guide
-            <https://pandas.pydata.org/docs/dev/user_guide/groupby.html#transformation>`_).
+            <https://pandas.pydata.org/docs/user_guide/groupby.html#transformation>`_).
         sort : bool, default True
             Sort group keys. Get better performance by turning this off.
             Raises if the group keys cannot be sorted; use ``sort=False`` for
@@ -13832,10 +13862,10 @@ class DataFrame(NDFrame, OpsMixin):
             DataFrame.
             This argument has no effect on filtrations (see the `filtrations
             in the user guide
-            <https://pandas.pydata.org/docs/dev/user_guide/groupby.html#filtration>`_),
+            <https://pandas.pydata.org/docs/user_guide/groupby.html#filtration>`_),
             such as ``head()``, ``tail()``, ``nth()`` and in transformations
             (see the `transformations in the user guide
-            <https://pandas.pydata.org/docs/dev/user_guide/groupby.html#transformation>`_).
+            <https://pandas.pydata.org/docs/user_guide/groupby.html#transformation>`_).
 
             .. versionchanged:: 2.0.0
 
@@ -13844,7 +13874,9 @@ class DataFrame(NDFrame, OpsMixin):
 
         group_keys : bool, default True
             When calling apply and the ``by`` argument produces a like-indexed
-            (i.e. :ref:`a transform <groupby.transform>`) result, add group keys to
+            (i.e. `a transform
+            <https://pandas.pydata.org/docs/user_guide/groupby.html#groupby-transform>`__)
+            result, add group keys to
             index to identify pieces. By default group keys are not included
             when the result's index (and column) labels match the inputs, and
             are included otherwise.
@@ -13880,7 +13912,7 @@ class DataFrame(NDFrame, OpsMixin):
         Notes
         -----
         See the `user guide
-        <https://pandas.pydata.org/docs/dev/user_guide/groupby.html>`__ for more
+        <https://pandas.pydata.org/docs/user_guide/groupby.html>`__ for more
         detailed usage and examples, including splitting an object into groups,
         iterating through groups, selecting a group, aggregation, and more.
 
@@ -14024,7 +14056,9 @@ class DataFrame(NDFrame, OpsMixin):
         unique values from specified `index` / `columns` to form axes of the
         resulting DataFrame. This function does not support data
         aggregation, multiple values will result in a MultiIndex in the
-        columns. See the :ref:`User Guide <reshaping>` for more on reshaping.
+        columns. See the `User Guide
+        <https://pandas.pydata.org/docs/user_guide/reshaping.html#reshaping>`__ for more
+        on reshaping.
 
         Parameters
         ----------
@@ -14062,7 +14096,9 @@ class DataFrame(NDFrame, OpsMixin):
         For finer-tuned control, see hierarchical indexing documentation along
         with the related stack/unstack methods.
 
-        Reference :ref:`the user guide <reshaping.pivot>` for more examples.
+        Reference `the user guide
+        <https://pandas.pydata.org/docs/user_guide/reshaping.html#reshaping-pivot>`__
+        for more examples.
 
         Examples
         --------
@@ -14255,7 +14291,9 @@ class DataFrame(NDFrame, OpsMixin):
 
         Notes
         -----
-        Reference :ref:`the user guide <reshaping.pivot>` for more examples.
+        Reference `the user guide
+        <https://pandas.pydata.org/docs/user_guide/reshaping.html#reshaping-pivot>`__
+        for more examples.
 
         Examples
         --------
@@ -14436,8 +14474,9 @@ class DataFrame(NDFrame, OpsMixin):
         future_stack : bool, default True
             Whether to use the new stack implementation. This is the default
             as of pandas 3.0. When True, dropna and sort have no impact
-            on the result and must remain unspecified. See :ref:`pandas 2.1.0 Release
-            notes <whatsnew_210.enhancements.new_stack>` for more details.
+            on the result and must remain unspecified. See `pandas 2.1.0 Release notes
+            <https://pandas.pydata.org/docs/whatsnew/v2.1.0.html#whatsnew-210-enhancements-new-stack>`__
+            for more details.
 
             .. deprecated:: 3.0
                This parameter is deprecated and will be removed in a future
@@ -14464,7 +14503,9 @@ class DataFrame(NDFrame, OpsMixin):
         DataFrame) to being stacked vertically on top of each other (in the
         index of the DataFrame).
 
-        Reference :ref:`the user guide <reshaping.stacking>` for more examples.
+        Reference `the user guide
+        <https://pandas.pydata.org/docs/user_guide/reshaping.html#reshaping-stacking>`__
+        for more examples.
 
         Examples
         --------
@@ -14660,7 +14701,9 @@ class DataFrame(NDFrame, OpsMixin):
         result in a np.nan for that row. In addition, the ordering of rows in the
         output will be non-deterministic when exploding sets.
 
-        Reference :ref:`the user guide <reshaping.explode>` for more examples.
+        Reference `the user guide
+        <https://pandas.pydata.org/docs/user_guide/reshaping.html#reshaping-explode>`__
+        for more examples.
 
         Examples
         --------
@@ -14794,7 +14837,9 @@ class DataFrame(NDFrame, OpsMixin):
 
         Notes
         -----
-        Reference :ref:`the user guide <reshaping.stacking>` for more examples.
+        Reference `the user guide
+        <https://pandas.pydata.org/docs/user_guide/reshaping.html#reshaping-stacking>`__
+        for more examples.
 
         Examples
         --------
@@ -14885,7 +14930,9 @@ class DataFrame(NDFrame, OpsMixin):
 
         Notes
         -----
-        Reference :ref:`the user guide <reshaping.melt>` for more examples.
+        Reference `the user guide
+        <https://pandas.pydata.org/docs/user_guide/reshaping.html#reshaping-melt>`__ for
+        more examples.
 
         Examples
         --------
@@ -15199,7 +15246,9 @@ class DataFrame(NDFrame, OpsMixin):
         `agg` is an alias for `aggregate`. Use the alias.
 
         Functions that mutate the passed object can produce unexpected
-        behavior or errors and are not supported. See :ref:`gotchas.udf-mutation`
+        behavior or errors and are not supported. See `Mutating with User Defined
+        Function (UDF) methods
+        <https://pandas.pydata.org/docs/user_guide/gotchas.html#gotchas-udf-mutation>`__
         for more details.
 
         If ``func`` defines an index relabeling, ``axis`` must be ``0`` or ``index``.
@@ -15304,7 +15353,9 @@ class DataFrame(NDFrame, OpsMixin):
         Notes
         -----
         Functions that mutate the passed object can produce unexpected
-        behavior or errors and are not supported. See :ref:`gotchas.udf-mutation`
+        behavior or errors and are not supported. See `Mutating with User Defined
+        Function (UDF) methods
+        <https://pandas.pydata.org/docs/user_guide/gotchas.html#gotchas-udf-mutation>`__
         for more details.
 
         Examples
@@ -15548,7 +15599,9 @@ class DataFrame(NDFrame, OpsMixin):
         Notes
         -----
         Functions that mutate the passed object can produce unexpected
-        behavior or errors and are not supported. See :ref:`gotchas.udf-mutation`
+        behavior or errors and are not supported. See `Mutating with User Defined
+        Function (UDF) methods
+        <https://pandas.pydata.org/docs/user_guide/gotchas.html#gotchas-udf-mutation>`__
         for more details.
 
         References
@@ -16308,7 +16361,7 @@ class DataFrame(NDFrame, OpsMixin):
                 pandas 3.0, this method always returns a new object using a lazy
                 copy mechanism that defers copies until necessary
                 (Copy-on-Write). See the `user guide on Copy-on-Write
-                <https://pandas.pydata.org/docs/dev/user_guide/migration.html>`__
+                <https://pandas.pydata.org/docs/user_guide/migration.html>`__
                 for more details.
 
         indicator : bool or str, default False
@@ -16479,11 +16532,15 @@ class DataFrame(NDFrame, OpsMixin):
         *args
             Additional keyword arguments have no effect but might be accepted for
             compatibility with NumPy.
-            See :ref:`gotchas.numpy_kwargs` for more.
+            See `NumPy compatibility kwargs
+            <https://pandas.pydata.org/docs/user_guide/gotchas.html#gotchas-numpy-kwargs>`__
+            for more.
         **kwargs
             Additional keyword arguments have no effect but might be accepted for
             compatibility with NumPy.
-            See :ref:`gotchas.numpy_kwargs` for more.
+            See `NumPy compatibility kwargs
+            <https://pandas.pydata.org/docs/user_guide/gotchas.html#gotchas-numpy-kwargs>`__
+            for more.
 
         Returns
         -------
@@ -17610,10 +17667,13 @@ class DataFrame(NDFrame, OpsMixin):
             If skipna is False, NA values are treated as True for NumPy-backed
             dtypes (since they are not equal to zero). For nullable dtypes such
             as ``boolean``, NA values propagate following
-            :ref:`Kleene logic <boolean.kleene>`.
+            `Kleene logic
+            <https://pandas.pydata.org/docs/user_guide/boolean.html#boolean-kleene>`__.
         **kwargs : any, default None
             Additional keywords have no effect but might be accepted for
-            compatibility with NumPy. See :ref:`gotchas.numpy_kwargs` for more.
+            compatibility with NumPy. See `NumPy compatibility kwargs
+            <https://pandas.pydata.org/docs/user_guide/gotchas.html#gotchas-numpy-kwargs>`__
+            for more.
 
         Returns
         -------
@@ -17769,10 +17829,13 @@ class DataFrame(NDFrame, OpsMixin):
             If skipna is False, NA values are treated as True for NumPy-backed
             dtypes (since they are not equal to zero). For nullable dtypes such
             as ``boolean``, NA values propagate following
-            :ref:`Kleene logic <boolean.kleene>`.
+            `Kleene logic
+            <https://pandas.pydata.org/docs/user_guide/boolean.html#boolean-kleene>`__.
         **kwargs : any, default None
             Additional keywords have no effect but might be accepted for
-            compatibility with NumPy. See :ref:`gotchas.numpy_kwargs` for more.
+            compatibility with NumPy. See `NumPy compatibility kwargs
+            <https://pandas.pydata.org/docs/user_guide/gotchas.html#gotchas-numpy-kwargs>`__
+            for more.
 
         Returns
         -------
@@ -17899,7 +17962,9 @@ class DataFrame(NDFrame, OpsMixin):
 
         **kwargs
             Additional keyword arguments have no effect but might be accepted for
-            compatibility with NumPy. See :ref:`gotchas.numpy_kwargs` for more.
+            compatibility with NumPy. See `NumPy compatibility kwargs
+            <https://pandas.pydata.org/docs/user_guide/gotchas.html#gotchas-numpy-kwargs>`__
+            for more.
 
         Returns
         -------
@@ -18007,7 +18072,9 @@ class DataFrame(NDFrame, OpsMixin):
 
         **kwargs
             Additional keyword arguments have no effect but might be accepted for
-            compatibility with NumPy. See :ref:`gotchas.numpy_kwargs` for more.
+            compatibility with NumPy. See `NumPy compatibility kwargs
+            <https://pandas.pydata.org/docs/user_guide/gotchas.html#gotchas-numpy-kwargs>`__
+            for more.
 
         Returns
         -------
@@ -18089,7 +18156,9 @@ class DataFrame(NDFrame, OpsMixin):
             ``min_count`` non-NA values are present the result will be NA.
         **kwargs
             Additional keyword arguments have no effect but might be accepted for
-            compatibility with NumPy. See :ref:`gotchas.numpy_kwargs` for more.
+            compatibility with NumPy. See `NumPy compatibility kwargs
+            <https://pandas.pydata.org/docs/user_guide/gotchas.html#gotchas-numpy-kwargs>`__
+            for more.
 
         Returns
         -------
@@ -18195,7 +18264,9 @@ class DataFrame(NDFrame, OpsMixin):
             ``min_count`` non-NA values are present the result will be NA.
         **kwargs
             Additional keyword arguments have no effect but might be accepted for
-            compatibility with NumPy. See :ref:`gotchas.numpy_kwargs` for more.
+            compatibility with NumPy. See `NumPy compatibility kwargs
+            <https://pandas.pydata.org/docs/user_guide/gotchas.html#gotchas-numpy-kwargs>`__
+            for more.
 
         Returns
         -------
@@ -18310,7 +18381,9 @@ class DataFrame(NDFrame, OpsMixin):
 
         **kwargs
             Additional keyword arguments have no effect but might be accepted for
-            compatibility with NumPy. See :ref:`gotchas.numpy_kwargs` for more.
+            compatibility with NumPy. See `NumPy compatibility kwargs
+            <https://pandas.pydata.org/docs/user_guide/gotchas.html#gotchas-numpy-kwargs>`__
+            for more.
 
         Returns
         -------
@@ -18433,7 +18506,9 @@ class DataFrame(NDFrame, OpsMixin):
 
         **kwargs
             Additional keyword arguments have no effect but might be accepted for
-            compatibility with NumPy. See :ref:`gotchas.numpy_kwargs` for more.
+            compatibility with NumPy. See `NumPy compatibility kwargs
+            <https://pandas.pydata.org/docs/user_guide/gotchas.html#gotchas-numpy-kwargs>`__
+            for more.
 
         Returns
         -------
@@ -18804,7 +18879,9 @@ class DataFrame(NDFrame, OpsMixin):
             Include only float, int, boolean columns. Not implemented for Series.
         **kwargs : dict
             Additional keyword arguments have no effect but might be accepted for
-            compatibility with NumPy. See :ref:`gotchas.numpy_kwargs` for more.
+            compatibility with NumPy. See `NumPy compatibility kwargs
+            <https://pandas.pydata.org/docs/user_guide/gotchas.html#gotchas-numpy-kwargs>`__
+            for more.
 
         Returns
         -------
@@ -18924,7 +19001,9 @@ class DataFrame(NDFrame, OpsMixin):
 
         **kwargs
             Additional keyword arguments have no effect but might be accepted for
-            compatibility with NumPy. See :ref:`gotchas.numpy_kwargs` for more.
+            compatibility with NumPy. See `NumPy compatibility kwargs
+            <https://pandas.pydata.org/docs/user_guide/gotchas.html#gotchas-numpy-kwargs>`__
+            for more.
 
         Returns
         -------
@@ -19046,7 +19125,9 @@ class DataFrame(NDFrame, OpsMixin):
 
         **kwargs
             Additional keyword arguments have no effect but might be accepted for
-            compatibility with NumPy. See :ref:`gotchas.numpy_kwargs` for more.
+            compatibility with NumPy. See `NumPy compatibility kwargs
+            <https://pandas.pydata.org/docs/user_guide/gotchas.html#gotchas-numpy-kwargs>`__
+            for more.
 
         Returns
         -------
@@ -19139,7 +19220,9 @@ class DataFrame(NDFrame, OpsMixin):
             Include only float, int, boolean columns.
         *args, **kwargs
             Additional keywords have no effect but might be accepted for
-            compatibility with NumPy. See :ref:`gotchas.numpy_kwargs` for more.
+            compatibility with NumPy. See `NumPy compatibility kwargs
+            <https://pandas.pydata.org/docs/user_guide/gotchas.html#gotchas-numpy-kwargs>`__
+            for more.
 
         Returns
         -------
@@ -19247,7 +19330,9 @@ class DataFrame(NDFrame, OpsMixin):
             Include only float, int, boolean columns.
         *args, **kwargs
             Additional keywords have no effect but might be accepted for
-            compatibility with NumPy. See :ref:`gotchas.numpy_kwargs` for more.
+            compatibility with NumPy. See `NumPy compatibility kwargs
+            <https://pandas.pydata.org/docs/user_guide/gotchas.html#gotchas-numpy-kwargs>`__
+            for more.
 
         Returns
         -------
@@ -19355,7 +19440,9 @@ class DataFrame(NDFrame, OpsMixin):
             Include only float, int, boolean columns.
         *args, **kwargs
             Additional keywords have no effect but might be accepted for
-            compatibility with NumPy. See :ref:`gotchas.numpy_kwargs` for more.
+            compatibility with NumPy. See `NumPy compatibility kwargs
+            <https://pandas.pydata.org/docs/user_guide/gotchas.html#gotchas-numpy-kwargs>`__
+            for more.
 
         Returns
         -------
@@ -19463,7 +19550,9 @@ class DataFrame(NDFrame, OpsMixin):
             Include only float, int, boolean columns.
         *args, **kwargs
             Additional keywords have no effect but might be accepted for
-            compatibility with NumPy. See :ref:`gotchas.numpy_kwargs` for more.
+            compatibility with NumPy. See `NumPy compatibility kwargs
+            <https://pandas.pydata.org/docs/user_guide/gotchas.html#gotchas-numpy-kwargs>`__
+            for more.
 
         Returns
         -------
@@ -20143,7 +20232,7 @@ class DataFrame(NDFrame, OpsMixin):
                 pandas 3.0, this method always returns a new object using a lazy
                 copy mechanism that defers copies until necessary
                 (Copy-on-Write). See the `user guide on Copy-on-Write
-                <https://pandas.pydata.org/docs/dev/user_guide/migration.html>`__
+                <https://pandas.pydata.org/docs/user_guide/migration.html>`__
                 for more details.
 
         Returns
@@ -20230,7 +20319,7 @@ class DataFrame(NDFrame, OpsMixin):
                 pandas 3.0, this method always returns a new object using a lazy
                 copy mechanism that defers copies until necessary
                 (Copy-on-Write). See the `user guide on Copy-on-Write
-                <https://pandas.pydata.org/docs/dev/user_guide/migration.html>`__
+                <https://pandas.pydata.org/docs/user_guide/migration.html>`__
                 for more details.
 
         Returns

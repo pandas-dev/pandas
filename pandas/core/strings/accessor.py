@@ -643,7 +643,8 @@ class StringMethods(NoNewAttributesMixin):
         >>> idx.str.cat(pd.Series(["x", "y", "z"]).to_numpy())
         Index(['ax', 'by', 'cz'], dtype='str')
 
-        For more examples, see :ref:`string concatenation <text.concatenate>`.
+        For more examples, see `string concatenation
+        <https://pandas.pydata.org/docs/user_guide/text.html#text-concatenate>`__.
         """
         # TODO: dispatch
         from pandas import (

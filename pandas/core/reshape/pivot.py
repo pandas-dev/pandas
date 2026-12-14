@@ -149,7 +149,9 @@ def pivot_table(
 
     Notes
     -----
-    Reference :ref:`the user guide <reshaping.pivot>` for more examples.
+    Reference `the user guide
+    <https://pandas.pydata.org/docs/user_guide/reshaping.html#reshaping-pivot>`__ for
+    more examples.
 
     .. versionchanged:: 3.1.0
         When ``values`` is empty, which is the case when all columns of
@@ -759,7 +761,9 @@ def pivot(
     unique values from specified `index` / `columns` to form axes of the
     resulting DataFrame. This function does not support data
     aggregation, multiple values will result in a MultiIndex in the
-    columns. See the :ref:`User Guide <reshaping>` for more on reshaping.
+    columns. See the `User Guide
+    <https://pandas.pydata.org/docs/user_guide/reshaping.html#reshaping>`__ for more on
+    reshaping.
 
     Parameters
     ----------
@@ -799,7 +803,9 @@ def pivot(
     For finer-tuned control, see hierarchical indexing documentation along
     with the related stack/unstack methods.
 
-    Reference :ref:`the user guide <reshaping.pivot>` for more examples.
+    Reference `the user guide
+    <https://pandas.pydata.org/docs/user_guide/reshaping.html#reshaping-pivot>`__ for
+    more examples.
 
     Examples
     --------
@@ -1057,7 +1063,9 @@ def crosstab(
     all Series) are dropped. In the event that there aren't overlapping
     indexes an empty DataFrame will be returned.
 
-    Reference :ref:`the user guide <reshaping.crosstabulations>` for more examples.
+    Reference `the user guide
+    <https://pandas.pydata.org/docs/user_guide/reshaping.html#reshaping-crosstabulations>`__
+    for more examples.
 
     Examples
     --------

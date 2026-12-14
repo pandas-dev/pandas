@@ -1,7 +1,9 @@
 """
 All of pandas' ExtensionArrays.
 
-See :ref:`extending.extension-types` for more.
+See `Extension types
+<https://pandas.pydata.org/docs/development/extending.html#extending-extension-types>`__
+for more.
 """
 
 from pandas.core.arrays import (

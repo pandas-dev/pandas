@@ -887,7 +887,8 @@ class Window(BaseWindow):
         window will be a variable sized based on the observations included in
         the time-period. This is only valid for datetimelike indexes.
         To learn more about the offsets & frequency strings, please see
-        :ref:`this link<timeseries.offset_aliases>`.
+        `this link
+        <https://pandas.pydata.org/docs/user_guide/timeseries.html#timeseries-offset-aliases>`__.
 
         If a BaseIndexer subclass, the window boundaries
         based on the defined ``get_window_bounds`` method. Additional rolling
@@ -974,7 +975,9 @@ class Window(BaseWindow):
 
     Notes
     -----
-    See :ref:`Windowing Operations <window.generic>` for further usage details
+    See `Windowing Operations
+    <https://pandas.pydata.org/docs/user_guide/window.html#window-generic>`__ for
+    further usage details
     and examples.
 
     Examples
@@ -1280,7 +1283,9 @@ class Window(BaseWindow):
         `agg` is an alias for `aggregate`. Use the alias.
 
         Functions that mutate the passed object can produce unexpected
-        behavior or errors and are not supported. See :ref:`gotchas.udf-mutation`
+        behavior or errors and are not supported. See `Mutating with User Defined
+        Function (UDF) methods
+        <https://pandas.pydata.org/docs/user_guide/gotchas.html#gotchas-udf-mutation>`__
         for more details.
 
         A passed user-defined-function will be passed a Series for evaluation.
@@ -2124,7 +2129,9 @@ class Rolling(RollingAndExpandingMixin):
         `agg` is an alias for `aggregate`. Use the alias.
 
         Functions that mutate the passed object can produce unexpected
-        behavior or errors and are not supported. See :ref:`gotchas.udf-mutation`
+        behavior or errors and are not supported. See `Mutating with User Defined
+        Function (UDF) methods
+        <https://pandas.pydata.org/docs/user_guide/gotchas.html#gotchas-udf-mutation>`__
         for more details.
 
         A passed user-defined-function will be passed a Series for evaluation.
@@ -2467,7 +2474,10 @@ class Rolling(RollingAndExpandingMixin):
 
         Notes
         -----
-        See :ref:`window.numba_engine` and :ref:`enhancingperf.numba`
+        See `Numba engine
+        <https://pandas.pydata.org/docs/user_guide/window.html#window-numba-engine>`__
+        and `Numba (JIT compilation)
+        <https://pandas.pydata.org/docs/user_guide/enhancingperf.html#enhancingperf-numba>`__
         for extended documentation and performance considerations
         for the Numba engine.
 
@@ -2576,7 +2586,10 @@ class Rolling(RollingAndExpandingMixin):
 
         Notes
         -----
-        See :ref:`window.numba_engine` and :ref:`enhancingperf.numba`
+        See `Numba engine
+        <https://pandas.pydata.org/docs/user_guide/window.html#window-numba-engine>`__
+        and `Numba (JIT compilation)
+        <https://pandas.pydata.org/docs/user_guide/enhancingperf.html#enhancingperf-numba>`__
         for extended documentation and performance considerations
         for the Numba engine.
 
@@ -2641,7 +2654,10 @@ class Rolling(RollingAndExpandingMixin):
 
         Notes
         -----
-        See :ref:`window.numba_engine` and :ref:`enhancingperf.numba`
+        See `Numba engine
+        <https://pandas.pydata.org/docs/user_guide/window.html#window-numba-engine>`__
+        and `Numba (JIT compilation)
+        <https://pandas.pydata.org/docs/user_guide/enhancingperf.html#enhancingperf-numba>`__
         for extended documentation and performance considerations
         for the Numba engine.
 
@@ -2709,7 +2725,10 @@ class Rolling(RollingAndExpandingMixin):
 
         Notes
         -----
-        See :ref:`window.numba_engine` and :ref:`enhancingperf.numba`
+        See `Numba engine
+        <https://pandas.pydata.org/docs/user_guide/window.html#window-numba-engine>`__
+        and `Numba (JIT compilation)
+        <https://pandas.pydata.org/docs/user_guide/enhancingperf.html#enhancingperf-numba>`__
         for extended documentation and performance considerations
         for the Numba engine.
 
@@ -2785,7 +2804,10 @@ class Rolling(RollingAndExpandingMixin):
 
         Notes
         -----
-        See :ref:`window.numba_engine` and :ref:`enhancingperf.numba`
+        See `Numba engine
+        <https://pandas.pydata.org/docs/user_guide/window.html#window-numba-engine>`__
+        and `Numba (JIT compilation)
+        <https://pandas.pydata.org/docs/user_guide/enhancingperf.html#enhancingperf-numba>`__
         for extended documentation and performance considerations
         for the Numba engine.
 

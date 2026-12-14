@@ -169,7 +169,9 @@ def cut(
     ``numpy.histogram_bin_edges`` can be used along with cut to calculate bins according
     to some predefined methods.
 
-    See :ref:`the user guide <reshaping.tile.cut>` for more examples.
+    See `the user guide
+    <https://pandas.pydata.org/docs/user_guide/reshaping.html#reshaping-tile-cut>`__ for
+    more examples.
 
     Examples
     --------
@@ -357,7 +359,9 @@ def qcut(
     Notes
     -----
     Out of bounds values will be NA in the resulting Categorical object.
-    See :ref:`the user guide <reshaping.tile>` for more examples.
+    See `the user guide
+    <https://pandas.pydata.org/docs/user_guide/reshaping.html#reshaping-tile>`__ for
+    more examples.
 
     Examples
     --------

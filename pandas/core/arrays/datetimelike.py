@@ -2114,7 +2114,9 @@ class TimelikeOps(DatetimeLikeArrayMixin):
         freq : str or Offset
             The frequency level to round the index to. Must be a fixed
             frequency like 's' (second) not 'ME' (month end). See
-            :ref:`frequency aliases <timeseries.offset_aliases>` for
+            `frequency aliases
+            <https://pandas.pydata.org/docs/user_guide/timeseries.html#timeseries-offset-aliases>`__
+            for
             a list of possible `freq` values.
         ambiguous : 'infer', bool-ndarray, 'NaT', default 'raise'
             Only relevant for datetime values:
@@ -2220,7 +2222,9 @@ class TimelikeOps(DatetimeLikeArrayMixin):
             The frequency level to floor the index to. Must be a fixed
             frequency like 's' (second), or for datetimes a single step of
             a date-anchored frequency like 'MS' (month start). See
-            :ref:`frequency aliases <timeseries.offset_aliases>` for
+            `frequency aliases
+            <https://pandas.pydata.org/docs/user_guide/timeseries.html#timeseries-offset-aliases>`__
+            for
             a list of possible `freq` values.
         ambiguous : 'infer', bool-ndarray, 'NaT', default 'raise'
             Only relevant for datetime values:
@@ -2326,7 +2330,9 @@ class TimelikeOps(DatetimeLikeArrayMixin):
             The frequency level to ceil the index to. Must be a fixed
             frequency like 's' (second), or for datetimes a single step of
             a date-anchored frequency like 'MS' (month start). See
-            :ref:`frequency aliases <timeseries.offset_aliases>` for
+            `frequency aliases
+            <https://pandas.pydata.org/docs/user_guide/timeseries.html#timeseries-offset-aliases>`__
+            for
             a list of possible `freq` values.
         ambiguous : 'infer', bool-ndarray, 'NaT', default 'raise'
             Only relevant for datetime values:

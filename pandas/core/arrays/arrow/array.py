@@ -1812,7 +1812,8 @@ class ArrowExtensionArray(
 
         Returns False unless there is at least one element that is truthy.
         By default, NAs are skipped. If ``skipna=False`` is specified and
-        missing values are present, similar :ref:`Kleene logic <boolean.kleene>`
+        missing values are present, similar `Kleene logic
+        <https://pandas.pydata.org/docs/user_guide/boolean.html#boolean-kleene>`__
         is used as for logical operations.
 
         Parameters
@@ -1876,7 +1877,8 @@ class ArrowExtensionArray(
 
         Returns True unless there is at least one element that is falsey.
         By default, NAs are skipped. If ``skipna=False`` is specified and
-        missing values are present, similar :ref:`Kleene logic <boolean.kleene>`
+        missing values are present, similar `Kleene logic
+        <https://pandas.pydata.org/docs/user_guide/boolean.html#boolean-kleene>`__
         is used as for logical operations.
 
         Parameters

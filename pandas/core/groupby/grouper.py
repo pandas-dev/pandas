@@ -100,8 +100,8 @@ class Grouper:
     freq : str / frequency object, defaults to None
         This will groupby the specified frequency if the target selection
         (via key or level) is a datetime-like object. For full specification
-        of available frequencies, please see :ref:`frequency aliases
-        <timeseries.offset_aliases>`.
+        of available frequencies, please see `frequency aliases
+        <https://pandas.pydata.org/docs/user_guide/timeseries.html#timeseries-offset-aliases>`__.
     sort : bool, default False
         Whether to sort the resulting labels.
     closed : {'left' or 'right'}

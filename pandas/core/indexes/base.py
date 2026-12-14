@@ -345,7 +345,9 @@ class Index(IndexOpsMixin, PandasObject):
     dtype : str, numpy.dtype, or ExtensionDtype, optional
         Data type for the output Index. If not specified, this will be
         inferred from `data`.
-        See the :ref:`user guide <basics.dtypes>` for more usages.
+        See the `user guide
+        <https://pandas.pydata.org/docs/user_guide/basics.html#basics-dtypes>`__ for
+        more usages.
     copy : bool, default None
         Whether to copy input data, only relevant for array, Series, and Index
         inputs (for other input, e.g. a list, a new array is created anyway).

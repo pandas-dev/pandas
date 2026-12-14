@@ -698,7 +698,8 @@ class ChainedAssignmentError(Warning):
     can never update the original Series or DataFrame.
 
     For more information on Copy-on-Write,
-    see :ref:`the user guide<copy_on_write>`.
+    see `the user guide
+    <https://pandas.pydata.org/docs/user_guide/migration.html#copy-on-write>`__.
 
     See Also
     --------

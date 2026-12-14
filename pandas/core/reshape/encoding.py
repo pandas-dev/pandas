@@ -101,7 +101,9 @@ def get_dummies(
 
     Notes
     -----
-    Reference :ref:`the user guide <reshaping.dummies>` for more examples.
+    Reference `the user guide
+    <https://pandas.pydata.org/docs/user_guide/reshaping.html#reshaping-dummies>`__ for
+    more examples.
 
     Examples
     --------

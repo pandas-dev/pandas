@@ -110,7 +110,8 @@ class StringDtype(StorageExtensionDtype):
     Extension dtype for string data.
 
     The data is stored as Python ``str`` objects or in a PyArrow array,
-    depending on ``storage``. See :ref:`text` for details.
+    depending on ``storage``. See `Working with text data
+    <https://pandas.pydata.org/docs/user_guide/text.html#text>`__ for details.
 
     Parameters
     ----------

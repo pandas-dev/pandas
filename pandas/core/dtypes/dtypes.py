@@ -200,7 +200,8 @@ class CategoricalDtype(PandasExtensionDtype, ExtensionDtype):
     Notes
     -----
     This class is useful for specifying the type of a ``Categorical``
-    independent of the values. See :ref:`categorical.categoricaldtype`
+    independent of the values. See `CategoricalDtype
+    <https://pandas.pydata.org/docs/user_guide/categorical.html#categorical-categoricaldtype>`__
     for more.
 
     Examples

@@ -82,7 +82,8 @@ class FloatingArray(NumericArray):
     To construct a FloatingArray from generic array-like input, use
     :func:`pandas.array` with one of the float dtypes (see examples).
 
-    See :ref:`integer_na` for more.
+    See `Nullable integer data type
+    <https://pandas.pydata.org/docs/user_guide/integer_na.html#integer-na>`__ for more.
 
     Parameters
     ----------

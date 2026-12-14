@@ -399,7 +399,9 @@ class Resampler(BaseGroupBy[Any], PandasObject):
         `agg` is an alias for `aggregate`. Use the alias.
 
         Functions that mutate the passed object can produce unexpected
-        behavior or errors and are not supported. See :ref:`gotchas.udf-mutation`
+        behavior or errors and are not supported. See `Mutating with User Defined
+        Function (UDF) methods
+        <https://pandas.pydata.org/docs/user_guide/gotchas.html#gotchas-udf-mutation>`__
         for more details.
 
         A passed user-defined-function will be passed a Series for evaluation.
