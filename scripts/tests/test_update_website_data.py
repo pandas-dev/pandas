@@ -66,16 +66,54 @@ def test_github_pages_paginates_and_checks_incomplete_results(monkeypatch) -> No
         list(update.github_pages("search/issues", q="test"))
 
 
-def test_build_data_refreshes_profiles_of_listed_maintainers(monkeypatch) -> None:
-    lists = {"active": ["a"], "inactive": ["old"], "pandasstubs": ["a", "stubs"]}
+def test_keep_order() -> None:
+    assert update.keep_order(["b", "a", "gone"], ["Z", "a", "b", "c"]) == [
+        "b",
+        "a",
+        "c",
+        "Z",
+    ]
+
+
+def test_fetch_team_reads_list_responses(monkeypatch) -> None:
+    monkeypatch.setattr(
+        update, "github_get", lambda path, **params: [{"login": "someone"}]
+    )
+    assert update.fetch_team(update.ACTIVE_TEAM) == ["someone"]
+
+
+def test_build_data_takes_active_and_stubs_from_teams(monkeypatch) -> None:
+    previous = {
+        "maintainers": {
+            "active": ["stays", "leaves"],
+            "inactive": ["returns", "retired"],
+            "pandasstubs": ["stub"],
+        }
+    }
+    teams = {
+        update.ACTIVE_TEAM: ["stays", "returns", "new"],
+        update.PANDAS_STUBS_TEAM: ["stub", "stub2"],
+    }
+    monkeypatch.setattr(update, "fetch_team", teams.__getitem__)
     monkeypatch.setattr(update, "fetch_profile", profile)
     monkeypatch.setattr(update, "fetch_latest_release", lambda: "release")
     monkeypatch.setattr(update, "fetch_pdeps", lambda: ["pdeps"])
 
-    data = update.build_data({"maintainers": {**lists, "github_info": {}}})
+    data = update.build_data(previous)
 
-    github_info = {user: profile(user) for user in ["a", "old", "stubs"]}
-    assert data["maintainers"] == {**lists, "github_info": github_info}
+    maintainers = data["maintainers"]
+    assert maintainers["active"] == ["stays", "new", "returns"]
+    assert maintainers["inactive"] == ["retired", "leaves"]
+    assert maintainers["pandasstubs"] == ["stub", "stub2"]
+    assert list(maintainers["github_info"]) == [
+        "stays",
+        "new",
+        "returns",
+        "retired",
+        "leaves",
+        "stub",
+        "stub2",
+    ]
     assert data["latest_release"] == "release"
     assert data["pdeps"] == ["pdeps"]
 
@@ -136,6 +174,8 @@ def test_validate_accepts_expected_data() -> None:
 @pytest.mark.parametrize(
     "change, message",
     [
+        (lambda d: d["maintainers"].update(active=[]), "active maintainers"),
+        (lambda d: d["maintainers"].update(pandasstubs=[]), "pandas-stubs"),
         (lambda d: d["maintainers"]["github_info"].pop("old"), "profile for old"),
         (
             lambda d: d["latest_release"].update(browser_download_url=""),
@@ -155,7 +195,7 @@ def test_main_does_not_write_invalid_data(tmp_path, monkeypatch) -> None:
     data_file = tmp_path / "github_data.json"
     data_file.write_text("{}", encoding="utf-8")
     bad = valid_data()
-    bad["latest_release"]["browser_download_url"] = ""
+    bad["maintainers"]["active"] = []
     monkeypatch.setattr(update, "DATA_FILE", data_file)
     monkeypatch.setattr(update, "build_data", lambda previous: bad)
     with pytest.raises(ValueError, match="Unexpected website data"):

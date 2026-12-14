@@ -3,10 +3,14 @@ Refresh ``doc/github_data.json``, the GitHub data used by the website pages.
 
 The documentation build reads that file instead of calling the GitHub API. It's
 refreshed weekly by the "Update website data" workflow, which runs this script. The
-lists of maintainers are kept by hand in the JSON file, and this script updates their
-GitHub profiles.
+active maintainers and the ``pandas-stubs`` maintainers come from the members of the
+``pandas-core`` and ``pandas-stubs-team`` teams of the pandas-dev organization.
+Inactive maintainers aren't a team: those who leave ``pandas-core`` are added to
+that list in the JSON file, which can also be edited by hand. Running this script
+adds the profile of a login added by hand, which the documentation build needs.
 
-``GITHUB_TOKEN`` must be set.
+``GITHUB_TOKEN`` must be set, and it needs permission to read the organization's
+teams (the token that GitHub Actions provides by default can't).
 
 Nothing is written unless the new data passes the sanity checks in ``validate``.
 """
@@ -26,18 +30,23 @@ from urllib.parse import urlencode
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA_FILE = ROOT / "doc" / "github_data.json"
-REPO = "pandas-dev/pandas"
+ORG = "pandas-dev"
+REPO = f"{ORG}/pandas"
+ACTIVE_TEAM = "pandas-core"
+PANDAS_STUBS_TEAM = "pandas-stubs-team"
 PROFILE_KEYS = ("name", "login", "avatar_url", "html_url", "blog")
 # name and blog are optional on GitHub profiles
 REQUIRED_PROFILE_KEYS = ("login", "avatar_url", "html_url")
 
+MIN_ACTIVE_MAINTAINERS = 5
+
 
 def github_headers() -> dict[str, str]:
-    """The headers for GitHub API requests, authenticated for the higher rate limit."""
+    """The headers for GitHub API requests, which need a token to read teams."""
     token = os.environ.get("GITHUB_TOKEN")
     if not token:
         raise RuntimeError(
-            "GITHUB_TOKEN is not set; unauthenticated requests are rate limited."
+            "GITHUB_TOKEN is not set; it's needed to read the organization teams."
         )
     return {"Accept": "application/vnd.github+json", "Authorization": f"Bearer {token}"}
 
@@ -56,16 +65,27 @@ def github_get(path: str, **params: Any) -> Any:
 
 
 def github_pages(path: str, **params: str):
-    """The items of all the pages of a GitHub search endpoint."""
+    """The items of all the pages of a GitHub API list or search endpoint."""
     page = 1
     while True:
         data = github_get(path, **params, per_page=100, page=page)
-        if data["incomplete_results"]:
-            raise RuntimeError("GitHub search returned incomplete results")
-        yield from data["items"]
-        if len(data["items"]) < 100:
+        if isinstance(data, dict):
+            if data["incomplete_results"]:
+                raise RuntimeError("GitHub search returned incomplete results")
+            items = data["items"]
+        else:
+            items = data
+        yield from items
+        if len(items) < 100:
             break
         page += 1
+
+
+def fetch_team(slug: str) -> list[str]:
+    """The logins of the members of a team of the organization."""
+    return [
+        member["login"] for member in github_pages(f"orgs/{ORG}/teams/{slug}/members")
+    ]
 
 
 def fetch_profile(login: str) -> dict[str, str | None]:
@@ -111,15 +131,29 @@ def fetch_pdeps() -> list[dict]:
     )
 
 
+def keep_order(current: list[str], fetched: list[str]) -> list[str]:
+    """Maintainers who stay keep their position, and the new ones go last."""
+    return [user for user in current if user in fetched] + sorted(
+        set(fetched) - set(current), key=str.lower
+    )
+
+
 def build_data(previous: dict) -> dict:
     """The refreshed website data, given the contents of the previous data file."""
     maintainers = previous["maintainers"]
-    users = dict.fromkeys(
-        maintainers["active"] + maintainers["inactive"] + maintainers["pandasstubs"]
-    )
-    github_info = {user: fetch_profile(user) for user in users}
+    active = keep_order(maintainers["active"], fetch_team(ACTIVE_TEAM))
+    pandasstubs = keep_order(maintainers["pandasstubs"], fetch_team(PANDAS_STUBS_TEAM))
+    # those who left the team become inactive, and those who rejoined it no longer are
+    former = dict.fromkeys(maintainers["inactive"] + maintainers["active"])
+    inactive = [user for user in former if user not in active]
+    users = dict.fromkeys(active + inactive + pandasstubs)
     return {
-        "maintainers": {**maintainers, "github_info": github_info},
+        "maintainers": {
+            "active": active,
+            "inactive": inactive,
+            "pandasstubs": pandasstubs,
+            "github_info": {user: fetch_profile(user) for user in users},
+        },
         "latest_release": fetch_latest_release(),
         "pdeps": fetch_pdeps(),
     }
@@ -129,6 +163,10 @@ def validate(data: dict) -> None:
     """Raise if the data doesn't look like what the website expects."""
     problems = []
     maintainers = data["maintainers"]
+    if len(maintainers["active"]) < MIN_ACTIVE_MAINTAINERS:
+        problems.append(f"fewer than {MIN_ACTIVE_MAINTAINERS} active maintainers")
+    if not maintainers["pandasstubs"]:
+        problems.append("no pandas-stubs maintainers")
     users = [maintainers[key] for key in ("active", "inactive", "pandasstubs")]
     for user in {user for group in users for user in group}:
         profile = maintainers["github_info"].get(user)

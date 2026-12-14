@@ -291,10 +291,15 @@ The required steps for adding a maintainer are:
    * ``pandas-core`` is for core team members
    * ``pandas-triage`` is for pandas triage members
 
-If adding to ``pandas-core``, there are two additional steps:
+If adding to ``pandas-core``, there is one additional step:
 
 3. Add the contributor to the pandas Google group.
-4. Create a pull request to add the contributor's GitHub handle to the maintainers in ``doc/github_data.json``, and run ``scripts/update_website_data.py`` (with ``GITHUB_TOKEN`` set) to add their profile.
+
+The team page lists the members of ``pandas-core`` as active maintainers, and those of ``pandas-stubs-team`` as
+``pandas-stubs`` maintainers. The weekly "Update website data" workflow refreshes them, so nothing needs to
+change in the repository. Those who leave ``pandas-core`` are listed as inactive maintainers in ``doc/github_data.json``, which can also be edited by hand. A login added by hand also needs a profile under ``github_info``, which running ``scripts/update_website_data.py`` adds.
+
+Listing team members needs more access than the ``GITHUB_TOKEN`` that GitHub Actions provides, so the workflow uses the ``WEBSITE_DATA_TOKEN`` repository secret, a token with the "Members" organization read permission. If the secret is missing or the token has expired, the workflow fails without refreshing anything, including releases and PDEPs, so create a new token and update the secret.
 
 The current list of core-team members is on the :doc:`team page </about/team>`.
 

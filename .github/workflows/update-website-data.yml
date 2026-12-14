@@ -32,7 +32,10 @@ jobs:
     - name: Update website data
       run: python scripts/update_website_data.py
       env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        # The token GitHub Actions provides can't list the members of organization
+        # teams, so this needs to be a token with the "Members" organization
+        # read permission.
+        GITHUB_TOKEN: ${{ secrets.WEBSITE_DATA_TOKEN }}
 
     - name: Create pull request
       uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
@@ -43,4 +46,4 @@ jobs:
         branch: ci/update-website-data
         delete-branch: true
         title: "DOC: Update website data"
-        body: "Weekly refresh of doc/github_data.json (maintainer profiles, latest release and PDEPs). Close and reopen this PR to trigger CI."
+        body: "Weekly refresh of doc/github_data.json (maintainers from the GitHub teams, latest release and PDEPs). Close and reopen this PR to trigger CI."
