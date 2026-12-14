@@ -5,6 +5,7 @@ import operator
 from typing import (
     TYPE_CHECKING,
     Self,
+    cast,
 )
 import warnings
 
@@ -2224,7 +2225,7 @@ class DatetimeIndex(DatetimeTimedeltaMixin):
         # GH#72894 round the start up instead of down: a string more precise
         #  than self.unit must not be moved onto the previous tick. For
         #  strings at self.unit resolution or coarser the ceiling is a no-op.
-        start = start.ceil(self.unit).as_unit(self.unit)
+        start = cast("Timestamp", start.ceil(self.unit)).as_unit(self.unit)
         end = end.as_unit(self.unit)
 
         # GH 24076
