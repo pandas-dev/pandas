@@ -2221,7 +2221,10 @@ class DatetimeIndex(DatetimeTimedeltaMixin):
         # Can't use end_time here bc that will subtract a microsecond
         #  instead of a nanosecond
         end = (per + 1).start_time - np.timedelta64(1, "ns")
-        start = start.as_unit(self.unit)
+        # GH#72894 round the start up instead of down: a string more precise
+        #  than self.unit must not be moved onto the previous tick. For
+        #  strings at self.unit resolution or coarser the ceiling is a no-op.
+        start = start.ceil(self.unit).as_unit(self.unit)
         end = end.as_unit(self.unit)
 
         # GH 24076

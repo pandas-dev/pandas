@@ -608,3 +608,80 @@ def test_slice_bounds_with_different_timezones(tz_aware_fixture, box):
     tm.assert_series_equal(ser.loc[start:end], expected)
     tm.assert_series_equal(ser.loc[str(start) : end], expected)
     tm.assert_series_equal(ser.iloc[::-1].loc[end:start], expected.iloc[::-1])
+
+
+@pytest.mark.parametrize(
+    "unit, start",
+    [
+        ("s", "2020-01-01 00:00:00.5"),
+        ("ms", "2020-01-01 00:00:00.000500"),
+        ("us", "2020-01-01 00:00:00.000000500"),
+    ],
+)
+def test_string_slice_start_finer_than_index_unit(unit, start):
+    # GH#72894 a string slice start more precise than the index unit must not
+    # round down onto the previous tick
+    idx = pd.DatetimeIndex(
+        ["2020-01-01 00:00:00", "2020-01-01 00:00:01", "2020-01-01 00:00:02"]
+    ).as_unit(unit)
+    ser = pd.Series([1, 2, 3], index=idx)
+
+    result = ser.loc[start:]
+    expected = ser.loc[pd.Timestamp(start) :]
+
+    tm.assert_series_equal(result, expected)
+    assert result.tolist() == [2, 3]
+
+
+def test_string_slice_end_finer_than_index_unit():
+    # GH#72894 the end bound keeps including the tick it rounds down to,
+    # matching the equivalent pd.Timestamp bound
+    idx = pd.DatetimeIndex(
+        ["2020-01-01 00:00:00", "2020-01-01 00:00:01", "2020-01-01 00:00:02"]
+    ).as_unit("ms")
+    ser = pd.Series([1, 2, 3], index=idx)
+
+    result = ser.loc[:"2020-01-01 00:00:00.000500"]
+    expected = ser.loc[: pd.Timestamp("2020-01-01 00:00:00.000500")]
+
+    tm.assert_series_equal(result, expected)
+    assert result.tolist() == [1]
+
+
+def test_string_slice_both_bounds_finer_than_index_unit():
+    # GH#72894
+    idx = pd.DatetimeIndex(
+        [
+            "2024-05-01 09:30:00.000",
+            "2024-05-01 09:30:00.001",
+            "2024-05-01 09:30:00.002",
+        ]
+    ).as_unit("ms")
+    ser = pd.Series([10.0, 10.5, 11.0], index=idx)
+
+    result = ser.loc["2024-05-01 09:30:00.000500":"2024-05-01 09:30:00.001500"]
+    expected = ser.loc[
+        pd.Timestamp("2024-05-01 09:30:00.000500") : pd.Timestamp(
+            "2024-05-01 09:30:00.001500"
+        )
+    ]
+
+    tm.assert_series_equal(result, expected)
+    assert result.tolist() == [10.5]
+
+
+def test_string_slice_start_finer_than_index_unit_non_monotonic():
+    # GH#72894 the value-based mask path used for non-monotonic indexes must
+    # also exclude the rows before the start
+    idx = pd.DatetimeIndex(
+        [
+            "2024-05-01 09:30:00.000",
+            "2024-05-01 09:30:00.001",
+            "2024-05-01 09:30:00.002",
+        ]
+    ).as_unit("ms")
+    ser = pd.Series([10.0, 10.5, 11.0], index=idx).iloc[[2, 0, 1]]
+
+    result = ser.loc["2024-05-01 09:30:00.000500":]
+
+    assert result.tolist() == [11.0, 10.5]
