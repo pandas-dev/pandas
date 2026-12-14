@@ -396,7 +396,7 @@ cmd = [
 default-environment = "docs"
 
 [tasks.ci-test-website]
-description = "Run the tests of the website Sphinx extension"
+description = "Run the tests of the documentation's Sphinx extensions"
 cmd = [
   "python",
   "-m",
