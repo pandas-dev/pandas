@@ -141,9 +141,9 @@ class TestSeriesQuantile:
                 Timestamp("2011-01-03"),
             ],
             [
-                Timestamp("2011-01-01", tz="US/Eastern"),
-                Timestamp("2011-01-02", tz="US/Eastern"),
-                Timestamp("2011-01-03", tz="US/Eastern"),
+                Timestamp("2011-01-01", tz="America/New_York"),
+                Timestamp("2011-01-02", tz="America/New_York"),
+                Timestamp("2011-01-03", tz="America/New_York"),
             ],
             [pd.Timedelta("1 days"), pd.Timedelta("2 days"), pd.Timedelta("3 days")],
             # NaT
@@ -154,9 +154,9 @@ class TestSeriesQuantile:
                 pd.NaT,
             ],
             [
-                Timestamp("2011-01-01", tz="US/Eastern"),
-                Timestamp("2011-01-02", tz="US/Eastern"),
-                Timestamp("2011-01-03", tz="US/Eastern"),
+                Timestamp("2011-01-01", tz="America/New_York"),
+                Timestamp("2011-01-02", tz="America/New_York"),
+                Timestamp("2011-01-03", tz="America/New_York"),
                 pd.NaT,
             ],
             [

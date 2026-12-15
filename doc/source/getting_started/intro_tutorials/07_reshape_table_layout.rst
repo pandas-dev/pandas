@@ -156,6 +156,7 @@ called ``no2_subset``.
     no2_subset
 
 .. image:: ../../_static/schemas/07_pivot.svg
+   :alt: Diagram showing values pivoted from rows into columns
    :align: center
 
 .. raw:: html
@@ -187,7 +188,7 @@ series at the same time:
 
 .. ipython:: python
 
-    @savefig 7_reshape_columns.png
+    @savefig 7_reshape_columns.svg
     no2.pivot(columns="location", values="value").plot()
 
 .. note::
@@ -209,6 +210,7 @@ Pivot table
 ~~~~~~~~~~~
 
 .. image:: ../../_static/schemas/07_pivot_table.svg
+   :alt: Diagram showing a pivot table with grouped rows and columns
    :align: center
 
 .. raw:: html
@@ -289,6 +291,7 @@ section, we add a new index to the ``DataFrame`` with :meth:`~DataFrame.reset_in
     no2_pivoted.head()
 
 .. image:: ../../_static/schemas/07_melt.svg
+   :alt: Diagram showing a wide table reshaped into long format
    :align: center
 
 .. raw:: html

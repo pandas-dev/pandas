@@ -643,7 +643,7 @@ class StringMethods(NoNewAttributesMixin):
         >>> idx.str.cat(pd.Series(["x", "y", "z"]).to_numpy())
         Index(['ax', 'by', 'cz'], dtype='str')
 
-        For more examples, see :ref:`here <text.concatenate>`.
+        For more examples, see :ref:`string concatenation <text.concatenate>`.
         """
         # TODO: dispatch
         from pandas import (
@@ -1096,7 +1096,7 @@ class StringMethods(NoNewAttributesMixin):
 
         Parameters
         ----------
-        sep : str, default whitespace
+        sep : str, default " "
             String to split on.
         expand : bool, default True
             If True, return DataFrame/MultiIndex expanding dimensionality.
@@ -1438,6 +1438,7 @@ class StringMethods(NoNewAttributesMixin):
             If True, case sensitive.
         flags : int, default 0 (no flags)
             Flags to pass through to the re module, e.g. re.IGNORECASE.
+            Inline flags in `pat`, e.g. ``(?i)``, are equivalent.
         na : scalar, optional
             Fill value for missing values. The default depends on dtype of the
             array. For the ``"str"`` dtype, ``False`` is used. For object
@@ -1576,6 +1577,7 @@ class StringMethods(NoNewAttributesMixin):
             If True, case sensitive.
         flags : int, default 0 (no flags)
             Regex module flags, e.g. re.IGNORECASE.
+            Inline flags in `pat`, e.g. ``(?i)``, are equivalent.
         na : scalar, optional
             Fill value for missing values. The default depends on dtype of the
             array. For the ``"str"`` dtype, ``False`` is used. For object
@@ -1627,6 +1629,7 @@ class StringMethods(NoNewAttributesMixin):
             If True, case sensitive.
         flags : int, default 0 (no flags)
             Regex module flags, e.g. re.IGNORECASE.
+            Inline flags in `pat`, e.g. ``(?i)``, are equivalent.
         na : scalar, optional
             Fill value for missing values. The default depends on dtype of the
             array. For the ``"str"`` dtype, ``False`` is used. For object
@@ -1695,8 +1698,9 @@ class StringMethods(NoNewAttributesMixin):
             - Cannot be set if `pat` is a compiled regex.
 
         flags : int, default 0 (no flags)
-            Regex module flags, e.g. re.IGNORECASE. Cannot be set if `pat` is a compiled
-            regex.
+            Regex module flags, e.g. re.IGNORECASE.
+            Inline flags in `pat`, e.g. ``(?i)``, are equivalent.
+            Cannot be set if `pat` is a compiled regex.
         regex : bool, default False
             Determines if the passed-in pattern is a regular expression:
 
@@ -3089,6 +3093,7 @@ class StringMethods(NoNewAttributesMixin):
         flags : int, default 0, meaning no flags
             Flags for the `re` module. For a complete list, `see here
             <https://docs.python.org/3/howto/regex.html#compilation-flags>`_.
+            Inline flags in `pat`, e.g. ``(?i)``, are equivalent.
 
         Returns
         -------
@@ -3278,6 +3283,7 @@ class StringMethods(NoNewAttributesMixin):
         flags : int, default 0
             Flags from ``re`` module, e.g. `re.IGNORECASE` (default is 0, which
             means no flags).
+            Inline flags in `pat`, e.g. ``(?i)``, are equivalent.
 
         Returns
         -------
@@ -3374,6 +3380,7 @@ class StringMethods(NoNewAttributesMixin):
             Flags from the ``re`` module, e.g. ``re.IGNORECASE``, that
             modify regular expression matching for things like case,
             spaces, etc. For more details, see :mod:`re`.
+            Inline flags in `pat`, e.g. ``(?i)``, are equivalent.
         expand : bool, default True
             If True, return DataFrame with one column per capture group.
             If False, return a Series/Index if there is one capture group
@@ -3503,6 +3510,7 @@ class StringMethods(NoNewAttributesMixin):
             to modify regular expression matching for things like case, spaces,
             etc. Multiple flags can be combined with the bitwise OR operator,
             for example ``re.IGNORECASE | re.MULTILINE``.
+            Inline flags in `pat`, e.g. ``(?i)``, are equivalent.
 
         Returns
         -------

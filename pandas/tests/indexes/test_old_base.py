@@ -9,6 +9,7 @@ import pytest
 from pandas._libs.tslibs import Timestamp
 from pandas.compat import PY315
 from pandas.errors import Pandas4Warning
+from pandas.errors.messages import REDUCTION_MESSAGE
 
 from pandas.core.dtypes.common import (
     is_integer_dtype,
@@ -62,19 +63,7 @@ class TestBase:
         # need an object to create with
         if isinstance(simple_index, pd.RangeIndex):
             pytest.skip("RangeIndex() is a valid constructor")
-        msg = "|".join(
-            [
-                r"Index\(\.\.\.\) must be called with a collection of some "
-                r"kind, None was passed",
-                r"DatetimeIndex\(\) must be called with a collection of some "
-                r"kind, None was passed",
-                r"TimedeltaIndex\(\) must be called with a collection of some "
-                r"kind, None was passed",
-                r"__new__\(\) missing 1 required positional argument: 'data'",
-                r"__new__\(\) takes at least 2 arguments \(1 given\)",
-                r"'NoneType' object is not iterable",
-            ]
-        )
+        msg = "missing 1 required positional argument: 'data'"
         with pytest.raises(TypeError, match=msg):
             type(simple_index)()
 
@@ -213,7 +202,7 @@ class TestBase:
             if idx.dtype.kind == "M":
                 msg = "'(any|all)' with datetime64 dtypes is not supported"
             else:
-                msg = "does not support operation '(any|all)'"
+                msg = REDUCTION_MESSAGE.format(dtype=".*", name="(any|all)")
             with pytest.raises(TypeError, match=msg):
                 idx.all()
             with pytest.raises(TypeError, match=msg):

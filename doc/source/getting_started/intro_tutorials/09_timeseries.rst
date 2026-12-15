@@ -210,7 +210,7 @@ Plot the typical :math:`NO_2` pattern during the day of our time series of all s
         kind='bar', rot=0, ax=axs
     )
     plt.xlabel("Hour of the day");  # custom x label using Matplotlib
-    @savefig 09_bar_chart.png
+    @savefig 09_bar_chart.svg
     plt.ylabel("$NO_2 (µg/m^3)$");
 
 Similar to the previous case, we want to calculate a given statistic
@@ -262,7 +262,7 @@ Create a plot of the :math:`NO_2` values in the different stations from May 20th
 .. ipython:: python
     :okwarning:
 
-    @savefig 09_time_section.png
+    @savefig 09_time_section.svg
     no_2["2019-05-20":"2019-05-21"].plot();
 
 By providing a **string that parses to a datetime**, a specific subset of the data can be selected on a ``DatetimeIndex``.
@@ -341,7 +341,7 @@ Make a plot of the daily mean :math:`NO_2` value in each of the stations.
 .. ipython:: python
     :okwarning:
 
-    @savefig 09_resample_mean.png
+    @savefig 09_resample_mean.svg
     no_2.resample("D").mean().plot(style="-o", figsize=(10, 5));
 
 .. raw:: html
