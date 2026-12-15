@@ -206,6 +206,7 @@ Other deprecations
 - Deprecated passing the first argument of the file-writing methods (:meth:`DataFrame.to_csv`, :meth:`DataFrame.to_excel`, :meth:`DataFrame.to_html`, :meth:`DataFrame.to_parquet`, etc.) by keyword, e.g. ``df.to_csv(path_or_buf=...)``; pass it positionally instead. This argument is now named ``destination`` in all of them (:issue:`54616`)
 - Deprecated setting an out-of-bounds numpy scalar into an array of a numpy-nullable integer dtype. The value is currently stored altered to fit (``np.int64(-1)`` becomes ``255`` in ``UInt8``); in a future version this will raise, as it already does for a Python integer. Cast the array to a dtype that can hold the value first (:issue:`48867`)
 - Deprecated the :class:`DataFrame` constructor, :meth:`DataFrame.from_dict` with ``orient="index"``, and :meth:`DataFrame.from_records` splitting a ``str`` or ``bytes`` row into its elements when the first row is list-like; in a future version this will raise ``TypeError``. Pass ``list(row)`` instead (:issue:`50461`)
+- Deprecated the ``arg`` parameter of :meth:`.Resampler.transform`; pass ``func`` instead (:issue:`40112`)
 - Deprecated the ``cache_dates`` argument in :func:`read_csv`, :func:`read_table`, and :func:`read_fwf` (:issue:`68705`)
 - Deprecated the ``closed`` keyword in :func:`timedelta_range`; use ``inclusive`` instead, which also accepts ``"neither"``, as in :func:`date_range` (:issue:`40245`)
 - Deprecated the ``columns`` keyword in :meth:`Series.drop`, which was silently ignored; use ``index`` or ``labels`` instead (:issue:`39509`)
@@ -238,6 +239,7 @@ Performance improvements
 - Performance improvement in :meth:`.DataFrameGroupBy.sum` and :meth:`.SeriesGroupBy.sum` with PyArrow-backed string data (:issue:`60861`)
 - Performance improvement in :meth:`DataFrame.astype` with a dict of dtypes (:issue:`63433`)
 - Performance improvement in :meth:`DataFrame.skew` and :meth:`DataFrame.kurt` with types different from ``float64`` (:issue:`66662`)
+- Performance improvement in :meth:`DataFrame.stack` (:issue:`72640`)
 - Performance improvement in :meth:`DataFrame.to_csv` and ``astype(str)`` with timezone-aware datetime data (:issue:`44764`)
 - Performance improvement in :meth:`DataFrame.where` and :meth:`DataFrame.mask` when ``other`` is a :class:`DataFrame` whose columns have the same extension dtype, such as PyArrow-backed strings, categorical or interval data, which are no longer converted to an object array (:issue:`72120`)
 - Performance improvement in :meth:`DataFrameGroupBy.pct_change` and :meth:`SeriesGroupBy.pct_change` (:issue:`70972`)
@@ -416,6 +418,7 @@ Missing
 MultiIndex
 ^^^^^^^^^^
 - Bug in :class:`MultiIndex` constructor and :meth:`MultiIndex.set_codes` silently converting ``NaN`` or non-integer float codes to valid codes instead of raising ``ValueError`` (:issue:`26210`)
+- Bug in :class:`MultiIndex` with missing values sorted last, the default of :meth:`DataFrame.sort_index`, being treated as unsorted, so ``.loc`` slicing raised ``UnsortedIndexError`` (:issue:`17931`)
 - Bug in :meth:`DataFrame.dropna` raising ``KeyError`` when ``subset`` contained a partial key of a :class:`MultiIndex` (:issue:`17737`)
 - Bug in :meth:`DataFrame.loc` and :meth:`Series.loc` raising ``KeyError`` (or ``AssertionError`` for a :class:`MultiIndex` key) when indexing a :class:`MultiIndex` with a list of tuples shorter than the number of levels; these now select all rows matching each partial key (:issue:`16083`)
 - Bug in :meth:`DataFrame.sort_index`, :meth:`Series.sort_index`, :meth:`MultiIndex.sort_values` and :meth:`MultiIndex.is_monotonic_increasing` ignoring the category order of a :class:`CategoricalIndex` level (:issue:`47607`)
@@ -616,7 +619,10 @@ Reshaping
 - Bug in :meth:`DataFrame.join` with a list of objects with unique indexes and ``how="left"`` or ``how="right"`` casting boolean columns to ``object`` and integer columns to ``float64`` when another joined object had index labels not in the result (:issue:`28269`)
 - Bug in :meth:`DataFrame.pivot` and :func:`pivot` with a list of ``values`` casting the pivoted columns to a common dtype, e.g. integers to ``float64`` or ``object`` (:issue:`43547`)
 - Bug in :meth:`DataFrame.pivot`, :meth:`DataFrame.pivot_table`, :meth:`DataFrame.unstack` and :meth:`Series.unstack` raising ``TypeError`` on complex data when the result has missing cells (:issue:`25221`)
+- Bug in :meth:`DataFrame.stack` converting ``bool`` values to ``int64`` or ``float64`` when stacking them into the same column as integer or float values; the column is now ``object`` dtype (:issue:`72640`)
+- Bug in :meth:`DataFrame.stack` where a :class:`DataFrame` with no rows could return ``object`` dtype instead of the dtype of the columns (:issue:`72640`)
 - Bug in :meth:`DataFrame.stack` where missing labels in the result's :class:`MultiIndex` could not be found by lookups such as ``.loc``; unstacking such a result now places the missing label first unless ``sort=False`` is passed (:issue:`40366`)
+- Bug in :meth:`DataFrame.stack` with columns that are not a :class:`MultiIndex` returning ``object`` dtype when the columns have different extension dtypes, e.g. ``Int64`` and ``Float64``, instead of their common dtype (:issue:`72640`)
 - Bug in :meth:`DataFrame.unstack` and :meth:`Series.unstack` with ``sort=True`` not ordering the result rows and columns by the order of the levels when the levels have values that no row uses (:issue:`61245`)
 
 Sparse

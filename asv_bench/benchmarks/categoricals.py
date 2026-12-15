@@ -106,7 +106,7 @@ class AsType:
         ]
 
     def astype_datetime(self):
-        self.df["float"].astype(pd.DatetimeTZDtype(tz="US/Pacific"))
+        self.df["float"].astype(pd.DatetimeTZDtype(tz="America/Los_Angeles"))
 
 
 class Concat:
