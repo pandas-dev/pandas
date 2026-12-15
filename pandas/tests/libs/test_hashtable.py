@@ -1313,129 +1313,209 @@ def _set_items(table, keys):
     return len(table), table.lookup(keys)
 
 
-def _map_locations_masked():
+def _map_locations_masked(keys, mask):
     table = ht.Int64HashTable(uses_mask=True)
-    keys = _many_ints()
-    mask = np.zeros(len(keys), dtype=bool)
     table.map_locations(keys, mask)
     return len(table), table.lookup(keys, mask)
 
 
-def _asof_backward(allow_exact_matches):
+def _no_inputs():
+    return ()
+
+
+def _asof_backward_inputs():
     # the first left row inserts every right key, then each left row looks one up
     left_values = np.full(_N_PAST_SIZE_HINT, _N_PAST_SIZE_HINT, dtype=np.int64)
-    return libjoin.asof_join_backward_on_X_by_Y(
-        left_values, _many_ints(), _many_ints(), _many_ints(), allow_exact_matches
-    )
+    return left_values, _many_ints(), _many_ints(), _many_ints()
 
 
-def _asof_forward(allow_exact_matches):
+def _asof_forward_inputs():
     # the last left row inserts every right key, then each left row looks one up
     left_values = np.full(_N_PAST_SIZE_HINT, -1, dtype=np.int64)
-    return libjoin.asof_join_forward_on_X_by_Y(
-        left_values, _many_ints(), _many_ints(), _many_ints(), allow_exact_matches
-    )
+    return left_values, _many_ints(), _many_ints(), _many_ints()
 
 
 _KHASH_ALLOC_CASES = {
-    "Int64HashTable.unique": (ht, lambda: ht.Int64HashTable().unique(_INTS)),
-    "Int64HashTable.factorize": (ht, lambda: ht.Int64HashTable().factorize(_INTS)),
+    "Int64HashTable.unique": (
+        ht,
+        _no_inputs,
+        lambda: ht.Int64HashTable().unique(_INTS),
+    ),
+    "Int64HashTable.factorize": (
+        ht,
+        _no_inputs,
+        lambda: ht.Int64HashTable().factorize(_INTS),
+    ),
     "Int64HashTable.map_locations": (
         ht,
-        lambda: _map_locations(ht.Int64HashTable(), _many_ints()),
+        lambda: (_many_ints(),),
+        lambda keys: _map_locations(ht.Int64HashTable(), keys),
     ),
-    "Int64HashTable.map_locations-masked": (ht, _map_locations_masked),
+    "Int64HashTable.map_locations-masked": (
+        ht,
+        lambda: (_many_ints(), np.zeros(_N_PAST_SIZE_HINT, dtype=bool)),
+        _map_locations_masked,
+    ),
     "Int64HashTable.get_labels_groupby": (
         ht,
+        _no_inputs,
         lambda: ht.Int64HashTable().get_labels_groupby(_DISTINCT_INTS),
     ),
     "Int64HashTable.map_keys_to_values": (
         ht,
-        lambda: _map_keys_to_values(ht.Int64HashTable(), _many_ints()),
+        lambda: (_many_ints(),),
+        lambda keys: _map_keys_to_values(ht.Int64HashTable(), keys),
     ),
-    "Int64HashTable.set_item": (ht, lambda: _set_items(ht.Int64HashTable(), _INTS)),
+    "Int64HashTable.set_item": (
+        ht,
+        _no_inputs,
+        lambda: _set_items(ht.Int64HashTable(), _INTS),
+    ),
     "Float64HashTable.unique": (
         ht,
+        _no_inputs,
         lambda: ht.Float64HashTable().unique(_INTS.astype(np.float64)),
     ),
-    "StringHashTable.unique": (ht, lambda: ht.StringHashTable().unique(_OBJS)),
-    "StringHashTable.factorize": (ht, lambda: ht.StringHashTable().factorize(_OBJS)),
+    "StringHashTable.unique": (
+        ht,
+        _no_inputs,
+        lambda: ht.StringHashTable().unique(_OBJS),
+    ),
+    "StringHashTable.factorize": (
+        ht,
+        _no_inputs,
+        lambda: ht.StringHashTable().factorize(_OBJS),
+    ),
     "StringHashTable.map_locations": (
         ht,
+        _no_inputs,
         lambda: _map_locations(ht.StringHashTable(), _DISTINCT_OBJS),
     ),
-    "StringHashTable.set_item": (ht, lambda: _set_items(ht.StringHashTable(), _OBJS)),
-    "PyObjectHashTable.unique": (ht, lambda: ht.PyObjectHashTable().unique(_OBJS)),
+    "StringHashTable.set_item": (
+        ht,
+        _no_inputs,
+        lambda: _set_items(ht.StringHashTable(), _OBJS),
+    ),
+    "PyObjectHashTable.unique": (
+        ht,
+        _no_inputs,
+        lambda: ht.PyObjectHashTable().unique(_OBJS),
+    ),
     "PyObjectHashTable.factorize": (
         ht,
+        _no_inputs,
         lambda: ht.PyObjectHashTable().factorize(_OBJS),
     ),
     "PyObjectHashTable.map_locations": (
         ht,
+        _no_inputs,
         lambda: _map_locations(ht.PyObjectHashTable(), _DISTINCT_OBJS),
     ),
     "PyObjectHashTable.set_item": (
         ht,
+        _no_inputs,
         lambda: _set_items(ht.PyObjectHashTable(), _OBJS),
     ),
-    "value_count-int64": (ht, lambda: ht.value_count(_INTS, False)),
+    "value_count-int64": (
+        ht,
+        _no_inputs,
+        lambda: ht.value_count(_INTS, False),
+    ),
     "value_count-int64-distinct": (
         ht,
+        _no_inputs,
         lambda: ht.value_count(_DISTINCT_INTS, False),
     ),
-    "value_count-object": (ht, lambda: ht.value_count(_OBJS, False)),
+    "value_count-object": (
+        ht,
+        _no_inputs,
+        lambda: ht.value_count(_OBJS, False),
+    ),
     "duplicated-int64": (
         ht,
-        lambda: ht.duplicated(np.tile(_many_ints(), 2), keep="first"),
+        lambda: (np.tile(_many_ints(), 2),),
+        lambda keys: ht.duplicated(keys, keep="first"),
     ),
     "duplicated-int64-keep_false": (
         ht,
-        lambda: ht.duplicated(np.tile(_many_ints(), 2), keep=False),
+        lambda: (np.tile(_many_ints(), 2),),
+        lambda keys: ht.duplicated(keys, keep=False),
     ),
     "duplicated-object": (
         ht,
-        lambda: ht.duplicated(np.tile(_many_ints().astype(object), 2), keep="first"),
+        lambda: (np.tile(_many_ints().astype(object), 2),),
+        lambda keys: ht.duplicated(keys, keep="first"),
     ),
-    "ismember-int64": (ht, lambda: ht.ismember(_DISTINCT_INTS, _DISTINCT_INTS)),
+    "ismember-int64": (
+        ht,
+        _no_inputs,
+        lambda: ht.ismember(_DISTINCT_INTS, _DISTINCT_INTS),
+    ),
     "ismember-object": (
         ht,
+        _no_inputs,
         lambda: ht.ismember(
             _DISTINCT_INTS.astype(object), _DISTINCT_INTS.astype(object)
         ),
     ),
     "get_indexer_non_unique": (
         ht,
-        lambda: ht.get_indexer_non_unique(
-            np.tile(_many_ints(), 2), np.tile(_many_ints(), 2), False
-        ),
+        lambda: (np.tile(_many_ints(), 2), np.tile(_many_ints(), 2)),
+        lambda values, targets: ht.get_indexer_non_unique(values, targets, False),
     ),
     "unique_label_indices": (
         ht,
-        lambda: ht.unique_label_indices(np.tile(_many_ints(), 2).astype(np.intp)),
+        lambda: (np.tile(_many_ints(), 2).astype(np.intp),),
+        ht.unique_label_indices,
     ),
     "unique_deltas": (
         libalgos,
+        _no_inputs,
         lambda: libalgos.unique_deltas(np.cumsum(_INTS + 1)),
     ),
-    "asof_join_backward": (libjoin, lambda: _asof_backward(True)),
-    "asof_join_backward-not_exact": (libjoin, lambda: _asof_backward(False)),
-    "asof_join_forward": (libjoin, lambda: _asof_forward(True)),
-    "asof_join_forward-not_exact": (libjoin, lambda: _asof_forward(False)),
-    "read_csv-object": (libparsers, lambda: pd.read_csv(StringIO(_CSV), dtype=object)),
+    "asof_join_backward": (
+        libjoin,
+        _asof_backward_inputs,
+        lambda *arrays: libjoin.asof_join_backward_on_X_by_Y(*arrays, True),
+    ),
+    "asof_join_backward-not_exact": (
+        libjoin,
+        _asof_backward_inputs,
+        lambda *arrays: libjoin.asof_join_backward_on_X_by_Y(*arrays, False),
+    ),
+    "asof_join_forward": (
+        libjoin,
+        _asof_forward_inputs,
+        lambda *arrays: libjoin.asof_join_forward_on_X_by_Y(*arrays, True),
+    ),
+    "asof_join_forward-not_exact": (
+        libjoin,
+        _asof_forward_inputs,
+        lambda *arrays: libjoin.asof_join_forward_on_X_by_Y(*arrays, False),
+    ),
+    "read_csv-object": (
+        libparsers,
+        _no_inputs,
+        lambda: pd.read_csv(StringIO(_CSV), dtype=object),
+    ),
     "read_csv-category": (
         libparsers,
+        _no_inputs,
         lambda: pd.read_csv(StringIO(_CSV), dtype="category"),
     ),
     "read_csv-na_values": (
         libparsers,
+        _no_inputs,
         lambda: pd.read_csv(StringIO(_CSV), na_values=list(_OBJS)),
     ),
     "read_csv-parse_dates_fallback": (
         libparsers,
+        _no_inputs,
         lambda: pd.read_csv(StringIO(_CSV_DATES), parse_dates=["a"]),
     ),
     "read_csv-float_na_values": (
         libparsers,
+        _no_inputs,
         lambda: pd.read_csv(
             StringIO(_CSV_FLOATS), na_values=_INTS.astype(float).tolist()
         ),
@@ -1444,19 +1524,22 @@ _KHASH_ALLOC_CASES = {
 
 
 @pytest.mark.parametrize(
-    "module, func", _KHASH_ALLOC_CASES.values(), ids=_KHASH_ALLOC_CASES.keys()
+    "module, make_inputs, func",
+    _KHASH_ALLOC_CASES.values(),
+    ids=_KHASH_ALLOC_CASES.keys(),
 )
-def test_khash_allocation_failure(module, func):
+def test_khash_allocation_failure(module, make_inputs, func):
     # GH#32907 fail each khash allocation in turn: the call must raise MemoryError
     # or, where a failed resize is harmless, still return the right result. Either
     # way nothing may leak.
+    inputs = make_inputs()
     with activated_tracemalloc():
-        expected = func()
+        expected = func(*inputs)
         n_raised = 0
         for countdown in count(1):
             module._set_khash_alloc_fail_countdown(countdown)
             try:
-                result = func()
+                result = func(*inputs)
             except MemoryError:
                 n_raised += 1
                 continue
