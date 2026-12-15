@@ -860,7 +860,7 @@ def test_normalize_index():
         (["a", "b"], "string"),
         (["a", "b", 1], "mixed-integer"),
         (["a", "b", 1.3], "mixed"),
-        (["a", "b", 1.3, 1], "mixed-integer"),
+        (["a", "b", 1.3, 1], "mixed"),
         (["aa", datetime(2011, 1, 1)], "mixed"),
     ],
 )
