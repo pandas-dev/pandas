@@ -2737,7 +2737,11 @@ class ArrowExtensionArray(
             result = np.empty(len(data), dtype=dtype)
             mask = data.isna()
             result[mask] = na_value
-            result[~mask] = data[~mask]._pa_array.to_numpy()
+            if pa.types.is_string_view(pa_type) or pa.types.is_binary_view(pa_type):
+                # PyArrow has no array_filter kernel for view types.
+                result[~mask] = data._pa_array.to_numpy()[~mask]
+            else:
+                result[~mask] = data[~mask]._pa_array.to_numpy()
         return result
 
     def duplicated(
