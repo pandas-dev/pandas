@@ -62,6 +62,11 @@ def compare_element(result, expected, typ):
 
     if typ.startswith("sp_"):
         tm.assert_equal(result, expected)
+    elif typ == "cat":
+        tm.assert_class_equal(result, expected)
+        tm.assert_almost_equal(
+            np.asarray(result), np.asarray(expected), check_dtype=False
+        )
     elif typ == "timestamp":
         if expected is pd.NaT:
             assert result is pd.NaT
