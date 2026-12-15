@@ -1476,22 +1476,30 @@ _KHASH_ALLOC_CASES = {
     "asof_join_backward": (
         libjoin,
         _asof_backward_inputs,
-        lambda *arrays: libjoin.asof_join_backward_on_X_by_Y(*arrays, True),
+        lambda left, right, left_by, right_by: libjoin.asof_join_backward_on_X_by_Y(
+            left, right, left_by, right_by, True
+        ),
     ),
     "asof_join_backward-not_exact": (
         libjoin,
         _asof_backward_inputs,
-        lambda *arrays: libjoin.asof_join_backward_on_X_by_Y(*arrays, False),
+        lambda left, right, left_by, right_by: libjoin.asof_join_backward_on_X_by_Y(
+            left, right, left_by, right_by, False
+        ),
     ),
     "asof_join_forward": (
         libjoin,
         _asof_forward_inputs,
-        lambda *arrays: libjoin.asof_join_forward_on_X_by_Y(*arrays, True),
+        lambda left, right, left_by, right_by: libjoin.asof_join_forward_on_X_by_Y(
+            left, right, left_by, right_by, True
+        ),
     ),
     "asof_join_forward-not_exact": (
         libjoin,
         _asof_forward_inputs,
-        lambda *arrays: libjoin.asof_join_forward_on_X_by_Y(*arrays, False),
+        lambda left, right, left_by, right_by: libjoin.asof_join_forward_on_X_by_Y(
+            left, right, left_by, right_by, False
+        ),
     ),
     "read_csv-object": (
         libparsers,
