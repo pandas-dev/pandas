@@ -34,9 +34,11 @@ import unicodedata
 
 from docutils import nodes
 from docutils.core import publish_doctree
+from docutils.parsers.rst import roles
 import feedparser
 from packaging import version
 import requests
+from sphinx.util.nodes import split_explicit_title
 
 if TYPE_CHECKING:
     from sphinx.application import Sphinx
@@ -46,6 +48,28 @@ if api_token is not None:
     GITHUB_API_HEADERS = {"Authorization": f"Bearer {api_token}"}
 else:
     GITHUB_API_HEADERS = {}
+
+
+def _role_as_title(
+    name: str, rawtext: str, text: str, *args: object, **kwargs: object
+) -> tuple[list[nodes.Node], list[nodes.system_message]]:
+    """A Sphinx role as the text it displays, without resolving its target."""
+    _, title, _ = split_explicit_title(text)
+    return [nodes.Text(title)], []
+
+
+def _parse_post(path: pathlib.Path) -> nodes.document:
+    """Parse a blog post with plain docutils, which doesn't know Sphinx's roles."""
+    # docutils only has a global role registry, so restore it afterwards. Sphinx's
+    # docutils_namespace() also unregisters the node types of the extensions.
+    registered_roles = roles._roles.copy()
+    try:
+        for name in ("class", "doc", "ref"):
+            roles.register_local_role(name, _role_as_title)
+        return publish_doctree(path.read_text(encoding="utf-8"), source_path=str(path))
+    finally:
+        roles._roles.clear()
+        roles._roles.update(registered_roles)
 
 
 class Preprocessors:
@@ -75,10 +99,7 @@ class Preprocessors:
                 if fname.name.startswith("index."):
                     continue
                 link = f"{context['blog']['posts_path']}/{fname.stem}.html"
-                doctree = publish_doctree(
-                    fname.read_text(encoding="utf-8"),
-                    source_path=str(fname),
-                )
+                doctree = _parse_post(fname)
                 title_node = next(doctree.findall(nodes.title), None)
                 date_node = next(doctree.findall(nodes.date), None)
                 if title_node is None or date_node is None:

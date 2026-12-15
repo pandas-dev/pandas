@@ -115,6 +115,11 @@ def test_web_preprocessor_creates_releases(mock_response, context) -> None:
             "word " * 28 + "joined\nwords tail excluded",
             "word " * 28 + "joined\nwords tail",
         ),
+        (
+            "See the :doc:`release notes </whatsnew/v1.0.0>`, the :ref:`migration\n"
+            "guide <guide>` and :class:`arrays.IntegerArray`.",
+            "See the release notes, the migration\nguide and arrays.IntegerArray.",
+        ),
     ],
 )
 def test_web_preprocessor_blog_posts_from_rst(
