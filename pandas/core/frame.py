@@ -6433,7 +6433,7 @@ class DataFrame(NDFrame, OpsMixin):
         value, refs = self._sanitize_column(value)
         self._mgr.insert(loc, column, value, refs=refs)
 
-    def assign(self, **kwargs) -> DataFrame:
+    def assign(self, /, **kwargs) -> DataFrame:
         r"""
         Assign new columns to a DataFrame.
 

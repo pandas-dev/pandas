@@ -451,7 +451,7 @@ class ExponentialMovingWindow(BaseWindow):
             selection=self._selection,
         )
 
-    def aggregate(self, func=None, *args, **kwargs):
+    def aggregate(self, /, func=None, *args, **kwargs):
         """
         Aggregate using one or more operations over the specified axis.
 
