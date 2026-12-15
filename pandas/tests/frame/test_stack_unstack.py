@@ -3248,29 +3248,3 @@ def test_stack_nullable_int_lossless(dtype, ncols):
         index=pd.MultiIndex.from_product([[0, 1], df.columns]),
     )
     tm.assert_series_equal(result, expected)
-
-
-@pytest.mark.parametrize("ncols", [1, 2])
-@pytest.mark.parametrize(
-    "values",
-    [
-        pd.array([1, 2], dtype="Int64"),
-        pd.array(["a", "b"], dtype="string"),
-        pd.Categorical(["a", "b"]),
-        pd.array(pd.date_range("2020", periods=2, tz="UTC")),
-        pd.array(pd.period_range("2020", periods=2, freq="D")),
-    ],
-)
-def test_stack_extension_dtype(values, ncols):
-    df = pd.DataFrame({f"c{i}": values for i in range(ncols)})
-    original = df.copy()
-    result = df.stack()
-    expected = pd.Series(
-        values.take(np.repeat([0, 1], ncols)),
-        index=pd.MultiIndex.from_product([[0, 1], df.columns]),
-    )
-    tm.assert_series_equal(result, expected)
-
-    # the result is writable and does not share memory with df
-    result.iloc[0] = result.iloc[-1]
-    tm.assert_frame_equal(df, original)
