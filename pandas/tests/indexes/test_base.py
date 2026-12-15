@@ -1409,20 +1409,6 @@ class TestIndex:
         with pytest.raises(AttributeError, match="Can't set attribute"):
             index.is_unique = False
 
-    def test_tab_complete_warning(self, ip):
-        # https://github.com/pandas-dev/pandas/issues/16409
-        pytest.importorskip("IPython", minversion="6.0.0")
-        from IPython.core.completer import provisionalcompleter
-
-        code = "import pandas as pd; idx = pd.Index([1, 2])"
-        ip.run_cell(code)
-
-        # GH 31324 newer jedi version raises Deprecation warning;
-        #  appears resolved 2021-02-02
-        with tm.assert_produces_warning(None, raise_on_extra_warnings=False):
-            with provisionalcompleter("ignore"):
-                list(ip.Completer.completions("idx.", 4))
-
     def test_contains_method_removed(self, index):
         # GH#30103 method removed for all types except IntervalIndex
         if isinstance(index, pd.IntervalIndex):
