@@ -1268,7 +1268,7 @@ class TestIndex:
 
     def test_take_bad_bounds_raises(self):
         index = Index(list("ABC"), name="xxx")
-        with pytest.raises(IndexError, match="out of bounds"):
+        with pytest.raises(IndexError, match="indices are out-of-bounds"):
             index.take(np.array([1, -5]))
 
     @pytest.mark.parametrize("name", [None, "foobar"])
