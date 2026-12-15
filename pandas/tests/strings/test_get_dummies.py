@@ -129,3 +129,18 @@ def test_get_dummies_empty_separator(any_string_dtype, categorical):
 
     with pytest.raises(ValueError, match="[Ee]mpty separator"):
         s.str.get_dummies(sep="")
+
+
+@pytest.mark.parametrize("categorical", [False, True])
+def test_get_dummies_na_and_empty_string(any_string_dtype, categorical):
+    # GH#71887
+    s = pd.Series(["a|b", "a", None, ""], dtype=any_string_dtype)
+    if categorical:
+        s = s.astype("category")
+
+    result = s.str.get_dummies("|")
+    expected = pd.DataFrame(
+        [[1, 1], [1, 0], [0, 0], [0, 0]],
+        columns=pd.Index(["a", "b"], dtype=object),
+    )
+    tm.assert_frame_equal(result, expected)

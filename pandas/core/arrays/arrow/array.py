@@ -4570,12 +4570,15 @@ class ArrowExtensionArray(
         split = pc.split_pattern(self._pa_array, sep)
         flattened_values = pc.list_flatten(split)
         uniques = flattened_values.unique()
+        uniques = uniques.filter(pc.not_equal(uniques, ""))
         uniques_sorted = uniques.take(pa.compute.array_sort_indices(uniques))
         lengths = pc.list_value_length(split).fill_null(0).to_numpy()
         n_rows = len(self)
-        n_cols = len(uniques)
-        indices = pc.index_in(flattened_values, uniques_sorted).to_numpy()
-        indices = indices + np.arange(n_rows).repeat(lengths) * n_cols
+        n_cols = len(uniques_sorted)
+        index_in = pc.index_in(flattened_values, uniques_sorted)
+        valid = pc.is_valid(index_in).to_numpy()
+        indices = index_in.filter(pc.is_valid(index_in)).to_numpy()
+        indices = indices + np.arange(n_rows).repeat(lengths)[valid] * n_cols
         _dtype = pandas_dtype(dtype)
         dummies_dtype: NpDtype
         if isinstance(_dtype, np.dtype):

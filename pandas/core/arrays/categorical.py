@@ -3041,7 +3041,7 @@ class Categorical(NDArrayBackedExtensionArray, PandasObject, ObjectStringArrayMi
         # sep may not be in categories. Just bail on this.
         from pandas.core.arrays import NumpyExtensionArray
 
-        return NumpyExtensionArray(self.to_numpy(str, na_value="NaN"))._str_get_dummies(
+        return NumpyExtensionArray(self.to_numpy(object, na_value=""))._str_get_dummies(
             sep, dtype
         )
 
