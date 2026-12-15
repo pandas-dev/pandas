@@ -136,6 +136,11 @@ class _BaseInfo(ABC):
 
     @property
     def size_qualifier(self) -> str:
+        from pandas.core.dtypes.common import (
+            is_object_dtype,
+            is_string_dtype,
+        )
+
         size_qualifier = ""
         if self.memory_usage:
             if self.memory_usage != "deep":
@@ -145,6 +150,14 @@ class _BaseInfo(ABC):
                 if (
                     "object" in self.dtype_counts
                     or self.data.index._is_memory_usage_qualified
+                    or any(
+                        is_object_dtype(dtype)
+                        or (
+                            is_string_dtype(dtype)
+                            and getattr(dtype, "storage", None) == "python"
+                        )
+                        for dtype in self.dtypes
+                    )
                 ):
                     size_qualifier = "+"
         return size_qualifier
