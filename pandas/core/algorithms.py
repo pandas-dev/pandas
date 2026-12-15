@@ -2029,9 +2029,16 @@ def map_array(
             # If a dictionary subclass defines a default value method,
             # convert mapper to a lookup function (GH #15999).
             dict_with_default = mapper
-            mapper = lambda x: dict_with_default[
-                np.nan if isinstance(x, float) and np.isnan(x) else x
-            ]
+            na_keys = [k for k in dict_with_default if isna(k)]
+
+            def _lookup(x):
+                if x in dict_with_default:
+                    return dict_with_default[x]
+                if na_keys and isna(x):
+                    return dict_with_default[na_keys[0]]
+                return dict_with_default[x]
+
+            mapper = _lookup
         else:
             # Dictionary does not have a default. Thus it's safe to
             # convert to a Series for efficiency.

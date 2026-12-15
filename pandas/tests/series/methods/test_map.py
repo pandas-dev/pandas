@@ -381,6 +381,21 @@ def test_map_defaultdict_ignore_na():
     tm.assert_series_equal(result, expected)
 
 
+def test_map_defaultdict_na_variants():
+    # GH#72244
+    ser_str = pd.Series(["a", None], dtype="str")
+    mapping_str = defaultdict(lambda: 0, {"a": 10, None: -1})
+    result_str = ser_str.map(mapping_str)
+    expected_str = pd.Series([10, -1])
+    tm.assert_series_equal(result_str, expected_str)
+
+    ser_int = pd.Series([1, None], dtype="Int64")
+    mapping_int = defaultdict(lambda: 0, {1: 10, None: -1})
+    result_int = ser_int.map(mapping_int)
+    expected_int = pd.Series([10, -1])
+    tm.assert_series_equal(result_int, expected_int)
+
+
 @pytest.mark.parametrize(
     "na_action, expected",
     [
