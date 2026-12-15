@@ -629,7 +629,6 @@ Reshaping
 - Bug in :meth:`DataFrame.stack` with columns that are not a :class:`MultiIndex` returning ``object`` dtype when the columns have different extension dtypes, e.g. ``Int64`` and ``Float64``, instead of their common dtype (:issue:`72640`)
 - Bug in :meth:`DataFrame.unstack` and :meth:`Series.unstack` returning incorrect values for missing cells when the data is ``datetime64`` and ``fill_value`` has a different resolution (:issue:`72941`)
 - Bug in :meth:`DataFrame.unstack` and :meth:`Series.unstack` with ``sort=True`` not ordering the result rows and columns by the order of the levels when the levels have values that no row uses (:issue:`61245`)
-- Bug in :meth:`Series.unstack` raising a ``ValueError`` saying the index is not a :class:`MultiIndex` when unstacking all levels of the index; the message now says that at least one level must remain (:issue:`???`)
 
 Sparse
 ^^^^^^
