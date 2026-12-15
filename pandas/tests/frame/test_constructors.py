@@ -3981,6 +3981,24 @@ def test_dtype_dict_series_index_input(box, dtype):
     tm.assert_equal(obj, box([1, 2]))
 
 
+@pytest.mark.parametrize(
+    "values",
+    [
+        pd.date_range("2020", periods=3),
+        pd.date_range("2020", periods=3, tz="UTC"),
+        pd.timedelta_range("1D", periods=3),
+        pd.period_range("2020", periods=3),
+    ],
+)
+@pytest.mark.parametrize("dtype", ["int64", object, {0: "int64"}, {0: object}])
+def test_unnamed_datetimelike_series_dtype(values, dtype):
+    # GH#71692 matches a named Series
+    ser = pd.Series(values)
+    result = pd.DataFrame(ser, dtype=dtype)
+    expected = pd.DataFrame(ser.rename(0), dtype=dtype)
+    tm.assert_frame_equal(result, expected)
+
+
 @pytest.mark.parametrize("box", [np.array, pd.DataFrame])
 def test_dtype_dict_interleaved_columns(box):
     # GH#71142 columns sharing a dtype need not be adjacent
