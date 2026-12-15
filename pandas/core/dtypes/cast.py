@@ -71,6 +71,7 @@ from pandas.core.dtypes.dtypes import (
     DatetimeTZDtype,
     ExtensionDtype,
     IntervalDtype,
+    NumpyEADtype,
     PandasExtensionDtype,
     PeriodDtype,
     SparseDtype,
@@ -191,6 +192,13 @@ def maybe_box_native(value: Scalar | NAType | None) -> Scalar | NAType | None:
     elif value is NA:
         value = None
     return value
+
+
+def na_to_none(value: object) -> object:
+    """
+    Convert ``NA`` to ``None`` and return any other value unchanged.
+    """
+    return None if value is NA else value
 
 
 def _maybe_unbox_datetimelike(value: Scalar, dtype: DtypeObj) -> Scalar:
@@ -452,6 +460,8 @@ def ensure_dtype_can_hold_na(dtype: DtypeObj) -> DtypeObj:
             # TODO(GH#45349): don't special-case IntervalDtype, allow
             #  overriding instead of returning object below.
             return IntervalDtype(np.float64, closed=dtype.closed)
+        elif isinstance(dtype, NumpyEADtype):
+            return NumpyEADtype(ensure_dtype_can_hold_na(dtype.numpy_dtype))
         return _dtype_obj
     elif dtype.kind in "bSUV":
         return _dtype_obj
