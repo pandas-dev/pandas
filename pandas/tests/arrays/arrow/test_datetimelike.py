@@ -965,7 +965,8 @@ def test_dt_normalize_duration():
         with pytest.raises(pa.ArrowNotImplementedError, match="floor_temporal"):
             ser.dt.normalize()
     else:
-        tm.assert_series_equal(ser.dt.normalize(), ser.dt.floor("D"))
+        expected = pd.Series([timedelta(1), None], dtype=ArrowDtype(pa.duration("ns")))
+        tm.assert_series_equal(ser.dt.normalize(), expected)
 
 
 def test_dt_to_pytimedelta():
