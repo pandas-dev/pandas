@@ -465,6 +465,11 @@ def _unstack_multiple(
     clocs = [index._get_level_number(i) for i in clocs]
 
     rlocs = [i for i in range(index.nlevels) if i not in clocs]
+    if not rlocs and isinstance(data, Series):
+        raise ValueError(
+            "Cannot unstack all levels of the index of a Series; at least "
+            "one level must remain"
+        )
 
     clevels = [index.levels[i] for i in clocs]
     ccodes = [index.codes[i] for i in clocs]

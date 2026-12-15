@@ -162,3 +162,12 @@ def test_unstack_mixed_level_names():
         index=pd.MultiIndex.from_tuples([(1, "red"), (2, "blue")], names=[0, "y"]),
     )
     tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize("level", [[0, 1], [1, 0]])
+def test_unstack_all_levels_raises(level):
+    # GH#??? no level would be left to label the rows
+    ser = pd.Series([1, 2], index=pd.MultiIndex.from_tuples([(0, "a"), (1, "b")]))
+    msg = "Cannot unstack all levels of the index of a Series"
+    with pytest.raises(ValueError, match=msg):
+        ser.unstack(level)
