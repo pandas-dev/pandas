@@ -240,7 +240,7 @@ _dtype_obj = np.dtype("object")
 
 
 def validate_keep(keep: DropKeep) -> None:
-    if keep is not False and (
+    if keep is not False and keep is not np.False_ and (
         not isinstance(keep, str) or keep not in ("first", "last")
     ):
         raise ValueError('keep must be either "first", "last" or False')
