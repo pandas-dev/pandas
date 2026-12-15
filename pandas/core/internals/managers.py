@@ -1880,15 +1880,6 @@ class BlockManager(libinternals.BlockManager, BaseBlockManager):
         new_columns = unstacker.get_new_columns(self.items)
         new_index = unstacker.new_index
 
-        if not unstacker.mask_all:
-            # calculating the full mask once and passing it to
-            #  ExtensionBlock._unstack is faster than calculating
-            #  it in each repeated call
-            new_mask2D = (~unstacker.mask).reshape(*unstacker.full_shape)
-            needs_masking = new_mask2D.any(axis=0)
-        else:
-            needs_masking = np.zeros(unstacker.full_shape[1], dtype=bool)
-
         new_blocks: list[Block] = []
 
         if len(self.items) == 0:
@@ -1906,7 +1897,6 @@ class BlockManager(libinternals.BlockManager, BaseBlockManager):
                 unstacker,
                 fill_value,
                 new_placement=new_placement,
-                needs_masking=needs_masking,
             )
 
             new_blocks.extend(blocks)
