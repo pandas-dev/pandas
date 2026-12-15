@@ -3232,7 +3232,7 @@ def test_unstack_sort_unused_level_values():
 @pytest.mark.parametrize("dtype", ["Int64", "int64[pyarrow]"])
 @pytest.mark.parametrize("ncols", [1, 2])
 def test_stack_nullable_int_lossless(dtype, ncols):
-    # large ints next to NA must not round-trip through float64
+    # GH#72178 large ints next to NA must not round-trip through float64
     if "pyarrow" in dtype:
         pytest.importorskip("pyarrow")
     df = pd.DataFrame(
