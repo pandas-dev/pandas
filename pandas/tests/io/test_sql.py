@@ -1455,6 +1455,65 @@ def test_to_sql_on_public_schema(conn, request):
     tm.assert_frame_equal(test_data, df_out)
 
 
+def test_read_sql_table_adbc_sqlite_attached_schema(sqlite_adbc_conn, tmp_path):
+    # GH#71274
+    conn = sqlite_adbc_conn
+    with conn.cursor() as cur:
+        cur.execute(f"ATTACH DATABASE '{tmp_path / 'aux.db'}' AS aux")
+        cur.execute("CREATE TABLE main.t (v INTEGER)")
+        cur.execute("INSERT INTO main.t VALUES (1)")
+        cur.execute("CREATE TABLE aux.t (v INTEGER)")
+        cur.execute("INSERT INTO aux.t VALUES (2)")
+    conn.commit()
+    assert sql.read_sql_table("t", conn, schema="aux")["v"].tolist() == [2]
+    assert sql.read_sql_table("t", conn)["v"].tolist() == [1]
+    assert sql.has_table("t", conn, schema="aux")
+    assert sql.has_table("t", conn, schema="main")
+    assert sql.has_table("t", conn, schema="")
+    assert not sql.has_table("t", conn, schema="nosuch")
+
+
+@pytest.mark.parametrize(
+    "if_exists, data, err, msg",
+    [
+        ("replace", {"v": [1 + 2j]}, ValueError, "datatypes not supported"),
+        ("delete_rows", {"zzz": [9]}, sql.DatabaseError, "Failed to insert records"),
+    ],
+)
+def test_to_sql_adbc_sqlite_failed_insert_keeps_table(
+    sqlite_adbc_conn, if_exists, data, err, msg
+):
+    # GH#71274 the DROP/DELETE before a failed insert must not be committed later
+    conn = sqlite_adbc_conn
+    pd.DataFrame({"v": [1]}).to_sql("t", conn, index=False)
+    with pytest.raises(err, match=msg):
+        pd.DataFrame(data).to_sql("t", conn, if_exists=if_exists, index=False)
+    pd.DataFrame({"x": [1]}).to_sql("other", conn, index=False)
+    assert sql.read_sql_query("SELECT v FROM t", conn)["v"].tolist() == [1]
+
+
+@pytest.mark.db
+def test_read_sql_table_adbc_postgresql_schema(postgresql_adbc_conn):
+    # GH#71274
+    conn = postgresql_adbc_conn
+    schema = f"pandas_other_{uuid.uuid4().hex}"
+    with conn.cursor() as cur:
+        cur.execute(f"CREATE SCHEMA {schema}")
+        cur.execute("CREATE TABLE public.t (v INTEGER)")
+        cur.execute("INSERT INTO public.t VALUES (1)")
+        cur.execute(f"CREATE TABLE {schema}.t (v INTEGER)")
+        cur.execute(f"INSERT INTO {schema}.t VALUES (2)")
+    conn.commit()
+    try:
+        assert sql.read_sql_table("t", conn, schema=schema)["v"].tolist() == [2]
+        assert sql.has_table("t", conn, schema=schema)
+        assert not sql.has_table("t", conn, schema="nosuch")
+    finally:
+        with conn.cursor() as cur:
+            cur.execute(f"DROP SCHEMA {schema} CASCADE")
+        conn.commit()
+
+
 @pytest.mark.parametrize("conn", mysql_connectable)
 def test_insertion_method_on_conflict_update(conn, request):
     # GH 14553: Example in to_sql docstring

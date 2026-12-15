@@ -165,7 +165,7 @@ def read_sql_table(
     check_dtype_backend(dtype_backend)
 
     with pandasSQL_builder(con, schema=schema, need_transaction=True) as pandas_sql:
-        if not pandas_sql.has_table(table_name):
+        if not pandas_sql.has_table(table_name, schema=schema):
             raise ValueError(f"Table {table_name} not found")
 
         table = pandas_sql.read_table(
@@ -174,6 +174,7 @@ def read_sql_table(
             coerce_float=coerce_float,
             parse_dates=parse_dates,
             columns=columns,
+            schema=schema,
             chunksize=chunksize,
             dtype_backend=dtype_backend,
         )
@@ -729,7 +730,7 @@ def has_table(table_name: str, con, schema: str | None = None) -> bool:
     >>> conn.close()
     """
     with pandasSQL_builder(con, schema=schema) as pandas_sql:
-        return pandas_sql.has_table(table_name)
+        return pandas_sql.has_table(table_name, schema=schema)
 
 
 table_exists = has_table
