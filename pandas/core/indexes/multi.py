@@ -4370,6 +4370,17 @@ class MultiIndex(Index):
         if depth > self.nlevels:
             _raise_key_length_error(len(materialized), self.nlevels)
 
+        # A single outer-level list has the same multiplicity as .loc[labels].
+        if len(seq) == 1 and isinstance(seq[0], list) and seq[0]:
+            labels = seq[0]
+            if (
+                not com.is_bool_indexer(labels)
+                and all(is_scalar(label) for label in labels)
+                and Index(labels).has_duplicates
+                and Index(labels).isin(self.levels[0]).all()
+            ):
+                return self._get_indexer_strict(labels, "index")[1]
+
         # must be lexsorted to at least as many levels
         true_slices = [i for (i, s) in enumerate(com.is_true_slices(seq)) if s]
         if true_slices and true_slices[-1] >= self._lexsort_depth:
