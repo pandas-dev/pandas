@@ -46,6 +46,10 @@ from pandas.errors import (
     OutOfBoundsTimedelta,
     Pandas4Warning,
 )
+from pandas.errors.messages import (
+    INVALID_SETITEM_VALUE,
+    REDUCTION_MESSAGE,
+)
 from pandas.util._decorators import (
     cache_readonly,
     set_module,
@@ -95,7 +99,10 @@ from pandas.core import (
 from pandas.core.array_algos.quantile import quantile_with_mask
 from pandas.core.arraylike import OpsMixin
 from pandas.core.arrays._arrow_string_mixins import ArrowStringArrayMixin
-from pandas.core.arrays._utils import to_numpy_dtype_inference
+from pandas.core.arrays._utils import (
+    to_numpy_dtype_inference,
+    warn_unitless_to_numpy_dtype,
+)
 from pandas.core.arrays.arrow.util import _arrow_dtype_mapping
 from pandas.core.arrays.base import (
     ExtensionArray,
@@ -2639,6 +2646,10 @@ class ArrowExtensionArray(
         return TimedeltaArray._simple_new(np_array, dtype=np_dtype)
 
     def _values_for_json(self) -> np.ndarray:
+        if self.dtype.kind == "f":
+            # Keep the float dtype so float32 is written as float32; NA and NaN
+            # are both written as null
+            return self.to_numpy(dtype=self.dtype.numpy_dtype, na_value=np.nan)
         if is_numeric_dtype(self.dtype):
             return np.asarray(self, dtype=object)
         return super()._values_for_json()
@@ -2672,6 +2683,9 @@ class ArrowExtensionArray(
         numpy.ndarray
         """
         original_na_value = na_value
+        if not is_arrow_temporal_dtype(self.dtype):
+            # temporal data warns in DatetimeArray/TimedeltaArray.to_numpy below
+            warn_unitless_to_numpy_dtype(dtype)
         dtype, na_value = to_numpy_dtype_inference(self, dtype, na_value, self._hasna)
         pa_type = self._pa_array.type
         if not self._hasna or isna(na_value) or pa.types.is_null(pa_type):
@@ -2953,7 +2967,7 @@ class ArrowExtensionArray(
         try:
             result = pyarrow_meth(data_to_accum, skip_nulls=skipna, **kwargs)
         except pa.ArrowNotImplementedError as err:
-            msg = f"operation '{name}' not supported for dtype '{self.dtype}'"
+            msg = REDUCTION_MESSAGE.format(dtype=self.dtype, name=name)
             raise TypeError(msg) from err
 
         if convert_to_int:
@@ -2970,7 +2984,7 @@ class ArrowExtensionArray(
         pyarrow.compute does not implement these methods for strings.
         """
         if name == "cumprod":
-            msg = f"operation '{name}' not supported for dtype '{self.dtype}'"
+            msg = REDUCTION_MESSAGE.format(dtype=self.dtype, name=name)
             raise TypeError(msg)
 
         # We may need to strip out trailing NA values
@@ -3138,10 +3152,7 @@ class ArrowExtensionArray(
             # "Callable[[Any, Any, KwArg(Any)], Any]")
             pyarrow_meth = getattr(pc, pyarrow_name, None)  # type: ignore[assignment]
             if pyarrow_meth is None:
-                raise TypeError(
-                    f"'{type(self).__name__}' with dtype {self.dtype} "
-                    f"does not support operation '{name}'"
-                )
+                raise TypeError(REDUCTION_MESSAGE.format(dtype=self.dtype, name=name))
 
         # GH51624: pyarrow defaults to min_count=1, pandas behavior is min_count=0
         if name in ["any", "all", "sum", "prod"] and "min_count" not in kwargs:
@@ -3157,10 +3168,9 @@ class ArrowExtensionArray(
             result = pyarrow_meth(data_to_reduce, skip_nulls=skipna, **kwargs)
         except (AttributeError, NotImplementedError, TypeError) as err:
             msg = (
-                f"'{type(self).__name__}' with dtype {self.dtype} "
-                f"does not support operation '{name}' with pyarrow "
-                f"version {pa.__version__}. '{name}' may be supported by "
-                f"upgrading pyarrow."
+                REDUCTION_MESSAGE.format(dtype=self.dtype, name=name)
+                + f" with pyarrow version {pa.__version__}. '{name}' may be "
+                "supported by upgrading pyarrow."
             )
             raise TypeError(msg) from err
         if name == "median":
@@ -3493,10 +3503,11 @@ class ArrowExtensionArray(
                 raise ValueError("Length of indexer and values mismatch")
             if len(indices) == 0:
                 return
-            # GH#58530 wrong item assignment by repeated key
-            _, argsort = np.unique(indices, return_index=True)
-            indices = indices[argsort]
-            value = value.take(argsort)
+            # GH#58530 dedup repeated keys; keep the last value like numpy, GH#53996
+            _, rev_pos = np.unique(indices[::-1], return_index=True)
+            last_pos = len(indices) - 1 - rev_pos
+            indices = indices[last_pos]
+            value = value.take(last_pos)
             mask = np.zeros(len(self), dtype=np.bool_)
             mask[indices] = True
             data = self._replace_with_mask(self._pa_array, mask, value)
@@ -3753,7 +3764,9 @@ class ArrowExtensionArray(
             value = lib.item_from_zerodim(value)
             bad = _first_truncated_to_integer(value)
             if bad is not None:
-                raise TypeError(f"Invalid value '{bad!s}' for dtype '{self.dtype}'")
+                raise TypeError(
+                    INVALID_SETITEM_VALUE.format(value=bad, dtype=self.dtype)
+                )
         self_temporal = _is_temporal_pa_type(pa_type)
         if self_temporal is not None:
             value_temporal = _is_temporal_value(value)
@@ -3762,7 +3775,7 @@ class ArrowExtensionArray(
                 #  temporal direction is rejected, matching int64/Int64, see
                 #  test_setitem_all_na_temporal_array_still_raises
                 if value_temporal or not _is_all_na(value):
-                    msg = f"Invalid value '{value!s}' for dtype '{self.dtype}'"
+                    msg = INVALID_SETITEM_VALUE.format(value=value, dtype=self.dtype)
                     raise TypeError(msg)
                 if is_list_like(value) and getattr(value, "ndim", 1) == 1:
                     # _box_pa would still cast, and e.g. double -> timestamp has
@@ -3772,7 +3785,7 @@ class ArrowExtensionArray(
         try:
             value = self._box_pa(value, pa_type)
         except pa.ArrowTypeError as err:
-            msg = f"Invalid value '{value!s}' for dtype '{self.dtype}'"
+            msg = INVALID_SETITEM_VALUE.format(value=value, dtype=self.dtype)
             raise TypeError(msg) from err
         return value
 
@@ -4167,6 +4180,11 @@ class ArrowExtensionArray(
         if isinstance(result, np.ndarray):
             return result
         elif isinstance(result, BaseMaskedArray):
+            if result.ndim == 2:
+                # e.g. ohlc returns one column per statistic; Arrow arrays
+                # are 1D, so return the masked result and let the caller
+                # restore the Arrow dtype (GH#71940)
+                return result
             pa_result = result.__arrow_array__()
             return self._from_pyarrow_array(pa_result)
         else:
@@ -4195,9 +4213,7 @@ class ArrowExtensionArray(
                 "var",
                 "skew",
             ]:
-                raise TypeError(
-                    f"dtype '{self.dtype}' does not support operation '{how}'"
-                )
+                raise TypeError(REDUCTION_MESSAGE.format(dtype=self.dtype, name=how))
             # Fall through to Arrow-native path below
 
         pa_type = self._pa_array.type
@@ -4287,7 +4303,7 @@ class ArrowExtensionArray(
             values = self._to_groupby_compatible()
         except NotImplementedError as err:
             raise TypeError(
-                f"dtype '{self.dtype}' does not support operation 'quantile'"
+                REDUCTION_MESSAGE.format(dtype=self.dtype, name="quantile")
             ) from err
         result = values._groupby_quantile(
             qs=qs,

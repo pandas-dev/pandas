@@ -96,7 +96,7 @@ class TestDatetimeIndex:
         tm.assert_numpy_array_equal(result, expected)
 
     def test_asarray_tz_aware(self):
-        tz = "US/Central"
+        tz = "America/Chicago"
         idx = pd.date_range("2000", periods=2, tz=tz, unit="ns")
         expected = np.array(["2000-01-01T06", "2000-01-02T06"], dtype="M8[ns]")
         result = np.asarray(idx, dtype="datetime64[ns]")
