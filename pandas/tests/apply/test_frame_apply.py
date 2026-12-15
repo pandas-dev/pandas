@@ -310,6 +310,18 @@ def test_apply_empty_except_index(engine):
     tm.assert_frame_equal(result, expected)
 
 
+def test_apply_empty_bool_mask_keeps_columns():
+    # GH#73063
+    df = pd.DataFrame({"a": [1, 2, 3], "b": [4, 5, 6]})
+    empty = df.iloc[:0]
+
+    mask = empty[["a", "b"]].apply(lambda x: False, axis=1)
+    tm.assert_series_equal(mask, pd.Series([], dtype=bool))
+
+    result = empty[mask]
+    tm.assert_frame_equal(result, empty)
+
+
 def test_apply_with_reduce_empty():
     # reduce with an empty DataFrame
     empty_frame = pd.DataFrame()

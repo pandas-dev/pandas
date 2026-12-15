@@ -1295,7 +1295,7 @@ class FrameApply(NDFrameApply):
         if should_reduce:
             if len(self.agg_axis):
                 r = self.func(Series([], dtype=np.float64), *self.args, **self.kwargs)
-            else:
+            elif self.result_type is not None or not isinstance(r, (bool, np.bool_)):
                 r = np.nan
 
             return self.obj._constructor_sliced(r, index=self.agg_axis)
