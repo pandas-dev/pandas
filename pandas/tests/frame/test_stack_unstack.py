@@ -3256,6 +3256,6 @@ def test_stack_differing_extension_dtypes(future_stack):
     expected = pd.Series(
         [2**60 + 1, 1, pd.NA, 2],
         index=pd.MultiIndex.from_product([range(2), ["a", "b"]]),
-        dtype=object,
+        dtype="Int64" if future_stack else object,
     )
     tm.assert_series_equal(result, expected)
