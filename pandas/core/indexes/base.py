@@ -1361,13 +1361,19 @@ class Index(IndexOpsMixin, PandasObject):
             return self.copy()
 
         values = self._values
-        if isinstance(values, np.ndarray):
-            taken = algos.take(
-                values, indices, allow_fill=allow_fill, fill_value=fill_value
-            )
-        else:
-            # algos.take passes 'axis' keyword which not all EAs accept
-            taken = values.take(indices, allow_fill=allow_fill, fill_value=fill_value)
+        try:
+            if isinstance(values, np.ndarray):
+                taken = algos.take(
+                    values, indices, allow_fill=allow_fill, fill_value=fill_value
+                )
+            else:
+                # algos.take passes 'axis' keyword which not all EAs accept
+                taken = values.take(
+                    indices, allow_fill=allow_fill, fill_value=fill_value
+                )
+        except IndexError as err:
+            # same wording as Series.take
+            raise IndexError("indices are out-of-bounds") from err
         return self._constructor._simple_new(taken, name=self.name)  # pyright: ignore[reportArgumentType]
 
     def repeat(self, repeats: int | Sequence[int], axis: None = None) -> Self:

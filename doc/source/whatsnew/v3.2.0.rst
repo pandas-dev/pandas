@@ -45,6 +45,7 @@ Other enhancements
 - :meth:`DataFrame.plot.area` and :meth:`Series.plot.area` now accept keyword arguments that only the lines or only the filled areas support, such as ``hatch``, ``edgecolor`` and ``marker``, instead of raising ``AttributeError``; ``hatch`` also accepts a list with one hatch per column (:issue:`12354`)
 - :meth:`DataFrame.to_csv` and other writers now accept an ``os.PathLike`` such as :class:`pathlib.Path` for the ``archive_name`` entry of a zip or tar ``compression`` dict (:issue:`31934`)
 - :meth:`DataFrame.to_html` now accepts a ``min_rows`` argument, matching :meth:`DataFrame.to_string`. The notebook HTML display of a :class:`DataFrame` uses :meth:`DataFrame.to_html` again, as before pandas 0.25.1, so subclasses overriding it change that display too (:issue:`30727`)
+- :meth:`DataFrame.to_json` and :meth:`Series.to_json` now accept ``double_precision=None`` to write floating point values with the shortest representation that round-trips exactly (:issue:`62072`, :issue:`59313`, :issue:`23328`)
 - :meth:`DataFrame.to_json`, :meth:`Series.to_json` and :meth:`DataFrame.to_xml` now warn when a compression method is requested but no path is given, since the returned string is not compressed, and raise for an unrecognized ``compression`` as they do with a path (:issue:`32326`)
 - New :attr:`Series.interval` accessor for interval-dtype data, with ``left``, ``right``, ``mid``, ``length``, ``contains``, ``overlaps`` and more (:issue:`16401`)
 - :meth:`Series.astype` and :func:`array` with ``dtype="boolean"`` now convert values the same way as ``astype(bool)`` instead of raising for values other than booleans, 0 and 1 (e.g. ``"False"`` becomes ``True``), with missing values becoming ``NA`` (:issue:`37614`, :issue:`40566`)
@@ -205,6 +206,7 @@ Other deprecations
 - Deprecated passing the first argument of the file-writing methods (:meth:`DataFrame.to_csv`, :meth:`DataFrame.to_excel`, :meth:`DataFrame.to_html`, :meth:`DataFrame.to_parquet`, etc.) by keyword, e.g. ``df.to_csv(path_or_buf=...)``; pass it positionally instead. This argument is now named ``destination`` in all of them (:issue:`54616`)
 - Deprecated setting an out-of-bounds numpy scalar into an array of a numpy-nullable integer dtype. The value is currently stored altered to fit (``np.int64(-1)`` becomes ``255`` in ``UInt8``); in a future version this will raise, as it already does for a Python integer. Cast the array to a dtype that can hold the value first (:issue:`48867`)
 - Deprecated the :class:`DataFrame` constructor, :meth:`DataFrame.from_dict` with ``orient="index"``, and :meth:`DataFrame.from_records` splitting a ``str`` or ``bytes`` row into its elements when the first row is list-like; in a future version this will raise ``TypeError``. Pass ``list(row)`` instead (:issue:`50461`)
+- Deprecated the ``arg`` parameter of :meth:`.Resampler.transform`; pass ``func`` instead (:issue:`40112`)
 - Deprecated the ``cache_dates`` argument in :func:`read_csv`, :func:`read_table`, and :func:`read_fwf` (:issue:`68705`)
 - Deprecated the ``closed`` keyword in :func:`timedelta_range`; use ``inclusive`` instead, which also accepts ``"neither"``, as in :func:`date_range` (:issue:`40245`)
 - Deprecated the ``columns`` keyword in :meth:`Series.drop`, which was silently ignored; use ``index`` or ``labels`` instead (:issue:`39509`)
@@ -228,6 +230,7 @@ Performance improvements
 - Performance improvement in :class:`DataFrame` reductions such as :meth:`DataFrame.sum`, :meth:`DataFrame.mean`, :meth:`DataFrame.std`, :meth:`DataFrame.any` and :meth:`DataFrame.idxmax` with ``axis=1`` for nullable and PyArrow-backed numeric and boolean data (:issue:`71321`)
 - Performance improvement in :meth:`DataFrame.apply` with ``raw=True`` (:issue:`66203`)
 - Performance improvement in :meth:`DataFrame.explode` when exploding multiple columns (:issue:`53967`)
+- Performance improvement in :meth:`DataFrame.to_csv` when formatting a :class:`DatetimeIndex` with certain numeric ``date_format`` strings, including ``%Y-%m-%d %H:%M:%S`` (:issue:`71843`)
 - Performance improvement in :func:`read_csv` with ``engine="c"`` across the board, in tokenizing and in the machinery shared by all column types; large uncompressed local files are additionally read in parallel across multiple CPU cores by default, see :ref:`above <whatsnew_310.enhancements.read_csv>` (:issue:`64347`, :issue:`64515`, :issue:`65350`, :issue:`66271`, :issue:`66272`, :issue:`66273`, :issue:`66274`, :issue:`66276`, :issue:`66798`, :issue:`68314`, :issue:`69632`, :issue:`69748`, :issue:`70140`)
 - Performance improvement and reduced memory usage in :attr:`Series.dt` properties and methods such as :attr:`Series.dt.year` (:issue:`52510`)
 - Performance improvement and reduced memory usage in :meth:`DataFrame.loc` and :meth:`Series.loc` with a :class:`MultiIndex` when selecting on the first level with ``slice(None)`` for the remaining levels (:issue:`52714`)
@@ -238,7 +241,9 @@ Performance improvements
 - Performance improvement in :meth:`.DataFrameGroupBy.sum` and :meth:`.SeriesGroupBy.sum` with PyArrow-backed string data (:issue:`60861`)
 - Performance improvement in :meth:`DataFrame.astype` with a dict of dtypes (:issue:`63433`)
 - Performance improvement in :meth:`DataFrame.skew` and :meth:`DataFrame.kurt` with types different from ``float64`` (:issue:`66662`)
+- Performance improvement in :meth:`DataFrame.stack` (:issue:`72640`)
 - Performance improvement in :meth:`DataFrame.to_csv` and ``astype(str)`` with timezone-aware datetime data (:issue:`44764`)
+- Performance improvement in :meth:`DataFrame.unstack`, :meth:`Series.unstack` and :meth:`DataFrame.pivot` (:issue:`72941`)
 - Performance improvement in :meth:`DataFrame.where` and :meth:`DataFrame.mask` when ``other`` is a :class:`DataFrame` whose columns have the same extension dtype, such as PyArrow-backed strings, categorical or interval data, which are no longer converted to an object array (:issue:`72120`)
 - Performance improvement in :meth:`DataFrameGroupBy.pct_change` and :meth:`SeriesGroupBy.pct_change` (:issue:`70972`)
 - Performance improvement in :meth:`DataFrameGroupBy.transform` and :meth:`SeriesGroupBy.transform` with a user-defined function when the input rows are not already ordered by group or NA group keys are dropped (:issue:`71957`)
@@ -329,6 +334,7 @@ Numeric
 Conversion
 ^^^^^^^^^^
 - Bug in :class:`DataFrame` constructor and :meth:`DataFrame.from_records` where a list of :class:`Series` with extension dtypes lost those dtypes (:issue:`56231`)
+- Bug in :class:`arrays.FloatingArray` construction where ``NaN`` was not converted to ``NA`` when initializing from a sequence containing strings (:issue:`71918`)
 - Bug in :func:`array`, :func:`factorize` and :func:`unique` with NumPy arrays of non-native byte order raising an unclear error, or for ``datetime64`` and ``timedelta64`` in :func:`factorize` and :func:`unique` returning incorrect values; these now raise a clear ``ValueError`` (:issue:`53234`)
 - Bug in :func:`to_numeric` raising ``TypeError`` for object values containing 0-dimensional :class:`numpy.ndarray` elements instead of converting them (:issue:`47408`)
 - Bug in :func:`to_numeric` where a long value with a leading ``+`` was not correctly rounded (:issue:`44145`)
@@ -349,6 +355,7 @@ Strings
 - Bug in :class:`StringDtype` with PyArrow storage rejecting a PyArrow string scalar in item assignment and :meth:`Series.fillna`, and :meth:`Series.where` with one storing a character code (:issue:`71075`)
 - Bug in :meth:`DataFrame.replace` and :meth:`Series.replace` silently ignoring a compiled ``re.Pattern`` for :class:`ArrowDtype` ``string`` and ``large_string`` dtypes, including a :class:`Categorical` of them (:issue:`69026`)
 - Bug in :meth:`DataFrame.replace` and :meth:`Series.replace` with ``regex=True`` on :class:`ArrowDtype` ``string`` and ``large_string`` dtypes raising or silently coercing a replacement the column cannot hold instead of casting to ``object`` (:issue:`70458`)
+- Bug in :meth:`Series.str.contains`, :meth:`Series.str.replace` and :meth:`Series.str.split` silently treating a ``regex`` other than a bool or ``None`` as truthy or falsy instead of raising, and :meth:`Series.str.split` and :meth:`Series.str.replace` mishandling a NumPy bool ``regex`` (:issue:`73025`)
 - Bug in :meth:`Series.str.get_dummies` returning incorrect columns and indicator values for separators containing regular expression metacharacters with ``object``, Python-backed string, or categorical data (:issue:`70811`)
 -
 
@@ -371,6 +378,7 @@ Indexing
 - Bug in :meth:`DataFrame.__setitem__` with a key matching several columns and a one-dimensional extension array ``value`` (e.g. ``Int64``) storing one array for all of them, so a later write to one column changed the others (:issue:`71098`)
 - Bug in :meth:`DataFrame.isetitem` with several positions silently corrupting the :class:`DataFrame` when ``value`` was a scalar or a one-dimensional extension array such as ``Int64``; a scalar now fills every selected column and the array raises ``ValueError`` (:issue:`71098`)
 - Bug in :meth:`DataFrame.isetitem` with several positions silently corrupting the :class:`DataFrame`, or dropping columns of ``value``, when an arraylike ``value`` did not have one column per position; it now raises ``ValueError`` (:issue:`68445`)
+- Bug in :meth:`DataFrame.isetitem` with several positions, after which methods such as :meth:`DataFrame.to_numpy` and :meth:`DataFrame.iloc` could silently return the columns in the wrong order (:issue:`72629`)
 - Bug in :meth:`DataFrame.loc` adding a new row to a non-empty :class:`DataFrame` from a list-like of mixed values, where one value could be converted to match another column's type, e.g. ``NaN`` becoming ``NaT`` in a numeric column next to a datetime column (:issue:`12499`)
 - Bug in :meth:`DataFrame.loc` and :meth:`DataFrame.at` setitem with a new row label leaving the new row in the :class:`DataFrame`, and upcasting its columns, when the assignment raised (:issue:`15490`)
 - Bug in :meth:`DataFrame.loc` and :meth:`DataFrame.at` setitem with a single row label adding a new column from a list-like value raising or setting the wrong value (:issue:`30649`)
@@ -383,6 +391,7 @@ Indexing
 - Bug in :meth:`DataFrame.loc` and :meth:`Series.loc` raising ``TypeError`` for a missing label that defines ``__iter__`` but is zero-dimensional, such as a scalar pint ``Quantity``, instead of raising ``KeyError`` on getitem or adding the row on setitem (:issue:`71835`)
 - Bug in :meth:`DataFrame.loc` and :meth:`Series.loc` setitem with an integer slice raising ``TypeError`` where the same ``.loc`` getitem succeeds, e.g. on an index of :class:`decimal.Decimal` values (:issue:`70219`)
 - Bug in :meth:`DataFrame.loc` and :meth:`Series.loc` slicing with an integer or float bound that is not in the index: an object-dtype index of numbers (e.g. :class:`decimal.Decimal`) raised ``TypeError`` instead of slicing by sort order, and a non-monotonic index of non-string values raised ``TypeError`` instead of ``KeyError`` (:issue:`70295`)
+- Bug in :meth:`DataFrame.loc` and :meth:`Series.loc` treating an existing tuple label of an :class:`Index` that is not a :class:`MultiIndex` as a list of labels, so selecting or setting it raised or acted on the labels named by the tuple's elements instead (:issue:`21574`)
 - Bug in :meth:`DataFrame.loc` and :meth:`Series.loc` with a partial tuple key on a sorted :class:`MultiIndex` ignoring the later levels of the key when a key element equals a level value of a different type, e.g. :class:`numpy.datetime64` on a level of :class:`datetime.date` objects (:issue:`55969`)
 - Bug in :meth:`DataFrame.loc` where setting a scalar column with a :class:`DataFrame` value failed to align indices properly (:issue:`58482`)
 - Bug in :meth:`DataFrame.mask`, :meth:`DataFrame.where`, :meth:`Series.mask`, and :meth:`Series.where` with ``inplace=True`` not replacing values at labels missing from ``cond``, unlike ``inplace=False`` (:issue:`57083`)
@@ -408,6 +417,7 @@ Missing
 - Bug in :meth:`DataFrame.mask`, :meth:`DataFrame.where`, :meth:`Series.mask`, and :meth:`Series.where` handling missing values in a nullable boolean ``cond`` inconsistently between the two methods and depending on ``inplace``; missing values are now treated as ``False``, as in boolean indexing (:issue:`35429`, :issue:`52955`, :issue:`56844`, :issue:`60729`)
 - Bug in :func:`array`, :meth:`Series.map`, :meth:`Index.insert`, the :class:`DataFrame` constructor and setting with enlargement with the ``future.distinguish_nan_and_na`` option enabled converting ``NaN`` to ``NA`` for nullable and PyArrow dtypes, or raising for :meth:`Series.map` on nullable integer data when every result is ``NaN`` (:issue:`71870`)
 - Bug in :meth:`Series.drop_duplicates`, :meth:`Series.unique`, :meth:`Series.value_counts`, :meth:`Series.isin` and related methods on ``object`` dtype treating NumPy NaN scalars such as ``np.float64("nan")`` as distinct values (:issue:`16632`)
+- Bug in :meth:`Series.dropna` accepting invalid ``how`` values instead of raising ``ValueError`` (:issue:`72530`)
 - Bug in :meth:`Series.eq`, :meth:`Series.ne`, :meth:`Series.lt`, :meth:`Series.le`, :meth:`Series.gt` and :meth:`Series.ge` on ``object`` data with a :class:`Series` or list-like ``other`` not treating ``None`` and ``pd.NA`` as missing, unlike the operators (:issue:`20442`)
 - Bug in :meth:`Series.map` and :meth:`Index.map` with the ``future.distinguish_nan_and_na`` option enabled turning ``None`` results and values missing from a dict or :class:`Series` mapper into ``NaN`` instead of ``NA`` for nullable and PyArrow dtypes (:issue:`71949`)
 - Bug in :meth:`Series.value_counts`, :meth:`Index.value_counts` and :meth:`.SeriesGroupBy.value_counts` with ``bins`` ignoring ``dropna=False``; missing values and values outside the bins are now counted in a ``NaN`` row (:issue:`25970`)
@@ -415,6 +425,7 @@ Missing
 MultiIndex
 ^^^^^^^^^^
 - Bug in :class:`MultiIndex` constructor and :meth:`MultiIndex.set_codes` silently converting ``NaN`` or non-integer float codes to valid codes instead of raising ``ValueError`` (:issue:`26210`)
+- Bug in :class:`MultiIndex` with missing values sorted last, the default of :meth:`DataFrame.sort_index`, being treated as unsorted, so ``.loc`` slicing raised ``UnsortedIndexError`` (:issue:`17931`)
 - Bug in :meth:`DataFrame.dropna` raising ``KeyError`` when ``subset`` contained a partial key of a :class:`MultiIndex` (:issue:`17737`)
 - Bug in :meth:`DataFrame.loc` and :meth:`Series.loc` raising ``KeyError`` (or ``AssertionError`` for a :class:`MultiIndex` key) when indexing a :class:`MultiIndex` with a list of tuples shorter than the number of levels; these now select all rows matching each partial key (:issue:`16083`)
 - Bug in :meth:`DataFrame.sort_index`, :meth:`Series.sort_index`, :meth:`MultiIndex.sort_values` and :meth:`MultiIndex.is_monotonic_increasing` ignoring the category order of a :class:`CategoricalIndex` level (:issue:`47607`)
@@ -614,15 +625,21 @@ Reshaping
 - Bug in :meth:`DataFrame.join` with a list of objects with unique indexes and ``how="left"`` or ``how="right"`` casting boolean columns to ``object`` and integer columns to ``float64`` when another joined object had index labels not in the result (:issue:`28269`)
 - Bug in :meth:`DataFrame.pivot` and :func:`pivot` with a list of ``values`` casting the pivoted columns to a common dtype, e.g. integers to ``float64`` or ``object`` (:issue:`43547`)
 - Bug in :meth:`DataFrame.pivot`, :meth:`DataFrame.pivot_table`, :meth:`DataFrame.unstack` and :meth:`Series.unstack` raising ``TypeError`` on complex data when the result has missing cells (:issue:`25221`)
+- Bug in :meth:`DataFrame.stack` converting ``bool`` values to ``int64`` or ``float64`` when stacking them into the same column as integer or float values; the column is now ``object`` dtype (:issue:`72640`)
+- Bug in :meth:`DataFrame.stack` where a :class:`DataFrame` with no rows could return ``object`` dtype instead of the dtype of the columns (:issue:`72640`)
 - Bug in :meth:`DataFrame.stack` where missing labels in the result's :class:`MultiIndex` could not be found by lookups such as ``.loc``; unstacking such a result now places the missing label first unless ``sort=False`` is passed (:issue:`40366`)
+- Bug in :meth:`DataFrame.stack` with columns that are not a :class:`MultiIndex` returning ``object`` dtype when the columns have different extension dtypes, e.g. ``Int64`` and ``Float64``, instead of their common dtype (:issue:`72640`)
+- Bug in :meth:`DataFrame.unstack` and :meth:`Series.unstack` returning incorrect values for missing cells when the data is ``datetime64`` and ``fill_value`` has a different resolution (:issue:`72941`)
 - Bug in :meth:`DataFrame.unstack` and :meth:`Series.unstack` with ``sort=True`` not ordering the result rows and columns by the order of the levels when the levels have values that no row uses (:issue:`61245`)
 
 Sparse
 ^^^^^^
+- Bug in :meth:`Series.sparse.from_coo` with ``dense_index=True`` producing duplicate index entries and omitting coordinates not present in the input matrix (:issue:`72622`)
 - Bug in setting integer :class:`SparseDtype` values into an integer :class:`Series` or :class:`Index` (``__setitem__``, ``.loc``, ``.iloc``, :meth:`Series.where`, :meth:`Series.mask`, :meth:`Series.update`, :meth:`Index.putmask`) raising ``AttributeError: 'SparseDtype' object has no attribute 'itemsize'`` (:issue:`68457`)
 
 ExtensionArray
 ^^^^^^^^^^^^^^
+- Bug in :class:`arrays.NumpyExtensionArray` with integer, boolean, string or bytes dtype reporting that it can hold missing values (:issue:`72442`)
 - Bug in :func:`read_csv` and other parsing of strings into a decimal :class:`ArrowDtype` raising ``ArrowInvalid`` instead of parsing the values (:issue:`69838`)
 - Bug in :meth:`.ArrowExtensionArray.factorize` and :meth:`DataFrame.groupby` with a PyArrow ``dictionary`` dtype producing a group for a value no longer present (e.g. after filtering) or splitting one value across two groups; ``uniques`` are now in order of appearance, as for other dtypes (:issue:`71828`)
 - Bug in :meth:`.ArrowExtensionArray.factorize` ignoring ``use_na_sentinel=True`` for dictionary-encoded PyArrow data that stores nulls as dictionary values, keeping the null in the returned ``uniques`` or raising ``ArrowInvalid`` for chunked data (:issue:`66490`)
