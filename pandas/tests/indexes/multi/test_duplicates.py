@@ -185,7 +185,7 @@ def test_drop_duplicates_invalid_keep(keep):
         mi.drop_duplicates(keep=keep)
 
 
-@pytest.mark.parametrize("keep", ["invalid", 0, None])
+@pytest.mark.parametrize("keep", ["invalid", 0, None, pd.NA])
 def test_duplicated_invalid_keep(keep):
     mi = pd.MultiIndex.from_product([["a", "b"], [1, 2]])
     msg = re.escape('keep must be either "first", "last" or False')
@@ -339,6 +339,18 @@ def test_duplicated_with_nan_multi_shape(n, m):
     assert not mi.has_duplicates
 
     tm.assert_numpy_array_equal(mi.duplicated(), np.zeros(len(mi), dtype="bool"))
+
+
+def test_duplicated_numpy_false_keep():
+    mi = pd.MultiIndex.from_tuples([("a", 1), ("a", 1)])
+
+    expected_duplicated = mi.duplicated(keep=False)
+    result_duplicated = mi.duplicated(keep=np.False_)
+    tm.assert_numpy_array_equal(result_duplicated, expected_duplicated)
+
+    expected = mi.drop_duplicates(keep=False)
+    result = mi.drop_duplicates(keep=np.False_)
+    tm.assert_index_equal(result, expected)
 
 
 def test_duplicated_drop_duplicates():
