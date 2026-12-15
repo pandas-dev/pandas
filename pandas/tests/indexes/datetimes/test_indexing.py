@@ -113,7 +113,7 @@ class TestWhere:
     @pytest.mark.parametrize("is_td", [True, False])
     def test_where_freq_invalidation(self, is_td):
         # GH#24555
-        index = pd.date_range("20130101", periods=3, tz="US/Eastern")
+        index = pd.date_range("20130101", periods=3, tz="America/New_York")
         if is_td:
             index = index - index[0]
         other = pd.Index([pd.NaT, pd.NaT, *index[2:].tolist()])
@@ -131,7 +131,7 @@ class TestWhere:
 
     def test_where_other(self):
         # other is ndarray or Index
-        i = pd.date_range("20130101", periods=3, tz="US/Eastern")
+        i = pd.date_range("20130101", periods=3, tz="America/New_York")
 
         for arr in [np.nan, pd.NaT]:
             result = i.where(pd.notna(i), other=arr)
@@ -149,7 +149,7 @@ class TestWhere:
         tm.assert_index_equal(result, i2)
 
     def test_where_invalid_dtypes(self):
-        dti = pd.date_range("20130101", periods=3, tz="US/Eastern", unit="ns")
+        dti = pd.date_range("20130101", periods=3, tz="America/New_York", unit="ns")
 
         tail = dti[2:].tolist()
         i2 = pd.Index([pd.NaT, pd.NaT, *tail])
@@ -203,7 +203,7 @@ class TestWhere:
         tm.assert_index_equal(result, expected)
 
     def test_where_tz(self):
-        i = pd.date_range("20130101", periods=3, tz="US/Eastern")
+        i = pd.date_range("20130101", periods=3, tz="America/New_York")
         result = i.where(pd.notna(i))
         expected = i
         tm.assert_index_equal(result, expected, check_freq=False)
@@ -216,7 +216,7 @@ class TestWhere:
 
 
 class TestTake:
-    @pytest.mark.parametrize("tzstr", ["US/Eastern", "dateutil/US/Eastern"])
+    @pytest.mark.parametrize("tzstr", ["America/New_York", "dateutil/America/New_York"])
     def test_dti_take_dont_lose_meta(self, tzstr):
         rng = pd.date_range("1/1/2000", periods=20, tz=tzstr)
 
@@ -298,7 +298,7 @@ class TestTake:
             idx.take(indices, mode="clip")
 
     # TODO: This method came from test_datetime; de-dup with version above
-    @pytest.mark.parametrize("tz", [None, "US/Eastern", "Asia/Tokyo"])
+    @pytest.mark.parametrize("tz", [None, "America/New_York", "Asia/Tokyo"])
     def test_take2(self, tz):
         dates = [
             datetime(2010, 1, 1, 14),
@@ -359,25 +359,31 @@ class TestTake:
 
     def test_take_fill_value_with_timezone(self):
         idx = pd.DatetimeIndex(
-            ["2011-01-01", "2011-02-01", "2011-03-01"], name="xxx", tz="US/Eastern"
+            ["2011-01-01", "2011-02-01", "2011-03-01"],
+            name="xxx",
+            tz="America/New_York",
         )
         result = idx.take(np.array([1, 0, -1]))
         expected = pd.DatetimeIndex(
-            ["2011-02-01", "2011-01-01", "2011-03-01"], name="xxx", tz="US/Eastern"
+            ["2011-02-01", "2011-01-01", "2011-03-01"],
+            name="xxx",
+            tz="America/New_York",
         )
         tm.assert_index_equal(result, expected)
 
         # fill_value
         result = idx.take(np.array([1, 0, -1]), fill_value=pd.NaT)
         expected = pd.DatetimeIndex(
-            ["2011-02-01", "2011-01-01", "NaT"], name="xxx", tz="US/Eastern"
+            ["2011-02-01", "2011-01-01", "NaT"], name="xxx", tz="America/New_York"
         )
         tm.assert_index_equal(result, expected)
 
         # allow_fill=False
         result = idx.take(np.array([1, 0, -1]), allow_fill=False)
         expected = pd.DatetimeIndex(
-            ["2011-02-01", "2011-01-01", "2011-03-01"], name="xxx", tz="US/Eastern"
+            ["2011-02-01", "2011-01-01", "2011-03-01"],
+            name="xxx",
+            tz="America/New_York",
         )
         tm.assert_index_equal(result, expected)
 
@@ -649,7 +655,7 @@ class TestGetIndexer:
         expected = np.array([-1, 0], dtype=np.intp)
         tm.assert_numpy_array_equal(result, expected)
 
-    @pytest.mark.parametrize("tz", [None, "US/Central"])
+    @pytest.mark.parametrize("tz", [None, "America/Chicago"])
     @pytest.mark.parametrize("method", ["pad", "backfill", "nearest"])
     def test_get_indexer_nat_target(self, tz, method):
         # GH#32572 NaT in the target should not be matched
@@ -659,7 +665,7 @@ class TestGetIndexer:
         expected = np.array([-1], dtype=np.intp)
         tm.assert_numpy_array_equal(result, expected)
 
-    @pytest.mark.parametrize("tz", [None, "US/Central"])
+    @pytest.mark.parametrize("tz", [None, "America/Chicago"])
     @pytest.mark.parametrize("method", ["pad", "backfill", "nearest"])
     def test_get_indexer_nat_in_target_mixed(self, tz, method):
         # GH#32572 NaT entries should get -1, real entries should match normally

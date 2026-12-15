@@ -13,6 +13,8 @@ import locale
 import numpy as np
 import pytest
 
+from pandas._config import using_string_dtype
+
 from pandas._libs.tslibs import timezones
 from pandas.errors import Pandas4Warning
 
@@ -94,7 +96,7 @@ class TestDatetimeIndexOps:
         result = index._data.reshape(-1, 1).fold
         tm.assert_numpy_array_equal(result, expected.reshape(-1, 1))
 
-    @pytest.mark.parametrize("tz", ["US/Eastern", "dateutil/US/Eastern"])
+    @pytest.mark.parametrize("tz", ["America/New_York", "dateutil/America/New_York"])
     def test_dti_fold_ambiguous(self, tz):
         # GH#47130
         index = pd.date_range(
@@ -138,7 +140,7 @@ class TestDatetimeIndexOps:
     @pytest.mark.parametrize("prefix", ["", "dateutil/"])
     def test_dti_hour_tzaware(self, prefix):
         strdates = ["1/1/2012", "3/1/2012", "4/1/2012"]
-        rng = pd.DatetimeIndex(strdates, tz=prefix + "US/Eastern")
+        rng = pd.DatetimeIndex(strdates, tz=prefix + "America/New_York")
         assert (rng.hour == 0).all()
 
         # a more unusual time zone, GH#1946
@@ -258,7 +260,7 @@ class TestDatetimeIndexOps:
         assert dates.isocalendar().week.tolist() == expected
         assert [d.weekofyear for d in dates] == expected
 
-    @pytest.mark.parametrize("tz", [None, "US/Eastern"])
+    @pytest.mark.parametrize("tz", [None, "America/New_York"])
     def test_dti_fields(self, tz):
         # GH#13303
         dti = pd.date_range(
@@ -579,3 +581,17 @@ def test_day_of_year_and_is_leap_year_beyond_int32():
     assert dti[0].is_leap_year
     assert dti.is_leap_year[0]
     assert pd.Series(dti).dt.is_leap_year[0]
+
+
+@pytest.mark.parametrize(
+    "method, name", [("month_name", "June"), ("day_name", "Monday")]
+)
+def test_day_name_month_name_respects_string_storage(string_storage, method, name):
+    # month_name/day_name raised under mode.string_storage="python", see GH#72631
+    dti = pd.DatetimeIndex(["2017-06-05", "NaT"])
+    with pd.option_context("mode.string_storage", string_storage):
+        result = getattr(dti, method)()
+        expected = pd.Index([name, np.nan], dtype=object)
+        if using_string_dtype():
+            expected = expected.astype(pd.StringDtype(string_storage, na_value=np.nan))
+    tm.assert_index_equal(result, expected)
