@@ -30,6 +30,7 @@ pandas data table representation
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 .. image:: ../../_static/schemas/01_table_dataframe.svg
+   :alt: Diagram of a DataFrame with labeled rows and columns
    :align: center
 
 .. raw:: html
@@ -79,12 +80,14 @@ In spreadsheet software, the table representation of our data would look
 very similar:
 
 .. image:: ../../_static/schemas/01_table_spreadsheet.png
+   :alt: Comparison of a spreadsheet table with the equivalent pandas DataFrame
    :align: center
 
 Each column in a ``DataFrame`` is a ``Series``
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 .. image:: ../../_static/schemas/01_table_series.svg
+   :alt: Diagram of a Series shown as a single column of labeled values
    :align: center
 
 .. raw:: html
