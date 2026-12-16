@@ -189,7 +189,7 @@ jobs:
         pytest_target: ${{ matrix.pytest_target || 'pandas' }}
         pandas_future: ${{ matrix.pandas_future || 'default' }}
         coverage: ${{ env.PANDAS_COVERAGE }}
-      # Jobs without a suite (from include) run both steps
+      # Include jobs have no suite, so they run this step too
       if: ${{ matrix.suite != 'single_cpu' }}
 
     - name: Test (single_cpu)
