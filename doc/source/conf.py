@@ -625,6 +625,11 @@ html_logo = "_static/img/pandas.svg"
 # so a file named "default.css" will overwrite the builtin "default.css".
 html_static_path = ["_static"]
 
+# GitHub Pages, which hosts the website, serves page.html at /page
+html_link_suffix = ""
+
+html_js_files = ["js/file_links.js"]
+
 html_css_files = [
     "css/getting_started.css",
     "css/pandas.css",

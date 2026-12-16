@@ -75,7 +75,7 @@ class Preprocessors:
             for fname in posts_path.iterdir():
                 if fname.name.startswith("index."):
                     continue
-                link = f"{context['blog']['posts_path']}/{fname.stem}.html"
+                link = f"{context['blog']['posts_path']}/{fname.stem}"
                 with fname.open(encoding="utf-8") as f:
                     _, front_matter, body = f.read().split("---\n", 2)
                 meta = yaml.safe_load(front_matter)
@@ -286,11 +286,10 @@ class Preprocessors:
                         f'PDEP "{pdep}" status "{status}" is unknown. '
                         f"Should be one of: {KNOWN_STATUS}"
                     )
-            html_file = pdep.with_suffix(".html").name
             context["pdeps"][status].append(
                 {
                     "title": title,
-                    "url": f"pdeps/{html_file}",
+                    "url": f"pdeps/{pdep.stem}",
                 }
             )
 

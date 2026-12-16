@@ -3,8 +3,8 @@
 _pandas_ is and will always be **free**. To make the development sustainable, we need _pandas_ users, corporate
 and individual, to support the development by providing their time and money.
 
-You can find more information about current developers in the [team page]({{ base_url }}about/team.html),
-and about current sponsors in the [sponsors page]({{ base_url }}about/sponsors.html).
+You can find more information about current developers in the [team page]({{ base_url }}about/team),
+and about current sponsors in the [sponsors page]({{ base_url }}about/sponsors).
 
 <section>
     <div class="container mt-5">
@@ -21,7 +21,7 @@ and about current sponsors in the [sponsors page]({{ base_url }}about/sponsors.h
             software. Or sponsoring pandas with funds, so the project can hire people to
             progress on the <a href="{{ base_url }}about/roadmap.html">pandas roadmap</a>.
           </p>
-          <p>More information in the <a href="{{ base_url }}about/sponsors.html">sponsors page</a></p>
+          <p>More information in the <a href="{{ base_url }}about/sponsors">sponsors page</a></p>
         </div>
         <div class="col-md-4">
           <span class="fa-stack fa-4x">
