@@ -240,6 +240,25 @@ def test_comp_masked_numpy(masked_dtype, comparison_op):
     tm.assert_series_equal(result, expected)
 
 
+@pytest.mark.parametrize("box", [pd.Series, pd.array, list])
+def test_comp_null_type_propagates_na(comparison_op, box):
+    # GH#73094
+    ser = pd.Series([None, None], dtype=ArrowDtype(pa.null()))
+    other = box([None, None]) if box is list else box(ser)
+    result = comparison_op(ser, other)
+    expected = pd.Series([None, None], dtype=ArrowDtype(pa.bool_()))
+    tm.assert_series_equal(result, expected)
+
+
+def test_comp_nested_vs_null_type_propagates_na(comparison_op):
+    # GH#73094 a missing value on either side propagates
+    lst = pd.Series([[1], None], dtype=ArrowDtype(pa.list_(pa.int64())))
+    null = pd.Series([None, None], dtype=ArrowDtype(pa.null()))
+    expected = pd.Series([None, None], dtype=ArrowDtype(pa.bool_()))
+    tm.assert_series_equal(comparison_op(lst, null), expected)
+    tm.assert_series_equal(comparison_op(null, lst), expected)
+
+
 @pytest.mark.parametrize("pa_type", tm.ALL_INT_PYARROW_DTYPES)
 def test_bitwise(pa_type):
     # GH 54495
