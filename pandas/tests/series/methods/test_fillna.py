@@ -131,17 +131,24 @@ class TestSeriesFillNA:
 
         # GH#45153 filling with incompatible value is deprecated
         with tm.assert_produces_warning(Pandas4Warning, match="fill value"):
-            result = ser.fillna(pd.Timestamp("20130101", tz="US/Eastern"))
+            result = ser.fillna(pd.Timestamp("20130101", tz="America/New_York"))
         expected = pd.Series(
-            [pd.Timestamp("20130101"), pd.Timestamp("2013-01-01", tz="US/Eastern")],
+            [
+                pd.Timestamp("20130101"),
+                pd.Timestamp("2013-01-01", tz="America/New_York"),
+            ],
             dtype="object",
         )
         tm.assert_series_equal(result, expected)
 
-        result = ser.where([True, False], pd.Timestamp("20130101", tz="US/Eastern"))
+        result = ser.where(
+            [True, False], pd.Timestamp("20130101", tz="America/New_York")
+        )
         tm.assert_series_equal(result, expected)
 
-        result = ser.where([True, False], pd.Timestamp("20130101", tz="US/Eastern"))
+        result = ser.where(
+            [True, False], pd.Timestamp("20130101", tz="America/New_York")
+        )
         tm.assert_series_equal(result, expected)
 
         # with a non-datetime
@@ -378,7 +385,7 @@ class TestSeriesFillNA:
         result = ser.bfill()
         tm.assert_series_equal(result, expected)
 
-    @pytest.mark.parametrize("tz", ["US/Eastern", "Asia/Tokyo"])
+    @pytest.mark.parametrize("tz", ["America/New_York", "Asia/Tokyo"])
     def test_datetime64_tz_fillna(self, tz, unit):
         # DatetimeLikeBlock
         ser = pd.Series(
@@ -590,13 +597,19 @@ class TestSeriesFillNA:
 
         # pre-2.0 fillna with mixed tzs would cast to object, in 2.0
         #  it retains dtype.
-        result = ser.fillna(pd.Timestamp("20130101", tz="US/Pacific").as_unit("s"))
+        result = ser.fillna(
+            pd.Timestamp("20130101", tz="America/Los_Angeles").as_unit("s")
+        )
         expected = pd.Series(
             [
                 pd.Timestamp("2011-01-01 10:00", tz=tz).as_unit("s"),
-                pd.Timestamp("2013-01-01", tz="US/Pacific").as_unit("s").tz_convert(tz),
+                pd.Timestamp("2013-01-01", tz="America/Los_Angeles")
+                .as_unit("s")
+                .tz_convert(tz),
                 pd.Timestamp("2011-01-03 10:00", tz=tz).as_unit("s"),
-                pd.Timestamp("2013-01-01", tz="US/Pacific").as_unit("s").tz_convert(tz),
+                pd.Timestamp("2013-01-01", tz="America/Los_Angeles")
+                .as_unit("s")
+                .tz_convert(tz),
             ]
         ).dt.as_unit(unit)
         tm.assert_series_equal(expected, result)
@@ -852,8 +865,8 @@ class TestSeriesFillNA:
         tm.assert_series_equal(result, expected)
 
         # pre-2.0 we cast to object with mixed tzs, in 2.0 we retain dtype
-        ts = pd.Timestamp("2000-01-01", tz="US/Pacific")
-        ser2 = pd.Series(ser._values.tz_convert("dateutil/US/Pacific"))
+        ts = pd.Timestamp("2000-01-01", tz="America/Los_Angeles")
+        ser2 = pd.Series(ser._values.tz_convert("dateutil/America/Los_Angeles"))
         assert ser2.dtype.kind == "M"
         result = ser2.fillna(ts)
         expected = pd.Series(

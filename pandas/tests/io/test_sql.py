@@ -3162,7 +3162,7 @@ def test_datetime_with_timezone_roundtrip(conn, request):
     expected = pd.DataFrame(
         {
             "A": pd.date_range(
-                "2013-01-01 09:00:00", periods=3, tz="US/Pacific", unit="us"
+                "2013-01-01 09:00:00", periods=3, tz="America/Los_Angeles", unit="us"
             )
         }
     )
@@ -4520,7 +4520,9 @@ def test_sqlite_datetime_time(tz_aware, sqlite_buildin):
     if not tz_aware:
         tz_times = [time(9, 0, 0), time(9, 1, 30)]
     else:
-        tz_dt = pd.date_range("2013-01-01 09:00:00", periods=2, tz="US/Pacific")
+        tz_dt = pd.date_range(
+            "2013-01-01 09:00:00", periods=2, tz="America/Los_Angeles"
+        )
         tz_times = pd.Series(tz_dt.to_pydatetime()).map(lambda dt: dt.timetz())
 
     df = pd.DataFrame(tz_times, columns=["a"])

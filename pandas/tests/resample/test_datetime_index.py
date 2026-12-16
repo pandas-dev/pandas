@@ -1622,7 +1622,9 @@ def test_groupby_with_dst_time_change(unit):
 
 def test_resample_dst_anchor(unit):
     # 5172
-    dti = DatetimeIndex([datetime(2012, 11, 4, 23)], tz="US/Eastern").as_unit(unit)
+    dti = DatetimeIndex([datetime(2012, 11, 4, 23)], tz="America/New_York").as_unit(
+        unit
+    )
     df = pd.DataFrame([5], index=dti)
 
     dti = DatetimeIndex(df.index.normalize(), freq="D").as_unit(unit)
@@ -1634,7 +1636,7 @@ def test_resample_dst_anchor(unit):
         pd.DataFrame(
             [5],
             index=DatetimeIndex(
-                [datetime(2012, 11, 1)], tz="US/Eastern", freq="MS"
+                [datetime(2012, 11, 1)], tz="America/New_York", freq="MS"
             ).as_unit(unit),
         ),
     )
@@ -2377,9 +2379,9 @@ def test_resample_day_origin_offset():
 def test_resample_day_origin_tz_aware_index_warns():
     # GH#44996: origin only takes effect with Day freq on a tz-naive
     # DatetimeIndex; tz-aware indexes keep the prior behavior and warn
-    index = date_range("2021-01-01", periods=10, freq="D", tz="US/Eastern")
+    index = date_range("2021-01-01", periods=10, freq="D", tz="America/New_York")
     df = pd.DataFrame({"a": range(10)}, index=index)
-    origin = pd.Timestamp("2021-01-04", tz="US/Eastern")
+    origin = pd.Timestamp("2021-01-04", tz="America/New_York")
     msg = "The 'origin' keyword does not take effect"
 
     expected = df.resample("7D").sum()
@@ -2404,7 +2406,7 @@ def test_resample_day_origin_on_tz_naive_column():
     # tz-naive datetime column, even if the index is tz-aware
     df = pd.DataFrame(
         {"ts": date_range("2021-01-01", periods=10, freq="D"), "a": range(10)},
-        index=date_range("2021-01-01", periods=10, freq="D", tz="US/Eastern"),
+        index=date_range("2021-01-01", periods=10, freq="D", tz="America/New_York"),
     )
     origin = pd.Timestamp("2021-01-04")
     with tm.assert_produces_warning(None):
@@ -2445,7 +2447,7 @@ def test_resample_origin_end_non_tick_freq_ignored(freq, origin):
 def test_resample_origin_end_day_freq_tz_aware_ignored(origin):
     # GH#47653: with a Day freq origin is ignored on a tz-aware index, so it
     # must not flip the closed/label defaults either
-    index = date_range("2022-01-01", periods=10, freq="6h", tz="US/Eastern")
+    index = date_range("2022-01-01", periods=10, freq="6h", tz="America/New_York")
     ser = pd.Series(range(10), index=index)
     msg = "The 'origin' keyword does not take effect"
 
@@ -2469,7 +2471,7 @@ def test_resample_origin_end_grouper_reused_across_indexes():
     naive = pd.DataFrame(
         {"a": range(10)}, index=date_range("2022-01-01", periods=10, freq="6h")
     )
-    aware = naive.tz_localize("US/Eastern")
+    aware = naive.tz_localize("America/New_York")
     grouper = Grouper(freq="D", origin="end")
     msg = "The 'origin' keyword does not take effect"
 
