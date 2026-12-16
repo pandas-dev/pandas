@@ -6,6 +6,7 @@ How do I create plots in pandas?
 ----------------------------------
 
 .. image:: ../../_static/schemas/04_plot_overview.svg
+   :alt: Overview of pandas plotting types, including line, bar, scatter, and box plots
    :align: center
 
 .. ipython:: python
@@ -53,7 +54,7 @@ I want a quick visual check of the data.
 .. ipython:: python
    :okwarning:
 
-    @savefig 04_airqual_quick.png
+    @savefig 04_airqual_quick.svg
     air_quality.plot()
     plt.show()
 
@@ -83,7 +84,7 @@ I want to plot only the columns of the data table with the data from Paris.
 .. ipython:: python
    :okwarning:
 
-    @savefig 04_airqual_paris.png
+    @savefig 04_airqual_paris.svg
     air_quality["station_paris"].plot()
     plt.show()
 
@@ -107,7 +108,7 @@ I want to visually compare the :math:`NO_2` values measured in London versus Par
 .. ipython:: python
    :okwarning:
 
-    @savefig 04_airqual_scatter.png
+    @savefig 04_airqual_scatter.svg
     air_quality.plot.scatter(x="station_london", y="station_paris", alpha=0.5)
     plt.show()
 
@@ -140,7 +141,7 @@ method is applicable on the air quality example data:
 .. ipython:: python
    :okwarning:
 
-    @savefig 04_airqual_boxplot.png
+    @savefig 04_airqual_boxplot.svg
     air_quality.plot.box()
     plt.show()
 
@@ -165,7 +166,7 @@ I want each of the columns in a separate subplot.
 .. ipython:: python
    :okwarning:
 
-    @savefig 04_airqual_area_subplot.png
+    @savefig 04_airqual_area_subplot.svg
     axs = air_quality.plot.area(figsize=(12, 4), subplots=True)
     plt.show()
 
@@ -202,7 +203,7 @@ I want to further customize, extend or save the resulting plot.
     fig, axs = plt.subplots(figsize=(12, 4))
     air_quality.plot.area(ax=axs)
     axs.set_ylabel("NO$_2$ concentration")
-    @savefig 04_airqual_customized.png
+    @savefig 04_airqual_customized.svg
     fig.savefig("no2_concentrations.png")
     plt.show()
 

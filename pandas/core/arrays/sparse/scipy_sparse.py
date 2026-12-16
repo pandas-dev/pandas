@@ -13,7 +13,10 @@ from pandas._libs import lib
 from pandas.core.dtypes.missing import notna
 
 from pandas.core.algorithms import factorize
-from pandas.core.indexes.api import MultiIndex
+from pandas.core.indexes.api import (
+    Index,
+    MultiIndex,
+)
 from pandas.core.series import Series
 
 if TYPE_CHECKING:
@@ -203,6 +206,11 @@ def coo_to_sparse_series(
     ser = ser.sort_index()
     ser = ser.astype(SparseDtype(ser.dtype))
     if dense_index:
-        ind = MultiIndex.from_product([A.row, A.col])
+        ind = MultiIndex.from_product(
+            [
+                Index(range(A.shape[0]), dtype=A.row.dtype),
+                Index(range(A.shape[1]), dtype=A.col.dtype),
+            ]
+        )
         ser = ser.reindex(ind)
     return ser

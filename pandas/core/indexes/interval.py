@@ -158,9 +158,10 @@ class IntervalIndex(ExtensionIndex):
     data : array-like (1-dimensional)
         Array-like (ndarray, :class:`DateTimeArray`, :class:`TimeDeltaArray`) containing
         Interval objects from which to build the IntervalIndex.
-    closed : {'left', 'right', 'both', 'neither'}, default 'right'
+    closed : {'left', 'right', 'both', 'neither'}, optional
         Whether the intervals are closed on the left-side, right-side, both or
-        neither.
+        neither. If not given, taken from `dtype` or inferred from `data`,
+        defaulting to 'right'.
     dtype : dtype or None, default None
         If None, dtype will be inferred.
     copy : bool, default None
@@ -210,7 +211,7 @@ class IntervalIndex(ExtensionIndex):
     Notes
     -----
     See the `user guide
-    <https://pandas.pydata.org/docs/user_guide/advanced.html#intervalindex>`__
+    <https://pandas.pydata.org/docs/user_guide/advanced.html#advanced-intervalindex>`__
     for more.
 
     Examples
@@ -1268,7 +1269,7 @@ class IntervalIndex(ExtensionIndex):
         >>> index.get_indexer_non_unique(["f", "b", "s"])
         (array([-1,  1,  3,  4, -1]), array([0, 2]))
         """
-        target = ensure_index(target)
+        target = ensure_index(target, tupleize_list=False)
 
         if not self._should_compare(target) and not self._should_partial_index(target):
             # e.g. IntervalIndex with different closed or incompatible subtype

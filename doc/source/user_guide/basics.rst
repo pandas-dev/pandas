@@ -1654,7 +1654,7 @@ You can easily produce tz aware transformations:
 
 .. ipython:: python
 
-   stz = s.dt.tz_localize("US/Eastern")
+   stz = s.dt.tz_localize("America/New_York")
    stz
    stz.dt.tz
 
@@ -1662,7 +1662,7 @@ You can also chain these types of operations:
 
 .. ipython:: python
 
-   s.dt.tz_localize("UTC").dt.tz_convert("US/Eastern")
+   s.dt.tz_localize("UTC").dt.tz_convert("America/New_York")
 
 You can also format datetime values as strings with :meth:`Series.dt.strftime` which
 supports the same format as the standard :meth:`~datetime.datetime.strftime`.
@@ -1721,8 +1721,8 @@ built-in string methods. For example:
   s.str.lower()
 
 Powerful pattern-matching methods are provided as well, but note that
-pattern-matching generally uses `regular expressions
-<https://docs.python.org/3/library/re.html>`__ by default (and in some cases
+pattern-matching generally uses :external+python:py:mod:`regular expressions <re>`
+by default (and in some cases
 always uses them).
 
 .. note::
@@ -1987,7 +1987,7 @@ does not support timezone-aware datetimes).
 pandas and third-party libraries *extend* NumPy's type system in a few places.
 This section describes the extensions pandas has made internally.
 See :ref:`extending.extension-types` for how to write your own extension that
-works with pandas. See `the ecosystem page <https://pandas.pydata.org/community/ecosystem.html>`_ for a list of third-party
+works with pandas. See :doc:`the ecosystem page </community/ecosystem>` for a list of third-party
 libraries that have implemented an extension.
 
 The following table lists all of pandas extension types. For methods requiring ``dtype``
@@ -2359,7 +2359,7 @@ dtypes:
    df["tdeltas"] = df.dates.diff()
    df["uint64"] = np.arange(3, 6).astype("u8")
    df["other_dates"] = pd.date_range("20130101", periods=3)
-   df["tz_aware_dates"] = pd.date_range("20130101", periods=3, tz="US/Eastern")
+   df["tz_aware_dates"] = pd.date_range("20130101", periods=3, tz="America/New_York")
    df
 
 And the dtypes:

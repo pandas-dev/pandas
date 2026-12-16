@@ -257,7 +257,7 @@ def validate_args_and_kwargs(
     validate_kwargs(fname, kwargs, compat_args)
 
 
-def validate_bool_kwarg(
+def validate_bool_kwarg[BoolishNoneT: (bool, int, None)](
     value: BoolishNoneT,
     arg_name: str,
     none_allowed: bool = True,
@@ -388,14 +388,16 @@ def validate_percentile(q: float | Iterable[float]) -> np.ndarray:
 
 
 @overload
-def validate_ascending(ascending: BoolishT) -> BoolishT: ...
+def validate_ascending[BoolishT: (bool, int)](ascending: BoolishT) -> BoolishT: ...
 
 
 @overload
-def validate_ascending(ascending: Sequence[BoolishT]) -> list[BoolishT]: ...
+def validate_ascending[BoolishT: (bool, int)](
+    ascending: Sequence[BoolishT],
+) -> list[BoolishT]: ...
 
 
-def validate_ascending(
+def validate_ascending[BoolishT: (bool, int)](
     ascending: bool | int | Sequence[BoolishT],
 ) -> bool | int | list[BoolishT]:
     """Validate ``ascending`` kwargs for ``sort_index`` method."""
@@ -404,39 +406,6 @@ def validate_ascending(
         return validate_bool_kwarg(ascending, "ascending", **kwargs)
 
     return [validate_bool_kwarg(item, "ascending", **kwargs) for item in ascending]
-
-
-def validate_endpoints(closed: str | None) -> tuple[bool, bool]:
-    """
-    Check that the `closed` argument is among [None, "left", "right"]
-
-    Parameters
-    ----------
-    closed : {None, "left", "right"}
-
-    Returns
-    -------
-    left_closed : bool
-    right_closed : bool
-
-    Raises
-    ------
-    ValueError : if argument is not among valid values
-    """
-    left_closed = False
-    right_closed = False
-
-    if closed is None:
-        left_closed = True
-        right_closed = True
-    elif closed == "left":
-        left_closed = True
-    elif closed == "right":
-        right_closed = True
-    else:
-        raise ValueError("Closed has to be either 'left', 'right' or None")
-
-    return left_closed, right_closed
 
 
 def validate_inclusive(inclusive: str | None) -> tuple[bool, bool]:

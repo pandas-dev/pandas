@@ -15,6 +15,7 @@ from pandas._libs import lib
 from pandas._libs.tslibs import is_supported_dtype
 from pandas.compat.numpy import function as nv
 from pandas.errors import LossySetitemError
+from pandas.errors.messages import INVALID_SETITEM_VALUE
 from pandas.util._decorators import set_module
 from pandas.util._validators import validate_min_count
 
@@ -43,6 +44,7 @@ from pandas.core import (
 )
 from pandas.core.arraylike import OpsMixin
 from pandas.core.arrays._mixins import NDArrayBackedExtensionArray
+from pandas.core.arrays._utils import warn_unitless_to_numpy_dtype
 from pandas.core.construction import ensure_wrapped_if_datetimelike
 from pandas.core.strings.object_array import ObjectStringArrayMixin
 
@@ -185,7 +187,7 @@ class NumpyExtensionArray(
             return np_can_hold_element(self._ndarray.dtype, value)
         except LossySetitemError as err:
             raise TypeError(
-                f"Invalid value '{value!s}' for dtype '{self.dtype}'"
+                INVALID_SETITEM_VALUE.format(value=value, dtype=self.dtype)
             ) from err
         except NotImplementedError:
             # np_can_hold_element doesn't handle all dtypes (e.g. "U"),
@@ -255,6 +257,12 @@ class NumpyExtensionArray(
         return result
 
     def __array_ufunc__(self, ufunc: np.ufunc, method: str, *inputs, **kwargs):
+        result = arraylike.dispatch_where_only_ufunc(
+            self, ufunc, method, *inputs, **kwargs
+        )
+        if result is not NotImplemented:
+            return result
+
         # Lightly modified version of
         # https://numpy.org/doc/stable/reference/generated/numpy.lib.mixins.NDArrayOperatorsMixin.html
         # The primary modification is not boxing scalar return values
@@ -634,6 +642,7 @@ class NumpyExtensionArray(
         copy: bool = False,
         na_value: object = lib.no_default,
     ) -> np.ndarray:
+        warn_unitless_to_numpy_dtype(dtype)
         if na_value is not lib.no_default and (mask := self.isna()).any():
             result = self._ndarray.copy()
             result[mask] = na_value
