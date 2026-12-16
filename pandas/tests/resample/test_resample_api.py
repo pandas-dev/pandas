@@ -626,6 +626,15 @@ def cases(request):
     return request.getfixturevalue(request.param)
 
 
+def test_agg_self_column():
+    df = pd.DataFrame({"value": [1, 2, 3]}, index=date_range("2020-01-01", periods=3))
+    result = df.resample("D").agg(self=("value", "sum"))
+    expected = pd.DataFrame(
+        {"self": [1, 2, 3]}, index=date_range("2020-01-01", periods=3)
+    )
+    tm.assert_frame_equal(result, expected)
+
+
 def test_agg_mixed_column_aggregation(cases, a_mean, a_std, b_mean, b_std, request):
     expected = pd.concat([a_mean, a_std, b_mean, b_std], axis=1)
     expected.columns = pd.MultiIndex.from_product([["A", "B"], ["mean", "<lambda_0>"]])
