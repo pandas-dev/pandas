@@ -37,7 +37,7 @@ class TestToIterable:
         ("float32", float),
         ("float64", float),
         ("datetime64[ns]", pd.Timestamp),
-        ("datetime64[ns, US/Eastern]", pd.Timestamp),
+        ("datetime64[ns, America/New_York]", pd.Timestamp),
         ("timedelta64[ns]", pd.Timedelta),
     ]
 
@@ -268,12 +268,12 @@ class TestToIterable:
 
     def test_iter_box_dt64tz(self, unit):
         vals = [
-            pd.Timestamp("2011-01-01", tz="US/Eastern"),
-            pd.Timestamp("2011-01-02", tz="US/Eastern"),
+            pd.Timestamp("2011-01-01", tz="America/New_York"),
+            pd.Timestamp("2011-01-02", tz="America/New_York"),
         ]
         ser = pd.Series(vals).dt.as_unit(unit)
 
-        assert ser.dtype == f"datetime64[{unit}, US/Eastern]"
+        assert ser.dtype == f"datetime64[{unit}, America/New_York]"
         for res, exp in zip(ser, vals, strict=True):
             assert isinstance(res, pd.Timestamp)
             assert res.tz == exp.tz
@@ -308,9 +308,9 @@ class TestToIterable:
         (np.array(["a", "b"]), np.ndarray, "object"),
         (pd.Categorical(["a", "b"]), pd.Categorical, "category"),
         (
-            pd.DatetimeIndex(["2017", "2018"], tz="US/Central"),
+            pd.DatetimeIndex(["2017", "2018"], tz="America/Chicago"),
             DatetimeArray,
-            "datetime64[ns, US/Central]",
+            "datetime64[ns, America/Chicago]",
         ),
         (
             pd.PeriodIndex(["2018", "2019"], freq="Y"),
@@ -378,7 +378,7 @@ def test_numpy_array_all_dtypes(any_numpy_dtype):
                 np.array(
                     ["2000-01-01T12:00:00", "2000-01-02T12:00:00"], dtype="M8[ns]"
                 ),
-                dtype=DatetimeTZDtype(tz="US/Central"),
+                dtype=DatetimeTZDtype(tz="America/Chicago"),
             ),
             "_ndarray",
         ),
@@ -434,11 +434,11 @@ def test_array_multiindex_raises():
                 np.array(["2000-01-01T06:00:00", "2000-01-02T06:00:00"], dtype="M8[ns]")
             )
             .tz_localize("UTC")
-            .tz_convert("US/Central"),
+            .tz_convert("America/Chicago"),
             np.array(
                 [
-                    pd.Timestamp("2000-01-01", tz="US/Central"),
-                    pd.Timestamp("2000-01-02", tz="US/Central"),
+                    pd.Timestamp("2000-01-01", tz="America/Chicago"),
+                    pd.Timestamp("2000-01-02", tz="America/Chicago"),
                 ]
             ),
             False,
@@ -454,11 +454,13 @@ def test_array_multiindex_raises():
         ),
         # GH#26406 tz is preserved in Categorical[dt64tz]
         (
-            pd.Categorical(pd.date_range("2016-01-01", periods=2, tz="US/Pacific")),
+            pd.Categorical(
+                pd.date_range("2016-01-01", periods=2, tz="America/Los_Angeles")
+            ),
             np.array(
                 [
-                    pd.Timestamp("2016-01-01", tz="US/Pacific"),
-                    pd.Timestamp("2016-01-02", tz="US/Pacific"),
+                    pd.Timestamp("2016-01-01", tz="America/Los_Angeles"),
+                    pd.Timestamp("2016-01-02", tz="America/Los_Angeles"),
                 ]
             ),
             False,
@@ -528,7 +530,7 @@ def test_to_numpy_copy(arr, as_series, using_infer_string):
 
 @pytest.mark.parametrize("as_series", [True, False])
 def test_to_numpy_dtype(as_series):
-    tz = "US/Eastern"
+    tz = "America/New_York"
     obj = pd.DatetimeIndex(["2000", "2001"], tz=tz)
     if as_series:
         obj = pd.Series(obj)
@@ -689,7 +691,7 @@ def test_to_numpy_dataframe_single_block_no_mutate():
         (pd.to_datetime(["2000-01-01 00:00:00.123456789", None]), "datetime64"),
         (
             pd.to_datetime(["2000-01-01 00:00:00.123456789", None]).tz_localize(
-                "US/Eastern"
+                "America/New_York"
             ),
             "datetime64",
         ),
@@ -750,7 +752,7 @@ def test_masked_astype_unitless_dtype_no_warning():
 
 
 class TestAsArray:
-    @pytest.mark.parametrize("tz", [None, "US/Central"])
+    @pytest.mark.parametrize("tz", [None, "America/Chicago"])
     def test_asarray_object_dt64(self, tz):
         ser = pd.Series(pd.date_range("2000", periods=2, tz=tz))
 
@@ -772,7 +774,7 @@ class TestAsArray:
         tm.assert_numpy_array_equal(result, expected)
 
     def test_asarray_tz_aware(self):
-        tz = "US/Central"
+        tz = "America/Chicago"
         ser = pd.Series(pd.date_range("2000", periods=2, tz=tz))
         expected = np.array(["2000-01-01T06", "2000-01-02T06"], dtype="M8[ns]")
         result = np.asarray(ser, dtype="datetime64[ns]")

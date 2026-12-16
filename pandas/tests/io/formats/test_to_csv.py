@@ -13,6 +13,7 @@ import numpy as np
 import pytest
 
 from pandas.compat import is_platform_windows
+from pandas.errors import Pandas4Warning
 import pandas.util._test_decorators as td
 
 import pandas as pd
@@ -316,6 +317,35 @@ $1$,$2$
         ]
         expected = tm.convert_rows_list_to_csv_str(expected_rows)
         assert df.to_csv(index=False) == expected
+
+    def test_to_csv_formatted_datetime_index_with_nat_and_timezone(self):
+        index = pd.to_datetime(
+            ["2023-11-05T05:30:00Z", "2023-11-05T06:30:00Z", None], utc=True
+        ).tz_convert("America/New_York")
+        df = pd.DataFrame({"a": [1, 2, 3]}, index=index)
+        expected_rows = [
+            ",a",
+            "2023-11-05 01:30:00,1",
+            "2023-11-05 01:30:00,2",
+            ",3",
+        ]
+        expected = tm.convert_rows_list_to_csv_str(expected_rows)
+        assert df.to_csv(date_format="%Y-%m-%d %H:%M:%S") == expected
+
+    def test_to_csv_formatted_datetime_index_seconds_unit(self):
+        index = pd.date_range("2023-01-02", periods=2, freq="D").as_unit("s")
+        df = pd.DataFrame({"a": [1, 2]}, index=index)
+        expected_rows = [",a", "02/01/2023,1", "03/01/2023,2"]
+        expected = tm.convert_rows_list_to_csv_str(expected_rows)
+        assert df.to_csv(date_format="%d/%m/%Y") == expected
+
+    def test_to_csv_formatted_datetime_index_early_year(self):
+        dates = np.array(["0001-02-03T04:05:06", "NaT"], dtype="datetime64[s]")
+        index = pd.DatetimeIndex(dates)
+        df = pd.DataFrame({"a": [1, 2]}, index=index)
+        expected_rows = [",a", f"{index[0].strftime('%Y%m%d')},1", ",2"]
+        expected = tm.convert_rows_list_to_csv_str(expected_rows)
+        assert df.to_csv(date_format="%Y%m%d") == expected
 
     def test_to_csv_period_columns(self):
         # GH#55426 - exercise the column path for PeriodArray
@@ -838,9 +868,28 @@ z
         data = ["\ud800foo"]
         ser = pd.Series(data, index=pd.Index(data, dtype=object), dtype=object)
 
-        ser.to_csv(temp_file, errors=errors)
+        ser.to_csv(temp_file, encoding_errors=errors)
         # No use in reading back the data as it is not the same anymore
         # due to the error handling
+
+    @pytest.mark.parametrize("box", [pd.Series, pd.DataFrame])
+    def test_to_csv_errors_deprecated(self, box):
+        # GH#72545
+        obj = box(["é"])
+        msg = f"The 'errors' keyword in {box.__name__}.to_csv is deprecated"
+        buf = io.BytesIO()
+        with tm.assert_produces_warning(Pandas4Warning, match=msg):
+            obj.to_csv(buf, encoding="ascii", errors="replace", lineterminator="\n")
+        assert buf.getvalue() == b",0\n0,?\n"
+
+        buf2 = io.BytesIO()
+        obj.to_csv(
+            buf2, encoding="ascii", encoding_errors="replace", lineterminator="\n"
+        )
+        assert buf2.getvalue() == buf.getvalue()
+
+        with pytest.raises(TypeError, match="Cannot pass both"):
+            obj.to_csv(buf, errors="replace", encoding_errors="replace")
 
     @pytest.mark.parametrize("mode", ["wb", "w"])
     def test_to_csv_binary_handle(self, mode, temp_file):

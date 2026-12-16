@@ -131,7 +131,7 @@ def test_to_frame_dtype_fidelity():
     # GH 22420
     mi = pd.MultiIndex.from_arrays(
         [
-            pd.date_range("19910905", periods=6, tz="US/Eastern"),
+            pd.date_range("19910905", periods=6, tz="America/New_York"),
             [1, 1, 1, 2, 2, 2],
             pd.Categorical(["a", "a", "b", "b", "c", "c"], ordered=True),
             ["x", "x", "y", "z", "x", "y"],
@@ -142,7 +142,7 @@ def test_to_frame_dtype_fidelity():
 
     expected_df = pd.DataFrame(
         {
-            "dates": pd.date_range("19910905", periods=6, tz="US/Eastern"),
+            "dates": pd.date_range("19910905", periods=6, tz="America/New_York"),
             "a": [1, 1, 1, 2, 2, 2],
             "b": pd.Categorical(["a", "a", "b", "b", "c", "c"], ordered=True),
             "c": ["x", "x", "y", "z", "x", "y"],
