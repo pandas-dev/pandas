@@ -11,6 +11,7 @@ from typing import (
     TYPE_CHECKING,
     Any,
 )
+from urllib.error import HTTPError
 
 from pandas.compat import CHAINED_WARNING_DISABLED
 from pandas.errors import ChainedAssignmentError
@@ -68,7 +69,7 @@ def set_timezone(tz: str) -> Generator[None]:
     >>> tzlocal().tzname(datetime(2021, 1, 1))  # doctest: +SKIP
     'IST'
 
-    >>> with set_timezone("US/Eastern"):
+    >>> with set_timezone("America/New_York"):
     ...     tzlocal().tzname(datetime(2021, 1, 1))
     'EST'
     """
@@ -157,3 +158,22 @@ def raises_chained_assignment_error(
             warning,
             match=(match, *extra_match),
         )
+
+
+@contextmanager
+def raises_http_error(match: str) -> Generator[None]:
+    """
+    Like ``pytest.raises(HTTPError, match=match)``, but also close the error.
+
+    An ``HTTPError`` holds the response, and leaving it open emits a
+    ResourceWarning in whichever test is running when it is garbage collected.
+    """
+    import pytest
+
+    with pytest.raises(HTTPError, match=match):
+        try:
+            yield
+        except HTTPError as err:
+            # closed before the message is checked, so a mismatch doesn't leak it
+            err.close()
+            raise
