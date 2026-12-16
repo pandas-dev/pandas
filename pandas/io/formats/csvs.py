@@ -11,7 +11,12 @@ from collections.abc import (
     Sequence,
 )
 import csv as csvlib
+from io import (
+    BytesIO,
+    StringIO,
+)
 import os
+from pathlib import Path
 from typing import (
     TYPE_CHECKING,
     Any,
@@ -24,6 +29,7 @@ from pandas._libs import (
     lib,
     writers as libwriters,
 )
+from pandas.compat import HAS_PYARROW
 from pandas.util._decorators import cache_readonly
 
 from pandas.core.dtypes.generic import (
@@ -34,11 +40,13 @@ from pandas.core.dtypes.generic import (
 )
 from pandas.core.dtypes.missing import notna
 
+from pandas.core.arrays import ArrowStringArray
 from pandas.core.indexes.api import Index
 
 from pandas.io.common import get_handle
 
 if TYPE_CHECKING:
+    from pandas import DataFrame
     from pandas._libs.tslibs import Timestamp
     from pandas._typing import (
         Axes,
@@ -290,6 +298,24 @@ class CSVFormatter:
                 quotechar=self.quotechar,
             )
 
+            self._handle = handles.handle
+            dialect = self.writer.dialect
+            self._use_arrow = (
+                HAS_PYARROW
+                and dialect.delimiter == ","
+                and dialect.quoting == csvlib.QUOTE_MINIMAL
+                and dialect.quotechar == '"'
+                and dialect.escapechar is None
+                and dialect.lineterminator in ("\n", "\r\n")
+                and isinstance(self.na_rep, str)
+                and self.na_rep == ""
+                and self.encoding in (None, "utf-8")
+                and handles.compression.get("method") is None
+                and (
+                    type(self.filepath_or_buffer) in (str, BytesIO, StringIO)
+                    or isinstance(self.filepath_or_buffer, Path)
+                )
+            )
             self._save()
 
     def _save(self) -> None:
@@ -350,10 +376,56 @@ class CSVFormatter:
                 break
             self._save_chunk(start_i, end_i)
 
+    def _save_chunk_arrow(self, df: DataFrame) -> bool:
+        # Arrow's default quoting and float formatting differ from csv.writer.
+        # Only use it for columns that can be written verbatim without quotes.
+        arrays = list(df._iter_column_arrays())
+        if self.index:
+            if self.nlevels != 1:
+                return False
+            arrays.insert(0, df.index._values)
+        if len(arrays) < 2 or not all(
+            isinstance(arr, ArrowStringArray)
+            or (
+                isinstance(arr, np.ndarray)
+                and arr.dtype.kind in "iu"
+                and arr.dtype.isnative
+            )
+            for arr in arrays
+        ):
+            return False
+
+        try:
+            import pyarrow as pa
+            import pyarrow.csv as pcsv
+        except ImportError:
+            return False
+
+        # Buffer one chunk so a field requiring quotes can be retried without
+        # writing any rows twice. The header has already been written by pandas.
+        options = pcsv.WriteOptions(include_header=False, quoting_style="none")
+        buf = pa.BufferOutputStream()
+        try:
+            table = pa.Table.from_arrays(arrays, names=[""] * len(arrays))
+            pcsv.write_csv(table, buf, write_options=options)
+        except (pa.ArrowInvalid, pa.ArrowNotImplementedError):
+            return False
+
+        text = buf.getvalue().to_pybytes().decode("utf-8")
+        if self.lineterminator == "\r\n":
+            text = text.replace("\n", "\r\n")
+        self._handle.write(text)
+        return True
+
     def _save_chunk(self, start_i: int, end_i: int) -> None:
         # create the data for a chunk
         slicer = slice(start_i, end_i)
         df = self.obj.iloc[slicer]
+
+        if self._use_arrow and len(df) >= 1000:
+            if self._save_chunk_arrow(df):
+                return
+            self._use_arrow = False
 
         res = df._get_values_for_csv(**self._number_format)
         data = list(res._iter_column_arrays())
