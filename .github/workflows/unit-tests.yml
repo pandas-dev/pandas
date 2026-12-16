@@ -576,13 +576,23 @@ jobs:
 
   # NOTE: this job must be kept in sync with the Pyodide build job in wheels.yml
   emscripten:
-    name: Pyodide build
+    name: Pyodide build (tests ${{ matrix.tests }})
     runs-on: ubuntu-26.04
     permissions:
       contents: read
+    strategy:
+      matrix:
+        # Pyodide can't run tests in parallel, so split them by the first letter of their folder under pandas/tests.
+        # The globs start with / since pytest puts the current folder in front of relative ones.
+        include:
+          - tests: a-f
+            ignore: --ignore-glob=/*/pandas/tests/[!a-f]*/* --ignore-glob=/*/pandas/tests/test_*.py
+          - tests: g-z
+            ignore: --ignore-glob=/*/pandas/tests/[a-f]*/*
+      fail-fast: false
     concurrency:
       # https://github.community/t/concurrecy-not-work-for-push/183068/7
-      group: ${{ github.event_name == 'push' && github.run_number || github.ref }}-wasm
+      group: ${{ github.event_name == 'push' && github.run_number || github.ref }}-wasm-${{ matrix.tests }}
       cancel-in-progress: true
     steps:
       - name: Checkout pandas Repo
@@ -593,5 +603,7 @@ jobs:
 
       - name: Build and test pandas for Pyodide
         uses: pypa/cibuildwheel@f9b966cfadf4109556cadc5bb39ddb72d0ce664e # v4.3.5
+        env:
+          PYTEST_ADDOPTS: ${{ matrix.ignore }}
         with:
           only: cp314-pyodide_wasm32
