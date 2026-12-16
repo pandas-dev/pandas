@@ -165,6 +165,8 @@ def test_github_get_names_the_failed_request(monkeypatch) -> None:
     with pytest.raises(error.HTTPError) as excinfo:
         update.github_get("users/gone")
     assert "users/gone" in excinfo.value.__notes__[0]
+    # unclosed, its ResourceWarning can fail a later, unrelated test
+    excinfo.value.close()
 
 
 def test_validate_accepts_expected_data() -> None:
