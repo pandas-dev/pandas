@@ -18,3 +18,11 @@ const adjustLink = (event) => {
 };
 document.addEventListener("click", adjustLink);
 document.addEventListener("auxclick", adjustLink); // middle click
+// the search box is a form rather than a link
+document.addEventListener("submit", ({ target }) => {
+  const action = new URL(target.action);
+  if (action.protocol !== "file:" || !action.pathname.endsWith("/search"))
+    return;
+  action.pathname += ".html";
+  target.action = action.href;
+});
