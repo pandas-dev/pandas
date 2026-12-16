@@ -36,17 +36,17 @@ class TestSeriesValueCounts:
 
     def test_value_counts_datetime_tz(self, unit):
         values = [
-            pd.Timestamp("2011-01-01 09:00", tz="US/Eastern"),
-            pd.Timestamp("2011-01-01 10:00", tz="US/Eastern"),
-            pd.Timestamp("2011-01-01 11:00", tz="US/Eastern"),
-            pd.Timestamp("2011-01-01 09:00", tz="US/Eastern"),
-            pd.Timestamp("2011-01-01 09:00", tz="US/Eastern"),
-            pd.Timestamp("2011-01-01 11:00", tz="US/Eastern"),
+            pd.Timestamp("2011-01-01 09:00", tz="America/New_York"),
+            pd.Timestamp("2011-01-01 10:00", tz="America/New_York"),
+            pd.Timestamp("2011-01-01 11:00", tz="America/New_York"),
+            pd.Timestamp("2011-01-01 09:00", tz="America/New_York"),
+            pd.Timestamp("2011-01-01 09:00", tz="America/New_York"),
+            pd.Timestamp("2011-01-01 11:00", tz="America/New_York"),
         ]
 
         exp_idx = pd.DatetimeIndex(
             ["2011-01-01 09:00", "2011-01-01 11:00", "2011-01-01 10:00"],
-            tz="US/Eastern",
+            tz="America/New_York",
             name="xxx",
         ).as_unit(unit)
         exp = pd.Series([3, 2, 1], index=exp_idx, name="count")
@@ -249,5 +249,15 @@ class TestSeriesValueCounts:
         result = ser.value_counts(dropna=True)
         expected = pd.Series(
             [2, 1, 1], index=pd.Index([2, 1, 3], dtype=dtype), dtype=dtype, name="count"
+        )
+        tm.assert_series_equal(result, expected)
+
+    def test_value_counts_masked_na_tie(self, any_numeric_ea_dtype):
+        # GH#23074 NA tied with another count keeps its first-appearance position
+        dtype = any_numeric_ea_dtype
+        ser = pd.Series([None, 1, 1, None], dtype=dtype)
+        result = ser.value_counts(dropna=False)
+        expected = pd.Series(
+            [2, 2], index=pd.Index([None, 1], dtype=dtype), dtype="Int64", name="count"
         )
         tm.assert_series_equal(result, expected)

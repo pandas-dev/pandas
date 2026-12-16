@@ -133,8 +133,8 @@ only one countess on the Titanic, we get one row as a result.
 
 .. note::
     More powerful extractions on strings are supported, as the
-    :meth:`Series.str.contains` and :meth:`Series.str.extract` methods accept `regular
-    expressions <https://docs.python.org/3/library/re.html>`__, but are out of
+    :meth:`Series.str.contains` and :meth:`Series.str.extract` methods accept
+    :external+python:py:mod:`regular expressions <re>`, but are out of
     the scope of this tutorial.
 
 .. raw:: html

@@ -151,6 +151,9 @@ def ensure_string_array(
 def convert_nans_to_NA(
     arr: npt.NDArray[np.object_],
 ) -> npt.NDArray[np.object_]: ...
+def convert_nulls_to_nan(
+    arr: npt.NDArray[np.object_],
+) -> npt.NDArray[np.object_]: ...
 def fast_zip(ndarrays: list[np.ndarray]) -> npt.NDArray[np.object_]: ...
 
 # TODO: can we be more specific about rows?
@@ -217,6 +220,7 @@ def generate_bins_dt64(
 def array_equivalent_object(
     left: npt.NDArray[np.object_],
     right: npt.NDArray[np.object_],
+    strict_nan: bool = ...,
 ) -> bool: ...
 def has_infs(arr: np.ndarray) -> bool: ...  # const floating[:]
 def has_nans(arr: np.ndarray) -> bool: ...  # const floating[:]

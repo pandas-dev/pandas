@@ -1,4 +1,5 @@
 import re
+import warnings
 
 cimport numpy as cnp
 from cpython.object cimport (
@@ -17,6 +18,7 @@ from numpy cimport (
 import numpy as np
 
 from pandas._libs.properties import cache_readonly
+from pandas.util._exceptions import find_stack_level
 
 cnp.import_array()
 
@@ -1362,6 +1364,9 @@ cdef str period_format(
         return _period_strftime(value, freq, prepared_fmt[0], prepared_fmt[1], dts)
 
 
+_no_input = object()
+
+
 cdef _warn_period_strftime_n_deprecated():
     import warnings
 
@@ -2012,7 +2017,9 @@ cdef class PeriodMixin:
 
         Returns
         -------
-        Timestamp
+        Timestamp or Series
+            A Timestamp for a Period, or a Series of datetimes when called
+            through ``Series.dt``.
 
         See Also
         --------
@@ -2023,6 +2030,8 @@ cdef class PeriodMixin:
 
         Examples
         --------
+        For Period:
+
         >>> period = pd.Period('2012-1-1', freq='D')
         >>> period
         Period('2012-01-01', 'D')
@@ -2032,6 +2041,15 @@ cdef class PeriodMixin:
 
         >>> period.end_time
         Timestamp('2012-01-01 23:59:59.999999')
+
+        For Series:
+
+        >>> ser = pd.Series(pd.period_range("2020-01", periods=3, freq="M"))
+        >>> ser.dt.start_time
+        0   2020-01-01
+        1   2020-02-01
+        2   2020-03-01
+        dtype: datetime64[us]
         """
         return self.to_timestamp(how="start")
 
@@ -2046,7 +2064,9 @@ cdef class PeriodMixin:
 
         Returns
         -------
-        Timestamp
+        Timestamp or Series
+            A Timestamp for a Period, or a Series of datetimes when called
+            through ``Series.dt``.
 
         See Also
         --------
@@ -2469,9 +2489,13 @@ cdef class _Period(PeriodMixin):
 
         Parameters
         ----------
-        freq : str or DateOffset
-            Target frequency. Default is 'D' if self._freq is week or
-            longer and 'S' otherwise.
+        freq : str or DateOffset, optional
+            Target frequency. By default the result is exactly the start (or end)
+            of each period. With ``how="start"``, the result is the start of
+            ``asfreq(freq, how="start")``, except that a ``freq`` coarser than
+            daily gives midnight on that period's last day, so
+            ``to_timestamp("M")`` gives month-end dates. With ``how="end"``,
+            ``freq`` only affects the resolution ('ns' gives nanosecond unit).
         how : {'start', 'end', 's', 'e'}, default 'start'
             Whether to use the start or end of the period. Case-insensitive.
 
@@ -2491,6 +2515,11 @@ cdef class _Period(PeriodMixin):
         >>> timestamp = period.to_timestamp()
         >>> timestamp
         Timestamp('2023-01-01 00:00:00')
+
+        A ``freq`` coarser than daily gives the last day of the period:
+
+        >>> pd.Period("2023-01", freq="M").to_timestamp("M")
+        Timestamp('2023-01-31 00:00:00')
         """
         how = validate_end_alias(how)
 
@@ -3252,7 +3281,7 @@ cdef class _Period(PeriodMixin):
         object_state = None, self._freq, self.ordinal
         return (Period, object_state)
 
-    def strftime(self, fmt: str | None) -> str:
+    def strftime(self, format=_no_input, *, fmt=_no_input) -> str:
         r"""
         Returns a formatted string representation of the :class:`Period`.
 
@@ -3260,7 +3289,7 @@ cdef class _Period(PeriodMixin):
             The ``%n`` directive for nanoseconds is deprecated; use ``%N`` instead.
             ``%n`` conflicts with the POSIX standard meaning of a newline character.
 
-        ``fmt`` must be ``None`` or a string containing one or several directives.
+        ``format`` must be ``None`` or a string containing one or several directives.
         When ``None``, the format will be determined from the frequency of the Period.
         The method recognizes the same directives as the :func:`time.strftime`
         function of the standard Python distribution, as well as the specific
@@ -3376,9 +3405,15 @@ cdef class _Period(PeriodMixin):
 
         Parameters
         ----------
+        format : str or None
+            String containing the desired format directives. If ``None``, the
+            format is determined based on the Period's frequency.
         fmt : str or None
             String containing the desired format directives. If ``None``, the
             format is determined based on the Period's frequency.
+
+            .. deprecated:: 3.2.0
+               Use ``format`` instead.
 
         See Also
         --------
@@ -3436,10 +3471,25 @@ cdef class _Period(PeriodMixin):
         >>> a.strftime('%b. %d, %Y was a %A')
         'Jan. 01, 2001 was a Monday'
         """
-        if isinstance(fmt, str) and "%n" in fmt.replace("%%", ""):
+        if fmt is not _no_input:
+            if format is not _no_input:
+                raise TypeError("Cannot pass both 'format' and 'fmt'.")
+            from pandas.errors import Pandas4Warning
+
+            warnings.warn(
+                "The 'fmt' keyword in Period.strftime is deprecated and will be "
+                "removed in a future version. Use 'format' instead.",
+                Pandas4Warning,
+                stacklevel=find_stack_level(),
+            )
+            format = fmt
+        elif format is _no_input:
+            raise TypeError("strftime() missing required argument: 'format'")
+
+        if isinstance(format, str) and "%n" in format.replace("%%", ""):
             _warn_period_strftime_n_deprecated()
         base = self._dtype._dtype_code
-        return period_format(self.ordinal, base, fmt)
+        return period_format(self.ordinal, base, format)
 
 
 @set_module("pandas")
@@ -3485,11 +3535,22 @@ class Period(_Period):
     date_range : Return a fixed frequency DatetimeIndex.
     timedelta_range : Generates a fixed frequency range of timedeltas.
 
+    Notes
+    -----
+    A multiplied ``freq`` such as ``"2Q"`` sets only the length of the span:
+    the period starts at the base unit (here, the quarter) containing
+    ``value``, not on a fixed grid. See :ref:`timeseries.periods`.
+
     Examples
     --------
     >>> period = pd.Period('2012-1-1', freq='D')
     >>> period
     Period('2012-01-01', 'D')
+
+    A ``"2Q"`` period can start in any quarter:
+
+    >>> pd.Period("2017-05-01", freq="2Q")
+    Period('2017Q2', '2Q-DEC')
     """
 
     def __new__(cls, value=None, freq=None, ordinal=None,
@@ -3682,10 +3743,20 @@ cdef int64_t _ordinal_from_fields(int year, int month, quarter, int day,
 
 
 def validate_end_alias(how: str) -> str:  # Literal["E", "S"]
-    how_dict = {"S": "S", "E": "E",
-                "START": "S", "FINISH": "E",
-                "BEGIN": "S", "END": "E"}
-    result = how_dict.get(str(how).upper())
+    how_dict = {"S": "S", "E": "E", "START": "S", "END": "E"}
+    upper = str(how).upper()
+    if upper in ("BEGIN", "FINISH"):
+        from pandas.errors import Pandas4Warning
+
+        alt = "start" if upper == "BEGIN" else "end"
+        warnings.warn(
+            f"how={repr(how)} is deprecated and will raise in a future "
+            f"version. Use how='{alt}' instead.",
+            Pandas4Warning,
+            stacklevel=find_stack_level(),
+        )
+        upper = alt.upper()
+    result = how_dict.get(upper)
     if result is None:
         raise ValueError(
             f"how must be one of 'start', 'end', 's', 'e', got {repr(how)}"

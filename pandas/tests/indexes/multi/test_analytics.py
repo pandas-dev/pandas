@@ -67,6 +67,17 @@ def test_truncate_multiindex():
         index.truncate(3, 1)
 
 
+def test_truncate_multiindex_nan_sorted_last():
+    # GH#17931
+    index = pd.MultiIndex.from_arrays(
+        [["a", "a", "b", "b", None], ["x", np.nan, "x", "y", "x"]]
+    ).sort_values()
+    result = index.truncate(before="b")
+    expected = pd.MultiIndex.from_arrays([["b", "b", None], ["x", "y", "x"]])
+    tm.assert_index_equal(result, expected, exact=False)
+    assert result.codes[0].tolist() == [0, 0, -1]
+
+
 # TODO: reshape
 
 
@@ -93,7 +104,7 @@ def test_numpy_repeat():
 def test_append_mixed_dtypes():
     # GH 13660
     dti = pd.date_range("2011-01-01", freq="ME", periods=3)
-    dti_tz = pd.date_range("2011-01-01", freq="ME", periods=3, tz="US/Eastern")
+    dti_tz = pd.date_range("2011-01-01", freq="ME", periods=3, tz="America/New_York")
     pi = pd.period_range("2011-01", freq="M", periods=3)
 
     mi = pd.MultiIndex.from_arrays(
@@ -150,6 +161,28 @@ def test_iter(idx):
         ("qux", "two"),
     ]
     assert result == expected
+
+
+@pytest.mark.parametrize(
+    "level",
+    [
+        pd.Index([2**53 + 1], dtype="int64"),
+        pd.Index([2**64 - 1], dtype="uint64"),
+        pd.Index([1], dtype="int8"),
+        pd.CategoricalIndex([2**53 + 1]),
+    ],
+)
+def test_iter_int_level_with_nan(level):
+    # GH#24375 int level with missing codes must not be cast to float64
+    idx = pd.MultiIndex(levels=[level, ["a", "b"]], codes=[[0, -1], [0, 1]])
+    expected = (int(level[0]), "a")
+    result = list(idx)
+    assert result[0] == expected
+    assert not isinstance(result[0][0], float)
+    assert np.isnan(result[1][0])
+    assert idx.tolist() == result
+    assert idx.values[0] == expected
+    assert idx.get_loc(result[0]) == 0
 
 
 def test_sub(idx):

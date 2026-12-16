@@ -45,6 +45,10 @@ from pandas.errors import (
     Pandas4Warning,
     PerformanceWarning,
 )
+from pandas.errors.messages import (
+    INVALID_SETITEM_VALUE,
+    REDUCTION_MESSAGE,
+)
 from pandas.util._decorators import (
     set_module,
 )
@@ -1710,7 +1714,9 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
         return self._simple_new(values, self.sp_index, self.dtype)
 
     @classmethod
-    def _concat_same_type(cls, to_concat: Sequence[Self]) -> Self:
+    def _concat_same_type(cls, to_concat: Sequence[Self], axis: AxisInt = 0) -> Self:
+        if axis not in (0, -1):
+            raise ValueError(f"axis {axis} is out of bounds for array of dimension 1")
         fill_value = to_concat[0].fill_value
 
         values = []
@@ -1768,7 +1774,9 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
             # GH#69028 our _from_sequence casts to the subtype instead of
             #  raising, so validate here; Index.insert widens on the raise
             if not _can_hold_for_fill(self.dtype.subtype, item):
-                raise TypeError(f"Invalid value '{item!s}' for dtype '{self.dtype}'")
+                raise TypeError(
+                    INVALID_SETITEM_VALUE.format(value=item, dtype=self.dtype)
+                )
         return super().insert(loc, item)
 
     def astype(self, dtype: AstypeArg | None = None, copy: bool = True):
@@ -2080,7 +2088,7 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
         method = getattr(self, name, None)
 
         if method is None:
-            raise TypeError(f"cannot perform {name} with type {self.dtype}")
+            raise TypeError(REDUCTION_MESSAGE.format(dtype=self.dtype, name=name))
 
         if name in _skipna_aware_reductions:
             # these methods handle skipna themselves; dropping NAs beforehand
@@ -2316,7 +2324,9 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
             "cummax": np.maximum.accumulate,
         }.get(name)
         if accum_func is None:
-            raise NotImplementedError(f"cannot perform {name} with type {self.dtype}")
+            raise NotImplementedError(
+                REDUCTION_MESSAGE.format(dtype=self.dtype, name=name)
+            )
 
         if name == "cumsum" and skipna and self.dtype.subtype.kind in "biufc":
             # numeric cumsum keeps the NA gaps as gaps instead of densifying;
@@ -2833,6 +2843,12 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
     _HANDLED_TYPES = (np.ndarray, numbers.Number)
 
     def __array_ufunc__(self, ufunc: np.ufunc, method: str, *inputs, **kwargs):
+        result = arraylike.dispatch_where_only_ufunc(
+            self, ufunc, method, *inputs, **kwargs
+        )
+        if result is not NotImplemented:
+            return result
+
         # this path never reaches ExtensionArray.__array_ufunc__, and a datetimelike
         #  scalar is not in _HANDLED_TYPES, so this has to precede that loop
         ops.disallow_datetimelike_logical_ufunc(ufunc, inputs)
@@ -2918,6 +2934,10 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
         op_name = op.__name__
 
         if isinstance(other, SparseArray):
+            if len(self) != len(other):
+                raise ValueError(
+                    f"operands have mismatched length {len(self)} and {len(other)}"
+                )
             return _sparse_array_op(self, other, op, op_name)
 
         elif is_scalar(other):
@@ -2958,8 +2978,8 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
             other = np.asarray(other)
             with np.errstate(all="ignore"):
                 if len(self) != len(other):
-                    raise AssertionError(
-                        f"length mismatch: {len(self)} vs. {len(other)}"
+                    raise ValueError(
+                        f"operands have mismatched length {len(self)} and {len(other)}"
                     )
                 if not isinstance(other, SparseArray):
                     dtype = getattr(other, "dtype", None)

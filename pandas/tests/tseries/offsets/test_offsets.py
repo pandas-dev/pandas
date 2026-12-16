@@ -277,9 +277,9 @@ class TestCommon:
             None,
             "UTC",
             "Asia/Tokyo",
-            "US/Eastern",
+            "America/New_York",
             "dateutil/Asia/Tokyo",
-            "dateutil/US/Pacific",
+            "dateutil/America/Los_Angeles",
         ]:
             expected_localize = expected.tz_localize(tz)
             tz_obj = timezones.maybe_get_tz(tz)
@@ -888,6 +888,53 @@ def test_baseoffset_check_no_warning():
         assert issubclass(BDay, BaseOffset)
 
 
+class Dekad(BaseOffset):
+    # the example from the BaseOffset docstring
+    _prefix = "DEKAD"
+
+    def _add_datetime(self, other):
+        slot = min((other.day - 1) // 10, 2)
+        n = self.n
+        if n <= 0 and other.day != 1 + 10 * slot:
+            # off the offset, rolling back (n < 0) or forward (n == 0) is step one
+            n += 1
+        months, slot = divmod(slot + n, 3)
+        result = other.replace(day=1) + DateOffset(months=months)
+        return result.replace(day=1 + 10 * slot)
+
+    def is_on_offset(self, dt):
+        return dt.day in (1, 11, 21)
+
+
+def test_custom_baseoffset_subclass(performance_warning):
+    # GH#35569 the subclass hooks documented in the BaseOffset docstring
+    ts = Timestamp("2024-01-25 05:00")
+
+    assert ts + Dekad() == Timestamp("2024-02-01 05:00")
+    assert ts + Dekad(4) == Timestamp("2024-03-01 05:00")
+    assert ts - Dekad() == Timestamp("2024-01-21 05:00")
+    assert ts + Dekad(0) == Timestamp("2024-02-01 05:00")
+    assert Timestamp("2024-01-21 05:00") + Dekad(0) == Timestamp("2024-01-21 05:00")
+    assert Dekad().rollback(ts) == Timestamp("2024-01-21 05:00")
+    assert Dekad().rollforward(ts) == Timestamp("2024-02-01 05:00")
+    assert Dekad(3).freqstr == "3DEKAD"
+    with pytest.raises(ValueError, match="Invalid frequency: DEKAD"):
+        to_offset("DEKAD")
+
+    result = pd.date_range("2024-01-05", periods=4, freq=Dekad())
+    expected = pd.DatetimeIndex(
+        ["2024-01-11", "2024-01-21", "2024-02-01", "2024-02-11"], freq=Dekad()
+    )
+    tm.assert_index_equal(result, expected)
+
+    ser = pd.Series(pd.to_datetime(["2024-01-05", "2024-02-28"]))
+    msg = "Non-vectorized DateOffset"
+    with tm.assert_produces_warning(performance_warning, match=msg):
+        result = ser + Dekad()
+    expected = pd.Series(pd.to_datetime(["2024-01-11", "2024-03-01"]))
+    tm.assert_series_equal(result, expected)
+
+
 class TestOffsetNames:
     def test_get_offset_name(self):
         assert BDay().freqstr == "B"
@@ -1341,6 +1388,24 @@ def test_is_yqm_start_end():
         assert ts == value
 
 
+@pytest.mark.parametrize(
+    "method",
+    [
+        "is_month_start",
+        "is_month_end",
+        "is_quarter_start",
+        "is_quarter_end",
+        "is_year_start",
+        "is_year_end",
+    ],
+)
+def test_is_start_end_rejects_none(method):
+    # GH#72915 None used to be accepted by the Cython signature and segfault
+    offset = Day()
+    with pytest.raises(TypeError, match=r"got NoneType"):
+        getattr(offset, method)(None)
+
+
 @pytest.mark.parametrize("left", [DateOffset(1), Nano(1)])
 @pytest.mark.parametrize("right", [DateOffset(1), Nano(1)])
 def test_multiply_dateoffset_typeerror(left, right):
@@ -1384,7 +1449,7 @@ def test_dateoffset_n_vectorized_near_dst_transition(box, n):
     # GH#61870 bare DateOffset(n) was a no-op on the vectorized (array) path
     # while the scalar path correctly added n days; results must agree with
     # both the scalar path and DateOffset(days=n).
-    ts = Timestamp("2021-11-06 12:00", tz="US/Pacific")
+    ts = Timestamp("2021-11-06 12:00", tz="America/Los_Angeles")
     obj = box([ts])
 
     result = obj + offsets.DateOffset(n)

@@ -79,8 +79,8 @@ class TestTimestampComparison:
 
     def test_comparison_object_array(self):
         # GH#15183
-        ts = pd.Timestamp("2011-01-03 00:00:00-0500", tz="US/Eastern")
-        other = pd.Timestamp("2011-01-01 00:00:00-0500", tz="US/Eastern")
+        ts = pd.Timestamp("2011-01-03 00:00:00-0500", tz="America/New_York")
+        other = pd.Timestamp("2011-01-01 00:00:00-0500", tz="America/New_York")
         naive = pd.Timestamp("2011-01-01 00:00:00")
 
         arr = np.array([other, ts], dtype=object)
@@ -150,7 +150,7 @@ class TestTimestampComparison:
         assert val != np.float64(1)
         assert val != np.int64(1)
 
-    @pytest.mark.parametrize("tz", [None, "US/Pacific"])
+    @pytest.mark.parametrize("tz", [None, "America/Los_Angeles"])
     def test_compare_date(self, tz):
         # GH#36131 comparing Timestamp with date object is deprecated
         ts = pd.Timestamp("2021-01-01 00:00:00.00000", tz=tz)

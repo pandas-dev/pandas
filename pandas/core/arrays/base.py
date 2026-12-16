@@ -24,6 +24,8 @@ import warnings
 
 import numpy as np
 
+from pandas._config import is_nan_na
+
 from pandas._libs import (
     algos as libalgos,
     groupby as libgroupby,
@@ -32,6 +34,7 @@ from pandas._libs import (
 from pandas.compat import set_function_name
 from pandas.compat.numpy import function as nv
 from pandas.errors import AbstractMethodError
+from pandas.errors.messages import REDUCTION_MESSAGE
 from pandas.util._decorators import (
     cache_readonly,
     set_module,
@@ -79,6 +82,7 @@ from pandas.core.algorithms import (
     unique,
 )
 from pandas.core.array_algos.quantile import quantile_with_mask
+from pandas.core.arrays._utils import warn_unitless_to_numpy_dtype
 from pandas.core.missing import _fill_limit_area_1d
 from pandas.core.sorting import (
     nargminmax,
@@ -748,6 +752,7 @@ class ExtensionArray:
         >>> arr.to_numpy(dtype="object", na_value=None)
         array([1, 2, None], dtype=object)
         """
+        warn_unitless_to_numpy_dtype(dtype)
         result = np.asarray(self, dtype=dtype)
         if copy or na_value is not lib.no_default:
             result = result.copy()
@@ -2396,7 +2401,7 @@ class ExtensionArray:
         return self
 
     @classmethod
-    def _concat_same_type(cls, to_concat: Sequence[Self]) -> Self:
+    def _concat_same_type(cls, to_concat: Sequence[Self], axis: AxisInt = 0) -> Self:
         """
         Concatenate multiple arrays of this dtype.
 
@@ -2408,6 +2413,9 @@ class ExtensionArray:
         ----------
         to_concat : sequence of this type
             An array of the same dtype to concatenate.
+        axis : int, default 0
+            Axis along which to concatenate. pandas only passes the axis
+            keyword for dtypes that support 2D (``dtype._supports_2d``).
 
         Returns
         -------
@@ -2494,7 +2502,7 @@ class ExtensionArray:
         [1, 3, 6]
         Length: 3, dtype: Int64
         """
-        raise NotImplementedError(f"cannot perform {name} with type {self.dtype}")
+        raise NotImplementedError(REDUCTION_MESSAGE.format(dtype=self.dtype, name=name))
 
     def _reduce(
         self, name: str, *, skipna: bool = True, keepdims: bool = False, **kwargs
@@ -2563,10 +2571,7 @@ class ExtensionArray:
         """
         meth = getattr(self, name, None)
         if meth is None:
-            raise TypeError(
-                f"'{type(self).__name__}' with dtype {self.dtype} "
-                f"does not support operation '{name}'"
-            )
+            raise TypeError(REDUCTION_MESSAGE.format(dtype=self.dtype, name=name))
         if name != "count":
             kwargs["skipna"] = skipna
         result = meth(**kwargs)
@@ -3002,7 +3007,13 @@ class ExtensionArray:
         fill_value = np.nan
 
         res_values = quantile_with_mask(arr, mask, fill_value, qs, interpolation)
-        return type(self)._from_sequence(res_values)
+        try:
+            return type(self)._from_sequence(res_values)
+        except (TypeError, ValueError):
+            if not isna(res_values).all():
+                raise
+            # No non-NA results to infer a dtype from; use self.dtype's NA, GH#45968
+            return self.take(np.full(len(qs), -1), allow_fill=True)
 
     def _mode(self, dropna: bool = True) -> Self:
         """
@@ -3108,6 +3119,12 @@ class ExtensionArray:
             _IN_ARRAY_FUNCTION.reset(token)
 
     def __array_ufunc__(self, ufunc: np.ufunc, method: str, *inputs, **kwargs):
+        result = arraylike.dispatch_where_only_ufunc(
+            self, ufunc, method, *inputs, **kwargs
+        )
+        if result is not NotImplemented:
+            return result
+
         # the fallback at the end of this method np.asarray()s the values: M8/m8
         #  survive to be truth-tested, the rest flatten to object
         ops.disallow_datetimelike_logical_ufunc(ufunc, inputs)
@@ -3175,7 +3192,9 @@ class ExtensionArray:
         [10, 20, <NA>]
         Length: 3, dtype: Int64
         """
-        result = map_array(self, mapper, na_action=na_action)
+        # Under future.distinguish_nan_and_na, inference would turn None
+        #  into NaN, which _cast_pointwise_result then keeps as a value.
+        result = map_array(self, mapper, na_action=na_action, convert=is_nan_na())
         if isinstance(result, np.ndarray):
             return self._cast_pointwise_result(result)
         return result
@@ -3241,7 +3260,6 @@ class ExtensionArray:
                 "prod",
                 "mean",
                 "median",
-                "cumsum",
                 "cumprod",
                 "std",
                 "sem",
@@ -3249,9 +3267,7 @@ class ExtensionArray:
                 "skew",
                 "kurt",
             ]:
-                raise TypeError(
-                    f"dtype '{self.dtype}' does not support operation '{how}'"
-                )
+                raise TypeError(REDUCTION_MESSAGE.format(dtype=self.dtype, name=how))
             if op.how not in ["any", "all"]:
                 # Fail early to avoid conversion to object
                 op._get_cython_function(op.kind, op.how, np.dtype(object), False)
@@ -3323,12 +3339,12 @@ class ExtensionArray:
         """
         from pandas.core.arrays.string_ import StringDtype
 
-        if isinstance(self.dtype, StringDtype) or is_object_dtype(self.dtype):
-            raise TypeError(
-                f"dtype '{self.dtype}' does not support operation 'quantile'"
-            )
-        if is_bool_dtype(self.dtype):
-            raise TypeError("Cannot use quantile with bool dtype")
+        if (
+            isinstance(self.dtype, StringDtype)
+            or is_object_dtype(self.dtype)
+            or is_bool_dtype(self.dtype)
+        ):
+            raise TypeError(REDUCTION_MESSAGE.format(dtype=self.dtype, name="quantile"))
 
         mask = np.asarray(isna(self))
         nqs = len(qs)

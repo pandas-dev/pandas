@@ -516,7 +516,7 @@ def test_datetime_tz_cut_mismatched_tzawareness(box):
             pd.Timestamp("2013-01-03 05:00:00"),
         ]
     )
-    ser = pd.Series(pd.date_range("20130101", periods=3, tz="US/Eastern"))
+    ser = pd.Series(pd.date_range("20130101", periods=3, tz="America/New_York"))
 
     msg = "Cannot use timezone-naive bins with timezone-aware values"
     with pytest.raises(ValueError, match=msg):
@@ -529,18 +529,24 @@ def test_datetime_tz_cut_mismatched_tzawareness(box):
         3,
         [
             pd.Timestamp("2013-01-01 04:57:07.200000", tz="UTC").tz_convert(
-                "US/Eastern"
+                "America/New_York"
             ),
-            pd.Timestamp("2013-01-01 21:00:00", tz="UTC").tz_convert("US/Eastern"),
-            pd.Timestamp("2013-01-02 13:00:00", tz="UTC").tz_convert("US/Eastern"),
-            pd.Timestamp("2013-01-03 05:00:00", tz="UTC").tz_convert("US/Eastern"),
+            pd.Timestamp("2013-01-01 21:00:00", tz="UTC").tz_convert(
+                "America/New_York"
+            ),
+            pd.Timestamp("2013-01-02 13:00:00", tz="UTC").tz_convert(
+                "America/New_York"
+            ),
+            pd.Timestamp("2013-01-03 05:00:00", tz="UTC").tz_convert(
+                "America/New_York"
+            ),
         ],
     ],
 )
 @pytest.mark.parametrize("box", [list, np.array, pd.Index, pd.Series])
 def test_datetime_tz_cut(bins, box):
     # see gh-19872
-    tz = "US/Eastern"
+    tz = "America/New_York"
     ser = pd.Series(pd.date_range("20130101", periods=3, tz=tz, unit="ns"))
 
     if not isinstance(bins, int):
@@ -565,7 +571,7 @@ def test_datetime_tz_cut(bins, box):
     )
     if isinstance(bins, int):
         # the dtype is inferred from ser, which has nanosecond unit
-        ii = ii.astype("interval[datetime64[ns, US/Eastern]]")
+        ii = ii.astype("interval[datetime64[ns, America/New_York]]")
     expected = pd.Series(ii).astype(CategoricalDtype(ordered=True))
     tm.assert_series_equal(result, expected)
 
@@ -589,7 +595,7 @@ def test_datetime_nan_mask():
     tm.assert_numpy_array_equal(mask, np.array([False, True, True, True, True]))
 
 
-@pytest.mark.parametrize("tz", [None, "UTC", "US/Pacific"])
+@pytest.mark.parametrize("tz", [None, "UTC", "America/Los_Angeles"])
 def test_datetime_cut_roundtrip(tz, unit):
     # see gh-19891
     ser = pd.Series(pd.date_range("20180101", periods=3, tz=tz, unit=unit))
@@ -810,6 +816,58 @@ def test_cut_with_nullable_int64():
 
     result = pd.cut(series, bins=bins)
 
+    tm.assert_series_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "dtype", ["Int64", "UInt64", "int64[pyarrow]", "uint64[pyarrow]"]
+)
+@pytest.mark.parametrize("bins_kind", ["list", "numpy_intervals", "ea_intervals"])
+def test_cut_nullable_integer_large_values(dtype, bins_kind):
+    # GH#31389 values above 2**53 are not exact in float64
+    if "pyarrow" in dtype:
+        pytest.importorskip("pyarrow")
+    val = 2**60
+    ser = pd.Series([val + 1, val + 5, None], dtype=dtype)
+    bins = [0, val + 5, val + 6]
+    if bins_kind == "numpy_intervals":
+        breaks = np.array(bins, dtype=ser.dtype.numpy_dtype)
+        bins = pd.IntervalIndex.from_breaks(breaks, closed="left")
+    elif bins_kind == "ea_intervals":
+        bins = pd.IntervalIndex.from_breaks(pd.array(bins, dtype=dtype), closed="left")
+    result = pd.cut(ser, bins, right=False).cat.codes
+    expected = pd.Series([0, 1, -1], dtype=np.int8)
+    tm.assert_series_equal(result, expected)
+
+
+def test_cut_nullable_integer_large_values_include_lowest():
+    # GH#31389
+    val = 2**60
+    ser = pd.Series([val - 1, val + 1, None], dtype="Int64")
+    result = pd.cut(ser, [val, val + 2], include_lowest=True, labels=False)
+    expected = pd.Series([np.nan, 0, np.nan])
+    tm.assert_series_equal(result, expected)
+
+
+@pytest.mark.parametrize("dtype", ["UInt64", "uint64[pyarrow]"])
+def test_cut_nullable_integer_mixed_signedness(dtype):
+    # GH#31389 values that don't fit the bins' dtype must not wrap around
+    if "pyarrow" in dtype:
+        pytest.importorskip("pyarrow")
+    ser = pd.Series([5, 2**64 - 1], dtype=dtype)
+    result = pd.cut(ser, [-2, 0, 10], labels=False)
+    expected = pd.Series([1, np.nan])
+    tm.assert_series_equal(result, expected)
+
+
+def test_cut_nullable_integer_masked_interval_bins():
+    # GH#31389
+    val = 2**60
+    ser = pd.Series([val + 1, val + 5, None], dtype="Int64")
+    breaks = pd.array([0, val + 5, val + 6], dtype="UInt64")
+    bins = pd.IntervalIndex.from_breaks(breaks, closed="left")
+    result = pd.cut(ser, bins).cat.codes
+    expected = pd.Series([0, 1, -1], dtype=np.int8)
     tm.assert_series_equal(result, expected)
 
 

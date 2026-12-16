@@ -46,8 +46,6 @@ from pandas.compat.numpy import function as nv
 from pandas.errors import (
     InvalidIndexError,
     NullFrequencyError,
-    OutOfBoundsDatetime,
-    OutOfBoundsTimedelta,
     Pandas4Warning,
 )
 from pandas.util._decorators import (
@@ -55,6 +53,7 @@ from pandas.util._decorators import (
 )
 from pandas.util._exceptions import find_stack_level
 
+from pandas.core.dtypes.cast import maybe_unbox_numpy_scalar
 from pandas.core.dtypes.common import (
     is_integer,
     is_list_like,
@@ -97,6 +96,7 @@ if TYPE_CHECKING:
 
     from pandas._typing import (
         Axis,
+        AxisInt,
         Frequency,
         JoinHow,
         TimeUnit,
@@ -115,7 +115,13 @@ class DatetimeIndexOpsMixin(NDArrayBackedExtensionIndex, ABC):
     _data: DatetimeArray | TimedeltaArray | PeriodArray
     _warn_quarter: bool = True
 
-    def mean(self, *, skipna: bool = True, axis: int | None = 0):
+    def mean(
+        self,
+        *,
+        axis: AxisInt | None = None,
+        skipna: bool = True,
+        **kwargs: Any,
+    ) -> Any:
         """
         Return the mean value of the Array.
 
@@ -124,10 +130,12 @@ class DatetimeIndexOpsMixin(NDArrayBackedExtensionIndex, ABC):
 
         Parameters
         ----------
+        axis : {None, 0}
+            Unused. Parameter needed for compatibility with numpy.
         skipna : bool, default True
             Whether to ignore any NaT elements.
-        axis : int, optional, default 0
-            Axis for the function to be applied on.
+        **kwargs
+            Additional keywords for compatibility with numpy.
 
         Returns
         -------
@@ -163,7 +171,9 @@ class DatetimeIndexOpsMixin(NDArrayBackedExtensionIndex, ABC):
         >>> tdelta_idx.mean()
         Timedelta('2 days 00:00:00')
         """
-        return self._data.mean(skipna=skipna, axis=axis)
+        nv.validate_mean((), kwargs)
+        nv.validate_minmax_axis(axis)
+        return self._data.mean(skipna=skipna)
 
     @property
     def freq(self) -> BaseOffset | None:
@@ -386,18 +396,7 @@ class DatetimeIndexOpsMixin(NDArrayBackedExtensionIndex, ABC):
 
         if type(self) != type(other):
             return False
-        elif self.dtype == other.dtype:
-            return lib.array_equivalent_bytes(self.asi8, other.asi8)
-        elif (self.dtype.kind == "M" and self.tz == other.tz) or self.dtype.kind == "m":  # type: ignore[attr-defined]
-            # different units, otherwise matching
-            try:
-                # TODO: do this at the EA level?
-                left, right = self._data._ensure_matching_resos(other._data)  # type: ignore[union-attr]
-            except (OutOfBoundsDatetime, OutOfBoundsTimedelta):
-                return False
-            else:
-                return lib.array_equivalent_bytes(left.view("i8"), right.view("i8"))
-        return False
+        return self._data.equals(other._data)
 
     def __contains__(self, key: Any) -> bool:
         """
@@ -573,7 +572,9 @@ class DatetimeIndexOpsMixin(NDArrayBackedExtensionIndex, ABC):
             #  (searchsorted requires ascending order)
             left = vals.searchsorted(unbox(t1), side="left")
             right = vals.searchsorted(unbox(t2), side="right")
-            return slice(left, right)
+            return slice(
+                maybe_unbox_numpy_scalar(left), maybe_unbox_numpy_scalar(right)
+            )
 
         elif self.is_monotonic_decreasing:
             if len(self) and (
@@ -588,7 +589,10 @@ class DatetimeIndexOpsMixin(NDArrayBackedExtensionIndex, ABC):
             nvals = len(vals)
             rev_left = reversed_vals.searchsorted(unbox(t1), side="left")
             rev_right = reversed_vals.searchsorted(unbox(t2), side="right")
-            return slice(nvals - rev_right, nvals - rev_left)
+            return slice(
+                maybe_unbox_numpy_scalar(nvals - rev_right),
+                maybe_unbox_numpy_scalar(nvals - rev_left),
+            )
 
         else:
             lhs_mask = vals >= unbox(t1)
