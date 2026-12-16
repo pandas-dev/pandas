@@ -3079,9 +3079,8 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
         return self._apply_filter(indices, dropna)
 
     def __getitem__(self, key) -> DataFrameGroupBy | SeriesGroupBy:
-        # GH#58282: a tuple that is a column label (e.g. MultiIndex columns)
-        # selects that column like DataFrame.__getitem__; any other tuple with
-        # more than one element raises (GH 23566)
+        # GH#58282: A tuple that is a (partial) column key selects like
+        # DataFrame.__getitem__
         if (
             isinstance(key, tuple)
             and len(key) > 1
