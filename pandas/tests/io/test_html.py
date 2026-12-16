@@ -10,7 +10,6 @@ from pathlib import Path
 import re
 import sys
 import threading
-from urllib.error import URLError
 
 import numpy as np
 import pytest
@@ -450,16 +449,8 @@ class TestReadHtml:
     @pytest.mark.single_cpu
     def test_invalid_url(self, httpserver, flavor_read_html):
         httpserver.serve_content("Name or service not known", code=404)
-        try:
-            with pytest.raises(
-                (URLError, ValueError), match="HTTP Error 404: NOT FOUND"
-            ) as err:
-                flavor_read_html(httpserver.url, match=".*Water.*")
-        finally:
-            if isinstance(err.value, URLError):
-                # Has a file-like handle that we can close
-                # https://docs.python.org/3/library/urllib.error.html#urllib.error.HTTPError
-                err.value.close()
+        with tm.raises_http_error(match="HTTP Error 404: NOT FOUND"):
+            flavor_read_html(httpserver.url, match=".*Water.*")
 
     @pytest.mark.slow
     def test_file_url(self, banklist_data, flavor_read_html):
@@ -1460,10 +1451,12 @@ class TestReadHtml:
         expected_df = pd.DataFrame(
             data=[("Hillary", 68, "D"), ("Bernie", 74, "D"), ("Donald", 69, "R")]
         )
-        expected_df.columns = [
-            ["Unnamed: 0_level_0", "Age", "Party"],
-            ["Name", "Unnamed: 1_level_1", "Unnamed: 2_level_1"],
-        ]
+        expected_df.columns = pd.MultiIndex.from_arrays(
+            [
+                ["Unnamed: 0_level_0", "Age", "Party"],
+                ["Name", "Unnamed: 1_level_1", "Unnamed: 2_level_1"],
+            ]
+        )
         html = expected_df.to_html(index=False)
         html_df = flavor_read_html(StringIO(html))[0]
         tm.assert_frame_equal(expected_df, html_df)
@@ -1804,7 +1797,9 @@ class TestReadHtml:
             head_exp = gh_13141_expected["head_extract"]
 
         result = flavor_read_html(StringIO(gh_13141_data), extract_links=arg)[0]
-        expected = pd.DataFrame([data_exp, foot_exp], columns=head_exp)
+        expected = pd.DataFrame(
+            [data_exp, foot_exp], columns=pd.Index(head_exp, tupleize_cols=False)
+        )
         expected = expected.fillna(np.nan)
         tm.assert_frame_equal(result, expected)
 

@@ -10,7 +10,6 @@ import os
 from pathlib import Path
 import re
 import sys
-from urllib.error import HTTPError
 import uuid
 
 import numpy as np
@@ -454,6 +453,59 @@ class TestPandasContainer:
         # the fewest digits from double_precision=10 up that stay finite
         expected = pd.DataFrame({"A": [1.79769313486e308, -1.7976931348e308]})
         tm.assert_frame_equal(result, expected, check_exact=precise_float)
+
+    def test_to_json_double_precision_none(self):
+        # GH#62464
+        df = pd.DataFrame({"a": [1 / 3, 0.1 + 0.2, 1e-7, 1e16]})
+        result = df.to_json(double_precision=None)
+        expected = (
+            '{"a":{"0":0.3333333333333333,"1":0.30000000000000004,"2":1e-7,"3":1e+16}}'
+        )
+        assert result == expected
+
+        result = df["a"].to_json(double_precision=None)
+        expected = '{"0":0.3333333333333333,"1":0.30000000000000004,"2":1e-7,"3":1e+16}'
+        assert result == expected
+
+    @pytest.mark.parametrize(
+        "dtype",
+        [
+            "float32",
+            "Float32",
+            pytest.param("float32[pyarrow]", marks=td.skip_if_no("pyarrow")),
+        ],
+    )
+    def test_to_json_double_precision_none_float32(self, dtype):
+        # GH#62464
+        ser = pd.Series(
+            [0.1, 1 / 3, 123456789, 1.5e-6, 1.5e12, 1.5e13, None], dtype=dtype
+        )
+        result = ser.to_json(double_precision=None)
+        expected = (
+            '{"0":0.1,"1":0.33333334,"2":123456790.0,"3":0.0000015,'
+            '"4":1500000000000.0,"5":1.5e+13,"6":null}'
+        )
+        assert result == expected
+
+    def test_to_json_double_precision_none_float16(self):
+        # GH#62464
+        ser = pd.Series([0.1, 1 / 3], dtype="float16")
+        result = ser.to_json(double_precision=None)
+        expected = '{"0":0.099975586,"1":0.33325195}'
+        assert result == expected
+
+    @pytest.mark.parametrize(
+        "orient", ["split", "records", "index", "columns", "values", "table"]
+    )
+    def test_to_json_double_precision_none_roundtrip(self, orient):
+        # GH#62072, GH#59313, GH#23328
+        df = pd.DataFrame(
+            {"a": [0.2617993877991494, 0.11111111111111112, 1.2345678901234567e-16]}
+        )
+        data = StringIO(df.to_json(orient=orient, double_precision=None))
+        result = pd.read_json(data, orient=orient)
+        expected = df.rename(columns={"a": 0}) if orient == "values" else df
+        tm.assert_frame_equal(result, expected, check_exact=True)
 
     def test_frame_to_json_except(self):
         df = pd.DataFrame([1, 2, 3])
@@ -1427,12 +1479,8 @@ class TestPandasContainer:
         # GH#29125 a failed fetch must not be reported as a missing file
         httpserver.serve_content("not found", code=404)
 
-        try:
-            with pytest.raises(HTTPError, match="HTTP Error 404") as err:
-                pd.read_json(httpserver.url)
-        finally:
-            # has a file-like handle that we can close
-            err.value.close()
+        with tm.raises_http_error(match="HTTP Error 404"):
+            pd.read_json(httpserver.url)
 
     @pytest.mark.network
     @pytest.mark.single_cpu
@@ -1655,7 +1703,9 @@ class TestPandasContainer:
 
     def test_datetime_tz(self, unit):
         # GH4377 df.to_json segfaults with non-ndarray blocks
-        tz_range = pd.date_range("20130101", periods=3, tz="US/Eastern").as_unit(unit)
+        tz_range = pd.date_range("20130101", periods=3, tz="America/New_York").as_unit(
+            unit
+        )
         tz_naive = tz_range.tz_convert("utc").tz_localize(None)
 
         df = pd.DataFrame(
@@ -1694,7 +1744,7 @@ class TestPandasContainer:
         "ts",
         [
             pd.Timestamp("2013-01-10 05:00:00Z"),
-            pd.Timestamp("2013-01-10 00:00:00", tz="US/Eastern"),
+            pd.Timestamp("2013-01-10 00:00:00", tz="America/New_York"),
             pd.Timestamp("2013-01-10 00:00:00-0500"),
         ],
     )
@@ -1717,7 +1767,9 @@ class TestPandasContainer:
         "tz_range",
         [
             pd.date_range("2013-01-01 05:00:00Z", periods=2, unit="ns"),
-            pd.date_range("2013-01-01 00:00:00", periods=2, tz="US/Eastern", unit="ns"),
+            pd.date_range(
+                "2013-01-01 00:00:00", periods=2, tz="America/New_York", unit="ns"
+            ),
             pd.date_range("2013-01-01 00:00:00-0500", periods=2, unit="ns"),
         ],
     )
@@ -1773,7 +1825,7 @@ class TestPandasContainer:
         # equivalent object-dtype Timestamps for every orient, keeping the
         # trailing "Z" -- the "split" data path in particular regressed when
         # values were taken straight from the datetime64 ndarray
-        dti = pd.date_range("2013-01-01 05:00:00", periods=2, tz="US/Eastern")
+        dti = pd.date_range("2013-01-01 05:00:00", periods=2, tz="America/New_York")
         ser = pd.Series(dti, index=dti)
         expected = pd.Series(dti.astype(object), index=dti.astype(object))
         assert ser.to_json(orient=orient, date_format="iso") == expected.to_json(
@@ -1785,10 +1837,10 @@ class TestPandasContainer:
             orient=orient, date_format="iso"
         )
 
-    @pytest.mark.parametrize("tz", ["Asia/Tokyo", "US/Pacific"])
+    @pytest.mark.parametrize("tz", ["Asia/Tokyo", "America/Los_Angeles"])
     def test_tz_aware_sub_minute_offset(self, tz):
         # local mean time offsets carry seconds (Asia/Tokyo is +09:18:59 before
-        # 1888, US/Pacific is -07:52:58 before 1883); those seconds used to be
+        # 1888, America/Los_Angeles is -07:52:58 before 1883); those seconds used to be
         # truncated away, shifting the serialized UTC instant by up to 59s
         dti = pd.DatetimeIndex(["1800-01-01"], tz="UTC").tz_convert(tz)
         assert dti[0].utcoffset().total_seconds() % 60 != 0
@@ -1825,13 +1877,13 @@ class TestPandasContainer:
         )
         assert result == expected
 
-    @pytest.mark.parametrize("tz", [None, "UTC", "US/Eastern"])
+    @pytest.mark.parametrize("tz", [None, "UTC", "America/New_York"])
     def test_timestamp_nanoseconds_preserved(self, tz):
         # GH#53473 Timestamps serialized as objects (including tz-aware
         # DataFrame columns) used to drop their sub-microsecond part
         dti = pd.DatetimeIndex(["2023-01-01 00:00:00.333333333"]).tz_localize(tz)
         suffix = "" if tz is None else "Z"
-        utc_hour = "05" if tz == "US/Eastern" else "00"
+        utc_hour = "05" if tz == "America/New_York" else "00"
         iso = f"2023-01-01T{utc_hour}:00:00.333333333{suffix}"
         epoch = dti.as_unit("ns").asi8[0]
 
@@ -2156,7 +2208,9 @@ class TestPandasContainer:
             ),
             (
                 pd.DataFrame(
-                    [[1, 2], [4, 5]], columns=["a", "b"], index=[["a", "b"], ["c", "d"]]
+                    [[1, 2], [4, 5]],
+                    columns=["a", "b"],
+                    index=pd.MultiIndex.from_arrays([["a", "b"], ["c", "d"]]),
                 ),
                 {"columns": ["a", "b"], "data": [[1, 2], [4, 5]]},
             ),
@@ -2166,7 +2220,11 @@ class TestPandasContainer:
                 {"name": "A", "data": [1, 2, 3]},
             ),
             (
-                pd.Series([1, 2], name="A", index=[["a", "b"], ["c", "d"]]),
+                pd.Series(
+                    [1, 2],
+                    name="A",
+                    index=pd.MultiIndex.from_arrays([["a", "b"], ["c", "d"]]),
+                ),
                 {"name": "A", "data": [1, 2]},
             ),
         ],
@@ -2187,12 +2245,20 @@ class TestPandasContainer:
             (pd.DataFrame([[1, 2], [4, 5]], columns=["a", "b"]).rename_axis("foo")),
             (
                 pd.DataFrame(
-                    [[1, 2], [4, 5]], columns=["a", "b"], index=[["a", "b"], ["c", "d"]]
+                    [[1, 2], [4, 5]],
+                    columns=["a", "b"],
+                    index=pd.MultiIndex.from_arrays([["a", "b"], ["c", "d"]]),
                 )
             ),
             (pd.Series([1, 2, 3], name="A")),
             (pd.Series([1, 2, 3], name="A").rename_axis("foo")),
-            (pd.Series([1, 2], name="A", index=[["a", "b"], ["c", "d"]])),
+            (
+                pd.Series(
+                    [1, 2],
+                    name="A",
+                    index=pd.MultiIndex.from_arrays([["a", "b"], ["c", "d"]]),
+                )
+            ),
         ],
     )
     def test_index_false_to_json_table(self, data):
@@ -2354,7 +2420,11 @@ class TestPandasContainer:
     )
     def test_tuple_labels(self, orient, expected):
         # GH 20500
-        df = pd.DataFrame([[1]], index=[("a", "b")], columns=[("c", "d")])
+        df = pd.DataFrame(
+            [[1]],
+            index=pd.Index([("a", "b")], tupleize_cols=False),
+            columns=pd.Index([("c", "d")], tupleize_cols=False),
+        )
         result = df.to_json(orient=orient)
         assert result == expected
 

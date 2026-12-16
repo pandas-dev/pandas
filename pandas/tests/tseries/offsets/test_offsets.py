@@ -277,9 +277,9 @@ class TestCommon:
             None,
             "UTC",
             "Asia/Tokyo",
-            "US/Eastern",
+            "America/New_York",
             "dateutil/Asia/Tokyo",
-            "dateutil/US/Pacific",
+            "dateutil/America/Los_Angeles",
         ]:
             expected_localize = expected.tz_localize(tz)
             tz_obj = timezones.maybe_get_tz(tz)
@@ -1386,6 +1386,24 @@ def test_is_yqm_start_end():
         assert ts == value
 
 
+@pytest.mark.parametrize(
+    "method",
+    [
+        "is_month_start",
+        "is_month_end",
+        "is_quarter_start",
+        "is_quarter_end",
+        "is_year_start",
+        "is_year_end",
+    ],
+)
+def test_is_start_end_rejects_none(method):
+    # GH#72915 None used to be accepted by the Cython signature and segfault
+    offset = Day()
+    with pytest.raises(TypeError, match=r"got NoneType"):
+        getattr(offset, method)(None)
+
+
 @pytest.mark.parametrize("left", [DateOffset(1), Nano(1)])
 @pytest.mark.parametrize("right", [DateOffset(1), Nano(1)])
 def test_multiply_dateoffset_typeerror(left, right):
@@ -1429,7 +1447,7 @@ def test_dateoffset_n_vectorized_near_dst_transition(box, n):
     # GH#61870 bare DateOffset(n) was a no-op on the vectorized (array) path
     # while the scalar path correctly added n days; results must agree with
     # both the scalar path and DateOffset(days=n).
-    ts = Timestamp("2021-11-06 12:00", tz="US/Pacific")
+    ts = Timestamp("2021-11-06 12:00", tz="America/Los_Angeles")
     obj = box([ts])
 
     result = obj + offsets.DateOffset(n)
