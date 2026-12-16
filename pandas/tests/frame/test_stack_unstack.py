@@ -3228,6 +3228,27 @@ def test_unstack_sort_unused_level_values():
     tm.assert_frame_equal(result, expected)
 
 
+@pytest.mark.parametrize("dtype", ["Int64", "int64[pyarrow]"])
+@pytest.mark.parametrize("ncols", [1, 2])
+def test_stack_nullable_int_lossless(dtype, ncols):
+    # GH#72178 large ints next to NA must not round-trip through float64
+    if "pyarrow" in dtype:
+        pytest.importorskip("pyarrow")
+    df = pd.DataFrame(
+        {
+            "a": pd.array([2**53 + 1, None], dtype=dtype),
+            "b": pd.array([1, 2], dtype=dtype),
+        }
+    ).iloc[:, :ncols]
+    result = df.stack()
+    values = [2**53 + 1, None] if ncols == 1 else [2**53 + 1, 1, None, 2]
+    expected = pd.Series(
+        pd.array(values, dtype=dtype),
+        index=pd.MultiIndex.from_product([[0, 1], df.columns]),
+    )
+    tm.assert_series_equal(result, expected)
+
+
 def test_unstack_datetime_fill_value_cannot_be_held():
     # GH#72941
     mi = pd.MultiIndex.from_tuples([("x", "a"), ("x", "b"), ("y", "a")])
