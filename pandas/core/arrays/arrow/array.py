@@ -1829,12 +1829,13 @@ class ArrowExtensionArray(
             If `skipna` is False, the result will still be True if there is
             at least one element that is truthy, otherwise NA will be returned
             if there are NA's present.
-        axis : int or None, default 0
-            Must be 0 or None. Accepted for compatibility with NumPy.
+        axis : {0, None}, default 0
+            Accepted for compatibility with NumPy; only NumPy's default values
+            are allowed.
         **kwargs
-            Additional keyword arguments accepted for compatibility with NumPy.
-            Only the NumPy defaults ``out=None`` and ``keepdims=False`` are
-            accepted; other values raise.
+            Additional keywords accepted for compatibility with NumPy, such as
+            ``dtype``, ``out`` and ``keepdims``; only NumPy's default values
+            are allowed.
 
         Returns
         -------
@@ -1908,12 +1909,13 @@ class ArrowExtensionArray(
             If `skipna` is False, the result will still be False if there is
             at least one element that is falsey, otherwise NA will be returned
             if there are NA's present.
-        axis : int or None, default 0
-            Must be 0 or None. Accepted for compatibility with NumPy.
+        axis : {0, None}, default 0
+            Accepted for compatibility with NumPy; only NumPy's default values
+            are allowed.
         **kwargs
-            Additional keyword arguments accepted for compatibility with NumPy.
-            Only the NumPy defaults ``out=None`` and ``keepdims=False`` are
-            accepted; other values raise.
+            Additional keywords accepted for compatibility with NumPy, such as
+            ``dtype``, ``out`` and ``keepdims``; only NumPy's default values
+            are allowed.
 
         Returns
         -------
