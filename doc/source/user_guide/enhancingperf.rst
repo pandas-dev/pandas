@@ -746,6 +746,7 @@ computation. The two lines are two different engines.
     The eval-perf.png figure below was generated with /doc/scripts/eval_performance.py
 
 .. image:: ../_static/eval-perf.png
+   :alt: Line chart comparing pandas.eval execution time for Python and numexpr engines
 
 You will only see the performance benefits of using the ``numexpr`` engine with :func:`pandas.eval` if your :class:`~pandas.DataFrame`
 has more than approximately 100,000 rows. Even then, the benefit depends on expression complexity:

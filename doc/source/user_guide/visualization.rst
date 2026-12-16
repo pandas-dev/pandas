@@ -23,7 +23,7 @@ We use the standard convention for referencing the matplotlib API:
    plt.close("all")
 
 We provide the basics in pandas to easily create decent looking plots.
-See `the ecosystem page <https://pandas.pydata.org/community/ecosystem.html>`_ for visualization
+See :doc:`the ecosystem page </community/ecosystem>` for visualization
 libraries that go beyond the basics documented here.
 
 .. note::
@@ -953,7 +953,7 @@ for more information. By coloring these curves differently for each class
 it is possible to visualize data clustering. Curves belonging to samples
 of the same class will usually be closer together and form larger structures.
 
-**Note**: The "Iris" dataset is available `here <https://raw.githubusercontent.com/pandas-dev/pandas/main/pandas/tests/io/data/csv/iris.csv>`__.
+**Note**: `The Iris dataset is available as a CSV <https://raw.githubusercontent.com/pandas-dev/pandas/main/pandas/tests/io/data/csv/iris.csv>`__.
 
 .. ipython:: python
 
@@ -1071,9 +1071,9 @@ Bootstrap plot
 ~~~~~~~~~~~~~~
 
 Bootstrap plots are used to visually assess the uncertainty of a statistic, such
-as mean, median, midrange, etc. A random subset of a specified size is selected
-from a data set, the statistic in question is computed for this subset and the
-process is repeated a specified number of times. Resulting plots and histograms
+as mean, median, midrange, etc. A random sample of a specified size is drawn,
+with replacement, from a data set, the statistic in question is computed for this
+sample and the process is repeated a specified number of times. Resulting plots and histograms
 are what constitutes the bootstrap plot.
 
 .. ipython:: python
@@ -1115,7 +1115,7 @@ be colored differently.
 See the R package `Radviz <https://cran.r-project.org/web/packages/Radviz/index.html>`__
 for more information.
 
-**Note**: The "Iris" dataset is available `here <https://raw.githubusercontent.com/pandas-dev/pandas/main/pandas/tests/io/data/csv/iris.csv>`__.
+**Note**: `The Iris dataset is available as a CSV <https://raw.githubusercontent.com/pandas-dev/pandas/main/pandas/tests/io/data/csv/iris.csv>`__.
 
 .. ipython:: python
 
@@ -1641,7 +1641,8 @@ difficult to distinguish some series due to repetition in the default colors. To
 remedy this, ``DataFrame`` plotting supports the use of the ``colormap`` argument,
 which accepts either a Matplotlib `colormap <https://matplotlib.org/api/cm_api.html>`__
 or a string that is a name of a colormap registered with Matplotlib. A
-visualization of the default matplotlib colormaps is available `here
+visualization of the default matplotlib colormaps is available in
+`Matplotlib's colormap reference gallery
 <https://matplotlib.org/stable/gallery/color/colormap_reference.html>`__.
 
 As matplotlib does not directly support colormaps for line-based plots, the
@@ -1804,6 +1805,6 @@ This would be more or less equivalent to:
 
 The backend module can then use other visualization tools (Bokeh, Altair, hvplot,...)
 to generate the plots. Some libraries implementing a backend for pandas are
-listed on `the ecosystem page <https://pandas.pydata.org/community/ecosystem.html#plotting-backends>`_.
+listed on `the ecosystem page </community/ecosystem.html#plotting-backends>`_.
 
 See :ref:`extending.plotting-backends` for the developers guide.

@@ -49,6 +49,7 @@ from pandas._libs.lib import (
 )
 from pandas._libs.missing import (
     NA,
+    checknull,
     is_matching_na,
 )
 from pandas._libs.tslibs import (
@@ -217,7 +218,6 @@ if TYPE_CHECKING:
         JoinHow,
         Level,
         NaPosition,
-        NpDtype,
         ReindexMethod,
         Shape,
         SliceType,
@@ -504,7 +504,7 @@ class Index(IndexOpsMixin, PandasObject):
 
     def __new__(
         cls,
-        data: Any = None,
+        data: Any,
         dtype: Dtype | None = None,
         copy: bool | None = None,
         name: Hashable = None,
@@ -1361,13 +1361,19 @@ class Index(IndexOpsMixin, PandasObject):
             return self.copy()
 
         values = self._values
-        if isinstance(values, np.ndarray):
-            taken = algos.take(
-                values, indices, allow_fill=allow_fill, fill_value=fill_value
-            )
-        else:
-            # algos.take passes 'axis' keyword which not all EAs accept
-            taken = values.take(indices, allow_fill=allow_fill, fill_value=fill_value)
+        try:
+            if isinstance(values, np.ndarray):
+                taken = algos.take(
+                    values, indices, allow_fill=allow_fill, fill_value=fill_value
+                )
+            else:
+                # algos.take passes 'axis' keyword which not all EAs accept
+                taken = values.take(
+                    indices, allow_fill=allow_fill, fill_value=fill_value
+                )
+        except IndexError as err:
+            # same wording as Series.take
+            raise IndexError("indices are out-of-bounds") from err
         return self._constructor._simple_new(taken, name=self.name)  # pyright: ignore[reportArgumentType]
 
     def repeat(self, repeats: int | Sequence[int], axis: None = None) -> Self:
@@ -1906,9 +1912,10 @@ class Index(IndexOpsMixin, PandasObject):
         from pandas import DataFrame
 
         if name is lib.no_default:
-            result_name = self._get_level_names()
+            # GH#18484 tuple names are labels, not a passed axis
+            result_name = Index(self._get_level_names(), tupleize_cols=False)
         else:
-            result_name = Index([name])  # type: ignore[assignment]
+            result_name = Index([name])
         result = DataFrame(self, copy=False)
         result.columns = result_name
 
@@ -3907,6 +3914,8 @@ class Index(IndexOpsMixin, PandasObject):
         except KeyError as err:
             if isinstance(casted_key, slice) or (
                 isinstance(casted_key, abc.Iterable)
+                # GH#71835 exclude 0-dim scalars that define __iter__, e.g. pint
+                and is_list_like(casted_key)
                 and any(isinstance(x, slice) for x in casted_key)
             ):
                 raise InvalidIndexError(key) from err
@@ -4476,7 +4485,10 @@ class Index(IndexOpsMixin, PandasObject):
                 idx = self
             target = idx[:0]
         else:
-            target = ensure_index(target)
+            # MultiIndex.reindex already tupleizes equal-length tuples
+            target = ensure_index(
+                target, tupleize_list=False if self._is_multi else None
+            )
 
         if level is not None and (
             isinstance(self, ABCMultiIndex) or isinstance(target, ABCMultiIndex)
@@ -4711,7 +4723,7 @@ class Index(IndexOpsMixin, PandasObject):
                 stacklevel=find_stack_level(),
             )
 
-        other = ensure_index(other)
+        other = ensure_index(other, tupleize_list=False)
         sort = sort or how == "outer"
 
         if isinstance(self, ABCDatetimeIndex) and isinstance(other, ABCDatetimeIndex):
@@ -5927,9 +5939,8 @@ class Index(IndexOpsMixin, PandasObject):
         ----------
         mask : array-like of bool
             Array of booleans denoting where values should be replaced.
-        value : scalar
-            Scalar value to use to fill holes (e.g. 0).
-            This value cannot be a list-likes.
+        value : scalar or array-like
+            Value to use to fill holes (e.g. 0).
 
         Returns
         -------
@@ -6804,10 +6815,22 @@ class Index(IndexOpsMixin, PandasObject):
 
         elif self.dtype.kind == "u" and other.dtype.kind == "i":
             # GH#41873
-            if other.min() >= 0:  # type: ignore[operator]  # pyright: ignore[reportOperatorIssue]
-                # lookup min as it may be cached
-                # TODO: may need itemsize check if we have non-64-bit Indexes
-                return self, other.astype(self.dtype)
+            # numpy uint can't hold the NAs of a masked/arrow target
+            if self._can_hold_na or not other.hasnans:
+                # lookup min/max as they may be cached
+                other_min = other.min()
+                if checknull(other_min):
+                    # empty or all-NA: nothing to lose; leave an empty numpy other
+                    #  uncast so join result dtypes are unchanged
+                    can_cast = other._can_hold_na
+                else:
+                    # the max check keeps the cast from wrapping out-of-range keys
+                    can_cast = other_min >= 0 and (  # type: ignore[operator]  # pyright: ignore[reportOperatorIssue]
+                        other.dtype.itemsize <= self.dtype.itemsize  # type: ignore[union-attr]
+                        or other.max() < 2 ** (8 * self.dtype.itemsize)  # type: ignore[union-attr]
+                    )
+                if can_cast:
+                    return self, other.astype(self.dtype)
 
         elif self._is_multi and not other._is_multi:
             try:
@@ -7038,7 +7061,7 @@ class Index(IndexOpsMixin, PandasObject):
         ----------
         to_replace : str, regex, list, dict, Series, scalar, or None, default None
             The value(s) to be replaced. If a dict is provided, `value` must be omitted.
-        value : scalar, dict, list, str, regex, or None, optional
+        value : scalar, list, str, regex, or None, optional
             The value to replace occurrences of `to_replace` with. If not given,
             `to_replace` or `regex` must be dict-like; ``None`` is not the same
             as omitting it.
@@ -7269,7 +7292,7 @@ class Index(IndexOpsMixin, PandasObject):
         """
         Analogue to maybe_cast_indexer for get_indexer instead of get_loc.
         """
-        target_index = ensure_index(target)
+        target_index = ensure_index(target, tupleize_list=False)
         if (
             not hasattr(target, "dtype")
             and self.dtype == object
@@ -8397,10 +8420,8 @@ class Index(IndexOpsMixin, PandasObject):
 
         Returns ``lib.no_default`` when the caller should compute its own result.
         """
-        if numpy_kwargs["out"] is lib.no_default:
-            # numpy always passes ``out``, so this is a direct call
-            numpy_kwargs["out"] = None
-        else:
+        if "out" in numpy_kwargs:
+            # numpy always passes ``out``, so this may be np.<name>(index)
             result = self._deprecated_numpy_reduction(
                 name, axis, numpy_kwargs, **op_kwargs
             )
@@ -8493,12 +8514,9 @@ class Index(IndexOpsMixin, PandasObject):
         self,
         *,
         axis: AxisInt | None = None,
-        dtype: NpDtype | None = None,
-        out: lib.NoDefault | None = lib.no_default,
-        initial: None = None,
-        keepdims: bool = False,
         skipna: bool = True,
         min_count: int = 0,
+        **kwargs: Any,
     ) -> Any:
         """
         Return the sum of the values in the Index.
@@ -8509,16 +8527,13 @@ class Index(IndexOpsMixin, PandasObject):
         ----------
         axis : {None, 0}
             Unused. Parameter needed for compatibility with numpy.
-        dtype, out, initial : None
-            Not implemented; kept for compatibility with :func:`numpy.sum`,
-            which calls this method. Must be left at the default.
-        keepdims : bool, default False
-            Not implemented; must be left at the default.
         skipna : bool, default True
             Exclude NA/null values when computing the result.
         min_count : int, default 0
             The required number of valid values to perform the operation. If fewer
             than ``min_count`` non-NA values are present the result will be NA.
+        **kwargs
+            Additional keywords for compatibility with numpy.
 
         Returns
         -------
@@ -8542,7 +8557,7 @@ class Index(IndexOpsMixin, PandasObject):
             "sum",
             nv.validate_sum,
             axis,
-            {"dtype": dtype, "out": out, "keepdims": keepdims, "initial": initial},
+            kwargs,
         )
         if result is not lib.no_default:
             return result
@@ -8554,12 +8569,9 @@ class Index(IndexOpsMixin, PandasObject):
         self,
         *,
         axis: AxisInt | None = None,
-        dtype: NpDtype | None = None,
-        out: lib.NoDefault | None = lib.no_default,
-        initial: None = None,
-        keepdims: bool = False,
         skipna: bool = True,
         min_count: int = 0,
+        **kwargs: Any,
     ) -> Any:
         """
         Return the product of the values in the Index.
@@ -8570,16 +8582,13 @@ class Index(IndexOpsMixin, PandasObject):
         ----------
         axis : {None, 0}
             Unused. Parameter needed for compatibility with numpy.
-        dtype, out, initial : None
-            Not implemented; kept for compatibility with :func:`numpy.prod`,
-            which calls this method. Must be left at the default.
-        keepdims : bool, default False
-            Not implemented; must be left at the default.
         skipna : bool, default True
             Exclude NA/null values when computing the result.
         min_count : int, default 0
             The required number of valid values to perform the operation. If fewer
             than ``min_count`` non-NA values are present the result will be NA.
+        **kwargs
+            Additional keywords for compatibility with numpy.
 
         Returns
         -------
@@ -8600,7 +8609,7 @@ class Index(IndexOpsMixin, PandasObject):
             "prod",
             nv.validate_prod,
             axis,
-            {"dtype": dtype, "out": out, "keepdims": keepdims, "initial": initial},
+            kwargs,
         )
         if result is not lib.no_default:
             return result
@@ -8612,10 +8621,8 @@ class Index(IndexOpsMixin, PandasObject):
         self,
         *,
         axis: AxisInt | None = None,
-        dtype: NpDtype | None = None,
-        out: lib.NoDefault | None = lib.no_default,
-        keepdims: bool = False,
         skipna: bool = True,
+        **kwargs: Any,
     ) -> Any:
         """
         Return the mean of the values in the Index.
@@ -8626,13 +8633,10 @@ class Index(IndexOpsMixin, PandasObject):
         ----------
         axis : {None, 0}
             Unused. Parameter needed for compatibility with numpy.
-        dtype, out : None
-            Not implemented; kept for compatibility with :func:`numpy.mean`,
-            which calls this method. Must be left at the default.
-        keepdims : bool, default False
-            Not implemented; must be left at the default.
         skipna : bool, default True
             Exclude NA/null values when computing the result.
+        **kwargs
+            Additional keywords for compatibility with numpy.
 
         Returns
         -------
@@ -8653,7 +8657,7 @@ class Index(IndexOpsMixin, PandasObject):
             "mean",
             nv.validate_mean,
             axis,
-            {"dtype": dtype, "out": out, "keepdims": keepdims},
+            kwargs,
         )
         if result is not lib.no_default:
             return result
@@ -8705,11 +8709,9 @@ class Index(IndexOpsMixin, PandasObject):
         self,
         *,
         axis: AxisInt | None = None,
-        dtype: NpDtype | None = None,
-        out: lib.NoDefault | None = lib.no_default,
-        keepdims: bool = False,
         ddof: int = 1,
         skipna: bool = True,
+        **kwargs: Any,
     ) -> Any:
         """
         Return the sample standard deviation of the values in the Index.
@@ -8720,16 +8722,13 @@ class Index(IndexOpsMixin, PandasObject):
         ----------
         axis : {None, 0}
             Unused. Parameter needed for compatibility with numpy.
-        dtype, out : None
-            Not implemented; kept for compatibility with :func:`numpy.std`,
-            which calls this method. Must be left at the default.
-        keepdims : bool, default False
-            Not implemented; must be left at the default.
         ddof : int, default 1
             Delta Degrees of Freedom. The divisor used in calculations is
             ``N - ddof``, where ``N`` represents the number of elements.
         skipna : bool, default True
             Exclude NA/null values when computing the result.
+        **kwargs
+            Additional keywords for compatibility with numpy.
 
         Returns
         -------
@@ -8750,7 +8749,7 @@ class Index(IndexOpsMixin, PandasObject):
             "std",
             nv.validate_stat_ddof_func,
             axis,
-            {"dtype": dtype, "out": out, "keepdims": keepdims},
+            kwargs,
             ddof=ddof,
         )
         if result is not lib.no_default:
@@ -8762,11 +8761,9 @@ class Index(IndexOpsMixin, PandasObject):
         self,
         *,
         axis: AxisInt | None = None,
-        dtype: NpDtype | None = None,
-        out: lib.NoDefault | None = lib.no_default,
-        keepdims: bool = False,
         ddof: int = 1,
         skipna: bool = True,
+        **kwargs: Any,
     ) -> Any:
         """
         Return the unbiased variance of the values in the Index.
@@ -8777,16 +8774,13 @@ class Index(IndexOpsMixin, PandasObject):
         ----------
         axis : {None, 0}
             Unused. Parameter needed for compatibility with numpy.
-        dtype, out : None
-            Not implemented; kept for compatibility with :func:`numpy.var`,
-            which calls this method. Must be left at the default.
-        keepdims : bool, default False
-            Not implemented; must be left at the default.
         ddof : int, default 1
             Delta Degrees of Freedom. The divisor used in calculations is
             ``N - ddof``, where ``N`` represents the number of elements.
         skipna : bool, default True
             Exclude NA/null values when computing the result.
+        **kwargs
+            Additional keywords for compatibility with numpy.
 
         Returns
         -------
@@ -8807,7 +8801,7 @@ class Index(IndexOpsMixin, PandasObject):
             "var",
             nv.validate_stat_ddof_func,
             axis,
-            {"dtype": dtype, "out": out, "keepdims": keepdims},
+            kwargs,
             ddof=ddof,
         )
         if result is not lib.no_default:
@@ -9067,7 +9061,9 @@ def ensure_index_from_sequences(
         return MultiIndex.from_arrays(sequences, names=names)
 
 
-def ensure_index(index_like: Axes, copy: bool = False) -> Index:
+def ensure_index(
+    index_like: Axes, copy: bool = False, *, tupleize_list: bool | None = None
+) -> Index:
     """
     Ensure that we have an index from some index-like object.
 
@@ -9076,6 +9072,11 @@ def ensure_index(index_like: Axes, copy: bool = False) -> Index:
     index_like : sequence
         An Index or other sequence
     copy : bool, default False
+    tupleize_list : bool or None, default None
+        Whether a list or iterator of tuples becomes a MultiIndex, as it does in
+        ``Index``. None gives an Index of tuples and warns that this will
+        change (GH#18484); pass False for inputs that are not an axis, such as
+        lookup keys.
 
     Returns
     -------
@@ -9089,14 +9090,6 @@ def ensure_index(index_like: Axes, copy: bool = False) -> Index:
     --------
     >>> ensure_index(["a", "b"])
     Index(['a', 'b'], dtype='str')
-
-    >>> ensure_index([("a", "a"), ("b", "c")])
-    Index([('a', 'a'), ('b', 'c')], dtype='object')
-
-    >>> ensure_index([["a", "a"], ["b", "c"]])
-    MultiIndex([('a', 'b'),
-            ('a', 'c')],
-           )
     """
     if isinstance(index_like, Index):
         if copy:
@@ -9119,9 +9112,33 @@ def ensure_index(index_like: Axes, copy: bool = False) -> Index:
         if index_like and lib.is_all_arraylike(index_like):
             from pandas.core.indexes.multi import MultiIndex
 
+            # GH#37670
+            warnings.warn(
+                "Passing a list of arrays as an index or columns currently "
+                "creates a MultiIndex with one level per array. In a future "
+                "version this will create an Index with one label per array, "
+                "matching pd.Index. To keep the current behavior, pass "
+                "pd.MultiIndex.from_arrays(values) instead.",
+                Pandas4Warning,
+                stacklevel=find_stack_level(),
+            )
             return MultiIndex.from_arrays(index_like)
-        else:
-            return Index(index_like, copy=copy, tupleize_cols=False)
+        if tupleize_list:
+            return Index(index_like, copy=copy)
+        if (
+            tupleize_list is None
+            and index_like
+            and all(isinstance(x, tuple) for x in index_like)
+        ):
+            warnings.warn(
+                "Passing a list of tuples as an index or columns currently "
+                "creates an Index of tuples. In a future version this will "
+                "create a MultiIndex, matching pd.Index. To keep the current "
+                "behavior, pass pd.Index(values, tupleize_cols=False) instead.",
+                Pandas4Warning,
+                stacklevel=find_stack_level(),
+            )
+        return Index(index_like, copy=copy, tupleize_cols=False)
     else:
         return Index(index_like, copy=copy)
 

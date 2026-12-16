@@ -95,6 +95,7 @@ Concatenating objects
 ~~~~~~~~~~~~~~~~~~~~~
 
 .. image:: ../../_static/schemas/08_concat_row.svg
+   :alt: Diagram showing two tables concatenated by rows
    :align: center
 
 .. raw:: html
@@ -198,6 +199,7 @@ Join tables using a common identifier
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 .. image:: ../../_static/schemas/08_merge_left.svg
+   :alt: Diagram showing a left merge of two tables
    :align: center
 
 .. raw:: html

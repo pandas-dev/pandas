@@ -1155,7 +1155,7 @@ cdef class BaseOffset:
 
     # ------------------------------------------------------------------
 
-    def is_month_start(self, _Timestamp ts):
+    def is_month_start(self, _Timestamp ts not None):
         """
         Return boolean whether a timestamp occurs on the month start.
 
@@ -1180,7 +1180,7 @@ cdef class BaseOffset:
         """
         return ts._get_start_end_field("is_month_start", self)
 
-    def is_month_end(self, _Timestamp ts):
+    def is_month_end(self, _Timestamp ts not None):
         """
         Return boolean whether a timestamp occurs on the month end.
 
@@ -1205,7 +1205,7 @@ cdef class BaseOffset:
         """
         return ts._get_start_end_field("is_month_end", self)
 
-    def is_quarter_start(self, _Timestamp ts):
+    def is_quarter_start(self, _Timestamp ts not None):
         """
         Return boolean whether a timestamp occurs on the quarter start.
 
@@ -1230,7 +1230,7 @@ cdef class BaseOffset:
         """
         return ts._get_start_end_field("is_quarter_start", self)
 
-    def is_quarter_end(self, _Timestamp ts):
+    def is_quarter_end(self, _Timestamp ts not None):
         """
         Return boolean whether a timestamp occurs on the quarter end.
 
@@ -1256,7 +1256,7 @@ cdef class BaseOffset:
         """
         return ts._get_start_end_field("is_quarter_end", self)
 
-    def is_year_start(self, _Timestamp ts):
+    def is_year_start(self, _Timestamp ts not None):
         """
         Return boolean whether a timestamp occurs on the year start.
 
@@ -1281,7 +1281,7 @@ cdef class BaseOffset:
         """
         return ts._get_start_end_field("is_year_start", self)
 
-    def is_year_end(self, _Timestamp ts):
+    def is_year_end(self, _Timestamp ts not None):
         """
         Return boolean whether a timestamp occurs on the year end.
 
@@ -5383,8 +5383,8 @@ cdef class SemiMonthEnd(SemiMonthOffset):
         The number of months represented.
     normalize : bool, default False
         Normalize start/end dates to midnight before generating date range.
-    day_of_month : int, {1, 3,...,27}, default 15
-        A specific integer for the day of the month.
+    day_of_month : int, default 15
+        A specific integer for the day of the month. Must be between 1 and 27.
 
     See Also
     --------
@@ -5483,8 +5483,8 @@ cdef class SemiMonthBegin(SemiMonthOffset):
         The number of months represented.
     normalize : bool, default False
         Normalize start/end dates to midnight before generating date range.
-    day_of_month : int, {1, 3,...,27}, default 15
-        A specific integer for the day of the month.
+    day_of_month : int, default 15
+        A specific integer for the day of the month. Must be between 2 and 27.
 
     See Also
     --------

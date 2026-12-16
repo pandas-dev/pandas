@@ -212,8 +212,7 @@ i.e., from the end of the string to the beginning of the string:
 
    s2.str.rsplit("_", expand=True, n=1)
 
-``replace`` optionally uses `regular expressions
-<https://docs.python.org/3/library/re.html>`__:
+``replace`` optionally uses :external+python:py:mod:`regular expressions <re>`:
 
 .. ipython:: python
 
@@ -454,8 +453,7 @@ Extracting substrings
 Extract first match in each subject (extract)
 ---------------------------------------------
 
-The ``extract`` method accepts a `regular expression
-<https://docs.python.org/3/library/re.html>`__ with at least one
+The ``extract`` method accepts a :external+python:py:mod:`regular expression <re>` with at least one
 capture group.
 
 Extracting a regular expression with more than one group returns a
@@ -639,9 +637,9 @@ Or whether elements match a pattern:
     a match of the regular expression at any position within the string.
 
     The corresponding functions in the ``re`` package for these three match modes are
-    `re.fullmatch <https://docs.python.org/3/library/re.html#re.fullmatch>`_,
-    `re.match <https://docs.python.org/3/library/re.html#re.match>`_, and
-    `re.search <https://docs.python.org/3/library/re.html#re.search>`_,
+    :external+python:py:func:`re.fullmatch`,
+    :external+python:py:func:`re.match`, and
+    :external+python:py:func:`re.search`,
     respectively.
 
 Methods like ``match``, ``fullmatch``, ``contains``, ``startswith``, and

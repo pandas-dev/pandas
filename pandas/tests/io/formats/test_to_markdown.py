@@ -14,7 +14,7 @@ def test_keyword_deprecation():
     # GH 57280
     msg = (
         "Starting with pandas version 4.0 all arguments of Series.to_markdown "
-        "except for the argument 'buf' will be keyword-only."
+        "except for the argument 'destination' will be keyword-only."
     )
     s = pd.Series()
     with tm.assert_produces_warning(Pandas4Warning, match=msg):
@@ -24,7 +24,7 @@ def test_keyword_deprecation():
 def test_simple():
     buf = StringIO()
     df = pd.DataFrame([1, 2, 3])
-    df.to_markdown(buf=buf)
+    df.to_markdown(buf)
     result = buf.getvalue()
     assert (
         result == "|    |   0 |\n|---:|----:|\n|  0 |   1 |\n|  1 |   2 |\n|  2 |   3 |"
@@ -34,7 +34,7 @@ def test_simple():
 def test_empty_frame():
     buf = StringIO()
     df = pd.DataFrame({"id": [], "first_name": [], "last_name": []}).set_index("id")
-    df.to_markdown(buf=buf)
+    df.to_markdown(buf)
     result = buf.getvalue()
     assert result == (
         "| id   | first_name   | last_name   |\n|------|--------------|-------------|"
@@ -44,7 +44,7 @@ def test_empty_frame():
 def test_other_tablefmt():
     buf = StringIO()
     df = pd.DataFrame([1, 2, 3])
-    df.to_markdown(buf=buf, tablefmt="jira")
+    df.to_markdown(buf, tablefmt="jira")
     result = buf.getvalue()
     assert result == "||    ||   0 ||\n|  0 |   1 |\n|  1 |   2 |\n|  2 |   3 |"
 
@@ -52,7 +52,7 @@ def test_other_tablefmt():
 def test_other_headers():
     buf = StringIO()
     df = pd.DataFrame([1, 2, 3])
-    df.to_markdown(buf=buf, headers=["foo", "bar"])
+    df.to_markdown(buf, headers=["foo", "bar"])
     result = buf.getvalue()
     assert result == (
         "|   foo |   bar |\n|------:|------:|\n|     0 "
@@ -63,7 +63,7 @@ def test_other_headers():
 def test_series():
     buf = StringIO()
     s = pd.Series([1, 2, 3], name="foo")
-    s.to_markdown(buf=buf)
+    s.to_markdown(buf)
     result = buf.getvalue()
     assert result == (
         "|    |   foo |\n|---:|------:|\n|  0 |     1 |\n|  1 |     2 |\n|  2 |     3 |"
