@@ -19,11 +19,17 @@ CI runs everything through [Pixi](https://pixi.prefix.dev/latest/) tasks in [pix
 - Build: `pixi run -e py313 build-pandas`
 - Test: `pixi run -e py313 ci-test-pandas "not single_cpu" auto pandas/tests/frame`
 - Lint: `pre-commit run --files <files>`, with checks defined in [.pre-commit-config.yaml](.pre-commit-config.yaml)
+- Type-check: `pixi run -e typing build-pandas`, then `pixi run ci-typing`, since the type checkers are manual-stage pre-commit hooks that the lint command skips and stubtest needs pandas built in the `typing` environment
+
+To add or change a dependency, update `pixi.toml`, `environment.yml` and `pyproject.toml`, plus `pandas/compat/_optional.py` and the table in `doc/source/getting_started/install.rst` for optional dependencies. Pre-commit regenerates `requirements-dev.txt` and checks that the versions match, except in `install.rst`.
+
+## Release notes
+
+Bug fixes and features need an entry in the upcoming release's file in `doc/source/whatsnew/`. See [Documenting your code](doc/source/development/contributing_codebase.rst#documenting-your-code) for which section and how to reference the issue.
 
 ## Repository map
 
 - `pandas/_libs/` — Cython/C/C++
-- `doc/source/whatsnew/` — release notes
 - `asv_bench/benchmarks/` — benchmarks
 - `scripts/` — repository checks invoked by pre-commit
 - `.github/workflows/unit-tests.yml` — CI definition for unit tests
