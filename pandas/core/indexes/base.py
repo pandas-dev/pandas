@@ -6817,15 +6817,18 @@ class Index(IndexOpsMixin, PandasObject):
             # GH#41873
             # numpy uint can't hold the NAs of a masked/arrow target
             if self._can_hold_na or not other.hasnans:
-                # lookup min as it may be cached
+                # lookup min/max as they may be cached
                 other_min = other.min()
                 if checknull(other_min):
                     # empty or all-NA: nothing to lose; leave an empty numpy other
                     #  uncast so join result dtypes are unchanged
                     can_cast = other._can_hold_na
                 else:
-                    # TODO: may need itemsize check if we have non-64-bit Indexes
-                    can_cast = other_min >= 0  # type: ignore[operator]  # pyright: ignore[reportOperatorIssue]
+                    # the max check keeps the cast from wrapping out-of-range keys
+                    can_cast = other_min >= 0 and (  # type: ignore[operator]  # pyright: ignore[reportOperatorIssue]
+                        other.dtype.itemsize <= self.dtype.itemsize  # type: ignore[union-attr]
+                        or other.max() < 2 ** (8 * self.dtype.itemsize)  # type: ignore[union-attr]
+                    )
                 if can_cast:
                     return self, other.astype(self.dtype)
 

@@ -28,6 +28,7 @@ enhancement2
 
 Other enhancements
 ^^^^^^^^^^^^^^^^^^
+- :class:`DataFrame` and :meth:`DataFrame.from_dict` now accept a dict mapping column labels to dtypes for ``dtype`` (:issue:`71142`)
 - :class:`Index` now supports the reductions :meth:`~Index.sum`, :meth:`~Index.prod`, :meth:`~Index.mean`, :meth:`~Index.median`, :meth:`~Index.std`, :meth:`~Index.var`, :meth:`~Index.sem`, :meth:`~Index.skew`, and :meth:`~Index.kurt`, matching :class:`Series` (:issue:`50021`)
 - :class:`Series`, :class:`DataFrame`, :class:`Index`, and :class:`ExtensionArray` now support the ``minimummaximum`` ufunc reduction backing ``np.minmax`` (NumPy 2.6+), returning the same results as ``np.minimum.reduce`` and ``np.maximum.reduce`` (:issue:`71380`)
 - :func:`json_normalize` now accepts a ``dtype`` argument, a dtype or a dict of column names to dtypes, so integer columns with missing values can use a nullable integer dtype instead of ``float64`` (:issue:`33414`)
@@ -317,6 +318,7 @@ Numeric
 ^^^^^^^
 - Bug in :meth:`DataFrame.clip` raising when a bound was a 0-dimensional NumPy array (e.g. ``np.array(15)``); it is now treated as the scalar it holds, as in :meth:`Series.clip` (:issue:`72489`)
 - Bug in :meth:`DataFrame.corr` silently computing the Pearson correlation when passed a nullable or pyarrow-backed array instead of a ``method``; this now raises a ``TypeError`` pointing to :meth:`DataFrame.corrwith` (:issue:`11260`)
+- Bug in :meth:`DataFrame.diff` with ``axis=1`` raising ``TypeError`` when two ``bool``, nullable ``boolean`` or ``bool[pyarrow]`` columns are ``periods`` apart; these now use ``xor`` as with ``axis=0`` (:issue:`52579`, :issue:`72326`)
 - Bug in :meth:`DataFrame.idxmax` with a nullable ``boolean`` column containing missing values returning the first ``False`` row instead of the first ``True`` row (:issue:`71833`)
 - Bug in :meth:`Series.skew` and :meth:`Series.kurt` (and their :class:`DataFrame` counterparts) on ``complex`` data discarding the imaginary part; these now raise ``TypeError`` (:issue:`43770`)
 - Bug in :meth:`Series.sum`, :meth:`Series.prod`, :meth:`Series.cumsum`, :meth:`Series.cumprod`, :meth:`Series.cummin` and :meth:`Series.cummax` (and their :class:`DataFrame` counterparts) on ``object`` data not skipping missing values with ``skipna=True``, which raised for elements such as strings and turned integer or ``Fraction`` cumulative results into floats (:issue:`59764`)
@@ -335,6 +337,7 @@ Numeric
 Conversion
 ^^^^^^^^^^
 - Bug in :class:`DataFrame` constructor and :meth:`DataFrame.from_records` where a list of :class:`Series` with extension dtypes lost those dtypes (:issue:`56231`)
+- Bug in :class:`DataFrame` constructor with an unnamed datetime-like :class:`Series` and a NumPy ``dtype`` such as ``"int64"`` or ``object`` raising ``IndexError`` (:issue:`71692`)
 - Bug in :class:`arrays.FloatingArray` construction where ``NaN`` was not converted to ``NA`` when initializing from a sequence containing strings (:issue:`71918`)
 - Bug in :func:`array`, :func:`factorize` and :func:`unique` with NumPy arrays of non-native byte order raising an unclear error, or for ``datetime64`` and ``timedelta64`` in :func:`factorize` and :func:`unique` returning incorrect values; these now raise a clear ``ValueError`` (:issue:`53234`)
 - Bug in :func:`to_numeric` raising ``TypeError`` for object values containing 0-dimensional :class:`numpy.ndarray` elements instead of converting them (:issue:`47408`)
@@ -399,6 +402,7 @@ Indexing
 - Bug in :meth:`Index.copy` treating a tuple ``name`` as a list of names (:issue:`19171`)
 - Bug in :meth:`Index.difference` dropping elements that are not in ``other`` when ``other`` was a :class:`DatetimeIndex`, :class:`TimedeltaIndex` or :class:`PeriodIndex` and the elements were strings that parse to its values, or when ``other`` was an :class:`IntervalIndex` and the elements were scalars contained in its intervals (:issue:`58971`)
 - Bug in :meth:`Index.drop`, :meth:`Series.drop` and :meth:`DataFrame.drop` iterating a ``bytes`` label, or a label that defines ``__getitem__`` but not ``__iter__``, instead of treating it as a single label; an :class:`~enum.Enum` class is now also a single label rather than a list of its members (:issue:`11740`)
+- Bug in :meth:`Index.get_indexer`, :meth:`Index.join`, :meth:`Series.reindex`, alignment and :func:`merge` with a ``uint8``, ``uint16`` or ``uint32`` :class:`Index` silently matching a signed integer key too large for that dtype to a smaller label (e.g. ``256`` to ``0`` for ``uint8``) (:issue:`72630`)
 - Bug in :meth:`Index.intersection` between two :class:`RangeIndex` objects that both have a negative ``step`` ignoring ``sort=True`` and ``sort=None``, returning the result in descending instead of ascending order (:issue:`72511`)
 - Bug in :meth:`Series.where` and :meth:`Series.mask` with a list ``other`` of nested tuples, such as ``[(("a", "b"), ("c", "d"))]``, silently returning wrong values (:issue:`43780`)
 - Bug in comparison operators between an :class:`Index` and itself with a nullable or :class:`ArrowDtype` dtype returning a NumPy boolean array with ``False`` or ``True`` at missing positions instead of propagating ``NA``, inconsistent with comparing against a copy of the same :class:`Index` (:issue:`71022`)
@@ -641,6 +645,7 @@ Sparse
 ExtensionArray
 ^^^^^^^^^^^^^^
 - Bug in :class:`arrays.NumpyExtensionArray` with integer, boolean, string or bytes dtype reporting that it can hold missing values (:issue:`72442`)
+- Bug in :func:`numpy.all` and :func:`numpy.any` raising ``TypeError`` on PyArrow-backed arrays such as ``bool[pyarrow]`` (:issue:`72444`)
 - Bug in :func:`read_csv` and other parsing of strings into a decimal :class:`ArrowDtype` raising ``ArrowInvalid`` instead of parsing the values (:issue:`69838`)
 - Bug in :meth:`.ArrowExtensionArray.factorize` and :meth:`DataFrame.groupby` with a PyArrow ``dictionary`` dtype producing a group for a value no longer present (e.g. after filtering) or splitting one value across two groups; ``uniques`` are now in order of appearance, as for other dtypes (:issue:`71828`)
 - Bug in :meth:`.ArrowExtensionArray.factorize` ignoring ``use_na_sentinel=True`` for dictionary-encoded PyArrow data that stores nulls as dictionary values, keeping the null in the returned ``uniques`` or raising ``ArrowInvalid`` for chunked data (:issue:`66490`)
