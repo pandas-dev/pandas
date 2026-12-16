@@ -11,12 +11,18 @@ labeling information
 
 from __future__ import annotations
 
+__lazy_modules__ = (
+    "pandas.io.common",
+    "pandas.io.formats.info",
+)
+
 import collections
 from collections import abc
 import functools
 from io import StringIO
 import itertools
 import operator
+import reprlib
 import sys
 from typing import (
     TYPE_CHECKING,
@@ -59,6 +65,7 @@ from pandas.errors.cow import (
     _chained_assignment_msg,
 )
 from pandas.util._decorators import (
+    deprecate_first_arg_keyword,
     deprecate_nonkeyword_arguments,
     set_module,
 )
@@ -140,6 +147,7 @@ from pandas.core.arrays import (
     PeriodArray,
     TimedeltaArray,
 )
+from pandas.core.arrays._utils import warn_unitless_to_numpy_dtype
 from pandas.core.arrays.sparse import SparseFrameAccessor
 from pandas.core.arrays.string_ import StringDtype
 from pandas.core.computation.parsing import clean_column_name
@@ -157,6 +165,7 @@ from pandas.core.indexes.api import (
     default_index,
     ensure_index,
     ensure_index_from_sequences,
+    get_objs_combined_axis,
 )
 from pandas.core.indexes.multi import (
     MultiIndex,
@@ -314,8 +323,8 @@ class DataFrame(NDFrame, OpsMixin):
         missing rather than becoming the string ``"nan"``.
     copy : bool or None, default None
         Copy data from inputs.
-        For dict data, the default of None behaves like ``copy=True``.  For DataFrame
-        or 2d ndarray input, the default of None behaves like ``copy=False``.
+        The default of None behaves like ``copy=False`` for Series or Index input, or
+        for DataFrame input with no other arguments, and like ``copy=True`` otherwise.
         If data is a dict containing one or more Series (possibly of different dtypes),
         ``copy=False`` will ensure that these inputs are not copied.
 
@@ -952,7 +961,7 @@ class DataFrame(NDFrame, OpsMixin):
         else:
             return True
 
-        d.to_string(buf=buf)
+        d.to_string(buf)
         value = buf.getvalue()
         repr_width = max(len(line) for line in value.split("\n"))
 
@@ -967,6 +976,7 @@ class DataFrame(NDFrame, OpsMixin):
             self._repr_fits_horizontal_() and self._repr_fits_vertical_()
         )
 
+    @reprlib.recursive_repr("...")  # GH#25833
     def __repr__(self) -> str:
         """
         Return a string representation for a particular DataFrame.
@@ -994,39 +1004,22 @@ class DataFrame(NDFrame, OpsMixin):
             return f"<pre>{val}</pre>"
 
         if config["display"]["notebook_repr_html"]:
-            max_rows = config["display"]["max_rows"]
-            min_rows = config["display"]["min_rows"]
-            max_cols = config["display"]["max_columns"]
-            show_dimensions = config["display"]["show_dimensions"]
-            show_floats = config["display"]["float_format"]
-
-            formatter = fmt.DataFrameFormatter(
-                self,
-                columns=None,
-                col_space=None,
-                formatters=None,
-                float_format=show_floats,
-                sparsify=None,
-                justify=None,
-                index_names=True,
-                header=True,
-                index=True,
-                bold_rows=True,
-                escape=True,
-                max_rows=max_rows,
-                min_rows=min_rows,
-                max_cols=max_cols,
-                show_dimensions=show_dimensions,
-                decimal=".",
+            # go through to_html so subclass overrides apply here too, GH#30727
+            return self.to_html(
+                max_rows=config["display"]["max_rows"],
+                min_rows=config["display"]["min_rows"],
+                max_cols=config["display"]["max_columns"],
+                show_dimensions=config["display"]["show_dimensions"],
+                notebook=True,
             )
-            return fmt.DataFrameRenderer(formatter).to_html(notebook=True)
         else:
             return None
 
     @overload
     def to_string(
         self,
-        buf: None = ...,
+        destination: None = ...,
+        /,
         *,
         columns: Axes | None = ...,
         col_space: int | list[int] | dict[Hashable, int] | None = ...,
@@ -1051,7 +1044,8 @@ class DataFrame(NDFrame, OpsMixin):
     @overload
     def to_string(
         self,
-        buf: FilePath | WriteBuffer[str],
+        destination: FilePath | WriteBuffer[str],
+        /,
         *,
         columns: Axes | None = ...,
         col_space: int | list[int] | dict[Hashable, int] | None = ...,
@@ -1073,9 +1067,11 @@ class DataFrame(NDFrame, OpsMixin):
         encoding: str | None = ...,
     ) -> None: ...
 
+    @deprecate_first_arg_keyword(Pandas4Warning, "buf")
     def to_string(
         self,
-        buf: FilePath | WriteBuffer[str] | None = None,
+        destination: FilePath | WriteBuffer[str] | None = None,
+        /,
         *,
         columns: Axes | None = None,
         col_space: int | list[int] | dict[Hashable, int] | None = None,
@@ -1104,8 +1100,12 @@ class DataFrame(NDFrame, OpsMixin):
 
         Parameters
         ----------
-        buf : str, Path or StringIO-like, optional, default None
+        destination : str, Path or StringIO-like, optional, default None
             Buffer to write to. If None, the output is returned as a string.
+
+            .. versionchanged:: 3.2.0
+
+                Renamed from ``buf``. Passing it by keyword is deprecated.
         columns : array-like, optional, default None
             The subset of columns to write. Writes all columns by default.
         col_space : int, list or dict of int, optional
@@ -1125,11 +1125,11 @@ class DataFrame(NDFrame, OpsMixin):
             name.
             The result of each function must be a unicode string.
             List/tuple must be of length equal to the number of columns.
-        float_format : one-parameter function, optional, default None
-            Formatter function to apply to columns' elements if they are
-            floats. This function must return a unicode string and will be
-            applied only to the non-``NaN`` elements, with ``NaN`` being
-            handled by ``na_rep``.
+        float_format : str or one-parameter function, optional, default None
+            Formatter to apply to columns' elements if they are floats, e.g.
+            ``"%.2f"``, ``"{:.2f}"`` or ``"{:.2f}".format``. It is applied
+            only to the non-``NaN`` elements, with ``NaN`` being handled by
+            ``na_rep``.
         sparsify : bool, optional, default True
             Set to False for a DataFrame with a hierarchical index to print
             every multiindex key at each row.
@@ -1172,7 +1172,7 @@ class DataFrame(NDFrame, OpsMixin):
         Returns
         -------
         str or None
-            If buf is None, returns the result as a string. Otherwise returns
+            If destination is None, returns the result as a string. Otherwise returns
             None.
 
         See Also
@@ -1211,7 +1211,7 @@ class DataFrame(NDFrame, OpsMixin):
                 decimal=decimal,
             )
             return fmt.DataFrameRenderer(formatter).to_string(
-                buf=buf,
+                buf=destination,
                 encoding=encoding,
                 line_width=line_width,
             )
@@ -1324,6 +1324,9 @@ class DataFrame(NDFrame, OpsMixin):
         """
         Iterate over DataFrame rows as (index, Series) pairs.
 
+        .. deprecated:: 3.2.0
+            Use :meth:`itertuples` instead.
+
         Each row is yielded as a (index, Series) tuple; the Series has
         the same index as the DataFrame columns. Note that dtypes may
         not be preserved across rows. Prefer :meth:`itertuples` for
@@ -1370,6 +1373,12 @@ class DataFrame(NDFrame, OpsMixin):
         >>> print(df["int"].dtype)
         int64
         """
+        warnings.warn(
+            f"{type(self).__name__}.iterrows is deprecated and "
+            "will be removed in a future version. Use .itertuples instead.",
+            Pandas4Warning,
+            stacklevel=find_stack_level(),
+        )
         columns = self.columns
         klass = self._constructor_sliced
         for k, v in zip(self.index, self.values, strict=True):
@@ -1786,6 +1795,7 @@ class DataFrame(NDFrame, OpsMixin):
            c   2  4
         """
         index: list[Hashable] | Index | None = None
+        check_list_like = False
         if not isinstance(data, dict):
             warnings.warn(
                 f"Passing a {type(data).__name__} to DataFrame.from_dict is "
@@ -1803,10 +1813,12 @@ class DataFrame(NDFrame, OpsMixin):
                         dict(zip(index, data.values(), strict=True))
                     )
                 else:
-                    index = list(data.keys())
+                    # GH#18484 the deprecation covers passed axes, not dict keys
+                    index = ensure_index(list(data.keys()), tupleize_list=False)
                     # error: Incompatible types in assignment (expression has type
                     # "List[Any]", variable has type "Dict[Any, Any]")
                     data = list(data.values())  # type: ignore[assignment]
+                    check_list_like = not is_list_like(data[0])
         elif orient in ("columns", "tight"):
             if columns is not None:
                 raise ValueError(f"cannot use columns parameter with orient='{orient}'")
@@ -1828,7 +1840,26 @@ class DataFrame(NDFrame, OpsMixin):
             )
 
         if orient != "tight":
-            return cls(data, index=index, columns=columns, dtype=dtype)
+            result = cls(data, index=index, columns=columns, dtype=dtype)
+            if (
+                check_list_like
+                # a list-like value forces object dtype unless dtype is given
+                and (dtype is not None or result._mgr.get_dtypes()[0] == object)
+                and any(map(is_list_like, data))
+            ):
+                # GH#31041 a scalar after a list-like raises or is
+                #  deprecated, so this order should raise too
+                warnings.warn(
+                    "Constructing a DataFrame with orient='index' and a "
+                    "list-like value after a scalar value is deprecated "
+                    "and will raise in a future version. Each value is "
+                    "currently stored as a single element of a "
+                    "one-column DataFrame; use Series.to_frame to build "
+                    "one explicitly.",
+                    Pandas4Warning,
+                    stacklevel=find_stack_level(),
+                )
+            return result
         else:
             realdata = data["data"]
 
@@ -1904,7 +1935,15 @@ class DataFrame(NDFrame, OpsMixin):
         """
         if dtype is not None:
             dtype = np.dtype(dtype)
-        result = self._mgr.as_array(dtype=dtype, copy=copy, na_value=na_value)
+        if warn_unitless_to_numpy_dtype(dtype):
+            # extension blocks would otherwise warn once each
+            with warnings.catch_warnings():
+                warnings.filterwarnings(
+                    "ignore", "Passing a unit-less dtype", Pandas4Warning
+                )
+                result = self._mgr.as_array(dtype=dtype, copy=copy, na_value=na_value)
+        else:
+            result = self._mgr.as_array(dtype=dtype, copy=copy, na_value=na_value)
         if result.dtype is not dtype:
             result = np.asarray(result, dtype=dtype)
 
@@ -2221,7 +2260,7 @@ class DataFrame(NDFrame, OpsMixin):
 
         if isinstance(data, dict):
             if columns is None:
-                columns = arr_columns = ensure_index(sorted(data))
+                columns = arr_columns = ensure_index(sorted(data), tupleize_list=False)
                 arrays = [data[k] for k in columns]
             else:
                 arrays = []
@@ -2510,9 +2549,11 @@ class DataFrame(NDFrame, OpsMixin):
         )
         return cls._from_mgr(mgr, axes=mgr.axes)
 
+    @deprecate_first_arg_keyword(Pandas4Warning, "path")
     def to_stata(
         self,
-        path: FilePath | WriteBuffer[bytes],
+        destination: FilePath | WriteBuffer[bytes],
+        /,
         *,
         convert_dates: dict[Hashable, str] | None = None,
         write_index: bool = True,
@@ -2534,9 +2575,13 @@ class DataFrame(NDFrame, OpsMixin):
 
         Parameters
         ----------
-        path : str, path object, or buffer
+        destination : str, path object, or buffer
             String, path object (implementing ``os.PathLike[str]``), or file-like
             object implementing a binary ``write()`` function.
+
+            .. versionchanged:: 3.2.0
+
+                Renamed from ``path``. Passing it by keyword is deprecated.
 
         convert_dates : dict
             Dictionary mapping columns containing datetime types to stata
@@ -2581,10 +2626,10 @@ class DataFrame(NDFrame, OpsMixin):
             8 characters and values are repeated.
 
         compression : str or dict, default 'infer'
-            For on-the-fly compression of the output data. If 'infer' and 'path' is
-            path-like, then detect compression from the following extensions: '.gz',
-            '.bz2', '.zip', '.xz', '.zst', '.tar', '.tar.gz', '.tar.xz' or '.tar.bz2'
-            (otherwise no compression).
+            For on-the-fly compression of the output data. If 'infer' and
+            'destination' is path-like, then detect compression from the following
+            extensions: '.gz', '.bz2', '.zip', '.xz', '.zst', '.tar', '.tar.gz',
+            '.tar.xz' or '.tar.bz2' (otherwise no compression).
             Set to ``None`` for no compression.
             Can also be a dict with key ``'method'`` set to one of
             {``'zip'``, ``'gzip'``, ``'bz2'``, ``'zstd'``, ``'xz'``, ``'tar'``} and
@@ -2602,7 +2647,8 @@ class DataFrame(NDFrame, OpsMixin):
             are forwarded to ``urllib.request.Request`` as header options. For other
             URLs (e.g. starting with "s3://", and "gcs://") the key-value pairs are
             forwarded to ``fsspec.open``. Please see ``fsspec`` and ``urllib`` for more
-            details, and for more examples on storage options refer `here
+            details, and for more examples on storage options refer to the
+            `remote file storage options guide
             <https://pandas.pydata.org/docs/user_guide/io.html?
             highlight=storage_options#reading-writing-remote-files>`_.
 
@@ -2663,7 +2709,7 @@ class DataFrame(NDFrame, OpsMixin):
             kwargs["version"] = version
 
         writer = statawriter(
-            path,
+            destination,
             self,
             convert_dates=convert_dates,
             byteorder=byteorder,
@@ -2678,7 +2724,10 @@ class DataFrame(NDFrame, OpsMixin):
         )
         writer.write_file()
 
-    def to_feather(self, path: FilePath | WriteBuffer[bytes], **kwargs) -> None:
+    @deprecate_first_arg_keyword(Pandas4Warning, "path")
+    def to_feather(
+        self, destination: FilePath | WriteBuffer[bytes], /, **kwargs
+    ) -> None:
         """
         Write a DataFrame to the binary Feather format.
 
@@ -2688,10 +2737,14 @@ class DataFrame(NDFrame, OpsMixin):
 
         Parameters
         ----------
-        path : str, path object, file-like object
+        destination : str, path object, file-like object
             String, path object (implementing ``os.PathLike[str]``), or file-like
             object implementing a binary ``write()`` function. If a string or a path,
             it will be used as Root Directory path when writing a partitioned dataset.
+
+            .. versionchanged:: 3.2.0
+
+                Renamed from ``path``. Passing it by keyword is deprecated.
         **kwargs :
             Additional keywords passed to :func:`pyarrow.feather.write_feather`.
             This includes the `compression`, `compression_level`, `chunksize`
@@ -2721,12 +2774,13 @@ class DataFrame(NDFrame, OpsMixin):
         """
         from pandas.io.feather_format import to_feather
 
-        to_feather(self, path, **kwargs)
+        to_feather(self, destination, **kwargs)
 
     @overload
     def to_markdown(
         self,
-        buf: None = ...,
+        destination: None = ...,
+        /,
         *,
         mode: str = ...,
         index: bool = ...,
@@ -2737,7 +2791,8 @@ class DataFrame(NDFrame, OpsMixin):
     @overload
     def to_markdown(
         self,
-        buf: FilePath | WriteBuffer[str],
+        destination: FilePath | WriteBuffer[str],
+        /,
         *,
         mode: str = ...,
         index: bool = ...,
@@ -2748,7 +2803,8 @@ class DataFrame(NDFrame, OpsMixin):
     @overload
     def to_markdown(
         self,
-        buf: FilePath | WriteBuffer[str] | None,
+        destination: FilePath | WriteBuffer[str] | None,
+        /,
         *,
         mode: str = ...,
         index: bool = ...,
@@ -2756,9 +2812,11 @@ class DataFrame(NDFrame, OpsMixin):
         **kwargs,
     ) -> str | None: ...
 
+    @deprecate_first_arg_keyword(Pandas4Warning, "buf")
     def to_markdown(
         self,
-        buf: FilePath | WriteBuffer[str] | None = None,
+        destination: FilePath | WriteBuffer[str] | None = None,
+        /,
         *,
         mode: str = "wt",
         index: bool = True,
@@ -2774,8 +2832,12 @@ class DataFrame(NDFrame, OpsMixin):
 
         Parameters
         ----------
-        buf : str, Path or StringIO-like, optional, default None
+        destination : str, Path or StringIO-like, optional, default None
             Buffer to write to. If None, the output is returned as a string.
+
+            .. versionchanged:: 3.2.0
+
+                Renamed from ``buf``. Passing it by keyword is deprecated.
         mode : str, optional
             Mode in which file is opened, "wt" by default.
         index : bool, optional, default True
@@ -2787,7 +2849,8 @@ class DataFrame(NDFrame, OpsMixin):
             are forwarded to ``urllib.request.Request`` as header options. For other
             URLs (e.g. starting with "s3://", and "gcs://") the key-value pairs are
             forwarded to ``fsspec.open``. Please see ``fsspec`` and ``urllib`` for more
-            details, and for more examples on storage options refer `here
+            details, and for more examples on storage options refer to the
+            `remote file storage options guide
             <https://pandas.pydata.org/docs/user_guide/io.html?
             highlight=storage_options#reading-writing-remote-files>`_.
 
@@ -2838,17 +2901,18 @@ class DataFrame(NDFrame, OpsMixin):
         kwargs.setdefault("showindex", index)
         tabulate = import_optional_dependency("tabulate")
         result = tabulate.tabulate(self, **kwargs)
-        if buf is None:
+        if destination is None:
             return result
 
-        with get_handle(buf, mode, storage_options=storage_options) as handles:
+        with get_handle(destination, mode, storage_options=storage_options) as handles:
             handles.handle.write(result)
         return None
 
     @overload
     def to_parquet(
         self,
-        path: None = ...,
+        destination: None = ...,
+        /,
         *,
         engine: Literal["auto", "pyarrow", "fastparquet"] = ...,
         compression: ParquetCompressionOptions = ...,
@@ -2862,7 +2926,8 @@ class DataFrame(NDFrame, OpsMixin):
     @overload
     def to_parquet(
         self,
-        path: FilePath | WriteBuffer[bytes],
+        destination: FilePath | WriteBuffer[bytes],
+        /,
         *,
         engine: Literal["auto", "pyarrow", "fastparquet"] = ...,
         compression: ParquetCompressionOptions = ...,
@@ -2873,9 +2938,11 @@ class DataFrame(NDFrame, OpsMixin):
         **kwargs,
     ) -> None: ...
 
+    @deprecate_first_arg_keyword(Pandas4Warning, "path")
     def to_parquet(
         self,
-        path: FilePath | WriteBuffer[bytes] | None = None,
+        destination: FilePath | WriteBuffer[bytes] | None = None,
+        /,
         *,
         engine: (
             Literal["auto", "pyarrow", "fastparquet"] | lib.NoDefault
@@ -2897,7 +2964,7 @@ class DataFrame(NDFrame, OpsMixin):
 
         Parameters
         ----------
-        path : str, path object, file-like object, or None, default None
+        destination : str, path object, file-like object, or None, default None
             String, path object (implementing ``os.PathLike[str]``), or file-like
             object implementing a binary ``write()`` function. If None, the result is
             returned as bytes. If a string or path, it will be used as the root
@@ -2911,6 +2978,10 @@ class DataFrame(NDFrame, OpsMixin):
             Certain URL schemes may require additional packages. For example, S3
             URLs require the ``s3fs`` library. See
             :ref:`install.optional_dependencies` for a full list.
+
+            .. versionchanged:: 3.2.0
+
+                Renamed from ``path``. Passing it by keyword is deprecated.
         engine : {'auto', 'pyarrow', 'fastparquet'}, default 'auto'
             Parquet library to use. If 'auto', then the option
             ``io.parquet.engine`` is used. The default ``io.parquet.engine``
@@ -2936,14 +3007,15 @@ class DataFrame(NDFrame, OpsMixin):
         partition_cols : list, optional, default None
             Column names by which to partition the dataset.
             Columns are partitioned in the order they are given.
-            Must be None if path is not a string.
+            Must be None if destination is not a string.
         storage_options : dict, optional
             Extra options that make sense for a particular storage connection, e.g.
             host, port, username, password, etc. For HTTP(S) URLs the key-value pairs
             are forwarded to ``urllib.request.Request`` as header options. For other
             URLs (e.g. starting with "s3://", and "gcs://") the key-value pairs are
             forwarded to ``fsspec.open``. Please see ``fsspec`` and ``urllib`` for more
-            details, and for more examples on storage options refer `here
+            details, and for more examples on storage options refer to the
+            `remote file storage options guide
             <https://pandas.pydata.org/docs/user_guide/io.html?
             highlight=storage_options#reading-writing-remote-files>`_.
         filesystem : fsspec or pyarrow filesystem, default None
@@ -2958,10 +3030,10 @@ class DataFrame(NDFrame, OpsMixin):
 
         Returns
         -------
-        bytes if no path argument is provided else None
+        bytes if no destination argument is provided else None
             Returns the DataFrame converted to the binary parquet format as bytes if no
-            path argument. Returns None and writes the DataFrame to the specified
-            location in the Parquet format if the path argument is provided.
+            destination argument. Returns None and writes the DataFrame to the specified
+            location in the Parquet format if the destination argument is provided.
 
         See Also
         --------
@@ -3007,7 +3079,7 @@ class DataFrame(NDFrame, OpsMixin):
 
         return to_parquet(
             self,
-            path,
+            destination,
             engine,
             compression=compression,
             index=index,
@@ -3020,7 +3092,8 @@ class DataFrame(NDFrame, OpsMixin):
     @overload
     def to_orc(
         self,
-        path: None = ...,
+        destination: None = ...,
+        /,
         *,
         engine: Literal["pyarrow"] = ...,
         index: bool | None = ...,
@@ -3030,7 +3103,8 @@ class DataFrame(NDFrame, OpsMixin):
     @overload
     def to_orc(
         self,
-        path: FilePath | WriteBuffer[bytes],
+        destination: FilePath | WriteBuffer[bytes],
+        /,
         *,
         engine: Literal["pyarrow"] = ...,
         index: bool | None = ...,
@@ -3040,16 +3114,19 @@ class DataFrame(NDFrame, OpsMixin):
     @overload
     def to_orc(
         self,
-        path: FilePath | WriteBuffer[bytes] | None,
+        destination: FilePath | WriteBuffer[bytes] | None,
+        /,
         *,
         engine: Literal["pyarrow"] = ...,
         index: bool | None = ...,
         engine_kwargs: dict[str, Any] | None = ...,
     ) -> bytes | None: ...
 
+    @deprecate_first_arg_keyword(Pandas4Warning, "path")
     def to_orc(
         self,
-        path: FilePath | WriteBuffer[bytes] | None = None,
+        destination: FilePath | WriteBuffer[bytes] | None = None,
+        /,
         *,
         engine: Literal["pyarrow"] = "pyarrow",
         index: bool | None = None,
@@ -3065,11 +3142,11 @@ class DataFrame(NDFrame, OpsMixin):
 
         Parameters
         ----------
-        path : str, file-like object or None, default None
+        destination : str, file-like object or None, default None
             If a string, it will be used as the root directory path
             when writing a partitioned dataset. By file-like object,
             we refer to objects with a write() method, such as a file handle
-            (e.g. via builtin open function). If path is None,
+            (e.g. via builtin open function). If destination is None,
             a bytes object is returned.
 
             The string could be a URL. Valid URL schemes include http, ftp, s3,
@@ -3080,6 +3157,10 @@ class DataFrame(NDFrame, OpsMixin):
             Certain URL schemes may require additional packages. For example, S3
             URLs require the ``s3fs`` library. See
             :ref:`install.optional_dependencies` for a full list.
+
+            .. versionchanged:: 3.2.0
+
+                Renamed from ``path``. Passing it by keyword is deprecated.
         engine : {'pyarrow'}, default 'pyarrow'
             ORC library to use.
         index : bool, optional
@@ -3095,8 +3176,9 @@ class DataFrame(NDFrame, OpsMixin):
 
         Returns
         -------
-        bytes if no ``path`` argument is provided else None
-            Bytes object with DataFrame data if ``path`` is not specified else None.
+        bytes if no ``destination`` argument is provided else None
+            Bytes object with DataFrame data if ``destination`` is not specified
+            else None.
 
         Raises
         ------
@@ -3116,8 +3198,8 @@ class DataFrame(NDFrame, OpsMixin):
 
         Notes
         -----
-        * Find more information on ORC
-          `here <https://en.wikipedia.org/wiki/Apache_ORC>`__.
+        * Find more information on the `Apache ORC format
+          <https://en.wikipedia.org/wiki/Apache_ORC>`__.
         * Before using this function you should read the :ref:`user guide about
           ORC <io.orc>` and :ref:`install optional dependencies <install.warn_orc>`.
         * This function requires `pyarrow <https://arrow.apache.org/docs/python/>`_
@@ -3147,13 +3229,14 @@ class DataFrame(NDFrame, OpsMixin):
         from pandas.io.orc import to_orc
 
         return to_orc(
-            self, path, engine=engine, index=index, engine_kwargs=engine_kwargs
+            self, destination, engine=engine, index=index, engine_kwargs=engine_kwargs
         )
 
     @overload
     def to_html(
         self,
-        buf: FilePath | WriteBuffer[str],
+        destination: FilePath | WriteBuffer[str],
+        /,
         *,
         columns: Axes | None = ...,
         col_space: ColspaceArgType | None = ...,
@@ -3166,6 +3249,7 @@ class DataFrame(NDFrame, OpsMixin):
         index_names: bool = ...,
         justify: str | None = ...,
         max_rows: int | None = ...,
+        min_rows: int | None = ...,
         max_cols: int | None = ...,
         show_dimensions: bool | str = ...,
         decimal: str = ...,
@@ -3182,7 +3266,8 @@ class DataFrame(NDFrame, OpsMixin):
     @overload
     def to_html(
         self,
-        buf: None = ...,
+        destination: None = ...,
+        /,
         *,
         columns: Axes | None = ...,
         col_space: ColspaceArgType | None = ...,
@@ -3195,6 +3280,7 @@ class DataFrame(NDFrame, OpsMixin):
         index_names: bool = ...,
         justify: str | None = ...,
         max_rows: int | None = ...,
+        min_rows: int | None = ...,
         max_cols: int | None = ...,
         show_dimensions: bool | str = ...,
         decimal: str = ...,
@@ -3208,9 +3294,11 @@ class DataFrame(NDFrame, OpsMixin):
         encoding: str | None = ...,
     ) -> str: ...
 
+    @deprecate_first_arg_keyword(Pandas4Warning, "buf")
     def to_html(
         self,
-        buf: FilePath | WriteBuffer[str] | None = None,
+        destination: FilePath | WriteBuffer[str] | None = None,
+        /,
         *,
         columns: Axes | None = None,
         col_space: ColspaceArgType | None = None,
@@ -3223,6 +3311,7 @@ class DataFrame(NDFrame, OpsMixin):
         index_names: bool = True,
         justify: str | None = None,
         max_rows: int | None = None,
+        min_rows: int | None = None,
         max_cols: int | None = None,
         show_dimensions: bool | str = False,
         decimal: str = ".",
@@ -3244,8 +3333,12 @@ class DataFrame(NDFrame, OpsMixin):
 
         Parameters
         ----------
-        buf : str, Path or StringIO-like, optional, default None
+        destination : str, Path or StringIO-like, optional, default None
             Buffer to write to. If None, the output is returned as a string.
+
+            .. versionchanged:: 3.2.0
+
+                Renamed from ``buf``. Passing it by keyword is deprecated.
         columns : array-like, optional, default None
             The subset of columns to write. Writes all columns by default.
         col_space : str or int, list or dict of int or str, optional
@@ -3263,11 +3356,11 @@ class DataFrame(NDFrame, OpsMixin):
             name.
             The result of each function must be a unicode string.
             List/tuple must be of length equal to the number of columns.
-        float_format : one-parameter function, optional, default None
-            Formatter function to apply to columns' elements if they are
-            floats. This function must return a unicode string and will be
-            applied only to the non-``NaN`` elements, with ``NaN`` being
-            handled by ``na_rep``.
+        float_format : str or one-parameter function, optional, default None
+            Formatter to apply to columns' elements if they are floats, e.g.
+            ``"%.2f"``, ``"{:.2f}"`` or ``"{:.2f}".format``. It is applied
+            only to the non-``NaN`` elements, with ``NaN`` being handled by
+            ``na_rep``.
         sparsify : bool, optional, default True
             Set to False for a DataFrame with a hierarchical index to print
             every multiindex key at each row.
@@ -3291,6 +3384,11 @@ class DataFrame(NDFrame, OpsMixin):
             * unset.
         max_rows : int, optional
             Maximum number of rows to display in the console.
+        min_rows : int, optional
+            The number of rows to display in a truncated table (when number
+            of rows is above `max_rows`).
+
+            .. versionadded:: 3.2.0
         max_cols : int, optional
             Maximum number of columns to display in the console.
         show_dimensions : bool, default False
@@ -3323,7 +3421,7 @@ class DataFrame(NDFrame, OpsMixin):
         Returns
         -------
         str or None
-            If buf is None, returns the result as a string. Otherwise returns
+            If destination is None, returns the result as a string. Otherwise returns
             None.
 
         See Also
@@ -3418,12 +3516,13 @@ class DataFrame(NDFrame, OpsMixin):
             escape=escape,
             decimal=decimal,
             max_rows=max_rows,
+            min_rows=min_rows,
             max_cols=max_cols,
             show_dimensions=show_dimensions,
         )
         # TODO: a generic formatter wld b in DataFrameFormatter
         return fmt.DataFrameRenderer(formatter).to_html(
-            buf=buf,
+            buf=destination,
             classes=classes,
             notebook=notebook,
             border=border,
@@ -3435,7 +3534,8 @@ class DataFrame(NDFrame, OpsMixin):
     @overload
     def to_xml(
         self,
-        path_or_buffer: None = ...,
+        destination: None = ...,
+        /,
         *,
         index: bool = ...,
         root_name: str | None = ...,
@@ -3457,7 +3557,8 @@ class DataFrame(NDFrame, OpsMixin):
     @overload
     def to_xml(
         self,
-        path_or_buffer: FilePath | WriteBuffer[bytes] | WriteBuffer[str],
+        destination: FilePath | WriteBuffer[bytes] | WriteBuffer[str],
+        /,
         *,
         index: bool = ...,
         root_name: str | None = ...,
@@ -3476,9 +3577,11 @@ class DataFrame(NDFrame, OpsMixin):
         storage_options: StorageOptions | None = ...,
     ) -> None: ...
 
+    @deprecate_first_arg_keyword(Pandas4Warning, "path_or_buffer")
     def to_xml(
         self,
-        path_or_buffer: FilePath | WriteBuffer[bytes] | WriteBuffer[str] | None = None,
+        destination: FilePath | WriteBuffer[bytes] | WriteBuffer[str] | None = None,
+        /,
         *,
         index: bool = True,
         root_name: str | None = "data",
@@ -3512,10 +3615,14 @@ class DataFrame(NDFrame, OpsMixin):
 
         Parameters
         ----------
-        path_or_buffer : str, path object, file-like object, or None, default None
+        destination : str, path object, file-like object, or None, default None
             String, path object (implementing ``os.PathLike[str]``), or file-like
             object implementing a ``write()`` function. If None, the result is returned
             as a string.
+
+            .. versionchanged:: 3.2.0
+
+                Renamed from ``path_or_buffer``. Passing it by keyword is deprecated.
         index : bool, default True
             Whether to include index in XML document.
         root_name : str, default 'data'
@@ -3564,7 +3671,7 @@ class DataFrame(NDFrame, OpsMixin):
             scripts and not later versions is currently supported.
         compression : str or dict, default 'infer'
             For on-the-fly compression of the output data. If 'infer' and
-            'path_or_buffer' is
+            'destination' is
             path-like, then detect compression from the following extensions: '.gz',
             '.bz2', '.zip', '.xz', '.zst', '.tar', '.tar.gz', '.tar.xz' or '.tar.bz2'
             (otherwise no compression).
@@ -3584,7 +3691,8 @@ class DataFrame(NDFrame, OpsMixin):
             are forwarded to ``urllib.request.Request`` as header options. For other
             URLs (e.g. starting with "s3://", and "gcs://") the key-value pairs are
             forwarded to ``fsspec.open``. Please see ``fsspec`` and ``urllib`` for more
-            details, and for more examples on storage options refer `here
+            details, and for more examples on storage options refer to the
+            `remote file storage options guide
             <https://pandas.pydata.org/docs/user_guide/io.html?
             highlight=storage_options#reading-writing-remote-files>`_.
 
@@ -3690,7 +3798,7 @@ class DataFrame(NDFrame, OpsMixin):
 
         xml_formatter = TreeBuilder(
             self,
-            path_or_buffer=path_or_buffer,
+            path_or_buffer=destination,
             index=index,
             root_name=root_name,
             row_name=row_name,
@@ -4786,6 +4894,14 @@ class DataFrame(NDFrame, OpsMixin):
                 "Must pass DataFrame or 2-d ndarray with boolean values only"
             )
 
+        if not key.size:
+            # an empty key may be object dtype, which the align below keeps
+            key = key.astype(bool)
+        # a label missing from key or an NA in it means "do not set" (GH#57083)
+        key = key.align(self, join="right", fill_value=False)[0]
+        if key._mgr.any_extension_types:
+            key = key.fillna(False)
+
         try:
             self._where(-key, value, inplace=True)
         except ValueError as err:
@@ -5552,7 +5668,7 @@ class DataFrame(NDFrame, OpsMixin):
         * To select Pandas categorical dtypes, use ``'category'``
         * To select all timezone-aware datetime dtypes, use ``'datetimetz'``
           or :class:`pandas.DatetimeTZDtype`; a string such as
-          ``'datetime64[ns, US/Eastern]'`` selects only that exact dtype
+          ``'datetime64[ns, America/New_York]'`` selects only that exact dtype
         * To select all period dtypes, use :class:`pandas.PeriodDtype`; a
           string such as ``'period[D]'`` selects only that frequency
         * An :class:`~pandas.api.extensions.ExtensionDtype` subclass matches
@@ -7533,7 +7649,7 @@ class DataFrame(NDFrame, OpsMixin):
             If `freq` is specified as "infer" then it will be inferred from
             the freq or inferred_freq attributes of the index. If neither of
             those attributes exist, a ValueError is thrown.
-        axis : {0 or 'index', 1 or 'columns', None}, default None
+        axis : {0 or 'index', 1 or 'columns'}, default 0
             Shift direction. For `Series` this parameter is unused and defaults to 0.
         fill_value : object, optional
             The scalar value to use for newly introduced missing values.
@@ -9795,8 +9911,8 @@ class DataFrame(NDFrame, OpsMixin):
         Notes
         -----
         This function cannot be used with all column types. For example, when
-        specifying columns with `object` or `category` dtypes, ``TypeError`` is
-        raised.
+        specifying columns with complex or unordered `category` dtypes,
+        ``TypeError`` is raised.
 
         Examples
         --------
@@ -10049,11 +10165,13 @@ class DataFrame(NDFrame, OpsMixin):
         --------
         >>> df = pd.DataFrame(
         ...     {"Grade": ["A", "B", "A", "C"]},
-        ...     index=[
-        ...         ["Final exam", "Final exam", "Coursework", "Coursework"],
-        ...         ["History", "Geography", "History", "Geography"],
-        ...         ["January", "February", "March", "April"],
-        ...     ],
+        ...     index=pd.MultiIndex.from_arrays(
+        ...         [
+        ...             ["Final exam", "Final exam", "Coursework", "Coursework"],
+        ...             ["History", "Geography", "History", "Geography"],
+        ...             ["January", "February", "March", "April"],
+        ...         ]
+        ...     ),
         ... )
         >>> df
                                             Grade
@@ -10647,6 +10765,7 @@ class DataFrame(NDFrame, OpsMixin):
         new_data = self._dispatch_frame_op(other, op, axis=axis)
         return self._construct_result(new_data, other=other)
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def eq(self, other, axis: Axis = "columns", level=None) -> DataFrame:
         """
         Get Equal to of dataframe and other, element-wise (binary operator `eq`).
@@ -10778,10 +10897,12 @@ class DataFrame(NDFrame, OpsMixin):
         ...         "cost": [250, 150, 100, 150, 300, 220],
         ...         "revenue": [100, 250, 300, 200, 175, 225],
         ...     },
-        ...     index=[
-        ...         ["Q1", "Q1", "Q1", "Q2", "Q2", "Q2"],
-        ...         ["A", "B", "C", "A", "B", "C"],
-        ...     ],
+        ...     index=pd.MultiIndex.from_arrays(
+        ...         [
+        ...             ["Q1", "Q1", "Q1", "Q2", "Q2", "Q2"],
+        ...             ["A", "B", "C", "A", "B", "C"],
+        ...         ]
+        ...     ),
         ... )
         >>> df_multindex
               cost  revenue
@@ -10803,6 +10924,7 @@ class DataFrame(NDFrame, OpsMixin):
         """
         return self._flex_cmp_method(other, operator.eq, axis=axis, level=level)
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def ne(self, other, axis: Axis = "columns", level=None) -> DataFrame:
         """
         Get Not equal to of dataframe and other, element-wise (binary operator `ne`).
@@ -10934,10 +11056,12 @@ class DataFrame(NDFrame, OpsMixin):
         ...         "cost": [250, 150, 100, 150, 300, 220],
         ...         "revenue": [100, 250, 300, 200, 175, 225],
         ...     },
-        ...     index=[
-        ...         ["Q1", "Q1", "Q1", "Q2", "Q2", "Q2"],
-        ...         ["A", "B", "C", "A", "B", "C"],
-        ...     ],
+        ...     index=pd.MultiIndex.from_arrays(
+        ...         [
+        ...             ["Q1", "Q1", "Q1", "Q2", "Q2", "Q2"],
+        ...             ["A", "B", "C", "A", "B", "C"],
+        ...         ]
+        ...     ),
         ... )
         >>> df_multindex
               cost  revenue
@@ -10959,6 +11083,7 @@ class DataFrame(NDFrame, OpsMixin):
         """
         return self._flex_cmp_method(other, operator.ne, axis=axis, level=level)
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def le(self, other, axis: Axis = "columns", level=None) -> DataFrame:
         """
         Get Less than or equal to of dataframe and other, \
@@ -11084,10 +11209,11 @@ class DataFrame(NDFrame, OpsMixin):
 
         Compare to a MultiIndex by level.
 
-        >>> df_multindex = pd.DataFrame({'cost': [250, 150, 100, 150, 300, 220],
-        ...                              'revenue': [100, 250, 300, 200, 175, 225]},
-        ...                             index=[['Q1', 'Q1', 'Q1', 'Q2', 'Q2', 'Q2'],
-        ...                                    ['A', 'B', 'C', 'A', 'B', 'C']])
+        >>> df_multindex = pd.DataFrame(
+        ...     {'cost': [250, 150, 100, 150, 300, 220],
+        ...      'revenue': [100, 250, 300, 200, 175, 225]},
+        ...     index=pd.MultiIndex.from_arrays([['Q1', 'Q1', 'Q1', 'Q2', 'Q2', 'Q2'],
+        ...                                      ['A', 'B', 'C', 'A', 'B', 'C']]))
         >>> df_multindex
               cost  revenue
         Q1 A   250      100
@@ -11108,6 +11234,7 @@ class DataFrame(NDFrame, OpsMixin):
         """
         return self._flex_cmp_method(other, operator.le, axis=axis, level=level)
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def lt(self, other, axis: Axis = "columns", level=None) -> DataFrame:
         """
         Get Less than of dataframe and other, element-wise (binary operator `lt`).
@@ -11239,10 +11366,12 @@ class DataFrame(NDFrame, OpsMixin):
         ...         "cost": [250, 150, 100, 150, 300, 220],
         ...         "revenue": [100, 250, 300, 200, 175, 225],
         ...     },
-        ...     index=[
-        ...         ["Q1", "Q1", "Q1", "Q2", "Q2", "Q2"],
-        ...         ["A", "B", "C", "A", "B", "C"],
-        ...     ],
+        ...     index=pd.MultiIndex.from_arrays(
+        ...         [
+        ...             ["Q1", "Q1", "Q1", "Q2", "Q2", "Q2"],
+        ...             ["A", "B", "C", "A", "B", "C"],
+        ...         ]
+        ...     ),
         ... )
         >>> df_multindex
               cost  revenue
@@ -11264,6 +11393,7 @@ class DataFrame(NDFrame, OpsMixin):
         """
         return self._flex_cmp_method(other, operator.lt, axis=axis, level=level)
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def ge(self, other, axis: Axis = "columns", level=None) -> DataFrame:
         """
         Get Greater than or equal to of dataframe and other, \
@@ -11389,10 +11519,11 @@ class DataFrame(NDFrame, OpsMixin):
 
         Compare to a MultiIndex by level.
 
-        >>> df_multindex = pd.DataFrame({'cost': [250, 150, 100, 150, 300, 220],
-        ...                              'revenue': [100, 250, 300, 200, 175, 225]},
-        ...                             index=[['Q1', 'Q1', 'Q1', 'Q2', 'Q2', 'Q2'],
-        ...                                    ['A', 'B', 'C', 'A', 'B', 'C']])
+        >>> df_multindex = pd.DataFrame(
+        ...     {'cost': [250, 150, 100, 150, 300, 220],
+        ...      'revenue': [100, 250, 300, 200, 175, 225]},
+        ...     index=pd.MultiIndex.from_arrays([['Q1', 'Q1', 'Q1', 'Q2', 'Q2', 'Q2'],
+        ...                                      ['A', 'B', 'C', 'A', 'B', 'C']]))
         >>> df_multindex
               cost  revenue
         Q1 A   250      100
@@ -11413,6 +11544,7 @@ class DataFrame(NDFrame, OpsMixin):
         """
         return self._flex_cmp_method(other, operator.ge, axis=axis, level=level)
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def gt(self, other, axis: Axis = "columns", level=None) -> DataFrame:
         """
         Get Greater than of dataframe and other, element-wise (binary operator `gt`).
@@ -11544,10 +11676,12 @@ class DataFrame(NDFrame, OpsMixin):
         ...         "cost": [250, 150, 100, 150, 300, 220],
         ...         "revenue": [100, 250, 300, 200, 175, 225],
         ...     },
-        ...     index=[
-        ...         ["Q1", "Q1", "Q1", "Q2", "Q2", "Q2"],
-        ...         ["A", "B", "C", "A", "B", "C"],
-        ...     ],
+        ...     index=pd.MultiIndex.from_arrays(
+        ...         [
+        ...             ["Q1", "Q1", "Q1", "Q2", "Q2", "Q2"],
+        ...             ["A", "B", "C", "A", "B", "C"],
+        ...         ]
+        ...     ),
         ... )
         >>> df_multindex
               cost  revenue
@@ -11569,6 +11703,7 @@ class DataFrame(NDFrame, OpsMixin):
         """
         return self._flex_cmp_method(other, operator.gt, axis=axis, level=level)
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def add(
         self, other, axis: Axis = "columns", level=None, fill_value=None
     ) -> DataFrame:
@@ -11686,6 +11821,7 @@ class DataFrame(NDFrame, OpsMixin):
             other, operator.add, level=level, fill_value=fill_value, axis=axis
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def radd(
         self, other, axis: Axis = "columns", level=None, fill_value=None
     ) -> DataFrame:
@@ -11803,6 +11939,7 @@ class DataFrame(NDFrame, OpsMixin):
             other, roperator.radd, level=level, fill_value=fill_value, axis=axis
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def sub(
         self, other, axis: Axis = "columns", level=None, fill_value=None
     ) -> DataFrame:
@@ -11921,6 +12058,7 @@ class DataFrame(NDFrame, OpsMixin):
 
     subtract = sub
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def rsub(
         self, other, axis: Axis = "columns", level=None, fill_value=None
     ) -> DataFrame:
@@ -12037,6 +12175,7 @@ class DataFrame(NDFrame, OpsMixin):
             other, roperator.rsub, level=level, fill_value=fill_value, axis=axis
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def mul(
         self, other, axis: Axis = "columns", level=None, fill_value=None
     ) -> DataFrame:
@@ -12157,6 +12296,7 @@ class DataFrame(NDFrame, OpsMixin):
 
     multiply = mul
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def rmul(
         self, other, axis: Axis = "columns", level=None, fill_value=None
     ) -> DataFrame:
@@ -12257,6 +12397,7 @@ class DataFrame(NDFrame, OpsMixin):
             other, roperator.rmul, level=level, fill_value=fill_value, axis=axis
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def truediv(
         self, other, axis: Axis = "columns", level=None, fill_value=None
     ) -> DataFrame:
@@ -12374,6 +12515,7 @@ class DataFrame(NDFrame, OpsMixin):
     div = truediv
     divide = truediv
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def rtruediv(
         self, other, axis: Axis = "columns", level=None, fill_value=None
     ) -> DataFrame:
@@ -12469,6 +12611,7 @@ class DataFrame(NDFrame, OpsMixin):
 
     rdiv = rtruediv
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def floordiv(
         self, other, axis: Axis = "columns", level=None, fill_value=None
     ) -> DataFrame:
@@ -12562,6 +12705,7 @@ class DataFrame(NDFrame, OpsMixin):
             other, operator.floordiv, level=level, fill_value=fill_value, axis=axis
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def rfloordiv(
         self, other, axis: Axis = "columns", level=None, fill_value=None
     ) -> DataFrame:
@@ -12655,6 +12799,7 @@ class DataFrame(NDFrame, OpsMixin):
             other, roperator.rfloordiv, level=level, fill_value=fill_value, axis=axis
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def mod(
         self, other, axis: Axis = "columns", level=None, fill_value=None
     ) -> DataFrame:
@@ -12748,6 +12893,7 @@ class DataFrame(NDFrame, OpsMixin):
             other, operator.mod, level=level, fill_value=fill_value, axis=axis
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def rmod(
         self, other, axis: Axis = "columns", level=None, fill_value=None
     ) -> DataFrame:
@@ -12841,6 +12987,7 @@ class DataFrame(NDFrame, OpsMixin):
             other, roperator.rmod, level=level, fill_value=fill_value, axis=axis
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def pow(
         self, other, axis: Axis = "columns", level=None, fill_value=None
     ) -> DataFrame:
@@ -12934,6 +13081,7 @@ class DataFrame(NDFrame, OpsMixin):
             other, operator.pow, level=level, fill_value=fill_value, axis=axis
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def rpow(
         self, other, axis: Axis = "columns", level=None, fill_value=None
     ) -> DataFrame:
@@ -13454,7 +13602,7 @@ class DataFrame(NDFrame, OpsMixin):
     def update(
         self,
         other,
-        join: UpdateJoin = "left",
+        join: UpdateJoin | lib.NoDefault = lib.no_default,
         overwrite: bool = True,
         filter_func=None,
         errors: IgnoreRaise = "ignore",
@@ -13474,6 +13622,10 @@ class DataFrame(NDFrame, OpsMixin):
         join : {'left'}, default 'left'
             Only left join is implemented, keeping the index and columns of the
             original object.
+
+            .. deprecated:: 3.2.0
+                The ``join`` keyword is deprecated and will be removed in a
+                future version.
         overwrite : bool, default True
             How to handle non-NA values for overlapping keys:
 
@@ -13500,7 +13652,7 @@ class DataFrame(NDFrame, OpsMixin):
             * When `errors='raise'` and there's overlapping non-NA data.
             * When `errors` is not either `'ignore'` or `'raise'`
         NotImplementedError
-            * If `join != 'left'`
+            * If `join` is passed and is not `'left'`
 
         See Also
         --------
@@ -13576,9 +13728,17 @@ class DataFrame(NDFrame, OpsMixin):
                     stacklevel=2,
                 )
 
-        # TODO: Support other joins
-        if join != "left":  # pragma: no cover
-            raise NotImplementedError("Only left join is supported")
+        if join is not lib.no_default:
+            if join != "left":
+                raise NotImplementedError("Only left join is supported")
+            # GH#21855
+            warnings.warn(
+                "The 'join' keyword in DataFrame.update is deprecated and will be "
+                "removed in a future version. Only 'left' was ever supported; "
+                "omit the keyword instead.",
+                Pandas4Warning,
+                stacklevel=find_stack_level(),
+            )
         if errors not in ["ignore", "raise"]:
             raise ValueError("The parameter errors must be either 'ignore' or 'raise'")
 
@@ -13650,7 +13810,7 @@ class DataFrame(NDFrame, OpsMixin):
             will be used to determine the groups (the Series' values are first
             aligned; see ``.align()`` method). If a list or ndarray of length
             equal to the number of rows is passed (see the `groupby user guide
-            <https://pandas.pydata.org/pandas-docs/stable/user_guide/groupby.html#splitting-an-object-into-groups>`_),
+            <https://pandas.pydata.org/docs/user_guide/groupby.html#splitting-an-object-into-groups>`_),
             the values are used as-is to determine the groups. A label or list
             of labels may be passed to group by the columns in ``self``.
             Notice that a tuple is interpreted as a (single) key.
@@ -14787,7 +14947,7 @@ class DataFrame(NDFrame, OpsMixin):
 
         If you have multi-index columns:
 
-        >>> df.columns = [list("ABC"), list("DEF")]
+        >>> df.columns = pd.MultiIndex.from_arrays([list("ABC"), list("DEF")])
         >>> df
         A  B  C
         D  E  F
@@ -14988,15 +15148,20 @@ class DataFrame(NDFrame, OpsMixin):
         Parameters
         ----------
         func : function, str, list or dict
-            Function to use for aggregating the data. If a function, must either
-            work when passed a DataFrame or when passed to DataFrame.apply.
+            Function to use for aggregating the data.
 
             Accepted combinations are:
 
-            - function
-            - string function name
-            - list of functions and/or function names, e.g. ``[np.sum, 'mean']``
+            - function: passed each column (``axis=0``) or each row
+              (``axis=1``) as a Series, as in :meth:`DataFrame.apply`, and
+              should return a scalar.
+            - string: the name of a DataFrame method, e.g. ``"mean"`` for
+              :meth:`DataFrame.mean`, or failing that of a NumPy function.
+            - list of functions and/or function names, e.g. ``[np.sum, "mean"]``
             - dict of axis labels -> functions, function names or list of such.
+
+            Functions in a list or dict are applied to each column (or row)
+            separately, so names refer to Series methods.
         axis : {0 or 'index', 1 or 'columns'}, default 0
                 If 0 or 'index': apply function to each column.
                 If 1 or 'columns': apply function to each row.
@@ -15011,8 +15176,8 @@ class DataFrame(NDFrame, OpsMixin):
 
             The return can be:
 
-            * scalar : when Series.agg is called with single function
-            * Series : when DataFrame.agg is called with a single function
+            * scalar : when Series.agg is called with a single reducing function
+            * Series : when DataFrame.agg is called with a single reducing function
             * DataFrame : when DataFrame.agg is called with several functions
 
         See Also
@@ -15023,7 +15188,7 @@ class DataFrame(NDFrame, OpsMixin):
         DataFrame.resample : Perform operations over resampled bins.
         DataFrame.rolling : Perform operations over rolling window.
         DataFrame.expanding : Perform operations over expanding window.
-        core.window.ewm.ExponentialMovingWindow : Perform operation over exponential
+        api.typing.ExponentialMovingWindow : Perform operation over exponential
             weighted window.
 
         Notes
@@ -15040,8 +15205,6 @@ class DataFrame(NDFrame, OpsMixin):
         Functions that mutate the passed object can produce unexpected
         behavior or errors and are not supported. See :ref:`gotchas.udf-mutation`
         for more details.
-
-        A passed user-defined-function will be passed a Series for evaluation.
 
         If ``func`` defines an index relabeling, ``axis`` must be ``0`` or ``index``.
 
@@ -15299,8 +15462,8 @@ class DataFrame(NDFrame, OpsMixin):
 
          .. note::
 
-                When ``raw=True``, the result dtype is inferred from the **first**
-                returned value.
+                When ``raw=True`` and ``func`` returns list-like results, the
+                result dtype is inferred from the **first** returned value.
 
         result_type : {'expand', 'reduce', 'broadcast', None}, default None
             How to interpret list-like results from `func`:
@@ -15687,6 +15850,8 @@ class DataFrame(NDFrame, OpsMixin):
         # infer_objects is needed for
         #  test_append_empty_frame_to_series_with_dateutil_tz
         row_df = row_df.infer_objects().rename_axis(index.names)
+        # infer_objects splits an object row into one block per column
+        row_df._consolidate_inplace()
 
         if row_df.columns.equals(self.columns):
             # Pre-cast the row's value to the original column dtype where the
@@ -16008,14 +16173,26 @@ class DataFrame(NDFrame, OpsMixin):
             # join indexes only using concat
             if can_concat:
                 if how in {"left", "right"}:
-                    res = concat(
-                        frames, axis=1, join="outer", verify_integrity=True, sort=sort
-                    )
                     index = self.index if how == "left" else frames[-1].index
                     if sort:
                         index = index.sort_values()
-                    result = res.reindex(index)
-                    return result
+                    # align to the union as an outer concat would, but take only
+                    # the result's rows so keys absent from it do not upcast the
+                    # kept columns, see GH#28269
+                    union = get_objs_combined_axis(frames, sort=False)[0]
+                    target = union.reindex(index)[1]
+                    aligned = []
+                    for frame in frames:
+                        if union.equals(frame.index):
+                            indexer = target
+                        else:
+                            indexer = algorithms.take_nd(
+                                frame.index.get_indexer(union), target, fill_value=-1
+                            )
+                        aligned.append(
+                            frame._reindex_with_indexers({0: [index, indexer]})
+                        )
+                    return concat(aligned, axis=1, verify_integrity=True)
                 else:
                     if how == "outer":
                         sort = True
@@ -16636,6 +16813,12 @@ class DataFrame(NDFrame, OpsMixin):
         dogs   1.0   NaN
         cats   NaN   1.0
         """  # noqa: E501
+        if is_list_like(method) and not callable(method):
+            raise TypeError(
+                "method must be a string or a callable, got "
+                f"{type(method).__name__}. To correlate with another Series or "
+                "DataFrame, use DataFrame.corrwith."
+            )
         data = self._get_numeric_data() if numeric_only else self
         cols = data.columns
         idx = cols.copy()
@@ -16730,10 +16913,10 @@ class DataFrame(NDFrame, OpsMixin):
         See Also
         --------
         Series.cov : Compute covariance with another Series.
-        core.window.ewm.ExponentialMovingWindow.cov : Exponential weighted sample
+        api.typing.ExponentialMovingWindow.cov : Exponential weighted sample
             covariance.
-        core.window.expanding.Expanding.cov : Expanding sample covariance.
-        core.window.rolling.Rolling.cov : Rolling sample covariance.
+        api.typing.Expanding.cov : Expanding sample covariance.
+        api.typing.Rolling.cov : Rolling sample covariance.
 
         Notes
         -----
@@ -16898,10 +17081,16 @@ class DataFrame(NDFrame, OpsMixin):
         this = self._get_numeric_data() if numeric_only else self
 
         if isinstance(other, Series):
-            return this.apply(
+            result = this.apply(
                 lambda x: other.corr(x, method=method, min_periods=min_periods),
                 axis=axis,
             )
+            if isinstance(result.dtype, ExtensionDtype):
+                # apply retains the frame's extension dtype for a pointwise
+                #  result; a correlation coefficient is a float, see
+                #  test_corrwith_series_ea_frame_is_float64. GH#61812
+                result = result.astype(np.float64)
+            return result
 
         if numeric_only:
             other = other._get_numeric_data()
@@ -17091,11 +17280,13 @@ class DataFrame(NDFrame, OpsMixin):
             if isinstance(dtype, ExtensionDtype):
                 df = df.astype(dtype)
                 arr = concat_compat(list(df._iter_column_arrays()))
-                return arr._reduce(name, skipna=skipna, keepdims=False, **kwds)
-            values = df.values
+                result = arr._reduce(name, skipna=skipna, keepdims=False, **kwds)
+            else:
+                arr = df.values
+                result = func(arr)
             return maybe_unbox_numpy_scalar(
-                func(values),
-                object_with_dtype=None if name in ["any", "all"] else values,
+                result,
+                object_with_dtype=None if name in ["any", "all"] else arr,
             )
         elif axis == 1:
             if len(df.index) == 0:
@@ -17168,13 +17359,43 @@ class DataFrame(NDFrame, OpsMixin):
                     arr = concat_compat(list(df._iter_column_arrays()))
                     assert isinstance(arr, ExtensionArray)
                     nrows, ncols = df.shape
-                    row_index = np.tile(np.arange(nrows, dtype=np.intp), ncols)
                     if name in ("idxmin", "idxmax"):
                         if not skipna and arr.isna().any():
                             # Match the error raised by GroupBy._idxmax_idxmin
                             raise ValueError(
                                 f"{name} with skipna=False encountered an NA value."
                             )
+                    from pandas.core.arrays.arrow.array import ArrowExtensionArray
+
+                    masked = arr
+                    if isinstance(dtype, ArrowDtype) and dtype.kind in "iufb":
+                        assert isinstance(arr, ArrowExtensionArray)
+                        masked = arr._to_masked()
+                    if isinstance(masked, BaseMaskedArray):
+                        # arr holds the frame's columns one after another;
+                        # reshaping to (ncols, nrows) and transposing gives
+                        # an (nrows, ncols) array matching the frame, and
+                        # _groupby_op with ngroups=1 then reduces each
+                        # frame row as one group
+                        op_kwargs = dict(kwds)
+                        min_count = op_kwargs.pop("min_count", -1)
+                        res_values = (
+                            masked.reshape(ncols, nrows)
+                            .T._groupby_op(
+                                how=name,
+                                has_dropped_na=False,
+                                min_count=min_count,
+                                ngroups=1,
+                                ids=np.zeros(ncols, dtype=np.intp),
+                                skipna=skipna,
+                                **op_kwargs,
+                            )
+                            .reshape(-1)
+                        )
+                        if isinstance(arr, ArrowExtensionArray):
+                            res_values = arr._groupby_result_to_arrow(res_values)
+                        return Series(res_values, index=df.index)
+                    row_index = np.tile(np.arange(nrows, dtype=np.intp), ncols)
                     op_kwargs = dict(kwds)
                     min_count = op_kwargs.pop("min_count", -1)
                     try:
@@ -18931,7 +19152,7 @@ class DataFrame(NDFrame, OpsMixin):
 
         See Also
         --------
-        core.window.expanding.Expanding.min : Similar functionality
+        api.typing.Expanding.min : Similar functionality
             but ignores ``NaN`` values.
         DataFrame.min : Return the minimum over
             DataFrame axis.
@@ -19039,7 +19260,7 @@ class DataFrame(NDFrame, OpsMixin):
 
         See Also
         --------
-        core.window.expanding.Expanding.max : Similar functionality
+        api.typing.Expanding.max : Similar functionality
             but ignores ``NaN`` values.
         DataFrame.max : Return the maximum over
             DataFrame axis.
@@ -19147,7 +19368,7 @@ class DataFrame(NDFrame, OpsMixin):
 
         See Also
         --------
-        core.window.expanding.Expanding.sum : Similar functionality
+        api.typing.Expanding.sum : Similar functionality
             but ignores ``NaN`` values.
         DataFrame.sum : Return the sum over
             DataFrame axis.
@@ -19365,7 +19586,13 @@ class DataFrame(NDFrame, OpsMixin):
         2    2
         dtype: int64
         """
-        return self.apply(Series.nunique, axis=axis, dropna=dropna)
+        result = self.apply(Series.nunique, axis=axis, dropna=dropna)
+        if isinstance(result.dtype, ExtensionDtype):
+            # apply retains the frame's extension dtype for a pointwise
+            #  result; a count of distinct values stays int64, as in count()
+            #  and groupby.nunique. GH#61812
+            result = result.astype(np.int64)
+        return result
 
     def idxmin(
         self, axis: Axis = 0, skipna: bool = True, numeric_only: bool = False
@@ -19756,8 +19983,8 @@ class DataFrame(NDFrame, OpsMixin):
 
         See Also
         --------
-        core.window.rolling.Rolling.quantile: Rolling quantile.
-        numpy.percentile: Numpy function to compute the percentile.
+        api.typing.Rolling.quantile : Rolling quantile.
+        numpy.percentile : NumPy function to compute the percentile.
 
         Examples
         --------
@@ -19892,14 +20119,19 @@ class DataFrame(NDFrame, OpsMixin):
         copy: bool | lib.NoDefault = lib.no_default,
     ) -> DataFrame:
         """
-        Cast PeriodIndex to DatetimeIndex of timestamps, at *beginning* of period.
+        Cast PeriodIndex to DatetimeIndex, by default at *beginning* of period.
 
         This can be changed to the *end* of the period, by specifying `how="e"`.
 
         Parameters
         ----------
-        freq : str, default frequency of PeriodIndex
-            Desired frequency.
+        freq : str or DateOffset, optional
+            Target frequency. By default the result is exactly the start (or end)
+            of each period. With ``how="start"``, the result is the start of
+            ``asfreq(freq, how="start")``, except that a ``freq`` coarser than
+            daily gives midnight on that period's last day, so
+            ``to_timestamp("M")`` gives month-end dates. With ``how="end"``,
+            ``freq`` only affects the resolution ('ns' gives nanosecond unit).
         how : {'start', 'end', 's', 'e'}, default 'start'
             Convention for converting period to timestamp; start of period
             vs. end. Case-insensitive.
@@ -19948,7 +20180,8 @@ class DataFrame(NDFrame, OpsMixin):
         >>> df1.index
         DatetimeIndex(['2023-01-01', '2024-01-01'], dtype='datetime64[us]', freq=None)
 
-        Using `freq` which is the offset that the Timestamps will have
+        With ``freq="M"``, each timestamp is the last day of the period's first
+        month
 
         >>> df2 = pd.DataFrame(data=d, index=idx)
         >>> df2 = df2.to_timestamp(freq="M")

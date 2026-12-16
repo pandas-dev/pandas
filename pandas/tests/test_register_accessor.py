@@ -130,8 +130,38 @@ def test_no_circular_reference(klass, registrar):
 def test_cached_accessor_deprecation():
     # GH#66215
     with tm.assert_produces_warning(
-        Pandas4Warning, match="CachedAccessor is deprecated"
+        Pandas4Warning, match="Use pandas.api.extensions.Accessor instead"
     ):
         from pandas.core.accessor import CachedAccessor
 
-    assert CachedAccessor is accessor.Accessor
+    assert CachedAccessor is pd.api.extensions.Accessor
+
+
+def test_accessor_override_on_subclass():
+    # GH#40103
+    class SubFrame(pd.DataFrame):
+        plot = pd.api.extensions.Accessor("plot", MyAccessor)
+
+    sub = SubFrame({"a": [1]})
+    assert isinstance(sub.plot, MyAccessor)
+    assert sub.plot.obj is sub
+    assert SubFrame.plot is MyAccessor
+    assert not isinstance(pd.DataFrame({"a": [1]}).plot, MyAccessor)
+
+
+@pytest.mark.parametrize(
+    "klass, make_obj",
+    [
+        (pd.api.typing.DataFrameGroupBy, lambda df: df.groupby("a")),
+        (pd.api.typing.Rolling, lambda df: df.rolling(2)),
+    ],
+)
+def test_accessor_on_groupby_and_window(klass, make_obj):
+    # GH#35403
+    klass.mine = pd.api.extensions.Accessor("mine", MyAccessor)
+    try:
+        obj = make_obj(pd.DataFrame({"a": [1, 1], "b": [2, 3]}))
+        assert isinstance(obj.mine, MyAccessor)
+        assert obj.mine.obj is obj
+    finally:
+        del klass.mine

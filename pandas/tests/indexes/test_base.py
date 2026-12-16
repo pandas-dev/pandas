@@ -1,5 +1,6 @@
 from collections import defaultdict
 from datetime import datetime
+import enum
 from functools import partial
 import math
 import operator
@@ -86,7 +87,7 @@ class TestIndex:
                 "2015-01-01 10:00",
                 freq="D",
                 periods=3,
-                tz="US/Eastern",
+                tz="America/New_York",
                 name="Green Eggs & Ham",
             ),  # DTI with tz
             pd.date_range("2015-01-01 10:00", freq="D", periods=3),  # DTI no tz
@@ -115,7 +116,9 @@ class TestIndex:
         "index,has_tz",
         [
             (
-                pd.date_range("2015-01-01 10:00", freq="D", periods=3, tz="US/Eastern"),
+                pd.date_range(
+                    "2015-01-01 10:00", freq="D", periods=3, tz="America/New_York"
+                ),
                 True,
             ),  # datetimetz
             (pd.timedelta_range("1 days", freq="D", periods=3), False),  # td
@@ -202,7 +205,7 @@ class TestIndex:
         "idx",
         [
             pd.date_range("2020-01-01", periods=3),
-            pd.date_range("2020-01-01", periods=3, tz="US/Pacific"),
+            pd.date_range("2020-01-01", periods=3, tz="America/Los_Angeles"),
             pd.timedelta_range("1 day", periods=3),
             pd.period_range("2020-01-01", periods=3, freq="D"),
             pd.IntervalIndex.from_breaks([0, 1, 2, 3]),
@@ -605,6 +608,14 @@ class TestIndex:
         expected = MultiIndex.from_tuples([(i, i == 1) for i in index])
         tm.assert_index_equal(result, expected)
 
+    @pytest.mark.parametrize("name", [0, ""])
+    def test_map_with_tuples_preserves_falsy_name(self, name):
+        # GH#72509
+        index = Index([1, 2], name=name)
+        result = index.map(lambda x: (x, x))
+        expected = MultiIndex.from_tuples([(1, 1), (2, 2)], names=[name, name])
+        tm.assert_index_equal(result, expected)
+
     def test_map_with_tuples_mi(self):
         # Test that returning a single object from a MultiIndex
         #   returns an Index.
@@ -872,6 +883,42 @@ class TestIndex:
         for drop_me in to_drop[1], [to_drop[1]]:
             with pytest.raises(KeyError, match=msg):
                 removed.drop(drop_me)
+
+    def test_drop_getitem_only_or_bytes_label(self):
+        # GH#11740 single labels that list() would iterate
+        class GetItemOnly:
+            def __getitem__(self, key):
+                raise IndexError
+
+        obj = GetItemOnly()
+        index = Index([obj, b"ab", 97, 98], dtype=object)
+
+        result = index.drop(obj)
+        tm.assert_index_equal(result, Index([b"ab", 97, 98], dtype=object))
+
+        result = index.drop(b"ab")
+        tm.assert_index_equal(result, Index([obj, 97, 98], dtype=object))
+
+        with pytest.raises(KeyError, match="not found in axis"):
+            index[1:].drop(obj)
+
+    def test_drop_enum_label(self):
+        # GH#11740 an Enum class is a single label, not a list of its members
+        class Color(enum.Enum):
+            RED = 1
+            BLUE = 2
+
+        index = Index([Color, Color.RED, Color.BLUE, "c"], dtype=object)
+        result = index.drop(Color)
+        tm.assert_index_equal(result, index[1:])
+
+        result = index.drop(Color.RED)
+        tm.assert_index_equal(result, index[[0, 2, 3]])
+
+        # neither the members nor a tuple of them match the class
+        index = Index([Color.RED, Color.BLUE, (Color.RED, Color.BLUE)], dtype=object)
+        with pytest.raises(KeyError, match="not found in axis"):
+            index.drop(Color)
 
     def test_drop_with_duplicates_in_index(self, index):
         # GH38051
@@ -1221,7 +1268,7 @@ class TestIndex:
 
     def test_take_bad_bounds_raises(self):
         index = Index(list("ABC"), name="xxx")
-        with pytest.raises(IndexError, match="out of bounds"):
+        with pytest.raises(IndexError, match="indices are out-of-bounds"):
             index.take(np.array([1, -5]))
 
     @pytest.mark.parametrize("name", [None, "foobar"])
@@ -1361,20 +1408,6 @@ class TestIndex:
         index = Index([1, 2, 3])
         with pytest.raises(AttributeError, match="Can't set attribute"):
             index.is_unique = False
-
-    def test_tab_complete_warning(self, ip):
-        # https://github.com/pandas-dev/pandas/issues/16409
-        pytest.importorskip("IPython", minversion="6.0.0")
-        from IPython.core.completer import provisionalcompleter
-
-        code = "import pandas as pd; idx = pd.Index([1, 2])"
-        ip.run_cell(code)
-
-        # GH 31324 newer jedi version raises Deprecation warning;
-        #  appears resolved 2021-02-02
-        with tm.assert_produces_warning(None, raise_on_extra_warnings=False):
-            with provisionalcompleter("ignore"):
-                list(ip.Completer.completions("idx.", 4))
 
     def test_contains_method_removed(self, index):
         # GH#30103 method removed for all types except IntervalIndex
@@ -1711,6 +1744,256 @@ class TestIndexUtils:
         tm.assert_index_equal(result, expected)
 
 
+def _assign_index(obj, labels):
+    obj.index = labels
+    return obj.index
+
+
+@pytest.mark.parametrize(
+    "set_axis",
+    [
+        _assign_index,
+        lambda obj, labels: obj.set_axis(labels).index,
+        lambda obj, labels: obj.reindex(labels).index,
+        lambda obj, labels: ensure_index(labels),
+    ],
+)
+@pytest.mark.parametrize("box", [list, np.array, pd.Series, Index])
+def test_list_of_arrays_as_index_deprecated(set_axis, box):
+    # GH#37670
+    labels = [box(["a", "b"]), box([1, 2])]
+    ser = pd.Series([1.0, 2.0])
+    msg = "Passing a list of arrays as an index or columns"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        result = set_axis(ser, labels)
+    expected = MultiIndex.from_arrays(labels)
+    tm.assert_index_equal(result, expected)
+
+
+def test_explicit_multiindex_spellings_not_deprecated():
+    # GH#37670
+    ser = pd.Series([1.0, 2.0])
+    with tm.assert_produces_warning(None):
+        ser.index = MultiIndex.from_arrays([["a", "b"], [1, 2]])
+        ser.index = ["a", "b"]
+
+
+def _set_index(values):
+    ser = pd.Series([1, 2])
+    ser.index = values
+    return ser.index
+
+
+def _set_columns(values):
+    df = pd.DataFrame([[1, 2]])
+    df.columns = values
+    return df.columns
+
+
+@pytest.mark.parametrize(
+    "make_axis",
+    [
+        lambda x: pd.Series([1, 2], index=x).index,
+        lambda x: pd.Series({"a": 1}, index=x).index,
+        lambda x: pd.DataFrame({"a": [1, 2]}, index=x).index,
+        lambda x: pd.DataFrame([[1, 2]], columns=x).columns,
+        _set_index,
+        _set_columns,
+        lambda x: pd.Series([1, 2]).set_axis(x).index,
+        lambda x: (
+            pd.Series([1, 2], index=Index([(3, 4), (0, 1)], tupleize_cols=False))
+            .reindex(x)
+            .index
+        ),
+    ],
+    ids=[
+        "Series",
+        "Series-dict",
+        "DataFrame-index",
+        "DataFrame-columns",
+        "set-index",
+        "set-columns",
+        "set_axis",
+        "reindex",
+    ],
+)
+@pytest.mark.parametrize("box", [list, iter])
+def test_list_of_tuples_axis_deprecated(make_axis, box):
+    # GH#18484
+    tuples = [(0, 1), (3, 4)]
+    msg = "Passing a list of tuples as an index or columns"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        result = make_axis(box(tuples))
+    tm.assert_index_equal(result, Index(tuples, tupleize_cols=False))
+
+
+def _pivot_tuple_values(tuples):
+    columns = MultiIndex.from_tuples([*tuples, ("i", ""), ("c", "")])
+    df = pd.DataFrame([[1, 2, 7, 5]], columns=columns)
+    df.pivot(index=[("i", "")], columns=[("c", "")], values=tuples)
+
+
+@pytest.mark.parametrize(
+    "func",
+    [
+        pytest.param(
+            lambda tuples, flat, mi: tm.assert_series_equal(
+                pd.Series([1, 2], index=flat).loc[tuples],
+                pd.Series([1, 2], index=flat),
+            ),
+            id="loc",
+        ),
+        pytest.param(
+            lambda tuples, flat, mi: tm.assert_numpy_array_equal(
+                flat.get_indexer(tuples), np.array([0, 1], dtype=np.intp)
+            ),
+            id="get_indexer",
+        ),
+        pytest.param(
+            lambda tuples, flat, mi: tm.assert_index_equal(
+                pd.Series([1, 2], index=mi).reindex(tuples).index, mi
+            ),
+            id="reindex-MultiIndex",
+        ),
+        pytest.param(
+            lambda tuples, flat, mi: tm.assert_series_equal(
+                pd.Series({(0, 1): 1, (3, 4): 2}, index=tuples),
+                pd.Series([1, 2], index=mi),
+            ),
+            id="Series-tuple-keyed-dict",
+        ),
+        pytest.param(
+            lambda tuples, flat, mi: tm.assert_index_equal(
+                MultiIndex(levels=[tuples, [5]], codes=[[0, 1], [0, 0]]).levels[0],
+                flat,
+            ),
+            id="MultiIndex-levels",
+        ),
+        pytest.param(
+            lambda tuples, flat, mi: pd.DataFrame([[1, 2]], columns=flat).to_string(
+                columns=tuples
+            ),
+            id="to_string-columns",
+        ),
+        pytest.param(
+            lambda tuples, flat, mi: pd.concat(
+                [pd.Series([1, 2], index=flat)] * 2, keys=tuples, levels=[tuples]
+            ),
+            id="concat-levels",
+        ),
+        pytest.param(
+            lambda tuples, flat, mi: pd.concat(
+                [pd.Series([1, 2], index=flat)] * 2,
+                keys=[((0, 1), "a"), ((3, 4), "b")],
+                levels=[tuples, ["a", "b"]],
+            ),
+            id="concat-nested-levels",
+        ),
+        pytest.param(
+            lambda tuples, flat, mi: pd.IntervalIndex.from_tuples(
+                tuples
+            ).get_indexer_non_unique(tuples),
+            id="IntervalIndex-get_indexer_non_unique",
+        ),
+        pytest.param(
+            lambda tuples, flat, mi: tm.assert_index_equal(
+                pd.DataFrame.from_dict(
+                    {(0, 1): [1], (3, 4): [2]}, orient="index"
+                ).index,
+                flat,
+            ),
+            id="from_dict-orient-index",
+        ),
+        pytest.param(
+            lambda tuples, flat, mi: tm.assert_index_equal(
+                pd.DataFrame(pd.DataFrame({"a": [1, 2]}, index=mi), index=tuples).index,
+                mi,
+            ),
+            id="DataFrame-reindex-MultiIndex-index",
+        ),
+        pytest.param(
+            lambda tuples, flat, mi: tm.assert_index_equal(
+                pd.DataFrame(
+                    pd.DataFrame([[1, 2]], columns=mi), columns=tuples
+                ).columns,
+                mi,
+            ),
+            id="DataFrame-reindex-MultiIndex-columns",
+        ),
+        pytest.param(
+            lambda tuples, flat, mi: pd.Series([1, 2], index=[(0, 1), "c"]),
+            id="mixed-tuples",
+        ),
+        pytest.param(lambda tuples, flat, mi: pd.Series([], index=[]), id="empty"),
+        pytest.param(
+            lambda tuples, flat, mi: tm.assert_index_equal(
+                ensure_index(tuples, tupleize_list=True), mi
+            ),
+            id="ensure_index-tupleize_list",
+        ),
+        pytest.param(
+            lambda tuples, flat, mi: tm.assert_index_equal(
+                pd.DataFrame([[1, 2]], columns=mi)
+                .agg(dict.fromkeys(tuples, "sum"))
+                .index,
+                flat,
+            ),
+            id="agg-dict-keys",
+        ),
+        pytest.param(
+            lambda tuples, flat, mi: _pivot_tuple_values(tuples), id="pivot-values"
+        ),
+        pytest.param(
+            lambda tuples, flat, mi: tm.assert_index_equal(
+                Index([1, 2], name=(0, 1)).to_frame().columns,
+                Index([(0, 1)], tupleize_cols=False),
+            ),
+            id="Index-to_frame",
+        ),
+        pytest.param(
+            lambda tuples, flat, mi: tm.assert_index_equal(
+                MultiIndex.from_arrays([[0], [1]], names=tuples).to_frame().columns,
+                flat,
+            ),
+            id="MultiIndex-to_frame",
+        ),
+        pytest.param(
+            lambda tuples, flat, mi: tm.assert_index_equal(
+                pd.lreshape(
+                    pd.DataFrame({"a": [1], "b": [2]}), {(0, 1): ["a", "b"]}
+                ).columns,
+                Index([(0, 1)], tupleize_cols=False),
+            ),
+            id="lreshape",
+        ),
+    ],
+)
+def test_list_of_tuples_not_axis_no_warning(func):
+    # GH#18484 lookup keys, levels and tuple-keyed dicts keep their behavior
+    tuples = [(0, 1), (3, 4)]
+    flat = Index(tuples, tupleize_cols=False)
+    mi = MultiIndex.from_tuples(tuples)
+    with tm.assert_produces_warning(None):
+        func(tuples, flat, mi)
+
+
+@pytest.mark.parametrize(
+    "func, msg",
+    [
+        (lambda tuples: Index(tuples, tupleize_cols=False).join(tuples), "Index.join"),
+        (
+            lambda tuples: pd.DataFrame.from_records({key: [1] for key in tuples}),
+            "Passing a dict to DataFrame.from_records",
+        ),
+    ],
+)
+def test_list_of_tuples_already_deprecated_no_extra_warning(func, msg):
+    # GH#18484 paths with their own deprecation do not also warn about tuples
+    with tm.assert_produces_warning(Pandas4Warning, match=msg) as record:
+        func([(0, 1), (3, 4)])
+    assert len(record) == 1
+
+
 @pytest.mark.parametrize(
     "opname",
     [
@@ -1871,7 +2154,7 @@ def test_comparison_same_object_nullable_dtype(values, dtype, comparison_op):
 @pytest.mark.parametrize(
     "idx",
     [
-        pd.DatetimeIndex(["2020-01-01", pd.NaT, "2020-01-03"], tz="US/Eastern"),
+        pd.DatetimeIndex(["2020-01-01", pd.NaT, "2020-01-03"], tz="America/New_York"),
         pd.PeriodIndex(["2020-01", pd.NaT, "2020-03"], freq="M"),
         pd.IntervalIndex.from_tuples([(0, 1), np.nan, (2, 3)]),
         pd.CategoricalIndex(["a", np.nan, "b"], ordered=True),
@@ -1923,6 +2206,31 @@ def test_insert_nan_distinguish_nan_and_na(dtype, expected_dtype):
         assert result[1:].tolist() == [1.0, 2.0]
 
 
+@pytest.mark.parametrize(
+    "pa_type, value",
+    [("string", "a"), ("bool", True), ("binary", b"a"), ("list", [1])],
+)
+def test_insert_nan_arrow_non_float_distinguish_nan_and_na(pa_type, value):
+    # follow-up to GH#71870: NaN was stored as e.g. "nan" or True, or raised
+    #  ArrowNotImplementedError
+    pa = pytest.importorskip("pyarrow")
+    pa_type = {
+        "string": pa.string(),
+        "bool": pa.bool_(),
+        "binary": pa.binary(),
+        "list": pa.list_(pa.int64()),
+    }[pa_type]
+    with pd.option_context("future.distinguish_nan_and_na", True):
+        result = Index([value], dtype=pd.ArrowDtype(pa_type)).insert(0, np.nan)
+    assert result.dtype == object
+    assert len(result) == 2
+    assert np.isnan(result[0])
+    if isinstance(value, list):
+        assert list(result[1]) == value
+    else:
+        assert result[1] == value
+
+
 @td.skip_if_no("pyarrow")
 def test_is_monotonic_pyarrow_list_type():
     # GH 57333
@@ -1931,6 +2239,31 @@ def test_is_monotonic_pyarrow_list_type():
     idx = Index([[1], [2, 3]], dtype=pd.ArrowDtype(pa.list_(pa.int64())))
     assert not idx.is_monotonic_increasing
     assert not idx.is_monotonic_decreasing
+
+
+@pytest.mark.parametrize("pa_type", ["date32", "time32", "decimal128", "string"])
+def test_is_monotonic_pyarrow_does_not_build_engine(pa_type):
+    # GH#72260 the engine holds these types as Python objects
+    pa = pytest.importorskip("pyarrow")
+    pa_type = {
+        "date32": pa.date32(),
+        "time32": pa.time32("s"),
+        "decimal128": pa.decimal128(10),
+        "string": pa.string(),
+    }[pa_type]
+    arr = pa.array([1, 2], type=pa.int32()).cast(pa_type)
+    idx = Index(pd.arrays.ArrowExtensionArray(arr))
+    assert idx.is_monotonic_increasing
+    assert not idx.is_monotonic_decreasing
+    assert "_engine" not in idx._cache
+
+
+def test_is_monotonic_string_uses_engine(string_dtype_no_object):
+    # GH#65919 the engine caches the result
+    idx = Index(["a", "b"], dtype=string_dtype_no_object)
+    assert idx.is_monotonic_increasing
+    assert not idx.is_monotonic_decreasing
+    assert "_engine" in idx._cache
 
 
 def test_index_equals_different_string_dtype(string_dtype_no_object):
@@ -2028,7 +2361,7 @@ def test_get_level_values_integer_names():
 @pytest.mark.parametrize("wrap", [str, np.str_])
 @pytest.mark.parametrize("dtype", [object, "str"])
 def test_slice_locs_quarterly_string_bounds_no_deprecation_warning(dtype, wrap):
-    # GH#50907 slice_locs parses str bounds internally to compare UTC offsets;
+    # GH#50907 slice_locs parses str bounds internally for the GH#16785 check;
     # on a non-datetime Index nothing is being parsed as a datetime, so a
     # quarterly-looking label must not trigger the deprecation
     idx = Index(["2000Q1", "2000Q2", "2000Q3"], dtype=dtype)
@@ -2045,7 +2378,7 @@ def test_slice_locs_quarterly_string_bounds_no_deprecation_warning(dtype, wrap):
 @pytest.mark.parametrize("wrap", [str, np.str_])
 def test_slice_locs_quarterly_string_bound_utc_offset_check(wrap):
     # GH#50907 recognizing the quarterly bound without warning must not lose the
-    # GH#16785 offset comparison; a quarterly string is always naive. GH#45580
+    # GH#16785 naive-vs-aware check; a quarterly string is always naive. GH#45580
     # the bound may be an np.str_, which the opted-out parser rejects.
     idx = Index(["a", "b", "c"])
 

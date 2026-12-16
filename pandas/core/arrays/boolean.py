@@ -30,7 +30,7 @@ from pandas.core.dtypes.missing import isna
 from pandas.core import ops
 from pandas.core.array_algos import masked_accumulations
 from pandas.core.array_algos.take import take_nd
-from pandas.core.arrays import ExtensionArray
+from pandas.core.arrays.base import ExtensionArray
 from pandas.core.arrays.masked import (
     BaseMaskedArray,
     BaseMaskedDtype,
@@ -214,6 +214,8 @@ def coerce_to_array(
         if copy:
             values = values.copy()
     elif isinstance(values, np.ndarray) and values.dtype.kind in "iufcmM":
+        if values.ndim != 1:
+            raise TypeError("values must be a 1D list-like")
         if values.dtype.kind in "fc" and not is_nan_na():
             mask_values = np.zeros(values.shape, dtype=bool)
         else:
