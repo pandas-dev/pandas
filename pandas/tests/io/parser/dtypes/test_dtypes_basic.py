@@ -565,7 +565,7 @@ def test_explicit_arrow_temporal_dtype(all_parsers):
 def test_datetimetz_dtype(all_parsers):
     # GH#24542 offsets span a DST change, which parse_dates leaves as strings
     parser = all_parsers
-    dtype = pd.DatetimeTZDtype("ns", "US/Eastern")
+    dtype = pd.DatetimeTZDtype("ns", "America/New_York")
     data = "a,b\n2018-01-01 00:00:00-05:00,1\n,2\n2018-07-01 00:00:00-04:00,3\n"
     result = parser.read_csv(StringIO(data), dtype={"a": dtype})
     expected = pd.DataFrame(
@@ -589,7 +589,7 @@ def test_datetime_dtype_index_col(all_parsers, dtype_name):
         pa = pytest.importorskip("pyarrow")
         dtype = pd.ArrowDtype(pa.timestamp("ns", tz="UTC"))
     else:
-        dtype = pd.DatetimeTZDtype("ns", "US/Eastern")
+        dtype = pd.DatetimeTZDtype("ns", "America/New_York")
     data = "a,b\n20180101,1\n,2\n"
     result = parser.read_csv(StringIO(data), dtype={"a": dtype}, index_col="a")
     expected = pd.DataFrame(

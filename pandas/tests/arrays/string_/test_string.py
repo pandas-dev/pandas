@@ -198,12 +198,27 @@ def test_constructor_raises(cls):
 
 
 @pytest.mark.parametrize("na", [np.nan, np.float64("nan"), float("nan"), None, pd.NA])
-def test_constructor_nan_like(na):
-    expected = pd.arrays.StringArray(np.array(["a", pd.NA]), dtype=pd.StringDtype())
-    result = pd.arrays.StringArray(
-        np.array(["a", na], dtype="object"), dtype=pd.StringDtype()
+@pytest.mark.parametrize("na_value", [pd.NA, np.nan])
+def test_constructor_nan_like(na, na_value):
+    # GH#72636
+    dtype = pd.StringDtype("python", na_value=na_value)
+    expected = pd.arrays.StringArray(
+        np.array(["a", na_value], dtype="object"), dtype=dtype
     )
+    result = pd.arrays.StringArray(np.array(["a", na], dtype="object"), dtype=dtype)
     tm.assert_extension_array_equal(result, expected)
+    tm.assert_numpy_array_equal(result._ndarray, expected._ndarray)
+
+
+@pytest.mark.parametrize("na", [np.nan, None, pd.NA])
+def test_constructor_nan_variant_readonly(na):
+    # GH#72636
+    values = np.array(["a", na], dtype=object)
+    values.flags.writeable = False
+    dtype = pd.StringDtype("python", na_value=np.nan)
+    result = pd.arrays.StringArray(values, dtype=dtype)
+    tm.assert_numpy_array_equal(result.isna(), np.array([False, True]))
+    assert values[1] is na
 
 
 @pytest.mark.parametrize("copy", [True, False])
