@@ -645,7 +645,7 @@ financial applications. See the :ref:`Time Series section <timeseries>`.
 
 .. ipython:: python
 
-   ts_utc.tz_convert("US/Eastern")
+   ts_utc.tz_convert("America/New_York")
 
 Adding a non-fixed duration (:class:`~pandas.tseries.offsets.BusinessDay`) to a time series:
 

@@ -104,8 +104,8 @@ class TimedeltaIndex(DatetimeTimedeltaMixin):
 
     Parameters
     ----------
-    data : array-like (1-dimensional), optional
-        Optional timedelta-like data to construct index with.
+    data : array-like (1-dimensional)
+        Timedelta-like data to construct index with.
     freq : str or pandas offset object, optional
         One of pandas date offset strings or corresponding objects. The string
         ``'infer'`` can be passed in order to set the frequency of the index as
@@ -711,7 +711,7 @@ class TimedeltaIndex(DatetimeTimedeltaMixin):
 
     def __new__(
         cls,
-        data=None,
+        data,
         freq=lib.no_default,
         dtype=None,
         copy: bool | None = None,

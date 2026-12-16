@@ -26,6 +26,7 @@ from pandas._libs import (
 )
 from pandas._libs.missing import NA
 from pandas.errors import Pandas4Warning
+from pandas.errors.messages import REDUCTION_MESSAGE
 from pandas.util._decorators import set_module
 from pandas.util._exceptions import find_stack_level
 
@@ -352,7 +353,7 @@ def _check_object_for_strings(values: np.ndarray) -> str:
 
 
 @overload
-def unique(values: T) -> T: ...
+def unique[T: Index | Categorical | ExtensionArray](values: T) -> T: ...
 @overload
 def unique(values: np.ndarray | Series) -> np.ndarray: ...
 
@@ -369,7 +370,7 @@ def unique(values):
 
     Parameters
     ----------
-    values : 1d array-like
+    values : Series, Index, ExtensionArray, np.ndarray or NumpyExtensionArray
         The input array-like object containing values from which to extract
         unique values.
 
@@ -387,8 +388,8 @@ def unique(values):
           :class:`NumpyExtensionArray`), the result is an
           :class:`ExtensionArray` of the same dtype.
         * :class:`numpy.ndarray` : for any other input (a NumPy-dtype
-          :class:`Series`, a :class:`numpy.ndarray`, or any other 1-D
-          array-like), the result is a :class:`numpy.ndarray`.
+          :class:`Series`, a :class:`numpy.ndarray`),
+          the result is a :class:`numpy.ndarray`.
 
     See Also
     --------
@@ -417,27 +418,27 @@ def unique(values):
     >>> pd.unique(
     ...     pd.Series(
     ...         [
-    ...             pd.Timestamp("20160101", tz="US/Eastern"),
-    ...             pd.Timestamp("20160101", tz="US/Eastern"),
+    ...             pd.Timestamp("20160101", tz="America/New_York"),
+    ...             pd.Timestamp("20160101", tz="America/New_York"),
     ...         ],
-    ...         dtype="M8[ns, US/Eastern]",
+    ...         dtype="M8[ns, America/New_York]",
     ...     )
     ... )
     <DatetimeArray>
     ['2016-01-01 00:00:00-05:00']
-    Length: 1, dtype: datetime64[ns, US/Eastern]
+    Length: 1, dtype: datetime64[ns, America/New_York]
 
     >>> pd.unique(
     ...     pd.Index(
     ...         [
-    ...             pd.Timestamp("20160101", tz="US/Eastern"),
-    ...             pd.Timestamp("20160101", tz="US/Eastern"),
+    ...             pd.Timestamp("20160101", tz="America/New_York"),
+    ...             pd.Timestamp("20160101", tz="America/New_York"),
     ...         ],
-    ...         dtype="M8[ns, US/Eastern]",
+    ...         dtype="M8[ns, America/New_York]",
     ...     )
     ... )
     DatetimeIndex(['2016-01-01 00:00:00-05:00'],
-            dtype='datetime64[ns, US/Eastern]',
+            dtype='datetime64[ns, America/New_York]',
             freq=None)
 
     >>> pd.unique(np.array(list("baabc"), dtype="O"))
@@ -1306,7 +1307,7 @@ def rank(
     """
     if values.dtype.kind == "c":
         # GH#43770 complex has no natural ordering
-        raise TypeError(f"dtype '{values.dtype}' does not support operation 'rank'")
+        raise TypeError(REDUCTION_MESSAGE.format(dtype=values.dtype, name="rank"))
 
     is_datetimelike = needs_i8_conversion(values.dtype)
     values = _ensure_data(values)

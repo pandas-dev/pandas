@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 
 from pandas.compat.pyarrow import pa_version_under19p0
+from pandas.errors.messages import REDUCTION_MESSAGE
 
 from pandas.core.dtypes.common import is_dtype_equal
 
@@ -108,11 +109,14 @@ def test_none_to_nan(cls, dtype):
 def test_setitem_validates(cls, dtype):
     arr = cls._from_sequence(["a", "b"], dtype=dtype)
 
-    msg = "Invalid value '10' for dtype 'str"
+    # GH#60218 name the array's own dtype, "string" for the NA variants
+    msg = f"Invalid value '10' for dtype '{dtype}'"
     with pytest.raises(TypeError, match=msg):
         arr[0] = 10
+    with pytest.raises(TypeError, match=msg):
+        arr.insert(0, 10)
 
-    msg = "Invalid value for dtype 'str"
+    msg = f"Invalid value for dtype '{dtype}'"
     with pytest.raises(TypeError, match=msg):
         arr[:] = np.array([1, 2])
 
@@ -194,12 +198,27 @@ def test_constructor_raises(cls):
 
 
 @pytest.mark.parametrize("na", [np.nan, np.float64("nan"), float("nan"), None, pd.NA])
-def test_constructor_nan_like(na):
-    expected = pd.arrays.StringArray(np.array(["a", pd.NA]), dtype=pd.StringDtype())
-    result = pd.arrays.StringArray(
-        np.array(["a", na], dtype="object"), dtype=pd.StringDtype()
+@pytest.mark.parametrize("na_value", [pd.NA, np.nan])
+def test_constructor_nan_like(na, na_value):
+    # GH#72636
+    dtype = pd.StringDtype("python", na_value=na_value)
+    expected = pd.arrays.StringArray(
+        np.array(["a", na_value], dtype="object"), dtype=dtype
     )
+    result = pd.arrays.StringArray(np.array(["a", na], dtype="object"), dtype=dtype)
     tm.assert_extension_array_equal(result, expected)
+    tm.assert_numpy_array_equal(result._ndarray, expected._ndarray)
+
+
+@pytest.mark.parametrize("na", [np.nan, None, pd.NA])
+def test_constructor_nan_variant_readonly(na):
+    # GH#72636
+    values = np.array(["a", na], dtype=object)
+    values.flags.writeable = False
+    dtype = pd.StringDtype("python", na_value=np.nan)
+    result = pd.arrays.StringArray(values, dtype=dtype)
+    tm.assert_numpy_array_equal(result.isna(), np.array([False, True]))
+    assert values[1] is na
 
 
 @pytest.mark.parametrize("copy", [True, False])
@@ -303,7 +322,7 @@ def test_unsupported_reduction_methods_raise(method, data, skipna, dtype):
     # GH#68389 pre-fix: empty returned a value from all eight, as did prod(skipna=False)
     arr = pd.array(data, dtype=dtype)
 
-    msg = f"Cannot perform reduction '{method}' with string dtype"
+    msg = REDUCTION_MESSAGE.format(dtype=arr.dtype, name=method)
     with pytest.raises(TypeError, match=msg):
         getattr(arr, method)(skipna=skipna)
 
@@ -314,7 +333,7 @@ def test_unsupported_numpy_reduction_raises(func, data, dtype):
     # GH#68389 np.prod and friends dispatch to the array method, not to _reduce
     arr = pd.array(data, dtype=dtype)
 
-    msg = f"Cannot perform reduction '{func.__name__}' with string dtype"
+    msg = REDUCTION_MESSAGE.format(dtype=arr.dtype, name=func.__name__)
     with pytest.raises(TypeError, match=msg):
         func(arr)
 

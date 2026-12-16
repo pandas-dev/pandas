@@ -60,6 +60,11 @@ class FloatingDtype(NumericDtype):
         """
         # This is really only here for compatibility with IntegerDtype
         # Here for compat with IntegerDtype
+        if values.dtype.kind in "SUO":
+            # GH#71918: string/object "nan" -> float32 casts can emit a spurious
+            # invalid-value RuntimeWarning on some NumPy/Windows builds
+            with np.errstate(invalid="ignore"):
+                return values.astype(dtype, copy=copy)
         return values.astype(dtype, copy=copy)
 
 
