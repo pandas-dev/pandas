@@ -2261,6 +2261,60 @@ cpdef bint is_string_array(ndarray values, bint skipna=False):
     return validator.validate(values)
 
 
+cdef extern from "Python.h":
+    PyObject* _PyList_GET_ITEM "PyList_GET_ITEM"(object, Py_ssize_t) nogil
+    bint _PyUnicode_Check "PyUnicode_Check"(PyObject*) nogil
+    bint _PyFloat_Check "PyFloat_Check"(PyObject*) nogil
+    double _PyFloat_AS_DOUBLE "PyFloat_AS_DOUBLE"(PyObject*) nogil
+
+
+@cython.wraparound(False)
+@cython.boundscheck(False)
+def is_string_or_na_list(list values) -> bool:
+    """
+    Check whether a list contains only str and missing values, and at least
+    one str.
+
+    Missing values are restricted to None, pd.NA and float NaN, which
+    pyarrow recognizes as nulls with ``from_pandas=True``. This allows
+    building a string array directly from the list, skipping the
+    intermediate object-dtype ndarray. Returns False if a float NaN is
+    found before the first str (callers fall back to the general path).
+
+    Parameters
+    ----------
+    values : list
+
+    Returns
+    -------
+    bool
+    """
+    cdef:
+        Py_ssize_t i, n = len(values)
+        bint seen_str = False
+        float64_t fval
+        PyObject* val
+        PyObject* na = <PyObject*>C_NA
+
+    # Borrowed references are safe: no Python code runs inside the loop,
+    #  so the list cannot be mutated while iterating.
+    for i in range(n):
+        val = _PyList_GET_ITEM(values, i)
+        if _PyUnicode_Check(val):
+            seen_str = True
+        elif val == <PyObject*>None or val == na:
+            continue
+        elif _PyFloat_Check(val):
+            fval = _PyFloat_AS_DOUBLE(val)
+            if fval == fval or not seen_str:
+                # a NaN before any str likely means float data, bail out
+                #  early to not penalize e.g. all-NaN lists
+                return False
+        else:
+            return False
+    return seen_str
+
+
 @cython.wraparound(False)
 @cython.boundscheck(False)
 def first_non_numeric(ndarray values):

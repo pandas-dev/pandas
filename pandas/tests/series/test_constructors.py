@@ -2132,6 +2132,36 @@ class TestSeriesConstructors:
         expected = pd.Series(["a", None], dtype=dtype)
         tm.assert_series_equal(ser, expected)
 
+    @pytest.mark.parametrize(
+        "data",
+        [
+            ["a", "b"],
+            ["a", None, "b"],
+            [None, "a", np.nan, pd.NA],
+            [np.nan, "a"],
+            ["a", np.float64("nan")],
+            ["a", np.float32("nan")],
+            ["a", pd.NaT],
+            [np.str_("a"), "b"],
+            ["a", 1],
+            ["a", b"b"],
+            ["a", ["b"]],
+            [None, None],
+        ],
+    )
+    def test_series_string_inference_list_matches_object_array(self, data):
+        # GH#64429 list input takes a fastpath for strings, ensure it gives
+        #  the same result as the general object-dtype ndarray path
+        orig = list(data)
+        result = pd.Series(data)
+        arr = np.empty(len(data), dtype=object)
+        arr[:] = orig
+        expected = pd.Series(arr)
+        tm.assert_series_equal(result, expected)
+
+        # the input list is not modified
+        assert all(x is y for x, y in zip(data, orig, strict=True))
+
     @pytest.mark.filterwarnings(
         "ignore:The 'future.infer_string' option:pandas.errors.Pandas4Warning"
     )

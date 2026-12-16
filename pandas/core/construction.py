@@ -777,7 +777,8 @@ def sanitize_array(
     else:
         _sanitize_non_ordered(data)
         # materialize e.g. generators, convert e.g. tuples, abc.ValueView
-        data = list(data)
+        if type(data) is not list:
+            data = list(data)
 
         if len(data) == 0 and dtype is None:
             # We default to float64, matching numpy
@@ -785,6 +786,24 @@ def sanitize_array(
 
         elif dtype is not None:
             subarr = _try_cast(data, dtype, copy)
+
+        elif lib.is_string_or_na_list(data) and using_string_dtype():
+            # GH#64429 fastpath equivalent to maybe_convert_objects inferring
+            #  strings, avoiding the intermediate object-dtype ndarray
+            from pandas.core.arrays.string_ import StringDtype
+
+            str_dtype = StringDtype(na_value=np.nan)
+            if str_dtype.storage == "pyarrow":
+                import pyarrow as pa
+
+                from pandas.core.arrays.string_arrow import ArrowStringArray
+
+                pa_arr = pa.array(data, type=pa.large_string(), from_pandas=True)
+                subarr = ArrowStringArray(pa_arr, dtype=str_dtype)
+            else:
+                subarr = str_dtype.construct_array_type()._from_sequence(
+                    data, dtype=str_dtype
+                )
 
         else:
             subarr = construct_1d_object_array_from_listlike(data)
