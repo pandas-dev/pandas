@@ -39,7 +39,7 @@ _tzs = [
     None,
     UTC,
     timezone(timedelta(minutes=60)),
-    zoneinfo.ZoneInfo("US/Pacific"),
+    zoneinfo.ZoneInfo("America/Los_Angeles"),
     gettz("Asia/Tokyo"),
     tzlocal_obj,
 ]

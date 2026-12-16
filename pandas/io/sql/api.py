@@ -390,7 +390,8 @@ def read_sql(
         library. If a DBAPI2 object, only sqlite3 is supported. The user is responsible
         for engine disposal and connection closure for the ADBC connection and
         SQLAlchemy connectable; str connections are closed automatically. See
-        `here <https://docs.sqlalchemy.org/en/20/core/connections.html>`_.
+        `SQLAlchemy connection documentation
+        <https://docs.sqlalchemy.org/en/20/core/connections.html>`_.
 
         .. versionadded:: 2.2.0
             Support for ADBC drivers.
