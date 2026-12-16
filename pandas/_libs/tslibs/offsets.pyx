@@ -209,7 +209,12 @@ def apply_wraps(func):
 
         # If the offset object does not have a nanoseconds component,
         # the result's nanosecond component may be lost.
-        if not self._normalize and nano != 0 and not hasattr(self, "nanoseconds"):
+        if (
+            not self._normalize
+            and nano != 0
+            and not self._keeps_nanosecond
+            and not hasattr(self, "nanoseconds")
+        ):
             if result.nanosecond != nano:
                 if result.tz is not None:
                     # convert to UTC
@@ -485,6 +490,9 @@ cdef class BaseOffset:
     _attributes = tuple(["n", "normalize"])
     _use_relativedelta = False
     _adjust_dst = True
+    # whether _add_datetime keeps the nanoseconds of its input, so that
+    #  apply_wraps need not add them back
+    _keeps_nanosecond = False
 
     # cdef readonly:
     #    int64_t n
@@ -2865,6 +2873,7 @@ cdef class BusinessDay(BusinessMixin):
     None
     """
     _period_dtype_code = PeriodDtypeCode.B
+    _keeps_nanosecond = True
     _prefix = "B"
     _attributes = tuple(["n", "normalize", "offset"])
 
@@ -7197,8 +7206,8 @@ cdef class CustomBusinessDay(BusinessDay):
             np_dt, self._n, roll=roll, busdaycal=self._calendar
         )
 
-        dt_date = np_incr_dt.astype(datetime)
-        result = datetime.combine(dt_date, other.time())
+        # Timestamp, unlike datetime, keeps the offset's nanoseconds
+        result = other + (np_incr_dt - np_dt).item()
 
         if self._offset:
             result = result + self._offset
@@ -7433,6 +7442,7 @@ cdef class _CustomBusinessMonth(BusinessMixin):
     _attributes = tuple(
         ["n", "normalize", "weekmask", "holidays", "calendar", "offset"]
     )
+    _keeps_nanosecond = True
 
     def __init__(
         self,
