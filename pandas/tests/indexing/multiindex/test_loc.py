@@ -67,8 +67,8 @@ class TestMultiIndexLoc:
         # GH#21593
         df = pd.DataFrame(
             np.random.default_rng(2).standard_normal((3, 3)),
-            columns=[[2, 2, 4], [6, 8, 10]],
-            index=[[4, 4, 8], [8, 10, 12]],
+            columns=pd.MultiIndex.from_arrays([[2, 2, 4], [6, 8, 10]]),
+            index=pd.MultiIndex.from_arrays([[4, 4, 8], [8, 10, 12]]),
         )
 
         with pytest.raises(KeyError, match=r"^2$"):
@@ -146,8 +146,8 @@ class TestMultiIndexLoc:
     def test_loc_multiindex_labels(self):
         df = pd.DataFrame(
             np.random.default_rng(2).standard_normal((3, 3)),
-            columns=[["i", "i", "j"], ["A", "A", "B"]],
-            index=[["i", "i", "j"], ["X", "X", "Y"]],
+            columns=pd.MultiIndex.from_arrays([["i", "i", "j"], ["A", "A", "B"]]),
+            index=pd.MultiIndex.from_arrays([["i", "i", "j"], ["X", "X", "Y"]]),
         )
 
         # the first 2 rows
@@ -173,8 +173,8 @@ class TestMultiIndexLoc:
     def test_loc_multiindex_ints(self):
         df = pd.DataFrame(
             np.random.default_rng(2).standard_normal((3, 3)),
-            columns=[[2, 2, 4], [6, 8, 10]],
-            index=[[4, 4, 8], [8, 10, 12]],
+            columns=pd.MultiIndex.from_arrays([[2, 2, 4], [6, 8, 10]]),
+            index=pd.MultiIndex.from_arrays([[4, 4, 8], [8, 10, 12]]),
         )
         expected = df.iloc[[0, 1]].droplevel(0)
         result = df.loc[4]
@@ -183,8 +183,8 @@ class TestMultiIndexLoc:
     def test_loc_multiindex_missing_label_raises(self):
         df = pd.DataFrame(
             np.random.default_rng(2).standard_normal((3, 3)),
-            columns=[[2, 2, 4], [6, 8, 10]],
-            index=[[4, 4, 8], [8, 10, 12]],
+            columns=pd.MultiIndex.from_arrays([[2, 2, 4], [6, 8, 10]]),
+            index=pd.MultiIndex.from_arrays([[4, 4, 8], [8, 10, 12]]),
         )
 
         with pytest.raises(KeyError, match=r"^2$"):
@@ -195,8 +195,8 @@ class TestMultiIndexLoc:
         # GH 27148 - lists with missing labels _do_ raise
         df = pd.DataFrame(
             np.random.default_rng(2).standard_normal((3, 3)),
-            columns=[[2, 2, 4], [6, 8, 10]],
-            index=[[4, 4, 8], [8, 10, 12]],
+            columns=pd.MultiIndex.from_arrays([[2, 2, 4], [6, 8, 10]]),
+            index=pd.MultiIndex.from_arrays([[4, 4, 8], [8, 10, 12]]),
         )
 
         with pytest.raises(KeyError, match="not in index"):
@@ -736,7 +736,7 @@ def test_loc_with_mi_indexer():
 
 def test_loc_mi_with_level1_named_0():
     # GH#37194
-    dti = pd.date_range("2016-01-01", periods=3, tz="US/Pacific")
+    dti = pd.date_range("2016-01-01", periods=3, tz="America/Los_Angeles")
 
     ser = pd.Series(range(3), index=dti)
     df = ser.to_frame()
@@ -901,13 +901,13 @@ def test_loc_getitem_index_differently_ordered_slice_none():
     # GH#31330
     df = pd.DataFrame(
         [[1, 2], [3, 4], [5, 6], [7, 8]],
-        index=[["a", "a", "b", "b"], [1, 2, 1, 2]],
+        index=pd.MultiIndex.from_arrays([["a", "a", "b", "b"], [1, 2, 1, 2]]),
         columns=["a", "b"],
     )
     result = df.loc[(slice(None), [2, 1]), :]
     expected = pd.DataFrame(
         [[3, 4], [7, 8], [1, 2], [5, 6]],
-        index=[["a", "b", "a", "b"], [2, 2, 1, 1]],
+        index=pd.MultiIndex.from_arrays([["a", "b", "a", "b"], [2, 2, 1, 1]]),
         columns=["a", "b"],
     )
     tm.assert_frame_equal(result, expected)
@@ -926,7 +926,9 @@ def test_loc_getitem_index_differently_ordered_slice_none_duplicates(indexer):
     result = df.loc[(slice(None), indexer), :]
     expected = pd.DataFrame(
         [1] * 8,
-        index=[[1, 1, 2, 1, 2, 1, 2, 2], [1, 2, 2, 7, 7, 6, 3, 8]],
+        index=pd.MultiIndex.from_arrays(
+            [[1, 1, 2, 1, 2, 1, 2, 2], [1, 2, 2, 7, 7, 6, 3, 8]]
+        ),
         columns=["a"],
     )
     tm.assert_frame_equal(result, expected)
@@ -965,8 +967,10 @@ def test_mi_partial_indexing_list_raises():
     # GH 13501
     frame = pd.DataFrame(
         np.arange(12).reshape((4, 3)),
-        index=[["a", "a", "b", "b"], [1, 2, 1, 2]],
-        columns=[["Ohio", "Ohio", "Colorado"], ["Green", "Red", "Green"]],
+        index=pd.MultiIndex.from_arrays([["a", "a", "b", "b"], [1, 2, 1, 2]]),
+        columns=pd.MultiIndex.from_arrays(
+            [["Ohio", "Ohio", "Colorado"], ["Green", "Red", "Green"]]
+        ),
     )
     frame.index.names = ["key1", "key2"]
     frame.columns.names = ["state", "color"]
@@ -1166,3 +1170,91 @@ def test_loc_scalar_level_key_trailing_null_slices(pad):
 
     result = df["x"].loc[("a",) + (slice(None),) * pad]
     tm.assert_series_equal(result, expected["x"])
+
+
+@pytest.mark.parametrize(
+    "key, positions",
+    [
+        ([(1, "a")], [0, 1]),
+        ([(1,)], [0, 1, 2, 3]),
+        ([(2, "b"), (1, "a"), (2, "b")], [6, 7, 0, 1, 6, 7]),
+    ],
+)
+@pytest.mark.parametrize("box", [list, pd.MultiIndex.from_tuples])
+def test_loc_list_of_partial_tuples(key, positions, box):
+    # GH#16083
+    mi = pd.MultiIndex.from_product([[1, 2], ["a", "b"], ["i", "ii"]])
+    df = pd.DataFrame({"A": range(8), "B": range(8)}, index=mi)
+    expected = df.iloc[positions]
+
+    tm.assert_frame_equal(df.loc[box(key)], expected)
+    tm.assert_series_equal(df["A"].loc[box(key)], expected["A"])
+    tm.assert_frame_equal(df.T[box(key)], expected.T)
+
+    df.loc[box(key), "A"] = -1
+    assert (df["A"].iloc[positions] == -1).all()
+    assert df["A"].drop(df.index[positions]).ge(0).all()
+
+
+def test_loc_list_of_partial_tuples_unsorted_non_unique():
+    # GH#16083
+    mi = pd.MultiIndex.from_tuples(
+        [(2, "b", "i"), (1, "a", "ii"), (2, "a", "i"), (1, "a", "i"), (1, "a", "ii")]
+    )
+    df = pd.DataFrame({"A": range(5)}, index=mi)
+    result = df.loc[[(1, "a"), (2, "b")]]
+    tm.assert_frame_equal(result, df.iloc[[1, 3, 4, 0]])
+
+
+def test_loc_list_of_partial_tuples_missing_raises():
+    # GH#16083
+    mi = pd.MultiIndex.from_product([[1, 2], ["a", "b"], ["i", "ii"]])
+    df = pd.DataFrame({"A": range(8)}, index=mi)
+    with pytest.raises(KeyError, match=r"None of \[Index\(\[\(3, 'a'\)\]"):
+        df.loc[[(3, "a")]]
+    with pytest.raises(KeyError, match=r"\[\(3, 'a'\)\] not in index"):
+        df.loc[[(1, "a"), (3, "a")]]
+
+
+@pytest.mark.parametrize("ordered", [True, False])
+def test_loc_list_like_categorical_level_unsorted(ordered):
+    # GH#72206
+    cats = ["a", "b", "c", "d"]
+    mi = pd.MultiIndex(
+        levels=[
+            pd.CategoricalIndex(["d", "c"], categories=cats, ordered=ordered),
+            [1, 2],
+        ],
+        codes=[[0, 1], [0, 1]],
+    )
+    df = pd.DataFrame({"v": [10, 20]}, index=mi)
+    result = df.loc[["c"]]
+    expected = pd.DataFrame(
+        {"v": [20]},
+        index=pd.MultiIndex.from_arrays(
+            [pd.Categorical(["c"], categories=cats, ordered=ordered), [2]]
+        ),
+    )
+    tm.assert_frame_equal(result, expected)
+
+    # category that is not a level value is still missing
+    with pytest.raises(KeyError, match=r"\['a'\] not in index"):
+        df.loc[["c", "a"]]
+
+
+def test_loc_list_like_categorical_level_with_missing_code():
+    # GH#72206 -1 codes in level 0 must not be mapped to a category
+    cats = ["a", "b", "c", "d"]
+    mi = pd.MultiIndex(
+        levels=[pd.CategoricalIndex(["d", "c"], categories=cats), [1, 2, 3]],
+        codes=[[0, -1, 1], [0, 1, 2]],
+    )
+    df = pd.DataFrame({"v": [10, 20, 30]}, index=mi)
+    result = df.loc[["c", "d"]]
+    expected = pd.DataFrame(
+        {"v": [30, 10]},
+        index=pd.MultiIndex.from_arrays(
+            [pd.Categorical(["c", "d"], categories=cats), [3, 1]]
+        ),
+    )
+    tm.assert_frame_equal(result, expected)

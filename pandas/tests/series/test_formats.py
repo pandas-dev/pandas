@@ -311,6 +311,29 @@ class TestSeriesRepr:
         )
         assert res == expected
 
+    def test_repr_self_referencing(self):
+        # GH#25833
+        ser = pd.Series([1, 2], dtype=object)
+        ser[0] = ser
+        assert repr(ser) == "0    ...\n1      2\ndtype: object"
+
+    def test_repr_mutually_referencing_frame(self):
+        # GH#25833
+        ser = pd.Series([1, 2], dtype=object)
+        df = pd.DataFrame({"x": [1, 2]}, dtype=object)
+        ser[0] = df
+        df.iat[0, 0] = ser
+        expected = (
+            "0         x\n0  ...\n1    2\n1                       2\ndtype: object"
+        )
+        assert repr(ser) == expected
+
+    def test_repr_self_referencing_via_index(self):
+        # GH#25833
+        ser = pd.Series([1, 2], dtype=object)
+        ser[0] = pd.Index([ser, 9], dtype=object)
+        assert "..." in repr(ser)
+
 
 class TestCategoricalRepr:
     def test_categorical_repr_unicode(self):
@@ -431,7 +454,7 @@ Categories (5, datetime64[ns]): [2011-01-01 09:00:00, 2011-01-01 10:00:00,
         assert repr(s) == exp
 
         idx = pd.date_range(
-            "2011-01-01 09:00", freq="h", periods=5, tz="US/Eastern", unit="ns"
+            "2011-01-01 09:00", freq="h", periods=5, tz="America/New_York", unit="ns"
         )
         s = pd.Series(pd.Categorical(idx))
         exp = """0   2011-01-01 09:00:00-05:00
@@ -440,11 +463,11 @@ Categories (5, datetime64[ns]): [2011-01-01 09:00:00, 2011-01-01 10:00:00,
 3   2011-01-01 12:00:00-05:00
 4   2011-01-01 13:00:00-05:00
 dtype: category
-Categories (5, datetime64[ns, US/Eastern]): [2011-01-01 09:00:00-05:00,
-                                             2011-01-01 10:00:00-05:00,
-                                             2011-01-01 11:00:00-05:00,
-                                             2011-01-01 12:00:00-05:00,
-                                             2011-01-01 13:00:00-05:00]"""
+Categories (5, datetime64[ns, America/New_York]): [2011-01-01 09:00:00-05:00,
+                                                   2011-01-01 10:00:00-05:00,
+                                                   2011-01-01 11:00:00-05:00,
+                                                   2011-01-01 12:00:00-05:00,
+                                                   2011-01-01 13:00:00-05:00]"""
 
         assert repr(s) == exp
 
@@ -464,7 +487,7 @@ Categories (5, datetime64[ns]): [2011-01-01 09:00:00 < 2011-01-01 10:00:00 <
         assert repr(s) == exp
 
         idx = pd.date_range(
-            "2011-01-01 09:00", freq="h", periods=5, tz="US/Eastern", unit="ns"
+            "2011-01-01 09:00", freq="h", periods=5, tz="America/New_York", unit="ns"
         )
         s = pd.Series(pd.Categorical(idx, ordered=True))
         exp = """0   2011-01-01 09:00:00-05:00
@@ -473,11 +496,11 @@ Categories (5, datetime64[ns]): [2011-01-01 09:00:00 < 2011-01-01 10:00:00 <
 3   2011-01-01 12:00:00-05:00
 4   2011-01-01 13:00:00-05:00
 dtype: category
-Categories (5, datetime64[ns, US/Eastern]): [2011-01-01 09:00:00-05:00 <
-                                             2011-01-01 10:00:00-05:00 <
-                                             2011-01-01 11:00:00-05:00 <
-                                             2011-01-01 12:00:00-05:00 <
-                                             2011-01-01 13:00:00-05:00]"""
+Categories (5, datetime64[ns, America/New_York]): [2011-01-01 09:00:00-05:00 <
+                                                   2011-01-01 10:00:00-05:00 <
+                                                   2011-01-01 11:00:00-05:00 <
+                                                   2011-01-01 12:00:00-05:00 <
+                                                   2011-01-01 13:00:00-05:00]"""
 
         assert repr(s) == exp
 

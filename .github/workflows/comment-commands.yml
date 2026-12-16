@@ -44,7 +44,7 @@ env:
 
 jobs:
   preview_docs:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       issues: write
@@ -59,7 +59,7 @@ jobs:
           artifact-job: "Doc Build and Upload"
 
   needs_triage:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       issues: write
     if: >-
@@ -92,7 +92,7 @@ jobs:
             await github.rest.issues.addLabels({ ...repo, issue_number: issue.number, labels: [LABEL] });
 
   take:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       issues: write
     if: >-
@@ -154,7 +154,7 @@ jobs:
             });
 
   untake:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       issues: write
       pull-requests: read

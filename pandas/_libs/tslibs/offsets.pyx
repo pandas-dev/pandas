@@ -209,7 +209,12 @@ def apply_wraps(func):
 
         # If the offset object does not have a nanoseconds component,
         # the result's nanosecond component may be lost.
-        if not self._normalize and nano != 0 and not hasattr(self, "nanoseconds"):
+        if (
+            not self._normalize
+            and nano != 0
+            and not self._keeps_nanosecond
+            and not hasattr(self, "nanoseconds")
+        ):
             if result.nanosecond != nano:
                 if result.tz is not None:
                     # convert to UTC
@@ -406,7 +411,8 @@ cdef class BaseOffset:
 
     Every offset in ``pandas.tseries.offsets`` is a subclass of ``BaseOffset``,
     so ``isinstance(obj, BaseOffset)`` is the way to check whether an object is
-    a pandas offset. ``BaseOffset`` is not meant to be instantiated directly.
+    a pandas offset. ``BaseOffset`` is not meant to be instantiated directly;
+    to write your own offset, subclass it as described in the Notes.
 
     Attributes
     ----------
@@ -420,6 +426,26 @@ cdef class BaseOffset:
     tseries.offsets.DateOffset : Offset backed by a ``dateutil.relativedelta``.
     tseries.frequencies.to_offset : Convert a string or timedelta to an offset.
 
+    Notes
+    -----
+    A subclass defines:
+
+    * ``_add_datetime(self, other)``, which receives a :class:`Timestamp` and
+      returns the :class:`Timestamp` ``self.n`` steps away. As in the built-in
+      offsets, for ``n < 0`` rolling back onto the offset counts as the first
+      step, and ``n == 0`` rolls forward. This implements ``+`` and ``-`` and
+      is used by :func:`date_range`.
+    * ``is_on_offset(self, dt)``, which ``rollback``, ``rollforward`` and
+      :func:`date_range` use to tell whether ``dt`` already falls on the offset.
+    * ``_prefix``, the name shown in the offset's ``freqstr``. It is not
+      registered as a frequency string, so pass the offset object itself as
+      ``freq``.
+
+    ``+`` and ``-`` honor ``normalize=True`` only if ``_add_datetime`` checks
+    ``self.normalize``. Adding a custom offset to a :class:`Series` or
+    :class:`DatetimeIndex` applies it one element at a time and emits a
+    :class:`~pandas.errors.PerformanceWarning`.
+
     Examples
     --------
     >>> pd.offsets.Hour(5).n
@@ -429,6 +455,33 @@ cdef class BaseOffset:
 
     >>> isinstance(pd.offsets.BDay(), pd.offsets.BaseOffset)
     True
+
+    An offset stepping through dekads, the periods starting on the 1st, 11th
+    and 21st of each month (it ignores ``normalize``):
+
+    >>> class Dekad(pd.offsets.BaseOffset):
+    ...     _prefix = "DEKAD"
+    ...     def _add_datetime(self, other):
+    ...         slot = min((other.day - 1) // 10, 2)
+    ...         n = self.n
+    ...         if n <= 0 and other.day != 1 + 10 * slot:
+    ...             n += 1
+    ...         months, slot = divmod(slot + n, 3)
+    ...         result = other.replace(day=1) + pd.DateOffset(months=months)
+    ...         return result.replace(day=1 + 10 * slot)
+    ...     def is_on_offset(self, dt):
+    ...         return dt.day in (1, 11, 21)
+
+    >>> ts = pd.Timestamp("2024-01-25")
+    >>> ts + Dekad()
+    Timestamp('2024-02-01 00:00:00')
+    >>> ts - Dekad()
+    Timestamp('2024-01-21 00:00:00')
+    >>> Dekad().rollback(ts)
+    Timestamp('2024-01-21 00:00:00')
+    >>> pd.date_range("2024-01-05", periods=4, freq=Dekad())
+    DatetimeIndex(['2024-01-11', '2024-01-21', '2024-02-01', '2024-02-11'],
+                  dtype='datetime64[us]', freq='DEKAD')
     """
     # ensure that reversed-ops with numpy scalars return NotImplemented
     __array_priority__ = 1000
@@ -437,6 +490,9 @@ cdef class BaseOffset:
     _attributes = tuple(["n", "normalize"])
     _use_relativedelta = False
     _adjust_dst = True
+    # whether _add_datetime keeps the nanoseconds of its input, so that
+    #  apply_wraps need not add them back
+    _keeps_nanosecond = False
 
     # cdef readonly:
     #    int64_t n
@@ -1107,7 +1163,7 @@ cdef class BaseOffset:
 
     # ------------------------------------------------------------------
 
-    def is_month_start(self, _Timestamp ts):
+    def is_month_start(self, _Timestamp ts not None):
         """
         Return boolean whether a timestamp occurs on the month start.
 
@@ -1132,7 +1188,7 @@ cdef class BaseOffset:
         """
         return ts._get_start_end_field("is_month_start", self)
 
-    def is_month_end(self, _Timestamp ts):
+    def is_month_end(self, _Timestamp ts not None):
         """
         Return boolean whether a timestamp occurs on the month end.
 
@@ -1157,7 +1213,7 @@ cdef class BaseOffset:
         """
         return ts._get_start_end_field("is_month_end", self)
 
-    def is_quarter_start(self, _Timestamp ts):
+    def is_quarter_start(self, _Timestamp ts not None):
         """
         Return boolean whether a timestamp occurs on the quarter start.
 
@@ -1182,7 +1238,7 @@ cdef class BaseOffset:
         """
         return ts._get_start_end_field("is_quarter_start", self)
 
-    def is_quarter_end(self, _Timestamp ts):
+    def is_quarter_end(self, _Timestamp ts not None):
         """
         Return boolean whether a timestamp occurs on the quarter end.
 
@@ -1208,7 +1264,7 @@ cdef class BaseOffset:
         """
         return ts._get_start_end_field("is_quarter_end", self)
 
-    def is_year_start(self, _Timestamp ts):
+    def is_year_start(self, _Timestamp ts not None):
         """
         Return boolean whether a timestamp occurs on the year start.
 
@@ -1233,7 +1289,7 @@ cdef class BaseOffset:
         """
         return ts._get_start_end_field("is_year_start", self)
 
-    def is_year_end(self, _Timestamp ts):
+    def is_year_end(self, _Timestamp ts not None):
         """
         Return boolean whether a timestamp occurs on the year end.
 
@@ -2817,6 +2873,7 @@ cdef class BusinessDay(BusinessMixin):
     None
     """
     _period_dtype_code = PeriodDtypeCode.B
+    _keeps_nanosecond = True
     _prefix = "B"
     _attributes = tuple(["n", "normalize", "offset"])
 
@@ -5335,8 +5392,8 @@ cdef class SemiMonthEnd(SemiMonthOffset):
         The number of months represented.
     normalize : bool, default False
         Normalize start/end dates to midnight before generating date range.
-    day_of_month : int, {1, 3,...,27}, default 15
-        A specific integer for the day of the month.
+    day_of_month : int, default 15
+        A specific integer for the day of the month. Must be between 1 and 27.
 
     See Also
     --------
@@ -5435,8 +5492,8 @@ cdef class SemiMonthBegin(SemiMonthOffset):
         The number of months represented.
     normalize : bool, default False
         Normalize start/end dates to midnight before generating date range.
-    day_of_month : int, {1, 3,...,27}, default 15
-        A specific integer for the day of the month.
+    day_of_month : int, default 15
+        A specific integer for the day of the month. Must be between 2 and 27.
 
     See Also
     --------
@@ -7149,8 +7206,8 @@ cdef class CustomBusinessDay(BusinessDay):
             np_dt, self._n, roll=roll, busdaycal=self._calendar
         )
 
-        dt_date = np_incr_dt.astype(datetime)
-        result = datetime.combine(dt_date, other.time())
+        # Timestamp, unlike datetime, keeps the offset's nanoseconds
+        result = other + (np_incr_dt - np_dt).item()
 
         if self._offset:
             result = result + self._offset
@@ -7385,6 +7442,7 @@ cdef class _CustomBusinessMonth(BusinessMixin):
     _attributes = tuple(
         ["n", "normalize", "weekmask", "holidays", "calendar", "offset"]
     )
+    _keeps_nanosecond = True
 
     def __init__(
         self,
