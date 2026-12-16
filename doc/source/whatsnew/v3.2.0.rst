@@ -225,6 +225,7 @@ Other deprecations
 
 Performance improvements
 ~~~~~~~~~~~~~~~~~~~~~~~~
+- Performance improvement and reduced memory usage in :class:`Series` and :class:`DataFrame` construction from a list of strings with the default PyArrow-backed ``str`` dtype (:issue:`64429`)
 - Performance improvement in :attr:`Index.is_monotonic_increasing`, :attr:`Index.is_monotonic_decreasing` and :attr:`Index.is_unique` for numeric and datetimelike data, and in indexing on large monotonic indexes (:issue:`72122`)
 - Performance improvement in :attr:`Index.is_monotonic_increasing`, :attr:`Index.is_monotonic_decreasing` and their :class:`Series` counterparts for PyArrow-backed date, time and decimal data (:issue:`72260`)
 - Performance improvement in :class:`DataFrame` reductions such as :meth:`DataFrame.sum`, :meth:`DataFrame.mean`, :meth:`DataFrame.std`, :meth:`DataFrame.any` and :meth:`DataFrame.idxmax` with ``axis=1`` for nullable and PyArrow-backed numeric and boolean data (:issue:`71321`)

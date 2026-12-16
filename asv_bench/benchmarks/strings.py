@@ -55,6 +55,28 @@ class Construction:
         self.pd_mapping[pd_type](self.arr, dtype=dtype)
 
 
+class ConstructionFromList:
+    # GH#64429 default string dtype inference from a list of str
+    params = [[1, 100, 100_000], [0.0, 0.33]]
+    param_names = ["n", "na_frac"]
+
+    def setup(self, n, na_frac):
+        data = [str(i) * 10 for i in range(n)]
+        step = int(1 / na_frac) if na_frac else 0
+        if step:
+            data[::step] = [None] * len(data[::step])
+        self.data = data
+
+    def time_series_from_list(self, n, na_frac):
+        Series(self.data)
+
+    def peakmem_series_from_list(self, n, na_frac):
+        Series(self.data)
+
+    def time_frame_from_dict_of_lists(self, n, na_frac):
+        DataFrame({"a": self.data, "b": self.data})
+
+
 class Methods(Dtypes):
     def time_center(self, dtype):
         self.s.str.center(100)

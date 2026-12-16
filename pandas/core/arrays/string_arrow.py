@@ -331,6 +331,10 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
             pa_arr = pc.cast(pa_arr, pa.large_string())
             if scalars.dtype.kind == "b":
                 pa_arr = pc.utf8_capitalize(pa_arr)
+        elif isinstance(scalars, list) and lib.is_string_or_na_list(scalars):
+            # GH#64429 all values are str or NA, which pyarrow converts
+            #  directly without an intermediate object-dtype ndarray
+            pa_arr = pa.array(scalars, type=pa.large_string(), from_pandas=True)
         else:
             # convert non-na-likes to str
             result = lib.ensure_string_array(scalars, copy=copy)

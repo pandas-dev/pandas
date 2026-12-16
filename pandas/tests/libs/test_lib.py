@@ -333,6 +333,29 @@ def test_ensure_string_array_copy():
     assert result[1] is np.nan
 
 
+@pytest.mark.parametrize(
+    "values, expected",
+    [
+        (["a", "b"], True),
+        (["a", None, pd.NA, np.nan, np.float64("nan")], True),
+        ([None, "a"], True),
+        ([np.str_("a"), type("StrSubclass", (str,), {})("b")], True),
+        ([], False),
+        ([None, pd.NA], False),
+        ([np.nan, "a"], False),
+        (["a", 1], False),
+        (["a", 1.5], False),
+        (["a", b"b"], False),
+        (["a", np.float32("nan")], False),
+        (["a", pd.NaT], False),
+        (["a", ["b"]], False),
+    ],
+)
+def test_is_string_or_na_list(values, expected):
+    # GH#64429
+    assert lib.is_string_or_na_list(values) is expected
+
+
 def test_ensure_string_array_list_of_lists():
     # GH#61155: ensure list of lists doesn't get converted to string
     arr = [list("test"), list("word")]
