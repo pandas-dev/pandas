@@ -1,7 +1,7 @@
 codecov:
   branch: main
   notify:
-    after_n_builds: 18
+    after_n_builds: 10
 comment: false
 
 coverage:

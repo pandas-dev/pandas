@@ -98,8 +98,9 @@ jobs:
     env:
       LANG: ${{ matrix.lang || 'C.UTF-8' }}
       LC_ALL: ${{ matrix.lc_all || '' }}
-      # Jobs with a custom marker expression don't upload coverage, so they don't collect it either
-      PANDAS_COVERAGE: ${{ matrix.pytest_marker_expression == '' && 'coverage' || 'no-coverage' }}
+      # Jobs with a custom marker expression don't upload coverage, so they don't collect it either.
+      # Python 3.14+ only, where coverage.py uses the much faster sys.monitoring
+      PANDAS_COVERAGE: ${{ matrix.pytest_marker_expression == '' && matrix.environment != 'py312' && matrix.environment != 'py313' && 'coverage' || 'no-coverage' }}
     concurrency:
       # https://github.community/t/concurrecy-not-work-for-push/183068/7
       group: ${{ github.event_name == 'push' && github.run_number || github.ref }}-${{ matrix.environment }}-${{ matrix.pytest_marker_expression }}-${{ matrix.extra_apt || '' }}-${{ matrix.pandas_future }}-${{ matrix.platform }}-${{ matrix.suite }}
