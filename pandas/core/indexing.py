@@ -3051,14 +3051,6 @@ class _iLocIndexer(_LocationIndexer):
                 "indexer instead, e.g. df.loc[key, :] = values.",
             )
 
-            if not len(self.obj.columns):
-                # GH#17895 no columns, just expand the index
-                new_index = self.obj.index.insert(len(self.obj.index), indexer)
-                self.obj._mgr = self.obj._constructor(
-                    index=new_index, columns=self.obj.columns
-                )._mgr
-                return
-
             has_dtype = hasattr(value, "dtype")
             if isinstance(value, ABCSeries):
                 # append a Series
@@ -3076,6 +3068,14 @@ class _iLocIndexer(_LocationIndexer):
                         raise ValueError("cannot set a row with mismatched columns")
 
                 value = Series(value, index=self.obj.columns, name=indexer)
+
+            if not len(self.obj.columns):
+                # GH#17895 no columns, just expand the index
+                new_index = self.obj.index.insert(len(self.obj.index), indexer)
+                self.obj._mgr = self.obj._constructor(
+                    index=new_index, columns=self.obj.columns
+                )._mgr
+                return
 
             if not len(self.obj):
                 # We will ignore the existing dtypes instead of using
