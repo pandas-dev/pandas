@@ -8,7 +8,6 @@ from datetime import (
 from typing import (
     TYPE_CHECKING,
     Self,
-    TypeVar,
     cast,
     overload,
 )
@@ -119,9 +118,6 @@ if TYPE_CHECKING:
     from pandas import DataFrame
     from pandas.core.arrays import PeriodArray
     from pandas.core.arrays.string_arrow import ArrowStringArray
-
-    _TimestampNoneT1 = TypeVar("_TimestampNoneT1", Timestamp, None)
-    _TimestampNoneT2 = TypeVar("_TimestampNoneT2", Timestamp, None)
 
 
 @overload
@@ -924,11 +920,11 @@ class DatetimeArray(dtl.TimelikeOps, dtl.DatelikeOps):
         2   2014-08-01 11:00:00+02:00
         dtype: datetime64[us, Europe/Berlin]
 
-        >>> ser.dt.tz_convert("US/Central")
+        >>> ser.dt.tz_convert("America/Chicago")
         0   2014-08-01 02:00:00-05:00
         1   2014-08-01 03:00:00-05:00
         2   2014-08-01 04:00:00-05:00
-        dtype: datetime64[us, US/Central]
+        dtype: datetime64[us, America/Chicago]
 
         With ``tz=None``, we can remove the timezone after converting to UTC:
 
@@ -1029,14 +1025,14 @@ default 'raise'
         2   2018-03-03 09:00:00
         dtype: datetime64[us]
 
-        Localize in US/Eastern time zone:
+        Localize in America/New_York time zone:
 
-        >>> tz_aware = tz_naive.dt.tz_localize(tz='US/Eastern')
+        >>> tz_aware = tz_naive.dt.tz_localize(tz='America/New_York')
         >>> tz_aware
         0   2018-03-01 09:00:00-05:00
         1   2018-03-02 09:00:00-05:00
         2   2018-03-03 09:00:00-05:00
-        dtype: datetime64[us, US/Eastern]
+        dtype: datetime64[us, America/New_York]
 
         With ``tz=None`` we can remove the time zone information while
         preserving the wall time (no conversion to UTC):
@@ -3169,9 +3165,12 @@ def _infer_tz_from_endpoints(
     return tz
 
 
-def _maybe_normalize_endpoints(
-    start: _TimestampNoneT1, end: _TimestampNoneT2, normalize: bool
-) -> tuple[_TimestampNoneT1, _TimestampNoneT2]:
+def _maybe_normalize_endpoints[
+    TimestampNoneT1: (Timestamp, None),
+    TimestampNoneT2: (Timestamp, None),
+](
+    start: TimestampNoneT1, end: TimestampNoneT2, normalize: bool
+) -> tuple[TimestampNoneT1, TimestampNoneT2]:
     if normalize:
         if start is not None:
             start = start.normalize()

@@ -927,20 +927,20 @@ class TestDataFrameReplace:
                 pd.DataFrame(
                     {
                         "A": pd.date_range(
-                            "20130101", periods=3, tz="US/Eastern", unit="ns"
+                            "20130101", periods=3, tz="America/New_York", unit="ns"
                         ),
                         "B": [0, np.nan, 2],
                     }
                 ),
-                pd.Timestamp("20130102", tz="US/Eastern"),
-                pd.Timestamp("20130104", tz="US/Eastern"),
+                pd.Timestamp("20130102", tz="America/New_York"),
+                pd.Timestamp("20130104", tz="America/New_York"),
                 pd.DataFrame(
                     {
                         "A": pd.DatetimeIndex(
                             [
-                                pd.Timestamp("20130101", tz="US/Eastern"),
-                                pd.Timestamp("20130104", tz="US/Eastern"),
-                                pd.Timestamp("20130103", tz="US/Eastern"),
+                                pd.Timestamp("20130101", tz="America/New_York"),
+                                pd.Timestamp("20130104", tz="America/New_York"),
+                                pd.Timestamp("20130103", tz="America/New_York"),
                             ]
                         ).as_unit("ns"),
                         "B": [0, np.nan, 2],
@@ -1189,14 +1189,18 @@ class TestDataFrameReplace:
         # behaving poorly when presented with a datetime64[ns, tz]
         df = pd.DataFrame(
             {
-                "A": pd.date_range("20130101", periods=3, tz="US/Eastern", unit="ns"),
+                "A": pd.date_range(
+                    "20130101", periods=3, tz="America/New_York", unit="ns"
+                ),
                 "B": [0, np.nan, 2],
             }
         )
         result = df.replace(np.nan, 1)
         expected = pd.DataFrame(
             {
-                "A": pd.date_range("20130101", periods=3, tz="US/Eastern", unit="ns"),
+                "A": pd.date_range(
+                    "20130101", periods=3, tz="America/New_York", unit="ns"
+                ),
                 "B": pd.Series([0, 1, 2], dtype="float64"),
             }
         )
@@ -1208,22 +1212,24 @@ class TestDataFrameReplace:
         result = df.replace(0, np.nan)
         expected = pd.DataFrame(
             {
-                "A": pd.date_range("20130101", periods=3, tz="US/Eastern", unit="ns"),
+                "A": pd.date_range(
+                    "20130101", periods=3, tz="America/New_York", unit="ns"
+                ),
                 "B": [np.nan, np.nan, 2],
             }
         )
         tm.assert_frame_equal(result, expected)
 
         result = df.replace(
-            pd.Timestamp("20130102", tz="US/Eastern"),
-            pd.Timestamp("20130104", tz="US/Eastern"),
+            pd.Timestamp("20130102", tz="America/New_York"),
+            pd.Timestamp("20130104", tz="America/New_York"),
         )
         expected = pd.DataFrame(
             {
                 "A": [
-                    pd.Timestamp("20130101", tz="US/Eastern"),
-                    pd.Timestamp("20130104", tz="US/Eastern"),
-                    pd.Timestamp("20130103", tz="US/Eastern"),
+                    pd.Timestamp("20130101", tz="America/New_York"),
+                    pd.Timestamp("20130104", tz="America/New_York"),
+                    pd.Timestamp("20130103", tz="America/New_York"),
                 ],
                 "B": [0, np.nan, 2],
             }
@@ -1234,7 +1240,7 @@ class TestDataFrameReplace:
         result = df.copy()
         result.iloc[1, 0] = np.nan
         result = result.replace(
-            {"A": pd.NaT}, pd.Timestamp("20130104", tz="US/Eastern")
+            {"A": pd.NaT}, pd.Timestamp("20130104", tz="America/New_York")
         )
         tm.assert_frame_equal(result, expected)
 
@@ -1242,14 +1248,16 @@ class TestDataFrameReplace:
         result = df.copy()
         result.iloc[1, 0] = np.nan
         result = result.replace(
-            {"A": pd.NaT}, pd.Timestamp("20130104", tz="US/Pacific")
+            {"A": pd.NaT}, pd.Timestamp("20130104", tz="America/Los_Angeles")
         )
         expected = pd.DataFrame(
             {
                 "A": [
-                    pd.Timestamp("20130101", tz="US/Eastern"),
-                    pd.Timestamp("20130104", tz="US/Pacific").tz_convert("US/Eastern"),
-                    pd.Timestamp("20130103", tz="US/Eastern"),
+                    pd.Timestamp("20130101", tz="America/New_York"),
+                    pd.Timestamp("20130104", tz="America/Los_Angeles").tz_convert(
+                        "America/New_York"
+                    ),
+                    pd.Timestamp("20130103", tz="America/New_York"),
                 ],
                 "B": [0, np.nan, 2],
             }
@@ -1263,9 +1271,9 @@ class TestDataFrameReplace:
         expected = pd.DataFrame(
             {
                 "A": [
-                    pd.Timestamp("20130101", tz="US/Eastern"),
+                    pd.Timestamp("20130101", tz="America/New_York"),
                     pd.Timestamp("20130104"),
-                    pd.Timestamp("20130103", tz="US/Eastern"),
+                    pd.Timestamp("20130103", tz="America/New_York"),
                 ],
                 "B": [0, np.nan, 2],
             }

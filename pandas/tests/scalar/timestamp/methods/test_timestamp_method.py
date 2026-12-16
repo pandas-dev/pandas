@@ -21,7 +21,7 @@ class TestTimestampMethod:
         uts = ts.replace(tzinfo=UTC)
         assert ts.timestamp() == uts.timestamp()
 
-        tsc = Timestamp("2014-10-11 11:00:01.12345678", tz="US/Central")
+        tsc = Timestamp("2014-10-11 11:00:01.12345678", tz="America/Chicago")
         utsc = tsc.tz_convert("UTC")
 
         # utsc is a different representation of the same time
