@@ -2685,7 +2685,7 @@ class DataFrame(NDFrame, OpsMixin):
             forwarded to ``fsspec.open``. Please see ``fsspec`` and ``urllib`` for more
             details, and for more examples on storage options refer to the
             `remote file storage options guide
-            <https://pandas.pydata.org/docs/user_guide/io.html?
+            <https://pandas.pydata.org/docs/user_guide/io?
             highlight=storage_options#reading-writing-remote-files>`_.
 
         value_labels : dict of dicts
@@ -2887,7 +2887,7 @@ class DataFrame(NDFrame, OpsMixin):
             forwarded to ``fsspec.open``. Please see ``fsspec`` and ``urllib`` for more
             details, and for more examples on storage options refer to the
             `remote file storage options guide
-            <https://pandas.pydata.org/docs/user_guide/io.html?
+            <https://pandas.pydata.org/docs/user_guide/io?
             highlight=storage_options#reading-writing-remote-files>`_.
 
         **kwargs
@@ -3052,7 +3052,7 @@ class DataFrame(NDFrame, OpsMixin):
             forwarded to ``fsspec.open``. Please see ``fsspec`` and ``urllib`` for more
             details, and for more examples on storage options refer to the
             `remote file storage options guide
-            <https://pandas.pydata.org/docs/user_guide/io.html?
+            <https://pandas.pydata.org/docs/user_guide/io?
             highlight=storage_options#reading-writing-remote-files>`_.
         filesystem : fsspec or pyarrow filesystem, default None
             Filesystem object to use when reading the parquet file. Only implemented
@@ -3729,7 +3729,7 @@ class DataFrame(NDFrame, OpsMixin):
             forwarded to ``fsspec.open``. Please see ``fsspec`` and ``urllib`` for more
             details, and for more examples on storage options refer to the
             `remote file storage options guide
-            <https://pandas.pydata.org/docs/user_guide/io.html?
+            <https://pandas.pydata.org/docs/user_guide/io?
             highlight=storage_options#reading-writing-remote-files>`_.
 
         Returns
@@ -4202,7 +4202,7 @@ class DataFrame(NDFrame, OpsMixin):
                 pandas 3.0, this method always returns a new object using a lazy
                 copy mechanism that defers copies until necessary
                 (Copy-on-Write). See the `user guide on Copy-on-Write
-                <https://pandas.pydata.org/docs/dev/user_guide/migration.html>`__
+                <https://pandas.pydata.org/docs/dev/user_guide/migration>`__
                 for more details.
 
         Returns
@@ -5281,7 +5281,7 @@ class DataFrame(NDFrame, OpsMixin):
 
                 This keyword is deprecated and will be removed in pandas 4.0.
                 See the `whatsnew note on PDEP-8
-                <https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace>`__
+                <https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0#deprecation-inplace>`__
                 for more details.
 
         Returns
@@ -5512,7 +5512,7 @@ class DataFrame(NDFrame, OpsMixin):
 
                 This keyword is deprecated and will be removed in pandas 4.0.
                 See the `whatsnew note on PDEP-8
-                <https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace>`__
+                <https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0#deprecation-inplace>`__
                 for more details.
 
         **kwargs
@@ -6199,7 +6199,7 @@ class DataFrame(NDFrame, OpsMixin):
                 )
             warnings.warn(
                 f"{msg}\nSee "
-                "https://pandas.pydata.org/docs/dev/user_guide/migration.html"
+                "https://pandas.pydata.org/docs/dev/user_guide/migration"
                 "#string-migration-select-dtypes for details on how to write code "
                 "that works with pandas 2 and 3.",
                 Pandas4Warning,
@@ -6673,7 +6673,7 @@ class DataFrame(NDFrame, OpsMixin):
                 pandas 3.0, this method always returns a new object using a lazy
                 copy mechanism that defers copies until necessary
                 (Copy-on-Write). See the `user guide on Copy-on-Write
-                <https://pandas.pydata.org/docs/dev/user_guide/migration.html>`__
+                <https://pandas.pydata.org/docs/dev/user_guide/migration>`__
                 for more details.
 
         Returns
@@ -6770,7 +6770,7 @@ class DataFrame(NDFrame, OpsMixin):
                 pandas 3.0, this method always returns a new object using a lazy
                 copy mechanism that defers copies until necessary
                 (Copy-on-Write). See the `user guide on Copy-on-Write
-                <https://pandas.pydata.org/docs/dev/user_guide/migration.html>`__
+                <https://pandas.pydata.org/docs/dev/user_guide/migration>`__
                 for more details.
 
         level : int or name
@@ -7050,7 +7050,7 @@ class DataFrame(NDFrame, OpsMixin):
 
                 This keyword is deprecated and will be removed in pandas 4.0.
                 See the `whatsnew note on PDEP-8
-                <https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace>`__
+                <https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0#deprecation-inplace>`__
                 for more details.
 
         errors : {'ignore', 'raise'}, default 'raise'
@@ -7273,7 +7273,7 @@ class DataFrame(NDFrame, OpsMixin):
                 pandas 3.0, this method always returns a new object using a lazy
                 copy mechanism that defers copies until necessary
                 (Copy-on-Write). See the `user guide on Copy-on-Write
-                <https://pandas.pydata.org/docs/dev/user_guide/migration.html>`__
+                <https://pandas.pydata.org/docs/dev/user_guide/migration>`__
                 for more details.
 
         inplace : bool, default False
@@ -7284,7 +7284,7 @@ class DataFrame(NDFrame, OpsMixin):
 
                 This keyword is deprecated and will be removed in pandas 4.0.
                 See the `whatsnew note on PDEP-8
-                <https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace>`__
+                <https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0#deprecation-inplace>`__
                 for more details.
 
         level : int or level name, default None
@@ -7455,7 +7455,7 @@ class DataFrame(NDFrame, OpsMixin):
                 pandas 3.0, this method always returns a new object using a lazy
                 copy mechanism that defers copies until necessary
                 (Copy-on-Write). See the `user guide on Copy-on-Write
-                <https://pandas.pydata.org/docs/dev/user_guide/migration.html>`__
+                <https://pandas.pydata.org/docs/dev/user_guide/migration>`__
                 for more details.
 
         inplace : bool, default False
@@ -7466,7 +7466,7 @@ class DataFrame(NDFrame, OpsMixin):
 
                 This keyword is deprecated and will be removed in pandas 4.0.
                 See the `whatsnew note on PDEP-8
-                <https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace>`__
+                <https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0#deprecation-inplace>`__
                 for more details.
 
         Returns
@@ -7939,7 +7939,7 @@ class DataFrame(NDFrame, OpsMixin):
 
                 This keyword is deprecated and will be removed in pandas 4.0.
                 See the `whatsnew note on PDEP-8
-                <https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace>`__
+                <https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0#deprecation-inplace>`__
                 for more details.
 
         verify_integrity : bool, default False
@@ -8237,7 +8237,7 @@ class DataFrame(NDFrame, OpsMixin):
 
                 This keyword is deprecated and will be removed in pandas 4.0.
                 See the `whatsnew note on PDEP-8
-                <https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace>`__
+                <https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0#deprecation-inplace>`__
                 for more details.
 
         col_level : int or str, default 0
@@ -8829,7 +8829,7 @@ class DataFrame(NDFrame, OpsMixin):
 
                 This keyword is deprecated and will be removed in pandas 4.0.
                 See the `whatsnew note on PDEP-8
-                <https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace>`__
+                <https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0#deprecation-inplace>`__
                 for more details.
 
         ignore_index : bool, default ``False``
@@ -9031,7 +9031,7 @@ class DataFrame(NDFrame, OpsMixin):
 
                 This keyword is deprecated and will be removed in pandas 4.0.
                 See the `whatsnew note on PDEP-8
-                <https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace>`__
+                <https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0#deprecation-inplace>`__
                 for more details.
 
         ignore_index : bool, default ``False``
@@ -9335,7 +9335,7 @@ class DataFrame(NDFrame, OpsMixin):
 
                 This keyword is deprecated and will be removed in pandas 4.0.
                 See the `whatsnew note on PDEP-8
-                <https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace>`__
+                <https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0#deprecation-inplace>`__
                 for more details.
 
         kind : {'quicksort', 'mergesort', 'heapsort', 'stable'}, default 'quicksort'
@@ -9664,7 +9664,7 @@ class DataFrame(NDFrame, OpsMixin):
 
                 This keyword is deprecated and will be removed in pandas 4.0.
                 See the `whatsnew note on PDEP-8
-                <https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace>`__
+                <https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0#deprecation-inplace>`__
                 for more details.
 
         kind : {'quicksort', 'mergesort', 'heapsort', 'stable'}, default 'quicksort'
@@ -13846,7 +13846,7 @@ class DataFrame(NDFrame, OpsMixin):
             will be used to determine the groups (the Series' values are first
             aligned; see ``.align()`` method). If a list or ndarray of length
             equal to the number of rows is passed (see the `groupby user guide
-            <https://pandas.pydata.org/docs/user_guide/groupby.html#splitting-an-object-into-groups>`_),
+            <https://pandas.pydata.org/docs/user_guide/groupby#splitting-an-object-into-groups>`_),
             the values are used as-is to determine the groups. A label or list
             of labels may be passed to group by the columns in ``self``.
             Notice that a tuple is interpreted as a (single) key.
@@ -13858,10 +13858,10 @@ class DataFrame(NDFrame, OpsMixin):
             index. Only relevant for DataFrame input. as_index=False is
             effectively "SQL-style" grouped output. This argument has no effect
             on filtrations (see the `filtrations in the user guide
-            <https://pandas.pydata.org/docs/dev/user_guide/groupby.html#filtration>`_),
+            <https://pandas.pydata.org/docs/dev/user_guide/groupby#filtration>`_),
             such as ``head()``, ``tail()``, ``nth()`` and in transformations
             (see the `transformations in the user guide
-            <https://pandas.pydata.org/docs/dev/user_guide/groupby.html#transformation>`_).
+            <https://pandas.pydata.org/docs/dev/user_guide/groupby#transformation>`_).
         sort : bool, default True
             Sort group keys. Get better performance by turning this off.
             Raises if the group keys cannot be sorted; use ``sort=False`` for
@@ -13872,10 +13872,10 @@ class DataFrame(NDFrame, OpsMixin):
             DataFrame.
             This argument has no effect on filtrations (see the `filtrations
             in the user guide
-            <https://pandas.pydata.org/docs/dev/user_guide/groupby.html#filtration>`_),
+            <https://pandas.pydata.org/docs/dev/user_guide/groupby#filtration>`_),
             such as ``head()``, ``tail()``, ``nth()`` and in transformations
             (see the `transformations in the user guide
-            <https://pandas.pydata.org/docs/dev/user_guide/groupby.html#transformation>`_).
+            <https://pandas.pydata.org/docs/dev/user_guide/groupby#transformation>`_).
 
             .. versionchanged:: 2.0.0
 
@@ -13920,7 +13920,7 @@ class DataFrame(NDFrame, OpsMixin):
         Notes
         -----
         See the `user guide
-        <https://pandas.pydata.org/docs/dev/user_guide/groupby.html>`__ for more
+        <https://pandas.pydata.org/docs/dev/user_guide/groupby>`__ for more
         detailed usage and examples, including splitting an object into groups,
         iterating through groups, selecting a group, aggregation, and more.
 
@@ -16359,7 +16359,7 @@ class DataFrame(NDFrame, OpsMixin):
                 pandas 3.0, this method always returns a new object using a lazy
                 copy mechanism that defers copies until necessary
                 (Copy-on-Write). See the `user guide on Copy-on-Write
-                <https://pandas.pydata.org/docs/dev/user_guide/migration.html>`__
+                <https://pandas.pydata.org/docs/dev/user_guide/migration>`__
                 for more details.
 
         indicator : bool or str, default False
@@ -20194,7 +20194,7 @@ class DataFrame(NDFrame, OpsMixin):
                 pandas 3.0, this method always returns a new object using a lazy
                 copy mechanism that defers copies until necessary
                 (Copy-on-Write). See the `user guide on Copy-on-Write
-                <https://pandas.pydata.org/docs/dev/user_guide/migration.html>`__
+                <https://pandas.pydata.org/docs/dev/user_guide/migration>`__
                 for more details.
 
         Returns
@@ -20281,7 +20281,7 @@ class DataFrame(NDFrame, OpsMixin):
                 pandas 3.0, this method always returns a new object using a lazy
                 copy mechanism that defers copies until necessary
                 (Copy-on-Write). See the `user guide on Copy-on-Write
-                <https://pandas.pydata.org/docs/dev/user_guide/migration.html>`__
+                <https://pandas.pydata.org/docs/dev/user_guide/migration>`__
                 for more details.
 
         Returns

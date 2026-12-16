@@ -10,7 +10,7 @@
 
 This PDEP defines pandas' backwards compatibility and deprecation policy.
 
-The main additions to [pandas' current version policy](https://pandas.pydata.org/pandas-docs/version/2.2/development/policies.html) are:
+The main additions to [pandas' current version policy](https://pandas.pydata.org/pandas-docs/version/2.2/development/policies) are:
 - Deprecated functionality should remain unchanged in at least 2 minor releases before being changed or removed.
 - Deprecations should initially use DeprecationWarning, and then be switched to FutureWarning in the last minor release before the major release they are planned to be removed in
 
@@ -75,4 +75,4 @@ When one enforces a deprecation, they should:
 
 - 27 June 2024: Initial version.
 
-[1]: https://pandas.pydata.org/docs/reference/index.html
+[1]: https://pandas.pydata.org/docs/reference/

@@ -303,7 +303,7 @@ def eval(
 
             This keyword is deprecated and will be removed in pandas 4.0.
             See the `whatsnew note on PDEP-8
-            <https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace>`__
+            <https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0#deprecation-inplace>`__
             for more details.
 
     Returns
@@ -366,8 +366,8 @@ def eval(
         warnings.warn(
             "The inplace keyword in eval is deprecated and will be removed "
             "in a future version (PDEP-8).\nSee "
-            "https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace"
-            " for more details.",
+            "https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0"
+            "#deprecation-inplace for more details.",
             Pandas4Warning,
             stacklevel=find_stack_level(),
         )

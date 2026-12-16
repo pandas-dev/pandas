@@ -278,7 +278,7 @@ def union_categoricals(
     Notes
     -----
     To learn more about categories, see `category unioning in the user guide
-    <https://pandas.pydata.org/docs/user_guide/categorical.html#unioning>`__
+    <https://pandas.pydata.org/docs/user_guide/categorical#unioning>`__
 
     Examples
     --------

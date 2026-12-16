@@ -339,7 +339,7 @@ class Categorical(NDArrayBackedExtensionArray, PandasObject, ObjectStringArrayMi
     Notes
     -----
     See the `user guide
-    <https://pandas.pydata.org/docs/user_guide/categorical.html>`__
+    <https://pandas.pydata.org/docs/user_guide/categorical>`__
     for more.
 
     Examples

@@ -319,7 +319,7 @@ class Resampler(BaseGroupBy[Any], PandasObject):
         Notes
         -----
         See `piping function calls in the groupby guide
-        <https://pandas.pydata.org/docs/user_guide/groupby.html#piping-function-calls>`_
+        <https://pandas.pydata.org/docs/user_guide/groupby#piping-function-calls>`_
 
         Examples
         --------

@@ -19,7 +19,7 @@ and about current sponsors in the [sponsors page]({{ base_url }}about/sponsors).
             pandas depends on companies and institutions using the software to support its development. Hiring
             people to work on pandas, or letting existing employees to contribute to the
             software. Or sponsoring pandas with funds, so the project can hire people to
-            progress on the <a href="{{ base_url }}about/roadmap.html">pandas roadmap</a>.
+            progress on the <a href="{{ base_url }}about/roadmap">pandas roadmap</a>.
           </p>
           <p>More information in the <a href="{{ base_url }}about/sponsors">sponsors page</a></p>
         </div>
@@ -35,7 +35,7 @@ and about current sponsors in the [sponsors page]({{ base_url }}about/sponsors).
             to the documentation (including translators) and others. There are tasks for all
             levels, including beginners.
           </p>
-          <p>More information in the <a href="{{ base_url }}development/index.html">contributing page</a></p>
+          <p>More information in the <a href="{{ base_url }}development/">contributing page</a></p>
         </div>
         <div class="col-md-4">
           <span class="fa-stack fa-4x">

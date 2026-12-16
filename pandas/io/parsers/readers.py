@@ -1466,7 +1466,7 @@ def read_csv(
     into chunks.
 
     Additional help can be found in the online docs for
-    `IO Tools <https://pandas.pydata.org/docs/user_guide/io.html>`_.
+    `IO Tools <https://pandas.pydata.org/docs/user_guide/io>`_.
 
     Parameters
     ----------
@@ -1709,7 +1709,7 @@ def read_csv(
         Number of lines to read from the file per chunk. Passing a value will cause the
         function to return a ``TextFileReader`` object for iteration.
         See the `IO Tools docs
-        <https://pandas.pydata.org/docs/user_guide/io.html#io-chunking>`_
+        <https://pandas.pydata.org/docs/user_guide/io#io-chunking>`_
         for more information on ``iterator`` and ``chunksize``.
 
     compression : str or dict, default 'infer'
@@ -1848,7 +1848,7 @@ def read_csv(
         forwarded to ``fsspec.open``. Please see ``fsspec`` and ``urllib`` for more
         details, and for more examples on storage options refer to the
         `remote file storage options guide
-        <https://pandas.pydata.org/docs/user_guide/io.html?
+        <https://pandas.pydata.org/docs/user_guide/io?
         highlight=storage_options#reading-writing-remote-files>`_.
 
     dtype_backend : {'numpy_nullable', 'pyarrow'}
@@ -2096,7 +2096,7 @@ def read_table(
     into chunks.
 
     Additional help can be found in the online docs for
-    `IO Tools <https://pandas.pydata.org/docs/user_guide/io.html>`_.
+    `IO Tools <https://pandas.pydata.org/docs/user_guide/io>`_.
 
     Parameters
     ----------
@@ -2335,7 +2335,7 @@ def read_table(
         Number of lines to read from the file per chunk. Passing a value will cause the
         function to return a ``TextFileReader`` object for iteration.
         See the `IO Tools docs
-        <https://pandas.pydata.org/docs/dev/user_guide/io.html#io-chunking>`_
+        <https://pandas.pydata.org/docs/dev/user_guide/io#io-chunking>`_
         for more information on ``iterator`` and ``chunksize``.
 
     compression : str or dict, default 'infer'
@@ -2474,7 +2474,7 @@ def read_table(
         forwarded to ``fsspec.open``. Please see ``fsspec`` and ``urllib`` for more
         details, and for more examples on storage options refer to the
         `remote file storage options guide
-        <https://pandas.pydata.org/docs/user_guide/io.html?
+        <https://pandas.pydata.org/docs/user_guide/io?
         highlight=storage_options#reading-writing-remote-files>`_.
 
     dtype_backend : {'numpy_nullable', 'pyarrow'}
@@ -2677,7 +2677,7 @@ def read_fwf(
     into chunks.
 
     Additional help can be found in the `online docs for IO Tools
-    <https://pandas.pydata.org/docs/user_guide/io.html>`_.
+    <https://pandas.pydata.org/docs/user_guide/io>`_.
 
     Parameters
     ----------

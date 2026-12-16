@@ -18,7 +18,7 @@ This PDEP proposes that:
   to the calling DataFrame/Series.
 - As a consequence, the `inplace` parameter is only kept for those methods that can
   modify the underlying values of a pandas object inplace, such as `fillna` or `replace`.
-- With the introduction of Copy-on-Write ([PDEP-7](0007-copy-on-write.html)), users don't need the `inplace`
+- With the introduction of Copy-on-Write ([PDEP-7](0007-copy-on-write)), users don't need the `inplace`
   keyword to avoid a copy of the data.
 - For those methods that will keep the `inplace=True` option:
     - the method will do an attempt to do the operation inplace but still silently copy
@@ -39,7 +39,7 @@ Generally, we assume that people use the keyword for the following reasons:
 
 For the first reason: efficiency is an important aspect. However, in practice it is not always the case
 that `inplace=True` improves anything. Some of the methods with an `inplace` keyword can actually work inplace, but
-others still make a copy under the hood anyway. In addition, with the introduction of Copy-on-Write ([PDEP-7](0007-copy-on-write.html)), there are now other
+others still make a copy under the hood anyway. In addition, with the introduction of Copy-on-Write ([PDEP-7](0007-copy-on-write)), there are now other
 ways to avoid making unnecessary copies by default (without needing to specify a keyword). The next section gives a
 detailed overview of those different cases.
 
@@ -426,7 +426,7 @@ be the default with Copy-on-Write).
 
 ## References
 
-[^1]: [Copy on Write Specification](https://pandas.pydata.org/pdeps/0007-copy-on-write.html)
+[^1]: [Copy on Write Specification](https://pandas.pydata.org/pdeps/0007-copy-on-write)
 [^2]: <https://github.com/pandas-dev/pandas/issues/48141>
 [^3]: <https://github.com/pandas-dev/pandas/issues/16529>
 [^4]: <https://github.com/pandas-dev/pandas/issues/50535>

@@ -355,7 +355,7 @@ with pandas 2.0). It uses weakrefs to keep track of whether the
 data of a Dataframe/Series are viewing the data of another (pandas) object or are being
 viewed by another object. This way, whenever the series/dataframe gets modified, we can
 check if its data first needs to be copied before mutating it
-(see [here](https://pandas.pydata.org/docs/development/copy_on_write.html)).
+(see [here](https://pandas.pydata.org/docs/development/copy_on_write)).
 
 To test the implementation and experiment with the new behaviour, you can
 enable it with the following option:
@@ -463,7 +463,7 @@ _Currently_, it is possible to create a "shallow" copy of a DataFrame with
 `copy(deep=False)`. This creates a new DataFrame object but without copying the
 underlying index and data. Any changes to the data of the original will be reflected in
 the shallow copy (and vice versa). See the
-[docs](https://pandas.pydata.org/pandas-docs/version/1.5/reference/api/pandas.DataFrame.copy.html).
+[docs](https://pandas.pydata.org/pandas-docs/version/1.5/reference/api/pandas.DataFrame.copy).
 
 ```python
 >>> df = pd.DataFrame({"A": [1, 2], "B": [3, 4], "C": [5, 6]})
