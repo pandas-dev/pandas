@@ -286,7 +286,7 @@ def test_qcut_nat(ser, unit):
 @pytest.mark.parametrize("bins", [3, np.linspace(0, 1, 4)])
 def test_datetime_tz_qcut(bins):
     # see gh-19872
-    tz = "US/Eastern"
+    tz = "America/New_York"
     ser = pd.Series(pd.date_range("20130101", periods=3, tz=tz, unit="ns"))
 
     result = pd.qcut(ser, bins)

@@ -7,12 +7,16 @@ from abc import (
     abstractmethod,
 )
 import codecs
-from collections import defaultdict
+from collections import (
+    defaultdict,
+    deque,
+)
 from collections.abc import (
     Hashable,
     Mapping,
     Sequence,
 )
+from contextlib import contextmanager
 import dataclasses
 import functools
 import gzip
@@ -55,11 +59,13 @@ from urllib.parse import (
 import warnings
 import zipfile
 
+from pandas._libs import lib
 from pandas._typing import (
     BaseBuffer,
     ReadCsvBuffer,
 )
 from pandas.compat._optional import import_optional_dependency
+from pandas.errors import Pandas4Warning
 from pandas.util._exceptions import find_stack_level
 
 from pandas.core.dtypes.common import (
@@ -80,6 +86,7 @@ BaseBufferT = TypeVar("BaseBufferT", bound=BaseBuffer)
 
 
 if TYPE_CHECKING:
+    from collections.abc import Generator
     from types import TracebackType
 
     from pandas._typing import (
@@ -182,10 +189,14 @@ def _expand_user(filepath_or_buffer: str) -> str: ...
 
 
 @overload
-def _expand_user(filepath_or_buffer: BaseBufferT) -> BaseBufferT: ...
+def _expand_user[BaseBufferT: BaseBuffer](
+    filepath_or_buffer: BaseBufferT,
+) -> BaseBufferT: ...
 
 
-def _expand_user(filepath_or_buffer: str | BaseBufferT) -> str | BaseBufferT:
+def _expand_user[BaseBufferT: BaseBuffer](
+    filepath_or_buffer: str | BaseBufferT,
+) -> str | BaseBufferT:
     """
     Return the argument with an initial component of ~ or ~user
     replaced by that user's home directory.
@@ -240,12 +251,12 @@ def stringify_path(
 
 
 @overload
-def stringify_path(
+def stringify_path[BaseBufferT: BaseBuffer](
     filepath_or_buffer: BaseBufferT, convert_file_like: bool = ...
 ) -> BaseBufferT: ...
 
 
-def stringify_path(
+def stringify_path[BaseBufferT: BaseBuffer](
     filepath_or_buffer: FilePath | BaseBufferT,
     convert_file_like: bool = False,
 ) -> str | BaseBufferT:
@@ -308,7 +319,6 @@ def _quote_non_ascii_url(url: str) -> str:
         return url
     parts = urlsplit(url)
     if parts.scheme not in ("http", "https"):
-        # e.g. Python 3.11 urlunsplit turns "file:sub/x" into "file:///sub/x"
         return url
     quoted = [
         _NON_ASCII.sub(lambda match: quote(match.group()), part) for part in parts[2:]
@@ -370,7 +380,8 @@ def _get_filepath_or_buffer(
         are forwarded to ``urllib.request.Request`` as header options. For other
         URLs (e.g. starting with "s3://", and "gcs://") the key-value pairs are
         forwarded to ``fsspec.open``. Please see ``fsspec`` and ``urllib`` for more
-        details, and for more examples on storage options refer `here
+        details, and for more examples on storage options refer to the
+        `remote file storage options guide
         <https://pandas.pydata.org/docs/user_guide/io.html?
         highlight=storage_options#reading-writing-remote-files>`_.
 
@@ -722,6 +733,27 @@ def check_parent_directory(path: Path | str) -> None:
     parent = Path(path).parent
     if not parent.is_dir():
         raise OSError(rf"Cannot save file into a non-existent directory: '{parent}'")
+
+
+def resolve_deprecated_errors(
+    errors: str | lib.NoDefault,
+    encoding_errors: str | lib.NoDefault,
+    method_name: str,
+) -> str:
+    """
+    Resolve the deprecated ``errors`` keyword into ``encoding_errors``.
+    """
+    if errors is lib.no_default:
+        return "strict" if encoding_errors is lib.no_default else encoding_errors
+    if encoding_errors is not lib.no_default:
+        raise TypeError("Cannot pass both 'errors' and 'encoding_errors'.")
+    warnings.warn(
+        f"The 'errors' keyword in {method_name} is deprecated and will be removed "
+        f"in a future version. Use encoding_errors={errors!r} instead.",
+        Pandas4Warning,
+        stacklevel=find_stack_level(),
+    )
+    return errors
 
 
 @overload
@@ -1268,6 +1300,11 @@ class _BytesIOWrapper:
     def __getattr__(self, attr: str) -> Any:
         return getattr(self.buffer, attr)
 
+    def seek(self, *args: Any, **kwargs: Any) -> int:
+        # Bytes read ahead of the buffer's own position are stale once it moves.
+        self.overflow = b""
+        return self.buffer.seek(*args, **kwargs)
+
     def read(self, n: int | None = -1) -> bytes:
         assert self.buffer is not None
         bytestring = self.buffer.read(n).encode(self.encoding, self.errors)
@@ -1280,6 +1317,77 @@ class _BytesIOWrapper:
             to_return = combined_bytestring[:n]
             self.overflow = combined_bytestring[n:]
             return to_return
+
+
+def can_rewind(handle: Any) -> bool:
+    """
+    Whether ``rewound`` can restore ``handle`` exactly.
+
+    Only an io stream's position covers what it has read ahead; e.g. a
+    ``codecs`` reader drops the text it has decoded but not handed out.
+    """
+    inner = handle
+    # a non-UTF-8 encoding puts a TextIOWrapper over any decompressor
+    while isinstance(inner, (_BytesIOWrapper, _IOWrapper, TextIOWrapper)):
+        inner = inner.buffer
+    if not isinstance(inner, (IOBase, mmap.mmap)) or isinstance(
+        inner, tarfile.ExFileObject
+    ):
+        return False
+    # A decompressor rewinds the stream under it to byte 0, which is where the
+    # compressed data starts only if it opened that file itself.
+    if isinstance(inner, gzip.GzipFile):
+        if inner.myfileobj is None:
+            return False
+    elif type(inner).__name__ in ("BZ2File", "LZMAFile"):
+        if not getattr(inner, "_closefp", False):
+            return False
+    try:
+        return bool(handle.seekable())
+    except (AttributeError, OSError, ValueError):
+        return False
+
+
+@contextmanager
+def rewound(handle: Any, start: int) -> Generator[None]:
+    """
+    Read ``handle`` from ``start``, then restore it exactly as it was.
+
+    A ``_BytesIOWrapper`` also holds decoded bytes it has not handed out yet,
+    which ``tell()`` does not count and ``seek()`` drops, so the position alone
+    does not describe where the caller had got to.
+    """
+    overflow = handle.overflow if isinstance(handle, _BytesIOWrapper) else None
+    resume = handle.tell()
+    try:
+        handle.seek(start)
+        yield
+    finally:
+        handle.seek(resume)
+        if overflow is not None:
+            handle.overflow = overflow
+
+
+class ReplayHandle:
+    """
+    Serve ``chunks`` and then the rest of ``handle`` through ``read``, the only
+    method the c engine calls on its source; it accepts reads of any length.
+
+    ``start`` is where ``handle`` stood before ``chunks`` were read from it (None
+    if unknown), so that a reader can still replay the whole source.
+    """
+
+    def __init__(
+        self, chunks: list[bytes | str], handle: IO[Any], start: int | None
+    ) -> None:
+        self._chunks = deque(chunks)
+        self.handle = handle
+        self.start = start
+
+    def read(self, size: int) -> bytes | str:
+        if self._chunks:
+            return self._chunks.popleft()
+        return self.handle.read(size)
 
 
 def _maybe_memory_map(

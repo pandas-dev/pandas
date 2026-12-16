@@ -27,7 +27,7 @@ class TestDatetimeIndex:
         # support datetime64 with tz
 
         idx = pd.Index(
-            pd.date_range("20130101", periods=3, tz="US/Eastern"), name="foo"
+            pd.date_range("20130101", periods=3, tz="America/New_York"), name="foo"
         )
         dr = pd.date_range("20130110", periods=3)
         df = pd.DataFrame({"A": idx, "B": dr})
@@ -36,7 +36,11 @@ class TestDatetimeIndex:
         df.iloc[1, 2] = pd.NaT
 
         expected = pd.Series(
-            [pd.Timestamp("2013-01-02 00:00:00-0500", tz="US/Eastern"), pd.NaT, pd.NaT],
+            [
+                pd.Timestamp("2013-01-02 00:00:00-0500", tz="America/New_York"),
+                pd.NaT,
+                pd.NaT,
+            ],
             index=list("ABC"),
             dtype="object",
             name=1,
