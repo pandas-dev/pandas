@@ -1440,6 +1440,14 @@ class TestStata:
                 tm.assert_frame_equal(from_frame, chunk, check_dtype=False)
                 pos += chunksize
 
+    def test_read_stata_columns_tuple(self, temp_file):
+        # GH#72549
+        df = DataFrame({"a": [1], "b": [2], "c": [3]})
+        df.to_stata(temp_file, write_index=False)
+        result = read_stata(temp_file, columns=("a", "b"))
+        expected = read_stata(temp_file, columns=["a", "b"])
+        tm.assert_frame_equal(result, expected)
+
     @pytest.mark.parametrize("version", [114, 117, 118, 119, None])
     def test_write_variable_labels(self, version, mixed_frame, temp_file):
         # GH 13631, add support for writing variable labels
