@@ -37,6 +37,7 @@ Aggregating statistics
 ~~~~~~~~~~~~~~~~~~~~~~
 
 .. image:: ../../_static/schemas/06_aggregate.svg
+   :alt: Diagram showing an aggregate statistic calculated across a table column
    :align: center
 
 .. raw:: html
@@ -60,6 +61,7 @@ numerical data. Operations in general exclude missing data and operate
 across rows by default.
 
 .. image:: ../../_static/schemas/06_reduction.svg
+   :alt: Diagram showing statistics reduced across rows for each selected column
    :align: center
 
 .. raw:: html
@@ -117,6 +119,7 @@ Aggregating statistics grouped by category
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 .. image:: ../../_static/schemas/06_groupby.svg
+   :alt: Diagram showing data split into groups, summarized, and combined
    :align: center
 
 .. raw:: html
@@ -170,6 +173,7 @@ on the grouped data as well:
     titanic.groupby("Sex")["Age"].mean()
 
 .. image:: ../../_static/schemas/06_groupby_select_detail.svg
+   :alt: Diagram showing a column selected from a groupby result
    :align: center
 
 .. note::
@@ -214,6 +218,7 @@ Count number of records by category
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 .. image:: ../../_static/schemas/06_valuecounts.svg
+   :alt: Diagram showing counts of records for categories in a column
    :align: center
 
 .. raw:: html

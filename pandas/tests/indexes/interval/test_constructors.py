@@ -33,8 +33,8 @@ class ConstructorTests:
             (pd.Index(np.arange(20, 30, 0.5), dtype=np.float64), np.float64),
             (pd.date_range("20180101", periods=10, unit="ns"), "M8[ns]"),
             (
-                pd.date_range("20180101", periods=10, tz="US/Eastern", unit="ns"),
-                "datetime64[ns, US/Eastern]",
+                pd.date_range("20180101", periods=10, tz="America/New_York", unit="ns"),
+                "datetime64[ns, America/New_York]",
             ),
             (pd.timedelta_range("1 day", periods=10), "m8[us]"),
         ],
@@ -481,7 +481,7 @@ class TestClassConstructors(ConstructorTests):
         tm.assert_index_equal(result, expected)
 
 
-@pytest.mark.parametrize("timezone", ["UTC", "US/Pacific", "GMT"])
+@pytest.mark.parametrize("timezone", ["UTC", "America/Los_Angeles", "GMT"])
 def test_interval_index_subtype(timezone, inclusive_endpoints_fixture):
     # GH#46999
     dates = pd.date_range("2022", periods=3, tz=timezone, unit="ns")

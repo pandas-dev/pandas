@@ -45,9 +45,9 @@ class TestDatetimeIndex:
     def test_from_dt64_unsupported_unit(self):
         # GH#49292
         val = np.datetime64(1, "D")
-        result = pd.DatetimeIndex([val], tz="US/Pacific")
+        result = pd.DatetimeIndex([val], tz="America/Los_Angeles")
 
-        expected = pd.DatetimeIndex([val.astype("M8[s]")], tz="US/Pacific")
+        expected = pd.DatetimeIndex([val.astype("M8[s]")], tz="America/Los_Angeles")
         tm.assert_index_equal(result, expected)
 
     def test_explicit_tz_none(self):
@@ -81,7 +81,7 @@ class TestDatetimeIndex:
     @pytest.mark.parametrize(
         "index",
         [
-            pd.date_range("2016-01-01", periods=5, tz="US/Pacific", unit="ns"),
+            pd.date_range("2016-01-01", periods=5, tz="America/Los_Angeles", unit="ns"),
             pd.timedelta_range("1 Day", periods=5),
         ],
     )
@@ -98,7 +98,8 @@ class TestDatetimeIndex:
     def test_categorical_preserves_tz(self):
         # GH#18664 retain tz when going DTI-->Categorical-->DTI
         dti = pd.DatetimeIndex(
-            [pd.NaT, "2015-01-01", "1999-04-06 15:14:13", "2015-01-01"], tz="US/Eastern"
+            [pd.NaT, "2015-01-01", "1999-04-06 15:14:13", "2015-01-01"],
+            tz="America/New_York",
         )
 
         for dtobj in [dti, dti._data]:
@@ -160,7 +161,10 @@ class TestDatetimeIndex:
             {
                 "dt": pd.date_range("20130101", periods=3, unit="ns"),
                 "dttz": pd.date_range(
-                    "20130101", periods=3, tz=zoneinfo.ZoneInfo("US/Eastern"), unit="ns"
+                    "20130101",
+                    periods=3,
+                    tz=zoneinfo.ZoneInfo("America/New_York"),
+                    unit="ns",
                 ),
                 "dt_with_null": [
                     pd.Timestamp("20130101"),
@@ -170,7 +174,7 @@ class TestDatetimeIndex:
                 "dtns": pd.date_range("20130101", periods=3, freq="ns", unit="ns"),
             }
         )
-        assert df.dttz.dtype.tz.key == "US/Eastern"
+        assert df.dttz.dtype.tz.key == "America/New_York"
 
     @pytest.mark.parametrize(
         "kwargs",
@@ -210,7 +214,7 @@ class TestDatetimeIndex:
             pd.DatetimeIndex(
                 i.tz_localize(None).asi8,
                 dtype=i.dtype,
-                tz=zoneinfo.ZoneInfo("US/Hawaii"),
+                tz=zoneinfo.ZoneInfo("Pacific/Honolulu"),
             )
 
     def test_construction_index_with_mixed_timezones(self):
@@ -246,14 +250,14 @@ class TestDatetimeIndex:
         # same tz results in DatetimeIndex (DST)
         result = pd.Index(
             [
-                pd.Timestamp("2011-01-01 10:00", tz="US/Eastern"),
-                pd.Timestamp("2011-08-01 10:00", tz="US/Eastern"),
+                pd.Timestamp("2011-01-01 10:00", tz="America/New_York"),
+                pd.Timestamp("2011-08-01 10:00", tz="America/New_York"),
             ],
             name="idx",
         )
         exp = pd.DatetimeIndex(
             [pd.Timestamp("2011-01-01 10:00"), pd.Timestamp("2011-08-01 10:00")],
-            tz="US/Eastern",
+            tz="America/New_York",
             name="idx",
         )
         tm.assert_index_equal(result, exp, exact=True)
@@ -265,14 +269,14 @@ class TestDatetimeIndex:
         result = pd.Index(
             [
                 pd.Timestamp("2011-01-01 10:00"),
-                pd.Timestamp("2011-01-02 10:00", tz="US/Eastern"),
+                pd.Timestamp("2011-01-02 10:00", tz="America/New_York"),
             ],
             name="idx",
         )
         exp = pd.Index(
             [
                 pd.Timestamp("2011-01-01 10:00"),
-                pd.Timestamp("2011-01-02 10:00", tz="US/Eastern"),
+                pd.Timestamp("2011-01-02 10:00", tz="America/New_York"),
             ],
             dtype="object",
             name="idx",
@@ -283,14 +287,14 @@ class TestDatetimeIndex:
         result = pd.Index(
             [
                 pd.Timestamp("2011-01-01 10:00", tz="Asia/Tokyo"),
-                pd.Timestamp("2011-01-02 10:00", tz="US/Eastern"),
+                pd.Timestamp("2011-01-02 10:00", tz="America/New_York"),
             ],
             name="idx",
         )
         exp = pd.Index(
             [
                 pd.Timestamp("2011-01-01 10:00", tz="Asia/Tokyo"),
-                pd.Timestamp("2011-01-02 10:00", tz="US/Eastern"),
+                pd.Timestamp("2011-01-02 10:00", tz="America/New_York"),
             ],
             dtype="object",
             name="idx",
@@ -363,9 +367,9 @@ class TestDatetimeIndex:
         # same tz results in DatetimeIndex (DST)
         result = pd.Index(
             [
-                pd.Timestamp("2011-01-01 10:00", tz="US/Eastern"),
+                pd.Timestamp("2011-01-01 10:00", tz="America/New_York"),
                 pd.NaT,
-                pd.Timestamp("2011-08-01 10:00", tz="US/Eastern"),
+                pd.Timestamp("2011-08-01 10:00", tz="America/New_York"),
             ],
             name="idx",
         )
@@ -375,7 +379,7 @@ class TestDatetimeIndex:
                 pd.NaT,
                 pd.Timestamp("2011-08-01 10:00"),
             ],
-            tz="US/Eastern",
+            tz="America/New_York",
             name="idx",
         )
         tm.assert_index_equal(result, exp, exact=True)
@@ -389,7 +393,7 @@ class TestDatetimeIndex:
                 pd.NaT,
                 pd.Timestamp("2011-01-01 10:00"),
                 pd.NaT,
-                pd.Timestamp("2011-01-02 10:00", tz="US/Eastern"),
+                pd.Timestamp("2011-01-02 10:00", tz="America/New_York"),
             ],
             name="idx",
         )
@@ -398,7 +402,7 @@ class TestDatetimeIndex:
                 pd.NaT,
                 pd.Timestamp("2011-01-01 10:00"),
                 pd.NaT,
-                pd.Timestamp("2011-01-02 10:00", tz="US/Eastern"),
+                pd.Timestamp("2011-01-02 10:00", tz="America/New_York"),
             ],
             dtype="object",
             name="idx",
@@ -411,7 +415,7 @@ class TestDatetimeIndex:
                 pd.NaT,
                 pd.Timestamp("2011-01-01 10:00", tz="Asia/Tokyo"),
                 pd.NaT,
-                pd.Timestamp("2011-01-02 10:00", tz="US/Eastern"),
+                pd.Timestamp("2011-01-02 10:00", tz="America/New_York"),
             ],
             name="idx",
         )
@@ -420,7 +424,7 @@ class TestDatetimeIndex:
                 pd.NaT,
                 pd.Timestamp("2011-01-01 10:00", tz="Asia/Tokyo"),
                 pd.NaT,
-                pd.Timestamp("2011-01-02 10:00", tz="US/Eastern"),
+                pd.Timestamp("2011-01-02 10:00", tz="America/New_York"),
             ],
             dtype="object",
             name="idx",
@@ -467,14 +471,14 @@ class TestDatetimeIndex:
         # same tz results in DatetimeIndex (DST)
         result = pd.DatetimeIndex(
             [
-                pd.Timestamp("2011-01-01 10:00", tz="US/Eastern"),
-                pd.Timestamp("2011-08-01 10:00", tz="US/Eastern"),
+                pd.Timestamp("2011-01-01 10:00", tz="America/New_York"),
+                pd.Timestamp("2011-08-01 10:00", tz="America/New_York"),
             ],
             name="idx",
         )
         exp = pd.DatetimeIndex(
             [pd.Timestamp("2011-01-01 10:00"), pd.Timestamp("2011-08-01 10:00")],
-            tz="US/Eastern",
+            tz="America/New_York",
             name="idx",
         )
         tm.assert_index_equal(result, exp, exact=True)
@@ -487,7 +491,7 @@ class TestDatetimeIndex:
             pd.DatetimeIndex(
                 [
                     pd.Timestamp("2011-01-01 10:00", tz="Asia/Tokyo"),
-                    pd.Timestamp("2011-01-02 10:00", tz="US/Eastern"),
+                    pd.Timestamp("2011-01-02 10:00", tz="America/New_York"),
                 ],
                 name="idx",
             )
@@ -498,7 +502,7 @@ class TestDatetimeIndex:
         dti = pd.DatetimeIndex(
             [
                 pd.Timestamp("2011-01-01 10:00"),
-                pd.Timestamp("2011-01-02 10:00", tz="US/Eastern"),
+                pd.Timestamp("2011-01-02 10:00", tz="America/New_York"),
             ],
             tz="Asia/Tokyo",
             name="idx",
@@ -506,7 +510,7 @@ class TestDatetimeIndex:
         expected = pd.DatetimeIndex(
             [
                 pd.Timestamp("2011-01-01 10:00", tz="Asia/Tokyo"),
-                pd.Timestamp("2011-01-02 10:00", tz="US/Eastern").tz_convert(
+                pd.Timestamp("2011-01-02 10:00", tz="America/New_York").tz_convert(
                     "Asia/Tokyo"
                 ),
             ],
@@ -520,19 +524,19 @@ class TestDatetimeIndex:
         dti = pd.DatetimeIndex(
             [
                 pd.Timestamp("2011-01-01 10:00", tz="Asia/Tokyo"),
-                pd.Timestamp("2011-01-02 10:00", tz="US/Eastern"),
+                pd.Timestamp("2011-01-02 10:00", tz="America/New_York"),
             ],
-            tz="US/Eastern",
+            tz="America/New_York",
             name="idx",
         )
         expected = pd.DatetimeIndex(
             [
                 pd.Timestamp("2011-01-01 10:00", tz="Asia/Tokyo").tz_convert(
-                    "US/Eastern"
+                    "America/New_York"
                 ),
-                pd.Timestamp("2011-01-02 10:00", tz="US/Eastern"),
+                pd.Timestamp("2011-01-02 10:00", tz="America/New_York"),
             ],
-            tz="US/Eastern",
+            tz="America/New_York",
             name="idx",
         )
         tm.assert_index_equal(dti, expected)
@@ -541,9 +545,9 @@ class TestDatetimeIndex:
         dti = pd.DatetimeIndex(
             [
                 pd.Timestamp("2011-01-01 10:00", tz="Asia/Tokyo"),
-                pd.Timestamp("2011-01-02 10:00", tz="US/Eastern"),
+                pd.Timestamp("2011-01-02 10:00", tz="America/New_York"),
             ],
-            dtype="M8[us, US/Eastern]",
+            dtype="M8[us, America/New_York]",
             name="idx",
         )
         tm.assert_index_equal(dti, expected)
@@ -591,9 +595,11 @@ class TestDatetimeIndex:
         val = np.datetime64("2000-01-01 00:00:00", "ns")
         values = np.array([val.view("i8")])
 
-        result = pd.DatetimeIndex(values).tz_localize("US/Central")
+        result = pd.DatetimeIndex(values).tz_localize("America/Chicago")
 
-        expected = pd.DatetimeIndex(["2000-01-01T00:00:00"], dtype="M8[ns, US/Central]")
+        expected = pd.DatetimeIndex(
+            ["2000-01-01T00:00:00"], dtype="M8[ns, America/Chicago]"
+        )
         tm.assert_index_equal(result, expected)
 
         # but UTC is *not* deprecated.
@@ -654,7 +660,7 @@ class TestDatetimeIndex:
             tz=timezone(timedelta(minutes=-300)),
         )
         tm.assert_index_equal(idx, expected)
-        # Unable to use `US/Eastern` because of DST
+        # Unable to use `America/New_York` because of DST
         expected_i8 = pd.date_range(
             "2013-01-01T00:00:00", "2016-01-01T23:59:59", freq=freq, tz="America/Lima"
         )
@@ -686,7 +692,7 @@ class TestDatetimeIndex:
             tz=timezone(timedelta(minutes=-300)),
         )
         tm.assert_index_equal(idx, expected)
-        # Unable to use `US/Eastern` because of DST
+        # Unable to use `America/New_York` because of DST
         expected_i8 = pd.date_range(
             "2013-01-01T00:00:00", "2016-01-01T23:59:59", freq=freq, tz="America/Lima"
         )
@@ -710,24 +716,24 @@ class TestDatetimeIndex:
     def test_constructor_dtype(self):
         # passing a dtype with a tz should localize
         idx = pd.DatetimeIndex(
-            ["2013-01-01", "2013-01-02"], dtype="datetime64[ns, US/Eastern]"
+            ["2013-01-01", "2013-01-02"], dtype="datetime64[ns, America/New_York]"
         )
         expected = (
             pd.DatetimeIndex(["2013-01-01", "2013-01-02"])
             .as_unit("ns")
-            .tz_localize("US/Eastern")
+            .tz_localize("America/New_York")
         )
         tm.assert_index_equal(idx, expected)
 
-        idx = pd.DatetimeIndex(["2013-01-01", "2013-01-02"], tz="US/Eastern").as_unit(
-            "ns"
-        )
+        idx = pd.DatetimeIndex(
+            ["2013-01-01", "2013-01-02"], tz="America/New_York"
+        ).as_unit("ns")
         tm.assert_index_equal(idx, expected)
 
     def test_constructor_dtype_tz_mismatch_raises(self):
         # if we already have a tz and its not the same, then raise
         idx = pd.DatetimeIndex(
-            ["2013-01-01", "2013-01-02"], dtype="datetime64[ns, US/Eastern]"
+            ["2013-01-01", "2013-01-02"], dtype="datetime64[ns, America/New_York]"
         )
 
         msg = (
@@ -738,14 +744,16 @@ class TestDatetimeIndex:
             pd.DatetimeIndex(idx, dtype="datetime64[ns]")
 
         # this is effectively trying to convert tz's
-        msg = "data is already tz-aware US/Eastern, unable to set specified tz: CET"
+        msg = (
+            "data is already tz-aware America/New_York, unable to set specified tz: CET"
+        )
         with pytest.raises(TypeError, match=msg):
             pd.DatetimeIndex(idx, dtype="datetime64[ns, CET]")
         msg = "cannot supply both a tz and a dtype with a tz"
         with pytest.raises(ValueError, match=msg):
-            pd.DatetimeIndex(idx, tz="CET", dtype="datetime64[ns, US/Eastern]")
+            pd.DatetimeIndex(idx, tz="CET", dtype="datetime64[ns, America/New_York]")
 
-        result = pd.DatetimeIndex(idx, dtype="datetime64[ns, US/Eastern]")
+        result = pd.DatetimeIndex(idx, dtype="datetime64[ns, America/New_York]")
         tm.assert_index_equal(idx, result)
 
     @pytest.mark.parametrize("dtype", [object, np.int32, np.int64])
@@ -767,7 +775,7 @@ class TestDatetimeIndex:
         dti = pd.DatetimeIndex(["2010"], tz="UTC")
         msg = "Cannot directly set timezone"
         with pytest.raises(AttributeError, match=msg):
-            dti.tz = zoneinfo.ZoneInfo("US/Pacific")
+            dti.tz = zoneinfo.ZoneInfo("America/Los_Angeles")
 
     @pytest.mark.parametrize(
         "tz",
@@ -792,7 +800,9 @@ class TestDatetimeIndex:
         # Especially assert that the timezone is consistent for zoneinfo
         assert zoneinfo.ZoneInfo("America/Los_Angeles") is result.tz
 
-    @pytest.mark.parametrize("tz", ["US/Pacific", "US/Eastern", "Asia/Tokyo"])
+    @pytest.mark.parametrize(
+        "tz", ["America/Los_Angeles", "America/New_York", "Asia/Tokyo"]
+    )
     def test_constructor_with_non_normalized_pytz(self, tz):
         # GH 18595
         pytz = pytest.importorskip("pytz")
@@ -817,7 +827,10 @@ class TestDatetimeIndex:
     @pytest.mark.parametrize("box", [np.array, partial(np.array, dtype=object), list])
     @pytest.mark.parametrize(
         "tz, dtype",
-        [("US/Pacific", "datetime64[ns, US/Pacific]"), (None, "datetime64[ns]")],
+        [
+            ("America/Los_Angeles", "datetime64[ns, America/Los_Angeles]"),
+            (None, "datetime64[ns]"),
+        ],
     )
     def test_constructor_with_int_tz(self, klass, box, tz, dtype):
         # GH 20997, 20964
@@ -859,8 +872,8 @@ class TestDatetimeIndex:
 
     def test_construction_with_tz_and_tz_aware_dti(self):
         # GH 23579
-        dti = pd.date_range("2016-01-01", periods=3, tz="US/Central")
-        msg = "data is already tz-aware US/Central, unable to set specified tz"
+        dti = pd.date_range("2016-01-01", periods=3, tz="America/Chicago")
+        msg = "data is already tz-aware America/Chicago, unable to set specified tz"
         with pytest.raises(TypeError, match=msg):
             pd.DatetimeIndex(dti, tz="Asia/Tokyo")
 
@@ -953,7 +966,7 @@ class TestDatetimeIndex:
         tm.assert_index_equal(result, expected)
 
     @pytest.mark.parametrize(
-        "tz", [zoneinfo.ZoneInfo("US/Eastern"), gettz("US/Eastern")]
+        "tz", [zoneinfo.ZoneInfo("America/New_York"), gettz("America/New_York")]
     )
     def test_dti_from_tzaware_datetime(self, tz):
         d = [datetime(2012, 8, 19, tzinfo=tz)]
@@ -961,7 +974,7 @@ class TestDatetimeIndex:
         index = pd.DatetimeIndex(d)
         assert timezones.tz_compare(index.tz, tz)
 
-    @pytest.mark.parametrize("tzstr", ["US/Eastern", "dateutil/US/Eastern"])
+    @pytest.mark.parametrize("tzstr", ["America/New_York", "dateutil/America/New_York"])
     def test_dti_tz_constructors(self, tzstr):
         """Test different DatetimeIndex constructions with timezone
         Follow-up of GH#4229
@@ -982,9 +995,13 @@ class TestDatetimeIndex:
 
     def test_dti_construction_idempotent(self, unit):
         rng = pd.date_range(
-            "03/12/2012 00:00", periods=10, freq="W-FRI", tz="US/Eastern", unit=unit
+            "03/12/2012 00:00",
+            periods=10,
+            freq="W-FRI",
+            tz="America/New_York",
+            unit=unit,
         )
-        rng2 = pd.DatetimeIndex(data=rng, tz="US/Eastern")
+        rng2 = pd.DatetimeIndex(data=rng, tz="America/New_York")
         tm.assert_index_equal(rng, rng2)
 
     @pytest.mark.parametrize("prefix", ["", "dateutil/"])
@@ -994,7 +1011,7 @@ class TestDatetimeIndex:
         index.hour
         index[0]
 
-    @pytest.mark.parametrize("tzstr", ["US/Eastern", "dateutil/US/Eastern"])
+    @pytest.mark.parametrize("tzstr", ["America/New_York", "dateutil/America/New_York"])
     def test_dti_convert_datetime_list(self, tzstr):
         dr = pd.date_range("2012-06-02", periods=10, tz=tzstr, name="foo")
         dr2 = pd.DatetimeIndex(list(dr), name="foo", freq="D")
@@ -1003,8 +1020,8 @@ class TestDatetimeIndex:
     @pytest.mark.parametrize(
         "tz",
         [
-            "pytz/US/Eastern",
-            gettz("US/Eastern"),
+            "pytz/America/New_York",
+            gettz("America/New_York"),
         ],
     )
     @pytest.mark.parametrize("use_str", [True, False])
@@ -1033,7 +1050,7 @@ class TestDatetimeIndex:
         with pytest.raises(ValueError, match=dtstr):
             box_cls(item, tz=tz)
 
-    @pytest.mark.parametrize("tz", [None, "UTC", "US/Pacific"])
+    @pytest.mark.parametrize("tz", [None, "UTC", "America/Los_Angeles"])
     def test_dti_constructor_with_non_nano_dtype(self, tz):
         # GH#55756, GH#54620
         ts = pd.Timestamp("2999-01-01")
@@ -1083,7 +1100,7 @@ class TestDatetimeIndex:
         dti2 = pd.DatetimeIndex(arr2, tz="CET")
         tm.assert_index_equal(dti1, dti2)
 
-    @pytest.mark.parametrize("dtype", ["M8[us]", "M8[us, US/Pacific]"])
+    @pytest.mark.parametrize("dtype", ["M8[us]", "M8[us, America/Los_Angeles]"])
     def test_dti_constructor_with_dtype_object_int_matches_int_dtype(self, dtype):
         # Going through the object path should match the non-object path
 
@@ -1180,7 +1197,7 @@ class TestTimeSeries:
     def test_constructor_tick_freq_tz_aware_across_dst_raises(self):
         # GH#65012 a Tick is a fixed step in i8 space even across a DST
         # transition, so the uniform-spacing check runs on the (UTC) i8 view
-        dti = pd.date_range("2021-03-13", freq="2h", periods=4, tz="US/Eastern")
+        dti = pd.date_range("2021-03-13", freq="2h", periods=4, tz="America/New_York")
 
         msg = "does not conform to passed frequency"
         with pytest.raises(ValueError, match=msg):
@@ -1242,9 +1259,9 @@ class TestTimeSeries:
         tm.assert_index_equal(idx, org)
 
         org = pd.date_range(
-            start="2001/02/01 09:00", freq=freq, tz="US/Pacific", periods=1
+            start="2001/02/01 09:00", freq=freq, tz="America/Los_Angeles", periods=1
         )
-        idx = pd.DatetimeIndex(org, freq=freq, tz="US/Pacific")
+        idx = pd.DatetimeIndex(org, freq=freq, tz="America/Los_Angeles")
         tm.assert_index_equal(idx, org)
 
     def test_datetimeindex_constructor_misc(self):
@@ -1281,17 +1298,17 @@ class TestTimeSeries:
         # GH#55813
         val = "5/10/16"
 
-        dfirst = pd.Timestamp(2016, 10, 5, tz="US/Pacific")
-        yfirst = pd.Timestamp(2005, 10, 16, tz="US/Pacific")
+        dfirst = pd.Timestamp(2016, 10, 5, tz="America/Los_Angeles")
+        yfirst = pd.Timestamp(2005, 10, 16, tz="America/Los_Angeles")
 
         depr_msg = "keyword in DatetimeIndex is deprecated"
         with tm.assert_produces_warning(Pandas4Warning, match=depr_msg):
-            result1 = pd.DatetimeIndex([val], tz="US/Pacific", dayfirst=True)
+            result1 = pd.DatetimeIndex([val], tz="America/Los_Angeles", dayfirst=True)
         expected1 = pd.DatetimeIndex([dfirst])
         tm.assert_index_equal(result1, expected1)
 
         with tm.assert_produces_warning(Pandas4Warning, match=depr_msg):
-            result2 = pd.DatetimeIndex([val], tz="US/Pacific", yearfirst=True)
+            result2 = pd.DatetimeIndex([val], tz="America/Los_Angeles", yearfirst=True)
         expected2 = pd.DatetimeIndex([yfirst])
         tm.assert_index_equal(result2, expected2)
 
@@ -1344,7 +1361,9 @@ def test_dti_freq_validation_wall_time_dst():
         pd.DatetimeIndex(naive.tz_localize("America/New_York"), freq="D")
 
 
-@pytest.mark.parametrize("tz", [zoneinfo.ZoneInfo("US/Eastern"), gettz("US/Eastern")])
+@pytest.mark.parametrize(
+    "tz", [zoneinfo.ZoneInfo("America/New_York"), gettz("America/New_York")]
+)
 @pytest.mark.parametrize(
     "dtstr",
     [
@@ -1365,7 +1384,7 @@ def test_dti_noniso_ambiguous_pytz_raises():
     # GH#66123 with pytz, dateutil-parsed strings at ambiguous wall times
     #  raise, matching the Timestamp constructor
     pytz = pytest.importorskip("pytz")
-    tz = pytz.timezone("US/Eastern")
+    tz = pytz.timezone("America/New_York")
     dtstr = "11/5/2023 01:30"
     with pytest.raises(ValueError, match="2023-11-05 01:30:00"):
         pd.Timestamp(dtstr, tz=tz)
