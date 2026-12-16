@@ -14,15 +14,10 @@
 | Meta | [![Powered by NumFOCUS](https://img.shields.io/badge/powered%20by-NumFOCUS-orange.svg?style=flat&colorA=E1523D&colorB=007D8A)](https://numfocus.org) [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.3509134.svg)](https://doi.org/10.5281/zenodo.3509134) [![License - BSD 3-Clause](https://img.shields.io/pypi/l/pandas.svg)](https://github.com/pandas-dev/pandas/blob/main/LICENSE) [![Slack](https://img.shields.io/badge/join_Slack-information-brightgreen.svg?logo=slack)](https://pandas.pydata.org/docs/dev/development/community.html?highlight=slack#community-slack) [![LFX Health Score](https://insights.linuxfoundation.org/api/badge/health-score?project=pandas-dev-pandas)](https://insights.linuxfoundation.org/project/pandas-dev-pandas) [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/pandas-dev/pandas/badge)](https://scorecard.dev/viewer/?uri=github.com/pandas-dev/pandas) |
 
 
-## What is it?
-
 **pandas** is an open-source Python library for working with structured data,
-such as tables and time series. It provides flexible data structures and tools
-for cleaning, analyzing, and changing data. See the
+such as tables and time series. See the
 [package overview](https://pandas.pydata.org/docs/getting_started/overview.html)
 for its main features.
-
-## Installation
 
 ```sh
 # conda
@@ -35,29 +30,14 @@ pip install pandas
 ```
 
 See the [installation guide](https://pandas.pydata.org/docs/getting_started/install.html)
-for dependencies and other options.
+for other options.
 
-## Documentation
+## Links
 
-The official documentation is at [pandas.pydata.org](https://pandas.pydata.org/docs/).
-The [release notes](https://pandas.pydata.org/docs/whatsnew/index.html) list
-the changes in each release.
-
-## Getting help
-
-Ask usage questions on [Stack Overflow](https://stackoverflow.com/questions/tagged/pandas).
-The [community page](https://pandas.pydata.org/docs/dev/development/community.html)
-lists other ways to reach the team, including the mailing list, Slack, and
-community meetings.
-
-## Contributing
-
-We welcome all contributions, including bug reports, bug fixes, documentation
-improvements, enhancements, and ideas. Start with the
-[contributing guide](https://pandas.pydata.org/docs/dev/development/contributing.html).
-Contributors and maintainers follow the pandas
-[code of conduct](https://github.com/pandas-dev/.github/blob/master/CODE_OF_CONDUCT.md).
-
-## License
-
-[BSD 3](https://github.com/pandas-dev/pandas/blob/main/LICENSE)
+- [Documentation](https://pandas.pydata.org/docs/)
+- [Release notes](https://pandas.pydata.org/docs/whatsnew/index.html)
+- [Usage questions (Stack Overflow)](https://stackoverflow.com/questions/tagged/pandas)
+- [Community and communication channels](https://pandas.pydata.org/docs/dev/development/community.html)
+- [Contributing guide](https://pandas.pydata.org/docs/dev/development/contributing.html)
+- [Code of conduct](https://github.com/pandas-dev/.github/blob/master/CODE_OF_CONDUCT.md)
+- [License (BSD 3)](https://github.com/pandas-dev/pandas/blob/main/LICENSE)
