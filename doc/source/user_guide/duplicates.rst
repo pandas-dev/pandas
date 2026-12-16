@@ -12,7 +12,7 @@ messy, real-world data before it goes to some downstream system. And real-world
 data has duplicates, even in fields that are supposed to be unique.
 
 This section describes how duplicate labels change the behavior of certain
-operations, and how prevent duplicates from arising during operations, or to
+operations, and how to prevent duplicates from arising during operations, or to
 detect them if they do.
 
 .. ipython:: python
@@ -23,8 +23,8 @@ detect them if they do.
 Consequences of Duplicate Labels
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Some pandas methods (:meth:`Series.reindex` for example) just don't work with
-duplicates present. The output can't be determined, and so pandas raises.
+Some pandas methods (:meth:`Series.reindex` for example) do not work when
+duplicates are present. The output can't be determined, and so pandas raises.
 
 .. ipython:: python
    :okexcept:

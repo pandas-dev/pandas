@@ -1034,7 +1034,7 @@ class CategoricalIndex(NDArrayBackedExtensionIndex):
         na_action: Literal["ignore"] | None = None,
     ) -> Index:
         """
-        Map values using input an input mapping or function.
+        Map values using an input mapping or function.
 
         Maps the values (their categories, not the codes) of the index to new
         categories. If the mapping correspondence is one-to-one and the new

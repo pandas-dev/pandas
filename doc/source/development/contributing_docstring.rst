@@ -56,8 +56,8 @@ The next example gives an idea of what a docstring looks like:
         """
         return num1 + num2
 
-Some standards regarding docstrings exist, which make them easier to read, and allow them
-be easily exported to other formats such as html or pdf.
+Some standards regarding docstrings exist, which make them easier to read and allow them
+to be easily exported to other formats such as HTML or PDF.
 
 The first conventions every Python docstring should follow are defined in
 `PEP-257 <https://www.python.org/dev/peps/pep-0257/>`_.
@@ -237,7 +237,7 @@ A blank line is left between the short summary and the extended summary.
 Every paragraph in the extended summary ends with a dot.
 
 The extended summary should provide details on why the function is useful and
-their use cases, if it is not too generic.
+its use cases, if it is not too generic.
 
 If a section of the user guide covers the function, link to it from the
 extended summary.

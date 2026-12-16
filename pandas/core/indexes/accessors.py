@@ -677,7 +677,7 @@ class TimedeltaProperties(Properties):
     @property
     def components(self) -> DataFrame:
         """
-        Return a Dataframe of the components of the Timedeltas.
+        Return a DataFrame of the components of the Timedeltas.
 
         Each row of the DataFrame corresponds to a Timedelta in the original
         Series and contains the individual components (days, hours, minutes,

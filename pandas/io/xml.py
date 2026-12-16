@@ -1072,8 +1072,8 @@ def read_xml(
                ...
             </root>
 
-    As a file format, XML documents can be designed any way including
-    layout of elements and attributes as long as it conforms to W3C
+    As a file format, XML documents can be designed in any way, including
+    the layout of elements and attributes as long as it conforms to W3C
     specifications. Therefore, this method is a convenience handler for
     a specific flatter design and not all possible XML structures.
 

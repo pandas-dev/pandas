@@ -33,7 +33,7 @@ where ``KeyValue`` is
    }
 
 So that a ``pandas.DataFrame`` can be faithfully reconstructed, we store a
-``pandas`` metadata key in the ``FileMetaData`` with the value stored as :
+``pandas`` metadata key in the ``FileMetaData`` with the value stored as:
 
 .. code-block:: text
 
@@ -66,7 +66,7 @@ Index metadata descriptors
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 ``RangeIndex`` can be stored as metadata only, not requiring serialization. The
-descriptor format for these as is follows:
+descriptor format for these is as follows:
 
 .. code-block:: python
 
