@@ -35,6 +35,8 @@ jobs:
         # Prevent the include jobs from overriding other jobs
         pytest_marker_expression: [""]
         pandas_future: ["default"]
+        # single_cpu tests run serially, so give them their own job rather than waiting for the parallel tests
+        suite: [parallel, single_cpu]
         include:
           - name: "Downstream Compat"
             environment: downstream
@@ -92,13 +94,13 @@ jobs:
             pytest_marker_expression: "not slow and not network and not single_cpu"
             platform: ubuntu-26.04
       fail-fast: false
-    name: ${{ matrix.name || format('{0} {1}', matrix.platform, matrix.environment) }}
+    name: ${{ matrix.name || format('{0} {1}{2}', matrix.platform, matrix.environment, matrix.suite == 'single_cpu' && ' single_cpu' || '') }}
     env:
       LANG: ${{ matrix.lang || 'C.UTF-8' }}
       LC_ALL: ${{ matrix.lc_all || '' }}
     concurrency:
       # https://github.community/t/concurrecy-not-work-for-push/183068/7
-      group: ${{ github.event_name == 'push' && github.run_number || github.ref }}-${{ matrix.environment }}-${{ matrix.pytest_marker_expression }}-${{ matrix.extra_apt || '' }}-${{ matrix.pandas_future }}-${{ matrix.platform }}
+      group: ${{ github.event_name == 'push' && github.run_number || github.ref }}-${{ matrix.environment }}-${{ matrix.pytest_marker_expression }}-${{ matrix.extra_apt || '' }}-${{ matrix.pandas_future }}-${{ matrix.platform }}-${{ matrix.suite }}
       cancel-in-progress: true
 
     services:
@@ -183,6 +185,8 @@ jobs:
         pytest_target: ${{ matrix.pytest_target || 'pandas' }}
         pandas_future: ${{ matrix.pandas_future || 'default' }}
         coverage: ${{ matrix.coverage || 'coverage' }}
+      # Jobs without a suite (from include) run both steps
+      if: ${{ matrix.suite != 'single_cpu' }}
 
     - name: Test (single_cpu)
       id: test-single-cpu
@@ -197,19 +201,17 @@ jobs:
         pytest_target: ${{ matrix.pytest_target || 'pandas' }}
         pandas_future: ${{ matrix.pandas_future || 'default' }}
         coverage: ${{ matrix.coverage || 'coverage' }}
-      if: ${{ matrix.pytest_marker_expression == '' && (always() && steps.build.outcome == 'success')}}
+      if: ${{ matrix.suite != 'parallel' && matrix.pytest_marker_expression == '' && (always() && steps.build.outcome == 'success')}}
 
     - name: Upload test coverage to Codecov
       uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
       with:
         flags: unittests
-        name: codecov-pandas-${{ matrix.name || format('{0}-{1}', matrix.platform, matrix.environment) }}
+        name: codecov-pandas-${{ matrix.name || format('{0}-{1}-{2}', matrix.platform, matrix.environment, matrix.suite) }}
         token: ${{ secrets.CODECOV_TOKEN }}
         fail_ci_if_error: false
         disable_telem: true
-      # coverage report appended for single_cpu + not single_cpu steps
-      # provide most hollistic coverage report
-      if: ${{ (matrix.coverage || 'coverage') == 'coverage' && steps.test-not-single-cpu.outcome == 'success' && steps.test-single-cpu.outcome == 'success' }}
+      if: ${{ success() && (matrix.coverage || 'coverage') == 'coverage' && matrix.pytest_marker_expression == '' }}
 
   macos-windows:
     permissions:
