@@ -36,13 +36,13 @@ def test_dataframe_arrow_interface(using_infer_string):
 
 def test_dataframe_arrow_interface_tz_aware():
     # GH#68426 pyarrow reading .values should not surface a deprecation warning
-    dti = pd.date_range("2025-01-01", periods=3, tz="US/Eastern", name="idx")
+    dti = pd.date_range("2025-01-01", periods=3, tz="America/New_York", name="idx")
     df = pd.DataFrame({"a": dti}, index=dti)
 
     # pa.table(df) bypasses __arrow_c_stream__ for pandas objects
     with tm.assert_produces_warning(None):
         table = pa.RecordBatchReader.from_stream(df).read_all()
-    expected_type = pa.timestamp("us", tz="US/Eastern")
+    expected_type = pa.timestamp("us", tz="America/New_York")
     assert table.schema.field("a").type == expected_type
     assert table.schema.field("idx").type == expected_type
 

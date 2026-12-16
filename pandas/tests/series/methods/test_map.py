@@ -462,13 +462,13 @@ def test_map_box_dt64(unit):
 
 def test_map_box_dt64tz(unit):
     vals = [
-        pd.Timestamp("2011-01-01", tz="US/Eastern"),
-        pd.Timestamp("2011-01-02", tz="US/Eastern"),
+        pd.Timestamp("2011-01-01", tz="America/New_York"),
+        pd.Timestamp("2011-01-02", tz="America/New_York"),
     ]
     ser = pd.Series(vals).dt.as_unit(unit)
-    assert ser.dtype == f"datetime64[{unit}, US/Eastern]"
+    assert ser.dtype == f"datetime64[{unit}, America/New_York]"
     res = ser.map(lambda x: f"{type(x).__name__}_{x.day}_{x.tz}")
-    exp = pd.Series(["Timestamp_1_US/Eastern", "Timestamp_2_US/Eastern"])
+    exp = pd.Series(["Timestamp_1_America/New_York", "Timestamp_2_America/New_York"])
     tm.assert_series_equal(res, exp)
 
 
@@ -739,6 +739,22 @@ def test_map_nullable_integer_precision(dtype):
 
     result = ser.map(lambda x: x + 2 if pd.notna(x) else x)
     expected = pd.Series([large_int + 2, pd.NA], dtype=dtype)
+    tm.assert_series_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "mapper",
+    [
+        pd.Series(["a", "b", "c"], index=np.array([1, 2, 3], dtype="uint32")),
+        {1: "a", 2: "b", 3: "c", 2**63: "z"},  # keys infer to uint64
+    ],
+)
+@pytest.mark.parametrize("na_action", [None, "ignore"])
+def test_map_nullable_int_with_na_uint_index_mapper(mapper, na_action):
+    # GH#72633
+    ser = pd.Series([1, None, 3], dtype="Int64")
+    result = ser.map(mapper, na_action=na_action)
+    expected = pd.Series(["a", np.nan, "c"])
     tm.assert_series_equal(result, expected)
 
 
