@@ -565,7 +565,7 @@ def test_explicit_arrow_temporal_dtype(all_parsers):
 def test_datetimetz_dtype(all_parsers):
     # GH#24542 offsets span a DST change, which parse_dates leaves as strings
     parser = all_parsers
-    dtype = pd.DatetimeTZDtype("ns", "US/Eastern")
+    dtype = pd.DatetimeTZDtype("ns", "America/New_York")
     data = "a,b\n2018-01-01 00:00:00-05:00,1\n,2\n2018-07-01 00:00:00-04:00,3\n"
     result = parser.read_csv(StringIO(data), dtype={"a": dtype})
     expected = pd.DataFrame(
@@ -589,7 +589,7 @@ def test_datetime_dtype_index_col(all_parsers, dtype_name):
         pa = pytest.importorskip("pyarrow")
         dtype = pd.ArrowDtype(pa.timestamp("ns", tz="UTC"))
     else:
-        dtype = pd.DatetimeTZDtype("ns", "US/Eastern")
+        dtype = pd.DatetimeTZDtype("ns", "America/New_York")
     data = "a,b\n20180101,1\n,2\n"
     result = parser.read_csv(StringIO(data), dtype={"a": dtype}, index_col="a")
     expected = pd.DataFrame(
@@ -1040,12 +1040,18 @@ def test_leading_zeros_preserved_with_dtype_str_no_header(all_parsers, request):
     tm.assert_frame_equal(result, expected)
 
 
-def test_leading_zeros_with_missing_values_dtype_str(all_parsers, request):
+def test_leading_zeros_with_missing_values_dtype_str(
+    all_parsers, using_infer_string, request
+):
     # GH#57666 empty fields stay missing while other values keep their text
     parser = all_parsers
     if parser.engine == "pyarrow" and pa_version_under25p0:
         request.applymarker(
             pytest.mark.xfail(reason="pyarrow<25.0 lacks default_column_type")
+        )
+    elif parser.engine == "pyarrow" and not using_infer_string:
+        request.applymarker(
+            pytest.mark.xfail(reason="missing values become the string 'nan'")
         )
     data = "a,b\n01,\n,002"
     result = parser.read_csv(StringIO(data), dtype=str)

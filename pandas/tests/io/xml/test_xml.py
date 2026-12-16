@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import errno
 from io import (
     BytesIO,
     StringIO,
@@ -7,14 +8,12 @@ from io import (
 from lzma import LZMAError
 import os
 from tarfile import ReadError
-from urllib.error import HTTPError
 from xml.etree.ElementTree import ParseError
 from zipfile import BadZipFile
 
 import numpy as np
 import pytest
 
-from pandas.compat import WASM
 from pandas.compat._optional import import_optional_dependency
 from pandas.errors import (
     EmptyDataError,
@@ -473,12 +472,11 @@ def test_empty_string_etree(val):
         read_xml(data, parser="etree")
 
 
-@pytest.mark.skipif(WASM, reason="limited file system access on WASM")
 def test_wrong_file_path(parser):
     filename = os.path.join("does", "not", "exist", "books.xml")
 
     with pytest.raises(
-        FileNotFoundError, match=r"\[Errno 2\] No such file or directory"
+        FileNotFoundError, match=rf"\[Errno {errno.ENOENT}\] No such file or directory"
     ):
         read_xml(filename, parser=parser)
 
@@ -508,14 +506,8 @@ def test_url(httpserver, xml_file):
 @pytest.mark.single_cpu
 def test_wrong_url(parser, httpserver):
     httpserver.serve_content("NOT FOUND", code=404)
-    try:
-        with pytest.raises(HTTPError, match=("HTTP Error 404: NOT FOUND")) as err:
-            read_xml(httpserver.url, xpath=".//book[count(*)=4]", parser=parser)
-    finally:
-        if isinstance(err.value, HTTPError):
-            # Has a file-like handle that we can close
-            # https://docs.python.org/3/library/urllib.error.html#urllib.error.HTTPError
-            err.value.close()
+    with tm.raises_http_error(match="HTTP Error 404: NOT FOUND"):
+        read_xml(httpserver.url, xpath=".//book[count(*)=4]", parser=parser)
 
 
 # CONTENT
@@ -1412,7 +1404,7 @@ def test_wrong_stylesheet(kml_cta_rail_lines, xml_data_path):
     xsl = xml_data_path / "flatten_doesnt_exist.xsl"
 
     with pytest.raises(
-        FileNotFoundError, match=r"\[Errno 2\] No such file or directory"
+        FileNotFoundError, match=rf"\[Errno {errno.ENOENT}\] No such file or directory"
     ):
         read_xml(kml_cta_rail_lines, stylesheet=xsl)
 

@@ -221,7 +221,9 @@ def test_from_arrays_tuples(idx):
             pd.period_range("2015-01-01", freq="h", periods=3),
         ),
         (
-            pd.date_range("2015-01-01 10:00", freq="D", periods=3, tz="US/Eastern"),
+            pd.date_range(
+                "2015-01-01 10:00", freq="D", periods=3, tz="America/New_York"
+            ),
             pd.date_range("2015-01-01 10:00", freq="h", periods=3, tz="Asia/Tokyo"),
         ),
         (
@@ -243,7 +245,7 @@ def test_from_arrays_index_series_period_datetimetz_and_timedelta(idx1, idx2):
 
 
 def test_from_arrays_index_datetimelike_mixed():
-    idx1 = pd.date_range("2015-01-01 10:00", freq="D", periods=3, tz="US/Eastern")
+    idx1 = pd.date_range("2015-01-01 10:00", freq="D", periods=3, tz="America/New_York")
     idx2 = pd.date_range("2015-01-01 10:00", freq="h", periods=3)
     idx3 = pd.timedelta_range("1 days", freq="D", periods=3)
     idx4 = pd.period_range("2011-01-01", freq="D", periods=3)
@@ -742,7 +744,7 @@ def test_from_frame_dtype_fidelity():
     # GH 22420
     df = pd.DataFrame(
         {
-            "dates": pd.date_range("19910905", periods=6, tz="US/Eastern"),
+            "dates": pd.date_range("19910905", periods=6, tz="America/New_York"),
             "a": [1, 1, 1, 2, 2, 2],
             "b": pd.Categorical(["a", "a", "b", "b", "c", "c"], ordered=True),
             "c": ["x", "x", "y", "z", "x", "y"],
@@ -752,7 +754,7 @@ def test_from_frame_dtype_fidelity():
 
     expected_mi = pd.MultiIndex.from_arrays(
         [
-            pd.date_range("19910905", periods=6, tz="US/Eastern"),
+            pd.date_range("19910905", periods=6, tz="America/New_York"),
             [1, 1, 1, 2, 2, 2],
             pd.Categorical(["a", "a", "b", "b", "c", "c"], ordered=True),
             ["x", "x", "y", "z", "x", "y"],
@@ -829,7 +831,7 @@ def test_datetimeindex():
     idx1 = pd.DatetimeIndex(
         ["2013-04-01 9:00", "2013-04-02 9:00", "2013-04-03 9:00"] * 2, tz="Asia/Tokyo"
     )
-    idx2 = pd.date_range("2010/01/01", periods=6, freq="ME", tz="US/Eastern")
+    idx2 = pd.date_range("2010/01/01", periods=6, freq="ME", tz="America/New_York")
     idx = pd.MultiIndex.from_arrays([idx1, idx2])
 
     expected1 = pd.DatetimeIndex(
@@ -859,7 +861,7 @@ def test_datetimeindex():
 
 def test_constructor_with_tz():
     index = pd.DatetimeIndex(
-        ["2013/01/01 09:00", "2013/01/02 09:00"], name="dt1", tz="US/Pacific"
+        ["2013/01/01 09:00", "2013/01/02 09:00"], name="dt1", tz="America/Los_Angeles"
     )
     columns = pd.DatetimeIndex(
         ["2014/01/01 09:00", "2014/01/02 09:00"], name="dt2", tz="Asia/Tokyo"

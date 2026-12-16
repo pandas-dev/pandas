@@ -109,9 +109,6 @@ from pandas._libs.missing cimport C_NA
 {{py:
 
 # name, dtype, c_type
-# the generated StringVector is not actually used
-# but is included for completeness (rather ObjectVector is used
-# for uniques in hashtables)
 
 dtypes = [('Complex128', 'complex128', 'khcomplex128_t'),
           ('Complex64', 'complex64', 'khcomplex64_t'),
@@ -121,7 +118,6 @@ dtypes = [('Complex128', 'complex128', 'khcomplex128_t'),
           ('Int32', 'int32', 'int32_t'),
           ('Int16', 'int16', 'int16_t'),
           ('Int8', 'int8', 'int8_t'),
-          ('String', 'string', 'char *'),
           ('UInt64', 'uint64', 'uint64_t'),
           ('UInt32', 'uint32', 'uint32_t'),
           ('UInt16', 'uint16', 'uint16_t'),
@@ -151,22 +147,6 @@ cdef void append_data_{{dtype}}({{name}}VectorData *data,
     data.size += 1
 
 {{endfor}}
-
-ctypedef fused vector_data:
-    Int64VectorData
-    Int32VectorData
-    Int16VectorData
-    Int8VectorData
-    UInt64VectorData
-    UInt32VectorData
-    UInt16VectorData
-    UInt8VectorData
-    Float64VectorData
-    Float32VectorData
-    Complex128VectorData
-    Complex64VectorData
-    StringVectorData
-
 
 cdef bint needs_resize(Py_ssize_t nelems, Py_ssize_t capacity) noexcept nogil:
     return nelems >= capacity
@@ -263,65 +243,6 @@ cdef class {{name}}Vector(Vector):
         self.data.size = needed_size
 
 {{endfor}}
-
-cdef class StringVector(Vector):
-
-    cdef:
-        StringVectorData data
-
-    def __cinit__(self):
-        self.data.size = 0
-        self.data.capacity = _INIT_VEC_CAP
-        self.data.data = <char **>malloc(self.data.capacity * sizeof(char *))
-        if self.data.data is NULL:
-            raise MemoryError()
-
-    cdef resize(self, Py_ssize_t new_size):
-        cdef:
-            char **orig_data
-            Py_ssize_t i, orig_capacity
-
-        orig_capacity = self.data.capacity
-        self.data.capacity = max(self.data.capacity * 4, _INIT_VEC_CAP)
-
-        orig_data = self.data.data
-        self.data.data = <char **>malloc(self.data.capacity * sizeof(char *))
-        if self.data.data is NULL:
-            raise MemoryError()
-        for i in range(orig_capacity):
-            self.data.data[i] = orig_data[i]
-
-    def __dealloc__(self):
-        free(self.data.data)
-
-    def __len__(self) -> int:
-        return self.data.size
-
-    cpdef ndarray[object, ndim=1] to_array(self):
-        cdef:
-            ndarray ao
-            Py_ssize_t n
-            object val
-
-        ao = np.empty(self.data.size, dtype=object)
-        for i in range(self.data.size):
-            val = self.data.data[i]
-            ao[i] = val
-        self.external_view_exists = True
-        self.data.capacity = self.data.size
-        return ao
-
-    cdef void append(self, char *x) noexcept:
-
-        if needs_resize(self.data.size, self.data.capacity):
-            self.resize(self.data.capacity * 4)
-
-        append_data_string(&self.data, x)
-
-    cdef extend(self, ndarray[object] x):
-        for i in range(len(x)):
-            self.append(x[i])
-
 
 cdef class ObjectVector(Vector):
 

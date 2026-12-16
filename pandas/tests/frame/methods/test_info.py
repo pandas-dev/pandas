@@ -509,9 +509,10 @@ def test_info_categorical():
     df.info(buf=buf)
 
 
-@pytest.mark.xfail(not IS64, reason="GH 36579: fail on 32-bit system")
-def test_info_int_columns(using_infer_string):
+def test_info_int_columns(using_infer_string, request):
     # GH#37245
+    if not IS64 and not (using_infer_string and HAS_PYARROW):
+        request.applymarker(pytest.mark.xfail(reason="GH 36579: fail on 32-bit system"))
     df = pd.DataFrame({1: [1, 2], 2: [2, 3]}, index=["A", "B"])
     buf = StringIO()
     df.info(show_counts=True, buf=buf)

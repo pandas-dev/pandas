@@ -147,12 +147,12 @@ pandas possible. Thanks to `all of our contributors <https://github.com/pandas-d
 
 If you're interested in contributing, please visit the :ref:`contributing guide <contributing>`.
 
-Information about the pandas project itself can be found on the `about page <https://pandas.pydata.org/about/>`__:
+Information about the pandas project itself can be found on the :doc:`about page </about/index>`:
 
-- `Project governance <https://pandas.pydata.org/about/governance.html>`__
-- `Team <https://pandas.pydata.org/about/team.html>`__
-- `Sponsors and institutional partners <https://pandas.pydata.org/about/sponsors.html>`__
-- `Ways to support pandas <https://pandas.pydata.org/contribute.html>`__, including `donations <https://opencollective.com/pandas>`__
+- :doc:`Project governance </about/governance>`
+- :doc:`Team </about/team>`
+- :doc:`Sponsors and institutional partners </about/sponsors>`
+- :doc:`Ways to support pandas </contribute>`, including `donations <https://opencollective.com/pandas>`__
 
 License
 -------
