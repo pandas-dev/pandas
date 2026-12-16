@@ -957,10 +957,10 @@ Getting data in/out
 -------------------
 
 You can write data that contains ``category`` dtypes to a ``HDFStore``.
-See :ref:`here <io.hdf5-categorical>` for an example and caveats.
+See :ref:`categorical data in HDF5 <io.hdf5-categorical>` for an example and caveats.
 
 It is also possible to write data to and reading data from *Stata* format files.
-See :ref:`here <io.stata-categorical>` for an example and caveats.
+See :ref:`categorical data in Stata <io.stata-categorical>` for an example and caveats.
 
 Writing to a CSV file will convert the data, effectively removing any information about the
 categorical (categories and ordering). So if you read back the CSV file you have to convert the

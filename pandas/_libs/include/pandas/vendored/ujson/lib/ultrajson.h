@@ -64,6 +64,10 @@ tree doesn't have cyclic references.
 #  define JSON_DOUBLE_MAX_DECIMALS 15
 #endif
 
+// Value of doublePrecision that encodes doubles with the shortest
+// representation that round-trips exactly
+#define JSON_DOUBLE_SHORTEST (-1)
+
 // Max recursion depth, default for encoder
 #ifndef JSON_MAX_RECURSION_DEPTH
 #  define JSON_MAX_RECURSION_DEPTH 1024
@@ -146,6 +150,7 @@ enum JSTYPES {
   JT_INT,     // (JSINT32 (signed 32-bit))
   JT_LONG,    // (JSINT64 (signed 64-bit))
   JT_DOUBLE,  // (double)
+  JT_FLOAT,   // (double holding a float32 value)
   JT_BIGNUM,  // integer larger than sys.maxsize
   JT_UTF8,    // (char 8-bit)
   JT_ARRAY,   // Array structure
@@ -240,7 +245,7 @@ typedef struct __JSONObjectEncoder {
 
   /*
   Configuration for max decimals of double floating point numbers to encode
-  (0-9) */
+  (0-15), or JSON_DOUBLE_SHORTEST */
   int doublePrecision;
 
   /*

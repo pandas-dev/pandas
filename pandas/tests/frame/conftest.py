@@ -88,7 +88,7 @@ def timezone_frame():
     df = pd.DataFrame(
         {
             "A": pd.date_range("20130101", periods=3, unit="ns"),
-            "B": pd.date_range("20130101", periods=3, tz="US/Eastern", unit="ns"),
+            "B": pd.date_range("20130101", periods=3, tz="America/New_York", unit="ns"),
             "C": pd.date_range("20130101", periods=3, tz="CET", unit="ns"),
         }
     )
