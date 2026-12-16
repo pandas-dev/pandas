@@ -7207,9 +7207,15 @@ cdef class CustomBusinessDay(BusinessDay):
     def _add_timedelta(self, other: timedelta | np.timedelta64 | BaseOffset):
         if not is_any_td_scalar(other):
             return NotImplemented
-        # NB: returns a plain BDay, dropping weekmask/holidays/calendar
         td = Timedelta(self._offset) + other
-        return BDay(self._n, offset=td.to_pytimedelta(), normalize=self._normalize)
+        return CustomBusinessDay(
+            self._n,
+            normalize=self._normalize,
+            weekmask=self.weekmask,
+            holidays=self.holidays,
+            calendar=self.calendar,
+            offset=td.to_pytimedelta(),
+        )
 
     def is_on_offset(self, dt: datetime) -> bool:
         """

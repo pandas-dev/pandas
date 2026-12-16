@@ -34,8 +34,43 @@ class TestCustomBusinessDay:
         assert repr(offset) == "<CustomBusinessDay>"
         assert repr(offset2) == "<2 * CustomBusinessDays>"
 
-        expected = "<BusinessDay: offset=datetime.timedelta(days=1)>"
+        expected = "<CustomBusinessDay: offset=datetime.timedelta(days=1)>"
         assert repr(offset + timedelta(1)) == expected
+
+    def test_add_timedelta_preserves_custom_parameters(self):
+        cbd = CDay(
+            2,
+            normalize=True,
+            weekmask="Mon Tue Wed Thu",
+            holidays=["2026-10-05"],
+            offset=timedelta(hours=2),
+        )
+
+        result = cbd + timedelta(days=1)
+
+        assert isinstance(result, CDay)
+        assert result.n == cbd.n
+        assert result.normalize == cbd.normalize
+        assert result.weekmask == cbd.weekmask
+        assert result.holidays == cbd.holidays
+        assert result.offset == timedelta(days=1, hours=2)
+
+        tm.assert_numpy_array_equal(result.calendar.weekmask, cbd.calendar.weekmask)
+        tm.assert_numpy_array_equal(result.calendar.holidays, cbd.calendar.holidays)
+
+    def test_add_timedelta_preserves_custom_calendar(self):
+        calendar = np.busdaycalendar(
+            weekmask="Mon Tue Wed Thu",
+            holidays=["2026-10-05"],
+        )
+        cbd = CDay(calendar=calendar, offset=timedelta(hours=2))
+
+        result = cbd + timedelta(days=1)
+
+        assert isinstance(result, CDay)
+        tm.assert_numpy_array_equal(result.calendar.weekmask, calendar.weekmask)
+        tm.assert_numpy_array_equal(result.calendar.holidays, calendar.holidays)
+        assert result.offset == timedelta(days=1, hours=2)
 
     def test_holidays(self):
         # Define a TradingDay offset
