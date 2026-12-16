@@ -98,6 +98,8 @@ jobs:
     env:
       LANG: ${{ matrix.lang || 'C.UTF-8' }}
       LC_ALL: ${{ matrix.lc_all || '' }}
+      # Jobs with a custom marker expression don't upload coverage, so they don't collect it either
+      PANDAS_COVERAGE: ${{ matrix.pytest_marker_expression == '' && 'coverage' || 'no-coverage' }}
     concurrency:
       # https://github.community/t/concurrecy-not-work-for-push/183068/7
       group: ${{ github.event_name == 'push' && github.run_number || github.ref }}-${{ matrix.environment }}-${{ matrix.pytest_marker_expression }}-${{ matrix.extra_apt || '' }}-${{ matrix.pandas_future }}-${{ matrix.platform }}-${{ matrix.suite }}
@@ -185,7 +187,7 @@ jobs:
         pytest_marker_expression: ${{ matrix.pytest_marker_expression == '' && 'not single_cpu' || matrix.pytest_marker_expression }}
         pytest_target: ${{ matrix.pytest_target || 'pandas' }}
         pandas_future: ${{ matrix.pandas_future || 'default' }}
-        coverage: ${{ matrix.coverage || 'coverage' }}
+        coverage: ${{ env.PANDAS_COVERAGE }}
       # Jobs without a suite (from include) run both steps
       if: ${{ matrix.suite != 'single_cpu' }}
 
@@ -201,7 +203,7 @@ jobs:
         pytest_marker_expression: 'single_cpu'
         pytest_target: ${{ matrix.pytest_target || 'pandas' }}
         pandas_future: ${{ matrix.pandas_future || 'default' }}
-        coverage: ${{ matrix.coverage || 'coverage' }}
+        coverage: ${{ env.PANDAS_COVERAGE }}
       if: ${{ matrix.suite != 'parallel' && matrix.pytest_marker_expression == '' && (always() && steps.build.outcome == 'success')}}
 
     - name: Upload test coverage to Codecov
@@ -212,7 +214,7 @@ jobs:
         token: ${{ secrets.CODECOV_TOKEN }}
         fail_ci_if_error: false
         disable_telem: true
-      if: ${{ success() && (matrix.coverage || 'coverage') == 'coverage' && matrix.pytest_marker_expression == '' }}
+      if: ${{ success() && env.PANDAS_COVERAGE == 'coverage' }}
 
   macos-windows:
     permissions:
