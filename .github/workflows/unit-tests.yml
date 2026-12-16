@@ -180,7 +180,8 @@ jobs:
         PANDAS_MOTO_URL: "http://localhost:5000"
       with:
         environment: ${{ matrix.environment }}
-        numprocesses: 'auto'
+        # 'auto' counts physical cores, which is half the vCPUs on the x64 Linux and Windows runners
+        numprocesses: 'logical'
         pytest_marker_expression: ${{ matrix.pytest_marker_expression == '' && 'not single_cpu' || matrix.pytest_marker_expression }}
         pytest_target: ${{ matrix.pytest_target || 'pandas' }}
         pandas_future: ${{ matrix.pandas_future || 'default' }}
@@ -257,7 +258,8 @@ jobs:
         uses: ./.github/actions/run-tests
         with:
           environment: ${{ matrix.environment }}
-          numprocesses: 'auto'
+          # 'auto' counts physical cores, which is half the vCPUs on the x64 Linux and Windows runners
+          numprocesses: 'logical'
           pytest_marker_expression: 'not slow and not db and not network and not single_cpu'
           pytest_target: 'pandas'
 
