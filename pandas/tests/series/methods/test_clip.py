@@ -108,18 +108,18 @@ class TestSeriesClip:
         )
         tm.assert_series_equal(result, expected)
 
-        t = pd.Timestamp("2015-12-01 09:30:30", tz="US/Eastern")
+        t = pd.Timestamp("2015-12-01 09:30:30", tz="America/New_York")
         s = pd.Series(
             [
-                pd.Timestamp("2015-12-01 09:30:00", tz="US/Eastern"),
-                pd.Timestamp("2015-12-01 09:31:00", tz="US/Eastern"),
+                pd.Timestamp("2015-12-01 09:30:00", tz="America/New_York"),
+                pd.Timestamp("2015-12-01 09:31:00", tz="America/New_York"),
             ]
         )
         result = s.clip(upper=t)
         expected = pd.Series(
             [
-                pd.Timestamp("2015-12-01 09:30:00", tz="US/Eastern"),
-                pd.Timestamp("2015-12-01 09:30:30", tz="US/Eastern"),
+                pd.Timestamp("2015-12-01 09:30:00", tz="America/New_York"),
+                pd.Timestamp("2015-12-01 09:30:30", tz="America/New_York"),
             ]
         )
         tm.assert_series_equal(result, expected)

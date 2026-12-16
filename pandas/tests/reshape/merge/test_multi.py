@@ -1189,7 +1189,7 @@ def test_merge_multi_datetime_nat_fused_sort():
 def test_merge_multi_datetimetz_int_keys():
     # GH#66124 tz-aware datetime plus integer key columns
     dti = pd.to_datetime(["2020-01-01", "2020-01-02", "2020-01-01"]).tz_localize(
-        "US/Pacific"
+        "America/Los_Angeles"
     )
     left = pd.DataFrame(
         {"k1": dti, "k2": np.array([1, 2, 1], dtype=np.int64), "lval": [0, 1, 2]}

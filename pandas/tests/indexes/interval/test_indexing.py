@@ -146,7 +146,7 @@ class TestGetLoc:
         "breaks",
         [
             pd.date_range("20180101", periods=4),
-            pd.date_range("20180101", periods=4, tz="US/Eastern"),
+            pd.date_range("20180101", periods=4, tz="America/New_York"),
             pd.timedelta_range("0 days", periods=4),
         ],
         ids=lambda x: str(x.dtype),
@@ -174,8 +174,8 @@ class TestGetLoc:
                 pd.date_range("20180103", periods=4),
             ),
             (
-                pd.date_range("20180101", periods=4, tz="US/Eastern"),
-                pd.date_range("20180103", periods=4, tz="US/Eastern"),
+                pd.date_range("20180101", periods=4, tz="America/New_York"),
+                pd.date_range("20180103", periods=4, tz="America/New_York"),
             ),
             (
                 pd.timedelta_range("0 days", periods=4),
@@ -202,7 +202,7 @@ class TestGetLoc:
         "values",
         [
             pd.date_range("2018-01-04", periods=4, freq="-1D"),
-            pd.date_range("2018-01-04", periods=4, freq="-1D", tz="US/Eastern"),
+            pd.date_range("2018-01-04", periods=4, freq="-1D", tz="America/New_York"),
             pd.timedelta_range("3 days", periods=4, freq="-1D"),
             np.arange(3.0, -1.0, -1.0),
             np.arange(3, -1, -1),
@@ -774,7 +774,7 @@ class TestSliceLocs:
 
 
 class TestPutmask:
-    @pytest.mark.parametrize("tz", ["US/Pacific", None])
+    @pytest.mark.parametrize("tz", ["America/Los_Angeles", None])
     def test_putmask_dt64(self, tz):
         # GH#37968
         dti = pd.date_range("2016-01-01", periods=9, tz=tz)
