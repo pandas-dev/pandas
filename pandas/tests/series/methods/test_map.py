@@ -462,13 +462,13 @@ def test_map_box_dt64(unit):
 
 def test_map_box_dt64tz(unit):
     vals = [
-        pd.Timestamp("2011-01-01", tz="US/Eastern"),
-        pd.Timestamp("2011-01-02", tz="US/Eastern"),
+        pd.Timestamp("2011-01-01", tz="America/New_York"),
+        pd.Timestamp("2011-01-02", tz="America/New_York"),
     ]
     ser = pd.Series(vals).dt.as_unit(unit)
-    assert ser.dtype == f"datetime64[{unit}, US/Eastern]"
+    assert ser.dtype == f"datetime64[{unit}, America/New_York]"
     res = ser.map(lambda x: f"{type(x).__name__}_{x.day}_{x.tz}")
-    exp = pd.Series(["Timestamp_1_US/Eastern", "Timestamp_2_US/Eastern"])
+    exp = pd.Series(["Timestamp_1_America/New_York", "Timestamp_2_America/New_York"])
     tm.assert_series_equal(res, exp)
 
 

@@ -157,13 +157,13 @@ class TestCategoricalConcat:
 
     def test_concat_categorical_tz(self):
         # GH-23816
-        a = pd.Series(pd.date_range("2017-01-01", periods=2, tz="US/Pacific"))
+        a = pd.Series(pd.date_range("2017-01-01", periods=2, tz="America/Los_Angeles"))
         b = pd.Series(["a", "b"], dtype="category")
         result = pd.concat([a, b], ignore_index=True)
         expected = pd.Series(
             [
-                pd.Timestamp("2017-01-01", tz="US/Pacific"),
-                pd.Timestamp("2017-01-02", tz="US/Pacific"),
+                pd.Timestamp("2017-01-01", tz="America/Los_Angeles"),
+                pd.Timestamp("2017-01-02", tz="America/Los_Angeles"),
                 "a",
                 "b",
             ]

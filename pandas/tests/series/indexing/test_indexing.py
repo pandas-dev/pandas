@@ -65,9 +65,10 @@ def test_basic_getitem_dt64tz_values():
     # GH12089
     # with tz for values
     ser = pd.Series(
-        pd.date_range("2011-01-01", periods=3, tz="US/Eastern"), index=["a", "b", "c"]
+        pd.date_range("2011-01-01", periods=3, tz="America/New_York"),
+        index=["a", "b", "c"],
     )
-    expected = pd.Timestamp("2011-01-01", tz="US/Eastern")
+    expected = pd.Timestamp("2011-01-01", tz="America/New_York")
     result = ser.loc["a"]
     assert result == expected
     result = ser.iloc[0]

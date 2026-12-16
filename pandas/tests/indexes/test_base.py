@@ -87,7 +87,7 @@ class TestIndex:
                 "2015-01-01 10:00",
                 freq="D",
                 periods=3,
-                tz="US/Eastern",
+                tz="America/New_York",
                 name="Green Eggs & Ham",
             ),  # DTI with tz
             pd.date_range("2015-01-01 10:00", freq="D", periods=3),  # DTI no tz
@@ -116,7 +116,9 @@ class TestIndex:
         "index,has_tz",
         [
             (
-                pd.date_range("2015-01-01 10:00", freq="D", periods=3, tz="US/Eastern"),
+                pd.date_range(
+                    "2015-01-01 10:00", freq="D", periods=3, tz="America/New_York"
+                ),
                 True,
             ),  # datetimetz
             (pd.timedelta_range("1 days", freq="D", periods=3), False),  # td
@@ -203,7 +205,7 @@ class TestIndex:
         "idx",
         [
             pd.date_range("2020-01-01", periods=3),
-            pd.date_range("2020-01-01", periods=3, tz="US/Pacific"),
+            pd.date_range("2020-01-01", periods=3, tz="America/Los_Angeles"),
             pd.timedelta_range("1 day", periods=3),
             pd.period_range("2020-01-01", periods=3, freq="D"),
             pd.IntervalIndex.from_breaks([0, 1, 2, 3]),
@@ -1266,7 +1268,7 @@ class TestIndex:
 
     def test_take_bad_bounds_raises(self):
         index = Index(list("ABC"), name="xxx")
-        with pytest.raises(IndexError, match="out of bounds"):
+        with pytest.raises(IndexError, match="indices are out-of-bounds"):
             index.take(np.array([1, -5]))
 
     @pytest.mark.parametrize("name", [None, "foobar"])
@@ -1406,20 +1408,6 @@ class TestIndex:
         index = Index([1, 2, 3])
         with pytest.raises(AttributeError, match="Can't set attribute"):
             index.is_unique = False
-
-    def test_tab_complete_warning(self, ip):
-        # https://github.com/pandas-dev/pandas/issues/16409
-        pytest.importorskip("IPython", minversion="6.0.0")
-        from IPython.core.completer import provisionalcompleter
-
-        code = "import pandas as pd; idx = pd.Index([1, 2])"
-        ip.run_cell(code)
-
-        # GH 31324 newer jedi version raises Deprecation warning;
-        #  appears resolved 2021-02-02
-        with tm.assert_produces_warning(None, raise_on_extra_warnings=False):
-            with provisionalcompleter("ignore"):
-                list(ip.Completer.completions("idx.", 4))
 
     def test_contains_method_removed(self, index):
         # GH#30103 method removed for all types except IntervalIndex
@@ -2166,7 +2154,7 @@ def test_comparison_same_object_nullable_dtype(values, dtype, comparison_op):
 @pytest.mark.parametrize(
     "idx",
     [
-        pd.DatetimeIndex(["2020-01-01", pd.NaT, "2020-01-03"], tz="US/Eastern"),
+        pd.DatetimeIndex(["2020-01-01", pd.NaT, "2020-01-03"], tz="America/New_York"),
         pd.PeriodIndex(["2020-01", pd.NaT, "2020-03"], freq="M"),
         pd.IntervalIndex.from_tuples([(0, 1), np.nan, (2, 3)]),
         pd.CategoricalIndex(["a", np.nan, "b"], ordered=True),

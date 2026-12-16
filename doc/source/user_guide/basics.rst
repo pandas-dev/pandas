@@ -1654,7 +1654,7 @@ You can easily produce tz aware transformations:
 
 .. ipython:: python
 
-   stz = s.dt.tz_localize("US/Eastern")
+   stz = s.dt.tz_localize("America/New_York")
    stz
    stz.dt.tz
 
@@ -1662,7 +1662,7 @@ You can also chain these types of operations:
 
 .. ipython:: python
 
-   s.dt.tz_localize("UTC").dt.tz_convert("US/Eastern")
+   s.dt.tz_localize("UTC").dt.tz_convert("America/New_York")
 
 You can also format datetime values as strings with :meth:`Series.dt.strftime` which
 supports the same format as the standard :meth:`~datetime.datetime.strftime`.
@@ -2359,7 +2359,7 @@ dtypes:
    df["tdeltas"] = df.dates.diff()
    df["uint64"] = np.arange(3, 6).astype("u8")
    df["other_dates"] = pd.date_range("20130101", periods=3)
-   df["tz_aware_dates"] = pd.date_range("20130101", periods=3, tz="US/Eastern")
+   df["tz_aware_dates"] = pd.date_range("20130101", periods=3, tz="America/New_York")
    df
 
 And the dtypes:
