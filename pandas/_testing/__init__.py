@@ -71,6 +71,7 @@ from pandas._testing.compat import (
 from pandas._testing.contexts import (
     decompress_file,
     raises_chained_assignment_error,
+    raises_http_error,
     set_timezone,
     with_csv_dialect,
 )
@@ -672,6 +673,7 @@ __all__ = [
     "maybe_produces_warning",
     "raise_assert_detail",
     "raises_chained_assignment_error",
+    "raises_http_error",
     "round_trip_pathlib",
     "round_trip_pickle",
     "run_multithreaded",

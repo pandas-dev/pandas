@@ -2795,7 +2795,11 @@ class MultiIndex(Index):
         if indices.ndim == 1 and lib.is_range_indexer(indices, len(self)):
             return self.copy()
 
-        taken = [lab.take(indices) for lab in self.codes]
+        try:
+            taken = [lab.take(indices) for lab in self.codes]
+        except IndexError as err:
+            # same wording as Series.take
+            raise IndexError("indices are out-of-bounds") from err
         if allow_fill:
             mask = indices == -1
             if mask.any():
