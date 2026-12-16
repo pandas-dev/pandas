@@ -46,7 +46,6 @@ from pandas.core.indexes.api import Index
 from pandas.io.common import get_handle
 
 if TYPE_CHECKING:
-    from pandas import DataFrame
     from pandas._libs.tslibs import Timestamp
     from pandas._typing import (
         Axes,
@@ -59,6 +58,8 @@ if TYPE_CHECKING:
         WriteBuffer,
         npt,
     )
+
+    from pandas import DataFrame
 
     from pandas.io.formats.format import DataFrameFormatter
 
