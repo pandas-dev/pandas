@@ -913,8 +913,8 @@ def test_categorical_non_groupers(
     name,
     expected_data,
 ):
-    # GH#46357 Test non-observed categories are included in the result,
-    # regardless of `observed`
+    # GH#46357 Test that unobserved categories of the counted columns
+    # are included when value_counts(observed=False).
 
     education_df = education_df.copy()
     education_df["gender"] = education_df["gender"].astype("category")

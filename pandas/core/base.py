@@ -1146,8 +1146,9 @@ class IndexOpsMixin(OpsMixin):
         dropna : bool, default True
             Don't include counts of NaN.
         observed : bool, default False
-            If True, only include observed categories in the result.
-            If False, include all categories, including unobserved categories.
+            If True, omit unobserved categories.
+
+            .. versionadded:: 3.2.0
 
         Returns
         -------

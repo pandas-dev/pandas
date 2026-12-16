@@ -9648,8 +9648,9 @@ class DataFrame(NDFrame, OpsMixin):
         dropna : bool, default True
             Do not include counts of rows that contain NA values.
         observed : bool, default False
-            If True, only show observed values for categorical groupers.
-            If False, also show unobserved categorical values.
+            If True, omit unobserved categories of the counted columns.
+
+            .. versionadded:: 3.2.0
 
         Returns
         -------
