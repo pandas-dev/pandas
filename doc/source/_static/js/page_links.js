@@ -18,6 +18,7 @@ const adjustLink = (event) => {
 };
 document.addEventListener("click", adjustLink);
 document.addEventListener("auxclick", adjustLink); // middle click
+document.addEventListener("contextmenu", adjustLink); // "Open link in new tab"
 // the search box is a form rather than a link
 document.addEventListener("submit", ({ target }) => {
   const action = new URL(target.action);
