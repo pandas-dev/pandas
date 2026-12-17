@@ -882,7 +882,7 @@ class Datelike:
         rng_map = {
             "period_range": period_range,
             "date_range": date_range,
-            "date_range_tz": partial(date_range, tz="US/Central"),
+            "date_range_tz": partial(date_range, tz="America/Chicago"),
         }
         self.grouper = rng_map[grouper]("1900-01-01", freq="D", periods=N)
         self.df = DataFrame(np.random.randn(10**4, 2))
@@ -1250,6 +1250,24 @@ class GroupByAggregateArrowDtypes:
 
     def time_series_agg(self, dtype, method):
         self.ser.groupby(self.key).agg(method)
+
+
+class GroupByArrowStringSum:
+    param_names = ["dtype", "ngroups"]
+    params = [["string[pyarrow]", "ArrowDtype"], [1, 1000, 50_000]]
+
+    def setup(self, dtype, ngroups):
+        import pyarrow as pa
+
+        if dtype == "ArrowDtype":
+            dtype = ArrowDtype(pa.string())
+        size = 100_000
+        data = np.random.choice(list(ascii_letters), size)
+        self.ser = Series(data, dtype=dtype)
+        self.key = np.random.randint(0, ngroups, size)
+
+    def time_sum(self, dtype, ngroups):
+        self.ser.groupby(self.key).sum()
 
 
 from .pandas_vb_common import setup  # noqa: F401 isort:skip

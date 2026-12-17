@@ -55,15 +55,15 @@ class TestSetitemDT64Values:
 
     def test_setitem_tuple_with_datetimetz_values(self):
         # GH#20441
-        arr = pd.date_range("2017", periods=4, tz="US/Eastern", unit="ns")
-        index = [(0, 1), (0, 2), (0, 3), (0, 4)]
+        arr = pd.date_range("2017", periods=4, tz="America/New_York", unit="ns")
+        index = pd.Index([(0, 1), (0, 2), (0, 3), (0, 4)], tupleize_cols=False)
         result = pd.Series(arr, index=index)
         expected = result.copy()
         result[(0, 1)] = np.nan
         expected.iloc[0] = np.nan
         tm.assert_series_equal(result, expected)
 
-    @pytest.mark.parametrize("tz", ["US/Eastern", "UTC", "Asia/Tokyo"])
+    @pytest.mark.parametrize("tz", ["America/New_York", "UTC", "Asia/Tokyo"])
     def test_setitem_with_tz(self, tz, indexer_sli):
         orig = pd.Series(
             pd.date_range("2016-01-01", freq="h", periods=3, tz=tz, unit="ns")
@@ -107,7 +107,7 @@ class TestSetitemDT64Values:
 
     def test_setitem_with_tz_dst(self, indexer_sli):
         # GH#14146 trouble setting values near DST boundary
-        tz = "US/Eastern"
+        tz = "America/New_York"
         orig = pd.Series(
             pd.date_range("2016-11-06", freq="h", periods=3, tz=tz, unit="ns")
         )
@@ -342,6 +342,61 @@ class TestSetitemBooleanMask:
         expected = pd.Series(["a", "b", "c"])
         tm.assert_series_equal(ser, expected)
 
+    @pytest.mark.parametrize("dtype", ["int64", "uint64"])
+    def test_setitem_boolean_partial_series_no_float_roundtrip(self, dtype):
+        # GH#18409
+        big = 2**62 + 1
+        ser = pd.Series([0, 1], dtype=dtype)
+        ser[[False, True]] += big
+        ser[[True, False]] += big
+        expected = pd.Series([big, big + 1], dtype=dtype)
+        tm.assert_series_equal(ser, expected)
+
+    def test_setitem_boolean_partial_series_reordered(self):
+        # GH#18409 a value not in ser[mask]'s order is still aligned by label
+        ser = pd.Series([1, 2, 3])
+        ser[[True, False, True]] = pd.Series([10, 30], index=[2, 0])
+        expected = pd.Series([30, 2, 10])
+        tm.assert_series_equal(ser, expected)
+
+    def test_setitem_boolean_partial_series_level_names_swapped(self):
+        # GH#18409 a MultiIndex value is aligned by level name
+        mi = pd.MultiIndex.from_tuples([(1, 2), (2, 1), (3, 3)], names=["a", "b"])
+        ser = pd.Series([0, 0, 0], index=mi)
+        value_mi = pd.MultiIndex.from_tuples([(1, 2), (2, 1)], names=["b", "a"])
+        ser[[True, True, False]] = pd.Series([10, 20], index=value_mi)
+        expected = pd.Series([20, 10, 0], index=mi)
+        tm.assert_series_equal(ser, expected)
+
+    def test_setitem_boolean_partial_series_other_dtype(self):
+        # GH#18409 a value of another dtype is still checked by value
+        ser = pd.Series([0, 1, 2], dtype="int8")
+        ser[[False, True, True]] = pd.Series([5, 6], index=[1, 2], dtype="int64")
+        expected = pd.Series([0, 5, 6], dtype="int8")
+        tm.assert_series_equal(ser, expected)
+
+        ser = pd.Series([0, 1, 2], dtype="int64")
+        other = pd.Series([np.iinfo(np.uint64).max], index=[1], dtype="uint64")
+        with pytest.raises(TypeError, match="Invalid value"):
+            ser[[False, True, False]] = other
+
+    def test_setitem_boolean_partial_series_interval(self):
+        # GH#18409
+        ser = pd.Series(pd.interval_range(0, 3))
+        other = pd.Series(pd.interval_range(10, 13))
+        mask = [True, False, True]
+        ser[mask] = other[mask]
+        expected = pd.Series(pd.IntervalIndex.from_tuples([(10, 11), (1, 2), (12, 13)]))
+        tm.assert_series_equal(ser, expected)
+
+    def test_setitem_boolean_all_false_sparse(self):
+        # GH#18409
+        ser = pd.Series(pd.arrays.SparseArray([0, 1, 2]))
+        mask = [False, False, False]
+        ser[mask] = ser[mask] * 2
+        expected = pd.Series(pd.arrays.SparseArray([0, 1, 2]))
+        tm.assert_series_equal(ser, expected)
+
     def test_setitem_boolean_nullable_int_types(self, any_numeric_ea_dtype):
         # GH: 26468
         ser = pd.Series([5, 6, 7, 8], dtype=any_numeric_ea_dtype)
@@ -418,7 +473,7 @@ class TestSetitemViewCopySemantics:
         # GH#24096 altering a datetime64tz Series inplace does not propagate
         #  back to the underlying DatetimeIndex
 
-        dti = pd.date_range("20130101", periods=3, tz="US/Eastern")
+        dti = pd.date_range("20130101", periods=3, tz="America/New_York")
         ts = dti[1]
         ser = pd.Series(dti)
         assert ser._values is not dti
@@ -434,7 +489,7 @@ class TestSetitemViewCopySemantics:
 
     def test_dt64tz_setitem_does_not_mutate_dti(self):
         # GH#21907, GH#24096
-        dti = pd.date_range("2016-01-01", periods=10, tz="US/Pacific")
+        dti = pd.date_range("2016-01-01", periods=10, tz="America/Los_Angeles")
         ts = dti[0]
         ser = pd.Series(dti)
         assert ser._values is not dti
@@ -547,6 +602,16 @@ class TestSetitemWithExpansion:
         )
         tm.assert_series_equal(ser, expected)
 
+    def test_setitem_with_expansion_void_dtype(self):
+        # GH#49388 no warning about pd.array's void dtype deprecation
+        ser = pd.Series(np.zeros(2, dtype="V8"))
+        with tm.assert_produces_warning(
+            Pandas4Warning, match="incompatible dtype"
+        ) as record:
+            ser.loc[5] = 1
+        assert len(record) == 1
+        assert ser.dtype == object
+
     def test_setitem_not_contained(self, string_series):
         # set item that's not contained
         ser = string_series.copy()
@@ -596,6 +661,18 @@ class TestSetitemWithExpansion:
                 ser[indexer] = na
             expected_values = [1, target_na] if indexer == 1 else [1, 2, target_na]
             expected = pd.Series(expected_values, dtype=target_dtype)
+            tm.assert_series_equal(ser, expected)
+
+    @pytest.mark.parametrize(
+        "dtype, warn", [("Float64", None), ("Int64", Pandas4Warning)]
+    )
+    def test_setitem_enlarge_nan_distinguish_nan_and_na(self, dtype, warn):
+        # GH#71870 NaN was converted to NA
+        with pd.option_context("future.distinguish_nan_and_na", True):
+            ser = pd.Series([1, 2], dtype=dtype)
+            with tm.assert_produces_warning(warn, match="incompatible dtype"):
+                ser.loc[2] = np.nan
+            expected = pd.Series([1.0, 2.0, np.nan], dtype="Float64")
             tm.assert_series_equal(ser, expected)
 
     def test_setitem_enlargement_object_none(self, nulls_fixture, using_infer_string):
@@ -757,69 +834,67 @@ class SetitemCastingEquivalents:
             # otherwise original array should be unchanged
             tm.assert_equal(arr, orig._values)
 
+    @staticmethod
+    def _raises_ctx(raises: bool) -> contextlib.AbstractContextManager[object]:
+        if raises:
+            return pytest.raises(TypeError, match="Invalid value")
+        return contextlib.nullcontext()
+
     def test_int_key(self, obj, key, expected, raises, val, indexer_sli, is_inplace):
         if not isinstance(key, int):
             pytest.skip("Not relevant for int key")
-        if raises:
-            ctx = pytest.raises(TypeError, match="Invalid value")
-        else:
-            ctx = contextlib.nullcontext()
 
-        with ctx:
+        with self._raises_ctx(raises):
             self.check_indexer(obj, key, expected, val, indexer_sli, is_inplace)
 
         if indexer_sli is tm.loc:
-            with ctx:
+            with self._raises_ctx(raises):
                 self.check_indexer(obj, key, expected, val, tm.at, is_inplace)
         elif indexer_sli is tm.iloc:
-            with ctx:
+            with self._raises_ctx(raises):
                 self.check_indexer(obj, key, expected, val, tm.iat, is_inplace)
 
         rng = range(key, key + 1)
-        with ctx:
+        with self._raises_ctx(raises):
             self.check_indexer(obj, rng, expected, val, indexer_sli, is_inplace)
 
         if indexer_sli is not tm.loc:
             # Note: no .loc because that handles slice edges differently
             slc = slice(key, key + 1)
-            with ctx:
+            with self._raises_ctx(raises):
                 self.check_indexer(obj, slc, expected, val, indexer_sli, is_inplace)
 
         ilkey = [key]
-        with ctx:
+        with self._raises_ctx(raises):
             self.check_indexer(obj, ilkey, expected, val, indexer_sli, is_inplace)
 
         indkey = np.array(ilkey)
-        with ctx:
+        with self._raises_ctx(raises):
             self.check_indexer(obj, indkey, expected, val, indexer_sli, is_inplace)
 
         genkey = (x for x in [key])
-        with ctx:
+        with self._raises_ctx(raises):
             self.check_indexer(obj, genkey, expected, val, indexer_sli, is_inplace)
 
     def test_slice_key(self, obj, key, expected, raises, val, indexer_sli, is_inplace):
         if not isinstance(key, slice):
             pytest.skip("Not relevant for slice key")
-        if raises:
-            ctx = pytest.raises(TypeError, match="Invalid value")
-        else:
-            ctx = contextlib.nullcontext()
 
         if indexer_sli is not tm.loc:
             # Note: no .loc because that handles slice edges differently
-            with ctx:
+            with self._raises_ctx(raises):
                 self.check_indexer(obj, key, expected, val, indexer_sli, is_inplace)
 
         ilkey = list(range(len(obj)))[key]
-        with ctx:
+        with self._raises_ctx(raises):
             self.check_indexer(obj, ilkey, expected, val, indexer_sli, is_inplace)
 
         indkey = np.array(ilkey)
-        with ctx:
+        with self._raises_ctx(raises):
             self.check_indexer(obj, indkey, expected, val, indexer_sli, is_inplace)
 
         genkey = (x for x in indkey)
-        with ctx:
+        with self._raises_ctx(raises):
             self.check_indexer(obj, genkey, expected, val, indexer_sli, is_inplace)
 
     def test_mask_key(self, obj, key, expected, raises, val, indexer_sli):
@@ -1081,7 +1156,12 @@ class TestSetitemNADatetimeLikeDtype(SetitemCastingEquivalents):
     # GH#18586 for td64 and boolean mask case
 
     @pytest.fixture(
-        params=["m8[ns]", "M8[ns]", "datetime64[ns, UTC]", "datetime64[ns, US/Central]"]
+        params=[
+            "m8[ns]",
+            "M8[ns]",
+            "datetime64[ns, UTC]",
+            "datetime64[ns, America/Chicago]",
+        ]
     )
     def dtype(self, request):
         return request.param
@@ -1131,11 +1211,11 @@ class TestSetitemMismatchedTZCastsToObject(SetitemCastingEquivalents):
     # GH#24024
     @pytest.fixture
     def obj(self):
-        return pd.Series(pd.date_range("2000", periods=2, tz="US/Central"))
+        return pd.Series(pd.date_range("2000", periods=2, tz="America/Chicago"))
 
     @pytest.fixture
     def val(self):
-        return pd.Timestamp("2000", tz="US/Eastern")
+        return pd.Timestamp("2000", tz="America/New_York")
 
     @pytest.fixture
     def key(self):
@@ -1147,8 +1227,8 @@ class TestSetitemMismatchedTZCastsToObject(SetitemCastingEquivalents):
         #  the target tz
         expected = pd.Series(
             [
-                val.tz_convert("US/Central"),
-                pd.Timestamp("2000-01-02 00:00:00-06:00", tz="US/Central"),
+                val.tz_convert("America/Chicago"),
+                pd.Timestamp("2000-01-02 00:00:00-06:00", tz="America/Chicago"),
             ],
             dtype=obj.dtype,
         )
@@ -1542,14 +1622,14 @@ class TestCoercionDatetime64(CoercionTest):
     "val,exp_dtype,raises",
     [
         (
-            pd.Timestamp("2012-01-01", tz="US/Eastern"),
-            "datetime64[ns, US/Eastern]",
+            pd.Timestamp("2012-01-01", tz="America/New_York"),
+            "datetime64[ns, America/New_York]",
             False,
         ),
         # pre-2.0, a mis-matched tz would end up casting to object
         (
-            pd.Timestamp("2012-01-01", tz="US/Pacific"),
-            "datetime64[ns, US/Eastern]",
+            pd.Timestamp("2012-01-01", tz="America/Los_Angeles"),
+            "datetime64[ns, America/New_York]",
             False,
         ),
         (pd.Timestamp("2012-01-01"), object, True),
@@ -1560,7 +1640,7 @@ class TestCoercionDatetime64TZ(CoercionTest):
     # previously test_setitem_series_datetime64tz in tests.indexing.test_coercion
     @pytest.fixture
     def obj(self):
-        tz = "US/Eastern"
+        tz = "America/New_York"
         return pd.Series(
             pd.date_range("2011-01-01", freq="D", periods=4, tz=tz, unit="ns")
         )

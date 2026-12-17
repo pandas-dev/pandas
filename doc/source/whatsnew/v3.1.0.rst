@@ -391,7 +391,7 @@ Deprecations
 Deprecated ``inplace`` keyword for various methods
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-PDEP-8: https://pandas.pydata.org/pdeps/0008-inplace-methods-in-pandas.html
+PDEP-8: :doc:`/pdeps/0008-inplace-methods-in-pandas`
 
 The ``inplace`` keyword is deprecated (and will eventually be removed) for all
 methods that do not actually work "inplace" (:issue:`63207`).
@@ -432,7 +432,7 @@ Other methods, such as :meth:`~DataFrame.fillna` and :meth:`~DataFrame.replace`,
 which can actually update the underlying values, keep the keyword (with a
 default of ``False``, and since pandas 3.0 those also return the updated object).
 
-For more background about the change, see the motivation section in `PDEP-8 <https://pandas.pydata.org/pdeps/0008-inplace-methods-in-pandas.html>`__.
+For more background about the change, see the motivation section in :doc:`PDEP-8 </pdeps/0008-inplace-methods-in-pandas>`.
 
 .. _whatsnew_310.deprecations.values:
 
@@ -1054,6 +1054,7 @@ Indexing
 - Bug in :meth:`DataFrame.loc` with a :class:`MultiIndex` returning wrong results instead of raising ``KeyError`` when passing string keys for numeric index levels (:issue:`60104`)
 - Bug in :meth:`DataFrame.mask` with ``inplace=True`` where incorrect values were produced when ``other`` was a :class:`Series` with :class:`.ExtensionArray` values (:issue:`64635`)
 - Bug in :meth:`DataFrame.rename` and :meth:`Series.rename` not preserving nullable extension dtype (e.g. ``Int64``, ``Float64``) when relabeling index or column labels (:issue:`65315`)
+- Bug in :meth:`DataFrame.where` and :meth:`DataFrame.mask` filling masked positions from the wrong entries of a list ``other`` for datetimelike columns (e.g. ``datetime64[ns]``, ``period[D]``), and casting to ``object`` for a 2D array of strings ``other`` (:issue:`70533`)
 - Bug in :meth:`DataFrame.where` and :meth:`DataFrame.mask` raising ``TypeError`` when ``cond`` is a :class:`Series` and ``axis=1`` (:issue:`58190`)
 - Bug in :meth:`DataFrame.xs` where ``drop_level=False`` was ignored for fully specified :class:`MultiIndex` keys when ``level`` was not explicitly provided (:issue:`6507`)
 - Bug in :meth:`Index.get_indexer_non_unique` raising ``ZeroDivisionError`` instead of returning an all-missing result when called on an empty index with a non-empty target (:issue:`54746`)
@@ -1462,4 +1463,4 @@ Other
 Contributors
 ~~~~~~~~~~~~
 
-.. contributors:: v3.0.0..v3.1.0|HEAD
+.. contributors:: v3.0.0..v3.1.0

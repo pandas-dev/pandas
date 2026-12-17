@@ -3,8 +3,6 @@ import itertools
 import numpy as np
 import pytest
 
-from pandas.core.dtypes.dtypes import NumpyEADtype
-
 import pandas as pd
 import pandas._testing as tm
 from pandas.api.extensions import ExtensionArray
@@ -32,6 +30,12 @@ class BaseReshapingTests:
         if hasattr(result._mgr, "blocks"):
             assert isinstance(result._mgr.blocks[0], EABackedBlock)
         assert isinstance(result._mgr.blocks[0].values, ExtensionArray)
+
+    def test_np_concatenate(self, data):
+        # GH#26380 np.concatenate on matching dtypes keeps the dtype
+        result = np.concatenate([data, data[:3]])
+        expected = data._concat_same_type([data, data[:3]])
+        tm.assert_extension_array_equal(result, expected)
 
     @pytest.mark.parametrize("in_frame", [True, False])
     def test_concat_all_na_block(self, data_missing, in_frame):
@@ -268,13 +272,7 @@ class BaseReshapingTests:
         expected = expected.astype(object)
 
         if isinstance(expected, pd.Series):
-            if future_stack and isinstance(data.dtype, NumpyEADtype):
-                # GH#58817 future_stack=True constructs the result specifying the dtype
-                # using the dtype of the input; we thus get the underlying
-                # NumPy dtype as the result instead of the NumpyExtensionArray
-                assert result.dtype == df.iloc[:, 0].to_numpy().dtype
-            else:
-                assert result.dtype == df.iloc[:, 0].dtype
+            assert result.dtype == df.iloc[:, 0].dtype
         else:
             assert all(result.dtypes == df.iloc[:, 0].dtype)
 

@@ -6,15 +6,16 @@
 PyArrow Functionality
 *********************
 
-pandas can utilize `PyArrow <https://arrow.apache.org/docs/python/index.html>`__ to extend functionality and improve the performance
-of various APIs. This includes:
+pandas can use `PyArrow <https://arrow.apache.org/docs/python/index.html>`__
+to add functionality and improve performance in several APIs:
 
 * More extensive `data types <https://arrow.apache.org/docs/python/api/datatypes.html>`__ compared to NumPy
 * Missing data support (NA) for all data types
 * Performant IO reader integration
 * Facilitate interoperability with other dataframe libraries based on the Apache Arrow specification (e.g. polars, cuDF)
 
-To use this functionality, please ensure you have :ref:`installed the minimum supported PyArrow version. <install.optional_dependencies>`
+To use these features, :ref:`install the minimum supported PyArrow version
+<install.optional_dependencies>`.
 
 
 Data Structure Integration
