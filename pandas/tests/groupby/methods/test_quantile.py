@@ -527,8 +527,7 @@ def test_groupby_quantile_all_nat_group():
 @pytest.mark.parametrize("order", ["C", "F"])
 @pytest.mark.parametrize("dropna", [True, False])
 def test_groupby_quantile_matches_per_group(keys, order, dropna):
-    # Values are read in their original row order through the grouper's sort
-    # indexer; with dropna=True, rows with NA keys are skipped.
+    # GH#72293
     rng = np.random.default_rng(2)
     n = 100
     key = rng.integers(0, 5, n).astype(float)
