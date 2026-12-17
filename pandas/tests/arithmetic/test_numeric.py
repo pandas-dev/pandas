@@ -67,7 +67,16 @@ def compare_op(series, other, op):
     right = np.abs(other) if op in (ops.rpow, operator.pow) else other
 
     cython_or_numpy = op(left, right)
-    python = left.combine(right, op)
+
+    name = ops.get_op_result_name(left, right)
+    if isinstance(right, pd.Series):
+        left, right = left.align(right)
+        rvalues = right._values
+    else:
+        rvalues = [right] * len(left)
+    with np.errstate(all="ignore"):
+        values = [op(a, b) for a, b in zip(left._values, rvalues, strict=True)]
+    python = pd.Series(values, index=left.index, name=name)
     if isinstance(other, pd.Series) and not other.index.equals(series.index):
         python.index = python.index._with_freq(None)
     tm.assert_series_equal(cython_or_numpy, python)

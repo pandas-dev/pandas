@@ -7,7 +7,13 @@ Getting started
 ===============
 
 To quickly try pandas in your browser without installing anything, you can use
-the :doc:`Try pandas online </try>` page.
+the experimental interactive shell.
+
+.. button-ref:: ../try
+    :ref-type: doc
+    :color: primary
+
+    Try pandas in your browser
 
 Installation
 ------------
@@ -563,7 +569,7 @@ the pandas-equivalent operations compared to software you already know:
         The `R programming language <https://www.r-project.org/>`__ provides a
         ``data.frame`` data structure as well as packages like
         `tidyverse <https://www.tidyverse.org>`__ which use and extend ``data.frame``
-        for convenient data handling functionalities similar to pandas.
+        for data handling similar to pandas.
 
         .. card-footer::
 
@@ -663,9 +669,8 @@ For a quick overview of pandas functionality, see :ref:`10 Minutes to pandas<10m
 You can also reference the pandas `cheat sheet </Pandas_Cheat_Sheet.pdf>`_
 for a succinct guide for manipulating data with pandas.
 
-The community produces a wide variety of tutorials available online. Some of the
-material is enlisted in the community contributed :ref:`communitytutorials`.
-
+The community has written many tutorials. Some are listed in
+:ref:`communitytutorials`.
 
 .. If you update this toctree, also update the manual toctree in the
    main index.rst.template

@@ -65,6 +65,7 @@ pytest-cython>=0.4.0
 sphinx
 sphinx-design>=0.8.0
 sphinx-copybutton
+sphinxext-rediraffe
 scipy-stubs
 types-python-dateutil
 types-pymysql
