@@ -4607,9 +4607,10 @@ class GroupBy(BaseGroupBy[NDFrameT]):
             counts = np.bincount(ids, minlength=ngroups)
         ends = np.cumsum(counts, dtype=np.int64)
         starts = ends - counts
-        sort_idx: npt.NDArray[np.intp] | None = grouper.result_ilocs
-        if lib.is_range_indexer(sort_idx, len(ids)):
-            sort_idx = None
+        result_ilocs = grouper.result_ilocs
+        sort_idx: npt.NDArray[np.intp] | None = (
+            None if lib.is_range_indexer(result_ilocs, len(ids)) else result_ilocs
+        )
         nqs = len(qs)
 
         func = partial(
