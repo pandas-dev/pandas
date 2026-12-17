@@ -253,6 +253,35 @@ class TestFromRecords:
         )
         tm.assert_frame_equal(frame, expected)
 
+    @pytest.mark.parametrize(
+        "records, kwargs",
+        [
+            ([{"a": 1, "b": 2}, {"a": 11, "b": 22}], {}),
+            ([(1, 2), (11, 22)], {"columns": ["a", "b"]}),
+        ],
+    )
+    @pytest.mark.parametrize("index", [[10, 20], ["x", "y"]])
+    def test_from_records_series_non_default_index(self, records, kwargs, index):
+        # GH#40429 records are taken by position, not by index label
+        ser = pd.Series(records, index=index)
+        result = pd.DataFrame.from_records(ser, **kwargs)
+        expected = pd.DataFrame({"a": [1, 11], "b": [2, 22]})
+        tm.assert_frame_equal(result, expected)
+
+    def test_from_records_series_coerce_float(self):
+        # GH#40429
+        ser = pd.Series([(Decimal("1.5"), 2), (Decimal("3"), 4)], index=[10, 20])
+        result = pd.DataFrame.from_records(ser, coerce_float=True)
+        expected = pd.DataFrame({0: [1.5, 3.0], 1: [2, 4]})
+        tm.assert_frame_equal(result, expected)
+
+    def test_from_records_empty_series_columns(self):
+        # GH#40429
+        ser = pd.Series([], dtype=object)
+        result = pd.DataFrame.from_records(ser, columns=["a"])
+        expected = pd.DataFrame(columns=["a"], dtype=object)
+        tm.assert_frame_equal(result, expected)
+
     def test_from_records_list_of_ea_series(self):
         # GH#56231
         ser = pd.Series([1, 2], index=["a", "b"], dtype="Int64")
