@@ -6,9 +6,9 @@
 Migration Guides
 ================
 
-For large changes that are difficult or impossible to deprecate in a user-friendly manner,
-pandas will implement the changes under the ``future`` configuration. This section
-goes into detail for each of these changes.
+pandas sometimes makes large changes that are difficult to introduce through
+deprecation warnings. It may first offer these changes behind a ``future``
+configuration option. This section explains each change.
 
 .. _copy_on_write:
 
@@ -96,7 +96,7 @@ rules. The returned array is set to non-writeable to protect against this behavi
 Creating a copy of this array allows modification. You can also make the array
 writeable again if you don't care about the pandas object anymore.
 
-See the section about :ref:`read-only NumPy arrays <copy_on_write_read_only_na>`
+See :ref:`read-only NumPy arrays <copy_on_write_read_only_na>`
 for more details.
 
 **Only one pandas object is updated at once**
