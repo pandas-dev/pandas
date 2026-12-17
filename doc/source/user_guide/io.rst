@@ -7,11 +7,10 @@
 IO tools (text, CSV, HDF5, ...)
 ===============================
 
-The pandas I/O API is a set of top level ``reader`` functions accessed like
-:func:`pandas.read_csv` that generally return a pandas object. The corresponding
-``writer`` functions are object methods that are accessed like
-:meth:`DataFrame.to_csv`. Below is a table containing available ``readers`` and
-``writers``.
+The pandas I/O API provides top-level reader functions, such as
+:func:`pandas.read_csv`, that return pandas objects. The corresponding writer
+functions are methods on pandas objects, such as :meth:`DataFrame.to_csv`. The
+table below lists the available readers and writers.
 
 .. csv-table::
     :header: "Format Type", "Data Description", "Reader", "Writer"
@@ -386,8 +385,8 @@ form written by :meth:`DataFrame.to_csv` and bare ``1+2j`` are accepted.
 
 Fortunately, pandas offers more than one way to ensure that your column(s)
 contain only one ``dtype``. If you're unfamiliar with these concepts, you can
-see the guides to :ref:`dtypes <basics.dtypes>` and
-:ref:`object conversion <basics.object_conversion>`.
+see the guides to :ref:`basics.dtypes` and
+:ref:`basics.object_conversion`.
 
 
 For instance, you can use the ``converters`` argument
@@ -969,7 +968,7 @@ Specifying method for floating-point conversion
    The ``float_precision`` parameter is deprecated. All float precision
    modes now use the same converter.
 
-The parameter ``float_precision`` can be specified in order to use
+The parameter ``float_precision`` can be specified to use
 a specific floating-point converter during parsing with the C engine.
 The options are the ordinary converter, the high-precision converter, and
 the round-trip converter (which is guaranteed to round-trip values after
@@ -1625,7 +1624,7 @@ for those not included in the main ``fsspec``
 distribution.
 
 You can also pass parameters directly to the backend driver. Since ``fsspec`` does not
-utilize the ``AWS_S3_HOST`` environment variable, we can directly define a
+use the ``AWS_S3_HOST`` environment variable, we can directly define a
 dictionary containing the endpoint_url and pass the object into the storage
 option parameter:
 
@@ -2370,7 +2369,7 @@ Reading HTML content
 
 .. warning::
 
-   We **highly encourage** you to read the :ref:`HTML Table Parsing gotchas <io.html.gotchas>`
+   We **highly encourage** you to read :ref:`io.html.gotchas`
    below regarding the issues surrounding the BeautifulSoup4/html5lib/lxml parsers.
 
 The top-level :func:`~pandas.read_html` function can accept an HTML
@@ -4025,7 +4024,7 @@ The compression type can be an explicit parameter or be inferred from the file e
 If 'infer', then use ``gzip``, ``bz2``, ``zip``, ``xz``, ``zstd`` if filename ends in ``'.gz'``, ``'.bz2'``, ``'.zip'``,
 ``'.xz'``, or ``'.zst'``, respectively.
 
-The compression parameter can also be a ``dict`` in order to pass options to the
+The compression parameter can also be a ``dict`` to pass options to the
 compression protocol. It must have a ``'method'`` key set to the name
 of the compression protocol, which must be one of
 {``'zip'``, ``'gzip'``, ``'bz2'``, ``'xz'``, ``'zstd'``}. All other key-value pairs are passed to
@@ -4070,7 +4069,7 @@ The default is to 'infer':
    rt = pd.read_pickle("s1.pkl.bz2")
    rt
 
-Passing options to the compression protocol in order to speed up compression:
+Passing options to the compression protocol to speed up compression:
 
 .. ipython:: python
 
@@ -4975,7 +4974,7 @@ the table using a ``where`` that selects all but the missing data.
    automatically. Thus, repeatedly deleting (or removing nodes) and adding
    again, **WILL TEND TO INCREASE THE FILE SIZE**.
 
-   To *repack and clean* the file, use :ref:`ptrepack <io.hdf5-ptrepack>`.
+   To *repack and clean* the file, use :ref:`io.hdf5-ptrepack`.
 
 .. _io.hdf5-notes:
 
