@@ -847,7 +847,19 @@ class TestDataFrameReshape:
             ),
         )
         result = df.unstack(["i3", "i2"])
-        expected = df.unstack(["i3"]).unstack(["i2"])
+        expected = pd.DataFrame(
+            [[3, 1, 4, 2], [-3, -1, -4, -2]],
+            index=pd.Index(["m1", "m2"], name="i1"),
+            columns=pd.MultiIndex.from_tuples(
+                [
+                    ("a", "b", "c", 111, "A5"),
+                    ("a", "b", "c", 222, "P3"),
+                    ("d", "e", "f", 111, "A5"),
+                    ("d", "e", "f", 222, "P3"),
+                ],
+                names=[None, None, None, "i3", "i2"],
+            ),
+        )
         tm.assert_frame_equal(result, expected)
 
     @pytest.mark.parametrize("idx", [("jim", "joe"), ("joe", "jim")])
@@ -2799,6 +2811,10 @@ class TestStackUnstackMultiLevel:
                 [("a", "x"), ("b", "x")], names=["first", "second"]
             ),
         )
+        if future_stack:
+            # stack keeps the "first" level as ["b", "a"], and unstack sorts by
+            #  the codes of the level
+            expected = expected.iloc[:, ::-1]
         tm.assert_frame_equal(result, expected)
 
     def test_unstack_preserve_types(

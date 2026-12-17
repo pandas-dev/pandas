@@ -1885,18 +1885,11 @@ class BlockManager(libinternals.BlockManager, BaseBlockManager):
         new_columns = unstacker.get_new_columns(self.items)
         new_index = unstacker.new_index
 
+        width = unstacker.full_shape[1]
+
         new_blocks: list[Block] = []
-
-        if len(self.items) == 0:
-            factor = 1
-        else:
-            fac = len(new_columns) / len(self.items)
-            assert fac == int(fac)
-            factor = int(fac)
-
         for blk in self.blocks:
-            mgr_locs = blk.mgr_locs
-            new_placement = mgr_locs.tile_for_unstack(factor)
+            new_placement = blk.mgr_locs.tile_for_unstack(width)
 
             blocks = blk._unstack(
                 unstacker,
