@@ -10,11 +10,10 @@ Nullable integer data type
 
 :class:`arrays.IntegerArray` uses :attr:`pandas.NA` as its missing value.
 
-In :ref:`missing_data`, we saw that pandas primarily uses ``NaN`` to represent
-missing data. Because ``NaN`` is a float, this forces an array of integers with
-any missing values to become floating point. In some cases, this may not matter
-much. But if your integer column is, say, an identifier, casting to float can
-be problematic. Some integers cannot even be represented as floating point
+As described in :ref:`missing_data`, pandas uses ``NaN`` to represent missing
+values in NumPy data. Because ``NaN`` is a float, an integer array with missing
+values becomes a floating-point array. This can be a problem for integer
+identifiers, since some integers cannot be represented exactly as floating-point
 numbers.
 
 Construction
