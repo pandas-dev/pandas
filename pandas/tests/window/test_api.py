@@ -464,3 +464,11 @@ def test_rolling_max_min_periods(step):
     msg = "min_periods 5 must be <= window 3"
     with pytest.raises(ValueError, match=msg):
         pd.Series([1, 2, 3]).rolling(window=3, min_periods=5, step=step).max()
+
+
+@pytest.mark.parametrize("method", ["min", "max"])
+def test_rolling_min_max_unexpected_keyword_raises(method):
+    # GH#47836
+    roll_obj = pd.Series([1, 2, 3]).rolling(2)
+    with pytest.raises(TypeError, match="unexpected keyword argument 'foo'"):
+        getattr(roll_obj, method)(foo=1)
