@@ -336,7 +336,6 @@ Numeric
 
 Conversion
 ^^^^^^^^^^
-- Added support for Python 3.15's built-in ``frozendict`` in :class:`DataFrame` constructor (:issue:`71853`)
 - Bug in :class:`DataFrame` constructor and :meth:`DataFrame.from_records` where a list of :class:`Series` with extension dtypes lost those dtypes (:issue:`56231`)
 - Bug in :class:`DataFrame` constructor with an unnamed datetime-like :class:`Series` and a NumPy ``dtype`` such as ``"int64"`` or ``object`` raising ``IndexError`` (:issue:`71692`)
 - Bug in :class:`arrays.FloatingArray` construction where ``NaN`` was not converted to ``NA`` when initializing from a sequence containing strings (:issue:`71918`)
