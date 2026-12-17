@@ -4596,8 +4596,8 @@ class GroupBy(BaseGroupBy[NDFrameT]):
             qs = np.asarray(q, dtype=np.float64)
             pass_qs = qs
 
-        # Rather than sorting the data by group, the kernel reads each group's
-        # values through sort_idx; group i is sort_idx[starts[i]:ends[i]].
+        # Group i is rows sort_idx[starts[i]:ends[i]], or rows starts[i]:ends[i]
+        # when sort_idx is None (the data is already in group order).
         grouper = self._grouper
         ids = grouper.ids
         ngroups = grouper.ngroups
@@ -4660,7 +4660,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
                     out[0],
                     values=vals,
                     # The kernel treats float NaN as NA; other numpy dtypes
-                    #  that reach here cannot hold NA.
+                    # that reach here cannot hold NA.
                     mask=None,
                     result_mask=None,
                     is_datetimelike=False,

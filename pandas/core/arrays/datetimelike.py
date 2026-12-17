@@ -1730,7 +1730,7 @@ class DatetimeLikeArrayMixin(OpsMixin, NDArrayBackedExtensionArray):
         ends: npt.NDArray[np.int64],
     ) -> ArrayLike:
         nqs = len(qs)
-        mask = self.isna()
+        mask = self.isna() if self._hasna else None
         i8vals = self.asi8
 
         # Block manager may store DatetimeArray/TimedeltaArray as 2D (1, N)
@@ -1741,7 +1741,7 @@ class DatetimeLikeArrayMixin(OpsMixin, NDArrayBackedExtensionArray):
         out = np.empty((ncols, ngroups, nqs), dtype=np.float64)
         for col in range(ncols):
             if self.ndim == 2:
-                col_mask = mask[col]
+                col_mask = mask[col] if mask is not None else None
                 col_vals = i8vals[col]
             else:
                 col_mask = mask
