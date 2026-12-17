@@ -586,7 +586,11 @@ class Index(IndexOpsMixin, PandasObject):
                     # error: Incompatible return value type (got "MultiIndex",
                     # expected "Self")
                     return MultiIndex.from_tuples(  # type: ignore[return-value]
-                        data, names=name
+                        data,
+                        # error: Argument "names" to "from_tuples" of "MultiIndex"
+                        # has incompatible type "Hashable"; expected
+                        # "Sequence[Hashable] | None"
+                        names=name,  # type: ignore[arg-type]
                     )
             # other iterable of some kind
 
@@ -3462,7 +3466,7 @@ class Index(IndexOpsMixin, PandasObject):
         return result
 
     @final
-    def intersection(self, other: Axes, sort: bool = False) -> Index:
+    def intersection(self, other: Axes, sort: bool | None = False) -> Index:
         # default sort keyword is different here from other setops intentionally
         #  done in GH#25063
         """
@@ -3558,7 +3562,7 @@ class Index(IndexOpsMixin, PandasObject):
         return self._wrap_intersection_result(other, result)
 
     def _intersection(
-        self, other: Index, sort: bool = False
+        self, other: Index, sort: bool | None = False
     ) -> Index | ArrayLike | MultiIndex:
         """
         intersection specialized to the case with matching dtypes.
