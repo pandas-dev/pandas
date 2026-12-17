@@ -18,34 +18,28 @@ See the :ref:`cookbook<cookbook.selection>` for some advanced strategies.
 Hierarchical indexing (MultiIndex)
 ----------------------------------
 
-Hierarchical / Multi-level indexing is very exciting as it opens the door to some
-quite sophisticated data analysis and manipulation, especially for working with
-higher dimensional data. In essence, it enables you to store and manipulate
-data with an arbitrary number of dimensions in lower dimensional data
-structures like ``Series`` (1d) and ``DataFrame`` (2d).
+Hierarchical indexing, or a :class:`MultiIndex`, lets a
+:class:`Series` or :class:`DataFrame` represent data with more dimensions
+than the object itself has. It adds multiple levels of labels to the rows or columns.
 
-In this section, we will show what exactly we mean by "hierarchical" indexing
-and how it integrates with all of the pandas indexing functionality
-described above and in prior sections. Later, when discussing :ref:`group by
-<groupby>` and :ref:`pivoting and reshaping data <reshaping>`, we'll show
-non-trivial applications to illustrate how it aids in structuring data for
-analysis.
+This section explains how hierarchical indexing works with pandas indexing.
+The :ref:`group by <groupby>` and :ref:`reshaping <reshaping>` guides show how
+to use it in data analysis.
 
 See the :ref:`cookbook<cookbook.multi_index>` for some advanced strategies.
 
 Creating a MultiIndex (hierarchical index) object
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-The :class:`MultiIndex` object is the hierarchical analogue of the standard
-:class:`Index` object which typically stores the axis labels in pandas objects. You
-can think of ``MultiIndex`` as an array of tuples where each tuple is unique. A
-``MultiIndex`` can be created from a list of arrays (using
+The :class:`MultiIndex` is a hierarchical version of :class:`Index`, which
+stores axis labels in pandas objects. You can think of it as an array of unique
+tuples. Create a ``MultiIndex`` from a list of arrays (with
 :meth:`MultiIndex.from_arrays`), an array of tuples (using
 :meth:`MultiIndex.from_tuples`), a crossed set of iterables (using
 :meth:`MultiIndex.from_product`), or a :class:`DataFrame` (using
-:meth:`MultiIndex.from_frame`).  The ``Index`` constructor will attempt to return
-a ``MultiIndex`` when it is passed a list of tuples.  The following examples
-demonstrate different ways to initialize MultiIndexes.
+:meth:`MultiIndex.from_frame`). The ``Index`` constructor also returns a
+``MultiIndex`` when passed a list of tuples. The following examples show these
+options.
 
 
 .. ipython:: python
@@ -135,8 +129,8 @@ tuples as atomic labels on an axis, by passing ``tupleize_cols=False``:
    pd.Series(np.random.randn(8), index=pd.Index(tuples, tupleize_cols=False))
 
 The reason that the ``MultiIndex`` matters is that it can allow you to do
-grouping, selection, and reshaping operations as we will describe below and in
-subsequent areas of the documentation. As you will see in later sections, you
+grouping, selection, and reshaping operations, as described below and in
+later parts of the documentation. As you will see in later sections, you
 can find yourself working with hierarchically-indexed data without creating a
 ``MultiIndex`` explicitly yourself. However, when loading data from a file, you
 may wish to generate your own ``MultiIndex`` when preparing the data set.
@@ -211,7 +205,7 @@ For example:
 
    df[["foo","qux"]].columns.levels  # sliced
 
-This is done to avoid a recomputation of the levels in order to make slicing
+This is done to avoid a recomputation of the levels to make slicing
 highly performant. If you want to see only the used levels, you can use the
 :meth:`~MultiIndex.get_level_values` method.
 
@@ -780,7 +774,7 @@ See the :ref:`time series overview <timeseries.overview>` for ``DatetimeIndex``
 and ``PeriodIndex`` documentation, and the :ref:`TimedeltaIndex documentation
 <timedeltas.index>` for ``TimedeltaIndex``.
 
-In the following sub-sections we will highlight some other index types.
+The following sections describe some other index types.
 
 .. _advanced.categoricalindex:
 
@@ -1067,7 +1061,7 @@ datetime-like intervals:
 
    pd.interval_range(end=pd.Timedelta("3 days"), periods=3)
 
-The ``freq`` parameter can used to specify non-default frequencies, and can utilize a variety
+The ``freq`` parameter can be used to specify non-default frequencies, and can use a variety
 of :ref:`frequency aliases <timeseries.offset_aliases>` with datetime-like intervals:
 
 .. ipython:: python
