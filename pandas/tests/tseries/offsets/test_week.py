@@ -16,6 +16,7 @@ import numpy as np
 import pytest
 
 from pandas._libs.tslibs import (
+    OutOfBoundsDatetime,
     Timestamp,
     iNaT,
 )
@@ -379,3 +380,14 @@ def test_week_apply_array_large_n(weekday):
         np.array([946857600 + 2**32 * 7 * 86400], dtype="M8[s]")
     )
     tm.assert_index_equal(result, expected)
+
+
+def test_week_of_month_apply_array_lands_on_nat_sentinel():
+    # GH#66552 the result fits in int64 but *is* iNaT, so storing it would be
+    #  indistinguishable from a missing value
+    dti = pd.DatetimeIndex([Timestamp(iNaT + 14 * 86400 * 10**9)])
+    assert dti[0].day == 5
+
+    msg = "Out of bounds nanosecond timestamp: 1677-09-21"
+    with pytest.raises(OutOfBoundsDatetime, match=msg):
+        dti + WeekOfMonth(-1, week=2, weekday=1)
