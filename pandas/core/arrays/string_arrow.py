@@ -19,6 +19,11 @@ from pandas.compat import (
     PYARROW_MIN_VERSION,
 )
 from pandas.compat.numpy import function as nv
+from pandas.errors.messages import (
+    INVALID_SETITEM_LISTLIKE,
+    INVALID_SETITEM_VALUE,
+    REDUCTION_MESSAGE,
+)
 from pandas.util._decorators import set_module
 from pandas.util._validators import validate_na_arg
 
@@ -74,6 +79,43 @@ def _check_pyarrow_available() -> None:
             "backed ArrowExtensionArray."
         )
         raise ImportError(msg)
+
+
+def _timestamp_to_string(pa_array: pa.ChunkedArray) -> pa.ChunkedArray | None:
+    """
+    Format time zone-naive or UTC timestamps as ``str(Timestamp)`` does, or
+    return None for other data.
+    """
+    pa_type = pa_array.type
+    if pa_type.tz not in (None, "UTC"):
+        # Arrow's time zone database can disagree with pandas', e.g. it has no
+        #  DST rules after 2037
+        return None
+    pa_array = pa_array.cast(pa.timestamp(pa_type.unit))
+    if pa_type.unit != "ns":
+        min_max = pc.min_max(pa_array)
+        if min_max["min"].is_valid and not (
+            pc.year(min_max["min"]).as_py() >= 1
+            and pc.year(min_max["max"]).as_py() <= 9999
+        ):
+            # Arrow writes other years differently
+            return None
+        pa_array = pa_array.cast(pa.timestamp("us"))
+    result = pc.cast(pa_array, pa.large_string())
+    # str(Timestamp) shows 9 fractional digits, 6, or none
+    for zeros in ["000", ".000000"] if pa_type.unit == "ns" else [".000000"]:
+        result = pc.if_else(
+            pc.ends_with(result, zeros),
+            pc.utf8_slice_codeunits(result, 0, -len(zeros)),
+            result,
+        )
+    if pa_type.tz is not None:
+        result = pc.binary_join_element_wise(
+            result,
+            pa.scalar("+00:00", pa.large_string()),
+            pa.scalar("", pa.large_string()),
+        )
+    return result
 
 
 # Matches a `\Z` that is an end-of-string assertion rather than an escaped
@@ -272,10 +314,14 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
                 if pa.types.is_boolean(pa_type):
                     pa_arr = pc.utf8_capitalize(pa_arr)
             else:
-                # Fall back for types where PyArrow's string representation
-                # differs from Python's str()
-                result = lib.ensure_string_array(scalars, copy=copy)
-                pa_arr = pa.array(result, type=pa.large_string(), from_pandas=True)
+                pa_arr = None
+                if pa.types.is_timestamp(pa_type):
+                    pa_arr = _timestamp_to_string(scalars._pa_array)
+                if pa_arr is None:
+                    # Fall back for types where PyArrow's string representation
+                    # differs from Python's str()
+                    result = lib.ensure_string_array(scalars, copy=copy)
+                    pa_arr = pa.array(result, type=pa.large_string(), from_pandas=True)
         elif isinstance(scalars, (pa.Array, pa.ChunkedArray)):
             pa_arr = pc.cast(scalars, pa.large_string())
         elif isinstance(scalars, np.ndarray) and scalars.dtype.kind in "iub":
@@ -309,9 +355,10 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
         if self.dtype.na_value is np.nan and item is np.nan:
             item = libmissing.NA
         if not isinstance(item, str) and item is not libmissing.NA:
+            msg = INVALID_SETITEM_VALUE.format(value=item, dtype=self.dtype)
             raise TypeError(
-                f"Invalid value '{item}' for dtype 'str'. Value should be a "
-                f"string or missing value, got '{type(item).__name__}' instead."
+                f"{msg}. Value should be a string or missing value, "
+                f"got '{type(item).__name__}' instead."
             )
         return super().insert(loc, item)
 
@@ -340,17 +387,19 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
                 or pa.types.is_null(value.type)
                 or not value.is_valid
             ):
+                msg = INVALID_SETITEM_VALUE.format(value=value, dtype=self.dtype)
                 raise TypeError(
-                    f"Invalid value '{value}' for dtype 'str'. Value should be a "
-                    f"string or missing value, got '{type(value).__name__}' instead."
+                    f"{msg}. Value should be a string or missing value, "
+                    f"got '{type(value).__name__}' instead."
                 )
         elif is_scalar(value):
             if isna(value):
                 value = None
             elif not isinstance(value, str):
+                msg = INVALID_SETITEM_VALUE.format(value=value, dtype=self.dtype)
                 raise TypeError(
-                    f"Invalid value '{value}' for dtype 'str'. Value should be a "
-                    f"string or missing value, got '{type(value).__name__}' instead."
+                    f"{msg}. Value should be a string or missing value, "
+                    f"got '{type(value).__name__}' instead."
                 )
         elif isinstance(value, type(self)):
             pass
@@ -362,9 +411,10 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
             if len(value) and not (
                 value.ndim == 1 and lib.is_string_array(value, skipna=True)
             ):
+                msg = INVALID_SETITEM_LISTLIKE.format(dtype=self.dtype)
                 raise TypeError(
-                    "Invalid value for dtype 'str'. Value should be a "
-                    "string or missing value (or array of those)."
+                    f"{msg}. Value should be a string or missing value "
+                    "(or array of those)."
                 )
         return super()._validate_setitem_value(value)
 
@@ -622,7 +672,7 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
         if name in ("count", "min", "max", "sum", "argmin", "argmax"):
             result = self._reduce_calc(name, skipna=skipna, keepdims=keepdims, **kwargs)
         else:
-            raise TypeError(f"Cannot perform reduction '{name}' with string dtype")
+            raise TypeError(REDUCTION_MESSAGE.format(dtype=self.dtype, name=name))
 
         if name in ("argmin", "argmax") and isinstance(result, pa.Array):
             return self._convert_int_result(result)

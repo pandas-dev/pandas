@@ -86,7 +86,7 @@ or convert from existing pandas data:
    s2
    type(s2[0])
 
-However there are four distinct :class:`StringDtype` variants that may be utilized.
+However there are four distinct :class:`StringDtype` variants that may be used.
 See :ref:`text.four_string_variants` section below for details.
 
 .. _text.string_methods:
@@ -212,8 +212,7 @@ i.e., from the end of the string to the beginning of the string:
 
    s2.str.rsplit("_", expand=True, n=1)
 
-``replace`` optionally uses `regular expressions
-<https://docs.python.org/3/library/re.html>`__:
+``replace`` optionally uses :external+python:py:mod:`regular expressions <re>`:
 
 .. ipython:: python
 
@@ -454,8 +453,7 @@ Extracting substrings
 Extract first match in each subject (extract)
 ---------------------------------------------
 
-The ``extract`` method accepts a `regular expression
-<https://docs.python.org/3/library/re.html>`__ with at least one
+The ``extract`` method accepts a :external+python:py:mod:`regular expression <re>` with at least one
 capture group.
 
 Extracting a regular expression with more than one group returns a
@@ -639,9 +637,9 @@ Or whether elements match a pattern:
     a match of the regular expression at any position within the string.
 
     The corresponding functions in the ``re`` package for these three match modes are
-    `re.fullmatch <https://docs.python.org/3/library/re.html#re.fullmatch>`_,
-    `re.match <https://docs.python.org/3/library/re.html#re.match>`_, and
-    `re.search <https://docs.python.org/3/library/re.html#re.search>`_,
+    :external+python:py:func:`re.fullmatch`,
+    :external+python:py:func:`re.match`, and
+    :external+python:py:func:`re.search`,
     respectively.
 
 Methods like ``match``, ``fullmatch``, ``contains``, ``startswith``, and
@@ -765,7 +763,7 @@ Python storage with ``np.nan`` values
    This is the same as ``dtype='str'`` *when PyArrow is not installed*.
 
 The implementation uses a NumPy object array, which directly stores the
-Python string objects, hence why the storage here is called ``'python'``.
+Python string objects, which is why the storage here is called ``'python'``.
 NA values in this array are represented and behave as ``np.nan``.
 
 .. ipython:: python
@@ -776,7 +774,7 @@ NA values in this array are represented and behave as ``np.nan``.
    )
 
 Notice that the last three values are all inferred by pandas as being
-NA values, and hence stored as ``np.nan``.
+NA values, so they are stored as ``np.nan``.
 
 PyArrow storage with ``np.nan`` values
 --------------------------------------
@@ -795,7 +793,7 @@ are represented and behave as ``np.nan``.
    )
 
 Notice that the last three values are all inferred by pandas as being
-NA values, and hence stored as ``np.nan``.
+NA values, so they are stored as ``np.nan``.
 
 Python storage with ``pd.NA`` values
 ------------------------------------
@@ -804,7 +802,7 @@ Python storage with ``pd.NA`` values
    This is the same as ``dtype='string'`` *when PyArrow is not installed*.
 
 The implementation uses a NumPy object array, which directly stores the
-Python string objects, hence why the storage here is called ``'python'``.
+Python string objects, which is why the storage here is called ``'python'``.
 NA values in this array are represented and behave as ``pd.NA``.
 
 .. ipython:: python
@@ -815,7 +813,7 @@ NA values in this array are represented and behave as ``pd.NA``.
    )
 
 Notice that the last three values are all inferred by pandas as
-being NA values, and hence stored as ``pd.NA``.
+being NA values, so they are stored as ``pd.NA``.
 
 PyArrow storage with ``pd.NA`` values
 -------------------------------------
@@ -834,7 +832,7 @@ represented and behave as ``pd.NA``.
    )
 
 Notice that the last three values are all inferred by pandas as being NA
-values, and hence stored as ``pd.NA``.
+values, so they are stored as ``pd.NA``.
 
 .. _text.storage_differences:
 

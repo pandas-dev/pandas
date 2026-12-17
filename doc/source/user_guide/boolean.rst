@@ -17,7 +17,8 @@ Nullable Boolean data type
 Indexing with NA values
 -----------------------
 
-pandas allows indexing with ``NA`` values in a boolean array, which are treated as ``False``.
+When you use a boolean array with ``NA`` values to index pandas data, pandas
+treats ``NA`` as ``False``.
 
 .. ipython:: python
    :okexcept:

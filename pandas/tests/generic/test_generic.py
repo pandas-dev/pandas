@@ -511,6 +511,19 @@ class TestNDFrame:
         assert obj2.flags is not obj.flags
 
 
+@pytest.mark.parametrize(
+    "box, suggestions",
+    [
+        (pd.DataFrame, "a.empty, a.any(axis=None) or a.all(axis=None)"),
+        (pd.Series, "a.empty, a.item(), a.any() or a.all()"),
+    ],
+)
+def test_nonzero_suggests_methods_for_type(box, suggestions):
+    # GH#72510
+    with pytest.raises(ValueError, match=re.escape(f"Use {suggestions}.")):
+        bool(box([True]))
+
+
 @pytest.mark.parametrize("box", [pd.DataFrame, pd.Series, pd.Index])
 def test_nonzero_suggests_bitwise_operators(box):
     # GH#35037

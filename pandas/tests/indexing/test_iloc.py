@@ -1253,16 +1253,19 @@ class TestiLocBaseIndependent:
         )
         tm.assert_frame_equal(df, expected)
 
+    # a list row key keeps the value on the 2-D check; a scalar one is
+    #  handled before it, GH#72446
+    @pytest.mark.parametrize("row", [0, [0]], ids=["scalar", "list"])
     @pytest.mark.parametrize("indexer", ["loc", "iloc"])
-    def test_setitem_split_path_list_of_0d_arrays(self, indexer):
+    def test_setitem_split_path_list_of_0d_arrays(self, indexer, row):
         # GH#64230 0-d array elements are scalars, not rows, so a list of
         # them is not a 2D value; set one scalar per column
         df = pd.DataFrame({"a": [0.0, 0.0], "b": [0, 0], "c": [0.0, 0.0]})
         value = [np.array(1.0), np.array(2.0)]
         if indexer == "loc":
-            df.loc[0, ["a", "c"]] = value
+            df.loc[row, ["a", "c"]] = value
         else:
-            df.iloc[0, [0, 2]] = value
+            df.iloc[row, [0, 2]] = value
 
         expected = pd.DataFrame({"a": [1.0, 0.0], "b": [0, 0], "c": [2.0, 0.0]})
         tm.assert_frame_equal(df, expected)
