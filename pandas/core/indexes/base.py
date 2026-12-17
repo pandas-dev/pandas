@@ -586,7 +586,11 @@ class Index(IndexOpsMixin, PandasObject):
                     # error: Incompatible return value type (got "MultiIndex",
                     # expected "Self")
                     return MultiIndex.from_tuples(  # type: ignore[return-value]
-                        data, names=name
+                        data,
+                        # error: Argument "names" to "from_tuples" of "MultiIndex"
+                        # has incompatible type "Hashable"; expected
+                        # "Sequence[Hashable] | None"
+                        names=name,  # type: ignore[arg-type]
                     )
             # other iterable of some kind
 
@@ -3462,7 +3466,7 @@ class Index(IndexOpsMixin, PandasObject):
         return result
 
     @final
-    def intersection(self, other: Axes, sort: bool = False) -> Index:
+    def intersection(self, other: Axes, sort: bool | None = False) -> Index:
         # default sort keyword is different here from other setops intentionally
         #  done in GH#25063
         """
@@ -3558,7 +3562,7 @@ class Index(IndexOpsMixin, PandasObject):
         return self._wrap_intersection_result(other, result)
 
     def _intersection(
-        self, other: Index, sort: bool = False
+        self, other: Index, sort: bool | None = False
     ) -> Index | ArrayLike | MultiIndex:
         """
         intersection specialized to the case with matching dtypes.
@@ -6817,15 +6821,18 @@ class Index(IndexOpsMixin, PandasObject):
             # GH#41873
             # numpy uint can't hold the NAs of a masked/arrow target
             if self._can_hold_na or not other.hasnans:
-                # lookup min as it may be cached
+                # lookup min/max as they may be cached
                 other_min = other.min()
                 if checknull(other_min):
                     # empty or all-NA: nothing to lose; leave an empty numpy other
                     #  uncast so join result dtypes are unchanged
                     can_cast = other._can_hold_na
                 else:
-                    # TODO: may need itemsize check if we have non-64-bit Indexes
-                    can_cast = other_min >= 0  # type: ignore[operator]  # pyright: ignore[reportOperatorIssue]
+                    # the max check keeps the cast from wrapping out-of-range keys
+                    can_cast = other_min >= 0 and (  # type: ignore[operator]  # pyright: ignore[reportOperatorIssue]
+                        other.dtype.itemsize <= self.dtype.itemsize  # type: ignore[union-attr]
+                        or other.max() < 2 ** (8 * self.dtype.itemsize)  # type: ignore[union-attr]
+                    )
                 if can_cast:
                     return self, other.astype(self.dtype)
 
