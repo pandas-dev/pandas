@@ -506,8 +506,6 @@ class TestCommon:
             offset_s,
             (
                 Easter,
-                WeekOfMonth,
-                LastWeekOfMonth,
                 CustomBusinessDay,
                 BusinessHour,
                 CustomBusinessHour,
