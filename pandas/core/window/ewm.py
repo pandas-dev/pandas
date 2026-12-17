@@ -4,6 +4,7 @@ import datetime
 from functools import partial
 from typing import (
     TYPE_CHECKING,
+    Literal,
     cast,
 )
 
@@ -411,7 +412,9 @@ class ExponentialMovingWindow(BaseWindow):
         return ExponentialMovingWindowIndexer()
 
     def online(
-        self, engine: str = "numba", engine_kwargs=None
+        self,
+        engine: str = "numba",
+        engine_kwargs: dict[str, bool] | None = None,
     ) -> OnlineExponentialMovingWindow:
         """
         Return an ``OnlineExponentialMovingWindow`` object to calculate
@@ -536,8 +539,8 @@ class ExponentialMovingWindow(BaseWindow):
     def mean(
         self,
         numeric_only: bool = False,
-        engine=None,
-        engine_kwargs=None,
+        engine: Literal["cython", "numba"] | None = None,
+        engine_kwargs: dict[str, bool] | None = None,
     ):
         """
         Calculate the ewm (exponential weighted moment) mean.
@@ -602,6 +605,7 @@ class ExponentialMovingWindow(BaseWindow):
                 adjust=self.adjust,
                 ignore_na=self.ignore_na,
                 deltas=tuple(self._deltas),
+                use_deltas=self.times is not None,
                 normalize=True,
             )
             return self._apply(ewm_func, name="mean")
@@ -625,8 +629,8 @@ class ExponentialMovingWindow(BaseWindow):
     def sum(
         self,
         numeric_only: bool = False,
-        engine=None,
-        engine_kwargs=None,
+        engine: Literal["cython", "numba"] | None = None,
+        engine_kwargs: dict[str, bool] | None = None,
     ):
         """
         Calculate the ewm (exponential weighted moment) sum.
@@ -693,6 +697,7 @@ class ExponentialMovingWindow(BaseWindow):
                 adjust=self.adjust,
                 ignore_na=self.ignore_na,
                 deltas=tuple(self._deltas),
+                use_deltas=self.times is not None,
                 normalize=False,
             )
             return self._apply(ewm_func, name="sum")

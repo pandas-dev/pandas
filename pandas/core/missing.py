@@ -304,8 +304,9 @@ def validate_limit_direction(
 def validate_limit_area(limit_area: str | None) -> Literal["inside", "outside"] | None:
     if limit_area is not None:
         valid_limit_areas = ["inside", "outside"]
-        limit_area = limit_area.lower()
-        if limit_area not in valid_limit_areas:
+        if isinstance(limit_area, str):
+            limit_area = limit_area.lower()
+        if not isinstance(limit_area, str) or limit_area not in valid_limit_areas:
             raise ValueError(
                 f"Invalid limit_area: expecting one of {valid_limit_areas}, got "
                 f"{limit_area}."

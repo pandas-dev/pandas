@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import datetime
 import operator
 from operator import (
     le,
@@ -18,7 +19,10 @@ import warnings
 
 import numpy as np
 
-from pandas._libs import lib
+from pandas._libs import (
+    lib,
+    missing as libmissing,
+)
 from pandas._libs.interval import (
     VALID_CLOSED,
     Interval,
@@ -43,6 +47,10 @@ from pandas.compat.numpy import function as nv
 from pandas.errors import (
     IntCastingNaNError,
     Pandas4Warning,
+)
+from pandas.errors.messages import (
+    INVALID_SETITEM_LISTLIKE,
+    INVALID_SETITEM_VALUE,
 )
 from pandas.util._decorators import set_module
 from pandas.util._exceptions import find_stack_level
@@ -69,6 +77,7 @@ from pandas.core.dtypes.generic import (
     ABCDatetimeIndex,
     ABCIntervalIndex,
     ABCPeriodIndex,
+    ABCSeries,
 )
 from pandas.core.dtypes.missing import (
     is_valid_na_for_dtype,
@@ -77,6 +86,10 @@ from pandas.core.dtypes.missing import (
 )
 
 from pandas.core import ops
+from pandas.core.accessor import (
+    PandasDelegate,
+    delegate_names,
+)
 from pandas.core.algorithms import (
     isin,
     take,
@@ -89,6 +102,10 @@ from pandas.core.arrays.base import (
 )
 from pandas.core.arrays.datetimes import DatetimeArray
 from pandas.core.arrays.timedeltas import TimedeltaArray
+from pandas.core.base import (
+    NoNewAttributesMixin,
+    PandasObject,
+)
 import pandas.core.common as com
 from pandas.core.construction import (
     array as pd_array,
@@ -113,6 +130,7 @@ if TYPE_CHECKING:
 
     from pandas import (
         Index,
+        Series,
     )
 
 
@@ -138,9 +156,10 @@ class IntervalArray(IntervalMixin, ExtensionArray):
     data : array-like (1-dimensional)
         Array-like (ndarray, :class:`DatetimeArray`, :class:`TimedeltaArray`) containing
         Interval objects from which to build the IntervalArray.
-    closed : {'left', 'right', 'both', 'neither'}, default 'right'
+    closed : {'left', 'right', 'both', 'neither'}, optional
         Whether the intervals are closed on the left-side, right-side, both or
-        neither.
+        neither. If not given, taken from `dtype` or inferred from `data`,
+        defaulting to 'right'.
     dtype : dtype or None, default None
         If None, dtype will be inferred.
     copy : bool, default False
@@ -179,7 +198,7 @@ class IntervalArray(IntervalMixin, ExtensionArray):
     Notes
     -----
     See the `user guide
-    <https://pandas.pydata.org/docs/user_guide/advanced.html#intervalindex>`__
+    <https://pandas.pydata.org/docs/user_guide/advanced.html#advanced-intervalindex>`__
     for more.
 
     Examples
@@ -1179,7 +1198,11 @@ class IntervalArray(IntervalMixin, ExtensionArray):
             value_left, value_right = array.left, array.right
         except TypeError as err:
             # wrong type: not interval or NA
-            msg = f"'value' should be an interval type, got {type(value)} instead."
+            msg = INVALID_SETITEM_LISTLIKE.format(dtype=self.dtype)
+            msg = (
+                f"{msg}. Value should be an 'Interval' or missing value "
+                "(or array of those)."
+            )
             raise TypeError(msg) from err
 
         mask = array.isna()
@@ -1194,10 +1217,23 @@ class IntervalArray(IntervalMixin, ExtensionArray):
         try:
             self.left._validate_fill_value(value_left)
         except (LossySetitemError, TypeError) as err:
-            msg = (
-                "'value' should be a compatible interval type, "
-                f"got {type(value)} instead."
-            )
+            nan_only = False
+            if mask.any() and is_integer_dtype(self.dtype.subtype):
+                # missing entries upcast array.dtype, so reporting it would mislead
+                #  when they are the only problem
+                try:
+                    self.left._validate_fill_value(np.asarray(value_left[~mask]))
+                    nan_only = True
+                except (LossySetitemError, TypeError):
+                    pass
+            if nan_only:
+                msg = "Cannot set float NaN to integer-backed IntervalArray"
+            else:
+                msg = INVALID_SETITEM_LISTLIKE.format(dtype=self.dtype)
+                msg = (
+                    f"{msg}. Value should be intervals with a compatible subtype, "
+                    f"got '{array.dtype}' instead."
+                )
             raise TypeError(msg) from err
 
         return value_left, value_right
@@ -1206,16 +1242,35 @@ class IntervalArray(IntervalMixin, ExtensionArray):
         if isinstance(value, Interval):
             self._check_closed_matches(value, name="value")
             left, right = value.left, value.right
-            self.left._validate_fill_value(left)
-            self.left._validate_fill_value(right)
+            for endpoint in (left, right):
+                try:
+                    self.left._validate_fill_value(endpoint)
+                except TypeError as err:
+                    if self.dtype.subtype.kind == "M" and isinstance(
+                        endpoint, datetime
+                    ):
+                        # tz-awareness mismatch; keep the more specific message
+                        raise
+                    msg = INVALID_SETITEM_VALUE.format(value=value, dtype=self.dtype)
+                    msg = (
+                        f"{msg}. Value should be an 'Interval' with a compatible "
+                        f"subtype, got endpoint '{endpoint!s}' instead."
+                    )
+                    raise TypeError(msg) from err
         elif is_valid_na_for_dtype(value, self.dtype) or is_valid_na_for_dtype(
             value, self.left.dtype
         ):
             # GH#18295
             left = right = self.left._na_value
         else:
+            if libmissing.checknull(value):
+                # a wrong-kind NA prints as e.g. 'NaT', contradicting the hint below
+                msg = INVALID_SETITEM_LISTLIKE.format(dtype=self.dtype)
+            else:
+                msg = INVALID_SETITEM_VALUE.format(value=value, dtype=self.dtype)
             raise TypeError(
-                "can only insert Interval objects and NA into an IntervalArray"
+                f"{msg}. Value should be an 'Interval' or missing value, "
+                f"got '{type(value).__name__}' instead."
             )
         return left, right
 
@@ -1879,7 +1934,6 @@ class IntervalArray(IntervalMixin, ExtensionArray):
 
         See Also
         --------
-        Interval.contains : Check whether Interval object contains value.
         IntervalArray.overlaps : Check if an Interval overlaps the values in the
             IntervalArray.
 
@@ -2003,3 +2057,102 @@ def _maybe_convert_platform_interval(values) -> ArrayLike:
         if values.dtype.kind in "iu" and values.dtype != np.int64:
             values = values.astype(np.int64)
     return values
+
+
+# ---------------------------------------------------------------------
+# The Series.interval accessor
+
+
+@delegate_names(
+    delegate=IntervalArray,
+    accessors=["left", "right", "mid", "length", "is_empty", "closed"],
+    typ="property",
+)
+@delegate_names(
+    delegate=IntervalArray,
+    accessors=["overlaps", "contains", "set_closed"],
+    typ="method",
+)
+class IntervalAccessor(PandasDelegate, PandasObject, NoNewAttributesMixin):
+    """
+    Accessor object for interval properties of the Series values.
+
+    Provides the endpoints, midpoints and lengths of the intervals, and
+    elementwise checks for containment and overlap, each returned as a
+    Series aligned with the original. A categorical Series with interval
+    categories, such as the result of :func:`cut`, is also supported.
+
+    Parameters
+    ----------
+    data : Series
+        The Series with interval or interval-categorical dtype to which the
+        accessor is attached.
+
+    See Also
+    --------
+    arrays.IntervalArray : Pandas array for interval data.
+    Series.cat : Accessor object for categorical properties of the Series values.
+    Series.dt : Accessor object for datetimelike properties of the Series values.
+
+    Examples
+    --------
+    >>> ser = pd.Series(pd.arrays.IntervalArray.from_breaks([0, 1, 3, 6]))
+    >>> ser.interval.mid
+    0    0.5
+    1    2.0
+    2    4.5
+    dtype: float64
+
+    >>> ser.interval.contains(2)
+    0    False
+    1     True
+    2    False
+    dtype: bool
+    """
+
+    def __init__(self, data) -> None:
+        values = data.array
+        if isinstance(values.dtype, CategoricalDtype) and isinstance(
+            values.categories.dtype, IntervalDtype
+        ):
+            # take, not astype, so missing values upcast an integer subtype
+            values = values.categories._values.take(values.codes, allow_fill=True)
+        if not isinstance(values.dtype, IntervalDtype):
+            raise AttributeError(
+                "Can only use .interval accessor with an 'interval' dtype"
+            )
+        self._parent = data
+        self._values = values
+        self._freeze()
+
+    def _wrap_result(self, result, copy: bool) -> Series:
+        from pandas import Series
+
+        return Series(
+            extract_array(result),
+            index=self._parent.index,
+            name=self._parent.name,
+            copy=copy,
+        ).__finalize__(self._parent)
+
+    def _delegate_property_get(self, name: str):
+        result = getattr(self._values, name)
+        if name == "closed":
+            return result
+        # left and right are views on the parent's data
+        return self._wrap_result(result, copy=name in ("left", "right"))
+
+    def _unbox(self, obj):
+        # match Series comparison ops instead of silently matching by position
+        if isinstance(obj, ABCSeries):
+            if not obj.index.equals(self._parent.index):
+                raise ValueError("Can only compare identically-labeled Series objects")
+            return obj._values
+        return obj
+
+    def _delegate_method(self, name: str, *args, **kwargs) -> Series:
+        args = tuple(self._unbox(arg) for arg in args)
+        kwargs = {key: self._unbox(val) for key, val in kwargs.items()}
+        method = getattr(self._values, name)
+        # set_closed shares the parent's endpoint arrays
+        return self._wrap_result(method(*args, **kwargs), copy=name == "set_closed")

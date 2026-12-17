@@ -46,6 +46,7 @@ from pandas.core.dtypes.common import (
     is_signed_integer_dtype,
 )
 from pandas.core.dtypes.generic import (
+    ABCDataFrame,
     ABCExtensionArray,
     ABCIndex,
     ABCSeries,
@@ -55,7 +56,10 @@ from pandas.core.dtypes.generic import (
 from pandas.core import ops
 import pandas.core.common as com
 from pandas.core.construction import extract_array
-from pandas.core.indexers import check_array_indexer
+from pandas.core.indexers import (
+    check_array_indexer,
+    maybe_convert_indices,
+)
 import pandas.core.indexes.base as ibase
 from pandas.core.indexes.base import (
     Index,
@@ -969,7 +973,7 @@ class RangeIndex(Index):
     # --------------------------------------------------------------------
     # Set Operations
 
-    def _intersection(self, other: Index, sort: bool = False) -> Index:
+    def _intersection(self, other: Index, sort: bool | None = False) -> Index:
         # caller is responsible for checking self and other are both non-empty
 
         if not isinstance(other, RangeIndex):
@@ -1004,7 +1008,9 @@ class RangeIndex(Index):
         new_start = min_fitting_element(tmp_start, new_step, int_low)
         new_range = range(new_start, int_high, new_step)
 
-        if (self.step < 0 and other.step < 0) is not (new_range.step < 0):
+        if sort is False and self.step < 0 and other.step < 0:
+            # preserve the decreasing order of the operands, as the non-range
+            #  fallback does; sort=None/True return the ascending result
             new_range = new_range[::-1]
 
         return self._simple_new(new_range)
@@ -1669,19 +1675,8 @@ class RangeIndex(Index):
         if len(indices) == 0:
             return type(self)(_empty_range, name=self.name)
         else:
-            ind_max = indices.max()
-            if ind_max >= len(self):
-                raise IndexError(
-                    f"index {ind_max} is out of bounds for axis 0 with size {len(self)}"
-                )
-            ind_min = indices.min()
-            if ind_min < -len(self):
-                raise IndexError(
-                    f"index {ind_min} is out of bounds for axis 0 with size {len(self)}"
-                )
+            indices = maybe_convert_indices(indices, len(self))
             taken = indices.astype(self.dtype, casting="safe")
-            if ind_min < 0:
-                taken %= len(self)
             if self.step != 1:
                 taken *= self.step
             if self.start != 0:
@@ -1773,8 +1768,8 @@ class RangeIndex(Index):
         # instead of building the full int64 array that Index.isin works on
         if level is not None:
             self._validate_index_level(level)
-        if not lib.is_list_like(values):
-            # let Index.isin raise its usual error
+        if not lib.is_list_like(values) or isinstance(values, ABCDataFrame):
+            # let Index.isin raise its usual error or deprecation warning
             return super().isin(values, level=level)
 
         targets = _exact_int64_targets(values)

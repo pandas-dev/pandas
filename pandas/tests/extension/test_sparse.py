@@ -123,8 +123,9 @@ class TestSparseArray(base.ExtensionTests):
         "fill_value first"
     )
     @pytest.mark.parametrize("dropna", [True, False])
-    def test_value_counts_no_sort(self, data_for_grouping, dropna):
-        super().test_value_counts_no_sort(data_for_grouping, dropna)
+    @pytest.mark.parametrize("sort", [True, False])
+    def test_value_counts_sort(self, data_for_grouping, sort, dropna):
+        super().test_value_counts_sort(data_for_grouping, sort, dropna)
 
     def test_concat_mixed_dtypes(self, data):
         # https://github.com/pandas-dev/pandas/issues/20762
@@ -309,6 +310,11 @@ class TestSparseArray(base.ExtensionTests):
             cls._from_sequence([a, a, na_value, na_value], dtype=new_dtype)
         )
         tm.assert_series_equal(result, expected)
+
+    def test_where_series_array_other(self, data):
+        cls = type(data)
+        a, b = data[:2]
+        ser = pd.Series(cls._from_sequence([a, a, b, b], dtype=data.dtype))
 
         other = cls._from_sequence([a, b, a, b], dtype=data.dtype)
         cond = np.array([True, False, True, True])

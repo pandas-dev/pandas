@@ -616,7 +616,13 @@ DataCol1   DataCol2
     tm.assert_frame_equal(result, expected)
 
 
-def test_skiprows_by_index_inference():
+@pytest.mark.parametrize(
+    "skiprows",
+    # GH#20603 callable skiprows must be applied when inferring colspecs
+    [[0, 2], lambda x: x in [0, 2]],
+    ids=["list", "callable"],
+)
+def test_skiprows_by_index_inference(skiprows):
     data = """
 To be skipped
 Not  To  Be  Skipped
@@ -624,7 +630,6 @@ Once more to be skipped
 123  34   8      123
 456  78   9      456
 """.strip()
-    skiprows = [0, 2]
 
     expected = read_csv(StringIO(data), skiprows=skiprows, sep=r"\s+")
     result = read_fwf(StringIO(data), skiprows=skiprows)
@@ -814,7 +819,7 @@ def test_len_colspecs_len_names(colspecs, names, widths, index_col):
             None,
             [0, 1],
             pd.DataFrame(
-                index=[["col1", "ba"], ["col2", "b   ba"]],
+                index=pd.MultiIndex.from_arrays([["col1", "ba"], ["col2", "b   ba"]]),
                 columns=["a", "b"],
                 data=[["col3", "col4"], ["2", np.nan]],
             ),
@@ -825,7 +830,9 @@ def test_len_colspecs_len_names(colspecs, names, widths, index_col):
             None,
             [0, 1, 2],
             pd.DataFrame(
-                index=[["col1", "ba"], ["col2", "b   ba"], ["col3", "2"]],
+                index=pd.MultiIndex.from_arrays(
+                    [["col1", "ba"], ["col2", "b   ba"], ["col3", "2"]]
+                ),
                 columns=["a"],
                 data=[["col4"], [np.nan]],
             ),
@@ -847,7 +854,7 @@ def test_len_colspecs_len_names(colspecs, names, widths, index_col):
             [6] * 4,
             [0, 1],
             pd.DataFrame(
-                index=[["col1", "ba"], ["col2", "b   ba"]],
+                index=pd.MultiIndex.from_arrays([["col1", "ba"], ["col2", "b   ba"]]),
                 columns=["a", "b"],
                 data=[["col3", "col4"], ["2", np.nan]],
             ),
@@ -858,7 +865,9 @@ def test_len_colspecs_len_names(colspecs, names, widths, index_col):
             [6] * 4,
             [0, 1, 2],
             pd.DataFrame(
-                index=[["col1", "ba"], ["col2", "b   ba"], ["col3", "2"]],
+                index=pd.MultiIndex.from_arrays(
+                    [["col1", "ba"], ["col2", "b   ba"], ["col3", "2"]]
+                ),
                 columns=["a"],
                 data=[["col4"], [np.nan]],
             ),
@@ -887,6 +896,58 @@ def test_colspecs_with_comment():
         StringIO("#\nA1K\n"), colspecs=[(1, 2), (2, 3)], comment="#", header=None
     )
     expected = pd.DataFrame([[1, "K"]], columns=[0, 1])
+    tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize("skip_blank_lines", [True, False])
+def test_comment_line_outside_inferred_colspecs(skip_blank_lines):
+    # GH#53922 the inferred colspecs start after the "#", so the comment line was
+    #  sliced into data
+    data = "# file :: atlas/series\n   93.5000    17.9877\n\n   94.5000    18.0374\n"
+    result = read_fwf(
+        StringIO(data), comment="#", header=None, skip_blank_lines=skip_blank_lines
+    )
+    rows = [[93.5, 17.9877], [94.5, 18.0374]]
+    if not skip_blank_lines:
+        rows.insert(1, [np.nan, np.nan])
+    expected = pd.DataFrame(rows)
+    tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize("comment_line", ["#NA", "#N/A", "#N/A N/A"])
+def test_comment_line_outside_colspecs_matching_na_value(comment_line):
+    # GH#53922 a comment line reading as a default NA string is still dropped
+    data = f"{comment_line}\n   93.5000    17.9877\n   94.5000    18.0374\n"
+    result = read_fwf(
+        StringIO(data), colspecs=[(3, 10), (14, 21)], comment="#", header=None
+    )
+    expected = pd.DataFrame([[93.5, 17.9877], [94.5, 18.0374]])
+    tm.assert_frame_equal(result, expected)
+
+
+def test_comment_between_colspecs():
+    # GH#53922 a comment starting in a gap between columns ends the line
+    data = "  1  2    3  4\n  7  8 #N/A#11\n  9# 10   5  6\n"
+    result = read_fwf(
+        StringIO(data),
+        colspecs=[(0, 3), (4, 6), (7, 11), (12, 14)],
+        comment="#",
+        na_values="#N/A",
+        header=None,
+    )
+    expected = pd.DataFrame(
+        [[1, 2.0, 3.0, 4.0], [7, 8.0, np.nan, np.nan], [9, np.nan, np.nan, np.nan]]
+    )
+    tm.assert_frame_equal(result, expected)
+
+
+def test_comment_between_colspecs_negative_bounds():
+    # GH#53922 a negative colspec is measured from the end of the whole line
+    data = "  1 #     99\n  2       88\n"
+    result = read_fwf(
+        StringIO(data), colspecs=[(0, 3), (-3, None)], comment="#", header=None
+    )
+    expected = pd.DataFrame([[1, np.nan], [2, 88.0]])
     tm.assert_frame_equal(result, expected)
 
 

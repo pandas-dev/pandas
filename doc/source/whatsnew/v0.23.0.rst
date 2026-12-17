@@ -320,7 +320,7 @@ array are respected:
    dtype: bool
 
 For more, see the :ref:`extension types <extending.extension-types>`
-documentation. If you build an extension array, publicize it on `the ecosystem page <https://pandas.pydata.org/community/ecosystem.html>`_.
+documentation. If you build an extension array, publicize it on :doc:`the ecosystem page </community/ecosystem>`.
 
 .. _cyberpandas: https://cyberpandas.readthedocs.io/en/latest/
 
@@ -1283,6 +1283,7 @@ breaks to display these 20 columns. This resulted in an output that was
 relatively difficult to read:
 
 .. image:: ../_static/print_df_old.png
+   :alt: Truncated DataFrame terminal representation using the previous line-width behavior
 
 If Python runs in a terminal, the maximum number of columns is now determined
 automatically so that the printed data frame fits within the current terminal
@@ -1293,6 +1294,7 @@ set to ``20`` as in previous versions. In a terminal, this results in a much
 nicer output:
 
 .. image:: ../_static/print_df_new.png
+   :alt: Truncated DataFrame terminal representation using the new display-width behavior
 
 Note that if you don't like the new default, you can always set this option
 yourself. To revert to the old setting, you can run this line:
