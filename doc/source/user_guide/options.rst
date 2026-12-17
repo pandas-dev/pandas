@@ -8,8 +8,8 @@ Options and settings
 
 Overview
 --------
-pandas has an options API to configure and customize global behavior related to
-:class:`DataFrame` display, data behavior and more.
+pandas options let you configure global behavior, such as how a
+:class:`DataFrame` is displayed.
 
 Options have a full "dotted-style", case-insensitive name (e.g. ``display.max_rows``).
 You can get/set options directly as attributes of the top-level ``options`` attribute:
