@@ -86,7 +86,7 @@ def test_unstack_tuplename_in_multiindex():
 
     expected = pd.DataFrame(
         [[1, 1, 1], [1, 1, 1], [1, 1, 1]],
-        columns=pd.MultiIndex.from_tuples([("a",), ("b",), ("c",)], names=[("A", "a")]),
+        columns=pd.Index(["a", "b", "c"], name=("A", "a")),
         index=pd.Index([1, 2, 3], name=("B", "b")),
     )
     tm.assert_frame_equal(result, expected)
@@ -101,7 +101,7 @@ def test_unstack_tuplename_in_multiindex():
             pd.MultiIndex.from_tuples(
                 [(1, 3), (1, 4), (2, 3), (2, 4)], names=["B", "C"]
             ),
-            pd.MultiIndex.from_tuples([("a",), ("b",)], names=[("A", "a")]),
+            pd.Index(["a", "b"], name=("A", "a")),
         ),
         (
             (("A", "a"), "B"),
