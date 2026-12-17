@@ -6,10 +6,7 @@ on a thread pool.  See GH#51364.
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
-from typing import (
-    TYPE_CHECKING,
-    TypeVar,
-)
+from typing import TYPE_CHECKING
 
 import numpy as np
 
@@ -21,8 +18,6 @@ if TYPE_CHECKING:
     from pandas._typing import npt
 
     JoinResult = tuple[np.ndarray, npt.NDArray[np.intp], npt.NDArray[np.intp]]
-
-T = TypeVar("T")
 
 # Aim for at least this many elements (left + right) per chunk, so thread
 # startup stays a small share of the kernel time even on a busy machine.
@@ -71,7 +66,7 @@ def _shift(indexer: np.ndarray, offset: int) -> np.ndarray:
     return indexer
 
 
-def _run_chunks(run: Callable[[int], T], n_chunks: int) -> list[T] | None:
+def _run_chunks[T](run: Callable[[int], T], n_chunks: int) -> list[T] | None:
     """
     Return ``[run(k) for k in range(n_chunks)]`` computed on a thread pool, or
     None if no threads can be started, so the caller runs serially.
