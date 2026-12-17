@@ -5398,12 +5398,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
                     f"Periods must be integer, but {period} is {type(period)}."
                 )
             if freq is not None:
-                f = lambda x: x.shift(
-                    period,
-                    freq,
-                    0,  # axis
-                    fill_value,
-                )
+                f = lambda x: x.shift(period, freq=freq, axis=0, fill_value=fill_value)
                 shifted = self._python_apply_general(
                     f, self._obj_with_exclusions, is_transform=True
                 )
