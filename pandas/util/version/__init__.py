@@ -130,6 +130,7 @@ class InvalidVersion(ValueError):
     """
 
     __module__ = "pandas.errors"
+    _module_source = "pandas.util.version"
 
 
 class _BaseVersion:

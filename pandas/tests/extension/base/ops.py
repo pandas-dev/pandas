@@ -76,10 +76,19 @@ class BaseOpsUtil:
         if isinstance(obj, pd.DataFrame):
             if len(obj.columns) != 1:
                 raise NotImplementedError
-            expected = obj.iloc[:, 0].combine(other, op).to_frame()
+            return self._combine(obj.iloc[:, 0], other, op).to_frame()
+
+        name = ops.get_op_result_name(obj, other)
+        if isinstance(other, pd.Series):
+            obj, other = obj.align(other)
+            rvalues = other._values
         else:
-            expected = obj.combine(other, op)
-        return expected
+            rvalues = [other] * len(obj)
+        values = np.empty(len(obj), dtype=object)
+        with np.errstate(all="ignore"):
+            values[:] = [op(a, b) for a, b in zip(obj._values, rvalues, strict=True)]
+        result = obj.array._cast_pointwise_result(values)
+        return pd.Series(result, index=obj.index, name=name)
 
     # see comment on check_opname
     @final
@@ -253,7 +262,7 @@ class BaseComparisonOpsTests(BaseOpsUtil):
         if op.__name__ in ["eq", "ne"]:
             # comparison should match point-wise comparisons
             result = op(ser, other)
-            expected = ser.combine(other, op)
+            expected = self._combine(ser, other, op)
             expected = self._cast_pointwise_result(op.__name__, ser, other, expected)
             tm.assert_series_equal(result, expected)
             self._check_frame_op_axis0(ser, other, op.__name__, result)
@@ -261,15 +270,15 @@ class BaseComparisonOpsTests(BaseOpsUtil):
             self._check_length_zero(ser, op, other, expected)
 
         else:
-            exc = None
+            exc_type = None
             try:
                 result = op(ser, other)
             except Exception as err:
-                exc = err
+                exc_type = type(err)
 
-            if exc is None:
+            if exc_type is None:
                 # Didn't error, then should match pointwise behavior
-                expected = ser.combine(other, op)
+                expected = self._combine(ser, other, op)
                 expected = self._cast_pointwise_result(
                     op.__name__, ser, other, expected
                 )
@@ -278,8 +287,8 @@ class BaseComparisonOpsTests(BaseOpsUtil):
                 self._check_length_zero(ser, op, other, expected)
                 self._check_frame_op_axis0(ser, other, op.__name__, result)
             else:
-                with pytest.raises(type(exc)):
-                    ser.combine(other, op)
+                with pytest.raises(exc_type):
+                    self._combine(ser, other, op)
 
     def test_compare_scalar(self, data, comparison_op):
         ser = pd.Series(data)
@@ -318,14 +327,11 @@ class BaseUnaryOpsTests(BaseOpsUtil):
             ufunc
         ]
 
-        exc = None
         try:
             result = getattr(data, attr)()
         except Exception as err:
-            exc = err
-
             # if __pos__ raised, then so should the ufunc
-            with pytest.raises((type(exc), TypeError)):
+            with pytest.raises((type(err), TypeError)):
                 ufunc(data)
         else:
             alt = ufunc(data)

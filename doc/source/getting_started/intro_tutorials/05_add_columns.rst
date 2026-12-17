@@ -34,6 +34,7 @@ How to create new columns derived from existing columns
 -------------------------------------------------------
 
 .. image:: ../../_static/schemas/05_newcolumn_1.svg
+   :alt: Diagram showing a column with values added to a table
    :align: center
 
 .. raw:: html
@@ -43,16 +44,16 @@ How to create new columns derived from existing columns
 
 I want to express the :math:`NO_2` concentration of the station in London in mg/m\ :math:`^3`.
 
-(*If we assume temperature of 25 degrees Celsius and pressure of 1013
-hPa, the conversion factor is 1.882*)
+(*Assuming a temperature of 25 degrees Celsius and pressure of 1013
+hPa, the conversion factor is 1.882.*)
 
 .. ipython:: python
 
     air_quality["london_mg_per_cubic"] = air_quality["station_london"] * 1.882
     air_quality.head()
 
-To create a new column, use the square brackets ``[]`` with the new column name
-at the left side of the assignment.
+To create a new column, put the new column name in square brackets ``[]``
+on the left side of the assignment.
 
 .. raw:: html
 
@@ -60,11 +61,11 @@ at the left side of the assignment.
     </ul>
 
 .. note::
-    The calculation of the values is done **element-wise**. This
-    means all values in the given column are multiplied by the value 1.882
-    at once. You do not need to use a loop to iterate each of the rows!
+    The calculation is **element-wise**: every value in the column is
+    multiplied by 1.882 at once. You don't need a loop over the rows.
 
 .. image:: ../../_static/schemas/05_newcolumn_2.svg
+   :alt: Diagram showing a derived column added to a table
    :align: center
 
 .. raw:: html
@@ -81,20 +82,21 @@ I want to check the ratio of the values in Paris versus Antwerp and save the res
     )
     air_quality.head()
 
-The calculation is again element-wise, so the ``/`` is applied *for the
-values in each row*.
+This calculation is also element-wise: ``/`` divides the values in each
+row.
 
 .. raw:: html
 
         </li>
     </ul>
 
-Other mathematical operators (``+``, ``-``, ``*``, ``/``, …) and logical
-operators (``<``, ``>``, ``==``, …) also work element-wise. The latter was already
-used in the :ref:`subset data tutorial <10min_tut_03_subset>` to filter
-rows of a table using a conditional expression.
+Other mathematical operators (``+``, ``-``, ``*``, ``/``, …) and comparison
+operators (``<``, ``>``, ``==``, …) also work element-wise. The
+:ref:`subset data tutorial <10min_tut_03_subset>` used comparisons to filter
+rows.
 
-If you need more advanced logic, you can use arbitrary Python code via :meth:`~DataFrame.apply`.
+For more complex calculations, use :meth:`~DataFrame.apply` to run a Python
+function on the data.
 
 .. raw:: html
 
@@ -117,18 +119,16 @@ I want to rename the data columns to the corresponding station identifiers used 
 
     air_quality_renamed.head()
 
-The :meth:`~DataFrame.rename` function can be used for both row labels and column
-labels. Provide a dictionary with the keys the current names and the
-values the new names to update the corresponding names.
+The :meth:`~DataFrame.rename` method renames row or column labels. Pass a
+dictionary that maps each current name to its new name.
 
 .. raw:: html
 
         </li>
     </ul>
 
-The mapping should not be restricted to fixed names only, but can be a
-mapping function as well. For example, converting the column names to
-lowercase letters can be done using a function as well:
+You can also pass a function instead of a fixed mapping. For example, this
+converts the column names to lowercase:
 
 .. ipython:: python
 
@@ -140,7 +140,7 @@ lowercase letters can be done using a function as well:
     <div class="d-flex flex-row gs-torefguide">
         <span class="badge badge-info">To user guide</span>
 
-Details about column or row label renaming is provided in the user guide section on :ref:`renaming labels <basics.rename>`.
+For more about renaming row and column labels, see :ref:`renaming labels <basics.rename>`.
 
 .. raw:: html
 
@@ -151,9 +151,8 @@ Details about column or row label renaming is provided in the user guide section
     <div class="shadow gs-callout gs-callout-remember">
         <h4>REMEMBER</h4>
 
--  Create a new column by assigning the output to the DataFrame with a
-   new column name in between the ``[]``.
--  Operations are element-wise, no need to loop over rows.
+-  Create a new column by assigning to the new column name in ``[]``.
+-  Operations are element-wise, so you don't need to loop over rows.
 -  Use ``rename`` with a dictionary or function to rename row labels or
    column names.
 
@@ -166,7 +165,7 @@ Details about column or row label renaming is provided in the user guide section
     <div class="d-flex flex-row gs-torefguide">
         <span class="badge badge-info">To user guide</span>
 
-The user guide contains a separate section on :ref:`column addition and deletion <basics.dataframe.sel_add_del>`.
+See also :ref:`column addition and deletion <basics.dataframe.sel_add_del>`.
 
 .. raw:: html
 

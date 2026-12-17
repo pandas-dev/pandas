@@ -67,6 +67,6 @@ def test_take_fill_value():
     expected = pd.MultiIndex.from_tuples(exp_vals, names=["str", "dt"])
     tm.assert_index_equal(result, expected)
 
-    msg = "index -5 is out of bounds for( axis 0 with)? size 4"
+    msg = "indices are out-of-bounds"
     with pytest.raises(IndexError, match=msg):
         idx.take(np.array([1, -5]))

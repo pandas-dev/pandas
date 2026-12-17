@@ -83,7 +83,7 @@ to install pandas with the optional dependencies to read Excel files.
 The full list of extras that can be installed can be found in the :ref:`dependency section.<install.optional_dependencies>`
 
 Additionally, it is recommended to install and run pandas from a virtual environment, for example,
-using the Python standard library's `venv <https://docs.python.org/3/library/venv.html>`__
+using the Python standard library's :external+python:py:mod:`venv`
 
 .. _install.source:
 

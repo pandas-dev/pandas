@@ -11,6 +11,7 @@ import pytest
 
 from pandas.compat import HAS_PYARROW
 from pandas.errors import Pandas4Warning
+from pandas.errors.messages import REDUCTION_MESSAGE
 
 import pandas as pd
 import pandas._testing as tm
@@ -26,7 +27,7 @@ def get_objs():
         pd.DatetimeIndex(pd.date_range("2020-01-01", periods=10, unit="ns"), name="a"),
         pd.DatetimeIndex(
             pd.date_range("2020-01-01", periods=10, unit="ns"), name="a"
-        ).tz_localize(tz="US/Eastern"),
+        ).tz_localize(tz="America/New_York"),
         pd.PeriodIndex(pd.period_range("2020-01-01", periods=10, freq="D"), name="a"),
         pd.Index([str(i) for i in range(10)], name="a"),
     ]
@@ -460,13 +461,7 @@ class TestIndexReductions:
         )
         td = s.diff()
 
-        msg = "|".join(
-            [
-                f"reduction operation '{opname}' not allowed for this dtype",
-                rf"cannot perform {opname} with type timedelta64\[ns\]",
-                f"does not support operation '{opname}'",
-            ]
-        )
+        msg = re.escape(REDUCTION_MESSAGE.format(dtype=td.dtype, name=opname))
 
         with pytest.raises(TypeError, match=msg):
             getattr(td, opname)()
@@ -749,6 +744,7 @@ class TestIndexReductions:
             ({"dtype": "float32"}, 3.0),
             ({"keepdims": True}, np.array([3.0])),
             ({"initial": 5}, 8.0),
+            ({"where": np.array([True, False])}, 1.0),
         ],
     )
     def test_numpy_reductions_numpy_kwargs_deprecated(self, kwargs, expected):
@@ -919,7 +915,7 @@ class TestSeriesReductions:
             msg = "|".join(
                 [
                     "operation 'var' not allowed",
-                    "does not support operation 'var'",
+                    REDUCTION_MESSAGE.format(dtype=".*", name="var"),
                 ]
             )
             with pytest.raises(TypeError, match=msg):
