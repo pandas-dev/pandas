@@ -6047,7 +6047,7 @@ class DataFrame(NDFrame, OpsMixin):
         # keep following the numpy hierarchy.
         td64_specs = {"number", "integer", "signedinteger"}
 
-        def names_td64_spec(specs: tuple) -> bool:
+        def names_td64_spec(specs: tuple[Any, ...]) -> bool:
             return any(isinstance(spec, str) and spec in td64_specs for spec in specs)
 
         include_td64 = names_td64_spec(include)
