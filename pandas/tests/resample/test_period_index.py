@@ -408,7 +408,13 @@ class TestPeriodIndex:
         # Index is moved back a day with the timezone conversion from UTC to
         # Pacific
         expected_index = (
-            period_range(start=start, end=end, freq="D", name="idx") - offsets.Day()
+            period_range(
+                start=start.replace(tzinfo=None),
+                end=end.replace(tzinfo=None),
+                freq="D",
+                name="idx",
+            )
+            - offsets.Day()
         )
         expected = pd.Series(1.0, index=expected_index)
         tm.assert_series_equal(result, expected)
@@ -438,7 +444,7 @@ class TestPeriodIndex:
         # GH 19375
         index = date_range("2017-03-12", "2017-03-12 1:45:00", freq="15min")
         s = pd.Series(np.zeros(len(index)), index=index)
-        expected = s.tz_localize("US/Pacific")
+        expected = s.tz_localize("America/Los_Angeles")
         expected.index = pd.DatetimeIndex(expected.index, freq="900s")
         result = expected.resample("900s").mean()
         tm.assert_series_equal(result, expected)

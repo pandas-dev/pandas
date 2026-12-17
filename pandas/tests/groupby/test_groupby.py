@@ -10,11 +10,13 @@ from pandas.errors import (
     Pandas4Warning,
     SpecificationError,
 )
+from pandas.errors.messages import REDUCTION_MESSAGE
 
 import pandas as pd
 import pandas._testing as tm
 from pandas.core.arrays import BooleanArray
 import pandas.core.common as com
+from pandas.tests.groupby import get_groupby_method_args
 
 
 def test_repr():
@@ -35,7 +37,7 @@ def test_groupby_nonobject_dtype(multiindex_dataframe_random_data):
     tm.assert_frame_equal(result, expected, check_index_type=False)
 
 
-def test_groupby_nonobject_dtype_mixed():
+def test_groupby_nonobject_dtype_mixed(using_python_scalars):
     # GH 3911, mixed frame non-conversion
     df = pd.DataFrame(
         {
@@ -53,6 +55,9 @@ def test_groupby_nonobject_dtype_mixed():
     applied = df.groupby("A").apply(max_value)
     result = applied.dtypes
     expected = df.drop(columns="A").dtypes
+    if using_python_scalars:
+        # the mixed-dtype rows hold Python floats, which infer as float64
+        expected["D"] = np.dtype("float64")
     tm.assert_series_equal(result, expected)
 
 
@@ -470,7 +475,7 @@ def test_frame_multi_key_function_list_partial_failure(using_infer_string):
     funcs = ["mean", "std"]
     msg = re.escape("agg function failed [how->mean,dtype->")
     if using_infer_string:
-        msg = "dtype 'str' does not support operation 'mean'"
+        msg = REDUCTION_MESSAGE.format(dtype="str", name="mean")
     with pytest.raises(TypeError, match=msg):
         grouped.agg(funcs)
 
@@ -654,6 +659,86 @@ def test_groupby_as_index_series_scalar(df):
     tm.assert_frame_equal(result, expected)
 
 
+def test_series_groupby_as_index_false(groupby_func):
+    # GH#36507
+    if groupby_func == "corrwith":
+        pytest.skip("corrwith is not implemented for SeriesGroupBy")
+    df = pd.DataFrame(
+        {"a": [1, 1, 2, 2, 3], "b": [3.0, 4.0, 5.0, np.nan, 7.0]},
+        index=list("vwxyz"),
+    )
+    args = get_groupby_method_args(groupby_func, df["b"])
+
+    gb = df["b"].groupby(df["a"], as_index=False)
+    expected_gb = df.groupby("a", as_index=False)["b"]
+    result = getattr(gb, groupby_func)(*args)
+    expected = getattr(expected_gb, groupby_func)(*args)
+    tm.assert_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "index, kwargs",
+    [
+        (None, {"by": [1, 1, 2, 2]}),
+        (None, {"by": pd.Series([1, 1, 2, 2], name="key")}),
+        (None, {"by": [[1, 1, 2, 2], list("abab")]}),
+        (None, {"by": [1, 1, np.nan, np.nan], "dropna": False}),
+        (
+            None,
+            {
+                "by": pd.Categorical([1, 1, 2, 2], categories=[1, 2, 3]),
+                "observed": False,
+            },
+        ),
+        (pd.Index(list("xxyy"), name="key"), {"level": 0}),
+        (list("xxyy"), {"level": 0}),
+        (
+            pd.MultiIndex.from_arrays([list("xxyy"), [1, 2, 1, 2]], names=["p", "q"]),
+            {"level": ["p", "q"]},
+        ),
+    ],
+)
+@pytest.mark.parametrize("name", ["val", None, "index"])
+def test_series_groupby_as_index_false_keys(index, kwargs, name):
+    # GH#36507
+    ser = pd.Series([3.0, 4.0, 5.0, 6.0], index=index, name=name)
+    result = ser.groupby(as_index=False, **kwargs).sum()
+    expected = ser.groupby(**kwargs).sum().reset_index()
+    tm.assert_frame_equal(result, expected)
+
+    result = ser.groupby(as_index=False, **kwargs).agg(["min", "max"])
+    expected = ser.groupby(**kwargs).agg(["min", "max"]).reset_index()
+    tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "index, kwargs",
+    [
+        (None, {"by": pd.Series([1, 1, 2, 2], name="val")}),
+        (None, {"by": pd.Series([1, 1, 2, 3], name="val")}),
+        (pd.Index(list("xxyy"), name="val"), {"level": 0}),
+    ],
+)
+@pytest.mark.parametrize(
+    "method, args",
+    [
+        ("sum", ()),
+        ("quantile", ([0.5],)),
+        ("apply", (lambda x: x.sum(),)),
+        ("value_counts", ()),
+    ],
+)
+def test_series_groupby_as_index_false_name_collision(index, kwargs, method, args):
+    # GH#36507 a group label named like the Series raises, matching reset_index
+    ser = pd.Series([1, 1, 2, 3], index=index, name="val")
+    gb = ser.groupby(as_index=False, **kwargs)
+    msg = "cannot insert val, already exists"
+    with pytest.raises(ValueError, match=msg):
+        getattr(gb, method)(*args)
+    with pytest.raises(ValueError, match=msg):
+        getattr(ser.groupby(**kwargs), method)(*args).reset_index()
+
+
 def test_groupby_multiple_key():
     df = pd.DataFrame(
         np.random.default_rng(2).standard_normal((10, 4)),
@@ -681,7 +766,7 @@ def test_raises_on_nuisance(df, using_infer_string):
     grouped = df.groupby("A")
     msg = re.escape("agg function failed [how->mean,dtype->")
     if using_infer_string:
-        msg = "dtype 'str' does not support operation 'mean'"
+        msg = REDUCTION_MESSAGE.format(dtype="str", name="mean")
     with pytest.raises(TypeError, match=msg):
         grouped.agg("mean")
     with pytest.raises(TypeError, match=msg):
@@ -690,7 +775,7 @@ def test_raises_on_nuisance(df, using_infer_string):
     df = df.loc[:, ["A", "C", "D"]]
     df["E"] = datetime(2011, 1, 1)
     grouped = df.groupby("A")
-    msg = "datetime64 type does not support operation 'sum'"
+    msg = re.escape(REDUCTION_MESSAGE.format(dtype="datetime64[us]", name="sum"))
     with pytest.raises(TypeError, match=msg):
         grouped.agg("sum")
     with pytest.raises(TypeError, match=msg):
@@ -725,7 +810,7 @@ def test_omit_nuisance_agg(df, agg_function, numeric_only, using_infer_string):
         # Added numeric_only as part of GH#46560; these do not drop nuisance
         # columns when numeric_only is False
         if using_infer_string:
-            msg = f"dtype 'str' does not support operation '{agg_function}'"
+            msg = REDUCTION_MESSAGE.format(dtype="str", name=agg_function)
             klass = TypeError
         elif agg_function in ("std", "sem"):
             klass = ValueError
@@ -756,7 +841,7 @@ def test_raise_on_nuisance_python_single(df, using_infer_string):
     msg = "could not convert"
     if using_infer_string:
         err = TypeError
-        msg = "dtype 'str' does not support operation 'skew'"
+        msg = REDUCTION_MESSAGE.format(dtype="str", name="skew")
     with pytest.raises(err, match=msg):
         grouped.skew()
 
@@ -765,7 +850,7 @@ def test_raise_on_nuisance_python_multiple(three_group, using_infer_string):
     grouped = three_group.groupby(["A", "B"])
     msg = re.escape("agg function failed [how->mean,dtype->")
     if using_infer_string:
-        msg = "dtype 'str' does not support operation 'mean'"
+        msg = REDUCTION_MESSAGE.format(dtype="str", name="mean")
     with pytest.raises(TypeError, match=msg):
         grouped.agg("mean")
     with pytest.raises(TypeError, match=msg):
@@ -1449,20 +1534,27 @@ def test_set_group_name(df, grouper):
 
     grouped = df.groupby(grouper, group_keys=False)
 
-    # make sure all these work
-    grouped.apply(f)
+    # GH#41090 - accessing the group key via the pinned name attribute warns;
+    #  aggregate paths do not pin, so the UDF sees the column name there
+    msg = "Pinning the group key"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        grouped.apply(f)
     grouped.aggregate(freduce)
     grouped.aggregate({"C": freduce, "D": freduce})
-    grouped.transform(f)
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        grouped.transform(f)
 
-    grouped["C"].apply(f)
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        grouped["C"].apply(f)
     grouped["C"].aggregate(freduce)
     grouped["C"].aggregate([freduce, freducex])
-    grouped["C"].transform(f)
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        grouped["C"].transform(f)
 
 
 def test_group_name_available_in_inference_pass():
     # gh-15062
+    # GH#41090 - name pinning is deprecated
     df = pd.DataFrame({"a": [0, 0, 1, 1, 2, 2], "b": np.arange(6)})
 
     names = []
@@ -1471,7 +1563,9 @@ def test_group_name_available_in_inference_pass():
         names.append(group.name)
         return group.copy()
 
-    df.groupby("a", sort=False, group_keys=False).apply(f)
+    msg = "Pinning the group key"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        df.groupby("a", sort=False, group_keys=False).apply(f)
     expected_names = [0, 1, 2]
     assert names == expected_names
 
@@ -1713,7 +1807,7 @@ def test_pivot_table_values_key_error():
         ["a"],
         pd.Categorical([0]),
         [pd.to_datetime(0)],
-        pd.date_range(0, 1, 1, tz="US/Eastern"),
+        pd.date_range(0, 1, 1, tz="America/New_York"),
         pd.period_range("2016-01-01", periods=3, freq="D"),
         pd.array([0], dtype="Int64"),
         pd.array([0], dtype="Float64"),
@@ -1816,16 +1910,7 @@ def test_empty_groupby(columns, keys, values, method, op, dropna, using_infer_st
         if is_dt64 or is_cat or is_per or (is_str and op != "sum"):
             # GH#41291
             # datetime64 -> prod and sum are invalid
-            if is_dt64:
-                msg = "datetime64 type does not support"
-            elif is_per:
-                msg = "Period type does not support"
-            elif is_str:
-                msg = f"dtype 'str' does not support operation '{op}'"
-            else:
-                msg = "category type does not support"
-            if op in ["skew", "kurt"]:
-                msg = "|".join([msg, f"does not support operation '{op}'"])
+            msg = REDUCTION_MESSAGE.format(dtype=".*", name=op)
             with pytest.raises(TypeError, match=msg):
                 get_result()
 
@@ -2694,18 +2779,10 @@ def test_groupby_reduce_period():
     ser = pi.to_series()
     gb = ser.groupby(grps)
 
-    with pytest.raises(TypeError, match="Period type does not support sum operations"):
-        gb.sum()
-    with pytest.raises(
-        TypeError, match="Period type does not support cumsum operations"
-    ):
-        gb.cumsum()
-    with pytest.raises(TypeError, match="Period type does not support prod operations"):
-        gb.prod()
-    with pytest.raises(
-        TypeError, match="Period type does not support cumprod operations"
-    ):
-        gb.cumprod()
+    for op in ["sum", "cumsum", "prod", "cumprod", "std", "sem"]:
+        msg = re.escape(REDUCTION_MESSAGE.format(dtype="period[D]", name=op))
+        with pytest.raises(TypeError, match=msg):
+            getattr(gb, op)()
 
     res = gb.max()
     expected = ser[-10:]

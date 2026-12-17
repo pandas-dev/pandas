@@ -8,12 +8,12 @@
 Time deltas
 ***********
 
-Timedeltas are differences in times, expressed in difference units, e.g. days, hours, minutes,
-seconds. They can be both positive and negative.
+Timedeltas represent differences between times, in units such as days, hours,
+minutes, or seconds. They can be positive or negative.
 
-``Timedelta`` is a subclass of ``datetime.timedelta``, and behaves in a similar manner,
-but allows compatibility with ``np.timedelta64`` types as well as a host of custom representation,
-parsing, and attributes.
+``Timedelta`` is a subclass of ``datetime.timedelta`` and behaves like it.
+It also works with ``np.timedelta64`` and provides additional ways to
+represent, parse, and access time differences.
 
 Parsing
 -------
@@ -282,6 +282,42 @@ yields another ``timedelta64[ns]`` dtypes Series.
    td * -1
    td * pd.Series([1, 2, 3, 4])
 
+.. _timedeltas.unit_preserving_arithmetic:
+
+Multiplying or dividing by a number keeps the resolution (``unit``) of the
+timedelta operand. When the result is not a whole number of that unit, the
+fractional part is truncated toward zero, so a coarse resolution can silently
+lose precision:
+
+.. ipython:: python
+
+   td_s = pd.Timedelta(1, unit="s").as_unit("s")
+   td_s.unit
+   td_s / 2
+   td_s * 1.99
+
+   ser_s = pd.Series([1, 2, 3], dtype="timedelta64[s]")
+   ser_s / 2
+
+Convert to a finer resolution with :meth:`Timedelta.as_unit` or
+:meth:`Series.dt.as_unit` before the operation when the fractional part matters,
+or use floor division (``//``) to make the rounding explicit:
+
+.. ipython:: python
+
+   td_s.as_unit("ms") / 2
+   ser_s.dt.as_unit("ms") / 2
+
+Addition and subtraction between timedelta-like or datetime-like operands with
+different resolutions return the finer of the two resolutions, so no precision
+is lost in those operations.
+
+.. ipython:: python
+
+   td_ms = pd.Timedelta(500, unit="ms").as_unit("ms")
+   td_s + td_ms
+   (td_s + td_ms).unit
+
 Rounded division (floor-division) of a ``timedelta64[ns]`` Series by a scalar
 ``Timedelta`` gives a series of integers.
 
@@ -374,7 +410,7 @@ or ``np.timedelta64`` objects. Passing ``np.nan/pd.NaT/nat`` will represent miss
        ]
    )
 
-The string 'infer' can be passed in order to set the frequency of the index as the
+The string 'infer' can be passed to set the frequency of the index as the
 inferred frequency upon creation:
 
 .. ipython:: python

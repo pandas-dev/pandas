@@ -97,6 +97,30 @@ def test_constructor_mismatched_codes_levels(idx):
         pd.MultiIndex(levels=[["a"], ["b"]], codes=[[0, -2], [0, 0]])
 
 
+@pytest.mark.parametrize("bad", [np.nan, 0.5, np.inf])
+@pytest.mark.parametrize("box", [list, np.array, lambda x: np.array(x, dtype=object)])
+def test_constructor_non_integer_codes_raises(bad, box):
+    # GH#26210
+    msg = "MultiIndex codes must be integers"
+    codes = box([bad, 0, 1])
+    with pytest.raises(ValueError, match=msg):
+        pd.MultiIndex(levels=[["B", "A"], ["x"]], codes=[codes, [0, 0, 0]])
+
+    mi = pd.MultiIndex(levels=[["B", "A"], ["x"]], codes=[[0, 0, 1], [0, 0, 0]])
+    with pytest.raises(ValueError, match=msg):
+        mi.set_codes(codes, level=0)
+
+
+def test_constructor_integral_float_codes():
+    # GH#26210 integer-valued float codes are still accepted
+    result = pd.MultiIndex(
+        levels=[["B", "A"], ["x"]], codes=[[-1.0, 0.0, 1.0], [0, 0, 0]]
+    )
+    expected = pd.MultiIndex(levels=[["B", "A"], ["x"]], codes=[[-1, 0, 1], [0, 0, 0]])
+    tm.assert_index_equal(result, expected, exact=True)
+    tm.assert_numpy_array_equal(result.codes[0], expected.codes[0])
+
+
 def test_na_levels():
     # GH26408
     # test if codes are re-assigned value -1 for levels
@@ -197,7 +221,9 @@ def test_from_arrays_tuples(idx):
             pd.period_range("2015-01-01", freq="h", periods=3),
         ),
         (
-            pd.date_range("2015-01-01 10:00", freq="D", periods=3, tz="US/Eastern"),
+            pd.date_range(
+                "2015-01-01 10:00", freq="D", periods=3, tz="America/New_York"
+            ),
             pd.date_range("2015-01-01 10:00", freq="h", periods=3, tz="Asia/Tokyo"),
         ),
         (
@@ -219,7 +245,7 @@ def test_from_arrays_index_series_period_datetimetz_and_timedelta(idx1, idx2):
 
 
 def test_from_arrays_index_datetimelike_mixed():
-    idx1 = pd.date_range("2015-01-01 10:00", freq="D", periods=3, tz="US/Eastern")
+    idx1 = pd.date_range("2015-01-01 10:00", freq="D", periods=3, tz="America/New_York")
     idx2 = pd.date_range("2015-01-01 10:00", freq="h", periods=3)
     idx3 = pd.timedelta_range("1 days", freq="D", periods=3)
     idx4 = pd.period_range("2011-01-01", freq="D", periods=3)
@@ -416,6 +442,15 @@ def test_from_tuples_with_various_tuple_lengths(keys, expected):
     # GH 60695
     idx = pd.MultiIndex.from_tuples(keys)
     assert tuple(idx) == expected
+
+
+@pytest.mark.parametrize("keys", [[("a",), ("b", "c")], [("a", "b"), ("c",)]])
+def test_from_tuples_ndarray_various_tuple_lengths_raises(keys):
+    # GH#50293
+    arr = np.empty(len(keys), dtype=object)
+    arr[:] = keys
+    with pytest.raises(ValueError, match="All tuples must have the same length"):
+        pd.MultiIndex.from_tuples(arr)
 
 
 # ----------------------------------------------------------------------------
@@ -709,7 +744,7 @@ def test_from_frame_dtype_fidelity():
     # GH 22420
     df = pd.DataFrame(
         {
-            "dates": pd.date_range("19910905", periods=6, tz="US/Eastern"),
+            "dates": pd.date_range("19910905", periods=6, tz="America/New_York"),
             "a": [1, 1, 1, 2, 2, 2],
             "b": pd.Categorical(["a", "a", "b", "b", "c", "c"], ordered=True),
             "c": ["x", "x", "y", "z", "x", "y"],
@@ -719,7 +754,7 @@ def test_from_frame_dtype_fidelity():
 
     expected_mi = pd.MultiIndex.from_arrays(
         [
-            pd.date_range("19910905", periods=6, tz="US/Eastern"),
+            pd.date_range("19910905", periods=6, tz="America/New_York"),
             [1, 1, 1, 2, 2, 2],
             pd.Categorical(["a", "a", "b", "b", "c", "c"], ordered=True),
             ["x", "x", "y", "z", "x", "y"],
@@ -796,7 +831,7 @@ def test_datetimeindex():
     idx1 = pd.DatetimeIndex(
         ["2013-04-01 9:00", "2013-04-02 9:00", "2013-04-03 9:00"] * 2, tz="Asia/Tokyo"
     )
-    idx2 = pd.date_range("2010/01/01", periods=6, freq="ME", tz="US/Eastern")
+    idx2 = pd.date_range("2010/01/01", periods=6, freq="ME", tz="America/New_York")
     idx = pd.MultiIndex.from_arrays([idx1, idx2])
 
     expected1 = pd.DatetimeIndex(
@@ -826,7 +861,7 @@ def test_datetimeindex():
 
 def test_constructor_with_tz():
     index = pd.DatetimeIndex(
-        ["2013/01/01 09:00", "2013/01/02 09:00"], name="dt1", tz="US/Pacific"
+        ["2013/01/01 09:00", "2013/01/02 09:00"], name="dt1", tz="America/Los_Angeles"
     )
     columns = pd.DatetimeIndex(
         ["2014/01/01 09:00", "2014/01/02 09:00"], name="dt2", tz="Asia/Tokyo"

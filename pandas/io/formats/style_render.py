@@ -65,7 +65,7 @@ class CSSDict(TypedDict):
 
 
 CSSStyles: TypeAlias = list[CSSDict]
-Subset = slice | Sequence[Any] | Index
+Subset = slice | Sequence[Any] | Index | Callable[[DataFrame], Any]
 
 # Chromium ignores selectors past the 8192nd in a single rule, GH#40913
 _MAX_SELECTORS_PER_RULE = 8192
@@ -1019,15 +1019,24 @@ class StylerRenderer:
             visible_index_levels: list[int] = [
                 i for i in range(index_levels) if not self.hide_index_[i]
             ]
+            index_hidden = not visible_index_levels
+            if index_hidden and data_len:
+                # GH#59877 hidden index still groups rows; draw clines across the data
+                cline_levels = list(range(index_levels))
+            else:
+                cline_levels = visible_index_levels
+            end = len(visible_index_levels) + data_len
             for rn, r in enumerate(visible_row_indexes):
-                for lvln, lvl in enumerate(visible_index_levels):
+                for lvln, lvl in enumerate(cline_levels):
                     if lvl == index_levels - 1 and "skip-last" in clines:
                         continue
                     idx_len = d["index_lengths"].get((lvl, r), None)
                     if idx_len is not None:  # i.e. not a sparsified entry
-                        d["clines"][rn + idx_len].append(
-                            f"\\cline{{{lvln + 1}-{len(visible_index_levels) + data_len}}}"  # noqa: E501
-                        )
+                        start = 1 if index_hidden else lvln + 1
+                        cline = f"\\cline{{{start}-{end}}}"
+                        # with the index hidden, all levels give the same cline
+                        if cline not in d["clines"][rn + idx_len]:
+                            d["clines"][rn + idx_len].append(cline)
 
     def format(
         self,
@@ -1053,7 +1062,7 @@ class StylerRenderer:
         ----------
         formatter : str, callable, dict or None
             Object to define how values are displayed. See notes.
-        subset : label, array-like, IndexSlice, optional
+        subset : label, array-like, IndexSlice, callable, optional
             A valid 2d input to `DataFrame.loc[<subset>]`, or, in the case of a 1d input
             or single key, to `DataFrame.loc[:, <subset>]` where the columns are
             prioritised, to limit ``data`` to *before* applying the function.
@@ -1119,12 +1128,12 @@ class StylerRenderer:
         When instantiating a Styler, default formatting can be applied by setting the
         ``pandas.options``:
 
-          - ``styler.format.formatter``: default None.
-          - ``styler.format.na_rep``: default None.
-          - ``styler.format.precision``: default 6.
-          - ``styler.format.decimal``: default ".".
-          - ``styler.format.thousands``: default None.
-          - ``styler.format.escape``: default None.
+        - ``styler.format.formatter``: default None.
+        - ``styler.format.na_rep``: default None.
+        - ``styler.format.precision``: default 6.
+        - ``styler.format.decimal``: default ".".
+        - ``styler.format.thousands``: default None.
+        - ``styler.format.escape``: default None.
 
         .. warning::
            `Styler.format` is ignored when using the output format `Styler.to_excel`,
@@ -1269,7 +1278,7 @@ class StylerRenderer:
             return self  # clear the formatter / revert to default and avoid looping
 
         subset = slice(None) if subset is None else subset
-        subset = non_reducing_slice(subset)
+        subset = non_reducing_slice(subset, self.data)
         data = self.data.loc[subset]
 
         if not isinstance(formatter, Mapping):
@@ -1408,7 +1417,7 @@ class StylerRenderer:
         >>> df.style.format_index({0: lambda v: v.upper()}, axis=1, precision=1)
         ... # doctest: +SKIP
                        A       B
-              2.0    nan     4.0
+              2.0    NaN     4.0
         0       1      2       3
 
         Using a callable ``formatter`` function.
@@ -1548,10 +1557,10 @@ class StylerRenderer:
         This method should be used, rather than :meth:`Styler.format_index`, in one of
         the following cases (see examples):
 
-          - A specified set of labels are required which are not a function of the
-            underlying index keys.
-          - The function of the underlying index keys requires a counter variable,
-            such as those available upon enumeration.
+        - A specified set of labels are required which are not a function of the
+          underlying index keys.
+        - The function of the underlying index keys requires a counter variable,
+          such as those available upon enumeration.
 
         Examples
         --------
@@ -1973,7 +1982,10 @@ def _default_formatter(x: Any, precision: int, thousands: bool = False) -> Any:
     value : Any
         Matches input type, or string if input is float or complex or int with sep.
     """
-    if is_float(x) or is_complex(x):
+    if is_float(x) and np.isnan(x):
+        # match DataFrame repr, GH#12710
+        return "NaN"
+    elif is_float(x) or is_complex(x):
         return f"{x:,.{precision}f}" if thousands else f"{x:.{precision}f}"
     elif is_integer(x):
         return f"{x:,}" if thousands else str(x)
@@ -2092,13 +2104,19 @@ def _maybe_wrap_formatter(
         return lambda x: na_rep if (isna(x) is True) else func_3(x)
 
 
-def non_reducing_slice(slice_: Subset):
+def non_reducing_slice(slice_: Subset, data: DataFrame):
     """
     Ensure that a slice doesn't reduce to a Series or Scalar.
 
     Any user-passed `subset` should have this called on it
     to make sure we're always working with DataFrames.
     """
+    # evaluate callables on `data` as DataFrame.loc does, GH#46685
+    if isinstance(slice_, tuple):
+        slice_ = tuple(com.apply_if_callable(part, data) for part in slice_)
+    else:
+        slice_ = com.apply_if_callable(slice_, data)
+
     # default to column slice, like DataFrame
     # ['A', 'B'] -> IndexSlices[:, ['A', 'B']]
     kinds = (ABCSeries, np.ndarray, Index, list, str)
@@ -2147,14 +2165,52 @@ def maybe_convert_css_to_tuples(style: CSSProperties) -> CSSList:
                 "Styles supplied as string must follow CSS rule formats, "
                 f"for example 'attr: val;'. '{style}' was given."
             )
-        s = style.split(";")
-        return [
-            (x.split(":")[0].strip(), ":".join(x.split(":")[1:]).strip())
-            for x in s
-            if x.strip() != ""
-        ]
+        declarations = (
+            decl.partition(":")
+            for decl in _split_css_declarations(style)
+            if decl.strip() != ""
+        )
+        return [(prop.strip(), value.strip()) for prop, _, value in declarations]
 
     return style
+
+
+def _split_css_declarations(style: str) -> list[str]:
+    """
+    Split a CSS declaration string on ``;``, ignoring separators that appear
+    inside quoted strings or parentheses.
+
+    This keeps values such as ``url("data:image/png;base64,...")`` intact.
+
+    Examples
+    --------
+    >>> _split_css_declarations("a: b; c: url('x;y')")
+    ['a: b', " c: url('x;y')"]
+    """
+    declarations = []
+    start = 0
+    depth = 0
+    quote: str | None = None
+    escaped = False
+    for i, char in enumerate(style):
+        if escaped:
+            escaped = False
+        elif char == "\\":
+            escaped = True
+        elif quote is not None:
+            if char == quote:
+                quote = None
+        elif char in "\"'":
+            quote = char
+        elif char == "(":
+            depth += 1
+        elif char == ")" and depth > 0:
+            depth -= 1
+        elif char == ";" and depth == 0:
+            declarations.append(style[start:i])
+            start = i + 1
+    declarations.append(style[start:])
+    return declarations
 
 
 def refactor_levels(
@@ -2358,16 +2414,21 @@ class Tooltips:
         # this conditional adds tooltips as extra "title" attribute on a <td> element
         else:
             index_offset = self.tt_data.index.nlevels
-            body = d["body"]
-            for i in range(len(self.tt_data.index)):
+            row_trim = styler.css["row_trim"]
+            col_trim = styler.css["col_trim"]
+            # hidden rows are not in the rendered body and the body may be trimmed,
+            # so pair each rendered row with its position in ``tt_data``
+            visible_rows = [
+                i for i in range(len(self.tt_data.index)) if i not in styler.hidden_rows
+            ]
+            for i, row in zip(visible_rows, d["body"], strict=False):
+                if row_trim in row[0]["class"].split():
+                    break
                 for j in range(len(self.tt_data.columns)):
-                    if (
-                        not mask.iloc[i, j]
-                        or i in styler.hidden_rows
-                        or j in styler.hidden_columns
-                    ):
-                        row = body[i]
-                        item = row[j + index_offset]
+                    item = row[j + index_offset]
+                    if col_trim in item["class"].split():
+                        break
+                    if not (mask.iloc[i, j] or j in styler.hidden_columns):
                         value = self.tt_data.iloc[i, j]
                         item["attributes"] += f' title="{value}"'
         return d

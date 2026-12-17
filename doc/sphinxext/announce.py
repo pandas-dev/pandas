@@ -34,6 +34,7 @@ From the bash command line with $GITHUB token.
 """
 
 import codecs
+import functools
 import os
 import re
 import textwrap
@@ -56,8 +57,77 @@ A total of %d pull requests were merged for this release.
 """
 
 
+def _is_agent(name):
+    return any(
+        name.startswith(agent)
+        for agent in [
+            "copilot-",
+            "deepseek-",
+            "Claude Fable",
+            "Claude Opus",
+            "Claude Sonnet",
+            "Copilot",
+        ]
+    )
+
+
+_co_author_pattern = re.compile(r"Co-authored-by: (?P<name>[^<\n]+)\s")
+
+
+@functools.cache
+def _commit_graph():
+    """
+    Map each commit to its parents, author and co-authors.
+
+    Walking the history once and caching it is much faster than running
+    ``git log`` and ``git shortlog`` for every release (once per whatsnew page).
+    """
+    graph = {}
+    _add_history(graph, "--tags", "HEAD")
+    return graph
+
+
+def _add_history(graph, *revs):
+    log = this_repo.git.log(*revs, "--format=%x1e%H%x1f%P%x1f%aN%x1f%s%x1f%b")
+    for record in log.split("\x1e")[1:]:
+        sha, parents, author, subject, body = record.split("\x1f")
+        # "Co-authored by" commits come from backports by the bot
+        co_authors = (
+            _co_author_pattern.findall(body + "\n")
+            if "Co-authored" in f"{subject}\n{body}"
+            else []
+        )
+        graph[sha] = (parents.split(), author, co_authors)
+
+
+@functools.cache
+def _ancestors(rev):
+    """The commits reachable from ``rev``, including ``rev`` itself."""
+    graph = _commit_graph()
+    start = this_repo.git.rev_parse(f"{rev}^{{commit}}")
+    if start not in graph:
+        _add_history(graph, start)
+    seen = set()
+    stack = [start]
+    while stack:
+        sha = stack.pop()
+        if sha not in seen:
+            seen.add(sha)
+            stack.extend(graph[sha][0])
+    return frozenset(seen)
+
+
+def _authors(commits):
+    graph = _commit_graph()
+    names = set()
+    for sha in commits:
+        _, author, co_authors = graph[sha]
+        names.add(author)
+        names.update(name for name in co_authors if not _is_agent(name))
+    return names
+
+
 def get_authors(revision_range):
-    pat = "^.*\\t(.*)$"
     lst_release, cur_release = (r.strip() for r in revision_range.split(".."))
 
     if "|" in cur_release:
@@ -68,28 +138,22 @@ def get_authors(revision_range):
             cur_release = maybe_tag
         else:
             cur_release = head
-        revision_range = f"{lst_release}..{cur_release}"
 
     # authors, in current release and previous to current release.
-    # We need two passes over the log for cur and prev, one to get the
-    # "Co-authored by" commits, which come from backports by the bot,
-    # and one for regular commits.
-    xpr = re.compile(r"Co-authored-by: (?P<name>[^<\n]+)\s")
-    cur = set(
-        xpr.findall(
-            this_repo.git.log("--grep=Co-authored", "--pretty=%b", revision_range)
-        )
-    )
-    cur |= set(re.findall(pat, this_repo.git.shortlog("-s", revision_range), re.M))
+    pre_commits = _ancestors(lst_release)
+    cur = _authors(_ancestors(cur_release) - pre_commits)
+    pre = _authors(pre_commits)
 
-    pre = set(
-        xpr.findall(this_repo.git.log("--grep=Co-authored", "--pretty=%b", lst_release))
-    )
-    pre |= set(re.findall(pat, this_repo.git.shortlog("-s", lst_release), re.M))
-
-    # Homu is the author of auto merges, clean him out.
-    cur.discard("Homu")
-    pre.discard("Homu")
+    # Discard various bot authors
+    for bot in [
+        "Homu",
+        "Lumberbot (aka Jack)",
+        "dependabot[bot]",
+        "github-actions[bot]",
+        "pre-commit-ci[bot]",
+    ]:
+        cur.discard(bot)
+        pre.discard(bot)
 
     # Rename contributors according to mapping.
     for old_name, new_name in CONTRIBUTOR_MAPPING.items():

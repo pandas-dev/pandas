@@ -388,7 +388,9 @@ class TestConcatenate:
         df = pd.DataFrame(np.random.default_rng(2).standard_normal((10, 4)))
 
         pieces = [df[:5], None, None, df[5:]]
-        result = pd.concat(pieces)
+        msg = "Passing None in the objects to concat is deprecated"
+        with tm.assert_produces_warning(Pandas4Warning, match=msg):
+            result = pd.concat(pieces)
         tm.assert_frame_equal(result, df)
         with pytest.raises(ValueError, match="All objects passed were None"):
             pd.concat([None, None])
@@ -397,13 +399,18 @@ class TestConcatenate:
         # #1649
         df0 = pd.DataFrame([[10, 20, 30], [10, 20, 30], [10, 20, 30]])
 
-        result = pd.concat({"a": None, "b": df0, "c": df0[:2], "d": df0[:1], "e": df0})
+        msg = "Passing None in the objects to concat is deprecated"
+        with tm.assert_produces_warning(Pandas4Warning, match=msg):
+            result = pd.concat(
+                {"a": None, "b": df0, "c": df0[:2], "d": df0[:1], "e": df0}
+            )
         expected = pd.concat({"b": df0, "c": df0[:2], "d": df0[:1], "e": df0})
         tm.assert_frame_equal(result, expected)
 
-        result = pd.concat(
-            [None, df0, df0[:2], df0[:1], df0], keys=["a", "b", "c", "d", "e"]
-        )
+        with tm.assert_produces_warning(Pandas4Warning, match=msg):
+            result = pd.concat(
+                [None, df0, df0[:2], df0[:1], df0], keys=["a", "b", "c", "d", "e"]
+            )
         expected = pd.concat([df0, df0[:2], df0[:1], df0], keys=["b", "c", "d", "e"])
         tm.assert_frame_equal(result, expected)
 
@@ -414,7 +421,10 @@ class TestConcatenate:
         df2 = pd.DataFrame([3, 4])
         data = [df, None, df2, None] if include_none else [df, df2]
         keys_length = 4 if include_none else 2
-        result = pd.concat(data, keys=klass(keys_length))
+        msg = "Passing None in the objects to concat is deprecated"
+        warn = Pandas4Warning if include_none else None
+        with tm.assert_produces_warning(warn, match=msg):
+            result = pd.concat(data, keys=klass(keys_length))
         expected = pd.DataFrame(
             [1, 2, 3, 4],
             index=pd.MultiIndex(
@@ -877,6 +887,19 @@ def test_concat_ignore_all_na_object_float(empty_dtype, df_dtype):
     tm.assert_frame_equal(result, expected)
 
 
+@pytest.mark.parametrize("other", [pd.NA, "x"])
+def test_concat_all_na_object_keeps_pd_na(other):
+    # GH#61303
+    df1 = pd.DataFrame({"val": [1], "na": pd.Series([pd.NA], dtype=object)})
+    df2 = pd.DataFrame({"val": [2], "na": pd.Series([other], dtype=object)})
+
+    result = pd.concat([df1, df2], ignore_index=True)
+    expected = pd.DataFrame(
+        {"val": [1, 2], "na": pd.Series([pd.NA, other], dtype=object)}
+    )
+    tm.assert_frame_equal(result, expected)
+
+
 def test_concat_ignore_empty_from_reindex():
     # https://github.com/pandas-dev/pandas/pull/43507#issuecomment-920375856
     df1 = pd.DataFrame({"a": [1], "b": [pd.Timestamp("2012-01-01")]})
@@ -1108,8 +1131,10 @@ def test_concat_keys_duplicate_index_equal_lengths():
 def test_concat_tuple_index_series_axis1_not_multiindex():
     # GH#24783 concatenating Series whose index labels are tuples must keep a
     #  flat Index of those tuples, not explode them into a MultiIndex
-    s1 = pd.Series([1.0, 2.0], index=[("a", "b"), ("x", "y", "z")], name="s1")
-    s2 = pd.Series([3.0, 4.0], index=[("a", "b"), ("j", "k", "l")], name="s2")
+    idx1 = pd.Index([("a", "b"), ("x", "y", "z")], tupleize_cols=False)
+    idx2 = pd.Index([("a", "b"), ("j", "k", "l")], tupleize_cols=False)
+    s1 = pd.Series([1.0, 2.0], index=idx1, name="s1")
+    s2 = pd.Series([3.0, 4.0], index=idx2, name="s2")
     result = pd.concat([s1, s2], axis=1, sort=False)
     assert result.index.nlevels == 1
     index_arr = np.empty(3, dtype=object)

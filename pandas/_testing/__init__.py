@@ -71,6 +71,7 @@ from pandas._testing.compat import (
 from pandas._testing.contexts import (
     decompress_file,
     raises_chained_assignment_error,
+    raises_http_error,
     set_timezone,
     with_csv_dialect,
 )
@@ -220,7 +221,7 @@ if HAS_PYARROW:
     DATETIME_PYARROW_DTYPES = [
         pa.timestamp(unit=unit, tz=tz)
         for unit in ["s", "ms", "us", "ns"]
-        for tz in [None, "UTC", "US/Pacific", "US/Eastern"]
+        for tz in [None, "UTC", "America/Los_Angeles", "America/New_York"]
     ]
     TIMEDELTA_PYARROW_DTYPES = [pa.duration(unit) for unit in ["s", "ms", "us", "ns"]]
 
@@ -505,11 +506,17 @@ def _pa_buffer_addresses(pa_data: pa.ChunkedArray) -> set[int]:
 
     Zero-length buffers are excluded because distinct empty arrays can be
     handed out the same address, which would look like sharing.
+    ``buffers()`` omits a dictionary's values, so those are added separately.
     """
+    arrays = []
+    for chunk in pa_data.iterchunks():
+        arrays.append(chunk)
+        if pa.types.is_dictionary(chunk.type):
+            arrays.append(chunk.dictionary)
     return {
         buf.address
-        for chunk in pa_data.iterchunks()
-        for buf in chunk.buffers()
+        for arr in arrays
+        for buf in arr.buffers()
         if buf is not None and buf.size > 0
     }
 
@@ -666,6 +673,7 @@ __all__ = [
     "maybe_produces_warning",
     "raise_assert_detail",
     "raises_chained_assignment_error",
+    "raises_http_error",
     "round_trip_pathlib",
     "round_trip_pickle",
     "run_multithreaded",

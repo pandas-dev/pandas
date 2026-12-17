@@ -191,7 +191,7 @@ class TestDataFrameDescribe:
         columns = pd.DatetimeIndex(
             ["2011-01-01", "2011-02-01", "2011-03-01"],
             freq="MS",
-            tz="US/Eastern",
+            tz="America/New_York",
             name="XXX",
         )
         df = pd.DataFrame(
@@ -205,7 +205,7 @@ class TestDataFrameDescribe:
         result = df.describe()
 
         exp_columns = pd.DatetimeIndex(
-            ["2011-01-01", "2011-02-01"], freq="MS", tz="US/Eastern", name="XXX"
+            ["2011-01-01", "2011-02-01"], freq="MS", tz="America/New_York", name="XXX"
         )
         expected = pd.DataFrame(
             {

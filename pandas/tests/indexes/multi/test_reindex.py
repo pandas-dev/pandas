@@ -82,7 +82,7 @@ def test_reindex_lvl_preserves_type_if_target_is_empty_list_or_array(
 
     # case with EA levels
     cat = pd.Categorical(["foo", "bar"])
-    dti = pd.date_range("2016-01-01", periods=2, tz="US/Pacific")
+    dti = pd.date_range("2016-01-01", periods=2, tz="America/Los_Angeles")
     mi = pd.MultiIndex.from_product([cat, dti])
     assert mi.reindex([], level=0)[0].levels[0].dtype == cat.dtype
     assert mi.reindex([], level=1)[0].levels[1].dtype == dti.dtype
@@ -139,6 +139,17 @@ def test_reindex_flat_non_object_target():
 
     tm.assert_index_equal(res, idx)
     expected = np.array([-1, -1], dtype=np.intp)
+    tm.assert_numpy_array_equal(indexer, expected)
+
+
+def test_reindex_tuples_of_other_lengths():
+    # GH#50293
+    mi = pd.MultiIndex.from_tuples([("a", "b"), ("c", "d")])
+    idx = pd.Index([("a", "b"), ("b",), ("a", "b", "c")], tupleize_cols=False)
+    res, indexer = mi.reindex(idx)
+
+    tm.assert_index_equal(res, idx)
+    expected = np.array([0, -1, -1], dtype=np.intp)
     tm.assert_numpy_array_equal(indexer, expected)
 
 

@@ -7,6 +7,8 @@ from io import StringIO
 import numpy as np
 import pytest
 
+from pandas.errors import Pandas4Warning
+
 import pandas as pd
 import pandas._testing as tm
 
@@ -52,7 +54,7 @@ class TestDataFrameRepr:
         )
         index = list(df.index)
         index[0] = ("faz", "boo")
-        df.index = index
+        df.index = pd.Index(index, tupleize_cols=False)
         repr(df)
 
         # this travels an improper code path
@@ -62,7 +64,10 @@ class TestDataFrameRepr:
 
     def test_repr_with_mi_nat(self):
         df = pd.DataFrame(
-            {"X": [1, 2]}, index=[[pd.NaT, pd.Timestamp("20130101")], ["a", "b"]]
+            {"X": [1, 2]},
+            index=pd.MultiIndex.from_arrays(
+                [[pd.NaT, pd.Timestamp("20130101")], ["a", "b"]]
+            ),
         )
         result = repr(df)
         expected = "              X\nNaT        a  1\n2013-01-01 b  2"
@@ -129,10 +134,10 @@ NaT   4"""
         repr(ymd.T)
 
         buf = StringIO()
-        frame.to_string(buf=buf)
-        ymd.to_string(buf=buf)
-        frame.T.to_string(buf=buf)
-        ymd.T.to_string(buf=buf)
+        frame.to_string(buf)
+        ymd.to_string(buf)
+        frame.T.to_string(buf)
+        ymd.T.to_string(buf)
 
     def test_repr_empty(self):
         # empty
@@ -314,7 +319,9 @@ NaT   4"""
 
     def test_repr_categorical_dates_periods(self):
         # normal DataFrame
-        dt = pd.date_range("2011-01-01 09:00", freq="h", periods=5, tz="US/Eastern")
+        dt = pd.date_range(
+            "2011-01-01 09:00", freq="h", periods=5, tz="America/New_York"
+        )
         p = pd.period_range("2011-01", freq="M", periods=5)
         df = pd.DataFrame({"dt": dt, "p": p})
         exp = """                         dt        p
@@ -384,7 +391,8 @@ NaT   4"""
         df = pd.DataFrame(
             [["a", "b"], ["c", "d"], ["e", "f"]], columns=["left", "right"]
         )
-        df["record"] = df[["left", "right"]].to_records()
+        with tm.assert_produces_warning(Pandas4Warning, match="compound"):
+            df["record"] = df[["left", "right"]].to_records()
         expected = """  left right     record
 0    a     b  [0, a, b]
 1    c     d  [1, c, d]
@@ -397,7 +405,8 @@ NaT   4"""
         df = pd.DataFrame(
             [["a", np.nan], ["c", "d"], ["e", "f"]], columns=["left", "right"]
         )
-        df["record"] = df[["left", "right"]].to_records()
+        with tm.assert_produces_warning(Pandas4Warning, match="compound"):
+            df["record"] = df[["left", "right"]].to_records()
         expected = """  left right       record
 0    a   NaN  [0, a, nan]
 1    c     d    [1, c, d]
@@ -410,7 +419,8 @@ NaT   4"""
         df = pd.DataFrame(
             [["a", "b"], [np.nan, np.nan], ["e", "f"]], columns=[np.nan, "right"]
         )
-        df["record"] = df[[np.nan, "right"]].to_records()
+        with tm.assert_produces_warning(Pandas4Warning, match="compound"):
+            df["record"] = df[[np.nan, "right"]].to_records()
         expected = """   NaN right         record
 0    a     b      [0, a, b]
 1  NaN   NaN  [1, nan, nan]
@@ -428,7 +438,8 @@ NaT   4"""
             [[np.inf, "b"], [np.nan, np.nan], ["e", "f"]],
             columns=[np.nan, np.inf],
         )
-        df["record"] = df[[np.nan, np.inf]].to_records()
+        with tm.assert_produces_warning(Pandas4Warning, match="compound"):
+            df["record"] = df[[np.nan, np.inf]].to_records()
         result = repr(df)
         assert result == expected
 
@@ -439,7 +450,8 @@ NaT   4"""
             [((255, 0),), ((255, 1),), ((255, 2),)],
             dtype=[("x", [("null", "u1"), ("val", "<i8")])],
         )
-        df = pd.DataFrame.from_records(ar)
+        with tm.assert_produces_warning(Pandas4Warning, match="compound"):
+            df = pd.DataFrame.from_records(ar)
         expected = "          x\n0  (255, 0)\n1  (255, 1)\n2  (255, 2)"
         assert repr(df) == expected
 
@@ -513,3 +525,11 @@ def test_repr_truncated_na_shows_na_not_nan(nrows):
     result = repr(df)
     assert "<NA>" in result
     assert "NaN" not in result
+
+
+def test_repr_self_referencing():
+    # GH#25833
+    df = pd.DataFrame({"x": [1, 2]}, dtype=object)
+    df.iat[0, 0] = df
+    assert repr(df) == "     x\n0  ...\n1    2"
+    assert "..." in df._repr_html_()

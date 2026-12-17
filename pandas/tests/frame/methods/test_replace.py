@@ -810,6 +810,22 @@ class TestDataFrameReplace:
         )
         tm.assert_frame_equal(result, expected)
 
+    @pytest.mark.parametrize("inplace", [True, False])
+    def test_replace_with_None_keeps_dtype_of_unmatched_columns(self, inplace):
+        # GH#30512 A and B share a block; only A has a match
+        df = pd.DataFrame({"A": [np.nan, 2.0], "B": [1.5, 3.0], "C": [1, 2]})
+        result = df.replace({np.nan: None}, inplace=inplace)
+        if inplace:
+            result = df
+        expected = pd.DataFrame(
+            {
+                "A": pd.Series([None, 2.0], dtype=object),
+                "B": [1.5, 3.0],
+                "C": [1, 2],
+            }
+        )
+        tm.assert_frame_equal(result, expected)
+
     def test_replace_all_NA(self):
         # GH#60688
         df = pd.DataFrame({"ticker": ["#1234#"], "name": [None]})
@@ -911,20 +927,20 @@ class TestDataFrameReplace:
                 pd.DataFrame(
                     {
                         "A": pd.date_range(
-                            "20130101", periods=3, tz="US/Eastern", unit="ns"
+                            "20130101", periods=3, tz="America/New_York", unit="ns"
                         ),
                         "B": [0, np.nan, 2],
                     }
                 ),
-                pd.Timestamp("20130102", tz="US/Eastern"),
-                pd.Timestamp("20130104", tz="US/Eastern"),
+                pd.Timestamp("20130102", tz="America/New_York"),
+                pd.Timestamp("20130104", tz="America/New_York"),
                 pd.DataFrame(
                     {
                         "A": pd.DatetimeIndex(
                             [
-                                pd.Timestamp("20130101", tz="US/Eastern"),
-                                pd.Timestamp("20130104", tz="US/Eastern"),
-                                pd.Timestamp("20130103", tz="US/Eastern"),
+                                pd.Timestamp("20130101", tz="America/New_York"),
+                                pd.Timestamp("20130104", tz="America/New_York"),
+                                pd.Timestamp("20130103", tz="America/New_York"),
                             ]
                         ).as_unit("ns"),
                         "B": [0, np.nan, 2],
@@ -1173,14 +1189,18 @@ class TestDataFrameReplace:
         # behaving poorly when presented with a datetime64[ns, tz]
         df = pd.DataFrame(
             {
-                "A": pd.date_range("20130101", periods=3, tz="US/Eastern", unit="ns"),
+                "A": pd.date_range(
+                    "20130101", periods=3, tz="America/New_York", unit="ns"
+                ),
                 "B": [0, np.nan, 2],
             }
         )
         result = df.replace(np.nan, 1)
         expected = pd.DataFrame(
             {
-                "A": pd.date_range("20130101", periods=3, tz="US/Eastern", unit="ns"),
+                "A": pd.date_range(
+                    "20130101", periods=3, tz="America/New_York", unit="ns"
+                ),
                 "B": pd.Series([0, 1, 2], dtype="float64"),
             }
         )
@@ -1192,22 +1212,24 @@ class TestDataFrameReplace:
         result = df.replace(0, np.nan)
         expected = pd.DataFrame(
             {
-                "A": pd.date_range("20130101", periods=3, tz="US/Eastern", unit="ns"),
+                "A": pd.date_range(
+                    "20130101", periods=3, tz="America/New_York", unit="ns"
+                ),
                 "B": [np.nan, np.nan, 2],
             }
         )
         tm.assert_frame_equal(result, expected)
 
         result = df.replace(
-            pd.Timestamp("20130102", tz="US/Eastern"),
-            pd.Timestamp("20130104", tz="US/Eastern"),
+            pd.Timestamp("20130102", tz="America/New_York"),
+            pd.Timestamp("20130104", tz="America/New_York"),
         )
         expected = pd.DataFrame(
             {
                 "A": [
-                    pd.Timestamp("20130101", tz="US/Eastern"),
-                    pd.Timestamp("20130104", tz="US/Eastern"),
-                    pd.Timestamp("20130103", tz="US/Eastern"),
+                    pd.Timestamp("20130101", tz="America/New_York"),
+                    pd.Timestamp("20130104", tz="America/New_York"),
+                    pd.Timestamp("20130103", tz="America/New_York"),
                 ],
                 "B": [0, np.nan, 2],
             }
@@ -1218,7 +1240,7 @@ class TestDataFrameReplace:
         result = df.copy()
         result.iloc[1, 0] = np.nan
         result = result.replace(
-            {"A": pd.NaT}, pd.Timestamp("20130104", tz="US/Eastern")
+            {"A": pd.NaT}, pd.Timestamp("20130104", tz="America/New_York")
         )
         tm.assert_frame_equal(result, expected)
 
@@ -1226,14 +1248,16 @@ class TestDataFrameReplace:
         result = df.copy()
         result.iloc[1, 0] = np.nan
         result = result.replace(
-            {"A": pd.NaT}, pd.Timestamp("20130104", tz="US/Pacific")
+            {"A": pd.NaT}, pd.Timestamp("20130104", tz="America/Los_Angeles")
         )
         expected = pd.DataFrame(
             {
                 "A": [
-                    pd.Timestamp("20130101", tz="US/Eastern"),
-                    pd.Timestamp("20130104", tz="US/Pacific").tz_convert("US/Eastern"),
-                    pd.Timestamp("20130103", tz="US/Eastern"),
+                    pd.Timestamp("20130101", tz="America/New_York"),
+                    pd.Timestamp("20130104", tz="America/Los_Angeles").tz_convert(
+                        "America/New_York"
+                    ),
+                    pd.Timestamp("20130103", tz="America/New_York"),
                 ],
                 "B": [0, np.nan, 2],
             }
@@ -1247,9 +1271,9 @@ class TestDataFrameReplace:
         expected = pd.DataFrame(
             {
                 "A": [
-                    pd.Timestamp("20130101", tz="US/Eastern"),
+                    pd.Timestamp("20130101", tz="America/New_York"),
                     pd.Timestamp("20130104"),
-                    pd.Timestamp("20130103", tz="US/Eastern"),
+                    pd.Timestamp("20130103", tz="America/New_York"),
                 ],
                 "B": [0, np.nan, 2],
             }
@@ -1357,6 +1381,16 @@ class TestDataFrameReplace:
         # https://github.com/pandas-dev/pandas/issues/32988
         df = pd.DataFrame(np.eye(2), dtype=dtype)
         result = df.replace(to_replace=[None, -np.inf, np.inf], value=value)
+        tm.assert_frame_equal(result, df)
+
+    @pytest.mark.parametrize(
+        "kwargs",
+        [{"to_replace": {5: 0}}, {"to_replace": 5, "value": 0}],
+    )
+    def test_replace_no_match_keeps_object_dtype(self, kwargs):
+        # GH#53539 dict and scalar to_replace both keep object dtype on no match
+        df = pd.DataFrame({"a": [1, 2], "b": [3, 4]}, dtype=object)
+        result = df.replace(**kwargs)
         tm.assert_frame_equal(result, df)
 
     @pytest.mark.parametrize("replacement", [np.nan, 5])

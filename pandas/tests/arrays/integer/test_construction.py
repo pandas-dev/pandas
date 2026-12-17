@@ -217,6 +217,31 @@ def test_to_integer_array_str():
         IntegerArray._from_sequence(["1.5", "2.0"], dtype="Int64")
 
 
+def test_to_integer_array_mixed_int_str():
+    # GH#34460
+    result = pd.Series([1, "2", None]).astype("Int64")
+    expected = pd.Series([1, 2, None], dtype="Int64")
+    tm.assert_series_equal(result, expected)
+
+    # lossy elements must still raise, whether str or not
+    with pytest.raises(ValueError, match=r"invalid literal for int\(\) with base 10"):
+        IntegerArray._from_sequence(np.array([1, "1.5"], dtype=object), dtype="Int64")
+    with pytest.raises(TypeError, match="cannot safely cast non-equivalent"):
+        IntegerArray._from_sequence(np.array([1.5, "2"], dtype=object), dtype="Int64")
+
+
+def test_to_integer_array_object_str_with_nan(using_nan_is_na):
+    # GH#71918
+    arr = np.array(["1", "2", np.nan], dtype=object)
+    if using_nan_is_na:
+        result = pd.array(arr, dtype="Int64")
+        expected = pd.array([1, 2, pd.NA], dtype="Int64")
+        tm.assert_extension_array_equal(result, expected)
+    else:
+        with pytest.raises(ValueError, match="cannot convert float NaN to integer"):
+            pd.array(arr, dtype="Int64")
+
+
 @pytest.mark.parametrize(
     "bool_values, int_values, target_dtype, expected_dtype",
     [

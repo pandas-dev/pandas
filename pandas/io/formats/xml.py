@@ -18,7 +18,10 @@ from pandas.util._decorators import cache_readonly
 from pandas.core.dtypes.common import is_list_like
 from pandas.core.dtypes.missing import isna
 
-from pandas.io.common import get_handle
+from pandas.io.common import (
+    get_handle,
+    warn_unused_compression,
+)
 from pandas.io.xml import get_data_from_filepath
 
 if TYPE_CHECKING:
@@ -104,7 +107,8 @@ class _BaseXMLFormatter:
         are forwarded to ``urllib.request.Request`` as header options. For other
         URLs (e.g. starting with "s3://", and "gcs://") the key-value pairs are
         forwarded to ``fsspec.open``. Please see ``fsspec`` and ``urllib`` for more
-        details, and for more examples on storage options refer `here
+        details, and for more examples on storage options refer to the
+        `remote file storage options guide
         <https://pandas.pydata.org/docs/user_guide/io.html?
         highlight=storage_options#reading-writing-remote-files>`_.
 
@@ -354,6 +358,7 @@ class _BaseXMLFormatter:
             return None
 
         else:
+            warn_unused_compression(self.compression)
             return xml_doc.decode(self.encoding).rstrip()
 
 
@@ -439,9 +444,8 @@ class EtreeXMLFormatter(_BaseXMLFormatter):
 
         from xml.dom.minidom import parseString
 
-        dom = parseString(self.out_xml)
-
-        return dom.toprettyxml(indent="  ", encoding=self.encoding)
+        with parseString(self.out_xml) as dom:
+            return dom.toprettyxml(indent="  ", encoding=self.encoding)
 
 
 class LxmlXMLFormatter(_BaseXMLFormatter):
@@ -554,7 +558,7 @@ class LxmlXMLFormatter(_BaseXMLFormatter):
         )
 
         with handle_data as xml_data:
-            curr_parser = XMLParser(encoding=self.encoding)
+            curr_parser = XMLParser(encoding=self.encoding, resolve_entities="internal")
 
             if isinstance(xml_data, io.StringIO):
                 xsl_doc = fromstring(

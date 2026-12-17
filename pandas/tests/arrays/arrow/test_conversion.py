@@ -242,8 +242,8 @@ def test_from_sequence_of_strings_duration_sliced(chunked, pa_type):
 def test_from_sequence_of_strings_duration_non_varbinary(pa_type):
     # GH#64320: only the four affected layouts may route through
     # replace_with_mask. Diverting the rest is at best pointless and at worst
-    # wrong: it aborts on the null type, and its numpy fallback drops nulls for
-    # dictionary. int64 is unharmed, and is here to pin that it stays that way.
+    # wrong: it aborts on the null type. dictionary and int64 are unharmed, and
+    # are here to pin that it stays that way.
     if pa.types.is_null(pa_type):
         values, expected_seconds = [None, None, None], [None, None, None]
     elif pa.types.is_integer(pa_type):
@@ -280,6 +280,103 @@ def test_conversion_large_dtypes_from_numpy_array(data, arrow_dtype):
     result = pd.array(np.array(data), dtype=dtype)
     expected = pd.array(data, dtype=dtype)
     tm.assert_extension_array_equal(result, expected)
+
+
+@pytest.mark.parametrize("kind", ["U", "S"])
+@pytest.mark.parametrize(
+    "data, dtype",
+    [
+        (["7", "-8"], "int64[pyarrow]"),
+        (["7", "8"], "uint8[pyarrow]"),
+        (["1.5", "2"], "float64[pyarrow]"),
+        (["1.5", "2"], "halffloat[pyarrow]"),
+        (["true", "false"], "bool[pyarrow]"),
+    ],
+)
+def test_from_numpy_str_array_to_numeric(data, dtype, kind):
+    # GH#71827 pyarrow could segfault converting these with a mask
+    result = pd.array(np.array(data, dtype=kind), dtype=dtype)
+    expected = pd.array(data, dtype=dtype)
+    tm.assert_extension_array_equal(result, expected)
+
+
+@pytest.mark.parametrize("kind", ["U", "S"])
+def test_from_numpy_str_array_empty(kind):
+    # GH#71827
+    result = pd.array(np.array([], dtype=kind), dtype="int64[pyarrow]")
+    expected = pd.array([], dtype="int64[pyarrow]")
+    tm.assert_extension_array_equal(result, expected)
+
+
+@pytest.mark.skipif(pa_version_under18p0, reason="bool8 added in pyarrow 18")
+@pytest.mark.parametrize("kind", ["U", "S"])
+def test_from_numpy_str_array_to_extension_storage(kind):
+    # GH#71827 bool8 converts through its primitive int8 storage
+    dtype = ArrowDtype(pa.bool8())
+    result = pd.array(np.array(["1", "0"], dtype=kind), dtype=dtype)
+    expected = pd.array(["1", "0"], dtype=dtype)
+    tm.assert_extension_array_equal(result, expected)
+
+
+@pytest.mark.parametrize("kind", ["U", "S"])
+def test_from_numpy_str_array_to_run_end_encoded(kind):
+    # GH#71827 pyarrow could segfault converting these with a mask
+    dtype = ArrowDtype(pa.run_end_encoded(pa.int32(), pa.int64()))
+    with pytest.raises(NotImplementedError, match="run_end_encoded"):
+        pd.array(np.array(["7", "8"], dtype=kind), dtype=dtype)
+
+
+@pytest.mark.parametrize(
+    "data, dtype",
+    [
+        (["2020-01-01", "2020-01-02"], "date32[pyarrow]"),
+        (["01:02:03", "04:05:06"], "time64[us][pyarrow]"),
+    ],
+)
+def test_from_numpy_str_array_to_temporal(data, dtype):
+    # GH#71827
+    result = pd.array(np.array(data), dtype=dtype)
+    expected = pd.array(data, dtype=dtype)
+    tm.assert_extension_array_equal(result, expected)
+
+
+def test_from_numpy_str_array_to_int_invalid():
+    # GH#71827 pyarrow could also return garbage, e.g. [8]
+    with pytest.raises(pa.ArrowInvalid, match="abc"):
+        pd.array(np.array(["abc"]), dtype="int64[pyarrow]")
+
+
+@pytest.mark.parametrize("pa_type", [pa.string(), pa.large_string(), pa.binary()])
+@pytest.mark.parametrize("box", [list, tuple])
+def test_from_sequence_str_with_nan(pa_type, box, using_nan_is_na):
+    # GH#64578
+    dtype = ArrowDtype(pa_type)
+    values = box(["a", "nan", np.nan])
+    if not using_nan_is_na:
+        with pytest.raises(pa.ArrowTypeError, match="got a 'float' object"):
+            pd.array(values, dtype=dtype)
+        return
+    result = pd.array(values, dtype=dtype)
+    expected = pd.array(["a", "nan", None], dtype=dtype)
+    tm.assert_extension_array_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "values, pa_type, expected",
+    [
+        ([b"a", b"nan", np.nan], pa.binary(), [b"a", b"nan", None]),
+        (["1", np.nan], pa.int64(), [1, None]),
+    ],
+)
+def test_from_sequence_with_nan_other_types(values, pa_type, expected, using_nan_is_na):
+    # GH#64578
+    dtype = ArrowDtype(pa_type)
+    if not using_nan_is_na:
+        with pytest.raises(pa.ArrowTypeError, match="got a 'float' object"):
+            pd.array(values, dtype=dtype)
+        return
+    result = pd.array(values, dtype=dtype)
+    tm.assert_extension_array_equal(result, pd.array(expected, dtype=dtype))
 
 
 def test_astype_from_non_pyarrow(data):
@@ -484,6 +581,22 @@ def test_cast_dictionary_different_value_dtype(arrow_type):
     data_type = ArrowDtype(pa.dictionary(pa.int32(), arrow_type))
     result = df.astype({"a": data_type})
     assert result.dtypes.iloc[0] == data_type
+
+
+def test_astype_dictionary_ordered():
+    # GH#58152
+    dtype = ArrowDtype(pa.dictionary(pa.int8(), pa.string(), ordered=True))
+    ser = pd.Series(["foo", "bar", "foo"], dtype=ArrowDtype(pa.string())).astype(dtype)
+    assert ser.dtype == dtype
+    assert ser.tolist() == ["foo", "bar", "foo"]
+
+
+def test_constructor_dictionary_ordered():
+    # GH#58152 pyarrow<25 drops ordered=True in pa.array
+    dtype = ArrowDtype(pa.dictionary(pa.int8(), pa.string(), ordered=True))
+    ser = pd.Series(["foo", "bar", "foo"], dtype=dtype)
+    assert ser.dtype == dtype
+    assert ser.tolist() == ["foo", "bar", "foo"]
 
 
 def test_categorical_from_arrow_dictionary():

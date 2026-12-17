@@ -9,6 +9,7 @@ import numpy as np
 import pytest
 
 from pandas.errors import Pandas4Warning
+from pandas.errors.messages import REDUCTION_MESSAGE
 
 import pandas as pd
 import pandas._testing as tm
@@ -97,7 +98,7 @@ class TestSeriesStatReductions:
             # mean, idxmax, idxmin, min, and max are valid for dates
             if name not in ["max", "min", "mean", "median", "std"]:
                 ds = pd.Series(pd.date_range("1/1/2001", periods=10))
-                msg = f"does not support operation '{name}'"
+                msg = REDUCTION_MESSAGE.format(dtype=".*", name=name)
                 with pytest.raises(TypeError, match=msg):
                     f(ds)
 
@@ -275,6 +276,9 @@ class TestSeriesStatReductions:
 @pytest.mark.parametrize(
     "opname",
     [
+        "std",
+        "sem",
+        "var",
         "skew",
         "kurt",
     ],
@@ -303,6 +307,21 @@ def test_reduction_consistency(opname, loc, scale):
 
     result_frame = getattr(pd.DataFrame(s), opname)().iloc[0]
     tm.assert_almost_equal(result_series, result_frame)
+
+
+@pytest.mark.parametrize("opname", ["var", "std", "sem"])
+def test_stat_nobs_equal_ddof(opname):
+    s = pd.Series([1.0, 2.0, 3.0])
+    ddof = 3
+
+    result_series = getattr(s, opname)(ddof=ddof)
+    assert np.isnan(result_series)
+
+    result_gb = getattr(s.groupby([0, 0, 0]), opname)(ddof=ddof).iloc[0]
+    assert np.isnan(result_gb)
+
+    result_window = getattr(s.rolling(3, min_periods=3), opname)(ddof=ddof).iloc[2]
+    assert np.isnan(result_window)
 
 
 # ---------------------------------------------------------------------------
@@ -334,7 +353,7 @@ def test_object_stat_matches_numeric_dtype(opname, data, numeric_dtype):
 
     if numeric_dtype == "complex128" and opname in ["skew", "kurt"]:
         # GH#43770 the imaginary part would be discarded
-        msg = f"reduction operation '{opname}' not allowed for this dtype"
+        msg = REDUCTION_MESSAGE.format(dtype="complex128", name=opname)
         for ser in [obj, expected_obj]:
             with pytest.raises(TypeError, match=msg):
                 getattr(ser, opname)()
@@ -343,7 +362,7 @@ def test_object_stat_matches_numeric_dtype(opname, data, numeric_dtype):
     warn = (
         Pandas4Warning if numeric_dtype == "complex128" and opname == "median" else None
     )
-    with tm.assert_produces_warning(warn, match="The median of complex data"):
+    with tm.assert_produces_warning(warn, match="deprecated on complex data"):
         expected = getattr(expected_obj, opname)()
         result = getattr(obj, opname)()
 

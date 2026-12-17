@@ -5,10 +5,13 @@ from datetime import (
     time,
 )
 from decimal import Decimal
+from fractions import Fraction
 import re
 
 import numpy as np
 import pytest
+
+from pandas.errors import Pandas4Warning
 
 from pandas.core.dtypes.dtypes import (
     ArrowDtype,
@@ -18,6 +21,7 @@ import pandas as pd
 import pandas._testing as tm
 
 pa = pytest.importorskip("pyarrow")
+pc = pytest.importorskip("pyarrow.compute")
 
 from pandas.core.arrays.arrow.array import ArrowExtensionArray
 
@@ -91,7 +95,9 @@ def test_setitem_null_slice_no_alias_masked():
             [pa.array(np_values[:1]), pa.array(np_values[1:])]
         ),
         lambda np_values: ArrowExtensionArray(pa.array(np_values)),
-        lambda np_values: pd.Series(ArrowExtensionArray(pa.array(np_values))),
+        lambda np_values: pd.Series(
+            ArrowExtensionArray(pa.array(np_values)), copy=False
+        ),
     ],
     ids=["array", "chunked", "chunked_multi", "extension_array", "series"],
 )
@@ -153,6 +159,177 @@ def test_setitem_null_slice_no_alias_dictionary():
     tm.assert_extension_array_equal(arr, expected)
 
 
+DICTIONARY_VALUES = [
+    pytest.param(pa.array(["a", "b", None, "b"]), "z", id="string"),
+    pytest.param(pa.array([2**53 + 1, 2, None, 2]), 9, id="int64"),
+    pytest.param(pa.array([2**64 - 1, 2, None, 2], type=pa.uint64()), 9, id="uint64"),
+    pytest.param(pa.array([1.5, 2.5, None, 2.5]), 9.5, id="float64"),
+]
+
+
+def _dictionary_series(values, chunks, null_encoding):
+    # "sliced" chunks share one dictionary, "separate" ones each have their own
+    encoded = values.dictionary_encode(null_encoding=null_encoding)
+    parts = {
+        "single": [encoded],
+        "sliced": [encoded[:1], encoded[1:]],
+        "separate": [
+            part.dictionary_encode(null_encoding=null_encoding)
+            for part in [values[:2], values[2:]]
+        ],
+    }[chunks]
+    return pd.Series(ArrowExtensionArray(pa.chunked_array(parts)), copy=False)
+
+
+@pytest.mark.parametrize("values, other", DICTIONARY_VALUES)
+@pytest.mark.parametrize("chunks", ["single", "sliced", "separate"])
+@pytest.mark.parametrize("null_encoding", ["mask", "encode"])
+@pytest.mark.parametrize("key", [np.array([False, True, False, True]), [1, 3]])
+@pytest.mark.parametrize(
+    "box",
+    [pytest.param(lambda o: o, id="scalar"), pytest.param(lambda o: [o, o], id="list")],
+)
+def test_dictionary_setitem_keeps_missing(
+    values, other, chunks, null_encoding, key, box, indexer_sli
+):
+    # _replace_with_mask fell back to NumPy for dictionaries, where
+    #  ChunkedArray.to_numpy turns a dictionary null into a dictionary value
+    ser = _dictionary_series(values, chunks, null_encoding)
+    dtype = ser.dtype
+    indexer_sli(ser)[key] = box(other)
+    assert ser.array._pa_array.type == dtype.pyarrow_dtype
+    assert ser.array._pa_array.to_pylist() == [values[0].as_py(), other, None, other]
+
+
+@pytest.mark.parametrize("values, other", DICTIONARY_VALUES)
+@pytest.mark.parametrize("chunks", ["single", "sliced", "separate"])
+@pytest.mark.parametrize("null_encoding", ["mask", "encode"])
+@pytest.mark.parametrize(
+    "func",
+    [
+        pytest.param(
+            lambda ser, o: ser.where([True, False, True, False], o), id="where"
+        ),
+        pytest.param(
+            lambda ser, o: ser.mask(
+                [False, True, False, True], np.array([o] * 4, dtype=object)
+            ),
+            id="mask_ndarray",
+        ),
+    ],
+)
+def test_dictionary_where_keeps_missing(values, other, chunks, null_encoding, func):
+    ser = _dictionary_series(values, chunks, null_encoding)
+    result = func(ser, other)
+    assert result.dtype == ser.dtype
+    assert result.array._pa_array.to_pylist() == [
+        values[0].as_py(),
+        other,
+        None,
+        other,
+    ]
+
+
+@pytest.mark.parametrize("values, other", DICTIONARY_VALUES)
+@pytest.mark.parametrize("chunks", ["single", "sliced", "separate"])
+@pytest.mark.parametrize("null_encoding", ["mask", "encode"])
+def test_dictionary_replace_keeps_missing(
+    values, other, chunks, null_encoding, request
+):
+    if (
+        chunks == "separate"
+        and null_encoding == "encode"
+        and values.type == pa.uint64()
+    ):
+        request.applymarker(
+            pytest.mark.xfail(
+                raises=pa.ArrowInvalid,
+                reason="comparing to 2 falls back to to_numpy, which cannot unify "
+                "dictionaries holding a null",
+            )
+        )
+    ser = _dictionary_series(values, chunks, null_encoding)
+    result = ser.replace(ser.iloc[1], other)
+    assert result.dtype == ser.dtype
+    assert result.array._pa_array.to_pylist() == [
+        values[0].as_py(),
+        other,
+        None,
+        other,
+    ]
+
+
+@pytest.mark.parametrize("distinguish_nan_and_na", [False, True])
+@pytest.mark.parametrize("other", [np.nan, [np.nan, 9.5]])
+def test_dictionary_replace_with_mask_nan(other, distinguish_nan_and_na):
+    # a dictionary agrees with its value type on whether NaN is missing
+    values = pa.array([1.5, np.nan, None, 1.5], from_pandas=False)
+    mask = np.array([False, True, False, True])
+    with pd.option_context("future.distinguish_nan_and_na", distinguish_nan_and_na):
+        ser = pd.Series(ArrowExtensionArray(values.dictionary_encode()), copy=False)
+        ser[mask] = other
+        expected = pd.Series(ArrowExtensionArray(values), copy=False)
+        expected[mask] = other
+
+    result = ser.array._pa_array
+    assert pa.types.is_dictionary(result.type)
+    expected = expected.array._pa_array
+    assert result.cast(pa.float64()).is_null().equals(expected.is_null())
+    assert pc.is_nan(result.cast(pa.float64())).equals(pc.is_nan(expected))
+
+
+def test_dictionary_replace_with_mask_chunks_exceed_index_type():
+    # each chunk is encoded on its own: together the chunks can hold more
+    #  values than the index type addresses
+    values = [f"a{i}" for i in range(100)], [f"b{i}" for i in range(100)]
+    chunks = [
+        pa.DictionaryArray.from_arrays(pa.array(range(100), pa.int8()), pa.array(v))
+        for v in values
+    ]
+    ser = pd.Series(ArrowExtensionArray(pa.chunked_array(chunks)), copy=False)
+    ser[np.arange(200) == 150] = "a0"
+    result = ser.array._pa_array
+    assert result.type == pa.dictionary(pa.int8(), pa.string())
+    assert result.to_pylist() == [*values[0], *values[1][:50], "a0", *values[1][51:]]
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        pytest.param(False, id="scalar"),
+        pytest.param([False, True, True, False, False, True, False], id="list"),
+    ],
+)
+def test_dictionary_replace_with_mask_bool_chunks(value):
+    # GH#52059 the decoded values take the same path as boolean data, where
+    #  pc.replace_with_mask gives wrong values for some chunk layouts
+    parts = [[True, True, False], [None, True, False, True, None], [True, False, True]]
+    arr = pa.chunked_array([pa.array(part).dictionary_encode() for part in parts])
+    ser = pd.Series(ArrowExtensionArray(arr), copy=False)
+    dtype = ser.dtype
+    mask = np.array([1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 1], dtype=bool)
+    ser[mask] = value
+    values = iter(value if isinstance(value, list) else [value] * mask.sum())
+    flat = [x for part in parts for x in part]
+    expected = [next(values) if m else x for m, x in zip(mask, flat, strict=True)]
+    assert ser.array._pa_array.type == dtype.pyarrow_dtype
+    assert [None if pd.isna(x) else x for x in ser] == expected
+
+
+def test_dictionary_replace_with_mask_null_value_type():
+    # GH#66703 the decoded null type takes the same path as null data, which
+    #  pc.replace_with_mask aborts on for pyarrow < 25
+    arr = ArrowExtensionArray(
+        pa.DictionaryArray.from_arrays(
+            pa.array([None, None, None], pa.int32()), pa.array([], pa.null())
+        )
+    )
+    dtype = arr.dtype
+    arr[np.array([True, False, True])] = arr[:2]
+    assert arr._pa_array.type == dtype.pyarrow_dtype
+    assert arr.isna().all()
+
+
 @pytest.mark.parametrize("kind", ["list", "struct"])
 def test_setitem_null_slice_no_alias_nested(kind):
     # GH#67990 pa.concat_arrays does copy a nested type's children, which is why
@@ -207,7 +384,7 @@ def test_setitem_invalid_dtype(data):
 
 
 @pytest.mark.parametrize(
-    "target_tz, value_tz", [(None, "US/Eastern"), ("US/Eastern", None)]
+    "target_tz, value_tz", [(None, "America/New_York"), ("America/New_York", None)]
 )
 @pytest.mark.parametrize("as_pydatetime", [False, True])
 def test_setitem_timestamp_tz_mismatch_raises(target_tz, value_tz, as_pydatetime):
@@ -239,7 +416,7 @@ def test_setitem_timestamp_tz_mismatch_raises(target_tz, value_tz, as_pydatetime
 
 
 @pytest.mark.parametrize(
-    "target_tz, value_tz", [(None, "US/Eastern"), ("US/Eastern", None)]
+    "target_tz, value_tz", [(None, "America/New_York"), ("America/New_York", None)]
 )
 def test_setitem_pa_scalar_tz_mismatch_raises(target_tz, value_tz):
     # GH#69029 a pa.Scalar skips the datetime guard and reaches the boundary at the
@@ -257,9 +434,11 @@ def test_setitem_pa_scalar_tz_mismatch_raises(target_tz, value_tz):
 
 def test_setitem_timestamp_other_tz_converts():
     # GH#69029 two tz-aware operands name the same instant, so this is not a mismatch
-    arr = pd.array([1, None], dtype=ArrowDtype(pa.timestamp("ns", tz="US/Eastern")))
+    arr = pd.array(
+        [1, None], dtype=ArrowDtype(pa.timestamp("ns", tz="America/New_York"))
+    )
     arr[0] = pd.Timestamp("2016-01-01 00:00", tz="UTC")
-    assert arr[0] == pd.Timestamp("2015-12-31 19:00", tz="US/Eastern")
+    assert arr[0] == pd.Timestamp("2015-12-31 19:00", tz="America/New_York")
 
 
 @pytest.mark.parametrize(
@@ -615,3 +794,158 @@ def test_setitem_float_nan_is_na(using_nan_is_na):
         ser[2] = np.nan
         assert isinstance(ser[2], float)
         assert np.isnan(ser[2])
+
+
+@pytest.mark.parametrize("box", [pd.Series, pd.Index])
+def test_replace_lossy_float_raises(box):
+    # GH#68638 the replacement silently landed as 1
+    obj = box([1, 2, 3], dtype="int64[pyarrow]")
+    with pytest.raises(TypeError, match="Invalid value '1.5'"):
+        obj.replace(2, 1.5)
+
+
+@pytest.mark.parametrize(
+    "op",
+    [
+        lambda ser: ser.where([True, False, True], 1.5),
+        lambda ser: ser.mask([False, True, False], 1.5),
+        lambda ser: ser.fillna(1.5),
+        lambda ser: ser.clip(lower=1.5),
+        lambda ser: ser.update(pd.Series([1.5])),
+        lambda ser: ser.reindex([0, 1, 5], fill_value=1.5),
+    ],
+    ids=["where", "mask", "fillna", "clip", "update", "reindex"],
+)
+def test_lossy_float_raises(op):
+    # GH#68638 callers that route through _validate_setitem_value
+    ser = pd.Series([1, None, 3], dtype="int64[pyarrow]")
+    with pytest.raises(TypeError, match="Invalid value '1.5'"):
+        op(ser)
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        1.5,
+        Decimal("1.5"),
+        np.array(1.5),
+        Fraction(3, 2),
+        float("inf"),
+        Decimal("Infinity"),
+        [9.5, 8.5],
+        (9.5, 8.5),
+        np.array([9.5, 8.5]),
+        np.array([np.inf, 1.0]),
+        [Decimal("1.5"), Decimal("2")],
+        [Fraction(3, 2), 8],
+    ],
+)
+def test_setitem_lossy_float_raises(value):
+    # GH#68638 pyarrow truncated a fractional value; a non-finite one raised
+    #  ArrowInvalid. GH#71076 pa.array's safe cast catches a numpy array but
+    #  truncates a list
+    arr = pd.array([1, 2, 3], dtype="int64[pyarrow]")
+    with pytest.raises(TypeError, match="Invalid value"):
+        arr[:2] = value
+    assert list(arr) == [1, 2, 3]
+
+
+@pytest.mark.parametrize(
+    "box",
+    [pa.array, lambda values: pa.chunked_array([values])],
+    ids=["array", "chunked"],
+)
+def test_setitem_lossy_float_pyarrow_container_raises(box):
+    # GH#71076 a pyarrow container is skipped by the check because pyarrow's own
+    #  cast already refuses it, so it raises ArrowInvalid rather than TypeError
+    arr = pd.array([1, 2, 3], dtype="int64[pyarrow]")
+    with pytest.raises(pa.ArrowInvalid, match="truncated"):
+        arr[:2] = box([9.5, 8.5])
+    assert list(arr) == [1, 2, 3]
+
+
+@pytest.mark.parametrize(
+    "value",
+    [4, 4.0, Decimal("4"), np.array(4), Fraction(8, 2), [4, 4.0], np.array([4.0, 4.0])],
+)
+def test_setitem_integral_value_still_accepted(value):
+    # GH#68638 only a fractional value is refused
+    arr = pd.array([1, 2, 3], dtype="int64[pyarrow]")
+    arr[:2] = value
+    assert list(arr) == [4, 4, 3]
+
+
+@pytest.mark.parametrize(
+    "op",
+    [
+        lambda idx: idx.putmask([False, True, False], 1.5),
+        lambda idx: idx.where([True, False, True], 1.5),
+    ],
+    ids=["putmask", "where"],
+)
+def test_index_lossy_float_upcasts(op):
+    # GH#68638 an Index widens where a Series raises, as it does for the masked dtypes
+    result = op(pd.Index([1, 2, 3], dtype="int64[pyarrow]"))
+    expected = pd.Index([1.0, 1.5, 3.0], dtype="double[pyarrow]")
+    tm.assert_index_equal(result, expected)
+
+
+def test_index_fillna_lossy_float_upcasts():
+    # GH#68638 Index.fillna has its own validate() call, so it needs its own case
+    idx = pd.Index([1, None, 3], dtype="int64[pyarrow]")
+    msg = "'float' is not supported as a fill value"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        result = idx.fillna(1.5)
+    expected = pd.Index([1.0, 1.5, 3.0], dtype="double[pyarrow]")
+    tm.assert_index_equal(result, expected)
+
+
+def test_fillna_lossy_float_list_like_raises():
+    # GH#71076 a list-like fill value is checked too, not only a scalar
+    arr = pd.array([1, None, 3], dtype="int64[pyarrow]")
+    with pytest.raises(TypeError, match="Invalid value '8.5'"):
+        arr.fillna([9.0, 8.5, 7.0])
+
+
+def test_arrow_string_accepts_pyarrow_string_scalar():
+    # GH#71075 Series.where stored a character code of the string
+    arr = pd.array(["a", None], dtype="string[pyarrow]")
+    assert list(arr.fillna(pa.scalar("x"))) == ["a", "x"]
+    ser = pd.Series(["a", "b"], dtype="string[pyarrow]")
+    result = ser.where([True, False], pa.scalar("xy"))
+    tm.assert_series_equal(result, pd.Series(["a", "xy"], dtype="string[pyarrow]"))
+    arr[1] = pa.scalar("y")
+    assert list(arr) == ["a", "y"]
+
+
+@pytest.mark.parametrize(
+    "value", [pa.scalar(1, type=pa.int64()), pa.scalar(1.5), pa.scalar(True)]
+)
+def test_arrow_string_rejects_non_string_pyarrow_scalar(value):
+    # GH#71075 pyarrow would cast a number or a bool to its string form
+    arr = pd.array(["a", None], dtype="string[pyarrow]")
+    with pytest.raises(TypeError, match="Value should be a string"):
+        arr[0] = value
+    with pytest.raises(TypeError, match="Value should be a string"):
+        arr.fillna(value)
+
+
+def test_arrow_string_accepts_typed_null_scalar():
+    # GH#71075 a typed null pa.Scalar means "assign NA", matching
+    #  int64[pyarrow]'s test_setitem_typed_null_scalar_not_rejected
+    arr = pd.array(["a", "b"], dtype="string[pyarrow]")
+    arr[0] = pa.scalar(None, type=pa.int64())
+    assert arr[0] is pd.NA
+
+
+def test_setitem_str_list_with_nan(using_nan_is_na):
+    # GH#64578
+    dtype = ArrowDtype(pa.string())
+    arr = pd.array(["x", "y", "z"], dtype=dtype)
+    if not using_nan_is_na:
+        with pytest.raises(TypeError, match="Invalid value"):
+            arr[:2] = ["a", np.nan]
+        return
+    arr[:2] = ["a", np.nan]
+    expected = pd.array(["a", None, "z"], dtype=dtype)
+    tm.assert_extension_array_equal(arr, expected)

@@ -1,6 +1,8 @@
 import numpy as np
 import pytest
 
+from pandas.errors import Pandas4Warning
+
 import pandas as pd
 import pandas._testing as tm
 
@@ -185,6 +187,25 @@ class TestDataFrameClip:
         expected = pd.DataFrame({"a": [1.5, 2.0, 3.0]})
         tm.assert_frame_equal(result, expected)
 
+    @pytest.mark.parametrize(
+        "kwargs",
+        [
+            {"lower": 15},
+            {"upper": 25},
+            {"lower": 15, "upper": 25},
+            # GH 2747 reversed bounds are swapped as for scalars
+            {"lower": 25, "upper": 15},
+            # a missing bound means no bound, as for scalars
+            {"lower": np.nan, "upper": 25},
+        ],
+    )
+    def test_clip_with_0d_array_bound(self, kwargs):
+        # GH#72489
+        df = pd.DataFrame([[10, 20], [30, 40]])
+        result = df.clip(**{key: np.array(val) for key, val in kwargs.items()})
+        expected = df.clip(**kwargs)
+        tm.assert_frame_equal(result, expected)
+
     @pytest.mark.parametrize("bound", [1e-8, 1e-15])
     def test_clip_int_data_with_tiny_float_bound(self, bound):
         # GH#25066 clipping int data with a tiny float bound (1e-8 lands exactly
@@ -226,3 +247,38 @@ class TestDataFrameClip:
         if inplace:
             result = df
         tm.assert_frame_equal(result, pd.DataFrame(expected))
+
+    def test_clip_ordered_categorical(self):
+        # GH#49217 the bounds are ordered by category position, not by value
+        dtype = pd.CategoricalDtype(["a", "c", "b"], ordered=True)
+        df = pd.DataFrame({"x": ["a", "c", "b"], "y": ["b", "a", "c"]}, dtype=dtype)
+        result = df.clip("c", "b")
+        expected = pd.DataFrame(
+            {"x": ["c", "c", "b"], "y": ["b", "c", "c"]}, dtype=dtype
+        )
+        tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"lower": 0},
+        {"upper": 5},
+        {"lower": 0, "upper": 5},
+        {"lower": pd.Series([0, 0, 0]), "axis": 0},
+    ],
+)
+def test_clip_complex_deprecated(frame_or_series, kwargs):
+    # GH#43770 complex has no natural ordering
+    obj = frame_or_series([1 + 2j, 3j, 0j])
+    msg = "deprecated on complex data"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        obj.clip(**kwargs)
+
+
+def test_clip_complex_bound_deprecated(frame_or_series):
+    # GH#43770
+    obj = frame_or_series([1.0, 2.0])
+    msg = "deprecated on complex data"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        obj.clip(lower=1j)

@@ -68,8 +68,7 @@ but which do run during continuous integration. You can trigger them manually wi
 
 .. note::
 
-    If you have conflicting installations of ``virtualenv``, then you may get an
-    error - see `here <https://github.com/pypa/virtualenv/issues/1875>`_.
+    `Conflicting virtualenv installations may cause an error <https://github.com/pypa/virtualenv/issues/1875>`_.
 
     Also, due to a `bug in virtualenv <https://github.com/pypa/virtualenv/issues/1986>`_,
     you may run into issues if you're using conda. To solve this, you can downgrade
@@ -277,6 +276,7 @@ then you will get a red 'X', where you can click through to see the individual f
 This is an example of a green build.
 
 .. image:: ../_static/ci.png
+   :alt: Example GitHub pull request checks with a green build
 
 .. _contributing.tdd:
 
@@ -628,7 +628,7 @@ The ``temp_file`` pytest fixture creates a temporary file :py:class:`Pathlib` ob
     def test_something(temp_file):
         pd.DataFrame([1]).to_csv(str(temp_file))
 
-Please reference `pytest's documentation <https://docs.pytest.org/en/latest/how-to/tmp_path.html#the-default-base-temporary-directory>`_
+Please reference `pytest's documentation <https://docs.pytest.org/en/latest/how-to/tmp_path.html#temporary-directory-location-and-retention>`_
 for the file retention policy.
 
 Testing involving network connectivity
@@ -850,8 +850,8 @@ Performance matters and it is worth considering whether your code has introduced
 performance regressions. pandas is in the process of migrating to
 `asv benchmarks <https://github.com/airspeed-velocity/asv>`__
 to enable easy monitoring of the performance of critical pandas operations.
-These benchmarks are all found in the ``pandas/asv_bench`` directory, and the
-test results can be found `here <https://asv-runner.github.io/asv-collection/pandas>`__.
+These benchmarks live in the ``pandas/asv_bench`` directory.
+`View their results on the pandas ASV runner <https://pandas.pydata.org/asv-runner/>`__.
 
 To use all features of asv, you will need either ``conda`` or
 ``virtualenv``. For more details please check the `asv installation
@@ -867,6 +867,11 @@ If you need to run a benchmark, change your directory to ``asv_bench/`` and run:
 
 You can replace ``HEAD`` with the name of the branch you are working on,
 and report benchmarks that changed by more than 10%.
+
+Benchmarks are not deterministic: running on different hardware, or on
+the same hardware under different levels of load, can have a big impact on the
+results, so a reported change is not necessarily caused by your code.
+
 The command uses ``conda`` by default for creating the benchmark
 environments. If you want to use virtualenv instead, write::
 

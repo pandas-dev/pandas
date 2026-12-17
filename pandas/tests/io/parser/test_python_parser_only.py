@@ -32,10 +32,8 @@ if TYPE_CHECKING:
 
 @pytest.mark.parametrize("key", ["sep", "delimiter"])
 def test_default_separator(python_parser_only, key):
-    # see gh-17333, GH#47024
-    #
-    # csv.Sniffer in Python treats "o" as separator.
-    data = "aob\n1o2\n3o4"
+    # GH#47024
+    data = "a|b\n1|2\n3|4"
     parser = python_parser_only
     expected = pd.DataFrame({"a": [1, 3], "b": [2, 4]})
 
@@ -647,6 +645,14 @@ a;b;c
                 "c": [0, 4001, 131],
             },
         ),
+        # positional keys, GH#71102
+        (
+            {0: str, 1: np.float64, 2: np.int64},
+            {
+                "b": [16000.1, 0, 23000],
+                "c": [0, 4001, 131],
+            },
+        ),
         (
             str,
             {
@@ -679,7 +685,7 @@ def test_no_thousand_convert_for_non_numeric_cols(python_parser_only, dtype, exp
 def test_on_bad_lines_callable_warns_and_truncates_with_index_col(
     python_parser_only, index_col
 ):
-    # GH#61837
+    # GH#61837, GH#61838
     parser = python_parser_only
     data = "id,field_1,field_2\n101,A,B\n102,C,D,E\n103,F,G\n"
 
@@ -688,7 +694,7 @@ def test_on_bad_lines_callable_warns_and_truncates_with_index_col(
 
     result = parser.read_csv_check_warnings(
         ParserWarning,
-        "from bad_lines callable",
+        "Expected 3 fields in line 3, saw 6 from bad_lines callable",
         StringIO(data),
         on_bad_lines=fixer,
         index_col=index_col,

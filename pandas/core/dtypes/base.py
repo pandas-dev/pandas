@@ -67,6 +67,7 @@ class ExtensionDtype:
     -------
     construct_array_type
     construct_from_string
+    empty
     is_dtype
 
     See Also
@@ -172,6 +173,16 @@ class ExtensionDtype:
     def __ne__(self, other: object) -> bool:
         return not self.__eq__(other)
 
+    def __getstate__(self) -> object:
+        # Don't pickle the cache, whose contents depend on access history,
+        #  GH#49170.
+        state = super().__getstate__()
+        if isinstance(state, dict) and "_cache" in state:
+            state = {key: val for key, val in state.items() if key != "_cache"}
+            # object.__getstate__ gives None for an empty __dict__
+            state = state or None
+        return state
+
     @property
     def na_value(self) -> object:
         """
@@ -179,7 +190,7 @@ class ExtensionDtype:
 
         This is used in e.g. ExtensionArray.take. This should be the
         user-facing "boxed" version of the NA value, not the physical NA value
-        for storage.  e.g. for JSONArray, this is an empty dictionary.
+        for storage.
         """
         return np.nan
 
@@ -460,6 +471,7 @@ class ExtensionDtype:
             - implement Array.reshape
             - subclass the Dim2CompatTests in tests.extension.base
             - _concat_same_type should support `axis` keyword
+            - take, delete and repeat should support `axis` keyword
             - _reduce and reductions should support `axis` keyword
         """
         return False
@@ -531,7 +543,9 @@ class StorageExtensionDtype(ExtensionDtype):
 
 
 @set_module("pandas.api.extensions")
-def register_extension_dtype(cls: type_t[ExtensionDtypeT]) -> type_t[ExtensionDtypeT]:
+def register_extension_dtype[ExtensionDtypeT: "ExtensionDtype"](
+    cls: type_t[ExtensionDtypeT],
+) -> type_t[ExtensionDtypeT]:
     """
     Register an ExtensionType with pandas as class decorator.
 

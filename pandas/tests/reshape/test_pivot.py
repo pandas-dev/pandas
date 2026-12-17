@@ -11,6 +11,8 @@ import pytest
 
 from pandas._config import using_string_dtype
 
+from pandas.errors.messages import REDUCTION_MESSAGE
+
 import pandas as pd
 import pandas._testing as tm
 from pandas.api.types import CategoricalDtype
@@ -619,8 +621,8 @@ class TestPivotTable:
             pv = pd.pivot(df, index="a", columns="b", values="c")
         assert pv.notna().values.sum() == len(df)
 
-        for _, row in df.iterrows():
-            assert pv.loc[row["a"], row["b"]] == row["c"]
+        for row in df.itertuples():
+            assert pv.loc[row.a, row.b] == row.c
 
         if method:
             result = df.pivot(index="b", columns="a", values="c")
@@ -640,7 +642,7 @@ class TestPivotTable:
                         datetime(2013, 1, 1, 9, 0),
                         datetime(2013, 1, 2, 9, 0),
                     ],
-                    dtype=f"M8[{unit}, US/Pacific]",
+                    dtype=f"M8[{unit}, America/Los_Angeles]",
                 ),
                 "dt2": pd.DatetimeIndex(
                     [
@@ -666,7 +668,7 @@ class TestPivotTable:
         exp_idx = pd.DatetimeIndex(
             ["2013/01/01 09:00", "2013/01/02 09:00"],
             name="dt1",
-            dtype=f"M8[{unit}, US/Pacific]",
+            dtype=f"M8[{unit}, America/Los_Angeles]",
         )
         expected = pd.DataFrame(
             [[0, 2, 0, 2], [1, 3, 1, 3]],
@@ -698,23 +700,33 @@ class TestPivotTable:
             [
                 {
                     "uid": "aa",
-                    "ts": pd.Timestamp("2016-08-12 13:00:00-0700", tz="US/Pacific"),
+                    "ts": pd.Timestamp(
+                        "2016-08-12 13:00:00-0700", tz="America/Los_Angeles"
+                    ),
                 },
                 {
                     "uid": "aa",
-                    "ts": pd.Timestamp("2016-08-12 08:00:00-0700", tz="US/Pacific"),
+                    "ts": pd.Timestamp(
+                        "2016-08-12 08:00:00-0700", tz="America/Los_Angeles"
+                    ),
                 },
                 {
                     "uid": "aa",
-                    "ts": pd.Timestamp("2016-08-12 14:00:00-0700", tz="US/Pacific"),
+                    "ts": pd.Timestamp(
+                        "2016-08-12 14:00:00-0700", tz="America/Los_Angeles"
+                    ),
                 },
                 {
                     "uid": "aa",
-                    "ts": pd.Timestamp("2016-08-25 11:00:00-0700", tz="US/Pacific"),
+                    "ts": pd.Timestamp(
+                        "2016-08-25 11:00:00-0700", tz="America/Los_Angeles"
+                    ),
                 },
                 {
                     "uid": "aa",
-                    "ts": pd.Timestamp("2016-08-25 13:00:00-0700", tz="US/Pacific"),
+                    "ts": pd.Timestamp(
+                        "2016-08-25 13:00:00-0700", tz="America/Los_Angeles"
+                    ),
                 },
             ]
         )
@@ -732,15 +744,15 @@ class TestPivotTable:
         expected = pd.DataFrame(
             [
                 [
-                    pd.Timestamp("2016-08-12 08:00:00-0700", tz="US/Pacific"),
-                    pd.Timestamp("2016-08-25 11:00:00-0700", tz="US/Pacific"),
+                    pd.Timestamp("2016-08-12 08:00:00-0700", tz="America/Los_Angeles"),
+                    pd.Timestamp("2016-08-25 11:00:00-0700", tz="America/Los_Angeles"),
                 ]
             ],
             index=pd.Index(["aa"], name="uid"),
             columns=pd.DatetimeIndex(
                 [
-                    pd.Timestamp("2016-08-12 00:00:00", tz="US/Pacific"),
-                    pd.Timestamp("2016-08-25 00:00:00", tz="US/Pacific"),
+                    pd.Timestamp("2016-08-12 00:00:00", tz="America/Los_Angeles"),
+                    pd.Timestamp("2016-08-25 00:00:00", tz="America/Los_Angeles"),
                 ],
                 name="ts",
             ),
@@ -846,7 +858,6 @@ class TestPivotTable:
             names=[None, "bar"],
         )
         expected = pd.DataFrame(data=data, index=index, columns=columns)
-        expected["baz"] = expected["baz"].astype(object)
         tm.assert_frame_equal(result, expected)
 
     @pytest.mark.parametrize(
@@ -890,7 +901,6 @@ class TestPivotTable:
             names=[None, "foo"],
         )
         expected = pd.DataFrame(data=data, index=index, columns=columns)
-        expected["baz"] = expected["baz"].astype(object)
         tm.assert_frame_equal(result, expected)
 
     def test_pivot_columns_none_raise_error(self):
@@ -1022,7 +1032,7 @@ class TestPivotTable:
     def test_margins_raises_on_nuisance(self, data, kwargs, using_infer_string):
         msg = re.escape("agg function failed [how->mean,dtype->")
         if using_infer_string:
-            msg = "dtype 'str' does not support operation 'mean'"
+            msg = REDUCTION_MESSAGE.format(dtype="str", name="mean")
         with pytest.raises(TypeError, match=msg):
             data.pivot_table(margins=True, aggfunc="mean", **kwargs)
 
@@ -1747,7 +1757,7 @@ class TestPivotTable:
                 "2011-07-19 08:00:00",
                 "2011-07-19 09:00:00",
             ],
-            dtype="M8[ns, US/Pacific]",
+            dtype="M8[ns, America/Los_Angeles]",
             name="dt1",
         )
         dates2 = pd.DatetimeIndex(
@@ -2991,6 +3001,45 @@ class TestPivot:
         with pytest.raises(ValueError, match="duplicate entries"):
             data.pivot(index="a", columns="b", values="c")
 
+    def test_pivot_list_values_preserves_dtypes(self):
+        # GH#43547
+        df = pd.DataFrame(
+            {
+                "idx": [0, 1, 0, 1],
+                "col": ["a", "a", "b", "b"],
+                "ints": [10, 20, 30, 40],
+                "nullable": pd.array([1, 2, 3, None], dtype="Int64"),
+                "floats": [0.1, 0.2, 0.3, 0.4],
+                "strs": ["A", "B", "C", "D"],
+                "dts": pd.date_range("2021-01-01", periods=4),
+            }
+        )
+        values = ["ints", "nullable", "floats", "strs", "dts"]
+        result = df.pivot(index="idx", columns="col", values=values)
+        expected = pd.concat(
+            {
+                "ints": pd.DataFrame({"a": [10, 20], "b": [30, 40]}),
+                "nullable": pd.DataFrame(
+                    {
+                        "a": pd.array([1, 2], dtype="Int64"),
+                        "b": pd.array([3, None], dtype="Int64"),
+                    }
+                ),
+                "floats": pd.DataFrame({"a": [0.1, 0.2], "b": [0.3, 0.4]}),
+                "strs": pd.DataFrame({"a": ["A", "B"], "b": ["C", "D"]}),
+                "dts": pd.DataFrame(
+                    {
+                        "a": df["dts"].iloc[[0, 1]].reset_index(drop=True),
+                        "b": df["dts"].iloc[[2, 3]].reset_index(drop=True),
+                    }
+                ),
+            },
+            axis=1,
+        )
+        expected.index.name = "idx"
+        expected.columns.names = [None, "col"]
+        tm.assert_frame_equal(result, expected)
+
     def test_pivot_empty(self):
         df = pd.DataFrame(columns=["a", "b", "c"])
         result = df.pivot(index="a", columns="b", values="c")
@@ -3268,10 +3317,9 @@ class TestPivot:
         df_expected = pd.DataFrame(
             [[1.0, np.nan, np.nan], [np.nan, 2.0, np.nan], [np.nan, np.nan, 3.0]],
             columns=multi_index,
+            dtype="float[pyarrow]",
         )
-        tm.assert_frame_equal(
-            df, df_expected, check_dtype=False, check_column_type=False
-        )
+        tm.assert_frame_equal(df, df_expected, check_column_type=False)
 
     @pytest.mark.parametrize("freq", ["D", "M", "Q", "Y"])
     def test_pivot_empty_dataframe_period_dtype(self, freq):
@@ -3337,4 +3385,17 @@ def test_pivot_non_column_label_raises_gh35785():
         index=pd.Index(["one", "two"], name="foo"),
     )
     expected.columns.name = "bar"
+    tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize("method", ["pivot", "pivot_table"])
+def test_pivot_complex_missing_cells(method):
+    # GH#25221
+    df = pd.DataFrame({"a": [0, 0, 1], "b": [0, 1, 0], "c": [1 + 2j, 3 + 4j, 5 + 6j]})
+    result = getattr(df, method)(index="a", columns="b", values="c")
+    expected = pd.DataFrame(
+        {0: [1 + 2j, 5 + 6j], 1: [3 + 4j, complex("nan")]},
+        index=pd.Index([0, 1], name="a"),
+        columns=pd.Index([0, 1], name="b"),
+    )
     tm.assert_frame_equal(result, expected)

@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+from functools import partial
 import io
 from os import PathLike
 from typing import (
@@ -15,9 +16,13 @@ from pandas._libs import lib
 from pandas.compat._optional import import_optional_dependency
 from pandas.errors import (
     AbstractMethodError,
+    Pandas4Warning,
     ParserError,
 )
-from pandas.util._decorators import set_module
+from pandas.util._decorators import (
+    deprecate_first_arg_keyword,
+    set_module,
+)
 from pandas.util._validators import check_dtype_backend
 
 from pandas.core.dtypes.common import is_list_like
@@ -32,10 +37,7 @@ from pandas.io.common import (
 from pandas.io.parsers import TextParser
 
 if TYPE_CHECKING:
-    from collections.abc import (
-        Callable,
-        Sequence,
-    )
+    from collections.abc import Callable
     from typing import IO
     from xml.etree.ElementTree import Element
 
@@ -49,6 +51,7 @@ if TYPE_CHECKING:
         FilePath,
         ParseDatesArg,
         ReadBuffer,
+        SequenceNotStr,
         StorageOptions,
         XMLParsers,
     )
@@ -129,7 +132,8 @@ class _XMLFrameParser:
         options. For other URLs (e.g. starting with "s3://", and "gcs://")
         the key-value pairs are forwarded to ``fsspec.open``. Please see
         ``fsspec`` and ``urllib`` for more details, and for more examples on
-        storage options refer `here <https://pandas.pydata.org/docs/
+        storage options refer to the
+        `remote file storage options guide <https://pandas.pydata.org/docs/
         user_guide/io.html?highlight=storage_options#reading-writing-remote-
         files>`_.
 
@@ -160,7 +164,7 @@ class _XMLFrameParser:
         namespaces: dict[str, str] | None,
         elems_only: bool,
         attrs_only: bool,
-        names: Sequence[str] | None,
+        names: SequenceNotStr[str] | None,
         dtype: DtypeArg | None,
         converters: ConvertersArg | None,
         parse_dates: ParseDatesArg | None,
@@ -310,6 +314,7 @@ class _XMLFrameParser:
 
         dicts: list[dict[str, str | None]] = []
         row: dict[str, str | None] | None = None
+        open_slots: list[str | None] = []
 
         if not isinstance(self.iterparse, dict):
             raise TypeError(
@@ -338,9 +343,8 @@ class _XMLFrameParser:
                 "local disk and not as compressed files or online sources."
             )
 
-        iterparse_repeats = len(self.iterparse[row_node]) != len(
-            set(self.iterparse[row_node])
-        )
+        cols = list(self.iterparse[row_node])
+        iterparse_repeats = len(cols) != len(set(cols))
 
         parser = iterparse(self.path_or_buffer, events=("start", "end"))
         try:
@@ -350,25 +354,32 @@ class _XMLFrameParser:
                 if event == "start":
                     if curr_elem == row_node:
                         row = {}
+                        open_slots = []
 
                 if row is not None:
                     if self.names and iterparse_repeats:
-                        for col, nm in zip(
-                            self.iterparse[row_node], self.names, strict=True
-                        ):
-                            if curr_elem == col:
-                                elem_val = elem.text if elem.text else None
-                                if elem_val not in row.values() and nm not in row:
-                                    row[nm] = elem_val
-
-                            if col in elem.attrib:
-                                if (
-                                    elem.attrib[col] not in row.values()
-                                    and nm not in row
-                                ):
+                        # Claim the element's column on "start" to keep document
+                        # order, but read its text on "end", as it may not be
+                        # parsed yet at "start".
+                        if event == "start":
+                            slot: str | None = None
+                            used_attrs: set[str] = set()
+                            for col, nm in zip(cols, self.names, strict=True):
+                                if nm in row:
+                                    continue
+                                if curr_elem == col and slot is None:
+                                    row[nm] = None
+                                    slot = nm
+                                elif col in elem.attrib and col not in used_attrs:
                                     row[nm] = elem.attrib[col]
+                                    used_attrs.add(col)
+                            open_slots.append(slot)
+                        else:
+                            slot = open_slots.pop()
+                            if slot is not None:
+                                row[slot] = elem.text if elem.text else None
                     else:
-                        for col in self.iterparse[row_node]:
+                        for col in cols:
                             if curr_elem == col:
                                 row[col] = elem.text if elem.text else None
                             if col in elem.attrib:
@@ -591,7 +602,9 @@ class _LxmlFrameParser(_XMLFrameParser):
         xml_dicts: list[dict[str, str | None]] = (
             self._parse_nodes(elems)
             if self.iterparse is None
-            else self._iterparse_nodes(iterparse)
+            # lxml < 6.1 iterparse defaults to resolve_entities=True,
+            # which allows XXE (CVE-2026-41066)
+            else self._iterparse_nodes(partial(iterparse, resolve_entities="internal"))
         )
 
         return xml_dicts
@@ -663,7 +676,7 @@ class _LxmlFrameParser(_XMLFrameParser):
         )
 
         with handle_data as xml_data:
-            curr_parser = XMLParser(encoding=self.encoding)
+            curr_parser = XMLParser(encoding=self.encoding, resolve_entities="internal")
 
             if isinstance(xml_data, io.StringIO):
                 if self.encoding is None:
@@ -772,7 +785,7 @@ def _parse(
     namespaces: dict[str, str] | None,
     elems_only: bool,
     attrs_only: bool,
-    names: Sequence[str] | None,
+    names: SequenceNotStr[str] | None,
     dtype: DtypeArg | None,
     converters: ConvertersArg | None,
     parse_dates: ParseDatesArg | None,
@@ -858,14 +871,16 @@ def _parse(
 
 
 @set_module("pandas")
+@deprecate_first_arg_keyword(Pandas4Warning, "path_or_buffer")
 def read_xml(
-    path_or_buffer: FilePath | ReadBuffer[bytes] | ReadBuffer[str],
+    source: FilePath | ReadBuffer[bytes] | ReadBuffer[str],
+    /,
     *,
     xpath: str = "./*",
     namespaces: dict[str, str] | None = None,
     elems_only: bool = False,
     attrs_only: bool = False,
-    names: Sequence[str] | None = None,
+    names: SequenceNotStr[str] | None = None,
     dtype: DtypeArg | None = None,
     converters: ConvertersArg | None = None,
     parse_dates: ParseDatesArg | None = None,
@@ -885,9 +900,15 @@ def read_xml(
     and returns the content as a DataFrame. Nodes are selected using an XPath
     expression, and their child elements and attributes are mapped to columns.
 
+    .. warning::
+
+       XSLT is a programming language, and a ``stylesheet`` is run without
+       restrictions: it can read and write local files. Only use stylesheets
+       from trusted sources.
+
     Parameters
     ----------
-    path_or_buffer : str, path object, or file-like object
+    source : str, path object, or file-like object
         String path, path object (implementing ``os.PathLike[str]``), or file-like
         object implementing a ``read()`` function. The string can be a path.
         The string can further be a URL. Valid URL schemes
@@ -896,6 +917,10 @@ def read_xml(
         Certain URL schemes may require additional packages. For example, S3
         URLs require the ``s3fs`` library. See
         :ref:`install.optional_dependencies` for a full list.
+
+        .. versionchanged:: 3.2.0
+
+            Renamed from ``path_or_buffer``. Passing it by keyword is deprecated.
 
     xpath : str, optional, default './\*'
         The ``XPath`` to parse required set of nodes for migration to
@@ -980,7 +1005,7 @@ def read_xml(
 
     compression : str or dict, default 'infer'
         For on-the-fly decompression of on-disk data. If 'infer' and
-        'path_or_buffer' is path-like, then detect compression from the
+        'source' is path-like, then detect compression from the
         following extensions: '.gz', '.bz2', '.zip', '.xz', '.zst', '.tar',
         '.tar.gz', '.tar.xz' or '.tar.bz2' (otherwise no compression).
         If using 'zip' or 'tar', the ZIP file must contain only one data
@@ -1001,7 +1026,8 @@ def read_xml(
         options. For other URLs (e.g. starting with "s3://", and "gcs://")
         the key-value pairs are forwarded to ``fsspec.open``. Please see
         ``fsspec`` and ``urllib`` for more details, and for more examples on
-        storage options refer `here <https://pandas.pydata.org/docs/
+        storage options refer to the
+        `remote file storage options guide <https://pandas.pydata.org/docs/
         user_guide/io.html?highlight=storage_options#reading-writing-remote-
         files>`_.
 
@@ -1197,7 +1223,7 @@ def read_xml(
     check_dtype_backend(dtype_backend)
 
     return _parse(
-        path_or_buffer=path_or_buffer,
+        path_or_buffer=source,
         xpath=xpath,
         namespaces=namespaces,
         elems_only=elems_only,

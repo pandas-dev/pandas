@@ -59,7 +59,7 @@ class SimpleReshape:
 
 
 class ReshapeExtensionDtype:
-    params = ["datetime64[ns, US/Pacific]", "Period[s]"]
+    params = ["datetime64[ns, America/Los_Angeles]", "Period[s]"]
     param_names = ["dtype"]
 
     def setup(self, dtype):
@@ -67,7 +67,9 @@ class ReshapeExtensionDtype:
         ri = pd.Index(range(1000))
         mi = MultiIndex.from_product([lev, ri], names=["foo", "bar"])
 
-        index = date_range("2016-01-01", periods=10000, freq="s", tz="US/Pacific")
+        index = date_range(
+            "2016-01-01", periods=10000, freq="s", tz="America/Los_Angeles"
+        )
         if dtype == "Period[s]":
             index = index.tz_localize(None).to_period("s")
 
@@ -333,6 +335,27 @@ class Explode:
 
     def time_explode(self, n_rows, max_list_length):
         self.series.explode()
+
+
+class ExplodeDataFrame:
+    param_names = ["n_rows", "n_columns", "storage"]
+    params = [[100, 10000], [2, 8], ["object", "arrow"]]
+
+    def setup(self, n_rows, n_columns, storage):
+        rng = np.random.default_rng(2)
+        data = [list(range(n)) for n in rng.integers(0, 5, n_rows)]
+        if storage == "arrow":
+            import pyarrow as pa
+
+            values = pd.array(data, dtype=pd.ArrowDtype(pa.list_(pa.int64())))
+        else:
+            values = pd.Series(data, dtype=object)
+        self.columns = list(range(n_columns))
+        self.df = DataFrame({c: values.copy() for c in self.columns})
+        self.df["id"] = np.arange(n_rows)
+
+    def time_explode(self, n_rows, n_columns, storage):
+        self.df.explode(self.columns)
 
 
 from .pandas_vb_common import setup  # noqa: F401 isort:skip

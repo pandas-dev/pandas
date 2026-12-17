@@ -6,10 +6,14 @@ See also
 tests.frame.test_cumulative
 """
 
+from decimal import Decimal
+from fractions import Fraction
 import re
 
 import numpy as np
 import pytest
+
+from pandas.errors.messages import REDUCTION_MESSAGE
 
 import pandas as pd
 import pandas._testing as tm
@@ -61,7 +65,7 @@ class TestSeriesCumulativeOps:
         [
             pd.Timedelta(0),
             pd.Timestamp("1999-12-31"),
-            pd.Timestamp("1999-12-31").tz_localize("US/Pacific"),
+            pd.Timestamp("1999-12-31").tz_localize("America/Los_Angeles"),
         ],
     )
     @pytest.mark.parametrize(
@@ -83,7 +87,7 @@ class TestSeriesCumulativeOps:
     )
     def test_cummin_cummax_datetimelike(self, ts, method, skipna, exp_tdi):
         # with ts==pd.Timedelta(0), we are testing td64; with naive Timestamp
-        #  we are testing datetime64[ns]; with Timestamp[US/Pacific]
+        #  we are testing datetime64[ns]; with Timestamp[America/Los_Angeles]
         #  we are testing dt64tz
         tdi = pd.to_timedelta(["NaT", "2 days", "NaT", "1 days", "NaT", "3 days"])
         ser = pd.Series(tdi + ts)
@@ -173,6 +177,31 @@ class TestSeriesCumulativeOps:
         tm.assert_series_equal(result, expected)
 
     @pytest.mark.parametrize(
+        "method, data, expected",
+        [
+            ["cumsum", ["a", None, "b"], ["a", np.nan, "ab"]],
+            # used to give the float 5/6
+            [
+                "cumsum",
+                [Fraction(1, 2), None, Fraction(1, 3)],
+                [Fraction(1, 2), np.nan, Fraction(5, 6)],
+            ],
+            [
+                "cumprod",
+                [Decimal(2), None, Decimal(3)],
+                [Decimal(2), np.nan, Decimal(6)],
+            ],
+            ["cummin", ["b", None, "a"], ["b", np.nan, "a"]],
+            ["cummax", ["a", None, "b"], ["a", np.nan, "b"]],
+        ],
+    )
+    def test_cummethods_object_with_na(self, method, data, expected):
+        # GH#59764: the NA was filled with a float (0.0, 1.0, -inf or inf)
+        ser = pd.Series(data, dtype=object)
+        result = getattr(ser, method)()
+        tm.assert_series_equal(result, pd.Series(expected, dtype=object))
+
+    @pytest.mark.parametrize(
         "method, order",
         [
             ["cummax", "abc"],
@@ -227,7 +256,8 @@ class TestSeriesCumulativeOps:
     def test_cumprod_timedelta(self):
         # GH#48111
         ser = pd.Series([pd.Timedelta(days=1), pd.Timedelta(days=3)])
-        with pytest.raises(TypeError, match="cumprod not supported for Timedelta"):
+        msg = re.escape(REDUCTION_MESSAGE.format(dtype=ser.dtype, name="cumprod"))
+        with pytest.raises(TypeError, match=msg):
             ser.cumprod()
 
     @pytest.mark.parametrize(
@@ -279,7 +309,7 @@ class TestSeriesCumulativeOps:
     def test_cumprod_pyarrow_strings(self, pyarrow_string_dtype, skipna):
         # https://github.com/pandas-dev/pandas/pull/60633
         ser = pd.Series(list("xyz"), dtype=pyarrow_string_dtype)
-        msg = re.escape(f"operation 'cumprod' not supported for dtype '{ser.dtype}'")
+        msg = re.escape(REDUCTION_MESSAGE.format(dtype=ser.dtype, name="cumprod"))
         with pytest.raises(TypeError, match=msg):
             ser.cumprod(skipna=skipna)
 
@@ -326,6 +356,24 @@ class TestSeriesCumulativeOps:
         else:
             expected = pd.Series([-4.0, None, None], dtype="float64[pyarrow]")
         tm.assert_series_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "data, dtype, op",
+    [
+        (["a", "b"], "category", "cumsum"),
+        (["a", "b"], "string[python]", "cumprod"),
+        ([0, 1], "timestamp[ns][pyarrow]", "cumsum"),
+    ],
+)
+def test_cum_method_unsupported_dtype_raises(data, dtype, op):
+    # GH#59580
+    if "pyarrow" in dtype:
+        pytest.importorskip("pyarrow")
+    ser = pd.Series(data).astype(dtype)
+    msg = re.escape(REDUCTION_MESSAGE.format(dtype=ser.dtype, name=op))
+    with pytest.raises(TypeError, match=msg):
+        getattr(ser, op)()
 
 
 def test_td64_cumsum_overflow():
