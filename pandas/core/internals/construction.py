@@ -145,7 +145,7 @@ def arrays_to_mgr(
         else:
             index = ensure_index(index)
 
-        # don't force copy because getting jammed in an ndarray anyway
+        # when consolidating, also copy inputs it won't, see _homogenize
         arrays, refs = _homogenize(
             arrays, index, _resolve_dtypes(dtype, columns), copy=consolidate
         )
@@ -819,8 +819,8 @@ def _homogenize(
                 copy
                 and val_dtype is None
                 and isinstance(val, np.ndarray)
-                and isinstance(arr, ExtensionArray)
-                and _may_share_memory(arr, val)
+                and isinstance(arr, NDArrayBackedExtensionArray)
+                and np.may_share_memory(arr._ndarray, val)
             ):
                 # consolidating copies the input if it stays a numpy array, but
                 #  inference can wrap it, e.g. object strings as python-storage str
