@@ -1105,3 +1105,21 @@ def test_long_mantissa_correctly_rounded(value, sign):
     # GH#44145 a leading "+" bypassed the correctly rounded parser
     result = pd.to_numeric(pd.Series([sign + value]))
     tm.assert_series_equal(result, pd.Series([float(sign + value)]), check_exact=True)
+
+
+@pytest.mark.parametrize("container", [list, tuple])
+@pytest.mark.parametrize(
+    "dates",
+    [
+        [datetime(2021, 8, 22), datetime(2021, 8, 23)],
+        [np.datetime64("2021-08-22", "us"), np.datetime64("2021-08-23", "us")],
+        [datetime(2021, 8, 22), np.datetime64("2021-08-23", "us")],
+        [np.datetime64("2021-08-22", "us"), datetime(2021, 8, 23)],
+    ],
+)
+def test_to_numeric_datetime_list_tuple(container, dates):
+    # GH 43280
+    result = pd.to_numeric(container(dates), errors="coerce")
+    expected = pd.to_numeric(pd.Series(dates)).to_numpy()
+
+    tm.assert_numpy_array_equal(result, expected)
