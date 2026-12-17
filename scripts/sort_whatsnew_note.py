@@ -1,5 +1,5 @@
 """
-Sort whatsnew note blocks by issue number.
+Sort whatsnew note blocks alphabetically.
 
 NOTE: this assumes that each entry is on its own line, and ends with an issue number.
 If that's not the case, then an entry might not get sorted. However, virtually all
@@ -8,13 +8,13 @@ script should be good enough to significantly reduce merge conflicts.
 
 For example:
 
-- Fixed bug in resample (:issue:`321`)
-- Fixed bug in groupby (:issue:`123`)
+- Fixed bug in resample (:issue:`123`)
+- Fixed bug in groupby (:issue:`321`)
 
 would become
 
-- Fixed bug in groupby (:issue:`123`)
-- Fixed bug in resample (:issue:`321`)
+- Fixed bug in groupby (:issue:`321`)
+- Fixed bug in resample (:issue:`123`)
 
 The motivation is to reduce merge conflicts by reducing the chances that multiple
 contributors will edit the same line of code.

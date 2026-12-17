@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import errno
 from io import (
     BytesIO,
     StringIO,
@@ -1070,7 +1071,7 @@ def test_stylesheet_wrong_path(geom_df):
     xsl = os.path.join("does", "not", "exist", "row_field_output.xslt")
 
     with pytest.raises(
-        FileNotFoundError, match=r"\[Errno 2\] No such file or director"
+        FileNotFoundError, match=rf"\[Errno {errno.ENOENT}\] No such file or director"
     ):
         geom_df.to_xml(stylesheet=xsl)
 

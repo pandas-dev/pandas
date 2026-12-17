@@ -209,7 +209,12 @@ def apply_wraps(func):
 
         # If the offset object does not have a nanoseconds component,
         # the result's nanosecond component may be lost.
-        if not self._normalize and nano != 0 and not hasattr(self, "nanoseconds"):
+        if (
+            not self._normalize
+            and nano != 0
+            and not self._keeps_nanosecond
+            and not hasattr(self, "nanoseconds")
+        ):
             if result.nanosecond != nano:
                 if result.tz is not None:
                     # convert to UTC
@@ -485,6 +490,9 @@ cdef class BaseOffset:
     _attributes = tuple(["n", "normalize"])
     _use_relativedelta = False
     _adjust_dst = True
+    # whether _add_datetime keeps the nanoseconds of its input, so that
+    #  apply_wraps need not add them back
+    _keeps_nanosecond = False
 
     # cdef readonly:
     #    int64_t n
@@ -1155,7 +1163,7 @@ cdef class BaseOffset:
 
     # ------------------------------------------------------------------
 
-    def is_month_start(self, _Timestamp ts):
+    def is_month_start(self, _Timestamp ts not None):
         """
         Return boolean whether a timestamp occurs on the month start.
 
@@ -1180,7 +1188,7 @@ cdef class BaseOffset:
         """
         return ts._get_start_end_field("is_month_start", self)
 
-    def is_month_end(self, _Timestamp ts):
+    def is_month_end(self, _Timestamp ts not None):
         """
         Return boolean whether a timestamp occurs on the month end.
 
@@ -1205,7 +1213,7 @@ cdef class BaseOffset:
         """
         return ts._get_start_end_field("is_month_end", self)
 
-    def is_quarter_start(self, _Timestamp ts):
+    def is_quarter_start(self, _Timestamp ts not None):
         """
         Return boolean whether a timestamp occurs on the quarter start.
 
@@ -1230,7 +1238,7 @@ cdef class BaseOffset:
         """
         return ts._get_start_end_field("is_quarter_start", self)
 
-    def is_quarter_end(self, _Timestamp ts):
+    def is_quarter_end(self, _Timestamp ts not None):
         """
         Return boolean whether a timestamp occurs on the quarter end.
 
@@ -1256,7 +1264,7 @@ cdef class BaseOffset:
         """
         return ts._get_start_end_field("is_quarter_end", self)
 
-    def is_year_start(self, _Timestamp ts):
+    def is_year_start(self, _Timestamp ts not None):
         """
         Return boolean whether a timestamp occurs on the year start.
 
@@ -1281,7 +1289,7 @@ cdef class BaseOffset:
         """
         return ts._get_start_end_field("is_year_start", self)
 
-    def is_year_end(self, _Timestamp ts):
+    def is_year_end(self, _Timestamp ts not None):
         """
         Return boolean whether a timestamp occurs on the year end.
 
@@ -2865,6 +2873,7 @@ cdef class BusinessDay(BusinessMixin):
     None
     """
     _period_dtype_code = PeriodDtypeCode.B
+    _keeps_nanosecond = True
     _prefix = "B"
     _attributes = tuple(["n", "normalize", "offset"])
 
@@ -5383,8 +5392,8 @@ cdef class SemiMonthEnd(SemiMonthOffset):
         The number of months represented.
     normalize : bool, default False
         Normalize start/end dates to midnight before generating date range.
-    day_of_month : int, {1, 3,...,27}, default 15
-        A specific integer for the day of the month.
+    day_of_month : int, default 15
+        A specific integer for the day of the month. Must be between 1 and 27.
 
     See Also
     --------
@@ -5483,8 +5492,8 @@ cdef class SemiMonthBegin(SemiMonthOffset):
         The number of months represented.
     normalize : bool, default False
         Normalize start/end dates to midnight before generating date range.
-    day_of_month : int, {1, 3,...,27}, default 15
-        A specific integer for the day of the month.
+    day_of_month : int, default 15
+        A specific integer for the day of the month. Must be between 2 and 27.
 
     See Also
     --------
@@ -7197,8 +7206,8 @@ cdef class CustomBusinessDay(BusinessDay):
             np_dt, self._n, roll=roll, busdaycal=self._calendar
         )
 
-        dt_date = np_incr_dt.astype(datetime)
-        result = datetime.combine(dt_date, other.time())
+        # Timestamp, unlike datetime, keeps the offset's nanoseconds
+        result = other + (np_incr_dt - np_dt).item()
 
         if self._offset:
             result = result + self._offset
@@ -7433,6 +7442,7 @@ cdef class _CustomBusinessMonth(BusinessMixin):
     _attributes = tuple(
         ["n", "normalize", "weekmask", "holidays", "calendar", "offset"]
     )
+    _keeps_nanosecond = True
 
     def __init__(
         self,
