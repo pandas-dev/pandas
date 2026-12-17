@@ -640,6 +640,7 @@ Reshaping
 - Bug in :meth:`DataFrame.unstack` (and :meth:`Series.unstack` with an extension dtype) with ``sort=False`` labelling the new columns with the wrong values when the unstacked level contains a value that no row uses (:issue:`66673`)
 - Bug in :meth:`DataFrame.unstack` and :meth:`Series.unstack` returning incorrect values for missing cells when the data is ``datetime64`` and ``fill_value`` has a different resolution (:issue:`72941`)
 - Bug in :meth:`DataFrame.unstack` and :meth:`Series.unstack` with ``sort=True`` not ordering the result rows and columns by the order of the levels when the levels have values that no row uses (:issue:`61245`)
+- Bug in :meth:`DataFrame.unstack` and :meth:`Series.unstack` with a level given by a tuple name ignoring ``sort=True`` (:issue:`73114`)
 - Bug in :meth:`Series.unstack` with a level given by a tuple name returning columns as a :class:`MultiIndex` with a single level instead of an :class:`Index` (:issue:`73114`)
 
 Sparse
