@@ -9,8 +9,9 @@ Reshaping and pivot tables
 .. _reshaping.reshaping:
 
 
-pandas provides methods for manipulating a :class:`Series` and :class:`DataFrame` to alter the
-representation of the data for further data processing or data summarization.
+pandas provides methods to reshape :class:`Series` and :class:`DataFrame`
+objects. Reshaping changes how data is arranged so you can analyze or summarize
+it more easily.
 
 * :func:`~pandas.pivot` and :func:`~pandas.pivot_table`: Group unique values within one or more discrete categories.
 * :meth:`~DataFrame.stack` and :meth:`~DataFrame.unstack`: Pivot a column or row level to the opposite axis respectively.
@@ -177,7 +178,7 @@ as having a multi-level index:
 Closely related to the :meth:`~DataFrame.pivot` method are the related
 :meth:`~DataFrame.stack` and :meth:`~DataFrame.unstack` methods available on
 :class:`Series` and :class:`DataFrame`. These methods are designed to work together with
-:class:`MultiIndex` objects (see the section on :ref:`hierarchical indexing
+:class:`MultiIndex` objects (see :ref:`hierarchical indexing
 <advanced.hierarchical>`).
 
 * :meth:`~DataFrame.stack`: "pivot" a level of the (possibly hierarchical) column labels,
