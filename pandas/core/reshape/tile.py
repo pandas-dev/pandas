@@ -397,7 +397,14 @@ def qcut(
     else:
         raise ValueError("`q` should be a positive integer or list-like of quantiles.")
 
-    bins = x_idx.to_series().dropna().quantile(quantiles)
+    ser = x_idx.to_series().dropna()
+    with np.errstate(invalid="ignore"):
+        bins = ser.quantile(quantiles)
+    if not ser.empty and bins.isna().any():
+        low = ser.quantile(quantiles, interpolation="lower")
+        high = ser.quantile(quantiles, interpolation="higher")
+        repl = high.where(np.isposinf(high), low)
+        bins = bins.mask(bins.isna(), repl.to_numpy())
 
     fac, bins = _bins_to_cuts(
         x_idx,
@@ -468,10 +475,22 @@ def _nbins_to_bins(x_idx: Index, nbins: int, right: bool) -> Index:
         else:
             bins = np.linspace(mn, mx, nbins + 1, endpoint=True)  # type: ignore[call-overload]
         adj = (mx - mn) * 0.001  # type: ignore[operator]  # 0.1% of the range
+        if _is_dt_or_td(x_idx.dtype):
+            # 0.1% of a range shorter than 1000 units truncates to zero, which
+            # would leave the extreme value on the open edge of its bin
+            unit = cast("TimeUnit", unit)
+            adj = max(adj, Timedelta(1, unit=unit).as_unit(unit))
         if right:
+            edge = bins[0]
             bins[0] -= adj
+            if bins[0] == edge:
+                # adj is smaller than the float spacing at this magnitude
+                bins[0] = np.nextafter(edge, -np.inf)
         else:
+            edge = bins[-1]
             bins[-1] += adj
+            if bins[-1] == edge:
+                bins[-1] = np.nextafter(edge, np.inf)
 
     return Index(bins, copy=False)
 

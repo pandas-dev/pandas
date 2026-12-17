@@ -46,13 +46,14 @@ class TestResetIndex:
 
     def test_set_index_reset_index_dt64tz(self):
         idx = pd.Index(
-            pd.date_range("20130101", periods=3, tz="US/Eastern", unit="ns"), name="foo"
+            pd.date_range("20130101", periods=3, tz="America/New_York", unit="ns"),
+            name="foo",
         )
 
         # set/reset
         df = pd.DataFrame({"A": [0, 1, 2]}, index=idx)
         result = df.reset_index()
-        assert result["foo"].dtype == "datetime64[ns, US/Eastern]"
+        assert result["foo"].dtype == "datetime64[ns, America/New_York]"
 
         df = result.set_index("foo")
         tm.assert_index_equal(df.index, idx, check_freq=False)
@@ -75,7 +76,7 @@ class TestResetIndex:
         result = df.reset_index()
         tm.assert_frame_equal(result, expected)
 
-    @pytest.mark.parametrize("tz", ["US/Eastern", "dateutil/US/Eastern"])
+    @pytest.mark.parametrize("tz", ["America/New_York", "dateutil/America/New_York"])
     def test_frame_reset_index_tzaware_index(self, tz):
         dr = pd.date_range("2012-06-02", periods=10, tz=tz)
         df = pd.DataFrame(np.random.default_rng(2).standard_normal(len(dr)), dr)
@@ -244,36 +245,51 @@ class TestResetIndex:
         df = pd.DataFrame(
             vals,
             pd.Index(idx, name="a"),
-            columns=[["b", "b", "c"], ["mean", "median", "mean"]],
+            columns=pd.MultiIndex.from_arrays(
+                [["b", "b", "c"], ["mean", "median", "mean"]]
+            ),
         )
         rs = df.reset_index()
         xp = pd.DataFrame(
-            full, columns=[["a", "b", "b", "c"], ["", "mean", "median", "mean"]]
+            full,
+            columns=pd.MultiIndex.from_arrays(
+                [["a", "b", "b", "c"], ["", "mean", "median", "mean"]]
+            ),
         )
         tm.assert_frame_equal(rs, xp)
 
         rs = df.reset_index(col_fill=None)
         xp = pd.DataFrame(
-            full, columns=[["a", "b", "b", "c"], ["a", "mean", "median", "mean"]]
+            full,
+            columns=pd.MultiIndex.from_arrays(
+                [["a", "b", "b", "c"], ["a", "mean", "median", "mean"]]
+            ),
         )
         tm.assert_frame_equal(rs, xp)
 
         rs = df.reset_index(col_level=1, col_fill="blah")
         xp = pd.DataFrame(
-            full, columns=[["blah", "b", "b", "c"], ["a", "mean", "median", "mean"]]
+            full,
+            columns=pd.MultiIndex.from_arrays(
+                [["blah", "b", "b", "c"], ["a", "mean", "median", "mean"]]
+            ),
         )
         tm.assert_frame_equal(rs, xp)
 
         df = pd.DataFrame(
             vals,
             pd.MultiIndex.from_arrays([[0, 1, 2], ["x", "y", "z"]], names=["d", "a"]),
-            columns=[["b", "b", "c"], ["mean", "median", "mean"]],
+            columns=pd.MultiIndex.from_arrays(
+                [["b", "b", "c"], ["mean", "median", "mean"]]
+            ),
         )
         rs = df.reset_index("a")
         xp = pd.DataFrame(
             full,
             pd.Index([0, 1, 2], name="d"),
-            columns=[["a", "b", "b", "c"], ["", "mean", "median", "mean"]],
+            columns=pd.MultiIndex.from_arrays(
+                [["a", "b", "b", "c"], ["", "mean", "median", "mean"]]
+            ),
         )
         tm.assert_frame_equal(rs, xp)
 
@@ -281,7 +297,9 @@ class TestResetIndex:
         xp = pd.DataFrame(
             full,
             pd.Index(range(3), name="d"),
-            columns=[["a", "b", "b", "c"], ["a", "mean", "median", "mean"]],
+            columns=pd.MultiIndex.from_arrays(
+                [["a", "b", "b", "c"], ["a", "mean", "median", "mean"]]
+            ),
         )
         tm.assert_frame_equal(rs, xp)
 
@@ -289,7 +307,9 @@ class TestResetIndex:
         xp = pd.DataFrame(
             full,
             pd.Index(range(3), name="d"),
-            columns=[["blah", "b", "b", "c"], ["a", "mean", "median", "mean"]],
+            columns=pd.MultiIndex.from_arrays(
+                [["blah", "b", "b", "c"], ["a", "mean", "median", "mean"]]
+            ),
         )
         tm.assert_frame_equal(rs, xp)
 

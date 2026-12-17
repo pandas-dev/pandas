@@ -28,6 +28,7 @@ import pytest
 from pandas._config import using_string_dtype
 
 from pandas._libs import lib
+from pandas.compat import pa_version_under26p0
 from pandas.compat._optional import import_optional_dependency
 from pandas.errors import Pandas4Warning
 import pandas.util._test_decorators as td
@@ -230,17 +231,14 @@ def types_table_metadata(dialect: str):
         "types",
         metadata,
         Column("TextCol", TEXT),
-        # error: Cannot infer type argument 1 of "Column"
-        Column("DateCol", date_type),  # type: ignore[misc]
+        Column("DateCol", date_type),
         Column("IntDateCol", Integer),
         Column("IntDateOnlyCol", Integer),
         Column("FloatCol", Float),
         Column("IntCol", Integer),
-        # error: Cannot infer type argument 1 of "Column"
-        Column("BoolCol", bool_type),  # type: ignore[misc]
+        Column("BoolCol", bool_type),
         Column("IntColWithNull", Integer),
-        # error: Cannot infer type argument 1 of "Column"
-        Column("BoolColWithNull", bool_type),  # type: ignore[misc]
+        Column("BoolColWithNull", bool_type),
     )
     return types
 
@@ -2032,15 +2030,31 @@ def test_api_date_and_index(conn, request):
 
 
 @pytest.mark.parametrize("conn", all_connectable)
-def test_api_timedelta(conn, request):
-    # see #6921
+@pytest.mark.parametrize(
+    "dtype, unit",
+    [
+        ("m8[s]", "s"),
+        ("m8[us]", "us"),
+        ("m8[ns]", "ns"),
+        ("duration[us][pyarrow]", "ns"),
+    ],
+)
+def test_api_timedelta(conn, request, dtype, unit):
+    # see #6921, GH#71941: timedeltas are stored as integers in the unit the
+    # warning names
+    if "pyarrow" in dtype:
+        pytest.importorskip("pyarrow")
     conn_name = conn
     conn = request.getfixturevalue(conn)
     if sql.has_table("test_timedelta", conn):
         with sql.SQLDatabase(conn, need_transaction=True) as pandasSQL:
             pandasSQL.drop_table("test_timedelta")
 
-    df = pd.to_timedelta(pd.Series(["00:00:01", "00:00:03"], name="foo")).to_frame()
+    df = (
+        pd.to_timedelta(pd.Series(["00:00:01", "00:00:03"], name="foo"))
+        .astype(dtype)
+        .to_frame()
+    )
 
     if conn_name == "sqlite_adbc_conn":
         request.node.add_marker(
@@ -2054,7 +2068,10 @@ def test_api_timedelta(conn, request):
     else:
         exp_warning = UserWarning
 
-    msg = "the 'timedelta' type is not supported"
+    msg = (
+        "the 'timedelta' type is not supported, and will be written as integer "
+        rf"values \({unit} frequency\) to the database"
+    )
     with tm.assert_produces_warning(exp_warning, check_stacklevel=False, match=msg):
         result_count = df.to_sql(name="test_timedelta", con=conn)
     assert result_count == 2
@@ -2064,15 +2081,20 @@ def test_api_timedelta(conn, request):
         # TODO: Postgres stores an INTERVAL, which ADBC reads as a Month-Day-Nano
         # Interval; the default pandas type mapper maps this to a DateOffset
         # but maybe we should try and restore the timedelta here?
-        expected = pd.Series(
-            [
+        if pa_version_under26p0:
+            offsets = [
                 pd.DateOffset(months=0, days=0, microseconds=1000000, nanoseconds=0),
                 pd.DateOffset(months=0, days=0, microseconds=3000000, nanoseconds=0),
-            ],
-            name="foo",
-        )
+            ]
+        else:
+            offsets = [
+                pd.DateOffset(months=0, days=0, nanoseconds=1000000000),
+                pd.DateOffset(months=0, days=0, nanoseconds=3000000000),
+            ]
+        expected = pd.Series(offsets, name="foo")
     else:
-        expected = df["foo"].astype("int64")
+        per_second = {"s": 1, "ms": 1_000, "us": 1_000_000, "ns": 1_000_000_000}[unit]
+        expected = pd.Series([per_second, 3 * per_second], name="foo")
     tm.assert_series_equal(result["foo"], expected)
 
 
@@ -3140,7 +3162,7 @@ def test_datetime_with_timezone_roundtrip(conn, request):
     expected = pd.DataFrame(
         {
             "A": pd.date_range(
-                "2013-01-01 09:00:00", periods=3, tz="US/Pacific", unit="us"
+                "2013-01-01 09:00:00", periods=3, tz="America/Los_Angeles", unit="us"
             )
         }
     )
@@ -4014,6 +4036,42 @@ def test_read_sql_dtype_backend_table(
             tm.assert_frame_equal(result, expected)
 
 
+@pytest.mark.parametrize("conn", sqlalchemy_connectable)
+@pytest.mark.parametrize("all_na", [False, True], ids=["empty", "all_na"])
+def test_read_sql_table_no_values_dtype_backend(conn, request, dtype_backend, all_na):
+    # GH#72296 an empty table or all-NA columns keep the dtypes of the schema
+    conn_name = conn
+    conn = request.getfixturevalue(conn)
+    df = pd.DataFrame(
+        {
+            "a": pd.array([1, 2], dtype="Int64"),
+            "b": pd.array([1.5, 2.5], dtype="Float64"),
+            "c": pd.array([True, False], dtype="boolean"),
+            "d": pd.array(["x", "y"], dtype="string"),
+        }
+    )
+    # Same schema for both tables; only the values differ
+    df.to_sql(name="test_full", con=conn, index=False, if_exists="replace")
+    no_values = df.mask(df.notna()) if all_na else df.iloc[:0]
+    no_values.to_sql(name="test_no_values", con=conn, index=False, if_exists="replace")
+
+    expected = read_sql_table("test_full", conn, dtype_backend=dtype_backend)
+    result = read_sql_table("test_no_values", conn, dtype_backend=dtype_backend)
+
+    assert len(result) == (2 if all_na else 0)
+    assert result.isna().all(axis=None)
+    tm.assert_series_equal(result.dtypes, expected.dtypes)
+    if dtype_backend == "numpy_nullable":
+        # MySQL stores BOOLEAN as TINYINT(1), which reads back as Int64
+        bool_dtype = pd.Int64Dtype() if "mysql" in conn_name else pd.BooleanDtype()
+        assert list(result.dtypes) == [
+            pd.Int64Dtype(),
+            pd.Float64Dtype(),
+            bool_dtype,
+            pd.StringDtype(),
+        ]
+
+
 @pytest.mark.parametrize("conn", all_connectable)
 @pytest.mark.parametrize("func", ["read_sql", "read_sql_table", "read_sql_query"])
 def test_read_sql_invalid_dtype_backend_table(conn, request, func, dtype_backend_data):
@@ -4498,7 +4556,9 @@ def test_sqlite_datetime_time(tz_aware, sqlite_buildin):
     if not tz_aware:
         tz_times = [time(9, 0, 0), time(9, 1, 30)]
     else:
-        tz_dt = pd.date_range("2013-01-01 09:00:00", periods=2, tz="US/Pacific")
+        tz_dt = pd.date_range(
+            "2013-01-01 09:00:00", periods=2, tz="America/Los_Angeles"
+        )
         tz_times = pd.Series(tz_dt.to_pydatetime()).map(lambda dt: dt.timetz())
 
     df = pd.DataFrame(tz_times, columns=["a"])

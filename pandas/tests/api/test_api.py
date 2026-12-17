@@ -487,7 +487,7 @@ class TestApi(Base):
 
 class TestErrors(Base):
     def test_errors(self):
-        ignored = ["_CurrentDeprecationWarning", "abc", "ctypes", "cow"]
+        ignored = ["_CurrentDeprecationWarning", "abc", "ctypes", "cow", "messages"]
         self.check(pd.errors, pd.errors.__all__, ignored=ignored)
 
 
@@ -614,6 +614,7 @@ def test_attributes_module(module_name):
 @pytest.mark.skipif(
     sys.version_info < (3, 15), reason="PEP 810 lazy imports require Python 3.15+"
 )
+@pytest.mark.single_cpu
 def test_lazy_imports():
     # `import pandas` should not eagerly import the deferred I/O backends
     code = (
@@ -627,6 +628,7 @@ def test_lazy_imports():
 @pytest.mark.skipif(
     sys.version_info < (3, 15), reason="PEP 810 lazy imports require Python 3.15+"
 )
+@pytest.mark.single_cpu
 def test_lazy_imports_read_csv():
     # pd.read_csv must only load pandas.io.parsers, not sibling backends
     code = (
@@ -643,6 +645,7 @@ def test_lazy_imports_read_csv():
         [sys.executable, "-X", "lazy_imports=normal", "-c", code],
         capture_output=True,
         text=True,
+        encoding="utf-8",
         check=False,
     )
     assert result.returncode == 0, result.stderr
@@ -651,6 +654,7 @@ def test_lazy_imports_read_csv():
 @pytest.mark.skipif(
     sys.version_info < (3, 15), reason="PEP 810 lazy imports require Python 3.15+"
 )
+@pytest.mark.single_cpu
 def test_lazy_imports_io_namespace():
     code = (
         "import pandas as pd, sys\n"
@@ -671,6 +675,7 @@ def test_lazy_imports_io_namespace():
         [sys.executable, "-X", "lazy_imports=normal", "-c", code],
         capture_output=True,
         text=True,
+        encoding="utf-8",
         check=False,
     )
     assert result.returncode == 0, result.stderr

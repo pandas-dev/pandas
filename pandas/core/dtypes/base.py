@@ -190,7 +190,7 @@ class ExtensionDtype:
 
         This is used in e.g. ExtensionArray.take. This should be the
         user-facing "boxed" version of the NA value, not the physical NA value
-        for storage.  e.g. for JSONArray, this is an empty dictionary.
+        for storage.
         """
         return np.nan
 
@@ -543,7 +543,9 @@ class StorageExtensionDtype(ExtensionDtype):
 
 
 @set_module("pandas.api.extensions")
-def register_extension_dtype(cls: type_t[ExtensionDtypeT]) -> type_t[ExtensionDtypeT]:
+def register_extension_dtype[ExtensionDtypeT: "ExtensionDtype"](
+    cls: type_t[ExtensionDtypeT],
+) -> type_t[ExtensionDtypeT]:
     """
     Register an ExtensionType with pandas as class decorator.
 
