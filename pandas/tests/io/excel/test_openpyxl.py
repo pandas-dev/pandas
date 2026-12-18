@@ -188,7 +188,7 @@ def test_append_nonexistent_file(tmp_path, if_sheet_exists):
         df.to_excel(writer, index=False)
 
     result = pd.read_excel(path, engine="openpyxl")
-    pd.testing.assert_frame_equal(result, df)
+    tm.assert_frame_equal(result, df)
 
 
 @pytest.mark.parametrize(
