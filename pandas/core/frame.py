@@ -1845,15 +1845,13 @@ class DataFrame(NDFrame, OpsMixin):
         orient = orient.lower()  # type: ignore[assignment]
         if orient == "index":
             if len(data) > 0:
+                index = Index(data.keys())
                 # TODO speed up Series case
                 if isinstance(next(iter(data.values())), (Series, dict)):
-                    index = Index(data.keys())
                     data = _from_nested_dict(
                         dict(zip(index, data.values(), strict=True))
                     )
                 else:
-                    # GH#18484 the deprecation covers passed axes, not dict keys
-                    index = ensure_index(list(data.keys()), tupleize_list=False)
                     # error: Incompatible types in assignment (expression has type
                     # "List[Any]", variable has type "Dict[Any, Any]")
                     data = list(data.values())  # type: ignore[assignment]
