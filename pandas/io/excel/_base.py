@@ -1055,11 +1055,11 @@ class ExcelWriter(Generic[_WorkbookT]):
         File mode to use (write or append). Append does not work with fsspec
         URLs.
 
-         .. versionchanged:: 3.2.0
+        .. versionchanged:: 3.2.0
 
-            When using ``engine="openpyxl"`` and ``mode="a"``,
-            a new workbook is created if the local file does not exist
-            and no ``engine_kwargs`` are supplied.
+           When using ``engine="openpyxl"`` and ``mode="a"``,
+           a new workbook is created if the local file does not exist
+           and no ``engine_kwargs`` are supplied.
 
         .. warning::
 
