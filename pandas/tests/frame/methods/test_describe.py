@@ -1,6 +1,8 @@
 import numpy as np
 import pytest
 
+from pandas.errors import Pandas4Warning
+
 import pandas as pd
 import pandas._testing as tm
 
@@ -491,3 +493,11 @@ class TestDataFrameDescribe:
         )
 
         tm.assert_frame_equal(result, expected)
+
+
+def test_describe_non_keyword_deprecated(frame_or_series):
+    obj = frame_or_series([1, 2, 3])
+    msg = rf"all arguments of {frame_or_series.__name__}\.describe will be keyword-only"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        result = obj.describe([0.5])
+    tm.assert_equal(result, obj.describe(percentiles=[0.5]))
