@@ -17,6 +17,7 @@ import pytest
 from pandas.compat._optional import import_optional_dependency
 from pandas.errors import (
     EmptyDataError,
+    Pandas4Warning,
     ParserError,
 )
 import pandas.util._test_decorators as td
@@ -29,10 +30,10 @@ from pandas.io.xml import read_xml
 
 # CHECK LIST
 
-# [x] - ValueError: "Values for parser can only be lxml or etree."
+# [x] - ValueError: "Values for engine can only be lxml or etree."
 
 # etree
-# [X] - ImportError: "lxml not found, please install or use the etree parser."
+# [X] - ImportError: "lxml not found, please install or use the etree engine."
 # [X] - TypeError: "expected str, bytes or os.PathLike object, not NoneType"
 # [X] - ValueError: "Either element or attributes can be parsed not both."
 # [X] - ValueError: "xpath does not return any nodes..."
@@ -70,7 +71,7 @@ from pandas.io.xml import read_xml
 # [X] - OSError: "failed to load external entity"
 # [X] - XMLSyntaxError: "Start tag expected, '<' not found"
 # []  - ParserError: (FAILSAFE CATCH ALL FOR VERY COMPLEX XML
-# [X] - ValueError: "Values for parser can only be lxml or etree."
+# [X] - ValueError: "Values for engine can only be lxml or etree."
 # [X] - UnicodeDecodeError: "'utf-8' codec can't decode byte 0xe9..."
 # [X] - UnicodeError: "UTF-16 stream does not start with BOM"
 # [X] - BadZipFile: "File is not a zip file"
@@ -273,17 +274,17 @@ def read_xml_iterparse_comp(comp_path, compression_only, temp_path, **kwargs):
 
 def test_parser_consistency_file(xml_books):
     pytest.importorskip("lxml")
-    df_file_lxml = read_xml(xml_books, parser="lxml")
-    df_file_etree = read_xml(xml_books, parser="etree")
+    df_file_lxml = read_xml(xml_books, engine="lxml")
+    df_file_etree = read_xml(xml_books, engine="etree")
 
     df_iter_lxml = read_xml(
         xml_books,
-        parser="lxml",
+        engine="lxml",
         iterparse={"book": ["category", "title", "year", "author", "price"]},
     )
     df_iter_etree = read_xml(
         xml_books,
-        parser="etree",
+        engine="etree",
         iterparse={"book": ["category", "title", "year", "author", "price"]},
     )
 
@@ -297,10 +298,10 @@ def test_parser_consistency_file(xml_books):
 def test_parser_consistency_url(parser, httpserver):
     httpserver.serve_content(content=xml_default_nmsp)
 
-    df_xpath = read_xml(StringIO(xml_default_nmsp), parser=parser)
+    df_xpath = read_xml(StringIO(xml_default_nmsp), engine=parser)
     df_iter = read_xml(
         BytesIO(xml_default_nmsp.encode()),
-        parser=parser,
+        engine=parser,
         iterparse={"row": ["shape", "degrees", "sides"]},
     )
 
@@ -309,7 +310,7 @@ def test_parser_consistency_url(parser, httpserver):
 
 def test_file_like(xml_books, parser, mode):
     with open(xml_books, mode, encoding="utf-8" if mode == "r" else None) as f:
-        df_file = read_xml(f, parser=parser)
+        df_file = read_xml(f, engine=parser)
 
     df_expected = pd.DataFrame(
         {
@@ -330,7 +331,7 @@ def test_file_io(xml_books, parser, mode):
 
     df_io = read_xml(
         (BytesIO(xml_obj) if isinstance(xml_obj, bytes) else StringIO(xml_obj)),
-        parser=parser,
+        engine=parser,
     )
 
     df_expected = pd.DataFrame(
@@ -355,7 +356,7 @@ def test_file_buffered_reader_string(xml_books, parser, mode):
     elif mode == "r":
         xml_obj = StringIO(xml_obj)
 
-    df_str = read_xml(xml_obj, parser=parser)
+    df_str = read_xml(xml_obj, engine=parser)
 
     df_expected = pd.DataFrame(
         {
@@ -380,7 +381,7 @@ def test_file_buffered_reader_no_xml_declaration(xml_books, parser, mode):
     elif mode == "r":
         xml_obj = StringIO(xml_obj)
 
-    df_str = read_xml(xml_obj, parser=parser)
+    df_str = read_xml(xml_obj, engine=parser)
 
     df_expected = pd.DataFrame(
         {
@@ -398,7 +399,7 @@ def test_file_buffered_reader_no_xml_declaration(xml_books, parser, mode):
 def test_string_charset(parser):
     txt = "<中文標籤><row><c1>1</c1><c2>2</c2></row></中文標籤>"
 
-    df_str = read_xml(StringIO(txt), parser=parser)
+    df_str = read_xml(StringIO(txt), engine=parser)
 
     df_expected = pd.DataFrame({"c1": 1, "c2": 2}, index=range(1))
 
@@ -406,7 +407,7 @@ def test_string_charset(parser):
 
 
 def test_file_charset(xml_doc_ch_utf, parser):
-    df_file = read_xml(xml_doc_ch_utf, parser=parser)
+    df_file = read_xml(xml_doc_ch_utf, engine=parser)
 
     df_expected = pd.DataFrame(
         {
@@ -438,7 +439,7 @@ def test_file_charset(xml_doc_ch_utf, parser):
 
 def test_file_handle_close(xml_books, parser):
     with open(xml_books, "rb") as f:
-        read_xml(BytesIO(f.read()), parser=parser)
+        read_xml(BytesIO(f.read()), engine=parser)
 
         assert not f.closed
 
@@ -459,7 +460,7 @@ def test_empty_string_lxml(val):
     else:
         data = BytesIO(val)
     with pytest.raises(lxml_etree.XMLSyntaxError, match=msg):
-        read_xml(data, parser="lxml")
+        read_xml(data, engine="lxml")
 
 
 @pytest.mark.parametrize("val", ["", b""])
@@ -469,7 +470,7 @@ def test_empty_string_etree(val):
     else:
         data = BytesIO(val)
     with pytest.raises(ParseError, match="no element found"):
-        read_xml(data, parser="etree")
+        read_xml(data, engine="etree")
 
 
 def test_wrong_file_path(parser):
@@ -478,7 +479,7 @@ def test_wrong_file_path(parser):
     with pytest.raises(
         FileNotFoundError, match=rf"\[Errno {errno.ENOENT}\] No such file or directory"
     ):
-        read_xml(filename, parser=parser)
+        read_xml(filename, engine=parser)
 
 
 @pytest.mark.network
@@ -507,7 +508,7 @@ def test_url(httpserver, xml_file):
 def test_wrong_url(parser, httpserver):
     httpserver.serve_content("NOT FOUND", code=404)
     with tm.raises_http_error(match="HTTP Error 404: NOT FOUND"):
-        read_xml(httpserver.url, xpath=".//book[count(*)=4]", parser=parser)
+        read_xml(httpserver.url, xpath=".//book[count(*)=4]", engine=parser)
 
 
 # CONTENT
@@ -536,12 +537,12 @@ def test_whitespace(parser, temp_file):
         </row>
       </data>"""
 
-    df_xpath = read_xml(StringIO(xml), parser=parser, dtype="string")
+    df_xpath = read_xml(StringIO(xml), engine=parser, dtype="string")
 
     df_iter = read_xml_iterparse(
         xml,
         temp_file,
-        parser=parser,
+        engine=parser,
         iterparse={"row": ["sides", "shape", "degrees"]},
         dtype="string",
     )
@@ -569,21 +570,21 @@ def test_whitespace(parser, temp_file):
 def test_empty_xpath_lxml(xml_books):
     pytest.importorskip("lxml")
     with pytest.raises(ValueError, match=("xpath does not return any nodes")):
-        read_xml(xml_books, xpath=".//python", parser="lxml")
+        read_xml(xml_books, xpath=".//python", engine="lxml")
 
 
 def test_bad_xpath_etree(xml_books):
     with pytest.raises(
         SyntaxError, match=("You have used an incorrect or unsupported XPath")
     ):
-        read_xml(xml_books, xpath=".//[book]", parser="etree")
+        read_xml(xml_books, xpath=".//[book]", engine="etree")
 
 
 def test_bad_xpath_lxml(xml_books):
     lxml_etree = pytest.importorskip("lxml.etree")
 
     with pytest.raises(lxml_etree.XPathEvalError, match=("Invalid expression")):
-        read_xml(xml_books, xpath=".//[book]", parser="lxml")
+        read_xml(xml_books, xpath=".//[book]", engine="lxml")
 
 
 # NAMESPACE
@@ -594,13 +595,13 @@ def test_default_namespace(parser, temp_file):
         StringIO(xml_default_nmsp),
         xpath=".//ns:row",
         namespaces={"ns": "http://example.com"},
-        parser=parser,
+        engine=parser,
     )
 
     df_iter = read_xml_iterparse(
         xml_default_nmsp,
         temp_file,
-        parser=parser,
+        engine=parser,
         iterparse={"row": ["shape", "degrees", "sides"]},
     )
 
@@ -621,12 +622,12 @@ def test_prefix_namespace(parser, temp_file):
         StringIO(xml_prefix_nmsp),
         xpath=".//doc:row",
         namespaces={"doc": "http://example.com"},
-        parser=parser,
+        engine=parser,
     )
     df_iter = read_xml_iterparse(
         xml_prefix_nmsp,
         temp_file,
-        parser=parser,
+        engine=parser,
         iterparse={"row": ["shape", "degrees", "sides"]},
     )
 
@@ -648,14 +649,14 @@ def test_consistency_default_namespace():
         StringIO(xml_default_nmsp),
         xpath=".//ns:row",
         namespaces={"ns": "http://example.com"},
-        parser="lxml",
+        engine="lxml",
     )
 
     df_etree = read_xml(
         StringIO(xml_default_nmsp),
         xpath=".//doc:row",
         namespaces={"doc": "http://example.com"},
-        parser="etree",
+        engine="etree",
     )
 
     tm.assert_frame_equal(df_lxml, df_etree)
@@ -667,14 +668,14 @@ def test_consistency_prefix_namespace():
         StringIO(xml_prefix_nmsp),
         xpath=".//doc:row",
         namespaces={"doc": "http://example.com"},
-        parser="lxml",
+        engine="lxml",
     )
 
     df_etree = read_xml(
         StringIO(xml_prefix_nmsp),
         xpath=".//doc:row",
         namespaces={"doc": "http://example.com"},
-        parser="etree",
+        engine="etree",
     )
 
     tm.assert_frame_equal(df_lxml, df_etree)
@@ -685,19 +686,19 @@ def test_consistency_prefix_namespace():
 
 def test_missing_prefix_with_default_namespace(xml_books, parser):
     with pytest.raises(ValueError, match=("xpath does not return any nodes")):
-        read_xml(xml_books, xpath=".//Placemark", parser=parser)
+        read_xml(xml_books, xpath=".//Placemark", engine=parser)
 
 
 def test_missing_prefix_definition_etree(kml_cta_rail_lines):
     with pytest.raises(SyntaxError, match=("you used an undeclared namespace prefix")):
-        read_xml(kml_cta_rail_lines, xpath=".//kml:Placemark", parser="etree")
+        read_xml(kml_cta_rail_lines, xpath=".//kml:Placemark", engine="etree")
 
 
 def test_missing_prefix_definition_lxml(kml_cta_rail_lines):
     lxml_etree = pytest.importorskip("lxml.etree")
 
     with pytest.raises(lxml_etree.XPathEvalError, match=("Undefined namespace prefix")):
-        read_xml(kml_cta_rail_lines, xpath=".//kml:Placemark", parser="lxml")
+        read_xml(kml_cta_rail_lines, xpath=".//kml:Placemark", engine="lxml")
 
 
 @pytest.mark.parametrize("key", ["", None])
@@ -710,7 +711,7 @@ def test_none_namespace_prefix(key):
             StringIO(xml_default_nmsp),
             xpath=".//kml:Placemark",
             namespaces={key: "http://www.opengis.net/kml/2.2"},
-            parser="lxml",
+            engine="lxml",
         )
 
 
@@ -718,10 +719,10 @@ def test_none_namespace_prefix(key):
 
 
 def test_file_elems_and_attrs(xml_books, parser):
-    df_file = read_xml(xml_books, parser=parser)
+    df_file = read_xml(xml_books, engine=parser)
     df_iter = read_xml(
         xml_books,
-        parser=parser,
+        engine=parser,
         iterparse={"book": ["category", "title", "author", "year", "price"]},
     )
     df_expected = pd.DataFrame(
@@ -739,8 +740,8 @@ def test_file_elems_and_attrs(xml_books, parser):
 
 
 def test_file_only_attrs(xml_books, parser):
-    df_file = read_xml(xml_books, attrs_only=True, parser=parser)
-    df_iter = read_xml(xml_books, parser=parser, iterparse={"book": ["category"]})
+    df_file = read_xml(xml_books, attrs_only=True, engine=parser)
+    df_iter = read_xml(xml_books, engine=parser, iterparse={"book": ["category"]})
     df_expected = pd.DataFrame({"category": ["cooking", "children", "web"]})
 
     tm.assert_frame_equal(df_file, df_expected)
@@ -748,10 +749,10 @@ def test_file_only_attrs(xml_books, parser):
 
 
 def test_file_only_elems(xml_books, parser):
-    df_file = read_xml(xml_books, elems_only=True, parser=parser)
+    df_file = read_xml(xml_books, elems_only=True, engine=parser)
     df_iter = read_xml(
         xml_books,
-        parser=parser,
+        engine=parser,
         iterparse={"book": ["title", "author", "year", "price"]},
     )
     df_expected = pd.DataFrame(
@@ -772,7 +773,7 @@ def test_elem_and_attrs_only(kml_cta_rail_lines, parser):
         ValueError,
         match=("Either element or attributes can be parsed not both"),
     ):
-        read_xml(kml_cta_rail_lines, elems_only=True, attrs_only=True, parser=parser)
+        read_xml(kml_cta_rail_lines, elems_only=True, attrs_only=True, engine=parser)
 
 
 def test_empty_attrs_only(parser):
@@ -796,7 +797,7 @@ def test_empty_attrs_only(parser):
         ValueError,
         match=("xpath does not return any nodes or attributes"),
     ):
-        read_xml(StringIO(xml), xpath="./row", attrs_only=True, parser=parser)
+        read_xml(StringIO(xml), xpath="./row", attrs_only=True, engine=parser)
 
 
 def test_empty_elems_only(parser):
@@ -811,7 +812,7 @@ def test_empty_elems_only(parser):
         ValueError,
         match=("xpath does not return any nodes or attributes"),
     ):
-        read_xml(StringIO(xml), xpath="./row", elems_only=True, parser=parser)
+        read_xml(StringIO(xml), xpath="./row", elems_only=True, engine=parser)
 
 
 def test_attribute_centric_xml(temp_file):
@@ -837,13 +838,13 @@ def test_attribute_centric_xml(temp_file):
 </TrainSchedule>"""
 
     df_lxml = read_xml(StringIO(xml), xpath=".//station")
-    df_etree = read_xml(StringIO(xml), xpath=".//station", parser="etree")
+    df_etree = read_xml(StringIO(xml), xpath=".//station", engine="etree")
 
     df_iter_lx = read_xml_iterparse(
         xml, temp_file, iterparse={"station": ["Name", "coords"]}
     )
     df_iter_et = read_xml_iterparse(
-        xml, temp_file, parser="etree", iterparse={"station": ["Name", "coords"]}
+        xml, temp_file, engine="etree", iterparse={"station": ["Name", "coords"]}
     )
 
     tm.assert_frame_equal(df_lxml, df_etree)
@@ -855,11 +856,11 @@ def test_attribute_centric_xml(temp_file):
 
 def test_names_option_output(xml_books, parser):
     df_file = read_xml(
-        xml_books, names=["Col1", "Col2", "Col3", "Col4", "Col5"], parser=parser
+        xml_books, names=["Col1", "Col2", "Col3", "Col4", "Col5"], engine=parser
     )
     df_iter = read_xml(
         xml_books,
-        parser=parser,
+        engine=parser,
         names=["Col1", "Col2", "Col3", "Col4", "Col5"],
         iterparse={"book": ["category", "title", "author", "year", "price"]},
     )
@@ -893,14 +894,14 @@ def test_repeat_names(parser, temp_file):
     df_xpath = read_xml(
         StringIO(xml),
         xpath=".//shape",
-        parser=parser,
+        engine=parser,
         names=["type_dim", "shape", "type_edge"],
     )
 
     df_iter = read_xml_iterparse(
         xml,
         temp_file,
-        parser=parser,
+        engine=parser,
         iterparse={"shape": ["type", "name", "type"]},
         names=["type_dim", "shape", "type_edge"],
     )
@@ -938,13 +939,13 @@ def test_repeat_values_new_names(parser, temp_file):
   </shape>
 </shapes>"""
     df_xpath = read_xml(
-        StringIO(xml), xpath=".//shape", parser=parser, names=["name", "group"]
+        StringIO(xml), xpath=".//shape", engine=parser, names=["name", "group"]
     )
 
     df_iter = read_xml_iterparse(
         xml,
         temp_file,
-        parser=parser,
+        engine=parser,
         iterparse={"shape": ["name", "family"]},
         names=["name", "group"],
     )
@@ -985,14 +986,14 @@ def test_repeat_elements(parser, temp_file):
     df_xpath = read_xml(
         StringIO(xml),
         xpath=".//shape",
-        parser=parser,
+        engine=parser,
         names=["name", "family", "degrees", "sides"],
     )
 
     df_iter = read_xml_iterparse(
         xml,
         temp_file,
-        parser=parser,
+        engine=parser,
         iterparse={"shape": ["value", "value", "value", "value"]},
         names=["name", "family", "degrees", "sides"],
     )
@@ -1020,7 +1021,7 @@ def test_repeat_elements_past_parser_buffer(parser, temp_file):
     df_iter = read_xml_iterparse(
         f"<data>\n{rows}</data>",
         temp_file,
-        parser=parser,
+        engine=parser,
         iterparse={"row": ["a", "a"]},
         names=["a1", "a2"],
     )
@@ -1045,7 +1046,7 @@ def test_repeat_elements_equal_values(parser, temp_file):
     df_iter = read_xml_iterparse(
         xml,
         temp_file,
-        parser=parser,
+        engine=parser,
         iterparse={"row": ["a", "a", "a"]},
         names=["a1", "a2", "a3"],
     )
@@ -1062,7 +1063,7 @@ def test_repeat_attributes_equal_values(parser, temp_file):
     df_iter = read_xml_iterparse(
         '<data><row><x id="1"/><x id="1"/></row></data>',
         temp_file,
-        parser=parser,
+        engine=parser,
         iterparse={"row": ["id", "id"]},
         names=["i1", "i2"],
     )
@@ -1089,7 +1090,7 @@ def test_repeat_elements_document_order(parser, temp_file, xml, cols, expected):
     df_iter = read_xml_iterparse(
         f"<data>{xml}</data>",
         temp_file,
-        parser=parser,
+        engine=parser,
         iterparse={"row": cols},
         names=names,
     )
@@ -1101,12 +1102,12 @@ def test_repeat_elements_document_order(parser, temp_file, xml, cols, expected):
 
 def test_names_option_wrong_length(xml_books, parser):
     with pytest.raises(ValueError, match=("names does not match length")):
-        read_xml(xml_books, names=["Col1", "Col2", "Col3"], parser=parser)
+        read_xml(xml_books, names=["Col1", "Col2", "Col3"], engine=parser)
 
 
 def test_names_option_wrong_type(xml_books, parser):
     with pytest.raises(TypeError, match=("is not a valid type for names")):
-        read_xml(xml_books, names="Col1, Col2, Col3", parser=parser)
+        read_xml(xml_books, names="Col1, Col2, Col3", engine=parser)
 
 
 # ENCODING
@@ -1114,7 +1115,7 @@ def test_names_option_wrong_type(xml_books, parser):
 
 def test_wrong_encoding(xml_baby_names, parser):
     with pytest.raises(UnicodeDecodeError, match=("'utf-8' codec can't decode")):
-        read_xml(xml_baby_names, parser=parser)
+        read_xml(xml_baby_names, engine=parser)
 
 
 def test_utf16_encoding(xml_baby_names, parser):
@@ -1127,33 +1128,33 @@ def test_utf16_encoding(xml_baby_names, parser):
             ]
         ),
     ):
-        read_xml(xml_baby_names, encoding="UTF-16", parser=parser)
+        read_xml(xml_baby_names, encoding="UTF-16", engine=parser)
 
 
 def test_unknown_encoding(xml_baby_names, parser):
     with pytest.raises(LookupError, match=("unknown encoding: UFT-8")):
-        read_xml(xml_baby_names, encoding="UFT-8", parser=parser)
+        read_xml(xml_baby_names, encoding="UFT-8", engine=parser)
 
 
 def test_ascii_encoding(xml_baby_names, parser):
     with pytest.raises(UnicodeDecodeError, match=("'ascii' codec can't decode byte")):
-        read_xml(xml_baby_names, encoding="ascii", parser=parser)
+        read_xml(xml_baby_names, encoding="ascii", engine=parser)
 
 
 def test_parser_consistency_with_encoding(xml_baby_names):
     pytest.importorskip("lxml")
-    df_xpath_lxml = read_xml(xml_baby_names, parser="lxml", encoding="ISO-8859-1")
-    df_xpath_etree = read_xml(xml_baby_names, parser="etree", encoding="iso-8859-1")
+    df_xpath_lxml = read_xml(xml_baby_names, engine="lxml", encoding="ISO-8859-1")
+    df_xpath_etree = read_xml(xml_baby_names, engine="etree", encoding="iso-8859-1")
 
     df_iter_lxml = read_xml(
         xml_baby_names,
-        parser="lxml",
+        engine="lxml",
         encoding="ISO-8859-1",
         iterparse={"row": ["rank", "malename", "femalename"]},
     )
     df_iter_etree = read_xml(
         xml_baby_names,
-        parser="etree",
+        engine="etree",
         encoding="ISO-8859-1",
         iterparse={"row": ["rank", "malename", "femalename"]},
     )
@@ -1173,7 +1174,7 @@ def test_wrong_encoding_for_lxml():
 </data>
 """
     with pytest.raises(TypeError, match="encoding None"):
-        read_xml(StringIO(data), parser="lxml", encoding=None)
+        read_xml(StringIO(data), engine="lxml", encoding=None)
 
 
 def test_none_encoding_etree():
@@ -1184,7 +1185,7 @@ def test_none_encoding_etree():
   </row>
 </data>
 """
-    result = read_xml(StringIO(data), parser="etree", encoding=None)
+    result = read_xml(StringIO(data), engine="etree", encoding=None)
     expected = pd.DataFrame({"a": ["c"]})
     tm.assert_frame_equal(result, expected)
 
@@ -1195,16 +1196,32 @@ def test_none_encoding_etree():
 @td.skip_if_installed("lxml")
 def test_default_parser_no_lxml(xml_books):
     with pytest.raises(
-        ImportError, match=("lxml not found, please install or use the etree parser.")
+        ImportError, match=("lxml not found, please install or use the etree engine.")
     ):
         read_xml(xml_books)
 
 
 def test_wrong_parser(xml_books):
     with pytest.raises(
-        ValueError, match=("Values for parser can only be lxml or etree.")
+        ValueError, match=("Values for engine can only be lxml or etree.")
     ):
-        read_xml(xml_books, parser="bs4")
+        read_xml(xml_books, engine="bs4")
+
+
+def test_parser_deprecated(xml_books, parser):
+    # GH#72566
+    msg = "The 'parser' keyword in read_xml is deprecated"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        result = read_xml(xml_books, parser=parser)
+    expected = read_xml(xml_books, engine=parser)
+    tm.assert_frame_equal(result, expected)
+
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        with pytest.raises(ValueError, match="Values for engine can only be"):
+            read_xml(xml_books, parser="bs4")
+
+    with pytest.raises(TypeError, match="Cannot specify both"):
+        read_xml(xml_books, engine=parser, parser=parser)
 
 
 # STYLESHEET
@@ -1431,7 +1448,7 @@ def test_stylesheet_with_etree(kml_cta_rail_lines, xsl_flatten_doc):
     with pytest.raises(
         ValueError, match=("To use stylesheet, you need lxml installed")
     ):
-        read_xml(kml_cta_rail_lines, parser="etree", stylesheet=xsl_flatten_doc)
+        read_xml(kml_cta_rail_lines, engine="etree", stylesheet=xsl_flatten_doc)
 
 
 @pytest.mark.parametrize("val", [StringIO(""), BytesIO(b"")])
@@ -1450,7 +1467,7 @@ def test_file_like_iterparse(xml_books, parser, mode):
             ):
                 read_xml(
                     f,
-                    parser=parser,
+                    engine=parser,
                     iterparse={
                         "book": ["category", "title", "year", "author", "price"]
                     },
@@ -1459,7 +1476,7 @@ def test_file_like_iterparse(xml_books, parser, mode):
         else:
             df_filelike = read_xml(
                 f,
-                parser=parser,
+                engine=parser,
                 iterparse={"book": ["category", "title", "year", "author", "price"]},
             )
 
@@ -1490,7 +1507,7 @@ def test_file_io_iterparse(xml_books, parser, mode):
                 ):
                     read_xml(
                         b,
-                        parser=parser,
+                        engine=parser,
                         iterparse={
                             "book": ["category", "title", "year", "author", "price"]
                         },
@@ -1499,7 +1516,7 @@ def test_file_io_iterparse(xml_books, parser, mode):
             else:
                 df_fileio = read_xml(
                     b,
-                    parser=parser,
+                    engine=parser,
                     iterparse={
                         "book": ["category", "title", "year", "author", "price"]
                     },
@@ -1528,21 +1545,21 @@ def test_url_path_error(parser, httpserver, xml_file):
         ):
             read_xml(
                 httpserver.url,
-                parser=parser,
+                engine=parser,
                 iterparse={"row": ["shape", "degrees", "sides", "date"]},
             )
 
 
 def test_compression_error(parser, compression_only, tmp_path):
     path = tmp_path / "geom_xml.zip"
-    geom_df.to_xml(path, parser=parser, compression=compression_only)
+    geom_df.to_xml(path, engine=parser, compression=compression_only)
 
     with pytest.raises(
         ParserError, match=("iterparse is designed for large XML files")
     ):
         read_xml(
             path,
-            parser=parser,
+            engine=parser,
             iterparse={"row": ["shape", "degrees", "sides", "date"]},
             compression=compression_only,
         )
@@ -1552,7 +1569,7 @@ def test_wrong_dict_type(xml_books, parser):
     with pytest.raises(TypeError, match="list is not a valid type for iterparse"):
         read_xml(
             xml_books,
-            parser=parser,
+            engine=parser,
             iterparse=["category", "title", "year", "author", "price"],
         )
 
@@ -1561,7 +1578,7 @@ def test_wrong_dict_value(xml_books, parser):
     with pytest.raises(
         TypeError, match="<class 'str'> is not a valid type for value in iterparse"
     ):
-        read_xml(xml_books, parser=parser, iterparse={"book": "category"})
+        read_xml(xml_books, engine=parser, iterparse={"book": "category"})
 
 
 def test_bad_xml(parser, temp_file):
@@ -1596,7 +1613,7 @@ def test_bad_xml(parser, temp_file):
     ):
         read_xml(
             temp_file,
-            parser=parser,
+            engine=parser,
             parse_dates=["date"],
             iterparse={"row": ["shape", "degrees", "sides", "date"]},
         )
@@ -1620,10 +1637,10 @@ def test_comment(parser, temp_file):
 </shapes>
 <!-- comment after root -->"""
 
-    df_xpath = read_xml(StringIO(xml), xpath=".//shape", parser=parser)
+    df_xpath = read_xml(StringIO(xml), xpath=".//shape", engine=parser)
 
     df_iter = read_xml_iterparse(
-        xml, temp_file, parser=parser, iterparse={"shape": ["name", "type"]}
+        xml, temp_file, engine=parser, iterparse={"shape": ["name", "type"]}
     )
 
     df_expected = pd.DataFrame(
@@ -1656,10 +1673,10 @@ def test_dtd(parser, temp_file):
   </shape>
 </shapes>"""
 
-    df_xpath = read_xml(StringIO(xml), xpath=".//shape", parser=parser)
+    df_xpath = read_xml(StringIO(xml), xpath=".//shape", engine=parser)
 
     df_iter = read_xml_iterparse(
-        xml, temp_file, parser=parser, iterparse={"shape": ["name", "type"]}
+        xml, temp_file, engine=parser, iterparse={"shape": ["name", "type"]}
     )
 
     df_expected = pd.DataFrame(
@@ -1686,10 +1703,10 @@ def test_internal_entity(parser, temp_file):
   </shape>
 </shapes>"""
 
-    df_xpath = read_xml(StringIO(xml), xpath=".//shape", parser=parser)
+    df_xpath = read_xml(StringIO(xml), xpath=".//shape", engine=parser)
 
     df_iter = read_xml_iterparse(
-        xml, temp_file, parser=parser, iterparse={"shape": ["name", "type"]}
+        xml, temp_file, engine=parser, iterparse={"shape": ["name", "type"]}
     )
 
     df_expected = pd.DataFrame({"name": ["circle"], "type": ["2D"]})
@@ -1721,7 +1738,7 @@ def test_external_entity_not_resolved(parser, iterparse, tmp_path):
 
     msg = "|".join(["Entity 'xxe' not defined", "undefined entity &xxe;"])
     with pytest.raises(SyntaxError, match=msg):
-        read_xml(xml_file, xpath=".//shape", parser=parser, iterparse=iterparse)
+        read_xml(xml_file, xpath=".//shape", engine=parser, iterparse=iterparse)
 
 
 def test_processing_instruction(parser, temp_file):
@@ -1743,10 +1760,10 @@ def test_processing_instruction(parser, temp_file):
   </shape>
 </shapes>"""
 
-    df_xpath = read_xml(StringIO(xml), xpath=".//shape", parser=parser)
+    df_xpath = read_xml(StringIO(xml), xpath=".//shape", engine=parser)
 
     df_iter = read_xml_iterparse(
-        xml, temp_file, parser=parser, iterparse={"shape": ["name", "type"]}
+        xml, temp_file, engine=parser, iterparse={"shape": ["name", "type"]}
     )
 
     df_expected = pd.DataFrame(
@@ -1766,7 +1783,7 @@ def test_no_result(xml_books, parser):
     ):
         read_xml(
             xml_books,
-            parser=parser,
+            engine=parser,
             iterparse={"node": ["attr1", "elem1", "elem2", "elem3"]},
         )
 
@@ -1775,7 +1792,7 @@ def test_empty_data(xml_books, parser):
     with pytest.raises(EmptyDataError, match="No columns to parse from file"):
         read_xml(
             xml_books,
-            parser=parser,
+            engine=parser,
             iterparse={"book": ["attr1", "elem1", "elem2", "elem3"]},
         )
 
@@ -2054,15 +2071,15 @@ def test_online_stylesheet():
 
 def test_compression_read(parser, compression_only, tmp_path, temp_file):
     comp_path = tmp_path / "test.xml"
-    geom_df.to_xml(comp_path, index=False, parser=parser, compression=compression_only)
+    geom_df.to_xml(comp_path, index=False, engine=parser, compression=compression_only)
 
-    df_xpath = read_xml(comp_path, parser=parser, compression=compression_only)
+    df_xpath = read_xml(comp_path, engine=parser, compression=compression_only)
 
     df_iter = read_xml_iterparse_comp(
         comp_path,
         compression_only,
         temp_file,
-        parser=parser,
+        engine=parser,
         iterparse={"row": ["shape", "degrees", "sides"]},
         compression=compression_only,
     )
@@ -2092,15 +2109,15 @@ def test_wrong_compression(parser, compression, compression_only, temp_file):
         errors["xz"] = (LZMAError, "Input format not supported by decoder")
     error_cls, error_str = errors[attempted_compression]
 
-    geom_df.to_xml(temp_file, parser=parser, compression=actual_compression)
+    geom_df.to_xml(temp_file, engine=parser, compression=actual_compression)
 
     with pytest.raises(error_cls, match=error_str):
-        read_xml(temp_file, parser=parser, compression=attempted_compression)
+        read_xml(temp_file, engine=parser, compression=attempted_compression)
 
 
 def test_unsupported_compression(parser, temp_file):
     with pytest.raises(ValueError, match="Unrecognized compression type"):
-        read_xml(temp_file, parser=parser, compression="7z")
+        read_xml(temp_file, engine=parser, compression="7z")
 
 
 # STORAGE OPTIONS
@@ -2112,9 +2129,9 @@ def test_s3_parser_consistency(s3_bucket_public_with_data, s3so):
     pytest.importorskip("s3fs")
     pytest.importorskip("lxml")
     s3 = f"s3://{s3_bucket_public_with_data.name}/books.xml"
-    df_lxml = read_xml(s3, parser="lxml", storage_options=s3so)
+    df_lxml = read_xml(s3, engine="lxml", storage_options=s3so)
 
-    df_etree = read_xml(s3, parser="etree", storage_options=s3so)
+    df_etree = read_xml(s3, engine="etree", storage_options=s3so)
 
     tm.assert_frame_equal(df_lxml, df_etree)
 
@@ -2150,7 +2167,7 @@ def test_read_xml_nullable_dtypes(
 </data>"""
 
     with pd.option_context("mode.string_storage", string_storage):
-        result = read_xml(StringIO(data), parser=parser, dtype_backend=dtype_backend)
+        result = read_xml(StringIO(data), engine=parser, dtype_backend=dtype_backend)
 
     if dtype_backend == "pyarrow":
         pa = pytest.importorskip("pyarrow")
