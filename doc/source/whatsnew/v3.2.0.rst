@@ -630,6 +630,7 @@ Reshaping
 - Bug in :func:`concat` raising ``ValueError`` when tuple ``keys`` contain a missing value such as ``None`` (:issue:`57993`)
 - Bug in :func:`cut` with an integer ``bins`` returning ``NaN`` for the minimum value (or the maximum with ``right=False``) when the data range was tiny relative to its magnitude, or shorter than 1000 units for datetime-like data, e.g. under 1000 seconds for ``datetime64[s]`` (:issue:`72449`)
 - Bug in :func:`cut` with nullable or PyArrow integer data placing values above ``2**53`` in the wrong bin (:issue:`31389`)
+- Bug in :func:`cut` with an integer ``bins`` and integer data whose range does not fit in its dtype, e.g. ``int8`` data from ``-100`` to ``100``, returning ``NaN`` for the minimum value (or the maximum with ``right=False``) or raising ``ValueError`` (:issue:`73128`)
 - Bug in :func:`merge_asof` with ``right_index=True`` and an empty ``left`` returning the index of ``right`` instead of ``left`` (:issue:`41171`)
 - Bug in :func:`merge` raising ``ValueError`` when merging a numeric key with an ``object`` key that is not all strings, e.g. ``[1.5, None]``, ``[1.5, "a"]``, or an empty or all-missing key (:issue:`70218`)
 - Bug in :func:`qcut` raising ``ValueError`` when the data contained infinite values, as the bin edges at the extremes evaluated to ``NaN`` rather than ``-inf`` or ``inf`` (:issue:`11113`)
