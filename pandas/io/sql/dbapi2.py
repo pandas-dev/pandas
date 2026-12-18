@@ -224,6 +224,7 @@ class DBAPI2Database(PandasSQL):
 
     def __init__(self, con) -> None:
         self.con = con
+        self._transaction_depth = 0
 
     @abstractmethod
     def _driver_error(self) -> type[Exception]:
@@ -249,16 +250,31 @@ class DBAPI2Database(PandasSQL):
         Map ``lib.infer_dtype`` results to SQL column type names.
         """
 
+    def _begin_transaction(self) -> None:
+        """
+        Explicitly open a transaction, for drivers that would otherwise run
+        DDL outside one.
+        """
+
     @contextmanager
     def run_transaction(self):
+        # only the outermost call commits or rolls back, so that to_sql's
+        # drop, create and insert form one transaction
+        outermost = self._transaction_depth == 0
+        if outermost:
+            self._begin_transaction()
+        self._transaction_depth += 1
         cur = self.con.cursor()
         try:
             yield cur
-            self.con.commit()
+            if outermost:
+                self.con.commit()
         except Exception:
-            self.con.rollback()
+            if outermost:
+                self.con.rollback()
             raise
         finally:
+            self._transaction_depth -= 1
             cur.close()
 
     def execute(self, sql: str | Select[Any] | TextClause, params=None):
@@ -462,8 +478,9 @@ class DBAPI2Database(PandasSQL):
             index_label=index_label,
             dtype=dtype,
         )
-        table.create()
-        return table.insert(chunksize, method)
+        with self.run_transaction():
+            table.create()
+            return table.insert(chunksize, method)
 
     def get_table(self, table_name: str, schema: str | None = None) -> None:
         return None  # not supported in fallback mode
