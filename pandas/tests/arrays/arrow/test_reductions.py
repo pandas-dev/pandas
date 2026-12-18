@@ -98,6 +98,8 @@ def test_numpy_min_max_timestamp(func):
 )
 def test_reduction_numpy_compat_kwargs(method):
     # GH#72932 default numpy-compat kwargs are accepted, others still raise
+    if method in ["skew", "kurt"] and pa_version_under20p0:
+        pytest.skip("pyarrow.compute.skew added in pyarrow 20.0.0")
     arr = pd.array([1, 0, 3, 5], dtype="int64[pyarrow]")
     result = getattr(arr, method)(out=None, keepdims=False)
     expected = getattr(arr, method)()
