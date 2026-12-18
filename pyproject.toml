@@ -1,9 +1,9 @@
 [build-system]
 requires = [
     "meson-python>=0.19.0,<1",
-    "meson>=1.2.3,<2",
+    "meson>=1.7.0,<2",
     # Do not include alpha specifiers in Cython version pins
-    "Cython>3.1.0,<4",  # Note: sync with environment.yml and asv.conf.json
+    "Cython>=3.2.4,<4",  # Note: sync with environment.yml and asv.conf.json
     # Wheels built against 2.5.0 segfault on older numpy (GH#66086; numpy GH#31804).
     "numpy>=2.0.0,!=2.5.0",
     "versioneer"
@@ -13,13 +13,12 @@ build-backend = "mesonpy"
 
 [project]
 name = 'pandas'
-dynamic = ['version']
+dynamic = ['version', 'license']
 description = 'Powerful data structures for data analysis, time series, and statistics'
 readme = 'README.md'
 authors = [
   { name = 'The Pandas Development Team', email='pandas-dev@python.org' },
 ]
-license = 'BSD-3-Clause'
 license-files = [
   "LICENSE", # BSD-3-Clause
   "LICENSES/BOTTLENECK_LICENCE", # BSD-2-Clause
@@ -40,8 +39,10 @@ license-files = [
   "subprojects/fast_float-*/LICENSE-APACHE", # Apache-2.0
   "subprojects/fast_float-*/LICENSE-BOOST", # BSL
   "subprojects/fast_float-*/LICENSE-MIT", # MIT
+  "subprojects/dragonbox-*/LICENSE-Apache2-LLVM", # Apache-2.0 WITH LLVM-exception
+  "subprojects/dragonbox-*/LICENSE-Boost", # BSL-1.0
 ]
-requires-python = '>=3.11'
+requires-python = '>=3.12'
 dependencies = [
   "numpy>=2.0.2; python_version < '3.14'",
   # Earlier versions of NumPy are fundamentally broken on 3.14
@@ -60,7 +61,6 @@ classifiers = [
     'Programming Language :: Python',
     'Programming Language :: Python :: 3',
     'Programming Language :: Python :: 3 :: Only',
-    'Programming Language :: Python :: 3.11',
     'Programming Language :: Python :: 3.12',
     'Programming Language :: Python :: 3.13',
     'Programming Language :: Python :: 3.14',
@@ -82,29 +82,29 @@ matplotlib = "pandas:plotting._matplotlib"
 [project.optional-dependencies]
 test = ['pytest>=8.3.4', 'pytest-xdist>=3.6.1']
 pyarrow = ['pyarrow>=16.0.0']
-performance = ['bottleneck>=1.5.0', 'numba>=0.61.2', 'numexpr>=2.11.0,!=2.14.1']
+performance = ['bottleneck>=1.5.0', "numba>=0.61.2; sys_platform != 'emscripten'", "numexpr>=2.14.2; sys_platform != 'emscripten'"]
 computation = ['scipy>=1.16.1', 'xarray>=2025.7.1']
 fss = ['fsspec>=2025.7.0']
 aws = ['s3fs>=2025.7.0']
-gcp = ['gcsfs>=2025.7.0']
-excel = ['odfpy>=1.4.1', 'openpyxl>=3.1.5', 'python-calamine>=0.4.0', 'pyxlsb>=1.0.10', 'xlrd>=2.0.2', 'xlsxwriter>=3.2.5']
+gcp = ["gcsfs>=2025.7.0; sys_platform != 'emscripten'"]
+excel = ["odfpy>=1.4.1; sys_platform != 'emscripten'", 'openpyxl>=3.1.5', 'python-calamine>=0.4.0', 'pyxlsb>=1.0.10', 'xlrd>=2.0.2', 'xlsxwriter>=3.2.5']
 parquet = ['pandas[pyarrow]']
 feather = ['pandas[pyarrow]']
 iceberg = ['pyiceberg>=0.9.1']
-hdf5 = ['tables>=3.10.2']
-spss = ['pyreadstat>=1.3.0']
-postgresql = ['SQLAlchemy>=2.0.42', 'psycopg2>=2.9.10', 'adbc-driver-postgresql>=1.7.0']
+hdf5 = ["tables>=3.10.2; sys_platform != 'emscripten'"]
+spss = ["pyreadstat>=1.3.0; sys_platform != 'emscripten'"]
+postgresql = ['SQLAlchemy>=2.0.42', "psycopg2>=2.9.10; sys_platform != 'emscripten'", "adbc-driver-postgresql>=1.7.0; sys_platform != 'emscripten'"]
 mysql = ['SQLAlchemy>=2.0.42', 'pymysql>=1.1.1']
-sql-other = ['SQLAlchemy>=2.0.42', 'adbc-driver-postgresql>=1.7.0', 'adbc-driver-sqlite>=1.7.0']
+sql-other = ['SQLAlchemy>=2.0.42', "adbc-driver-postgresql>=1.7.0; sys_platform != 'emscripten'", "adbc-driver-sqlite>=1.7.0; sys_platform != 'emscripten'"]
 html = ['beautifulsoup4>=4.13.4', 'html5lib>=1.1', 'lxml>=6.0.0']
 xml = ['lxml>=6.0.0']
 plot = ['matplotlib>=3.10.5']
 output-formatting = ['jinja2>=3.1.6', 'tabulate>=0.10.0']
-clipboard = ['PyQt5>=5.15.11', 'qtpy>=2.4.3']
+clipboard = ["PyQt5>=5.15.11; sys_platform != 'emscripten'", 'qtpy>=2.4.3']
 compression = ['zstandard>=0.23.0']
 timezone = ['pytz>=2020.1']
 all = ['pandas[test,pyarrow,performance,computation,fss,aws,gcp,excel,parquet,feather,iceberg,hdf5,spss,postgresql,mysql,sql-other,html,xml,plot,output-formatting,clipboard,compression,timezone]',
-       'fastparquet>=2024.11.0']
+       "fastparquet>=2024.11.0; sys_platform != 'emscripten'"]
 
 # See the docstring in versioneer.py for instructions. Note that you must
 # re-run 'versioneer.py setup' after changing this section, and commit the
@@ -121,7 +121,6 @@ parentdir_prefix = "pandas-"
 dist = ['--include-subprojects']
 
 [tool.cibuildwheel]
-enable = ["pyodide-eol"]
 build-verbosity = 1
 config-settings = { compile-args = ["-v"] }
 environment = {LDFLAGS="-Wl,--strip-all"}
@@ -142,13 +141,26 @@ environment = {}
 environment = {CFLAGS="-g0"}
 
 [tool.cibuildwheel.pyodide]
+test-extras = "all"
+# pyarrow imports it on Pyodide, but its wheel does not declare it
+test-requires = "pyodide-unix-timezones"
 # pytest-xdist cannot be used on Pyodide
 # OSError: [Errno 138] emscripten does not support processes
+#
 # nocacheprovider is needed to avoid cleaning up pytest cache failing with PermissionError
-test-command = """
-  python -c 'import pandas as pd; \
-  pd.test(extra_args=["-m not clipboard and not single_cpu and not slow and not network and not db", "--no-strict-data-files", "-p no:cacheprovider"]);' \
-  """
+#
+# pd.test() exits through sys.exit(), and that crashes Pyodide at shutdown
+# once the optional dependencies are imported, so pytest is run as a module.
+# See https://github.com/pyodide/pyodide/issues/6599.
+# It needs the installed path to find pandas' pytest config and conftest.py.
+test-command = [
+  "python -c 'import pandas as pd; print(pd.__version__)'",
+  """python -m pytest \
+  -m "not clipboard and not single_cpu and not slow and not network and not db" \
+  --no-strict-data-files -p no:cacheprovider \
+  "$(python -c 'import os, pandas; print(os.path.dirname(pandas.__file__))')" \
+  """,
+]
 
 [[tool.cibuildwheel.overrides]]
 select = "*-musllinux*"
@@ -156,7 +168,7 @@ before-test = "apk update && apk add musl-locales"
 
 [tool.ruff]
 line-length = 88
-target-version = "py311"
+target-version = "py312"
 fix = true
 
 [tool.ruff.lint]
@@ -342,6 +354,11 @@ ignore = [
   "RUF043",
   # implicit-string-concatenation-in-collection-litera
   "ISC004",
+  # TODO: Adopt the PEP 695 syntax for type aliases and type parameters
+  # non-pep695-type-alias
+  "UP040", # 139 errors
+  # non-pep695-generic-class
+  "UP046", # 10 errors
 ]
 
 exclude = [
@@ -385,7 +402,7 @@ exclude = [
 # relative imports allowed for asv_bench
 "asv_bench/*" = ["TID", "NPY002"]
 # to be enabled gradually
-"pandas/tests/*" = ["B028", "FLY"]
+"pandas/tests/*" = ["FLY"]
 # Keep this one enabled. pandas/_typing.py names np.random.RandomState inside
 # the seed-accepting union type it exports for callers to annotate with.
 "pandas/_typing.py" = ["TC", "TID251"]
@@ -429,7 +446,6 @@ filterwarnings = [
   "ignore:.*FileIO:pytest.PytestUnraisableExceptionWarning",
   # From plotting doctests
   "ignore:More than 20 figures have been opened:RuntimeWarning",
-  "ignore:BuiltinImporter.module_repr() is deprecated and slated for removal in Python 3.12:DeprecationWarning",
   "ignore:Bitwise inversion:DeprecationWarning",
   # Raised by coverage in PY3.14+ (coverage.exceptions.CoverageWarning)
   "ignore:Plugin file tracers",
@@ -437,10 +453,11 @@ filterwarnings = [
   "ignore:Couldn't import C tracer",
   # From gcsfs, via google/auth/transport/grpc.py. Possibly removable in "October 2026" when google bumps grpcio min version.
   "ignore:.*grpcio.*Post-Quantum Cryptography:FutureWarning",
-  # From gcsfs, via google.api_core on Python 3.11; removable when we drop 3.11 support.
-  "ignore:You are using a Python version .* which Google will stop supporting:FutureWarning",
   # NumPy 2.5 DeprecationWarning in fastparquet
   "ignore:The 'generic' unit for NumPy timedelta is deprecated:DeprecationWarning:fastparquet",
+  # From pytz < 2023.3.post1 on Python 3.12+. Remove once the pytz minimum version is
+  # at least 2023.3.post1 (pinned lower in https://github.com/pandas-dev/pandas/pull/65133).
+  "ignore:datetime.datetime.utcfromtimestamp\\(\\) is deprecated:DeprecationWarning:pytz.tzinfo",
 ]
 junit_family = "xunit2"
 
@@ -626,7 +643,7 @@ skip_glob = "env"
 skip = "pandas/__init__.py"
 
 [tool.pyright]
-pythonVersion = "3.11"
+pythonVersion = "3.12"
 typeCheckingMode = "basic"
 useLibraryCodeForTypes = false
 include = ["pandas"]

@@ -10,6 +10,8 @@ import re
 import numpy as np
 import pytest
 
+from pandas.errors.messages import REDUCTION_MESSAGE
+
 from pandas.core.dtypes.dtypes import (
     ArrowDtype,
 )
@@ -169,9 +171,8 @@ class TestGroupbyAggPyArrowNative:
         # the same path
         ser = pd.Series(["a", "c", None, "b", None, None], dtype=dtype)
         result = ser.groupby([0, 1, 2, 0, 1, 2]).sum(**kwargs)
-        tm.assert_series_equal(
-            result, pd.Series(expected, index=[0, 1, 2], dtype=dtype)
-        )
+        index = pd.Index([0, 1, 2], dtype=np.intp)
+        tm.assert_series_equal(result, pd.Series(expected, index=index, dtype=dtype))
 
         df = pd.DataFrame({"x": ser.iloc[:3].array, "y": ser.iloc[3:].array})
         result = df.sum(axis=1, **kwargs)
@@ -536,7 +537,9 @@ class TestGroupbyAggPyArrowNative:
     def test_groupby_string_unsupported_ops_raise(self, how):
         # GH#63416 the native path must not make these ops start working
         ser = pd.Series(["b", "a", "d", "c"], dtype="string[pyarrow]")
-        with pytest.raises(TypeError, match=f"does not support operation '{how}'"):
+        with pytest.raises(
+            TypeError, match=REDUCTION_MESSAGE.format(dtype=".*", name=how)
+        ):
             getattr(ser.groupby([1, 1, 2, 2]), how)()
 
     # ordered like "badc" for every type
@@ -580,7 +583,8 @@ class TestGroupbyAggPyArrowNative:
         # GH#66626 an all-NA result keeps the column's dtype
         ser = pd.Series([values[0], None, values[1], None], dtype=ArrowDtype(pa_type))
         result = getattr(ser.groupby([0, 0, 1, 1]), how)(skipna=False)
-        expected = pd.Series([None, None], index=[0, 1], dtype=ArrowDtype(pa_type))
+        index = pd.Index([0, 1], dtype=np.intp)
+        expected = pd.Series([None, None], index=index, dtype=ArrowDtype(pa_type))
         tm.assert_series_equal(result, expected)
 
     @pytest.mark.parametrize("how", ["min", "max"])
@@ -593,7 +597,7 @@ class TestGroupbyAggPyArrowNative:
         result = getattr(ser.groupby([0, 0, 1, 1]), how)(min_count=2)
         expected = pd.Series(
             [None, values[2] if how == "max" else values[3]],
-            index=[0, 1],
+            index=pd.Index([0, 1], dtype=np.intp),
             dtype=ArrowDtype(pa_type),
         )
         tm.assert_series_equal(result, expected)
@@ -657,7 +661,8 @@ class TestGroupbyAggPyArrowNative:
         expected = pd.Series(
             ArrowExtensionArray(
                 pa.array([1 if how == "min" else 2, None]).cast(pa.time64("ns"))
-            )
+            ),
+            index=pd.Index([0, 1], dtype=np.intp),
         )
         tm.assert_series_equal(result, expected)
 
@@ -710,7 +715,7 @@ def test_groupby_unsupported_op_raises_typeerror(arr, how, frame):
     # GH#69717 used to raise NotImplementedError, mostly with no message
     ser = pd.Series(ArrowExtensionArray(arr))
     obj = ser.to_frame() if frame else ser
-    msg = f"{how} is not supported for {re.escape(str(ser.dtype))} dtype"
+    msg = re.escape(REDUCTION_MESSAGE.format(dtype=ser.dtype, name=how))
     with pytest.raises(TypeError, match=msg):
         getattr(obj.groupby([0, 0, 1, 1]), how)()
 
@@ -764,7 +769,7 @@ def test_groupby_quantile_unsupported_raises_typeerror(arr, frame):
     # GH#69808 used to raise NotImplementedError with no message
     ser = pd.Series(ArrowExtensionArray(arr))
     obj = ser.to_frame() if frame else ser
-    msg = f"dtype '{re.escape(str(ser.dtype))}' does not support operation 'quantile'"
+    msg = REDUCTION_MESSAGE.format(dtype=re.escape(str(ser.dtype)), name="quantile")
     with pytest.raises(TypeError, match=msg):
         obj.groupby([0, 0, 1, 1]).quantile()
 

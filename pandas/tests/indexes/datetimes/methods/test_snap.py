@@ -61,3 +61,13 @@ def test_dti_snap_fixed_freq_unchanged(freq):
     with tm.assert_produces_warning(Pandas4Warning, match="snap is deprecated"):
         result = dti.snap(freq)
     tm.assert_index_equal(result, dti)
+
+
+def test_dti_snap_default_freq():
+    # GH#72507
+    dti = pd.DatetimeIndex(["2020-01-01 10:20:30.5"])
+    with tm.assert_produces_warning(
+        Pandas4Warning, match="DatetimeIndex.snap is deprecated"
+    ):
+        result = dti.snap()
+    tm.assert_index_equal(result, dti)

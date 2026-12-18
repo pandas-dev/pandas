@@ -183,7 +183,7 @@ class TestIntervalIndex:
         expected = data.astype(object).insert(1, "foo")
         tm.assert_index_equal(res, expected)
 
-        msg = "can only insert Interval objects and NA into an IntervalArray"
+        msg = "Value should be an 'Interval' or missing value, got 'str' instead."
         with pytest.raises(TypeError, match=msg):
             data._data.insert(1, "foo")
 
@@ -209,7 +209,7 @@ class TestIntervalIndex:
             # trying to insert pd.NaT into a numeric-dtyped Index should cast
             expected = data.astype(object).insert(1, pd.NaT)
 
-            msg = "can only insert Interval objects and NA into an IntervalArray"
+            msg = "Value should be an 'Interval' or missing value, got 'NaTType'"
             with pytest.raises(TypeError, match=msg):
                 data._data.insert(1, pd.NaT)
 
@@ -327,7 +327,7 @@ class TestIntervalIndex:
         "breaks",
         [
             pd.date_range("20180101", periods=4),
-            pd.date_range("20180101", periods=4, tz="US/Eastern"),
+            pd.date_range("20180101", periods=4, tz="America/New_York"),
             pd.timedelta_range("0 days", periods=4),
         ],
         ids=lambda x: str(x.dtype),
@@ -425,7 +425,7 @@ class TestIntervalIndex:
             permutations(
                 [
                     pd.date_range("20180101", periods=4),
-                    pd.date_range("20180101", periods=4, tz="US/Eastern"),
+                    pd.date_range("20180101", periods=4, tz="America/New_York"),
                     pd.timedelta_range("0 days", periods=4),
                 ],
                 2,
@@ -631,7 +631,7 @@ class TestIntervalIndex:
         expected = pd.IntervalIndex([np.nan, pd.Interval(1, 2), pd.Interval(0, 1)])
         tm.assert_index_equal(result, expected)
 
-    @pytest.mark.parametrize("tz", [None, "US/Eastern"])
+    @pytest.mark.parametrize("tz", [None, "America/New_York"])
     def test_datetime(self, tz):
         start = pd.Timestamp("2000-01-01", tz=tz)
         dates = pd.date_range(start=start, periods=10)

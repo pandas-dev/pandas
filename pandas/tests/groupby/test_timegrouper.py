@@ -11,6 +11,7 @@ from datetime import (
 import numpy as np
 import pytest
 
+from pandas.errors import Pandas4Warning
 import pandas.util._test_decorators as td
 
 import pandas as pd
@@ -551,7 +552,7 @@ class TestGroupBy:
             }
         )
         df["datetime"] = df["datetime"].apply(
-            lambda d: pd.Timestamp(d, tz="US/Pacific")
+            lambda d: pd.Timestamp(d, tz="America/Los_Angeles")
         )
 
         exp_idx1 = pd.DatetimeIndex(
@@ -563,7 +564,7 @@ class TestGroupBy:
                 "2011-07-19 09:00:00",
                 "2011-07-19 09:00:00",
             ],
-            tz="US/Pacific",
+            tz="America/Los_Angeles",
             name="datetime",
         )
         exp_idx2 = pd.Index(["a", "b"] * 3, name="label")
@@ -608,6 +609,7 @@ class TestGroupBy:
 
     def test_groupby_multi_timezone(self):
         # combining multiple / different timezones yields UTC
+        # GH#41090 - name pinning is deprecated
         df = pd.DataFrame(
             {
                 "value": range(5),
@@ -628,9 +630,11 @@ class TestGroupBy:
             }
         )
 
-        result = df.groupby("tz", group_keys=False).date.apply(
-            lambda x: pd.to_datetime(x).dt.tz_localize(x.name)
-        )
+        msg = "Pinning the group key"
+        with tm.assert_produces_warning(Pandas4Warning, match=msg):
+            result = df.groupby("tz", group_keys=False).date.apply(
+                lambda x: pd.to_datetime(x).dt.tz_localize(x.name)
+            )
 
         expected = pd.Series(
             [

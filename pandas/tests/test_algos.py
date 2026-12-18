@@ -8,6 +8,7 @@ from pandas._libs import (
     algos as libalgos,
     hashtable as ht,
 )
+from pandas.errors import Pandas4Warning
 
 from pandas.core.dtypes.common import (
     is_bool_dtype,
@@ -502,9 +503,9 @@ class TestFactorize:
                 ),
             ),
             (
-                pd.Series(pd.DatetimeIndex(["2017", "2017"], tz="US/Eastern")),
+                pd.Series(pd.DatetimeIndex(["2017", "2017"], tz="America/New_York")),
                 np.array([0, 0], dtype=np.intp),
-                pd.DatetimeIndex(["2017"], tz="US/Eastern"),
+                pd.DatetimeIndex(["2017"], tz="America/New_York"),
             ),
         ],
     )
@@ -528,10 +529,13 @@ class TestFactorize:
         assert cats2.dtype == f"interval[timedelta64[{unit}], right]"
 
         idx3 = pd.IntervalIndex.from_arrays(
-            left.tz_localize("US/Pacific"), right.tz_localize("US/Pacific")
+            left.tz_localize("America/Los_Angeles"),
+            right.tz_localize("America/Los_Angeles"),
         )
         codes3, cats3 = idx3.factorize()
-        assert cats3.dtype == f"interval[datetime64[{unit}, US/Pacific], right]"
+        assert (
+            cats3.dtype == f"interval[datetime64[{unit}, America/Los_Angeles], right]"
+        )
 
 
 class TestUnique:
@@ -734,8 +738,8 @@ class TestUnique:
 
         dti = pd.Index(
             [
-                pd.Timestamp("20160101", tz="US/Eastern"),
-                pd.Timestamp("20160101", tz="US/Eastern"),
+                pd.Timestamp("20160101", tz="America/New_York"),
+                pd.Timestamp("20160101", tz="America/New_York"),
             ]
         ).as_unit(unit)
         ser = pd.Series(dti)
@@ -786,13 +790,15 @@ class TestUnique:
     def test_order_of_appearance_dt64tz(self, unit):
         dti = pd.DatetimeIndex(
             [
-                pd.Timestamp("20160101", tz="US/Eastern"),
-                pd.Timestamp("20160101", tz="US/Eastern"),
+                pd.Timestamp("20160101", tz="America/New_York"),
+                pd.Timestamp("20160101", tz="America/New_York"),
             ]
         ).as_unit(unit)
         result = pd.unique(dti)
         expected = pd.DatetimeIndex(
-            ["2016-01-01 00:00:00"], dtype=f"datetime64[{unit}, US/Eastern]", freq=None
+            ["2016-01-01 00:00:00"],
+            dtype=f"datetime64[{unit}, America/New_York]",
+            freq=None,
         )
         tm.assert_index_equal(result, expected)
 
@@ -1808,7 +1814,7 @@ class TestDuplicated:
 
         cases = [
             np.array([pd.Timestamp(d) for d in dt]),
-            np.array([pd.Timestamp(d, tz="US/Eastern") for d in dt]),
+            np.array([pd.Timestamp(d, tz="America/New_York") for d in dt]),
             np.array([pd.Period(d, freq="D") for d in dt]),
             np.array([np.datetime64(d, "ns") for d in dt]),
             np.array([pd.Timedelta(d) for d in td]),
@@ -2124,6 +2130,61 @@ class TestIsMonotonic:
         assert algos.is_monotonic(values) == (True, False, True)
         assert algos.is_monotonic(values[::-1]) == (False, True, True)
 
+    @pytest.mark.parametrize("dtype", ["int64", "float64"])
+    @pytest.mark.parametrize("position", [1024, 1025, 2999])
+    @pytest.mark.parametrize(
+        "change, expected",
+        [
+            ("duplicate", (True, False, False)),
+            ("decrease", (False, False, False)),
+        ],
+    )
+    @pytest.mark.parametrize("reverse", [True, False])
+    def test_long(self, dtype, position, change, expected, reverse):
+        # GH#72122
+        values = np.arange(2, 6002, 2, dtype=dtype)
+        if change == "duplicate":
+            values[position] = values[position - 1]
+        else:
+            values[position] = values[position - 1] - 1
+        if reverse:
+            values = values[::-1].copy()
+            expected = (expected[1], expected[0], expected[2])
+        assert algos.is_monotonic(values) == expected
+
+    @pytest.mark.parametrize(
+        "arr",
+        [
+            [np.nan, 1, 2],
+            [1, np.nan, 3],
+            [1, 2, np.nan],
+            [np.nan, 2, 1],
+            [3, np.nan, 1],
+            [2, 1, np.nan],
+        ],
+    )
+    def test_nan(self, arr):
+        # GH#72122
+        values = np.array(arr, dtype="float64")
+        assert algos.is_monotonic(values) == (False, False, False)
+
+    @pytest.mark.parametrize(
+        "arr",
+        [
+            [1, 2, None],
+            [1, None, 3],
+            [2, 1, None],
+            [3, None, 1],
+        ],
+    )
+    def test_nat(self, arr):
+        # GH#72122
+        nat = np.iinfo(np.int64).min
+        values = np.array([nat if x is None else x for x in arr], dtype="int64").view(
+            "datetime64[ns]"
+        )
+        assert algos.is_monotonic(values) == (False, False, False)
+
     def test_complex_raises(self):
         # https://github.com/pandas-dev/pandas/pull/65803
         # complex is not orderable
@@ -2346,7 +2407,7 @@ class TestDiff:
         tm.assert_numpy_array_equal(result, expected.T)
 
     def test_diff_ea_axis(self):
-        dta = pd.date_range("2016-01-01", periods=3, tz="US/Pacific")._data
+        dta = pd.date_range("2016-01-01", periods=3, tz="America/Los_Angeles")._data
 
         msg = "cannot diff DatetimeArray on axis=1"
         with pytest.raises(ValueError, match=msg):
@@ -2389,3 +2450,32 @@ def test_occurrence_rank(codes, expected):
     # GH#67446
     result = algos.occurrence_rank(np.array(codes, dtype=np.intp))
     tm.assert_numpy_array_equal(result, np.array(expected, dtype=np.intp))
+
+
+@pytest.mark.parametrize("dtype", [">i8", ">u2", ">f4", ">c16", ">M8[s]", ">m8[s]"])
+def test_ndarray_non_native_byteorder_raises(dtype):
+    # GH#53234 datetimelike used to give byteswapped garbage
+    arr = np.array([3, 1, 3, 2], dtype=dtype)
+    msg = "Non-native byte order is not supported"
+    with pytest.raises(ValueError, match=msg):
+        pd.unique(arr)
+    with pytest.raises(ValueError, match=msg):
+        pd.factorize(arr)
+
+
+def test_non_native_float16_not_rejected():
+    # GH#53234 float16 is cast to native float64 internally, so need not raise
+    arr = np.array([3, 1, 3], dtype=">f2")
+    assert pd.unique(arr).tolist() == [3.0, 1.0]
+    codes, uniques = pd.factorize(arr)
+    tm.assert_numpy_array_equal(codes, np.array([0, 1, 0], dtype=np.intp))
+    assert uniques.tolist() == [3.0, 1.0]
+
+    msg = "non-native byte order"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        ser = pd.Series(arr)
+    assert ser.rank().tolist() == [2.5, 1.0, 2.5]
+    # the result's index holds the non-native keys
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        result = ser.value_counts()
+    assert result.to_dict() == {3.0: 2, 1.0: 1}

@@ -792,11 +792,15 @@ def test_siunitx_basic_headers(styler):
     assert " & A & B & C \\\\" in styler.to_latex()  # default siunitx=False
 
 
+@pytest.mark.parametrize("env", [None, "longtable"])
 @pytest.mark.parametrize("axis", ["index", "columns"])
-def test_css_convert_apply_index(styler, axis):
+def test_css_convert_apply_index(styler, axis, env):
+    # GH 72977
     styler.map_index(lambda x: "font-weight: bold;", axis=axis)
+    result = styler.to_latex(convert_css=True, environment=env)
     for label in getattr(styler, axis):
-        assert f"\\bfseries {label}" in styler.to_latex(convert_css=True)
+        assert f"\\bfseries {label}" in result
+    assert "font-weight" not in result
 
 
 def test_hide_index_latex(styler):
@@ -987,6 +991,36 @@ def test_clines_multiindex(clines, expected, env):
     styler.hide([("-", 0, "X"), ("-", 0, "Y")])
     styler.hide(level=1)
     result = styler.to_latex(clines=clines, environment=env)
+    assert expected in result
+
+
+@pytest.mark.parametrize(
+    "clines, exp",
+    [
+        ("all;data", ["\\cline{1-1}"] * 4),
+        ("skip-last;data", ["", "\\cline{1-1}"] * 2),
+        ("all;index", [""] * 4),
+        ("skip-last;index", [""] * 4),
+    ],
+)
+@pytest.mark.parametrize("env", ["table", "longtable"])
+def test_clines_hidden_index(clines, exp, env):
+    # GH#59877 clines follow the groups of a hidden index, spanning the data
+    midx = pd.MultiIndex.from_product([["A", "B"], ["X", "Y"]])
+    df = pd.DataFrame([[1], [2], [3], [4]], index=midx)
+    result = df.style.hide(axis="index").to_latex(clines=clines, environment=env)
+    expected = "".join(
+        f"{val} \\\\\n" + (f"{cline}\n" if cline else "")
+        for val, cline in zip(range(1, 5), exp, strict=True)
+    )
+    assert expected in result
+
+
+def test_clines_hidden_flat_index():
+    # GH#59877
+    df = pd.DataFrame({"b": [2, 3], "c": [3, 5]}, index=[1, 1])
+    result = df.style.hide(axis="index").to_latex(clines="all;data")
+    expected = "2 & 3 \\\\\n\\cline{1-2}\n3 & 5 \\\\\n\\cline{1-2}\n"
     assert expected in result
 
 

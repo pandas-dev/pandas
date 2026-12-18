@@ -10,11 +10,9 @@ Frequently Asked Questions (FAQ)
 
 DataFrame memory usage
 ----------------------
-The memory usage of a :class:`DataFrame` (including the index) is shown when calling
-the :meth:`~DataFrame.info`. A configuration option, ``display.memory_usage``
-(see :ref:`the list of options <options.available>`), specifies if the
-:class:`DataFrame` memory usage will be displayed when invoking the :meth:`~DataFrame.info`
-method.
+The :meth:`~DataFrame.info` method displays a :class:`DataFrame`'s memory
+usage, including its index. The ``display.memory_usage`` option controls
+whether it appears; see :ref:`the list of options <options.available>`.
 
 For example, the memory usage of the :class:`DataFrame` below is shown
 when calling :meth:`~DataFrame.info`:
@@ -73,7 +71,7 @@ the ``index=False`` argument:
 
     df.memory_usage(index=False)
 
-The memory usage displayed by the :meth:`~DataFrame.info` method utilizes the
+The memory usage displayed by the :meth:`~DataFrame.info` method uses the
 :meth:`~DataFrame.memory_usage` method to determine the memory usage of a
 :class:`DataFrame` while also formatting the output in human-readable units (base-2
 representation; i.e. 1KB = 1024 bytes).
@@ -252,7 +250,7 @@ shown in :ref:`gotchas.intna`.
 
 When introducing NAs into an existing :class:`Series` or :class:`DataFrame` via
 :meth:`~Series.reindex` or some other means, boolean and integer types will be
-promoted to a different dtype in order to store the NAs. The promotions are
+promoted to a different dtype to store the NAs. The promotions are
 summarized in this table:
 
 .. csv-table::
@@ -406,22 +404,22 @@ affect every other thread, including where pandas sets an option internally, as
 Byte-ordering issues
 --------------------
 Occasionally you may have to deal with data that were created on a machine with
-a different byte order than the one on which you are running Python. A common
-symptom of this issue is an error like::
+a different byte order than the one on which you are running Python. pandas
+does not support numeric data with non-native byte order: many operations raise
+an error like::
 
     Traceback
         ...
     ValueError: Big-endian buffer not supported on little-endian compiler
 
-To deal
-with this issue you should convert the underlying NumPy array to the native
-system byte order *before* passing it to :class:`Series` or :class:`DataFrame`
-constructors using something similar to the following:
+and constructing a :class:`Series`, :class:`DataFrame` or :class:`Index` from it
+is deprecated. Convert the underlying NumPy array to the native byte order
+first:
 
 .. ipython:: python
 
    x = np.array(list(range(10)), ">i4")  # big endian
-   newx = x.byteswap().view(x.dtype.newbyteorder())  # force native byteorder
+   newx = x.astype(x.dtype.newbyteorder("="))  # force native byteorder
    s = pd.Series(newx)
 
 See `the NumPy documentation on byte order

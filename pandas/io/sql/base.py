@@ -42,7 +42,11 @@ from pandas.core.dtypes.common import (
     is_object_dtype,
     is_string_dtype,
 )
-from pandas.core.dtypes.dtypes import DatetimeTZDtype
+from pandas.core.dtypes.dtypes import (
+    ArrowDtype,
+    CategoricalDtype,
+    DatetimeTZDtype,
+)
 from pandas.core.dtypes.missing import isna
 
 from pandas.core.api import (
@@ -75,11 +79,14 @@ if TYPE_CHECKING:
         Select,
         TextClause,
     )
+    from sqlalchemy.types import TypeEngine
 
     from pandas._typing import (
         DtypeArg,
         DtypeBackend,
     )
+
+    from pandas.core.dtypes.base import ExtensionDtype
 
     from pandas import Index
 
@@ -170,7 +177,7 @@ def _convert_arrays_to_dataframe(
     data,
     columns,
     coerce_float: bool = True,
-    dtype_backend: DtypeBackend | Literal["numpy"] = "numpy",
+    dtype_backend: DtypeBackend | lib.NoDefault = lib.no_default,
 ) -> DataFrame:
     if data and is_dict_like(data[0]) and not isinstance(data[0], (list, tuple)):
         # DBAPI cursors returning dict rows, e.g. pymysql's DictCursor. Use
@@ -214,7 +221,7 @@ def wrap_result(
     coerce_float: bool = True,
     parse_dates=None,
     dtype: DtypeArg | None = None,
-    dtype_backend: DtypeBackend | Literal["numpy"] = "numpy",
+    dtype_backend: DtypeBackend | lib.NoDefault = lib.no_default,
 ) -> DataFrame:
     """Wrap result set of a SQLAlchemy query in a DataFrame."""
     frame = _convert_arrays_to_dataframe(data, columns, coerce_float, dtype_backend)
@@ -228,6 +235,38 @@ def wrap_result(
         frame = frame.set_index(index_col)
 
     return frame
+
+
+def infer_column_type(col: Index | Series) -> tuple[Index | Series, str]:
+    """
+    Infer the type of the values in ``col``, ignoring missing values.
+
+    A categorical column is mapped like its categories (unless they are empty or
+    timedelta), so those are returned in place of ``col`` for further dtype checks.
+    """
+    # empty categories (e.g. all-NA) may have an arbitrary default dtype;
+    # timedelta categories are written as Timedelta objects, not as integers
+    if (
+        isinstance(col.dtype, CategoricalDtype)
+        and len(col.dtype.categories)
+        and col.dtype.categories.dtype.kind != "m"
+    ):
+        col = col.dtype.categories
+    # skipna needed for inserting typed data containing NULLs, GH 8778
+    col_type = lib.infer_dtype(col, skipna=True)
+    if col_type == "unknown-array":
+        # GH#43783 e.g. a third-party EA; infer from the values insert_data writes
+        col_type = lib.infer_dtype(col._values.astype(object), skipna=True)
+    return col, col_type
+
+
+def timedelta_write_unit(col: Index | Series) -> str:
+    """
+    Return the unit of the integers that a ``timedelta64`` column is written as.
+    """
+    if isinstance(col.dtype, np.dtype) and col.dtype.kind == "m":
+        return np.datetime_data(col.dtype)[0]
+    return "ns"
 
 
 def get_unicode_name(name: object) -> str:
@@ -386,7 +425,9 @@ class SQLTable(PandasObject):
             elif ser.dtype.kind == "m":
                 vals = ser._values
                 if isinstance(vals, ArrowExtensionArray):
-                    vals = vals.to_numpy(dtype=np.dtype("m8[ns]"))
+                    vals = vals.to_numpy(
+                        dtype=np.dtype(f"m8[{timedelta_write_unit(ser)}]")
+                    )
                 # store as integers, see GH#6921, GH#7076
                 d = vals.view("i8").astype(object)
             else:
@@ -459,7 +500,7 @@ class SQLTable(PandasObject):
         columns,
         coerce_float: bool = True,
         parse_dates=None,
-        dtype_backend: DtypeBackend | Literal["numpy"] = "numpy",
+        dtype_backend: DtypeBackend | lib.NoDefault = lib.no_default,
     ) -> Generator[DataFrame]:
         """Return generator through chunked result set."""
         has_read_data = False
@@ -494,7 +535,7 @@ class SQLTable(PandasObject):
         parse_dates=None,
         columns=None,
         chunksize: int | None = None,
-        dtype_backend: DtypeBackend | Literal["numpy"] = "numpy",
+        dtype_backend: DtypeBackend | lib.NoDefault = lib.no_default,
     ) -> DataFrame | Iterator[DataFrame]:
         from sqlalchemy import select
 
@@ -614,7 +655,7 @@ class SQLTable(PandasObject):
     def _harmonize_columns(
         self,
         parse_dates=None,
-        dtype_backend: DtypeBackend | Literal["numpy"] = "numpy",
+        dtype_backend: DtypeBackend | lib.NoDefault = lib.no_default,
     ) -> None:
         """
         Make the DataFrame's column types align with the SQL table
@@ -656,16 +697,24 @@ class SQLTable(PandasObject):
                     # Convert tz-aware Datetime SQL columns to UTC
                     utc = col_type is DatetimeTZDtype
                     self.frame[col_name] = _handle_date_column(df_col, utc=utc)
-                elif dtype_backend == "numpy" and col_type is float:
+                elif dtype_backend is lib.no_default and col_type is float:
                     # floats support NA, can always convert!
                     self.frame[col_name] = df_col.astype(col_type)
+                elif dtype_backend is not lib.no_default and df_col.count() == 0:
+                    # GH#72296 an empty or all-NA column has no values to infer a
+                    # dtype from, so use the dtype a read with values would give
+                    backend_dtype = self._get_dtype_backend_dtype(
+                        sql_col.type, dtype_backend
+                    )
+                    if backend_dtype is not None:
+                        self.frame[col_name] = df_col.astype(backend_dtype)
                 elif (
                     using_string_dtype()
                     and is_string_dtype(col_type)
                     and is_object_dtype(self.frame[col_name])
                 ):
                     self.frame[col_name] = df_col.astype(col_type)
-                elif dtype_backend == "numpy" and len(df_col) == df_col.count():
+                elif dtype_backend is lib.no_default and len(df_col) == df_col.count():
                     # No NA values, can convert ints and bools
                     if col_type is np.dtype("int64") or col_type is bool:
                         self.frame[col_name] = df_col.astype(col_type)
@@ -679,9 +728,7 @@ class SQLTable(PandasObject):
             if col.name in dtype:
                 return dtype[col.name]
 
-        # Infer type of column, while ignoring missing values.
-        # Needed for inserting typed data containing NULLs, GH 8778.
-        col_type = lib.infer_dtype(col, skipna=True)
+        col, col_type = infer_column_type(col)
 
         from sqlalchemy.dialects import mysql
         from sqlalchemy.types import (
@@ -717,8 +764,9 @@ class SQLTable(PandasObject):
             return DateTime().with_variant(mysql.DATETIME(fsp=6), *mysql_dialects)
         if col_type == "timedelta64":
             warnings.warn(
-                "the 'timedelta' type is not supported, and will be "
-                "written as integer values (ns frequency) to the database.",
+                "the 'timedelta' type is not supported, and will be written as "
+                f"integer values ({timedelta_write_unit(col)} frequency) to the "
+                "database.",
                 UserWarning,
                 stacklevel=find_stack_level(),
             )
@@ -783,6 +831,44 @@ class SQLTable(PandasObject):
 
         return object
 
+    def _get_dtype_backend_dtype(
+        self, sqltype: TypeEngine[Any], dtype_backend: DtypeBackend
+    ) -> str | ExtensionDtype | None:
+        """
+        The dtype a read with values gives for ``sqltype`` with ``dtype_backend``.
+
+        Only used for empty or all-NA columns, where there are no values to
+        infer it from. Returns None for SQL types that are not handled.
+        """
+        from sqlalchemy.types import (
+            Boolean,
+            Float,
+            Integer,
+            String,
+        )
+
+        if dtype_backend == "pyarrow":
+            pa = import_optional_dependency("pyarrow")
+            if isinstance(sqltype, Float):
+                return ArrowDtype(pa.float64())
+            elif isinstance(sqltype, Integer):
+                return ArrowDtype(pa.int64())
+            elif isinstance(sqltype, Boolean):
+                return ArrowDtype(pa.bool_())
+            elif isinstance(sqltype, String):
+                return ArrowDtype(pa.string())
+            return None
+
+        if isinstance(sqltype, Float):
+            return "Float64"
+        elif isinstance(sqltype, Integer):
+            return "Int64"
+        elif isinstance(sqltype, Boolean):
+            return "boolean"
+        elif isinstance(sqltype, String):
+            return StringDtype()
+        return None
+
 
 class PandasSQL(PandasObject, ABC):
     """
@@ -804,7 +890,7 @@ class PandasSQL(PandasObject, ABC):
         columns=None,
         schema: str | None = None,
         chunksize: int | None = None,
-        dtype_backend: DtypeBackend | Literal["numpy"] = "numpy",
+        dtype_backend: DtypeBackend | lib.NoDefault = lib.no_default,
     ) -> DataFrame | Iterator[DataFrame]:
         raise NotImplementedError(
             "read_sql_table not supported for a DBAPI connection. Use "
@@ -821,7 +907,7 @@ class PandasSQL(PandasObject, ABC):
         params=None,
         chunksize: int | None = None,
         dtype: DtypeArg | None = None,
-        dtype_backend: DtypeBackend | Literal["numpy"] = "numpy",
+        dtype_backend: DtypeBackend | lib.NoDefault = lib.no_default,
     ) -> DataFrame | Iterator[DataFrame]:
         pass
 
