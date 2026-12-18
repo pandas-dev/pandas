@@ -431,6 +431,8 @@ def _nbins_to_bins(x_idx: Index, nbins: int, right: bool) -> Index:
 
     rng = (x_idx.min(), x_idx.max())
     mn, mx = rng
+    if isinstance(mn, np.integer):
+        mn, mx = int(mn), int(mx)
 
     if is_numeric_dtype(x_idx.dtype) and (np.isinf(mn) or np.isinf(mx)):  # type: ignore[call-overload]
         # GH#24314
