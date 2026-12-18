@@ -1251,3 +1251,13 @@ def test_to_csv_columns_datetimeindex_date_format():
     df = pd.DataFrame([[1, 2, 3]], columns=dti)
     result = df.to_csv(columns=dti[:2], date_format="%Y-%m")
     assert result == tm.convert_rows_list_to_csv_str([",2020-01,2020-01", "0,1,2"])
+
+
+def test_to_csv_multiindex_level_name_zero():
+    # GH#72643
+    df = pd.DataFrame(
+        {2: [1, 2]},
+        index=pd.MultiIndex.from_tuples([("A", "x"), ("B", "y")], names=[0, 1]),
+    )
+    result = df.to_csv(lineterminator="\n")
+    assert result == "0,1,2\nA,x,1\nB,y,2\n"
