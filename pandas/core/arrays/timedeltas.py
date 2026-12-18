@@ -346,10 +346,16 @@ class TimedeltaArray(dtl.TimelikeOps):
         else:
             # Space the offsets from start, as DatetimeArray._generate_range
             #  does, so that values far from zero keep their precision
-            index = (
-                np.linspace(0, end._value - start._value, periods, dtype="int64")
-                + start._value
-            )
+            span = end._value - start._value
+            if abs(span) <= np.iinfo(np.int64).max:
+                offsets = np.linspace(0, span, periods, dtype="int64")
+            else:
+                # end - start does not fit in int64 (e.g. -60000 days to 60000
+                #  days in ns), so add it as two halves that do
+                half = span // 2
+                offsets = np.linspace(0, half, periods, dtype="int64")
+                offsets += np.linspace(0, span - half, periods, dtype="int64")
+            index = offsets + start._value
             # The first value is exactly start, but float64 rounding can still
             #  move the last value off end when end - start exceeds 2**53, so
             #  trim by position; a single value stands for start, not end

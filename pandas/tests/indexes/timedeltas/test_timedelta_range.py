@@ -213,6 +213,14 @@ class TestTimedeltas:
         ).as_unit("ns")
         tm.assert_index_equal(result, expected)
 
+    @pytest.mark.parametrize("sign", [1, -1])
+    def test_timedelta_range_linspace_span_exceeds_int64(self, sign):
+        # end - start does not fit in int64
+        start = pd.Timedelta(days=-60000 * sign)
+        result = pd.timedelta_range(start, -start, periods=3, unit="ns")
+        expected = pd.TimedeltaIndex([start, pd.Timedelta(0), -start]).as_unit("ns")
+        tm.assert_index_equal(result, expected)
+
     @pytest.mark.parametrize(
         "closed, inclusive", [(None, "both"), ("left", "left"), ("right", "right")]
     )
