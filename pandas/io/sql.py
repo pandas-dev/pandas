@@ -1437,8 +1437,9 @@ class SQLTable(PandasObject):
             return DateTime
         if col_type == "timedelta64":
             warnings.warn(
-                "the 'timedelta' type is not supported, and will be "
-                "written as integer values (ns frequency) to the database.",
+                "the 'timedelta' type is not supported, and will be written as "
+                f"integer values ({_timedelta_write_unit(col)} frequency) to the "
+                "database.",
                 UserWarning,
                 stacklevel=find_stack_level(),
             )
@@ -2596,6 +2597,15 @@ def _quote_identifier(name: object) -> str:
     return '"' + uname.replace('"', '""') + '"'
 
 
+def _timedelta_write_unit(col: Index | Series) -> str:
+    """
+    Return the unit of the integers that a ``timedelta64`` column is written as.
+    """
+    if isinstance(col.dtype, np.dtype) and col.dtype.kind == "m":
+        return np.datetime_data(col.dtype)[0]
+    return "ns"
+
+
 class SQLiteTable(SQLTable):
     """
     Patch the SQLTable for fallback support.
@@ -2743,8 +2753,9 @@ class SQLiteTable(SQLTable):
 
         if col_type == "timedelta64":
             warnings.warn(
-                "the 'timedelta' type is not supported, and will be "
-                "written as integer values (ns frequency) to the database.",
+                "the 'timedelta' type is not supported, and will be written as "
+                f"integer values ({_timedelta_write_unit(col)} frequency) to the "
+                "database.",
                 UserWarning,
                 stacklevel=find_stack_level(),
             )
