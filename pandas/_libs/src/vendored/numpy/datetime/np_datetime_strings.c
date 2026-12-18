@@ -665,7 +665,7 @@ parse_timezone:
      * machine, we say this is non-local.
      */
 
-    if (negative_year) {
+    if (*substr == '-') {
       offset_neg = 1;
     }
     ++substr;
