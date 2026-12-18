@@ -100,6 +100,44 @@ def test_group_diff_real_frame(any_real_numpy_dtype):
 
 
 @pytest.mark.parametrize(
+    "dtype, base", [("int64", 2**60), ("int64", -(2**60)), ("uint64", 2**63)]
+)
+@pytest.mark.parametrize(
+    "periods, expected, expected_c",
+    [
+        (
+            1,
+            [np.nan, np.nan, 100.0, -3.0, -97.0],
+            [np.nan, np.nan, 3.0, 5.0, 7.0],
+        ),
+        (
+            -1,
+            [-100.0, 3.0, 97.0, np.nan, np.nan],
+            [-3.0, -5.0, -7.0, np.nan, np.nan],
+        ),
+    ],
+)
+def test_group_diff_large_integers(dtype, base, periods, expected, expected_c):
+    # GH#73125 64-bit integers beyond 2**53 must not be rounded before subtracting
+    values = np.array([base + x for x in [0, 10, 100, 7, 3]], dtype=dtype)
+    df = pd.DataFrame({"a": [1, 2, 1, 2, 1], "c": [1, 2, 4, 7, 11], "b": values})
+    gb = df.groupby("a")
+    expected = pd.Series(expected, name="b")
+    tm.assert_series_equal(gb["b"].diff(periods), expected, check_exact=True)
+    expected_frame = pd.DataFrame({"c": expected_c, "b": expected})
+    tm.assert_frame_equal(gb.diff(periods), expected_frame, check_exact=True)
+
+
+def test_group_diff_int64_extremes():
+    # GH#73125 the difference does not fit in int64 and must not wrap around
+    info = np.iinfo(np.int64)
+    ser = pd.Series([info.min, info.max, info.min])
+    result = ser.groupby([0, 0, 0]).diff()
+    expected = pd.Series([np.nan, 2.0**64, -(2.0**64)])
+    tm.assert_series_equal(result, expected, check_exact=True)
+
+
+@pytest.mark.parametrize(
     "data",
     [
         [
