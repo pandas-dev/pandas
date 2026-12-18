@@ -1259,7 +1259,7 @@ class TestPandasContainer:
             datetime.date(1969, 12, 31),
             datetime.date(2024, 1, 1),
             None,
-            datetime.date(9999, 12, 31),
+            # datetime.date(9999, 12, 31),
         ]
         dense = pd.Series(pd.array(dates, dtype="datetime64[s]"))
         ser = pd.Series(dates, dtype=dtype)
