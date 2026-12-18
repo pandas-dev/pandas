@@ -164,7 +164,8 @@ int parse_iso_8601_datetime(const char *str, int len, int want_exc,
   }
 
   /* Leading '-' sign for negative year */
-  if (*substr == '-') {
+  int negative_year = sublen > 0 && *substr == '-';
+  if (negative_year) {
     ++substr;
     --sublen;
   }
@@ -183,7 +184,7 @@ int parse_iso_8601_datetime(const char *str, int len, int want_exc,
   }
 
   out->year = 0;
-  if (str[0] == '-') {
+  if (negative_year) {
     /* GH#55954: BC years may have 1-4 digits (e.g. "-111-01-01"); read
      * digits up to a maximum of 4. The number of digits read is later
      * used to validate that at least one digit was provided. */
@@ -664,7 +665,7 @@ parse_timezone:
      * machine, we say this is non-local.
      */
 
-    if (*substr == '-') {
+    if (negative_year) {
       offset_neg = 1;
     }
     ++substr;
