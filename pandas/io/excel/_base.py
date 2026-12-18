@@ -54,6 +54,8 @@ from pandas.core.frame import DataFrame
 from pandas.io.common import (
     IOHandles,
     get_handle,
+    is_fsspec_url,
+    is_url,
     stringify_path,
     validate_header_arg,
 )
@@ -1053,6 +1055,12 @@ class ExcelWriter(Generic[_WorkbookT]):
         File mode to use (write or append). Append does not work with fsspec
         URLs.
 
+         .. versionchanged:: 3.2.0
+
+            When using ``engine="openpyxl"`` and ``mode="a"``,
+            a new workbook is created if the local file does not exist
+            and no ``engine_kwargs`` are supplied.
+
         .. warning::
 
            In append mode the existing workbook is read and completely
@@ -1336,6 +1344,7 @@ class ExcelWriter(Generic[_WorkbookT]):
             self.check_extension(ext)
 
         # use mode to open the file
+        is_append = mode == "a"
         if "b" not in mode:
             mode += "b"
         # use "a" for the user to append data to excel but internally use "r+" to let
@@ -1358,9 +1367,26 @@ class ExcelWriter(Generic[_WorkbookT]):
             cast("IO[bytes]", path), compression={"compression": None}
         )
         if not isinstance(path, ExcelWriter):
-            self._handles = get_handle(
-                path, mode, storage_options=storage_options, is_text=False
-            )
+            try:
+                self._handles = get_handle(
+                    path, mode, storage_options=storage_options, is_text=False
+                )
+            except FileNotFoundError:
+                if (
+                    not is_append
+                    or engine_kwargs
+                    or not isinstance(path, (str, os.PathLike))
+                ):
+                    raise
+
+                filepath = stringify_path(path)
+                if is_url(filepath) or is_fsspec_url(filepath):
+                    raise
+
+                mode = "xb"
+                self._handles = get_handle(
+                    path, mode, storage_options=storage_options, is_text=False
+                )
         self._cur_sheet = None
 
         if date_format is None:

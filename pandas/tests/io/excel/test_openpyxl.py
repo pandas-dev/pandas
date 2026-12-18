@@ -173,6 +173,54 @@ def test_engine_kwargs_append_invalid(tmp_excel):
             pd.DataFrame(["good"]).to_excel(writer, sheet_name="Sheet2")
 
 
+@pytest.mark.parametrize("if_sheet_exists", [None, "replace"])
+def test_append_nonexistent_file(tmp_path, if_sheet_exists):
+    # GH 61634
+    path = tmp_path / "test.xlsx"
+    df = pd.DataFrame({"A": [1, 2, 3]})
+
+    with ExcelWriter(
+        path,
+        engine="openpyxl",
+        mode="a",
+        if_sheet_exists=if_sheet_exists,
+    ) as writer:
+        df.to_excel(writer, index=False)
+
+    result = pd.read_excel(path, engine="openpyxl")
+    pd.testing.assert_frame_equal(result, df)
+
+
+@pytest.mark.parametrize(
+    "path", ["https://example.com/test.xlsx", "s3://bucket/test.xlsx"]
+)
+def test_append_missing_remote_file(path, monkeypatch):
+    # GH 61634
+    def mock_get_handle(path, mode, **kwargs):
+        assert mode == "r+b"
+        raise FileNotFoundError(path)
+
+    monkeypatch.setattr("pandas.io.excel._base.get_handle", mock_get_handle)
+
+    with pytest.raises(FileNotFoundError):
+        ExcelWriter(path, engine="openpyxl", mode="a")
+
+
+def test_append_nonexistent_file_with_engine_kwargs(tmp_path):
+    # GH 61634
+    path = tmp_path / "test.xlsx"
+
+    with pytest.raises(FileNotFoundError):
+        ExcelWriter(
+            path,
+            engine="openpyxl",
+            mode="a",
+            engine_kwargs={"data_only": True},
+        )
+
+    assert not path.exists()
+
+
 @pytest.mark.parametrize("data_only, expected", [(True, 0), (False, "=1+1")])
 def test_engine_kwargs_append_data_only(tmp_excel, data_only, expected):
     # GH 43445
