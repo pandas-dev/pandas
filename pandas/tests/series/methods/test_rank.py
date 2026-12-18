@@ -267,7 +267,7 @@ class TestSeriesRank:
         s.rank(method="average")
         msg = "No axis named average for object type Series"
         with pytest.raises(ValueError, match=msg):
-            s.rank("average")
+            s.rank(axis="average")
 
     def test_rank_tie_methods(
         self, ser, results, dtype, using_infer_string, using_nan_is_na

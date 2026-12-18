@@ -60,6 +60,7 @@ from pandas.errors.cow import _chained_assignment_method_msg
 from pandas.util._decorators import (
     deprecate_first_arg_keyword,
     deprecate_kwarg,
+    deprecate_nonkeyword_arguments,
 )
 from pandas.util._exceptions import (
     find_stack_level,
@@ -6257,6 +6258,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             return self.iloc[0:0].copy()
         return self.iloc[-n:].copy()
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "n"])
     @final
     def sample(
         self,
@@ -10102,6 +10104,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             group_keys=group_keys,
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     @final
     def rank(
         self,
@@ -11256,6 +11259,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             level=level,
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "periods"])
     def shift(
         self,
         periods: int | Sequence[int] = 1,
