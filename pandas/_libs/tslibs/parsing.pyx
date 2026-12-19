@@ -44,6 +44,7 @@ from pandas._libs.portable cimport getdigit_ascii
 from pandas._libs.tslibs.ccalendar cimport MONTH_TO_CAL_NUM
 from pandas._libs.tslibs.dtypes cimport (
     attrname_to_npy_unit,
+    c_OFFSET_TO_PERIOD_FREQSTR,
     npy_unit_to_attrname,
 )
 from pandas._libs.tslibs.nattype cimport (
@@ -613,6 +614,15 @@ cdef datetime _parse_dateabbr_string(str date_string, datetime default,
     raise ValueError(f"Unable to parse {date_string}")
 
 
+cdef str _quarter_end_month(str freq):
+    if freq is None:
+        return "DEC"
+    freq = freq.upper()
+    if freq.startswith(("QS-", "BQS-")):
+        freq = c_OFFSET_TO_PERIOD_FREQSTR.get(freq, freq)
+    return get_rule_month(freq)
+
+
 cpdef quarter_to_myear(int year, int quarter, str freq):
     """
     A quarterly frequency defines a "year" which may not coincide with
@@ -637,13 +647,10 @@ cpdef quarter_to_myear(int year, int quarter, str freq):
     if quarter <= 0 or quarter > 4:
         raise ValueError("Quarter must be 1 <= q <= 4")
 
-    if freq is not None:
-        mnum = MONTH_TO_CAL_NUM[get_rule_month(freq)]
-        month = (mnum + (quarter - 1) * 3) % 12 + 1
-        if month > mnum:
-            year -= 1
-    else:
-        month = (quarter - 1) * 3 + 1
+    mnum = MONTH_TO_CAL_NUM[_quarter_end_month(freq)]
+    month = (mnum + (quarter - 1) * 3) % 12 + 1
+    if month > mnum:
+        year -= 1
 
     return year, month
 
@@ -661,7 +668,7 @@ cdef void warn_quarter_deprecated(str date_string, str freq):
 
     from pandas.errors import Pandas4Warning
 
-    rule_month = get_rule_month(freq) if freq is not None else "DEC"
+    rule_month = _quarter_end_month(freq)
     if rule_month == "DEC":
         period_call = f"pd.Period('{date_string}')"
     else:
