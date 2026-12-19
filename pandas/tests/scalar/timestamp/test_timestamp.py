@@ -964,6 +964,10 @@ def test_negative_dates():
         ("-9-1-1", -9),
         ("-0111-01-01", -111),
         ("-1234-01-01", -1234),
+        # GH#73130 leading whitespace before the "-" used to drop the sign
+        (" -2020-01-01", -2020),
+        ("  -111-01-01", -111),
+        ("\t-9-1-1", -9),
     ],
 )
 def test_negative_year_iso8601(date_string, expected_year):
