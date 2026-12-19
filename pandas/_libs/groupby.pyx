@@ -476,6 +476,11 @@ def group_cumsum(
                         y = val - compensation[lab, j]
                         t = accum[lab, j] + y
                         compensation[lab, j] = t - accum[lab, j] - y
+                        if not isfinite(compensation[lab, j]):
+                            # GH#73117 once the sum is +/- infinity the
+                            # compensation is NaN, which would turn every
+                            # later cumulative sum of the group into NaN
+                            compensation[lab, j] = 0
                     else:
                         t = val + accum[lab, j]
 
