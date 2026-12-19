@@ -122,7 +122,7 @@ def test_equals_none_vs_nan():
     "values",
     [
         pd.DatetimeIndex(["2016-01-01", "NaT", "2016-01-03"]),
-        pd.DatetimeIndex(["2016-01-01", "NaT", "2016-01-03"], tz="US/Pacific"),
+        pd.DatetimeIndex(["2016-01-01", "NaT", "2016-01-03"], tz="America/Los_Angeles"),
         pd.TimedeltaIndex(["1 day", "NaT", "3 days"]),
     ],
 )
@@ -153,7 +153,7 @@ def test_equals_mismatched_datetimelike_resolution_not_equal():
     # GH#55694 a differing tz, or values not representable at the finer
     #  resolution, are never equal
     ser = pd.Series(pd.date_range("2016-01-01", periods=3, tz="UTC", unit="ns"))
-    assert not ser.equals(ser.dt.tz_convert("US/Pacific").dt.as_unit("s"))
+    assert not ser.equals(ser.dt.tz_convert("America/Los_Angeles").dt.as_unit("s"))
     assert not ser.equals(ser.dt.tz_localize(None).dt.as_unit("s"))
 
     far = pd.Series(pd.DatetimeIndex(["3000-01-01"]).as_unit("s"))

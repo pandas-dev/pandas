@@ -26,7 +26,6 @@ import pathlib
 import re
 import shutil
 import sys
-import time
 from typing import (
     TYPE_CHECKING,
     Any,
@@ -108,9 +107,8 @@ class Preprocessors:
         for feed_url in context["blog"]["feed"]:
             feed_data = feedparser.parse(feed_url)
             for entry in feed_data.entries:
-                published = datetime.datetime.fromtimestamp(
-                    time.mktime(entry.published_parsed)
-                )
+                # feedparser normalizes dates to UTC; keep them naive like local posts.
+                published = datetime.datetime(*entry.published_parsed[:6])
                 summary = re.sub(tag_expr, "", entry.summary)
                 posts.append(
                     {

@@ -11,8 +11,8 @@ Chart visualization
 
    The examples below assume that you're using `Jupyter <https://jupyter.org/>`_.
 
-This section demonstrates visualization through charting. For information on
-visualization of tabular data please see the section on `Table Visualization <style.ipynb>`_.
+This section covers charts. For visualizing tabular data, see
+`Table Visualization <style.ipynb>`_.
 
 We use the standard convention for referencing the matplotlib API:
 
@@ -22,9 +22,8 @@ We use the standard convention for referencing the matplotlib API:
 
    plt.close("all")
 
-We provide the basics in pandas to easily create decent looking plots.
-See :doc:`the ecosystem page </community/ecosystem>` for visualization
-libraries that go beyond the basics documented here.
+This guide covers the basic plots you can create with pandas. For more
+visualization libraries, see :doc:`the ecosystem page </community/ecosystem>`.
 
 .. note::
 
@@ -35,8 +34,8 @@ libraries that go beyond the basics documented here.
 Basic plotting: ``plot``
 ------------------------
 
-We will demonstrate the basics, see the :ref:`cookbook<cookbook.plotting>` for
-some advanced strategies.
+This section covers the basics. See the :ref:`cookbook<cookbook.plotting>` for
+more advanced strategies.
 
 The ``plot`` method on Series and DataFrame is just a simple wrapper around
 :meth:`plt.plot() <matplotlib.axes.Axes.plot>`:
@@ -144,13 +143,13 @@ Finally, there are several :ref:`plotting functions <visualization.tools>` in ``
 that take a :class:`Series` or :class:`DataFrame` as an argument. These
 include:
 
-* :ref:`Scatter Matrix <visualization.scatter_matrix>`
-* :ref:`Andrews Curves <visualization.andrews_curves>`
-* :ref:`Parallel Coordinates <visualization.parallel_coordinates>`
-* :ref:`Lag Plot <visualization.lag>`
-* :ref:`Autocorrelation Plot <visualization.autocorrelation>`
-* :ref:`Bootstrap Plot <visualization.bootstrap>`
-* :ref:`RadViz <visualization.radviz>`
+* :ref:`Scatter matrix <visualization.scatter_matrix>`
+* :ref:`visualization.andrews_curves`
+* :ref:`visualization.parallel_coordinates`
+* :ref:`visualization.lag`
+* :ref:`visualization.autocorrelation`
+* :ref:`visualization.bootstrap`
+* :ref:`visualization.radviz`
 
 Plots may also be adorned with :ref:`errorbars <visualization.errorbars>`
 or :ref:`tables <visualization.table>`.
@@ -950,7 +949,7 @@ Andrews curves allow one to plot multivariate data as a large number
 of curves that are created using the attributes of samples as coefficients
 for Fourier series, see the `Wikipedia entry <https://en.wikipedia.org/wiki/Andrews_plot>`__
 for more information. By coloring these curves differently for each class
-it is possible to visualize data clustering. Curves belonging to samples
+you can see clusters in the data. Curves belonging to samples
 of the same class will usually be closer together and form larger structures.
 
 **Note**: `The Iris dataset is available as a CSV <https://raw.githubusercontent.com/pandas-dev/pandas/main/pandas/tests/io/data/csv/iris.csv>`__.

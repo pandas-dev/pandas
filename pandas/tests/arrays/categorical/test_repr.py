@@ -200,22 +200,22 @@ Categories (20, int64): [0 < 1 < 2 < 3 ... 16 < 17 < 18 < 19]"""
         assert repr(c) == exp
 
         idx = pd.date_range(
-            "2011-01-01 09:00", freq="h", periods=5, tz="US/Eastern", unit="ns"
+            "2011-01-01 09:00", freq="h", periods=5, tz="America/New_York", unit="ns"
         )
         c = pd.Categorical(idx)
         exp = (
             "[2011-01-01 09:00:00-05:00, 2011-01-01 10:00:00-05:00, "
             "2011-01-01 11:00:00-05:00,\n"
             " 2011-01-01 12:00:00-05:00, 2011-01-01 13:00:00-05:00]\n"
-            "Categories (5, datetime64[ns, US/Eastern]): "
+            "Categories (5, datetime64[ns, America/New_York]): "
             "[2011-01-01 09:00:00-05:00,\n"
-            "                                             "
+            "                                                   "
             "2011-01-01 10:00:00-05:00,\n"
-            "                                             "
+            "                                                   "
             "2011-01-01 11:00:00-05:00,\n"
-            "                                             "
+            "                                                   "
             "2011-01-01 12:00:00-05:00,\n"
-            "                                             "
+            "                                                   "
             "2011-01-01 13:00:00-05:00]"
         )
 
@@ -230,15 +230,15 @@ Categories (20, int64): [0 < 1 < 2 < 3 ... 16 < 17 < 18 < 19]"""
             " 2011-01-01 10:00:00-05:00, 2011-01-01 11:00:00-05:00, "
             "2011-01-01 12:00:00-05:00,\n"
             " 2011-01-01 13:00:00-05:00]\n"
-            "Categories (5, datetime64[ns, US/Eastern]): "
+            "Categories (5, datetime64[ns, America/New_York]): "
             "[2011-01-01 09:00:00-05:00,\n"
-            "                                             "
+            "                                                   "
             "2011-01-01 10:00:00-05:00,\n"
-            "                                             "
+            "                                                   "
             "2011-01-01 11:00:00-05:00,\n"
-            "                                             "
+            "                                                   "
             "2011-01-01 12:00:00-05:00,\n"
-            "                                             "
+            "                                                   "
             "2011-01-01 13:00:00-05:00]"
         )
 
@@ -277,22 +277,22 @@ Categories (20, int64): [0 < 1 < 2 < 3 ... 16 < 17 < 18 < 19]"""
         assert repr(c) == exp
 
         idx = pd.date_range(
-            "2011-01-01 09:00", freq="h", periods=5, tz="US/Eastern", unit="ns"
+            "2011-01-01 09:00", freq="h", periods=5, tz="America/New_York", unit="ns"
         )
         c = pd.Categorical(idx, ordered=True)
         exp = (
             "[2011-01-01 09:00:00-05:00, 2011-01-01 10:00:00-05:00, "
             "2011-01-01 11:00:00-05:00,\n"
             " 2011-01-01 12:00:00-05:00, 2011-01-01 13:00:00-05:00]\n"
-            "Categories (5, datetime64[ns, US/Eastern]): "
+            "Categories (5, datetime64[ns, America/New_York]): "
             "[2011-01-01 09:00:00-05:00 <\n"
-            "                                             "
+            "                                                   "
             "2011-01-01 10:00:00-05:00 <\n"
-            "                                             "
+            "                                                   "
             "2011-01-01 11:00:00-05:00 <\n"
-            "                                             "
+            "                                                   "
             "2011-01-01 12:00:00-05:00 <\n"
-            "                                             "
+            "                                                   "
             "2011-01-01 13:00:00-05:00]"
         )
 
@@ -307,15 +307,15 @@ Categories (20, int64): [0 < 1 < 2 < 3 ... 16 < 17 < 18 < 19]"""
             " 2011-01-01 10:00:00-05:00, 2011-01-01 11:00:00-05:00, "
             "2011-01-01 12:00:00-05:00,\n"
             " 2011-01-01 13:00:00-05:00]\n"
-            "Categories (5, datetime64[ns, US/Eastern]): "
+            "Categories (5, datetime64[ns, America/New_York]): "
             "[2011-01-01 09:00:00-05:00 <\n"
-            "                                             "
+            "                                                   "
             "2011-01-01 10:00:00-05:00 <\n"
-            "                                             "
+            "                                                   "
             "2011-01-01 11:00:00-05:00 <\n"
-            "                                             "
+            "                                                   "
             "2011-01-01 12:00:00-05:00 <\n"
-            "                                             "
+            "                                                   "
             "2011-01-01 13:00:00-05:00]"
         )
 
@@ -588,7 +588,9 @@ Categories (5, timedelta64[us]): [1 days < 2 days < 3 days < 4 days < 5 days]"""
 
         assert repr(i) == exp
 
-        idx = pd.date_range("2011-01-01 09:00", freq="h", periods=5, tz="US/Eastern")
+        idx = pd.date_range(
+            "2011-01-01 09:00", freq="h", periods=5, tz="America/New_York"
+        )
         i = pd.CategoricalIndex(pd.Categorical(idx))
         exp = (
             "CategoricalIndex(['2011-01-01 09:00:00-05:00', "
@@ -618,7 +620,9 @@ Categories (5, timedelta64[us]): [1 days < 2 days < 3 days < 4 days < 5 days]"""
 
         assert repr(i) == exp
 
-        idx = pd.date_range("2011-01-01 09:00", freq="h", periods=5, tz="US/Eastern")
+        idx = pd.date_range(
+            "2011-01-01 09:00", freq="h", periods=5, tz="America/New_York"
+        )
         i = pd.CategoricalIndex(pd.Categorical(idx, ordered=True))
         exp = (
             "CategoricalIndex(['2011-01-01 09:00:00-05:00', "

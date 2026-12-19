@@ -26,7 +26,7 @@ from pandas.util import (
         pd.Series(["d", "e", "f"] * 3),
         pd.Series([True, False, True] * 3),
         pd.Series(pd.date_range("20130101", periods=9)),
-        pd.Series(pd.date_range("20130101", periods=9, tz="US/Eastern")),
+        pd.Series(pd.date_range("20130101", periods=9, tz="America/New_York")),
         pd.Series(pd.timedelta_range("2000", periods=9)),
     ]
 )
@@ -192,7 +192,7 @@ def test_multiindex_objects():
         pd.DataFrame(range(5), index=pd.date_range("2020-01-01", periods=5)),
         pd.Series(range(5), index=pd.date_range("2020-01-01", periods=5)),
         pd.Series(pd.period_range("2020-01-01", periods=10, freq="D")),
-        pd.Series(pd.date_range("20130101", periods=3, tz="US/Eastern")),
+        pd.Series(pd.date_range("20130101", periods=3, tz="America/New_York")),
     ],
 )
 def test_hash_pandas_object(obj, index):
@@ -225,7 +225,7 @@ def test_hash_pandas_object(obj, index):
         pd.DataFrame(range(5), index=pd.date_range("2020-01-01", periods=5)),
         pd.Series(range(5), index=pd.date_range("2020-01-01", periods=5)),
         pd.Series(pd.period_range("2020-01-01", periods=10, freq="D")),
-        pd.Series(pd.date_range("20130101", periods=3, tz="US/Eastern")),
+        pd.Series(pd.date_range("20130101", periods=3, tz="America/New_York")),
     ],
 )
 def test_hash_pandas_object_diff_index_non_empty(obj):

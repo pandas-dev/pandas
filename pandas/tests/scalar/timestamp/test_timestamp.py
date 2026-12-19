@@ -94,7 +94,7 @@ class TestTimestampProperties:
             ["days_in_month", 31],
         ],
     )
-    @pytest.mark.parametrize("tz", [None, "US/Eastern"])
+    @pytest.mark.parametrize("tz", [None, "America/New_York"])
     def test_fields(self, attr, expected, tz):
         # GH 10050
         # GH 13303
@@ -104,7 +104,7 @@ class TestTimestampProperties:
         assert isinstance(result, int)
         assert result == expected
 
-    @pytest.mark.parametrize("tz", [None, "US/Eastern"])
+    @pytest.mark.parametrize("tz", [None, "America/New_York"])
     def test_millisecond_raises(self, tz):
         ts = pd.Timestamp("2014-12-31 23:59:00", tz=tz)
         msg = "'Timestamp' object has no attribute 'millisecond'"
@@ -114,13 +114,13 @@ class TestTimestampProperties:
     @pytest.mark.parametrize(
         "start", ["is_month_start", "is_quarter_start", "is_year_start"]
     )
-    @pytest.mark.parametrize("tz", [None, "US/Eastern"])
+    @pytest.mark.parametrize("tz", [None, "America/New_York"])
     def test_is_start(self, start, tz):
         ts = pd.Timestamp("2014-01-01 00:00:00", tz=tz)
         assert getattr(ts, start)
 
     @pytest.mark.parametrize("end", ["is_month_end", "is_year_end", "is_quarter_end"])
-    @pytest.mark.parametrize("tz", [None, "US/Eastern"])
+    @pytest.mark.parametrize("tz", [None, "America/New_York"])
     def test_is_end(self, end, tz):
         ts = pd.Timestamp("2014-12-31 23:59:59", tz=tz)
         assert getattr(ts, end)
@@ -266,7 +266,7 @@ class TestTimestampProperties:
 
 
 class TestTimestamp:
-    @pytest.mark.parametrize("tz", [None, zoneinfo.ZoneInfo("US/Pacific")])
+    @pytest.mark.parametrize("tz", [None, zoneinfo.ZoneInfo("America/Los_Angeles")])
     def test_disallow_setting_tz(self, tz):
         # GH#3746
         ts = pd.Timestamp("2010")
@@ -287,8 +287,8 @@ class TestTimestamp:
         local = ts.tz_localize("Asia/Tokyo")
         assert local.hour == 9
         assert local == pd.Timestamp(tstr, tz="Asia/Tokyo")
-        conv = local.tz_convert("US/Eastern")
-        assert conv == pd.Timestamp("2014-01-31 19:00", tz="US/Eastern")
+        conv = local.tz_convert("America/New_York")
+        assert conv == pd.Timestamp("2014-01-31 19:00", tz="America/New_York")
         assert conv.hour == 19
 
         # preserves nanosecond
@@ -296,7 +296,7 @@ class TestTimestamp:
         local = ts.tz_localize("Asia/Tokyo")
         assert local.hour == 9
         assert local.nanosecond == 5
-        conv = local.tz_convert("US/Eastern")
+        conv = local.tz_convert("America/New_York")
         assert conv.nanosecond == 5
         assert conv.hour == 19
 
@@ -449,7 +449,7 @@ class TestTimestampNsOperations:
         assert ts._value == expected_value
         assert expected_repr in repr(ts)
 
-        ts = pd.Timestamp("2013-05-01 07:15:45.123456789", tz="US/Eastern")
+        ts = pd.Timestamp("2013-05-01 07:15:45.123456789", tz="America/New_York")
         assert ts._value == expected_value + 4 * 3600 * 1_000_000_000
         assert expected_repr in repr(ts)
 
@@ -512,7 +512,7 @@ class TestTimestampConversion:
     def test_to_period_tz_warning(self):
         # GH#21333 make sure a warning is issued when timezone
         # info is lost
-        ts = pd.Timestamp("2009-04-15 16:17:18", tz="US/Eastern")
+        ts = pd.Timestamp("2009-04-15 16:17:18", tz="America/New_York")
         with tm.assert_produces_warning(UserWarning, match="drop timezone information"):
             ts.to_period("D")
 
@@ -609,7 +609,7 @@ class TestNonNano:
     def test_tz_convert(self, ts):
         ts = pd.Timestamp._from_value_and_reso(ts._value, ts._creso, UTC)
 
-        tz = zoneinfo.ZoneInfo("US/Pacific")
+        tz = zoneinfo.ZoneInfo("America/Los_Angeles")
         result = ts.tz_convert(tz)
 
         assert isinstance(result, pd.Timestamp)

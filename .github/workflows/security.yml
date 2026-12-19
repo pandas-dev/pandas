@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   zizmor:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       security-events: write
     if: github.repository_owner == 'pandas-dev'
