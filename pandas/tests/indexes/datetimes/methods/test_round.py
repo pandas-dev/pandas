@@ -306,7 +306,7 @@ class TestDatetimeIndexRound:
             ["2017-01-24"],
         ),
         (
-            pd.offsets.FY5253(weekday=4, startingMonth=12, variation="last"),
+            pd.offsets.FY5253(weekday=4, month=12, variation="last"),
             ["2017-01-23 12:34:56"],
             ["2016-12-30"],
             ["2017-12-29"],
