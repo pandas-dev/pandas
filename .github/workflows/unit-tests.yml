@@ -35,6 +35,8 @@ jobs:
         # Prevent the include jobs from overriding other jobs
         pytest_marker_expression: [""]
         pandas_future: ["default"]
+        # single_cpu tests run serially, so give them their own job rather than waiting for the parallel tests
+        suite: [parallel, single_cpu]
         include:
           - name: "Downstream Compat"
             environment: downstream
@@ -92,13 +94,16 @@ jobs:
             pytest_marker_expression: "not slow and not network and not single_cpu"
             platform: ubuntu-26.04
       fail-fast: false
-    name: ${{ matrix.name || format('{0} {1}', matrix.platform, matrix.environment) }}
+    name: ${{ matrix.name || format('{0} {1}{2}', matrix.platform, matrix.environment, matrix.suite == 'single_cpu' && ' single_cpu' || '') }}
     env:
       LANG: ${{ matrix.lang || 'C.UTF-8' }}
       LC_ALL: ${{ matrix.lc_all || '' }}
+      # Jobs with a custom marker expression don't upload coverage, so they don't collect it either.
+      # Python 3.14+ only, where coverage.py uses the much faster sys.monitoring
+      PANDAS_COVERAGE: ${{ matrix.pytest_marker_expression == '' && matrix.environment != 'py312' && matrix.environment != 'py313' && 'coverage' || 'no-coverage' }}
     concurrency:
       # https://github.community/t/concurrecy-not-work-for-push/183068/7
-      group: ${{ github.event_name == 'push' && github.run_number || github.ref }}-${{ matrix.environment }}-${{ matrix.pytest_marker_expression }}-${{ matrix.extra_apt || '' }}-${{ matrix.pandas_future }}-${{ matrix.platform }}
+      group: ${{ github.event_name == 'push' && github.run_number || github.ref }}-${{ matrix.environment }}-${{ matrix.pytest_marker_expression }}-${{ matrix.extra_apt || '' }}-${{ matrix.pandas_future }}-${{ matrix.platform }}-${{ matrix.suite }}
       cancel-in-progress: true
 
     services:
@@ -178,11 +183,14 @@ jobs:
         PANDAS_MOTO_URL: "http://localhost:5000"
       with:
         environment: ${{ matrix.environment }}
-        numprocesses: 'auto'
+        # 'auto' counts physical cores, which is half the vCPUs on the x64 Linux and Windows runners
+        numprocesses: 'logical'
         pytest_marker_expression: ${{ matrix.pytest_marker_expression == '' && 'not single_cpu' || matrix.pytest_marker_expression }}
         pytest_target: ${{ matrix.pytest_target || 'pandas' }}
         pandas_future: ${{ matrix.pandas_future || 'default' }}
-        coverage: ${{ matrix.coverage || 'coverage' }}
+        coverage: ${{ env.PANDAS_COVERAGE }}
+      # Include jobs have no suite, so they run this step too
+      if: ${{ matrix.suite != 'single_cpu' }}
 
     - name: Test (single_cpu)
       id: test-single-cpu
@@ -196,20 +204,18 @@ jobs:
         pytest_marker_expression: 'single_cpu'
         pytest_target: ${{ matrix.pytest_target || 'pandas' }}
         pandas_future: ${{ matrix.pandas_future || 'default' }}
-        coverage: ${{ matrix.coverage || 'coverage' }}
-      if: ${{ matrix.pytest_marker_expression == '' && (always() && steps.build.outcome == 'success')}}
+        coverage: ${{ env.PANDAS_COVERAGE }}
+      if: ${{ matrix.suite != 'parallel' && matrix.pytest_marker_expression == '' && (always() && steps.build.outcome == 'success')}}
 
     - name: Upload test coverage to Codecov
       uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
       with:
         flags: unittests
-        name: codecov-pandas-${{ matrix.name || format('{0}-{1}', matrix.platform, matrix.environment) }}
+        name: codecov-pandas-${{ matrix.name || format('{0}-{1}-{2}', matrix.platform, matrix.environment, matrix.suite) }}
         token: ${{ secrets.CODECOV_TOKEN }}
         fail_ci_if_error: false
         disable_telem: true
-      # coverage report appended for single_cpu + not single_cpu steps
-      # provide most hollistic coverage report
-      if: ${{ (matrix.coverage || 'coverage') == 'coverage' && steps.test-not-single-cpu.outcome == 'success' && steps.test-single-cpu.outcome == 'success' }}
+      if: ${{ success() && env.PANDAS_COVERAGE == 'coverage' }}
 
   macos-windows:
     permissions:
@@ -255,7 +261,8 @@ jobs:
         uses: ./.github/actions/run-tests
         with:
           environment: ${{ matrix.environment }}
-          numprocesses: 'auto'
+          # 'auto' counts physical cores, which is half the vCPUs on the x64 Linux and Windows runners
+          numprocesses: 'logical'
           pytest_marker_expression: 'not slow and not db and not network and not single_cpu'
           pytest_target: 'pandas'
 
@@ -569,13 +576,23 @@ jobs:
 
   # NOTE: this job must be kept in sync with the Pyodide build job in wheels.yml
   emscripten:
-    name: Pyodide build
+    name: Pyodide build (tests ${{ matrix.tests }})
     runs-on: ubuntu-26.04
     permissions:
       contents: read
+    strategy:
+      matrix:
+        # Pyodide can't run tests in parallel, so split them by the first letter of their folder under pandas/tests.
+        # The globs start with / since pytest puts the current folder in front of relative ones.
+        include:
+          - tests: a-f
+            ignore: --ignore-glob=/*/pandas/tests/[!a-f]*/* --ignore-glob=/*/pandas/tests/test_*.py
+          - tests: g-z
+            ignore: --ignore-glob=/*/pandas/tests/[a-f]*/*
+      fail-fast: false
     concurrency:
       # https://github.community/t/concurrecy-not-work-for-push/183068/7
-      group: ${{ github.event_name == 'push' && github.run_number || github.ref }}-wasm
+      group: ${{ github.event_name == 'push' && github.run_number || github.ref }}-wasm-${{ matrix.tests }}
       cancel-in-progress: true
     steps:
       - name: Checkout pandas Repo
@@ -586,5 +603,7 @@ jobs:
 
       - name: Build and test pandas for Pyodide
         uses: pypa/cibuildwheel@f9b966cfadf4109556cadc5bb39ddb72d0ce664e # v4.3.5
+        env:
+          PYTEST_ADDOPTS: ${{ matrix.ignore }}
         with:
           only: cp314-pyodide_wasm32
