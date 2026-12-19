@@ -683,6 +683,31 @@ def test_cut_nullable_integer(bins, right, include_lowest):
     tm.assert_categorical_equal(result, expected)
 
 
+@pytest.mark.parametrize("dtype", ["int8", "int16", "int32", "int64"])
+@pytest.mark.parametrize("right", [True, False])
+def test_cut_signed_integer_bins_no_overflow(dtype, right):
+    limits = np.iinfo(dtype)
+    ser = pd.Series([limits.min, limits.max], dtype=dtype)
+
+    result = pd.cut(ser, 3, right=right)
+
+    assert result.cat.codes.tolist() == [0, 2]
+    assert result.cat.categories.is_monotonic_increasing
+
+
+@pytest.mark.parametrize("dtype", ["int8", "int16", "int32", "int64"])
+@pytest.mark.parametrize("right", [True, False])
+@pytest.mark.parametrize("endpoint", ["min", "max"])
+def test_cut_signed_integer_bins_constant_endpoint(dtype, right, endpoint):
+    value = getattr(np.iinfo(dtype), endpoint)
+    ser = pd.Series([value, value], dtype=dtype)
+
+    result = pd.cut(ser, 3, right=right)
+
+    assert result.cat.codes.tolist() == [1, 1]
+    assert result.cat.categories.is_monotonic_increasing
+
+
 @pytest.mark.parametrize(
     "data, bins, labels, expected_codes, expected_labels",
     [
