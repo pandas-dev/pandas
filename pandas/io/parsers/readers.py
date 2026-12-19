@@ -422,6 +422,17 @@ def _read(
             stacklevel=find_stack_level(),
         )
 
+    if kwds.get("dialect") is not None:
+        # GH#72483
+        warnings.warn(
+            "The 'dialect' argument is deprecated and will be removed in a "
+            "future version. Pass the dialect's attributes (delimiter, quotechar, "
+            "quoting, doublequote, escapechar, skipinitialspace) as keywords "
+            "instead.",
+            Pandas4Warning,
+            stacklevel=find_stack_level(),
+        )
+
     # For large local uncompressed files with the C engine, attempt parallel reading.
     # Each worker gets its own view of the mmapped file and its own TextReader so
     # the GIL-free tokenisation and type-conversion code in parsers.pyx runs truly
@@ -1781,6 +1792,11 @@ def read_csv(
         ``skipinitialspace``, ``quotechar``, and ``quoting``. If it is necessary to
         override values, a ``ParserWarning`` will be issued. See ``csv.Dialect``
         documentation for more details.
+
+        .. deprecated:: 3.2.0
+            The ``dialect`` argument will be removed in a future version. Pass
+            the six parameters above as keywords instead.
+
     on_bad_lines : {'error', 'warn', 'skip'} or Callable, default 'error'
         Specifies what to do upon encountering a bad line (a line with too many fields).
         Allowed values are:
@@ -2407,6 +2423,11 @@ def read_table(
         ``skipinitialspace``, ``quotechar``, and ``quoting``. If it is necessary to
         override values, a ``ParserWarning`` will be issued. See ``csv.Dialect``
         documentation for more details.
+
+        .. deprecated:: 3.2.0
+            The ``dialect`` argument will be removed in a future version. Pass
+            the six parameters above as keywords instead.
+
     on_bad_lines : {'error', 'warn', 'skip'} or Callable, default 'error'
         Specifies what to do upon encountering a bad
         line (a line with too many fields).
