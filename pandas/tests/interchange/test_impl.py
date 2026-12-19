@@ -294,7 +294,7 @@ def test_categorical_to_numpy_dlpack():
     tm.assert_numpy_array_equal(result, expected)
 
 
-@pytest.mark.parametrize("data", [{}, {"a": []}])
+@pytest.mark.parametrize("data", [{}, {"a": np.array([], dtype="float64")}])
 def test_empty_pyarrow(data):
     # GH 53155
     pytest.importorskip("pyarrow", "14.0.0")
