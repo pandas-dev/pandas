@@ -1477,7 +1477,9 @@ def read_csv(
 
         Certain URL schemes may require additional packages. For example, S3
         URLs require the ``s3fs`` library. See
-        :ref:`install.optional_dependencies` for a full list.
+        `Optional dependencies
+        <https://pandas.pydata.org/docs/getting_started/install.html#install-optional-dependencies>`__
+        for a full list.
 
         If you want to pass in a path object, pandas accepts any ``os.PathLike``.
 
@@ -1883,7 +1885,8 @@ def read_csv(
 
     Sufficiently large local uncompressed files read with the C engine may be
     parsed by multiple threads in parallel.  Use the ``mode.max_threads``
-    option to cap or disable this; see :ref:`io.csv.parallel` for details.
+    option to cap or disable this; see `Reading large files in parallel
+    <https://pandas.pydata.org/docs/user_guide/io.html#io-csv-parallel>`__ for details.
 
     Examples
     --------
@@ -2107,7 +2110,9 @@ def read_table(
 
         Certain URL schemes may require additional packages. For example, S3
         URLs require the ``s3fs`` library. See
-        :ref:`install.optional_dependencies` for a full list.
+        `Optional dependencies
+        <https://pandas.pydata.org/docs/getting_started/install.html#install-optional-dependencies>`__
+        for a full list.
 
         If you want to pass in a path object, pandas accepts any ``os.PathLike``.
 
@@ -2335,7 +2340,7 @@ def read_table(
         Number of lines to read from the file per chunk. Passing a value will cause the
         function to return a ``TextFileReader`` object for iteration.
         See the `IO Tools docs
-        <https://pandas.pydata.org/docs/dev/user_guide/io.html#io-chunking>`_
+        <https://pandas.pydata.org/docs/user_guide/io.html#io-chunking>`_
         for more information on ``iterator`` and ``chunksize``.
 
     compression : str or dict, default 'infer'
@@ -2688,7 +2693,9 @@ def read_fwf(
 
         Certain URL schemes may require additional packages. For example, S3
         URLs require the ``s3fs`` library. See
-        :ref:`install.optional_dependencies` for a full list.
+        `Optional dependencies
+        <https://pandas.pydata.org/docs/getting_started/install.html#install-optional-dependencies>`__
+        for a full list.
 
         If you want to pass in a path object, pandas accepts any ``os.PathLike``.
 

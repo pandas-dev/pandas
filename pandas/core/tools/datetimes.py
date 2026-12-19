@@ -933,8 +933,9 @@ def to_datetime(
         - If :const:`False` (default), inputs will not be coerced to UTC.
           Timezone-naive inputs will remain naive, while timezone-aware ones
           will keep their time offsets. Limitations exist for mixed
-          offsets (typically, daylight savings), see :ref:`Examples
-          <to_datetime_tz_examples>` section for details.
+          offsets (typically, daylight savings), see `Examples
+          <https://pandas.pydata.org/docs/reference/api/pandas.to_datetime.html#to-datetime-tz-examples>`__
+          section for details.
 
         See also: pandas general documentation about `timezone conversion and
         localization
@@ -963,7 +964,8 @@ def to_datetime(
         part when the microsecond is 0; pass ``format="ISO8601"`` for such input.
         If the format cannot be inferred, each element is parsed individually
         (with a ``UserWarning`` if there is more than one non-null element). See
-        :ref:`Examples <to_datetime_format_inference_examples>`.
+        `Examples
+        <https://pandas.pydata.org/docs/reference/api/pandas.to_datetime.html#to-datetime-format-inference-examples>`__.
 
         .. deprecated:: 3.1.0
 

@@ -505,7 +505,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                 pandas 3.0, this method always returns a new object using a lazy
                 copy mechanism that defers copies until necessary
                 (Copy-on-Write). See the `user guide on Copy-on-Write
-                <https://pandas.pydata.org/docs/dev/user_guide/migration.html>`__
+                <https://pandas.pydata.org/docs/user_guide/migration.html>`__
                 for more details.
 
         allows_duplicate_labels : bool, optional
@@ -791,7 +791,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                 pandas 3.0, this method always returns a new object using a lazy
                 copy mechanism that defers copies until necessary
                 (Copy-on-Write). See the `user guide on Copy-on-Write
-                <https://pandas.pydata.org/docs/dev/user_guide/migration.html>`__
+                <https://pandas.pydata.org/docs/user_guide/migration.html>`__
                 for more details.
 
         Returns
@@ -2800,7 +2800,8 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
            One can store a subclass of ``DataFrame`` or ``Series`` to HDF5,
            but the type of the subclass is lost upon storing.
 
-        For more information see the :ref:`user guide <io.hdf5>`.
+        For more information see the `user guide
+        <https://pandas.pydata.org/docs/user_guide/io.html#io-hdf5>`__.
 
         Parameters
         ----------
@@ -2878,7 +2879,9 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             List of columns to create as indexed data columns for on-disk
             queries, or True to use all columns. By default only the axes
             of the object are indexed. See
-            :ref:`Query via data columns<io.hdf5-query-data-columns>`. for
+            `Query via data columns
+            <https://pandas.pydata.org/docs/user_guide/io.html#io-hdf5-query-data-columns>`__.
+            for
             more information.
             Applicable only to format='table'.
         errors : str, default 'strict'
@@ -3038,7 +3041,8 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             * callable with signature ``(pd_table, conn, keys, data_iter)``.
 
             Details and a sample callable implementation can be found in the
-            section :ref:`insert method <io.sql.method>`.
+            section `insert method
+            <https://pandas.pydata.org/docs/user_guide/io.html#io-sql-method>`__.
 
         Returns
         -------
@@ -3075,7 +3079,9 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         When using SQL Server with pyodbc and ``fast_executemany=True``, datetime
         precision may be lost when writing to local temporary tables (names starting
         with ``#``). To avoid this, add ``UseFMTONLY=Yes`` to the connection string.
-        See :ref:`io.sql_datetime_data` for details.
+        See `Datetime data types
+        <https://pandas.pydata.org/docs/user_guide/io.html#io-sql-datetime-data>`__ for
+        details.
 
         References
         ----------
@@ -4383,7 +4389,8 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         MultiIndex Slicers is a generic way to get/set values on
         any level or levels.
         It is a superset of `xs` functionality, see
-        :ref:`MultiIndex Slicers <advanced.mi_slicers>`.
+        `MultiIndex Slicers
+        <https://pandas.pydata.org/docs/user_guide/advanced.html#advanced-mi-slicers>`__.
 
         Examples
         --------
@@ -4700,7 +4707,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                 f"The inplace keyword in {type(self).__name__}.{method} is "
                 "deprecated and will be removed in a future version (PDEP-8).\n"
                 "See "
-                "https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace"
+                "https://pandas.pydata.org/docs/whatsnew/v3.1.0.html#deprecation-inplace"
                 " for more details.",
                 Pandas4Warning,
                 stacklevel=3,
@@ -4757,7 +4764,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                 pandas 3.0, this method always returns a new object using a lazy
                 copy mechanism that defers copies until necessary
                 (Copy-on-Write). See the `user guide on Copy-on-Write
-                <https://pandas.pydata.org/docs/dev/user_guide/migration.html>`__
+                <https://pandas.pydata.org/docs/user_guide/migration.html>`__
                 for more details.
 
         limit : int, default None
@@ -5508,7 +5515,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                 pandas 3.0, this method always returns a new object using a lazy
                 copy mechanism that defers copies until necessary
                 (Copy-on-Write). See the `user guide on Copy-on-Write
-                <https://pandas.pydata.org/docs/dev/user_guide/migration.html>`__
+                <https://pandas.pydata.org/docs/user_guide/migration.html>`__
                 for more details.
 
         level : int or name
@@ -5679,7 +5686,9 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         desired indexes. If you do want to fill in the ``NaN`` values present
         in the original DataFrame, use the ``fillna()`` method.
 
-        See the :ref:`user guide <basics.reindexing>` for more.
+        See the `user guide
+        <https://pandas.pydata.org/docs/user_guide/basics.html#basics-reindexing>`__ for
+        more.
         """
         # TODO: Decide if we care about having different examples for different
         # kinds
@@ -6734,7 +6743,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                     warnings.warn(
                         "Pandas doesn't allow columns to be "
                         "created via a new attribute name - see "
-                        "https://pandas.pydata.org/docs/dev/user_guide/"
+                        "https://pandas.pydata.org/docs/user_guide/"
                         "indexing.html#attribute-access",
                         stacklevel=find_stack_level(),
                     )
@@ -6819,7 +6828,9 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         This returns a Series with the data type of each column.
         The result's index is the original DataFrame's columns. Columns
         with mixed types are stored with the ``object`` dtype. See
-        :ref:`the User Guide <basics.dtypes>` for more.
+        `the User Guide
+        <https://pandas.pydata.org/docs/user_guide/basics.html#basics-dtypes>`__ for
+        more.
 
         Returns
         -------
@@ -6891,7 +6902,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                 pandas 3.0, this method always returns a new object using a lazy
                 copy mechanism that defers copies until necessary
                 (Copy-on-Write). See the `user guide on Copy-on-Write
-                <https://pandas.pydata.org/docs/dev/user_guide/migration.html>`__
+                <https://pandas.pydata.org/docs/user_guide/migration.html>`__
                 for more details.
 
         errors : {'raise', 'ignore'}, default 'raise'
@@ -7157,8 +7168,9 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         .. note::
             In pandas versions prior to 3.0, the default behavior without
             Copy-on-Write was different: changes to the original *were* reflected
-            in the shallow copy (and vice versa). See the :ref:`Copy-on-Write
-            user guide <copy_on_write>` for more information.
+            in the shallow copy (and vice versa). See the `Copy-on-Write user guide
+            <https://pandas.pydata.org/docs/user_guide/migration.html#copy-on-write>`__
+            for more information.
 
         Parameters
         ----------
@@ -7188,14 +7200,18 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         immutable, the underlying data can be safely shared and a copy
         is not needed.
 
-        See the :ref:`gotchas <gotchas.thread-safety>` before sharing pandas
+        See the `gotchas
+        <https://pandas.pydata.org/docs/user_guide/gotchas.html#gotchas-thread-safety>`__
+        before sharing pandas
         objects between threads.
 
         Copy-on-Write protects shallow copies against accidental modifications.
         This means that any changes to the copied data would make a new copy
         of the data upon write (and vice versa). Changes made to either the
         original or copied variable would not be reflected in the counterpart.
-        See :ref:`Copy_on_Write <copy_on_write>` for more information.
+        See `Copy_on_Write
+        <https://pandas.pydata.org/docs/user_guide/migration.html#copy-on-write>`__ for
+        more information.
 
         Examples
         --------
@@ -7279,7 +7295,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                 pandas 3.0, this method always returns a new object using a lazy
                 copy mechanism that defers copies until necessary
                 (Copy-on-Write). See the `user guide on Copy-on-Write
-                <https://pandas.pydata.org/docs/dev/user_guide/migration.html>`__
+                <https://pandas.pydata.org/docs/user_guide/migration.html>`__
                 for more details.
 
         Returns
@@ -7617,7 +7633,8 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         Notes
         -----
         For non-object dtype, ``value=None`` will use the NA value of the dtype.
-        See more details in the :ref:`Filling missing data<missing_data.fillna>`
+        See more details in the `Filling missing data
+        <https://pandas.pydata.org/docs/user_guide/missing_data.html#missing-data-fillna>`__
         section.
 
         Examples
@@ -9306,7 +9323,9 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         inplace : bool, default False
             Whether to perform the operation in place on the data.
         **kwargs
-            For compatibility with NumPy. See :ref:`gotchas.numpy_kwargs` for more.
+            For compatibility with NumPy. See `NumPy compatibility kwargs
+            <https://pandas.pydata.org/docs/user_guide/gotchas.html#gotchas-numpy-kwargs>`__
+            for more.
 
         Returns
         -------
@@ -9526,7 +9545,8 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         Notes
         -----
         To learn more about the frequency strings, please see
-        :ref:`this link<timeseries.offset_aliases>`.
+        `this link
+        <https://pandas.pydata.org/docs/user_guide/timeseries.html#timeseries-offset-aliases>`__.
 
         Examples
         --------
@@ -10437,7 +10457,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                 pandas 3.0, this method always returns a new object using a lazy
                 copy mechanism that defers copies until necessary
                 (Copy-on-Write). See the `user guide on Copy-on-Write
-                <https://pandas.pydata.org/docs/dev/user_guide/migration.html>`__
+                <https://pandas.pydata.org/docs/user_guide/migration.html>`__
                 for more details.
 
         fill_value : scalar, default np.nan
@@ -10982,7 +11002,8 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         Roughly ``df1.where(m, df2)`` is equivalent to ``np.where(m, df1, df2)``.
 
         For further details and examples see the ``where`` documentation in
-        :ref:`indexing <indexing.where_mask>`.
+        `indexing
+        <https://pandas.pydata.org/docs/user_guide/indexing.html#indexing-where-mask>`__.
 
         The dtype of the object takes precedence. The fill value is casted to
         the object's dtype, if this can be done losslessly.
@@ -11156,7 +11177,8 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         Roughly ``df1.where(m, df2)`` is equivalent to ``np.where(m, df1, df2)``.
 
         For further details and examples see the ``mask`` documentation in
-        :ref:`indexing <indexing.where_mask>`.
+        `indexing
+        <https://pandas.pydata.org/docs/user_guide/indexing.html#indexing-where-mask>`__.
 
         The dtype of the object takes precedence. The fill value is casted to
         the object's dtype, if this can be done losslessly.
@@ -11494,7 +11516,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                 pandas 3.0, this method always returns a new object using a lazy
                 copy mechanism that defers copies until necessary
                 (Copy-on-Write). See the `user guide on Copy-on-Write
-                <https://pandas.pydata.org/docs/dev/user_guide/migration.html>`__
+                <https://pandas.pydata.org/docs/user_guide/migration.html>`__
                 for more details.
 
         Returns
@@ -11677,7 +11699,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                 pandas 3.0, this method always returns a new object using a lazy
                 copy mechanism that defers copies until necessary
                 (Copy-on-Write). See the `user guide on Copy-on-Write
-                <https://pandas.pydata.org/docs/dev/user_guide/migration.html>`__
+                <https://pandas.pydata.org/docs/user_guide/migration.html>`__
                 for more details.
 
         Returns
@@ -11783,7 +11805,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                 pandas 3.0, this method always returns a new object using a lazy
                 copy mechanism that defers copies until necessary
                 (Copy-on-Write). See the `user guide on Copy-on-Write
-                <https://pandas.pydata.org/docs/dev/user_guide/migration.html>`__
+                <https://pandas.pydata.org/docs/user_guide/migration.html>`__
                 for more details.
 
         ambiguous : 'infer', bool, bool-ndarray, 'NaT', default 'raise'
@@ -12529,7 +12551,8 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             or ``'1h'``); non-fixed frequencies such as ``'B'`` (business day) or
             ``'ME'`` (month end) are not supported and raise ``ValueError``.
             To learn more about the offsets & frequency strings, please see
-            :ref:`this link<timeseries.offset_aliases>`.
+            `this link
+            <https://pandas.pydata.org/docs/user_guide/timeseries.html#timeseries-offset-aliases>`__.
 
             If a BaseIndexer subclass, the window boundaries
             based on the defined ``get_window_bounds`` method. Additional rolling
@@ -12621,7 +12644,9 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
         Notes
         -----
-        See :ref:`Windowing Operations <window.generic>` for further usage details
+        See `Windowing Operations
+        <https://pandas.pydata.org/docs/user_guide/window.html#window-generic>`__ for
+        further usage details
         and examples.
 
         Examples
@@ -12850,7 +12875,9 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
         Notes
         -----
-        See :ref:`Windowing Operations <window.expanding>` for further usage details
+        See `Windowing Operations
+        <https://pandas.pydata.org/docs/user_guide/window.html#window-expanding>`__ for
+        further usage details
         and examples.
 
         Examples
@@ -13011,7 +13038,8 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
         Notes
         -----
-        See :ref:`Windowing Operations <window.exponentially_weighted>`
+        See `Windowing Operations
+        <https://pandas.pydata.org/docs/user_guide/window.html#window-exponentially-weighted>`__
         for further usage details and examples.
 
         Examples
@@ -13208,7 +13236,9 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         """
         Return index for first non-missing value or None, if no value is found.
 
-        See the :ref:`User Guide <missing_data>` for more information
+        See the `User Guide
+        <https://pandas.pydata.org/docs/user_guide/missing_data.html#missing-data>`__
+        for more information
         on which values are considered missing.
 
         Returns
@@ -13295,7 +13325,9 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         """
         Return index for last non-missing value or None, if no value is found.
 
-        See the :ref:`User Guide <missing_data>` for more information
+        See the `User Guide
+        <https://pandas.pydata.org/docs/user_guide/missing_data.html#missing-data>`__
+        for more information
         on which values are considered missing.
 
         Returns

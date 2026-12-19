@@ -429,7 +429,8 @@ class DBAPI2Database(PandasSQL):
             * callable with signature ``(pd_table, conn, keys, data_iter)``.
 
             Details and a sample callable implementation can be found in the
-            section :ref:`insert method <io.sql.method>`.
+            section `insert method
+            <https://pandas.pydata.org/docs/user_guide/io.html#io-sql-method>`__.
         """
         if dtype:
             if not is_dict_like(dtype):

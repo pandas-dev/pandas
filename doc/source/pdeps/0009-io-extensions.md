@@ -72,7 +72,7 @@ Use pip or conda to install pandas-gbq.
 ### Supported formats
 
 The list of formats can be found in the
-[IO guide](https://pandas.pydata.org/docs/dev/user_guide/io.html).
+[IO guide](https://pandas.pydata.org/docs/user_guide/io.html).
 A more detailed table, including in memory objects, and I/O connectors in the
 DataFrame styler is presented next:
 

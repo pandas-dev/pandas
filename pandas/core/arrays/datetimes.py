@@ -1246,7 +1246,8 @@ default 'raise'
         Parameters
         ----------
         freq : str, optional
-            One of pandas' :ref:`period aliases <timeseries.period_aliases>`.
+            One of pandas' `period aliases
+            <https://pandas.pydata.org/docs/user_guide/timeseries.html#timeseries-period-aliases>`__.
             Will be inferred by default.
 
         Returns

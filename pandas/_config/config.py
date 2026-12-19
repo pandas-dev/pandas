@@ -180,7 +180,8 @@ def get_option(pat: str) -> Any:
 
     Notes
     -----
-    For all available options, please view the :ref:`User Guide <options.available>`
+    For all available options, please view the `User Guide
+    <https://pandas.pydata.org/docs/user_guide/options.html#options-available>`__
     or use ``pandas.describe_option()``.
 
     Examples
@@ -271,7 +272,8 @@ def set_option(*args: Any) -> None:
 
     Notes
     -----
-    For all available options, please view the :ref:`User Guide <options.available>`
+    For all available options, please view the `User Guide
+    <https://pandas.pydata.org/docs/user_guide/options.html#options-available>`__
     or use ``pandas.describe_option()``.
 
     Examples
@@ -335,7 +337,8 @@ def describe_option(pat: str = "", _print_desc: bool = True) -> str | None:
     Notes
     -----
     For all available options, please view the
-    :ref:`User Guide <options.available>`.
+    `User Guide
+    <https://pandas.pydata.org/docs/user_guide/options.html#options-available>`__.
 
     Examples
     --------
@@ -390,7 +393,8 @@ def reset_option(pat: str) -> None:
     Notes
     -----
     For all available options, please view the
-    :ref:`User Guide <options.available>`.
+    `User Guide
+    <https://pandas.pydata.org/docs/user_guide/options.html#options-available>`__.
 
     Examples
     --------
@@ -502,7 +506,8 @@ def option_context(*args: Any) -> Generator[None]:
 
     Notes
     -----
-    For all available options, please view the :ref:`User Guide <options.available>`
+    For all available options, please view the `User Guide
+    <https://pandas.pydata.org/docs/user_guide/options.html#options-available>`__
     or use ``pandas.describe_option()``.
 
     Examples

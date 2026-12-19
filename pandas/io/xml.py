@@ -937,7 +937,9 @@ def read_xml(
 
         Certain URL schemes may require additional packages. For example, S3
         URLs require the ``s3fs`` library. See
-        :ref:`install.optional_dependencies` for a full list.
+        `Optional dependencies
+        <https://pandas.pydata.org/docs/getting_started/install.html#install-optional-dependencies>`__
+        for a full list.
 
         .. versionchanged:: 3.2.0
 
@@ -1114,8 +1116,9 @@ def read_xml(
     exceptions due to issues with XML document, ``xpath``, or other
     parameters.
 
-    See the :ref:`read_xml documentation in the IO section of the docs
-    <io.read_xml>` for more information in using this method to parse XML
+    See the `read_xml documentation in the IO section of the docs
+    <https://pandas.pydata.org/docs/user_guide/io.html#io-read-xml>`__ for more
+    information in using this method to parse XML
     files to DataFrames.
 
     Examples

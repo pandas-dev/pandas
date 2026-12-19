@@ -2412,7 +2412,8 @@ cdef class _Period(PeriodMixin):
         freq : str, DateOffset
             The target frequency to convert the Period object to.
             If a string is provided,
-            it must be a valid :ref:`period alias <timeseries.period_aliases>`.
+            it must be a valid `period alias
+            <https://pandas.pydata.org/docs/user_guide/timeseries.html#timeseries-period-aliases>`__.
 
         how : {'end', 'start', 'e', 's'}, default 'end'
             Whether to align the period to the end or start of the interval.
@@ -3510,7 +3511,9 @@ class Period(_Period):
     freq : str, default None
         One of pandas period strings or corresponding objects. Accepted
         strings are listed in the
-        :ref:`period alias section <timeseries.period_aliases>` in the user docs.
+        `period alias section
+        <https://pandas.pydata.org/docs/user_guide/timeseries.html#timeseries-period-aliases>`__
+        in the user docs.
         If value is datetime, freq is required.
     ordinal : int, default None
         The period offset from the proleptic Gregorian epoch.
@@ -3539,7 +3542,8 @@ class Period(_Period):
     -----
     A multiplied ``freq`` such as ``"2Q"`` sets only the length of the span:
     the period starts at the base unit (here, the quarter) containing
-    ``value``, not on a fixed grid. See :ref:`timeseries.periods`.
+    ``value``, not on a fixed grid. See `Time span representation
+    <https://pandas.pydata.org/docs/user_guide/timeseries.html#timeseries-periods>`__.
 
     Examples
     --------

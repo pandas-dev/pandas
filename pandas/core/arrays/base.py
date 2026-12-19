@@ -279,7 +279,9 @@ class ExtensionArray:
        Pandas inspect this to determine whether the ufunc is valid for the
        types present.
 
-    See :ref:`extending.extension.ufunc` for more.
+    See `NumPy universal functions
+    <https://pandas.pydata.org/docs/development/extending.html#extending-extension-ufunc>`__
+    for more.
 
     By default, ExtensionArrays are not hashable.  Immutable subclasses may
     override this behavior.

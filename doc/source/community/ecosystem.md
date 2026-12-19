@@ -15,7 +15,7 @@ functionality. This section contains a list of known projects that
 extend pandas functionality.
 
 Developers who want to extend pandas can find more information in the
-[Extending pandas](https://pandas.pydata.org/docs/dev/development/extending.html)
+[Extending pandas](https://pandas.pydata.org/docs/development/extending.html)
 page in our documentation.
 
 ### Accessors

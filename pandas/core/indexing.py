@@ -158,7 +158,8 @@ class _IndexSlice:
 
     Notes
     -----
-    See :ref:`Defined Levels <advanced.shown_levels>`
+    See `Defined Levels
+    <https://pandas.pydata.org/docs/user_guide/advanced.html#advanced-shown-levels>`__
     for further info on slicing a MultiIndex.
 
     Examples
@@ -235,7 +236,8 @@ class IndexingMixin:
         out-of-bounds, except *slice* indexers which allow out-of-bounds
         indexing (this conforms with python/numpy *slice* semantics).
 
-        See more at :ref:`Selection by Position <indexing.integer>`.
+        See more at `Selection by Position
+        <https://pandas.pydata.org/docs/user_guide/indexing.html#indexing-integer>`__.
 
         See Also
         --------
@@ -395,7 +397,8 @@ class IndexingMixin:
         - A ``callable`` function with one argument (the calling Series or
           DataFrame) and that returns valid output for indexing (one of the above)
 
-        See more at :ref:`Selection by Label <indexing.label>`.
+        See more at `Selection by Label
+        <https://pandas.pydata.org/docs/user_guide/indexing.html#indexing-label>`__.
 
         Raises
         ------
@@ -494,12 +497,14 @@ class IndexingMixin:
         sidewinder          7       8
 
         Please ensure that each condition is wrapped in parentheses ``()``.
-        See the :ref:`user guide<indexing.boolean>`
+        See the `user guide
+        <https://pandas.pydata.org/docs/user_guide/indexing.html#indexing-boolean>`__
         for more details and explanations of Boolean indexing.
 
         .. note::
             If you find yourself using 3 or more conditionals in ``.loc[]``,
-            consider using :ref:`advanced indexing<advanced.advanced_hierarchical>`.
+            consider using `advanced indexing
+            <https://pandas.pydata.org/docs/user_guide/advanced.html#advanced-advanced-hierarchical>`__.
 
             See below for using ``.loc[]`` on MultiIndex DataFrames.
 
@@ -685,7 +690,8 @@ class IndexingMixin:
                    mark ii          1       4
         viper      mark ii          7       1
 
-        Please see the :ref:`user guide<advanced.advanced_hierarchical>`
+        Please see the `user guide
+        <https://pandas.pydata.org/docs/user_guide/advanced.html#advanced-advanced-hierarchical>`__
         for more details and explanations of advanced indexing.
 
         **Assignment with Series**
@@ -740,7 +746,8 @@ class IndexingMixin:
 
         Notes
         -----
-        See :ref:`Fast scalar value getting and setting <indexing.basics.get_value>`
+        See `Fast scalar value getting and setting
+        <https://pandas.pydata.org/docs/user_guide/indexing.html#indexing-basics-get-value>`__
         for more details.
 
         Examples
@@ -1491,7 +1498,8 @@ class _LocIndexer(_LocationIndexer):
     - A ``callable`` function with one argument (the calling Series or
       DataFrame) and that returns valid output for indexing (one of the above)
 
-    See more at :ref:`Selection by Label <indexing.label>`.
+    See more at `Selection by Label
+    <https://pandas.pydata.org/docs/user_guide/indexing.html#indexing-label>`__.
 
     Raises
     ------
@@ -1604,12 +1612,14 @@ class _LocIndexer(_LocationIndexer):
     sidewinder          7       8
 
     Please ensure that each condition is wrapped in parentheses ``()``.
-    See the :ref:`user guide<indexing.boolean>`
+    See the `user guide
+    <https://pandas.pydata.org/docs/user_guide/indexing.html#indexing-boolean>`__
     for more details and explanations of Boolean indexing.
 
     .. note::
         If you find yourself using 3 or more conditionals in ``.loc[]``,
-        consider using :ref:`advanced indexing<advanced.advanced_hierarchical>`.
+        consider using `advanced indexing
+        <https://pandas.pydata.org/docs/user_guide/advanced.html#advanced-advanced-hierarchical>`__.
 
         See below for using ``.loc[]`` on MultiIndex DataFrames.
 
@@ -1779,7 +1789,8 @@ class _LocIndexer(_LocationIndexer):
                mark ii          1       4
     viper      mark ii          7       1
 
-    Please see the :ref:`user guide<advanced.advanced_hierarchical>`
+    Please see the `user guide
+    <https://pandas.pydata.org/docs/user_guide/advanced.html#advanced-advanced-hierarchical>`__
     for more details and explanations of advanced indexing.
 
     **Assignment with Series**
@@ -2233,7 +2244,8 @@ class _iLocIndexer(_LocationIndexer):
     out-of-bounds, except *slice* indexers which allow out-of-bounds
     indexing (this conforms with python/numpy *slice* semantics).
 
-    See more at :ref:`Selection by Position <indexing.integer>`.
+    See more at `Selection by Position
+    <https://pandas.pydata.org/docs/user_guide/indexing.html#indexing-integer>`__.
 
     See Also
     --------
@@ -3533,7 +3545,8 @@ class _AtIndexer(_ScalarAccessIndexer):
 
     Notes
     -----
-    See :ref:`Fast scalar value getting and setting <indexing.basics.get_value>`
+    See `Fast scalar value getting and setting
+    <https://pandas.pydata.org/docs/user_guide/indexing.html#indexing-basics-get-value>`__
     for more details.
 
     Examples

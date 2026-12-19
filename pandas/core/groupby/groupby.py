@@ -1355,13 +1355,17 @@ class GroupBy(BaseGroupBy[NDFrameT]):
 
         Notes
         -----
-        See :ref:`groupby.apply` in the User Guide for more details and examples.
+        See `Flexible apply
+        <https://pandas.pydata.org/docs/user_guide/groupby.html#groupby-apply>`__ in the
+        User Guide for more details and examples.
 
         The resulting dtype will reflect the return value of the passed ``func``,
         see the examples below.
 
         Functions that mutate the passed object can produce unexpected
-        behavior or errors and are not supported. See :ref:`gotchas.udf-mutation`
+        behavior or errors and are not supported. See `Mutating with User Defined
+        Function (UDF) methods
+        <https://pandas.pydata.org/docs/user_guide/gotchas.html#gotchas-udf-mutation>`__
         for more details.
 
         Examples
@@ -1413,7 +1417,9 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         b  0.0  0.0
 
         The ``group_keys`` argument has no effect here because the result is not
-        like-indexed (i.e. :ref:`a transform <groupby.transform>`) when compared
+        like-indexed (i.e. `a transform
+        <https://pandas.pydata.org/docs/user_guide/groupby.html#groupby-transform>`__)
+        when compared
         to the input.
 
         Example 3: The function passed to `apply` takes a DataFrame as
@@ -3643,7 +3649,8 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         Given a grouper, the function resamples it according to a string
         "string" -> "frequency".
 
-        See the :ref:`frequency aliases <timeseries.offset_aliases>`
+        See the `frequency aliases
+        <https://pandas.pydata.org/docs/user_guide/timeseries.html#timeseries-offset-aliases>`__
         documentation for more details.
 
         Parameters
@@ -3831,7 +3838,8 @@ class GroupBy(BaseGroupBy[NDFrameT]):
             or ``'1h'``); non-fixed frequencies such as ``'B'`` (business day) or
             ``'ME'`` (month end) are not supported and raise ``ValueError``.
             To learn more about the offsets & frequency strings, please see
-            :ref:`this link<timeseries.offset_aliases>`.
+            `this link
+            <https://pandas.pydata.org/docs/user_guide/timeseries.html#timeseries-offset-aliases>`__.
 
             If a BaseIndexer subclass, the window boundaries
             based on the defined ``get_window_bounds`` method. Additional rolling
