@@ -649,7 +649,7 @@ class DataFrameFormatter:
         """Adjust max_rows using display logic.
 
         See description here:
-        https://pandas.pydata.org/docs/dev/user_guide/options.html#frequently-used-options
+        https://pandas.pydata.org/docs/dev/user_guide/options#frequently-used-options
 
         GH #37359
         """

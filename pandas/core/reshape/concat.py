@@ -229,7 +229,7 @@ def concat(
             pandas 3.0, this method always returns a new object using a lazy
             copy mechanism that defers copies until necessary
             (Copy-on-Write). See the `user guide on Copy-on-Write
-            <https://pandas.pydata.org/docs/dev/user_guide/migration.html>`__
+            <https://pandas.pydata.org/docs/dev/user_guide/migration>`__
             for more details.
 
     union_categories : bool, default False
@@ -264,7 +264,7 @@ def concat(
 
     A walkthrough of how this method fits in with other tools for combining
     pandas objects can be found in the `guide to combining pandas objects
-    <https://pandas.pydata.org/docs/user_guide/merging.html>`__.
+    <https://pandas.pydata.org/docs/user_guide/merging>`__.
 
     It is not recommended to build DataFrames by adding single rows in a
     for loop. Build a list of rows and make a DataFrame in a single concat.

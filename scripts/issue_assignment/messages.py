@@ -20,7 +20,7 @@ if TYPE_CHECKING:
 
 # Point to the dev docs so that changes are reflected immediately.
 DOCS_URL = (
-    "https://pandas.pydata.org/docs/dev/development/contributing.html"
+    "https://pandas.pydata.org/docs/dev/development/contributing"
     "#issue-assignment-and-the-pull-request-lifecycle"
 )
 

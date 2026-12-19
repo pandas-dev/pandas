@@ -1,7 +1,7 @@
 We are pleased to announce the release of pandas ${VERSION}.
 This is a patch release in the ${MINOR_VERSION}.x series and includes some regression fixes and bug fixes. We recommend that all users of the ${MINOR_VERSION}.x series upgrade to this version.
 
-See the [full whatsnew](https://pandas.pydata.org/pandas-docs/version/${MINOR_VERSION}/whatsnew/v${VERSION}.html) for a list of all the changes.
+See the [full whatsnew](https://pandas.pydata.org/pandas-docs/version/${MINOR_VERSION}/whatsnew/v${VERSION}) for a list of all the changes.
 
 The release can be installed from PyPI:
 

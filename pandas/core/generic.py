@@ -505,7 +505,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                 pandas 3.0, this method always returns a new object using a lazy
                 copy mechanism that defers copies until necessary
                 (Copy-on-Write). See the `user guide on Copy-on-Write
-                <https://pandas.pydata.org/docs/dev/user_guide/migration.html>`__
+                <https://pandas.pydata.org/docs/dev/user_guide/migration>`__
                 for more details.
 
         allows_duplicate_labels : bool, optional
@@ -791,7 +791,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                 pandas 3.0, this method always returns a new object using a lazy
                 copy mechanism that defers copies until necessary
                 (Copy-on-Write). See the `user guide on Copy-on-Write
-                <https://pandas.pydata.org/docs/dev/user_guide/migration.html>`__
+                <https://pandas.pydata.org/docs/dev/user_guide/migration>`__
                 for more details.
 
         Returns
@@ -2267,7 +2267,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             forwarded to ``fsspec.open``. Please see ``fsspec`` and ``urllib`` for more
             details, and for more examples on storage options refer to the
             `remote file storage options guide
-            <https://pandas.pydata.org/docs/user_guide/io.html?
+            <https://pandas.pydata.org/docs/user_guide/io?
             highlight=storage_options#reading-writing-remote-files>`_.
 
         engine_kwargs : dict, optional
@@ -2512,7 +2512,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             forwarded to ``fsspec.open``. Please see ``fsspec`` and ``urllib`` for more
             details, and for more examples on storage options refer to the
             `remote file storage options guide
-            <https://pandas.pydata.org/docs/user_guide/io.html?
+            <https://pandas.pydata.org/docs/user_guide/io?
             highlight=storage_options#reading-writing-remote-files>`_.
 
         mode : str, default 'w' (writing)
@@ -3291,7 +3291,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             forwarded to ``fsspec.open``. Please see ``fsspec`` and ``urllib`` for more
             details, and for more examples on storage options refer to the
             `remote file storage options guide
-            <https://pandas.pydata.org/docs/user_guide/io.html?
+            <https://pandas.pydata.org/docs/user_guide/io?
             highlight=storage_options#reading-writing-remote-files>`_.
 
         See Also
@@ -4146,7 +4146,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             forwarded to ``fsspec.open``. Please see ``fsspec`` and ``urllib`` for more
             details, and for more examples on storage options refer to the
             `remote file storage options guide
-            <https://pandas.pydata.org/docs/user_guide/io.html?
+            <https://pandas.pydata.org/docs/user_guide/io?
             highlight=storage_options#reading-writing-remote-files>`_.
 
         Returns
@@ -4700,8 +4700,8 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                 f"The inplace keyword in {type(self).__name__}.{method} is "
                 "deprecated and will be removed in a future version (PDEP-8).\n"
                 "See "
-                "https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace"
-                " for more details.",
+                "https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0"
+                "#deprecation-inplace for more details.",
                 Pandas4Warning,
                 stacklevel=3,
             )
@@ -4757,7 +4757,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                 pandas 3.0, this method always returns a new object using a lazy
                 copy mechanism that defers copies until necessary
                 (Copy-on-Write). See the `user guide on Copy-on-Write
-                <https://pandas.pydata.org/docs/dev/user_guide/migration.html>`__
+                <https://pandas.pydata.org/docs/dev/user_guide/migration>`__
                 for more details.
 
         limit : int, default None
@@ -5508,7 +5508,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                 pandas 3.0, this method always returns a new object using a lazy
                 copy mechanism that defers copies until necessary
                 (Copy-on-Write). See the `user guide on Copy-on-Write
-                <https://pandas.pydata.org/docs/dev/user_guide/migration.html>`__
+                <https://pandas.pydata.org/docs/dev/user_guide/migration>`__
                 for more details.
 
         level : int or name
@@ -6735,7 +6735,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                         "Pandas doesn't allow columns to be "
                         "created via a new attribute name - see "
                         "https://pandas.pydata.org/docs/dev/user_guide/"
-                        "indexing.html#attribute-access",
+                        "indexing#attribute-access",
                         stacklevel=find_stack_level(),
                     )
                 object.__setattr__(self, name, value)
@@ -6891,7 +6891,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                 pandas 3.0, this method always returns a new object using a lazy
                 copy mechanism that defers copies until necessary
                 (Copy-on-Write). See the `user guide on Copy-on-Write
-                <https://pandas.pydata.org/docs/dev/user_guide/migration.html>`__
+                <https://pandas.pydata.org/docs/dev/user_guide/migration>`__
                 for more details.
 
         errors : {'raise', 'ignore'}, default 'raise'
@@ -7279,7 +7279,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                 pandas 3.0, this method always returns a new object using a lazy
                 copy mechanism that defers copies until necessary
                 (Copy-on-Write). See the `user guide on Copy-on-Write
-                <https://pandas.pydata.org/docs/dev/user_guide/migration.html>`__
+                <https://pandas.pydata.org/docs/dev/user_guide/migration>`__
                 for more details.
 
         Returns
@@ -9817,11 +9817,11 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         Notes
         -----
         See the `user guide
-        <https://pandas.pydata.org/docs/user_guide/timeseries.html#resampling>`__
+        <https://pandas.pydata.org/docs/user_guide/timeseries#resampling>`__
         for more.
 
         To learn more about the offset strings, please see `this link
-        <https://pandas.pydata.org/docs/user_guide/timeseries.html#dateoffset-objects>`__.
+        <https://pandas.pydata.org/docs/user_guide/timeseries#dateoffset-objects>`__.
 
         Examples
         --------
@@ -10437,7 +10437,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                 pandas 3.0, this method always returns a new object using a lazy
                 copy mechanism that defers copies until necessary
                 (Copy-on-Write). See the `user guide on Copy-on-Write
-                <https://pandas.pydata.org/docs/dev/user_guide/migration.html>`__
+                <https://pandas.pydata.org/docs/dev/user_guide/migration>`__
                 for more details.
 
         fill_value : scalar, default np.nan
@@ -11494,7 +11494,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                 pandas 3.0, this method always returns a new object using a lazy
                 copy mechanism that defers copies until necessary
                 (Copy-on-Write). See the `user guide on Copy-on-Write
-                <https://pandas.pydata.org/docs/dev/user_guide/migration.html>`__
+                <https://pandas.pydata.org/docs/dev/user_guide/migration>`__
                 for more details.
 
         Returns
@@ -11677,7 +11677,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                 pandas 3.0, this method always returns a new object using a lazy
                 copy mechanism that defers copies until necessary
                 (Copy-on-Write). See the `user guide on Copy-on-Write
-                <https://pandas.pydata.org/docs/dev/user_guide/migration.html>`__
+                <https://pandas.pydata.org/docs/dev/user_guide/migration>`__
                 for more details.
 
         Returns
@@ -11783,7 +11783,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                 pandas 3.0, this method always returns a new object using a lazy
                 copy mechanism that defers copies until necessary
                 (Copy-on-Write). See the `user guide on Copy-on-Write
-                <https://pandas.pydata.org/docs/dev/user_guide/migration.html>`__
+                <https://pandas.pydata.org/docs/dev/user_guide/migration>`__
                 for more details.
 
         ambiguous : 'infer', bool, bool-ndarray, 'NaT', default 'raise'

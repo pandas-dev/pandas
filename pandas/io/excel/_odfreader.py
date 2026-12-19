@@ -49,7 +49,7 @@ class ODFReader(BaseExcelReader["OpenDocument"]):
             Please see ``fsspec`` and ``urllib`` for more details, and for
             more examples on storage options refer to the
             `remote file storage options guide
-            <https://pandas.pydata.org/docs/user_guide/io.html?#reading-writing-remote-files>`__.
+            <https://pandas.pydata.org/docs/user_guide/io?#reading-writing-remote-files>`__.
         engine_kwargs : dict, optional
             Arbitrary keyword arguments passed to excel engine.
         """

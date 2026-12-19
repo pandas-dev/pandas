@@ -11,7 +11,7 @@ env:
   # Open issues a contributor may hold at once; owners, members, and
   # collaborators are exempt.
   TAKE_LIMIT: 2
-  DOCS_URL: https://pandas.pydata.org/docs/dev/development/contributing.html#issue-assignment-and-the-pull-request-lifecycle
+  DOCS_URL: https://pandas.pydata.org/docs/dev/development/contributing#issue-assignment-and-the-pull-request-lifecycle
   TAKE_BLOCKED: >-
     Thanks for your interest, @{user}! This issue is still labeled
     `{blocking}`, which means it needs another look before work starts — so

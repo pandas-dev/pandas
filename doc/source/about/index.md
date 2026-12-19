@@ -6,7 +6,7 @@ In 2008, _pandas_ development began at [AQR Capital Management](https://www.aqr.
 By the end of 2009 it had been [open sourced](https://en.wikipedia.org/wiki/Open_source),
 and is actively supported today by a community of like-minded individuals around the world who
 contribute their valuable time and energy to help make open source _pandas_
-possible. Thank you to [all of our contributors](team.html).
+possible. Thank you to [all of our contributors](team).
 
 Since 2015, _pandas_ is a [NumFOCUS sponsored project](https://numfocus.org/sponsored-projects).
 This will help ensure the success of development of _pandas_ as a world-class open-source project.
@@ -21,7 +21,7 @@ This will help ensure the success of development of _pandas_ as a world-class op
 
 ## Library Highlights
 
-See the [package overview]({{ base_url }}getting_started/overview.html) in the
+See the [package overview]({{ base_url }}getting_started/overview) in the
 documentation for what _pandas_ provides and what it does well.
 
 ## Mission

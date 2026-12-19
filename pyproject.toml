@@ -72,7 +72,7 @@ classifiers = [
 homepage = 'https://pandas.pydata.org'
 source = 'https://github.com/pandas-dev/pandas'
 documentation = 'https://pandas.pydata.org/docs/'
-changelog = 'https://pandas.pydata.org/docs/whatsnew/index.html'
+changelog = 'https://pandas.pydata.org/docs/whatsnew/'
 issues = 'https://github.com/pandas-dev/pandas/issues'
 funding = 'https://opencollective.com/pandas'
 

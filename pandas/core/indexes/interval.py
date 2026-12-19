@@ -211,7 +211,7 @@ class IntervalIndex(ExtensionIndex):
     Notes
     -----
     See the `user guide
-    <https://pandas.pydata.org/docs/user_guide/advanced.html#advanced-intervalindex>`__
+    <https://pandas.pydata.org/docs/user_guide/advanced#advanced-intervalindex>`__
     for more.
 
     Examples

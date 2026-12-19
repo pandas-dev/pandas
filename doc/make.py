@@ -197,9 +197,7 @@ class DocBuilder:
                     ).replace(os.sep, "/")
                     page = rel_fname.removesuffix(".md")
                     target = (
-                        page.removesuffix("index")
-                        if page.endswith("/index")
-                        else f"{page}.html"
+                        page.removesuffix("index") if page.endswith("/index") else page
                     )
                     pages[page] = target
 

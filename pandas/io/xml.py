@@ -136,7 +136,7 @@ class _XMLFrameParser:
         ``fsspec`` and ``urllib`` for more details, and for more examples on
         storage options refer to the
         `remote file storage options guide <https://pandas.pydata.org/docs/
-        user_guide/io.html?highlight=storage_options#reading-writing-remote-
+        user_guide/io?highlight=storage_options#reading-writing-remote-
         files>`_.
 
     See also
@@ -1057,7 +1057,7 @@ def read_xml(
         ``fsspec`` and ``urllib`` for more details, and for more examples on
         storage options refer to the
         `remote file storage options guide <https://pandas.pydata.org/docs/
-        user_guide/io.html?highlight=storage_options#reading-writing-remote-
+        user_guide/io?highlight=storage_options#reading-writing-remote-
         files>`_.
 
     dtype_backend : {'numpy_nullable', 'pyarrow'}

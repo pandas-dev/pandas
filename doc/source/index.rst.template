@@ -127,7 +127,7 @@ programming language.
             {% endfor %}
         </div>
         {% endfor %}
-        <p class="mt-4">The full list of companies supporting <i>pandas</i> is available in the <a href="about/sponsors.html">sponsors page</a>.</p>
+        <p class="mt-4">The full list of companies supporting <i>pandas</i> is available in the <a href="about/sponsors">sponsors page</a>.</p>
     </section>
     {% endif %}
 {% endraw %}

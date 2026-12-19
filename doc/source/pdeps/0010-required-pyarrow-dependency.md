@@ -11,7 +11,7 @@
 ```{note}
 While this PDEP mentions adding pyarrow as a required dependency in
 pandas 3.0, this aspect has been delayed until after pandas 3.0 (see the
-abstract of [PDEP-14](https://pandas.pydata.org/pdeps/0014-string-dtype.html)).
+abstract of [PDEP-14](https://pandas.pydata.org/pdeps/0014-string-dtype)).
 Therefore, pandas 3.0 will *not* have a hard requirement on pyarrow but still use
 pyarrow by default (for the new string dtype) when installed.
 ```
@@ -218,5 +218,5 @@ before releasing a new pandas version.
 - 17 April 2023: Initial version
 - 8 May 2023: Changed proposal to make pyarrow required in pandas 3.0 instead of 2.1
 
-[^1]: <https://pandas.pydata.org/pandas-docs/version/2.0/development/roadmap.html#apache-arrow-interoperability>
+[^1]: <https://pandas.pydata.org/pandas-docs/version/2.0/development/roadmap#apache-arrow-interoperability>
 [^2]: <https://arrow.apache.org/powered_by/>
