@@ -386,6 +386,13 @@ class ADBCDatabase(PandasSQL):
         else:
             quoted_table_name = quoted_name
 
+        # convert first so a bad frame fails before any DROP or DELETE
+        try:
+            with suppress_pyarrow_values_warning():
+                tbl = pa.Table.from_pandas(frame, preserve_index=index)
+        except pa.ArrowNotImplementedError as exc:
+            raise ValueError("datatypes not supported") from exc
+
         # pandas if_exists="append" will still create the
         # table if it does not exist; ADBC is more explicit with append/create
         # as applicable modes, so the semantics get blurred across
@@ -403,18 +410,14 @@ class ADBCDatabase(PandasSQL):
                 mode = "append"
                 self.delete_rows(name, schema)
 
-        try:
-            with suppress_pyarrow_values_warning():
-                tbl = pa.Table.from_pandas(frame, preserve_index=index)
-        except pa.ArrowNotImplementedError as exc:
-            raise ValueError("datatypes not supported") from exc
-
         with self.con.cursor() as cur:
             try:
                 total_inserted = cur.adbc_ingest(
                     table_name=name, data=tbl, mode=mode, db_schema_name=schema
                 )
             except Error as exc:
+                # undo a DROP or DELETE from if_exists before the failed insert
+                self.con.rollback()
                 raise DatabaseError(
                     f"Failed to insert records on table={name} with {mode=}"
                 ) from exc
@@ -424,14 +427,20 @@ class ADBCDatabase(PandasSQL):
 
     def has_table(self, name: str, schema: str | None = None) -> bool:
         meta = self.con.adbc_get_objects(
-            depth="tables", db_schema_filter=schema, table_name_filter=name
+            depth="tables", table_name_filter=name
         ).read_all()
 
-        for catalog_schema in meta["catalog_db_schemas"].to_pylist():
-            if not catalog_schema:
+        for catalog in meta.to_pylist():
+            if not catalog["catalog_db_schemas"]:
                 continue
-            for schema_record in catalog_schema:
+            for schema_record in catalog["catalog_db_schemas"]:
                 if not schema_record:
+                    continue
+                # SQLite reports an attached database as a catalog with no schema name
+                record_schema = (
+                    schema_record["db_schema_name"] or catalog["catalog_name"]
+                )
+                if schema and record_schema != schema:
                     continue
 
                 for table_record in schema_record["db_schema_tables"]:
