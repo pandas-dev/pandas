@@ -27,6 +27,7 @@ from pandas.core.dtypes.dtypes import (
     CategoricalDtype,
     ExtensionDtype,
 )
+from pandas.core.dtypes.missing import isna
 
 from pandas.core import common as com
 
@@ -69,6 +70,32 @@ def create_data_for_split(
             yield data
 
 
+def column_values_with_na(ser: Series, na: object, python_scalars: bool) -> list[Any]:
+    """
+    Convert a column to a list of scalars with each missing value replaced by `na`.
+    """
+    values = ser._values
+    if isinstance(values.dtype, BaseMaskedDtype) or (
+        isinstance(values, np.ndarray)
+        and (
+            values.dtype.kind in "iub"
+            or values.dtype in (np.float16, np.float32, np.float64)
+        )
+    ):
+        result = values.tolist()
+    else:
+        result = np.asarray(values.astype(object)).tolist()
+        if not python_scalars and not (
+            isinstance(values, np.ndarray) and values.dtype.kind in "mM"
+        ):
+            result = list(map(maybe_box_native, result))
+    mask = isna(values)
+    if mask.any():
+        for i in np.flatnonzero(mask).tolist():
+            result[i] = na
+    return result
+
+
 @overload
 def to_dict(
     df: DataFrame,
@@ -76,6 +103,7 @@ def to_dict(
     *,
     into: type[MutableMappingT] | MutableMappingT,
     index: bool = ...,
+    na: object = ...,
 ) -> MutableMappingT: ...
 
 
@@ -86,6 +114,7 @@ def to_dict(
     *,
     into: type[MutableMappingT] | MutableMappingT,
     index: bool = ...,
+    na: object = ...,
 ) -> list[MutableMappingT]: ...
 
 
@@ -96,6 +125,7 @@ def to_dict(
     *,
     into: type[dict[Hashable, Any]] = ...,
     index: bool = ...,
+    na: object = ...,
 ) -> dict[Hashable, Any]: ...
 
 
@@ -106,6 +136,7 @@ def to_dict(
     *,
     into: type[dict[Hashable, Any]] = ...,
     index: bool = ...,
+    na: object = ...,
 ) -> list[dict[Hashable, Any]]: ...
 
 
@@ -119,6 +150,7 @@ def to_dict(
     *,
     into: type[MutableMappingT] | MutableMappingT = dict,  # type: ignore[assignment]
     index: bool = True,
+    na: object = lib.no_default,
 ) -> MutableMappingT | list[MutableMappingT]:
     """
     Convert the DataFrame to a dictionary.
@@ -156,6 +188,12 @@ def to_dict(
 
         .. versionadded:: 2.0.0
 
+    na : object, optional
+        Value used for every missing value in the output. If not given, the
+        value written for a missing value depends on the column's dtype.
+
+        .. versionadded:: 3.2.0
+
     Returns
     -------
     dict, list or collections.abc.Mapping
@@ -180,6 +218,9 @@ def to_dict(
         raise ValueError(
             "'index=False' is only valid when 'orient' is 'split' or 'tight'"
         )
+
+    if na is not lib.no_default:
+        return _to_dict_with_na(df, orient, into_c, index, na)
 
     if orient == "series":
         # GH46470 Return quickly if orient series to avoid creating dtype objects
@@ -330,3 +371,62 @@ def to_dict(
 
     else:
         raise ValueError(f"orient '{orient}' not understood")
+
+
+def _to_dict_with_na(
+    df: DataFrame,
+    orient: str,
+    into_c: Callable,
+    index: bool,
+    na: object,
+) -> Any:
+    if orient == "series":
+        raise ValueError("'na' is not supported when 'orient' is 'series'")
+    if orient not in ("dict", "list", "split", "tight", "records", "index"):
+        raise ValueError(f"orient '{orient}' not understood")
+    if orient == "index" and not df.index.is_unique:
+        raise ValueError("DataFrame index must be unique for orient='index'.")
+
+    python_scalars = using_python_scalars()
+    columns = df.columns.tolist()
+    cols = [
+        column_values_with_na(df.iloc[:, i], na, python_scalars)
+        for i in range(len(columns))
+    ]
+
+    if orient == "list":
+        return into_c(zip(columns, cols, strict=True))
+    elif orient == "dict":
+        labels = list(df.index)
+        return into_c(
+            (k, into_c(zip(labels, col, strict=True)))
+            for k, col in zip(columns, cols, strict=True)
+        )
+    elif orient == "records":
+        return [
+            into_c(zip(columns, row, strict=True)) for row in zip(*cols, strict=True)
+        ]
+    elif orient == "index":
+        return into_c(
+            (label, into_c(zip(columns, row, strict=True)))
+            for label, row in zip(df.index, zip(*cols, strict=True), strict=True)
+        )
+
+    data = [list(row) for row in zip(*cols, strict=True)]
+    if orient == "split":
+        return into_c(
+            ((("index", df.index.tolist()),) if index else ())
+            + (
+                ("columns", columns),
+                ("data", data),
+            )
+        )
+    return into_c(
+        ((("index", df.index.tolist()),) if index else ())
+        + (
+            ("columns", columns),
+            ("data", data),
+        )
+        + ((("index_names", list(df.index.names)),) if index else ())
+        + (("column_names", list(df.columns.names)),)
+    )
