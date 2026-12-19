@@ -319,6 +319,7 @@ Timezones
 
 Numeric
 ^^^^^^^
+- Bug in :class:`DataFrame` arithmetic with partially overlapping columns losing a common nullable dtype in columns present on only one side (:issue:`63288`)
 - Bug in :meth:`DataFrame.clip` raising when a bound was a 0-dimensional NumPy array (e.g. ``np.array(15)``); it is now treated as the scalar it holds, as in :meth:`Series.clip` (:issue:`72489`)
 - Bug in :meth:`DataFrame.corr` silently computing the Pearson correlation when passed a nullable or pyarrow-backed array instead of a ``method``; this now raises a ``TypeError`` pointing to :meth:`DataFrame.corrwith` (:issue:`11260`)
 - Bug in :meth:`DataFrame.diff` with ``axis=1`` raising ``TypeError`` when two ``bool``, nullable ``boolean`` or ``bool[pyarrow]`` columns are ``periods`` apart; these now use ``xor`` as with ``axis=0`` (:issue:`52579`, :issue:`72326`)
