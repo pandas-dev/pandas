@@ -587,10 +587,8 @@ def _generate_marginal_results(
             return (key, margins_name) + ("",) * (len(cols) - 1)
 
         if len(rows) > 0:
-            margin = (
-                data[rows + values]
-                .groupby(rows, observed=observed, dropna=dropna)
-                .agg(aggfunc, **kwargs)
+            margin = data.groupby(rows, observed=observed, dropna=dropna)[values].agg(
+                aggfunc, **kwargs
             )
             cat_axis = 1
 
@@ -604,8 +602,7 @@ def _generate_marginal_results(
                 margin_keys.append(all_key)
         else:
             margin = (
-                data[cols[:1] + values]
-                .groupby(cols[:1], observed=observed, dropna=dropna)
+                data.groupby(cols[:1], observed=observed, dropna=dropna)[values]
                 .agg(aggfunc, **kwargs)
                 .T
             )
@@ -644,10 +641,8 @@ def _generate_marginal_results(
         margin_keys = table.columns
 
     if len(cols) > 0:
-        row_margin = (
-            data[cols + values]
-            .groupby(cols, observed=observed, dropna=dropna)
-            .agg(aggfunc, **kwargs)
+        row_margin = data.groupby(cols, observed=observed, dropna=dropna)[values].agg(
+            aggfunc, **kwargs
         )
         row_margin = row_margin.stack()
 
