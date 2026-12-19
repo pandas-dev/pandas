@@ -123,6 +123,19 @@ class TestCommon:
         assert index.name == name
         assert index.names == [name]
 
+    def test_set_names_tuple_name(self, index_flat):
+        # GH#66656: a multi-element tuple can be a single name.
+        name = ("mario", "luigi")
+        assert index_flat.set_names(name).name == name
+
+        # Keep the existing interpretation of one-element list-like names.
+        assert index_flat.set_names(("mario",)).name == "mario"
+        assert index_flat.set_names(range(1)).name == 0
+
+        # Empty tuples remain invalid as a list of names for a flat Index.
+        with pytest.raises(ValueError, match="Length of new names must be 1, got 0"):
+            index_flat.set_names(())
+
     @pytest.mark.xfail
     def test_set_names_single_label_no_level(self, index_flat):
         with pytest.raises(TypeError, match="list-like"):
