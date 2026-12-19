@@ -3896,8 +3896,8 @@ class Index(IndexOpsMixin, PandasObject):
             given label.
         Index.get_indexer : Computes indexer and mask for new index given
             the current index.
-        Index.get_non_unique : Returns indexer and masks for new index given
-            the current index.
+        Index.get_indexer_non_unique : Returns indexer and masks for
+            new index given
         Index.get_indexer_for : Returns an indexer even when non-unique.
 
         Examples
@@ -3981,8 +3981,8 @@ class Index(IndexOpsMixin, PandasObject):
         See Also
         --------
         Index.get_indexer_for : Returns an indexer even when non-unique.
-        Index.get_non_unique : Returns indexer and masks for new index given
-            the current index.
+        Index.get_indexer_non_unique : Returns indexer and masks for
+            new index given
 
         Notes
         -----
@@ -6603,8 +6603,8 @@ class Index(IndexOpsMixin, PandasObject):
         --------
         Index.get_indexer : Computes indexer and mask for new index given
             the current index.
-        Index.get_non_unique : Returns indexer and masks for new index given
-            the current index.
+        Index.get_indexer_non_unique : Returns indexer and masks for
+            new index given
 
         Examples
         --------
