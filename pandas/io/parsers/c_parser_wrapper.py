@@ -144,7 +144,11 @@ class CParserWrapper(ParserBase):
                 self._reader.header,
                 self.index_names,
                 passed_names,
+                index_width=(
+                    self._reader.table_width if self._reader.leading_cols == 0 else None
+                ),
             )
+            self._reader.blank_header_labels = self._blank_header_labels
 
         if self.names is None:
             self.names = list(range(self._reader.table_width))
@@ -336,6 +340,10 @@ class CParserWrapper(ParserBase):
                 reader = parsers.TextReader(src, **self._reader_kwds, warning_sink=[])
                 reader.convert_only = set(diverged)
                 try:
+                    if self._blank_header_labels is not None:
+                        # The fresh reader's header still includes the index-name probe.
+                        reader.header = self._reader.header
+                        reader.blank_header_labels = self._reader.blank_header_labels
                     result = reader.read(nrows)
                 finally:
                     reader.close()

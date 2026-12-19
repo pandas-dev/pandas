@@ -1,6 +1,9 @@
 from __future__ import annotations
 
-from collections import defaultdict
+from collections import (
+    Counter,
+    defaultdict,
+)
 from copy import copy
 import csv
 from enum import Enum
@@ -67,7 +70,10 @@ from pandas.core.indexes.api import (
 from pandas.core.series import Series
 from pandas.core.tools import datetimes as tools
 
-from pandas.io.common import is_potential_multi_index
+from pandas.io.common import (
+    dedup_names,
+    is_potential_multi_index,
+)
 
 if TYPE_CHECKING:
     from collections.abc import (
@@ -110,6 +116,7 @@ class ParserBase:
 
         self.index_col = kwds.get("index_col", None)
         self.unnamed_cols: set[Any] = set()
+        self._blank_header_labels: dict[int, tuple[Hashable, ...]] | None = None
         self.index_names: Sequence[Hashable] | None = None
         self.col_names: Sequence[Hashable] | None = None
 
@@ -248,6 +255,8 @@ class ParserBase:
         header,
         index_names: Sequence[Hashable] | None,
         passed_names: bool = False,
+        *,
+        index_width: int | None = None,
     ) -> tuple[
         Sequence[Hashable], Sequence[Hashable] | None, Sequence[Hashable] | None, bool
     ]:
@@ -263,6 +272,8 @@ class ParserBase:
             The names of the future index
         passed_names: bool, default False
             A flag specifying if names where passed
+        index_width: int, optional
+            Effective row width for explicit positional index binding.
 
         """
         if len(header) < 2:
@@ -277,11 +288,21 @@ class ParserBase:
 
         if not isinstance(ic, (list, tuple, np.ndarray)):
             ic = [ic]
-        sic = set(ic)
+        blank_header = "" in self.unnamed_cols and any("" in row for row in header[:-1])
 
         # clean the index_names
         index_names = header.pop(-1)
+        if blank_header and index_width is not None and any(i < 0 for i in ic):
+            ic = [int(i) + index_width if i < 0 else i for i in ic]
+            if any(i < 0 for i in ic):
+                raise IndexError("list index out of range")
+            self.index_col = ic
+            if len(index_names) < index_width:
+                index_names = list(index_names) + [None] * (
+                    index_width - len(index_names)
+                )
         index_names, _, _ = self._clean_index_names(index_names, self.index_col)
+        sic = set(ic)
 
         # extract the columns
         field_count = len(header[0])
@@ -290,11 +311,39 @@ class ParserBase:
         if not all(len(header_iter) == field_count for header_iter in header[1:]):
             raise ParserError("Header rows must have an equal number of columns.")
 
-        def extract(r):
-            return tuple(r[i] for i in range(field_count) if i not in sic)
+        columns = {
+            i: col for i, col in enumerate(zip(*header, strict=True)) if i not in sic
+        }
+        resolved: dict[int, Hashable] = {}
+        if blank_header:
+            # GH#59560: reserve final nonblank names before generating any
+            # placeholders, so neither a literal nor its suffix is stolen.
+            nonblank = {i: col for i, col in columns.items() if "" not in col}
+            resolved.update(
+                zip(nonblank, dedup_names(list(nonblank.values()), True), strict=True)
+            )
+            counts = Counter(columns.values())
+            occupied = set(resolved.values())
+            self._blank_header_labels = {}
+            for i, col in columns.items():
+                if counts[col] == 1 or "" not in col:
+                    continue
+                candidate = [
+                    f"Unnamed: {i}_level_{level}" if label == "" else label
+                    for level, label in enumerate(col)
+                ]
+                level = col.index("")
+                placeholder = candidate[level]
+                suffix = 0
+                while tuple(candidate) in occupied:
+                    suffix += 1
+                    candidate[level] = f"{placeholder}.{suffix}"
+                label = tuple(candidate)
+                resolved[i] = label
+                self._blank_header_labels[i] = label
+                occupied.add(label)
 
-        columns = list(zip(*(extract(r) for r in header), strict=True))
-        names = columns.copy()
+        names = [resolved.get(i, col) for i, col in columns.items()]
         for single_ic in sorted(ic):
             names.insert(single_ic, single_ic)
 
@@ -832,10 +881,13 @@ class ParserBase:
                 index = data[0]
             else:
                 index = MultiIndex.from_arrays(data)
-            index_col.sort()
-
-            for i, n in enumerate(index_col):
-                columns.pop(n - i)
+            if self._blank_header_labels is not None and not self._implicit_index:
+                for n in sorted(index_col, reverse=True):
+                    columns.pop(n)
+            else:
+                index_col.sort()
+                for i, n in enumerate(index_col):
+                    columns.pop(n - i)
 
         col_dict = {
             col_name: Series([], dtype=dtype_dict[col_name]) for col_name in columns
