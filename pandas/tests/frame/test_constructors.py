@@ -3240,6 +3240,23 @@ class TestDataFrameConstructors:
         )
         tm.assert_frame_equal(df, expected)
 
+    @pytest.mark.parametrize(
+        "data",
+        [
+            pd.Series([], dtype=float),
+            np.array([]),
+            np.array([1.0]),
+            pd.Series(["a"], dtype="str"),
+            pd.Series([1], dtype="category"),
+            pd.Series([1], dtype="Int64"),
+        ],
+    )
+    def test_1d_data_with_empty_columns_raises(self, data):
+        # GH#34977
+        msg = "data has 1 column, but 'columns' is empty"
+        with pytest.raises(ValueError, match=msg):
+            pd.DataFrame(data, columns=[])
+
     def test_construction_empty_array_multi_column_raises(self):
         # GH#46822
         msg = r"Shape of passed values is \(0, 1\), indices imply \(0, 2\)"
