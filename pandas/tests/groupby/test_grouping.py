@@ -1163,6 +1163,20 @@ class TestIteration:
         groups = {key: gp for key, gp in grouped}  # noqa: C416
         assert len(groups) == 2
 
+    def test_iter_key_types_single_and_multiple_columns(self):
+        # GH 46659
+        df = pd.DataFrame({"x": [1, 2], "y": [1, 2]})
+
+        single_keys = [key for key, _ in df.groupby("x")]
+        multi_keys = [key for key, _ in df.groupby(["x", "y"])]
+
+        assert single_keys == [1, 2]
+        assert multi_keys == [(1, 1), (2, 2)]
+        for key in single_keys:
+            assert type(key) is int
+        for key in multi_keys:
+            assert all(type(part) is int for part in key)
+
     def test_dictify(self, df):
         dict(iter(df.groupby("A")))
         dict(iter(df.groupby(["A", "B"])))
@@ -1310,3 +1324,23 @@ def test_groupby_monotonic_datetimelike_no_freq(klass, values, ascending, sort):
     else:
         expected = pd.DataFrame({"a": [1, 2, 12]}, index=klass(values[1:])[::-1])
     tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "values, keys, python_type",
+    [
+        ([1, 2, 1], [1, 2], int),
+        ([1.5, 2.5, 1.5], [1.5, 2.5], float),
+        ([True, False, True], [False, True], bool),
+        (pd.array([1, 2, 1], dtype="Int64"), [1, 2], int),
+    ],
+)
+def test_indices_python_scalars(values, keys, python_type, using_python_scalars):
+    # GH#64266
+    df = pd.DataFrame({"a": values, "b": [1, 2, 3]})
+    result = df.groupby("a").indices
+    assert list(result) == keys
+    if using_python_scalars:
+        assert [type(key) for key in result] == [python_type] * len(keys)
+    else:
+        assert all(isinstance(key, np.generic) for key in result)

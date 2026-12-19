@@ -131,7 +131,9 @@ def test_select_big_selector_datetimetz_column(temp_hdfstore, op):
     # tz-aware selector, so a plain read silently returned the wrong rows
     # (nothing for ==, everything for !=) while the coordinate/iterator path
     # returned the right rows.
-    ts = pd.date_range("2020-01-01", periods=300, freq="h", tz="US/Eastern", unit="ns")
+    ts = pd.date_range(
+        "2020-01-01", periods=300, freq="h", tz="America/New_York", unit="ns"
+    )
     df = pd.DataFrame({"ts": ts, "other": np.arange(300)})
     temp_hdfstore.append("df", df, data_columns=["ts", "other"])
 
@@ -1569,6 +1571,46 @@ def test_select_iterator_negative_start(temp_hdfstore, iter_kwargs):
         list(temp_hdfstore.select("df", where="A>=0", start=-5, **iter_kwargs))
     )
     tm.assert_frame_equal(result, df.iloc[-5:])
+
+
+@pytest.mark.parametrize("iter_kwargs", [{"chunksize": 2}, {"iterator": True}])
+@pytest.mark.parametrize(
+    "where, start, stop, expected",
+    [
+        ("A>3", 10, 15, [10, 11, 12, 13, 14]),
+        ("A>12", 10, 15, [13, 14]),
+        ("A>3", 2, 6, [4, 5]),
+        ("A>3", -5, None, [15, 16, 17, 18, 19]),
+        ("A>3", None, 6, [4, 5]),
+    ],
+)
+def test_select_iterator_where_with_start_stop(
+    temp_hdfstore, iter_kwargs, where, start, stop, expected
+):
+    # GH#71278 start/stop are row numbers in the table, but the iterator applied
+    # them as positions in the list of rows matching where
+    df = pd.DataFrame({"A": np.arange(20)})
+    temp_hdfstore.append("df", df, data_columns=True)
+
+    kwargs = {"where": where, "start": start, "stop": stop}
+    result = pd.concat(list(temp_hdfstore.select("df", **kwargs, **iter_kwargs)))
+    tm.assert_frame_equal(result, temp_hdfstore.select("df", **kwargs))
+    assert result["A"].tolist() == expected
+
+
+def test_select_as_multiple_iterator_where_with_start_stop(temp_hdfstore):
+    # GH#71278
+    df1 = pd.DataFrame({"A": np.arange(20)})
+    df2 = pd.DataFrame({"B": np.arange(20)})
+    temp_hdfstore.append("df1", df1, data_columns=True)
+    temp_hdfstore.append("df2", df2)
+
+    kwargs = {"where": "A>3", "selector": "df1", "start": 10, "stop": 15}
+    chunks = temp_hdfstore.select_as_multiple(["df1", "df2"], chunksize=2, **kwargs)
+    result = pd.concat(list(chunks))
+    expected = temp_hdfstore.select_as_multiple(["df1", "df2"], **kwargs)
+    tm.assert_frame_equal(result, expected)
+    assert result["A"].tolist() == [10, 11, 12, 13, 14]
 
 
 @pytest.mark.parametrize(

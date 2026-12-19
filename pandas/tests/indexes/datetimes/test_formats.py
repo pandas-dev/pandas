@@ -17,8 +17,8 @@ import pandas._testing as tm
 
 
 def test_get_values_for_csv_sub_minute_utc_offset():
-    # GH#66547 array formatting routes through Timestamp.isoformat, so a UTC
-    #  offset carrying seconds used to have the fraction spliced into it
+    # GH#66547 a UTC offset carrying seconds used to have the fraction spliced
+    #  into it
     dti = pd.DatetimeIndex(["1800-01-01 00:00:00.000000001"], tz="UTC").tz_convert(
         "Asia/Tokyo"
     )
@@ -98,8 +98,16 @@ def test_strftime_invalid_raises(fmt, msg):
         dti.strftime(fmt)
 
 
+def test_strftime_np_str():
+    # GH#72491
+    dti = pd.DatetimeIndex(["2020"])
+    result = dti.strftime(np.str_("%Y"))
+    tm.assert_index_equal(result, dti.strftime("%Y"))
+    assert list(result) == ["2020"]
+
+
 class TestDatetimeIndexRendering:
-    @pytest.mark.parametrize("tzstr", ["US/Eastern", "dateutil/US/Eastern"])
+    @pytest.mark.parametrize("tzstr", ["America/New_York", "dateutil/America/New_York"])
     def test_dti_with_timezone_repr(self, tzstr):
         rng = pd.date_range("4/13/2010", "5/6/2010")
 
@@ -177,12 +185,12 @@ class TestDatetimeIndexRendering:
         # GH#16334
         dti = pd.DatetimeIndex(
             ["2017-01-01 12:00:00.000000001", "2017-01-02 12:00:00.000000001"]
-        ).tz_localize("US/Eastern")
+        ).tz_localize("America/New_York")
         result = repr(dti)
         expected = (
             "DatetimeIndex(['2017-01-01 12:00:00.000000001-05:00',\n"
             "               '2017-01-02 12:00:00.000000001-05:00'],\n"
-            "              dtype='datetime64[ns, US/Eastern]', freq=None)"
+            "              dtype='datetime64[ns, America/New_York]', freq=None)"
         )
         assert result == expected
 
@@ -203,7 +211,7 @@ class TestDatetimeIndexRendering:
         )
         idxs.append(
             pd.DatetimeIndex(
-                ["2011-01-01 09:00", "2011-01-01 10:00", pd.NaT], tz="US/Eastern"
+                ["2011-01-01 09:00", "2011-01-01 10:00", pd.NaT], tz="America/New_York"
             )
         )
         idxs.append(
@@ -229,7 +237,7 @@ class TestDatetimeIndexRendering:
         exp.append(
             "DatetimeIndex(['2011-01-01 09:00:00-05:00', "
             "'2011-01-01 10:00:00-05:00', 'NaT'], "
-            "dtype='datetime64[ns, US/Eastern]', freq=None)"
+            "dtype='datetime64[ns, America/New_York]', freq=None)"
         )
         exp.append(
             "DatetimeIndex(['2011-01-01 09:00:00+00:00', "
@@ -259,7 +267,7 @@ class TestDatetimeIndexRendering:
             tz="Asia/Tokyo",
         )
         idx6 = pd.DatetimeIndex(
-            ["2011-01-01 09:00", "2011-01-01 10:00", pd.NaT], tz="US/Eastern"
+            ["2011-01-01 09:00", "2011-01-01 10:00", pd.NaT], tz="America/New_York"
         )
         idx7 = pd.DatetimeIndex(["2011-01-01 09:00", "2011-01-02 10:15"])
 
@@ -282,7 +290,7 @@ class TestDatetimeIndexRendering:
             "0   2011-01-01 09:00:00-05:00\n"
             "1   2011-01-01 10:00:00-05:00\n"
             "2                         NaT\n"
-            "dtype: datetime64[ns, US/Eastern]"
+            "dtype: datetime64[ns, America/New_York]"
         )
 
         exp7 = "0   2011-01-01 09:00:00\n1   2011-01-02 10:15:00\ndtype: datetime64[ns]"
@@ -309,7 +317,7 @@ class TestDatetimeIndexRendering:
             tz="Asia/Tokyo",
         )
         idx6 = pd.DatetimeIndex(
-            ["2011-01-01 09:00", "2011-01-01 10:00", pd.NaT], tz="US/Eastern"
+            ["2011-01-01 09:00", "2011-01-01 10:00", pd.NaT], tz="America/New_York"
         )
 
         exp1 = "DatetimeIndex: 0 entries\nFreq: D"

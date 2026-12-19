@@ -10,8 +10,6 @@ import dateutil.tz
 import numpy as np
 import pytest
 
-from pandas.compat import WASM
-
 import pandas as pd
 
 ts_no_ns = pd.Timestamp(
@@ -166,7 +164,7 @@ def test_isoformat_wide_year_no_date_splice(dt64, expected, sep):
     "tz, expected",
     [
         ("Asia/Tokyo", "1800-01-01T09:18:59.000000001+09:18:59"),
-        ("US/Pacific", "1799-12-31T16:07:02.000000001-07:52:58"),
+        ("America/Los_Angeles", "1799-12-31T16:07:02.000000001-07:52:58"),
     ],
 )
 def test_isoformat_pre_standardization_offset(tz, expected):
@@ -184,13 +182,12 @@ def test_isoformat_pre_standardization_offset(tz, expected):
 
 class TestTimestampRendering:
     @pytest.mark.parametrize(
-        "tz", ["UTC", "Asia/Tokyo", "US/Eastern", "dateutil/America/Los_Angeles"]
+        "tz", ["UTC", "Asia/Tokyo", "America/New_York", "dateutil/America/Los_Angeles"]
     )
     @pytest.mark.parametrize("freq", ["D", "M", "S", "N"])
     @pytest.mark.parametrize(
         "date", ["2014-03-07", "2014-01-01 09:00", "2014-01-01 00:00:00.000000001"]
     )
-    @pytest.mark.skipif(WASM, reason="tzset is not available on WASM")
     def test_repr(self, date, freq, tz):
         # avoid to match with timezone name
         freq_repr = f"'{freq}'"
@@ -223,11 +220,11 @@ class TestTimestampRendering:
 
     def test_timestamp_repr_pre1900(self):
         # pre-1900
-        stamp = pd.Timestamp("1850-01-01", tz="US/Eastern")
+        stamp = pd.Timestamp("1850-01-01", tz="America/New_York")
         repr(stamp)
 
         iso8601 = "1850-01-01 01:23:45.012345"
-        stamp = pd.Timestamp(iso8601, tz="US/Eastern")
+        stamp = pd.Timestamp(iso8601, tz="America/New_York")
         result = repr(stamp)
         assert iso8601 in result
 
@@ -314,6 +311,15 @@ class TestTimestampStrftime:
     )
     def test_strftime(self, ts, fmt, expected):
         assert ts.strftime(fmt) == expected
+
+    @pytest.mark.parametrize(
+        "fmt, type_name", [(5, "int"), (None, "NoneType"), (b"%Y", "bytes")]
+    )
+    def test_strftime_non_str_format(self, fmt, type_name):
+        # GH#71914
+        msg = f"strftime\\(\\) argument 1 must be str, not {type_name}"
+        with pytest.raises(TypeError, match=msg):
+            ts_ns.strftime(fmt)
 
 
 def test_repr_year_lt_1000():

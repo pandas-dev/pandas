@@ -1603,8 +1603,10 @@ timedelta}, default 'raise'
 
         Parameters
         ----------
-        freq : str or timedelta
+        freq : str, timedelta or DateOffset
             Frequency string or timedelta value indicating the flooring resolution.
+            Also accepts a single step of a date-anchored frequency like
+            'MS' (month start).
         ambiguous : bool or {'raise', 'NaT'}, default 'raise'
             The behavior is as follows:
 
@@ -1707,8 +1709,10 @@ timedelta}, default 'raise'
 
         Parameters
         ----------
-        freq : str or timedelta
+        freq : str, timedelta or DateOffset
             Frequency string or timedelta value indicating the ceiling resolution.
+            Also accepts a single step of a date-anchored frequency like
+            'MS' (month start).
         ambiguous : bool or {'raise', 'NaT'}, default 'raise'
             The behavior is as follows:
 
@@ -2003,12 +2007,12 @@ default 'raise'
         Replace timezone (not a conversion):
 
         >>> import zoneinfo
-        >>> ts.replace(tzinfo=zoneinfo.ZoneInfo('US/Pacific'))
-        Timestamp('2020-03-14 15:32:52.192548651-0700', tz='US/Pacific')
+        >>> ts.replace(tzinfo=zoneinfo.ZoneInfo('America/Los_Angeles'))
+        Timestamp('2020-03-14 15:32:52.192548651-0700', tz='America/Los_Angeles')
 
         Analogous for ``pd.NaT``:
 
-        >>> pd.NaT.replace(tzinfo=zoneinfo.ZoneInfo('US/Pacific'))
+        >>> pd.NaT.replace(tzinfo=zoneinfo.ZoneInfo('America/Los_Angeles'))
         NaT
         """,
     )

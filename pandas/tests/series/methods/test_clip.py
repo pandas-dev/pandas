@@ -108,18 +108,18 @@ class TestSeriesClip:
         )
         tm.assert_series_equal(result, expected)
 
-        t = pd.Timestamp("2015-12-01 09:30:30", tz="US/Eastern")
+        t = pd.Timestamp("2015-12-01 09:30:30", tz="America/New_York")
         s = pd.Series(
             [
-                pd.Timestamp("2015-12-01 09:30:00", tz="US/Eastern"),
-                pd.Timestamp("2015-12-01 09:31:00", tz="US/Eastern"),
+                pd.Timestamp("2015-12-01 09:30:00", tz="America/New_York"),
+                pd.Timestamp("2015-12-01 09:31:00", tz="America/New_York"),
             ]
         )
         result = s.clip(upper=t)
         expected = pd.Series(
             [
-                pd.Timestamp("2015-12-01 09:30:00", tz="US/Eastern"),
-                pd.Timestamp("2015-12-01 09:30:30", tz="US/Eastern"),
+                pd.Timestamp("2015-12-01 09:30:00", tz="America/New_York"),
+                pd.Timestamp("2015-12-01 09:30:30", tz="America/New_York"),
             ]
         )
         tm.assert_series_equal(result, expected)
@@ -171,6 +171,28 @@ class TestSeriesClip:
         tm.assert_series_equal(result, expected)
         # the np.clip ufunc dispatches to Series.clip
         tm.assert_series_equal(np.clip(ser, bound, 1), expected)
+
+    @pytest.mark.parametrize(
+        "kwargs",
+        [
+            {"upper": -np.finfo(np.float64).tiny},
+            {"upper": pd.Series([-np.finfo(np.float64).tiny])},
+            {"upper": np.array([-1e300])},
+            {"lower": pd.Series([0.1])},
+        ],
+    )
+    def test_clip_inplace_bound_not_representable(self, kwargs):
+        # GH#21476 in-place clip with a float64 bound that float32 cannot hold
+        #  exactly must raise, not store a rounded value
+        ser = pd.Series([0.0], dtype=np.float32)
+        expected = ser.copy()
+        with pytest.raises(TypeError, match="Invalid value"):
+            ser.clip(**kwargs, inplace=True)
+        tm.assert_series_equal(ser, expected)
+
+        result = ser.clip(**kwargs)
+        bound = np.asarray(next(iter(kwargs.values())), dtype=np.float64)
+        tm.assert_series_equal(result, pd.Series(bound.reshape(1)))
 
     @pytest.mark.parametrize(
         "categories, lower, upper, expected",

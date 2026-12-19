@@ -171,12 +171,19 @@ class TestCommon:
 
         assert index.copy(name="mario").name == "mario"
 
-        with pytest.raises(ValueError, match="Length of new names must be 1, got 2"):
-            index.copy(name=["mario", "luigi"])
+        # GH#19171 hashable list-likes are valid names, not a list of names
+        assert index.copy(name=("mario", "luigi")).name == ("mario", "luigi")
+        assert index.copy(name=("mario",)).name == ("mario",)
+        assert index.copy(name=("mario",), deep=True).name == ("mario",)
+        assert index.copy(name=frozenset({"mario"})).name == frozenset({"mario"})
+
+        msg = "Passing a list-like 'name'"
+        with tm.assert_produces_warning(Pandas4Warning, match=msg):
+            assert index.copy(name=["mario"]).name == "mario"
 
         msg = f"{type(index).__name__}.name must be a hashable type"
         with pytest.raises(TypeError, match=msg):
-            index.copy(name=[["mario"]])
+            index.copy(name=["mario", "luigi"])
 
     def test_unique_level(self, index_flat):
         # don't test a MultiIndex here (as its tested separated)
@@ -550,3 +557,14 @@ def test_fillna_incompatible_value_deprecated_ea_dtype(data, dtype):
     with tm.assert_produces_warning(None):
         result = idx.fillna(data[0])
     tm.assert_index_equal(result, pd.Index([data[0], data[0]], dtype=dtype))
+
+
+@pytest.mark.parametrize(
+    "idx",
+    [pd.Index([1, 1, 2]), pd.MultiIndex.from_arrays([[1, 1, 2], ["a", "a", "b"]])],
+)
+def test_duplicated_non_keyword_deprecated(idx):
+    msg = rf"all arguments of {type(idx).__name__}\.duplicated will be keyword-only"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        result = idx.duplicated("last")
+    tm.assert_numpy_array_equal(result, idx.duplicated(keep="last"))

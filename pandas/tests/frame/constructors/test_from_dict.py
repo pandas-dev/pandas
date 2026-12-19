@@ -252,6 +252,62 @@ class TestFromDict:
         expected = pd.DataFrame([["A1", "A2"], row], index=["a", "b"])
         tm.assert_frame_equal(result, expected)
 
+    def test_from_dict_orient_index_list_then_scalar_raises(self):
+        # GH#29213
+        msg = "When the first row is list-like, every row must be list-like"
+        with pytest.raises(TypeError, match=msg):
+            pd.DataFrame.from_dict({"a": [1, 2, 3], "b": 1.5}, orient="index")
+
+    @pytest.mark.parametrize(
+        "first", ["B", 5, np.nan, None], ids=["str", "int", "nan", "None"]
+    )
+    @pytest.mark.parametrize(
+        "later",
+        [
+            ["A1", "A2"],
+            ("A1", "A2"),
+            np.array(["A1", "A2"]),
+            pd.Series(["A1", "A2"]),
+            {0: "A1", 1: "A2"},
+        ],
+        ids=["list", "tuple", "ndarray", "Series", "dict"],
+    )
+    def test_from_dict_orient_index_scalar_then_list_like_deprecated(
+        self, first, later
+    ):
+        # GH#31041 the list-like value is held as one element instead of
+        #  being a row, as it is when it comes first
+        data = {"b": first, "a": later, "c": first}
+        msg = "list-like value after a scalar value is deprecated"
+        with tm.assert_produces_warning(Pandas4Warning, match=msg):
+            result = pd.DataFrame.from_dict(data, orient="index")
+        expected = pd.Series(data).to_frame()
+        tm.assert_frame_equal(result, expected)
+
+    @pytest.mark.parametrize(
+        "later", ["A", b"A", np.array(1)], ids=["str", "bytes", "0d"]
+    )
+    def test_from_dict_orient_index_scalar_then_scalar_no_warning(self, later):
+        # GH#31041 str, bytes and 0-d arrays are not list-like rows
+        with tm.assert_produces_warning(None):
+            result = pd.DataFrame.from_dict({"b": 5, "a": later}, orient="index")
+        assert result.shape == (2, 1)
+
+    @pytest.mark.parametrize("dtype", ["string", "arrow_list"])
+    def test_from_dict_orient_index_scalar_then_list_like_dtype(self, dtype):
+        # GH#31041 warns even when dtype gives a non-object column
+        if dtype == "string":
+            dtype = pd.StringDtype(na_value=np.nan)
+        else:
+            pa = pytest.importorskip("pyarrow")
+            dtype = pd.ArrowDtype(pa.list_(pa.int64()))
+        data = {"b": None, "a": [1, 2]}
+        msg = "list-like value after a scalar value is deprecated"
+        with tm.assert_produces_warning(Pandas4Warning, match=msg):
+            result = pd.DataFrame.from_dict(data, orient="index", dtype=dtype)
+        expected = pd.Series(data, dtype=dtype).to_frame()
+        tm.assert_frame_equal(result, expected)
+
     def test_from_dict_orient_invalid(self):
         msg = (
             "Expected 'index', 'columns' or 'tight' for orient parameter. "
@@ -290,5 +346,35 @@ class TestFromDict:
             [[123], [532], [222], [False], ["test"]],
             index=["value2", "value1", "animal", "plant", "name"],
             columns=["alpha"],
+        )
+        tm.assert_frame_equal(result, expected)
+
+    @pytest.mark.parametrize(
+        "data, orient, kwargs",
+        [
+            ({"x": {"a": 1, "b": 2.5}, "y": {"a": None, "b": 3.5}}, "index", {}),
+            ({"x": [1, 2.5], "y": [None, 3.5]}, "index", {"columns": ["a", "b"]}),
+            ({"a": {"x": 1, "y": None}, "b": {"x": 2.5, "y": 3.5}}, "columns", {}),
+            (
+                {
+                    "index": ["x", "y"],
+                    "columns": ["a", "b"],
+                    "data": [[1, 2.5], [None, 3.5]],
+                    "index_names": [None],
+                    "column_names": [None],
+                },
+                "tight",
+                {},
+            ),
+        ],
+    )
+    def test_from_dict_dtype_dict(self, data, orient, kwargs):
+        # GH#71142 keys are column labels for every orient; "x" is a row label
+        result = pd.DataFrame.from_dict(
+            data, orient=orient, dtype={"a": "Int64", "x": "int8"}, **kwargs
+        )
+        expected = pd.DataFrame(
+            {"a": pd.array([1, None], dtype="Int64"), "b": [2.5, 3.5]},
+            index=["x", "y"],
         )
         tm.assert_frame_equal(result, expected)

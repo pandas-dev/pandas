@@ -33,9 +33,9 @@ class TestDataFrameInterpolate:
         tm.assert_equal(res, expected)
 
         # datetime64tz cast
-        ser_tz = ser.dt.tz_localize("US/Pacific")
+        ser_tz = ser.dt.tz_localize("America/Los_Angeles")
         res_tz = frame_or_series(ser_tz).interpolate()
-        expected_tz = frame_or_series(orig.dt.tz_localize("US/Pacific"))
+        expected_tz = frame_or_series(orig.dt.tz_localize("America/Los_Angeles"))
         tm.assert_equal(res_tz, expected_tz)
 
         # timedelta64 cast
@@ -227,6 +227,13 @@ class TestDataFrameInterpolate:
         expected.loc[3, "A"] = 2.0
         expected.loc[13, "A"] = 5
         tm.assert_frame_equal(result, expected, check_dtype=False)
+
+    def test_interp_nearest_single_valid_value(self):
+        # GH#46230
+        pytest.importorskip("scipy")
+        df = pd.DataFrame({"a": [np.nan, 1]})
+        result = df.interpolate(method="nearest")
+        tm.assert_frame_equal(result, df)
 
     def test_interp_alt_scipy(self):
         pytest.importorskip("scipy")
@@ -489,4 +496,14 @@ class TestDataFrameInterpolate:
         df = pd.DataFrame({"a": [1, None, 2]}, index=idx, dtype=dtype)
         result = df.interpolate(method="time")
         expected = pd.DataFrame({"a": [1.0, 1.5, 2.0]}, index=idx, dtype="Float64")
+        tm.assert_frame_equal(result, expected)
+
+    def test_interpolate_fill_value_extrapolate_time(self):
+        # GH#31949
+        index = pd.to_datetime(["2020-01-01", "2020-01-02", "2020-01-04", "2020-01-08"])
+        df = pd.DataFrame({"a": [np.nan, 1.0, 3.0, np.nan]}, index=index)
+        result = df.interpolate(
+            method="time", fill_value="extrapolate", limit_direction="both"
+        )
+        expected = pd.DataFrame({"a": [0.0, 1.0, 3.0, 7.0]}, index=index)
         tm.assert_frame_equal(result, expected)

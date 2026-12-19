@@ -194,7 +194,7 @@ Axis: TypeAlias = AxisInt | Literal["index", "columns", "rows"]
 IndexLabel: TypeAlias = Hashable | Sequence[Hashable]
 Level: TypeAlias = Hashable
 Shape: TypeAlias = tuple[int, ...]
-Suffixes: TypeAlias = Sequence[str | None]
+Suffixes: TypeAlias = SequenceNotStr[str | None]
 Ordered: TypeAlias = bool | None
 JSONSerializable: TypeAlias = PythonScalar | list[Any] | dict[Any, Any] | None
 Frequency: TypeAlias = Union[str, "BaseOffset"]
@@ -416,11 +416,11 @@ CSVEngine: TypeAlias = Literal["c", "python", "pyarrow", "python-fwf"]
 # read_json engines
 JSONEngine: TypeAlias = Literal["ujson", "pyarrow"]
 
-# read_xml parsers
-XMLParsers: TypeAlias = Literal["lxml", "etree"]
+# read_xml / to_xml engines
+XMLEngine: TypeAlias = Literal["lxml", "etree"]
 
-# read_html flavors
-HTMLFlavors: TypeAlias = Literal["lxml", "html5lib", "bs4"]
+# read_html engines
+HTMLEngine: TypeAlias = Literal["lxml", "html5lib", "bs4"]
 
 # Interval closed type
 IntervalLeftRight: TypeAlias = Literal["left", "right"]
@@ -500,6 +500,8 @@ AlignJoin: TypeAlias = Literal["outer", "inner", "left", "right"]
 DtypeBackend: TypeAlias = Literal["pyarrow", "numpy_nullable"]
 
 TimeUnit: TypeAlias = Literal["s", "ms", "us", "ns"]
+
+NaTStrings: TypeAlias = Literal["", "NaT", "nat", "NAT", "nan", "NaN", "NAN"]
 OpenFileErrors: TypeAlias = Literal[
     "strict",
     "ignore",

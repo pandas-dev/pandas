@@ -263,8 +263,8 @@ def concat(
     The keys, levels, and names arguments are all optional.
 
     A walkthrough of how this method fits in with other tools for combining
-    pandas objects can be found `here
-    <https://pandas.pydata.org/pandas-docs/stable/user_guide/merging.html>`__.
+    pandas objects can be found in the `guide to combining pandas objects
+    <https://pandas.pydata.org/docs/user_guide/merging.html>`__.
 
     It is not recommended to build DataFrames by adding single rows in a
     for loop. Build a list of rows and make a DataFrame in a single concat.
@@ -931,6 +931,9 @@ def validate_unique_levels(levels: list[Index]) -> None:
 
 
 def _make_concat_multiindex(indexes, keys, levels=None, names=None) -> MultiIndex:
+    # GH#57993 levels inferred from tuple keys omit missing values, which get
+    #  code -1; explicitly passed levels must still contain every key
+    levels_inferred = levels is None
     if (levels is None and isinstance(keys[0], tuple)) or (
         levels is not None and len(levels) > 1
     ):
@@ -941,7 +944,7 @@ def _make_concat_multiindex(indexes, keys, levels=None, names=None) -> MultiInde
         if levels is None:
             _, levels = factorize_from_iterables(zipped)
         else:
-            levels = [ensure_index(x) for x in levels]
+            levels = [ensure_index(x, tupleize_list=False) for x in levels]
             validate_unique_levels(levels)
     else:
         zipped = [keys]
@@ -951,7 +954,7 @@ def _make_concat_multiindex(indexes, keys, levels=None, names=None) -> MultiInde
         if levels is None:
             levels = [ensure_index(keys).unique()]
         else:
-            levels = [ensure_index(x) for x in levels]
+            levels = [ensure_index(x, tupleize_list=False) for x in levels]
             validate_unique_levels(levels)
 
     if not all_indexes_same(indexes):
@@ -968,10 +971,14 @@ def _make_concat_multiindex(indexes, keys, levels=None, names=None) -> MultiInde
             else:
                 for key, index in zip(hlevel, indexes, strict=True):
                     # Find matching codes, include matching nan values as equal.
-                    mask = (isna(level) & isna(key)) | (level == key)
-                    if not mask.any():
+                    key_is_na = lib.is_scalar(key) and isna(key)
+                    mask = isna(level) if key_is_na else level == key
+                    if mask.any():
+                        i = np.nonzero(mask)[0][0]
+                    elif key_is_na and levels_inferred:
+                        i = -1
+                    else:
                         raise ValueError(f"Key {key} not in level {level}")
-                    i = np.nonzero(mask)[0][0]
 
                     to_concat.append(np.repeat(i, len(index)))
                 codes_list.append(np.concatenate(to_concat))
@@ -1027,6 +1034,8 @@ def _make_concat_multiindex(indexes, keys, levels=None, names=None) -> MultiInde
         mapped = level.get_indexer_for(hlevel_index)
 
         mask = mapped == -1
+        if levels_inferred:
+            mask &= ~np.array([lib.is_scalar(key) and isna(key) for key in hlevel])
         if mask.any():
             raise ValueError(
                 f"Values not found in passed level: {hlevel_index[mask]!s}"

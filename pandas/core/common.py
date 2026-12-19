@@ -20,7 +20,6 @@ from typing import (
     TYPE_CHECKING,
     Any,
     Concatenate,
-    TypeVar,
     cast,
     overload,
 )
@@ -33,6 +32,7 @@ from pandas.core.dtypes.cast import construct_1d_object_array_from_listlike
 from pandas.core.dtypes.common import (
     is_bool_dtype,
     is_integer,
+    is_object_dtype,
 )
 from pandas.core.dtypes.generic import (
     ABCExtensionArray,
@@ -59,7 +59,6 @@ if TYPE_CHECKING:
         AnyArrayLike,
         ArrayLike,
         NpDtype,
-        P,
         RandomState,
         T,
     )
@@ -269,7 +268,13 @@ def asarray_tuplesafe(values: Iterable[Any], dtype: NpDtype | None = None) -> Ar
     if issubclass(result.dtype.type, str):
         result = np.asarray(values, dtype=object)
 
-    if result.ndim == 2:
+    if result.ndim == 2 or (
+        # nested tuples, GH#43780
+        result.ndim > 2
+        and isinstance(values, (list, tuple))
+        and isinstance(values[0], tuple)
+        and (dtype is None or is_object_dtype(dtype))
+    ):
         # Avoid building an array of arrays:
         values = [tuple(x) for x in values]
         result = construct_1d_object_array_from_listlike(values)
@@ -292,18 +297,17 @@ def index_labels_to_array(
     -------
     array
     """
-    if isinstance(labels, (str, tuple)):
-        labels = [labels]
+    if isinstance(labels, tuple) or not lib.is_list_like(labels):
+        if dtype is None and not isinstance(labels, tuple):
+            rlabels = asarray_tuplesafe([labels])
+            if rlabels.ndim == 1 and rlabels.dtype != object:
+                return rlabels
+        # don't let numpy unpack a sequence-like label, e.g. an Enum class
+        return construct_1d_object_array_from_listlike([labels])
+    elif not isinstance(labels, (list, np.ndarray)):
+        labels = list(labels)
 
-    if not isinstance(labels, (list, np.ndarray)):
-        try:
-            labels = list(labels)
-        except TypeError:  # non-iterable
-            labels = [labels]
-
-    rlabels = asarray_tuplesafe(labels, dtype=dtype)
-
-    return rlabels
+    return asarray_tuplesafe(labels, dtype=dtype)
 
 
 def maybe_make_list(obj: Any) -> list[Any] | tuple[Any, ...] | None:
@@ -484,13 +488,10 @@ def random_state(
         )
 
 
-_T = TypeVar("_T")  # Secondary TypeVar for use in pipe's type hints
-
-
 @overload
-def pipe(
-    obj: _T,
-    func: Callable[Concatenate[_T, P], T],
+def pipe[ObjT, **P, T](
+    obj: ObjT,
+    func: Callable[Concatenate[ObjT, P], T],
     *args: P.args,
     **kwargs: P.kwargs,
 ) -> T: ...
@@ -505,9 +506,9 @@ def pipe(
 ) -> T: ...
 
 
-def pipe(
-    obj: _T,
-    func: Callable[Concatenate[_T, P], T] | tuple[Callable[..., T], str],
+def pipe[ObjT, **P, T](
+    obj: ObjT,
+    func: Callable[Concatenate[ObjT, P], T] | tuple[Callable[..., T], str],
     *args: Any,
     **kwargs: Any,
 ) -> T:
