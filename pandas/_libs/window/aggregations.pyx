@@ -1,7 +1,13 @@
 # cython: boundscheck=False, wraparound=False, cdivision=True
 
-from libc.math cimport fabs
-from libcpp.cmath cimport signbit
+from libc.math cimport (
+    fabs,
+    ldexp,
+)
+from libcpp.cmath cimport (
+    isfinite,
+    signbit,
+)
 from libcpp.deque cimport deque
 from libcpp.stack cimport stack
 from libcpp.unordered_map cimport unordered_map
@@ -76,6 +82,11 @@ cdef:
     # inf > inf, so the NaN check there takes over.
     float64_t PeakDevLimit = EpsF64 / InvCondTol
     float64_t AnchorDriftLimit = 1.0 / 16.0
+
+    # GH#72910 exact power-of-2 fallback scale when unscaled m2 overflows
+    # float64; 2**-540 keeps scaled m2 finite for finite float64 inputs.
+    float64_t VarScaleDown = ldexp(1.0, -540)
+    float64_t VarScaleUp = ldexp(1.0, 540)
 
 cdef bint is_monotonic_increasing_start_end_bounds(
     ndarray[int64_t, ndim=1] start, ndarray[int64_t, ndim=1] end
@@ -340,51 +351,58 @@ cdef void add_var(
     float64_t val,
     int64_t *nobs,
     float64_t *mean_x,
+    float64_t *origin,
     float64_t *ssqdm_x,
-    bint *numerically_unstable,
+    float64_t *peak_dev,
+    float64_t scale,
 ) noexcept nogil:
     """ add a value from the var calc """
     cdef:
-        float64_t prev_m2 = ssqdm_x[0]
+        float64_t shifted
 
-    # GH#21813, if msvc 2017 bug is resolved, we should be OK with != instead of `isnan`
-    if val != val:
+    if not isfinite(val):
+        if val == val:
+            nobs[0] += 1
+            ssqdm_x[0] = NaN
         return
-    moments_add_value(val, nobs, mean_x, ssqdm_x, NULL, NULL, 2)
-    if prev_m2 * InvCondTol > ssqdm_x[0]:
-        # possible catastrophic cancellation
-        numerically_unstable[0] = True
+    if not isfinite(ssqdm_x[0]):
+        nobs[0] += 1
+        return
+    if nobs[0] == 0:
+        # GH#72910 anchor the accumulators to the window's first value, see add_skew
+        origin[0] = val * scale
+        nobs[0] = 1
+        return
+    shifted = val * scale - origin[0]
+    moments_add_value(shifted, nobs, mean_x, ssqdm_x, NULL, NULL, 2)
+    track_moment_dev(shifted, mean_x[0], peak_dev)
 
 
 cdef void remove_var(
     float64_t val,
     int64_t *nobs,
     float64_t *mean_x,
+    float64_t *origin,
     float64_t *ssqdm_x,
-    bint *numerically_unstable,
+    float64_t *peak_dev,
+    float64_t scale,
 ) noexcept nogil:
     """ remove a value from the var calc """
     cdef:
-        float64_t delta, prev_mean
-        float64_t prev_m2 = ssqdm_x[0]
+        float64_t delta, shifted
     if val == val:
         nobs[0] = nobs[0] - 1
         if nobs[0]:
-            # Welford's method for the online variance-calculation
-            # using Kahan summation
-            # https://en.wikipedia.org/wiki/Algorithms_for_calculating_variance
-            prev_mean = mean_x[0]
-            delta = val - mean_x[0]
+            shifted = val * scale - origin[0]
+            delta = shifted - mean_x[0]
             mean_x[0] = mean_x[0] - delta / nobs[0]
-            ssqdm_x[0] = ssqdm_x[0] - (val - prev_mean) * (val - mean_x[0])
-
-            if prev_m2 * InvCondTol > ssqdm_x[0]:
-                # possible catastrophic cancellation
-                numerically_unstable[0] = True
+            ssqdm_x[0] = ssqdm_x[0] - delta * (shifted - mean_x[0])
+            track_moment_dev(shifted, mean_x[0], peak_dev)
         else:
-            mean_x[0] = 0
-            ssqdm_x[0] = 0
-            numerically_unstable[0] = False
+            mean_x[0] = 0.0
+            origin[0] = 0.0
+            ssqdm_x[0] = 0.0
+            peak_dev[0] = 0.0
 
 
 def roll_var(const float64_t[:] values, ndarray[int64_t] start,
@@ -393,13 +411,13 @@ def roll_var(const float64_t[:] values, ndarray[int64_t] start,
     Numerically stable implementation using Welford's method.
     """
     cdef:
-        int64_t nobs
-        float64_t mean_x, ssqdm_x
+        int64_t nobs, prev_nobs
+        float64_t mean_x, origin, ssqdm_x, peak_dev, scale = 1.0
         int64_t s, e
         Py_ssize_t i, j, N = len(start)
         ndarray[float64_t] output
         bint is_monotonic_increasing_bounds
-        bint requires_recompute, numerically_unstable
+        bint requires_recompute, removed_since_recompute = False
 
     minp = max(minp, 1)
     is_monotonic_increasing_bounds = is_monotonic_increasing_start_end_bounds(
@@ -423,44 +441,75 @@ def roll_var(const float64_t[:] values, ndarray[int64_t] start,
             )
 
             if not requires_recompute:
-                # After the first window, observations can both be added
-                # and removed
-
                 # calculate deletes
-                for j in range(start[i - 1], s):
-                    remove_var(values[j], &nobs, &mean_x, &ssqdm_x,
-                               &numerically_unstable)
+                if s > start[i - 1]:
+                    prev_nobs = nobs
+                    for j in range(start[i - 1], s):
+                        remove_var(values[j], &nobs, &mean_x, &origin,
+                                   &ssqdm_x, &peak_dev, scale)
+                    if nobs == 0:
+                        removed_since_recompute = False
+                        scale = 1.0
+                    elif nobs < prev_nobs:
+                        removed_since_recompute = True
+                        if moment_cancellation_suspected(
+                            mean_x, ssqdm_x, 0, 0, peak_dev
+                        ):
+                            requires_recompute = True
 
-                # calculate adds
-                for j in range(end[i - 1], e):
-                    add_var(values[j], &nobs, &mean_x, &ssqdm_x, &numerically_unstable)
+                # calculate adds (skipped if removals already flagged recompute)
+                if not requires_recompute and e > end[i - 1]:
+                    for j in range(end[i - 1], e):
+                        add_var(values[j], &nobs, &mean_x, &origin,
+                                &ssqdm_x, &peak_dev, scale)
+                    if (
+                        removed_since_recompute
+                        and moment_cancellation_suspected(
+                            mean_x, ssqdm_x, 0, 0, peak_dev
+                        )
+                    ):
+                        requires_recompute = True
 
-            if requires_recompute or numerically_unstable:
-
-                mean_x = ssqdm_x = nobs = compensation_add = compensation_remove = 0
-                for j in range(s, e):
-                    add_var(values[j], &nobs, &mean_x, &ssqdm_x, &numerically_unstable)
-                numerically_unstable = False
-
-            output[i] = NaN if nobs < minp else calc_var(nobs, ssqdm_x, ddof)
-
-            if not is_monotonic_increasing_bounds:
+            if requires_recompute:
+                mean_x = origin = ssqdm_x = peak_dev = 0.0
                 nobs = 0
-                mean_x = 0.0
-                ssqdm_x = 0.0
-                compensation_remove = 0.0
+                scale = 1.0
+                for j in range(s, e):
+                    add_var(values[j], &nobs, &mean_x, &origin, &ssqdm_x,
+                            &peak_dev, 1.0)
+                removed_since_recompute = False
+
+            if ssqdm_x == ssqdm_x and not isfinite(ssqdm_x) and scale == 1.0:
+                # Re-accumulate scaled by 2**-540 so intermediate m2 stays finite
+                # when unscaled m2 overflows float64.
+                mean_x = origin = ssqdm_x = peak_dev = 0.0
+                nobs = 0
+                scale = VarScaleDown
+                for j in range(s, e):
+                    add_var(values[j], &nobs, &mean_x, &origin, &ssqdm_x,
+                            &peak_dev, VarScaleDown)
+                removed_since_recompute = False
+
+            if nobs < minp:
+                output[i] = NaN
+            elif scale == 1.0:
+                output[i] = calc_var(nobs, ssqdm_x, ddof)
+            else:
+                output[i] = (
+                    calc_var(nobs, ssqdm_x, ddof) * VarScaleUp
+                ) * VarScaleUp
 
     return output
 
 # ----------------------------------------------------------------------
-# Rolling skewness and kurtosis: shared accumulator defences
+# Rolling variance, skewness, and kurtosis: shared accumulator defences
 
 
 cdef inline void track_moment_dev(
     float64_t val, float64_t mean, float64_t *peak_dev
 ) noexcept nogil:
     """
-    Single-variable track_peak_dev for the skew/kurt accumulators.
+    Single-variable track_peak_dev for the var/skew/kurt accumulators.
 
     The remove side calls this too: ``mean`` has moved by then, so a value's
     deviation against the new mean can exceed what was recorded when it was added.
@@ -475,12 +524,13 @@ cdef inline bint moment_cancellation_suspected(
     float64_t mean, float64_t m2, float64_t m3, float64_t m4, float64_t peak_dev
 ) noexcept nogil:
     """
-    Whether the accumulators have lost the significance calc_skew/calc_kurt need.
+    Whether accumulators lost the significance calc_var/calc_skew/calc_kurt need.
 
-    Both statistics divide m3 or m4 by a power of m2, so what decides whether the
-    ratio survives is how far m2 has fallen below the largest deviation it
-    absorbed. m3 is useless to test directly, since a window of symmetric data
-    holds m3 == 0 legitimately and would recompute every time.
+    calc_skew and calc_kurt divide m3 or m4 by a power of m2, and calc_var
+    relies directly on m2, so what decides significance is how far m2 has
+    fallen below the largest deviation it absorbed. m3 is useless to test
+    directly, since a window of symmetric data holds m3 == 0 legitimately and
+    would recompute every time.
     """
     if m2 != m2 or m3 != m3 or m4 != m4:
         # NaN, e.g. from values spanning nearly the whole float64 range; the
