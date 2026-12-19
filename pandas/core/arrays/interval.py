@@ -895,6 +895,9 @@ class IntervalArray(IntervalMixin, ExtensionArray):
         else:
             obj = self
 
+        if not len(obj):
+            return self._na_value
+
         indexer = obj.argsort()[0]
         return obj[indexer]
 
@@ -911,6 +914,9 @@ class IntervalArray(IntervalMixin, ExtensionArray):
             obj = self[~mask]
         else:
             obj = self
+
+        if not len(obj):
+            return self._na_value
 
         indexer = obj.argsort()[-1]
         return obj[indexer]
