@@ -1,19 +1,17 @@
----
-title: 'Write up of the NumFOCUS grant to improve pandas benchmarks and diversity'
-date: 2022-04-01
----
+:date: 2022-04-01
 
-# Write up of the NumFOCUS grant to improve pandas benchmarks and diversity
+Write up of the NumFOCUS grant to improve pandas benchmarks and diversity
+=========================================================================
 
 *By Lucy Jiménez and Dorothy Kabarozi B.*
 
 We want to share our experience working on **Improvements to the**
 **ASV benchmarking framework and diversity efforts** sponsored by
-[NumFOCUS](https://numfocus.org/) to the [pandas](https://pandas.pydata.org/)
+`NumFOCUS <https://numfocus.org/>`__ to :doc:`pandas </index>`
 project.
 
 This grant focused on two aspects: the first one is to improve the
-[asv library](https://asv.readthedocs.io/en/stable/), a tool used by
+`asv library <https://asv.readthedocs.io/en/stable/>`__, a tool used by
 benchmarking Python packages and used by pandas; this project was
 unmaintained, and the codebase was quite old; additionally, it didn't
 adhere to modern standards, had Python 2 compatibility code that could
@@ -23,14 +21,15 @@ projects. This grant was held over 10 weeks, working around 20 hours a
 week. It was developed by Dorothy Kabarozi B. from Uganda and Lucy
 Jiménez from Colombia, under the mentoring of Marc Garcia.
 
-## Why were we part of the grant?
+Why were we part of the grant?
+------------------------------
 
 Even when we come from different backgrounds, Dorothy from systems
 engineering and Lucy from computational chemistry, we have always been
 interested in participating and contributing to open source software
 projects. For that reason, we have been running the PyLadies meetups in
-our communities ([PyLadies Kampala](https://twitter.com/pyladieskla),
-[PyLadies Colombia](https://twitter.com/pyladies_co)) and have always
+our communities (`PyLadies Kampala <https://twitter.com/pyladieskla>`__,
+`PyLadies Colombia <https://twitter.com/pyladies_co>`__) and have always
 been on the lookout for any opportunities that lead us to contribute.
 
 It all happened through Marc Garcia; he had put out a call ​through a post
@@ -43,13 +42,14 @@ connection, we were able to learn about this benchmarks grant.
 In brief, by attending conferences, meetups, and social media, you can
 make connections and links that will lead you to these opportunities.
 
-## Learning from the source code
+Learning from the source code
+-----------------------------
 
 At the beginning of the grant, we started from the basics. We noticed that
 we could improve our skills in managing Git and GitHub. For example, we had
 some troubles with the git workflow, so we had to read and practice more
 about it. One of the valuable resources was the explanation from Marc about
-[how to make an open source contribution](https://tubedu.org/w/kjnHEg72j76StmSFmjzbnE),
+`how to make an open source contribution <https://tubedu.org/w/kjnHEg72j76StmSFmjzbnE>`__,
 which we invite you to take a look at it.
 
 We learned a lot from the source code and gained immense knowledge about
@@ -67,7 +67,8 @@ thought only maintainers could do but not contributors. Finally, not only
 is reviewing the code itself a learning experience, but also the structure
 and folder hierarchy in the project started to be more transparent.
 
-## Our experience
+Our experience
+--------------
 
 For this grant, we had a fantastic Mentor, Marc Garcia. He was always
 willing to share his knowledge, explain unclear concepts and share helpful
@@ -84,13 +85,14 @@ we had numerous one-on-one calls to understand the tasks better. We always
 looked for ways to support each other from the technical side and encouraged
 each other when needed. For us, it was professional and human growth.
 
-## Running an open source software sprint
+Running an open source software sprint
+--------------------------------------
 
 The knowledge and experience acquired in this process allowed us to
 organize two virtual sprints. The events were carried out in the company
 of local PyLadies communities; the first one was on February 26th with
-[PyLadies Kampala](https://twitter.com/pyladieskla) and on March 21
-with [PyLadies Colombia](https://bit.ly/sprint-asv).
+`PyLadies Kampala <https://twitter.com/pyladieskla>`__ and on March 21
+with `PyLadies Colombia <https://bit.ly/sprint-asv>`__.
 
 While organizing these events, we learned how to organize and conduct a
 virtual sprint. Some participants in the sprint ultimately had no idea
@@ -104,10 +106,11 @@ The most outstanding achievement was mentoring new contributors and
 sharing the knowledge acquired from this grant with others participants
 in our respective communities. Most new contributors after the experience
 have gone ahead to apply for outreach and the upcoming
-[Google Summer of Code](https://summerofcode.withgoogle.com/)
+`Google Summer of Code <https://summerofcode.withgoogle.com/>`__
 to apply the skills they learned from these sprints.
 
-## Conclusion
+Conclusion
+----------
 
 In conclusion, we learned a lot from this experience from the code part,
 the workflow on the open source projects, how to be resilient in difficult
@@ -120,24 +123,26 @@ search for the easy issues to work on and get started. Also, you can contact
 the maintainers of the projects with specific questions, search for the
 open source communities in your country or contact us for more help.
 
-## Acknowledgments
+Acknowledgments
+---------------
 
-Many thanks to [NumFOCUS](https://numfocus.org/) for giving us this support
-through [Small Development Grants](https://numfocus.org/programs/small-development-grants)
+Many thanks to `NumFOCUS <https://numfocus.org/>`__ for giving us this support
+through `Small Development Grants <https://numfocus.org/programs/small-development-grants>`__
 and Marc for the excellent mentoring he generously gave us throughout these
 weeks.
 
 We are looking forward to contributing more and impacting our communities
 and the open source community!
 
-___
+--------------
+
 If you want to know more, please don't hesitate to connect with us through
 these channels:
 
 *Lucy Jiménez*
-* [Twitter](https://twitter.com/JimenezLucyJ)
-* [LinkedIn](https://www.linkedin.com/in/lucy-j/)
+\* `Twitter <https://twitter.com/JimenezLucyJ>`__
+\* `LinkedIn <https://www.linkedin.com/in/lucy-j/>`__
 
 *Dorothy Kabarozi*
-* [Twitter](https://twitter.com/kizdorothy)
-* [LinkedIn](https://www.linkedin.com/in/dorothy-kabarozi/)
+\* `Twitter <https://twitter.com/kizdorothy>`__
+\* `LinkedIn <https://www.linkedin.com/in/dorothy-kabarozi/>`__
