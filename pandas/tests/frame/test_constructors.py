@@ -1332,10 +1332,10 @@ class TestDataFrameConstructors:
         assert len(frame.columns) == 3
         assert pd.isna(frame).values.all()
 
-        # cast type
-        msg = r"datetime64\[ns\] values and dtype=int64 is not supported"
-        with pytest.raises(TypeError, match=msg):
-            pd.DataFrame(mat, columns=["A", "B", "C"], index=[1, 2], dtype=np.int64)
+        # cast type, GH#55140
+        frame = pd.DataFrame(mat, columns=["A", "B", "C"], index=[1, 2], dtype=np.int64)
+        expected = np.full((2, 3), np.iinfo(np.int64).min, dtype=np.int64)
+        tm.assert_numpy_array_equal(frame.values, expected)
 
         # Check non-masked values
         mat2 = ma.copy(mat)
