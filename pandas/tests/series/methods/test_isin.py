@@ -1,3 +1,5 @@
+from datetime import date
+
 import numpy as np
 import pytest
 
@@ -248,6 +250,81 @@ def test_isin_arrow_dtype_with_na_value(dtype, data, values, expected):
     expected = pd.Series(expected)
 
     tm.assert_series_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "values, expected",
+    [
+        ([2], [False, False, False]),
+        ([1.5], [False, False, False]),
+        (["true", "false"], [False, False, False]),
+        ([0, 2, None], [False, True, True]),
+        ([1.0, 1.5], [True, False, False]),
+        (np.array([0, 1.5], dtype=np.float16), [False, True, False]),
+        ([[0]], [False, False, False]),
+        ([date(2024, 1, 1), 1], [True, False, False]),
+        ([1, date(2024, 1, 1)], [True, False, False]),
+        (pd.Categorical([date(2024, 1, 1), 0, None]), [False, True, True]),
+        ([date(2024, 1, 1), 2, np.float16(1.5)], [False, False, False]),
+        ([2, np.float16(1.5)], [False, False, False]),
+        ([date(2024, 1, 1), np.longdouble(1)], [True, False, False]),
+        (np.array([0, 1.5], dtype=np.longdouble), [False, True, False]),
+    ],
+)
+def test_isin_arrow_boolean(values, expected):
+    # GH#72356
+    pytest.importorskip("pyarrow")
+    ser = pd.Series([True, False, None], dtype="bool[pyarrow]")
+    tm.assert_series_equal(ser.isin(values), pd.Series(expected))
+
+
+@pytest.mark.parametrize(
+    "indices, dictionary, expected",
+    [
+        ([1, None], [1, 2, None], [False, False, True]),
+        ([1, 2, 2, 0], [1, 2, None], [True, False, True]),
+        ([0], ["true", None], [False, False, False]),
+        ([0, 1], ["true", None], [False, False, True]),
+        ([None, 0], ["true"], [False, False, True]),
+    ],
+)
+def test_isin_arrow_boolean_dictionary_values(indices, dictionary, expected):
+    # GH#72356: only referenced entries match; null may occur in either array.
+    pa = pytest.importorskip("pyarrow")
+    arr = pa.DictionaryArray.from_arrays(indices, dictionary)
+    values = pd.array(arr, dtype=pd.ArrowDtype(arr.type))
+    ser = pd.Series([True, False, None], dtype="bool[pyarrow]")
+    tm.assert_series_equal(ser.isin(values), pd.Series(expected))
+
+
+def test_isin_arrow_boolean_object_equality():
+    pytest.importorskip("pyarrow")
+
+    class Zero:
+        def __hash__(self):
+            return hash(0)
+
+        def __eq__(self, other):
+            return 0 == other
+
+    ser = pd.Series([True, False, None], dtype="bool[pyarrow]")
+    tm.assert_series_equal(ser.isin([Zero()]), pd.Series([False, True, False]))
+
+
+def test_isin_arrow_boolean_bool8_values():
+    pa = pytest.importorskip("pyarrow", minversion="18.0.0")
+    arr = pa.array([-2, None], type=pa.bool8())
+    values = pd.array(arr, dtype=pd.ArrowDtype(arr.type))
+    ser = pd.Series([True, False, None], dtype="bool[pyarrow]")
+    tm.assert_series_equal(ser.isin(values), pd.Series([True, False, True]))
+
+
+def test_isin_arrow_boolean_chunked_values():
+    pa = pytest.importorskip("pyarrow")
+    arr = pa.chunked_array([[1, None], [2], [0], [3]])
+    values = pd.array(arr, dtype=pd.ArrowDtype(arr.type))
+    ser = pd.Series([True, False, None], dtype="bool[pyarrow]")
+    tm.assert_series_equal(ser.isin(values), pd.Series([True, True, True]))
 
 
 def test_isin_complex_numbers():
