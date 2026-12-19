@@ -406,7 +406,7 @@ class TestDatetimeTZDtype(Base):
         assert dtype.tz == tz
 
     @pytest.mark.parametrize("unit", ["s", "ms", "us", "ns"])
-    def test_isnative(unit):
+    def test_isnative(self, unit):
         dtype = DatetimeTZDtype(unit=unit, tz="UTC")
 
         assert isinstance(dtype.isnative, bool)
