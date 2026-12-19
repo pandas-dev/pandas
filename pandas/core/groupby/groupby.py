@@ -64,7 +64,10 @@ from pandas.errors import (
     Pandas4Warning,
 )
 from pandas.errors.messages import REDUCTION_MESSAGE
-from pandas.util._decorators import cache_readonly
+from pandas.util._decorators import (
+    cache_readonly,
+    deprecate_nonkeyword_arguments,
+)
 from pandas.util._exceptions import find_stack_level
 from pandas.util._validators import validate_min_count
 
@@ -1836,6 +1839,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         return self.obj._constructor
 
     @final
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def any(self, skipna: bool = True) -> NDFrameT:
         """
         Return True if any value in the group is truthful, else False.
@@ -1899,6 +1903,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         )
 
     @final
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def all(self, skipna: bool = True) -> NDFrameT:
         """
         Return True if all values in the group are truthful, else False.
@@ -2069,6 +2074,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         return result
 
     @final
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def mean(
         self,
         numeric_only: bool = False,
@@ -2175,6 +2181,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
             )
 
     @final
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def median(self, numeric_only: bool = False, skipna: bool = True) -> NDFrameT:
         """
         Compute median of groups, excluding missing values.
@@ -2274,6 +2281,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         )
 
     @final
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def std(
         self,
         ddof: int = 1,
@@ -2395,6 +2403,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
             )
 
     @final
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def var(
         self,
         ddof: int = 1,
@@ -2639,6 +2648,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         return result.__finalize__(self.obj, method="value_counts")
 
     @final
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def sem(
         self, ddof: int = 1, numeric_only: bool = False, skipna: bool = True
     ) -> NDFrameT:
@@ -2840,6 +2850,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         return result
 
     @final
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def sum(
         self,
         numeric_only: bool = False,
@@ -2960,6 +2971,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
             )
 
     @final
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def prod(
         self, numeric_only: bool = False, min_count: int = 0, skipna: bool = True
     ) -> NDFrameT:
@@ -3049,6 +3061,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         )
 
     @final
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def min(
         self,
         numeric_only: bool = False,
@@ -3173,6 +3186,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
             )
 
     @final
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def max(
         self,
         numeric_only: bool = False,
@@ -3295,6 +3309,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
             )
 
     @final
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def first(
         self, numeric_only: bool = False, min_count: int = 0, skipna: bool = True
     ) -> NDFrameT:
@@ -3383,6 +3398,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         )
 
     @final
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def last(
         self, numeric_only: bool = False, min_count: int = 0, skipna: bool = True
     ) -> NDFrameT:
@@ -3454,6 +3470,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         )
 
     @final
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def ohlc(self, numeric_only: bool = False) -> DataFrame:
         """
         Compute open, high, low and close values of a group, excluding missing values.
@@ -4226,6 +4243,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         return new_obj
 
     @final
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def ffill(self, limit: int | None = None):
         """
         Forward fill the values.
@@ -4321,6 +4339,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         return self._fill("ffill", limit=limit)
 
     @final
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def bfill(self, limit: int | None = None):
         """
         Backward fill the values.
@@ -4536,6 +4555,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         return grb.nth(n)
 
     @final
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "q"])
     def quantile(
         self,
         q: float | AnyArrayLike = 0.5,
@@ -4695,6 +4715,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         return self._wrap_aggregated_output(res, qs=pass_qs)
 
     @final
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def ngroup(self, ascending: bool = True):
         """
         Number each group from 0 to the number of groups - 1.
@@ -4778,6 +4799,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         return result
 
     @final
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def cumcount(self, ascending: bool = True):
         """
         Number each item in each group from 0 to the length of that group - 1.
@@ -4835,6 +4857,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         return self._obj_1d_constructor(cumcounts, index)
 
     @final
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def rank(
         self,
         method: RankMethod = "average",
@@ -4901,7 +4924,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         8     b      1
         9     b      5
         >>> for method in ["average", "min", "max", "dense", "first"]:
-        ...     df[f"{method}_rank"] = df.groupby("group")["value"].rank(method)
+        ...     df[f"{method}_rank"] = df.groupby("group")["value"].rank(method=method)
         >>> df
           group  value  average_rank  min_rank  max_rank  dense_rank  first_rank
         0     a      2           1.5       1.0       2.0         1.0         1.0
@@ -4939,6 +4962,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         )
 
     @final
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def cumprod(
         self,
         numeric_only: bool = False,
@@ -4954,11 +4978,6 @@ class GroupBy(BaseGroupBy[NDFrameT]):
 
         Parameters
         ----------
-        numeric_only : bool, default False
-            Include only float, int, boolean columns.
-        skipna : bool, default True
-            Exclude NA/null values. If an entire row/column is NA, the result
-            will be NA.
         *args : tuple
             Positional arguments to be passed to `func`.
 
@@ -4966,6 +4985,11 @@ class GroupBy(BaseGroupBy[NDFrameT]):
                 Passing ``*args`` to GroupBy.cumprod is deprecated
                 and will be removed in a future version of pandas.
 
+        numeric_only : bool, default False
+            Include only float, int, boolean columns.
+        skipna : bool, default True
+            Exclude NA/null values. If an entire row/column is NA, the result
+            will be NA.
         **kwargs : dict
             Additional keyword arguments to be passed to the function.
 
@@ -5030,6 +5054,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         return self._cython_transform("cumprod", numeric_only, skipna=skipna)
 
     @final
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def cumsum(
         self,
         numeric_only: bool = False,
@@ -5045,11 +5070,6 @@ class GroupBy(BaseGroupBy[NDFrameT]):
 
         Parameters
         ----------
-        numeric_only : bool, default False
-            Include only float, int, boolean columns.
-        skipna : bool, default True
-            Exclude NA/null values. If an entire row/column is NA, the result
-            will be NA.
         *args : tuple
             Positional arguments to be passed to `func`.
 
@@ -5057,6 +5077,11 @@ class GroupBy(BaseGroupBy[NDFrameT]):
                 Passing ``*args`` to GroupBy.cumsum is deprecated
                 and will be removed in a future version of pandas.
 
+        numeric_only : bool, default False
+            Include only float, int, boolean columns.
+        skipna : bool, default True
+            Exclude NA/null values. If an entire row/column is NA, the result
+            will be NA.
         **kwargs : dict
             Additional keyword arguments to be passed to the function.
 
@@ -5121,6 +5146,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         return self._cython_transform("cumsum", numeric_only, skipna=skipna)
 
     @final
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def cummin(
         self,
         numeric_only: bool = False,
@@ -5211,6 +5237,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         )
 
     @final
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def cummax(
         self,
         numeric_only: bool = False,
@@ -5302,6 +5329,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         )
 
     @final
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "periods"])
     def shift(
         self,
         periods: int | Sequence[int] = 1,
@@ -5530,6 +5558,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         return obj - shifted
 
     @final
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "periods"])
     def pct_change(
         self,
         periods: int = 1,

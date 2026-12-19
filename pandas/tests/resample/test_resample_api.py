@@ -1254,3 +1254,37 @@ def test_resample_ohlc_numeric_only(periods):
     result = df.resample("D").ohlc(numeric_only=True)
     expected = df[["num"]].resample("D").ohlc()
     tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize("groupby", [True, False])
+@pytest.mark.parametrize(
+    "method, args",
+    [
+        ("sum", (False,)),
+        ("prod", (False,)),
+        ("min", (False,)),
+        ("max", (False,)),
+        ("first", (False,)),
+        ("last", (False,)),
+        ("median", (False,)),
+        ("mean", (False,)),
+        ("std", (1,)),
+        ("var", (1,)),
+        ("sem", (1,)),
+        ("ohlc", (False,)),
+        ("ffill", (None,)),
+        ("bfill", (None,)),
+        ("nearest", (None,)),
+    ],
+)
+def test_positional_args_deprecated(method, args, groupby):
+    index = date_range("2020-01-01", periods=4, freq="D")
+    df = pd.DataFrame({"a": [1, 1, 2, 2], "b": [1.0, 2.0, 3.0, 5.0]}, index=index)
+    if groupby:
+        rs = df.groupby("a")["b"].resample("12h")
+    else:
+        rs = df["b"].resample("12h")
+    msg = f"all arguments of {type(rs).__name__}.{method} "
+    with tm.assert_produces_warning(Pandas4Warning, match=msg) as record:
+        getattr(rs, method)(*args)
+    assert len(record) == 1

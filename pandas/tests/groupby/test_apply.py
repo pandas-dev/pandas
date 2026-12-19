@@ -1528,7 +1528,9 @@ def test_apply_nonmonotonic_float_index(arg, idx):
 def test_apply_str_with_args(df, args, kwargs):
     # GH#46479
     gb = df.groupby("A")
-    result = gb.apply("sum", *args, **kwargs)
+    warn = Pandas4Warning if args else None
+    with tm.assert_produces_warning(warn, match="will be keyword-only"):
+        result = gb.apply("sum", *args, **kwargs)
     expected = gb.sum(numeric_only=True)
     tm.assert_frame_equal(result, expected)
 
