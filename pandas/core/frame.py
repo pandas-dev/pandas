@@ -14225,6 +14225,7 @@ class DataFrame(NDFrame, OpsMixin):
 
         return pivot(self, index=index, columns=columns, values=values)
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def pivot_table(
         self,
         values=None,
@@ -14893,6 +14894,7 @@ class DataFrame(NDFrame, OpsMixin):
 
         return result.__finalize__(self, method="unstack")
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def melt(
         self,
         id_vars=None,
@@ -15983,6 +15985,7 @@ class DataFrame(NDFrame, OpsMixin):
         )
         return result.__finalize__(self, method="append")
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def join(
         self,
         other: DataFrame | Series | Iterable[DataFrame | Series],
@@ -16282,6 +16285,7 @@ class DataFrame(NDFrame, OpsMixin):
 
             return joined
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "right"])
     def merge(
         self,
         right: DataFrame | Series,

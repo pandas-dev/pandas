@@ -11,7 +11,11 @@ from typing import (
 import numpy as np
 
 from pandas._libs import lib
-from pandas.util._decorators import set_module
+from pandas.errors import Pandas4Warning
+from pandas.util._decorators import (
+    deprecate_nonkeyword_arguments,
+    set_module,
+)
 
 from pandas.core.dtypes.cast import maybe_downcast_to_dtype
 from pandas.core.dtypes.common import (
@@ -56,6 +60,7 @@ if TYPE_CHECKING:
 
 
 @set_module("pandas")
+@deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["data"])
 def pivot_table(
     data: DataFrame,
     values=None,
@@ -983,6 +988,7 @@ def pivot(
 
 
 @set_module("pandas")
+@deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["index", "columns"])
 def crosstab(
     index,
     columns,
@@ -1189,7 +1195,7 @@ def crosstab(
     # error: Argument 7 to "pivot_table" of "DataFrame" has incompatible type
     # "**Dict[str, object]"; expected "Union[...]"
     table = df.pivot_table(
-        "__dummy__",
+        values="__dummy__",
         index=unique_rownames,
         columns=unique_colnames,
         margins=margins,
