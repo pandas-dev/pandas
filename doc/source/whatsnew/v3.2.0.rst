@@ -302,7 +302,6 @@ Datetimelike
 - Bug in addition and subtraction of ``datetime64``, ``timedelta64`` or ``period`` data with an object-dtype list or array of a different length, such as one of :class:`DateOffset` objects, raising ``AssertionError`` instead of ``ValueError`` (:issue:`37086`)
 - Bug in comparisons, indexing, setitem and :meth:`Series.astype` to :class:`CategoricalDtype` with datetime, timedelta or period values not parsing :class:`ArrowDtype` ``string`` and ``large_string`` values the way :class:`StringDtype` values are parsed (:issue:`62051`)
 - Bug that ``DatetimeTZDtype.isnative`` was returning integer instead of boolean and was not consistent with the underlying NumPy dtype.
--
 
 Timedelta
 ^^^^^^^^^
