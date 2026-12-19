@@ -3617,7 +3617,7 @@ class MultiIndex(Index):
         """
         if not isinstance(label, tuple):
             label = (label,)
-        result = self._partial_tup_index(label, side=side)
+        result = self._partial_tup_index(label, side=side, order_level_values=True)
         result = maybe_unbox_numpy_scalar(result)
         return result
 
@@ -3678,22 +3678,59 @@ class MultiIndex(Index):
         # happens in get_slice_bound method), but it adds meaningful doc.
         return super().slice_locs(start, end, step)
 
+    @cache_readonly
+    def _slice_prefix_order(self) -> dict[int, bool]:
+        return {}
+
+    def _slice_prefix_is_ordered(self, nlevels: int) -> bool:
+        # Range bounds on a prefix never need to reorder the remaining levels.
+        cache = self._slice_prefix_order
+        if nlevels not in cache:
+            cache[nlevels] = all(
+                level.is_monotonic_increasing for level in self.levels[:nlevels]
+            )
+        return cache[nlevels]
+
+    @cache_readonly
+    def _slice_levels(self) -> MultiIndex:
+        # Align stored labels with row order for binary search (GH#53114).
+        index = self._sort_levels_monotonic()
+        if index is not self:
+            # The declared sort order applies to the original codes.
+            index.sortorder = None
+        return index
+
+    def _slice_index(self, width: int) -> MultiIndex:
+        if self._slice_prefix_is_ordered(width):
+            return self
+        if self.sortorder is not None and width > self.sortorder:
+            return self
+        index = self._slice_levels
+        # Preserve code order when the row labels are unsorted.
+        return index if width <= index._lexsort_depth else self
+
     def _partial_tup_index(
-        self, tup: tuple[Any, ...], side: Literal["left", "right"] = "left"
+        self,
+        tup: tuple[Any, ...],
+        side: Literal["left", "right"] = "left",
+        *,
+        order_level_values: bool = False,
     ):
         if len(tup) > self.nlevels:
             # GH#45762 no amount of sorting brings a key this deep into range,
             #  so the lexsort complaint below would be blaming the wrong thing
             _raise_key_length_error(len(tup), self.nlevels)
-        if len(tup) > self._lexsort_depth:
+        index = self._slice_index(len(tup)) if order_level_values else self
+        depth = index._lexsort_depth
+        if len(tup) > depth:
             raise UnsortedIndexError(
                 f"Key length ({len(tup)}) was greater than MultiIndex lexsort depth "
-                f"({self._lexsort_depth})"
+                f"({depth})"
             )
 
         n = len(tup)
         start, end = 0, len(self)
-        zipped = zip(tup, self.levels, self._lexsort_codes, strict=True)
+        zipped = zip(tup, index.levels, index._lexsort_codes, strict=True)
         for k, (lab, lev, level_codes) in enumerate(zipped):
             section = level_codes[start:end]
 
@@ -3722,7 +3759,7 @@ class MultiIndex(Index):
             else:
                 idx = self._get_loc_single_level_index(lev, lab)
                 if is_integer(idx) and idx == -1:
-                    idx = self._lexsort_na_code(k)
+                    idx = index._lexsort_na_code(k)
             if isinstance(idx, slice) and k < n - 1:
                 # Get start and end value from slice, necessary when a non-integer
                 # interval is given as input GH#37707
@@ -3866,7 +3903,13 @@ class MultiIndex(Index):
             stop = len(self)
         else:
             try:
-                start, stop = self.slice_locs(lead_key, lead_key)
+                # Exact matches can use code order even when the values are unsorted.
+                start = maybe_unbox_numpy_scalar(
+                    self._partial_tup_index(lead_key, side="left")
+                )
+                stop = maybe_unbox_numpy_scalar(
+                    self._partial_tup_index(lead_key, side="right")
+                )
             except TypeError as err:
                 # e.g. test_groupby_example key = ((0, 0, 1, 2), "new_col")
                 #  when self has 5 integer levels
@@ -4746,15 +4789,17 @@ class MultiIndex(Index):
         if after and before and after < before:
             raise ValueError("after < before")
 
-        i, j = self.levels[0].slice_locs(before, after)
+        index = self._slice_index(1)
+        i, j = index.levels[0].slice_locs(before, after)
         left, right = self.slice_locs(before, after)
 
         new_levels = list(self.levels)
-        new_levels[0] = new_levels[0][i:j]
+        new_levels[0] = index.levels[0][i:j]
 
         new_codes = [level_codes[left:right] for level_codes in self.codes]
-        # NaN rows sorted last keep code -1, GH#17931
-        new_codes[0] = np.where(new_codes[0] == -1, -1, new_codes[0] - i)
+        # Preserve missing codes when NaN sorts last (GH#17931).
+        first = index.codes[0][left:right]
+        new_codes[0] = np.where(first == -1, -1, first - i)
 
         return MultiIndex(
             levels=new_levels,
