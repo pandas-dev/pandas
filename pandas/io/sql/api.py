@@ -18,7 +18,11 @@ from pandas.compat._optional import (
     VERSIONS,
     import_optional_dependency,
 )
-from pandas.util._decorators import set_module
+from pandas.errors import Pandas4Warning
+from pandas.util._decorators import (
+    deprecate_nonkeyword_arguments,
+    set_module,
+)
 from pandas.util._exceptions import find_stack_level
 from pandas.util._validators import check_dtype_backend
 
@@ -81,6 +85,7 @@ def read_sql_table(
 
 
 @set_module("pandas")
+@deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["table_name", "con"])
 def read_sql_table(
     table_name: str,
     con,
@@ -213,6 +218,7 @@ def read_sql_query(
 
 
 @set_module("pandas")
+@deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["sql", "con"])
 def read_sql_query(
     sql,
     con,
@@ -358,6 +364,7 @@ def read_sql(
 
 
 @set_module("pandas")
+@deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["sql", "con"])
 def read_sql(
     sql,
     con,

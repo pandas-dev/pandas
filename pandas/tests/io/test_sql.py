@@ -4868,6 +4868,28 @@ def test_xsqlite_execute_closed_connection():
         tquery("select * from test", con=conn)
 
 
+@pytest.mark.parametrize("func", ["read_sql", "read_sql_query"])
+def test_read_sql_positional_args_deprecated(sqlite_buildin, func):
+    df = pd.DataFrame({"a": [1, 2], "b": [3, 4]})
+    df.to_sql(name="test_frame", con=sqlite_buildin, index=False)
+    msg = f"all arguments of {func} except for the arguments 'sql' and 'con'"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        result = getattr(pd, func)("SELECT * FROM test_frame", sqlite_buildin, "a")
+    tm.assert_frame_equal(result, df.set_index("a"))
+
+
+def test_read_sql_table_positional_args_deprecated(sqlite_engine):
+    df = pd.DataFrame({"a": [1, 2], "b": [3, 4]})
+    df.to_sql(name="test_frame", con=sqlite_engine, index=False)
+    msg = (
+        "all arguments of read_sql_table except for the arguments "
+        "'table_name' and 'con'"
+    )
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        result = read_sql_table("test_frame", sqlite_engine, None, "a")
+    tm.assert_frame_equal(result, df.set_index("a"))
+
+
 def test_xsqlite_keyword_as_column_names(sqlite_buildin):
     df = pd.DataFrame({"From": np.ones(5)})
     assert sql.to_sql(df, con=sqlite_buildin, name="testkeywords", index=False) == 5
