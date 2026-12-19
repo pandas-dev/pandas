@@ -2039,6 +2039,53 @@ class TestDateRangeNonTickFreq:
         ).tz_localize(tz, nonexistent="shift_forward")
         tm.assert_index_equal(result, expected, check_freq=False)
 
+    @pytest.mark.parametrize("tz_aware", [False, True])
+    @pytest.mark.parametrize("last_day", [27, 29])
+    def test_date_range_normalize_nonexistent_midnight(self, tz_aware, last_day):
+        # GH#62602: Cairo skipped midnight on April 26, 2024.
+        tz = "Africa/Cairo"
+        endpoint_tz = tz if tz_aware else None
+        start = pd.Timestamp("2024-04-26 01:00", tz=endpoint_tz)
+        end = pd.Timestamp(f"2024-04-{last_day} 00:00", tz=endpoint_tz)
+
+        result = pd.date_range(
+            start,
+            end,
+            freq="D",
+            tz=tz,
+            nonexistent="shift_forward",
+            normalize=True,
+        )
+
+        expected_times = ["2024-04-26 01:00"]
+        expected_times.extend(f"2024-04-{day} 00:00" for day in range(27, last_day + 1))
+        expected = pd.DatetimeIndex(expected_times, tz=tz)
+        tm.assert_index_equal(result, expected, check_freq=False)
+        assert result.freqstr == "D"
+
+    def test_date_range_normalize_nonexistent_midnight_default_raises(self):
+        # GH#62602
+        tz = "Africa/Cairo"
+        start = pd.Timestamp("2024-04-26 01:00", tz=tz)
+        end = pd.Timestamp("2024-04-27 00:00", tz=tz)
+        msg = "2024-04-26 00:00:00 is a nonexistent time"
+        with pytest.raises(ValueError, match=msg):
+            pd.date_range(start, end, freq="D", normalize=True)
+
+    def test_date_range_cairo_without_normalization(self):
+        # GH#62602
+        tz = "Africa/Cairo"
+        start = pd.Timestamp("2024-04-26 01:00", tz=tz)
+        end = pd.Timestamp("2024-04-29 00:00", tz=tz)
+        result = pd.date_range(
+            start, end, freq="D", nonexistent="shift_forward", normalize=False
+        )
+
+        expected = pd.DatetimeIndex(
+            ["2024-04-26 01:00", "2024-04-27 01:00", "2024-04-28 01:00"], tz=tz
+        )
+        tm.assert_index_equal(result, expected, check_freq=False)
+
     @pytest.mark.parametrize(
         "freq, start, end, expected_dates",
         [
