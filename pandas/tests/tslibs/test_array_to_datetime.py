@@ -305,3 +305,16 @@ def test_datetime_subclass(klass):
 
     expected = np.array(["2000-01-01T00:00:00.000000"], dtype="M8[us]")
     tm.assert_numpy_array_equal(result, expected)
+
+
+def test_tz_aware_timestamp_outside_python_datetime_range_ns_overflow():
+    # GH#71371: the substitute Python year fits in nanoseconds, but the
+    # actual UTC instant does not.
+    ts = pd.Timestamp(np.datetime64("10000-03-05T12:00:01", "us"), tz="UTC")
+    values = np.array([ts], dtype=object)
+    creso = NpyDatetimeUnit.NPY_FR_ns.value
+    with pytest.raises(pd.errors.OutOfBoundsDatetime, match="without overflow"):
+        tslib.array_to_datetime(values, creso=creso, utc=True)
+
+    result, _ = tslib.array_to_datetime(values, creso=creso, utc=True, errors="coerce")
+    tm.assert_numpy_array_equal(result, np.array(["NaT"], dtype="M8[ns]"))
