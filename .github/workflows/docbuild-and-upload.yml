@@ -121,15 +121,15 @@ jobs:
         pixi run \
           ci-test-website
 
+    # Before the full build, to check that it isn't needed
     - name: Test build single page doc
       run: |
         pixi run \
-          ci-test-single-page-doc pandas.Series.value_counts
-        pixi run \
-          ci-test-single-page-doc pandas.Series.str.split
-        # a page in a subdirectory that renders the {{ header }} ipython block
-        pixi run \
-          ci-test-single-page-doc development/internals.rst
+          docs-single-page-html \
+          pandas.Series.value_counts \
+          pandas.Series.str.split \
+          doc/source/development/internals.rst \
+          warnings-as-errors
 
     - name: Test nbconvert doc notebooks
       run: |
@@ -139,8 +139,7 @@ jobs:
     - name: Build documentation
       run: |
         pixi run \
-          ci-build-documentation \
-          html
+          docs-html warnings-as-errors
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -152,9 +151,11 @@ jobs:
     - name: Build documentation zip
       run: |
         pixi run \
-          ci-build-documentation \
-          zip_html
+          docs-zip
       if: matrix.os == 'ubuntu-26.04'
+
+    - name: Assemble site root files
+      run: pixi run docs-site-root
 
     - name: Copy cheatsheets into site root directory
       run: cp doc/cheatsheet/Pandas_Cheat_Sheet* doc/build/root/
