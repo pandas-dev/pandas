@@ -31,6 +31,7 @@ from pandas.compat.numpy import function as nv
 from pandas.errors import Pandas4Warning
 from pandas.util._decorators import (
     cache_readonly,
+    deprecate_nonkeyword_arguments,
     set_module,
 )
 from pandas.util._exceptions import find_stack_level
@@ -973,7 +974,7 @@ class RangeIndex(Index):
     # --------------------------------------------------------------------
     # Set Operations
 
-    def _intersection(self, other: Index, sort: bool = False) -> Index:
+    def _intersection(self, other: Index, sort: bool | None = False) -> Index:
         # caller is responsible for checking self and other are both non-empty
 
         if not isinstance(other, RangeIndex):
@@ -1684,6 +1685,7 @@ class RangeIndex(Index):
 
         return self._shallow_copy(taken, name=self.name)
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def value_counts(
         self,
         normalize: bool = False,

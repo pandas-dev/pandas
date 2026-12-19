@@ -3315,9 +3315,7 @@ class ArrowExtensionArray(
     ):
         nv.validate_sum((), kwargs)
         min_count = validate_min_count(min_count)
-        return self._reduce(
-            "sum", skipna=skipna, min_count=min_count, axis=axis, **kwargs
-        )
+        return self._reduce("sum", skipna=skipna, min_count=min_count, axis=axis)
 
     def min(
         self,
@@ -3327,7 +3325,7 @@ class ArrowExtensionArray(
         **kwargs,
     ):
         nv.validate_min((), kwargs)
-        return self._reduce("min", skipna=skipna, axis=axis, **kwargs)
+        return self._reduce("min", skipna=skipna, axis=axis)
 
     def max(
         self,
@@ -3337,7 +3335,7 @@ class ArrowExtensionArray(
         **kwargs,
     ):
         nv.validate_max((), kwargs)
-        return self._reduce("max", skipna=skipna, axis=axis, **kwargs)
+        return self._reduce("max", skipna=skipna, axis=axis)
 
     def mean(
         self,
@@ -3347,7 +3345,7 @@ class ArrowExtensionArray(
         **kwargs,
     ):
         nv.validate_mean((), kwargs)
-        return self._reduce("mean", skipna=skipna, axis=axis, **kwargs)
+        return self._reduce("mean", skipna=skipna, axis=axis)
 
     def sem(
         self,
@@ -3358,7 +3356,7 @@ class ArrowExtensionArray(
         **kwargs,
     ):
         nv.validate_stat_ddof_func((), kwargs, fname="sem")
-        return self._reduce("sem", skipna=skipna, ddof=ddof, axis=axis, **kwargs)
+        return self._reduce("sem", skipna=skipna, ddof=ddof, axis=axis)
 
     def skew(
         self,
@@ -3368,7 +3366,7 @@ class ArrowExtensionArray(
         **kwargs,
     ):
         nv.validate_stat_ddof_func((), kwargs, fname="skew")
-        return self._reduce("skew", skipna=skipna, axis=axis, **kwargs)
+        return self._reduce("skew", skipna=skipna, axis=axis)
 
     def kurt(
         self,
@@ -3378,7 +3376,7 @@ class ArrowExtensionArray(
         **kwargs,
     ):
         nv.validate_stat_ddof_func((), kwargs, fname="kurt")
-        return self._reduce("kurt", skipna=skipna, axis=axis, **kwargs)
+        return self._reduce("kurt", skipna=skipna, axis=axis)
 
     def median(
         self,
@@ -3388,7 +3386,7 @@ class ArrowExtensionArray(
         **kwargs,
     ):
         nv.validate_median((), kwargs)
-        return self._reduce("median", skipna=skipna, axis=axis, **kwargs)
+        return self._reduce("median", skipna=skipna, axis=axis)
 
     def var(
         self,
@@ -3399,7 +3397,7 @@ class ArrowExtensionArray(
         **kwargs,
     ):
         nv.validate_stat_ddof_func((), kwargs, fname="var")
-        return self._reduce("var", skipna=skipna, ddof=ddof, axis=axis, **kwargs)
+        return self._reduce("var", skipna=skipna, ddof=ddof, axis=axis)
 
     def std(
         self,
@@ -3410,7 +3408,7 @@ class ArrowExtensionArray(
         **kwargs,
     ):
         nv.validate_stat_ddof_func((), kwargs, fname="std")
-        return self._reduce("std", skipna=skipna, ddof=ddof, axis=axis, **kwargs)
+        return self._reduce("std", skipna=skipna, ddof=ddof, axis=axis)
 
     def prod(
         self,
@@ -3422,9 +3420,7 @@ class ArrowExtensionArray(
     ):
         nv.validate_prod((), kwargs)
         min_count = validate_min_count(min_count)
-        return self._reduce(
-            "prod", skipna=skipna, min_count=min_count, axis=axis, **kwargs
-        )
+        return self._reduce("prod", skipna=skipna, min_count=min_count, axis=axis)
 
     def _explode(self):
         """
@@ -3962,6 +3958,23 @@ class ArrowExtensionArray(
             # GH#52059 replace_with_mask segfaults for chunked array
             # https://github.com/apache/arrow/issues/34634
             values = values.combine_chunks()
+        if pa.types.is_dictionary(values.type):
+            # pc.replace_with_mask has no dictionary kernel, and the NumPy
+            #  fallback below decodes a missing index (-1) to the last
+            #  dictionary value: replace on the decoded values instead, which
+            #  goes through the workarounds below for the value type
+            value_type = values.type.value_type
+            if isinstance(replacements, (pa.Array, pa.Scalar)):
+                replacements = replacements.cast(value_type)
+            result = cls._replace_with_mask(values.cast(value_type), mask, replacements)
+            # encode each chunk on its own: one dictionary for all chunks
+            #  may not fit the index type
+            if isinstance(result, pa.ChunkedArray):
+                return pa.chunked_array(
+                    [pc.dictionary_encode(c).cast(values.type) for c in result.chunks],
+                    type=values.type,
+                )
+            return pc.dictionary_encode(result).cast(values.type)
         if pa_version_under25p0 and pa.types.is_null(values.type):
             # GH#66703 pc.replace_with_mask aborts the process for null dtype
             # (apache/arrow#47447, fixed in pyarrow 25.0.0). The null type
@@ -4316,7 +4329,7 @@ class ArrowExtensionArray(
         *,
         qs: npt.NDArray[np.float64],
         interpolation: Literal["linear", "lower", "higher", "nearest", "midpoint"],
-        ids: npt.NDArray[np.intp],
+        sort_idx: npt.NDArray[np.intp] | None,
         ngroups: int,
         starts: npt.NDArray[np.int64],
         ends: npt.NDArray[np.int64],
@@ -4340,7 +4353,7 @@ class ArrowExtensionArray(
         result = values._groupby_quantile(
             qs=qs,
             interpolation=interpolation,
-            ids=ids,
+            sort_idx=sort_idx,
             ngroups=ngroups,
             starts=starts,
             ends=ends,

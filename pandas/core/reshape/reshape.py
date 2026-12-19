@@ -154,7 +154,9 @@ class _Unstacker:
                 self.unique_nan_index = np.flatnonzero(nan_mask)[0]
 
             self.removed_level = self.removed_level.take(unique_codes)
-            self.removed_level_full = self.removed_level_full.take(unique_codes)
+            # GH#66673 unique_codes index into the pruned level, not the full
+            #  one, and the result only keeps the values that are used anyway.
+            self.removed_level_full = self.removed_level
         elif any(lev.hasnans for lev in self.index.levels):
             # remove_unused_levels returns the index unpruned when a level holds
             #  NaN as a value (GH#37510) -- and only then -- so the unstacked
@@ -458,10 +460,6 @@ def _unstack_multiple(
     index = data.index
     index = cast("MultiIndex", index)  # caller is responsible for checking
 
-    # GH 19966 Make sure if MultiIndexed index has tuple name, they will be
-    # recognised as a whole
-    if clocs in index.names:
-        clocs = [clocs]
     clocs = [index._get_level_number(i) for i in clocs]
 
     rlocs = [i for i in range(index.nlevels) if i not in clocs]
@@ -562,7 +560,11 @@ def unstack(
 def unstack(
     obj: Series | DataFrame, level, fill_value=None, sort: bool = True
 ) -> Series | DataFrame:
-    if isinstance(level, (tuple, list)):
+    # GH 19966 Make sure if MultiIndexed index has tuple name, they will be
+    # recognised as a whole
+    if isinstance(level, list) or (
+        isinstance(level, tuple) and level not in obj.index.names
+    ):
         if len(level) != 1:
             # _unstack_multiple only handles MultiIndexes,
             # and isn't needed for a single level
