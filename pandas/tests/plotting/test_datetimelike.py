@@ -2291,6 +2291,29 @@ class TestTSPlot:
         assert left <= conv.DatetimeConverter.convert(ts_irregular.index.min(), "", ax)
         assert right >= conv.DatetimeConverter.convert(ts_irregular.index.max(), "", ax)
 
+    def test_secondary_y_regular_after_irregular_ts(self):
+        # GH#15074 a regular series on secondary_y after an irregular one was
+        # plotted as period ordinals on the irregular series' datetime x-axis
+        idx = date_range("2015-01-05", periods=20, freq="B").delete([5, 6, 7])
+        irregular = pd.Series(np.arange(len(idx), dtype=np.float64), index=idx)
+        monthly = pd.Series(
+            np.arange(4, dtype=np.float64),
+            index=date_range("2015-01-31", periods=4, freq="ME"),
+        )
+
+        _, ax = mpl.pyplot.subplots()
+        irregular.plot(ax=ax)
+        monthly.plot(secondary_y=True, ax=ax)
+
+        x1 = ax.get_lines()[0].get_xdata()
+        tm.assert_numpy_array_equal(x1, irregular.index.astype(object).values)
+        x2 = ax.right_ax.get_lines()[0].get_xdata()
+        tm.assert_numpy_array_equal(x2, monthly.index.astype(object).values)
+
+        left, right = ax.get_xlim()
+        assert left <= conv.DatetimeConverter.convert(irregular.index.min(), "", ax)
+        assert right >= conv.DatetimeConverter.convert(monthly.index.max(), "", ax)
+
     @pytest.mark.parametrize("freq", ["ME", "2ME", "3B"])
     @pytest.mark.parametrize("extra_line", ["yerr", "axhline"])
     def test_regular_ts_secondary_y_after_bar_with_lines(self, freq, extra_line):
