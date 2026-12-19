@@ -365,6 +365,7 @@ Strings
 - Bug in :meth:`Series.str.contains`, :meth:`Series.str.replace` and :meth:`Series.str.split` silently treating a ``regex`` other than a bool or ``None`` as truthy or falsy instead of raising, and :meth:`Series.str.split` and :meth:`Series.str.replace` mishandling a NumPy bool ``regex`` (:issue:`73025`)
 - Bug in :meth:`Series.str.get_dummies` returning incorrect columns and indicator values for separators containing regular expression metacharacters with ``object``, Python-backed string, or categorical data (:issue:`70811`)
 - Bug in :meth:`Series.str.get_dummies` where using an extension ``dtype`` such as ``"Int8"`` dropped the original index (:issue:`72087`)
+- Bug in NumPy ufuncs on python-backed :class:`StringArray` returning ``object`` dtype instead of inferring the result dtype, e.g. ``int64`` for a length ufunc (:issue:`40800`)
 -
 
 Interval
