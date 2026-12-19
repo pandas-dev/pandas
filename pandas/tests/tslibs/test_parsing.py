@@ -220,8 +220,9 @@ def test_parsers_quarterly_warn_quarter_false():
     [
         (None, None),
         ("D", None),
-        ("QS-FEB", "Q-FEB"),
-        ("QS-OCT", "Q-OCT"),
+        ("QS-FEB", "Q-JAN"),
+        ("QS-OCT", "Q-SEP"),
+        ("BQS-MAR", "Q-FEB"),
         ("Y-APR", "Q-APR"),
     ],
 )
