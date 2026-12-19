@@ -68,7 +68,7 @@ class TestTSPlot:
         # GH#64613 the ts path read Series.values, which both raised the
         #  lossy-.values deprecation from inside pandas and plotted tz-aware
         #  values one utc offset away from where the non-ts path puts them
-        values = date_range("2020-01-01", periods=10, tz="US/Pacific")
+        values = date_range("2020-01-01", periods=10, tz="America/Los_Angeles")
 
         _, (ax1, ax2) = mpl.pyplot.subplots(2)
         with tm.assert_produces_warning(None):
@@ -80,7 +80,7 @@ class TestTSPlot:
     def test_replot_tz_aware_values(self):
         # GH#64613 replotting onto an axes that already holds a coarser-freq
         #  series goes through _replot_ax, which dropped the timezone
-        values = date_range("2020-01-01", periods=3, tz="US/Pacific")
+        values = date_range("2020-01-01", periods=3, tz="America/Los_Angeles")
         _, ax = mpl.pyplot.subplots()
 
         with tm.assert_produces_warning(None):
@@ -1077,8 +1077,8 @@ class TestTSPlot:
         # x-data is plain int64 business-day ordinals (not deprecated Period[B])
         idx1 = lines[0].get_xdata()
         idx2 = lines[1].get_xdata()
-        expected1 = np.array([conv.bday_count(ts) for ts in s1.index])
-        expected2 = np.array([conv.bday_count(ts) for ts in s2.index])
+        expected1 = np.array([conv.bday_count(ts) for ts in s1.index], dtype=np.int64)
+        expected2 = np.array([conv.bday_count(ts) for ts in s2.index], dtype=np.int64)
         tm.assert_numpy_array_equal(idx1, expected1)
         tm.assert_numpy_array_equal(idx2, expected2)
 
@@ -1136,8 +1136,8 @@ class TestTSPlot:
         # x-data is plain int64 business-day ordinals (not deprecated Period[B])
         idx1 = lines[0].get_xdata()
         idx2 = lines[1].get_xdata()
-        expected1 = np.array([conv.bday_count(ts) for ts in s1.index])
-        expected2 = np.array([conv.bday_count(ts) for ts in s2.index])
+        expected1 = np.array([conv.bday_count(ts) for ts in s1.index], dtype=np.int64)
+        expected2 = np.array([conv.bday_count(ts) for ts in s2.index], dtype=np.int64)
         tm.assert_numpy_array_equal(idx1, expected1)
         tm.assert_numpy_array_equal(idx2, expected2)
         left, right = ax2.get_xlim()
@@ -1171,7 +1171,7 @@ class TestTSPlot:
             columns=["a", "b"],
         )
         axes = df.plot(subplots=True, sharex=False)
-        expected = np.array([conv.bday_count(ts) for ts in idx])
+        expected = np.array([conv.bday_count(ts) for ts in idx], dtype=np.int64)
         for ax in axes:
             assert ax.freq == "B"
             tm.assert_numpy_array_equal(ax.get_lines()[0].get_xdata(), expected)
@@ -1223,11 +1223,12 @@ class TestTSPlot:
         # goes on the last business day (GH#11574); Periods have no date and
         # are placed at their start
         bme = date_range("2020-01-01", periods=12, freq="BME")
-        expected_m = np.array([conv.bday_count(ts) for ts in bme])
+        expected_m = np.array([conv.bday_count(ts) for ts in bme], dtype=np.int64)
         if period_index:
             mser.index = mser.index.to_period("M")
             expected_m = np.array(
-                [conv.bday_count(per.to_timestamp()) for per in mser.index]
+                [conv.bday_count(per.to_timestamp()) for per in mser.index],
+                dtype=np.int64,
             )
         bser = pd.Series(
             np.arange(10, dtype=np.float64),
@@ -1240,7 +1241,9 @@ class TestTSPlot:
         assert ax.freq == "B"
         line_m, line_b = ax.get_lines()
         tm.assert_numpy_array_equal(line_m.get_xdata(), expected_m)
-        expected_b = np.array([conv.bday_count(ts) for ts in bser.index])
+        expected_b = np.array(
+            [conv.bday_count(ts) for ts in bser.index], dtype=np.int64
+        )
         tm.assert_numpy_array_equal(line_b.get_xdata(), expected_b)
 
     def test_mixed_freq_weekly_on_bday_axis(self):
@@ -1260,7 +1263,7 @@ class TestTSPlot:
         assert ax.freq == "B"
         line_w = ax.get_lines()[1]
         fridays = date_range("2020-01-03", periods=4, freq="W-FRI")
-        expected = np.array([conv.bday_count(ts) for ts in fridays])
+        expected = np.array([conv.bday_count(ts) for ts in fridays], dtype=np.int64)
         tm.assert_numpy_array_equal(line_w.get_xdata(), expected)
 
     @pytest.mark.parametrize("freq", ["D", "h", "min", "s"])
@@ -2947,12 +2950,12 @@ def test_ts_plot_tz_aware_off_grid_onto_regular(freq):
     index = date_range("2015-02-23", periods=10, freq=freq)
     off_grid = index + pd.Timedelta(hours=22, minutes=30)
     _, ax = mpl.pyplot.subplots()
-    pd.DataFrame(np.arange(10), index=index.tz_localize("US/Eastern")).plot(ax=ax)
+    pd.DataFrame(np.arange(10), index=index.tz_localize("America/New_York")).plot(ax=ax)
 
     with tm.assert_produces_warning(None):
-        pd.DataFrame(np.arange(10), index=off_grid.tz_localize("US/Eastern")).plot(
-            ax=ax
-        )
+        pd.DataFrame(
+            np.arange(10), index=off_grid.tz_localize("America/New_York")
+        ).plot(ax=ax)
 
     result = ax.get_lines()[1].get_xdata(orig=False)
     if freq == "B":
@@ -2991,12 +2994,12 @@ def test_ts_plot_off_grid_onto_regular_exact(freq, shifted):
 @pytest.mark.parametrize("kind", ["line_y", "line_x", "scatter"])
 def test_plot_tz_aware_values_with_nat(kind, arrow):
     # GH#64613 regression: NaT in tz-aware values made the converter raise
-    values = pd.Series(date_range("2020-01-01 05:00", periods=3, tz="US/Eastern"))
+    values = pd.Series(date_range("2020-01-01 05:00", periods=3, tz="America/New_York"))
     values[1] = pd.NaT
     tz = values.dt.tz
     if arrow:
         pa = pytest.importorskip("pyarrow")
-        values = values.astype(pd.ArrowDtype(pa.timestamp("us", tz="US/Eastern")))
+        values = values.astype(pd.ArrowDtype(pa.timestamp("us", tz="America/New_York")))
     df = pd.DataFrame({"a": [1.0, 2.0, 3.0], "tz": values})
     df["naive"] = values.dt.tz_convert(None)
 
@@ -3126,3 +3129,23 @@ def test_ts_errorbar_without_data_line_then_replot():
     daily.plot(ax=ax, yerr=0.1, fmt="none")
     daily.plot(ax=ax)
     assert len(ax.get_lines()) == 2
+
+
+@pytest.mark.parametrize(
+    "start, freq, periods, expected",
+    [
+        ("2011-01-01", "h", 2, ["00:00\n01-Jan\n2011", "01:00"]),
+        ("2011-01-01 05:00", "h", 2, ["05:00", "06:00"]),
+        ("2011-01-01 05:00", "h", 3, ["05:00", "07:00"]),
+        ("2011-01-01 05:00", "min", 3, ["05:00", "05:02"]),
+        ("2011-01-01 05:00", "60min", 2, ["05:00", "06:00"]),
+    ],
+)
+def test_short_intraday_series_ticks_labeled(start, freq, periods, expected):
+    # GH#31548 a span too short for hourly (or minutely) labels picked a finer
+    #  level that the data never breaks on, so the ticks went unlabeled
+    idx = date_range(start, periods=periods, freq=freq, tz="UTC")
+    ax = pd.Series(range(periods), index=idx).plot()
+    ax.get_figure().canvas.draw()
+
+    assert [label.get_text() for label in ax.get_xticklabels()] == expected

@@ -4,6 +4,8 @@ from datetime import timedelta
 import numpy as np
 import pytest
 
+from pandas.errors import Pandas4Warning
+
 import pandas as pd
 import pandas._testing as tm
 from pandas.tests.base.common import allow_na_ops
@@ -193,6 +195,24 @@ def test_value_counts_bins(index_or_series, using_infer_string):
         tm.assert_numpy_array_equal(s.unique(), np.array([]), check_dtype=False)
 
     assert s.nunique() == 0
+
+
+@pytest.mark.parametrize("normalize", [True, False])
+def test_value_counts_bins_dropna_false(index_or_series, normalize):
+    # GH#25970
+    obj = index_or_series([1, 1, 2, 0, 1, np.nan, 4, 4, np.nan, 3])
+    result = obj.value_counts(bins=2, dropna=False, normalize=normalize)
+    index = pd.IntervalIndex([pd.Interval(-0.005, 2.0), pd.Interval(2.0, 4.0), np.nan])
+    expected = pd.Series([5, 3, 2], index=index, name="count")
+    if normalize:
+        expected = (expected / 10).rename("proportion")
+    tm.assert_series_equal(result, expected)
+
+    # values outside explicit bins are counted with the NaNs, as in pd.cut
+    result = obj.value_counts(bins=[0, 2, 3], dropna=False, sort=False)
+    index = pd.IntervalIndex([pd.Interval(-0.001, 2.0), pd.Interval(2.0, 3.0), np.nan])
+    expected = pd.Series([5, 1, 4], index=index, name="count")
+    tm.assert_series_equal(result, expected)
 
 
 def test_value_counts_datetime64(index_or_series, unit):
@@ -435,3 +455,13 @@ def test_value_counts_object_inference_deprecated():
 def test_value_counts_index_datetimelike(index, expected_index):
     vc = index.value_counts(sort=False, dropna=False)
     tm.assert_index_equal(vc.index, expected_index, check_freq=False)
+
+
+@pytest.mark.parametrize(
+    "obj", [pd.Series([1, 1, 2]), pd.Index([1, 1, 2]), pd.RangeIndex(3)]
+)
+def test_value_counts_non_keyword_deprecated(obj):
+    msg = rf"all arguments of {type(obj).__name__}\.value_counts will be keyword-only"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        result = obj.value_counts(True)
+    tm.assert_series_equal(result, obj.value_counts(normalize=True))

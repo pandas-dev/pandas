@@ -557,3 +557,14 @@ def test_fillna_incompatible_value_deprecated_ea_dtype(data, dtype):
     with tm.assert_produces_warning(None):
         result = idx.fillna(data[0])
     tm.assert_index_equal(result, pd.Index([data[0], data[0]], dtype=dtype))
+
+
+@pytest.mark.parametrize(
+    "idx",
+    [pd.Index([1, 1, 2]), pd.MultiIndex.from_arrays([[1, 1, 2], ["a", "a", "b"]])],
+)
+def test_duplicated_non_keyword_deprecated(idx):
+    msg = rf"all arguments of {type(idx).__name__}\.duplicated will be keyword-only"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        result = idx.duplicated("last")
+    tm.assert_numpy_array_equal(result, idx.duplicated(keep="last"))

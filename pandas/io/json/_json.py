@@ -34,12 +34,16 @@ from pandas.errors import (
     OutOfBoundsDatetime,
     Pandas4Warning,
 )
-from pandas.util._decorators import set_module
+from pandas.util._decorators import (
+    deprecate_first_arg_keyword,
+    set_module,
+)
 from pandas.util._exceptions import find_stack_level
 from pandas.util._validators import check_dtype_backend
 
 from pandas.core.dtypes.common import (
     ensure_str,
+    is_arrow_temporal_dtype,
     is_string_dtype,
     pandas_dtype,
 )
@@ -108,11 +112,14 @@ def _has_dt_accessor(dtype: DtypeObj) -> bool:
     """
     Whether this dtype takes the ``.dt.as_unit`` conversion below.
 
-    SparseDtype reports the subtype's kind, so the kind check alone is not
+    SparseDtype reports the subtype's kind, and of the pyarrow types only
+    timestamps and durations have ``as_unit``, so the kind check alone is not
     enough. This is not an exhaustive test for a usable ``.dt.as_unit`` -- it
     only rules out what is known to reach here. Datetime-likes it returns False
     for are scaled to date_unit by the C encoder instead.
     """
+    if isinstance(dtype, ArrowDtype):
+        return is_arrow_temporal_dtype(dtype)
     return dtype.kind in "Mm" and not isinstance(dtype, SparseDtype)
 
 
@@ -123,7 +130,7 @@ def to_json(
     obj: NDFrame,
     orient: str | None = ...,
     date_format: str = ...,
-    double_precision: int = ...,
+    double_precision: int | None = ...,
     force_ascii: bool = ...,
     date_unit: str = ...,
     default_handler: Callable[[Any], JSONSerializable] | None = ...,
@@ -142,7 +149,7 @@ def to_json(
     obj: NDFrame,
     orient: str | None = ...,
     date_format: str = ...,
-    double_precision: int = ...,
+    double_precision: int | None = ...,
     force_ascii: bool = ...,
     date_unit: str = ...,
     default_handler: Callable[[Any], JSONSerializable] | None = ...,
@@ -160,7 +167,7 @@ def to_json(
     obj: NDFrame,
     orient: str | None = None,
     date_format: str = "epoch",
-    double_precision: int = 10,
+    double_precision: int | None = 10,
     force_ascii: bool = True,
     date_unit: str = "ms",
     default_handler: Callable[[Any], JSONSerializable] | None = None,
@@ -283,7 +290,7 @@ class Writer(ABC):
         obj: NDFrame,
         orient: str | None,
         date_format: str,
-        double_precision: int,
+        double_precision: int | None,
         ensure_ascii: bool,
         date_unit: str,
         index: bool,
@@ -391,7 +398,7 @@ class JSONTableWriter(FrameWriter):
         obj,
         orient: str | None,
         date_format: str,
-        double_precision: int,
+        double_precision: int | None,
         ensure_ascii: bool,
         date_unit: str,
         index: bool,
@@ -507,7 +514,7 @@ def _validate_pyarrow_engine_options(
         raise_unsupported("convert_dates")
     if keep_default_dates is not True and keep_default_dates is not lib.no_default:
         raise_unsupported("keep_default_dates")
-    if precise_float is not False:
+    if precise_float is not True:
         raise_unsupported("precise_float")
     if date_unit is not None:
         raise_unsupported("date_unit")
@@ -541,7 +548,8 @@ def _validate_pyarrow_engine_options(
 
 @overload
 def read_json(
-    path_or_buf: FilePath | ReadBuffer[str] | ReadBuffer[bytes],
+    source: FilePath | ReadBuffer[str] | ReadBuffer[bytes],
+    /,
     *,
     orient: str | None = ...,
     typ: Literal["frame"] = ...,
@@ -565,7 +573,8 @@ def read_json(
 
 @overload
 def read_json(
-    path_or_buf: FilePath | ReadBuffer[str] | ReadBuffer[bytes],
+    source: FilePath | ReadBuffer[str] | ReadBuffer[bytes],
+    /,
     *,
     orient: str | None = ...,
     typ: Literal["series"],
@@ -589,7 +598,8 @@ def read_json(
 
 @overload
 def read_json(
-    path_or_buf: FilePath | ReadBuffer[str] | ReadBuffer[bytes],
+    source: FilePath | ReadBuffer[str] | ReadBuffer[bytes],
+    /,
     *,
     orient: str | None = ...,
     typ: Literal["series"],
@@ -613,7 +623,8 @@ def read_json(
 
 @overload
 def read_json(
-    path_or_buf: FilePath | ReadBuffer[str] | ReadBuffer[bytes],
+    source: FilePath | ReadBuffer[str] | ReadBuffer[bytes],
+    /,
     *,
     orient: str | None = ...,
     typ: Literal["frame"] = ...,
@@ -636,8 +647,10 @@ def read_json(
 
 
 @set_module("pandas")
+@deprecate_first_arg_keyword(Pandas4Warning, "path_or_buf")
 def read_json(
-    path_or_buf: FilePath | ReadBuffer[str] | ReadBuffer[bytes],
+    source: FilePath | ReadBuffer[str] | ReadBuffer[bytes],
+    /,
     *,
     orient: str | None = None,
     typ: Literal["frame", "series"] = "frame",
@@ -645,7 +658,7 @@ def read_json(
     convert_axes: bool | None = None,
     convert_dates: bool | list[str] | lib.NoDefault = lib.no_default,
     keep_default_dates: bool | lib.NoDefault = lib.no_default,
-    precise_float: bool = False,
+    precise_float: bool = True,
     date_unit: str | None = None,
     encoding: str | None = None,
     encoding_errors: str | None = "strict",
@@ -668,7 +681,7 @@ def read_json(
 
     Parameters
     ----------
-    path_or_buf : a str path, path object or file-like object
+    source : a str path, path object or file-like object
         Any valid string path is acceptable. The string could be a URL. Valid
         URL schemes include http, ftp, s3, and file. For file URLs, a host is
         expected. A local file could be:
@@ -684,6 +697,10 @@ def read_json(
         By file-like object, we refer to objects with a ``read()`` method,
         such as a file handle (e.g. via builtin ``open`` function)
         or ``StringIO``.
+
+        .. versionchanged:: 3.2.0
+
+            Renamed from ``path_or_buf``. Passing it by keyword is deprecated.
 
     orient : str, optional
         Indication of expected JSON string format.
@@ -772,10 +789,13 @@ def read_json(
             Pass ``dtype=False`` to disable type conversion, or parse date
             columns with :func:`~pandas.to_datetime` after reading.
 
-    precise_float : bool, default False
-        Set to enable usage of higher precision (strtod) function when
-        decoding string to double values. Default (False) is to use fast but
-        less precise builtin functionality.
+    precise_float : bool, default True
+        Parse floating point values to the closest representable value. Set to
+        False to use the less precise method that was the default before
+        pandas 3.2.
+
+        .. versionchanged:: 3.2.0
+            The default changed from False to True.
 
     date_unit : str, default None
         The timestamp unit to detect if converting dates. The default behaviour
@@ -802,7 +822,7 @@ def read_json(
         If this is None, the file will be read into memory all at once.
 
     compression : str or dict, default 'infer'
-        For on-the-fly decompression of on-disk data. If 'infer' and 'path_or_buf' is
+        For on-the-fly decompression of on-disk data. If 'infer' and 'source' is
         path-like, then detect compression from the following extensions: '.gz',
         '.bz2', '.zip', '.xz', '.zst', '.tar', '.tar.gz', '.tar.xz' or '.tar.bz2'
         (otherwise no compression).
@@ -830,7 +850,8 @@ def read_json(
         are forwarded to ``urllib.request.Request`` as header options. For other
         URLs (e.g. starting with "s3://", and "gcs://") the key-value pairs are
         forwarded to ``fsspec.open``. Please see ``fsspec`` and ``urllib`` for more
-        details, and for more examples on storage options refer `here
+        details, and for more examples on storage options refer to the
+        `remote file storage options guide
         <https://pandas.pydata.org/docs/user_guide/io.html?
         highlight=storage_options#reading-writing-remote-files>`_.
 
@@ -936,6 +957,9 @@ def read_json(
     0      0     1  2.5   True  a  1577.2
     1      1  <NA>  4.5  False  b  1577.1
     """  # noqa: E501
+    valid_orients = (None, "split", "records", "index", "columns", "values", "table")
+    if orient not in valid_orients:
+        raise ValueError(f"orient must be one of {valid_orients}, got {orient!r}")
     if orient == "table" and dtype:
         raise ValueError("cannot pass both dtype and orient='table'")
     if orient == "table" and convert_axes:
@@ -994,7 +1018,7 @@ def read_json(
         convert_axes = True
 
     json_reader = JsonReader(
-        path_or_buf,
+        source,
         orient=orient,
         typ=typ,
         dtype=dtype,
@@ -1061,8 +1085,7 @@ class JsonReader(abc.Iterator[DataFrame | Series], Generic[FrameSeriesStrT]):
         the default datelike columns. See :func:`~pandas.read_json` for the
         criteria used to determine whether a column label is datelike.
     precise_float : bool
-        Set to enable usage of higher precision (strtod) function when
-        decoding string to double values.
+        Parse floating point values to the closest representable value.
     date_unit : str or None
         The timestamp unit to detect if converting dates. The default
         behaviour is to try and detect the correct precision, but if this
@@ -1461,7 +1484,7 @@ class Parser:
         convert_axes: bool = True,
         convert_dates: bool | list[str] = True,
         keep_default_dates: bool = False,
-        precise_float: bool = False,
+        precise_float: bool = True,
         date_unit=None,
         dtype_backend: DtypeBackend | lib.NoDefault = lib.no_default,
     ) -> None:
@@ -1659,7 +1682,11 @@ class Parser:
             if not in_range.all():
                 return data
 
-        if new_data.dtype == "string":
+        if new_data.dtype == "string" or (
+            # object-dtype strings, e.g. with future.infer_string disabled
+            new_data.dtype == object
+            and lib.is_string_array(np.asarray(new_data), skipna=True)
+        ):
             for format in (None, "ISO8601", "mixed"):
                 converted = None
                 with warnings.catch_warnings(record=True) as record:
@@ -1707,10 +1734,7 @@ class Parser:
                     data = converted
                     break
             else:
-                if converted is not None and (
-                    not _is_default_filled(converted)
-                    or _parses_strict_iso8601(new_data)
-                ):
+                if converted is not None and not _is_default_filled(converted):
                     # all units failed to cast to ns (eg with mixed string / int)
                     # but to_datetime still returned a result -> use this this
                     # result (with the last unit) and re-emit any warning
@@ -1731,33 +1755,13 @@ def _is_default_filled(converted: Series) -> bool:
     *today* instead and so are not caught here.
 
     A year-1 result is genuine when the strings parse under a strict ISO8601
-    format, which rejects ``"Jan"`` outright; callers check that separately,
-    either by having attempted ``format="ISO8601"`` themselves or via
-    ``_parses_strict_iso8601``.
+    format, which rejects ``"Jan"`` outright; the string-column caller accepts
+    those by also trying ``format="ISO8601"``.
     """
     if converted.dtype.kind != "M":
         # defensive; the parses attempted above all give datetime64
         return False
     return bool((converted.dt.year == 1).any())
-
-
-def _parses_strict_iso8601(data: Series) -> bool:
-    """
-    Whether every entry of ``data`` parses under a strict ISO8601 format.
-
-    Used to tell a genuine out-of-nanosecond-bounds date apart from a
-    default-filled parse on the object-dtype path, which -- unlike the
-    string-dtype path -- does not attempt ``format="ISO8601"`` itself.
-    """
-    with warnings.catch_warnings():
-        # a speculative probe whose result is discarded; anything it emits
-        #  would be about a parse the caller never adopts
-        warnings.simplefilter("ignore")
-        try:
-            to_datetime(data, errors="raise", format="ISO8601")
-        except Exception:
-            return False
-    return True
 
 
 def _reemit_parse_warnings(
@@ -1825,9 +1829,11 @@ class FrameParser(Parser):
                 (tuple(col) if isinstance(col, list) else col)
                 for col in decoded["columns"]
             ]
-            decoded["columns"] = dedup_names(
-                orig_names,
-                is_potential_multi_index(orig_names, None),
+            # TODO(GH#18484): drop tupleize_cols=False when the deprecation is
+            #  enforced, which also fixes GH#50456
+            decoded["columns"] = Index(
+                dedup_names(orig_names, is_potential_multi_index(orig_names, None)),
+                tupleize_cols=False,
             )
             return DataFrame(dtype=None, **decoded)
         elif orient == "index":

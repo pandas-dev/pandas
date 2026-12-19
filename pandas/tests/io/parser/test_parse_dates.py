@@ -1043,6 +1043,19 @@ def test_parse_dates_dict_format_index(all_parsers):
     tm.assert_frame_equal(result, expected)
 
 
+def test_parse_dates_date_format_np_str(all_parsers):
+    # GH#72491 the column used to be left unparsed
+    parser = all_parsers
+    data = "a\n2020/01/02\n"
+    result = parser.read_csv(
+        StringIO(data), parse_dates=["a"], date_format=np.str_("%Y/%m/%d")
+    )
+    expected = parser.read_csv(
+        StringIO(data), parse_dates=["a"], date_format="%Y/%m/%d"
+    )
+    tm.assert_frame_equal(result, expected)
+
+
 def test_parse_dates_arrow_engine(all_parsers):
     # GH#53295
     parser = all_parsers
