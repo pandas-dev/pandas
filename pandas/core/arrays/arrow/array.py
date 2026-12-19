@@ -1345,8 +1345,8 @@ class ArrowExtensionArray(
 
         # Need to wrap np.array results GH#62800
         result = super().__array_ufunc__(ufunc, method, *inputs, **kwargs)
-        if type(self) is ArrowExtensionArray:
-            # Exclude ArrowStringArray
+        if type(self) is ArrowExtensionArray and isinstance(result, np.ndarray):
+            # Exclude ArrowStringArray and scalar results (e.g. reductions)
             return type(self)._from_sequence(result)
         return result
 

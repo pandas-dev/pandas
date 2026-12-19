@@ -1006,3 +1006,11 @@ class TestArrowArray(base.ExtensionTests):
                 super().test_plot_on_y_axis(plot_data)
         else:
             super().test_plot_on_y_axis(plot_data)
+
+
+def test_ufunc_reduction_arrow():
+    # GH#72932
+    ser = pd.Series([1, 2, 3], dtype="int64[pyarrow]")
+    assert np.min(ser.array) == 1
+    assert np.max(ser.array) == 3
+    assert np.sum(ser.array) == 6
