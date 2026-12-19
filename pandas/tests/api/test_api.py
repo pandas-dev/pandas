@@ -9,6 +9,7 @@ import sys
 
 import pytest
 
+from pandas.compat import WASM
 from pandas.errors import Pandas4Warning
 
 import pandas as pd
@@ -625,6 +626,7 @@ def test_attributes_module(module_name):
     assert len(failures) == 0, "\n".join(str(e) for e in failures)
 
 
+@pytest.mark.skipif(WASM, reason="Can't start subprocesses in WASM")
 @pytest.mark.skipif(
     sys.version_info < (3, 15), reason="PEP 810 lazy imports require Python 3.15+"
 )
@@ -639,6 +641,7 @@ def test_lazy_imports():
     subprocess.check_call([sys.executable, "-X", "lazy_imports=normal", "-c", code])
 
 
+@pytest.mark.skipif(WASM, reason="Can't start subprocesses in WASM")
 @pytest.mark.skipif(
     sys.version_info < (3, 15), reason="PEP 810 lazy imports require Python 3.15+"
 )
@@ -665,6 +668,7 @@ def test_lazy_imports_read_csv():
     assert result.returncode == 0, result.stderr
 
 
+@pytest.mark.skipif(WASM, reason="Can't start subprocesses in WASM")
 @pytest.mark.skipif(
     sys.version_info < (3, 15), reason="PEP 810 lazy imports require Python 3.15+"
 )
