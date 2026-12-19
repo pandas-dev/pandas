@@ -3113,22 +3113,24 @@ class Categorical(NDArrayBackedExtensionArray, PandasObject, ObjectStringArrayMi
 # The Series.cat accessor
 
 
+_CATEGORICAL_METHODS_WITH_OWNED_CODES = (
+    "rename_categories",
+    "reorder_categories",
+    "add_categories",
+    "remove_categories",
+    "remove_unused_categories",
+    "set_categories",
+    "as_ordered",
+    "as_unordered",
+)
+
+
 @delegate_names(
     delegate=Categorical, accessors=["categories", "ordered"], typ="property"
 )
 @delegate_names(
     delegate=Categorical,
-    accessors=[
-        "rename_categories",
-        "reorder_categories",
-        "add_categories",
-        "remove_categories",
-        "remove_unused_categories",
-        "set_categories",
-        "as_ordered",
-        "as_unordered",
-        "to_dense",
-    ],
+    accessors=[*_CATEGORICAL_METHODS_WITH_OWNED_CODES, "to_dense"],
     typ="method",
 )
 class CategoricalAccessor(PandasDelegate, PandasObject, NoNewAttributesMixin):
@@ -3301,8 +3303,19 @@ class CategoricalAccessor(PandasDelegate, PandasObject, NoNewAttributesMixin):
         method = getattr(self._parent, name)
         res = method(*args, **kwargs)
         if res is not None:
+            copy = None
+            if (
+                name in _CATEGORICAL_METHODS_WITH_OWNED_CODES
+                and type(self._parent) is Categorical
+                and res._codes.flags.writeable
+            ):
+                # These built-in methods return independent codes, but a
+                # no-op recode can leave a read-only view of those codes.
+                copy = False
             # dtype keeps to_dense's object result from being inferred as str
-            return Series(res, index=self._index, name=self._name, dtype=res.dtype)
+            return Series(
+                res, index=self._index, name=self._name, dtype=res.dtype, copy=copy
+            )
 
 
 # utility routines
