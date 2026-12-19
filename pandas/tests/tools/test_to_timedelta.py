@@ -720,3 +720,11 @@ def test_to_timedelta_float_array_coerce_out_of_bounds(values, unit, box):
     # errors="raise" is unaffected
     with pytest.raises(OutOfBoundsTimedelta, match="cannot convert input"):
         pd.to_timedelta(box(values), **kwargs)
+
+
+def test_to_timedelta_positional_errors_deprecated():
+    msg = "all arguments of to_timedelta except for the arguments 'arg' and 'unit'"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        result = pd.to_timedelta(["1", "bad"], "s", "coerce")
+    expected = pd.to_timedelta(["1", "bad"], "s", errors="coerce")
+    tm.assert_index_equal(result, expected)

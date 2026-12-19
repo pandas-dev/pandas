@@ -53,8 +53,14 @@ from pandas.compat import (
     HAS_PYARROW,
     PYARROW_MIN_VERSION,
 )
-from pandas.errors import PerformanceWarning
-from pandas.util._decorators import set_module
+from pandas.errors import (
+    Pandas4Warning,
+    PerformanceWarning,
+)
+from pandas.util._decorators import (
+    deprecate_nonkeyword_arguments,
+    set_module,
+)
 from pandas.util._exceptions import find_stack_level
 
 from pandas.core.dtypes.base import (
@@ -785,6 +791,7 @@ class DatetimeTZDtype(PandasExtensionDtype):
     def str(self) -> str:  # type: ignore[override]
         return f"|M8[{self.unit}]"
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "unit"])
     def __init__(self, unit: TimeUnit | DatetimeTZDtype = "ns", tz=None) -> None:
         if isinstance(unit, DatetimeTZDtype):
             # error: "str" has no attribute "tz"
@@ -814,7 +821,7 @@ class DatetimeTZDtype(PandasExtensionDtype):
         if tz is None:
             raise TypeError("A 'tz' is required.")
 
-        self._unit = unit
+        self._unit = cast("TimeUnit", unit)
         self._tz = tz
 
     @cache_readonly

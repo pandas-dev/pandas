@@ -5096,3 +5096,11 @@ def test_to_datetime_float_out_of_bounds_coerce_with_format():
         )
 
     tm.assert_index_equal(result, expected)
+
+
+def test_to_datetime_positional_args_deprecated():
+    msg = "all arguments of to_datetime except for the argument 'arg' will be"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        result = pd.to_datetime(["2020-01-01", "bad"], "coerce")
+    expected = pd.to_datetime(["2020-01-01", "bad"], errors="coerce")
+    tm.assert_index_equal(result, expected)

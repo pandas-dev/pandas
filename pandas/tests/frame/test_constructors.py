@@ -3505,7 +3505,7 @@ class TestDataFrameConstructorWithDatetimeTZ:
         dr = pd.date_range("2011/1/1", "2012/1/1", freq="W-FRI", unit="ns")
         dr_tz = dr.tz_localize(tz)
         df = pd.DataFrame({"A": "foo", "B": dr_tz}, index=dr)
-        tz_expected = DatetimeTZDtype("ns", dr_tz.tzinfo)
+        tz_expected = DatetimeTZDtype("ns", tz=dr_tz.tzinfo)
         assert df["B"].dtype == tz_expected
 
         # GH#2810 (with timezones)
