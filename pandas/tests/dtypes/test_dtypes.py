@@ -405,6 +405,13 @@ class TestDatetimeTZDtype(Base):
         dtype = DatetimeTZDtype("ns", dr[0].tz)
         assert dtype.tz == tz
 
+    @pytest.mark.parametrize("unit", ["s", "ms", "us", "ns"])
+    def test_isnative(unit):
+        dtype = DatetimeTZDtype(unit=unit, tz="UTC")
+
+        assert isinstance(dtype.isnative, bool)
+        assert dtype.isnative == dtype.base.isnative
+
 
 class TestPeriodDtype(Base):
     @pytest.fixture
