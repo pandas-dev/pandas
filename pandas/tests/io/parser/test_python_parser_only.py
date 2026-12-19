@@ -464,7 +464,7 @@ def test_on_bad_lines_callable_write_to_external_list(python_parser_only):
 @pytest.mark.parametrize("sep", [",", "111"])
 def test_on_bad_lines_callable_iterator_true(python_parser_only, bad_line_func, sep):
     # GH 5686
-    # iterator=True has a separate code path than iterator=False
+    # chunked reading has a separate code path
     parser = python_parser_only
     data = f"""
 0{sep}1
@@ -474,7 +474,7 @@ good{sep}bye
 """
     bad_sio = StringIO(data)
     result_iter = parser.read_csv(
-        bad_sio, on_bad_lines=bad_line_func, chunksize=1, iterator=True, sep=sep
+        bad_sio, on_bad_lines=bad_line_func, chunksize=1, sep=sep
     )
     expecteds = [
         {"0": "hi", "1": "there"},
