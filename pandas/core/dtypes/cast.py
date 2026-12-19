@@ -1682,7 +1682,7 @@ def maybe_cast_to_integer_array(
         )
 
     if arr.dtype.kind in "mM":
-        # test_constructor_maskedarray_nonfloat
+        # test_constructor_datetimelike_ndarray_int64_unsupported_unit
         raise TypeError(
             f"Constructing a Series or DataFrame from {arr.dtype} values and "
             f"dtype={dtype} is not supported. Use values.view({dtype}) instead."

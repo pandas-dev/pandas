@@ -1214,8 +1214,8 @@ class TestDataFrameConstructors:
 
         # cast type, GH#55140
         frame = pd.DataFrame(mat, columns=["A", "B", "C"], index=[1, 2], dtype=np.int64)
-        assert frame.values.dtype == np.int64
-        assert (frame.values == np.iinfo(np.int64).min).all()
+        expected = np.full((2, 3), np.iinfo(np.int64).min, dtype=np.int64)
+        tm.assert_numpy_array_equal(frame.values, expected)
 
         # Check non-masked values
         mat2 = ma.copy(mat)
