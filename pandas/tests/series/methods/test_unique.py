@@ -62,7 +62,7 @@ class TestUnique:
         uni1 = ser1.unique()
         tm.assert_interval_array_equal(ser1.array, uni1)
 
-        dti2 = pd.date_range("2016-01-01", periods=3, tz="US/Eastern")
+        dti2 = pd.date_range("2016-01-01", periods=3, tz="America/New_York")
         ii2 = pd.IntervalIndex.from_breaks(dti2)
         ser2 = pd.Series(ii2)
         uni2 = ser2.unique()

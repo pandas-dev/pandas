@@ -45,6 +45,11 @@ class TestSliceLocs:
         index = pd.MultiIndex(levels=[[3, 1, 2]], codes=[[0, 1, 2]])
         assert index.slice_locs(1, 2) == (1, 3)
 
+    def test_slice_locs_declared_sortorder_with_unordered_level(self):
+        index = pd.MultiIndex(levels=[[3, 1, 2]], codes=[[0, 1, 2]], sortorder=1)
+        assert index.slice_locs(1, 2) == (1, 3)
+        assert index.sortorder == 1
+
     def test_truncate_with_unordered_unused_level_values(self):
         index = pd.MultiIndex(
             levels=[[3, 1, 5, 2, 4], ["z", "y", "x"]],
@@ -53,6 +58,16 @@ class TestSliceLocs:
         result = index.truncate(before=1, after=3)
         tm.assert_index_equal(result, index[:2])
         tm.assert_index_equal(result.levels[1], index.levels[1])
+
+    def test_unordered_level_with_missing_values_last(self):
+        # GH#53114, GH#17931
+        index = pd.MultiIndex(
+            levels=[[3, 1, 2], ["a"]],
+            codes=[[1, 2, 0, -1], [0, 0, 0, 0]],
+        )
+        assert index.slice_locs(2, 3) == (1, 3)
+        assert index.slice_locs(np.nan, np.nan) == (3, 4)
+        tm.assert_index_equal(index.truncate(before=2), index[1:])
 
     def test_exact_prefix_lookup_with_unordered_level_values(self):
         index = pd.MultiIndex(
@@ -1568,11 +1583,31 @@ def test_get_locs_list_like_na_in_object_container():
     #  dtype; the NA still has to be recognized and matched to the -1 codes
     idx = pd.MultiIndex(
         levels=[pd.Index(["a", "b"]), pd.Index([1.1, 2.2])],
-        codes=[[0, 0, 1], [0, -1, 0]],
+        codes=[[1, 1, 0], [0, -1, 0]],
     )
     # the key order puts the 1.1 rows ahead of the NA row
     result = idx.get_locs((slice(None), [1.1, pd.NA]))
     tm.assert_numpy_array_equal(result, np.array([0, 2, 1], dtype=np.intp))
+
+
+@pytest.mark.parametrize(
+    "level_codes, key, expected",
+    [
+        ([-1, 0, 0], [1.1, pd.NA], [1, 2, 0]),
+        ([-1, 0, 0], [pd.NA, 1.1], [0, 1, 2]),
+        ([0, -1, 0], [1.1, pd.NA], [0, 1, 2]),
+    ],
+)
+def test_get_locs_list_like_na_key_order_lexsorted(level_codes, key, expected):
+    # GH#17931 a lexsorted index skips reordering only if the key follows the
+    #  index order, including where the NA rows sit (first or last)
+    idx = pd.MultiIndex(
+        levels=[pd.Index(["a", "b"]), pd.Index([1.1, 2.2])],
+        codes=[[0, 0, 1], level_codes],
+    )
+    assert idx._is_lexsorted()
+    result = idx.get_locs((slice(None), key))
+    tm.assert_numpy_array_equal(result, np.array(expected, dtype=np.intp))
 
 
 def test_get_locs_list_like_signed_unsigned_level():

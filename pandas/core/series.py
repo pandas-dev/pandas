@@ -849,16 +849,16 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         is dropped, while :attr:`Series.array` preserves the timezone:
 
         >>> pd.Series(
-        ...     pd.date_range("20130101", periods=3, tz="US/Eastern")
+        ...     pd.date_range("20130101", periods=3, tz="America/New_York")
         ... ).values  # doctest: +SKIP
         array(['2013-01-01T05:00:00.000000',
                '2013-01-02T05:00:00.000000',
                '2013-01-03T05:00:00.000000'], dtype='datetime64[us]')
-        >>> pd.Series(pd.date_range("20130101", periods=3, tz="US/Eastern")).array
+        >>> pd.Series(pd.date_range("20130101", periods=3, tz="America/New_York")).array
         <DatetimeArray>
         ['2013-01-01 00:00:00-05:00', '2013-01-02 00:00:00-05:00',
          '2013-01-03 00:00:00-05:00']
-        Length: 3, dtype: datetime64[us, US/Eastern]
+        Length: 3, dtype: datetime64[us, America/New_York]
 
         .. deprecated:: 3.0.0
             For :class:`DatetimeTZDtype`, :class:`PeriodDtype`, and
@@ -2616,11 +2616,11 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         Length: 1, dtype: datetime64[us]
 
         >>> pd.Series(
-        ...     [pd.Timestamp("2016-01-01", tz="US/Eastern") for _ in range(3)]
+        ...     [pd.Timestamp("2016-01-01", tz="America/New_York") for _ in range(3)]
         ... ).unique()
         <DatetimeArray>
         ['2016-01-01 00:00:00-05:00']
-        Length: 1, dtype: datetime64[us, US/Eastern]
+        Length: 1, dtype: datetime64[us, America/New_York]
 
         A Categorical will return categories in the order of
         appearance and with the same dtype.
@@ -2778,6 +2778,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         else:
             return result
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def duplicated(self, keep: DropKeep = "first") -> Series:
         """
         Indicate duplicate Series values.
@@ -3279,6 +3280,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         result = maybe_unbox_numpy_scalar(result, object_with_dtype=self)
         return result
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def describe(
         self,
         percentiles=None,
@@ -9647,7 +9649,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
     @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def sum(
         self,
-        axis: Axis | None = None,
+        axis: Axis | None = 0,
         skipna: bool = True,
         numeric_only: bool = False,
         min_count: int = 0,
@@ -9749,7 +9751,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
     @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def prod(
         self,
-        axis: Axis | None = None,
+        axis: Axis | None = 0,
         skipna: bool = True,
         numeric_only: bool = False,
         min_count: int = 0,
@@ -9978,7 +9980,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
     @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def sem(
         self,
-        axis: Axis | None = None,
+        axis: Axis | None = 0,
         skipna: bool = True,
         ddof: int = 1,
         numeric_only: bool = False,
@@ -10037,7 +10039,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
     @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def var(
         self,
-        axis: Axis | None = None,
+        axis: Axis | None = 0,
         skipna: bool = True,
         ddof: int = 1,
         numeric_only: bool = False,
@@ -10124,7 +10126,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
     @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def std(
         self,
-        axis: Axis | None = None,
+        axis: Axis | None = 0,
         skipna: bool = True,
         ddof: int = 1,
         numeric_only: bool = False,

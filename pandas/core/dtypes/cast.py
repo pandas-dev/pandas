@@ -71,6 +71,7 @@ from pandas.core.dtypes.dtypes import (
     DatetimeTZDtype,
     ExtensionDtype,
     IntervalDtype,
+    NumpyEADtype,
     PandasExtensionDtype,
     PeriodDtype,
     SparseDtype,
@@ -91,6 +92,7 @@ from pandas.core.dtypes.missing import (
 if TYPE_CHECKING:
     from collections.abc import (
         Collection,
+        Mapping,
         Sequence,
     )
 
@@ -459,6 +461,8 @@ def ensure_dtype_can_hold_na(dtype: DtypeObj) -> DtypeObj:
             # TODO(GH#45349): don't special-case IntervalDtype, allow
             #  overriding instead of returning object below.
             return IntervalDtype(np.float64, closed=dtype.closed)
+        elif isinstance(dtype, NumpyEADtype):
+            return NumpyEADtype(ensure_dtype_can_hold_na(dtype.numpy_dtype))
         return _dtype_obj
     elif dtype.kind in "bSUV":
         return _dtype_obj
@@ -792,7 +796,7 @@ def infer_dtype_from_scalar(val: object) -> tuple[DtypeObj, Any]:
     return dtype, val
 
 
-def dict_compat(d: dict[Scalar, Scalar]) -> dict[Scalar, Scalar]:
+def dict_compat(d: Mapping[Scalar, Scalar]) -> dict[Scalar, Scalar]:
     """
     Convert datetimelike-keyed dicts to a Timestamp-keyed dict.
 

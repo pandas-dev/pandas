@@ -407,7 +407,7 @@ def test_timestamp_ns_pyarrow():
     assert result == expected
 
 
-@pytest.mark.parametrize("tz", ["UTC", "US/Pacific"])
+@pytest.mark.parametrize("tz", ["UTC", "America/Los_Angeles"])
 def test_datetimetzdtype(tz, unit):
     # GH 54239
     tz_data = (
