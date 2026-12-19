@@ -1454,8 +1454,14 @@ class ArrowExtensionArray(
                     try:
                         result = pc_func(self._pa_array, boxed)
                     except pa.ArrowNotImplementedError:
-                        result = ops.invalid_comparison(self, other, op)
-                        result = pa.array(result, type=pa.bool_())
+                        if pa.types.is_null(ltype) or pa.types.is_null(rtype):
+                            # GH#73094 pyarrow has no comparison kernel for
+                            # null-typed data; every value is missing, so is
+                            # every result
+                            result = pa.nulls(len(self), type=pa.bool_())
+                        else:
+                            result = ops.invalid_comparison(self, other, op)
+                            result = pa.array(result, type=pa.bool_())
 
         elif is_scalar(other):
             if (isinstance(other, datetime) and pa.types.is_date(ltype)) or (
