@@ -679,6 +679,7 @@ _FALLBACK_SUPPORTED = {
     ("string", "cumsum"),
     ("string", "cummin"),
     ("string", "cummax"),
+    ("string", "rank"),
 }
 
 
