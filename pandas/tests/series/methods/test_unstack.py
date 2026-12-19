@@ -79,7 +79,7 @@ def test_unstack():
 def test_unstack_tuplename_in_multiindex():
     # GH 19966
     idx = pd.MultiIndex.from_product(
-        [["a", "b", "c"], [1, 2, 3]], names=[("A", "a"), ("B", "b")]
+        [["c", "a", "b"], [1, 2, 3]], names=[("A", "a"), ("B", "b")]
     )
     ser = pd.Series(1, index=idx)
     result = ser.unstack(("A", "a"))

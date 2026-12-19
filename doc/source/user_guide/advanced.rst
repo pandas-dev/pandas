@@ -9,7 +9,7 @@ MultiIndex / advanced indexing
 This section covers :ref:`indexing with a MultiIndex <advanced.hierarchical>`
 and :ref:`other advanced indexing features <advanced.index_types>`.
 
-See the :ref:`Indexing and Selecting Data <indexing>` for general indexing documentation.
+See :ref:`indexing` for general indexing documentation.
 
 See the :ref:`cookbook<cookbook.selection>` for some advanced strategies.
 
@@ -333,7 +333,7 @@ Using slicers
 
 You can slice a ``MultiIndex`` by providing multiple indexers.
 
-You can provide any of the selectors as if you are indexing by label, see :ref:`Selection by Label <indexing.label>`,
+You can provide any of the selectors as if you are indexing by label, see :ref:`indexing.label`,
 including slices, lists of labels, labels, and boolean indexers.
 
 You can use ``slice(None)`` to select all the contents of *that* level. You do not need to specify all the
