@@ -123,7 +123,10 @@ features = ["py315", "test-base", "pyarrow", "default-compiler"]
 pypi-dependencies = { numpy = { version = "*", index = "https://pypi.anaconda.org/scientific-python-nightly-wheels/simple" } }
 
 [environments.pyarrow-nightly]
+# This environment is only used by the Linux PyArrow Nightly CI job. Avoid
+# resolving it for macOS and Windows, where nightly wheels may not be published.
 features = ["py315", "numpy", "test-base", "default-compiler"]
+platforms = ["linux-64"]
 pypi-dependencies = { pyarrow = { version = "*", index = "https://pypi.anaconda.org/scientific-python-nightly-wheels/simple" } }
 
 [environments.downstream]
