@@ -133,7 +133,7 @@ class PandasExtensionDtype(ExtensionDtype):
     itemsize = 8
     base: DtypeObj | None = None
     isbuiltin = 0
-    isnative = False
+    isnative: bool = False
     _cache_dtypes: dict[str_type, PandasExtensionDtype] = {}
 
     def __repr__(self) -> str_type:
