@@ -11456,7 +11456,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                 )
             new_ax: Index = index.shift(periods)
         else:
-            new_ax = index.shift(periods, freq)
+            new_ax = index.shift(periods, freq=freq)
 
         result = self.set_axis(new_ax, axis=axis)
         return result.__finalize__(self, method="shift")

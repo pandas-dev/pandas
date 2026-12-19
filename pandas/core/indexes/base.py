@@ -1263,6 +1263,9 @@ class Index(IndexOpsMixin, PandasObject):
             result._references.add_index_reference(result)
         return result
 
+    @deprecate_nonkeyword_arguments(
+        Pandas4Warning, allowed_args=["self", "indices", "axis"]
+    )
     def take(
         self,
         indices: Sequence[int] | np.ndarray,
@@ -3934,6 +3937,7 @@ class Index(IndexOpsMixin, PandasObject):
             raise
 
     @final
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "target"])
     def get_indexer(
         self,
         target: Axes,
@@ -4274,8 +4278,8 @@ class Index(IndexOpsMixin, PandasObject):
         if not len(self):
             return self._get_fill_indexer(target, "pad")
 
-        left_indexer = self.get_indexer(target, "pad", limit=limit)
-        right_indexer = self.get_indexer(target, "backfill", limit=limit)
+        left_indexer = self.get_indexer(target, method="pad", limit=limit)
+        right_indexer = self.get_indexer(target, method="backfill", limit=limit)
 
         left_distances = self._difference_compat(target, left_indexer)
         right_distances = self._difference_compat(target, right_indexer)
@@ -4407,6 +4411,7 @@ class Index(IndexOpsMixin, PandasObject):
         if not self._index_as_unique and len(indexer):
             raise ValueError("cannot reindex on an axis with duplicate labels")
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "target"])
     def reindex(
         self,
         target: Axes,
@@ -6380,6 +6385,7 @@ class Index(IndexOpsMixin, PandasObject):
         else:
             return sorted_index  # pyright: ignore[reportReturnType]
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "periods"])
     def shift(self, periods: int = 1, freq: Frequency | None = None) -> Self:
         """
         Shift index by desired number of time frequency increments.

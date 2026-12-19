@@ -2703,6 +2703,9 @@ class MultiIndex(Index):
             verify_integrity=False,
         )
 
+    @deprecate_nonkeyword_arguments(
+        Pandas4Warning, allowed_args=["self", "indices", "axis"]
+    )
     def take(
         self: MultiIndex,
         indices,

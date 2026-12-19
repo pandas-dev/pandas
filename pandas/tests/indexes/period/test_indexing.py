@@ -368,16 +368,19 @@ class TestGetIndexer:
 
         target = pd.PeriodIndex([tp0, tp1, tp2, tp3])
         tm.assert_numpy_array_equal(
-            idx.get_indexer(target, "pad"), np.array([-1, 0, 1, 2], dtype=np.intp)
+            idx.get_indexer(target, method="pad"),
+            np.array([-1, 0, 1, 2], dtype=np.intp),
         )
         tm.assert_numpy_array_equal(
-            idx.get_indexer(target, "backfill"), np.array([0, 1, 2, -1], dtype=np.intp)
+            idx.get_indexer(target, method="backfill"),
+            np.array([0, 1, 2, -1], dtype=np.intp),
         )
         tm.assert_numpy_array_equal(
-            idx.get_indexer(target, "nearest"), np.array([0, 0, 1, 2], dtype=np.intp)
+            idx.get_indexer(target, method="nearest"),
+            np.array([0, 0, 1, 2], dtype=np.intp),
         )
 
-        res = idx.get_indexer(target, "nearest", tolerance=pd.Timedelta("1 day"))
+        res = idx.get_indexer(target, method="nearest", tolerance=pd.Timedelta("1 day"))
         tm.assert_numpy_array_equal(res, np.array([0, 0, 1, -1], dtype=np.intp))
 
     def test_get_indexer_mismatched_dtype(self):
@@ -477,25 +480,27 @@ class TestGetIndexer:
             ["1999-12-31T23", "2000-01-01T12", "2000-01-02T01"], freq="h"
         )
         tm.assert_numpy_array_equal(
-            idx.get_indexer(target, "pad"), np.array([-1, 0, 1], dtype=np.intp)
+            idx.get_indexer(target, method="pad"), np.array([-1, 0, 1], dtype=np.intp)
         )
         tm.assert_numpy_array_equal(
-            idx.get_indexer(target, "backfill"), np.array([0, 1, 2], dtype=np.intp)
+            idx.get_indexer(target, method="backfill"),
+            np.array([0, 1, 2], dtype=np.intp),
         )
         tm.assert_numpy_array_equal(
-            idx.get_indexer(target, "nearest"), np.array([0, 1, 1], dtype=np.intp)
+            idx.get_indexer(target, method="nearest"),
+            np.array([0, 1, 1], dtype=np.intp),
         )
         tm.assert_numpy_array_equal(
-            idx.get_indexer(target, "nearest", tolerance="1 hour"),
+            idx.get_indexer(target, method="nearest", tolerance="1 hour"),
             np.array([0, -1, 1], dtype=np.intp),
         )
 
         msg = "Input has different freq=None from PeriodArray\\(freq=h\\)"
         with pytest.raises(libperiod.IncompatibleFrequency, match=msg):
-            idx.get_indexer(target, "nearest", tolerance="1 minute")
+            idx.get_indexer(target, method="nearest", tolerance="1 minute")
 
         tm.assert_numpy_array_equal(
-            idx.get_indexer(target, "nearest", tolerance="1 day"),
+            idx.get_indexer(target, method="nearest", tolerance="1 day"),
             np.array([0, 1, 1], dtype=np.intp),
         )
         tol_raw = [
@@ -505,7 +510,7 @@ class TestGetIndexer:
         ]
         tm.assert_numpy_array_equal(
             idx.get_indexer(
-                target, "nearest", tolerance=[np.timedelta64(x) for x in tol_raw]
+                target, method="nearest", tolerance=[np.timedelta64(x) for x in tol_raw]
             ),
             np.array([0, -1, 1], dtype=np.intp),
         )
@@ -517,7 +522,7 @@ class TestGetIndexer:
         with pytest.raises(
             libperiod.IncompatibleFrequency, match="Input has different freq=None from"
         ):
-            idx.get_indexer(target, "nearest", tolerance=tol_bad)
+            idx.get_indexer(target, method="nearest", tolerance=tol_bad)
 
 
 class TestWhere:

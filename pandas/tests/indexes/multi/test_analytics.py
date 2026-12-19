@@ -19,7 +19,7 @@ def test_shift(idx):
     with pytest.raises(NotImplementedError, match=msg):
         idx.shift(1)
     with pytest.raises(NotImplementedError, match=msg):
-        idx.shift(1, 2)
+        idx.shift(1, freq=2)
 
 
 def test_groupby(idx):
