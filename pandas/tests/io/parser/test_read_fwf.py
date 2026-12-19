@@ -722,6 +722,9 @@ bba bab b a"""
         tm.assert_frame_equal(df, df_reference)
 
 
+@pytest.mark.filterwarnings(
+    "ignore:The 'memory_map' argument is deprecated:pandas.errors.Pandas4Warning"
+)
 @pytest.mark.parametrize("memory_map", [True, False])
 def test_encoding_mmap(memory_map, temp_file):
     """
