@@ -11,6 +11,8 @@ import os
 import pathlib
 import re
 import uuid
+import xml.etree.ElementTree as ET
+import zipfile
 
 import numpy as np
 import pytest
@@ -914,6 +916,83 @@ class TestExcelWriter:
         expected = pd.DataFrame([[np.nan, "x", "y", "z"], [np.nan, 1, np.nan, 2]])
         tm.assert_frame_equal(result, expected)
 
+    def _assert_multiindex_empty_string_output(
+        self, tmp_excel, openpyxl_expected, ods_expected, cell_values
+    ):
+        if tmp_excel.endswith((".xlsx", ".xlsm")):
+            openpyxl = pytest.importorskip("openpyxl")
+            with contextlib.closing(openpyxl.load_workbook(tmp_excel)) as wb:
+                ws = wb.active
+                merged = {str(r) for r in ws.merged_cells.ranges}
+                assert merged == openpyxl_expected
+                for (row_idx, col_idx), expected_val in cell_values.items():
+                    assert (
+                        ws.cell(row=row_idx + 1, column=col_idx + 1).value
+                        == expected_val
+                    )
+        elif tmp_excel.endswith(".ods"):
+            tbl_ns = "urn:oasis:names:tc:opendocument:xmlns:table:1.0"
+            text_ns = "urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+            with zipfile.ZipFile(tmp_excel) as zf:
+                root = ET.fromstring(zf.read("content.xml"))
+            spanned = {}
+            cell_texts = {}
+            for row_idx, row in enumerate(root.findall(f".//{{{tbl_ns}}}table-row")):
+                col_idx = 0
+                for child in row:
+                    if child.tag not in (
+                        f"{{{tbl_ns}}}table-cell",
+                        f"{{{tbl_ns}}}covered-table-cell",
+                    ):
+                        continue
+                    repeat = int(
+                        child.attrib.get(f"{{{tbl_ns}}}number-columns-repeated", "1")
+                    )
+                    rows_spanned = child.attrib.get(f"{{{tbl_ns}}}number-rows-spanned")
+                    cols_spanned = child.attrib.get(
+                        f"{{{tbl_ns}}}number-columns-spanned"
+                    )
+                    if rows_spanned is not None or cols_spanned is not None:
+                        spanned[row_idx, col_idx] = (rows_spanned, cols_spanned)
+                    p_elem = child.find(f"{{{text_ns}}}p")
+                    if p_elem is not None and p_elem.text is not None:
+                        for offset in range(repeat):
+                            cell_texts[row_idx, col_idx + offset] = p_elem.text
+                    col_idx += repeat
+            assert spanned == ods_expected
+            for pos, expected_val in cell_values.items():
+                assert cell_texts.get(pos) == expected_val
+
+    def test_to_excel_multiindex_empty_string_column_label(
+        self, merge_cells, tmp_excel
+    ):
+        # GH#45865 empty string labels in MultiIndex columns must not merge
+        columns = pd.MultiIndex.from_tuples([("A", 1), ("", 1), ("", 2), ("B", 1)])
+        df = pd.DataFrame([[0, 1, 2, 3]], columns=columns)
+
+        df.to_excel(tmp_excel, merge_cells=merge_cells)
+        expect_merge = merge_cells in {True, "columns"}
+        self._assert_multiindex_empty_string_output(
+            tmp_excel,
+            openpyxl_expected={"C1:D1"} if expect_merge else set(),
+            ods_expected={(0, 2): ("1", "2")} if expect_merge else {},
+            cell_values={(0, 1): "A", (0, 4): "B"},
+        )
+
+    def test_to_excel_multiindex_empty_string_row_label(self, merge_cells, tmp_excel):
+        # GH#45865 empty string labels in MultiIndex rows must not merge
+        index = pd.MultiIndex.from_tuples([("A", 1), ("", 1), ("", 2), ("B", 1)])
+        df = pd.DataFrame({"val": [0, 1, 2, 3]}, index=index)
+
+        df.to_excel(tmp_excel, merge_cells=merge_cells)
+        expect_merge = merge_cells is True
+        self._assert_multiindex_empty_string_output(
+            tmp_excel,
+            openpyxl_expected={"A3:A4"} if expect_merge else set(),
+            ods_expected={(2, 0): ("2", "1")} if expect_merge else {},
+            cell_values={(1, 0): "A", (4, 0): "B"},
+        )
+
     def test_to_excel_multiindex_values_format_identically(
         self, merge_cells, tmp_excel
     ):
@@ -1814,3 +1893,104 @@ def test_to_excel_tuple_columns_no_warning(tmp_path):
     df = pd.DataFrame([[1, 2]], columns=pd.Index(tuples, tupleize_cols=False))
     with tm.assert_produces_warning(None):
         df.to_excel(tmp_path / "test.xlsx", columns=tuples)
+
+
+def test_excel_formatter_multiindex_empty_string_labels(merge_cells):
+    # GH#45865 ExcelFormatter preserves empty string labels and spans across levels
+    from pandas.io.formats.excel import ExcelFormatter
+
+    # 2-level columns
+    df_col2 = pd.DataFrame(
+        [[0, 1, 2, 3]],
+        columns=pd.MultiIndex.from_tuples([("A", 1), ("", 1), ("", 2), ("B", 1)]),
+    )
+    row0_cells = [
+        (c.col, c.val, c.mergestart, c.mergeend)
+        for c in ExcelFormatter(df_col2, merge_cells=merge_cells)._format_header_mi()
+        if c.row == 0 and c.col >= 1
+    ]
+    if merge_cells in {True, "columns"}:
+        assert row0_cells == [
+            (1, "A", None, None),
+            (2, "", 0, 3),
+            (4, "B", None, None),
+        ]
+    else:
+        assert row0_cells == [
+            (1, "A", None, None),
+            (2, "", None, None),
+            (3, "", None, None),
+            (4, "B", None, None),
+        ]
+
+    # 3-level columns with nested empty strings
+    df_col3 = pd.DataFrame(
+        [[0, 1, 2]],
+        columns=pd.MultiIndex.from_tuples([("A", "", 1), ("A", "", 2), ("B", "", 1)]),
+    )
+    lvl1_col_cells = [
+        (c.col, c.val, c.mergestart, c.mergeend)
+        for c in ExcelFormatter(df_col3, merge_cells=merge_cells)._format_header_mi()
+        if c.row == 1 and c.col >= 1
+    ]
+    if merge_cells in {True, "columns"}:
+        assert lvl1_col_cells == [
+            (1, "", 1, 2),
+            (3, "", None, None),
+        ]
+    else:
+        assert lvl1_col_cells == [
+            (1, "", None, None),
+            (2, "", None, None),
+            (3, "", None, None),
+        ]
+
+    # 2-level rows
+    df_row2 = pd.DataFrame(
+        {"val": [0, 1, 2, 3]},
+        index=pd.MultiIndex.from_tuples([("A", 1), ("", 1), ("", 2), ("B", 1)]),
+    )
+    index_cells = [
+        (c.row, c.col, c.val, c.mergestart, c.mergeend)
+        for c in ExcelFormatter(
+            df_row2, merge_cells=merge_cells
+        )._format_hierarchical_rows()
+        if c.col == 0
+    ]
+    if merge_cells is True:
+        assert index_cells == [
+            (1, 0, "A", None, None),
+            (2, 0, "", 3, 0),
+            (4, 0, "B", None, None),
+        ]
+    else:
+        assert index_cells == [
+            (1, 0, "A", None, None),
+            (2, 0, "", None, None),
+            (3, 0, "", None, None),
+            (4, 0, "B", None, None),
+        ]
+
+    # 3-level rows with nested empty strings
+    df_row3 = pd.DataFrame(
+        {"val": [0, 1, 2]},
+        index=pd.MultiIndex.from_tuples([("A", "", 1), ("A", "", 2), ("B", "", 1)]),
+    )
+    lvl1_row_cells = [
+        (c.row, c.val, c.mergestart, c.mergeend)
+        for c in ExcelFormatter(
+            df_row3, merge_cells=merge_cells
+        )._format_hierarchical_rows()
+        if c.col == 1
+    ]
+    if merge_cells is True:
+        assert lvl1_row_cells == [
+            (1, "", 2, 1),
+            (3, "", None, None),
+        ]
+    else:
+        assert lvl1_row_cells == [
+            (1, "", None, None),
+            (2, "", None, None),
+            (3, "", None, None),
+        ]
