@@ -319,6 +319,7 @@ Timezones
 
 Numeric
 ^^^^^^^
+- Bug in :class:`ArrowDtype` boolean data not being treated as numeric: it was dropped from ``numeric_only=True`` reductions and raised ``TypeError`` in reductions like :meth:`Series.std` and accumulations like :meth:`Series.cumsum`. It now behaves like NumPy ``bool`` and :class:`BooleanDtype`; ``sum`` and ``prod`` return ``int64[pyarrow]`` instead of ``uint64[pyarrow]`` (:issue:`71106`)
 - Bug in :meth:`DataFrame.clip` raising when a bound was a 0-dimensional NumPy array (e.g. ``np.array(15)``); it is now treated as the scalar it holds, as in :meth:`Series.clip` (:issue:`72489`)
 - Bug in :meth:`DataFrame.corr` silently computing the Pearson correlation when passed a nullable or pyarrow-backed array instead of a ``method``; this now raises a ``TypeError`` pointing to :meth:`DataFrame.corrwith` (:issue:`11260`)
 - Bug in :meth:`DataFrame.diff` with ``axis=1`` raising ``TypeError`` when two ``bool``, nullable ``boolean`` or ``bool[pyarrow]`` columns are ``periods`` apart; these now use ``xor`` as with ``axis=0`` (:issue:`52579`, :issue:`72326`)
@@ -354,6 +355,7 @@ Conversion
 - Bug in :meth:`DataFrame.replace` with a dict or list replacing values with ``None`` casting other columns of the same dtype to ``object`` even when they contained no value to replace (:issue:`30512`)
 - Bug in :meth:`DataFrame.to_dict` and :meth:`Series.to_dict` sometimes returning NumPy complex scalars instead of Python ``complex`` (:issue:`27616`)
 - Bug in :meth:`Series.astype` and :func:`array` raising ``TypeError`` when converting object-dtype data mixing integers and integer strings (e.g. ``[1, "1"]``) to a nullable integer dtype (:issue:`34460`)
+- Bug in :meth:`arrays.BooleanArray.to_numpy` returning ``object`` dtype when missing values were present and a non-missing ``na_value`` was given; it now returns ``bool``, matching :class:`ArrowDtype` boolean data (:issue:`71106`)
 - Fixed bug in :func:`to_numeric` with ``errors="coerce"`` raising ``TypeError`` for object values containing unhashable nested elements, such as a tuple containing a list, instead of coercing them to ``NaN`` (:issue:`69916`)
 -
 
