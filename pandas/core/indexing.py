@@ -34,6 +34,7 @@ from pandas.errors import (
     Pandas4Warning,
 )
 from pandas.errors.cow import _chained_assignment_msg
+from pandas.errors.messages import INVALID_SETITEM_VALUE
 from pandas.util._exceptions import find_stack_level
 
 from pandas.core.dtypes.cast import (
@@ -1027,6 +1028,7 @@ class _LocationIndexer(_NDFrameIndexerBase):
             and is_list_like_indexer(key)
             and not com.is_bool_indexer(key)
             and all(is_hashable(k) for k in key)
+            and not _is_flat_tuple_label(key, self.obj.columns)
         ):
             # GH#38148
             keys = self.obj.columns.union(key, sort=False)
@@ -1859,10 +1861,10 @@ class _LocIndexer(_LocationIndexer):
             return False
 
         for i, k in enumerate(key):
-            if not is_scalar(k):
+            ax = self.obj.axes[i]
+            if not (is_scalar(k) or _is_flat_tuple_label(k, ax)):
                 return False
 
-            ax = self.obj.axes[i]
             if isinstance(ax, MultiIndex):
                 return False
 
@@ -1960,6 +1962,13 @@ class _LocIndexer(_LocationIndexer):
         )
 
     def _getitem_tuple(self, tup: tuple[Any, ...]):
+        if (
+            self.axis is None
+            and len(tup) > self.ndim
+            and _is_flat_tuple_label(tup, self.obj.index)
+        ):
+            return self._get_label(tup, axis=0)
+
         with suppress(IndexingError):
             tup = self._expand_ellipsis(tup)
             return self._getitem_lowerdim(tup)
@@ -2008,6 +2017,8 @@ class _LocIndexer(_LocationIndexer):
             return self._get_slice_axis(key, axis=axis)
         elif com.is_bool_indexer(key):
             return self._getbool_axis(key, axis=axis)
+        elif _is_flat_tuple_label(key, labels):
+            return self._get_label(key, axis=axis)
         elif is_list_like_indexer(key):
             # an iterable multi-selection
             if not (isinstance(key, tuple) and isinstance(labels, MultiIndex)):
@@ -2097,6 +2108,9 @@ class _LocIndexer(_LocationIndexer):
 
         if isinstance(key, slice):
             return labels._convert_slice_indexer(key, kind="loc")
+
+        if _is_flat_tuple_label(key, labels):
+            return labels.get_loc(key)
 
         if (
             isinstance(key, tuple)
@@ -2885,24 +2899,32 @@ class _iLocIndexer(_LocationIndexer):
         if is_scalar(pi) and len(value) != 1:
             # a scalar row key takes exactly one row
             raise ValueError(msg)
+        width = len(value[0]) if isinstance(value, list) else value.shape[1]
+        if width not in (1, len(ilocs)):
+            raise ValueError(msg)
+        if width == 1 and len(ilocs) > 1:
+            # broadcast only a single row or one row per selected row
+            nrows = length_of_indexer(pi, self.obj.index)
+            if len(value) not in (1, nrows):
+                raise ValueError(msg)
         if isinstance(value, list):
-            nkeys = len(ilocs)
             rows = []
             for row in value:
-                if len(row) != nkeys:
+                if len(row) != width:
                     raise ValueError(msg)
                 if type(row) is not list:
                     row = _positional_row(row)
                 rows.append(row)
             value = rows
-        elif value.shape[1] != len(ilocs):
-            raise ValueError(msg)
 
         for i, loc in enumerate(ilocs):
+            # a one-column value broadcasts across every column, as numpy
+            #  does on the single-block path
+            pos = 0 if width == 1 else i
             if isinstance(value, list):
-                value_col = [row[i] for row in value]
+                value_col = [row[pos] for row in value]
             else:
-                value_col = value[:, i]
+                value_col = value[:, pos]
                 if is_object_dtype(value_col.dtype):
                     value_col = value_col.tolist()
             self._setitem_single_column(loc, value_col, pi)
@@ -3020,7 +3042,7 @@ class _iLocIndexer(_LocationIndexer):
                     # - Exclude an empty frame, as then there's nothing
                     #   to be inconsistent with.
                     raise TypeError(
-                        f"Invalid value '{value}' for dtype '{dtype}'"
+                        INVALID_SETITEM_VALUE.format(value=value, dtype=dtype)
                     ) from exc
                 self.obj.isetitem(loc, value)
         else:
@@ -3194,14 +3216,6 @@ class _iLocIndexer(_LocationIndexer):
                 "indexer instead, e.g. df.loc[key, :] = values.",
             )
 
-            if not len(self.obj.columns):
-                # GH#17895 no columns, just expand the index
-                new_index = self.obj.index.insert(len(self.obj.index), indexer)
-                self.obj._mgr = self.obj._constructor(
-                    index=new_index, columns=self.obj.columns
-                )._mgr
-                return
-
             has_dtype = hasattr(value, "dtype")
             if isinstance(value, ABCSeries):
                 # append a Series
@@ -3236,6 +3250,14 @@ class _iLocIndexer(_LocationIndexer):
                         value, index=self.obj.columns, name=indexer, dtype=object
                     )
                 value = row
+
+            if not len(self.obj.columns):
+                # GH#17895 no columns, just expand the index
+                new_index = self.obj.index.insert(len(self.obj.index), indexer)
+                self.obj._mgr = self.obj._constructor(
+                    index=new_index, columns=self.obj.columns
+                )._mgr
+                return
 
             if not len(self.obj):
                 # We will ignore the existing dtypes instead of using
@@ -3932,6 +3954,20 @@ def maybe_convert_ix(*args):
         if not isinstance(arg, (np.ndarray, list, ABCSeries, Index)):
             return args
     return np.ix_(*args)
+
+
+def _is_flat_tuple_label(key, labels: Index) -> bool:
+    """
+    Whether ``key`` is a tuple that is itself a label of a non-MultiIndex axis,
+    and so should be looked up as one label rather than as a list of labels.
+    """
+    # GH#21574
+    return (
+        isinstance(key, tuple)
+        and not isinstance(labels, MultiIndex)
+        and is_hashable(key, allow_slice=False)
+        and key in labels
+    )
 
 
 def is_nested_tuple(tup, labels) -> bool:

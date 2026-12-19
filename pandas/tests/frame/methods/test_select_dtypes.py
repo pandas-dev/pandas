@@ -65,7 +65,7 @@ class TestSelectDtypes:
                 "e": [True, False, True],
                 "f": pd.Categorical(list("abc")),
                 "g": pd.date_range("20130101", periods=3),
-                "h": pd.date_range("20130101", periods=3, tz="US/Eastern"),
+                "h": pd.date_range("20130101", periods=3, tz="America/New_York"),
                 "i": pd.date_range("20130101", periods=3, tz="CET"),
                 "j": pd.period_range("2013-01", periods=3, freq="M"),
                 "k": pd.timedelta_range("1 day", periods=3),
@@ -183,7 +183,7 @@ class TestSelectDtypes:
                 "e": [True, False, True],
                 "f": pd.Categorical(list("abc")),
                 "g": pd.date_range("20130101", periods=3),
-                "h": pd.date_range("20130101", periods=3, tz="US/Eastern"),
+                "h": pd.date_range("20130101", periods=3, tz="America/New_York"),
                 "i": pd.date_range("20130101", periods=3, tz="CET"),
                 "j": pd.period_range("2013-01", periods=3, freq="M"),
                 "k": pd.timedelta_range("1 day", periods=3),
@@ -224,7 +224,7 @@ class TestSelectDtypes:
                 "e": [True, False, True],
                 "f": pd.Categorical(list("abc")),
                 "g": pd.date_range("20130101", periods=3),
-                "h": pd.date_range("20130101", periods=3, tz="US/Eastern"),
+                "h": pd.date_range("20130101", periods=3, tz="America/New_York"),
                 "i": pd.date_range("20130101", periods=3, tz="CET"),
                 "j": pd.period_range("2013-01", periods=3, freq="M"),
                 "k": pd.timedelta_range("1 day", periods=3),
@@ -252,7 +252,7 @@ class TestSelectDtypes:
                 "e": [True, False, True],
                 "f": pd.Categorical(list("abc")),
                 "g": pd.date_range("20130101", periods=3),
-                "h": pd.date_range("20130101", periods=3, tz="US/Eastern"),
+                "h": pd.date_range("20130101", periods=3, tz="America/New_York"),
                 "i": pd.date_range("20130101", periods=3, tz="CET"),
                 "j": pd.period_range("2013-01", periods=3, freq="M"),
                 "k": pd.timedelta_range("1 day", periods=3),
@@ -273,7 +273,7 @@ class TestSelectDtypes:
                 "e": [True, False, True],
                 "f": pd.Categorical(list("abc")),
                 "g": pd.date_range("20130101", periods=3),
-                "h": pd.date_range("20130101", periods=3, tz="US/Eastern"),
+                "h": pd.date_range("20130101", periods=3, tz="America/New_York"),
                 "i": pd.date_range("20130101", periods=3, tz="CET"),
                 "j": pd.period_range("2013-01", periods=3, freq="M"),
                 "k": pd.timedelta_range("1 day", periods=3),
@@ -415,7 +415,7 @@ class TestSelectDtypes:
     def test_select_dtypes_datetime_with_tz(self):
         df2 = pd.DataFrame(
             {
-                "A": pd.Timestamp("20130102", tz="US/Eastern"),
+                "A": pd.Timestamp("20130102", tz="America/New_York"),
                 "B": pd.Timestamp("20130603", tz="CET"),
             },
             index=range(5),
@@ -637,7 +637,9 @@ def test_select_dtypes_tz_instance_exact():
     # GH#40234
     df = pd.DataFrame(
         {
-            "a": pd.date_range("2016-01-01", periods=2, tz="US/Eastern", unit="ns"),
+            "a": pd.date_range(
+                "2016-01-01", periods=2, tz="America/New_York", unit="ns"
+            ),
             "b": pd.date_range("2016-01-01", periods=2, tz="UTC", unit="ns"),
             "c": pd.date_range("2016-01-01", periods=2, unit="ns"),
         }
@@ -929,7 +931,7 @@ def test_select_dtypes_ea_class_datetimetz():
     # GH#65366
     df = pd.DataFrame(
         {
-            "a": pd.date_range("2016-01-01", periods=2, tz="US/Pacific"),
+            "a": pd.date_range("2016-01-01", periods=2, tz="America/Los_Angeles"),
             "b": pd.date_range("2016-01-01", periods=2, tz="UTC"),
             "c": pd.date_range("2016-01-01", periods=2),
             "d": [1, 2],
@@ -946,7 +948,7 @@ def test_select_dtypes_datetimetz_string(spec, arg):
     # GH#24558
     df = pd.DataFrame(
         {
-            "a": pd.date_range("2016-01-01", periods=2, tz="US/Pacific"),
+            "a": pd.date_range("2016-01-01", periods=2, tz="America/Los_Angeles"),
             "b": pd.date_range("2016-01-01", periods=2),
         }
     )

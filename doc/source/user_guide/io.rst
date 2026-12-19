@@ -7,11 +7,10 @@
 IO tools (text, CSV, HDF5, ...)
 ===============================
 
-The pandas I/O API is a set of top level ``reader`` functions accessed like
-:func:`pandas.read_csv` that generally return a pandas object. The corresponding
-``writer`` functions are object methods that are accessed like
-:meth:`DataFrame.to_csv`. Below is a table containing available ``readers`` and
-``writers``.
+The pandas I/O API provides top-level reader functions, such as
+:func:`pandas.read_csv`, that return pandas objects. The corresponding writer
+functions are methods on pandas objects, such as :meth:`DataFrame.to_csv`. The
+table below lists the available readers and writers.
 
 .. csv-table::
     :header: "Format Type", "Data Description", "Reader", "Writer"
@@ -386,8 +385,8 @@ form written by :meth:`DataFrame.to_csv` and bare ``1+2j`` are accepted.
 
 Fortunately, pandas offers more than one way to ensure that your column(s)
 contain only one ``dtype``. If you're unfamiliar with these concepts, you can
-see the guides to :ref:`dtypes <basics.dtypes>` and
-:ref:`object conversion <basics.object_conversion>`.
+see the guides to :ref:`basics.dtypes` and
+:ref:`basics.object_conversion`.
 
 
 For instance, you can use the ``converters`` argument
@@ -886,7 +885,7 @@ Note that format inference is sensitive to ``dayfirst``.  With
 If you try to parse a column of date strings, pandas will attempt to guess the format
 from the first non-NaN element, and will then parse the rest of the column with that
 format. If pandas fails to guess the format (for example if your first string is
-``'01 December US/Pacific 2000'``), then a warning will be raised and each
+``'01 December America/Los_Angeles 2000'``), then a warning will be raised and each
 row will be parsed individually by ``dateutil.parser.parse``. The safest
 way to parse dates is to explicitly set ``format=``.
 
@@ -969,7 +968,7 @@ Specifying method for floating-point conversion
    The ``float_precision`` parameter is deprecated. All float precision
    modes now use the same converter.
 
-The parameter ``float_precision`` can be specified in order to use
+The parameter ``float_precision`` can be specified to use
 a specific floating-point converter during parsing with the C engine.
 The options are the ordinary converter, the high-precision converter, and
 the round-trip converter (which is guaranteed to round-trip values after
@@ -1625,7 +1624,7 @@ for those not included in the main ``fsspec``
 distribution.
 
 You can also pass parameters directly to the backend driver. Since ``fsspec`` does not
-utilize the ``AWS_S3_HOST`` environment variable, we can directly define a
+use the ``AWS_S3_HOST`` environment variable, we can directly define a
 dictionary containing the endpoint_url and pass the object into the storage
 option parameter:
 
@@ -1772,7 +1771,7 @@ with optional parameters:
      ``table``, adhering to the JSON `Table Schema`_
 
 * ``date_format`` : string, type of date conversion, 'epoch' for timestamp, 'iso' for ISO8601.
-* ``double_precision`` : The number of decimal places to use when encoding floating point values, default 10.
+* ``double_precision`` : The number of decimal places to use when encoding floating point values, default 10. If ``None``, floating point values are written with the shortest representation that round-trips exactly.
 * ``force_ascii`` : force encoded string to be ASCII, default True.
 * ``date_unit`` : The time unit to encode to, governs timestamp and ISO8601 precision. One of 's', 'ms', 'us' or 'ns' for seconds, milliseconds, microseconds and nanoseconds respectively. Default 'ms'.
 * ``default_handler`` : The handler to call if an object cannot otherwise be converted to a suitable format for JSON. Takes a single argument, which is the object to convert, and returns a serializable object.
@@ -2256,11 +2255,11 @@ A few notes on the generated table schema:
      build_table_schema(s)
 
 * datetimes with a timezone (before serializing), include an additional field
-  ``tz`` with the time zone name (e.g. ``'US/Central'``).
+  ``tz`` with the time zone name (e.g. ``'America/Chicago'``).
 
   .. ipython:: python
 
-     s_tz = pd.Series(pd.date_range("2016", periods=12, tz="US/Central"))
+     s_tz = pd.Series(pd.date_range("2016", periods=12, tz="America/Chicago"))
      build_table_schema(s_tz)
 
 * Periods are converted to timestamps before serialization, and so have the
@@ -2370,7 +2369,7 @@ Reading HTML content
 
 .. warning::
 
-   We **highly encourage** you to read the :ref:`HTML Table Parsing gotchas <io.html.gotchas>`
+   We **highly encourage** you to read :ref:`io.html.gotchas`
    below regarding the issues surrounding the BeautifulSoup4/html5lib/lxml parsers.
 
 The top-level :func:`~pandas.read_html` function can accept an HTML
@@ -2545,13 +2544,13 @@ for example, the function expects a sequence of strings. You may use:
 
 .. code-block:: python
 
-   dfs = pd.read_html(url, match="Metcalf Bank", index_col=0, flavor=["lxml"])
+   dfs = pd.read_html(url, match="Metcalf Bank", index_col=0, engine=["lxml"])
 
-Or you could pass ``flavor='lxml'`` without a list:
+Or you could pass ``engine='lxml'`` without a list:
 
 .. code-block:: python
 
-   dfs = pd.read_html(url, match="Metcalf Bank", index_col=0, flavor="lxml")
+   dfs = pd.read_html(url, match="Metcalf Bank", index_col=0, engine="lxml")
 
 However, if you have bs4 and html5lib installed and pass ``None`` or ``['lxml',
 'bs4']`` then the parse will most likely succeed. Note that *as soon as a parse
@@ -2559,7 +2558,7 @@ succeeds, the function will return*.
 
 .. code-block:: python
 
-   dfs = pd.read_html(url, match="Metcalf Bank", index_col=0, flavor=["lxml", "bs4"])
+   dfs = pd.read_html(url, match="Metcalf Bank", index_col=0, engine=["lxml", "bs4"])
 
 Links can be extracted from cells along with the text using ``extract_links="all"``.
 
@@ -2911,7 +2910,7 @@ Biomedical and Life Science Journals:
          journal-id  journal-title  issn  publisher
    0 Cardiovasc Ultrasound Cardiovascular Ultrasound 1476-7120 NaN
 
-With `lxml`_ as default ``parser``, you access the full-featured XML library
+With `lxml`_ as default ``engine``, you access the full-featured XML library
 that extends Python's ElementTree API. One powerful tool is ability to query
 nodes selectively or conditionally with more expressive XPath:
 
@@ -4025,7 +4024,7 @@ The compression type can be an explicit parameter or be inferred from the file e
 If 'infer', then use ``gzip``, ``bz2``, ``zip``, ``xz``, ``zstd`` if filename ends in ``'.gz'``, ``'.bz2'``, ``'.zip'``,
 ``'.xz'``, or ``'.zst'``, respectively.
 
-The compression parameter can also be a ``dict`` in order to pass options to the
+The compression parameter can also be a ``dict`` to pass options to the
 compression protocol. It must have a ``'method'`` key set to the name
 of the compression protocol, which must be one of
 {``'zip'``, ``'gzip'``, ``'bz2'``, ``'xz'``, ``'zstd'``}. All other key-value pairs are passed to
@@ -4070,7 +4069,7 @@ The default is to 'infer':
    rt = pd.read_pickle("s1.pkl.bz2")
    rt
 
-Passing options to the compression protocol in order to speed up compression:
+Passing options to the compression protocol to speed up compression:
 
 .. ipython:: python
 
@@ -4975,7 +4974,7 @@ the table using a ``where`` that selects all but the missing data.
    automatically. Thus, repeatedly deleting (or removing nodes) and adding
    again, **WILL TEND TO INCREASE THE FILE SIZE**.
 
-   To *repack and clean* the file, use :ref:`ptrepack <io.hdf5-ptrepack>`.
+   To *repack and clean* the file, use :ref:`io.hdf5-ptrepack`.
 
 .. _io.hdf5-notes:
 
@@ -5093,7 +5092,7 @@ Caveats
   convenience you can use ``store.flush(fsync=True)`` to do this for you.
 * Once a ``table`` is created columns (DataFrame)
   are fixed; only exactly the same columns can be appended
-* Be aware that timezones (e.g., ``zoneinfo.ZoneInfo('US/Eastern')``)
+* Be aware that timezones (e.g., ``zoneinfo.ZoneInfo('America/New_York')``)
   are not necessarily equal across timezone versions.  So if data is
   localized to a specific timezone in the HDFStore using one version
   of a timezone library and that data is updated with another version, the data
@@ -5306,7 +5305,7 @@ See the `Full Documentation <https://github.com/wesm/feather>`__.
            "e": [True, False, True],
            "f": pd.Categorical(list("abc")),
            "g": pd.date_range("20130101", periods=3),
-           "h": pd.date_range("20130101", periods=3, tz=pytz.timezone("US/Eastern")),
+           "h": pd.date_range("20130101", periods=3, tz=pytz.timezone("America/New_York")),
            "i": pd.date_range("20130101", periods=3, freq="ns"),
        }
    )
@@ -5390,7 +5389,7 @@ See the documentation for `pyarrow <https://arrow.apache.org/docs/python/>`__ an
            "d": np.arange(4.0, 7.0, dtype="float64"),
            "e": [True, False, True],
            "f": pd.date_range("20130101", periods=3),
-           "g": pd.date_range("20130101", periods=3, tz="US/Eastern"),
+           "g": pd.date_range("20130101", periods=3, tz="America/New_York"),
            "h": pd.Categorical(list("abc")),
            "i": pd.Categorical(list("abc"), ordered=True),
        }

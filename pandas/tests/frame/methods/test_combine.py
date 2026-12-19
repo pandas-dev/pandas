@@ -10,7 +10,7 @@ class TestCombine:
         "data",
         [
             pd.date_range("2000", periods=4),
-            pd.date_range("2000", periods=4, tz="US/Central"),
+            pd.date_range("2000", periods=4, tz="America/Chicago"),
             pd.period_range("2000", periods=4),
             pd.timedelta_range(0, periods=4),
         ],

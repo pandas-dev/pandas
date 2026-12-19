@@ -60,6 +60,7 @@ from pandas.errors.cow import _chained_assignment_method_msg
 from pandas.util._decorators import (
     deprecate_first_arg_keyword,
     deprecate_kwarg,
+    deprecate_nonkeyword_arguments,
 )
 from pandas.util._exceptions import (
     find_stack_level,
@@ -278,6 +279,14 @@ def _fill_bool_ea_na(cond):
     if is_bool_ea(getattr(cond, "dtype", None)):
         return cond.fillna(False)
     return cond
+
+
+def _attrs_equal(left: dict[Hashable, Any], right: dict[Hashable, Any]) -> bool:
+    try:
+        return bool(left == right)
+    except (TypeError, ValueError):
+        # array-like values, GH#45824
+        return False
 
 
 class NDFrame(PandasObject, indexing.IndexingMixin):
@@ -2374,7 +2383,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             Literal["split", "records", "index", "table", "columns", "values"] | None
         ) = None,
         date_format: str | None = None,
-        double_precision: int = 10,
+        double_precision: int | None = 10,
         force_ascii: bool = True,
         date_unit: TimeUnit = "ms",
         default_handler: Callable[[Any], JSONSerializable] | None = None,
@@ -2444,10 +2453,16 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                 'epoch' date format is deprecated and will be removed in a future
                 version, please use 'iso' instead.
 
-        double_precision : int, default 10
+        double_precision : int or None, default 10
             The number of decimal places to use when encoding
             floating point values. The possible maximal value is 15.
             Passing double_precision greater than 15 will raise a ValueError.
+            If None, floating point values are written with the shortest
+            representation that round-trips exactly; float16 values are
+            written with the shortest representation as float32.
+
+            .. versionchanged:: 3.2.0
+                Added support for None.
         force_ascii : bool, default True
             Force encoded string to be ASCII.
         date_unit : str, default 'ms' (milliseconds)
@@ -6251,6 +6266,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             return self.iloc[0:0].copy()
         return self.iloc[-n:].copy()
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "n"])
     @final
     def sample(
         self,
@@ -6584,7 +6600,9 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             if all(bool(obj.attrs) for obj in objs):
                 # all inputs have non-empty attrs
                 attrs = objs[0].attrs
-                have_same_attrs = all(obj.attrs == attrs for obj in objs[1:])
+                have_same_attrs = all(
+                    _attrs_equal(obj.attrs, attrs) for obj in objs[1:]
+                )
                 if have_same_attrs:
                     self.attrs = deepcopy(attrs)
 
@@ -7522,6 +7540,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             axis = 0
         axis = self._get_axis_number(axis)
         method = clean_fill_method(method)
+        limit_area = missing.validate_limit_area(limit_area)
 
         if axis == 1:
             if not self._mgr.is_single_block and inplace:
@@ -10095,6 +10114,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             group_keys=group_keys,
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     @final
     def rank(
         self,
@@ -11249,6 +11269,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             level=level,
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "periods"])
     def shift(
         self,
         periods: int | Sequence[int] = 1,
