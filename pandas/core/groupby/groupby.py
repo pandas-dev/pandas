@@ -2515,6 +2515,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         sort: bool = True,
         ascending: bool = False,
         dropna: bool = True,
+        observed: bool = False,
     ) -> DataFrame | Series:
         """
         Shared implementation of value_counts for SeriesGroupBy and DataFrameGroupBy.
@@ -2564,7 +2565,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
                 df,
                 key=key,
                 sort=False,
-                observed=False,
+                observed=observed,
                 dropna=dropna,
             )
             groupings += list(grouper.groupings)

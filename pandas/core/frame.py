@@ -9776,6 +9776,7 @@ class DataFrame(NDFrame, OpsMixin):
         sort: bool = True,
         ascending: bool = False,
         dropna: bool = True,
+        observed: bool = False,
     ) -> Series:
         """
         Return a Series containing the frequency of each distinct row in the DataFrame.
@@ -9806,6 +9807,10 @@ class DataFrame(NDFrame, OpsMixin):
             Sort in ascending order.
         dropna : bool, default True
             Do not include counts of rows that contain NA values.
+        observed : bool, default False
+            If True, omit unobserved categories of the counted columns.
+
+            .. versionadded:: 3.2.0
 
         Returns
         -------
@@ -9906,7 +9911,7 @@ class DataFrame(NDFrame, OpsMixin):
 
         name = "proportion" if normalize else "count"
         counts = self.groupby(
-            subset, sort=False, dropna=dropna, observed=False
+            subset, sort=False, dropna=dropna, observed=observed
         )._grouper.size()
         counts.name = name
 
