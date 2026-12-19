@@ -1639,6 +1639,7 @@ class RangeIndex(Index):
         fill_value: object = no_default,
         **kwargs: Any,
     ) -> Self | Index:
+        axis = ibase.validate_index_take_axis(axis)
         if kwargs:
             nv.validate_take((), kwargs)
         if is_scalar(indices):
