@@ -524,7 +524,16 @@ class ExponentialMovingWindow(BaseWindow):
         1  1.666667  4.666667  7.666667
         2  2.428571  5.428571  8.428571
         """
+        func = self._resolve_aggregate_func(func)
+        return super().aggregate(func, *args, **kwargs)
+
+    agg = aggregate
+
+    def _resolve_aggregate_func(self, func):
         if callable(func):
+            resolved = common.get_cython_func(func)
+            if resolved in ["mean", "sum", "std", "var"]:
+                return resolved
             # GH#41700 BaseWindow.aggregate falls back to ``self.apply(...)``,
             #  which ExponentialMovingWindow does not implement.
             raise NotImplementedError(
@@ -532,9 +541,13 @@ class ExponentialMovingWindow(BaseWindow):
                 "callables; supported aggregations are mean, sum, std, var, "
                 "cov, corr."
             )
-        return super().aggregate(func, *args, **kwargs)
-
-    agg = aggregate
+        if isinstance(func, list):
+            return [self._resolve_aggregate_func(arg) for arg in func]
+        if isinstance(func, dict):
+            return {
+                key: self._resolve_aggregate_func(value) for key, value in func.items()
+            }
+        return func
 
     def mean(
         self,
