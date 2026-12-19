@@ -145,13 +145,22 @@ def _evaluate_numexpr(op, op_str, left_op, right_op):
     result = None
 
     if _can_use_numexpr(op, op_str, left_op, right_op, "evaluate"):
-        is_reversed = op.__name__.strip("_").startswith("r")
-        if is_reversed:
-            # we were originally called by a reversed op method
-            left_op, right_op = right_op, left_op
-
         left_value = left_op
         right_value = right_op
+        if type(right_value) in (int, float):
+            # numexpr treats Python scalars as int64/float64 instead of weak
+            # scalars (NEP 50), e.g. float32 * float -> float64; cast to the
+            # NumPy result dtype first (GH#61951).
+            try:
+                right_value = np.result_type(left_value, right_value).type(right_value)
+            except OverflowError:
+                # scalar does not fit the array dtype (e.g. int32 + 2**40);
+                # fall back to NumPy, which raises or compares correctly
+                return _evaluate_standard(op, op_str, left_op, right_op)
+
+        if op.__name__.strip("_").startswith("r"):
+            # we were originally called by a reversed op method
+            left_value, right_value = right_value, left_value
 
         try:
             result = ne.evaluate(
@@ -159,19 +168,16 @@ def _evaluate_numexpr(op, op_str, left_op, right_op):
                 local_dict={"left_value": left_value, "right_value": right_value},
                 casting="safe",
             )
-            result = normalize_numexpr_result(result)
         except TypeError:
             # fall back to numpy for anything numexpr rejects
             pass
         except NotImplementedError:
-            if _bool_arith_fallback(op_str, left_op, right_op):
+            if _bool_arith_fallback(op_str, left_value, right_value):
                 pass
             else:
                 raise
-
-        if is_reversed:
-            # reverse order to original for fallback
-            left_op, right_op = right_op, left_op
+        else:
+            result = normalize_numexpr_result(result)
 
     if _TEST_MODE:
         _store_test_result(result is not None)

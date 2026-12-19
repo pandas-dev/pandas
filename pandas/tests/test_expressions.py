@@ -563,3 +563,120 @@ class TestExpressions:
             right = np.ones(3, dtype=right_dtype)
             result = expr._can_use_numexpr(operator.add, "+", left, right, "evaluate")
         assert result is expected
+
+    @pytest.mark.parametrize(
+        "dtype,scalar",
+        [
+            ("float32", 3),
+            ("float32", 0.1),
+            ("float32", np.float32(0.1)),
+            ("float32", float("inf")),
+            ("int32", 3),
+            ("int32", 0.1),
+            ("int32", np.int32(3)),
+            ("float64", 2**64),
+        ],
+    )
+    @pytest.mark.parametrize(
+        "opname",
+        [
+            "__add__",
+            "__radd__",
+            "__rsub__",
+            "__mul__",
+            "__truediv__",
+            "__eq__",
+            "__lt__",
+            "__gt__",
+        ],
+    )
+    @pytest.mark.parametrize("box", [pd.Index, pd.Series, DataFrame])
+    def test_scalar_op_matches_numpy(self, opname, scalar, dtype, box, monkeypatch):
+        # GH#61951 numexpr treated Python scalars as int64/float64, upcasting
+        # float32/int32 results and comparing float32 values at float64 precision
+        obj = tm.box_expected(np.array([-2, 0, 0.1, 1, 2.5, 3]).astype(dtype), box)
+        op = getattr(obj, opname)
+        with pd.option_context("compute.use_numexpr", False):
+            expected = op(scalar)
+
+        with monkeypatch.context() as m:
+            m.setattr(expr, "_MIN_ELEMENTS", 0)
+            expr.set_test_mode(True)
+            try:
+                result = op(scalar)
+                used_numexpr = expr.get_test_result()
+            finally:
+                expr.set_test_mode(False)
+
+        assert used_numexpr, "Did not use numexpr as expected."
+        tm.assert_equal(result, expected)
+
+    @pytest.mark.parametrize(
+        "dtype,scalar",
+        [
+            ("int32", 2**40),
+            ("int32", -(2**40)),
+            ("int64", 2**64),
+        ],
+    )
+    @pytest.mark.parametrize("box", [pd.Index, pd.Series, DataFrame])
+    def test_scalar_cmp_out_of_bounds(
+        self, comparison_op, dtype, scalar, box, monkeypatch
+    ):
+        # GH#61951 out-of-bounds Python int cannot be cast for numexpr;
+        # comparison falls back to NumPy
+        obj = tm.box_expected(np.array([-2, 0, 1, 3], dtype=dtype), box)
+        with pd.option_context("compute.use_numexpr", False):
+            expected = comparison_op(obj, scalar)
+
+        with monkeypatch.context() as m:
+            m.setattr(expr, "_MIN_ELEMENTS", 0)
+            expr.set_test_mode(True)
+            try:
+                result = comparison_op(obj, scalar)
+                used_numexpr = expr.get_test_result()
+            finally:
+                expr.set_test_mode(False)
+
+        assert not used_numexpr, "Used numexpr unexpectedly."
+        tm.assert_equal(result, expected)
+
+    @pytest.mark.parametrize(
+        "dtype,scalar,msg",
+        [
+            ("int32", 2**40, "|".join(["out of bounds for int32", "too large"])),
+            ("int64", 2**64, "too large to convert"),
+            ("float32", 2**1024, "too large to convert"),
+        ],
+    )
+    @pytest.mark.parametrize("opname", ["__add__", "__rsub__"])
+    @pytest.mark.parametrize("box", [pd.Index, pd.Series, DataFrame])
+    def test_scalar_arith_out_of_bounds_raises(
+        self, dtype, scalar, msg, opname, box, monkeypatch
+    ):
+        # GH#61951 like NumPy, an op with an out-of-bounds Python int raises
+        obj = tm.box_expected(np.array([-2, 0, 1, 3], dtype=dtype), box)
+        op = getattr(obj, opname)
+        with monkeypatch.context() as m:
+            m.setattr(expr, "_MIN_ELEMENTS", 0)
+            expr.set_test_mode(True)
+            try:
+                with pytest.raises(OverflowError, match=msg):
+                    op(scalar)
+                used_numexpr = expr.get_test_result()
+            finally:
+                expr.set_test_mode(False)
+
+        assert not used_numexpr, "Used numexpr unexpectedly."
+
+    def test_inplace_mul_float32_column_numexpr(self, monkeypatch):
+        # GH#61951 in-place *= on a large float32 column raised TypeError when
+        # numexpr upcast the result to float64
+        df = DataFrame({"foo": np.full(10, 0.001, dtype="float32")})
+        with monkeypatch.context() as m:
+            m.setattr(expr, "_MIN_ELEMENTS", 0)
+            df.loc[:, "foo"] *= np.float32(0.001)
+        expected = DataFrame(
+            {"foo": np.full(10, np.float32(0.001) * np.float32(0.001), dtype="float32")}
+        )
+        tm.assert_frame_equal(df, expected)
