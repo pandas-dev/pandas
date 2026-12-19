@@ -416,11 +416,11 @@ CSVEngine: TypeAlias = Literal["c", "python", "pyarrow", "python-fwf"]
 # read_json engines
 JSONEngine: TypeAlias = Literal["ujson", "pyarrow"]
 
-# read_xml parsers
-XMLParsers: TypeAlias = Literal["lxml", "etree"]
+# read_xml / to_xml engines
+XMLEngine: TypeAlias = Literal["lxml", "etree"]
 
-# read_html flavors
-HTMLFlavors: TypeAlias = Literal["lxml", "html5lib", "bs4"]
+# read_html engines
+HTMLEngine: TypeAlias = Literal["lxml", "html5lib", "bs4"]
 
 # Interval closed type
 IntervalLeftRight: TypeAlias = Literal["left", "right"]

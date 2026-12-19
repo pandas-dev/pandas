@@ -362,6 +362,52 @@ def test_map_defaultdict_unmutated(na_action):
     assert default_map == expected_default_map
 
 
+@pytest.mark.parametrize(
+    "dtype, expected_dtype",
+    [
+        ("Int64", "Int64"),
+        ("Float64", "Int64"),
+        pytest.param(
+            "int64[pyarrow]", "int64[pyarrow]", marks=td.skip_if_no("pyarrow")
+        ),
+    ],
+)
+def test_map_defaultdict_na_matches_nan_key(dtype, expected_dtype):
+    # GH#72094
+    ser = pd.Series([1, None], dtype=dtype)
+    result = ser.map(defaultdict(lambda: 0, {1: 10, np.nan: -1}))
+    expected = pd.Series([10, -1], dtype=expected_dtype)
+    tm.assert_series_equal(result, expected)
+
+
+def test_map_defaultdict_na_key_takes_precedence_over_nan_key():
+    # GH#72094
+    ser = pd.Series([1, None], dtype="Int64")
+    result = ser.map(defaultdict(lambda: 0, {1: 10, pd.NA: -2, np.nan: -1}))
+    expected = pd.Series([10, -2], dtype="Int64")
+    tm.assert_series_equal(result, expected)
+
+
+def test_map_defaultdict_na_does_not_match_nan_key_distinguish_nan_and_na():
+    # GH#72094
+    ser = pd.Series([1, None], dtype="Int64")
+    with pd.option_context("future.distinguish_nan_and_na", True):
+        result = ser.map(defaultdict(lambda: 0, {1: 10, np.nan: -1}))
+    expected = pd.Series([10, 0], dtype="Int64")
+    tm.assert_series_equal(result, expected)
+
+
+@pytest.mark.parametrize("values", [[np.nan, None], [None, np.nan]])
+def test_map_defaultdict_na_does_not_match_inserted_nan_key(values):
+    # GH#72094 looking up NaN inserts a nan key, which a later NA must not match
+    pa = pytest.importorskip("pyarrow")
+    ser = pd.Series(pd.arrays.ArrowExtensionArray(pa.array(values, type=pa.float64())))
+    mapper = defaultdict(lambda: len(mapper))  # each new key gets the next id
+    result = ser.map(mapper)
+    expected = pd.Series([0, 1], dtype="int64[pyarrow]")
+    tm.assert_series_equal(result, expected)
+
+
 @pytest.mark.parametrize("arg_func", [dict, pd.Series])
 def test_map_dict_ignore_na(arg_func):
     # GH#47527
@@ -462,13 +508,13 @@ def test_map_box_dt64(unit):
 
 def test_map_box_dt64tz(unit):
     vals = [
-        pd.Timestamp("2011-01-01", tz="US/Eastern"),
-        pd.Timestamp("2011-01-02", tz="US/Eastern"),
+        pd.Timestamp("2011-01-01", tz="America/New_York"),
+        pd.Timestamp("2011-01-02", tz="America/New_York"),
     ]
     ser = pd.Series(vals).dt.as_unit(unit)
-    assert ser.dtype == f"datetime64[{unit}, US/Eastern]"
+    assert ser.dtype == f"datetime64[{unit}, America/New_York]"
     res = ser.map(lambda x: f"{type(x).__name__}_{x.day}_{x.tz}")
-    exp = pd.Series(["Timestamp_1_US/Eastern", "Timestamp_2_US/Eastern"])
+    exp = pd.Series(["Timestamp_1_America/New_York", "Timestamp_2_America/New_York"])
     tm.assert_series_equal(res, exp)
 
 

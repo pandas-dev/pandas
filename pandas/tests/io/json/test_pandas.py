@@ -10,7 +10,6 @@ import os
 from pathlib import Path
 import re
 import sys
-from urllib.error import HTTPError
 import uuid
 
 import numpy as np
@@ -1480,12 +1479,8 @@ class TestPandasContainer:
         # GH#29125 a failed fetch must not be reported as a missing file
         httpserver.serve_content("not found", code=404)
 
-        try:
-            with pytest.raises(HTTPError, match="HTTP Error 404") as err:
-                pd.read_json(httpserver.url)
-        finally:
-            # has a file-like handle that we can close
-            err.value.close()
+        with tm.raises_http_error(match="HTTP Error 404"):
+            pd.read_json(httpserver.url)
 
     @pytest.mark.network
     @pytest.mark.single_cpu
@@ -1708,7 +1703,9 @@ class TestPandasContainer:
 
     def test_datetime_tz(self, unit):
         # GH4377 df.to_json segfaults with non-ndarray blocks
-        tz_range = pd.date_range("20130101", periods=3, tz="US/Eastern").as_unit(unit)
+        tz_range = pd.date_range("20130101", periods=3, tz="America/New_York").as_unit(
+            unit
+        )
         tz_naive = tz_range.tz_convert("utc").tz_localize(None)
 
         df = pd.DataFrame(
@@ -1747,7 +1744,7 @@ class TestPandasContainer:
         "ts",
         [
             pd.Timestamp("2013-01-10 05:00:00Z"),
-            pd.Timestamp("2013-01-10 00:00:00", tz="US/Eastern"),
+            pd.Timestamp("2013-01-10 00:00:00", tz="America/New_York"),
             pd.Timestamp("2013-01-10 00:00:00-0500"),
         ],
     )
@@ -1770,7 +1767,9 @@ class TestPandasContainer:
         "tz_range",
         [
             pd.date_range("2013-01-01 05:00:00Z", periods=2, unit="ns"),
-            pd.date_range("2013-01-01 00:00:00", periods=2, tz="US/Eastern", unit="ns"),
+            pd.date_range(
+                "2013-01-01 00:00:00", periods=2, tz="America/New_York", unit="ns"
+            ),
             pd.date_range("2013-01-01 00:00:00-0500", periods=2, unit="ns"),
         ],
     )
@@ -1826,7 +1825,7 @@ class TestPandasContainer:
         # equivalent object-dtype Timestamps for every orient, keeping the
         # trailing "Z" -- the "split" data path in particular regressed when
         # values were taken straight from the datetime64 ndarray
-        dti = pd.date_range("2013-01-01 05:00:00", periods=2, tz="US/Eastern")
+        dti = pd.date_range("2013-01-01 05:00:00", periods=2, tz="America/New_York")
         ser = pd.Series(dti, index=dti)
         expected = pd.Series(dti.astype(object), index=dti.astype(object))
         assert ser.to_json(orient=orient, date_format="iso") == expected.to_json(
@@ -1838,10 +1837,10 @@ class TestPandasContainer:
             orient=orient, date_format="iso"
         )
 
-    @pytest.mark.parametrize("tz", ["Asia/Tokyo", "US/Pacific"])
+    @pytest.mark.parametrize("tz", ["Asia/Tokyo", "America/Los_Angeles"])
     def test_tz_aware_sub_minute_offset(self, tz):
         # local mean time offsets carry seconds (Asia/Tokyo is +09:18:59 before
-        # 1888, US/Pacific is -07:52:58 before 1883); those seconds used to be
+        # 1888, America/Los_Angeles is -07:52:58 before 1883); those seconds used to be
         # truncated away, shifting the serialized UTC instant by up to 59s
         dti = pd.DatetimeIndex(["1800-01-01"], tz="UTC").tz_convert(tz)
         assert dti[0].utcoffset().total_seconds() % 60 != 0
@@ -1878,13 +1877,13 @@ class TestPandasContainer:
         )
         assert result == expected
 
-    @pytest.mark.parametrize("tz", [None, "UTC", "US/Eastern"])
+    @pytest.mark.parametrize("tz", [None, "UTC", "America/New_York"])
     def test_timestamp_nanoseconds_preserved(self, tz):
         # GH#53473 Timestamps serialized as objects (including tz-aware
         # DataFrame columns) used to drop their sub-microsecond part
         dti = pd.DatetimeIndex(["2023-01-01 00:00:00.333333333"]).tz_localize(tz)
         suffix = "" if tz is None else "Z"
-        utc_hour = "05" if tz == "US/Eastern" else "00"
+        utc_hour = "05" if tz == "America/New_York" else "00"
         iso = f"2023-01-01T{utc_hour}:00:00.333333333{suffix}"
         epoch = dti.as_unit("ns").asi8[0]
 
