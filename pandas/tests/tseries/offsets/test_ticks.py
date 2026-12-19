@@ -11,6 +11,7 @@ import numpy as np
 import pytest
 
 from pandas._libs.tslibs.offsets import delta_to_tick
+from pandas.errors import Pandas4Warning
 
 import pandas as pd
 import pandas._testing as tm
@@ -284,11 +285,27 @@ def test_tick_mul_float():
     assert result == expected
     assert isinstance(result, Micro)
 
-    # Case where we bump up to the next type
-    result = off * 1.25
+    # Case where we bump up to the next type, deprecated GH#73008
+    msg = "Multiplying Micro by a float that does not give an integer multiple"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        result = off * 1.25
     expected = Nano(2500)
     assert result == expected
     assert isinstance(result, Nano)
+
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        result = 1.25 * off
+    assert result == expected
+
+    # float32 multiplier keeps its own precision
+    with tm.assert_produces_warning(Pandas4Warning, match="Multiplying Hour"):
+        result = Hour(1) * np.float32(1.1)
+    assert result == Minute(66)
+    assert isinstance(result, Minute)
+
+    # No higher resolution available: raises without warning
+    with pytest.raises(ValueError, match="Could not convert to integer offset"):
+        Nano(1) * 1.5
 
 
 @pytest.mark.parametrize("cls", tick_classes)

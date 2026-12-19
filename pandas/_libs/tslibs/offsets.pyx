@@ -1395,9 +1395,7 @@ cdef class Tick(SingleConstructorOffset):
                 "Tick offset with `normalize=True` is not allowed."
             )
 
-    # Note: Without making this cpdef, we get AttributeError when calling
-    #  from __mul__
-    cpdef Tick _next_higher_resolution(Tick self):
+    cdef Tick _next_higher_resolution(Tick self):
         if type(self) is Hour:
             return Minute(self._n * 60)
         if type(self) is Minute:
@@ -1523,8 +1521,21 @@ cdef class Tick(SingleConstructorOffset):
             #  to a higher-resolution subclass
             if np.isclose(n % 1, 0):
                 return type(self)(int(n))
-            new_self = self._next_higher_resolution()
-            return new_self * other
+            result = tick_mul_float(self, other)
+
+            from pandas.errors import Pandas4Warning
+
+            warnings.warn(
+                f"Multiplying {type(self).__name__} by a float that does not "
+                "give an integer multiple is deprecated. In a future version, "
+                "this will round toward zero to a whole number of "
+                f"{type(self).__name__} units instead of returning a "
+                f"{type(result).__name__} offset. To keep the current behavior, "
+                "convert to a higher-resolution offset before multiplying.",
+                Pandas4Warning,
+                stacklevel=find_stack_level(),
+            )
+            return result
         return BaseOffset.__mul__(self, other)
 
     def __rmul__(self, other):
@@ -1577,6 +1588,22 @@ cdef class Tick(SingleConstructorOffset):
     def __setstate__(self, state):
         self._n = state["n"]
         self._normalize = False
+
+
+cpdef Tick tick_mul_float(Tick tick, other):
+    """
+    Multiply by a float, moving to the next higher-resolution Tick subclass
+    until the result is an integer multiple. Raises ValueError past Nano.
+    """
+    # other is untyped so np.float32 keeps its own precision
+    cdef:
+        Tick new_tick = tick
+        object n = other * tick._n
+
+    while not np.isclose(n % 1, 0):
+        new_tick = new_tick._next_higher_resolution()
+        n = other * new_tick._n
+    return type(new_tick)(int(n))
 
 
 cdef class Day(SingleConstructorOffset):
@@ -8153,12 +8180,11 @@ cpdef to_offset(freq, bint is_period=False):
                     offset = _get_offset(name)
                 if tick_info is not None and isinstance(stride, str) and \
                         "." in stride:
-                    # For these prefixes, fractional strides like "2.5min"
-                    #  go through Tick.__mul__(float) which handles unit
-                    #  promotion to a higher-resolution Tick subclass.
+                    # Fractional strides like "2.5min" promote to a
+                    #  higher-resolution Tick subclass, see GH#14378
                     td = Timedelta(1, unit=name)
                     off = delta_to_tick(td)
-                    offset = off * float(stride)
+                    offset = tick_mul_float(off, float(stride))
                     if n != 0:
                         # If n==0, stride_sign is already in the offset
                         offset *= stride_sign
