@@ -434,7 +434,8 @@ class ADBCDatabase(PandasSQL):
                 if not schema_record:
                     continue
 
-                for table_record in schema_record["db_schema_tables"]:
+                # GH#59841: db_schema_tables is None for an empty schema
+                for table_record in schema_record["db_schema_tables"] or []:
                     if table_record["table_name"] == name:
                         return True
 
