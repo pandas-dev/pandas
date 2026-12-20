@@ -552,7 +552,7 @@ class TestGroupBy:
             }
         )
         df["datetime"] = df["datetime"].apply(
-            lambda d: pd.Timestamp(d, tz="US/Pacific")
+            lambda d: pd.Timestamp(d, tz="America/Los_Angeles")
         )
 
         exp_idx1 = pd.DatetimeIndex(
@@ -564,7 +564,7 @@ class TestGroupBy:
                 "2011-07-19 09:00:00",
                 "2011-07-19 09:00:00",
             ],
-            tz="US/Pacific",
+            tz="America/Los_Angeles",
             name="datetime",
         )
         exp_idx2 = pd.Index(["a", "b"] * 3, name="label")

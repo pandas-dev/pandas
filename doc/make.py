@@ -9,7 +9,6 @@ Usage
 -----
     $ python make.py clean
     $ python make.py html
-    $ python make.py latex
 """
 
 import argparse
@@ -62,7 +61,7 @@ class DocBuilder:
             os.environ["SPHINX_PATTERN"] = "whatsnew"
 
         self.single_doc_html = None
-        if single_doc and single_doc.endswith(".rst"):
+        if single_doc and single_doc.endswith((".rst", ".ipynb")):
             self.single_doc_html = os.path.splitext(single_doc)[0] + ".html"
         elif single_doc:
             self.single_doc_html = f"reference/api/pandas.{single_doc}.html"
@@ -124,14 +123,14 @@ class DocBuilder:
 
         Parameters
         ----------
-        kind : {'html', 'latex', 'linkcheck'}
+        kind : {'html', 'linkcheck'}
 
         Examples
         --------
         >>> DocBuilder(num_jobs=4)._sphinx_build("html")
         """
-        if kind not in ("html", "latex", "linkcheck"):
-            raise ValueError(f"kind must be html, latex or linkcheck, not {kind}")
+        if kind not in ("html", "linkcheck"):
+            raise ValueError(f"kind must be html or linkcheck, not {kind}")
 
         cmd = ["sphinx-build", "-b", kind]
         if self.num_jobs:
@@ -189,7 +188,7 @@ class DocBuilder:
             os.path.join(root_build_path, "static", "img"),
         )
 
-        pages = {"index": ""}
+        pages = {"index": "", "getting_started": "getting_started/"}
         for dirname, _, fnames in os.walk(SOURCE_PATH):
             for fname in fnames:
                 if fname.endswith(".md"):
@@ -248,30 +247,6 @@ class DocBuilder:
                     self._open_browser(os.path.join("whatsnew", "index.html"))
 
         return ret_code
-
-    def latex(self, force=False):
-        """
-        Build PDF documentation.
-        """
-        if sys.platform == "win32":
-            sys.stderr.write("latex build has not been tested on windows\n")
-        else:
-            ret_code = self._sphinx_build("latex")
-            os.chdir(os.path.join(BUILD_PATH, "latex"))
-            if force:
-                for i in range(3):
-                    self._run_os("pdflatex", "-interaction=nonstopmode", "pandas.tex")
-                raise SystemExit(
-                    'You should check the file "build/latex/pandas.pdf" for problems.'
-                )
-            self._run_os("make")
-            return ret_code
-
-    def latex_forced(self):
-        """
-        Build PDF documentation with retries to find missing references.
-        """
-        return self.latex(force=True)
 
     @staticmethod
     def clean() -> None:
