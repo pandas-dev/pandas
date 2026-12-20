@@ -16890,7 +16890,7 @@ class DataFrame(NDFrame, OpsMixin):
                 "DataFrame, use DataFrame.corrwith."
             )
         data = self._get_numeric_data() if numeric_only else self
-        if method in ("spearman", "kendall") and data._mgr.any_extension_types:
+        if method in ("spearman", "kendall"):
             from pandas.core.methods.corr import encode_ordered_categoricals
 
             data = encode_ordered_categoricals(data)
@@ -17090,6 +17090,11 @@ class DataFrame(NDFrame, OpsMixin):
         are first aligned along both axes before computing the
         correlations.
 
+        Spearman and Kendall correlation use the category order when the
+        vector being compared is an ordered categorical. For row-wise
+        comparisons this requires a common ordered categorical dtype
+        across the columns of that frame.
+
         Parameters
         ----------
         other : DataFrame, Series
@@ -17193,6 +17198,13 @@ class DataFrame(NDFrame, OpsMixin):
             correl = num / dom
 
         elif method in ["kendall", "spearman"] or callable(method):
+            if method in ("kendall", "spearman"):
+                from pandas.core.methods.corr import encode_ordered_categoricals
+
+                # Encode after transposing so a mixed row never combines
+                # category codes from one column with values from another.
+                left = encode_ordered_categoricals(left)
+                right = encode_ordered_categoricals(right)
 
             def c(x):
                 return nanops.nancorr(x[0], x[1], method=method)
