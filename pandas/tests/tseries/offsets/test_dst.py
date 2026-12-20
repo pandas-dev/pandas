@@ -49,11 +49,14 @@ class TestDST:
 
     # test both basic names and dateutil timezones
     timezone_utc_offsets = {
-        pytz.timezone("US/Eastern"): {
+        pytz.timezone("America/New_York"): {
             "utc_offset_daylight": -4,
             "utc_offset_standard": -5,
         },
-        "dateutil/US/Pacific": {"utc_offset_daylight": -7, "utc_offset_standard": -8},
+        "dateutil/America/Los_Angeles": {
+            "utc_offset_daylight": -7,
+            "utc_offset_standard": -8,
+        },
     }
     valid_date_offsets_singular = [
         "weekday",
@@ -98,7 +101,7 @@ class TestDST:
             and offset_n == 1
             and tstart
             == Timestamp(
-                "2013-11-03 01:59:59.999999-0500", tz=pytz.timezone("US/Eastern")
+                "2013-11-03 01:59:59.999999-0500", tz=pytz.timezone("America/New_York")
             )
         ):
             # This addition results in an ambiguous wall time
@@ -151,7 +154,7 @@ class TestDST:
         else:
             # the offset should be the same as if it was done in UTC
             assert t == (tstart.tz_convert("UTC") + offset).tz_convert(
-                pytz.timezone("US/Pacific")
+                pytz.timezone("America/Los_Angeles")
             )
 
     def _make_timestamp(self, string, hrs_offset, tz):
@@ -221,8 +224,8 @@ class TestDST:
     def test_all_offset_classes(self, tup):
         offset, test_values = tup
 
-        first = Timestamp(test_values[0], tz="US/Eastern") + offset()
-        second = Timestamp(test_values[1], tz="US/Eastern")
+        first = Timestamp(test_values[0], tz="America/New_York") + offset()
+        second = Timestamp(test_values[1], tz="America/New_York")
         assert first == second
 
 
@@ -245,7 +248,7 @@ class TestDST:
             Timestamp("2021-10-31 01:20"),
             Timestamp("2021-11-07 01:20"),
             CustomBusinessDay(2, weekmask="Sun Mon"),
-            "US/Eastern",
+            "America/New_York",
         ),
         (
             Timestamp("2020-04-03 01:30"),

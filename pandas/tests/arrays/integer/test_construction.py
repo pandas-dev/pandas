@@ -230,6 +230,18 @@ def test_to_integer_array_mixed_int_str():
         IntegerArray._from_sequence(np.array([1.5, "2"], dtype=object), dtype="Int64")
 
 
+def test_to_integer_array_object_str_with_nan(using_nan_is_na):
+    # GH#71918
+    arr = np.array(["1", "2", np.nan], dtype=object)
+    if using_nan_is_na:
+        result = pd.array(arr, dtype="Int64")
+        expected = pd.array([1, 2, pd.NA], dtype="Int64")
+        tm.assert_extension_array_equal(result, expected)
+    else:
+        with pytest.raises(ValueError, match="cannot convert float NaN to integer"):
+            pd.array(arr, dtype="Int64")
+
+
 @pytest.mark.parametrize(
     "bool_values, int_values, target_dtype, expected_dtype",
     [

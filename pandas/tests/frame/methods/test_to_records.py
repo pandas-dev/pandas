@@ -1,5 +1,5 @@
 from collections import abc
-import email
+import email.message
 from email.parser import Parser
 
 import numpy as np
@@ -45,7 +45,7 @@ class TestDataFrameToRecords:
     def test_to_records_dt64tz_column(self):
         # GH#32535 dont less tz in to_records
         df = pd.DataFrame(
-            {"A": pd.date_range("2012-01-01", "2012-01-02", tz="US/Eastern")}
+            {"A": pd.date_range("2012-01-01", "2012-01-02", tz="America/New_York")}
         )
 
         result = df.to_records()
@@ -62,7 +62,7 @@ class TestDataFrameToRecords:
             ["one", "two", "one", "two", "one", "two", "one", "two"],
         ]
         data = np.zeros((8, 4))
-        df = pd.DataFrame(data, index=index)
+        df = pd.DataFrame(data, index=pd.MultiIndex.from_arrays(index))
         r = df.to_records(index=True)["level_0"]
         assert "bar" in r
         assert "one" not in r
@@ -516,7 +516,7 @@ class TestDataFrameToRecords:
         )
         tm.assert_almost_equal(result, expected)
 
-    @pytest.mark.parametrize("tz", ["UTC", "GMT", "US/Eastern"])
+    @pytest.mark.parametrize("tz", ["UTC", "GMT", "America/New_York"])
     def test_to_records_datetimeindex_with_tz(self, tz):
         # GH#13937
         dr = pd.date_range("2016-01-01", periods=10, freq="s", tz=tz)

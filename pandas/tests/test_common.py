@@ -197,7 +197,10 @@ def test_version_tag():
         ) from err
 
 
-@pytest.mark.parametrize("obj", [obj for obj in pd.__dict__.values() if callable(obj)])
+# getattr, not pd.__dict__.values(): PEP 810 lazy imports leave non-callable proxies
+@pytest.mark.parametrize(
+    "obj", [obj for obj in (getattr(pd, name) for name in dir(pd)) if callable(obj)]
+)
 def test_serializable(obj, temp_file):
     # GH 35611
     unpickled = tm.round_trip_pickle(obj, temp_file)
@@ -282,7 +285,7 @@ class TestIsBoolIndexer:
         tup = ("A", ("B", 2))
         assert not com.is_bool_indexer([tup])
 
-        ser = pd.Series([42], index=[tup])
+        ser = pd.Series([42], index=pd.Index([tup], tupleize_cols=False))
         tm.assert_series_equal(ser[[tup]], ser)
 
 
@@ -319,6 +322,7 @@ def test_str_size():
 
 
 @pytest.mark.skipif(WASM, reason="Can't start subprocesses in WASM")
+@pytest.mark.single_cpu
 @pytest.mark.parametrize("lazy_imports", ["normal", "all"])
 def test_import_initializes_c_apis_and_options(lazy_imports):
     # GH#71173

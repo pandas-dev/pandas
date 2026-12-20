@@ -38,6 +38,16 @@ class EqualsTests:
         other = pd.Index(list("abc"))
         assert not index.equals(other)
 
+    def test_equals_mismatched_reso(self, index):
+        # GH#55694
+        if isinstance(index, pd.PeriodIndex):
+            pytest.skip("PeriodIndex has no resolution to mismatch")
+        other = index.as_unit("s")
+        assert index.dtype != other.dtype
+        assert index.equals(other)
+        assert other.equals(index)
+        assert index._data.equals(other._data)
+
 
 class TestPeriodIndexEquals(EqualsTests):
     @pytest.fixture
@@ -96,7 +106,9 @@ class TestDatetimeIndexEquals(EqualsTests):
         assert not idx.equals(list(idx))
         assert not idx.equals(pd.Series(idx))
 
-        idx2 = pd.DatetimeIndex(["2011-01-01", "2011-01-02", "NaT"], tz="US/Pacific")
+        idx2 = pd.DatetimeIndex(
+            ["2011-01-01", "2011-01-02", "NaT"], tz="America/Los_Angeles"
+        )
         assert not idx.equals(idx2)
         assert not idx.equals(idx2.copy())
         assert not idx.equals(idx2.astype(object))
@@ -105,7 +117,7 @@ class TestDatetimeIndexEquals(EqualsTests):
         assert not idx.equals(pd.Series(idx2))
 
         # same internal, different tz
-        idx3 = pd.DatetimeIndex(idx.asi8, tz="US/Pacific")
+        idx3 = pd.DatetimeIndex(idx.asi8, tz="America/Los_Angeles")
         tm.assert_numpy_array_equal(idx.asi8, idx3.asi8)
         assert not idx.equals(idx3)
         assert not idx.equals(idx3.copy())

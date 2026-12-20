@@ -17,6 +17,7 @@ from pandas._config import using_string_dtype
 
 from pandas._libs import lib
 from pandas.util._exceptions import find_stack_level
+from pandas.util._validators import validate_bool_kwarg
 
 from pandas.core.dtypes.common import (
     ensure_object,
@@ -643,7 +644,7 @@ class StringMethods(NoNewAttributesMixin):
         >>> idx.str.cat(pd.Series(["x", "y", "z"]).to_numpy())
         Index(['ax', 'by', 'cz'], dtype='str')
 
-        For more examples, see :ref:`here <text.concatenate>`.
+        For more examples, see :ref:`string concatenation <text.concatenate>`.
         """
         # TODO: dispatch
         from pandas import (
@@ -931,6 +932,9 @@ class StringMethods(NoNewAttributesMixin):
                        0
         0  foojpgbar.jpg
         """
+        if regex is not None:
+            validate_bool_kwarg(regex, "regex")
+            regex = bool(regex)
         if regex is False and is_re(pat):
             raise ValueError(
                 "Cannot use a compiled regex as replacement pattern with regex=False"
@@ -1096,7 +1100,7 @@ class StringMethods(NoNewAttributesMixin):
 
         Parameters
         ----------
-        sep : str, default whitespace
+        sep : str, default " "
             String to split on.
         expand : bool, default True
             If True, return DataFrame/MultiIndex expanding dimensionality.
@@ -1438,6 +1442,7 @@ class StringMethods(NoNewAttributesMixin):
             If True, case sensitive.
         flags : int, default 0 (no flags)
             Flags to pass through to the re module, e.g. re.IGNORECASE.
+            Inline flags in `pat`, e.g. ``(?i)``, are equivalent.
         na : scalar, optional
             Fill value for missing values. The default depends on dtype of the
             array. For the ``"str"`` dtype, ``False`` is used. For object
@@ -1536,6 +1541,9 @@ class StringMethods(NoNewAttributesMixin):
         4    False
         dtype: bool
         """
+        validate_bool_kwarg(regex, "regex")
+        if regex is not None:
+            regex = bool(regex)
         if regex:
             try:
                 has_groups = re.compile(pat).groups
@@ -1576,6 +1584,7 @@ class StringMethods(NoNewAttributesMixin):
             If True, case sensitive.
         flags : int, default 0 (no flags)
             Regex module flags, e.g. re.IGNORECASE.
+            Inline flags in `pat`, e.g. ``(?i)``, are equivalent.
         na : scalar, optional
             Fill value for missing values. The default depends on dtype of the
             array. For the ``"str"`` dtype, ``False`` is used. For object
@@ -1605,57 +1614,8 @@ class StringMethods(NoNewAttributesMixin):
         2   False
         dtype: bool
         """
-        # Note: `case` must be resolved before we compile `pat` below, since
-        #  compiling would make is_re(pat) True even for a user-passed string.
-        case_specified = case is not lib.no_default
-
-        if not case_specified:
-            if is_re(pat):
-                case = not bool(pat.flags & re.IGNORECASE)
-            elif flags is not lib.no_default:
-                case = not bool(flags & re.IGNORECASE)
-            else:
-                # Case-sensitive default
-                case = True
-        elif is_re(pat):
-            implicit_case = not bool(pat.flags & re.IGNORECASE)
-            if implicit_case != case:
-                # GH#62240
-                raise ValueError(
-                    "Cannot both specify 'case' and pass a compiled regexp "
-                    "object with conflicting case-sensitivity"
-                )
-
-        if flags is not lib.no_default:
-            if case_specified and case and not is_re(pat) and flags & re.IGNORECASE:
-                raise ValueError(
-                    "Cannot both specify case=True and pass 'flags' containing "
-                    "re.IGNORECASE"
-                )
-            if not case:
-                # Bake `case` into the flags so that it survives compilation.
-                flags |= re.IGNORECASE
-            if is_re(pat):
-                # Round-trip the requested flags through re.compile so the
-                #  comparison accounts for the fixups it applies: the implicit
-                #  re.U, and any inline "(?a)"/"(?i)" in the pattern itself.
-                if re.compile(pat.pattern, flags).flags != pat.flags:
-                    raise ValueError(
-                        "Cannot both specify 'flags' and pass a compiled regexp "
-                        "object with conflicting flags"
-                    )
-            elif flags & ~(re.IGNORECASE | re.UNICODE):
-                # Only pre-compile when `flags` carries something `case` cannot.
-                #  Leaving `pat` a str otherwise keeps `flags=0` equivalent to
-                #  omitting `flags`, so patterns using RE2 syntax that `re`
-                #  rejects still reach the pyarrow kernels. GH#63108
-                pat = re.compile(pat, flags=flags)
-        # Any `flags` are now carried by `case` or baked into `pat`, so set
-        #  flags=0 to ensure that when we call re.compile(pat, flags=flags)
-        #  downstream the constructor does not raise.
-        flags = 0
-
-        result = self._data.array._str_match(pat, case=case, flags=flags, na=na)
+        pat, case = _preprocess_regex_pattern(pat, case, flags)
+        result = self._data.array._str_match(pat, case=case, na=na)
         return self._wrap_result(result, fill_value=na, returns_string=False)
 
     @forbid_nonstring_types(["bytes"])
@@ -1676,6 +1636,7 @@ class StringMethods(NoNewAttributesMixin):
             If True, case sensitive.
         flags : int, default 0 (no flags)
             Regex module flags, e.g. re.IGNORECASE.
+            Inline flags in `pat`, e.g. ``(?i)``, are equivalent.
         na : scalar, optional
             Fill value for missing values. The default depends on dtype of the
             array. For the ``"str"`` dtype, ``False`` is used. For object
@@ -1744,8 +1705,9 @@ class StringMethods(NoNewAttributesMixin):
             - Cannot be set if `pat` is a compiled regex.
 
         flags : int, default 0 (no flags)
-            Regex module flags, e.g. re.IGNORECASE. Cannot be set if `pat` is a compiled
-            regex.
+            Regex module flags, e.g. re.IGNORECASE.
+            Inline flags in `pat`, e.g. ``(?i)``, are equivalent.
+            Cannot be set if `pat` is a compiled regex.
         regex : bool, default False
             Determines if the passed-in pattern is a regular expression:
 
@@ -1862,6 +1824,9 @@ class StringMethods(NoNewAttributesMixin):
         if not isinstance(pat, dict) and not (isinstance(repl, str) or callable(repl)):
             raise TypeError("repl must be a string or callable")
 
+        validate_bool_kwarg(regex, "regex")
+        if regex is not None:
+            regex = bool(regex)
         is_compiled_re = is_re(pat)
         if regex or regex is None:
             if is_compiled_re and (case is not None or flags != 0):
@@ -3067,7 +3032,7 @@ class StringMethods(NoNewAttributesMixin):
         result, name = self._data.array._str_get_dummies(sep, dtype)
         if is_extension_array_dtype(dtype):
             return self._wrap_result(
-                DataFrame(result, columns=name, dtype=dtype),
+                DataFrame(result, columns=name, dtype=dtype, index=self._index),
                 name=name,
                 returns_string=False,
             )
@@ -3138,6 +3103,7 @@ class StringMethods(NoNewAttributesMixin):
         flags : int, default 0, meaning no flags
             Flags for the `re` module. For a complete list, `see here
             <https://docs.python.org/3/howto/regex.html#compilation-flags>`_.
+            Inline flags in `pat`, e.g. ``(?i)``, are equivalent.
 
         Returns
         -------
@@ -3327,6 +3293,7 @@ class StringMethods(NoNewAttributesMixin):
         flags : int, default 0
             Flags from ``re`` module, e.g. `re.IGNORECASE` (default is 0, which
             means no flags).
+            Inline flags in `pat`, e.g. ``(?i)``, are equivalent.
 
         Returns
         -------
@@ -3423,6 +3390,7 @@ class StringMethods(NoNewAttributesMixin):
             Flags from the ``re`` module, e.g. ``re.IGNORECASE``, that
             modify regular expression matching for things like case,
             spaces, etc. For more details, see :mod:`re`.
+            Inline flags in `pat`, e.g. ``(?i)``, are equivalent.
         expand : bool, default True
             If True, return DataFrame with one column per capture group.
             If False, return a Series/Index if there is one capture group
@@ -3552,6 +3520,7 @@ class StringMethods(NoNewAttributesMixin):
             to modify regular expression matching for things like case, spaces,
             etc. Multiple flags can be combined with the bitwise OR operator,
             for example ``re.IGNORECASE | re.MULTILINE``.
+            Inline flags in `pat`, e.g. ``(?i)``, are equivalent.
 
         Returns
         -------
@@ -4957,3 +4926,71 @@ def str_extractall(arr, pat, flags: int = 0) -> DataFrame:
         match_list, index=index, columns=columns, dtype=dtype
     )
     return result
+
+
+def _preprocess_regex_pattern(
+    pat: str | re.Pattern[str],
+    case: bool | lib.NoDefault = lib.no_default,
+    flags: int | lib.NoDefault = lib.no_default,
+) -> tuple[str | re.Pattern[str], bool]:
+    """
+    Validate and preprocess the pat, case, flags parameter combination.
+
+    Any conflicts between compiled regex pattern, case or flags are detected
+    and resolved here (raised to the user).
+
+    The result is a pattern and resolved `case`:
+    - The returned `case` can be relied upon (i.e. gets extracted from compiled
+      regex pattern or flags)
+    - The flags, if needed (i.e. not IGNORECASE which is covered by `case` or
+      UNICODE which is redundant in Python 3), are merged into the pat as a
+      compiled regex pattern.
+
+    This means that downstream functions only have to handle a compiled regex
+    pattern, or a string pattern with `case`.
+    """
+    case_specified = case is not lib.no_default
+
+    if not case_specified:
+        if is_re(pat):
+            case = not bool(pat.flags & re.IGNORECASE)
+        elif flags is not lib.no_default:
+            case = not bool(flags & re.IGNORECASE)
+        else:
+            # Case-sensitive default
+            case = True
+    elif is_re(pat):
+        implicit_case = not bool(pat.flags & re.IGNORECASE)
+        if implicit_case != case:
+            # GH#62240
+            raise ValueError(
+                "Cannot both specify 'case' and pass a compiled regex pattern "
+                "with conflicting case-sensitivity"
+            )
+
+    if flags is not lib.no_default:
+        if case_specified and case and not is_re(pat) and flags & re.IGNORECASE:
+            raise ValueError(
+                "Cannot both specify 'case=True' and pass 'flags' containing "
+                "re.IGNORECASE"
+            )
+        if not case:
+            # Bake `case` into the flags so that it survives compilation.
+            flags |= re.IGNORECASE
+        if is_re(pat):
+            # Round-trip the requested flags through re.compile so the
+            #  comparison accounts for the fixups it applies: the implicit
+            #  re.U, and any inline "(?a)"/"(?i)" in the pattern itself.
+            if re.compile(pat.pattern, flags).flags != pat.flags:
+                raise ValueError(
+                    "Cannot both specify 'flags' and pass a compiled regex "
+                    "pattern with conflicting flags"
+                )
+        elif flags & ~(re.IGNORECASE | re.UNICODE):
+            # Only pre-compile when `flags` carries something `case` cannot.
+            #  Leaving `pat` a str otherwise keeps `flags=0` equivalent to
+            #  omitting `flags`, so patterns using RE2 syntax that `re`
+            #  rejects still reach the pyarrow kernels. GH#63108
+            pat = re.compile(pat, flags=flags)
+
+    return pat, cast("bool", case)

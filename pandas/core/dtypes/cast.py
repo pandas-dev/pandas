@@ -71,6 +71,7 @@ from pandas.core.dtypes.dtypes import (
     DatetimeTZDtype,
     ExtensionDtype,
     IntervalDtype,
+    NumpyEADtype,
     PandasExtensionDtype,
     PeriodDtype,
     SparseDtype,
@@ -88,11 +89,10 @@ from pandas.core.dtypes.missing import (
     notna,
 )
 
-from pandas.io._util import _arrow_dtype_mapping
-
 if TYPE_CHECKING:
     from collections.abc import (
         Collection,
+        Mapping,
         Sequence,
     )
 
@@ -157,9 +157,13 @@ def maybe_box_datetimelike(value: Scalar, dtype: Dtype | None = None) -> Scalar:
     if dtype == _dtype_obj:
         pass
     elif isinstance(value, (np.datetime64, dt.datetime)):
-        value = Timestamp(value)
+        # error: Incompatible types in assignment (expression has type
+        # "Timestamp | NaTType", variable has type "Scalar")
+        value = Timestamp(value)  # type: ignore[assignment]
     elif isinstance(value, (np.timedelta64, dt.timedelta)):
-        value = Timedelta(value)
+        # error: Incompatible types in assignment (expression has type
+        # "Timedelta | NaTType", variable has type "Scalar")
+        value = Timedelta(value)  # type: ignore[assignment]
 
     return value
 
@@ -189,6 +193,13 @@ def maybe_box_native(value: Scalar | NAType | None) -> Scalar | NAType | None:
     elif value is NA:
         value = None
     return value
+
+
+def na_to_none(value: object) -> object:
+    """
+    Convert ``NA`` to ``None`` and return any other value unchanged.
+    """
+    return None if value is NA else value
 
 
 def _maybe_unbox_datetimelike(value: Scalar, dtype: DtypeObj) -> Scalar:
@@ -450,6 +461,8 @@ def ensure_dtype_can_hold_na(dtype: DtypeObj) -> DtypeObj:
             # TODO(GH#45349): don't special-case IntervalDtype, allow
             #  overriding instead of returning object below.
             return IntervalDtype(np.float64, closed=dtype.closed)
+        elif isinstance(dtype, NumpyEADtype):
+            return NumpyEADtype(ensure_dtype_can_hold_na(dtype.numpy_dtype))
         return _dtype_obj
     elif dtype.kind in "bSUV":
         return _dtype_obj
@@ -732,9 +745,7 @@ def infer_dtype_from_scalar(val: object) -> tuple[DtypeObj, Any]:
         except OutOfBoundsDatetime:
             return _dtype_obj, val
 
-        # error: Non-overlapping identity check (left operand type: "Timestamp",
-        # right operand type: "NaTType")
-        if val is NaT or val.tz is None:  # type: ignore[comparison-overlap]
+        if val is NaT or val.tz is None:
             val = val.to_datetime64()
             dtype = val.dtype
             # TODO: test with datetime(2920, 10, 1) based on test_replace_dtypes
@@ -747,9 +758,7 @@ def infer_dtype_from_scalar(val: object) -> tuple[DtypeObj, Any]:
         except (OutOfBoundsTimedelta, OverflowError):
             dtype = _dtype_obj
         else:
-            # error: Non-overlapping identity check (left operand type: "Timedelta",
-            # right operand type: "NaTType")
-            if val is NaT:  # type: ignore[comparison-overlap]
+            if val is NaT:
                 val = np.timedelta64("NaT", "ns")
             else:
                 val = val.asm8
@@ -787,7 +796,7 @@ def infer_dtype_from_scalar(val: object) -> tuple[DtypeObj, Any]:
     return dtype, val
 
 
-def dict_compat(d: dict[Scalar, Scalar]) -> dict[Scalar, Scalar]:
+def dict_compat(d: Mapping[Scalar, Scalar]) -> dict[Scalar, Scalar]:
     """
     Convert datetimelike-keyed dicts to a Timestamp-keyed dict.
 
@@ -1081,8 +1090,21 @@ def convert_dtypes(
             if pa_type is not None:
                 inferred_dtype = ArrowDtype(pa_type)
     elif dtype_backend == "numpy_nullable" and isinstance(inferred_dtype, ArrowDtype):
-        # GH 53648
-        inferred_dtype = _arrow_dtype_mapping()[inferred_dtype.pyarrow_dtype]
+        # GH#53648, GH#57395 reverse of the pyarrow branch; unmapped types are kept
+        import pyarrow as pa
+
+        from pandas.core.arrays.arrow.util import _arrow_dtype_mapping
+
+        pa_type = inferred_dtype.pyarrow_dtype
+        if pa.types.is_timestamp(pa_type):
+            if pa_type.tz is None:
+                inferred_dtype = np.dtype(f"M8[{pa_type.unit}]")
+            else:
+                inferred_dtype = DatetimeTZDtype(unit=pa_type.unit, tz=pa_type.tz)
+        elif pa.types.is_duration(pa_type):
+            inferred_dtype = np.dtype(f"m8[{pa_type.unit}]")
+        else:
+            inferred_dtype = _arrow_dtype_mapping().get(pa_type, inferred_dtype)
 
     assert not isinstance(inferred_dtype, str)
     return inferred_dtype
@@ -1477,10 +1499,11 @@ def maybe_unbox_numpy_scalar(value: Any, *, object_with_dtype: Any = None) -> An
     object_with_dtype : object with a ``dtype`` attribute, optional
         The data (e.g. a Series or array) that ``value`` came from. Pass this
         whenever ``value`` is an element of the data or is derived from its
-        elements: object dtype stores arbitrary user objects, so a NumPy
-        scalar coming from object-dtype data is a stored value rather than a
-        boxing artifact, and is returned unchanged. Omit for values whose
-        type does not follow the data's dtype, e.g. positions, counts, and
+        elements: data whose dtype has kind ``"O"`` (e.g. object dtype, or a
+        Categorical or Sparse dtype backed by object values) stores arbitrary
+        user objects, so a NumPy scalar coming from such data is a stored
+        value rather than a boxing artifact, and is returned unchanged. Omit for values
+        whose type does not follow the data's dtype, e.g. positions, counts, and
         the results of any/all. The ``.dtype`` attribute is only accessed if
         unboxing is actually going to happen, so passing the object rather
         than its dtype avoids that cost on hot paths.
@@ -1492,7 +1515,7 @@ def maybe_unbox_numpy_scalar(value: Any, *, object_with_dtype: Any = None) -> An
     """
     result = value
     if using_python_scalars() and isinstance(value, np.generic):
-        if object_with_dtype is not None and object_with_dtype.dtype == object:
+        if object_with_dtype is not None and object_with_dtype.dtype.kind == "O":
             return result
         if isinstance(result, np.longdouble):
             result = float(result)
@@ -1603,6 +1626,16 @@ def maybe_cast_to_integer_array(
             f"casted to the dtype {dtype}"
         ) from err
 
+    if (
+        isinstance(arr, np.ndarray)
+        and arr.dtype.kind in "mM"
+        and is_supported_dtype(arr.dtype)
+        and dtype == np.int64
+    ):
+        # GH#55140 match DatetimeArray/TimedeltaArray.astype("int64"); other units
+        #  would need conversion to a supported unit first
+        return casted
+
     if isinstance(arr, np.ndarray) and arr.dtype == dtype:
         # avoid expensive array_equal check
         return casted
@@ -1650,7 +1683,7 @@ def maybe_cast_to_integer_array(
         )
 
     if arr.dtype.kind in "mM":
-        # test_constructor_maskedarray_nonfloat
+        # test_constructor_datetimelike_ndarray_int64_unsupported_unit
         raise TypeError(
             f"Constructing a Series or DataFrame from {arr.dtype} values and "
             f"dtype={dtype} is not supported. Use values.view({dtype}) instead."

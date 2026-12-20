@@ -1318,6 +1318,42 @@ class TestLocBaseIndependent:
         df.loc[:, "x"] = data
         tm.assert_frame_equal(df, expected)
 
+    @pytest.mark.parametrize("dtype", [object, "int64", "Int64"])
+    @pytest.mark.parametrize("method, key", [("loc", "x"), ("iloc", 0)])
+    @pytest.mark.parametrize("box", [list, tuple, np.array, pd.Series])
+    def test_setitem_empty_append_expands_rows_length_one(
+        self, dtype, method, key, box
+    ):
+        # GH#56203 a length-1 value enlarges like a longer one would, instead of
+        #  being broadcast into zero rows
+        df = pd.DataFrame({"x": [], "y": []}, dtype=dtype)
+        getattr(df, method)[:, key] = box([7])
+
+        if dtype == "Int64":
+            x_dtype = dtype
+        elif box is np.array:
+            # platform default int, int32 on 32-bit
+            x_dtype = np.array([7]).dtype
+        else:
+            x_dtype = "int64"
+        expected = pd.DataFrame(
+            {
+                "x": pd.Series([7], dtype=x_dtype),
+                "y": pd.Series([], dtype=dtype).reindex([0]),
+            }
+        )
+        tm.assert_frame_equal(df, expected)
+
+    def test_loc_setitem_empty_frame_scalar_changes_dtype(self):
+        # an incompatible scalar on an empty frame swaps the column dtype like
+        #  __setitem__ instead of raising, since there is no data to upcast
+        df = pd.DataFrame({"x": [], "y": []}, dtype="int64")
+        df.loc[:, "x"] = "abc"
+
+        expected = pd.DataFrame({"x": [], "y": []}, dtype="int64")
+        expected["x"] = "abc"
+        tm.assert_frame_equal(df, expected)
+
     def test_loc_setitem_empty_append_single_value(self):
         # only appends one value
         expected = pd.DataFrame({"x": [1.0], "y": [np.nan]})
@@ -1752,6 +1788,93 @@ class TestLocBaseIndependent:
         result = df.loc[IndexType("foo", "bar")]["A"]
         assert result == 1
 
+    def test_loc_getitem_tuple_label_flat_index(self):
+        # GH#21574 a tuple label of a non-MultiIndex is one label, not a list
+        idx = pd.Index([("a", "1"), ("a", "2"), ("b", "1")], tupleize_cols=False)
+        df = pd.DataFrame({"x": [1, 2, 3], "y": [4, 5, 6]}, index=idx)
+        key = ("a", "2")
+
+        assert df.loc[key, "x"] == 2
+        tm.assert_series_equal(df.loc[key, :], df.iloc[1])
+        tm.assert_series_equal(df.loc[key, ["x"]], df.iloc[1, [0]])
+        assert df["x"].loc[key] == 2
+        assert df["x"].loc[key,] == 2
+        assert df.T.loc["x", key] == 2
+        tm.assert_series_equal(df.T.loc[:, key], df.T.iloc[:, 1])
+
+        both = pd.DataFrame([[1, 2], [3, 4]], index=idx[:2], columns=idx[1:])
+        assert both.loc[key, ("b", "1")] == 4
+
+        dups = df.iloc[[0, 1, 1]]
+        tm.assert_series_equal(dups.loc[key, "x"], dups["x"].iloc[1:])
+        tm.assert_series_equal(dups["x"].loc[key], dups["x"].iloc[1:])
+
+        # longer than ndim, so not a (row, column) pair
+        idx3 = pd.Index([(1, 2, 3), (4, 5, 6)], tupleize_cols=False)
+        df3 = pd.DataFrame({"x": [1, 2], "y": [3, 4]}, index=idx3)
+        tm.assert_series_equal(df3.loc[(1, 2, 3)], df3.iloc[0])
+        both3 = pd.DataFrame([[1, 2], [3, 4]], index=idx3, columns=idx3)
+        tm.assert_series_equal(both3.loc(axis=1)[(1, 2, 3)], both3.iloc[:, 0])
+
+    def test_loc_getitem_tuple_label_flat_index_elements_also_labels(self):
+        # GH#21574 the tuple label wins, as with Series.__getitem__
+        ser = pd.Series(
+            [10, 20, 30], index=pd.Index([(1, 2), 1, 2], tupleize_cols=False)
+        )
+        assert ser.loc[(1, 2)] == ser[(1, 2)] == 10
+        assert ser.to_frame("a").loc[(1, 2), "a"] == 10
+
+        # same on columns
+        df = ser.to_frame().T
+        tm.assert_series_equal(df.loc[:, (1, 2)], df[(1, 2)])
+        df.loc[:, (1, 2)] = 0
+        expected = pd.DataFrame([[0, 20, 30]], columns=ser.index)
+        tm.assert_frame_equal(df, expected)
+
+    def test_loc_setitem_tuple_label_flat_index(self):
+        # GH#21574
+        idx = pd.Index([("a", "1"), ("a", "2"), ("b", "1")], tupleize_cols=False)
+        df = pd.DataFrame({"x": [1, 2, 3], "y": [4, 5, 6]}, index=idx)
+        key = ("a", "2")
+
+        df.loc[key, "x"] = 10
+        df.loc[key, ["y"]] = 20
+        expected = pd.DataFrame({"x": [1, 10, 3], "y": [4, 20, 6]}, index=idx)
+        tm.assert_frame_equal(df, expected)
+
+        ser = df["x"].copy()
+        ser.loc[key] = 30
+        tm.assert_series_equal(ser, pd.Series([1, 30, 3], index=idx, name="x"))
+
+        # on columns
+        df_t = expected.T
+        df_t.loc["x", key] = 40
+        df_t.loc[:, ("b", "1")] = 50
+        expected_t = pd.DataFrame(
+            [[1, 40, 50], [4, 20, 50]], index=["x", "y"], columns=idx
+        )
+        tm.assert_frame_equal(df_t, expected_t)
+
+        both = pd.DataFrame([[1, 2], [3, 4]], index=idx[:2], columns=idx[1:])
+        both.loc[key, ("b", "1")] = 0
+        expected_both = pd.DataFrame([[1, 2], [3, 0]], index=idx[:2], columns=idx[1:])
+        tm.assert_frame_equal(both, expected_both)
+
+    def test_loc_setitem_tuple_label_flat_index_duplicates(self):
+        # GH#21574 non-contiguous duplicates give get_loc a boolean mask
+        idx = pd.Index([("a", "1"), ("b", "1"), ("a", "1")], tupleize_cols=False)
+        key = ("a", "1")
+        df = pd.DataFrame({"x": [1, 2, 3]}, index=idx)
+        ser = df["x"].copy()
+
+        df.loc[key, "x"] = [7, 8]
+        df.loc[key, "x"] += 1
+        tm.assert_frame_equal(df, pd.DataFrame({"x": [8, 2, 9]}, index=idx))
+
+        ser.loc[key] = [7, 8]
+        ser.loc[key] += 1
+        tm.assert_series_equal(ser, pd.Series([8, 2, 9], index=idx, name="x"))
+
     def test_loc_setitem_single_column_mixed(self, using_infer_string):
         df = pd.DataFrame(
             np.random.default_rng(2).standard_normal((5, 3)),
@@ -1908,7 +2031,9 @@ class TestLocWithMultiIndex:
     def test_loc_getitem_multilevel_index_order(self, dim, keys, expected):
         # GH#22797
         # Try to respect order of keys given for MultiIndex.loc
-        kwargs = {dim: [["c", "a", "a", "b", "b"], [1, 1, 2, 1, 2]]}
+        kwargs = {
+            dim: pd.MultiIndex.from_arrays([["c", "a", "a", "b", "b"], [1, 1, 2, 1, 2]])
+        }
         df = pd.DataFrame(np.arange(25).reshape(5, 5), **kwargs)
         exp_index = pd.MultiIndex.from_arrays(expected)
         if dim == "index":
@@ -2063,7 +2188,9 @@ class TestLocWithMultiIndex:
         expected = pd.Series(["a", "b", "c", "a"], dtype="category")
         tm.assert_series_equal(result, expected)
 
-    def test_loc_set_nan_in_categorical_series(self, any_numeric_ea_dtype):
+    def test_loc_set_nan_in_categorical_series(
+        self, any_numeric_ea_dtype, using_nan_is_na
+    ):
         # GH#47677
         srs = pd.Series(
             [1, 2, 3],
@@ -2125,7 +2252,10 @@ class TestLocWithMultiIndex:
     @pytest.mark.parametrize("lt_value", [30, 10])
     def test_loc_multiindex_levels_contain_values_not_in_index_anymore(self, lt_value):
         # GH#41170
-        df = pd.DataFrame({"a": [12, 23, 34, 45]}, index=[list("aabb"), [0, 1, 2, 3]])
+        df = pd.DataFrame(
+            {"a": [12, 23, 34, 45]},
+            index=pd.MultiIndex.from_arrays([list("aabb"), [0, 1, 2, 3]]),
+        )
         with pytest.raises(KeyError, match=r"\['b'\] not in index"):
             df.loc[df["a"] < lt_value, :].loc[["b"], :]
 
@@ -2170,6 +2300,41 @@ class TestLocSetitemWithExpansion:
         ser = df["A"].iloc[:-1]
         ser.loc[item] = 1
         tm.assert_index_equal(ser.index, exp_index)
+
+    def test_loc_setitem_with_expansion_zero_dim_iterable_key(self, frame_or_series):
+        # GH#71835 a missing label that defines __iter__ but has ndim == 0
+        #  (e.g. a scalar pint Quantity) is a scalar, not a list-like
+        class Quantity:
+            # mimics pint's Quantity: __iter__ delegates to the magnitude,
+            #  so it raises TypeError when the magnitude is a scalar
+            ndim = 0
+
+            def __init__(self, magnitude):
+                self.magnitude = magnitude
+
+            def __iter__(self):
+                return iter(self.magnitude)
+
+            def __eq__(self, other):
+                return isinstance(other, Quantity) and self.magnitude == other.magnitude
+
+            def __hash__(self):
+                return hash(self.magnitude)
+
+            def __repr__(self):
+                return f"Quantity({self.magnitude})"
+
+        idx = pd.Index([Quantity(1.0), Quantity(2.0)], dtype=object)
+        obj = frame_or_series([0, 1], index=idx)
+        key = Quantity(3.0)
+
+        with pytest.raises(KeyError, match=re.escape("Quantity(3.0)")):
+            obj.loc[key]
+
+        obj.loc[key] = 2
+
+        expected = frame_or_series([0, 1, 2], index=pd.Index([*idx, key], dtype=object))
+        tm.assert_equal(obj, expected)
 
     @pytest.mark.parametrize("dtype", ["Int64", "int64[pyarrow]"])
     def test_loc_setitem_with_expansion_fractional_not_truncated(self, dtype):
@@ -2233,7 +2398,7 @@ class TestLocSetitemWithExpansion:
 
     def test_loc_setitem_incremental_with_dst(self):
         # GH#20724
-        base = datetime(2015, 11, 1, tzinfo=gettz("US/Pacific"))
+        base = datetime(2015, 11, 1, tzinfo=gettz("America/Los_Angeles"))
         idxs = [base + timedelta(seconds=i * 900) for i in range(16)]
         result = pd.Series([0], index=[idxs[0]])
         for ts in idxs:
@@ -2301,7 +2466,11 @@ class TestLocSetitemWithExpansion:
         )
         df["new_col"] = ["new", "old"]
         df.time = df.set_index("time").index.tz_localize("UTC")
-        v = df[df.new_col == "new"].set_index("time").index.tz_convert("US/Pacific")
+        v = (
+            df[df.new_col == "new"]
+            .set_index("time")
+            .index.tz_convert("America/Los_Angeles")
+        )
 
         # pre-2.0  trying to set a single element on a part of a different
         #  timezone converted to object; in 2.0 it retains dtype
@@ -2487,7 +2656,7 @@ class TestLocSetitemWithExpansion:
         # GH#39163
         df = pd.DataFrame({"A": range(5)})
 
-        val = pd.date_range("2016-01-01", periods=3, tz="US/Pacific")
+        val = pd.date_range("2016-01-01", periods=3, tz="America/Los_Angeles")
 
         df.loc[[0, 1, 2], "B"] = val
 
@@ -2779,6 +2948,83 @@ class TestLocSetitemWithExpansion:
             columns=["D", "B", "B", "C", "A", "E"],
         )
         tm.assert_frame_equal(df, expected)
+
+    @pytest.mark.parametrize(
+        "frame, key, value, err, msg",
+        [
+            (
+                pd.DataFrame({"a": [1, 2], "b": [3, 4]}),
+                (5, "a"),
+                [1, 2, 3],
+                ValueError,
+                "setting an array element with a sequence",
+            ),
+            (
+                pd.DataFrame({"a": [1, 2], "b": ["x", "y"]}),
+                (5, "a"),
+                [1, 2, 3],
+                ValueError,
+                "Must have equal len keys and value",
+            ),
+            (
+                pd.DataFrame({"a": [1, 2], "b": [3, 4]}),
+                (5, ["a", "b"]),
+                np.ones((3, 3)),
+                ValueError,
+                "setting an array element with a sequence",
+            ),
+            (
+                pd.DataFrame({"a": pd.Categorical(["x", "y"]), "b": [1, 2]}),
+                (5, "a"),
+                "z",
+                TypeError,
+                "Cannot setitem on a Categorical with a new category",
+            ),
+            (
+                pd.DataFrame(
+                    {"a": [1, 2]}, index=pd.MultiIndex.from_tuples([(1, 1), (1, 2)])
+                ),
+                ((2, 2), "a"),
+                [1, 2, 3],
+                ValueError,
+                "Must have equal len keys and value",
+            ),
+            (
+                pd.DataFrame(),
+                (4, 3),
+                [1, 2, 3],
+                IndexError,
+                "only integers, slices",
+            ),
+        ],
+    )
+    def test_loc_setitem_with_expansion_failure_leaves_frame_unchanged(
+        self, frame, key, value, err, msg
+    ):
+        # GH#15490
+        df = frame.copy()
+        with pytest.raises(err, match=msg):
+            df.loc[key] = value
+        tm.assert_frame_equal(df, frame)
+
+    def test_at_setitem_with_expansion_failure_leaves_frame_unchanged(self):
+        # GH#15490
+        df = pd.DataFrame()
+        with tm.assert_produces_warning(Pandas4Warning, match="via .at"):
+            with pytest.raises(IndexError, match="only integers, slices"):
+                df.at[0, "c"] = [1, 2, 4]
+        tm.assert_frame_equal(df, pd.DataFrame())
+
+    @pytest.mark.filterwarnings("error::pandas.errors.Pandas4Warning")
+    @pytest.mark.parametrize(
+        "obj", [pd.DataFrame({"a": [1.5, 2.5], "b": [1.5, 2.5]}), pd.Series([1.5, 2.5])]
+    )
+    def test_loc_setitem_with_expansion_warning_as_error_unchanged(self, obj):
+        # GH#15490 the incompatible-dtype warning is raised after the row is added
+        result = obj.copy()
+        with pytest.raises(Pandas4Warning, match="incompatible dtype"):
+            result.loc[5] = "zz"
+        tm.assert_equal(result, obj)
 
 
 class TestLocCallable:
@@ -3773,7 +4019,10 @@ def test_loc_setitem_uint8_upcast(value):
     "fill_val,exp_dtype",
     [
         (pd.Timestamp("2022-01-06"), "datetime64[ns]"),
-        (pd.Timestamp("2022-01-07", tz="US/Eastern"), "datetime64[ns, US/Eastern]"),
+        (
+            pd.Timestamp("2022-01-07", tz="America/New_York"),
+            "datetime64[ns, America/New_York]",
+        ),
     ],
 )
 def test_loc_setitem_using_datetimelike_str_as_index(fill_val, exp_dtype):
@@ -3971,11 +4220,11 @@ class TestLocSeries:
     def test_loc_setitem_dt64tz_values(self):
         # GH#12089
         ser = pd.Series(
-            pd.date_range("2011-01-01", periods=3, tz="US/Eastern"),
+            pd.date_range("2011-01-01", periods=3, tz="America/New_York"),
             index=["a", "b", "c"],
         )
         s2 = ser.copy()
-        expected = pd.Timestamp("2011-01-03", tz="US/Eastern")
+        expected = pd.Timestamp("2011-01-03", tz="America/New_York")
         s2.loc["a"] = expected
         result = s2.loc["a"]
         assert result == expected
@@ -4295,6 +4544,22 @@ class TestLocSetitemDataFrameAlignment:
         expected = pd.DataFrame(
             [[100.0, 2.0], [3.0, 4.0]], index=["x", "y"], columns=["A", "B"]
         )
+        tm.assert_frame_equal(df, expected)
+
+    @pytest.mark.parametrize("key", ["var", ["var"]])
+    @pytest.mark.parametrize("dtype", ["float64", object])
+    @pytest.mark.parametrize("multi_block", [True, False])
+    def test_loc_setitem_column_dataframe_aligns_column_labels(
+        self, key, dtype, multi_block
+    ):
+        # GH#47582 a scalar column key aligns the value's columns like a list key
+        df = pd.DataFrame({"var": pd.Series([1.0, 2.0], dtype=dtype)}, index=[1, 2])
+        if multi_block:
+            df["other"] = ["x", "y"]
+        expected = df.copy()
+        expected["var"] = pd.Series([np.nan, np.nan], index=[1, 2], dtype=dtype)
+
+        df.loc[:, key] = pd.DataFrame({"a": [10.0, 11.0]}, index=[2, 3])
         tm.assert_frame_equal(df, expected)
 
 

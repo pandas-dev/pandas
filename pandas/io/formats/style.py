@@ -19,6 +19,8 @@ import numpy as np
 from pandas._config.config import _global_config as config
 
 from pandas.compat._optional import import_optional_dependency
+from pandas.errors import Pandas4Warning
+from pandas.util._decorators import deprecate_first_arg_keyword
 
 import pandas as pd
 from pandas import (
@@ -59,6 +61,7 @@ if TYPE_CHECKING:
 
     from pandas._typing import (
         Any,
+        Axes,
         Axis,
         AxisInt,
         ExcelWriterMergeCells,
@@ -172,6 +175,11 @@ class Styler(StylerRenderer):
     return values with strings containing CSS ``'attr: value'`` that will
     be applied to the indicated cells.
 
+    Styling methods such as ``Styler.map`` and ``Styler.format`` modify the
+    ``Styler`` in place and return it, to allow method chaining. Style functions
+    are evaluated lazily at render time, so a faulty one stays queued until
+    ``Styler.clear`` resets the Styler.
+
     If using in the Jupyter notebook, Styler has defined a ``_repr_html_``
     to automatically render itself. Otherwise call Styler.to_html to get
     the generated HTML.
@@ -276,7 +284,7 @@ class Styler(StylerRenderer):
         Returns
         -------
         Styler
-            Instance of class with specified Styler appended.
+            This Styler, with specified Styler appended.
 
         See Also
         --------
@@ -430,7 +438,7 @@ class Styler(StylerRenderer):
         Returns
         -------
         Styler
-            Instance of class with DataFrame set for strings on ``Styler``
+            This Styler, with DataFrame set for strings on ``Styler``
                 generating ``:hover`` tooltips.
 
         See Also
@@ -524,13 +532,15 @@ class Styler(StylerRenderer):
 
         return self
 
+    @deprecate_first_arg_keyword(Pandas4Warning, "excel_writer")
     def to_excel(
         self,
-        excel_writer: FilePath | WriteExcelBuffer | ExcelWriter[Any],
+        destination: FilePath | WriteExcelBuffer | ExcelWriter[Any],
+        /,
         sheet_name: str = "Sheet1",
         na_rep: str = "",
         float_format: str | None = None,
-        columns: Sequence[Hashable] | None = None,
+        columns: Axes | None = None,
         header: Sequence[Hashable] | bool = True,
         index: bool = True,
         index_label: IndexLabel | None = None,
@@ -560,8 +570,12 @@ class Styler(StylerRenderer):
 
         Parameters
         ----------
-        excel_writer : path-like, file-like, or ExcelWriter object
+        destination : path-like, file-like, or ExcelWriter object
             File path or existing ExcelWriter.
+
+            .. versionchanged:: 3.2.0
+
+                Renamed from ``excel_writer``. Passing it by keyword is deprecated.
         sheet_name : str, default 'Sheet1'
             Name of sheet which will contain DataFrame.
         na_rep : str, default ''
@@ -585,9 +599,10 @@ class Styler(StylerRenderer):
         startcol : int, default 0
             Upper left cell column to dump data frame.
         engine : str, optional
-            Write engine to use, 'openpyxl' or 'xlsxwriter'. You can also set this
-            via the options ``io.excel.xlsx.writer`` or
-            ``io.excel.xlsm.writer``.
+            Write engine to use, 'openpyxl', 'xlsxwriter' or 'odf'. Use 'odf'
+            to write OpenDocument spreadsheets (.ods). You can also set this
+            via the options ``io.excel.xlsx.writer``, ``io.excel.xlsm.writer``
+            or ``io.excel.ods.writer``.
         merge_cells : bool or 'columns', default True
             If True, write MultiIndex index and columns as merged cells.
             If 'columns', merge MultiIndex column cells only.
@@ -607,7 +622,8 @@ class Styler(StylerRenderer):
             are forwarded to ``urllib.request.Request`` as header options. For other
             URLs (e.g. starting with "s3://", and "gcs://") the key-value pairs are
             forwarded to ``fsspec.open``. Please see ``fsspec`` and ``urllib`` for more
-            details, and for more examples on storage options refer `here
+            details, and for more examples on storage options refer to the
+            `remote file storage options guide
             <https://pandas.pydata.org/docs/user_guide/io.html?
             highlight=storage_options#reading-writing-remote-files>`_.
 
@@ -642,6 +658,12 @@ class Styler(StylerRenderer):
         values are displayed in Excel, set an Excel format code with the
         ``number-format`` property, writing ``§`` in place of Excel's ``;`` section
         separator.
+
+        .. warning::
+
+           Strings starting with ``=`` may be written as formulas; see
+           :meth:`pandas.DataFrame.to_excel`. Any workaround options must be
+           passed to :class:`pandas.ExcelWriter`.
 
         Examples
         --------
@@ -702,7 +724,7 @@ class Styler(StylerRenderer):
             autofilter=autofilter,
         )
         formatter.write(
-            excel_writer,
+            destination,
             sheet_name=sheet_name,
             startrow=startrow,
             startcol=startcol,
@@ -714,7 +736,8 @@ class Styler(StylerRenderer):
     @overload
     def to_latex(
         self,
-        buf: FilePath | WriteBuffer[str],
+        destination: FilePath | WriteBuffer[str],
+        /,
         *,
         column_format: str | None = ...,
         position: str | None = ...,
@@ -736,7 +759,8 @@ class Styler(StylerRenderer):
     @overload
     def to_latex(
         self,
-        buf: None = ...,
+        destination: None = ...,
+        /,
         *,
         column_format: str | None = ...,
         position: str | None = ...,
@@ -755,9 +779,11 @@ class Styler(StylerRenderer):
         convert_css: bool = ...,
     ) -> str: ...
 
+    @deprecate_first_arg_keyword(Pandas4Warning, "buf")
     def to_latex(
         self,
-        buf: FilePath | WriteBuffer[str] | None = None,
+        destination: FilePath | WriteBuffer[str] | None = None,
+        /,
         *,
         column_format: str | None = None,
         position: str | None = None,
@@ -785,10 +811,14 @@ class Styler(StylerRenderer):
 
         Parameters
         ----------
-        buf : str, path object, file-like object, or None, default None
+        destination : str, path object, file-like object, or None, default None
             String, path object (implementing ``os.PathLike[str]``), or file-like
             object implementing a string ``write()`` function. If None, the result
             is returned as a string.
+
+            .. versionchanged:: 3.2.0
+
+                Renamed from ``buf``. Passing it by keyword is deprecated.
         column_format : str, optional
             The LaTeX column specification placed in location:
 
@@ -827,6 +857,12 @@ class Styler(StylerRenderer):
               table.
             - `"skip-last;index"`: as above with lines extending only the width of the
               index entries.
+
+            If the whole index is hidden, the `"data"` options still add clines
+            between its groups, spanning the data columns.
+
+            .. versionchanged:: 3.2.0
+                Clines are added when the whole index is hidden.
 
         label : str, optional
             The LaTeX label included as: \\label{<label>}.
@@ -875,7 +911,8 @@ class Styler(StylerRenderer):
         Returns
         -------
         str or None
-            If `buf` is None, returns the result as a string. Otherwise returns `None`.
+            If `destination` is None, returns the result as a string. Otherwise
+            returns `None`.
 
         See Also
         --------
@@ -1317,15 +1354,16 @@ class Styler(StylerRenderer):
 
         encoding = (
             (encoding or config["styler"]["render"]["encoding"])
-            if isinstance(buf, str)  # i.e. a filepath
+            if isinstance(destination, str)  # i.e. a filepath
             else encoding
         )
-        return save_to_buffer(latex, buf=buf, encoding=encoding)
+        return save_to_buffer(latex, buf=destination, encoding=encoding)
 
     @overload
     def to_typst(
         self,
-        buf: FilePath | WriteBuffer[str],
+        destination: FilePath | WriteBuffer[str],
+        /,
         *,
         encoding: str | None = ...,
         sparse_index: bool | None = ...,
@@ -1337,7 +1375,8 @@ class Styler(StylerRenderer):
     @overload
     def to_typst(
         self,
-        buf: None = ...,
+        destination: None = ...,
+        /,
         *,
         encoding: str | None = ...,
         sparse_index: bool | None = ...,
@@ -1346,9 +1385,11 @@ class Styler(StylerRenderer):
         max_columns: int | None = ...,
     ) -> str: ...
 
+    @deprecate_first_arg_keyword(Pandas4Warning, "buf")
     def to_typst(
         self,
-        buf: FilePath | WriteBuffer[str] | None = None,
+        destination: FilePath | WriteBuffer[str] | None = None,
+        /,
         *,
         encoding: str | None = None,
         sparse_index: bool | None = None,
@@ -1363,10 +1404,14 @@ class Styler(StylerRenderer):
 
         Parameters
         ----------
-        buf : str, path object, file-like object, optional
+        destination : str, path object, file-like object, optional
             String, path object (implementing ``os.PathLike[str]``), or file-like
             object implementing a string ``write()`` function. If ``None``, the result
             is returned as a string.
+
+            .. versionchanged:: 3.2.0
+
+                Renamed from ``buf``. Passing it by keyword is deprecated.
         encoding : str, optional
               Character encoding setting for file output (and meta tags if available).
               Defaults to ``pandas.options.styler.render.encoding`` value of "utf-8".
@@ -1392,12 +1437,12 @@ class Styler(StylerRenderer):
         Returns
         -------
         str or None
-            If `buf` is None, returns the result as a string. Otherwise returns `None`.
+            If `destination` is None, returns the result as a string. Otherwise
+            returns `None`.
 
         See Also
         --------
-        DataFrame.to_typst : Write a DataFrame to a file,
-            buffer or string in Typst format.
+        Styler.to_latex : Write Styler to a file, buffer or string in LaTeX format.
 
         Examples
         --------
@@ -1428,13 +1473,16 @@ class Styler(StylerRenderer):
             max_cols=max_columns,
         )
         return save_to_buffer(
-            text, buf=buf, encoding=(encoding if buf is not None else None)
+            text,
+            buf=destination,
+            encoding=(encoding if destination is not None else None),
         )
 
     @overload
     def to_html(
         self,
-        buf: FilePath | WriteBuffer[str],
+        destination: FilePath | WriteBuffer[str],
+        /,
         *,
         table_uuid: str | None = ...,
         table_attributes: str | None = ...,
@@ -1453,7 +1501,8 @@ class Styler(StylerRenderer):
     @overload
     def to_html(
         self,
-        buf: None = ...,
+        destination: None = ...,
+        /,
         *,
         table_uuid: str | None = ...,
         table_attributes: str | None = ...,
@@ -1469,9 +1518,11 @@ class Styler(StylerRenderer):
         **kwargs,
     ) -> str: ...
 
+    @deprecate_first_arg_keyword(Pandas4Warning, "buf")
     def to_html(
         self,
-        buf: FilePath | WriteBuffer[str] | None = None,
+        destination: FilePath | WriteBuffer[str] | None = None,
+        /,
         *,
         table_uuid: str | None = None,
         table_attributes: str | None = None,
@@ -1495,10 +1546,14 @@ class Styler(StylerRenderer):
 
         Parameters
         ----------
-        buf : str, path object, file-like object, optional
+        destination : str, path object, file-like object, optional
             String, path object (implementing ``os.PathLike[str]``), or file-like
             object implementing a string ``write()`` function. If ``None``, the result
             is returned as a string.
+
+            .. versionchanged:: 3.2.0
+
+                Renamed from ``buf``. Passing it by keyword is deprecated.
         table_uuid : str, optional
             Id attribute assigned to the <table> HTML element in the format:
 
@@ -1551,7 +1606,8 @@ class Styler(StylerRenderer):
         Returns
         -------
         str or None
-            If `buf` is None, returns the result as a string. Otherwise returns `None`.
+            If `destination` is None, returns the result as a string. Otherwise
+            returns `None`.
 
         See Also
         --------
@@ -1606,13 +1662,16 @@ class Styler(StylerRenderer):
         )
 
         return save_to_buffer(
-            html, buf=buf, encoding=(encoding if buf is not None else None)
+            html,
+            buf=destination,
+            encoding=(encoding if destination is not None else None),
         )
 
     @overload
     def to_string(
         self,
-        buf: FilePath | WriteBuffer[str],
+        destination: FilePath | WriteBuffer[str],
+        /,
         *,
         encoding: str | None = ...,
         sparse_index: bool | None = ...,
@@ -1625,7 +1684,8 @@ class Styler(StylerRenderer):
     @overload
     def to_string(
         self,
-        buf: None = ...,
+        destination: None = ...,
+        /,
         *,
         encoding: str | None = ...,
         sparse_index: bool | None = ...,
@@ -1635,9 +1695,11 @@ class Styler(StylerRenderer):
         delimiter: str = ...,
     ) -> str: ...
 
+    @deprecate_first_arg_keyword(Pandas4Warning, "buf")
     def to_string(
         self,
-        buf: FilePath | WriteBuffer[str] | None = None,
+        destination: FilePath | WriteBuffer[str] | None = None,
+        /,
         *,
         encoding: str | None = None,
         sparse_index: bool | None = None,
@@ -1655,10 +1717,14 @@ class Styler(StylerRenderer):
 
         Parameters
         ----------
-        buf : str, path object, file-like object, optional
+        destination : str, path object, file-like object, optional
             String, path object (implementing ``os.PathLike[str]``), or file-like
             object implementing a string ``write()`` function. If ``None``, the result
             is returned as a string.
+
+            .. versionchanged:: 3.2.0
+
+                Renamed from ``buf``. Passing it by keyword is deprecated.
         encoding : str, optional
               Character encoding setting for file output (and meta tags if available).
               Defaults to ``pandas.options.styler.render.encoding`` value of "utf-8".
@@ -1686,7 +1752,8 @@ class Styler(StylerRenderer):
         Returns
         -------
         str or None
-            If `buf` is None, returns the result as a string. Otherwise returns `None`.
+            If `destination` is None, returns the result as a string. Otherwise
+            returns `None`.
 
         See Also
         --------
@@ -1713,7 +1780,9 @@ class Styler(StylerRenderer):
             delimiter=delimiter,
         )
         return save_to_buffer(
-            text, buf=buf, encoding=(encoding if buf is not None else None)
+            text,
+            buf=destination,
+            encoding=(encoding if destination is not None else None),
         )
 
     def set_td_classes(self, classes: DataFrame) -> Styler:
@@ -1737,7 +1806,7 @@ class Styler(StylerRenderer):
         Returns
         -------
         Styler
-            Instance of class with ``class`` attribute set for ``<td>``
+            This Styler, with ``class`` attribute set for ``<td>``
                 HTML elements.
 
         See Also
@@ -1768,10 +1837,14 @@ class Styler(StylerRenderer):
         >>> df = pd.DataFrame(
         ...     [[1, 2], [3, 4]],
         ...     index=["a", "b"],
-        ...     columns=[["level0", "level0"], ["level1a", "level1b"]],
+        ...     columns=pd.MultiIndex.from_arrays(
+        ...         [["level0", "level0"], ["level1a", "level1b"]]
+        ...     ),
         ... )
         >>> classes = pd.DataFrame(
-        ...     ["min-val"], index=["a"], columns=[["level0"], ["level1a"]]
+        ...     ["min-val"],
+        ...     index=["a"],
+        ...     columns=pd.MultiIndex.from_arrays([["level0"], ["level1a"]]),
         ... )
         >>> df.style.set_td_classes(classes)  # doctest: +SKIP
 
@@ -2070,7 +2143,7 @@ class Styler(StylerRenderer):
         Returns
         -------
         Styler
-            Instance of class with CSS applied to its HTML representation.
+            This Styler, with CSS applied to its HTML representation.
 
         See Also
         --------
@@ -2177,7 +2250,7 @@ class Styler(StylerRenderer):
         Returns
         -------
         Styler
-            Instance of class with CSS applied to its HTML representation.
+            This Styler, with CSS applied to its HTML representation.
 
         See Also
         --------
@@ -2254,7 +2327,7 @@ class Styler(StylerRenderer):
         Returns
         -------
         Styler
-            Instance of class with CSS applied to its HTML representation.
+            This Styler, with CSS applied to its HTML representation.
 
         See Also
         --------
@@ -2334,7 +2407,7 @@ class Styler(StylerRenderer):
         Returns
         -------
         Styler
-            Instance of class with CSS-styling function applied elementwise.
+            This Styler, with CSS-styling function applied elementwise.
 
         See Also
         --------
@@ -2390,7 +2463,7 @@ class Styler(StylerRenderer):
         Returns
         -------
         Styler
-            Instance of class with specified table attributes set.
+            This Styler, with specified table attributes set.
 
         See Also
         --------
@@ -2494,7 +2567,7 @@ class Styler(StylerRenderer):
         Returns
         -------
         Styler
-            Instance of class with defined styler attributes added.
+            This Styler, with defined styler attributes added.
 
         See Also
         --------
@@ -2551,7 +2624,7 @@ class Styler(StylerRenderer):
         Returns
         -------
         Styler
-            Instance of class with specified uuid for `id` attributes set.
+            This Styler, with specified uuid for `id` attributes set.
 
         See Also
         --------
@@ -2604,7 +2677,7 @@ class Styler(StylerRenderer):
         Returns
         -------
         Styler
-            Instance of class with text set for ``<caption>`` HTML element.
+            This Styler, with text set for ``<caption>`` HTML element.
 
         See Also
         --------
@@ -2663,7 +2736,7 @@ class Styler(StylerRenderer):
         Returns
         -------
         Styler
-            Instance of class with CSS set for permanently displaying headers
+            This Styler, with CSS set for permanently displaying headers
                 in scrolling frame.
 
         See Also
@@ -2828,7 +2901,7 @@ class Styler(StylerRenderer):
         Returns
         -------
         Styler
-            Instance of class with specified table styles set.
+            This Styler, with specified table styles set.
 
         See Also
         --------
@@ -2968,7 +3041,7 @@ class Styler(StylerRenderer):
         Returns
         -------
         Styler
-            Instance of class with specified headers/rows/columns hidden from display.
+            This Styler, with specified headers/rows/columns hidden from display.
 
         See Also
         --------
@@ -3142,7 +3215,9 @@ class Styler(StylerRenderer):
         # Returns a boolean mask indicating where `self.data` has numerical columns.
         # Choosing a mask as opposed to the column names also works for
         # boolean column labels (GH47838).
-        return self.data.columns.isin(self.data.select_dtypes(include=np.number))  # type: ignore[arg-type]
+        return self.data.columns.isin(
+            self.data.select_dtypes(include=np.number).columns
+        )
 
     def background_gradient(
         self,
@@ -3205,7 +3280,7 @@ class Styler(StylerRenderer):
         Returns
         -------
         Styler
-            Instance of class with background colored in gradient style.
+            This Styler, with background colored in gradient style.
 
         See Also
         --------
@@ -3358,7 +3433,7 @@ class Styler(StylerRenderer):
         Returns
         -------
         Styler
-            Instance of class with background colored in gradient style.
+            This Styler, with text colored in gradient style.
 
         See Also
         --------
@@ -3471,7 +3546,7 @@ class Styler(StylerRenderer):
         Returns
         -------
         Styler
-            Instance of class with CSS-properties set for each ``<td>`` HTML element
+            This Styler, with CSS-properties set for each ``<td>`` HTML element
                 in the given subset
 
         See Also
@@ -3571,7 +3646,7 @@ class Styler(StylerRenderer):
         Returns
         -------
         Styler
-            Contains list-like attribute with bar chart data as formatted CSS.
+            This Styler, with bar chart CSS applied.
 
         See Also
         --------
@@ -3654,7 +3729,7 @@ class Styler(StylerRenderer):
         Returns
         -------
         Styler
-            Instance of class where null values are highlighted with given style.
+            This Styler, where null values are highlighted with given style.
 
         See Also
         --------
@@ -3711,7 +3786,7 @@ class Styler(StylerRenderer):
         Returns
         -------
         Styler
-            Instance of class where max value is highlighted in given style.
+            This Styler, where max value is highlighted in given style.
 
         See Also
         --------
@@ -3770,7 +3845,7 @@ class Styler(StylerRenderer):
         Returns
         -------
         Styler
-            Instance of class where min value is highlighted in given style.
+            This Styler, where min value is highlighted in given style.
 
         See Also
         --------
@@ -3837,7 +3912,7 @@ class Styler(StylerRenderer):
         Returns
         -------
         Styler
-            Instance of class with range highlighted in given style.
+            This Styler, with range highlighted in given style.
 
         See Also
         --------
@@ -3961,7 +4036,7 @@ class Styler(StylerRenderer):
         Returns
         -------
         Styler
-            Instance of class where values in quantile highlighted with given style.
+            This Styler, where values in quantile highlighted with given style.
 
         See Also
         --------
