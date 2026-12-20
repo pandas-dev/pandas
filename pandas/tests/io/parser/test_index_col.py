@@ -357,6 +357,36 @@ def test_specify_dtype_for_index_col(all_parsers, dtype, val):
     tm.assert_frame_equal(result, expected)
 
 
+def test_dtype_dict_omitting_index_col(all_parsers):
+    # GH#68041 dict dtype that omits index_col
+    pytest.importorskip("pyarrow")
+    parser = all_parsers
+    data = "col1,col2\n10,1\n20,2\n"
+    result = parser.read_csv(
+        StringIO(data),
+        index_col="col1",
+        dtype={"col2": "int64[pyarrow]"},
+        dtype_backend="pyarrow",
+    )
+    expected = pd.DataFrame(
+        {"col2": pd.array([1, 2], dtype="int64[pyarrow]")},
+        index=pd.Index([10, 20], name="col1", dtype="int64[pyarrow]"),
+    )
+    tm.assert_frame_equal(result, expected)
+
+
+def test_dtype_dict_int_key_for_index_col(all_parsers):
+    # GH#68041 dict dtype keyed by integer index_col position
+    parser = all_parsers
+    data = "a,b\n01,2\n03,4\n"
+    result = parser.read_csv(StringIO(data), index_col=0, dtype={0: "float64"})
+    expected = pd.DataFrame(
+        {"b": [2, 4]},
+        index=pd.Index([1.0, 3.0], name="a", dtype="float64"),
+    )
+    tm.assert_frame_equal(result, expected)
+
+
 @pytest.mark.parametrize("dtype", [str, object])
 def test_scalar_dtype_for_index_col(all_parsers, dtype, using_infer_string, request):
     # GH#45801 a scalar dtype applies to the index column too, like the c
