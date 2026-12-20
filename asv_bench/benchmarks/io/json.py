@@ -214,7 +214,7 @@ class ToJSONISODatetimeTZ(BaseIO):
 
     def setup(self, orient):
         N = 10**5
-        dti = date_range("20000101", periods=N, freq="h", tz="US/Eastern")
+        dti = date_range("20000101", periods=N, freq="h", tz="America/New_York")
         self.ser_tz_values = Series(dti)
         self.ser_tz_index = Series(np.random.randn(N), index=dti)
 

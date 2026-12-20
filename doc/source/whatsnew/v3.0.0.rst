@@ -75,7 +75,7 @@ and how to adapt your code to the new default.
 
 .. seealso::
 
-    `PDEP-14: Dedicated string data type for pandas 3.0 <https://pandas.pydata.org/pdeps/0014-string-dtype.html>`__
+    :doc:`PDEP-14: Dedicated string data type for pandas 3.0 </pdeps/0014-string-dtype>`
 
 
 .. _whatsnew_300.enhancements.copy_on_write:
@@ -124,7 +124,7 @@ process in more detail.
 
 .. seealso::
 
-    `PDEP-7: Consistent copy/view semantics in pandas with Copy-on-Write <https://pandas.pydata.org/pdeps/0007-copy-on-write.html>`__
+    :doc:`PDEP-7: Consistent copy/view semantics in pandas with Copy-on-Write </pdeps/0007-copy-on-write>`
 
 Setting the option ``mode.copy_on_write`` no longer has any impact. The option is deprecated
 and will be removed in pandas 4.0.
@@ -201,7 +201,7 @@ Arrow format to/from pandas.
 
 Updated deprecation policy
 ^^^^^^^^^^^^^^^^^^^^^^^^^^
-pandas 3.0.0 updates the deprecation policy to clarify which deprecation warnings will be issued, using a new 3-stage policy: using ``DeprecationWarning`` initially, then switching to ``FutureWarning`` for broader visibility in the last minor version before the next major release, and then removal of the deprecated functionality in the major release. This was done to give downstream packages more time to adjust to pandas deprecations, which should reduce the amount of warnings that a user gets from code that isn't theirs. See `PDEP 17 <https://pandas.pydata.org/pdeps/0017-backwards-compatibility-and-deprecation-policy.html>`_ for more details.
+pandas 3.0.0 updates the deprecation policy to clarify which deprecation warnings will be issued, using a new 3-stage policy: using ``DeprecationWarning`` initially, then switching to ``FutureWarning`` for broader visibility in the last minor version before the next major release, and then removal of the deprecated functionality in the major release. This was done to give downstream packages more time to adjust to pandas deprecations, which should reduce the amount of warnings that a user gets from code that isn't theirs. See :doc:`PDEP 17 </pdeps/0017-backwards-compatibility-and-deprecation-policy>` for more details.
 
 All warnings for upcoming changes in pandas will have the base class :class:`pandas.errors.PandasChangeWarning`. Users may also use the following subclasses to control warnings.
 
@@ -881,7 +881,7 @@ The following required dependencies were updated:
 | numpy           | 1.26.0               |
 +-----------------+----------------------+
 
-For `optional libraries <https://pandas.pydata.org/docs/getting_started/install.html>`_ the general recommendation is to use the latest version.
+For :doc:`optional libraries </getting_started/install>` the general recommendation is to use the latest version.
 The following table lists the lowest version per library that is currently being tested throughout the development of pandas.
 Optional libraries below the lowest tested version may still work, but are not considered supported.
 
@@ -1126,7 +1126,7 @@ Other Removals
 - All arguments in :meth:`Series.to_dict` are now keyword only (:issue:`56493`)
 - Changed the default value of ``na_action`` in :meth:`Categorical.map` to ``None`` (:issue:`51645`)
 - Changed the default value of ``observed`` in :meth:`DataFrame.groupby` and :meth:`Series.groupby` to ``True`` (:issue:`51811`)
-- Enforce banning of upcasting in in-place setitem-like operations; see `PDEP6 <https://pandas.pydata.org/pdeps/0006-ban-upcasting.html>`_ (:issue:`59007`)
+- Enforce banning of upcasting in in-place setitem-like operations; see :doc:`PDEP6 </pdeps/0006-ban-upcasting>` (:issue:`59007`)
 - Enforce deprecation in :func:`testing.assert_series_equal` and :func:`testing.assert_frame_equal` with object dtype and mismatched null-like values, which are now considered not-equal (:issue:`18463`)
 - Enforced deprecation ``all`` and ``any`` reductions with ``datetime64``, :class:`DatetimeTZDtype`, and :class:`PeriodDtype` dtypes (:issue:`58029`)
 - Enforced deprecation allowing non-``bool`` and NA values for ``na`` in :meth:`.str.contains`, :meth:`.str.startswith`, and :meth:`.str.endswith` (:issue:`59615`)

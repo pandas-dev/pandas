@@ -8,6 +8,7 @@ import pytest
 
 from pandas._libs.tslibs import iNaT
 from pandas.errors import Pandas4Warning
+from pandas.errors.messages import REDUCTION_MESSAGE
 import pandas.util._test_decorators as td
 
 from pandas.core.dtypes.common import pandas_dtype
@@ -355,7 +356,7 @@ def test_idxmin_idxmax_returns_int_types(func, values, numeric_only):
         }
     )
     df["c_date"] = pd.to_datetime(df["c_date"])
-    df["c_date_tz"] = df["c_date"].dt.tz_localize("US/Pacific")
+    df["c_date_tz"] = df["c_date"].dt.tz_localize("America/Los_Angeles")
     df["c_timedelta"] = df["c_date"] - df["c_date"].iloc[0]
     df["c_period"] = df["c_date"].dt.to_period("W")
     df["c_Integer"] = df["c_int"].astype("Int64")
@@ -1250,7 +1251,7 @@ def test_string_dtype_all_na(
         "std",
         "var",
     ]:
-        msg = f"dtype '{dtype}' does not support operation '{reduction_func}'"
+        msg = REDUCTION_MESSAGE.format(dtype=dtype, name=reduction_func)
         with pytest.raises(TypeError, match=msg):
             method(*args, **kwargs)
         return

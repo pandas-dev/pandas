@@ -1,6 +1,8 @@
 import numpy as np
 import pytest
 
+from pandas.errors import Pandas4Warning
+
 import pandas as pd
 import pandas._testing as tm
 
@@ -73,3 +75,11 @@ def test_duplicated_mask_no_duplicated_na(keep):
     result = ser.duplicated(keep=keep)
     expected = pd.Series([False, False, False])
     tm.assert_series_equal(result, expected)
+
+
+def test_duplicated_non_keyword_deprecated():
+    ser = pd.Series([1, 1, 2])
+    msg = r"all arguments of Series\.duplicated will be keyword-only"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        result = ser.duplicated("last")
+    tm.assert_series_equal(result, ser.duplicated(keep="last"))

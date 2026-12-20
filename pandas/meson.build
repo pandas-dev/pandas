@@ -1,7 +1,5 @@
 inc_pd = include_directories('_libs/include')
 
-fs.copyfile('__init__.py')
-
 subdir('_libs')
 
 subdirs_list = [

@@ -135,7 +135,7 @@ class TestDataFrameShift:
             index=pd.date_range("2016-1-1 00:00:00", periods=periods, freq="h"),
         )
 
-        result = obj.shift(1, "2h")
+        result = obj.shift(1, freq="2h")
 
         expected = frame_or_series(
             range(periods),
@@ -146,25 +146,25 @@ class TestDataFrameShift:
     def test_shift_dst(self, frame_or_series):
         # GH#13926
         dates = pd.date_range(
-            "2016-11-06", freq="h", periods=10, tz="US/Eastern", unit="ns"
+            "2016-11-06", freq="h", periods=10, tz="America/New_York", unit="ns"
         )
         obj = frame_or_series(dates)
 
         res = obj.shift(0)
         tm.assert_equal(res, obj)
-        assert tm.get_dtype(res) == "datetime64[ns, US/Eastern]"
+        assert tm.get_dtype(res) == "datetime64[ns, America/New_York]"
 
         res = obj.shift(1)
         exp_vals = [pd.NaT, *dates.astype(object).values.tolist()[:9]]
         exp = frame_or_series(exp_vals)
         tm.assert_equal(res, exp)
-        assert tm.get_dtype(res) == "datetime64[ns, US/Eastern]"
+        assert tm.get_dtype(res) == "datetime64[ns, America/New_York]"
 
         res = obj.shift(-2)
         exp_vals = [*dates.astype(object).values.tolist()[2:], pd.NaT, pd.NaT]
         exp = frame_or_series(exp_vals)
         tm.assert_equal(res, exp)
-        assert tm.get_dtype(res) == "datetime64[ns, US/Eastern]"
+        assert tm.get_dtype(res) == "datetime64[ns, America/New_York]"
 
     def test_shift_2d_dta_block(self):
         # Ensure shift works correctly with a multi-row 2D DatetimeArray block,
@@ -199,13 +199,13 @@ class TestDataFrameShift:
     def test_shift_dst_beyond(self, frame_or_series, ex):
         # GH#13926
         dates = pd.date_range(
-            "2016-11-06", freq="h", periods=10, tz="US/Eastern", unit="ns"
+            "2016-11-06", freq="h", periods=10, tz="America/New_York", unit="ns"
         )
         obj = frame_or_series(dates)
         res = obj.shift(ex)
-        exp = frame_or_series([pd.NaT] * 10, dtype="datetime64[ns, US/Eastern]")
+        exp = frame_or_series([pd.NaT] * 10, dtype="datetime64[ns, America/New_York]")
         tm.assert_equal(res, exp)
-        assert tm.get_dtype(res) == "datetime64[ns, US/Eastern]"
+        assert tm.get_dtype(res) == "datetime64[ns, America/New_York]"
 
     @pytest.mark.parametrize(
         "tz", ["Europe/Amsterdam", "dateutil/Europe/Amsterdam", "pytz/Europe/Amsterdam"]
@@ -317,10 +317,10 @@ class TestDataFrameShift:
         else:
             tm.assert_numpy_array_equal(unshifted.dropna().values, ps.values[:-1])
 
-        shifted2 = ps.shift(1, "D")
-        shifted3 = ps.shift(1, pd.offsets.Day())
+        shifted2 = ps.shift(1, freq="D")
+        shifted3 = ps.shift(1, freq=pd.offsets.Day())
         tm.assert_equal(shifted2, shifted3)
-        tm.assert_equal(ps, shifted2.shift(-1, "D"))
+        tm.assert_equal(ps, shifted2.shift(-1, freq="D"))
 
         msg = "does not match PeriodIndex freq"
         with pytest.raises(ValueError, match=msg):
@@ -623,11 +623,11 @@ class TestDataFrameShift:
         # GH#31971
         ser = pd.Series([pd.Timestamp("2020-01-01"), pd.Timestamp("2020-01-02")])
 
-        with pytest.raises(TypeError, match="value should be a"):
+        with pytest.raises(TypeError, match="Value should be a"):
             ser.shift(1, fill_value=0)
 
         df = ser.to_frame()
-        with pytest.raises(TypeError, match="value should be a"):
+        with pytest.raises(TypeError, match="Value should be a"):
             df.shift(1, fill_value=0)
 
         # axis = 1
@@ -661,7 +661,7 @@ class TestDataFrameShift:
         "vals",
         [
             pd.date_range("2020-01-01", periods=2),
-            pd.date_range("2020-01-01", periods=2, tz="US/Pacific"),
+            pd.date_range("2020-01-01", periods=2, tz="America/Los_Angeles"),
             pd.period_range("2020-01-01", periods=2, freq="D"),
             pd.timedelta_range("2020 Days", periods=2, freq="D"),
             pd.interval_range(0, 3, periods=2),
@@ -926,3 +926,14 @@ class TestDataFrameShift:
             index=[values[2], values[1], values[3]],
         )
         tm.assert_frame_equal(result, expected)
+
+
+def test_shift_non_keyword_deprecated(frame_or_series):
+    obj = frame_or_series([1, 2], index=pd.date_range("2016-01-01", periods=2))
+    msg = (
+        rf"all arguments of {frame_or_series.__name__}\.shift except for the "
+        "argument 'periods' will be keyword-only"
+    )
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        result = obj.shift(1, "D")
+    tm.assert_equal(result, obj.shift(1, freq="D"))
