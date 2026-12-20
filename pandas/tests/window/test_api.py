@@ -478,6 +478,7 @@ def test_window_agg_self_column(window):
     result = obj.agg(self=("A", "sum"))
     assert result.columns.tolist() == ["self"]
 
+
 @pytest.mark.parametrize("method", ["min", "max"])
 def test_rolling_min_max_unexpected_keyword_raises(method):
     # GH#47836
