@@ -268,6 +268,31 @@ class TestDataFrameCorr:
                 df.corr(meth, numeric_only=numeric_only)
 
     @pytest.mark.parametrize("method", ["kendall", "spearman"])
+    def test_corr_ordered_categorical(self, method):
+        # GH#60306
+        cat = pd.Categorical([3, 2, 1], categories=[3, 2, 1], ordered=True)
+        df = pd.DataFrame({"a": [3, 2, 1], "b": cat})
+        df.columns = ["a", "a"]
+
+        result = df.corr(method=method)
+        expected = pd.DataFrame(
+            [[1.0, -1.0], [-1.0, 1.0]], index=df.columns, columns=df.columns
+        )
+        tm.assert_frame_equal(result, expected)
+
+    @pytest.mark.parametrize("method", ["kendall", "spearman"])
+    def test_corr_ordered_categorical_with_na(self, method):
+        # GH#60306
+        cat = pd.Categorical(
+            ["low", "low", None, "high"], categories=["low", "high"], ordered=True
+        )
+        df = pd.DataFrame({"a": [1, 1, 2, 3], "b": cat})
+
+        result = df.corr(method=method)
+        expected = pd.DataFrame(1.0, index=df.columns, columns=df.columns)
+        tm.assert_frame_equal(result, expected)
+
+    @pytest.mark.parametrize("method", ["kendall", "spearman"])
     @pytest.mark.parametrize("size", [20, 65, 129])
     def test_rank_corr_with_duplicates(self, method, size):
         # GH#43401

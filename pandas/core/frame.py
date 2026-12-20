@@ -16854,6 +16854,8 @@ class DataFrame(NDFrame, OpsMixin):
         Notes
         -----
         Pearson, Kendall and Spearman correlation are currently computed using pairwise complete observations.
+        For ordered categoricals, Kendall and Spearman correlation use the
+        category order when ``numeric_only=False``.
 
         * `Pearson correlation coefficient <https://en.wikipedia.org/wiki/Pearson_correlation_coefficient>`_
         * `Kendall rank correlation coefficient <https://en.wikipedia.org/wiki/Kendall_rank_correlation_coefficient>`_
@@ -16888,6 +16890,10 @@ class DataFrame(NDFrame, OpsMixin):
                 "DataFrame, use DataFrame.corrwith."
             )
         data = self._get_numeric_data() if numeric_only else self
+        if method in ("spearman", "kendall") and data._mgr.any_extension_types:
+            from pandas.core.methods.corr import encode_ordered_categoricals
+
+            data = encode_ordered_categoricals(data)
         cols = data.columns
         idx = cols.copy()
         mat = data.to_numpy(dtype=float, na_value=np.nan, copy=False)
