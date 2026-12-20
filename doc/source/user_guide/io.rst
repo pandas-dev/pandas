@@ -1525,7 +1525,7 @@ three engines:
    "``converters``","yes","yes","no"
    "``quoting``, ``dialect``","yes","yes","no"
    "``na_filter``","yes","yes","no"
-   "Rows narrower or wider than the first row (ragged rows)","yes","yes","no"
+   "Rows narrower than the first row (ragged rows)","yes","yes","no"
 
 Where possible, pandas uses the C parser (specified as ``engine='c'``), but
 it may fall back to Python if C-unsupported options are specified: passing an
@@ -1537,15 +1537,17 @@ option unsupported by the pyarrow engine together with ``engine='pyarrow'``.
 The pyarrow engine takes the number of columns from the first row that it
 reads -- the header row when ``header`` is an integer -- and not from
 ``names``. The C and python engines pad a row that has fewer fields than the
-expected width with missing values and offer wider rows to ``on_bad_lines``,
+expected width (taken from ``names`` if wider than the first row) with
+missing values and offer wider rows to ``on_bad_lines``,
 but pyarrow treats every row whose number of fields differs from that first
 row as a bad line, so rows cannot be padded. Reading a file with ragged rows
 -- for example a file whose first row is a short preamble while the data rows
 are wider -- therefore raises a ``ParserError`` when ``on_bad_lines='error'``,
 and a ``ParserError`` about the number of columns after skipping every
-mismatching row when ``on_bad_lines='skip'`` or ``on_bad_lines='warn'``. Such
-rows cannot be read with any engine, because the ``c`` and ``python`` engines
-also reject a row that is wider than the expected width (`GH#71034
+mismatching row when ``on_bad_lines='skip'`` or ``on_bad_lines='warn'``. Unless
+``names`` is at least as wide as the widest row, such rows cannot be read with
+the ``c`` or ``python`` engines either, because they also reject rows wider
+than the expected width (`GH#71034
 <https://github.com/pandas-dev/pandas/issues/71034>`__).
 
 .. _io.csv.parallel:
