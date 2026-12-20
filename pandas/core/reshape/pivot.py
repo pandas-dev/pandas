@@ -985,7 +985,8 @@ def pivot(
         if isinstance(row_index, MultiIndex):
             row_codes = list(row_index.codes)
         else:
-            row_codes = [indexed.index.levels[0].get_indexer(row_index)]
+            source_index = cast("MultiIndex", indexed.index)
+            row_codes = [source_index.levels[0].get_indexer(row_index)]
         result = result.take(np.lexsort(row_codes[::-1]))
     else:
         result = cast("DataFrame", indexed.unstack(columns_listlike))  # type: ignore[arg-type]
