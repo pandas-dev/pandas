@@ -25,11 +25,7 @@ from pandas.core.dtypes.cast import (
     find_common_type,
     maybe_promote,
 )
-from pandas.core.dtypes.common import (
-    ensure_platform_int,
-    is_1d_only_ea_dtype,
-    is_integer,
-)
+from pandas.core.dtypes.common import ensure_platform_int
 from pandas.core.dtypes.concat import concat_compat
 from pandas.core.dtypes.dtypes import ExtensionDtype
 from pandas.core.dtypes.missing import (
@@ -42,7 +38,6 @@ from pandas.core.algorithms import (
     factorize,
     unique,
 )
-from pandas.core.arrays._mixins import NDArrayBackedExtensionArray
 from pandas.core.arrays.categorical import factorize_from_iterable
 from pandas.core.construction import ensure_wrapped_if_datetimelike
 from pandas.core.frame import DataFrame
@@ -57,39 +52,81 @@ from pandas.core.internals.managers import BlockManager
 from pandas.core.series import Series
 from pandas.core.sorting import (
     compress_group_index,
-    decons_obs_group_ids,
     get_group_index,
 )
 
 if TYPE_CHECKING:
     from pandas._typing import (
         ArrayLike,
-        Level,
+        IndexLabel,
         npt,
     )
 
     from pandas.core.arrays import ExtensionArray
-    from pandas.core.indexes.frozen import FrozenList
+
+
+def _code_combination_info(
+    codes: list[npt.NDArray[np.signedinteger]], sizes: tuple[int, ...], sort: bool
+) -> tuple[npt.NDArray[np.intp], int, npt.NDArray[np.intp]]:
+    """
+    Factorize the combinations of codes across levels.
+
+    Like :func:`factorize` with ``use_na_sentinel=False`` applied to the tuples
+    of codes, but returning the position of an occurrence of each combination
+    instead of the unique combinations.
+
+    Parameters
+    ----------
+    codes : list of np.ndarray
+        Codes of MultiIndex levels, all of the same length; -1 for NA.
+    sizes : tuple of int
+        For each level, the number of unique values it has, i.e. one more
+        than the largest possible code.
+    sort : bool
+        If True, number the combinations lexicographically by code, with NA
+        before every other value of its level. If False, number them in order
+        of first appearance.
+
+    Returns
+    -------
+    ids : np.ndarray[intp]
+        For each entry, the number of its combination.
+    ncombinations : int
+        Number of distinct combinations.
+    representative : np.ndarray[intp]
+        For each combination, the position of an occurrence of it.
+    """
+    n = len(codes[0])
+    flat_ids = get_group_index(codes, sizes, sort=True, xnull=False)
+    if sort and n and flat_ids.max() < 4 * n:
+        # Dense ids: numbering via bincount avoids a hash table.
+        used = np.bincount(flat_ids) > 0
+        number = np.cumsum(used, dtype=np.intp) - 1
+        ids = number[flat_ids]
+        ncombinations = int(number[-1]) + 1
+    else:
+        comp_ids, obs_ids = compress_group_index(flat_ids, sort=sort)
+        ids = ensure_platform_int(comp_ids)
+        ncombinations = len(obs_ids)
+    representative = np.empty(ncombinations, dtype=np.intp)
+    representative[ids] = np.arange(n, dtype=np.intp)
+    return ids, ncombinations, representative
 
 
 class _Unstacker:
     """
-    Helper class to unstack data / pivot with multi-level index
+    Helper class to unstack data / pivot with multi-level index.
 
     Parameters
     ----------
     index : MultiIndex
-    level : int or str, default last level
-        Level to "unstack". Accepts a name for the level.
-    fill_value : scalar, optional
-        Default value to fill in missing values if subgroups do not have the
-        same set of labels. By default, missing values will be replaced with
-        the default fill value for that data type, NaN for float, NaT for
-        datetimelike, etc. For integer types, by default data will converted to
-        float and missing values will be set to NaN.
-    constructor : object
-        Pandas ``DataFrame`` or subclass used to create unstacked
-        response.  If None, DataFrame will be used.
+    levels : list of int
+        Level numbers to unstack, in the order they appear in the result
+        columns. At least one level of ``index`` must remain.
+    sort : bool, default True
+        If True, order the result rows and columns lexicographically by the
+        codes of the levels, with NA first. If False, order them by first
+        appearance in ``index``.
 
     Examples
     --------
@@ -113,69 +150,32 @@ class _Unstacker:
        one  two
     a    1    3
     b    2    4
-
-    Returns
-    -------
-    unstacked : DataFrame
     """
 
-    def __init__(
-        self, index: MultiIndex, level: Level, constructor, sort: bool = True
-    ) -> None:
-        self.constructor = constructor
-        self.sort = sort
+    def __init__(self, index: MultiIndex, levels: list[int], sort: bool = True) -> None:
+        self.index = index
+        self.clocs = levels
+        self.rlocs = [i for i in range(index.nlevels) if i not in levels]
 
-        self.index = index.remove_unused_levels()
-
-        self.level = self.index._get_level_number(level)
-
-        # `nan` values have code `-1`, when sorting, we lift to assign them
-        # at index 0
-        self.has_nan = -1 in self.index.codes[self.level]
-        should_lift = self.has_nan and self.sort
-        self.lift = 1 if should_lift else 0
-
-        # Note: the "pop" below alters these in-place.
-        self.new_index_levels = list(self.index.levels)
-        self.new_index_names = list(self.index.names)
-
-        self.removed_name = self.new_index_names.pop(self.level)
-        self.removed_level = self.new_index_levels.pop(self.level)
-        self.removed_level_full = index.levels[self.level]
-        self.unique_nan_index: int = -1
-        self._level_code_map: npt.NDArray[np.intp] | None = None
-        if not self.sort:
-            unique_codes: np.ndarray = unique(self.index.codes[self.level])
-            if self.has_nan:
-                # drop nan codes, because they are not represented in level
-                nan_mask = unique_codes == -1
-
-                unique_codes = unique_codes[~nan_mask]
-                self.unique_nan_index = np.flatnonzero(nan_mask)[0]
-
-            self.removed_level = self.removed_level.take(unique_codes)
-            # GH#66673 unique_codes index into the pruned level, not the full
-            #  one, and the result only keeps the values that are used anyway.
-            self.removed_level_full = self.removed_level
-        elif any(lev.hasnans for lev in self.index.levels):
-            # remove_unused_levels returns the index unpruned when a level holds
-            #  NaN as a value (GH#37510) -- and only then -- so the unstacked
-            #  level can keep a value no row uses, which would get a column of
-            #  its own below.
-            level_codes = self.index.codes[self.level]
-            used = np.zeros(len(self.removed_level), dtype=bool)
-            used[level_codes[level_codes != -1]] = True
-            if not used.all():
-                self.removed_level = self.removed_level[used]
-                self._level_code_map = np.cumsum(used, dtype=np.intp) - 1
+        sizes = [len(lev) for lev in index.levels]
+        self.row_ids, ngroups, self._row_representative = _code_combination_info(
+            [index.codes[i] for i in self.rlocs],
+            tuple(sizes[i] for i in self.rlocs),
+            sort,
+        )
+        self.col_ids, width, col_representative = _code_combination_info(
+            [index.codes[i] for i in self.clocs],
+            tuple(sizes[i] for i in self.clocs),
+            sort,
+        )
+        # For each column of the result, the codes in index of its labels.
+        self._col_label_codes = [index.codes[i][col_representative] for i in self.clocs]
+        self.full_shape = ngroups, width
 
         if config["mode"]["performance_warnings"]:
-            # GH#20601: warn when the mask built in _make_selectors would have
-            #  more cells than int32 can index. GH#26314: warn, don't raise.
-            # num_rows, num_columns are that mask's full_shape (GH#10582).
-            num_rows = self._comp_index_and_ngroups[1]
-            num_columns = self.index.levshape[self.level] + self.has_nan
-            num_cells = num_rows * num_columns
+            # GH#20601/GH#26314: warn when the result would have more cells than
+            # int32 can index.
+            num_cells = ngroups * width
             if num_cells > np.iinfo(np.int32).max:
                 warnings.warn(
                     f"The following operation may generate {num_cells} cells "
@@ -186,60 +186,16 @@ class _Unstacker:
 
         self._make_selectors()
 
-    @cache_readonly
-    def _comp_index_and_ngroups(self) -> tuple[npt.NDArray[np.intp], int]:
-        """
-        For each entry of self.index, the row of the result it belongs to.
-
-        With sort=True the rows are numbered lexicographically; with sort=False
-        they are numbered by first appearance. Either way the number is the
-        position the row occupies in the result, which the rest of the class
-        relies on: the values land in row `comp_index` (see _make_selectors) and
-        `compressor` reads the labels back out in that same order.
-        """
-        level_num = self.level
-        levs = self.index.levels
-        codes = self.index.codes
-        remaining_labels = list(codes[:level_num] + codes[level_num + 1 :])
-        remaining_levels = levs[:level_num] + levs[level_num + 1 :]
-        sizes = tuple(len(lev) for lev in remaining_levels)
-
-        ids = get_group_index(remaining_labels, sizes, sort=True, xnull=False)
-        comp_index, obs_ids = compress_group_index(ids, sort=self.sort)
-        return ensure_platform_int(comp_index), len(obs_ids)
-
-    @cache_readonly
-    def _unstacked_level_codes(self) -> np.ndarray:
-        """
-        For each entry of self.index, the column of the result it belongs to.
-
-        Note this is not a position within self.removed_level: with sort=False
-        NaN gets a column of its own but is absent from removed_level.
-        """
-        level_codes = self.index.codes[self.level]
-        if self.sort:
-            # -1 for NaN; self.lift shifts those into position 0.
-            if self._level_code_map is None:
-                return level_codes
-            # renumber past the dropped entries, keeping -1 for NaN
-            return np.where(level_codes == -1, -1, self._level_code_map[level_codes])
-        # removed_level is in order of first appearance, and so is this, with
-        #  NaN numbered wherever it first appeared (see unique_nan_index).
-        return factorize(level_codes)[0]
-
     def _make_selectors(self) -> None:
-        comp_index, ngroups = self._comp_index_and_ngroups
-
-        stride = len(self.removed_level) + self.has_nan
-        self.full_shape = ngroups, stride
-
-        # For each entry, its row and column in the result (lift puts NaN first).
-        col_index = ensure_platform_int(self._unstacked_level_codes) + self.lift
-        row_index = comp_index
-        # Its position in the result raveled column by column, as in a Block.
-        self._block_order = col_index * ngroups + row_index
+        """
+        Locate each entry of the index in the result and check for duplicates.
+        """
+        length, width = self.full_shape
+        # For each entry, its position in the result raveled column by column, as
+        # in a Block.
+        self._block_order = self.col_ids * length + self.row_ids
         # Its position in the result raveled row by row, the order of a reshape.
-        result_order = row_index * stride + col_index
+        result_order = self.row_ids * width + self.col_ids
         # Whether the entries are already in the order of the result.
         self._is_presorted = bool((result_order[1:] > result_order[:-1]).all())
 
@@ -247,18 +203,9 @@ class _Unstacker:
         if not self._is_presorted:
             # Entries in strictly increasing result order cannot repeat; otherwise
             # count the result cells actually filled.
-            filled = np.zeros(stride * ngroups, dtype=bool)
-            filled[self._block_order] = True
-            if np.count_nonzero(filled) < n:
+            if np.count_nonzero(self.source_positions != -1) < n:
                 raise ValueError("Index contains duplicate entries, cannot reshape")
-        self._has_missing = n < ngroups * stride
-
-        # For each row of the result, the position of an entry of self.index
-        #  belonging to it. All such entries agree on the remaining levels, so
-        #  which one we keep does not matter.
-        compressor = np.empty(ngroups, dtype=np.intp)
-        compressor[comp_index] = np.arange(len(comp_index))
-        self.compressor = compressor
+        self._has_missing = n < length * width
 
     @cache_readonly
     def source_positions(self) -> npt.NDArray[np.intp]:
@@ -285,32 +232,6 @@ class _Unstacker:
         # Note: index.is_monotonic_increasing would be wrong here: it reflects
         # tuple values, which can be monotonic while the codes are not (GH#65107).
         return not self._has_missing and self._is_presorted and len(self.index) > 0
-
-    def get_result(self, obj, value_columns, fill_value) -> DataFrame:
-        values = obj._values
-        if values.ndim == 1:
-            values = values[:, np.newaxis]
-
-        if value_columns is None and values.shape[1] != 1:  # pragma: no cover
-            raise ValueError("must pass column labels for multi-column data")
-
-        new_values = self.unstack_block_values(values.T, fill_value).T
-        columns = self.get_new_columns(value_columns)
-        index = self.new_index
-
-        result = self.constructor(
-            new_values, index=index, columns=columns, dtype=new_values.dtype, copy=False
-        )
-        if isinstance(values, np.ndarray):
-            base, new_base = values.base, new_values.base
-        elif isinstance(values, NDArrayBackedExtensionArray):
-            base, new_base = values._ndarray.base, new_values._ndarray.base
-        else:
-            base, new_base = 1, 2  # type: ignore[assignment]
-        if base is new_base:
-            # We can only get here if one of the dimensions is size 1
-            result._mgr.add_references(obj._mgr)
-        return result
 
     def unstack_block_values(self, values, fill_value=None):
         """
@@ -364,293 +285,140 @@ class _Unstacker:
             target[i, self._block_order] = source[i]
         return new_values.reshape(k * width, length)
 
-    def get_new_columns(self, value_columns: Index | None):
+    def get_new_columns(self, value_columns: Index | None) -> Index:
+        """
+        Columns of the result.
+
+        Parameters
+        ----------
+        value_columns : Index or None
+            Columns of the input. ``None`` means the input is a Series, so the
+            result's columns have only the unstacked levels.
+
+        Returns
+        -------
+        Index
+            A column for each combination of values of the unstacked levels,
+            repeated for each of ``value_columns`` when given.
+        """
+        index = self.index
+        clocs = self.clocs
         if value_columns is None:
-            if not self.has_nan:
-                return self.removed_level._rename(name=self.removed_name)
-
-            nan_index = 0 if self.sort else self.unique_nan_index
-            lev = self.removed_level.insert(
-                nan_index, item=self.removed_level._na_value
+            if len(clocs) == 1:
+                loc = clocs[0]
+                codes = self._col_label_codes[0]
+                return _take_with_na(index.levels[loc], codes).rename(index.names[loc])
+            return MultiIndex(
+                levels=[index.levels[i] for i in clocs],
+                codes=self._col_label_codes,
+                names=[index.names[i] for i in clocs],
+                verify_integrity=False,
             )
-            return lev.rename(self.removed_name)
 
-        stride = len(self.removed_level) + self.has_nan
-        width = len(value_columns)
-        propagator = np.repeat(np.arange(width), stride)
+        width = self.full_shape[1]
+        propagator = np.repeat(np.arange(len(value_columns)), width)
 
-        new_levels: FrozenList | list[Index]
-
+        new_levels: list[Index]
         if isinstance(value_columns, MultiIndex):
-            new_levels = value_columns.levels + (self.removed_level_full,)  # pyright: ignore[reportOperatorIssue] # noqa: RUF005
-            new_names = value_columns.names + (self.removed_name,)  # noqa: RUF005
-
+            new_levels = list(value_columns.levels)
+            new_names = list(value_columns.names)
             new_codes = [lab.take(propagator) for lab in value_columns.codes]
         else:
-            new_levels = [
-                value_columns,
-                self.removed_level_full,
-            ]
-            new_names = [value_columns.name, self.removed_name]
+            new_levels = [value_columns]
+            new_names = [value_columns.name]
             new_codes = [propagator]
 
-        repeater = self._repeater
-
-        # The entire level is then just a repetition of the single chunk:
-        new_codes.append(np.tile(repeater, width))
+        new_levels.extend(index.levels[i] for i in clocs)
+        new_names.extend(index.names[i] for i in clocs)
+        new_codes.extend(
+            np.tile(codes, len(value_columns)) for codes in self._col_label_codes
+        )
         return MultiIndex(
             levels=new_levels, codes=new_codes, names=new_names, verify_integrity=False
         )
 
     @cache_readonly
-    def _repeater(self) -> np.ndarray:
-        # The two indices differ only if the unstacked level had unused items:
-        if len(self.removed_level_full) != len(self.removed_level):
-            # In this case, we remap the new codes to the original level:
-            repeater = self.removed_level_full.get_indexer(self.removed_level)
-            if self.has_nan:
-                # insert nan index at first position
-                repeater = np.insert(repeater, 0, -1)
-        else:
-            # Otherwise, we just use each level item exactly once:
-            stride = len(self.removed_level) + self.has_nan
-            repeater = np.arange(stride) - self.lift
-            if self.has_nan and not self.sort:
-                assert self.unique_nan_index > -1, (
-                    "`unique_nan_index` not properly initialized"
-                )
-                # assign -1 where should be nan according to the unique values.
-                repeater[self.unique_nan_index] = -1
-                # compensate for the removed index level
-                repeater[self.unique_nan_index + 1 :] -= 1
-
-        return repeater
-
-    @cache_readonly
     def new_index(self) -> MultiIndex | Index:
         # Does not depend on values or value_columns
-        level_num = self.level
-        codes = self.index.codes
-        labels = codes[:level_num] + codes[level_num + 1 :]
-        result_codes = [lab.take(self.compressor) for lab in labels]
-
-        # construct the new index
-        if len(self.new_index_levels) == 1:
-            level, level_codes = self.new_index_levels[0], result_codes[0]
-            if lib.has_sentinel(level_codes, -1):
-                level = level.insert(len(level), level._na_value)
-            return level.take(level_codes).rename(self.new_index_names[0])
-
+        index = self.index
+        rep = self._row_representative
+        if len(self.rlocs) == 1:
+            loc = self.rlocs[0]
+            return _take_with_na(index.levels[loc], index.codes[loc][rep]).rename(
+                index.names[loc]
+            )
         return MultiIndex(
-            levels=self.new_index_levels,
-            codes=result_codes,
-            names=self.new_index_names,
+            levels=[index.levels[i] for i in self.rlocs],
+            codes=[index.codes[i][rep] for i in self.rlocs],
+            names=[index.names[i] for i in self.rlocs],
             verify_integrity=False,
-        )
+        ).remove_unused_levels()
 
 
-def _unstack_multiple(
-    data: Series | DataFrame, clocs, fill_value=None, sort: bool = True
-):
-    if len(clocs) == 0:
-        return data
-
-    # NOTE: This doesn't deal with hierarchical columns yet
-
-    index = data.index
-    index = cast("MultiIndex", index)  # caller is responsible for checking
-
-    clocs = [index._get_level_number(i) for i in clocs]
-
-    rlocs = [i for i in range(index.nlevels) if i not in clocs]
-    if not rlocs and isinstance(data, Series):
-        raise ValueError(
-            "Cannot unstack all levels of the index of a Series; at least "
-            "one level must remain"
-        )
-
-    clevels = [index.levels[i] for i in clocs]
-    ccodes = [index.codes[i] for i in clocs]
-    cnames = [index.names[i] for i in clocs]
-    rlevels = [index.levels[i] for i in rlocs]
-    rcodes = [index.codes[i] for i in rlocs]
-    rnames = [index.names[i] for i in rlocs]
-
-    shape = tuple(len(x) for x in clevels)
-    group_index = get_group_index(ccodes, shape, sort=False, xnull=False)
-
-    comp_ids, obs_ids = compress_group_index(group_index, sort=False)
-    recons_codes = decons_obs_group_ids(comp_ids, obs_ids, shape, ccodes, xnull=False)
-
-    if not rlocs:
-        # Everything is in clocs, so the dummy df has a regular index
-        dummy_index = Index(obs_ids, name="__placeholder__", copy=False)
-    else:
-        dummy_index = MultiIndex(
-            levels=[*rlevels, obs_ids],
-            codes=[*rcodes, comp_ids],
-            names=[*rnames, "__placeholder__"],
-            verify_integrity=False,
-        )
-
-    if isinstance(data, Series):
-        dummy = data.copy(deep=False)
-        dummy.index = dummy_index
-
-        unstacked = dummy.unstack("__placeholder__", fill_value=fill_value, sort=sort)
-        new_levels = clevels
-        new_names = cnames
-        new_codes = recons_codes
-    else:
-        if isinstance(data.columns, MultiIndex):
-            result = data
-            while clocs:
-                val = clocs.pop(0)
-                # error: Incompatible types in assignment (expression has type
-                # "DataFrame | Series", variable has type "DataFrame")
-                result = result.unstack(  # type: ignore[assignment]
-                    val, fill_value=fill_value, sort=sort
-                )
-                clocs = [v if v < val else v - 1 for v in clocs]
-
-            return result
-
-        # GH#42579 deep=False to avoid consolidating
-        dummy_df = data.copy(deep=False)
-        dummy_df.index = dummy_index
-
-        # error: Incompatible types in assignment (expression has type "DataFrame |
-        # Series", variable has type "DataFrame")
-        unstacked = dummy_df.unstack(  # type: ignore[assignment]
-            "__placeholder__", fill_value=fill_value, sort=sort
-        )
-        if isinstance(unstacked, Series):
-            unstcols = unstacked.index
-        else:
-            unstcols = unstacked.columns
-        assert isinstance(unstcols, MultiIndex)  # for mypy
-        new_levels = [unstcols.levels[0], *clevels]
-        new_names = [data.columns.name, *cnames]
-
-        new_codes = [unstcols.codes[0]]
-        new_codes.extend(rec.take(unstcols.codes[-1]) for rec in recons_codes)
-
-    new_columns = MultiIndex(
-        levels=new_levels, codes=new_codes, names=new_names, verify_integrity=False
-    )
-
-    if isinstance(unstacked, Series):
-        unstacked.index = new_columns
-    else:
-        unstacked.columns = new_columns
-
-    return unstacked
-
-
-@overload
-def unstack(obj: Series, level, fill_value=..., sort: bool = ...) -> DataFrame: ...
+def _take_with_na(level: Index, codes: npt.NDArray[np.intp]) -> Index:
+    """Take codes from level, with NA for -1."""
+    if lib.has_sentinel(codes, -1):
+        level = level.insert(len(level), level._na_value)
+    return level.take(codes)
 
 
 @overload
 def unstack(
-    obj: Series | DataFrame, level, fill_value=..., sort: bool = ...
+    obj: Series, level: IndexLabel, fill_value=..., sort: bool = ...
+) -> DataFrame: ...
+
+
+@overload
+def unstack(
+    obj: Series | DataFrame, level: IndexLabel, fill_value=..., sort: bool = ...
 ) -> Series | DataFrame: ...
 
 
 def unstack(
-    obj: Series | DataFrame, level, fill_value=None, sort: bool = True
+    obj: Series | DataFrame, level: IndexLabel, fill_value=None, sort: bool = True
 ) -> Series | DataFrame:
+    index = obj.index
     # GH 19966 Make sure if MultiIndexed index has tuple name, they will be
     # recognised as a whole
-    if isinstance(level, list) or (
-        isinstance(level, tuple) and level not in obj.index.names
-    ):
-        if len(level) != 1:
-            # _unstack_multiple only handles MultiIndexes,
-            # and isn't needed for a single level
-            return _unstack_multiple(obj, level, fill_value=fill_value, sort=sort)
-        else:
-            level = level[0]
+    if isinstance(level, (tuple, list)) and level not in index.names:
+        if len(level) == 0:
+            return obj
+        level_list = list(level)
+    else:
+        level_list = [level]
+    levels = [
+        lev
+        if isinstance(lev, int) and not isinstance(index, MultiIndex)
+        else index._get_level_number(lev)
+        for lev in level_list
+    ]
 
-    if not is_integer(level) and not level == "__placeholder__":
-        # check if level is valid in case of regular index
-        obj.index._get_level_number(level)
-
-    if isinstance(obj, DataFrame):
-        if isinstance(obj.index, MultiIndex):
-            return _unstack_frame(obj, level, fill_value=fill_value, sort=sort)
-        else:
+    if not isinstance(index, MultiIndex):
+        if isinstance(obj, DataFrame):
             return obj.T.stack()
-    elif not isinstance(obj.index, MultiIndex):
         # GH 36113
         # Give nicer error messages when unstack a Series whose
         # Index is not a MultiIndex.
         raise ValueError(
-            f"index must be a MultiIndex to unstack, {type(obj.index)} was passed"
-        )
-    else:
-        if is_1d_only_ea_dtype(obj.dtype):
-            return _unstack_extension_series(obj, level, fill_value, sort=sort)
-        unstacker = _Unstacker(
-            obj.index, level=level, constructor=obj._constructor_expanddim, sort=sort
-        )
-        return unstacker.get_result(obj, value_columns=None, fill_value=fill_value)
-
-
-def _unstack_frame(
-    obj: DataFrame, level, fill_value=None, sort: bool = True
-) -> DataFrame:
-    assert isinstance(obj.index, MultiIndex)  # checked by caller
-    unstacker = _Unstacker(
-        obj.index, level=level, constructor=obj._constructor, sort=sort
-    )
-
-    if not obj._can_fast_transpose:
-        mgr = obj._mgr.unstack(unstacker, fill_value=fill_value)
-        return obj._constructor_from_mgr(mgr, axes=mgr.axes)
-    else:
-        return unstacker.get_result(
-            obj, value_columns=obj.columns, fill_value=fill_value
+            f"index must be a MultiIndex to unstack, {type(index)} was passed"
         )
 
+    if len(levels) == index.nlevels:
+        # Nothing is left to label the rows.
+        if isinstance(obj, Series):
+            raise ValueError(
+                "Cannot unstack all levels of the index of a Series; at least "
+                "one level must remain"
+            )
+        return obj.T.stack(list(range(index.nlevels)))
 
-def _unstack_extension_series(
-    series: Series, level, fill_value, sort: bool
-) -> DataFrame:
-    """
-    Unstack an ExtensionArray-backed Series.
-
-    The ExtensionDtype is preserved.
-
-    Parameters
-    ----------
-    series : Series
-        A Series with an ExtensionArray for values
-    level : Any
-        The level name or number.
-    fill_value : Any
-        The user-level (not physical storage) fill value to use for
-        missing values introduced by the reshape. Passed to
-        ``series.values.take``.
-    sort : bool
-        Whether to sort the resulting MuliIndex levels
-
-    Returns
-    -------
-    DataFrame
-        Each column of the DataFrame will have the same dtype as
-        the input Series.
-    """
-    # Defer to the logic in ExtensionBlock._unstack
-    df = series.to_frame()
-    result = df.unstack(level=level, fill_value=fill_value, sort=sort)
-
-    # equiv: result.droplevel(level=0, axis=1)
-    #  but this avoids an extra copy
-    result.columns = result.columns._drop_level_numbers([0])
-    # error: Incompatible return value type (got "DataFrame | Series", expected
-    # "DataFrame")
-    return result  # type: ignore[return-value]
+    unstacker = _Unstacker(index, levels, sort=sort)
+    if isinstance(obj, Series):
+        mgr = obj.to_frame()._mgr.unstack(unstacker, fill_value=fill_value)
+        mgr.set_axis(0, unstacker.get_new_columns(None))
+        return obj._constructor_expanddim_from_mgr(mgr, axes=mgr.axes)
+    mgr = obj._mgr.unstack(unstacker, fill_value=fill_value)
+    return obj._constructor_from_mgr(mgr, axes=mgr.axes)
 
 
 def stack(
