@@ -645,7 +645,7 @@ class TestExpressions:
         "dtype,scalar,msg",
         [
             ("int32", 2**40, "|".join(["out of bounds for int32", "too large"])),
-            ("int64", 2**64, "too large to convert"),
+            ("int64", 2**64, "too (large|big) to convert"),
             ("float32", 2**1024, "too large to convert"),
         ],
     )
