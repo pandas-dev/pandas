@@ -437,6 +437,7 @@ Missing
 
 MultiIndex
 ^^^^^^^^^^
+- Bug in :meth:`MultiIndex.get_locs` where an empty list on one level prevented ``.loc`` from raising ``KeyError`` for a missing label on a later level (:issue:`54009`)
 - Bug in :class:`MultiIndex` constructor and :meth:`MultiIndex.set_codes` silently converting ``NaN`` or non-integer float codes to valid codes instead of raising ``ValueError`` (:issue:`26210`)
 - Bug in :class:`MultiIndex` with missing values sorted last, the default of :meth:`DataFrame.sort_index`, being treated as unsorted, so ``.loc`` slicing raised ``UnsortedIndexError`` (:issue:`17931`)
 - Bug in :meth:`DataFrame.dropna` raising ``KeyError`` when ``subset`` contained a partial key of a :class:`MultiIndex` (:issue:`17737`)
