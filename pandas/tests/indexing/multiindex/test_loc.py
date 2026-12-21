@@ -937,17 +937,18 @@ def test_loc_getitem_slice_none_list_orders_within_outer_groups(mi, labels):
     tm.assert_series_equal(result, expected)
 
 
-def test_loc_getitem_slice_none_list_outer_groups_order_of_appearance():
-    # GH#63187 outer groups come in their order of first appearance
+def test_loc_getitem_slice_none_list_outer_runs_order_of_appearance():
+    # GH#63187 runs of outer labels keep their order of appearance, and two
+    #  runs with the same label are not merged
     mi = pd.MultiIndex.from_arrays([["b", "b", "a", "a", "b"], [1, 2, 1, 2, 1]])
     ser = pd.Series(range(5), index=mi)
     result = ser.loc[:, [2, 1]]
-    expected = ser.iloc[[1, 0, 4, 3, 2]]
+    expected = ser.iloc[[1, 0, 3, 2, 4]]
     tm.assert_series_equal(result, expected)
 
-    # a single label groups the rows the same way
+    # a single label keeps the rows in order of appearance
     result = ser.loc[:, [1]]
-    expected = ser.iloc[[0, 4, 2]]
+    expected = ser.iloc[[0, 2, 4]]
     tm.assert_series_equal(result, expected)
 
 

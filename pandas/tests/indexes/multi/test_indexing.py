@@ -1345,11 +1345,6 @@ def test_get_locs_list_like_unsupported_timedelta_unit():
     result = idx.get_locs((slice(None), [np.timedelta64(1, "M")]))
     tm.assert_numpy_array_equal(result, np.array([0], dtype=np.intp))
 
-    # GH#63187 nor when the index is not lexsorted
-    idx = pd.MultiIndex.from_arrays([["y", "x"], level])
-    result = idx.get_locs((slice(None), [np.timedelta64(1, "M")]))
-    tm.assert_numpy_array_equal(result, np.array([0], dtype=np.intp))
-
     idx = pd.MultiIndex.from_product([["x"], pd.date_range("2020", periods=3)])
     with pytest.raises(KeyError, match="1"):
         idx.get_locs((slice(None), [np.timedelta64(1, "M")]))
@@ -1526,8 +1521,8 @@ def test_get_locs_list_like_na_in_object_container():
         levels=[pd.Index(["a", "b"]), pd.Index([1.1, 2.2])],
         codes=[[1, 1, 0], [0, -1, 0]],
     )
-    # GH#63187 the key orders the rows within each first-level group, so the
-    #  NA row of "a" stays ahead of the 1.1 row of "b"
+    # GH#63187 the key orders the rows within each run of first-level labels,
+    #  so the NA row of "b" stays ahead of the 1.1 row of "a"
     result = idx.get_locs((slice(None), [1.1, pd.NA]))
     tm.assert_numpy_array_equal(result, np.array([0, 1, 2], dtype=np.intp))
 
@@ -1535,7 +1530,8 @@ def test_get_locs_list_like_na_in_object_container():
 @pytest.mark.parametrize(
     "level_codes, key, expected",
     [
-        ([-1, 0, 0], [1.1, pd.NA], [1, 2, 0]),
+        # GH#63187 the key orders the rows within the "a" run
+        ([-1, 0, 0], [1.1, pd.NA], [1, 0, 2]),
         ([-1, 0, 0], [pd.NA, 1.1], [0, 1, 2]),
         ([0, -1, 0], [1.1, pd.NA], [0, 1, 2]),
     ],

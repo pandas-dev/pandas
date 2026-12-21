@@ -4626,8 +4626,8 @@ class MultiIndex(Index):
         """
         Reorder an indexer of a MultiIndex (self) so that the labels are in the
         same order as given in seq. Ahead of a list-like, slice(None) keeps its
-        groups of labels in order of appearance and the list orders the rows
-        within each group.
+        runs of equal labels in order of appearance and the list orders the
+        rows within each run.
 
         Parameters
         ----------
@@ -4645,12 +4645,7 @@ class MultiIndex(Index):
             if com.is_null_slice(k) or com.is_bool_indexer(k) or is_scalar(k):
                 pass
             elif is_list_like(k):
-                # GH#63187 after slice(None), even a single label groups the rows
-                single = len(k) <= 1  # type: ignore[arg-type]
-                if single and (
-                    self._is_lexsorted()
-                    or not any(com.is_null_slice(x) for x in seq[:i])
-                ):
+                if len(k) <= 1:  # type: ignore[arg-type]
                     pass
                 elif self._is_lexsorted():
                     # If the index is lexsorted and the list_like label
@@ -4687,9 +4682,6 @@ class MultiIndex(Index):
                 k = [k]
             if com.is_bool_indexer(k):
                 new_order = np.arange(n)[indexer]
-            elif is_list_like(k) and len(k) <= 1:  # type: ignore[arg-type]
-                # a single label cannot order the rows
-                new_order = np.ones(len(indexer), dtype=np.intp)
             elif is_list_like(k):
                 # Generate a map with all level codes as sorted initially
                 if not isinstance(k, (np.ndarray, ExtensionArray, Index, ABCSeries)):
@@ -4717,17 +4709,15 @@ class MultiIndex(Index):
                     )
                 ):
                     # GH#63187 ahead of a list-like key, the last slice(None)
-                    #  keeps the groups of labels up to this level in their order
-                    #  of appearance, so the list orders the rows within each group
-                    ids = get_group_index(
-                        [codes[indexer] for codes in self.codes[: i + 1]],
-                        self.levshape[: i + 1],
-                        sort=False,
-                        xnull=False,
-                    )
-                    ids, uniques = algos.factorize(ids)
-                    # lexsort is much faster on a narrow integer key
-                    new_order = coerce_indexer_dtype(ids, uniques)
+                    #  splits the rows into runs that share the labels up to this
+                    #  level. The runs keep their order of appearance (runs with
+                    #  the same labels are not merged) and the list orders the
+                    #  rows within each run.
+                    new_run = np.zeros(len(indexer), dtype=bool)
+                    for codes in self.codes[: i + 1]:
+                        level_codes = codes[indexer]
+                        new_run[1:] |= level_codes[1:] != level_codes[:-1]
+                    new_order = np.cumsum(new_run, dtype=np.intp)
                 else:
                     # slice(None) should not determine order GH#31330
                     new_order = np.ones((n,), dtype=np.intp)[indexer]
