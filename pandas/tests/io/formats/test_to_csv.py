@@ -5,6 +5,7 @@ from datetime import (
 )
 import io
 import os
+import re
 import sys
 from zipfile import ZipFile
 
@@ -12,12 +13,19 @@ import numpy as np
 import pytest
 
 from pandas.compat import is_platform_windows
+from pandas.errors import Pandas4Warning
 import pandas.util._test_decorators as td
 
 import pandas as pd
 import pandas._testing as tm
 from pandas.core.arrays import FloatingArray
 from pandas.core.indexes.base import get_values_for_csv
+
+skip_if_bare_cr_unquoted = pytest.mark.skipif(
+    sys.version_info < (3, 12, 3),
+    reason="csv.writer quotes a bare '\\r' only from CPython 3.12.3, "
+    "see python/cpython#67044",
+)
 
 
 class TestToCSV:
@@ -283,6 +291,17 @@ $1$,$2$
         df_sec_grouped = df_sec.groupby([pd.Grouper(key="A", freq="1h"), "B"])
         assert df_sec_grouped.mean().to_csv(date_format="%Y-%m-%d") == expected_ymd_sec
 
+    def test_to_csv_date_format_np_str(self):
+        # GH#72491
+        df = pd.DataFrame(
+            {
+                "A": pd.date_range("20130101", periods=2, freq="D"),
+                "B": pd.period_range("20130101", periods=2, freq="D"),
+            }
+        )
+        result = df.to_csv(date_format=np.str_("%Y/%m/%d"))
+        assert result == df.to_csv(date_format="%Y/%m/%d")
+
     def test_to_csv_different_datetime_formats(self):
         # GH#21734
         df = pd.DataFrame(
@@ -298,6 +317,35 @@ $1$,$2$
         ]
         expected = tm.convert_rows_list_to_csv_str(expected_rows)
         assert df.to_csv(index=False) == expected
+
+    def test_to_csv_formatted_datetime_index_with_nat_and_timezone(self):
+        index = pd.to_datetime(
+            ["2023-11-05T05:30:00Z", "2023-11-05T06:30:00Z", None], utc=True
+        ).tz_convert("America/New_York")
+        df = pd.DataFrame({"a": [1, 2, 3]}, index=index)
+        expected_rows = [
+            ",a",
+            "2023-11-05 01:30:00,1",
+            "2023-11-05 01:30:00,2",
+            ",3",
+        ]
+        expected = tm.convert_rows_list_to_csv_str(expected_rows)
+        assert df.to_csv(date_format="%Y-%m-%d %H:%M:%S") == expected
+
+    def test_to_csv_formatted_datetime_index_seconds_unit(self):
+        index = pd.date_range("2023-01-02", periods=2, freq="D").as_unit("s")
+        df = pd.DataFrame({"a": [1, 2]}, index=index)
+        expected_rows = [",a", "02/01/2023,1", "03/01/2023,2"]
+        expected = tm.convert_rows_list_to_csv_str(expected_rows)
+        assert df.to_csv(date_format="%d/%m/%Y") == expected
+
+    def test_to_csv_formatted_datetime_index_early_year(self):
+        dates = np.array(["0001-02-03T04:05:06", "NaT"], dtype="datetime64[s]")
+        index = pd.DatetimeIndex(dates)
+        df = pd.DataFrame({"a": [1, 2]}, index=index)
+        expected_rows = [",a", f"{index[0].strftime('%Y%m%d')},1", ",2"]
+        expected = tm.convert_rows_list_to_csv_str(expected_rows)
+        assert df.to_csv(date_format="%Y%m%d") == expected
 
     def test_to_csv_period_columns(self):
         # GH#55426 - exercise the column path for PeriodArray
@@ -551,6 +599,14 @@ $1$,$2$
         result = pd.read_csv(temp_file)
         tm.assert_frame_equal(result, df)
 
+    @skip_if_bare_cr_unquoted
+    def test_to_csv_roundtrip_with_carriage_return_in_field(self, temp_file):
+        # GH#27737 a lone trailing "\r" must not be read back as a line terminator
+        df = pd.DataFrame({"a": ["a1\r", "a2"], "b": ["b1", "b2"]})
+        df.to_csv(temp_file, index=False)
+        result = pd.read_csv(temp_file)
+        tm.assert_frame_equal(result, df)
+
     def test_to_csv_string_with_lf(self, temp_file):
         # GH 20353
         data = {"int": [1, 2, 3], "str_lf": ["abc", "d\nef", "g\nh\n\ni"]}
@@ -585,11 +641,7 @@ $1$,$2$
         with open(temp_file, "rb") as f:
             assert f.read() == expected_crlf
 
-    @pytest.mark.skipif(
-        sys.version_info < (3, 11, 9),
-        reason="csv.writer quotes a bare '\\r' only from CPython 3.11.9, "
-        "see python/cpython#67044",
-    )
+    @skip_if_bare_cr_unquoted
     def test_to_csv_string_with_cr(self, temp_file):
         # GH#10018 - a bare "\r" must be quoted even though it is not the
         #  lineterminator, or read_csv splits the field across rows
@@ -816,9 +868,28 @@ z
         data = ["\ud800foo"]
         ser = pd.Series(data, index=pd.Index(data, dtype=object), dtype=object)
 
-        ser.to_csv(temp_file, errors=errors)
+        ser.to_csv(temp_file, encoding_errors=errors)
         # No use in reading back the data as it is not the same anymore
         # due to the error handling
+
+    @pytest.mark.parametrize("box", [pd.Series, pd.DataFrame])
+    def test_to_csv_errors_deprecated(self, box):
+        # GH#72545
+        obj = box(["é"])
+        msg = f"The 'errors' keyword in {box.__name__}.to_csv is deprecated"
+        buf = io.BytesIO()
+        with tm.assert_produces_warning(Pandas4Warning, match=msg):
+            obj.to_csv(buf, encoding="ascii", errors="replace", lineterminator="\n")
+        assert buf.getvalue() == b",0\n0,?\n"
+
+        buf2 = io.BytesIO()
+        obj.to_csv(
+            buf2, encoding="ascii", encoding_errors="replace", lineterminator="\n"
+        )
+        assert buf2.getvalue() == buf.getvalue()
+
+        with pytest.raises(TypeError, match="Cannot pass both"):
+            obj.to_csv(buf, errors="replace", encoding_errors="replace")
 
     @pytest.mark.parametrize("mode", ["wb", "w"])
     def test_to_csv_binary_handle(self, mode, temp_file):
@@ -837,6 +908,16 @@ z
         with open(temp_file, mode="w+b") as handle:
             df.to_csv(handle, mode=mode)
         tm.assert_frame_equal(df, pd.read_csv(temp_file, index_col=0))
+
+    @pytest.mark.parametrize("mode", ["b", "wb", "ab", "xb", "w+b"])
+    @pytest.mark.parametrize("compression", ["infer", "gzip"])
+    @pytest.mark.parametrize("box", [pd.DataFrame, pd.Series])
+    def test_to_csv_binary_mode_no_path_raises(self, mode, compression, box):
+        # GH#44409
+        obj = box([1, 2])
+        msg = f"mode='{re.escape(mode)}' is not supported when path_or_buf is None"
+        with pytest.raises(ValueError, match=msg):
+            obj.to_csv(mode=mode, compression=compression)
 
     @pytest.mark.parametrize("mode", ["wb", "w"])
     def test_to_csv_encoding_binary_handle(self, mode, temp_file):
@@ -1100,3 +1181,73 @@ def test_to_csv_datetime_tz_consistent_format():
     ]
     expected = tm.convert_rows_list_to_csv_str(expected_rows)
     assert result == expected
+
+
+@pytest.mark.parametrize(
+    "first_row, index, kwargs, expected_rows",
+    [
+        (
+            [np.nan, np.nan],
+            ["r0", "r1"],
+            {},
+            [",a,b", ",x,y", ",,", "r0,,", "r1,1.0,2.0"],
+        ),
+        (
+            [np.nan, np.nan],
+            pd.MultiIndex.from_tuples([("r", 0), ("r", 1)]),
+            {},
+            [",,a,b", ",,x,y", ",,,", "r,0,,", "r,1,1.0,2.0"],
+        ),
+        # missing index value: two of three fields blank
+        (
+            [np.nan, 0.5],
+            [np.nan, 1.0],
+            {},
+            [",a,b", ",x,y", ",,", ",,0.5", "1.0,1.0,2.0"],
+        ),
+        (
+            [np.nan, np.nan],
+            ["r0", "r1"],
+            {"index_label": False},
+            [",a,b", ",x,y", ",,", "r0,,", "r1,1.0,2.0"],
+        ),
+    ],
+)
+@pytest.mark.parametrize("engine", ["c", "python"])
+def test_to_csv_mi_columns_blank_first_row_roundtrip(
+    first_row, index, kwargs, expected_rows, engine
+):
+    # GH#21995 the first row was read back as index names and dropped
+    columns = pd.MultiIndex.from_tuples([("a", "x"), ("b", "y")])
+    df = pd.DataFrame([first_row, [1.0, 2.0]], index=index, columns=columns)
+
+    result = df.to_csv(**kwargs)
+    assert result == tm.convert_rows_list_to_csv_str(expected_rows)
+
+    index_col = list(range(df.index.nlevels))
+    roundtrip = pd.read_csv(
+        io.StringIO(result), header=[0, 1], index_col=index_col, engine=engine
+    )
+    tm.assert_frame_equal(roundtrip, df, check_index_type=False)
+
+
+def test_to_csv_mi_columns_empty_frame():
+    # GH#21995 no first row to check for the index line
+    df = pd.DataFrame(columns=pd.MultiIndex.from_tuples([("a", "x"), ("b", "y")]))
+    assert df.to_csv() == tm.convert_rows_list_to_csv_str([",a,b", ",x,y"])
+
+
+@pytest.mark.parametrize("box", [list, np.array, pd.Index, pd.Series])
+def test_to_csv_columns_listlike(box):
+    # GH#72199
+    df = pd.DataFrame([[1, 2, 3]], columns=[0.5, 1.5, np.nan])
+    result = df.to_csv(columns=box([0.5, np.nan]))
+    assert result == tm.convert_rows_list_to_csv_str([",0.5,", "0,1,3"])
+
+
+def test_to_csv_columns_datetimeindex_date_format():
+    # GH#72199 formatted labels are partial-date keys that matched the wrong column
+    dti = pd.date_range("2020", periods=3)
+    df = pd.DataFrame([[1, 2, 3]], columns=dti)
+    result = df.to_csv(columns=dti[:2], date_format="%Y-%m")
+    assert result == tm.convert_rows_list_to_csv_str([",2020-01,2020-01", "0,1,2"])

@@ -11,10 +11,7 @@ from typing import (
 import numpy as np
 
 from pandas._libs import index as libindex
-from pandas.util._decorators import (
-    cache_readonly,
-    set_module,
-)
+from pandas.util._decorators import set_module
 
 from pandas.core.dtypes.common import is_scalar
 from pandas.core.dtypes.dtypes import CategoricalDtype
@@ -37,6 +34,7 @@ if TYPE_CHECKING:
     from collections.abc import (
         Callable,
         Hashable,
+        Mapping,
     )
 
     from pandas._typing import (
@@ -119,7 +117,7 @@ class CategoricalIndex(NDArrayBackedExtensionIndex):
     Notes
     -----
     See the `user guide
-    <https://pandas.pydata.org/pandas-docs/stable/user_guide/advanced.html#categoricalindex>`__
+    <https://pandas.pydata.org/docs/user_guide/advanced.html#categoricalindex>`__
     for more.
 
     Examples
@@ -153,10 +151,6 @@ class CategoricalIndex(NDArrayBackedExtensionIndex):
     @property
     def _can_hold_strings(self) -> bool:
         return self.categories._can_hold_strings
-
-    @cache_readonly
-    def _should_fallback_to_positional(self) -> bool:
-        return self.categories._should_fallback_to_positional
 
     _data: Categorical
     _values: Categorical
@@ -461,7 +455,7 @@ class CategoricalIndex(NDArrayBackedExtensionIndex):
                          ordered=False, dtype='category')
 
         >>> ci.remove_categories(["d", "a"])
-        CategoricalIndex([nan, 'c', 'b', 'c', nan], categories=['b', 'c'],
+        CategoricalIndex([NaN, 'c', 'b', 'c', NaN], categories=['b', 'c'],
                          ordered=False, dtype='category')
         """
         result = self._data.remove_categories(removals)
@@ -567,14 +561,14 @@ class CategoricalIndex(NDArrayBackedExtensionIndex):
         ...     ["a", "b", "c", None], categories=["a", "b", "c"], ordered=True
         ... )
         >>> ci
-        CategoricalIndex(['a', 'b', 'c', nan], categories=['a', 'b', 'c'],
+        CategoricalIndex(['a', 'b', 'c', NaN], categories=['a', 'b', 'c'],
                          ordered=True, dtype='category')
 
         >>> ci.set_categories(["A", "b", "c"])
-        CategoricalIndex([nan, 'b', 'c', nan], categories=['A', 'b', 'c'],
+        CategoricalIndex([NaN, 'b', 'c', NaN], categories=['A', 'b', 'c'],
                          ordered=True, dtype='category')
         >>> ci.set_categories(["A", "b", "c"], rename=True)
-        CategoricalIndex(['A', 'b', 'c', nan], categories=['A', 'b', 'c'],
+        CategoricalIndex(['A', 'b', 'c', NaN], categories=['A', 'b', 'c'],
                          ordered=True, dtype='category')
         """
         result = self._data.set_categories(
@@ -728,7 +722,7 @@ class CategoricalIndex(NDArrayBackedExtensionIndex):
 
     def __new__(
         cls,
-        data: Axes | None = None,
+        data: Axes,
         categories: Axes | None = None,
         ordered: bool | None = None,
         dtype: Dtype | None = None,
@@ -933,11 +927,13 @@ class CategoricalIndex(NDArrayBackedExtensionIndex):
         False
         """
         # if key is a NaN, check if any NaN is in self.
-        if is_valid_na_for_dtype(key, self.categories.dtype):
+        if is_valid_na_for_dtype(key, self.dtype):
             return self.hasnans
         if self.categories._typ == "rangeindex":
-            container: Index | libindex.IndexEngine | libindex.ExtensionEngine = (
-                self.categories
+            # GH#72247: the helper checks the key's code against the container,
+            #  so it needs the used codes, not the category values themselves.
+            container: np.ndarray | libindex.IndexEngine | libindex.ExtensionEngine = (
+                self.codes
             )
         else:
             container = self._engine
@@ -985,7 +981,7 @@ class CategoricalIndex(NDArrayBackedExtensionIndex):
         try:
             return self._data._unbox_scalar(key)
         except KeyError:
-            if is_valid_na_for_dtype(key, self.categories.dtype):
+            if is_valid_na_for_dtype(key, self.dtype):
                 return -1
             raise
 
@@ -1010,7 +1006,7 @@ class CategoricalIndex(NDArrayBackedExtensionIndex):
         return self.categories._is_comparable_dtype(dtype)
 
     def _intersection(
-        self, other: Index, sort: bool = False
+        self, other: Index, sort: bool | None = False
     ) -> Index | ArrayLike | MultiIndex:
         # Reached only via Index.intersection after dtype reconciliation, so
         # other is necessarily a CategoricalIndex with matching dtype.
@@ -1034,16 +1030,17 @@ class CategoricalIndex(NDArrayBackedExtensionIndex):
 
     def map(
         self,
-        mapper: Callable[..., Any] | dict[Hashable, Any] | Series,
+        mapper: Callable[..., Any] | Mapping[Any, Any] | Series,
         na_action: Literal["ignore"] | None = None,
     ) -> Index:
         """
         Map values using input an input mapping or function.
 
         Maps the values (their categories, not the codes) of the index to new
-        categories. If the mapping correspondence is one-to-one the result is a
-        :class:`~pandas.CategoricalIndex` which has the same order property as
-        the original, otherwise an :class:`~pandas.Index` is returned.
+        categories. If the mapping correspondence is one-to-one and the new
+        values are hashable, the result is a :class:`~pandas.CategoricalIndex`
+        which has the same order property as the original, otherwise an
+        :class:`~pandas.Index` is returned.
 
         If a `dict` or :class:`~pandas.Series` is used any unmapped category is
         mapped to `NaN`. Note that if this happens an :class:`~pandas.Index`
@@ -1053,7 +1050,7 @@ class CategoricalIndex(NDArrayBackedExtensionIndex):
         ----------
         mapper : function, dict, or Series
             Mapping correspondence.
-        na_action : {None, 'ignore'}, default 'ignore'
+        na_action : {None, 'ignore'}, default None
             If 'ignore', propagate NaN values, without passing them to
             the mapping correspondence.
 
@@ -1104,7 +1101,7 @@ class CategoricalIndex(NDArrayBackedExtensionIndex):
         the result is an :class:`~pandas.Index`:
 
         >>> idx.map({"a": "first", "b": "second"})
-        Index(['first', 'second', nan], dtype='str')
+        Index(['first', 'second', NaN], dtype='str')
         """
         mapped = self._values.map(mapper, na_action=na_action)
         return Index(mapped, name=self.name, copy=False)

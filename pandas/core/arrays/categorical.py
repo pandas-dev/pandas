@@ -27,12 +27,14 @@ from pandas._libs import (
 from pandas._libs.arrays import NDArrayBacked
 from pandas.compat.numpy import function as nv
 from pandas.errors import Pandas4Warning
+from pandas.errors.messages import REDUCTION_MESSAGE
 from pandas.util._decorators import set_module
 from pandas.util._exceptions import find_stack_level
 from pandas.util._validators import validate_bool_kwarg
 
 from pandas.core.dtypes.cast import (
     coerce_indexer_dtype,
+    construct_1d_object_array_from_listlike,
     find_common_type,
 )
 from pandas.core.dtypes.common import (
@@ -134,8 +136,9 @@ def _cat_compare_op(op):
     @unpack_zerodim_and_defer(opname)
     def func(self, other):
         hashable = is_hashable(other)
-        if is_list_like(other) and len(other) != len(self) and not hashable:
-            # in hashable case we may have a tuple that is itself a category
+        if not hashable and is_list_like(other) and len(other) != len(self):
+            # in hashable case we may have a tuple that is itself a category;
+            #  an iterator is hashable too, so it is scalar-like (GH#31646)
             raise ValueError("Lengths must match.")
 
         if not self.ordered:
@@ -279,8 +282,10 @@ class Categorical(NDArrayBackedExtensionArray, PandasObject, ObjectStringArrayMi
         The unique categories for this categorical. If not given, the
         categories are assumed to be the unique values of `values` (sorted, if
         possible, otherwise in the order in which they appear).
-    ordered : bool, default False
+    ordered : bool, optional
         Whether or not this categorical is treated as an ordered categorical.
+        If not given, taken from `dtype` or from `values` if categorical,
+        otherwise False.
         If True, the resulting categorical will be ordered.
         An ordered categorical respects, when sorted, the order of its
         `categories` attribute (which in turn is the `categories` argument, if
@@ -316,6 +321,7 @@ class Categorical(NDArrayBackedExtensionArray, PandasObject, ObjectStringArrayMi
     remove_unused_categories
     map
     __array__
+    to_dense
 
     Raises
     ------
@@ -333,7 +339,7 @@ class Categorical(NDArrayBackedExtensionArray, PandasObject, ObjectStringArrayMi
     Notes
     -----
     See the `user guide
-    <https://pandas.pydata.org/pandas-docs/stable/user_guide/categorical.html>`__
+    <https://pandas.pydata.org/docs/user_guide/categorical.html>`__
     for more.
 
     Examples
@@ -1325,14 +1331,14 @@ class Categorical(NDArrayBackedExtensionArray, PandasObject, ObjectStringArrayMi
         ...     ["a", "b", "c", None], categories=["a", "b", "c"], ordered=True
         ... )
         >>> ci
-        CategoricalIndex(['a', 'b', 'c', nan], categories=['a', 'b', 'c'],
+        CategoricalIndex(['a', 'b', 'c', NaN], categories=['a', 'b', 'c'],
                          ordered=True, dtype='category')
 
         >>> ci.set_categories(["A", "b", "c"])
-        CategoricalIndex([nan, 'b', 'c', nan], categories=['A', 'b', 'c'],
+        CategoricalIndex([NaN, 'b', 'c', NaN], categories=['A', 'b', 'c'],
                          ordered=True, dtype='category')
         >>> ci.set_categories(["A", "b", "c"], rename=True)
-        CategoricalIndex(['A', 'b', 'c', nan], categories=['A', 'b', 'c'],
+        CategoricalIndex(['A', 'b', 'c', NaN], categories=['A', 'b', 'c'],
                          ordered=True, dtype='category')
         """
 
@@ -1702,9 +1708,10 @@ class Categorical(NDArrayBackedExtensionArray, PandasObject, ObjectStringArrayMi
         Map categories using an input mapping or function.
 
         Maps the categories to new categories. If the mapping correspondence is
-        one-to-one the result is a :class:`~pandas.Categorical` which has the
-        same order property as the original, otherwise a :class:`~pandas.Index`
-        is returned. NaN values are unaffected.
+        one-to-one and the new values are hashable, the result is a
+        :class:`~pandas.Categorical` which has the same order property as the
+        original, otherwise a :class:`~pandas.Index` is returned. NaN values are
+        unaffected.
 
         If a `dict` or :class:`~pandas.Series` is used any unmapped category is
         mapped to `NaN`. Note that if this happens an :class:`~pandas.Index`
@@ -1767,7 +1774,7 @@ class Categorical(NDArrayBackedExtensionArray, PandasObject, ObjectStringArrayMi
         the result is an :class:`~pandas.Index`:
 
         >>> cat.map({"a": "first", "b": "second"}, na_action=None)
-        Index(['first', 'second', nan], dtype='str')
+        Index(['first', 'second', NaN], dtype='str')
 
         The mapping function is applied to categories, not to each value. It is
         therefore only called once per unique category, and the result reused for
@@ -1806,9 +1813,9 @@ class Categorical(NDArrayBackedExtensionArray, PandasObject, ObjectStringArrayMi
         # of uniqueness/na checks.
         if (
             not isinstance(new_categories, ABCMultiIndex)
-            and new_categories.is_unique
             and not new_categories.hasnans
             and na_val is np.nan
+            and _can_hold_categories(new_categories)
         ):
             new_dtype = CategoricalDtype(new_categories, ordered=self.ordered)
             return self.from_codes(self._codes.copy(), dtype=new_dtype, validate=False)
@@ -1820,7 +1827,14 @@ class Categorical(NDArrayBackedExtensionArray, PandasObject, ObjectStringArrayMi
             new_categories = new_categories.to_flat_index()
 
         if has_nans:
-            new_categories = new_categories.insert(len(new_categories), na_val)
+            if is_hashable(na_val) and not is_list_like(na_val):
+                new_categories = new_categories.insert(len(new_categories), na_val)
+            else:
+                from pandas import Index
+
+                # Index.insert would unpack a list-like na_val
+                na_index = Index(construct_1d_object_array_from_listlike([na_val]))
+                new_categories = new_categories.append(na_index)
 
         return np.take(new_categories, self._codes)
 
@@ -1859,7 +1873,7 @@ class Categorical(NDArrayBackedExtensionArray, PandasObject, ObjectStringArrayMi
         TypeError
         """
 
-        if is_valid_na_for_dtype(fill_value, self.categories.dtype):
+        if is_valid_na_for_dtype(fill_value, self.dtype):
             fill_value = -1
         elif fill_value in self.categories:
             fill_value = self._unbox_scalar(fill_value)
@@ -1932,15 +1946,54 @@ class Categorical(NDArrayBackedExtensionArray, PandasObject, ObjectStringArrayMi
                 "Unable to avoid copy while creating an array as requested."
             )
 
-        ret = take_nd(self.categories._values, self._codes)
         # When we're a Categorical[ExtensionArray], like Interval,
         # we need to ensure __array__ gets all the way to an
         # ndarray.
 
-        # `take_nd` should already make a copy, so don't force again.
-        return np.asarray(ret, dtype=dtype)
+        # `to_dense` already makes a copy, so don't force again.
+        return np.asarray(self.to_dense(), dtype=dtype)
+
+    def to_dense(self) -> ArrayLike:
+        """
+        Return the values as an array with the dtype of the categories.
+
+        Unlike ``np.asarray``, this keeps extension dtypes such as ``Int64``,
+        ``period`` or timezone-aware datetimes. Unlike
+        ``astype(categories.dtype)``, it does not raise when there are missing
+        values and the categories' dtype cannot hold them; the result is then
+        upcast as in :meth:`Series.reindex` (e.g. ``int64`` to ``float64``).
+
+        Returns
+        -------
+        np.ndarray or ExtensionArray
+            The decoded values.
+
+        See Also
+        --------
+        Categorical.astype : Cast to a specified dtype.
+        Categorical.__array__ : Convert to a NumPy array.
+
+        Examples
+        --------
+        >>> cat = pd.Categorical(pd.array([1, 2, None], dtype="Int64"))
+        >>> cat.to_dense()
+        <IntegerArray>
+        [1, 2, <NA>]
+        Length: 3, dtype: Int64
+
+        >>> cat = pd.Categorical([1, 2, None])
+        >>> cat.to_dense()
+        array([ 1.,  2., nan])
+        """
+        return take_nd(self.categories._values, self._codes)
 
     def __array_ufunc__(self, ufunc: np.ufunc, method: str, *inputs, **kwargs):
+        result = arraylike.dispatch_where_only_ufunc(
+            self, ufunc, method, *inputs, **kwargs
+        )
+        if result is not NotImplemented:
+            return result
+
         # for binary ops, use our custom dunder methods
         result = arraylike.maybe_dispatch_ufunc_to_dunder_op(
             self, ufunc, method, *inputs, **kwargs
@@ -2445,7 +2498,7 @@ class Categorical(NDArrayBackedExtensionArray, PandasObject, ObjectStringArrayMi
         Returns True if `key` is in this Categorical.
         """
         # if key is a NaN, check if any NaN is in self.
-        if is_valid_na_for_dtype(key, self.categories.dtype):
+        if is_valid_na_for_dtype(key, self.dtype):
             return bool(self.isna().any())
 
         return contains(self, key, container=self._codes)
@@ -2535,7 +2588,6 @@ class Categorical(NDArrayBackedExtensionArray, PandasObject, ObjectStringArrayMi
             vals,
             None,
             float_format=None,
-            na_rep="NaN",
             quoting=QUOTE_NONNUMERIC,
         )
         return [val.strip() for val in fmt_values]
@@ -2813,7 +2865,7 @@ class Categorical(NDArrayBackedExtensionArray, PandasObject, ObjectStringArrayMi
         elif name == "cummax":
             func = np.maximum.accumulate
         else:
-            raise TypeError(f"Accumulation {name} not supported for {type(self)}")
+            raise TypeError(REDUCTION_MESSAGE.format(dtype=self.dtype, name=name))
         self.check_for_ordered(name)
 
         codes = self.codes.copy()
@@ -3011,8 +3063,6 @@ class Categorical(NDArrayBackedExtensionArray, PandasObject, ObjectStringArrayMi
         op = WrappedCythonOp(how=how, has_dropped_na=has_dropped_na)
 
         dtype = self.dtype
-        if how in ["sum", "prod", "cumsum", "cumprod", "skew", "kurt"]:
-            raise TypeError(f"{dtype} type does not support {how} operations")
         if how in ["min", "max", "rank", "idxmin", "idxmax"] and not dtype.ordered:
             # raise TypeError instead of NotImplementedError to ensure we
             #  don't go down a group-by-group path, since in the empty-groups
@@ -3029,9 +3079,7 @@ class Categorical(NDArrayBackedExtensionArray, PandasObject, ObjectStringArrayMi
             "idxmin",
             "idxmax",
         ]:
-            if op.kind == "transform":
-                raise TypeError(f"{dtype} type does not support {how} operations")
-            raise TypeError(f"{dtype} dtype does not support aggregation '{how}'")
+            raise TypeError(REDUCTION_MESSAGE.format(dtype=dtype, name=how))
 
         result_mask = None
         mask = self.isna()
@@ -3079,6 +3127,7 @@ class Categorical(NDArrayBackedExtensionArray, PandasObject, ObjectStringArrayMi
         "set_categories",
         "as_ordered",
         "as_unordered",
+        "to_dense",
     ],
     typ="method",
 )
@@ -3252,10 +3301,25 @@ class CategoricalAccessor(PandasDelegate, PandasObject, NoNewAttributesMixin):
         method = getattr(self._parent, name)
         res = method(*args, **kwargs)
         if res is not None:
-            return Series(res, index=self._index, name=self._name)
+            # dtype keeps to_dense's object result from being inferred as str
+            return Series(res, index=self._index, name=self._name, dtype=res.dtype)
 
 
 # utility routines
+
+
+def _can_hold_categories(categories: Index) -> bool:
+    """
+    Whether the values are unique and hashable, so can back a CategoricalDtype.
+    """
+    try:
+        if categories.dtype == object:
+            # Index.is_unique skips hashing for strictly monotonic values, GH#54359
+            return len(algorithms.unique(categories._values)) == len(categories)
+        return categories.is_unique
+    except TypeError:
+        # unhashable
+        return False
 
 
 def _get_codes_for_values(

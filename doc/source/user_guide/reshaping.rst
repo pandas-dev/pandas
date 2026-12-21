@@ -9,8 +9,9 @@ Reshaping and pivot tables
 .. _reshaping.reshaping:
 
 
-pandas provides methods for manipulating a :class:`Series` and :class:`DataFrame` to alter the
-representation of the data for further data processing or data summarization.
+pandas provides methods to reshape :class:`Series` and :class:`DataFrame`
+objects. Reshaping changes how data is arranged so you can analyze or summarize
+it more easily.
 
 * :func:`~pandas.pivot` and :func:`~pandas.pivot_table`: Group unique values within one or more discrete categories.
 * :meth:`~DataFrame.stack` and :meth:`~DataFrame.unstack`: Pivot a column or row level to the opposite axis respectively.
@@ -26,6 +27,7 @@ representation of the data for further data processing or data summarization.
 -----------------------------------------------------
 
 .. image:: ../_static/reshaping_pivot.png
+   :alt: Diagram comparing stacked records with pivoted columns
 
 :func:`~pandas.pivot`
 ~~~~~~~~~~~~~~~~~~~~~
@@ -132,7 +134,7 @@ will include all of the data in an additional level of hierarchy in the columns:
 
    pd.pivot_table(df[["A", "B", "C", "D", "E"]], index=["A", "B"], columns=["C"])
 
-Also, you can use :class:`Grouper` for ``index`` and ``columns`` keywords. For detail of :class:`Grouper`, see :ref:`Grouping with a Grouper specification <groupby.specify>`.
+Also, you can use :class:`Grouper` for ``index`` and ``columns`` keywords. For detail of :class:`Grouper`, see :ref:`groupby.specify`.
 
 .. ipython:: python
 
@@ -171,11 +173,12 @@ as having a multi-level index:
 -------------------------------------------------------
 
 .. image:: ../_static/reshaping_stack.png
+   :alt: Diagram showing DataFrame column levels moved to the row index by stack
 
 Closely related to the :meth:`~DataFrame.pivot` method are the related
 :meth:`~DataFrame.stack` and :meth:`~DataFrame.unstack` methods available on
 :class:`Series` and :class:`DataFrame`. These methods are designed to work together with
-:class:`MultiIndex` objects (see the section on :ref:`hierarchical indexing
+:class:`MultiIndex` objects (see :ref:`hierarchical indexing
 <advanced.hierarchical>`).
 
 * :meth:`~DataFrame.stack`: "pivot" a level of the (possibly hierarchical) column labels,
@@ -186,6 +189,7 @@ Closely related to the :meth:`~DataFrame.pivot` method are the related
   :class:`DataFrame` with a new inner-most level of column labels.
 
 .. image:: ../_static/reshaping_unstack.png
+   :alt: Diagram showing DataFrame row index levels moved to the column axis by unstack
 
 .. ipython:: python
 
@@ -205,7 +209,7 @@ produce either:
 * A :class:`DataFrame`, in the case of a :class:`MultiIndex` in the columns.
 
 If the columns have a :class:`MultiIndex`, you can choose which level to stack. The
-stacked level becomes the new lowest level in a :class:`MultiIndex` on the columns:
+stacked level becomes the new inner-most level of the row index:
 
 .. ipython:: python
 
@@ -225,6 +229,7 @@ unstacks the **last level**:
 .. _reshaping.unstack_by_name:
 
 .. image:: ../_static/reshaping_unstack_1.png
+   :alt: Diagram comparing unstack with level selected by its index name
 
 If the indexes have names, you can use the level names instead of specifying
 the level numbers:
@@ -235,6 +240,7 @@ the level numbers:
 
 
 .. image:: ../_static/reshaping_unstack_0.png
+   :alt: Diagram comparing unstack with level selected by its level number
 
 Notice that the :meth:`~DataFrame.unstack` method implicitly sorts the index levels involved,
 while :meth:`~DataFrame.stack` preserves the order of the stacked column level. Because
@@ -248,7 +254,7 @@ while :meth:`~DataFrame.stack` preserves the order of the stacked column level. 
    index = pd.MultiIndex.from_product([[2, 1], ["a", "b"]])
    df = pd.DataFrame(np.random.randn(4), index=index, columns=["A"])
    df
-   all(df.unstack().stack() == df.sort_index())
+   df.unstack().stack().equals(df.sort_index())
 
 .. _reshaping.stack_multiple:
 
@@ -322,6 +328,7 @@ The missing value can be filled with a specific value with the ``fill_value`` ar
 -----------------------------------------------------
 
 .. image:: ../_static/reshaping_melt.png
+   :alt: Diagram showing identifier columns retained and measured columns converted to rows
 
 The top-level :func:`~pandas.melt` function and the corresponding :meth:`DataFrame.melt`
 are useful to reshape a :class:`DataFrame` into a format where one or more columns
@@ -332,17 +339,17 @@ by supplying the ``var_name`` and ``value_name`` parameters.
 
 .. ipython:: python
 
-   cheese = pd.DataFrame(
+   df3 = pd.DataFrame(
        {
            "first": ["John", "Mary"],
            "last": ["Doe", "Bo"],
-           "height": [5.5, 6.0],
-           "weight": [130, 150],
+           "math": [72, 91],
+           "english": [85, 78],
        }
    )
-   cheese
-   cheese.melt(id_vars=["first", "last"])
-   cheese.melt(id_vars=["first", "last"], var_name="quantity")
+   df3
+   df3.melt(id_vars=["first", "last"])
+   df3.melt(id_vars=["first", "last"], var_name="subject", value_name="score")
 
 When transforming a DataFrame using :func:`~pandas.melt`, the index will be ignored.
 The original index values can be kept by setting the ``ignore_index`` parameter to ``False`` (default is ``True``).
@@ -351,18 +358,18 @@ The original index values can be kept by setting the ``ignore_index`` parameter 
 .. ipython:: python
 
    index = pd.MultiIndex.from_tuples([("person", "A"), ("person", "B")])
-   cheese = pd.DataFrame(
+   df3 = pd.DataFrame(
        {
            "first": ["John", "Mary"],
            "last": ["Doe", "Bo"],
-           "height": [5.5, 6.0],
-           "weight": [130, 150],
+           "math": [72, 91],
+           "english": [85, 78],
        },
        index=index,
    )
-   cheese
-   cheese.melt(id_vars=["first", "last"])
-   cheese.melt(id_vars=["first", "last"], ignore_index=False)
+   df3
+   df3.melt(id_vars=["first", "last"])
+   df3.melt(id_vars=["first", "last"], ignore_index=False)
 
 :func:`~pandas.wide_to_long` is similar to :func:`~pandas.melt` with more customization for
 column matching.
@@ -418,6 +425,16 @@ This function is often used along with discretization functions like :func:`~pan
    bins = [0, 0.2, 0.4, 0.6, 0.8, 1]
 
    pd.get_dummies(pd.cut(values, bins))
+
+A categorical input gets one column per category, including categories absent
+from the data. To get a consistent set of columns, e.g. between training and
+test data, set the categories first:
+
+.. ipython:: python
+
+    s = pd.Series(list("aca")).astype(pd.CategoricalDtype(["a", "b", "c"]))
+
+    pd.get_dummies(s)
 
 
 :func:`get_dummies` also accepts a :class:`DataFrame`. By default, ``object``, ``string``,
@@ -482,7 +499,7 @@ The values can be cast to a different type using the ``dtype`` argument.
     pd.get_dummies(df, dtype=np.float32).dtypes
 
 :func:`~pandas.from_dummies` converts the output of :func:`~pandas.get_dummies` back into
-a :class:`Series` of categorical values from indicator values.
+a :class:`DataFrame` of categorical values from indicator values.
 
 .. ipython:: python
 

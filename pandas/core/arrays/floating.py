@@ -60,6 +60,11 @@ class FloatingDtype(NumericDtype):
         """
         # This is really only here for compatibility with IntegerDtype
         # Here for compat with IntegerDtype
+        if values.dtype.kind in "SUO":
+            # GH#71918: string/object "nan" -> float32 casts can emit a spurious
+            # invalid-value RuntimeWarning on some NumPy/Windows builds
+            with np.errstate(invalid="ignore"):
+                return values.astype(dtype, copy=copy)
         return values.astype(dtype, copy=copy)
 
 
@@ -68,11 +73,11 @@ class FloatingArray(NumericArray):
     """
     Array of floating (optional missing) values.
 
-    .. warning::
+    .. note::
 
-       FloatingArray is currently experimental, and its API or internal
-       implementation may change without warning. Especially the behaviour
-       regarding NaN (distinct from NA missing values) is subject to change.
+       By default, NaN is treated as missing (converted to NA). Set
+       ``pd.options.future.distinguish_nan_and_na = True`` to keep NaN
+       distinct from NA.
 
     We represent a FloatingArray with 2 numpy arrays:
 

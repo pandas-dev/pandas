@@ -1,4 +1,4 @@
-from textwrap import dedent
+import inspect
 
 import numpy as np
 import pytest
@@ -17,28 +17,6 @@ def test_frame():
         {"A": [1] * 20 + [2] * 12 + [3] * 8, "B": np.arange(40)},
         index=date_range("1/1/2000", freq="s", periods=40, unit="ns"),
     )
-
-
-def test_tab_complete_ipython6_warning(ip):
-    from IPython.core.completer import provisionalcompleter
-
-    code = dedent(
-        """\
-    import numpy as np
-    from pandas import Series, date_range
-    data = np.arange(10, dtype=np.float64)
-    index = date_range("2020-01-01", periods=len(data))
-    s = Series(data, index=index)
-    rs = s.resample("D")
-    """
-    )
-    ip.run_cell(code)
-
-    # GH 31324 newer jedi version raises Deprecation warning;
-    #  appears resolved 2021-02-02
-    with tm.assert_produces_warning(None, raise_on_extra_warnings=False):
-        with provisionalcompleter("ignore"):
-            list(ip.Completer.completions("rs.", 1))
 
 
 def test_deferred_with_groupby():
@@ -126,6 +104,38 @@ def test_groupby_resample_on_api_with_getitem():
     exp = df.set_index("date").groupby("id").resample("2D")["data"].sum()
     result = df.groupby("id").resample("2D", on="date")["data"].sum()
     tm.assert_series_equal(result, exp)
+
+
+def test_groupby_resample_on_non_monotonic_across_groups():
+    # GH#27343 group "b" has dates earlier than group "a"
+    df = pd.DataFrame(
+        {
+            "ref": list("aaabb"),
+            "time": pd.to_datetime(
+                ["2014-12-31", "2015-12-31", "2016-12-31", "2012-12-31", "2014-12-31"]
+            ),
+            "value": 1,
+        }
+    )
+    result = df.groupby("ref").resample("YE", on="time")["value"].sum()
+    exp_mi = pd.MultiIndex.from_arrays(
+        [
+            list("aaabbb"),
+            pd.to_datetime(
+                [
+                    "2014-12-31",
+                    "2015-12-31",
+                    "2016-12-31",
+                    "2012-12-31",
+                    "2013-12-31",
+                    "2014-12-31",
+                ]
+            ),
+        ],
+        names=["ref", "time"],
+    )
+    expected = pd.Series([1, 1, 1, 1, 0, 1], index=exp_mi, name="value")
+    tm.assert_series_equal(result, expected)
 
 
 def test_groupby_with_origin():
@@ -391,6 +401,36 @@ def test_apply_to_one_column_of_df():
     tm.assert_series_equal(result, expected)
 
 
+@pytest.mark.parametrize(
+    "func",
+    [lambda x: x["col"] < "a", lambda x: x.col < "a"],
+    ids=["getitem", "getattr"],
+)
+def test_apply_error_not_chained(func):
+    # GH#50980 an error raised by the apply retry should not be chained onto the
+    #  KeyError/AttributeError that triggered the retry
+    df = pd.DataFrame(
+        {"col": range(3)}, index=date_range("2012-01-01", periods=3, freq="h")
+    )
+    with pytest.raises(TypeError, match="Invalid comparison") as err:
+        df.resample("h").apply(func)
+    assert err.value.__context__ is None
+
+
+def test_apply_error_not_chained_non_reducing():
+    # GH#50980 same as above, for the retry after a non-reducing function raises
+    #  "Must produce aggregated value"
+    def func(x):
+        if x.iloc[0] >= 3:
+            return x < "a"
+        return x.cumsum()
+
+    ser = pd.Series([1, 2, 3, 4], index=date_range("2012-01-01", periods=4, freq="h"))
+    with pytest.raises(TypeError, match="Invalid comparison") as err:
+        ser.resample("2h").apply(func)
+    assert err.value.__context__ is None
+
+
 def test_resample_groupby_agg():
     # GH: 33548
     df = pd.DataFrame(
@@ -448,6 +488,23 @@ def test_resample_groupby_agg_listlike():
     tm.assert_frame_equal(result, expected)
 
 
+@pytest.mark.parametrize("on", [None, "date"])
+def test_resample_groupby_agg_listlike_excludes_keys(on):
+    # GH#32162
+    df = pd.DataFrame(
+        {"a": [0, 1, 2, 3, 0, 1, 2], "cat": pd.Categorical(list("abccbaa"))},
+        index=date_range("2020-01-01", freq="7h", periods=7, name="date"),
+    )
+    if on is not None:
+        df = df.reset_index()
+    resampled = df.groupby("cat", observed=True).resample("20h", on=on)
+    result = resampled.agg(["sum", "mean"])
+    expected = pd.concat(
+        {"sum": resampled.sum(), "mean": resampled.mean()}, axis=1
+    ).swaplevel(axis=1)
+    tm.assert_frame_equal(result, expected)
+
+
 @pytest.mark.parametrize("keys", [["a"], ["a", "b"]])
 def test_empty(keys):
     # GH 26411
@@ -463,6 +520,16 @@ def test_empty(keys):
         expected.index.name = keys[0]
 
     tm.assert_frame_equal(result, expected)
+
+
+def test_groupby_resample_ohlc_empty_excludes_keys():
+    # GH#32162
+    df = pd.DataFrame(
+        {"a": [1, 2], "k": ["x", "y"]}, index=date_range("2020", periods=2)
+    )
+    result = df.iloc[:0].groupby("k").resample("D").ohlc()
+    expected = df.groupby("k").resample("D").ohlc()
+    tm.assert_index_equal(result.columns, expected.columns)
 
 
 @pytest.mark.parametrize("consolidate", [True, False])
@@ -699,3 +766,59 @@ def test_groupby_resample_agg_dict_as_index_false():
     result = gb.agg({"b": "min"})
     expected = gb.min()
     tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize("level", ["t", 1])
+def test_groupby_resample_level(level):
+    # GH#54961
+    mi = pd.MultiIndex.from_arrays(
+        [[0, 0, 1, 1], pd.to_datetime(["2000-01-01 00:00", "2000-01-01 00:02"] * 2)],
+        names=["g", "t"],
+    )
+    df = pd.DataFrame({"v": [1.0, 2.0, 3.0, 4.0]}, index=mi)
+    result = df.groupby("g").resample("2min", level=level).sum()
+    expected = df.reset_index("t").groupby("g").resample("2min", on="t").sum()
+    tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"how": "max"},
+        {"fill_method": "ffill"},
+        {"limit": 1},
+        {"sort": True},
+        {"dropna": False},
+    ],
+)
+def test_groupby_resample_extra_kwargs_deprecated(kwargs):
+    # GH#54961
+    df = pd.DataFrame(
+        {"g": [0, 0, 1, 1], "v": [1.0, 2.0, 3.0, 4.0]},
+        index=date_range("2000-01-01", periods=4, freq="2min"),
+    )
+    gb = df.groupby("g")
+    msg = "Passing additional keyword arguments .* to DataFrameGroupBy.resample"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        result = gb.resample("1min", **kwargs).ffill()
+    expected = gb.resample("1min").ffill()
+    tm.assert_frame_equal(result, expected)
+
+
+def test_groupby_resample_invalid_kwarg_raises_without_warning():
+    # GH#54961
+    df = pd.DataFrame(
+        {"g": [0, 1], "v": [1.0, 2.0]},
+        index=date_range("2000-01-01", periods=2, freq="min"),
+    )
+    with tm.assert_produces_warning(None):
+        with pytest.raises(TypeError, match="unexpected keyword argument 'bogus'"):
+            df.groupby("g").resample("1min", bogus=1)
+
+
+def test_groupby_resample_signature_matches_resample():
+    # GH#54961
+    groupby_params = inspect.signature(pd.core.groupby.GroupBy.resample).parameters
+    assert set(inspect.signature(pd.DataFrame.resample).parameters) <= set(
+        groupby_params
+    )

@@ -288,9 +288,9 @@ def deprecate_nonkeyword_arguments(
         defaults to list of all arguments not having the
         default value.
     name : str, optional
-        The specific name of the function to show in the warning
-        message. If None, then the Qualified name of the function
-        is used.
+        Name to show in the warning message. Defaults to the function's
+        ``__qualname__``, or ``__name__`` for methods. For methods, the
+        class of ``self`` is always prepended.
     """
 
     def decorate(func: Callable[P, T]) -> Callable[P, T]:
@@ -319,16 +319,23 @@ def deprecate_nonkeyword_arguments(
         new_sig = old_sig.replace(parameters=new_params)
 
         num_allow_args = len(allow_args)
-        msg = (
-            f"{future_version_msg(klass.version())} all arguments of "
-            f"{name or func.__qualname__}{{arguments}} will be keyword-only."
-        )
+        is_method = next(iter(old_sig.parameters), None) == "self"
+        func_name = name or (func.__name__ if is_method else func.__qualname__)
 
         @wraps(func)
         def wrapper(*args: P.args, **kwargs: P.kwargs) -> T:
             if len(args) > num_allow_args:
+                # name the class of self, not the defining class, GH#48650
+                qualname = (
+                    f"{type(args[0]).__name__}.{func_name}" if is_method else func_name
+                )
+                msg = (
+                    f"{future_version_msg(klass.version())} all arguments of "
+                    f"{qualname}{_format_argument_list(allow_args)} "
+                    "will be keyword-only."
+                )
                 warnings.warn(
-                    msg.format(arguments=_format_argument_list(allow_args)),
+                    msg,
                     klass,
                     stacklevel=find_stack_level(),
                 )
@@ -337,6 +344,62 @@ def deprecate_nonkeyword_arguments(
         # error: "Callable[P, T]" has no attribute "__signature__"
         wrapper.__signature__ = new_sig  # type: ignore[attr-defined]
         return wrapper
+
+    return decorate
+
+
+def deprecate_first_arg_keyword(
+    klass: type[PandasChangeWarning], old_arg_name: str
+) -> Callable[[Callable[P, T]], Callable[P, T]]:
+    """
+    Decorator to deprecate passing a renamed positional-only first argument
+    by its old keyword name.
+
+    The renamed argument must be the last positional-only parameter, so this
+    works for both functions (``source, /``) and methods (``self, source, /``).
+
+    Parameters
+    ----------
+    klass : Warning
+        The warning class to use.
+    old_arg_name : str
+        The name the first argument had before it became positional-only.
+    """
+
+    def decorate(func: Callable[P, T]) -> Callable[P, T]:
+        params = inspect.signature(func).parameters
+        n_positional = sum(
+            param.kind == inspect.Parameter.POSITIONAL_ONLY for param in params.values()
+        )
+        new_arg_name = list(params)[n_positional - 1]
+        is_method = next(iter(params), None) == "self"
+
+        @wraps(func)
+        def wrapper(*args: Any, **kwargs: Any) -> T:
+            name = func.__name__
+            if is_method and args:
+                name = f"{type(args[0]).__name__}.{name}"
+            # without this check, **kwargs would swallow the new name
+            if new_arg_name in kwargs:
+                raise TypeError(
+                    f"{name}() got some positional-only arguments passed as "
+                    f"keyword arguments: {new_arg_name!r}"
+                )
+            if old_arg_name in kwargs:
+                if len(args) >= n_positional:
+                    raise TypeError(
+                        f"{name}() got multiple values for argument {old_arg_name!r}"
+                    )
+                msg = (
+                    f"Passing {old_arg_name!r} as a keyword argument to {name} "
+                    f"is deprecated. {future_version_msg(klass.version())} it "
+                    "must be passed positionally."
+                )
+                warnings.warn(msg, klass, stacklevel=find_stack_level())
+                args = (*args, kwargs.pop(old_arg_name))
+            return func(*args, **kwargs)
+
+        return cast("Callable[P, T]", wrapper)
 
     return decorate
 
@@ -477,7 +540,7 @@ def set_module(module: str | None) -> Callable[[F], F]:
     def decorator(func: F) -> F:
         if module is not None:
             if isinstance(func, type):
-                # Store the original module for classes to ensure linkcode_resolve
+                # Store the original module for classes to ensure the docs build
                 # can resolve the true source location after re-exporting
                 try:
                     func._module_source = func.__module__  # type: ignore[attr-defined]

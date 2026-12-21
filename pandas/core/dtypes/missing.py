@@ -7,13 +7,15 @@ from __future__ import annotations
 from decimal import Decimal
 from typing import (
     TYPE_CHECKING,
-    TypeVar,
+    Any,
     cast,
     overload,
 )
 import warnings
 
 import numpy as np
+
+from pandas._config import is_nan_na
 
 from pandas._libs import lib
 import pandas._libs.missing as libmissing
@@ -29,6 +31,8 @@ from pandas.core.dtypes.common import (
     is_string_or_object_np_dtype,
 )
 from pandas.core.dtypes.dtypes import (
+    ArrowDtype,
+    BaseMaskedDtype,
     CategoricalDtype,
     DatetimeTZDtype,
     ExtensionDtype,
@@ -37,10 +41,12 @@ from pandas.core.dtypes.dtypes import (
 )
 from pandas.core.dtypes.generic import (
     ABCDataFrame,
+    ABCDatetimeArray,
     ABCExtensionArray,
     ABCIndex,
     ABCMultiIndex,
     ABCSeries,
+    ABCTimedeltaArray,
 )
 
 if TYPE_CHECKING:
@@ -64,19 +70,18 @@ if TYPE_CHECKING:
 isposinf_scalar = libmissing.isposinf_scalar
 isneginf_scalar = libmissing.isneginf_scalar
 
-_ArrLikeT = TypeVar("_ArrLikeT", "Series", "Index", np.ndarray)
 
 _dtype_object = np.dtype("object")
 _dtype_str = np.dtype(str)
 
 
 @overload
-def isna(obj: Scalar | Pattern | NAType | NaTType) -> bool: ...
+def isna(obj: Scalar | Pattern[Any] | NAType | NaTType) -> bool: ...
 
 
 @overload
 def isna(
-    obj: ArrayLike | Index | list,
+    obj: ArrayLike | Index | list[Any],
 ) -> npt.NDArray[np.bool_]: ...
 
 
@@ -87,7 +92,7 @@ def isna(obj: NDFrameT) -> NDFrameT: ...
 # handle unions
 @overload
 def isna(
-    obj: NDFrameT | ArrayLike | Index | list,
+    obj: NDFrameT | ArrayLike | Index | list[Any],
 ) -> NDFrameT | npt.NDArray[np.bool_]: ...
 
 
@@ -98,16 +103,18 @@ def isna(obj: object) -> bool | npt.NDArray[np.bool_] | NDFrame: ...
 @set_module("pandas")
 def isna(obj: object) -> bool | npt.NDArray[np.bool_] | NDFrame:
     """
-    Detect missing values for an array-like object.
+    Detect missing values for an object or array-like object.
 
-    This function takes a scalar or array-like object and indicates
-    whether values are missing (``NaN`` in numeric arrays, ``None`` or ``NaN``
-    in object arrays, ``NaT`` in datetimelike).
+    This function determines if an object corresponds to a missing
+    value or if the object is array-like, return an array indicating whether
+    each element is a missing value.
+
+    Missing values include ``NaN``, ``None``, ``NA``, or ``NaT``.
 
     Parameters
     ----------
-    obj : scalar or array-like
-        Object to check for null or missing values.
+    obj : object
+        Object to check for missing values.
 
     Returns
     -------
@@ -135,6 +142,11 @@ def isna(obj: object) -> bool | npt.NDArray[np.bool_] | NDFrame:
 
     >>> pd.isna(np.nan)
     True
+
+    A plain Python object is treated as a single non-missing value.
+
+    >>> pd.isna(object())
+    False
 
     ndarrays result in an ndarray of booleans.
 
@@ -285,12 +297,12 @@ def _isna_recarray_dtype(values: np.ndarray) -> npt.NDArray[np.bool_]:
 
 
 @overload
-def notna(obj: Scalar | Pattern | NAType | NaTType) -> bool: ...
+def notna(obj: Scalar | Pattern[Any] | NAType | NaTType) -> bool: ...
 
 
 @overload
 def notna(
-    obj: ArrayLike | Index | list,
+    obj: ArrayLike | Index | list[Any],
 ) -> npt.NDArray[np.bool_]: ...
 
 
@@ -301,7 +313,7 @@ def notna(obj: NDFrameT) -> NDFrameT: ...
 # handle unions
 @overload
 def notna(
-    obj: NDFrameT | ArrayLike | Index | list,
+    obj: NDFrameT | ArrayLike | Index | list[Any],
 ) -> NDFrameT | npt.NDArray[np.bool_]: ...
 
 
@@ -312,16 +324,18 @@ def notna(obj: object) -> bool | npt.NDArray[np.bool_] | NDFrame: ...
 @set_module("pandas")
 def notna(obj: object) -> bool | npt.NDArray[np.bool_] | NDFrame:
     """
-    Detect non-missing values for an array-like object.
+    Detect non-missing values for an object or array-like object.
 
-    This function takes a scalar or array-like object and indicates
-    whether values are valid (not missing, which is ``NaN`` in numeric
-    arrays, ``None`` or ``NaN`` in object arrays, ``NaT`` in datetimelike).
+    This function determines if an object corresponds to a non-missing
+    value or if the object is array-like, return an array indicating whether
+    each element is a non-missing value.
+
+    Missing values include ``NaN``, ``None``, ``NA``, or ``NaT``.
 
     Parameters
     ----------
-    obj : array-like or object value
-        Object to check for *not* null or *non*-missing values.
+    obj : object
+        Object to check for non-missing values.
 
     Returns
     -------
@@ -349,6 +363,11 @@ def notna(obj: object) -> bool | npt.NDArray[np.bool_] | NDFrame:
 
     >>> pd.notna(np.nan)
     False
+
+    A plain Python object is treated as a single non-missing value.
+
+    >>> pd.notna(object())
+    True
 
     ndarrays result in an ndarray of booleans.
 
@@ -523,8 +542,8 @@ def _array_equivalent_object(
 
     try:
         if mask is None:
-            return lib.array_equivalent_object(left, right)
-        if not lib.array_equivalent_object(left[~mask], right[~mask]):
+            return lib.array_equivalent_object(left, right, strict_nan)
+        if not lib.array_equivalent_object(left[~mask], right[~mask], strict_nan):
             return False
         left_remaining = left[mask]
         right_remaining = right[mask]
@@ -535,14 +554,9 @@ def _array_equivalent_object(
         right_remaining = right
 
     for left_value, right_value in zip(left_remaining, right_remaining, strict=True):
-        if left_value is NaT and right_value is not NaT:
-            return False
-
-        elif left_value is libmissing.NA and right_value is not libmissing.NA:
-            return False
-
-        elif isinstance(left_value, float) and np.isnan(left_value):
-            if not isinstance(right_value, float) or not np.isnan(right_value):
+        if libmissing.checknull(left_value):
+            # e.g. NaT vs NaT must match
+            if not libmissing.is_matching_na(left_value, right_value):
                 return False
         else:
             with warnings.catch_warnings():
@@ -566,7 +580,10 @@ def array_equals(left: ArrayLike, right: ArrayLike) -> bool:
     """
     ExtensionArray-compatible implementation of array_equivalent.
     """
-    if left.dtype != right.dtype:
+    if isinstance(left, (ABCDatetimeArray, ABCTimedeltaArray)):
+        # GH#55694 these treat values differing only in resolution as equal
+        return left.equals(right)
+    elif left.dtype != right.dtype:
         return False
     elif isinstance(left, ABCExtensionArray):
         return left.equals(right)
@@ -644,7 +661,9 @@ def na_value_for_dtype(dtype: DtypeObj, compat: bool = True) -> Scalar:
     return np.nan
 
 
-def remove_na_arraylike(arr: _ArrLikeT) -> _ArrLikeT:
+def remove_na_arraylike[ArrLikeT: ("Series", "Index", np.ndarray)](
+    arr: ArrLikeT,
+) -> ArrLikeT:
     """
     Return array-like containing only true/non-NaN values, possibly empty.
     """
@@ -668,6 +687,13 @@ def is_valid_na_for_dtype(obj: object, dtype: DtypeObj) -> bool:
     bool
     """
     if not lib.is_scalar(obj) or not isna(obj):  # pyright: ignore[reportGeneralTypeIssues]
+        return False
+    elif (
+        lib.is_float(obj)
+        and isinstance(dtype, (BaseMaskedDtype, ArrowDtype))
+        and not is_nan_na()
+    ):
+        # under future.distinguish_nan_and_na a float NaN is a value, not NA
         return False
     elif dtype.kind == "M":
         if isinstance(dtype, np.dtype):
@@ -699,7 +725,8 @@ def is_valid_na_for_dtype(obj: object, dtype: DtypeObj) -> bool:
         return lib.is_float(obj) or obj is None or obj is libmissing.NA
 
     elif isinstance(dtype, CategoricalDtype):
-        return is_valid_na_for_dtype(obj, dtype.categories.dtype)
+        # NaN marks a missing entry whatever the dtype of the categories
+        return lib.is_float(obj) or is_valid_na_for_dtype(obj, dtype.categories.dtype)
 
     # fallback, default to allowing NaN, None, NA, NaT
     return not isinstance(obj, (np.datetime64, np.timedelta64, Decimal))

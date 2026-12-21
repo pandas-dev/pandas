@@ -60,7 +60,7 @@ def test_shares_memory_index_and_series():
     [
         pd.Categorical(["a", "b", "a"]),
         pd.array(["a", "b"], dtype=pd.StringDtype("python")),
-        pd.date_range("2016-01-01", periods=3, tz="US/Pacific")._data,
+        pd.date_range("2016-01-01", periods=3, tz="America/Los_Angeles")._data,
         pd.period_range("2016-01-01", periods=3, freq="D")._data,
         pd.timedelta_range("1 Day", periods=3)._data,
     ],
@@ -150,9 +150,9 @@ def test_shares_memory_string():
 def test_shares_memory_arrow():
     obj = pd.array([1, 2, 3], dtype="int64[pyarrow]")
 
-    # pyarrow buffers are immutable, so a copy is not a defensive one
     assert tm.shares_memory(obj, obj)
-    assert tm.shares_memory(obj, obj.copy())
+    # GH#61930
+    assert not tm.shares_memory(obj, obj.copy())
 
     assert not tm.shares_memory(obj, pd.array([1, 2, 3], dtype="int64[pyarrow]"))
 

@@ -20,8 +20,11 @@ import warnings
 
 import numpy as np
 
+from pandas._config import using_python_scalars
+
 from pandas._libs import (
     NaT,
+    iNaT,
     lib,
 )
 import pandas._libs.groupby as libgroupby
@@ -36,6 +39,7 @@ from pandas.errors import (
     AbstractMethodError,
     Pandas4Warning,
 )
+from pandas.errors.messages import REDUCTION_MESSAGE
 from pandas.util._decorators import cache_readonly
 from pandas.util._exceptions import find_stack_level
 
@@ -61,6 +65,7 @@ from pandas.core.indexes.api import (
     CategoricalIndex,
     Index,
     MultiIndex,
+    RangeIndex,
     ensure_index,
 )
 from pandas.core.series import Series
@@ -148,7 +153,7 @@ class WrappedCythonOp:
         self.how = how
         self.has_dropped_na = has_dropped_na
 
-    _CYTHON_FUNCTIONS: dict[str, dict] = {
+    _CYTHON_FUNCTIONS: dict[str, dict[str, Any]] = {
         "aggregate": {
             "any": functools.partial(libgroupby.group_any_all, val_test="any"),
             "all": functools.partial(libgroupby.group_any_all, val_test="all"),
@@ -190,6 +195,12 @@ class WrappedCythonOp:
         dtype_str = dtype.name
         ftype = cls._CYTHON_FUNCTIONS[kind][how]
 
+        if dtype.kind == "c" and how not in ["sum", "mean"]:
+            # GH#43770 only sum and mean have complex kernels (var/std/sem are
+            #  split into parts in _call_cython_op); the rest would raise an
+            #  opaque error or silently discard the imaginary part
+            raise TypeError(REDUCTION_MESSAGE.format(dtype=dtype_str, name=how))
+
         # see if there is a fused-type version of function
         # only valid for numeric
         if callable(ftype):
@@ -226,7 +237,10 @@ class WrappedCythonOp:
             )
 
     def _get_cython_vals(
-        self, values: np.ndarray, uses_mask: bool = False
+        self,
+        values: np.ndarray,
+        uses_mask: bool = False,
+        is_datetimelike: bool = False,
     ) -> np.ndarray:
         """
         Cast numeric dtypes to float64 for functions that only support that.
@@ -243,16 +257,20 @@ class WrappedCythonOp:
 
         if how in ["median", "std", "sem", "skew", "kurt"]:
             # median only has a float64 implementation
-            # We should only get here with is_numeric, as non-numeric cases
-            #  should raise in _get_cython_function
+            # non-numeric and complex cases are handled before we get here
             values = ensure_float64(values)
 
         elif values.dtype.kind in "iu":
             if how in ["var", "mean"] or (
-                self.kind == "transform" and self.has_dropped_na and not uses_mask
+                self.kind == "transform"
+                and self.has_dropped_na
+                and not uses_mask
+                and not is_datetimelike
             ):
                 # has_dropped_na check need for test_null_group_str_transformer
                 # result may still include NaN, so we have to cast
+                # datetimelike values stay int64 so that NaT is still
+                #  recognized and precision is kept, see _call_cython_op
                 values = ensure_float64(values)
 
             elif how in ["sum", "ohlc", "prod", "cumsum", "cumprod"]:
@@ -387,6 +405,28 @@ class WrappedCythonOp:
         orig_values = values
 
         dtype = values.dtype
+
+        if dtype.kind == "c" and self.how in ["var", "std", "sem"]:
+            # GH#43770 var(z) = var(z.real) + var(z.imag), matching numpy.
+            #  A value is NA if either part is NaN, so both parts share counts.
+            nan_mask = np.isnan(values)
+            res_real, res_imag = (
+                self._call_cython_op(
+                    np.where(nan_mask, np.nan, part),
+                    min_count=min_count,
+                    ngroups=ngroups,
+                    comp_ids=comp_ids,
+                    mask=mask,
+                    result_mask=result_mask,
+                    initial=initial,
+                    **kwargs,
+                )
+                for part in [values.real, values.imag]
+            )
+            if self.how == "var":
+                return res_real + res_imag
+            return np.hypot(res_real, res_imag)
+
         is_numeric = dtype.kind in "iufcb"
 
         is_datetimelike = dtype.kind in "mM"
@@ -422,10 +462,21 @@ class WrappedCythonOp:
 
         out_shape = self._get_output_shape(ngroups, values)
         func = self._get_cython_function(self.kind, self.how, values.dtype, is_numeric)
-        values = self._get_cython_vals(values, uses_mask=mask is not None)
+        values = self._get_cython_vals(
+            values, uses_mask=mask is not None, is_datetimelike=is_datetimelike
+        )
         out_dtype = self._get_out_dtype(values.dtype)
 
         result = maybe_fill(np.empty(out_shape, dtype=out_dtype))
+        if (
+            self.kind == "transform"
+            and self.has_dropped_na
+            and is_datetimelike
+            and result.dtype.kind == "i"
+        ):
+            # GH#69923 The kernels skip rows with a dropped (NA) key, so they
+            #  need to be set to NaT beforehand
+            result.fill(iNaT)
         if self.kind == "aggregate":
             counts = np.zeros(ngroups, dtype=np.int64)
             if self.how in [
@@ -644,14 +695,14 @@ class BaseGrouper:
         yield from zip(keys, splitter, strict=True)
 
     @final
-    def _get_splitter(self, data: NDFrame) -> DataSplitter:
+    def _get_splitter(self, data: NDFrame) -> DataSplitter[Any]:
         """
         Returns
         -------
         Generator yielding subsetted objects
         """
         if isinstance(data, Series):
-            klass: type[DataSplitter] = SeriesSplitter
+            klass: type[DataSplitter[Any]] = SeriesSplitter
         else:
             # i.e. DataFrame
             klass = FrameSplitter
@@ -671,7 +722,9 @@ class BaseGrouper:
             result = self.groupings[0].indices
         else:
             result_index, ids = self.result_index_and_ids
-            values = result_index._values
+            values = (
+                list(result_index) if using_python_scalars() else result_index._values
+            )
             categories = Categorical.from_codes(
                 ids, categories=range(len(result_index))
             )
@@ -745,7 +798,7 @@ class BaseGrouper:
         """
         ids = self.ids
         ngroups = self.ngroups
-        out: np.ndarray | list
+        out: np.ndarray | list[Any]
         if ngroups:
             if self.has_dropped_na:
                 out = np.bincount(ids + 1, minlength=ngroups + 1)[1:]
@@ -1146,7 +1199,7 @@ class BaseGrouper:
         return result
 
     @final
-    def agg_series(self, obj: Series, func: Callable) -> ArrayLike:
+    def agg_series(self, obj: Series, func: Callable[..., Any]) -> ArrayLike:
         """
         Parameters
         ----------
@@ -1162,7 +1215,7 @@ class BaseGrouper:
 
     @final
     def _aggregate_series_pure_python(
-        self, obj: Series, func: Callable
+        self, obj: Series, func: Callable[..., Any]
     ) -> npt.NDArray[np.object_]:
         result = np.empty(self.ngroups, dtype="O")
         initialized = False
@@ -1184,8 +1237,8 @@ class BaseGrouper:
 
     @final
     def apply_groupwise(
-        self, f: Callable, data: DataFrame | Series
-    ) -> tuple[list, bool]:
+        self, f: Callable[..., Any], data: DataFrame | Series
+    ) -> tuple[list[Any], bool]:
         mutated = False
         splitter = self._get_splitter(data)
         group_keys = self.result_index
@@ -1194,20 +1247,30 @@ class BaseGrouper:
         # This calls DataSplitter.__iter__
         zipped = zip(group_keys, splitter, strict=True)
 
+        labels_key = False
         for key, group in zipped:
-            # Pinning name is needed for
-            #  test_group_apply_once_per_group,
-            #  test_inconsistent_return_type, test_set_group_name,
-            #  test_group_name_available_in_inference_pass,
-            #  test_groupby_multi_timezone
-            object.__setattr__(group, "name", key)
+            # GH#41090 - user access of the pinned name will warn
+            group._pin_deprecated_group_name(key)
 
             # group might be modified
             group_axes = group.axes
             res = f(group)
             if not mutated and not _is_indexed_like(res, group_axes):
                 mutated = True
+            if not labels_key and data.ndim == 1:
+                labels_key = _labels_pinned_key(res, key, data.name)
             result_values.append(res)
+        if labels_key:
+            warnings.warn(
+                "A user-defined function in groupby apply returned a DataFrame "
+                "with a column labeled by the group key, likely via the "
+                "deprecated pinning of the key to the group's 'name' attribute "
+                "(e.g. .to_frame()). In a future version of pandas, that column "
+                "will be labeled with the name of the Series instead; use e.g. "
+                "'group.rename(series_name).to_frame()' to adopt that behavior.",
+                Pandas4Warning,
+                stacklevel=find_stack_level(),
+            )
         # getattr pattern for __name__ is needed for functools.partial objects
         if len(group_keys) == 0 and getattr(f, "__name__", None) in [
             "skew",
@@ -1373,9 +1436,9 @@ class BinGrouper(BaseGrouper):
 
     @property
     def groupings(self) -> list[grouper.Grouping]:
-        lev = self.binlabels
-        codes = self.ids
-        labels = lev.take(codes)
+        # ids index into result_index, which excludes a leading NaT bin; -1 is NA
+        lev = self.result_index
+        labels = lev.take(self.ids, allow_fill=True, fill_value=lev._na_value)
         ping = grouper.Grouping(
             labels, labels, in_axis=False, level=None, uniques=lev._values
         )
@@ -1384,6 +1447,25 @@ class BinGrouper(BaseGrouper):
     @property
     def observed_grouper(self) -> BinGrouper:
         return self
+
+
+def _labels_pinned_key(res, key: Hashable, name: Hashable) -> bool:
+    """
+    Whether ``res`` has a column labeled by the pinned group ``key`` that will be
+    labeled ``name`` instead once the key is no longer pinned (GH#41090).
+    """
+    if not (
+        isinstance(res, DataFrame)
+        # default labels, e.g. pd.DataFrame(ndarray), are not taken from the group
+        and not isinstance(res.columns, RangeIndex)
+        and key in res.columns
+    ):
+        return False
+    try:
+        return not (key is name or bool(key == name))
+    except (TypeError, ValueError):
+        # e.g. pd.NA, whose == is ambiguous
+        return True
 
 
 def _is_indexed_like(obj, axes) -> bool:
@@ -1416,7 +1498,7 @@ class DataSplitter(Generic[NDFrameT]):
         self._slabels = sorted_ids
         self._sort_idx = sort_idx
 
-    def __iter__(self) -> Iterator:
+    def __iter__(self) -> Iterator[NDFrame]:
         if self.ngroups == 0:
             # we are inside a generator, rather than raise StopIteration
             # we merely return signal the end
@@ -1446,7 +1528,7 @@ class DataSplitter(Generic[NDFrameT]):
         raise AbstractMethodError(self)
 
 
-class SeriesSplitter(DataSplitter):
+class SeriesSplitter(DataSplitter[Series]):
     _sorted_cls = Series
 
     def _chop(self, sdata: Series, slice_obj: slice, needs_finalize: bool) -> Series:
@@ -1460,7 +1542,7 @@ class SeriesSplitter(DataSplitter):
         return ser
 
 
-class FrameSplitter(DataSplitter):
+class FrameSplitter(DataSplitter[DataFrame]):
     _sorted_cls = DataFrame
 
     def _chop(

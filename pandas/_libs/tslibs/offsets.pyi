@@ -22,7 +22,6 @@ from pandas._typing import (
     npt,
 )
 
-_BaseOffsetT = TypeVar("_BaseOffsetT", bound=BaseOffset)
 _DatetimeT = TypeVar("_DatetimeT", bound=datetime)
 _TimedeltaT = TypeVar("_TimedeltaT", bound=timedelta)
 
@@ -37,7 +36,7 @@ class BaseOffset:
     def __ne__(self, other: object, /) -> bool: ...
     def __hash__(self) -> int: ...
     @property
-    def kwds(self) -> dict: ...
+    def kwds(self) -> dict[str, Any]: ...
     @property
     def base(self) -> BaseOffset: ...
     @overload
@@ -112,7 +111,9 @@ class SingleConstructorOffset(BaseOffset):
 @overload
 def to_offset(freq: None, is_period: bool = ...) -> None: ...
 @overload
-def to_offset(freq: _BaseOffsetT, is_period: bool = ...) -> _BaseOffsetT: ...
+def to_offset[BaseOffsetT: BaseOffset](
+    freq: BaseOffsetT, is_period: bool = ...
+) -> BaseOffsetT: ...
 @overload
 def to_offset(
     freq: timedelta | str | PeriodDtypeBase, is_period: bool = ...
@@ -126,6 +127,7 @@ class Tick(SingleConstructorOffset):
     def nanos(self) -> int: ...
 
 def delta_to_tick(delta: timedelta) -> Tick: ...
+def validate_floor_ceil_offset(offset: BaseOffset) -> None: ...
 
 class Day(SingleConstructorOffset): ...
 class Hour(Tick): ...
@@ -176,12 +178,7 @@ class YearOffset(SingleConstructorOffset):
 
 class BYearEnd(YearOffset): ...
 class BYearBegin(YearOffset): ...
-
-class YearEnd(YearOffset):
-    def __new__(
-        cls, n: int = ..., normalize: bool = ..., month: int | None = ...
-    ) -> Self: ...
-
+class YearEnd(YearOffset): ...
 class YearBegin(YearOffset): ...
 
 class QuarterOffset(SingleConstructorOffset):
@@ -271,7 +268,7 @@ class _CustomBusinessMonth(BusinessMixin):
         n: int = ...,
         normalize: bool = ...,
         weekmask: str = ...,
-        holidays: list | None = ...,
+        holidays: list[Any] | None = ...,
         calendar: OffsetCalendar | None = ...,
         offset: timedelta = ...,
     ) -> None: ...
@@ -282,7 +279,7 @@ class CustomBusinessDay(BusinessDay):
         n: int = ...,
         normalize: bool = ...,
         weekmask: str = ...,
-        holidays: list | None = ...,
+        holidays: list[Any] | None = ...,
         calendar: OffsetCalendar | None = ...,
         offset: timedelta = ...,
     ) -> None: ...
@@ -293,7 +290,7 @@ class CustomBusinessHour(BusinessHour):
         n: int = ...,
         normalize: bool = ...,
         weekmask: str = ...,
-        holidays: list | None = ...,
+        holidays: list[Any] | None = ...,
         calendar: OffsetCalendar | None = ...,
         start: str | time | Collection[str | time] = ...,
         end: str | time | Collection[str | time] = ...,
@@ -306,7 +303,7 @@ class CustomBusinessMonthEnd(_CustomBusinessMonth):
         n: int = ...,
         normalize: bool = ...,
         weekmask: str = ...,
-        holidays: list | None = ...,
+        holidays: list[Any] | None = ...,
         calendar: OffsetCalendar | None = ...,
         offset: timedelta = ...,
     ) -> None: ...
@@ -317,7 +314,7 @@ class CustomBusinessMonthBegin(_CustomBusinessMonth):
         n: int = ...,
         normalize: bool = ...,
         weekmask: str = ...,
-        holidays: list | None = ...,
+        holidays: list[Any] | None = ...,
         calendar: OffsetCalendar | None = ...,
         offset: timedelta = ...,
     ) -> None: ...

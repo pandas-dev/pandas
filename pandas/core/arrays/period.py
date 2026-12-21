@@ -296,6 +296,11 @@ class PeriodArray(dtl.DatelikeOps, libperiod.PeriodMixin):
             scalars = scalars.to_numpy(dtype=object, na_value=NaT)
 
         arrdata = np.asarray(scalars)
+        if arrdata.dtype.kind == "M":
+            # e.g. pyarrow timestamps or a list of np.datetime64; ensure_object
+            #  below would turn datetime64[ns] into integers, GH#70139
+            freq = dtype._freq if dtype is not None else None  # type: ignore[union-attr]
+            return cls._from_datetime64(arrdata, freq)
         if (
             arrdata.dtype.kind == "u"
             and arrdata.size
@@ -510,6 +515,11 @@ class PeriodArray(dtl.DatelikeOps, libperiod.PeriodMixin):
 
         Returns the year component for each period in the index.
 
+        The value comes from the last day of the first unit of each period's
+        frequency, so a ``"2M"`` period uses the last day of its first month.
+        For fiscal quarterly frequencies such as ``"Q-MAR"``, this can differ
+        from the year shown in the period; see ``qyear``.
+
         See Also
         --------
         PeriodIndex.day_of_year : The ordinal day of the year.
@@ -518,6 +528,10 @@ class PeriodArray(dtl.DatelikeOps, libperiod.PeriodMixin):
             leap year.
         PeriodIndex.weekofyear : The week ordinal of the year.
         PeriodIndex.year : The year of the period.
+        PeriodIndex.qyear : Fiscal year the Period lies in according to its
+            starting-quarter.
+        PeriodIndex.start_time : Get the Timestamp for the start of each period.
+        PeriodIndex.end_time : Get the Timestamp for the end of each period.
 
         Examples
         --------
@@ -534,10 +548,15 @@ class PeriodArray(dtl.DatelikeOps, libperiod.PeriodMixin):
         Returns the month component for each period in the index as an
         integer, where January is 1 and December is 12.
 
+        The value comes from the last day of the first unit of each period's
+        frequency, so a ``"2M"`` period uses the last day of its first month.
+
         See Also
         --------
         PeriodIndex.days_in_month : The number of days in the month.
         PeriodIndex.daysinmonth : The number of days in the month.
+        PeriodIndex.start_time : Get the Timestamp for the start of each period.
+        PeriodIndex.end_time : Get the Timestamp for the end of each period.
 
         Examples
         --------
@@ -553,6 +572,9 @@ class PeriodArray(dtl.DatelikeOps, libperiod.PeriodMixin):
 
         Returns the day-of-month component for each period in the index.
 
+        The value comes from the last day of the first unit of each period's
+        frequency, so a ``"2M"`` period uses the last day of its first month.
+
         See Also
         --------
         PeriodIndex.day_of_week : The day of the week with Monday=0, Sunday=6.
@@ -562,6 +584,8 @@ class PeriodArray(dtl.DatelikeOps, libperiod.PeriodMixin):
         PeriodIndex.days_in_month : The number of days in the month.
         PeriodIndex.daysinmonth : The number of days in the month.
         PeriodIndex.weekday : The day of the week with Monday=0, Sunday=6.
+        PeriodIndex.start_time : Get the Timestamp for the start of each period.
+        PeriodIndex.end_time : Get the Timestamp for the end of each period.
 
         Examples
         --------
@@ -575,7 +599,8 @@ class PeriodArray(dtl.DatelikeOps, libperiod.PeriodMixin):
         """
         The hour of the period.
 
-        Returns the hour component for each period in the index.
+        Returns the hour of the start of each period, or 0 for daily
+        or coarser frequencies.
 
         See Also
         --------
@@ -595,7 +620,8 @@ class PeriodArray(dtl.DatelikeOps, libperiod.PeriodMixin):
         """
         The minute of the period.
 
-        Returns the minute component for each period in the index.
+        Returns the minute of the start of each period, or 0 for hourly
+        or coarser frequencies.
 
         See Also
         --------
@@ -616,7 +642,8 @@ class PeriodArray(dtl.DatelikeOps, libperiod.PeriodMixin):
         """
         The second of the period.
 
-        Returns the second component for each period in the index.
+        Returns the second of the start of each period, or 0 for minutely
+        or coarser frequencies.
 
         See Also
         --------
@@ -639,6 +666,9 @@ class PeriodArray(dtl.DatelikeOps, libperiod.PeriodMixin):
 
         Returns the week number (1 through 53) for each period in the index.
 
+        The value comes from the last day of the first unit of each period's
+        frequency, so a ``"2M"`` period uses the last day of its first month.
+
         See Also
         --------
         PeriodIndex.day_of_week : The day of the week with Monday=0, Sunday=6.
@@ -646,6 +676,8 @@ class PeriodArray(dtl.DatelikeOps, libperiod.PeriodMixin):
         PeriodIndex.week : The week ordinal of the year.
         PeriodIndex.weekday : The day of the week with Monday=0, Sunday=6.
         PeriodIndex.year : The year of the period.
+        PeriodIndex.start_time : Get the Timestamp for the start of each period.
+        PeriodIndex.end_time : Get the Timestamp for the end of each period.
 
         Examples
         --------
@@ -663,6 +695,9 @@ class PeriodArray(dtl.DatelikeOps, libperiod.PeriodMixin):
         Returns the day-of-week component for each period, following the
         Python convention where Monday is 0 and Sunday is 6.
 
+        The value comes from the last day of the first unit of each period's
+        frequency, so a ``"2M"`` period uses the last day of its first month.
+
         See Also
         --------
         PeriodIndex.day : The days of the period.
@@ -673,6 +708,8 @@ class PeriodArray(dtl.DatelikeOps, libperiod.PeriodMixin):
         PeriodIndex.week : The week ordinal of the year.
         PeriodIndex.weekday : The day of the week with Monday=0, Sunday=6.
         PeriodIndex.weekofyear : The week ordinal of the year.
+        PeriodIndex.start_time : Get the Timestamp for the start of each period.
+        PeriodIndex.end_time : Get the Timestamp for the end of each period.
 
         Examples
         --------
@@ -723,6 +760,9 @@ class PeriodArray(dtl.DatelikeOps, libperiod.PeriodMixin):
         Returns the day-of-year component for each period, ranging from
         1 (January 1st) to 365 or 366 for leap years.
 
+        The value comes from the last day of the first unit of each period's
+        frequency, so a ``"2M"`` period uses the last day of its first month.
+
         See Also
         --------
         PeriodIndex.day : The days of the period.
@@ -733,6 +773,8 @@ class PeriodArray(dtl.DatelikeOps, libperiod.PeriodMixin):
         PeriodIndex.weekday : The day of the week with Monday=0, Sunday=6.
         PeriodIndex.weekofyear : The week ordinal of the year.
         PeriodIndex.year : The year of the period.
+        PeriodIndex.start_time : Get the Timestamp for the start of each period.
+        PeriodIndex.end_time : Get the Timestamp for the end of each period.
 
         Examples
         --------
@@ -771,10 +813,17 @@ class PeriodArray(dtl.DatelikeOps, libperiod.PeriodMixin):
 
         Returns the quarter (1 through 4) for each period in the index.
 
+        The value comes from the last day of the first unit of each period's
+        frequency, so a ``"2M"`` period uses the last day of its first month.
+        For fiscal quarterly frequencies such as ``"Q-MAR"``, this is the
+        fiscal quarter instead.
+
         See Also
         --------
         PeriodIndex.qyear : Fiscal year the Period lies in according to its
             starting-quarter.
+        PeriodIndex.start_time : Get the Timestamp for the start of each period.
+        PeriodIndex.end_time : Get the Timestamp for the end of each period.
 
         Examples
         --------
@@ -786,44 +835,42 @@ class PeriodArray(dtl.DatelikeOps, libperiod.PeriodMixin):
     qyear = _field_accessor(
         "qyear",
         """
-        Fiscal year the Period lies in according to its starting-quarter.
+        Fiscal year each period lies in, according to its starting quarter.
 
-        The `year` and the `qyear` of the period will be the same if the fiscal
+        The `year` and the `qyear` of a period will be the same if the fiscal
         and calendar years are the same. When they are not, the fiscal year
         can be different from the calendar year of the period.
 
-        Returns
-        -------
-        int
-            The fiscal year of the period.
-
         See Also
         --------
-        PeriodIndex.quarter : The quarter of the date.
-        PeriodIndex.year : The year of the period.
+        PeriodIndex.qyear : Fiscal year of each period in a PeriodIndex.
+        Period.qyear : Fiscal year of a single Period.
 
         Examples
         --------
-        If the natural and fiscal year are the same, `qyear` and `year` will
-        be the same.
-
-        >>> per = pd.Period('2018Q1', freq='Q')
-        >>> per.qyear
-        2018
-        >>> per.year
-        2018
-
         If the fiscal year starts in April (`Q-MAR`), the first quarter of
-        2018 will start in April 2017. `year` will then be 2017, but `qyear`
-        will be the fiscal year, 2018.
+        fiscal 2018 starts in April 2017, so its `year` is 2017 while its
+        `qyear` is 2018.
 
-        >>> per = pd.Period('2018Q1', freq='Q-MAR')
-        >>> per.start_time
-        Timestamp('2017-04-01 00:00:00')
-        >>> per.qyear
-        2018
-        >>> per.year
-        2017
+        >>> ser = pd.Series(pd.period_range("2018Q1", periods=4, freq="Q-MAR"))
+        >>> ser
+        0    2018Q1
+        1    2018Q2
+        2    2018Q3
+        3    2018Q4
+        dtype: period[Q-MAR]
+        >>> ser.dt.qyear
+        0    2018
+        1    2018
+        2    2018
+        3    2018
+        dtype: int64
+        >>> ser.dt.year
+        0    2017
+        1    2017
+        2    2017
+        3    2018
+        dtype: int64
         """,
     )
 
@@ -835,12 +882,17 @@ class PeriodArray(dtl.DatelikeOps, libperiod.PeriodMixin):
         Returns the total number of days in the month of each period,
         accounting for leap years.
 
+        The value comes from the last day of the first unit of each period's
+        frequency, so a ``"2M"`` period uses the last day of its first month.
+
         See Also
         --------
         PeriodIndex.day : The days of the period.
         PeriodIndex.days_in_month : The number of days in the month.
         PeriodIndex.daysinmonth : The number of days in the month.
         PeriodIndex.month : The month as January=1, December=12.
+        PeriodIndex.start_time : Get the Timestamp for the start of each period.
+        PeriodIndex.end_time : Get the Timestamp for the end of each period.
 
         Examples
         --------
@@ -918,8 +970,12 @@ class PeriodArray(dtl.DatelikeOps, libperiod.PeriodMixin):
         Parameters
         ----------
         freq : str or DateOffset, optional
-            Target frequency. The default is 'D' for week or longer,
-            's' otherwise.
+            Target frequency. By default the result is exactly the start (or end)
+            of each period. With ``how="start"``, the result is the start of
+            ``asfreq(freq, how="start")``, except that a ``freq`` coarser than
+            daily gives midnight on that period's last day, so
+            ``to_timestamp("M")`` gives month-end dates. With ``how="end"``,
+            ``freq`` only affects the resolution ('ns' gives nanosecond unit).
         how : {'start', 'end', 's', 'e'}, default 'start'
             Whether to use the start or end of the time period being converted.
             Case-insensitive.
@@ -947,6 +1003,12 @@ class PeriodArray(dtl.DatelikeOps, libperiod.PeriodMixin):
         >>> idx.to_timestamp()
         DatetimeIndex(['2023-01-01', '2023-02-01', '2023-03-01'],
         dtype='datetime64[us]', freq='MS')
+
+        A ``freq`` coarser than daily gives the last day of each period:
+
+        >>> idx.to_timestamp("M")
+        DatetimeIndex(['2023-01-31', '2023-02-28', '2023-03-31'],
+        dtype='datetime64[us]', freq='ME')
 
         The frequency will not be inferred if the index contains less than
         three elements, or if the values of index are not strictly monotonic:
@@ -1125,6 +1187,9 @@ class PeriodArray(dtl.DatelikeOps, libperiod.PeriodMixin):
         """
         actually format my specific types
         """
+        if isinstance(date_format, np.str_):
+            # GH#72491 the Cython formatter requires an exact str, not np.str_
+            date_format = str(date_format)
         return libperiod.period_array_strftime(
             self.asi8, self.dtype._dtype_code, na_rep, date_format
         )
@@ -1499,6 +1564,10 @@ def dt64arr_to_periodarr(
 
     elif isinstance(data, (ABCIndex, ABCSeries)):
         data = data._values
+
+    if freq is None:
+        # match the message from the object-dtype path in libperiod
+        raise ValueError("freq not specified and cannot be inferred")
 
     reso = get_unit_from_dtype(data.dtype)
     freq = Period._maybe_convert_freq(freq)

@@ -7,6 +7,7 @@ import pytest
 from pandas._libs import lib
 from pandas._libs.tslibs import Day
 from pandas.errors import Pandas4Warning
+from pandas.errors.messages import REDUCTION_MESSAGE
 
 import pandas as pd
 import pandas._testing as tm
@@ -172,6 +173,39 @@ def test_getitem(test_frame):
     )
 
 
+def test_getitem_multiindex_tuple_key():
+    # GH#13914
+    df = pd.DataFrame(
+        [[1, 4], [2, 5], [3, 6]],
+        columns=pd.MultiIndex.from_tuples([("A", 1), ("A", 2)]),
+        index=date_range("2013-01-01", periods=3, freq="s"),
+    )
+    r = df.resample("2s")
+
+    with tm.assert_produces_warning(None):
+        result = r[("A", 1)].sum()
+    expected = df[("A", 1)].resample("2s").sum()
+    tm.assert_series_equal(result, expected)
+
+    # partial key matches DataFrame.__getitem__
+    result = r[("A",)].sum()
+    expected = df[("A",)].resample("2s").sum()
+    tm.assert_frame_equal(result, expected)
+
+    # empty tuple is not a label, so it stays deprecated
+    with tm.assert_produces_warning(Pandas4Warning, match="Passing a tuple"):
+        result = r[()].sum()
+    assert result.shape == (2, 0)
+
+    result = r.agg({("A", 1): "sum", ("A", 2): "mean"})
+    expected = pd.concat(
+        [df[("A", 1)].resample("2s").sum(), df[("A", 2)].resample("2s").mean()],
+        axis=1,
+    )
+    expected.columns = df.columns
+    tm.assert_frame_equal(result, expected)
+
+
 @pytest.mark.parametrize("key", [["D"], ["A", "D"]])
 def test_select_bad_cols(key, test_frame):
     g = test_frame.resample("h")
@@ -214,7 +248,7 @@ def tests_raises_on_nuisance(test_frame, using_infer_string):
     expected = r[["A", "B", "C"]].mean()
     msg = re.escape("agg function failed [how->mean,dtype->")
     if using_infer_string:
-        msg = "dtype 'str' does not support operation 'mean'"
+        msg = REDUCTION_MESSAGE.format(dtype="str", name="mean")
     with pytest.raises(TypeError, match=msg):
         r.mean()
     result = r.mean(numeric_only=True)
@@ -314,6 +348,32 @@ def test_transform_frame(on):
     tm.assert_frame_equal(result, expected)
 
 
+def test_transform_arg_deprecated(_test_series):
+    # GH#40112
+    r = _test_series.resample("20min")
+    expected = r.transform(func="mean")
+    with tm.assert_produces_warning(
+        Pandas4Warning, match="`arg` has been renamed to `func`"
+    ):
+        result = r.transform(arg="mean")
+    tm.assert_series_equal(result, expected)
+
+
+def test_transform_arg_passed_to_func(_test_series):
+    # GH#40112 with func given, `arg` is a keyword for the UDF
+    r = _test_series.resample("20min")
+    result = r.transform(lambda x, arg: x + arg, arg=10)
+    tm.assert_series_equal(result, _test_series + 10)
+
+
+@pytest.mark.parametrize("kwargs", [{}, {"func": None}])
+def test_transform_func_required(_test_series, kwargs):
+    r = _test_series.resample("20min")
+    msg = "missing 1 required positional argument: 'func'"
+    with pytest.raises(TypeError, match=msg):
+        r.transform(**kwargs)
+
+
 @pytest.mark.parametrize(
     "func",
     [
@@ -357,6 +417,18 @@ def test_agg_empty_func_series(func):
     tm.assert_frame_equal(result, expected)
 
 
+@pytest.mark.parametrize("spelling", ["dict", "list"])
+def test_agg_many_columns_result_not_fragmented(spelling):
+    # GH#61628 per-column agg results made reset_index warn about fragmentation
+    cols = [f"col_{i}" for i in range(101)]
+    index = date_range("2000-01-01", periods=4, freq="h")
+    df = pd.DataFrame(np.ones((4, 101)), columns=cols, index=index)
+    func = dict.fromkeys(cols, "sum") if spelling == "dict" else ["sum"]
+    result = df.resample("2h").agg(func)
+    with tm.assert_produces_warning(None):
+        result.reset_index()
+
+
 @pytest.mark.parametrize("func", [[], {}])
 def test_agg_empty_func_groupby(func):
     # GH#39609
@@ -377,6 +449,59 @@ def test_agg_empty_func_groupby(func):
 
     result = df.groupby("g")["a"].resample("D").agg(func)
     expected = pd.DataFrame(index=expected_index, columns=pd.Index([]))
+    tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize("groupby", [True, False])
+def test_agg_list_numeric_only(groupby):
+    # GH#53839
+    index = date_range("2020-01-01", periods=4, freq="h")
+    df = pd.DataFrame({"a": [1, 2, 3, 4], "s": ["w", "x", "y", "z"]}, index=index)
+    expected_index = date_range("2020-01-01", periods=2, freq="2h")
+    if groupby:
+        df["g"] = [1, 1, 2, 2]
+        df = df.groupby("g")
+        expected_index = pd.MultiIndex.from_arrays(
+            [[1, 2], expected_index], names=["g", None]
+        )
+    result = df.resample("2h").agg(["sum", "mean"], numeric_only=True)
+    expected = pd.DataFrame(
+        [[3, 1.5], [7, 3.5]],
+        index=expected_index,
+        columns=pd.MultiIndex.from_product([["a"], ["sum", "mean"]]),
+    )
+    tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize("groupby", [True, False])
+@pytest.mark.parametrize("kwargs", [{"numeric_only": True}, {}])
+def test_agg_list_no_columns_to_aggregate(kwargs, groupby):
+    # GH#53839
+    index = date_range("2020-01-01", periods=4, freq="h")
+    df = pd.DataFrame({"s": ["w", "x", "y", "z"]}, index=index)
+    if not kwargs:
+        df = df[[]]
+    expected_columns = pd.MultiIndex.from_arrays([df.columns[:0], pd.Index([])])
+    expected_index = date_range("2020-01-01", periods=2, freq="2h")
+    if groupby:
+        df["g"] = [1, 1, 2, 2]
+        df = df.groupby("g")
+        expected_index = pd.MultiIndex.from_arrays(
+            [[1, 2], expected_index], names=["g", None]
+        )
+    result = df.resample("2h").agg(["sum", "mean"], **kwargs)
+    expected = pd.DataFrame(index=expected_index, columns=expected_columns)
+    tm.assert_frame_equal(result, expected)
+
+
+def test_agg_dict_forwards_kwargs():
+    # GH#23889
+    df = pd.DataFrame(
+        {"A": [np.nan, np.nan, 1.0, 2.0]},
+        index=date_range("2020-01-01", periods=4, freq="s"),
+    )
+    result = df.resample("2s").agg({"A": "sum"}, min_count=1)
+    expected = df.resample("2s").sum(min_count=1)
     tm.assert_frame_equal(result, expected)
 
 
@@ -608,6 +733,19 @@ def test_agg_no_column(cases, agg):
         cases[["A", "B"]].agg(**agg)
 
 
+def test_agg_relabel_with_name_match_named_columns():
+    # GH#68000 the result's columns are unnamed whether or not the output name
+    #  matches the column name
+    dti = date_range("2020-01-01", periods=4, freq="D")
+    df = pd.DataFrame({"A": [1, 2, 3, 4]}, index=dti)
+    df.columns.name = "metric"
+
+    result = df.resample("2D").agg(A=("A", "sum"))
+    expected = df.resample("2D").agg(x=("A", "sum"))
+    expected.columns = ["A"]
+    tm.assert_frame_equal(result, expected)
+
+
 @pytest.mark.parametrize(
     "cols, agg",
     [
@@ -779,9 +917,8 @@ def test_selection_api_validation():
     tm.assert_frame_equal(exp, result)
 
     exp.index.name = "d"
-    with pytest.raises(
-        TypeError, match="datetime64 type does not support operation 'sum'"
-    ):
+    msg = re.escape(REDUCTION_MESSAGE.format(dtype="datetime64[us]", name="sum"))
+    with pytest.raises(TypeError, match=msg):
         df.resample("2D", level="d").sum()
     result = df.resample("2D", level="d").sum(numeric_only=True)
     tm.assert_frame_equal(exp, result)
@@ -973,10 +1110,10 @@ def test_frame_downsample_method(
             klass = TypeError
             msg = re.escape(f"agg function failed [how->{method},dtype->")
             if using_infer_string:
-                msg = f"dtype 'str' does not support operation '{method}'"
+                msg = REDUCTION_MESSAGE.format(dtype="str", name=method)
         elif method in ["sum", "std", "sem"] and using_infer_string:
             klass = TypeError
-            msg = f"dtype 'str' does not support operation '{method}'"
+            msg = REDUCTION_MESSAGE.format(dtype="str", name=method)
         else:
             klass = ValueError
             msg = expected_data
@@ -1030,7 +1167,7 @@ def test_series_downsample_method(
     elif method == "prod":
         msg = re.escape("agg function failed [how->prod,dtype->")
         if using_infer_string:
-            msg = "dtype 'str' does not support operation 'prod'"
+            msg = REDUCTION_MESSAGE.format(dtype="str", name="prod")
         with pytest.raises(TypeError, match=msg):
             func(**kwargs)
 
@@ -1087,3 +1224,33 @@ def test_asfreq_respects_origin_with_fixed_freq_all_seconds_equal():
 
     exp = pd.DataFrame({"value": [np.nan, np.nan, np.nan]}, index=exp_idx)
     tm.assert_frame_equal(result, exp)
+
+
+@pytest.mark.parametrize("method", ["apply", "aggregate", "transform"])
+def test_resample_group_name_is_deprecated(method):
+    # GH#41090 - the Resampler UDF entry points route through the groupby
+    #  machinery, so they pin the group key too.
+    ser = pd.Series(range(6), index=date_range("2020", periods=6, freq="D"), name="ser")
+    seen = []
+
+    def func(group):
+        seen.append(group.name)
+        return group * 2
+
+    msg = "Pinning the group key"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        getattr(ser.resample("2D"), method)(func)
+    # apply/aggregate try the reducing path first, which does not pin, so only
+    #  the trailing calls see the key
+    assert seen[-3:] == list(date_range("2020", periods=3, freq="2D"))
+
+
+@pytest.mark.parametrize("periods", [4, 0])
+def test_resample_ohlc_numeric_only(periods):
+    # GH#56946
+    index = date_range("2020-01-01", periods=4, freq="12h")
+    df = pd.DataFrame({"str": list("abcd"), "num": [1.0, 3.0, 2.0, 5.0]}, index=index)
+    df = df.iloc[:periods]
+    result = df.resample("D").ohlc(numeric_only=True)
+    expected = df[["num"]].resample("D").ohlc()
+    tm.assert_frame_equal(result, expected)

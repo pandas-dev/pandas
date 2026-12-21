@@ -8,7 +8,6 @@ from datetime import (
 import numpy as np
 import pytest
 
-from pandas.compat.numpy import np_version_gt2_6
 import pandas.util._test_decorators as td
 
 import pandas as pd
@@ -28,9 +27,9 @@ class TestDatetimeIndexSetOps:
         None,
         "UTC",
         "Asia/Tokyo",
-        "US/Eastern",
+        "America/New_York",
         "dateutil/Asia/Singapore",
-        "dateutil/US/Pacific",
+        "dateutil/America/Los_Angeles",
     ]
 
     # TODO: moved from test_datetimelike; dedup with version below
@@ -316,7 +315,7 @@ class TestDatetimeIndexSetOps:
         tm.assert_index_equal(result, expected)
 
     @pytest.mark.parametrize(
-        "tz", [None, "Asia/Tokyo", "US/Eastern", "dateutil/US/Pacific"]
+        "tz", [None, "Asia/Tokyo", "America/New_York", "dateutil/America/Los_Angeles"]
     )
     def test_intersection(self, tz, sort):
         # GH 4690 (with tz)
@@ -468,7 +467,7 @@ class TestDatetimeIndexSetOps:
         dti2 = pd.date_range(freq="QE-JAN", start=datetime(1997, 12, 31), periods=98)
         assert len(dti1.difference(dti2, sort)) == 2
 
-    @pytest.mark.parametrize("tz", [None, "Asia/Tokyo", "US/Eastern"])
+    @pytest.mark.parametrize("tz", [None, "Asia/Tokyo", "America/New_York"])
     def test_setops_preserve_freq(self, tz):
         rng = pd.date_range("1/1/2000", "1/1/2002", name="idx", tz=tz)
 
@@ -535,10 +534,12 @@ class TestDatetimeIndexSetOps:
     def test_dti_setop_aware(self, setop):
         # non-overlapping
         # GH#39328 as of 2.0 we cast these to UTC instead of object
-        rng = pd.date_range("2012-11-15 00:00:00", periods=6, freq="h", tz="US/Central")
+        rng = pd.date_range(
+            "2012-11-15 00:00:00", periods=6, freq="h", tz="America/Chicago"
+        )
 
         rng2 = pd.date_range(
-            "2012-11-15 12:00:00", periods=6, freq="h", tz="US/Eastern"
+            "2012-11-15 12:00:00", periods=6, freq="h", tz="America/New_York"
         )
 
         result = getattr(rng, setop)(rng2)
@@ -556,10 +557,10 @@ class TestDatetimeIndexSetOps:
         # GH#21671
         rng = pd.DatetimeIndex([pd.Timestamp("2011-01-01"), pd.NaT])
         rng2 = pd.DatetimeIndex(["2012-01-01", "2012-01-02"], tz="Asia/Tokyo")
-        # numpy>=2.6 object-dtype sort compares the tz-naive and tz-aware
-        #  Timestamps directly, so safe_sort fails and union warns
-        warn = RuntimeWarning if np_version_gt2_6 else None
-        with tm.assert_produces_warning(warn, match="sort order is undefined"):
+        # tz-naive and tz-aware Timestamps are incomparable, so union warns
+        with tm.assert_produces_warning(
+            RuntimeWarning, match="sort order is undefined"
+        ):
             result = rng.union(rng2)
         expected = pd.Index(
             [
@@ -665,7 +666,7 @@ class TestBusinessDatetimeIndex:
 
     def test_month_range_union_tz_pytz(self, sort):
         pytz = pytest.importorskip("pytz")
-        tz = pytz.timezone("US/Eastern")
+        tz = pytz.timezone("America/New_York")
 
         early_start = datetime(2011, 1, 1)
         early_end = datetime(2011, 3, 1)
@@ -684,7 +685,7 @@ class TestBusinessDatetimeIndex:
     def test_month_range_union_tz_dateutil(self, sort):
         from pandas._libs.tslibs.timezones import dateutil_gettz
 
-        tz = dateutil_gettz("US/Eastern")
+        tz = dateutil_gettz("America/New_York")
 
         early_start = datetime(2011, 1, 1)
         early_end = datetime(2011, 3, 1)
@@ -919,8 +920,12 @@ def test_intersection_dst_transition_time_of_day():
     # GH#44025 the check must compare wall-clock time-of-day; the deltas
     #  from midnight coincide here because wall 03:00 on the 2021-03-14
     #  spring-forward day is 2 absolute hours after midnight.
-    dti1 = pd.date_range("2021-03-14 03:00", periods=5, freq="W-SUN", tz="US/Eastern")
-    dti2 = pd.date_range("2021-03-21 02:00", periods=5, freq="W-SUN", tz="US/Eastern")
+    dti1 = pd.date_range(
+        "2021-03-14 03:00", periods=5, freq="W-SUN", tz="America/New_York"
+    )
+    dti2 = pd.date_range(
+        "2021-03-21 02:00", periods=5, freq="W-SUN", tz="America/New_York"
+    )
     assert not dti1._can_fast_intersect(dti2)
 
     result = dti1.intersection(dti2)

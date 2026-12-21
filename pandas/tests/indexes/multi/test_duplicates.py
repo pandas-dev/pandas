@@ -106,6 +106,22 @@ def test_duplicate_multiindex_codes():
         mi.set_levels([["A", "B", "A", "A", "B"], [2, 1, 3, -2, 5]])
 
 
+@pytest.mark.parametrize("level", [1, [1], "y"])
+def test_set_levels_duplicates_on_selected_level_raises(level):
+    # GH#16214 - with level=, only the replaced level is checked for duplicates
+    mi = pd.MultiIndex.from_tuples(
+        [("a", "a1"), ("b", ""), ("c", "c1")], names=["x", "y"]
+    )
+    new_level = ["", "", "c1"]
+    if isinstance(level, list):
+        new_level = [new_level]
+    msg = re.escape(
+        "Level values must be unique. Duplicate values on level 1: ['', '']"
+    )
+    with pytest.raises(ValueError, match=msg):
+        mi.set_levels(new_level, level=level)
+
+
 def test_duplicate_level_message_reports_only_duplicates():
     # GH 19432 - the message names the colliding values instead of dumping the
     # whole level, and shows both members so 1 vs 1.0 reads as a collision
@@ -158,6 +174,24 @@ def test_duplicate_meta_data():
     ]:
         assert idx.has_duplicates
         assert idx.drop_duplicates().names == idx.names
+
+
+@pytest.mark.parametrize("keep", ["invalid", 0, None, pd.NA])
+def test_drop_duplicates_invalid_keep(keep):
+    mi = pd.MultiIndex.from_product([["a", "b"], [1, 2]])
+    msg = re.escape('keep must be either "first", "last" or False')
+
+    with pytest.raises(ValueError, match=msg):
+        mi.drop_duplicates(keep=keep)
+
+
+@pytest.mark.parametrize("keep", ["invalid", 0, None, pd.NA])
+def test_duplicated_invalid_keep(keep):
+    mi = pd.MultiIndex.from_product([["a", "b"], [1, 2]])
+    msg = re.escape('keep must be either "first", "last" or False')
+
+    with pytest.raises(ValueError, match=msg):
+        mi.duplicated(keep=keep)
 
 
 def test_has_duplicates(idx, idx_dup):
@@ -305,6 +339,18 @@ def test_duplicated_with_nan_multi_shape(n, m):
     assert not mi.has_duplicates
 
     tm.assert_numpy_array_equal(mi.duplicated(), np.zeros(len(mi), dtype="bool"))
+
+
+def test_duplicated_numpy_false_keep():
+    mi = pd.MultiIndex.from_tuples([("a", 1), ("a", 1)])
+
+    expected_duplicated = mi.duplicated(keep=False)
+    result_duplicated = mi.duplicated(keep=np.False_)
+    tm.assert_numpy_array_equal(result_duplicated, expected_duplicated)
+
+    expected = mi.drop_duplicates(keep=False)
+    result = mi.drop_duplicates(keep=np.False_)
+    tm.assert_index_equal(result, expected)
 
 
 def test_duplicated_drop_duplicates():

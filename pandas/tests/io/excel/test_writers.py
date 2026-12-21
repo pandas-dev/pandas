@@ -903,6 +903,30 @@ class TestExcelWriter:
         df1 = pd.read_excel(tmp_excel, index_col=[0, 1])
         tm.assert_frame_equal(df, df1)
 
+    def test_to_excel_multiindex_nan_column_label(self, merge_cells, tmp_excel):
+        # GH#62340 NaN column label was written as the last value of the level
+        columns = pd.MultiIndex.from_arrays([["x", "y", "z"], [1, np.nan, 2]])
+        df = pd.DataFrame([[1, 2, 3]], columns=columns)
+
+        df.to_excel(tmp_excel, merge_cells=merge_cells)
+        # header=None since read_excel would forward-fill the empty header cell
+        result = pd.read_excel(tmp_excel, header=None, nrows=2)
+        expected = pd.DataFrame([[np.nan, "x", "y", "z"], [np.nan, 1, np.nan, 2]])
+        tm.assert_frame_equal(result, expected)
+
+    def test_to_excel_multiindex_values_format_identically(
+        self, merge_cells, tmp_excel
+    ):
+        # GH#10796 distinct values that format identically must not be merged
+        mi = pd.MultiIndex.from_arrays(
+            [[0.1234567, 0.1234568], ["a", "a"]], names=["A", "B"]
+        )
+        df = pd.DataFrame({"C": [3, 4]}, index=mi)
+
+        df.to_excel(tmp_excel, merge_cells=merge_cells)
+        result = pd.read_excel(tmp_excel, index_col=[0, 1])
+        tm.assert_frame_equal(result, df, check_exact=True)
+
     # Test for Issue 11328. If column indices are integers, make
     # sure they are handled correctly for either setting of
     # merge_cells
@@ -1207,7 +1231,10 @@ class TestExcelWriter:
         # GH#19395 reading a sheet with duplicate MultiIndex columns used to
         # raise an uninformative "Length of new names must be 1" ValueError;
         # now the duplicate is mangled like read_csv does.
-        df = pd.DataFrame([[0, 1], [2, 3]], columns=[["A", "A"], ["A", "A"]])
+        df = pd.DataFrame(
+            [[0, 1], [2, 3]],
+            columns=pd.MultiIndex.from_arrays([["A", "A"], ["A", "A"]]),
+        )
         df.to_excel(tmp_excel)
 
         result = pd.read_excel(tmp_excel, header=[0, 1], index_col=0)
@@ -1778,3 +1805,12 @@ def test_subclass_attr(klass):
     attrs_base = {name for name in dir(ExcelWriter) if not name.startswith("_")}
     attrs_klass = {name for name in dir(klass) if not name.startswith("_")}
     assert not attrs_base.symmetric_difference(attrs_klass)
+
+
+def test_to_excel_tuple_columns_no_warning(tmp_path):
+    # GH#18484 columns= selects existing columns
+    pytest.importorskip("openpyxl")
+    tuples = [(0, 1), (3, 4)]
+    df = pd.DataFrame([[1, 2]], columns=pd.Index(tuples, tupleize_cols=False))
+    with tm.assert_produces_warning(None):
+        df.to_excel(tmp_path / "test.xlsx", columns=tuples)

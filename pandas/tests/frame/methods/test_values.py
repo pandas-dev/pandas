@@ -71,7 +71,7 @@ class TestDataFrameValues:
         assert (result[:, 0] == expected.values).all()
 
     def test_frame_values_with_tz(self):
-        tz = "US/Central"
+        tz = "America/Chicago"
         df = pd.DataFrame({"A": pd.date_range("2000", periods=4, tz=tz)})
         result = df.values
         expected = np.array(
@@ -92,7 +92,7 @@ class TestDataFrameValues:
         tm.assert_numpy_array_equal(result, expected)
 
         # three columns, heterogeneous
-        est = "US/Eastern"
+        est = "America/New_York"
         df["C"] = df["A"].dt.tz_convert(est)
 
         new = np.array(
@@ -118,9 +118,9 @@ class TestDataFrameValues:
                     pd.Timestamp("2013-01-03 00:00:00"),
                 ],
                 [
-                    pd.Timestamp("2013-01-01 00:00:00-0500", tz="US/Eastern"),
+                    pd.Timestamp("2013-01-01 00:00:00-0500", tz="America/New_York"),
                     pd.NaT,
-                    pd.Timestamp("2013-01-03 00:00:00-0500", tz="US/Eastern"),
+                    pd.Timestamp("2013-01-03 00:00:00-0500", tz="America/New_York"),
                 ],
                 [
                     pd.Timestamp("2013-01-01 00:00:00+0100", tz="CET"),
@@ -143,9 +143,9 @@ class TestDataFrameValues:
                     pd.Timestamp("2013-01-03 00:00:00"),
                 ],
                 [
-                    pd.Timestamp("2013-01-01 00:00:00-0500", tz="US/Eastern"),
+                    pd.Timestamp("2013-01-01 00:00:00-0500", tz="America/New_York"),
                     pd.NaT,
-                    pd.Timestamp("2013-01-03 00:00:00-0500", tz="US/Eastern"),
+                    pd.Timestamp("2013-01-03 00:00:00-0500", tz="America/New_York"),
                 ],
                 [
                     pd.Timestamp("2013-01-01 00:00:00+0100", tz="CET"),
@@ -215,10 +215,35 @@ class TestDataFrameValues:
         values = mixed_int_frame[["C"]].values
         assert values.dtype == np.uint8
 
+    @pytest.mark.parametrize(
+        "cats, other, expected_dtype",
+        [([1, 2], [3, 4], np.float64), ([True, False], [True, False], object)],
+    )
+    def test_values_categorical_with_nan(self, cats, other, expected_dtype):
+        # GH#38240 NaN in a categorical column was cast to the other column's
+        # int/bool dtype
+        df = pd.DataFrame({"a": pd.Categorical(cats, categories=cats), "b": other})
+        # the interleaved dtype is cached before the in-place setitem
+        assert df.values.dtype == df["b"].dtype
+        df.iloc[1, 0] = np.nan
+
+        expected = np.array(
+            [[cats[0], other[0]], [np.nan, other[1]]], dtype=expected_dtype
+        )
+        tm.assert_numpy_array_equal(df.values, expected)
+        tm.assert_numpy_array_equal(df.to_numpy(), expected)
+        tm.assert_numpy_array_equal(df.T.values, expected.T)
+        tm.assert_numpy_array_equal(df.to_numpy(na_value=np.nan), expected)
+
+        expected[1, 0] = -1
+        tm.assert_numpy_array_equal(df.to_numpy(na_value=-1), expected)
+
 
 class TestPrivateValues:
     def test_private_values_dt64tz(self):
-        dta = pd.date_range("2000", periods=4, tz="US/Central")._data.reshape(-1, 1)
+        dta = pd.date_range("2000", periods=4, tz="America/Chicago")._data.reshape(
+            -1, 1
+        )
 
         df = pd.DataFrame(dta, columns=["A"])
         tm.assert_equal(df._values, dta)
@@ -231,7 +256,9 @@ class TestPrivateValues:
         tm.assert_equal(df2._values, tda)
 
     def test_private_values_dt64tz_multicol(self):
-        dta = pd.date_range("2000", periods=8, tz="US/Central")._data.reshape(-1, 2)
+        dta = pd.date_range("2000", periods=8, tz="America/Chicago")._data.reshape(
+            -1, 2
+        )
 
         df = pd.DataFrame(dta, columns=["A", "B"])
         tm.assert_equal(df._values, dta)

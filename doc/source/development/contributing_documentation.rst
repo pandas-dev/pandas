@@ -114,8 +114,11 @@ on how to format the docstring.
 
 The examples in the docstring ('doctests') must be valid Python code,
 that in a deterministic way returns the presented output, and that can be
-copied and run by users. This can be checked with the script above, and is
-also tested by GitHub Actions. A failing doctest will be a blocker for merging a PR.
+copied and run by users. To run them locally, use ``pytest`` and
+select them by name with ``-k``::
+
+    PANDAS_FUTURE_PYTHON_SCALARS=1 pytest --doctest-modules --doctest-cython --ignore=pandas/tests pandas -k "Series.sum"
+
 Check the :ref:`examples <docstring.examples>` section in the docstring guide
 for some tips and tricks to get the doctests passing.
 
@@ -199,9 +202,19 @@ Building main branch documentation
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 When pull requests are merged into the pandas ``main`` branch, the main parts of
-the documentation are also built by GitHub Actions. These docs are then hosted `here
+the documentation are also built by GitHub Actions. These docs are then hosted as the
+`pandas development documentation
 <https://pandas.pydata.org/docs/dev/>`__, see also
 the :any:`Continuous Integration <contributing.ci>` section.
+
+.. _contributing.website:
+
+Website pages
+~~~~~~~~~~~~~
+
+The pages of the pandas website (about us, community, blog, PDEPs...) are the
+Markdown files in ``doc/source/``. Page data such as maintainers and sponsors
+is configured in ``pandas_website_data`` in ``doc/source/conf.py``.
 
 Previewing changes
 ------------------

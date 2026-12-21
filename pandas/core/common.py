@@ -20,7 +20,6 @@ from typing import (
     TYPE_CHECKING,
     Any,
     Concatenate,
-    TypeVar,
     cast,
     overload,
 )
@@ -33,6 +32,7 @@ from pandas.core.dtypes.cast import construct_1d_object_array_from_listlike
 from pandas.core.dtypes.common import (
     is_bool_dtype,
     is_integer,
+    is_object_dtype,
 )
 from pandas.core.dtypes.generic import (
     ABCExtensionArray,
@@ -59,7 +59,6 @@ if TYPE_CHECKING:
         AnyArrayLike,
         ArrayLike,
         NpDtype,
-        P,
         RandomState,
         T,
     )
@@ -72,7 +71,7 @@ if TYPE_CHECKING:
     from pandas.core.generic import NDFrame
 
 
-def flatten(line: Iterable) -> Generator[Any]:
+def flatten(line: Iterable[Any]) -> Generator[Any]:
     """
     Flatten an arbitrarily nested sequence.
 
@@ -231,7 +230,8 @@ def count_not_none(*args: object) -> int:
 
 @overload
 def asarray_tuplesafe(
-    values: ArrayLike | list | tuple | zip, dtype: NpDtype | None = ...
+    values: ArrayLike | list[Any] | tuple[Any, ...] | zip[Any],
+    dtype: NpDtype | None = ...,
 ) -> np.ndarray:
     # ExtensionArray can only be returned when values is an Index, all other iterables
     # will return np.ndarray. Unfortunately "all other" cannot be encoded in a type
@@ -240,10 +240,12 @@ def asarray_tuplesafe(
 
 
 @overload
-def asarray_tuplesafe(values: Iterable, dtype: NpDtype | None = ...) -> ArrayLike: ...
+def asarray_tuplesafe(
+    values: Iterable[Any], dtype: NpDtype | None = ...
+) -> ArrayLike: ...
 
 
-def asarray_tuplesafe(values: Iterable, dtype: NpDtype | None = None) -> ArrayLike:
+def asarray_tuplesafe(values: Iterable[Any], dtype: NpDtype | None = None) -> ArrayLike:
     if not (isinstance(values, (list, tuple)) or hasattr(values, "__array__")):
         values = list(values)
     elif isinstance(values, ABCIndex):
@@ -266,7 +268,13 @@ def asarray_tuplesafe(values: Iterable, dtype: NpDtype | None = None) -> ArrayLi
     if issubclass(result.dtype.type, str):
         result = np.asarray(values, dtype=object)
 
-    if result.ndim == 2:
+    if result.ndim == 2 or (
+        # nested tuples, GH#43780
+        result.ndim > 2
+        and isinstance(values, (list, tuple))
+        and isinstance(values[0], tuple)
+        and (dtype is None or is_object_dtype(dtype))
+    ):
         # Avoid building an array of arrays:
         values = [tuple(x) for x in values]
         result = construct_1d_object_array_from_listlike(values)
@@ -275,7 +283,7 @@ def asarray_tuplesafe(values: Iterable, dtype: NpDtype | None = None) -> ArrayLi
 
 
 def index_labels_to_array(
-    labels: np.ndarray | Iterable, dtype: NpDtype | None = None
+    labels: np.ndarray | Iterable[Any], dtype: NpDtype | None = None
 ) -> np.ndarray:
     """
     Transform label or iterable of labels to array, for use in Index.
@@ -289,21 +297,20 @@ def index_labels_to_array(
     -------
     array
     """
-    if isinstance(labels, (str, tuple)):
-        labels = [labels]
+    if isinstance(labels, tuple) or not lib.is_list_like(labels):
+        if dtype is None and not isinstance(labels, tuple):
+            rlabels = asarray_tuplesafe([labels])
+            if rlabels.ndim == 1 and rlabels.dtype != object:
+                return rlabels
+        # don't let numpy unpack a sequence-like label, e.g. an Enum class
+        return construct_1d_object_array_from_listlike([labels])
+    elif not isinstance(labels, (list, np.ndarray)):
+        labels = list(labels)
 
-    if not isinstance(labels, (list, np.ndarray)):
-        try:
-            labels = list(labels)
-        except TypeError:  # non-iterable
-            labels = [labels]
-
-    rlabels = asarray_tuplesafe(labels, dtype=dtype)
-
-    return rlabels
+    return asarray_tuplesafe(labels, dtype=dtype)
 
 
-def maybe_make_list(obj: Any) -> list | tuple | None:
+def maybe_make_list(obj: Any) -> list[Any] | tuple[Any, ...] | None:
     if obj is not None and not isinstance(obj, (tuple, list)):
         return [obj]
     return obj
@@ -315,7 +322,7 @@ def maybe_iterable_to_list(obj: Iterable[T] | T) -> Collection[T] | T:
     """
     if isinstance(obj, abc.Iterable) and not isinstance(obj, abc.Sized):
         return list(obj)
-    obj = cast("Collection", obj)
+    obj = cast("Collection[T] | T", obj)
     return obj
 
 
@@ -343,7 +350,7 @@ def is_empty_slice(obj: object) -> bool:
     )
 
 
-def is_true_slices(line: abc.Iterable) -> abc.Generator[bool, None, None]:
+def is_true_slices(line: abc.Iterable[Any]) -> abc.Generator[bool, None, None]:
     """
     Find non-trivial slices in "line": yields a bool.
     """
@@ -400,7 +407,9 @@ def apply_if_callable(maybe_callable: Any, obj: Any, **kwargs: Any) -> Any:
     return maybe_callable
 
 
-def standardize_mapping(into: type | abc.Mapping) -> type | partial:
+def standardize_mapping(
+    into: type | abc.Mapping[Any, Any],
+) -> type | partial[Any]:
     """
     Helper function to standardize a supplied mapping.
 
@@ -479,13 +488,10 @@ def random_state(
         )
 
 
-_T = TypeVar("_T")  # Secondary TypeVar for use in pipe's type hints
-
-
 @overload
-def pipe(
-    obj: _T,
-    func: Callable[Concatenate[_T, P], T],
+def pipe[ObjT, **P, T](
+    obj: ObjT,
+    func: Callable[Concatenate[ObjT, P], T],
     *args: P.args,
     **kwargs: P.kwargs,
 ) -> T: ...
@@ -500,9 +506,9 @@ def pipe(
 ) -> T: ...
 
 
-def pipe(
-    obj: _T,
-    func: Callable[Concatenate[_T, P], T] | tuple[Callable[..., T], str],
+def pipe[ObjT, **P, T](
+    obj: ObjT,
+    func: Callable[Concatenate[ObjT, P], T] | tuple[Callable[..., T], str],
     *args: Any,
     **kwargs: Any,
 ) -> T:
@@ -541,7 +547,7 @@ def pipe(
         return func(obj, *args, **kwargs)
 
 
-def get_rename_function(mapper: Any) -> Callable:
+def get_rename_function(mapper: Any) -> Callable[..., Any]:
     """
     Returns a function that will map names/labels, dependent if mapper
     is a dict, Series or just a function.
@@ -557,8 +563,8 @@ def get_rename_function(mapper: Any) -> Callable:
 
 
 def convert_to_list_like(
-    values: Hashable | Iterable | AnyArrayLike,
-) -> list | AnyArrayLike:
+    values: Hashable | Iterable[Any] | AnyArrayLike,
+) -> list[Any] | AnyArrayLike:
     """
     Convert list-like or scalar input to list-like. List, numpy and pandas array-like
     inputs are returned unmodified whereas others are converted to list.
@@ -646,7 +652,7 @@ _cython_table = {
 }
 
 
-def get_cython_func(arg: Callable) -> str | None:
+def get_cython_func(arg: Callable[..., Any]) -> str | None:
     """
     if we define an internal function for this argument, return it
     """

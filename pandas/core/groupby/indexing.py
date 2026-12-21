@@ -20,6 +20,7 @@ from pandas.core.dtypes.common import (
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
+    from typing import Any
 
     from pandas._typing import PositionalIndexer
 
@@ -32,104 +33,18 @@ if TYPE_CHECKING:
 
 class GroupByIndexingMixin:
     """
-    Mixin for adding ._positional_selector to GroupBy.
+    Mixin for adding positional row selection within each group to GroupBy.
     """
-
-    @cache_readonly
-    def _positional_selector(self) -> GroupByPositionalSelector:
-        """
-        Return positional selection for each group.
-
-        ``groupby._positional_selector[i:j]`` is similar to
-        ``groupby.apply(lambda x: x.iloc[i:j])``
-        but much faster and preserves the original index and order.
-
-        ``_positional_selector[]`` is compatible with and extends :meth:`~GroupBy.head`
-        and :meth:`~GroupBy.tail`. For example:
-
-        - ``head(5)``
-        - ``_positional_selector[5:-5]``
-        - ``tail(5)``
-
-        together return all the rows.
-
-        Allowed inputs for the index are:
-
-        - An integer valued iterable, e.g. ``range(2, 4)``.
-        - A comma separated list of integers and slices, e.g. ``5``, ``2, 4``, ``2:4``.
-
-        The output format is the same as :meth:`~GroupBy.head` and
-        :meth:`~GroupBy.tail`, namely
-        a subset of the ``DataFrame`` or ``Series`` with the index and order preserved.
-
-        Returns
-        -------
-        Series
-            The filtered subset of the original Series.
-        DataFrame
-            The filtered subset of the original DataFrame.
-
-        See Also
-        --------
-        DataFrame.iloc : Purely integer-location based indexing for selection by
-            position.
-        GroupBy.head : Return first n rows of each group.
-        GroupBy.tail : Return last n rows of each group.
-        GroupBy.nth : Take the nth row from each group if n is an int, or a
-            subset of rows, if n is a list of ints.
-
-        Notes
-        -----
-        - The slice step cannot be negative.
-        - If the index specification results in overlaps, the item is not duplicated.
-        - If the index specification changes the order of items, then
-          they are returned in their original order.
-          By contrast, ``DataFrame.iloc`` can change the row order.
-        - ``groupby()`` parameters such as as_index and dropna are ignored.
-
-        The differences between ``_positional_selector[]`` and :meth:`~GroupBy.nth`
-        with ``as_index=False`` are:
-
-        - Input to ``_positional_selector`` can include
-          one or more slices whereas ``nth``
-          just handles an integer or a list of integers.
-        - ``_positional_selector`` can  accept a slice relative to the
-          last row of each group.
-        - ``_positional_selector`` does not have an equivalent to the
-          ``nth()`` ``dropna`` parameter.
-
-        Examples
-        --------
-        >>> df = pd.DataFrame(
-        ...     [["a", 1], ["a", 2], ["a", 3], ["b", 4], ["b", 5]], columns=["A", "B"]
-        ... )
-        >>> df.groupby("A")._positional_selector[1:2]
-           A  B
-        1  a  2
-        4  b  5
-
-        >>> df.groupby("A")._positional_selector[1, -1]
-           A  B
-        1  a  2
-        2  a  3
-        4  b  5
-        """
-        if TYPE_CHECKING:
-            groupby_self = cast("groupby.GroupBy", self)
-        else:
-            groupby_self = self
-
-        return GroupByPositionalSelector(groupby_self)
 
     def _make_mask_from_positional_indexer(
         self,
-        arg: PositionalIndexer | tuple,
+        arg: PositionalIndexer | tuple[int | slice, ...],
     ) -> np.ndarray:
         if is_list_like(arg):
-            if all(is_integer(i) for i in cast("Iterable", arg)):
+            if all(is_integer(i) for i in cast("Iterable[Any]", arg)):
                 mask = self._make_mask_from_list(cast("Iterable[int]", arg))
             else:
-                mask = self._make_mask_from_tuple(cast("tuple", arg))
+                mask = self._make_mask_from_tuple(cast("tuple[int | slice, ...]", arg))
 
         elif isinstance(arg, slice):
             mask = self._make_mask_from_slice(arg)
@@ -170,7 +85,7 @@ class GroupByIndexingMixin:
 
         return mask
 
-    def _make_mask_from_tuple(self, args: tuple) -> bool | np.ndarray:
+    def _make_mask_from_tuple(self, args: tuple[int | slice, ...]) -> bool | np.ndarray:
         mask: bool | np.ndarray = False
 
         for arg in args:
@@ -230,7 +145,7 @@ class GroupByIndexingMixin:
     @cache_readonly
     def _ascending_count(self) -> np.ndarray:
         if TYPE_CHECKING:
-            groupby_self = cast("groupby.GroupBy", self)
+            groupby_self = cast("groupby.GroupBy[Any]", self)
         else:
             groupby_self = self
 
@@ -239,128 +154,11 @@ class GroupByIndexingMixin:
     @cache_readonly
     def _descending_count(self) -> np.ndarray:
         if TYPE_CHECKING:
-            groupby_self = cast("groupby.GroupBy", self)
+            groupby_self = cast("groupby.GroupBy[Any]", self)
         else:
             groupby_self = self
 
         return groupby_self._cumcount_array(ascending=False)
-
-
-class GroupByPositionalSelector:
-    """
-    Return positional selection for each group.
-
-    ``groupby._positional_selector[i:j]`` is similar to
-    ``groupby.apply(lambda x: x.iloc[i:j])``
-    but much faster and preserves the original index and order.
-
-    ``_positional_selector[]`` is compatible with and extends :meth:`~GroupBy.head`
-    and :meth:`~GroupBy.tail`. For example:
-
-    - ``head(5)``
-    - ``_positional_selector[5:-5]``
-    - ``tail(5)``
-
-    together return all the rows.
-
-    Allowed inputs for the index are:
-
-    - An integer valued iterable, e.g. ``range(2, 4)``.
-    - A comma separated list of integers and slices, e.g. ``5``, ``2, 4``, ``2:4``.
-
-    The output format is the same as :meth:`~GroupBy.head` and
-    :meth:`~GroupBy.tail`, namely
-    a subset of the ``DataFrame`` or ``Series`` with the index and order preserved.
-
-    Returns
-    -------
-    Series
-        The filtered subset of the original Series.
-    DataFrame
-        The filtered subset of the original DataFrame.
-
-    See Also
-    --------
-    DataFrame.iloc : Purely integer-location based indexing for selection by
-        position.
-    GroupBy.head : Return first n rows of each group.
-    GroupBy.tail : Return last n rows of each group.
-    GroupBy.nth : Take the nth row from each group if n is an int, or a
-        subset of rows, if n is a list of ints.
-
-    Notes
-    -----
-    - The slice step cannot be negative.
-    - If the index specification results in overlaps, the item is not duplicated.
-    - If the index specification changes the order of items, then
-      they are returned in their original order.
-      By contrast, ``DataFrame.iloc`` can change the row order.
-    - ``groupby()`` parameters such as as_index and dropna are ignored.
-
-    The differences between ``_positional_selector[]`` and :meth:`~GroupBy.nth`
-    with ``as_index=False`` are:
-
-    - Input to ``_positional_selector`` can include
-      one or more slices whereas ``nth``
-      just handles an integer or a list of integers.
-    - ``_positional_selector`` can  accept a slice relative to the
-      last row of each group.
-    - ``_positional_selector`` does not have an equivalent to the
-      ``nth()`` ``dropna`` parameter.
-
-    Examples
-    --------
-    >>> df = pd.DataFrame(
-    ...     [["a", 1], ["a", 2], ["a", 3], ["b", 4], ["b", 5]], columns=["A", "B"]
-    ... )
-    >>> df.groupby("A")._positional_selector[1:2]
-       A  B
-    1  a  2
-    4  b  5
-
-    >>> df.groupby("A")._positional_selector[1, -1]
-       A  B
-    1  a  2
-    2  a  3
-    4  b  5
-    """
-
-    def __init__(self, groupby_object: groupby.GroupBy) -> None:
-        self.groupby_object = groupby_object
-
-    def __getitem__(self, arg: PositionalIndexer | tuple) -> DataFrame | Series:
-        """
-        Select by positional index per group.
-
-        Implements GroupBy._positional_selector
-
-        Parameters
-        ----------
-        arg : PositionalIndexer | tuple
-            Allowed values are:
-            - int
-            - int valued iterable such as list or range
-            - slice with step either None or positive
-            - tuple of integers and slices
-
-        Returns
-        -------
-        Series
-            The filtered subset of the original groupby Series.
-        DataFrame
-            The filtered subset of the original groupby DataFrame.
-
-        See Also
-        --------
-        DataFrame.iloc : Integer-location based indexing for selection by position.
-        GroupBy.head : Return first n rows of each group.
-        GroupBy.tail : Return last n rows of each group.
-        GroupBy._positional_selector : Return positional selection for each group.
-        GroupBy.nth : Take the nth row from each group if n is an int, or a
-            subset of rows, if n is a list of ints.
-        """
-        mask = self.groupby_object._make_mask_from_positional_indexer(arg)
-        return self.groupby_object._mask_selected_obj(mask)
 
 
 class GroupByNthSelector:
@@ -368,17 +166,19 @@ class GroupByNthSelector:
     Dynamically substituted for GroupBy.nth to enable both call and index
     """
 
-    def __init__(self, groupby_object: groupby.GroupBy) -> None:
+    def __init__(self, groupby_object: groupby.GroupBy[Any]) -> None:
         self.groupby_object = groupby_object
 
     def __call__(
         self,
-        n: PositionalIndexer | tuple,
+        n: PositionalIndexer | tuple[int | slice, ...],
         dropna: Literal["any", "all"] | None = None,
     ) -> DataFrame | Series:
         return self.groupby_object._nth(n, dropna)
 
-    def __getitem__(self, n: PositionalIndexer | tuple) -> DataFrame | Series:
+    def __getitem__(
+        self, n: PositionalIndexer | tuple[int | slice, ...]
+    ) -> DataFrame | Series:
         warnings.warn(
             "GroupBy.nth[...] is deprecated and will be removed in a future "
             "version of pandas. Use GroupBy.nth(...) instead.",

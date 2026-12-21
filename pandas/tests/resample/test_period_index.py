@@ -408,7 +408,13 @@ class TestPeriodIndex:
         # Index is moved back a day with the timezone conversion from UTC to
         # Pacific
         expected_index = (
-            period_range(start=start, end=end, freq="D", name="idx") - offsets.Day()
+            period_range(
+                start=start.replace(tzinfo=None),
+                end=end.replace(tzinfo=None),
+                freq="D",
+                name="idx",
+            )
+            - offsets.Day()
         )
         expected = pd.Series(1.0, index=expected_index)
         tm.assert_series_equal(result, expected)
@@ -438,7 +444,7 @@ class TestPeriodIndex:
         # GH 19375
         index = date_range("2017-03-12", "2017-03-12 1:45:00", freq="15min")
         s = pd.Series(np.zeros(len(index)), index=index)
-        expected = s.tz_localize("US/Pacific")
+        expected = s.tz_localize("America/Los_Angeles")
         expected.index = pd.DatetimeIndex(expected.index, freq="900s")
         result = expected.resample("900s").mean()
         tm.assert_series_equal(result, expected)
@@ -991,6 +997,20 @@ class TestPeriodIndex:
         expected = ser.to_timestamp().resample("ME").mean()
         # TODO: is non-tick the relevant characteristic? (GH 33815)
         expected.index = expected.index._with_freq(None)
+        tm.assert_series_equal(result, expected)
+
+    @pytest.mark.parametrize("label", ["left", "right"])
+    @pytest.mark.parametrize(
+        "start, exp_values",
+        [("1900-01-01 00:00", [15, 51]), ("1900-01-01 01:00", [10, 45, 11])],
+    )
+    def test_resample_tick_closed_right(self, label, start, exp_values):
+        # GH#44363 closed and label have no effect on PeriodIndex bins
+        pi = period_range(start, periods=12, freq="h")
+        ser = pd.Series(np.arange(12, dtype="int64"), index=pi)
+        result = ser.resample("6h", closed="right", label=label).sum()
+        exp_index = period_range("1900-01-01", periods=len(exp_values), freq="6h")
+        expected = pd.Series(exp_values, index=exp_index)
         tm.assert_series_equal(result, expected)
 
     @pytest.mark.parametrize(

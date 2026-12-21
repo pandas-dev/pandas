@@ -6,6 +6,7 @@ from copy import deepcopy
 from datetime import time
 import operator
 import re
+from typing import Any
 
 import numpy as np
 import pytest
@@ -621,6 +622,22 @@ def test_categorical_accessor(method):
     assert result.attrs == {"a": 1}
 
 
+@pytest.mark.parametrize(
+    "method",
+    [
+        operator.attrgetter("left"),
+        operator.attrgetter("mid"),
+        operator.methodcaller("contains", 1),
+        operator.methodcaller("set_closed", "both"),
+    ],
+)
+def test_interval_accessor(method):
+    s = pd.Series(pd.arrays.IntervalArray.from_breaks([0, 1, 2]))
+    s.attrs = {"a": 1}
+    result = method(s.interval)
+    assert result.attrs == {"a": 1}
+
+
 # ----------------------------------------------------------------------------
 # Groupby
 
@@ -793,7 +810,7 @@ def test_merge_does_not_propagate_metadata_from_unequal_input_metadata():
 def test_merge_does_not_propagate_metadata_if_one_input_has_no_metadata(
     left_has_metadata: bool,
     right_has_metadata: bool,
-    expected: dict,
+    expected: dict[str, Any],
 ):
     left = pd.DataFrame({"test": [1]})
     right = pd.DataFrame({"test": [1]})

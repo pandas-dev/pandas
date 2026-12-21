@@ -67,6 +67,17 @@ def test_truncate_multiindex():
         index.truncate(3, 1)
 
 
+def test_truncate_multiindex_nan_sorted_last():
+    # GH#17931
+    index = pd.MultiIndex.from_arrays(
+        [["a", "a", "b", "b", None], ["x", np.nan, "x", "y", "x"]]
+    ).sort_values()
+    result = index.truncate(before="b")
+    expected = pd.MultiIndex.from_arrays([["b", "b", None], ["x", "y", "x"]])
+    tm.assert_index_equal(result, expected, exact=False)
+    assert result.codes[0].tolist() == [0, 0, -1]
+
+
 # TODO: reshape
 
 
@@ -93,7 +104,7 @@ def test_numpy_repeat():
 def test_append_mixed_dtypes():
     # GH 13660
     dti = pd.date_range("2011-01-01", freq="ME", periods=3)
-    dti_tz = pd.date_range("2011-01-01", freq="ME", periods=3, tz="US/Eastern")
+    dti_tz = pd.date_range("2011-01-01", freq="ME", periods=3, tz="America/New_York")
     pi = pd.period_range("2011-01", freq="M", periods=3)
 
     mi = pd.MultiIndex.from_arrays(
@@ -150,6 +161,28 @@ def test_iter(idx):
         ("qux", "two"),
     ]
     assert result == expected
+
+
+@pytest.mark.parametrize(
+    "level",
+    [
+        pd.Index([2**53 + 1], dtype="int64"),
+        pd.Index([2**64 - 1], dtype="uint64"),
+        pd.Index([1], dtype="int8"),
+        pd.CategoricalIndex([2**53 + 1]),
+    ],
+)
+def test_iter_int_level_with_nan(level):
+    # GH#24375 int level with missing codes must not be cast to float64
+    idx = pd.MultiIndex(levels=[level, ["a", "b"]], codes=[[0, -1], [0, 1]])
+    expected = (int(level[0]), "a")
+    result = list(idx)
+    assert result[0] == expected
+    assert not isinstance(result[0][0], float)
+    assert np.isnan(result[1][0])
+    assert idx.tolist() == result
+    assert idx.values[0] == expected
+    assert idx.get_loc(result[0]) == 0
 
 
 def test_sub(idx):
@@ -288,3 +321,36 @@ def test_map_multiindex_mixed_length_tuple_dict_keys():
     # raise -- the minimal repro reduced by the maintainer
     result_none = mi.map({("a",): "xA", ("z", "z1"): "zz"})
     tm.assert_index_equal(result_none, pd.Index([np.nan, np.nan, np.nan]))
+
+
+@pytest.mark.parametrize("width", [1, 3])
+def test_map_tuples_changing_nlevels_drops_names(width):
+    # GH#24800
+    mi = pd.MultiIndex.from_tuples([("a", 1), ("b", 2)], names=["x", "y"])
+    result = mi.map(lambda tup: (tup[0],) * width)
+    expected = pd.MultiIndex.from_tuples([("a",) * width, ("b",) * width])
+    tm.assert_index_equal(result, expected)
+
+
+def test_map_tuples_same_nlevels_keeps_names():
+    # GH#24800
+    mi = pd.MultiIndex.from_tuples([("a", 1), ("b", 2)], names=["x", "y"])
+    result = mi.map(lambda tup: (tup[1], tup[0]))
+    expected = pd.MultiIndex.from_tuples([(1, "a"), (2, "b")], names=["x", "y"])
+    tm.assert_index_equal(result, expected)
+
+
+def test_map_tuples_mixed_with_non_tuples_returns_object_index():
+    # GH#24800 non-tuple results must not be split into levels
+    mi = pd.MultiIndex.from_tuples([("a", 1), ("b", 2)])
+    result = mi.map(lambda tup: tup if tup[0] == "a" else "missing")
+    expected = pd.Index([("a", 1), "missing"], dtype=object)
+    tm.assert_index_equal(result, expected)
+
+
+def test_map_dict_missing_keys_to_tuples():
+    # GH#24800
+    mi = pd.MultiIndex.from_tuples([("a", 1), ("b", 2), ("c", 3)])
+    result = mi.map({("a", 1): ("p", "q"), ("b", 2): ("r", "s")})
+    expected = pd.MultiIndex.from_tuples([("p", "q"), ("r", "s"), (np.nan, np.nan)])
+    tm.assert_index_equal(result, expected)

@@ -129,6 +129,51 @@ class TestDatetimeConcat:
         # Not checked by assert_index_equal
         assert result.freq == "s"
 
+    @pytest.mark.parametrize("sort", [True, False, None])
+    def test_concat_datetimeindex_freq_order_independent(self, sort):
+        # GH#64253 - freq that cannot be inferred from the values (here a
+        # CustomBusinessDay with holidays) was lost when a pairwise union of
+        # the inputs was not contiguous, so the result depended on the order
+        freq = pd.offsets.CustomBusinessDay(holidays=["2020-01-10"])
+        s1 = pd.Series(1, index=pd.date_range("2020-01-01", periods=5, freq=freq))
+        s2 = pd.Series(1, index=pd.date_range(s1.index[3], periods=5, freq=freq))
+        s3 = pd.Series(1, index=pd.date_range(s2.index[3], periods=5, freq=freq))
+
+        kwargs = {} if sort is None else {"sort": sort}
+        warn = Pandas4Warning if sort is None else None
+        msg = "Sorting by default when concatenating all DatetimeIndex"
+        with tm.assert_produces_warning(warn, match=msg):
+            result = pd.concat([s1, s3, s2], axis=1, **kwargs).index
+
+        if sort is False:
+            # not monotonic, so there is no freq to restore
+            expected = s1.index.append([s3.index, s2.index[2:3]])._with_freq(None)
+        else:
+            expected = pd.date_range(s1.index[0], s3.index[-1], freq=freq)
+        tm.assert_index_equal(result, expected)
+        # Not checked by assert_index_equal
+        assert result.freq == expected.freq
+
+    @pytest.mark.parametrize("sort", [True, False, None])
+    def test_concat_timedeltaindex_freq_order_independent(self, sort):
+        # GH#64253 - same as above for TimedeltaIndex
+        s1 = pd.Series(1, index=pd.timedelta_range("0 days", periods=5, freq="2D"))
+        s2 = pd.Series(1, index=pd.timedelta_range(s1.index[3], periods=5, freq="2D"))
+        s3 = pd.Series(1, index=pd.timedelta_range(s2.index[3], periods=5, freq="2D"))
+
+        kwargs = {} if sort is None else {"sort": sort}
+        with tm.assert_produces_warning(None):
+            result = pd.concat([s1, s3, s2], axis=1, **kwargs).index
+
+        if sort:
+            expected = pd.timedelta_range(s1.index[0], s3.index[-1], freq="2D")
+        else:
+            # not monotonic, so there is no freq to restore
+            expected = s1.index.append([s3.index, s2.index[2:3]])._with_freq(None)
+        tm.assert_index_equal(result, expected)
+        # Not checked by assert_index_equal
+        assert result.freq == expected.freq
+
     def test_concat_datetimeindex_tz_convert_freq(self):
         # GH#41585 - concat after tz_convert should not raise when
         # the converted timestamps no longer conform to the original freq
@@ -196,18 +241,20 @@ class TestDatetimeConcat:
                 "20151124 08:00",
                 "20151124 09:00",
                 freq="1h",
-                tz="US/Eastern",
+                tz="America/New_York",
                 unit="ns",
             )
         )
-        y = pd.Series(pd.NaT, index=[0, 1], dtype="datetime64[ns, US/Eastern]")
+        y = pd.Series(pd.NaT, index=[0, 1], dtype="datetime64[ns, America/New_York]")
         expected = pd.Series([x[0], x[1], pd.NaT, pd.NaT])
 
         result = pd.concat([x, y], ignore_index=True)
         tm.assert_series_equal(result, expected)
 
         # all NaT with tz
-        expected = pd.Series(pd.NaT, index=range(4), dtype="datetime64[ns, US/Eastern]")
+        expected = pd.Series(
+            pd.NaT, index=range(4), dtype="datetime64[ns, America/New_York]"
+        )
         result = pd.concat([y, y], ignore_index=True)
         tm.assert_series_equal(result, expected)
 
@@ -420,8 +467,8 @@ class TestTimezoneConcat:
     def test_concat_tz_series_with_datetimelike(self):
         # see gh-12620: tz and timedelta
         x = [
-            pd.Timestamp("2011-01-01", tz="US/Eastern"),
-            pd.Timestamp("2011-02-01", tz="US/Eastern"),
+            pd.Timestamp("2011-01-01", tz="America/New_York"),
+            pd.Timestamp("2011-02-01", tz="America/New_York"),
         ]
         y = [pd.Timedelta("1 day"), pd.Timedelta("2 day")]
         result = pd.concat([pd.Series(x), pd.Series(y)], ignore_index=True)
@@ -435,7 +482,7 @@ class TestTimezoneConcat:
     def test_concat_tz_frame(self):
         df2 = pd.DataFrame(
             {
-                "A": pd.Timestamp("20130102", tz="US/Eastern"),
+                "A": pd.Timestamp("20130102", tz="America/New_York"),
                 "B": pd.Timestamp("20130603", tz="CET"),
             },
             index=range(5),
@@ -478,7 +525,7 @@ class TestTimezoneConcat:
                         datetime(2014, 1, 2),
                         datetime(2014, 1, 3),
                     ],
-                    dtype="M8[ns, US/Pacific]",
+                    dtype="M8[ns, America/Los_Angeles]",
                 ),
                 "b": ["A", "B", "C"],
                 "c": [1, 2, 3],
@@ -489,7 +536,7 @@ class TestTimezoneConcat:
 
         exp_idx1 = pd.DatetimeIndex(
             ["2014-01-01", "2014-01-02", "2014-01-03"] * 2,
-            dtype="M8[ns, US/Pacific]",
+            dtype="M8[ns, America/Los_Angeles]",
             name="dt",
         )
         exp_idx2 = pd.Index(["A", "B", "C"] * 2, name="b")

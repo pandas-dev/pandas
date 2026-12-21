@@ -158,7 +158,7 @@ class TestTimestampArithmetic:
         assert result == Timedelta("0 days")
 
     def test_subtract_timestamp_from_different_timezone(self):
-        t1 = Timestamp("20130101").tz_localize("US/Eastern")
+        t1 = Timestamp("20130101").tz_localize("America/New_York")
         t2 = Timestamp("20130101").tz_localize("CET")
 
         result = t1 - t2
@@ -352,7 +352,7 @@ class TestTimestampArithmetic:
     @pytest.mark.parametrize("shape", [(6,), (2, 3)])
     def test_addsub_m8ndarray_tzaware(self, shape):
         # GH#33296
-        ts = Timestamp("2020-04-04 15:45", tz="US/Pacific")
+        ts = Timestamp("2020-04-04 15:45", tz="America/Los_Angeles")
 
         other = np.arange(6).astype("m8[h]").reshape(shape)
 
@@ -386,10 +386,10 @@ class TestTimestampArithmetic:
     @pytest.mark.parametrize(
         "tz",
         [
-            "pytz/US/Eastern",
-            gettz("US/Eastern"),
-            "US/Eastern",
-            "dateutil/US/Eastern",
+            "pytz/America/New_York",
+            gettz("America/New_York"),
+            "America/New_York",
+            "dateutil/America/New_York",
         ],
     )
     def test_timestamp_add_timedelta_push_over_dst_boundary(self, tz):
@@ -437,3 +437,21 @@ def test_dt_subclass_add_timedelta(lh, rh):
     result = lh + rh
     expected = SubDatetime(2000, 1, 1, 1)
     assert result == expected
+
+
+def test_addsub_zero_dim_m8ndarray():
+    # GH#66552 0-dim operand; np.negative returns a scalar
+    ts = Timestamp("2000-01-01")
+    other = np.array(5, dtype="m8[ns]")
+
+    assert ts + other == ts.asm8 + other
+    assert ts - other == ts.asm8 - other
+
+
+def test_addsub_m8ndarray_unit_multiplier():
+    # GH#25611 a dtype such as m8[10s] was read as m8[s], dropping the multiplier
+    ts = Timestamp("2000-01-01").as_unit("s")
+    other = np.array([1, 2], dtype="m8[10s]")
+
+    tm.assert_numpy_array_equal(ts + other, ts.asm8 + other)
+    tm.assert_numpy_array_equal(ts - other, ts.asm8 - other)

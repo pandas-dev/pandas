@@ -482,7 +482,7 @@ def test_agg_tzaware_non_datetime_result(as_period):
 
 def test_agg_timezone_round_trip():
     # GH 15426
-    ts = pd.Timestamp("2016-01-01 12:00:00", tz="US/Pacific")
+    ts = pd.Timestamp("2016-01-01 12:00:00", tz="America/Los_Angeles")
     df = pd.DataFrame(
         {"a": 1, "b": [ts + dt.timedelta(minutes=nn) for nn in range(10)]}
     )
@@ -496,7 +496,8 @@ def test_agg_timezone_round_trip():
     assert result3 == ts
 
     dates = [
-        pd.Timestamp(f"2016-01-0{i:d} 12:00:00", tz="US/Pacific") for i in range(1, 5)
+        pd.Timestamp(f"2016-01-0{i:d} 12:00:00", tz="America/Los_Angeles")
+        for i in range(1, 5)
     ]
     df = pd.DataFrame({"A": ["a", "b"] * 2, "B": dates})
     grouped = df.groupby("A")
@@ -677,3 +678,24 @@ def test_groupby_agg_err_catching(err_cls):
 
     result = df["decimals"].groupby(df["id1"]).agg(weird_func)
     tm.assert_series_equal(result, expected, check_names=False)
+
+
+@pytest.mark.parametrize(
+    "dtype, result_dtype",
+    [("boolean", "Float64"), ("bool[pyarrow]", "double[pyarrow]")],
+)
+@pytest.mark.parametrize(
+    "values, expected_values",
+    [([True, False, None], [1.0, 0.0]), ([True, True, None], [1.0, 0.5])],
+)
+def test_agg_udf_bool_ea_float_result(dtype, result_dtype, values, expected_values):
+    # GH#58031 float results that are all 0/1 should not be cast back to bool
+    if "pyarrow" in dtype:
+        pytest.importorskip("pyarrow")
+    df = pd.DataFrame({"a": [1, 2, 2], "b": pd.array(values, dtype=dtype)})
+    result = df.groupby("a").agg(lambda ser: ser.fillna(False).mean())
+    expected = pd.DataFrame(
+        {"b": pd.array(expected_values, dtype=result_dtype)},
+        index=pd.Index([1, 2], name="a"),
+    )
+    tm.assert_frame_equal(result, expected)

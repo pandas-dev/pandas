@@ -3,14 +3,20 @@ from datetime import (
     timedelta,
 )
 from importlib import reload
+import re
 import string
 import sys
+import warnings
 
 import numpy as np
 import pytest
 
 from pandas._libs.tslibs import iNaT
-from pandas.errors import Pandas4Warning
+from pandas.errors import (
+    OutOfBoundsDatetime,
+    OutOfBoundsTimedelta,
+    Pandas4Warning,
+)
 import pandas.util._test_decorators as td
 
 import pandas as pd
@@ -100,7 +106,7 @@ class TestAstypeAPI:
 
 
 class TestAstype:
-    @pytest.mark.parametrize("tz", [None, "UTC", "US/Pacific"])
+    @pytest.mark.parametrize("tz", [None, "UTC", "America/Los_Angeles"])
     def test_astype_object_to_dt64_non_nano(self, tz):
         # GH#55756, GH#54620
         ts = pd.Timestamp("2999-01-01")
@@ -129,7 +135,7 @@ class TestAstype:
     def test_astype_mixed_object_to_dt64tz(self):
         # pre-2.0 this raised ValueError bc of tz mismatch
         # xref GH#32581
-        ts = pd.Timestamp("2016-01-04 05:06:07", tz="US/Pacific")
+        ts = pd.Timestamp("2016-01-04 05:06:07", tz="America/Los_Angeles")
         ts2 = ts.tz_convert("Asia/Tokyo")
 
         ser = pd.Series([ts, ts2], dtype=object)
@@ -214,7 +220,7 @@ class TestAstype:
 
     def test_astype_dt64tz_to_str(self):
         # GH#10442 : testing astype(str) is correct for Series/DatetimeIndex
-        dti_tz = pd.date_range("2012-01-01", periods=3, tz="US/Eastern")
+        dti_tz = pd.date_range("2012-01-01", periods=3, tz="America/New_York")
         result = pd.Series(dti_tz).astype(str)
         expected = pd.Series(
             [
@@ -249,7 +255,7 @@ class TestAstype:
 
     def test_astype_datetime64tz(self):
         ser = pd.Series(
-            pd.date_range("20130101", periods=3, tz="US/Eastern", unit="ns")
+            pd.date_range("20130101", periods=3, tz="America/New_York", unit="ns")
         )
 
         # astype
@@ -266,7 +272,7 @@ class TestAstype:
         msg = "Cannot use .astype to convert from timezone-naive"
         with pytest.raises(TypeError, match=msg):
             # dt64->dt64tz astype deprecated
-            pd.Series(ser.array._ndarray).astype("datetime64[ns, US/Eastern]")
+            pd.Series(ser.array._ndarray).astype("datetime64[ns, America/New_York]")
 
         with pytest.raises(TypeError, match=msg):
             # dt64->dt64tz astype deprecated
@@ -286,7 +292,7 @@ class TestAstype:
         expected = pd.Series(["2010-01-04"], dtype="str")
         tm.assert_series_equal(res, expected)
 
-        ts = pd.Series([pd.Timestamp("2010-01-04 00:00:00", tz="US/Eastern")])
+        ts = pd.Series([pd.Timestamp("2010-01-04 00:00:00", tz="America/New_York")])
         res = ts.astype(str)
 
         expected = pd.Series(["2010-01-04 00:00:00-05:00"], dtype="str")
@@ -462,13 +468,19 @@ class TestAstype:
     def test_astype_ea_to_datetimetzdtype(self, any_numeric_ea_dtype):
         # GH37553
         ser = pd.Series([4, 0, 9], dtype=any_numeric_ea_dtype)
-        result = ser.astype(pd.DatetimeTZDtype(tz="US/Pacific"))
+        result = ser.astype(pd.DatetimeTZDtype(tz="America/Los_Angeles"))
 
         expected = pd.Series(
             {
-                0: pd.Timestamp("1969-12-31 16:00:00.000000004-08:00", tz="US/Pacific"),
-                1: pd.Timestamp("1969-12-31 16:00:00.000000000-08:00", tz="US/Pacific"),
-                2: pd.Timestamp("1969-12-31 16:00:00.000000009-08:00", tz="US/Pacific"),
+                0: pd.Timestamp(
+                    "1969-12-31 16:00:00.000000004-08:00", tz="America/Los_Angeles"
+                ),
+                1: pd.Timestamp(
+                    "1969-12-31 16:00:00.000000000-08:00", tz="America/Los_Angeles"
+                ),
+                2: pd.Timestamp(
+                    "1969-12-31 16:00:00.000000009-08:00", tz="America/Los_Angeles"
+                ),
             }
         )
 
@@ -495,7 +507,7 @@ class TestAstypeString:
             (["2020-10-10", "2020-10-10", pd.NaT], "datetime64[ns]"),
             (
                 ["2012-01-01 00:00:00-05:00", pd.NaT],
-                "datetime64[ns, US/Eastern]",
+                "datetime64[ns, America/New_York]",
             ),
             ([1, None], "UInt16"),
             (["1/1/2021", "2/1/2021"], "period[M]"),
@@ -505,13 +517,8 @@ class TestAstypeString:
         ],
     )
     def test_astype_string_to_extension_dtype_roundtrip(
-        self, data, dtype, request, nullable_string_dtype
+        self, data, dtype, nullable_string_dtype
     ):
-        if dtype == "boolean":
-            mark = pytest.mark.xfail(
-                reason="TODO StringArray.astype() with missing values #GH40566"
-            )
-            request.applymarker(mark)
         # GH-40351
         ser = pd.Series(data, dtype=dtype)
 
@@ -772,3 +779,112 @@ def test_astype_object_to_datetimelike_no_unit(dtype):
 
     with pytest.raises(ValueError, match="dtype with no precision is not allowed"):
         ser.astype(dtype)
+
+
+@pytest.mark.parametrize("box", [pd.Series, pd.Index, pd.DataFrame])
+def test_astype_strings_mixed_iso_formats_to_dt64(any_string_dtype, box):
+    # GH#53127 each string is parsed on its own, not with a format guessed
+    #  from the first one
+    obj = box(["2007-07-07 01:01:01.10", "2007-07-07 01:01:01"], dtype=any_string_dtype)
+
+    result = obj.astype("M8[ns]")
+
+    expected = box(
+        [pd.Timestamp("2007-07-07 01:01:01.1"), pd.Timestamp("2007-07-07 01:01:01")],
+        dtype="M8[ns]",
+    )
+    tm.assert_equal(result, expected)
+
+
+@pytest.mark.parametrize("value", [np.inf, -np.inf, 1e30, -1e30, float(2**63)])
+@pytest.mark.parametrize("unit", ["s", "ms", "us", "ns"])
+def test_astype_float_to_datetimelike_out_of_bounds(value, unit):
+    # GH#68926 the cast narrows to int64, where an out-of-range float saturates
+    #  to a real-looking timestamp or lands on the NaT sentinel
+    ser = pd.Series([value])
+
+    msg = f"cannot convert input {value} with the unit '{unit}'"
+    with pytest.raises(OutOfBoundsDatetime, match=re.escape(msg)):
+        ser.astype(f"M8[{unit}]")
+    with pytest.raises(OutOfBoundsTimedelta, match=re.escape(msg)):
+        ser.astype(f"m8[{unit}]")
+
+
+@pytest.mark.parametrize("dtype", ["M8[ns]", "m8[ns]", "datetime64[ns, UTC]"])
+def test_astype_float_to_datetimelike_in_bounds_unchanged(dtype):
+    # GH#68926 in-range floats still truncate toward zero, NaN and the NaT
+    #  sentinel still give NaT
+    largest = np.nextafter(np.float64(2**63), 0)
+    ser = pd.Series([1.5, -1.5, np.nan, float(iNaT), largest])
+
+    result = ser.astype(dtype)
+
+    expected = pd.Series([1, -1, iNaT, iNaT, int(largest)]).astype(dtype)
+    tm.assert_series_equal(result, expected)
+
+
+@pytest.mark.parametrize("dtype", ["Float64", "Float32"])
+@pytest.mark.parametrize("spelling", ["astype", "constructor", "index"])
+def test_astype_masked_float_to_datetime64_out_of_bounds(dtype, spelling):
+    # GH#68926 masked input goes through the same unchecked int64 cast
+    arr = pd.array([np.inf], dtype=dtype)
+
+    with pytest.raises(OutOfBoundsDatetime, match="cannot convert input inf"):
+        if spelling == "astype":
+            pd.Series(arr).astype("M8[ns]")
+        elif spelling == "constructor":
+            pd.Series(arr, dtype="M8[ns]")
+        else:
+            pd.DatetimeIndex(arr)
+
+
+def test_astype_masked_float_to_timedelta64_out_of_bounds():
+    # GH#68926 masked astype narrows through to_numpy, bypassing _astype_nansafe
+    arr = pd.array([np.inf], dtype="Float64")
+
+    with pytest.raises(OutOfBoundsTimedelta, match="cannot convert input inf"):
+        pd.Series(arr).astype("m8[ns]")
+
+
+def test_astype_masked_float_to_datetime64_in_bounds_unchanged():
+    # GH#68926 the guard only looks at the unmasked values, so NA and an
+    #  out-of-range float parked behind the mask both still give NaT
+    arr = pd.arrays.FloatingArray(
+        np.array([1.5, 0.0, np.inf]), np.array([False, True, True])
+    )
+
+    result = pd.Series(arr).astype("M8[ns]")
+
+    expected = pd.Series([1, iNaT, iNaT]).astype("M8[ns]")
+    tm.assert_series_equal(result, expected)
+
+
+@pytest.mark.parametrize("dtype", ["M8", "m8"])
+def test_astype_masked_float_to_datetimelike_no_unit(dtype):
+    # GH#68926 the out-of-range check must not preempt the no-unit error
+    ser = pd.Series(pd.array([np.inf], dtype="Float64"))
+
+    with pytest.raises(TypeError, match="values must have a unit specified"):
+        ser.astype(dtype)
+
+
+@pytest.mark.parametrize("dtype", ["M8[10s]", "m8[10s]"])
+@pytest.mark.parametrize("box", ["numpy", "masked"])
+def test_astype_float_to_datetimelike_multiplier_dtype(dtype, box):
+    # GH#68926 a multiplier dtype is refused whatever the values, so the
+    #  out-of-range guard must not preempt it with the multiplier stripped off
+    data = np.array([np.inf]) if box == "numpy" else pd.array([np.inf], dtype="Float64")
+
+    with warnings.catch_warnings():
+        # numpy may warn on the saturating cast before pandas rejects the dtype
+        warnings.simplefilter("ignore", RuntimeWarning)
+        with pytest.raises(ValueError, match="multiplier are not supported"):
+            pd.Series(data).astype(dtype)
+
+
+def test_astype_float32_to_datetime64_out_of_bounds():
+    # GH#68926 every float width narrows to int64, not just float64
+    ser = pd.Series(np.array([np.inf], dtype=np.float32))
+
+    with pytest.raises(OutOfBoundsDatetime, match="cannot convert input inf"):
+        ser.astype("M8[ns]")

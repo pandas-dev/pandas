@@ -30,10 +30,16 @@ from pandas.compat import (
 )
 from pandas.compat.numpy import function as nv
 from pandas.errors import Pandas4Warning
+from pandas.errors.messages import (
+    INVALID_SETITEM_LISTLIKE,
+    INVALID_SETITEM_VALUE,
+    REDUCTION_MESSAGE,
+)
 from pandas.util._decorators import (
     set_module,
 )
 from pandas.util._exceptions import find_stack_level
+from pandas.util._validators import validate_min_count
 
 from pandas.core.dtypes.base import (
     ExtensionDtype,
@@ -103,10 +109,8 @@ class StringDtype(StorageExtensionDtype):
     """
     Extension dtype for string data.
 
-    .. warning::
-
-       StringDtype is considered experimental. The implementation and
-       parts of the API may change without warning.
+    The data is stored as Python ``str`` objects or in a PyArrow array,
+    depending on ``storage``. See :ref:`text` for details.
 
     Parameters
     ----------
@@ -620,10 +624,8 @@ class StringArray(BaseStringArray, NumpyExtensionArray):  # type: ignore[misc]
     """
     Extension array for string data.
 
-    .. warning::
-
-       StringArray is considered experimental. The implementation and
-       parts of the API may change without warning.
+    This is the ``storage="python"`` implementation of :class:`StringDtype`,
+    holding Python ``str`` objects in a NumPy object-dtype array.
 
     Parameters
     ----------
@@ -708,16 +710,17 @@ class StringArray(BaseStringArray, NumpyExtensionArray):  # type: ignore[misc]
         values = extract_array(values)
 
         super().__init__(values, copy=copy)
+        ndarray = self._ndarray
         if not isinstance(values, type(self)):
-            self._validate(dtype)
+            ndarray = self._validate(dtype)
         NDArrayBacked.__init__(
             self,
-            self._ndarray,
+            ndarray,
             dtype,
         )
 
-    def _validate(self, dtype: StringDtype) -> None:
-        """Validate that we only store NA or strings."""
+    def _validate(self, dtype: StringDtype) -> np.ndarray:
+        """Validate that we only store NA or strings, returning the array to store."""
 
         if dtype._na_value is libmissing.NA:
             if len(self._ndarray) and not lib.is_string_array(
@@ -737,6 +740,7 @@ class StringArray(BaseStringArray, NumpyExtensionArray):  # type: ignore[misc]
                 lib.convert_nans_to_NA(self._ndarray.ravel("K"))
             else:
                 lib.convert_nans_to_NA(self._ndarray)
+            return self._ndarray
         else:
             # Validate that we only store NaN or strings.
             if len(self._ndarray) and not lib.is_string_array(
@@ -748,16 +752,18 @@ class StringArray(BaseStringArray, NumpyExtensionArray):  # type: ignore[misc]
                     "StringArray requires a sequence of strings "
                     "or NaN. Got '{self._ndarray.dtype}' dtype instead."
                 )
-            # TODO validate or force NA/None to NaN
+            # isna_string raises on None
+            return lib.convert_nulls_to_nan(self._ndarray)
 
     def _validate_scalar(self, value):
         # used by NDArrayBackedExtensionIndex.insert
         if isna(value):
             return self.dtype.na_value
         elif not isinstance(value, str):
+            msg = INVALID_SETITEM_VALUE.format(value=value, dtype=self.dtype)
             raise TypeError(
-                f"Invalid value '{value}' for dtype '{self.dtype}'. Value should be a "
-                f"string or missing value, got '{type(value).__name__}' instead."
+                f"{msg}. Value should be a string or missing value, "
+                f"got '{type(value).__name__}' instead."
             )
         return value
 
@@ -847,10 +853,10 @@ class StringArray(BaseStringArray, NumpyExtensionArray):  # type: ignore[misc]
             if isna(value):
                 value = self.dtype.na_value
             elif not isinstance(value, str):
+                msg = INVALID_SETITEM_VALUE.format(value=value, dtype=self.dtype)
                 raise TypeError(
-                    f"Invalid value '{value}' for dtype '{self.dtype}'. Value should "
-                    f"be a string or missing value, got '{type(value).__name__}' "
-                    "instead."
+                    f"{msg}. Value should be a string or missing value, "
+                    f"got '{type(value).__name__}' instead."
                 )
         else:
             value = extract_array(value, extract_numpy=True)
@@ -863,9 +869,10 @@ class StringArray(BaseStringArray, NumpyExtensionArray):  # type: ignore[misc]
                 # compatible, compatibility with arrow backed strings
                 value = np.asarray(value)
             if len(value) and not lib.is_string_array(value, skipna=True):
+                msg = INVALID_SETITEM_LISTLIKE.format(dtype=self.dtype)
                 raise TypeError(
-                    "Invalid value for dtype 'str'. Value should be a "
-                    "string or missing value (or array of those)."
+                    f"{msg}. Value should be a string or missing value "
+                    "(or array of those)."
                 )
         return value
 
@@ -978,7 +985,7 @@ class StringArray(BaseStringArray, NumpyExtensionArray):  # type: ignore[misc]
                 return self._from_sequence([result], dtype=self.dtype)
             return result
 
-        raise TypeError(f"Cannot perform reduction '{name}' with string dtype")
+        raise TypeError(REDUCTION_MESSAGE.format(dtype=self.dtype, name=name))
 
     def _accumulate(self, name: str, *, skipna: bool = True, **kwargs) -> StringArray:
         """
@@ -1009,7 +1016,7 @@ class StringArray(BaseStringArray, NumpyExtensionArray):  # type: ignore[misc]
         NotImplementedError : subclass does not define accumulations
         """
         if name == "cumprod":
-            msg = f"operation '{name}' not supported for dtype '{self.dtype}'"
+            msg = REDUCTION_MESSAGE.format(dtype=self.dtype, name=name)
             raise TypeError(msg)
 
         # We may need to strip out trailing NA values
@@ -1107,6 +1114,7 @@ class StringArray(BaseStringArray, NumpyExtensionArray):  # type: ignore[misc]
         **kwargs,
     ) -> Scalar:
         nv.validate_sum((), kwargs)
+        min_count = validate_min_count(min_count)
         result = masked_reductions.sum(
             values=self._ndarray,
             mask=self.isna(),

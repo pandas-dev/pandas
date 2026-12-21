@@ -11,6 +11,7 @@ import numpy as np
 import pytest
 
 from pandas._libs.tslibs.offsets import delta_to_tick
+from pandas.errors import Pandas4Warning
 
 import pandas as pd
 import pandas._testing as tm
@@ -291,6 +292,36 @@ def test_tick_mul_float():
     assert isinstance(result, Nano)
 
 
+@pytest.mark.parametrize(
+    "values",
+    [
+        np.array([1, 2]),
+        np.array([1.5, 2.0]),
+        pd.Index([1, 2]),
+        pd.Series([1, 2]),
+        pd.Series([1, None], dtype="Int64"),
+        pd.DataFrame({"a": [1, 2]}),
+    ],
+)
+def test_tick_div_numeric_array_deprecated(values):
+    # GH#40461
+    off = Hour(3)
+    msg = "Dividing Hour by a numeric array"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        result = off / values
+    expected = pd.Timedelta(off) / values
+    tm.assert_equal(result, expected)
+
+
+def test_tick_div_array_not_deprecated():
+    # GH#40461 only numeric arrays give timedelta64, so only they warn
+    off = Hour(3)
+    with tm.assert_produces_warning(None):
+        result = off / np.array([1, 2], dtype="m8[h]")
+        tm.assert_numpy_array_equal(result, np.array([3.0, 1.5]))
+        assert off / np.array(2) == Minute(90)
+
+
 @pytest.mark.parametrize("cls", tick_classes)
 def test_tick_rdiv(cls):
     off = cls(10)
@@ -394,3 +425,27 @@ def test_compare_ticks_to_timedeltalike(cls):
         assert not off > other
         assert off <= other
         assert off >= other
+
+
+@pytest.mark.parametrize("cls", tick_classes)
+def test_tick_ne_non_bool_eq(cls):
+    # GH#71162 __eq__ can return an array or NA, which __ne__ must not negate with `not`
+    off = cls(1)
+    td64 = off._as_pd_timedelta.to_timedelta64()
+    arr = np.array([td64, 2 * td64])
+
+    expected = np.array([False, True])
+    tm.assert_numpy_array_equal(off != arr, expected)
+    tm.assert_numpy_array_equal(arr != off, expected)
+
+    ser = pd.Series(arr)
+    tm.assert_series_equal(off != ser, pd.Series(expected))
+    tm.assert_series_equal(ser != off, pd.Series(expected))
+    tm.assert_numpy_array_equal(off != pd.Index(arr), expected)
+
+    assert (off != pd.NA) is pd.NA
+    assert (pd.NA != off) is pd.NA
+
+    assert off != "infer"
+    assert "infer" != off
+    assert not off != off.freqstr

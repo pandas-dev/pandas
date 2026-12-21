@@ -62,6 +62,11 @@ def compare_element(result, expected, typ):
 
     if typ.startswith("sp_"):
         tm.assert_equal(result, expected)
+    elif typ == "cat":
+        tm.assert_class_equal(result, expected)
+        tm.assert_almost_equal(
+            np.asarray(result), np.asarray(expected), check_dtype=False
+        )
     elif typ == "timestamp":
         if expected is pd.NaT:
             assert result is pd.NaT
@@ -153,8 +158,12 @@ def test_pickles(datapath):
                         expected_unit = "us"
                     for col in expected.columns:
                         expected[col] = expected[col].dt.as_unit(expected_unit)
-                if typ == "index" and dt == "int" and "windows" in legacy_pickle:
-                    expected = expected.astype(np.int32)
+                if typ == "index" and dt == "int":
+                    # the pickled dtype is the platform int of the machine
+                    #  that wrote the file
+                    expected = expected.astype(
+                        np.int32 if "windows" in legacy_pickle else np.int64
+                    )
 
                 if typ == "series" and dt == "ts":
                     # GH 7748
@@ -203,7 +212,7 @@ def python_unpickler(path):
         return pickle.load(fh)
 
 
-def flatten(data: dict) -> list[tuple[str, Any]]:
+def flatten(data: dict[str, dict[str, Any]]) -> list[tuple[str, Any]]:
     """Flatten create_pickle_data"""
     return [
         (typ, example)
@@ -535,6 +544,27 @@ def test_pickle_timeseries_periodindex(temp_file):
 
 
 @pytest.mark.parametrize(
+    "constructor, populate_cache",
+    [
+        (lambda: pd.Series([1, 2], index=pd.to_datetime(["2014", "2021"])), repr),
+        (
+            lambda: pd.arrays.IntervalArray.from_breaks([0, 1, 2]),
+            lambda obj: obj._can_hold_na,
+        ),
+        (lambda: pd.array([1, None], dtype="Int64"), lambda obj: obj._can_hold_na),
+        (pd.Int64Dtype, lambda obj: obj.numpy_dtype),
+    ],
+    ids=["DatetimeIndex", "IntervalArray", "IntegerArray", "Int64Dtype"],
+)
+def test_pickle_excludes_cached_properties(constructor, populate_cache):
+    # GH#49170 pickles should not depend on which cached properties were accessed
+    expected = pickle.dumps(constructor())
+    obj = constructor()
+    populate_cache(obj)
+    assert pickle.dumps(obj) == expected
+
+
+@pytest.mark.parametrize(
     "name", [777, 777.0, "name", datetime.datetime(2001, 11, 11), (1, 2)]
 )
 def test_pickle_preserve_name(name, temp_file):
@@ -706,7 +736,7 @@ def test_unpickle_keeps_instance_level_metadata():
     assert pickle.loads(pickle.dumps(result)).copy().myattr == "keepme"
 
 
-def _legacy_timestamp_pickle(args: tuple) -> bytes:
+def _legacy_timestamp_pickle(args: tuple[Any, ...]) -> bytes:
     # Emulate pandas<=1.2, whose Timestamp.__reduce__ returned
     #  (Timestamp, (value, freq, tz)).
     inner = pickle.dumps(args, protocol=0)
@@ -722,7 +752,7 @@ def _legacy_timestamp_pickle(args: tuple) -> bytes:
 def test_unpickle_legacy_timestamp_keeps_tz(freq):
     # GH#61792 the removal of Timestamp.freq turned the legacy (value, freq, tz)
     #  reduce args into (ts_input, year, month), silently dropping the tz
-    tz = zoneinfo.ZoneInfo("US/Eastern")
+    tz = zoneinfo.ZoneInfo("America/New_York")
     expected = pd.Timestamp("2011-01-01", tz=tz)
 
     data = _legacy_timestamp_pickle((expected.as_unit("ns")._value, freq, tz))
@@ -746,7 +776,7 @@ def test_unpickle_legacy_timestamp_naive(freq):
 
 def test_unpickle_legacy_timestamp_aware_input():
     # GH#61792 forwarding an explicit tz=None would reject a tz-aware ts_input
-    dt = datetime.datetime(2011, 1, 1, tzinfo=zoneinfo.ZoneInfo("US/Eastern"))
+    dt = datetime.datetime(2011, 1, 1, tzinfo=zoneinfo.ZoneInfo("America/New_York"))
     data = _legacy_timestamp_pickle((dt, None, None))
     result = pickle_compat.loads(data)
 
@@ -767,7 +797,7 @@ def test_read_pickle_legacy_timestamp_keeps_tz(freq):
     # GH#31930 the legacy (value, freq, tz) args now raise ValueError out of
     #  the constructor, so plain pickle.load no longer succeeds and read_pickle
     #  only reaches the compat unpickler above if it catches that ValueError
-    tz = zoneinfo.ZoneInfo("US/Eastern")
+    tz = zoneinfo.ZoneInfo("America/New_York")
     expected = pd.Timestamp("2011-01-01", tz=tz)
 
     data = _legacy_timestamp_pickle((expected.as_unit("ns")._value, freq, tz))

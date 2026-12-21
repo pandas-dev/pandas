@@ -41,6 +41,19 @@ def test_array_interface(idx):
         np.array(idx, copy=False)
 
 
+def test_to_list():
+    mi = pd.MultiIndex.from_tuples([("a", 1), ("b", 2)])
+    expected = [("a", 1), ("b", 2)]
+
+    assert mi.to_list() == expected
+    assert mi.tolist() == expected
+    assert isinstance(mi.to_list(), list)
+
+    empty = pd.MultiIndex.from_product([[], [1]])
+    assert empty.to_list() == []
+    assert empty.tolist() == []
+
+
 def test_to_frame():
     tuples = [(1, "one"), (1, "two"), (2, "one"), (2, "two")]
 
@@ -118,7 +131,7 @@ def test_to_frame_dtype_fidelity():
     # GH 22420
     mi = pd.MultiIndex.from_arrays(
         [
-            pd.date_range("19910905", periods=6, tz="US/Eastern"),
+            pd.date_range("19910905", periods=6, tz="America/New_York"),
             [1, 1, 1, 2, 2, 2],
             pd.Categorical(["a", "a", "b", "b", "c", "c"], ordered=True),
             ["x", "x", "y", "z", "x", "y"],
@@ -129,7 +142,7 @@ def test_to_frame_dtype_fidelity():
 
     expected_df = pd.DataFrame(
         {
-            "dates": pd.date_range("19910905", periods=6, tz="US/Eastern"),
+            "dates": pd.date_range("19910905", periods=6, tz="America/New_York"),
             "a": [1, 1, 1, 2, 2, 2],
             "b": pd.Categorical(["a", "a", "b", "b", "c", "c"], ordered=True),
             "c": ["x", "x", "y", "z", "x", "y"],

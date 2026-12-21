@@ -22,6 +22,7 @@ from numbers import Number
 import re
 import sys
 from typing import (
+    Any,
     Generic,
     TypeVar,
 )
@@ -34,7 +35,6 @@ from pandas._libs import (
     missing as libmissing,
     ops as libops,
 )
-from pandas.compat import PY312
 from pandas.errors import Pandas4Warning
 
 from pandas.core.dtypes import inference
@@ -90,7 +90,7 @@ class MockNumpyLikeArray:
     def __init__(self, values) -> None:
         self._values = values
 
-    def __iter__(self) -> Iterator:
+    def __iter__(self) -> Iterator[Any]:
         iter_values = iter(self._values)
 
         def it_outer():
@@ -464,28 +464,9 @@ def test_is_hashable():
         def __hash__(self):
             raise TypeError("Not hashable")
 
-    # Temporary helper for Python 3.11 compatibility.
-    # This can be removed once support for Python 3.11 is dropped.
-    class HashableSlice:
-        def __init__(self, start, stop, step=None):
-            self.slice = slice(start, stop, step)
-
-        def __eq__(self, other):
-            return isinstance(other, HashableSlice) and self.slice == other.slice
-
-        def __hash__(self):
-            return hash((self.slice.start, self.slice.stop, self.slice.step))
-
-        def __repr__(self):
-            return (
-                f"HashableSlice({self.slice.start}, {self.slice.stop}, "
-                f"{self.slice.step})"
-            )
-
     hashable = (1, 3.14, np.float64(3.14), "a", (), (1,), HashableClass())
     not_hashable = ([], UnhashableClass1())
     abc_hashable_not_really_hashable = (([],), UnhashableClass2())
-    hashable_slice = HashableSlice(1, 2)
     tuple_with_slice = (slice(1, 2), 3)
 
     for i in hashable:
@@ -501,20 +482,10 @@ def test_is_hashable():
         assert not inference.is_hashable(i, allow_slice=True)
         assert not inference.is_hashable(i, allow_slice=False)
 
-    assert inference.is_hashable(hashable_slice)
-    assert inference.is_hashable(hashable_slice, allow_slice=True)
-    assert inference.is_hashable(hashable_slice, allow_slice=False)
-
-    if PY312:
-        for obj in [slice(1, 2), tuple_with_slice]:
-            assert inference.is_hashable(obj)
-            assert inference.is_hashable(obj, allow_slice=True)
-            assert not inference.is_hashable(obj, allow_slice=False)
-    else:
-        for obj in [slice(1, 2), tuple_with_slice]:
-            assert not inference.is_hashable(obj)
-            assert not inference.is_hashable(obj, allow_slice=True)
-            assert not inference.is_hashable(obj, allow_slice=False)
+    for obj in [slice(1, 2), tuple_with_slice]:
+        assert inference.is_hashable(obj)
+        assert inference.is_hashable(obj, allow_slice=True)
+        assert not inference.is_hashable(obj, allow_slice=False)
 
     # numpy.array is no longer collections.abc.Hashable as of
     # https://github.com/numpy/numpy/pull/5326, just test
@@ -1643,8 +1614,8 @@ class TestTypeInference:
         assert lib.is_datetime_with_singletz_array(
             np.array(
                 [
-                    pd.Timestamp("20130101", tz="US/Eastern"),
-                    pd.Timestamp("20130102", tz="US/Eastern"),
+                    pd.Timestamp("20130101", tz="America/New_York"),
+                    pd.Timestamp("20130102", tz="America/New_York"),
                 ],
                 dtype=object,
             )
@@ -1652,7 +1623,7 @@ class TestTypeInference:
         assert not lib.is_datetime_with_singletz_array(
             np.array(
                 [
-                    pd.Timestamp("20130101", tz="US/Eastern"),
+                    pd.Timestamp("20130101", tz="America/New_York"),
                     pd.Timestamp("20130102", tz="CET"),
                 ],
                 dtype=object,
@@ -1930,7 +1901,7 @@ class TestNumberScalar:
         assert not is_number(datetime(2011, 1, 1))
         assert not is_number(np.datetime64("2011-01-01"))
         assert not is_number(pd.Timestamp("2011-01-01"))
-        assert not is_number(pd.Timestamp("2011-01-01", tz="US/Eastern"))
+        assert not is_number(pd.Timestamp("2011-01-01", tz="America/New_York"))
         assert not is_number(timedelta(1000))
         assert not is_number(pd.Timedelta("1 days"))
 
@@ -1955,7 +1926,7 @@ class TestNumberScalar:
         assert not is_bool(datetime(2011, 1, 1))
         assert not is_bool(np.datetime64("2011-01-01"))
         assert not is_bool(pd.Timestamp("2011-01-01"))
-        assert not is_bool(pd.Timestamp("2011-01-01", tz="US/Eastern"))
+        assert not is_bool(pd.Timestamp("2011-01-01", tz="America/New_York"))
         assert not is_bool(timedelta(1000))
         assert not is_bool(np.timedelta64(1, "D"))
         assert not is_bool(pd.Timedelta("1 days"))
@@ -1977,7 +1948,7 @@ class TestNumberScalar:
         assert not is_integer(datetime(2011, 1, 1))
         assert not is_integer(np.datetime64("2011-01-01"))
         assert not is_integer(pd.Timestamp("2011-01-01"))
-        assert not is_integer(pd.Timestamp("2011-01-01", tz="US/Eastern"))
+        assert not is_integer(pd.Timestamp("2011-01-01", tz="America/New_York"))
         assert not is_integer(timedelta(1000))
         assert not is_integer(pd.Timedelta("1 days"))
         assert not is_integer(np.timedelta64(1, "D"))
@@ -1999,14 +1970,14 @@ class TestNumberScalar:
         assert not is_float(datetime(2011, 1, 1))
         assert not is_float(np.datetime64("2011-01-01"))
         assert not is_float(pd.Timestamp("2011-01-01"))
-        assert not is_float(pd.Timestamp("2011-01-01", tz="US/Eastern"))
+        assert not is_float(pd.Timestamp("2011-01-01", tz="America/New_York"))
         assert not is_float(timedelta(1000))
         assert not is_float(np.timedelta64(1, "D"))
         assert not is_float(pd.Timedelta("1 days"))
 
     def test_is_datetime_dtypes(self):
         ts = pd.date_range("20130101", periods=3, unit="ns")
-        tsa = pd.date_range("20130101", periods=3, tz="US/Eastern", unit="ns")
+        tsa = pd.date_range("20130101", periods=3, tz="America/New_York", unit="ns")
 
         msg = "is_datetime64tz_dtype is deprecated"
 
@@ -2031,7 +2002,7 @@ class TestNumberScalar:
             assert not is_datetime64tz_dtype(ts)
             assert is_datetime64tz_dtype(tsa)
 
-    @pytest.mark.parametrize("tz", ["US/Eastern", "UTC"])
+    @pytest.mark.parametrize("tz", ["America/New_York", "UTC"])
     def test_is_datetime_dtypes_with_tz(self, tz):
         dtype = f"datetime64[ns, {tz}]"
         assert not is_datetime64_dtype(dtype)

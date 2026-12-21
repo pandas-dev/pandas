@@ -41,10 +41,7 @@ from pandas._libs import (
 )
 from pandas._libs.lib import is_string_array
 from pandas._libs.tslibs import timezones
-from pandas.compat import (
-    HAS_PYARROW,
-    PY312,
-)
+from pandas.compat import HAS_PYARROW
 from pandas.compat._optional import import_optional_dependency
 from pandas.compat.pickle_compat import patch_pickle
 from pandas.errors import (
@@ -56,6 +53,7 @@ from pandas.errors import (
 )
 from pandas.util._decorators import (
     cache_readonly,
+    deprecate_first_arg_keyword,
     set_module,
 )
 from pandas.util._exceptions import find_stack_level
@@ -109,7 +107,10 @@ from pandas.core.construction import (
 )
 from pandas.core.indexes.api import ensure_index
 
-from pandas.io.common import stringify_path
+from pandas.io.common import (
+    resolve_deprecated_errors,
+    stringify_path,
+)
 from pandas.io.formats.printing import (
     adjoin,
     pprint_thing,
@@ -143,6 +144,8 @@ if TYPE_CHECKING:
     )
 
     from pandas.core.internals import Block
+
+    _WhereArg: TypeAlias = dict[Any, Any] | list[Any] | tuple[Any, ...] | str
 
 
 # encoding
@@ -183,14 +186,8 @@ def _ensure_term(where, scope_level: int):
     # list
     level = scope_level + 1
     if isinstance(where, (list, tuple)):
-        # Pre-3.12 the list comprehension created its own stack frame,
-        # requiring an extra +1 to reach the caller's scope. PEP 709
-        # inlined comprehensions in 3.12, removing that frame.
-        comp_adjustment = 0 if PY312 else 1
         where = [
-            Term(term, scope_level=level + comp_adjustment)
-            if maybe_expression(term)
-            else term
+            Term(term, scope_level=level) if maybe_expression(term) else term
             for term in where
             if term is not None
         ]
@@ -306,6 +303,23 @@ def _tables():
 # interface to/from ###
 
 
+def _resolve_na_rep(
+    na_rep: str | None, nan_rep: str | lib.NoDefault | None
+) -> str | None:
+    # GH#72544 nan_rep is the deprecated spelling of na_rep
+    if nan_rep is lib.no_default:
+        return na_rep
+    if na_rep is not None:
+        raise TypeError("Cannot pass both 'nan_rep' and 'na_rep'.")
+    warnings.warn(
+        "The 'nan_rep' keyword is deprecated and will be removed in a future "
+        "version. Use 'na_rep' instead.",
+        Pandas4Warning,
+        stacklevel=find_stack_level(),
+    )
+    return nan_rep
+
+
 def to_hdf(
     path_or_buf: FilePath | HDFStore,
     key: str,
@@ -317,13 +331,16 @@ def to_hdf(
     format: str | None = None,
     index: bool = True,
     min_itemsize: int | dict[str, int] | None = None,
-    nan_rep=None,
+    na_rep: str | None = None,
     dropna: bool | lib.NoDefault | None = lib.no_default,
     data_columns: Literal[True] | list[str] | None = None,
-    errors: str = "strict",
+    encoding_errors: str = "strict",
     encoding: str = "UTF-8",
+    *,
+    nan_rep: str | lib.NoDefault | None = lib.no_default,
 ) -> None:
     """store this object, close it if we opened it"""
+    na_rep = _resolve_na_rep(na_rep, nan_rep)
     if append:
         f = lambda store: store.append(
             key,
@@ -331,10 +348,10 @@ def to_hdf(
             format=format,
             index=index,
             min_itemsize=min_itemsize,
-            nan_rep=nan_rep,
+            na_rep=na_rep,
             dropna=dropna,
             data_columns=data_columns,
-            errors=errors,
+            encoding_errors=encoding_errors,
             encoding=encoding,
         )
     else:
@@ -345,9 +362,9 @@ def to_hdf(
             format=format,
             index=index,
             min_itemsize=min_itemsize,
-            nan_rep=nan_rep,
+            na_rep=na_rep,
             data_columns=data_columns,
-            errors=errors,
+            encoding_errors=encoding_errors,
             encoding=encoding,
             dropna=dropna,
             track_times=False,
@@ -364,12 +381,14 @@ def to_hdf(
 
 
 @set_module("pandas")
+@deprecate_first_arg_keyword(Pandas4Warning, "path_or_buf")
 def read_hdf(
-    path_or_buf: FilePath | HDFStore,
+    source: FilePath | HDFStore,
+    /,
     key=None,
     mode: str = "r",
-    errors: str = "strict",
-    where: str | list | None = None,
+    errors: str | lib.NoDefault = lib.no_default,
+    where: str | list[Any] | None = None,
     start: int | None = None,
     stop: int | None = None,
     columns: list[str] | None = None,
@@ -402,7 +421,7 @@ def read_hdf(
 
     Parameters
     ----------
-    path_or_buf : str, path object, pandas.HDFStore
+    source : str, path object, pandas.HDFStore
         Any valid string path is acceptable. Only supports the local file system,
         remote URLs and file-like objects are not supported.
 
@@ -411,16 +430,22 @@ def read_hdf(
 
         Alternatively, pandas accepts an open :class:`pandas.HDFStore` object.
 
+        .. versionchanged:: 3.2.0
+
+            Renamed from ``path_or_buf``. Passing it by keyword is deprecated.
+
     key : object, optional
         The group identifier in the store. Can be omitted if the HDF file
         contains a single pandas object.
     mode : {'r', 'r+', 'a'}, default 'r'
-        Mode to use when opening the file. Ignored if path_or_buf is a
+        Mode to use when opening the file. Ignored if ``source`` is a
         :class:`pandas.HDFStore`. Default is 'r'.
-    errors : str, default 'strict'
-        Specifies how encoding and decoding errors are to be handled.
-        See the errors argument for :func:`open` for a full list
-        of options.
+    errors : str, optional
+        Ignored. Strings are decoded with the error handler that was used
+        when the data was written.
+
+        .. deprecated:: 3.2.0
+           This keyword has no effect.
     where : list, optional
         A list of Term (or convertible) objects.
     start : int, optional
@@ -448,7 +473,8 @@ def read_hdf(
 
     Notes
     -----
-    When ``errors="surrogatepass"``, ``pd.options.future.infer_string`` is true,
+    When the data was written with ``encoding_errors="surrogatepass"``,
+    ``pd.options.future.infer_string`` is true,
     and PyArrow is installed, if a UTF-16 surrogate is encountered when decoding
     to UTF-8, the resulting dtype will be
     ``pd.StringDtype(storage="python", na_value=np.nan)``.
@@ -459,38 +485,47 @@ def read_hdf(
     >>> df.to_hdf("./store.h5", key="data")  # doctest: +SKIP
     >>> reread = pd.read_hdf("./store.h5")  # doctest: +SKIP
     """
+    if errors is not lib.no_default:
+        warnings.warn(
+            "The 'errors' keyword in read_hdf is deprecated and will be removed "
+            "in a future version. It has no effect: strings are decoded with "
+            "the error handler that was used when the data was written.",
+            Pandas4Warning,
+            stacklevel=find_stack_level(),
+        )
     if mode not in ["r", "r+", "a"]:
         raise ValueError(
             f"mode {mode} is not allowed while performing a read. "
             f"Allowed modes are r, r+ and a."
         )
-    # grab the scope
+    # grab the scope; 2 skips the deprecate_first_arg_keyword wrapper (back to 1
+    # once that deprecation is enforced)
     if where is not None:
-        where = _ensure_term(where, scope_level=1)
+        where = _ensure_term(where, scope_level=2)
 
-    if isinstance(path_or_buf, HDFStore):
-        if not path_or_buf.is_open:
+    if isinstance(source, HDFStore):
+        if not source.is_open:
             raise OSError("The HDFStore must be open for reading.")
 
-        store = path_or_buf
+        store = source
         auto_close = False
     else:
-        path_or_buf = stringify_path(path_or_buf)
-        if not isinstance(path_or_buf, str):
+        source = stringify_path(source)
+        if not isinstance(source, str):
             raise NotImplementedError(
                 "Support for generic buffers has not been implemented."
             )
         try:
-            exists = os.path.exists(path_or_buf)
+            exists = os.path.exists(source)
 
         # if filepath is too long
         except (TypeError, ValueError):
             exists = False
 
         if not exists:
-            raise FileNotFoundError(f"File {path_or_buf} does not exist")
+            raise FileNotFoundError(f"File {source} does not exist")
 
-        store = HDFStore(path_or_buf, mode=mode, errors=errors, **kwargs)
+        store = HDFStore(source, mode=mode, **kwargs)
         # can't auto open/close if we are using an iterator
         # so delegate to the iterator
         auto_close = True
@@ -533,7 +568,7 @@ def read_hdf(
         # If the read failed for any reason, close the store when we were the
         # ones who opened it, so the caller can reopen the file (GH#28430). On
         # success the store is left as-is: an iterator result needs it open.
-        if not read_succeeded and not isinstance(path_or_buf, HDFStore):
+        if not read_succeeded and not isinstance(source, HDFStore):
             with suppress(AttributeError):
                 store.close()
 
@@ -795,7 +830,7 @@ class HDFStore:
     def __iter__(self) -> Iterator[str]:
         return iter(self.keys())
 
-    def items(self) -> Iterator[tuple[str, list]]:
+    def items(self) -> Iterator[tuple[str, Node]]:
         """
         iterate on key->group
         """
@@ -1350,12 +1385,15 @@ class HDFStore:
         complib=None,
         complevel: int | None = None,
         min_itemsize: int | dict[str, int] | None = None,
-        nan_rep=None,
+        na_rep: str | None = None,
         data_columns: Literal[True] | list[str] | None = None,
         encoding=None,
-        errors: str = "strict",
+        errors: str | lib.NoDefault = lib.no_default,
         track_times: bool | lib.NoDefault = lib.no_default,
         dropna: bool | lib.NoDefault = lib.no_default,
+        *,
+        encoding_errors: str | lib.NoDefault = lib.no_default,
+        nan_rep: str | lib.NoDefault | None = lib.no_default,
     ) -> None:
         """
         Store object in HDFStore.
@@ -1382,7 +1420,9 @@ class HDFStore:
                 worse but allow more flexible operations like searching / selecting
                 subsets of the data.
         index : bool, default True
-            Write DataFrame index as a column.
+            Create PyTables indexes on the stored index and data columns to
+            speed up queries (``format='table'`` only). The object's index is
+            written regardless.
         append : bool, default False
             This will force Table format, append the input data to the existing.
         complib : {'zlib', 'lzo', 'bzip2', 'blosc'}, default None
@@ -1398,16 +1438,18 @@ class HDFStore:
             If dict, specific columns reserve 'min_itemsize' bytes per stored value.
             Strings are stored as encoded bytes. Since some characters require multiple
             bytes, required size may be larger than string length.
-        nan_rep : str, optional
+        na_rep : str, optional
             String used on disk to represent missing values in string columns
             (``format="table"`` only).
             By default a sentinel that collides with no value in the column is
             used, so a literal ``"nan"`` round-trips unchanged; when this is
             passed, a value equal to it is read back as a missing value.
+
+            .. versionadded:: 3.2.0
         data_columns : list of columns or True, default None
             List of columns to create as data columns, or True to use all columns.
-            See `here
-            <https://pandas.pydata.org/pandas-docs/stable/user_guide/io.html#query-via-data-columns>`__.
+            See `querying HDFStore with data columns
+            <https://pandas.pydata.org/docs/user_guide/io.html#query-via-data-columns>`__.
         encoding : str, default None
             Provide an encoding for strings.
         errors : str, default 'strict'
@@ -1416,6 +1458,9 @@ class HDFStore:
             UnicodeEncodeError.  Other possible values are 'ignore', 'replace' and
             'xmlcharrefreplace' as well as any other name registered with
             codecs.register_error that can handle UnicodeEncodeErrors.
+
+            .. deprecated:: 3.2.0
+               Use ``encoding_errors`` instead.
         track_times : bool, default True
             Parameter is propagated to 'create_table' method of 'PyTables'.
             If set to False it enables to have the same h5 files (same hashes)
@@ -1433,6 +1478,17 @@ class HDFStore:
                 The ``dropna`` keyword is deprecated and will be removed in a
                 future version. Use :meth:`DataFrame.dropna` before writing
                 instead.
+        encoding_errors : str, default 'strict'
+            The error handling scheme to use for encoding errors.
+            See the errors argument for :func:`open` for a full list
+            of options.
+
+            .. versionadded:: 3.2.0
+        nan_rep : str, optional
+            Alias of ``na_rep``.
+
+            .. deprecated:: 3.2.0
+                Use ``na_rep`` instead.
 
         See Also
         --------
@@ -1442,7 +1498,7 @@ class HDFStore:
         Notes
         -----
         Writing an empty ``DataFrame`` or ``Series`` with ``format='table'``
-        or ``append=True`` is a no-op: the store is not modified and a
+        or ``append=True`` is a no-op: nothing is written for ``key`` and a
         ``UserWarning`` is emitted. Use ``format='fixed'`` to store an empty
         object.
 
@@ -1452,6 +1508,10 @@ class HDFStore:
         >>> store = pd.HDFStore("store.h5", "w")  # doctest: +SKIP
         >>> store.put("data", df)  # doctest: +SKIP
         """
+        encoding_errors = resolve_deprecated_errors(
+            errors, encoding_errors, "HDFStore.put"
+        )
+        na_rep = _resolve_na_rep(na_rep, nan_rep)
         if dropna is not lib.no_default:
             warnings.warn(
                 "The 'dropna' keyword in HDFStore.put is deprecated and "
@@ -1484,10 +1544,10 @@ class HDFStore:
             complib=complib,
             complevel=complevel,
             min_itemsize=min_itemsize,
-            nan_rep=nan_rep,
+            nan_rep=na_rep,
             data_columns=data_columns,
             encoding=encoding,
-            errors=errors,
+            errors=encoding_errors,
             track_times=track_times,
             dropna=dropna,
         )
@@ -1581,13 +1641,16 @@ class HDFStore:
         complevel: int | None = None,
         columns=None,
         min_itemsize: int | dict[str, int] | None = None,
-        nan_rep=None,
+        na_rep: str | None = None,
         chunksize: int | None = None,
         expectedrows=None,
         dropna: bool | lib.NoDefault | None = lib.no_default,
         data_columns: Literal[True] | list[str] | None = None,
         encoding=None,
-        errors: str = "strict",
+        errors: str | lib.NoDefault = lib.no_default,
+        *,
+        encoding_errors: str | lib.NoDefault = lib.no_default,
+        nan_rep: str | lib.NoDefault | None = lib.no_default,
     ) -> None:
         """
         Append to Table in file.
@@ -1612,8 +1675,10 @@ class HDFStore:
             indexed (appendable) axis: ``[0]`` for the index (the default) or
             ``[1]`` for the columns. Ignored when appending to an existing
             table, which keeps the axes it was created with.
-        index : bool, default True
-            Write DataFrame index as a column.
+        index : bool or list of str, default True
+            Create PyTables indexes on the table's indexed axis and data
+            columns to speed up queries; a list indexes only the named
+            columns. The object's index is written regardless.
         append : bool, default True
             Append the input data to the existing.
         complib : {'zlib', 'lzo', 'bzip2', 'blosc'}, default None
@@ -1631,13 +1696,15 @@ class HDFStore:
             If dict, specific columns reserve 'min_itemsize' bytes per stored value.
             Strings are stored as encoded bytes. Since some characters require multiple
             bytes, required size may be larger than string length.
-        nan_rep : str, optional
+        na_rep : str, optional
             String used on disk to represent missing values in string columns.
             By default a sentinel that collides with no value in the column is
             used, so a literal ``"nan"`` round-trips unchanged; when this is
             passed, a value equal to it is read back as a missing value.
             Only used when the table is created; ignored on later appends,
             which reuse whatever the table already stores.
+
+            .. versionadded:: 3.2.0
         chunksize : int, default 100000
             Number of rows to write in each chunk.
         expectedrows : int
@@ -1654,8 +1721,8 @@ class HDFStore:
         data_columns : list of columns, or True, default None
             List of columns to create as indexed data columns for on-disk
             queries, or True to use all columns. By default only the axes
-            of the object are indexed. See `here
-            <https://pandas.pydata.org/pandas-docs/stable/user_guide/io.html#query-via-data-columns>`__.
+            of the object are indexed. See `querying HDFStore with data columns
+            <https://pandas.pydata.org/docs/user_guide/io.html#query-via-data-columns>`__.
         encoding : default None
             Provide an encoding for str.
         errors : str, default 'strict'
@@ -1664,6 +1731,20 @@ class HDFStore:
             UnicodeEncodeError.  Other possible values are 'ignore', 'replace' and
             'xmlcharrefreplace' as well as any other name registered with
             codecs.register_error that can handle UnicodeEncodeErrors.
+
+            .. deprecated:: 3.2.0
+               Use ``encoding_errors`` instead.
+        encoding_errors : str, default 'strict'
+            The error handling scheme to use for encoding errors.
+            See the errors argument for :func:`open` for a full list
+            of options.
+
+            .. versionadded:: 3.2.0
+        nan_rep : str, optional
+            Alias of ``na_rep``.
+
+            .. deprecated:: 3.2.0
+                Use ``na_rep`` instead.
 
         See Also
         --------
@@ -1674,8 +1755,8 @@ class HDFStore:
         Does *not* check if data being appended overlaps with existing
         data in the table, so be careful
 
-        Appending an empty ``DataFrame`` or ``Series`` is a no-op: the store
-        is not modified and a ``UserWarning`` is emitted.
+        Appending an empty ``DataFrame`` or ``Series`` is a no-op: nothing is
+        written for ``key`` and a ``UserWarning`` is emitted.
 
         Examples
         --------
@@ -1695,7 +1776,11 @@ class HDFStore:
             raise TypeError(
                 "columns is not a supported keyword in append, try data_columns"
             )
+        encoding_errors = resolve_deprecated_errors(
+            errors, encoding_errors, "HDFStore.append"
+        )
 
+        na_rep = _resolve_na_rep(na_rep, nan_rep)
         if dropna is not lib.no_default:
             warnings.warn(
                 "The 'dropna' keyword in HDFStore.append is deprecated and "
@@ -1720,18 +1805,18 @@ class HDFStore:
             complib=complib,
             complevel=complevel,
             min_itemsize=min_itemsize,
-            nan_rep=nan_rep,
+            nan_rep=na_rep,
             chunksize=chunksize,
             expectedrows=expectedrows,
             dropna=dropna,
             data_columns=data_columns,
             encoding=encoding,
-            errors=errors,
+            errors=encoding_errors,
         )
 
     def append_to_multiple(
         self,
-        d: dict,
+        d: dict[str, Any],
         value,
         selector,
         data_columns=None,
@@ -1811,7 +1896,7 @@ class HDFStore:
 
         # figure out how to split the value
         remain_key = None
-        remain_values: list = []
+        remain_values: list[Hashable] = []
         for k, v in d.items():
             if v is None:
                 if remain_key is not None:
@@ -1913,7 +1998,9 @@ class HDFStore:
         --------
         >>> df = pd.DataFrame([[1, 2], [3, 4]], columns=["A", "B"])
         >>> store = pd.HDFStore("store.h5", "w")  # doctest: +SKIP
-        >>> store.append("data", df, format="table", index=False)  # doctest: +SKIP
+        >>> store.append(  # doctest: +SKIP
+        ...     "data", df, format="table", index=False, data_columns=["A"]
+        ... )
         >>> store.create_table_index("data", columns=["A"])  # doctest: +SKIP
         >>> store.close()  # doctest: +SKIP
         """
@@ -1927,7 +2014,7 @@ class HDFStore:
             raise TypeError("cannot create table index on a Fixed format store")
         s.create_index(columns=columns, optlevel=optlevel, kind=kind)
 
-    def groups(self) -> list:
+    def groups(self) -> list[Node]:
         """
         Return a list of all the top-level nodes.
 
@@ -2381,7 +2468,7 @@ class HDFStore:
         if getattr(value, "empty", None) and (format == "table" or append):
             warnings.warn(
                 "Writing an empty DataFrame or Series with format='table' "
-                "or append=True is a no-op; the HDFStore is not modified.",
+                f"or append=True is a no-op; nothing is written for key {key!r}.",
                 UserWarning,
                 stacklevel=find_stack_level(),
             )
@@ -2558,13 +2645,18 @@ class TableIterator:
 
         self.auto_close = auto_close
 
-    def __iter__(self) -> Iterator:
+    def __iter__(self) -> Iterator[Any]:
         # iterate
         if not self._called_get_result:
             raise ValueError("Cannot iterate until get_result is called.")
-        current = self.start
-        while current < self.stop:
-            stop = min(current + self.chunksize, self.stop)
+        if self.coordinates is None:
+            current, end = self.start, self.stop
+        else:
+            # the coordinates are already limited to rows in [start, stop), so
+            # walk them by position rather than by row number (GH#71278)
+            current, end = 0, len(self.coordinates)
+        while current < end:
+            stop = min(current + self.chunksize, end)
             if self.coordinates is None:
                 # no `where` filter: iterate by (start, stop) directly so we
                 # don't materialize an np.arange(0, nrows) coordinate array,
@@ -2595,7 +2687,9 @@ class TableIterator:
                 # read_coordinates raises a clear NotImplementedError if the
                 #  where is a column projection (e.g. "columns=['A']") rather
                 #  than a row filter (GH#12953).
-                self.coordinates = self.s.read_coordinates(where=self.where)
+                self.coordinates = self.s.read_coordinates(
+                    where=self.where, start=self.start, stop=self.stop
+                )
 
             return self
 
@@ -2877,7 +2971,7 @@ class IndexCol:
         """return my cython values"""
         return self.values
 
-    def __iter__(self) -> Iterator:
+    def __iter__(self) -> Iterator[Any]:
         return iter(self.values)
 
     def maybe_set_size(self, min_itemsize=None) -> None:
@@ -3006,9 +3100,7 @@ class IndexCol:
             if (
                 new_metadata is not None
                 and cur_metadata is not None
-                and not array_equivalent(
-                    new_metadata, cur_metadata, strict_nan=True, dtype_equal=True
-                )
+                and not array_equivalent(new_metadata, cur_metadata, strict_nan=True)
             ):
                 raise ValueError(
                     "cannot append a categorical with different categories "
@@ -3580,7 +3672,7 @@ class GenericFixed(Fixed):
     def _get_index_factory(self, attrs):
         index_class = self._alias_to_class(getattr(attrs, "index_class", ""))
 
-        factory: Callable
+        factory: Callable[..., Index]
 
         kwargs = {}
         if index_class == DatetimeIndex:
@@ -4248,7 +4340,7 @@ class Table(Fixed):
     levels: int | list[Hashable] = 1  # pyright: ignore[reportRedeclaration]
     is_table = True
 
-    metadata: list
+    metadata: list[Any]
 
     def __init__(
         self,
@@ -4259,8 +4351,8 @@ class Table(Fixed):
         index_axes: list[IndexCol] | None = None,
         non_index_axes: list[tuple[AxisInt, Any]] | None = None,
         values_axes: list[DataCol] | None = None,
-        data_columns: list | None = None,
-        info: dict | None = None,
+        data_columns: list[str] | None = None,
+        info: dict[Hashable, Any] | None = None,
         nan_rep=None,
     ) -> None:
         super().__init__(parent, group, encoding=encoding, errors=errors)
@@ -4460,8 +4552,8 @@ class Table(Fixed):
             Series(values, copy=False),
             format="table",
             encoding=self.encoding,
-            errors=self.errors,
-            nan_rep=self.nan_rep,
+            encoding_errors=self.errors,
+            na_rep=self.nan_rep,
             track_times=False,
         )
 
@@ -4757,7 +4849,7 @@ class Table(Fixed):
 
     def validate_data_columns(
         self, data_columns, min_itemsize, non_index_axes, index_cnames=()
-    ) -> list:
+    ) -> list[Hashable]:
         """
         take the input data_columns and min_itemize and create a data
         columns spec
@@ -4884,7 +4976,7 @@ class Table(Fixed):
             )
 
         # create according to the new data
-        new_non_index_axes: list = []
+        new_non_index_axes: list[Any] = []
 
         # nan_representation
         if nan_rep is None:
@@ -5650,7 +5742,7 @@ class AppendableTable(Table):
         values = selection.select_coords()
 
         # delete the rows in reverse order
-        sorted_series = Series(values, copy=False).sort_values()
+        sorted_series = Series(values, copy=False).sort_values(ignore_index=True)
         ln = len(sorted_series)
 
         if ln:
@@ -5985,12 +6077,12 @@ def _reindex_axis(
     obj: DataFrame, axis: AxisInt, labels: Index, other=None
 ) -> DataFrame:
     ax = obj._get_axis(axis)
-    labels = ensure_index(labels)
+    labels = ensure_index(labels, tupleize_list=False)
 
     # try not to reindex even if other is provided
     # if it equals our current index
     if other is not None:
-        other = ensure_index(other)
+        other = ensure_index(other, tupleize_list=False)
     if (other is None or labels.equals(other)) and labels.equals(ax):
         return obj
 
@@ -6067,7 +6159,7 @@ def _read_index_nan_rep(attrs, name: str = "nan_rep") -> str | None:
 
 
 def _make_nan_rep(
-    values: np.ndarray, mask: np.ndarray, existing: set | None = None
+    values: np.ndarray, mask: np.ndarray, existing: set[Any] | None = None
 ) -> str:
     """
     Choose a string NaN sentinel for a string column that does not collide with
@@ -6079,7 +6171,7 @@ def _make_nan_rep(
     sentinel is persisted for the whole column.
     """
     non_missing = values[~mask]
-    if lib.infer_dtype(non_missing, skipna=True) != "string":
+    if not lib.is_string_array(non_missing, skipna=True):
         # Only a str can equal the sentinel, and an elementwise == against a
         # list or ndarray element is not a bool. Dropping the rest also keeps an
         # unhashable element from raising here, ahead of the "Cannot serialize
@@ -6095,7 +6187,9 @@ def _make_nan_rep(
     return nan_rep
 
 
-def _read_stored_column_values(table, cname: str, encoding: str, errors: str) -> set:
+def _read_stored_column_values(
+    table, cname: str, encoding: str, errors: str
+) -> set[Any]:
     """
     Read the values already stored for a string column (GH#9604), so a NaN
     sentinel chosen for a later append cannot collide with them.
@@ -6110,7 +6204,7 @@ def _read_stored_column_values(table, cname: str, encoding: str, errors: str) ->
 
 def _make_data_col_nan_rep(
     blk_values,
-    columns: list,
+    columns: list[Hashable],
     existing_col,
     table,
     encoding: str,
@@ -6145,7 +6239,7 @@ def _make_data_col_nan_rep(
         # an elementwise == against a list/ndarray element is not a bool, and a
         # non-string column has _maybe_convert_for_string_atom's much better
         # "Cannot serialize the column" error waiting for it anyway
-        and lib.infer_dtype(flat, skipna=True) == "string"
+        and lib.is_string_array(flat, skipna=True)
         and (flat[~mask] == nan_rep).any()
     ):
         # A real value equal to the sentinel is indistinguishable from a
@@ -6167,7 +6261,7 @@ def _convert_index(
     encoding: str,
     errors: str,
     existing_nan_rep: str | None = None,
-    existing_values: set | None = None,
+    existing_values: set[Any] | None = None,
 ) -> IndexCol:
     assert isinstance(name, str)
 
@@ -6378,8 +6472,7 @@ def _maybe_convert_for_string_atom(
         )
 
     # see if we have a valid string type
-    inferred_type = lib.infer_dtype(data, skipna=False)
-    if inferred_type != "string":
+    if not lib.is_string_array(data, skipna=False):
         # we cannot serialize this data, so report an exception on a column
         # by column basis
 
@@ -6706,12 +6799,12 @@ class Selection:
         )
 
     @overload
-    def generate(self, where: dict | list | tuple | str) -> PyTablesExpr: ...
+    def generate(self, where: _WhereArg) -> PyTablesExpr: ...
 
     @overload
     def generate(self, where: None) -> None: ...
 
-    def generate(self, where: dict | list | tuple | str | None) -> PyTablesExpr | None:
+    def generate(self, where: _WhereArg | None) -> PyTablesExpr | None:
         """where can be a : dict,list,tuple,string"""
         if where is None:
             return None

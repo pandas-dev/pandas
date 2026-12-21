@@ -172,14 +172,14 @@ class TestFillNA:
         # GH#15522
         df = pd.DataFrame(
             {
-                "A": pd.date_range("20130101", periods=4, tz="US/Eastern"),
+                "A": pd.date_range("20130101", periods=4, tz="America/New_York"),
                 "B": [1, 2, np.nan, np.nan],
             }
         )
         result = df.ffill()
         expected = pd.DataFrame(
             {
-                "A": pd.date_range("20130101", periods=4, tz="US/Eastern"),
+                "A": pd.date_range("20130101", periods=4, tz="America/New_York"),
                 "B": [1.0, 2.0, 2.0, 2.0],
             }
         )
@@ -264,6 +264,22 @@ class TestFillNA:
         idx = pd.TimedeltaIndex(["1 days", "2 days", "1 days", pd.NaT, pd.NaT])
         df = pd.DataFrame({"a": pd.Categorical(idx)})
         tm.assert_frame_equal(df.fillna(value=pd.NaT), df)
+
+    def test_fillna_categorical_no_missing_values(self):
+        # GH#24079 a categorical column with nothing to fill does not raise
+        #  when the fill value is not one of its categories
+        df = pd.DataFrame(
+            {"cats": pd.Categorical(["a", "b", "a"]), "vals": [2.0, np.nan, 1.0]}
+        )
+        expected = pd.DataFrame(
+            {"cats": pd.Categorical(["a", "b", "a"]), "vals": [2.0, -9999.0, 1.0]}
+        )
+
+        result = df.fillna(-9999)
+        tm.assert_frame_equal(result, expected)
+
+        df.fillna(-9999, inplace=True)
+        tm.assert_frame_equal(df, expected)
 
     def test_fillna_with_categorical_series(self):
         # https://github.com/pandas-dev/pandas/issues/56329
@@ -850,7 +866,7 @@ def test_fillna_nones_inplace():
             [np.nan, np.nan, 3, np.nan, np.nan, np.nan, 7, np.nan, np.nan],
             [3.0, 3.0, 3.0, np.nan, np.nan, np.nan, 7.0, np.nan, np.nan],
             "bfill",
-            {"limit_area": "outside"},
+            {"limit_area": "OutSide"},
         ),
         (
             [np.nan, np.nan, 3, np.nan, np.nan, np.nan, 7, np.nan, np.nan],
@@ -866,6 +882,26 @@ def test_ffill_bfill_limit_area(data, expected_data, method, kwargs):
     expected = pd.DataFrame(expected_data)
     result = getattr(df, method)(**kwargs)
     tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "obj, method, kwargs",
+    [
+        (pd.Series([1.0, np.nan, 3.0]), "ffill", {"limit_area": "bogus"}),
+        (pd.DataFrame(), "bfill", {"limit_area": ""}),
+        (pd.Series([1]), "ffill", {"limit_area": True}),
+        (
+            pd.DataFrame({"a": [np.nan], "b": [1]}),
+            "bfill",
+            {"limit_area": pd.NA, "axis": 1, "inplace": True},
+        ),
+    ],
+)
+def test_ffill_bfill_invalid_limit_area(obj, method, kwargs):
+    # GH#72530
+    msg = r"Invalid limit_area: expecting one of \['inside', 'outside'\]"
+    with pytest.raises(ValueError, match=msg):
+        getattr(obj, method)(**kwargs)
 
 
 @pytest.mark.parametrize("test_frame", [True, False])
@@ -933,3 +969,21 @@ def test_fillna_fill_frame_with_duplicate_labels_raises(axis):
     msg = "Cannot align with an object that has duplicate labels"
     with pytest.raises(InvalidIndexError, match=msg):
         df.fillna(value)
+
+
+@pytest.mark.parametrize("axis", [1, "columns"])
+@pytest.mark.parametrize(
+    "method, expected_values",
+    [
+        ("ffill", [1.0, 1.0, 3.0]),
+        ("bfill", [1.0, 3.0, 3.0]),
+    ],
+)
+def test_pad_backfill_axis_1_inplace(method, expected_values, axis):
+    # GH#71159
+    df = pd.DataFrame([[1.0, np.nan, 3.0]], columns=["A", "B", "C"])
+    result = getattr(df, method)(axis=axis, inplace=True)
+    assert result is df
+    expected = pd.DataFrame([expected_values], columns=["A", "B", "C"])
+    tm.assert_frame_equal(result, expected)
+    tm.assert_frame_equal(df, expected)

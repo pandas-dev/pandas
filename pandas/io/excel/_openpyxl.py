@@ -57,6 +57,8 @@ class OpenpyxlWriter(ExcelWriter["Workbook"]):
 
         super().__init__(
             path,
+            date_format=date_format,
+            datetime_format=datetime_format,
             mode=mode,
             storage_options=storage_options,
             if_sheet_exists=if_sheet_exists,
@@ -667,7 +669,8 @@ class OpenpyxlReader(BaseExcelReader["Workbook"]):
             are forwarded to ``urllib.request.Request`` as header options. For other
             URLs (e.g. starting with "s3://", and "gcs://") the key-value pairs are
             forwarded to ``fsspec.open``. Please see ``fsspec`` and ``urllib`` for more
-            details, and for more examples on storage options refer `here
+            details, and for more examples on storage options refer to the
+            `remote file storage options guide
             <https://pandas.pydata.org/docs/user_guide/io.html?
             highlight=storage_options#reading-writing-remote-files>`_.
         engine_kwargs : dict, optional

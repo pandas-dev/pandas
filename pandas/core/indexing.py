@@ -18,6 +18,8 @@ import numpy as np
 
 from pandas._libs.indexing import NDFrameIndexerBase
 from pandas._libs.lib import (
+    is_bool,
+    is_bool_array,
     is_np_dtype,
     item_from_zerodim,
 )
@@ -32,6 +34,7 @@ from pandas.errors import (
     Pandas4Warning,
 )
 from pandas.errors.cow import _chained_assignment_msg
+from pandas.errors.messages import INVALID_SETITEM_VALUE
 from pandas.util._exceptions import find_stack_level
 
 from pandas.core.dtypes.cast import (
@@ -77,6 +80,7 @@ from pandas.core.dtypes.missing import (
 )
 
 from pandas.core import algorithms as algos
+from pandas.core.arrays.string_ import StringDtype
 import pandas.core.common as com
 from pandas.core.construction import (
     array as pd_array,
@@ -118,13 +122,20 @@ if TYPE_CHECKING:
     from pandas.core.arrays import ExtensionArray
     from pandas.core.base import IndexOpsMixin
 
-    _IndexSliceTuple: TypeAlias = tuple[IndexOpsMixin | Scalar | Sequence | slice, ...]
+    _IndexSliceTuple: TypeAlias = tuple[
+        IndexOpsMixin | Scalar | Sequence[Any] | slice, ...
+    ]
 
     _IndexSliceUnion: TypeAlias = (
-        Scalar | Sequence | slice | _IndexSliceTuple | tuple[_IndexSliceTuple, ...]
+        Scalar | Sequence[Any] | slice | _IndexSliceTuple | tuple[_IndexSliceTuple, ...]
     )
 
     _IndexSliceUnionT = TypeVar("_IndexSliceUnionT", bound=_IndexSliceUnion)
+
+    _NDFrameIndexerBase: TypeAlias = NDFrameIndexerBase[Any]
+else:
+    # the cdef class is not subscriptable at runtime
+    _NDFrameIndexerBase = NDFrameIndexerBase
 
 
 # "null slice"
@@ -813,7 +824,7 @@ class IndexingMixin:
         return _iAtIndexer("iat", self)
 
 
-class _LocationIndexer(NDFrameIndexerBase):
+class _LocationIndexer(_NDFrameIndexerBase):
     _valid_types: str
     axis: AxisInt | None = None
 
@@ -923,6 +934,71 @@ class _LocationIndexer(NDFrameIndexerBase):
         return indexer, value
 
     @final
+    def _maybe_restore_dropped_levels(self, key, indexer, value):
+        """
+        Relabel a Series/DataFrame value whose axis lacks the MultiIndex levels
+        matched by the leading scalars of that axis's key.
+
+        ``obj.loc[partial_key]`` drops those levels, so without this
+        ``obj.loc[partial_key] = obj.loc[partial_key] * 2`` aligns to all-NaN.
+        """
+        if not isinstance(value, (ABCSeries, ABCDataFrame)):
+            return value
+
+        if self.axis is not None:
+            key = _tupleize_axis_indexer(self.ndim, self.axis, key)
+        # mirror how _get_setitem_indexer split the key between the axes
+        if isinstance(indexer, tuple):
+            keys = key
+        else:
+            keys, indexer = (key,), (indexer,)
+
+        if value.ndim == 2:
+            axes = list(range(len(indexer)))
+        elif self.ndim == 1 or not (
+            # a dict is a missing scalar key, see convert_missing_indexer
+            is_scalar(indexer[0]) or isinstance(indexer[0], dict)
+        ):
+            # a Series value aligns on the rows unless they are selected by a scalar
+            axes = [0]
+        elif len(indexer) > 1:
+            axes = [1]
+        else:
+            return value
+
+        for axis in axes:
+            ax = self.obj._get_axis(axis)
+            idx = indexer[axis]
+            value_axis = axis if value.ndim == 2 else 0
+            value_ax = value._get_axis(value_axis)
+            ndropped = ax.nlevels - value_ax.nlevels
+            if (
+                not isinstance(ax, MultiIndex)
+                or not 0 < ndropped <= _count_leading_scalars(keys[axis])
+                or not (
+                    isinstance(idx, slice)
+                    or (is_list_like_indexer(idx) and getattr(idx, "ndim", 1) == 1)
+                )
+                or isinstance(idx, dict)
+            ):
+                continue
+            target = ax[idx]
+            if not len(target) or not target.is_unique or not value_ax.is_unique:
+                continue
+            dropped = target._drop_level_numbers(list(range(ndropped))[::-1])
+            # dropped repeats labels if the key matched several, see
+            #  test_loc_setitem_partial_key_matching_several_labels
+            positions = value_ax.get_indexer(dropped)
+            found = positions != -1
+            if not found.any():
+                # e.g. the value is already labeled like the target
+                continue
+            # labels unmatched on either side are left to the usual alignment
+            value = value.take(positions[found], axis=value_axis)
+            value = value.set_axis(target[found], axis=value_axis)
+        return value
+
+    @final
     def _ensure_listlike_indexer(self, key, axis=None) -> None:
         """
         Ensure that a list-like of column labels are all present by adding them if
@@ -952,6 +1028,7 @@ class _LocationIndexer(NDFrameIndexerBase):
             and is_list_like_indexer(key)
             and not com.is_bool_indexer(key)
             and all(is_hashable(k) for k in key)
+            and not _is_flat_tuple_label(key, self.obj.columns)
         ):
             # GH#38148
             keys = self.obj.columns.union(key, sort=False)
@@ -983,17 +1060,23 @@ class _LocationIndexer(NDFrameIndexerBase):
                 )
 
         check_dict_or_set_indexers(key)
+        # GH#70256 - Treat zero-dimensional ndarray keys as scalars.
         if isinstance(key, tuple):
             key = (list(x) if is_iterator(x) else x for x in key)
-            key = tuple(com.apply_if_callable(x, self.obj) for x in key)
+            key = tuple(
+                item_from_zerodim(com.apply_if_callable(x, self.obj)) for x in key
+            )
         else:
             maybe_callable = com.apply_if_callable(key, self.obj)
             key = self._raise_callable_usage(key, maybe_callable)
+            key = item_from_zerodim(key)
         # Capture the row count before _get_setitem_indexer which may add
         # columns (but not rows).
         orig_nrows = self.obj.shape[0]
         indexer = self._get_setitem_indexer(key)  # may alter self.obj
         self._has_valid_setitem_indexer(key)
+        if self.name == "loc":
+            value = self._maybe_restore_dropped_levels(key, indexer, value)
 
         # Capture dtype info cheaply between potential column expansion
         # (above) and potential row expansion (below).
@@ -1007,10 +1090,17 @@ class _LocationIndexer(NDFrameIndexerBase):
         iloc: _iLocIndexer = (
             cast("_iLocIndexer", self) if self.name == "iloc" else self.obj.iloc
         )
-        iloc._setitem_with_indexer(indexer, value, self.name)
-
-        if self.obj.shape[0] != orig_nrows:
-            self._post_expansion_casting(orig_dtype_info, orig_columns)
+        orig_mgr = self.obj._mgr
+        try:
+            iloc._setitem_with_indexer(indexer, value, self.name)
+            if self.obj.shape[0] != orig_nrows:
+                self._post_expansion_casting(orig_dtype_info, orig_columns)
+        except Exception:
+            if self.obj.shape[0] != orig_nrows:
+                # GH#15490 undo the added rows; adding rows copies, so
+                #  orig_mgr is unmodified
+                self.obj._mgr = orig_mgr
+            raise
 
     def _post_expansion_casting(
         self,
@@ -1023,7 +1113,11 @@ class _LocationIndexer(NDFrameIndexerBase):
         if self.obj.ndim == 1:
             assert not isinstance(orig_dtype_info, np.ndarray)
             if orig_dtype_info != self.obj.dtype:
-                orig_arr = pd_array([], dtype=orig_dtype_info)
+                if is_np_dtype(orig_dtype_info, "V"):
+                    # GH#49388 avoid pd.array's void-dtype warning
+                    orig_arr = pd_array(np.array([], dtype=orig_dtype_info))
+                else:
+                    orig_arr = pd_array([], dtype=orig_dtype_info)
                 new_arr = infer_and_maybe_downcast(orig_arr, self.obj._values)
                 new_ser = self.obj._constructor(
                     new_arr, index=self.obj.index, name=self.obj.name
@@ -1092,7 +1186,7 @@ class _LocationIndexer(NDFrameIndexerBase):
         raise AbstractMethodError(self)
 
     @final
-    def _expand_ellipsis(self, tup: tuple) -> tuple:
+    def _expand_ellipsis(self, tup: tuple[Any, ...]) -> tuple[Any, ...]:
         """
         If a tuple key includes an Ellipsis, replace it with an appropriate
         number of null slices.
@@ -1113,7 +1207,7 @@ class _LocationIndexer(NDFrameIndexerBase):
         return tup
 
     @final
-    def _validate_tuple_indexer(self, key: tuple) -> tuple:
+    def _validate_tuple_indexer(self, key: tuple[Any, ...]) -> tuple[Any, ...]:
         """
         Check the key for valid keys across my indexer.
         """
@@ -1129,7 +1223,7 @@ class _LocationIndexer(NDFrameIndexerBase):
         return key
 
     @final
-    def _is_nested_tuple_indexer(self, tup: tuple) -> bool:
+    def _is_nested_tuple_indexer(self, tup: tuple[Any, ...]) -> bool:
         """
         Returns
         -------
@@ -1140,14 +1234,14 @@ class _LocationIndexer(NDFrameIndexerBase):
         return False
 
     @final
-    def _convert_tuple(self, key: tuple) -> tuple:
+    def _convert_tuple(self, key: tuple[Any, ...]) -> tuple[Any, ...]:
         # Note: we assume _tupleize_axis_indexer has been called, if necessary.
         self._validate_key_length(key)
         keyidx = [self._convert_to_indexer(k, axis=i) for i, k in enumerate(key)]
         return tuple(keyidx)
 
     @final
-    def _validate_key_length(self, key: tuple) -> tuple:
+    def _validate_key_length(self, key: tuple[Any, ...]) -> tuple[Any, ...]:
         if len(key) > self.ndim:
             if key[0] is Ellipsis:
                 # e.g. Series.iloc[..., 3] reduces to just Series.iloc[3]
@@ -1159,7 +1253,7 @@ class _LocationIndexer(NDFrameIndexerBase):
         return key
 
     @final
-    def _getitem_tuple_same_dim(self, tup: tuple):
+    def _getitem_tuple_same_dim(self, tup: tuple[Any, ...]):
         """
         Index with indexers that should return an object of the same dimension
         as self.obj.
@@ -1187,7 +1281,7 @@ class _LocationIndexer(NDFrameIndexerBase):
         return retval
 
     @final
-    def _getitem_lowerdim(self, tup: tuple):
+    def _getitem_lowerdim(self, tup: tuple[Any, ...]):
         # we can directly get the axis result since the axis is specified
         if self.axis is not None:
             axis = self.obj._get_axis_number(self.axis)
@@ -1249,12 +1343,21 @@ class _LocationIndexer(NDFrameIndexerBase):
                 if com.is_null_slice(new_key):
                     return section
                 # This is an elided recursive call to iloc/loc
-                return getattr(section, self.name)[new_key]
+                result = getattr(section, self.name)[new_key]
+                if (
+                    isinstance(result, (ABCDataFrame, ABCSeries))
+                    and 2 * result.size <= section.size
+                    and _is_view_of_new_data(result, section)
+                ):
+                    # don't let a small view keep the whole temporary alive, GH#69477;
+                    #  a copy isn't worth it for a view of most of the temporary
+                    return result.copy()
+                return result
 
         raise IndexingError("not applicable")
 
     @final
-    def _getitem_nested_tuple(self, tup: tuple):
+    def _getitem_nested_tuple(self, tup: tuple[Any, ...]):
         # we have a nested tuple so have at least 1 multi-index level
         # we should be able to match up the dimensionality here
 
@@ -1341,10 +1444,10 @@ class _LocationIndexer(NDFrameIndexerBase):
             maybe_callable = self._raise_callable_usage(key, maybe_callable)
             return self._getitem_axis(maybe_callable, axis=axis)
 
-    def _is_scalar_access(self, key: tuple):
+    def _is_scalar_access(self, key: tuple[Any, ...]):
         raise NotImplementedError
 
-    def _getitem_tuple(self, tup: tuple):
+    def _getitem_tuple(self, tup: tuple[Any, ...]):
         raise AbstractMethodError(self)
 
     def _getitem_axis(self, key, axis: AxisInt):
@@ -1731,14 +1834,7 @@ class _LocIndexer(_LocationIndexer):
         # slice of integers (only if in the labels)
         # boolean not in slice and with boolean index
         ax = self.obj._get_axis(axis)
-        if isinstance(key, bool) and not (
-            is_bool_dtype(ax.dtype)
-            or ax.dtype.name == "boolean"
-            or (
-                isinstance(ax, MultiIndex)
-                and is_bool_dtype(ax.get_level_values(0).dtype)
-            )
-        ):
+        if isinstance(key, bool) and not _holds_bool_label(ax, key):
             raise KeyError(
                 f"{key}: boolean label can not be used without a boolean index"
             )
@@ -1751,7 +1847,7 @@ class _LocIndexer(_LocationIndexer):
     def _has_valid_setitem_indexer(self, indexer) -> bool:
         return True
 
-    def _is_scalar_access(self, key: tuple) -> bool:
+    def _is_scalar_access(self, key: tuple[Any, ...]) -> bool:
         """
         Returns
         -------
@@ -1765,10 +1861,10 @@ class _LocIndexer(_LocationIndexer):
             return False
 
         for i, k in enumerate(key):
-            if not is_scalar(k):
+            ax = self.obj.axes[i]
+            if not (is_scalar(k) or _is_flat_tuple_label(k, ax)):
                 return False
 
-            ax = self.obj.axes[i]
             if isinstance(ax, MultiIndex):
                 return False
 
@@ -1785,7 +1881,7 @@ class _LocIndexer(_LocationIndexer):
     # -------------------------------------------------------------------
     # MultiIndex Handling
 
-    def _multi_take_opportunity(self, tup: tuple) -> bool:
+    def _multi_take_opportunity(self, tup: tuple[Any, ...]) -> bool:
         """
         Check whether there is the possibility to use ``_multi_take``.
 
@@ -1809,7 +1905,7 @@ class _LocIndexer(_LocationIndexer):
         # just too complicated
         return not any(com.is_bool_indexer(x) for x in tup)
 
-    def _multi_take(self, tup: tuple):
+    def _multi_take(self, tup: tuple[Any, ...]):
         """
         Create the indexers for the passed tuple of keys, and
         executes the take operation. This allows the take operation to be
@@ -1865,7 +1961,14 @@ class _LocIndexer(_LocationIndexer):
             {axis: [keyarr, indexer]}, allow_dups=True
         )
 
-    def _getitem_tuple(self, tup: tuple):
+    def _getitem_tuple(self, tup: tuple[Any, ...]):
+        if (
+            self.axis is None
+            and len(tup) > self.ndim
+            and _is_flat_tuple_label(tup, self.obj.index)
+        ):
+            return self._get_label(tup, axis=0)
+
         with suppress(IndexingError):
             tup = self._expand_ellipsis(tup)
             return self._getitem_lowerdim(tup)
@@ -1883,7 +1986,7 @@ class _LocIndexer(_LocationIndexer):
         # GH#5567 this will fail if the label is not present in the axis.
         return self.obj.xs(label, axis=axis)
 
-    def _handle_lowerdim_multi_index_axis0(self, tup: tuple):
+    def _handle_lowerdim_multi_index_axis0(self, tup: tuple[Any, ...]):
         # we have an axis0 multi-index, handle or raise
         axis = self.axis or 0
         try:
@@ -1914,6 +2017,8 @@ class _LocIndexer(_LocationIndexer):
             return self._get_slice_axis(key, axis=axis)
         elif com.is_bool_indexer(key):
             return self._getbool_axis(key, axis=axis)
+        elif _is_flat_tuple_label(key, labels):
+            return self._get_label(key, axis=axis)
         elif is_list_like_indexer(key):
             # an iterable multi-selection
             if not (isinstance(key, tuple) and isinstance(labels, MultiIndex)):
@@ -1924,7 +2029,7 @@ class _LocIndexer(_LocationIndexer):
 
             # nested tuple slicing
             if is_nested_tuple(key, labels):
-                locs = labels.get_locs(key)
+                locs = labels._get_locs(key)
                 indexer: list[slice | npt.NDArray[np.intp]] = [slice(None)] * self.ndim
                 indexer[axis] = locs
                 result = self.obj.iloc[tuple(indexer)]
@@ -2003,6 +2108,9 @@ class _LocIndexer(_LocationIndexer):
 
         if isinstance(key, slice):
             return labels._convert_slice_indexer(key, kind="loc")
+
+        if _is_flat_tuple_label(key, labels):
+            return labels.get_loc(key)
 
         if (
             isinstance(key, tuple)
@@ -2329,7 +2437,7 @@ class _iLocIndexer(_LocationIndexer):
 
         return True
 
-    def _is_scalar_access(self, key: tuple) -> bool:
+    def _is_scalar_access(self, key: tuple[Any, ...]) -> bool:
         """
         Returns
         -------
@@ -2366,7 +2474,7 @@ class _iLocIndexer(_LocationIndexer):
 
     # -------------------------------------------------------------------
 
-    def _getitem_tuple(self, tup: tuple):
+    def _getitem_tuple(self, tup: tuple[Any, ...]):
         tup = self._validate_tuple_indexer(tup)
         with suppress(IndexingError):
             return self._getitem_lowerdim(tup)
@@ -2469,8 +2577,18 @@ class _iLocIndexer(_LocationIndexer):
         take_split_path = not self.obj._mgr.is_single_block
 
         if not take_split_path and isinstance(value, ABCDataFrame):
-            # Avoid cast of values
-            take_split_path = not value._mgr.is_single_block
+            info_axis = self.obj._info_axis_number
+            if (
+                isinstance(indexer, tuple)
+                and len(indexer) == self.ndim == 2
+                and is_integer(indexer[info_axis])
+            ):
+                # GH#58482 setting a scalar column with a DataFrame value must
+                # go through the split path to align columns and series properly
+                take_split_path = True
+            else:
+                # Avoid cast of values
+                take_split_path = not value._mgr.is_single_block
 
         # if there is only one block/type, still have to take split path
         # unless the block is one-dimensional or it can hold the value
@@ -2496,8 +2614,7 @@ class _iLocIndexer(_LocationIndexer):
         # GH#44103 - setting a scalar row across columns with a list-like
         # value must go through the split path so each column gets its
         # corresponding scalar value.  Restricted to ExtensionArray blocks:
-        # the non-split path already handles the others correctly, and forcing
-        # the split path there transposes rectangular nested values (GH#65241).
+        # the non-split path already handles the others correctly (GH#65241).
         if (
             not take_split_path
             and isinstance(indexer, tuple)
@@ -2565,9 +2682,23 @@ class _iLocIndexer(_LocationIndexer):
             # GH#42099 list-like (non-array-like): convert to an array first
             #  so we can preserve dtype the same way as the is_array_like path
             arr = sanitize_array(value, Index(range(len(value))), copy=False)
+            if is_integer(indexer[0]) and (
+                is_object_dtype(arr.dtype) or isinstance(arr.dtype, StringDtype)
+            ):
+                # GH#30649 the single cell holds the list-like itself, as in an
+                #  existing object column
+                empty_value = np.full(len(self.obj), np.nan, dtype=object)
+                empty_value[indexer[0]] = value
+                self.obj[key] = empty_value
+                return
             taker = -1 * np.ones(len(self.obj), dtype=np.intp)
             empty_value = algos.take_nd(arr, taker)
-            if isinstance(arr, np.ndarray) and arr.ndim == 1 and len(arr) == 1:
+            if (
+                arr.ndim == 1
+                and len(arr) == 1
+                and (isinstance(arr, np.ndarray) or is_integer(indexer[0]))
+            ):
+                # GH#46268 a length-1 value is unpacked
                 arr = arr[0]
             empty_value[indexer[0]] = arr
             self.obj[key] = empty_value
@@ -2685,18 +2816,29 @@ class _iLocIndexer(_LocationIndexer):
             if isinstance(value, ABCDataFrame):
                 self._setitem_with_indexer_frame_value(indexer, value, name)
 
+            elif self._is_scalar_access(indexer) and is_object_dtype(
+                self.obj.dtypes._values[ilocs[0]]
+            ):
+                # We are setting nested data into a single cell, only possible
+                #  for object dtype. Bypasses length checks, and precedes the
+                #  2-D check to match the single-block path. GH#69152
+                self._setitem_single_column(ilocs[0], value, pi)
+
+            elif (
+                is_scalar(pi)
+                and len(value) == len(ilocs)
+                and getattr(value, "ndim", 1) == 1
+            ):
+                # One row: one element per column even if the elements are
+                #  nested, matching the single-block path. GH#72446
+                for loc, v in zip(ilocs, value, strict=True):
+                    self._setitem_single_column(loc, v, pi)
+
             elif _is_2d_value_for_columns(value, len(ilocs)):
                 self._setitem_with_indexer_2d_value(indexer, value)
 
             elif len(ilocs) == 1 and lplane_indexer == len(value) and not is_scalar(pi):
                 # We are setting multiple rows in a single column.
-                self._setitem_single_column(ilocs[0], value, pi)
-
-            elif self._is_scalar_access(indexer) and is_object_dtype(
-                self.obj.dtypes._values[ilocs[0]]
-            ):
-                # We are setting nested data into a single cell,
-                # only possible for object dtype. Bypasses length checks.
                 self._setitem_single_column(ilocs[0], value, pi)
 
             elif len(ilocs) == 1 and 0 != lplane_indexer != len(value):
@@ -2717,18 +2859,20 @@ class _iLocIndexer(_LocationIndexer):
                 # We get here in one case via .loc with an all-False mask
                 pass
 
-            elif len(ilocs) == len(value):
-                # We are setting multiple columns in a single row.
-                for loc, v in zip(ilocs, value, strict=True):
-                    self._setitem_single_column(loc, v, pi)
-
             elif len(ilocs) == 1 and com.is_null_slice(pi) and len(self.obj) == 0:
                 # This is a setitem-with-expansion, see
                 #  test_loc_setitem_empty_append_expands_rows_mixed_dtype
                 # e.g. df = DataFrame(columns=["x", "y"])
                 #  df["x"] = df["x"].astype(np.int64)
                 #  df.loc[:, "x"] = [1, 2, 3]
+                # Checked before the single-row case so a length-1 value
+                #  enlarges too, GH#56203
                 self._setitem_single_column(ilocs[0], value, pi)
+
+            elif len(ilocs) == len(value):
+                # We are setting multiple columns in a single row.
+                for loc, v in zip(ilocs, value, strict=True):
+                    self._setitem_single_column(loc, v, pi)
 
             else:
                 raise ValueError(
@@ -2752,24 +2896,35 @@ class _iLocIndexer(_LocationIndexer):
             value = np.asarray(value)
 
         msg = "Must have equal len keys and value when setting with an ndarray"
+        if is_scalar(pi) and len(value) != 1:
+            # a scalar row key takes exactly one row
+            raise ValueError(msg)
+        width = len(value[0]) if isinstance(value, list) else value.shape[1]
+        if width not in (1, len(ilocs)):
+            raise ValueError(msg)
+        if width == 1 and len(ilocs) > 1:
+            # broadcast only a single row or one row per selected row
+            nrows = length_of_indexer(pi, self.obj.index)
+            if len(value) not in (1, nrows):
+                raise ValueError(msg)
         if isinstance(value, list):
-            nkeys = len(ilocs)
             rows = []
             for row in value:
-                if len(row) != nkeys:
+                if len(row) != width:
                     raise ValueError(msg)
                 if type(row) is not list:
                     row = _positional_row(row)
                 rows.append(row)
             value = rows
-        elif value.shape[1] != len(ilocs):
-            raise ValueError(msg)
 
         for i, loc in enumerate(ilocs):
+            # a one-column value broadcasts across every column, as numpy
+            #  does on the single-block path
+            pos = 0 if width == 1 else i
             if isinstance(value, list):
-                value_col = [row[i] for row in value]
+                value_col = [row[pos] for row in value]
             else:
-                value_col = value[:, i]
+                value_col = value[:, pos]
                 if is_object_dtype(value_col.dtype):
                     value_col = value_col.tolist()
             self._setitem_single_column(loc, value_col, pi)
@@ -2856,6 +3011,16 @@ class _iLocIndexer(_LocationIndexer):
             return
 
         elif is_full_setter:
+            if (
+                self.obj.empty
+                and is_list_like(value)
+                and isinstance(value, abc.Sized)
+                and len(value)
+            ):
+                # Enlarge to fit the value, including length 1 which would
+                #  otherwise broadcast into zero rows, GH#56203
+                self.obj.isetitem(loc, value)
+                return
             try:
                 self.obj._mgr.column_setitem(
                     loc, plane_indexer, value, inplace_only=True
@@ -2874,10 +3039,10 @@ class _iLocIndexer(_LocationIndexer):
                     #       df = pd.DataFrame({'a': [1, 2]})
                     #       df.loc[:, 'b'] = .3
                     # - Exclude `object`, as then no upcasting happens.
-                    # - Exclude empty initial object with enlargement,
-                    #   as then there's nothing to be inconsistent with.
+                    # - Exclude an empty frame, as then there's nothing
+                    #   to be inconsistent with.
                     raise TypeError(
-                        f"Invalid value '{value}' for dtype '{dtype}'"
+                        INVALID_SETITEM_VALUE.format(value=value, dtype=dtype)
                     ) from exc
                 self.obj.isetitem(loc, value)
         else:
@@ -3051,14 +3216,6 @@ class _iLocIndexer(_LocationIndexer):
                 "indexer instead, e.g. df.loc[key, :] = values.",
             )
 
-            if not len(self.obj.columns):
-                # GH#17895 no columns, just expand the index
-                new_index = self.obj.index.insert(len(self.obj.index), indexer)
-                self.obj._mgr = self.obj._constructor(
-                    index=new_index, columns=self.obj.columns
-                )._mgr
-                return
-
             has_dtype = hasattr(value, "dtype")
             if isinstance(value, ABCSeries):
                 # append a Series
@@ -3075,7 +3232,32 @@ class _iLocIndexer(_LocationIndexer):
                     if len(value) != len(self.obj.columns):
                         raise ValueError("cannot set a row with mismatched columns")
 
-                value = Series(value, index=self.obj.columns, name=indexer)
+                # GH#12499 inferring one dtype for the whole row can change a
+                #  value to suit another column, e.g. NaN -> NaT, so fall back
+                #  to object and let _append_internal infer each column.  An
+                #  empty frame ignores column dtypes below, so is left as is.
+                row = Series(value, index=self.obj.columns, name=indexer)
+                if (
+                    len(self.obj)
+                    and row.dtype != object
+                    and is_object_dtype(getattr(value, "dtype", object))
+                    and not all(
+                        _can_hold_row_dtype(dtype, row.dtype)
+                        for dtype in set(self.obj._mgr.get_dtypes())
+                    )
+                ):
+                    row = Series(
+                        value, index=self.obj.columns, name=indexer, dtype=object
+                    )
+                value = row
+
+            if not len(self.obj.columns):
+                # GH#17895 no columns, just expand the index
+                new_index = self.obj.index.insert(len(self.obj.index), indexer)
+                self.obj._mgr = self.obj._constructor(
+                    index=new_index, columns=self.obj.columns
+                )._mgr
+                return
 
             if not len(self.obj):
                 # We will ignore the existing dtypes instead of using
@@ -3280,7 +3462,7 @@ class _iLocIndexer(_LocationIndexer):
         raise ValueError("Incompatible indexer with DataFrame")
 
 
-class _ScalarAccessIndexer(NDFrameIndexerBase):
+class _ScalarAccessIndexer(_NDFrameIndexerBase):
     """
     Access scalars quickly.
     """
@@ -3564,8 +3746,9 @@ def _is_2d_value_for_columns(value, ncols: int) -> bool:
     Whether ``value`` should be treated as a 2-D value for ``ncols`` columns.
 
     A list of tuples aimed at a single column is per-cell values unless the
-    tuples are length-1 (GH#37629). With more columns it takes the 2-D path
-    whatever the tuple width, which rejects a mismatched one. GH#65264
+    tuples are length-1 (GH#37629). With more columns it is 2-D whatever the
+    tuple width (GH#65264). The split path checks first for a scalar row key
+    with one element per column, which stores each element as given.
     """
     if not _is_2d_value(value):
         return False
@@ -3575,6 +3758,21 @@ def _is_2d_value_for_columns(value, ncols: int) -> bool:
         and isinstance(value[0], tuple)
         and len(value[0]) != 1
     )
+
+
+def _is_view_of_new_data(obj: DataFrame | Series, section: DataFrame | Series) -> bool:
+    """
+    Check if ``obj`` views data first allocated by ``section``, i.e. a temporary
+    copy made while indexing rather than the data of the object being indexed.
+    """
+    section_blocks = {id(blk) for blk in section._mgr.blocks}
+    for blk in obj._mgr.blocks:
+        # the first reference is the block the data was created for; checking
+        #  only that one keeps this O(1), unlike has_reference
+        refs = blk.refs.referenced_blocks
+        if refs and id(refs[0]()) in section_blocks:
+            return True
+    return False
 
 
 def _is_2d_value(value) -> bool:
@@ -3620,7 +3818,21 @@ def _tuplify(ndim: int, loc: Hashable) -> tuple[Hashable | slice, ...]:
     return tuple(_tup)
 
 
-def _tupleize_axis_indexer(ndim: int, axis: AxisInt, key) -> tuple:
+def _count_leading_scalars(key) -> int:
+    """
+    Number of leading MultiIndex levels pinned to a single label by ``key``.
+    """
+    if not isinstance(key, tuple):
+        return int(is_scalar(key))
+    count = 0
+    for item in key:
+        if not is_scalar(item):
+            break
+        count += 1
+    return count
+
+
+def _tupleize_axis_indexer(ndim: int, axis: AxisInt, key) -> tuple[Any, ...]:
     """
     If we have an axis, adapt the given key to be axis-independent.
     """
@@ -3681,6 +3893,30 @@ def check_bool_indexer(index: Index, key) -> np.ndarray:
     return check_array_indexer(index, result)
 
 
+def _holds_bool_label(index: Index, key: bool) -> bool:
+    """
+    Check whether a bool ``key`` can be looked up as a label in ``index``.
+
+    For a MultiIndex, the key is matched against the first level.
+    """
+    if isinstance(index, MultiIndex):
+        index = index.levels[0]
+    if is_bool_dtype(index.dtype):
+        return True
+    if index.dtype != object:
+        return False
+    # object-dtype lookups match False to 0 and True to 1, so require that the
+    # matched labels are actually bools, see GH#20432, GH#50165
+    try:
+        loc = index.get_loc(key)
+    except KeyError:
+        return False
+    values = index._values[loc]
+    if isinstance(values, np.ndarray):
+        return is_bool_array(values)
+    return is_bool(values)
+
+
 def convert_missing_indexer(indexer):
     """
     Reverse convert a missing indexer, which is a dict
@@ -3697,7 +3933,9 @@ def convert_missing_indexer(indexer):
     return indexer, False
 
 
-def convert_from_missing_indexer_tuple(indexer: tuple, axes: list[Index]) -> tuple:
+def convert_from_missing_indexer_tuple(
+    indexer: tuple[Any, ...], axes: list[Index]
+) -> tuple[Any, ...]:
     """
     Create a filtered indexer that doesn't have any missing indexers.
     """
@@ -3716,6 +3954,20 @@ def maybe_convert_ix(*args):
         if not isinstance(arg, (np.ndarray, list, ABCSeries, Index)):
             return args
     return np.ix_(*args)
+
+
+def _is_flat_tuple_label(key, labels: Index) -> bool:
+    """
+    Whether ``key`` is a tuple that is itself a label of a non-MultiIndex axis,
+    and so should be looked up as one label rather than as a list of labels.
+    """
+    # GH#21574
+    return (
+        isinstance(key, tuple)
+        and not isinstance(labels, MultiIndex)
+        and is_hashable(key, allow_slice=False)
+        and key in labels
+    )
 
 
 def is_nested_tuple(tup, labels) -> bool:
@@ -3779,6 +4031,23 @@ def check_dict_or_set_indexers(key) -> None:
         raise TypeError(
             "Passing a dict as an indexer is not supported. Use a list instead."
         )
+
+
+def _can_hold_row_dtype(dtype: DtypeObj, row_dtype: DtypeObj) -> bool:
+    """
+    Does a value inferred as row_dtype land in a dtype column as it would
+    have if inferred on its own?
+    """
+    if dtype == row_dtype:
+        return True
+    # np.can_cast to object is always True, but an object column keeps the
+    #  converted value, see test_12499_object_column
+    return (
+        isinstance(dtype, np.dtype)
+        and dtype != object
+        and isinstance(row_dtype, np.dtype)
+        and np.can_cast(row_dtype, dtype)
+    )
 
 
 def _expansion_can_hold(orig: ExtensionArray, new_arr) -> bool:

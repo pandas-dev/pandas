@@ -694,7 +694,7 @@ def test_append_misc_empty_frame(temp_hdfstore):
     # 0 len
     df_empty = pd.DataFrame(columns=list("ABC"))
     msg = "Writing an empty DataFrame or Series with format='table'"
-    with tm.assert_produces_warning(UserWarning, match=msg):
+    with tm.assert_produces_warning(UserWarning, match=f"{msg}.*for key 'df'"):
         temp_hdfstore.append("df", df_empty)
     with pytest.raises(KeyError, match="'No object named df in the file'"):
         temp_hdfstore.select("df")
@@ -1029,12 +1029,12 @@ def test_append_string_nan_rep(temp_hdfstore):
         temp_hdfstore.append("sa", df_nan["A"])
 
     # nan_rep too big
-    temp_hdfstore.append("sb", df["B"], nan_rep="bars")
+    temp_hdfstore.append("sb", df["B"], na_rep="bars")
     with pytest.raises(ValueError, match=msg):
         temp_hdfstore.append("sb", df_nan["B"])
 
     # smaller modified nan_rep
-    temp_hdfstore.append("sc", df["A"], nan_rep="n")
+    temp_hdfstore.append("sc", df["A"], na_rep="n")
     temp_hdfstore.append("sc", df_nan["A"])
     result = temp_hdfstore["sc"]
     expected = pd.concat([df["A"], df_nan["A"]])

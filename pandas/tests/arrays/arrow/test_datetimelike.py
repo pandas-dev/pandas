@@ -276,7 +276,7 @@ def test_dt_time_preserve_unit(unit):
     tm.assert_series_equal(result, expected)
 
 
-@pytest.mark.parametrize("tz", [None, "UTC", "US/Pacific"])
+@pytest.mark.parametrize("tz", [None, "UTC", "America/Los_Angeles"])
 def test_dt_tz(tz):
     ser = pd.Series(
         [datetime(year=2023, month=1, day=2, hour=3), None],
@@ -286,14 +286,26 @@ def test_dt_tz(tz):
     assert result == timezones.maybe_get_tz(tz)
 
 
-def test_dt_isocalendar():
+@pytest.mark.parametrize(
+    "dtype",
+    [
+        ArrowDtype(pa.timestamp("ns")),
+        ArrowDtype(pa.timestamp("us")),
+        ArrowDtype(pa.timestamp("ns", tz="UTC")),
+        ArrowDtype(pa.timestamp("us", tz="America/Los_Angeles")),
+        ArrowDtype(pa.date32()),
+    ],
+    ids=str,
+)
+def test_dt_isocalendar(dtype):
+    # GH#72217 missing values must stay missing (not 0)
     ser = pd.Series(
         [datetime(year=2023, month=1, day=2, hour=3), None],
-        dtype=ArrowDtype(pa.timestamp("ns")),
+        dtype=dtype,
     )
     result = ser.dt.isocalendar()
     expected = pd.DataFrame(
-        [[2023, 1, 1], [0, 0, 0]],
+        [[2023, 1, 1], [None, None, None]],
         columns=["year", "week", "day"],
         dtype="int64[pyarrow]",
     )
@@ -309,7 +321,7 @@ def test_dt_isocalendar_preserves_index():
     )
     result = ser.dt.isocalendar()
     expected = pd.DataFrame(
-        [[2023, 1, 1], [0, 0, 0]],
+        [[2023, 1, 1], [None, None, None]],
         columns=["year", "week", "day"],
         index=["a", "b"],
         dtype="int64[pyarrow]",
@@ -338,10 +350,59 @@ def test_dt_strftime(request):
         dtype=ArrowDtype(pa.timestamp("ns")),
     )
     result = ser.dt.strftime("%Y-%m-%dT%H:%M:%S")
-    expected = pd.Series(
-        ["2023-01-02T03:00:00.000000000", None], dtype=ArrowDtype(pa.string())
-    )
+    expected = pd.Series(["2023-01-02T03:00:00", None], dtype=ArrowDtype(pa.string()))
     tm.assert_series_equal(result, expected)
+
+
+@pytest.mark.parametrize("unit", ["s", "ms", "us", "ns"])
+@pytest.mark.parametrize("tz", [None, "America/New_York"])
+@pytest.mark.parametrize("fmt", ["%Y-%m-%d %H:%M:%S", "%T", "%S.%f", "%H:%M:%S.%N %z"])
+def test_dt_strftime_matches_numpy(unit, tz, fmt, request):
+    # GH#55001 %S must not include fractional seconds; %f and %N are supported
+    if "%f" not in fmt and "%N" not in fmt:
+        _require_timezone_database(request)
+    values = [
+        "2023-04-05 13:00:01.5",
+        "1969-12-31 23:59:59.5",
+        "2023-11-05 05:30:00.5",  # ambiguous wall time in America/New_York
+        None,
+    ]
+    if unit == "s":
+        values = [None if val is None else val[:-2] for val in values]
+    dti = pd.DatetimeIndex(values).as_unit(unit)
+    if tz is not None:
+        dti = dti.tz_localize("UTC").tz_convert(tz)
+    expected = pd.Series(dti).dt.strftime(fmt).astype(object)
+    expected = expected.where(expected.notna(), None).astype(ArrowDtype(pa.string()))
+
+    ser = pd.Series(dti).astype(ArrowDtype(pa.timestamp(unit, tz)))
+    result = ser.dt.strftime(fmt)
+    tm.assert_series_equal(result, expected)
+
+
+@pytest.mark.parametrize("pa_type", [pa.date32(), pa.date64()])
+@pytest.mark.parametrize(
+    "fmt, exp",
+    [
+        ("%Y-%m-%d %H:%M:%S", "2023-04-05 00:00:00"),
+        ("%Y-%m-%d %H:%M:%S.%f", "2023-04-05 00:00:00.000000"),
+    ],
+)
+def test_dt_strftime_date(pa_type, fmt, exp, request):
+    # GH#55001
+    if "%f" not in fmt:
+        _require_timezone_database(request)
+    ser = pd.Series([date(2023, 4, 5), None], dtype=ArrowDtype(pa_type))
+    result = ser.dt.strftime(fmt)
+    expected = pd.Series([exp, None], dtype=ArrowDtype(pa.string()))
+    tm.assert_series_equal(result, expected)
+
+
+@pytest.mark.parametrize("fmt", ["%S", "%S.%f"])
+def test_dt_strftime_duration_raises(fmt):
+    ser = pd.Series([pd.Timedelta(1)], dtype=ArrowDtype(pa.duration("ns")))
+    with pytest.raises(pa.ArrowNotImplementedError, match=r"duration\[ns\]"):
+        ser.dt.strftime(fmt)
 
 
 @pytest.mark.parametrize("method", ["ceil", "floor", "round"])
@@ -423,7 +484,7 @@ def test_dt_tz_localize_none(request):
 
     ser = pd.Series(
         [datetime(year=2023, month=1, day=2, hour=3), None],
-        dtype=ArrowDtype(pa.timestamp("ns", tz="US/Pacific")),
+        dtype=ArrowDtype(pa.timestamp("ns", tz="America/Los_Angeles")),
     )
     result = ser.dt.tz_localize(None)
     expected = pd.Series(
@@ -441,11 +502,11 @@ def test_dt_tz_localize(unit, request):
         [datetime(year=2023, month=1, day=2, hour=3), None],
         dtype=ArrowDtype(pa.timestamp(unit)),
     )
-    result = ser.dt.tz_localize("US/Pacific")
+    result = ser.dt.tz_localize("America/Los_Angeles")
     exp_data = pa.array(
         [datetime(year=2023, month=1, day=2, hour=3), None], type=pa.timestamp(unit)
     )
-    exp_data = pa.compute.assume_timezone(exp_data, "US/Pacific")
+    exp_data = pa.compute.assume_timezone(exp_data, "America/Los_Angeles")
     expected = pd.Series(ArrowExtensionArray(exp_data))
     tm.assert_series_equal(result, expected)
 
@@ -464,9 +525,9 @@ def test_dt_tz_localize_nonexistent(nonexistent, exp_date, request):
         [datetime(year=2023, month=3, day=12, hour=2, minute=30), None],
         dtype=ArrowDtype(pa.timestamp("ns")),
     )
-    result = ser.dt.tz_localize("US/Pacific", nonexistent=nonexistent)
+    result = ser.dt.tz_localize("America/Los_Angeles", nonexistent=nonexistent)
     exp_data = pa.array([exp_date, None], type=pa.timestamp("ns"))
-    exp_data = pa.compute.assume_timezone(exp_data, "US/Pacific")
+    exp_data = pa.compute.assume_timezone(exp_data, "America/Los_Angeles")
     expected = pd.Series(ArrowExtensionArray(exp_data))
     tm.assert_series_equal(result, expected)
 
@@ -483,7 +544,7 @@ def test_dt_tz_convert_not_tz_raises():
 def test_dt_tz_convert_none():
     ser = pd.Series(
         [datetime(year=2023, month=1, day=2, hour=3), None],
-        dtype=ArrowDtype(pa.timestamp("ns", "US/Pacific")),
+        dtype=ArrowDtype(pa.timestamp("ns", "America/Los_Angeles")),
     )
     result = ser.dt.tz_convert(None)
     expected = pd.Series(
@@ -497,12 +558,12 @@ def test_dt_tz_convert_none():
 def test_dt_tz_convert(unit):
     ser = pd.Series(
         [datetime(year=2023, month=1, day=2, hour=3), None],
-        dtype=ArrowDtype(pa.timestamp(unit, "US/Pacific")),
+        dtype=ArrowDtype(pa.timestamp(unit, "America/Los_Angeles")),
     )
-    result = ser.dt.tz_convert("US/Eastern")
+    result = ser.dt.tz_convert("America/New_York")
     expected = pd.Series(
-        [ser[0].tz_convert("US/Eastern"), None],
-        dtype=ArrowDtype(pa.timestamp(unit, "US/Eastern")),
+        [ser[0].tz_convert("America/New_York"), None],
+        dtype=ArrowDtype(pa.timestamp(unit, "America/New_York")),
     )
     tm.assert_series_equal(result, expected)
 
@@ -582,17 +643,17 @@ def test_as_unit_timestamp_with_timezone(to_unit):
     # Test that timezone is preserved
     ser_numpy = pd.Series(
         pd.to_datetime(["2024-01-15 12:30:45.123456789"])
-        .tz_localize("US/Eastern")
+        .tz_localize("America/New_York")
         .as_unit("ns")
     )
-    ser_arrow = ser_numpy.astype("timestamp[ns, US/Eastern][pyarrow]")
+    ser_arrow = ser_numpy.astype("timestamp[ns, America/New_York][pyarrow]")
 
     result = ser_arrow.dt.as_unit(to_unit)
     expected = ser_numpy.dt.as_unit(to_unit).astype(
-        f"timestamp[{to_unit}, US/Eastern][pyarrow]"
+        f"timestamp[{to_unit}, America/New_York][pyarrow]"
     )
     tm.assert_series_equal(result, expected)
-    assert str(result.dtype) == f"timestamp[{to_unit}, tz=US/Eastern][pyarrow]"
+    assert str(result.dtype) == f"timestamp[{to_unit}, tz=America/New_York][pyarrow]"
 
 
 def test_as_unit_date_raises():
@@ -1046,8 +1107,8 @@ def test_timestamp_dtype_disallows_decimal():
 
 def test_timestamp_dtype_matches_to_datetime():
     # GH#61775
-    dtype1 = "datetime64[ns, US/Eastern]"
-    dtype2 = "timestamp[ns, US/Eastern][pyarrow]"
+    dtype1 = "datetime64[ns, America/New_York]"
+    dtype2 = "timestamp[ns, America/New_York][pyarrow]"
 
     ts = pd.Timestamp("2025-07-03 18:10")
 
@@ -1194,7 +1255,7 @@ def test_timestamp_reduction_consistency(unit, method):
 
 
 @pytest.mark.parametrize(
-    "target_tz, value_tz", [(None, "US/Eastern"), ("US/Eastern", None)]
+    "target_tz, value_tz", [(None, "America/New_York"), ("America/New_York", None)]
 )
 @pytest.mark.parametrize("method", ["where", "putmask"])
 def test_index_tz_mismatch_casts_to_object(target_tz, value_tz, method):

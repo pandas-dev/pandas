@@ -101,7 +101,18 @@ def test_agg_mapping_func_deprecated():
 
     s.agg(foo1, 0, 3, c=4)
     s.agg([foo1, foo2], 0, 3, c=4)
-    s.agg({"a": foo1, "b": foo2}, 0, 3, c=4)
+    # GH#23889
+    result = s.agg({"a": foo1, "b": foo2}, 0, 3, c=4)
+    expected = pd.concat({"a": s + 7, "b": s + 7})
+    tm.assert_series_equal(result, expected)
+
+
+def test_agg_dict_forwards_kwargs():
+    # GH#23889
+    ser = pd.Series([np.nan, np.nan])
+    result = ser.agg({"a": "sum"}, min_count=1)
+    expected = pd.Series([np.nan], index=["a"])
+    tm.assert_series_equal(result, expected)
 
 
 def test_series_apply_map_box_timestamps(by_row):
@@ -135,13 +146,13 @@ def test_apply_box_dt64():
 
 def test_apply_box_dt64tz():
     vals = [
-        pd.Timestamp("2011-01-01", tz="US/Eastern"),
-        pd.Timestamp("2011-01-02", tz="US/Eastern"),
+        pd.Timestamp("2011-01-01", tz="America/New_York"),
+        pd.Timestamp("2011-01-02", tz="America/New_York"),
     ]
-    ser = pd.Series(vals, dtype="M8[ns, US/Eastern]")
-    assert ser.dtype == "datetime64[ns, US/Eastern]"
+    ser = pd.Series(vals, dtype="M8[ns, America/New_York]")
+    assert ser.dtype == "datetime64[ns, America/New_York]"
     res = ser.apply(lambda x: f"{type(x).__name__}_{x.day}_{x.tz}", by_row="compat")
-    exp = pd.Series(["Timestamp_1_US/Eastern", "Timestamp_2_US/Eastern"])
+    exp = pd.Series(["Timestamp_1_America/New_York", "Timestamp_2_America/New_York"])
     tm.assert_series_equal(res, exp)
 
 

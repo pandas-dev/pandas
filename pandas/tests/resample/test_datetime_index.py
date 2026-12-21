@@ -1,4 +1,7 @@
-from datetime import datetime
+from datetime import (
+    UTC,
+    datetime,
+)
 from functools import partial
 import zoneinfo
 
@@ -601,7 +604,7 @@ def test_resample_ohlc_dataframe(unit):
     assert exp.columns.names[0] == "Cols"
     tm.assert_frame_equal(exp, res)
 
-    df.columns = [["a", "b"], ["c", "d"]]
+    df.columns = pd.MultiIndex.from_arrays([["a", "b"], ["c", "d"]])
     res = df.resample("h").ohlc()
     exp.columns = pd.MultiIndex.from_tuples(
         [
@@ -971,6 +974,73 @@ def test_resample_dst_midnight_last_nonexistent():
     expected = pd.Series([len(ts)], index=DatetimeIndex([ts.index[0]], freq="7D"))
 
     result = ts.resample("7D").sum()
+    tm.assert_series_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "dates, days",
+    [
+        # the bin edge for the first value falls in the DST gap
+        (["2024-04-26 01:00", "2024-04-27 00:00"], ["2024-04-26", "2024-04-27"]),
+        # all values are before the gap, the end edge falls in it
+        (["2024-04-24 00:00", "2024-04-25 00:00"], ["2024-04-24", "2024-04-25"]),
+    ],
+)
+def test_resample_day_tzaware_dst_midnight_nonexistent(dates, days, unit):
+    # GH#62601: Africa/Cairo skips 2024-04-26 00:00 (clocks go 23:59 -> 01:00),
+    # so a daily bin edge lands on a wall-clock time that does not exist
+    tz = "Africa/Cairo"
+    index = DatetimeIndex(dates).tz_localize(tz).as_unit(unit)
+    ser = pd.Series([1.0, 2.0], index=index)
+
+    result = ser.resample("D").mean()
+
+    expected_index = date_range(
+        days[0], days[1], freq="D", tz=tz, nonexistent="shift_forward", unit=unit
+    )
+    expected = pd.Series([1.0, 2.0], index=expected_index)
+    tm.assert_series_equal(result, expected)
+
+
+def test_resample_anchored_tzaware_dst_midnight_nonexistent(unit):
+    # GH#62601: 2024-04-26 is a Friday and its midnight does not exist in
+    # Africa/Cairo, so the W-FRI end edge falls in the DST gap; the Friday bin
+    # still ends at the end of Friday, so Saturday 00:30 is in the next bin
+    tz = "Africa/Cairo"
+    index = DatetimeIndex(
+        ["2024-04-22", "2024-04-25", "2024-04-27 00:30", "2024-04-27 02:00"]
+    )
+    index = index.tz_localize(tz).as_unit(unit)
+    ser = pd.Series([1, 2, 10, 100], index=index)
+
+    result = ser.resample("W-FRI").sum()
+
+    expected_index = date_range(
+        "2024-04-26",
+        "2024-05-03",
+        freq="W-FRI",
+        tz=tz,
+        nonexistent="shift_forward",
+        unit=unit,
+    )
+    expected = pd.Series([3, 110], index=expected_index)
+    tm.assert_series_equal(result, expected)
+
+
+def test_resample_day_tzaware_dst_midnight_ambiguous(unit):
+    # GH#62601: America/Havana repeats 2018-11-04 00:00-01:00; the first value
+    # is in the second occurrence, so normalizing it hits an ambiguous midnight
+    index = DatetimeIndex(["2018-11-04 05:30", "2018-11-05 06:00"], tz="UTC")
+    index = index.tz_convert("America/Havana").as_unit(unit)
+    ser = pd.Series([1, 2], index=index)
+
+    result = ser.resample("D").sum()
+
+    expected_index = DatetimeIndex(["2018-11-04", "2018-11-05"]).tz_localize(
+        "America/Havana", ambiguous=True
+    )
+    expected_index = DatetimeIndex(expected_index, freq="D").as_unit(unit)
+    expected = pd.Series([1, 2], index=expected_index)
     tm.assert_series_equal(result, expected)
 
 
@@ -1552,7 +1622,9 @@ def test_groupby_with_dst_time_change(unit):
 
 def test_resample_dst_anchor(unit):
     # 5172
-    dti = DatetimeIndex([datetime(2012, 11, 4, 23)], tz="US/Eastern").as_unit(unit)
+    dti = DatetimeIndex([datetime(2012, 11, 4, 23)], tz="America/New_York").as_unit(
+        unit
+    )
     df = pd.DataFrame([5], index=dti)
 
     dti = DatetimeIndex(df.index.normalize(), freq="D").as_unit(unit)
@@ -1564,7 +1636,7 @@ def test_resample_dst_anchor(unit):
         pd.DataFrame(
             [5],
             index=DatetimeIndex(
-                [datetime(2012, 11, 1)], tz="US/Eastern", freq="MS"
+                [datetime(2012, 11, 1)], tz="America/New_York", freq="MS"
             ).as_unit(unit),
         ),
     )
@@ -1665,7 +1737,7 @@ def test_resample_dst_anchor2(unit):
 def test_downsample_across_dst(unit):
     # GH 8531
     tz = zoneinfo.ZoneInfo("Europe/Berlin")
-    dt = datetime(2014, 10, 26)
+    dt = datetime(2014, 10, 26, tzinfo=UTC)
     dates = date_range(dt.astimezone(tz), periods=4, freq="2h").as_unit(unit)
     result = pd.Series(5, index=dates).resample("h").mean()
     expected = pd.Series(
@@ -1706,6 +1778,23 @@ def test_downsample_across_dst_weekly_2(unit):
             unit
         ),
         dtype=np.float64,
+    )
+    tm.assert_series_equal(result, expected)
+
+
+def test_downsample_weekly_ambiguous_midnight(unit):
+    # GH#51211 Azores falls back at midnight, so the 2022-10-30 bin label is ambiguous
+    tz = "Atlantic/Azores"
+    idx = date_range("2022-10-28", "2022-11-10", tz=tz, freq="15min").as_unit(unit)
+    result = pd.Series(1, index=idx).resample("W").sum()
+    # local midnights; the first is the earlier (DST) occurrence
+    dti = DatetimeIndex(
+        ["2022-10-30 00:00", "2022-11-06 01:00", "2022-11-13 01:00"], tz="UTC"
+    ).tz_convert(tz)
+    expected = pd.Series(
+        # 2022-10-30 is 25 hours long
+        [2 * 96 + 100, 7 * 96, 3 * 96 + 1],
+        index=DatetimeIndex(dti, freq="W").as_unit(unit),
     )
     tm.assert_series_equal(result, expected)
 
@@ -2290,9 +2379,9 @@ def test_resample_day_origin_offset():
 def test_resample_day_origin_tz_aware_index_warns():
     # GH#44996: origin only takes effect with Day freq on a tz-naive
     # DatetimeIndex; tz-aware indexes keep the prior behavior and warn
-    index = date_range("2021-01-01", periods=10, freq="D", tz="US/Eastern")
+    index = date_range("2021-01-01", periods=10, freq="D", tz="America/New_York")
     df = pd.DataFrame({"a": range(10)}, index=index)
-    origin = pd.Timestamp("2021-01-04", tz="US/Eastern")
+    origin = pd.Timestamp("2021-01-04", tz="America/New_York")
     msg = "The 'origin' keyword does not take effect"
 
     expected = df.resample("7D").sum()
@@ -2317,7 +2406,7 @@ def test_resample_day_origin_on_tz_naive_column():
     # tz-naive datetime column, even if the index is tz-aware
     df = pd.DataFrame(
         {"ts": date_range("2021-01-01", periods=10, freq="D"), "a": range(10)},
-        index=date_range("2021-01-01", periods=10, freq="D", tz="US/Eastern"),
+        index=date_range("2021-01-01", periods=10, freq="D", tz="America/New_York"),
     )
     origin = pd.Timestamp("2021-01-04")
     with tm.assert_produces_warning(None):
@@ -2336,6 +2425,60 @@ def test_resample_day_origin_period_index_warns():
     expected = ser.resample("7D").sum()
     with tm.assert_produces_warning(RuntimeWarning, match=msg):
         result = ser.resample("7D", origin=pd.Timestamp("2021-01-04")).sum()
+    tm.assert_series_equal(result, expected)
+
+
+@pytest.mark.parametrize("freq", ["MS", "QS", "YS", "B", "W", "ME"])
+@pytest.mark.parametrize("origin", ["end", "end_day"])
+def test_resample_origin_end_non_tick_freq_ignored(freq, origin):
+    # GH#47653: origin is ignored with a non-Tick freq, so an origin of
+    # "end"/"end_day" must not flip the closed/label defaults to "right"
+    index = date_range("2022-01-01", periods=60, freq="D")
+    ser = pd.Series(range(60), index=index)
+    msg = "The 'origin' keyword does not take effect"
+
+    expected = ser.resample(freq).size()
+    with tm.assert_produces_warning(RuntimeWarning, match=msg):
+        result = ser.resample(freq, origin=origin).size()
+    tm.assert_series_equal(result, expected)
+
+
+@pytest.mark.parametrize("origin", ["end", "end_day"])
+def test_resample_origin_end_day_freq_tz_aware_ignored(origin):
+    # GH#47653: with a Day freq origin is ignored on a tz-aware index, so it
+    # must not flip the closed/label defaults either
+    index = date_range("2022-01-01", periods=10, freq="6h", tz="America/New_York")
+    ser = pd.Series(range(10), index=index)
+    msg = "The 'origin' keyword does not take effect"
+
+    expected = ser.resample("D").size()
+    with tm.assert_produces_warning(RuntimeWarning, match=msg):
+        result = ser.resample("D", origin=origin).size()
+    tm.assert_series_equal(result, expected)
+
+    # but on a tz-naive index origin does take effect, matching the
+    # equivalent Tick freq
+    ser_naive = ser.tz_localize(None)
+    with tm.assert_produces_warning(None):
+        result = ser_naive.resample("D", origin=origin).size()
+    expected = ser_naive.resample("24h", origin=origin).size()
+    tm.assert_series_equal(result, expected, check_freq=False)
+
+
+def test_resample_origin_end_grouper_reused_across_indexes():
+    # GH#47653: the closed/label defaults depend on the binning axis, so a
+    # reused Grouper must not be affected by an earlier call
+    naive = pd.DataFrame(
+        {"a": range(10)}, index=date_range("2022-01-01", periods=10, freq="6h")
+    )
+    aware = naive.tz_localize("America/New_York")
+    grouper = Grouper(freq="D", origin="end")
+    msg = "The 'origin' keyword does not take effect"
+
+    expected = naive.groupby(grouper).size()
+    with tm.assert_produces_warning(RuntimeWarning, match=msg):
+        aware.groupby(grouper).size()
+    result = naive.groupby(grouper).size()
     tm.assert_series_equal(result, expected)
 
 
@@ -2395,3 +2538,61 @@ def test_groupby_multiday_grouper_closed_right_intraday():
         index=DatetimeIndex(["2019-12-31", "2020-01-02", "2020-01-04"], freq="2D"),
     )
     tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize("func", ["resample", "groupby"])
+def test_resample_dateoffset(func):
+    # GH#31697
+    df = pd.DataFrame(
+        {
+            "Timestamp": date_range("2020-01-01", "2020-03-01", periods=5),
+            "Amount": [5, 10, 15, 20, 25],
+        }
+    )
+    freq = pd.DateOffset(months=1)
+    if func == "resample":
+        result = df.resample(freq, on="Timestamp").sum()
+    else:
+        result = df.groupby(Grouper(key="Timestamp", freq=freq)).sum()
+
+    expected = pd.DataFrame(
+        {"Amount": [30, 20, 25]},
+        index=date_range("2020-01-01", periods=3, freq=freq, name="Timestamp"),
+    )
+    tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "closed, expected_dates, expected_values",
+    [
+        ("left", ["2024-01-15", "2024-02-15"], [31, 29]),
+        ("right", ["2023-12-15", "2024-01-15", "2024-02-15"], [1, 31, 28]),
+    ],
+)
+def test_resample_dateoffset_bins_start_at_first_day(
+    closed, expected_dates, expected_values
+):
+    # GH#31697
+    ser = pd.Series(1, index=date_range("2024-01-15", periods=60, freq="D"))
+    freq = pd.DateOffset(months=1)
+    result = ser.resample(freq, closed=closed).sum()
+
+    expected = pd.Series(
+        expected_values,
+        index=DatetimeIndex(expected_dates, freq=freq),
+    )
+    tm.assert_series_equal(result, expected)
+
+
+def test_resample_easter():
+    # GH#31697
+    ser = pd.Series(1, index=date_range("2020-01-01", "2021-12-31", freq="D"))
+    result = ser.resample(offsets.Easter()).sum()
+
+    expected = pd.Series(
+        [102, 357, 272],
+        index=DatetimeIndex(
+            ["2019-04-21", "2020-04-12", "2021-04-04"], freq=offsets.Easter()
+        ),
+    )
+    tm.assert_series_equal(result, expected)

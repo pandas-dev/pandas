@@ -184,6 +184,15 @@ def test_extract_expand_capture_groups(any_string_dtype):
     tm.assert_frame_equal(result, expected)
 
 
+def test_extract_expand_False_optional_group_unmatched(string_dtype_no_object):
+    # GH#72636
+    ser = pd.Series(["2020-a", "b", np.nan], dtype=string_dtype_no_object)
+    result = ser.str.extract(r"(\d+)?-?[ab]", expand=False)
+    expected = pd.Series(["2020", np.nan, np.nan], dtype=string_dtype_no_object)
+    tm.assert_series_equal(result, expected)
+    tm.assert_series_equal(result.isna(), pd.Series([False, True, True]))
+
+
 def test_extract_expand_capture_groups_index(index, any_string_dtype):
     # https://github.com/pandas-dev/pandas/issues/6348
     # not passing index to the extractor
@@ -784,7 +793,7 @@ def test_extract_end_of_string(any_string_dtype):
     # https://github.com/pandas-dev/pandas/pull/63613
     ser = pd.Series(["aa", "abc", "bb\n"], dtype=any_string_dtype)
 
-    # with dollar sign
+    # with dollar sign (matches $ before or after an ending newline)
     result = ser.str.extract("([ab]+)$")
     expected = pd.Series(["aa", np.nan, "bb"], dtype=any_string_dtype).to_frame()
     tm.assert_frame_equal(result, expected)

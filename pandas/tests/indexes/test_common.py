@@ -171,12 +171,19 @@ class TestCommon:
 
         assert index.copy(name="mario").name == "mario"
 
-        with pytest.raises(ValueError, match="Length of new names must be 1, got 2"):
-            index.copy(name=["mario", "luigi"])
+        # GH#19171 hashable list-likes are valid names, not a list of names
+        assert index.copy(name=("mario", "luigi")).name == ("mario", "luigi")
+        assert index.copy(name=("mario",)).name == ("mario",)
+        assert index.copy(name=("mario",), deep=True).name == ("mario",)
+        assert index.copy(name=frozenset({"mario"})).name == frozenset({"mario"})
+
+        msg = "Passing a list-like 'name'"
+        with tm.assert_produces_warning(Pandas4Warning, match=msg):
+            assert index.copy(name=["mario"]).name == "mario"
 
         msg = f"{type(index).__name__}.name must be a hashable type"
         with pytest.raises(TypeError, match=msg):
-            index.copy(name=[["mario"]])
+            index.copy(name=["mario", "luigi"])
 
     def test_unique_level(self, index_flat):
         # don't test a MultiIndex here (as its tested separated)
@@ -338,6 +345,29 @@ class TestCommon:
         tm.assert_index_equal(result_dropped, unique_idx)
         # validate shallow copy
         assert result_dropped is not unique_idx
+
+    @pytest.mark.parametrize("keep", ["invalid", 0, None, pd.NA])
+    def test_drop_duplicates_invalid_keep(self, index_flat, keep):
+        index = index_flat.drop_duplicates()
+        msg = re.escape('keep must be either "first", "last" or False')
+
+        with pytest.raises(ValueError, match=msg):
+            index.duplicated(keep=keep)
+
+        with pytest.raises(ValueError, match=msg):
+            index.drop_duplicates(keep=keep)
+
+    def test_drop_duplicates_numpy_false_keep(self):
+        index = pd.Index(["a", "a"])
+
+        expected_duplicated = np.array([True, True])
+        tm.assert_numpy_array_equal(
+            index.duplicated(keep=np.False_), expected_duplicated
+        )
+
+        expected = pd.Index([], dtype=index.dtype)
+        result = index.drop_duplicates(keep=np.False_)
+        tm.assert_index_equal(result, expected)
 
     def test_drop_duplicates_inplace(self, index):
         msg = r"drop_duplicates\(\) got an unexpected keyword argument"
@@ -550,3 +580,14 @@ def test_fillna_incompatible_value_deprecated_ea_dtype(data, dtype):
     with tm.assert_produces_warning(None):
         result = idx.fillna(data[0])
     tm.assert_index_equal(result, pd.Index([data[0], data[0]], dtype=dtype))
+
+
+@pytest.mark.parametrize(
+    "idx",
+    [pd.Index([1, 1, 2]), pd.MultiIndex.from_arrays([[1, 1, 2], ["a", "a", "b"]])],
+)
+def test_duplicated_non_keyword_deprecated(idx):
+    msg = rf"all arguments of {type(idx).__name__}\.duplicated will be keyword-only"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        result = idx.duplicated("last")
+    tm.assert_numpy_array_equal(result, idx.duplicated(keep="last"))

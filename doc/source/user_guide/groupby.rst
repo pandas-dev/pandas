@@ -6,8 +6,7 @@
 Group by: split-apply-combine
 *****************************
 
-By "group by" we are referring to a process involving one or more of the following
-steps:
+Grouping data involves one or more of these steps:
 
 * **Splitting** the data into groups based on some criteria.
 * **Applying** a function to each group independently.
@@ -19,30 +18,28 @@ might wish to do one of the following:
 * **Aggregation**: compute a summary statistic (or statistics) for each
   group. Some examples:
 
-    * Compute group sums or means.
-    * Compute group sizes / counts.
+  * Compute group sums or means.
+  * Compute group sizes / counts.
 
 * **Transformation**: perform some group-specific computations and return a
   like-indexed object. Some examples:
 
-    * Standardize data (zscore) within a group.
-    * Filling NAs within groups with a value derived from each group.
+  * Standardize data (zscore) within a group.
+  * Filling NAs within groups with a value derived from each group.
 
 * **Filtration**: discard some groups, according to a group-wise computation
   that evaluates to True or False. Some examples:
 
-    * Discard data that belong to groups with only a few members.
-    * Filter out data based on the group sum or mean.
+  * Discard data that belong to groups with only a few members.
+  * Filter out data based on the group sum or mean.
 
-Many of these operations are defined on GroupBy objects. These operations are similar
-to those of the :ref:`aggregating API <basics.aggregate>`,
+GroupBy objects provide many of these operations, which are similar to those in the
+:ref:`aggregation API <basics.aggregate>`,
 :ref:`window API <window.overview>`, and :ref:`resample API <timeseries.aggregate>`.
 
-It is possible that a given operation does not fall into one of these categories or
-is some combination of them. In such a case, it may be possible to compute the
-operation using GroupBy's ``apply`` method. This method will examine the results of the
-apply step and try to sensibly combine them into a single result if it doesn't fit into either
-of the above three categories.
+Some operations do not fit neatly into one of these categories. You may be able
+to perform them with GroupBy's ``apply`` method, which combines the results
+from each group into a single result.
 
 .. note::
 
@@ -60,9 +57,8 @@ a SQL-based tool (or ``itertools``), in which you can write code like:
    FROM SomeTable
    GROUP BY Column1, Column2
 
-We aim to make operations like this natural and easy to express using
-pandas. We'll address each area of GroupBy functionality, then provide some
-non-trivial examples / use cases.
+pandas makes these operations easy to express. This guide covers the GroupBy
+features and then shows examples.
 
 See the :ref:`cookbook<cookbook.grouping>` for some advanced strategies.
 
@@ -124,7 +120,7 @@ consider the following ``DataFrame``:
    df
 
 On a DataFrame, we obtain a GroupBy object by calling :meth:`~DataFrame.groupby`.
-This method returns a ``pandas.api.typing.DataFrameGroupBy`` instance.
+This method returns a :class:`pandas.api.typing.DataFrameGroupBy` instance.
 We could naturally group by either the ``A`` or ``B`` columns, or both:
 
 .. ipython:: python
@@ -186,7 +182,7 @@ only verifies that you've passed a valid mapping.
 GroupBy sorting
 ~~~~~~~~~~~~~~~~~~~~~~~~~
 
-By default the group keys are sorted during the ``groupby`` operation. You may however pass ``sort=False`` for potential speedups. With ``sort=False`` the order among group-keys follows the order of appearance of the keys in the original dataframe:
+By default the group keys are sorted during the ``groupby`` operation. You may however pass ``sort=False`` for potential speedups; it is also required when the group keys cannot be sorted. With ``sort=False`` the order among group-keys follows the order of appearance of the keys in the original dataframe:
 
 .. ipython:: python
 
@@ -632,7 +628,7 @@ Users can also provide their own User-Defined Functions (UDFs) for custom aggreg
 
     Aggregating with a UDF is often less performant than using
     the pandas built-in methods on GroupBy. Consider breaking up a complex operation
-    into a chain of operations that utilize the built-in methods.
+    into a chain of operations that use the built-in methods.
 
 .. ipython:: python
 
@@ -742,7 +738,7 @@ accepts the special syntax in :meth:`.DataFrameGroupBy.agg` and :meth:`.SeriesGr
 - The keywords are the *output* column names
 - The values are tuples whose first element is the column to select
   and the second element is the aggregation to apply to that column. pandas
-  provides the :class:`NamedAgg` namedtuple with the fields ``['column', 'aggfunc']``
+  provides the :class:`NamedAgg` dataclass with the fields ``column`` and ``aggfunc``
   to make it clearer what the arguments are. As usual, the aggregation can
   be a callable or a string alias.
 
@@ -757,7 +753,7 @@ accepts the special syntax in :meth:`.DataFrameGroupBy.agg` and :meth:`.SeriesGr
    )
 
 
-:class:`NamedAgg` is just a ``namedtuple``. Plain tuples are allowed as well.
+Plain tuples are allowed as well.
 
 .. ipython:: python
 
@@ -907,7 +903,7 @@ also accept User-Defined Functions (UDFs). The UDF must:
 
     Transforming by supplying ``transform`` with a UDF is
     often less performant than using the built-in methods on GroupBy.
-    Consider breaking up a complex operation into a chain of operations that utilize
+    Consider breaking up a complex operation into a chain of operations that use
     the built-in methods.
 
     All of the examples in this section can be made more performant by calling
@@ -962,7 +958,7 @@ We can also visually compare the original and transformed data sets.
 
    compare = pd.DataFrame({"Original": ts, "Transformed": transformed})
 
-   @savefig groupby_transform_plot.png
+   @savefig groupby_transform_plot.svg
    compare.plot()
 
 Transformation functions that have lower dimension outputs are broadcast to
@@ -1148,7 +1144,7 @@ The :class:`~DataFrameGroupBy.filter` method
 
     Filtering by supplying ``filter`` with a User-Defined Function (UDF) is
     often less performant than using the built-in methods on GroupBy.
-    Consider breaking up a complex operation into a chain of operations that utilize
+    Consider breaking up a complex operation into a chain of operations that use
     the built-in methods.
 
 The ``filter`` method takes a User-Defined Function (UDF) that, when applied to
@@ -1591,7 +1587,7 @@ We can easily visualize this with a boxplot:
 .. ipython:: python
    :okwarning:
 
-   @savefig groupby_boxplot.png
+   @savefig groupby_boxplot.svg
    df.groupby("g").boxplot()
 
 The result of calling ``boxplot`` is a dictionary whose keys are the values
@@ -1602,7 +1598,7 @@ See the :ref:`visualization documentation<visualization.box>` for more.
 .. warning::
 
   For historical reasons, ``df.groupby("g").boxplot()`` is not equivalent
-  to ``df.boxplot(by="g")``. See :ref:`here<visualization.box.return>` for
+  to ``df.boxplot(by="g")``. See :ref:`boxplot return types <visualization.box.return>` for
   an explanation.
 
 .. _groupby.pipe:
@@ -1613,7 +1609,7 @@ Piping function calls
 Similar to the functionality provided by ``DataFrame`` and ``Series``, functions
 that take ``GroupBy`` objects can be chained together using a ``pipe`` method to
 allow for a cleaner, more readable syntax. To read about ``.pipe`` in general terms,
-see :ref:`here <basics.pipe>`.
+see :ref:`basics.pipe`.
 
 Combining ``.groupby`` and ``.pipe`` is often useful when you need to reuse
 GroupBy objects.
@@ -1699,7 +1695,7 @@ GroupBy by indexer to 'resample' data
 
 Resampling produces new hypothetical samples (resamples) from already existing observed data or from a model that generates data. These new samples are similar to the pre-existing samples.
 
-In order for resample to work on indices that are non-datetimelike, the following procedure can be utilized.
+To resample data whose index isn't datetime-like, use the following approach.
 
 In the following examples, **df.index // 5** returns an integer array which is used to determine what gets selected for the groupby operation.
 

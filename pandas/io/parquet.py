@@ -24,7 +24,10 @@ from pandas.errors import (
     AbstractMethodError,
     Pandas4Warning,
 )
-from pandas.util._decorators import set_module
+from pandas.util._decorators import (
+    deprecate_first_arg_keyword,
+    set_module,
+)
 from pandas.util._exceptions import find_stack_level
 from pandas.util._validators import check_dtype_backend
 
@@ -241,6 +244,19 @@ class PyArrowImpl(BaseImpl):
             existing_metadata = table.schema.metadata
             merged_metadata = {**existing_metadata, **df_metadata}
             table = table.replace_schema_metadata(merged_metadata)
+
+        if partition_cols is None and kwargs:
+            # pyarrow opens the destination before validating kwargs, so a
+            # misspelled kwarg would clobber an existing file or be masked by
+            # an error about the path (GH#45815). Validate against a buffer,
+            # skipping kwargs that are single-use (encryption_properties on
+            # pyarrow<20) or record each write (metadata_collector).
+            self.api.parquet.write_table(
+                table.schema.empty_table(),
+                self.api.BufferOutputStream(),
+                compression=compression,
+                **{**kwargs, "metadata_collector": None, "encryption_properties": None},
+            )
 
         path_or_handle, handles, filesystem = _get_path_or_handle(
             path,
@@ -517,7 +533,8 @@ def to_parquet(
         For other URLs (e.g. starting with "s3://", and "gcs://") the
         key-value pairs are forwarded to ``fsspec.open``. Please see ``fsspec``
         and ``urllib`` for more details, and for more examples on storage
-        options refer `here <https://pandas.pydata.org/docs/user_guide/io.html?
+        options refer to the
+        `remote file storage options guide <https://pandas.pydata.org/docs/user_guide/io.html?
         highlight=storage_options#reading-writing-remote-files>`_.
     filesystem : fsspec or pyarrow filesystem, default None
         Filesystem object to use when reading the parquet file. Only implemented
@@ -571,8 +588,10 @@ def to_parquet(
 
 
 @set_module("pandas")
+@deprecate_first_arg_keyword(Pandas4Warning, "path")
 def read_parquet(
-    path: FilePath | ReadBuffer[bytes],
+    source: FilePath | ReadBuffer[bytes],
+    /,
     engine: str | lib.NoDefault = lib.no_default,
     columns: list[str] | None = None,
     storage_options: StorageOptions | None = None,
@@ -593,7 +612,7 @@ def read_parquet(
 
     Parameters
     ----------
-    path : str, path object or file-like object
+    source : str, path object or file-like object
         String, path object (implementing ``os.PathLike[str]``), or file-like
         object implementing a binary ``read()`` function.
         The string could be a URL. Valid URL schemes include http, ftp, s3,
@@ -608,6 +627,10 @@ def read_parquet(
         partitioned parquet files. Both pyarrow and fastparquet support
         paths to directories as well as file URLs. A directory path could be:
         ``file://localhost/path/to/tables`` or ``s3://bucket/partition_dir``.
+
+        .. versionchanged:: 3.2.0
+
+            Renamed from ``path``. Passing it by keyword is deprecated.
     engine : {'auto', 'pyarrow', 'fastparquet'}, default 'auto'
         Parquet library to use. If 'auto', then the option
         ``io.parquet.engine`` is used. The default ``io.parquet.engine``
@@ -634,7 +657,8 @@ def read_parquet(
         For other URLs (e.g. starting with "s3://", and "gcs://") the
         key-value pairs are forwarded to ``fsspec.open``. Please see ``fsspec``
         and ``urllib`` for more details, and for more examples on storage
-        options refer `here <https://pandas.pydata.org/docs/user_guide/io.html?
+        options refer to the
+        `remote file storage options guide <https://pandas.pydata.org/docs/user_guide/io.html?
         highlight=storage_options#reading-writing-remote-files>`_.
     dtype_backend : {'numpy_nullable', 'pyarrow'}
         Back-end data type applied to the resultant :class:`DataFrame`
@@ -758,7 +782,7 @@ def read_parquet(
     check_dtype_backend(dtype_backend)
 
     return impl.read(
-        path,
+        source,
         columns=columns,
         filters=filters,
         storage_options=storage_options,

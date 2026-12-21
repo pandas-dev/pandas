@@ -71,11 +71,11 @@ def test_rank_apply():
             pd.Timestamp("2018-01-06"),
         ],
         [
-            pd.Timestamp("2018-01-02", tz="US/Pacific"),
-            pd.Timestamp("2018-01-02", tz="US/Pacific"),
-            pd.Timestamp("2018-01-08", tz="US/Pacific"),
-            pd.Timestamp("2018-01-02", tz="US/Pacific"),
-            pd.Timestamp("2018-01-06", tz="US/Pacific"),
+            pd.Timestamp("2018-01-02", tz="America/Los_Angeles"),
+            pd.Timestamp("2018-01-02", tz="America/Los_Angeles"),
+            pd.Timestamp("2018-01-08", tz="America/Los_Angeles"),
+            pd.Timestamp("2018-01-02", tz="America/Los_Angeles"),
+            pd.Timestamp("2018-01-06", tz="America/Los_Angeles"),
         ],
         [
             pd.Timestamp("2018-01-02") - pd.Timestamp(0),
@@ -204,12 +204,12 @@ def test_infs_n_nans(grps, vals, ties_method, ascending, na_option, exp):
             np.nan,
         ],
         [
-            pd.Timestamp("2018-01-02", tz="US/Pacific"),
-            pd.Timestamp("2018-01-02", tz="US/Pacific"),
+            pd.Timestamp("2018-01-02", tz="America/Los_Angeles"),
+            pd.Timestamp("2018-01-02", tz="America/Los_Angeles"),
             np.nan,
-            pd.Timestamp("2018-01-08", tz="US/Pacific"),
-            pd.Timestamp("2018-01-02", tz="US/Pacific"),
-            pd.Timestamp("2018-01-06", tz="US/Pacific"),
+            pd.Timestamp("2018-01-08", tz="America/Los_Angeles"),
+            pd.Timestamp("2018-01-02", tz="America/Los_Angeles"),
+            pd.Timestamp("2018-01-06", tz="America/Los_Angeles"),
             np.nan,
             np.nan,
         ],
@@ -603,12 +603,12 @@ def test_non_unique_index():
     # GH 16577
     df = pd.DataFrame(
         {"A": [1.0, 2.0, 3.0, np.nan], "value": 1.0},
-        index=[pd.Timestamp("20170101", tz="US/Eastern")] * 4,
+        index=[pd.Timestamp("20170101", tz="America/New_York")] * 4,
     )
     result = df.groupby([df.index, "A"]).value.rank(ascending=True, pct=True)
     expected = pd.Series(
         [1.0, 1.0, 1.0, np.nan],
-        index=[pd.Timestamp("20170101", tz="US/Eastern")] * 4,
+        index=[pd.Timestamp("20170101", tz="America/New_York")] * 4,
         name="value",
     )
     tm.assert_series_equal(result, expected)
@@ -635,3 +635,48 @@ def test_groupby_op_with_nullables(na_option):
     result = df.groupby("x", dropna=False)["x"].rank(method="min", na_option=na_option)
     expected = pd.Series([1.0], dtype="Float64", name=result.name)
     tm.assert_series_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "vals",
+    [
+        pd.DatetimeIndex(["2024-01-02", None, "2024-01-01", "2024-01-03"]),
+        pd.DatetimeIndex(["2024-01-02", None, "2024-01-01", "2024-01-03"], tz="UTC"),
+        pd.to_timedelta([2, None, 1, 3], unit="D"),
+        pd.PeriodIndex(["2024-01-02", None, "2024-01-01", "2024-01-03"], freq="D"),
+    ],
+)
+@pytest.mark.parametrize(
+    "na_option,expected_values",
+    [
+        ("keep", [1.0, np.nan, np.nan, 2.0]),
+        ("top", [2.0, 1.0, np.nan, 3.0]),
+        ("bottom", [1.0, 3.0, np.nan, 2.0]),
+    ],
+)
+def test_rank_datetimelike_with_na_group_key(vals, na_option, expected_values):
+    # GH#69923
+    df = pd.DataFrame({"key": [0, 0, np.nan, 0], "val": vals})
+    gb = df.groupby("key")["val"]
+
+    result = gb.rank(na_option=na_option)
+    expected = pd.Series(expected_values, name="val")
+    tm.assert_series_equal(result, expected)
+
+
+def test_rank_numeric_only():
+    # GH#44438
+    df = pd.DataFrame(
+        {
+            "key": [1, 1, 1, 2, 2],
+            "str": list("abcde"),
+            "cat": pd.Categorical(list("xyzxy")),
+            "num": [1.0, 3.0, 2.0, 5.0, 4.0],
+            "flag": [True, False, True, False, True],
+        }
+    )
+    gb = df.groupby("key")
+
+    result = gb.rank(ascending=False, numeric_only=True)
+    expected = gb[["num", "flag"]].rank(ascending=False)
+    tm.assert_frame_equal(result, expected)

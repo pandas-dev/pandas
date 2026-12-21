@@ -1,6 +1,8 @@
 import numpy as np
 import pytest
 
+from pandas.errors import Pandas4Warning
+
 import pandas as pd
 import pandas._testing as tm
 
@@ -203,3 +205,43 @@ def test_value_counts_with_missing_category():
         name="count",
     )
     tm.assert_series_equal(result, expected)
+
+
+def test_value_counts_categorical_unobserved_combination():
+    # GH#44001
+    df = pd.DataFrame(
+        {
+            "gender": ["male", "female", "male", "female", "male"],
+            "country": ["BR", "BR", "US", "BR", "US"],
+        },
+        dtype="category",
+    )
+    result = df.value_counts()
+    expected = pd.Series(
+        [2, 2, 1, 0],
+        index=pd.MultiIndex.from_arrays(
+            [
+                pd.CategoricalIndex(
+                    ["male", "female", "male", "female"],
+                    categories=["female", "male"],
+                    name="gender",
+                ),
+                pd.CategoricalIndex(
+                    ["US", "BR", "BR", "US"], categories=["BR", "US"], name="country"
+                ),
+            ]
+        ),
+        name="count",
+    )
+    tm.assert_series_equal(result, expected)
+
+
+def test_value_counts_non_keyword_deprecated():
+    df = pd.DataFrame({"a": [1, 1, 2]})
+    msg = (
+        r"all arguments of DataFrame\.value_counts except for the argument "
+        "'subset' will be keyword-only"
+    )
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        result = df.value_counts(["a"], True)
+    tm.assert_series_equal(result, df.value_counts(["a"], normalize=True))

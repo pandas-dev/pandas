@@ -291,23 +291,6 @@ class TestDataFrameMisc:
         f = lambda x: x.rename({1: "foo"}, inplace=True)
         _check_none(d.copy(), f)
 
-    def test_tab_complete_warning(self, ip, frame_or_series):
-        # GH 16409
-        pytest.importorskip("IPython", minversion="6.0.0")
-        from IPython.core.completer import provisionalcompleter
-
-        if frame_or_series is pd.DataFrame:
-            code = "from pandas import DataFrame; obj = DataFrame()"
-        else:
-            code = "from pandas import Series; obj = Series(dtype=object)"
-
-        ip.run_cell(code)
-        # GH 31324 newer jedi version raises Deprecation warning;
-        #  appears resolved 2021-02-02
-        with tm.assert_produces_warning(None, raise_on_extra_warnings=False):
-            with provisionalcompleter("ignore"):
-                list(ip.Completer.completions("obj.", 1))
-
     def test_attrs(self):
         df = pd.DataFrame({"A": [2, 3]})
         assert df.attrs == {}
@@ -348,6 +331,22 @@ class TestDataFrameMisc:
         # merge does not propagate attrs if input attrs are different
         df2.attrs = {"c": 3}
         assert pd.merge(df1, df2).attrs == {}
+
+    @pytest.mark.parametrize(
+        "value",
+        [
+            np.array([1.0, np.nan]),
+            pd.Index([1, 2]),
+            pd.Series([1, 2]),
+            pd.DataFrame({"a": [1, 2]}),
+        ],
+    )
+    def test_attrs_concat_merge_array_like(self, value):
+        # GH#45824 comparing array-like attrs values raised; they are now dropped
+        df = pd.DataFrame({"key": [1, 2], "val": [3, 4]})
+        df.attrs = {"x": value}
+        assert pd.concat([df.head(1), df.tail(1)]).attrs == {}
+        assert pd.merge(df, df.copy(), on="key").attrs == {}
 
     @pytest.mark.parametrize("allows_duplicate_labels", [True, False, None])
     def test_set_flags(

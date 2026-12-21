@@ -407,11 +407,11 @@ def is_datetime64tz_dtype(arr_or_dtype) -> bool:
     False
     >>> is_datetime64tz_dtype(pd.DatetimeIndex([1, 2, 3]))  # tz-naive
     False
-    >>> is_datetime64tz_dtype(pd.DatetimeIndex([1, 2, 3], tz="US/Eastern"))
+    >>> is_datetime64tz_dtype(pd.DatetimeIndex([1, 2, 3], tz="America/New_York"))
     True
 
     >>> from pandas import DatetimeTZDtype
-    >>> dtype = DatetimeTZDtype("ns", tz="US/Eastern")
+    >>> dtype = DatetimeTZDtype("ns", tz="America/New_York")
     >>> s = pd.Series([], dtype=dtype)
     >>> is_datetime64tz_dtype(dtype)
     True
@@ -1087,7 +1087,7 @@ def is_datetime64_any_dtype(arr_or_dtype) -> bool:
     False
     >>> is_datetime64_any_dtype(np.datetime64)  # can be tz-naive
     True
-    >>> is_datetime64_any_dtype(DatetimeTZDtype("ns", "US/Eastern"))
+    >>> is_datetime64_any_dtype(DatetimeTZDtype("ns", "America/New_York"))
     True
     >>> is_datetime64_any_dtype(np.array(["a", "b"]))
     False
@@ -1152,7 +1152,7 @@ def is_datetime64_ns_dtype(arr_or_dtype) -> bool:
     False
     >>> is_datetime64_ns_dtype(np.datetime64)  # no unit
     False
-    >>> is_datetime64_ns_dtype(DatetimeTZDtype("ns", "US/Eastern"))
+    >>> is_datetime64_ns_dtype(DatetimeTZDtype("ns", "America/New_York"))
     True
     >>> is_datetime64_ns_dtype(np.array(["a", "b"]))
     False
@@ -1294,9 +1294,9 @@ def needs_i8_conversion(dtype: DtypeObj | None) -> bool:
     False
     >>> needs_i8_conversion(pd.Series([], dtype="timedelta64[ns]"))
     False
-    >>> needs_i8_conversion(pd.DatetimeIndex([1, 2, 3], tz="US/Eastern"))
+    >>> needs_i8_conversion(pd.DatetimeIndex([1, 2, 3], tz="America/New_York"))
     False
-    >>> needs_i8_conversion(pd.DatetimeIndex([1, 2, 3], tz="US/Eastern").dtype)
+    >>> needs_i8_conversion(pd.DatetimeIndex([1, 2, 3], tz="America/New_York").dtype)
     True
     """
     if isinstance(dtype, np.dtype):
@@ -1928,7 +1928,8 @@ def is_all_strings(value: ArrayLike) -> bool:
     Check if this is an array of strings that we should try parsing.
 
     Includes object-dtype ndarray containing all-strings, StringArray,
-    and Categorical with all-string categories.
+    ArrowExtensionArray of pa.string or pa.large_string, and Categorical with
+    all-string categories.
     Does not include numpy string dtypes.
     """
     dtype = value.dtype
@@ -1942,6 +1943,8 @@ def is_all_strings(value: ArrayLike) -> bool:
             )
     elif isinstance(dtype, CategoricalDtype):
         return dtype.categories.inferred_type == "string"
+    elif isinstance(dtype, ArrowDtype):
+        return dtype.kind == "U"
     return dtype == "string"
 
 

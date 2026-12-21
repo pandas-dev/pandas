@@ -88,8 +88,8 @@ Each of these aliases listed in the table below can be found by importing them f
      - Argument type for ``formatters`` in :meth:`DataFrame's <pandas.DataFrame.to_string>` and :meth:`Series' <pandas.Series.to_string>` ``to_string()`` methods
    * - .. type:: FromDictOrient
      - Argument type for ``orient`` in :meth:`DataFrame.from_dict() <pandas.DataFrame.from_dict>`
-   * - .. type:: HTMLFlavors
-     - Argument type for ``flavor`` in :meth:`pandas.read_html`
+   * - .. type:: HTMLEngine
+     - Argument type for ``engine`` in :meth:`pandas.read_html`
    * - .. type:: IgnoreRaise
      - Argument type for ``errors`` in multiple methods
    * - .. type:: IndexLabel
@@ -119,7 +119,7 @@ Each of these aliases listed in the table below can be found by importing them f
    * - .. type:: NsmallestNlargestKeep
      - Argument type for ``keep`` in :meth:`DataFrame's <pandas.DataFrame.nlargest>` and :meth:`Series' <pandas.Series.nlargest>` ``nlargest()``, :meth:`DataFrame's <pandas.DataFrame.nsmallest>` and :meth:`Series' <pandas.Series.nsmallest>` ``nsmallest()``, and :meth:`SeriesGroupBy's <pandas.api.typing.SeriesGroupBy.nlargest>` ``nlargest()`` methods
    * - .. type:: OpenFileErrors
-     - Argument type for ``errors`` in :meth:`DataFrame's <pandas.DataFrame.to_hdf>`, :meth:`Series' <pandas.Series.to_hdf>` ``to_hdf()`` methods, and :meth:`DataFrame's <pandas.DataFrame.to_csv>` and :meth:`Series' <pandas.Series.to_csv>` ``to_csv()`` methods
+     - Argument type for ``encoding_errors`` in :meth:`DataFrame's <pandas.DataFrame.to_hdf>`, :meth:`Series' <pandas.Series.to_hdf>` ``to_hdf()`` methods, and :meth:`DataFrame's <pandas.DataFrame.to_csv>` and :meth:`Series' <pandas.Series.to_csv>` ``to_csv()`` methods
    * - .. type:: Ordered
      - Return type for :attr:`ordered <pandas.CategoricalDtype.ordered>` in :class:`pandas.CategoricalDtype` and :class:`pandas.Categorical`
    * - .. type:: ParquetCompressionOptions
@@ -178,5 +178,5 @@ Each of these aliases listed in the table below can be found by importing them f
      - Additional argument type corresponding to buffers for various file output methods
    * - .. type:: WriteExcelBuffer
      - Additional argument type corresponding to buffers for :meth:`DataFrame's <pandas.DataFrame.to_excel>`, :meth:`Series' <pandas.Series.to_excel>`  and :meth:`Styler's <pandas.io.formats.style.Styler.to_excel>` ``to_excel()`` methods
-   * - .. type:: XMLParsers
-     - Argument type for ``parser`` in :meth:`DataFrame.to_xml() <pandas.DataFrame.to_xml>` and :meth:`pandas.read_xml`
+   * - .. type:: XMLEngine
+     - Argument type for ``engine`` in :meth:`DataFrame.to_xml() <pandas.DataFrame.to_xml>` and :meth:`pandas.read_xml`

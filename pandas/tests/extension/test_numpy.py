@@ -19,6 +19,8 @@ will never be held in an Index.
 import numpy as np
 import pytest
 
+from pandas.errors import Pandas4Warning
+
 from pandas.core.dtypes.dtypes import NumpyEADtype
 
 import pandas as pd
@@ -171,15 +173,21 @@ skip_nested = pytest.mark.usefixtures("skip_numpy_object")
 
 
 class TestNumpyExtensionArray(base.ExtensionTests):
+    def test_combine_le(self, data_repeated, dtype, using_python_scalars):
+        if using_python_scalars and dtype.kind == "c":
+            # Series.combine passes Python complex values, which are not ordered
+            orig_data1, orig_data2 = data_repeated(2)
+            s1 = pd.Series(orig_data1)
+            s2 = pd.Series(orig_data2)
+            with pytest.raises(TypeError, match="'<=' not supported"):
+                s1.combine(s2, lambda x1, x2: x1 <= x2)
+        else:
+            super().test_combine_le(data_repeated)
+
     @pytest.mark.skip(reason="We don't register our dtype")
     # We don't want to register. This test should probably be split in two.
     def test_from_dtype(self, data):
         pass
-
-    @skip_nested
-    def test_series_constructor_scalar_with_index(self, data, dtype):
-        # ValueError: Length of passed values is 1, index implies 3.
-        super().test_series_constructor_scalar_with_index(data, dtype)
 
     def test_check_dtype(self, data, request, using_infer_string):
         if data.dtype.numpy_dtype == "object":
@@ -210,33 +218,35 @@ class TestNumpyExtensionArray(base.ExtensionTests):
         super().test_shift_fill_value(data)
 
     @skip_nested
-    def test_fillna_limit_frame(self, data_missing):
-        # GH#58001
-        # The "scalar" for this array isn't a scalar.
-        super().test_fillna_limit_frame(data_missing)
-
-    @skip_nested
-    def test_fillna_limit_series(self, data_missing):
-        # GH#58001
-        # The "scalar" for this array isn't a scalar.
-        super().test_fillna_limit_series(data_missing)
-
-    @skip_nested
-    def test_fillna_copy_frame(self, data_missing):
-        # The "scalar" for this array isn't a scalar.
-        super().test_fillna_copy_frame(data_missing)
-
-    @skip_nested
-    def test_fillna_copy_series(self, data_missing):
-        # The "scalar" for this array isn't a scalar.
-        super().test_fillna_copy_series(data_missing)
-
-    @skip_nested
     def test_searchsorted(self, data_for_sorting, as_series):
         # TODO: NumpyExtensionArray.searchsorted calls ndarray.searchsorted which
         #  isn't quite what we want in nested data cases. Instead we need to
         #  adapt something like libindex._bin_search.
         super().test_searchsorted(data_for_sorting, as_series)
+
+    @pytest.mark.filterwarnings(
+        "ignore:.*deprecated on complex data:pandas.errors.Pandas4Warning"
+    )
+    @pytest.mark.parametrize("method", ["argmax", "argmin"])
+    def test_argmin_argmax_empty_array(self, method, data):
+        super().test_argmin_argmax_empty_array(method, data)
+
+    @pytest.mark.filterwarnings(
+        "ignore:.*deprecated on complex data:pandas.errors.Pandas4Warning"
+    )
+    @pytest.mark.parametrize("method", ["argmax", "argmin"])
+    def test_argmin_argmax_all_na(self, method, data, na_value):
+        super().test_argmin_argmax_all_na(method, data, na_value)
+
+    def _compare_other(self, ser, data, op, other):
+        warn = None
+        if op.__name__ not in ["eq", "ne"] and data.dtype.kind == "c":
+            # GH#43770 complex has no natural ordering
+            warn = Pandas4Warning
+        with tm.assert_produces_warning(
+            warn, match="deprecated on complex data", check_stacklevel=False
+        ):
+            super()._compare_other(ser, data, op, other)
 
     @pytest.mark.xfail(reason="NumpyExtensionArray.diff may fail on dtype")
     def test_diff(self, data, periods):
@@ -333,6 +343,8 @@ class TestNumpyExtensionArray(base.ExtensionTests):
     def _supports_reduction(self, ser: pd.Series, op_name: str) -> bool:
         if ser.dtype.kind == "O":
             return op_name in ["sum", "min", "max", "any", "all", "count"]
+        if ser.dtype.kind == "c":
+            return op_name not in ["skew", "kurt"]
         return True
 
     def check_reduce(self, ser: pd.Series, op_name: str, skipna: bool):
@@ -343,33 +355,29 @@ class TestNumpyExtensionArray(base.ExtensionTests):
         cmp_dtype = ser.dtype.numpy_dtype  # type: ignore[union-attr]
         alt = ser.astype(cmp_dtype)
         exp_op = getattr(alt, op_name)
-        if op_name == "count":
-            result = res_op()
-            expected = exp_op()
-        else:
-            result = res_op(skipna=skipna)
-            expected = exp_op(skipna=skipna)
+        warn = None
+        if op_name in ["median", "min", "max"] and ser.dtype.kind == "c":
+            warn = Pandas4Warning
+        with tm.assert_produces_warning(warn, match="deprecated on complex data"):
+            if op_name == "count":
+                result = res_op()
+                expected = exp_op()
+            else:
+                result = res_op(skipna=skipna)
+                expected = exp_op(skipna=skipna)
         tm.assert_almost_equal(result, expected)
+
+    @pytest.mark.filterwarnings(
+        "ignore:.*deprecated on complex data:pandas.errors.Pandas4Warning"
+    )
+    @pytest.mark.parametrize("skipna", [True, False])
+    def test_reduce_array(self, request, data, all_reductions, skipna):
+        super().test_reduce_array(request, data, all_reductions, skipna)
 
     @pytest.mark.skip("TODO: tests not written yet")
     @pytest.mark.parametrize("skipna", [True, False])
     def test_reduce_frame(self, data, all_numeric_reductions, skipna):
         pass
-
-    @skip_nested
-    def test_fillna_series(self, data_missing):
-        # Non-scalar "scalar" values.
-        super().test_fillna_series(data_missing)
-
-    @skip_nested
-    def test_fillna_frame(self, data_missing):
-        # Non-scalar "scalar" values.
-        super().test_fillna_frame(data_missing)
-
-    @skip_nested
-    def test_fillna_readonly(self, data_missing):
-        # Non-scalar "scalar" values.
-        super().test_fillna_readonly(data_missing)
 
     def test_fillna_no_op_returns_copy(self, data, request):
         if data.dtype.kind == "c":
@@ -432,13 +440,6 @@ class TestNumpyExtensionArray(base.ExtensionTests):
         super().test_setitem_sequence_broadcasts(data, box_in_series)
 
     @skip_nested
-    @pytest.mark.parametrize("setter", ["loc", None])
-    def test_setitem_mask_broadcast(self, data, setter):
-        # ValueError: cannot set using a list-like indexer with a different
-        # length than the value
-        super().test_setitem_mask_broadcast(data, setter)
-
-    @skip_nested
     def test_setitem_scalar_key_sequence_raise(self, data):
         # Failed: DID NOT RAISE <class 'ValueError'>
         super().test_setitem_scalar_key_sequence_raise(data)
@@ -470,10 +471,6 @@ class TestNumpyExtensionArray(base.ExtensionTests):
     @skip_nested
     def test_setitem_slice(self, data, box_in_series):
         super().test_setitem_slice(data, box_in_series)
-
-    @skip_nested
-    def test_setitem_loc_iloc_slice(self, data):
-        super().test_setitem_loc_iloc_slice(data)
 
     def test_setitem_with_expansion_dataframe_column(self, data, full_indexer):
         # https://github.com/pandas-dev/pandas/issues/32395

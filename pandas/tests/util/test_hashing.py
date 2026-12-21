@@ -26,7 +26,7 @@ from pandas.util import (
         pd.Series(["d", "e", "f"] * 3),
         pd.Series([True, False, True] * 3),
         pd.Series(pd.date_range("20130101", periods=9)),
-        pd.Series(pd.date_range("20130101", periods=9, tz="US/Eastern")),
+        pd.Series(pd.date_range("20130101", periods=9, tz="America/New_York")),
         pd.Series(pd.timedelta_range("2000", periods=9)),
     ]
 )
@@ -92,6 +92,21 @@ def test_hash_array_mixed(dtype):
     result2 = hash_array(np.array([3, 4, "All"], dtype=dtype))
 
     tm.assert_numpy_array_equal(result1, result2)
+
+
+@pytest.mark.parametrize("categorize", [True, False])
+@pytest.mark.parametrize("encoding", ["utf8", "latin1"])
+@pytest.mark.parametrize("val", [b"\xff1", b"a\x00"])
+def test_hash_array_mixed_bytes(categorize, encoding, val):
+    # GH#27215 bytes in a mixed-type array hash as they do in a non-mixed one
+    vals = np.array([1, val, None], dtype=object)
+    result = hash_array(vals, encoding=encoding, categorize=categorize)
+    expected = hash_array(
+        np.array(["1", val, None], dtype=object),
+        encoding=encoding,
+        categorize=categorize,
+    )
+    tm.assert_numpy_array_equal(result, expected)
 
 
 @pytest.mark.parametrize("val", [5, "foo", pd.Timestamp("20130101")])
@@ -177,7 +192,7 @@ def test_multiindex_objects():
         pd.DataFrame(range(5), index=pd.date_range("2020-01-01", periods=5)),
         pd.Series(range(5), index=pd.date_range("2020-01-01", periods=5)),
         pd.Series(pd.period_range("2020-01-01", periods=10, freq="D")),
-        pd.Series(pd.date_range("20130101", periods=3, tz="US/Eastern")),
+        pd.Series(pd.date_range("20130101", periods=3, tz="America/New_York")),
     ],
 )
 def test_hash_pandas_object(obj, index):
@@ -210,7 +225,7 @@ def test_hash_pandas_object(obj, index):
         pd.DataFrame(range(5), index=pd.date_range("2020-01-01", periods=5)),
         pd.Series(range(5), index=pd.date_range("2020-01-01", periods=5)),
         pd.Series(pd.period_range("2020-01-01", periods=10, freq="D")),
-        pd.Series(pd.date_range("20130101", periods=3, tz="US/Eastern")),
+        pd.Series(pd.date_range("20130101", periods=3, tz="America/New_York")),
     ],
 )
 def test_hash_pandas_object_diff_index_non_empty(obj):
