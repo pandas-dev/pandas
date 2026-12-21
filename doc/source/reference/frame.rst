@@ -41,6 +41,7 @@ Attributes and underlying data
    DataFrame.memory_usage
    DataFrame.empty
    DataFrame.set_flags
+   DataFrame.__getitem__
 
 Conversion
 ~~~~~~~~~~
