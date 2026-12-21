@@ -372,7 +372,7 @@ def test_latin_encoding(temp_h5_path, dtype, val):
     val = [x.decode(enc) if isinstance(x, bytes) else x for x in val]
     ser = pd.Series(val, dtype=dtype)
 
-    ser.to_hdf(temp_h5_path, key=key, format="table", encoding=enc, nan_rep=nan_rep)
+    ser.to_hdf(temp_h5_path, key=key, format="table", encoding=enc, na_rep=nan_rep)
     retr = pd.read_hdf(temp_h5_path, key)
 
     # Can't use ser.replace here: it keeps nan_rep in categories

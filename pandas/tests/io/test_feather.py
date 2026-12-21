@@ -62,7 +62,7 @@ class TestFeather:
             self.check_error_on_write(obj, ValueError, msg, temp_file)
 
     def test_basic(self, temp_file):
-        tz = zoneinfo.ZoneInfo("US/Eastern")
+        tz = zoneinfo.ZoneInfo("America/New_York")
         df = pd.DataFrame(
             {
                 "string": list("abc"),
@@ -94,7 +94,7 @@ class TestFeather:
         df["timedeltas"] = pd.timedelta_range("1 day", periods=3)
         df["intervals"] = pd.interval_range(0, 3, 3)
 
-        assert df.dttz.dtype.tz.key == "US/Eastern"
+        assert df.dttz.dtype.tz.key == "America/New_York"
 
         expected = df.copy()
         expected.loc[1, "bool_with_null"] = None

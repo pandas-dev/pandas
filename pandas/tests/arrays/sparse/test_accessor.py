@@ -258,6 +258,23 @@ class TestFrameAccessor:
 
         tm.assert_series_equal(result, expected)
 
+    def test_series_from_coo_dense_index_uses_matrix_shape(self):
+        # gh-72622
+        sp_sparse = pytest.importorskip("scipy.sparse")
+
+        A = sp_sparse.coo_matrix(([5.0, 7.0], ([0, 0], [2, 1])), shape=(2, 3))
+        result = pd.Series.sparse.from_coo(A, dense_index=True)
+
+        index = pd.MultiIndex.from_product(
+            [np.arange(2, dtype=np.int32), np.arange(3, dtype=np.int32)]
+        )
+        expected = pd.Series(
+            [np.nan, 7.0, 5.0, np.nan, np.nan, np.nan],
+            index=index,
+            dtype="Sparse[float64]",
+        )
+        tm.assert_series_equal(result, expected)
+
     def test_series_from_coo_incorrect_format_raises(self):
         # gh-26554
         sp_sparse = pytest.importorskip("scipy.sparse")
