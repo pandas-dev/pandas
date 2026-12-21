@@ -109,6 +109,22 @@ class TestTimedeltaIndex:
         tm.assert_index_equal(result, tdi)
         assert result.freq == "D"
 
+    @pytest.mark.parametrize("sort", [None, True, False])
+    def test_union_interleaved_large_ns(self, sort):
+        # GH#73151 TimedeltaIndex values > 2**53 ns (~104 days) hit float
+        # rounding in RangeIndex._union
+        full = pd.timedelta_range("105D", periods=6, freq="ns", unit="ns")
+        left = full[::2]
+        right = full[1::2]
+
+        result = left.union(right, sort=sort)
+        if sort is False:
+            expected = left.append(right)
+            tm.assert_index_equal(result, expected)
+        else:
+            tm.assert_index_equal(result, full, exact=True)
+            assert result.freq == full.freq
+
     def test_intersection_bug_1708(self):
         index_1 = pd.timedelta_range("1 day", periods=4, freq="h")
         index_2 = index_1 + pd.offsets.Hour(5)

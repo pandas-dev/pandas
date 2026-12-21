@@ -792,6 +792,41 @@ def test_union_non_nano_rangelike():
     tm.assert_index_equal(result, expected)
 
 
+@pytest.mark.parametrize(
+    "start, periods, freq, unit, tz",
+    [
+        ("2025-01-01", 6, "ns", "ns", None),
+        # rounds up in float64 (len 132 instead of 6 before fix)
+        ("2025-01-01 00:00:00.000000124", 6, "ns", "ns", None),
+        ("2025-01-01", 5, "ns", "ns", None),
+        ("2025-01-01", 6, "ns", "ns", "UTC"),
+        ("2025-01-01", 6, "2ns", "ns", None),
+        # small-value control (below 2**53)
+        ("2025-01-01", 6, "s", "s", None),
+    ],
+)
+@pytest.mark.parametrize("reverse", [False, True])
+@pytest.mark.parametrize("sort", [None, True, False])
+def test_union_interleaved_timestamps(start, periods, freq, unit, tz, reverse, sort):
+    # GH#73151 interleaved DatetimeIndex union lost precision via float
+    # division in RangeIndex._union
+    full = pd.date_range(start, periods=periods, freq=freq, unit=unit, tz=tz)
+    if reverse:
+        left = full[::-2]
+        right = full[-2::-2]
+    else:
+        left = full[::2]
+        right = full[1::2]
+
+    result = left.union(right, sort=sort)
+    if sort is False:
+        expected = left.append(right)
+        tm.assert_index_equal(result, expected)
+    else:
+        tm.assert_index_equal(result, full, exact=True)
+        assert result.freq == full.freq
+
+
 def test_intersection_non_nano_rangelike():
     # GH 59271
     l1 = pd.date_range("2024-01-01", "2024-01-03", unit="s")
