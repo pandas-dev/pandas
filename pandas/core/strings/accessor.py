@@ -17,6 +17,7 @@ from pandas._config import using_string_dtype
 
 from pandas._libs import lib
 from pandas.util._exceptions import find_stack_level
+from pandas.util._validators import validate_bool_kwarg
 
 from pandas.core.dtypes.common import (
     ensure_object,
@@ -931,6 +932,9 @@ class StringMethods(NoNewAttributesMixin):
                        0
         0  foojpgbar.jpg
         """
+        if regex is not None:
+            validate_bool_kwarg(regex, "regex")
+            regex = bool(regex)
         if regex is False and is_re(pat):
             raise ValueError(
                 "Cannot use a compiled regex as replacement pattern with regex=False"
@@ -1438,6 +1442,7 @@ class StringMethods(NoNewAttributesMixin):
             If True, case sensitive.
         flags : int, default 0 (no flags)
             Flags to pass through to the re module, e.g. re.IGNORECASE.
+            Inline flags in `pat`, e.g. ``(?i)``, are equivalent.
         na : scalar, optional
             Fill value for missing values. The default depends on dtype of the
             array. For the ``"str"`` dtype, ``False`` is used. For object
@@ -1536,6 +1541,9 @@ class StringMethods(NoNewAttributesMixin):
         4    False
         dtype: bool
         """
+        validate_bool_kwarg(regex, "regex")
+        if regex is not None:
+            regex = bool(regex)
         if regex:
             try:
                 has_groups = re.compile(pat).groups
@@ -1576,6 +1584,7 @@ class StringMethods(NoNewAttributesMixin):
             If True, case sensitive.
         flags : int, default 0 (no flags)
             Regex module flags, e.g. re.IGNORECASE.
+            Inline flags in `pat`, e.g. ``(?i)``, are equivalent.
         na : scalar, optional
             Fill value for missing values. The default depends on dtype of the
             array. For the ``"str"`` dtype, ``False`` is used. For object
@@ -1627,6 +1636,7 @@ class StringMethods(NoNewAttributesMixin):
             If True, case sensitive.
         flags : int, default 0 (no flags)
             Regex module flags, e.g. re.IGNORECASE.
+            Inline flags in `pat`, e.g. ``(?i)``, are equivalent.
         na : scalar, optional
             Fill value for missing values. The default depends on dtype of the
             array. For the ``"str"`` dtype, ``False`` is used. For object
@@ -1695,8 +1705,9 @@ class StringMethods(NoNewAttributesMixin):
             - Cannot be set if `pat` is a compiled regex.
 
         flags : int, default 0 (no flags)
-            Regex module flags, e.g. re.IGNORECASE. Cannot be set if `pat` is a compiled
-            regex.
+            Regex module flags, e.g. re.IGNORECASE.
+            Inline flags in `pat`, e.g. ``(?i)``, are equivalent.
+            Cannot be set if `pat` is a compiled regex.
         regex : bool, default False
             Determines if the passed-in pattern is a regular expression:
 
@@ -1813,6 +1824,9 @@ class StringMethods(NoNewAttributesMixin):
         if not isinstance(pat, dict) and not (isinstance(repl, str) or callable(repl)):
             raise TypeError("repl must be a string or callable")
 
+        validate_bool_kwarg(regex, "regex")
+        if regex is not None:
+            regex = bool(regex)
         is_compiled_re = is_re(pat)
         if regex or regex is None:
             if is_compiled_re and (case is not None or flags != 0):
@@ -3018,7 +3032,7 @@ class StringMethods(NoNewAttributesMixin):
         result, name = self._data.array._str_get_dummies(sep, dtype)
         if is_extension_array_dtype(dtype):
             return self._wrap_result(
-                DataFrame(result, columns=name, dtype=dtype),
+                DataFrame(result, columns=name, dtype=dtype, index=self._index),
                 name=name,
                 returns_string=False,
             )
@@ -3089,6 +3103,7 @@ class StringMethods(NoNewAttributesMixin):
         flags : int, default 0, meaning no flags
             Flags for the `re` module. For a complete list, `see here
             <https://docs.python.org/3/howto/regex.html#compilation-flags>`_.
+            Inline flags in `pat`, e.g. ``(?i)``, are equivalent.
 
         Returns
         -------
@@ -3278,6 +3293,7 @@ class StringMethods(NoNewAttributesMixin):
         flags : int, default 0
             Flags from ``re`` module, e.g. `re.IGNORECASE` (default is 0, which
             means no flags).
+            Inline flags in `pat`, e.g. ``(?i)``, are equivalent.
 
         Returns
         -------
@@ -3374,6 +3390,7 @@ class StringMethods(NoNewAttributesMixin):
             Flags from the ``re`` module, e.g. ``re.IGNORECASE``, that
             modify regular expression matching for things like case,
             spaces, etc. For more details, see :mod:`re`.
+            Inline flags in `pat`, e.g. ``(?i)``, are equivalent.
         expand : bool, default True
             If True, return DataFrame with one column per capture group.
             If False, return a Series/Index if there is one capture group
@@ -3503,6 +3520,7 @@ class StringMethods(NoNewAttributesMixin):
             to modify regular expression matching for things like case, spaces,
             etc. Multiple flags can be combined with the bitwise OR operator,
             for example ``re.IGNORECASE | re.MULTILINE``.
+            Inline flags in `pat`, e.g. ``(?i)``, are equivalent.
 
         Returns
         -------

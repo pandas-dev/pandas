@@ -39,6 +39,8 @@ license-files = [
   "subprojects/fast_float-*/LICENSE-APACHE", # Apache-2.0
   "subprojects/fast_float-*/LICENSE-BOOST", # BSL
   "subprojects/fast_float-*/LICENSE-MIT", # MIT
+  "subprojects/dragonbox-*/LICENSE-Apache2-LLVM", # Apache-2.0 WITH LLVM-exception
+  "subprojects/dragonbox-*/LICENSE-Boost", # BSL-1.0
 ]
 requires-python = '>=3.12'
 dependencies = [
@@ -357,8 +359,6 @@ ignore = [
   "UP040", # 139 errors
   # non-pep695-generic-class
   "UP046", # 10 errors
-  # non-pep695-generic-function
-  "UP047", # 20 errors
 ]
 
 exclude = [
@@ -458,6 +458,8 @@ filterwarnings = [
   # From pytz < 2023.3.post1 on Python 3.12+. Remove once the pytz minimum version is
   # at least 2023.3.post1 (pinned lower in https://github.com/pandas-dev/pandas/pull/65133).
   "ignore:datetime.datetime.utcfromtimestamp\\(\\) is deprecated:DeprecationWarning:pytz.tzinfo",
+  # tables.exceptions.PickleSecurityWarning
+  "ignore:serializing objects with pickle creates data that requires unpickling:Warning",
 ]
 junit_family = "xunit2"
 

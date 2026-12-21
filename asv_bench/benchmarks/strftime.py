@@ -19,7 +19,7 @@ class DatetimeStrftime:
                 "r": [np.random.uniform()] * nobs,
             }
         )
-        self.data["dt_tz"] = self.data["dt"].dt.tz_localize("US/Eastern")
+        self.data["dt_tz"] = self.data["dt"].dt.tz_localize("America/New_York")
 
     def time_frame_date_to_str(self, nobs):
         self.data["d"].astype(str)

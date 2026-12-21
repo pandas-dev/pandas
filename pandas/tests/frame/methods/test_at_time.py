@@ -15,7 +15,7 @@ import pandas._testing as tm
 
 
 class TestAtTime:
-    @pytest.mark.parametrize("tzstr", ["US/Eastern", "dateutil/US/Eastern"])
+    @pytest.mark.parametrize("tzstr", ["America/New_York", "dateutil/America/New_York"])
     def test_localized_at_time(self, tzstr, frame_or_series):
         tz = timezones.maybe_get_tz(tzstr)
 
@@ -80,9 +80,9 @@ class TestAtTime:
 
     def test_at_time_tz(self):
         # GH#24043
-        dti = pd.date_range("2018", periods=3, freq="h", tz="US/Pacific")
+        dti = pd.date_range("2018", periods=3, freq="h", tz="America/Los_Angeles")
         df = pd.DataFrame(list(range(len(dti))), index=dti)
-        result = df.at_time(time(4, tzinfo=zoneinfo.ZoneInfo("US/Eastern")))
+        result = df.at_time(time(4, tzinfo=zoneinfo.ZoneInfo("America/New_York")))
         expected = df.iloc[1:2]
         tm.assert_frame_equal(result, expected)
 

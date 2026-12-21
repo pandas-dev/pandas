@@ -1269,7 +1269,7 @@ class DatetimeTimedeltaMixin(DatetimeIndexOpsMixin, ABC):
         res_i8 = left.union(right, sort=sort)
         return self._wrap_range_setop(other, res_i8)
 
-    def _intersection(self, other: Index, sort: bool = False) -> Index:
+    def _intersection(self, other: Index, sort: bool | None = False) -> Index:
         """
         intersection specialized to the case with matching dtypes and both non-empty.
         """

@@ -172,14 +172,14 @@ class TestFillNA:
         # GH#15522
         df = pd.DataFrame(
             {
-                "A": pd.date_range("20130101", periods=4, tz="US/Eastern"),
+                "A": pd.date_range("20130101", periods=4, tz="America/New_York"),
                 "B": [1, 2, np.nan, np.nan],
             }
         )
         result = df.ffill()
         expected = pd.DataFrame(
             {
-                "A": pd.date_range("20130101", periods=4, tz="US/Eastern"),
+                "A": pd.date_range("20130101", periods=4, tz="America/New_York"),
                 "B": [1.0, 2.0, 2.0, 2.0],
             }
         )
