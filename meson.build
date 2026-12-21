@@ -5,7 +5,7 @@ project(
     'cpp',
     'cython',
     version: run_command(
-        find_program('python3', 'python'),
+        find_program('python', 'python3'),
         'generate_version.py',
         '--print',
         check: true,
