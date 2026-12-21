@@ -132,6 +132,9 @@ def read_ext(engine_and_read_ext):
 
 @pytest.fixture
 def tmp_excel(read_ext, tmp_path):
+    if read_ext == ".ods":
+        # the tests write the file with the odf engine before reading it
+        pytest.importorskip("odf")
     tmp = tmp_path / f"{uuid.uuid4()}{read_ext}"
     tmp.touch()
     return str(tmp)
@@ -188,6 +191,17 @@ def test_read_excel_default_engine_deprecated(datapath, ext):
     with pd.option_context("io.excel.xlsx.reader", "openpyxl"):
         with tm.assert_produces_warning(None):
             pd.read_excel(path)
+
+
+@td.skip_if_no("openpyxl")
+@pytest.mark.parametrize("verbose", [True, False])
+def test_read_excel_verbose_deprecated(datapath, verbose, capsys):
+    # GH#73113
+    path = datapath("io", "data", "excel", "test1.xlsx")
+    msg = "The 'verbose' argument is deprecated"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        pd.read_excel(path, engine="openpyxl", verbose=verbose)
+    assert ("Reading sheet 0" in capsys.readouterr().out) is verbose
 
 
 class TestReaders:
@@ -1164,14 +1178,6 @@ class TestReaders:
     def test_reader_seconds(self, request, engine, read_ext):
         xfail_datetimes_with_pyxlsb(engine, request)
 
-        # GH 55045
-        if engine == "calamine" and read_ext == ".ods":
-            request.applymarker(
-                pytest.mark.xfail(
-                    reason="ODS file contains bad datetime (seconds as text)"
-                )
-            )
-
         # Test reading times with and without milliseconds. GH5945.
         expected = pd.DataFrame.from_dict(
             {
@@ -1995,7 +2001,7 @@ class TestExcelFileRead:
         with pd.ExcelFile("chartsheet" + read_ext) as excel:
             assert excel.sheet_names == ["Sheet1"]
 
-    def test_corrupt_files_closed(self, engine, tmp_excel):
+    def test_corrupt_files_closed(self, engine, read_ext, tmp_path):
         # GH41778
         errors = (BadZipFile,)
         if engine is None:
@@ -2009,7 +2015,8 @@ class TestExcelFileRead:
 
             errors = (CalamineError,)
 
-        Path(tmp_excel).write_text("corrupt", encoding="utf-8")
+        tmp_excel = tmp_path / f"{uuid.uuid4()}{read_ext}"
+        tmp_excel.write_text("corrupt", encoding="utf-8")
         expected_warning = Pandas4Warning if engine in {"xlrd", "pyxlsb"} else False
         msg = f"The {engine} engine is deprecated"
         with tm.assert_produces_warning(expected_warning, match=msg):

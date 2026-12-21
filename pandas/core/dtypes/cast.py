@@ -71,6 +71,7 @@ from pandas.core.dtypes.dtypes import (
     DatetimeTZDtype,
     ExtensionDtype,
     IntervalDtype,
+    NumpyEADtype,
     PandasExtensionDtype,
     PeriodDtype,
     SparseDtype,
@@ -88,11 +89,10 @@ from pandas.core.dtypes.missing import (
     notna,
 )
 
-from pandas.io._util import _arrow_dtype_mapping
-
 if TYPE_CHECKING:
     from collections.abc import (
         Collection,
+        Mapping,
         Sequence,
     )
 
@@ -193,6 +193,13 @@ def maybe_box_native(value: Scalar | NAType | None) -> Scalar | NAType | None:
     elif value is NA:
         value = None
     return value
+
+
+def na_to_none(value: object) -> object:
+    """
+    Convert ``NA`` to ``None`` and return any other value unchanged.
+    """
+    return None if value is NA else value
 
 
 def _maybe_unbox_datetimelike(value: Scalar, dtype: DtypeObj) -> Scalar:
@@ -454,6 +461,8 @@ def ensure_dtype_can_hold_na(dtype: DtypeObj) -> DtypeObj:
             # TODO(GH#45349): don't special-case IntervalDtype, allow
             #  overriding instead of returning object below.
             return IntervalDtype(np.float64, closed=dtype.closed)
+        elif isinstance(dtype, NumpyEADtype):
+            return NumpyEADtype(ensure_dtype_can_hold_na(dtype.numpy_dtype))
         return _dtype_obj
     elif dtype.kind in "bSUV":
         return _dtype_obj
@@ -787,7 +796,7 @@ def infer_dtype_from_scalar(val: object) -> tuple[DtypeObj, Any]:
     return dtype, val
 
 
-def dict_compat(d: dict[Scalar, Scalar]) -> dict[Scalar, Scalar]:
+def dict_compat(d: Mapping[Scalar, Scalar]) -> dict[Scalar, Scalar]:
     """
     Convert datetimelike-keyed dicts to a Timestamp-keyed dict.
 
@@ -1081,8 +1090,21 @@ def convert_dtypes(
             if pa_type is not None:
                 inferred_dtype = ArrowDtype(pa_type)
     elif dtype_backend == "numpy_nullable" and isinstance(inferred_dtype, ArrowDtype):
-        # GH 53648
-        inferred_dtype = _arrow_dtype_mapping()[inferred_dtype.pyarrow_dtype]
+        # GH#53648, GH#57395 reverse of the pyarrow branch; unmapped types are kept
+        import pyarrow as pa
+
+        from pandas.core.arrays.arrow.util import _arrow_dtype_mapping
+
+        pa_type = inferred_dtype.pyarrow_dtype
+        if pa.types.is_timestamp(pa_type):
+            if pa_type.tz is None:
+                inferred_dtype = np.dtype(f"M8[{pa_type.unit}]")
+            else:
+                inferred_dtype = DatetimeTZDtype(unit=pa_type.unit, tz=pa_type.tz)
+        elif pa.types.is_duration(pa_type):
+            inferred_dtype = np.dtype(f"m8[{pa_type.unit}]")
+        else:
+            inferred_dtype = _arrow_dtype_mapping().get(pa_type, inferred_dtype)
 
     assert not isinstance(inferred_dtype, str)
     return inferred_dtype
@@ -1604,6 +1626,16 @@ def maybe_cast_to_integer_array(
             f"casted to the dtype {dtype}"
         ) from err
 
+    if (
+        isinstance(arr, np.ndarray)
+        and arr.dtype.kind in "mM"
+        and is_supported_dtype(arr.dtype)
+        and dtype == np.int64
+    ):
+        # GH#55140 match DatetimeArray/TimedeltaArray.astype("int64"); other units
+        #  would need conversion to a supported unit first
+        return casted
+
     if isinstance(arr, np.ndarray) and arr.dtype == dtype:
         # avoid expensive array_equal check
         return casted
@@ -1651,7 +1683,7 @@ def maybe_cast_to_integer_array(
         )
 
     if arr.dtype.kind in "mM":
-        # test_constructor_maskedarray_nonfloat
+        # test_constructor_datetimelike_ndarray_int64_unsupported_unit
         raise TypeError(
             f"Constructing a Series or DataFrame from {arr.dtype} values and "
             f"dtype={dtype} is not supported. Use values.view({dtype}) instead."

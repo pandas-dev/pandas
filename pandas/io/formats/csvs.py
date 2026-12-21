@@ -39,7 +39,9 @@ from pandas.core.indexes.api import Index
 from pandas.io.common import get_handle
 
 if TYPE_CHECKING:
+    from pandas._libs.tslibs import Timestamp
     from pandas._typing import (
+        Axes,
         CompressionOptions,
         FilePath,
         FloatFormatType,
@@ -68,7 +70,7 @@ class CSVFormatter:
         formatter: DataFrameFormatter,
         path_or_buf: FilePath | WriteBuffer[str] | WriteBuffer[bytes] = "",
         sep: str = ",",
-        cols: Sequence[Hashable] | None = None,
+        cols: Axes | None = None,
         index_label: IndexLabel | None = None,
         mode: str = "w",
         encoding: str | None = None,
@@ -169,11 +171,7 @@ class CSVFormatter:
                 raise TypeError(msg)
 
         if cols is not None:
-            if isinstance(cols, ABCIndex):
-                cols = cols._get_values_for_csv(**self._number_format)
-            else:
-                cols = list(cols)
-            self.obj = self.obj.loc[:, cols]
+            self.obj = self.obj.loc[:, list(cols)]
 
         # update columns to include possible multiplicity of dupes
         # and make sure cols is just a list of labels
@@ -203,9 +201,23 @@ class CSVFormatter:
             isinstance(data_index, (ABCDatetimeIndex, ABCPeriodIndex))
             and self.date_format is not None
         ):
-            data_index = Index(
-                [x.strftime(self.date_format) if notna(x) else "" for x in data_index]
-            )
+            # Preserve PeriodIndex warnings and platform-specific early-year output.
+            use_scalar = isinstance(data_index, ABCPeriodIndex)
+            if isinstance(data_index, ABCDatetimeIndex) and data_index.unit != "ns":
+                use_scalar = cast("Timestamp", data_index.min()).year < 1000
+            if use_scalar:
+                data_index = Index(
+                    [
+                        x.strftime(self.date_format) if notna(x) else ""
+                        for x in data_index
+                    ]
+                )
+            else:
+                data_index = Index(
+                    data_index._get_values_for_csv(
+                        date_format=self.date_format, na_rep=""
+                    )
+                )
         elif isinstance(data_index, ABCMultiIndex):
             data_index = data_index.remove_unused_levels()
         return data_index

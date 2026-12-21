@@ -1,6 +1,8 @@
 import numpy as np
 import pytest
 
+from pandas.errors import Pandas4Warning
+
 import pandas as pd
 import pandas._testing as tm
 import pandas.core.common as com
@@ -387,3 +389,14 @@ class TestSampleDataFrame:
         result = df.sample(3, ignore_index=True)
         expected_index = pd.Index(range(3))
         tm.assert_index_equal(result.index, expected_index, exact=True)
+
+
+def test_sample_non_keyword_deprecated(frame_or_series):
+    obj = frame_or_series([1, 2, 3])
+    msg = (
+        rf"all arguments of {frame_or_series.__name__}\.sample except for the "
+        "argument 'n' will be keyword-only"
+    )
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        result = obj.sample(None, 1.0)
+    tm.assert_equal(result.sort_index(), obj)
