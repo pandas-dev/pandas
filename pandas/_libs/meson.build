@@ -41,7 +41,15 @@ fast_float = subproject('fast_float')
 fast_float_dep = fast_float.get_variable('fast_float_dep')
 dragonbox = subproject('dragonbox')
 dragonbox_dep = dragonbox.get_variable('dragonbox_dep')
-yyjson = subproject('yyjson', default_options: ['default_library=static'])
+yyjson = subproject(
+    'yyjson',
+    default_options: [
+        'default_library=static',
+        'writer=disabled',
+        'incr-reader=disabled',
+        'utils=disabled',
+    ],
+)
 yyjson_dep = yyjson.get_variable('yyjson_dep')
 
 subdir('simd')
