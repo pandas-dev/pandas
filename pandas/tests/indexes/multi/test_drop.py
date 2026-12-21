@@ -183,3 +183,12 @@ def test_droplevel_multiindex_one_level():
     result = index.droplevel([])
     expected = pd.Index([2], name="b")
     tm.assert_index_equal(result, expected)
+
+
+@pytest.mark.parametrize("codes,level", [([], None), ([(1, "a")], None), ([1], 0)])
+def test_drop_invalid_errors_raises(codes, level):
+    # GH#72530
+    index = pd.MultiIndex.from_tuples([(1, "a"), (2, "b")])
+    msg = "The parameter errors must be either 'ignore' or 'raise'"
+    with pytest.raises(ValueError, match=msg):
+        index.drop(codes, level=level, errors="bogus")
