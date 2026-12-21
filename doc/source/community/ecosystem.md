@@ -15,13 +15,13 @@ functionality. This section contains a list of known projects that
 extend pandas functionality.
 
 Developers who want to extend pandas can find more information in the
-[Extending pandas](https://pandas.pydata.org/docs/dev/development/extending.html)
+[Extending pandas](https://pandas.pydata.org/docs/dev/development/extending)
 page in our documentation.
 
 ### Accessors
 
 A directory of projects providing
-[extension accessors](https://pandas.pydata.org/docs/development/extending.html#registering-custom-accessors).
+[extension accessors](https://pandas.pydata.org/docs/development/extending#registering-custom-accessors).
 This is for users to discover new accessors and for library
 authors to coordinate on the namespace.
 
@@ -39,7 +39,7 @@ authors to coordinate on the namespace.
 ### Data types
 
 Pandas provides an interface for defining
-[extension types](https://pandas.pydata.org/docs/development/extending.html#extension-types) to extend NumPy's type system.
+[extension types](https://pandas.pydata.org/docs/development/extending#extension-types) to extend NumPy's type system.
 The following libraries implement that interface to provide types not found in NumPy or pandas,
 which work well with pandas' data containers.
 
@@ -460,7 +460,7 @@ are utilized by Jupyter Notebook for displaying (abbreviated) HTML or
 LaTeX tables. LaTeX output is properly escaped. (Note: HTML tables may
 or may not be compatible with non-HTML Jupyter output formats.)
 
-See [Options and Settings](https://pandas.pydata.org/docs/user_guide/options.html)
+See [Options and Settings](https://pandas.pydata.org/docs/user_guide/options)
 for pandas `display.` settings.
 
 #### [marimo](https://marimo.io)

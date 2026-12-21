@@ -816,7 +816,7 @@ def read_json(
     chunksize : int, optional
         Return JsonReader object for iteration.
         See the `line-delimited json docs
-        <https://pandas.pydata.org/docs/user_guide/io.html#line-delimited-json>`_
+        <https://pandas.pydata.org/docs/user_guide/io#line-delimited-json>`_
         for more information on ``chunksize``.
         This can only be passed if `lines=True`.
         If this is None, the file will be read into memory all at once.
@@ -852,7 +852,7 @@ def read_json(
         forwarded to ``fsspec.open``. Please see ``fsspec`` and ``urllib`` for more
         details, and for more examples on storage options refer to the
         `remote file storage options guide
-        <https://pandas.pydata.org/docs/user_guide/io.html?
+        <https://pandas.pydata.org/docs/user_guide/io?
         highlight=storage_options#reading-writing-remote-files>`_.
 
     dtype_backend : {'numpy_nullable', 'pyarrow'}

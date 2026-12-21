@@ -624,7 +624,7 @@ class Styler(StylerRenderer):
             forwarded to ``fsspec.open``. Please see ``fsspec`` and ``urllib`` for more
             details, and for more examples on storage options refer to the
             `remote file storage options guide
-            <https://pandas.pydata.org/docs/user_guide/io.html?
+            <https://pandas.pydata.org/docs/user_guide/io?
             highlight=storage_options#reading-writing-remote-files>`_.
 
         autofilter : bool, default False

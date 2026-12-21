@@ -340,7 +340,7 @@ static inline int skiplist_min_rank(skiplist_t *skp, double value) {
 
 // Returns the rank of the inserted element. When there are duplicates,
 // `rank` is the highest of the group, i.e. the 'max' method of
-// https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.rank.html
+// https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.rank
 static inline int skiplist_insert(skiplist_t *skp, double value) {
   node_t *node, *prevnode, *newnode, *next_at_level;
   int *steps_at_level;

@@ -153,7 +153,7 @@ def test_unsortedindex():
 
 
 def test_unsortedindex_doc_examples():
-    # https://pandas.pydata.org/docs/user_guide/advanced.html#sorting-a-multiindex
+    # https://pandas.pydata.org/docs/user_guide/advanced#sorting-a-multiindex
     dfm = pd.DataFrame(
         {
             "jim": [0, 0, 1, 1],

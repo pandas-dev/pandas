@@ -134,7 +134,7 @@ def test_web_preprocessor_blog_posts_from_front_matter(tmp_path: pathlib.Path) -
     (post,) = context["blog"]["posts"]
     assert post["title"] == "My post: a test"
     assert post["published"] == datetime.datetime(2026, 1, 21)
-    assert post["link"] == "community/blog/my-post.html"
+    assert post["link"] == "community/blog/my-post"
     assert post["summary"].strip() == "Some text in the post."
 
 

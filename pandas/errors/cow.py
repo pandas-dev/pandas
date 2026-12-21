@@ -8,7 +8,7 @@ _chained_assignment_msg = (
     "the assignment in a single step.\n\n"
     "See the documentation for a more detailed explanation: "
     "https://pandas.pydata.org/docs/dev/user_guide/"
-    "migration.html#chained-assignment"
+    "migration#chained-assignment"
 )
 
 
@@ -24,7 +24,7 @@ _chained_assignment_method_msg = (
     "operation using 'df[col] = df[col].method(value)'.\n\n"
     "See the documentation for a more detailed explanation: "
     "https://pandas.pydata.org/docs/dev/user_guide/"
-    "migration.html#copy-on-write-cow"
+    "migration#copy-on-write-cow"
 )
 
 
@@ -39,5 +39,5 @@ _chained_assignment_method_update_msg = (
     "the operation inplace on the original object.\n\n"
     "See the documentation for a more detailed explanation: "
     "https://pandas.pydata.org/docs/dev/user_guide/"
-    "migration.html#copy-on-write-cow"
+    "migration#copy-on-write-cow"
 )

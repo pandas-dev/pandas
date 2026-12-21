@@ -158,7 +158,7 @@ with an open-ended completion timeline. Development of pandas is difficult to un
 forecast, being that the contributors to pandas are a mix of volunteers and developers paid from different sources,
 with different priorities. For companies, institutions or individuals with interest in seeing a
 PDEP being implemented, or to in general see progress to the pandas roadmap, please check how
-you can help in the [contributing page]({{ base_url }}contribute.html).
+you can help in the [contributing page]({{ base_url }}contribute).
 
 #### Implemented PDEP
 

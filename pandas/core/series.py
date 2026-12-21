@@ -885,8 +885,8 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
                 "DatetimeArray instead. Use 'Series.dt.tz_convert(None).to_numpy()' "
                 "to get a NumPy array of UTC values, or 'Series.array' to get the "
                 "ExtensionArray.\n"
-                "See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#whatsnew-310-deprecations-values"
-                " for more details.",
+                "See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0"
+                "#whatsnew-310-deprecations-values for more details.",
                 Pandas4Warning,
                 # TODO bump this to stacklevel=2 in a future version
                 stacklevel=1,
@@ -1527,7 +1527,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
 
                 This keyword is deprecated and will be removed in pandas 4.0.
                 See the `whatsnew note on PDEP-8
-                <https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace>`__
+                <https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0#deprecation-inplace>`__
                 for more details.
 
         allow_duplicates : bool, default False
@@ -1911,7 +1911,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             forwarded to ``fsspec.open``. Please see ``fsspec`` and ``urllib`` for more
             details, and for more examples on storage options refer to the
             `remote file storage options guide
-            <https://pandas.pydata.org/docs/user_guide/io.html?
+            <https://pandas.pydata.org/docs/user_guide/io?
             highlight=storage_options#reading-writing-remote-files>`_.
 
         **kwargs
@@ -2258,7 +2258,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             will be used to determine the groups (the Series' values are first
             aligned; see ``.align()`` method). If a list or ndarray of the
             same length as the Series is passed (see the `groupby user guide
-            <https://pandas.pydata.org/docs/user_guide/groupby.html#splitting-an-object-into-groups>`_),
+            <https://pandas.pydata.org/docs/user_guide/groupby#splitting-an-object-into-groups>`_),
             the values are used as-is to determine the groups. An index level
             name may also be passed to group by a level of the Series' index.
             Notice that a tuple is interpreted as a (single) key.
@@ -2279,10 +2279,10 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             Series.
             This argument has no effect on filtrations (see the `filtrations in the user
             guide
-            <https://pandas.pydata.org/docs/dev/user_guide/groupby.html#filtration>`_),
+            <https://pandas.pydata.org/docs/dev/user_guide/groupby#filtration>`_),
             such as ``head()``, ``tail()``, ``nth()`` and in transformations
             (see the `transformations in the user guide
-            <https://pandas.pydata.org/docs/dev/user_guide/groupby.html#transformation>`_).
+            <https://pandas.pydata.org/docs/dev/user_guide/groupby#transformation>`_).
 
             .. versionchanged:: 2.0.0
 
@@ -2327,7 +2327,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         Notes
         -----
         See the `user guide
-        <https://pandas.pydata.org/docs/dev/user_guide/groupby.html>`__ for more
+        <https://pandas.pydata.org/docs/dev/user_guide/groupby>`__ for more
         detailed usage and examples, including splitting an object into groups,
         iterating through groups, selecting a group, aggregation, and more.
 
@@ -2685,7 +2685,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
 
                 This keyword is deprecated and will be removed in pandas 4.0.
                 See the `whatsnew note on PDEP-8
-                <https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace>`__
+                <https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0#deprecation-inplace>`__
                 for more details.
 
         ignore_index : bool, default ``False``
@@ -4212,7 +4212,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
 
                 This keyword is deprecated and will be removed in pandas 4.0.
                 See the `whatsnew note on PDEP-8
-                <https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace>`__
+                <https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0#deprecation-inplace>`__
                 for more details.
 
         kind : {'quicksort', 'mergesort', 'heapsort', 'stable'}, default 'quicksort'
@@ -4473,7 +4473,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
 
                 This keyword is deprecated and will be removed in pandas 4.0.
                 See the `whatsnew note on PDEP-8
-                <https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace>`__
+                <https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0#deprecation-inplace>`__
                 for more details.
 
         kind : {'quicksort', 'mergesort', 'heapsort', 'stable'}, default 'quicksort'
@@ -4891,7 +4891,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
                 pandas 3.0, this method always returns a new object using a lazy
                 copy mechanism that defers copies until necessary
                 (Copy-on-Write). See the `user guide on Copy-on-Write
-                <https://pandas.pydata.org/docs/dev/user_guide/migration.html>`__
+                <https://pandas.pydata.org/docs/dev/user_guide/migration>`__
                 for more details.
 
         Returns
@@ -5812,7 +5812,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
                 pandas 3.0, this method always returns a new object using a lazy
                 copy mechanism that defers copies until necessary
                 (Copy-on-Write). See the `user guide on Copy-on-Write
-                <https://pandas.pydata.org/docs/dev/user_guide/migration.html>`__
+                <https://pandas.pydata.org/docs/dev/user_guide/migration>`__
                 for more details.
 
         inplace : bool, default False
@@ -5822,7 +5822,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
 
                 This keyword is deprecated and will be removed in pandas 4.0.
                 See the `whatsnew note on PDEP-8
-                <https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace>`__
+                <https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0#deprecation-inplace>`__
                 for more details.
 
         level : int or level name, default None
@@ -5916,7 +5916,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
                 pandas 3.0, this method always returns a new object using a lazy
                 copy mechanism that defers copies until necessary
                 (Copy-on-Write). See the `user guide on Copy-on-Write
-                <https://pandas.pydata.org/docs/dev/user_guide/migration.html>`__
+                <https://pandas.pydata.org/docs/dev/user_guide/migration>`__
                 for more details.
 
         Returns
@@ -5998,7 +5998,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
                 pandas 3.0, this method always returns a new object using a lazy
                 copy mechanism that defers copies until necessary
                 (Copy-on-Write). See the `user guide on Copy-on-Write
-                <https://pandas.pydata.org/docs/dev/user_guide/migration.html>`__
+                <https://pandas.pydata.org/docs/dev/user_guide/migration>`__
                 for more details.
 
         level : int or name
@@ -6264,7 +6264,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
                 pandas 3.0, this method always returns a new object using a lazy
                 copy mechanism that defers copies until necessary
                 (Copy-on-Write). See the `user guide on Copy-on-Write
-                <https://pandas.pydata.org/docs/dev/user_guide/migration.html>`__
+                <https://pandas.pydata.org/docs/dev/user_guide/migration>`__
                 for more details.
 
         inplace : bool, default False
@@ -6275,7 +6275,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
 
                 This keyword is deprecated and will be removed in pandas 4.0.
                 See the `whatsnew note on PDEP-8
-                <https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace>`__
+                <https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0#deprecation-inplace>`__
                 for more details.
 
         Returns
@@ -6394,7 +6394,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
 
                 This keyword is deprecated and will be removed in pandas 4.0.
                 See the `whatsnew note on PDEP-8
-                <https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace>`__
+                <https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0#deprecation-inplace>`__
                 for more details.
 
         errors : {'ignore', 'raise'}, default 'raise'
@@ -7225,7 +7225,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
 
                 This keyword is deprecated and will be removed in pandas 4.0.
                 See the `whatsnew note on PDEP-8
-                <https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace>`__
+                <https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0#deprecation-inplace>`__
                 for more details.
 
         how : {'any', 'all', None}, default None
@@ -7342,7 +7342,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
                 pandas 3.0, this method always returns a new object using a lazy
                 copy mechanism that defers copies until necessary
                 (Copy-on-Write). See the `user guide on Copy-on-Write
-                <https://pandas.pydata.org/docs/dev/user_guide/migration.html>`__
+                <https://pandas.pydata.org/docs/dev/user_guide/migration>`__
                 for more details.
 
         Returns
@@ -7420,7 +7420,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
                 pandas 3.0, this method always returns a new object using a lazy
                 copy mechanism that defers copies until necessary
                 (Copy-on-Write). See the `user guide on Copy-on-Write
-                <https://pandas.pydata.org/docs/dev/user_guide/migration.html>`__
+                <https://pandas.pydata.org/docs/dev/user_guide/migration>`__
                 for more details.
 
         Returns
@@ -7488,7 +7488,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         Notes
         -----
         For more information on pandas indexing, see the `indexing user guide
-        <https://pandas.pydata.org/docs/user_guide/indexing.html>`__.
+        <https://pandas.pydata.org/docs/user_guide/indexing>`__.
 
         Examples
         --------

@@ -429,7 +429,7 @@ def read_excel(
         forwarded to ``fsspec.open``. Please see ``fsspec`` and ``urllib`` for more
         details, and for more examples on storage options refer to the
         `remote file storage options guide
-        <https://pandas.pydata.org/docs/user_guide/io.html?
+        <https://pandas.pydata.org/docs/user_guide/io?
         highlight=storage_options#reading-writing-remote-files>`_.
 
     dtype_backend : {'numpy_nullable', 'pyarrow'}
@@ -1081,7 +1081,7 @@ class ExcelWriter(Generic[_WorkbookT]):
         forwarded to ``fsspec.open``. Please see ``fsspec`` and ``urllib`` for more
         details, and for more examples on storage options refer to the
         `remote file storage options guide
-        <https://pandas.pydata.org/docs/user_guide/io.html?
+        <https://pandas.pydata.org/docs/user_guide/io?
         highlight=storage_options#reading-writing-remote-files>`_.
 
     if_sheet_exists : {'error', 'new', 'replace', 'overlay'}, default 'error'
@@ -1528,7 +1528,7 @@ def inspect_excel_format(
         forwarded to ``fsspec.open``. Please see ``fsspec`` and ``urllib`` for more
         details, and for more examples on storage options refer to the
         `remote file storage options guide
-        <https://pandas.pydata.org/docs/user_guide/io.html?
+        <https://pandas.pydata.org/docs/user_guide/io?
         highlight=storage_options#reading-writing-remote-files>`_.
 
     Returns
@@ -1658,7 +1658,7 @@ class ExcelFile:
         forwarded to ``fsspec.open``. Please see ``fsspec`` and ``urllib`` for more
         details, and for more examples on storage options refer to the
         `remote file storage options guide
-        <https://pandas.pydata.org/docs/user_guide/io.html?
+        <https://pandas.pydata.org/docs/user_guide/io?
         highlight=storage_options#reading-writing-remote-files>`_.
     engine_kwargs : dict, optional
         Arbitrary keyword arguments passed to excel engine.

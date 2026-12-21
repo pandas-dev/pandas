@@ -2395,7 +2395,7 @@ class Rolling(RollingAndExpandingMixin):
         Notes
         -----
         See `piping function calls in the groupby guide
-        <https://pandas.pydata.org/docs/user_guide/groupby.html#piping-function-calls>`__.
+        <https://pandas.pydata.org/docs/user_guide/groupby#piping-function-calls>`__.
 
         Examples
         --------

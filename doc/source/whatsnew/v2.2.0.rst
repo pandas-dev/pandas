@@ -586,7 +586,7 @@ This will no longer work in pandas 3.0, and therefore we started deprecating thi
 
     Use `df.loc[row_indexer, "col"] = values` instead, to perform the assignment in a single step and ensure this keeps updating the original `df`.
 
-    See the caveats in the documentation: https://pandas.pydata.org/pandas-docs/stable/user_guide/indexing.html#returning-a-view-versus-a-copy
+    See the caveats in the documentation: https://pandas.pydata.org/pandas-docs/stable/user_guide/indexing#returning-a-view-versus-a-copy
 
 You can fix this warning and ensure your code is ready for pandas 3.0 by removing
 the usage of chained assignment. Typically, this can be done by doing the assignment

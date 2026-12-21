@@ -14,11 +14,11 @@ body:
           required: true
         - label: >
             I have confirmed this bug exists on the
-            [latest version](https://pandas.pydata.org/docs/whatsnew/index.html) of pandas.
+            [latest version](https://pandas.pydata.org/docs/whatsnew/) of pandas.
           required: true
         - label: >
             I have confirmed this bug exists on the
-            [main branch](https://pandas.pydata.org/docs/dev/getting_started/install.html#installing-the-development-version-of-pandas)
+            [main branch](https://pandas.pydata.org/docs/dev/getting_started/install#installing-the-development-version-of-pandas)
             of pandas.
   - type: textarea
     id: example

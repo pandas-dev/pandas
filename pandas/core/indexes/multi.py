@@ -280,7 +280,7 @@ class MultiIndex(Index):
     Notes
     -----
     See the `user guide
-    <https://pandas.pydata.org/docs/user_guide/advanced.html>`__
+    <https://pandas.pydata.org/docs/user_guide/advanced>`__
     for more.
 
     Examples
