@@ -143,13 +143,13 @@ Finally, there are several :ref:`plotting functions <visualization.tools>` in ``
 that take a :class:`Series` or :class:`DataFrame` as an argument. These
 include:
 
-* :ref:`Scatter Matrix <visualization.scatter_matrix>`
-* :ref:`Andrews Curves <visualization.andrews_curves>`
-* :ref:`Parallel Coordinates <visualization.parallel_coordinates>`
-* :ref:`Lag Plot <visualization.lag>`
-* :ref:`Autocorrelation Plot <visualization.autocorrelation>`
-* :ref:`Bootstrap Plot <visualization.bootstrap>`
-* :ref:`RadViz <visualization.radviz>`
+* :ref:`Scatter matrix <visualization.scatter_matrix>`
+* :ref:`visualization.andrews_curves`
+* :ref:`visualization.parallel_coordinates`
+* :ref:`visualization.lag`
+* :ref:`visualization.autocorrelation`
+* :ref:`visualization.bootstrap`
+* :ref:`visualization.radviz`
 
 Plots may also be adorned with :ref:`errorbars <visualization.errorbars>`
 or :ref:`tables <visualization.table>`.

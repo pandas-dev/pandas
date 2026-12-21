@@ -9,12 +9,20 @@ including other versions of pandas.
 {{ header }}
 
 .. ---------------------------------------------------------------------------
+.. _whatsnew_313.enhancements:
+
+Enhancements
+~~~~~~~~~~~~
+- Added support for Python 3.15's built-in ``frozendict`` in :class:`DataFrame` constructor, ensuring it behaves consistently with ``dict`` input (:issue:`71853`)
+
+.. ---------------------------------------------------------------------------
 .. _whatsnew_313.regressions:
 
 Fixed regressions
 ~~~~~~~~~~~~~~~~~
 - Fixed a regression in :meth:`DataFrame.to_json` and :meth:`Series.to_json` raising ``NotImplementedError`` for ``date32[pyarrow]`` and ``date64[pyarrow]`` data with the default ``date_format="epoch"`` (:issue:`72399`)
 - Fixed a regression in :meth:`Series.dt.month_name` and :meth:`Series.dt.day_name` (and the :class:`DatetimeIndex` methods) raising ``ValueError`` when ``mode.string_storage`` is set to ``"python"`` (:issue:`72631`)
+- Fixed a regression in :meth:`Series.map` with a ``dict`` subclass defining ``__missing__``, such as :class:`collections.defaultdict`, not matching ``NA`` in nullable and PyArrow integer and float dtypes to a ``np.nan`` key, unlike a plain ``dict`` (:issue:`72094`)
 - Fixed regression in :meth:`DataFrame.loc` silently dropping the values when setting a new row with a non-empty list-like on a :class:`DataFrame` with no columns (:issue:`72632`)
 - Fixed regression in :meth:`Series.map` and :meth:`Index.map` raising for a nullable integer array containing missing values when the mapper has an unsigned integer index (:issue:`72633`)
 

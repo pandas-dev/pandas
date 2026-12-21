@@ -31,6 +31,7 @@ from pandas.compat.numpy import function as nv
 from pandas.errors import Pandas4Warning
 from pandas.util._decorators import (
     cache_readonly,
+    deprecate_nonkeyword_arguments,
     set_module,
 )
 from pandas.util._exceptions import find_stack_level
@@ -1684,6 +1685,7 @@ class RangeIndex(Index):
 
         return self._shallow_copy(taken, name=self.name)
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def value_counts(
         self,
         normalize: bool = False,

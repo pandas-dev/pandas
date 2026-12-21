@@ -108,7 +108,7 @@ My colleague requested the Titanic data as a spreadsheet.
 .. note::
     To use :func:`~pandas.to_excel` and :func:`~pandas.read_excel`, install
     an Excel library as described in the
-    :ref:`Excel files <install.excel_dependencies>` installation section.
+    :ref:`install.excel_dependencies` installation section.
 
 .. ipython:: python
 

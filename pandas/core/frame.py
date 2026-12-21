@@ -48,7 +48,10 @@ from pandas._libs import (
 from pandas._libs.hashtable import duplicated
 from pandas._libs.lib import is_range_indexer
 from pandas._libs.tslibs import is_supported_dtype
-from pandas.compat import CHAINED_WARNING_DISABLED
+from pandas.compat import (
+    CHAINED_WARNING_DISABLED,
+    is_dict_or_frozendict,
+)
 from pandas.compat._constants import (
     REF_COUNT,
     REF_COUNT_METHOD,
@@ -276,7 +279,7 @@ if TYPE_CHECKING:
         UpdateJoin,
         ValueKeyFunc,
         WriteBuffer,
-        XMLParsers,
+        XMLEngine,
         npt,
     )
 
@@ -544,7 +547,7 @@ class DataFrame(NDFrame, OpsMixin):
             raise ValueError("columns cannot be a set")
 
         if copy is None:
-            if isinstance(data, dict):
+            if is_dict_or_frozendict(data):
                 # retain pre-GH#38939 default behavior
                 copy = True
             elif not isinstance(data, (Index, DataFrame, Series)):
@@ -572,7 +575,7 @@ class DataFrame(NDFrame, OpsMixin):
                     copy=copy,
                 )
 
-        elif isinstance(data, dict):
+        elif is_dict_or_frozendict(data):
             # GH#38939 de facto copy defaults to False only in non-dict cases
             mgr = dict_to_mgr(data, index, columns, dtype=dtype, copy=copy)
         elif isinstance(data, ma.MaskedArray):
@@ -1911,6 +1914,7 @@ class DataFrame(NDFrame, OpsMixin):
             columns = create_index(data["columns"], data["column_names"])
             return cls(realdata, index=index, columns=columns, dtype=dtype)
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "dtype"])
     def to_numpy(
         self,
         dtype: npt.DTypeLike | None = None,
@@ -3584,7 +3588,8 @@ class DataFrame(NDFrame, OpsMixin):
         encoding: str = ...,
         xml_declaration: bool | None = ...,
         pretty_print: bool | None = ...,
-        parser: XMLParsers | None = ...,
+        engine: XMLEngine | lib.NoDefault = ...,
+        parser: XMLEngine | lib.NoDefault = ...,
         stylesheet: FilePath | ReadBuffer[str] | ReadBuffer[bytes] | None = ...,
         compression: CompressionOptions = ...,
         storage_options: StorageOptions | None = ...,
@@ -3607,7 +3612,8 @@ class DataFrame(NDFrame, OpsMixin):
         encoding: str = ...,
         xml_declaration: bool | None = ...,
         pretty_print: bool | None = ...,
-        parser: XMLParsers | None = ...,
+        engine: XMLEngine | lib.NoDefault = ...,
+        parser: XMLEngine | lib.NoDefault = ...,
         stylesheet: FilePath | ReadBuffer[str] | ReadBuffer[bytes] | None = ...,
         compression: CompressionOptions = ...,
         storage_options: StorageOptions | None = ...,
@@ -3630,7 +3636,8 @@ class DataFrame(NDFrame, OpsMixin):
         encoding: str = "utf-8",
         xml_declaration: bool | None = True,
         pretty_print: bool | None = True,
-        parser: XMLParsers | None = "lxml",
+        engine: XMLEngine | lib.NoDefault = lib.no_default,
+        parser: XMLEngine | lib.NoDefault = lib.no_default,
         stylesheet: FilePath | ReadBuffer[str] | ReadBuffer[bytes] | None = None,
         compression: CompressionOptions = "infer",
         storage_options: StorageOptions | None = None,
@@ -3695,10 +3702,18 @@ class DataFrame(NDFrame, OpsMixin):
         pretty_print : bool, default True
             Whether output should be pretty printed with indentation and
             line breaks.
-        parser : {'lxml','etree'}, default 'lxml'
+        engine : {'lxml','etree'}, default 'lxml'
             Parser module to use for building of tree. Only 'lxml' and
             'etree' are supported. With 'lxml', the ability to use XSLT
             stylesheet is supported.
+
+            .. versionadded:: 3.2.0
+
+        parser : {'lxml','etree'}, optional
+            Alias of ``engine``.
+
+            .. deprecated:: 3.2.0
+                Use ``engine`` instead.
         stylesheet : str, path object or file-like object, optional
             A URL, file-like object, or a raw string containing an XSLT
             script used to transform the raw XML output. Script should use
@@ -3813,24 +3828,26 @@ class DataFrame(NDFrame, OpsMixin):
             EtreeXMLFormatter,
             LxmlXMLFormatter,
         )
+        from pandas.io.xml import validate_xml_engine
 
+        engine = validate_xml_engine(engine, parser, "DataFrame.to_xml")
         lxml = import_optional_dependency("lxml.etree", errors="ignore")
 
         TreeBuilder: type[EtreeXMLFormatter | LxmlXMLFormatter]
 
-        if parser == "lxml":
+        if engine == "lxml":
             if lxml is not None:
                 TreeBuilder = LxmlXMLFormatter
             else:
                 raise ImportError(
-                    "lxml not found, please install or use the etree parser."
+                    "lxml not found, please install or use the etree engine."
                 )
 
-        elif parser == "etree":
+        elif engine == "etree":
             TreeBuilder = EtreeXMLFormatter
 
         else:
-            raise ValueError("Values for parser can only be lxml or etree.")
+            raise ValueError("Values for engine can only be lxml or etree.")
 
         xml_formatter = TreeBuilder(
             self,
@@ -7650,6 +7667,7 @@ class DataFrame(NDFrame, OpsMixin):
 
         return res if inplace else res.__finalize__(self)
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "periods"])
     def shift(
         self,
         periods: int | Sequence[int] = 1,
@@ -9124,6 +9142,7 @@ class DataFrame(NDFrame, OpsMixin):
         else:
             return result
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "subset"])
     def duplicated(
         self,
         subset: Hashable | Iterable[Hashable] | None = None,
@@ -9254,7 +9273,7 @@ class DataFrame(NDFrame, OpsMixin):
             result = self._constructor_sliced(False, dtype=bool, index=self.index)
         elif len(subset) == 1 and self.columns.is_unique:
             # GH#45236 This is faster than get_group_index below
-            result = self[next(iter(subset))].duplicated(keep)
+            result = self[next(iter(subset))].duplicated(keep=keep)
             result.name = None
         else:
             vals = (col._values for name, col in self.items() if name in subset)
@@ -9749,6 +9768,7 @@ class DataFrame(NDFrame, OpsMixin):
             key=key,
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "subset"])
     def value_counts(
         self,
         subset: IndexLabel | None = None,
@@ -16655,6 +16675,7 @@ class DataFrame(NDFrame, OpsMixin):
     # ----------------------------------------------------------------------
     # Statistical methods, etc.
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def describe(
         self,
         percentiles=None,

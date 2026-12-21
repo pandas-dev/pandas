@@ -385,8 +385,8 @@ form written by :meth:`DataFrame.to_csv` and bare ``1+2j`` are accepted.
 
 Fortunately, pandas offers more than one way to ensure that your column(s)
 contain only one ``dtype``. If you're unfamiliar with these concepts, you can
-see the guides to :ref:`dtypes <basics.dtypes>` and
-:ref:`object conversion <basics.object_conversion>`.
+see the guides to :ref:`basics.dtypes` and
+:ref:`basics.object_conversion`.
 
 
 For instance, you can use the ``converters`` argument
@@ -2369,7 +2369,7 @@ Reading HTML content
 
 .. warning::
 
-   We **highly encourage** you to read the :ref:`HTML Table Parsing gotchas <io.html.gotchas>`
+   We **highly encourage** you to read :ref:`io.html.gotchas`
    below regarding the issues surrounding the BeautifulSoup4/html5lib/lxml parsers.
 
 The top-level :func:`~pandas.read_html` function can accept an HTML
@@ -2544,13 +2544,13 @@ for example, the function expects a sequence of strings. You may use:
 
 .. code-block:: python
 
-   dfs = pd.read_html(url, match="Metcalf Bank", index_col=0, flavor=["lxml"])
+   dfs = pd.read_html(url, match="Metcalf Bank", index_col=0, engine=["lxml"])
 
-Or you could pass ``flavor='lxml'`` without a list:
+Or you could pass ``engine='lxml'`` without a list:
 
 .. code-block:: python
 
-   dfs = pd.read_html(url, match="Metcalf Bank", index_col=0, flavor="lxml")
+   dfs = pd.read_html(url, match="Metcalf Bank", index_col=0, engine="lxml")
 
 However, if you have bs4 and html5lib installed and pass ``None`` or ``['lxml',
 'bs4']`` then the parse will most likely succeed. Note that *as soon as a parse
@@ -2558,7 +2558,7 @@ succeeds, the function will return*.
 
 .. code-block:: python
 
-   dfs = pd.read_html(url, match="Metcalf Bank", index_col=0, flavor=["lxml", "bs4"])
+   dfs = pd.read_html(url, match="Metcalf Bank", index_col=0, engine=["lxml", "bs4"])
 
 Links can be extracted from cells along with the text using ``extract_links="all"``.
 
@@ -2910,7 +2910,7 @@ Biomedical and Life Science Journals:
          journal-id  journal-title  issn  publisher
    0 Cardiovasc Ultrasound Cardiovascular Ultrasound 1476-7120 NaN
 
-With `lxml`_ as default ``parser``, you access the full-featured XML library
+With `lxml`_ as default ``engine``, you access the full-featured XML library
 that extends Python's ElementTree API. One powerful tool is ability to query
 nodes selectively or conditionally with more expressive XPath:
 
@@ -4974,7 +4974,7 @@ the table using a ``where`` that selects all but the missing data.
    automatically. Thus, repeatedly deleting (or removing nodes) and adding
    again, **WILL TEND TO INCREASE THE FILE SIZE**.
 
-   To *repack and clean* the file, use :ref:`ptrepack <io.hdf5-ptrepack>`.
+   To *repack and clean* the file, use :ref:`io.hdf5-ptrepack`.
 
 .. _io.hdf5-notes:
 
