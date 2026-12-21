@@ -10522,6 +10522,9 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         3   60.0   70.0   80.0   90.0 NaN
         4  600.0  700.0  800.0  900.0 NaN
         """
+        if join not in ("left", "right", "inner", "outer"):
+            raise ValueError(f"do not recognize join method {join}")
+
         self._check_copy_deprecation(copy)
 
         _right: DataFrame | Series

@@ -336,3 +336,13 @@ class TestDataFrameAlign:
         tm.assert_series_equal(result2, ser)
         assert df is not result
         assert ser is not result2
+
+    @pytest.mark.parametrize("axis", [None, 0, 1])
+    @pytest.mark.parametrize("other_index", [[0], [1]])
+    def test_align_invalid_join_raises(self, axis, other_index):
+        # GH#72530
+        df = pd.DataFrame({"a": [1]}, index=[0])
+        other = pd.DataFrame({"a": [2]}, index=other_index)
+        msg = "do not recognize join method bogus"
+        with pytest.raises(ValueError, match=msg):
+            df.align(other, join="bogus", axis=axis)
