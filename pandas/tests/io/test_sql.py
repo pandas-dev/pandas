@@ -38,6 +38,7 @@ import pandas.util._test_decorators as td
 
 import pandas as pd
 import pandas._testing as tm
+from pandas.tests.extension.array_with_attr import FloatAttrArray
 from pandas.util.version import Version
 
 from pandas.io import sql
@@ -1001,6 +1002,30 @@ adbc_connectable_types = [
     pytest.param("postgresql_adbc_types", marks=pytest.mark.db),
     "sqlite_adbc_types",
 ]
+
+
+@pytest.mark.db
+def test_adbc_has_table_schema_with_no_tables(postgresql_adbc_conn):
+    # GH 59841
+    conn = postgresql_adbc_conn
+    schema = f"pandas_empty_schema_{uuid.uuid4().hex}"
+    table_name = "test_table"
+
+    with conn.cursor() as cur:
+        cur.execute(f"CREATE SCHEMA {schema}")
+    conn.commit()
+
+    try:
+        pandas_sql = sql.ADBCDatabase(conn)
+        assert not pandas_sql.has_table(table_name, schema=schema)
+
+        df = pd.DataFrame({"a": [1]})
+        assert df.to_sql(table_name, conn, schema=schema, index=False) == 1
+        assert pandas_sql.has_table(table_name, schema=schema)
+    finally:
+        with conn.cursor() as cur:
+            cur.execute(f"DROP SCHEMA IF EXISTS {schema} CASCADE")
+        conn.commit()
 
 
 all_connectable = [*sqlalchemy_connectable, "sqlite_buildin", *adbc_connectable]
@@ -2438,6 +2463,31 @@ def test_api_categorical(conn, request):
     tm.assert_frame_equal(res, df)
 
 
+@pytest.mark.parametrize("conn", [*sqlalchemy_connectable, "sqlite_buildin"])
+@pytest.mark.parametrize(
+    "values, expected",
+    [
+        (pd.Categorical([1, 2, 1]), [1, 2, 1]),
+        (FloatAttrArray(np.array([1.5, np.nan])), [1.5, np.nan]),
+    ],
+    ids=["categorical", "third-party-ea"],
+)
+def test_api_column_type_from_values(conn, request, values, expected):
+    # GH#43783 the SQL column type is inferred from the values, not TEXT
+    if isinstance(values, FloatAttrArray) and "psycopg2" in conn:
+        # psycopg2 writes numpy 2 scalars by their repr, e.g. np.float64(1.5)
+        pytest.skip("psycopg2 cannot store the np.float64 scalars this EA yields")
+    conn = request.getfixturevalue(conn)
+    if sql.has_table("test_column_type", conn):
+        with sql.SQLDatabase(conn, need_transaction=True) as pandasSQL:
+            pandasSQL.drop_table("test_column_type")
+
+    pd.DataFrame({"a": values}).to_sql(name="test_column_type", con=conn, index=False)
+    result = sql.read_sql_query("SELECT * FROM test_column_type", conn)
+
+    tm.assert_frame_equal(result, pd.DataFrame({"a": expected}))
+
+
 @pytest.mark.parametrize("conn", all_connectable)
 def test_api_unicode_column_name(conn, request):
     # GH 11431
@@ -2731,11 +2781,38 @@ def test_sqlalchemy_integer_mapping(conn, request, integer, expected):
 
 
 @pytest.mark.parametrize("conn", sqlalchemy_connectable)
+@pytest.mark.parametrize(
+    "values, expected",
+    [
+        (np.array([0, 1], dtype="int8"), "SMALLINT"),
+        (np.array([0, 1], dtype="int32"), "INTEGER"),
+        (pd.to_datetime(["2020-01-01", "2020-01-02"]), "DATETIME"),
+        (pd.to_datetime(["2020-01-01", "2020-01-02"]).tz_localize("UTC"), "TIMESTAMP"),
+        # written as Timedelta objects, not the integers a timedelta64 column gets
+        (pd.to_timedelta(["1s", "2s"]), "TEXT"),
+    ],
+)
+def test_sqlalchemy_categorical_mapping(conn, request, values, expected):
+    # GH#43783 a categorical is mapped like its categories
+    conn = request.getfixturevalue(conn)
+    df = pd.DataFrame({"a": pd.Categorical(values)})
+    with sql.SQLDatabase(conn) as db:
+        table = sql.SQLTable("test_type", db, frame=df)
+
+        result = str(table.table.c.a.type)
+    assert result == expected
+
+
+@pytest.mark.parametrize("conn", sqlalchemy_connectable)
 @pytest.mark.parametrize("integer", ["uint64", "UInt64"])
-def test_sqlalchemy_integer_overload_mapping(conn, request, integer):
+@pytest.mark.parametrize("categorical", [False, True])
+def test_sqlalchemy_integer_overload_mapping(conn, request, integer, categorical):
     conn = request.getfixturevalue(conn)
     # GH35076 Map pandas integer to optimal SQLAlchemy integer type
     df = pd.DataFrame([0, 1], columns=["a"], dtype=integer)
+    if categorical:
+        # GH#43783 a categorical is mapped like its categories
+        df = df.astype("category")
     with sql.SQLDatabase(conn) as db:
         with pytest.raises(
             ValueError, match="Unsigned 64 bit integer datatype is not supported"
@@ -3277,7 +3354,7 @@ def test_datetime_with_timezone_roundtrip(conn, request):
     expected = pd.DataFrame(
         {
             "A": pd.date_range(
-                "2013-01-01 09:00:00", periods=3, tz="US/Pacific", unit="us"
+                "2013-01-01 09:00:00", periods=3, tz="America/Los_Angeles", unit="us"
             )
         }
     )
@@ -4151,6 +4228,42 @@ def test_read_sql_dtype_backend_table(
             tm.assert_frame_equal(result, expected)
 
 
+@pytest.mark.parametrize("conn", sqlalchemy_connectable)
+@pytest.mark.parametrize("all_na", [False, True], ids=["empty", "all_na"])
+def test_read_sql_table_no_values_dtype_backend(conn, request, dtype_backend, all_na):
+    # GH#72296 an empty table or all-NA columns keep the dtypes of the schema
+    conn_name = conn
+    conn = request.getfixturevalue(conn)
+    df = pd.DataFrame(
+        {
+            "a": pd.array([1, 2], dtype="Int64"),
+            "b": pd.array([1.5, 2.5], dtype="Float64"),
+            "c": pd.array([True, False], dtype="boolean"),
+            "d": pd.array(["x", "y"], dtype="string"),
+        }
+    )
+    # Same schema for both tables; only the values differ
+    df.to_sql(name="test_full", con=conn, index=False, if_exists="replace")
+    no_values = df.mask(df.notna()) if all_na else df.iloc[:0]
+    no_values.to_sql(name="test_no_values", con=conn, index=False, if_exists="replace")
+
+    expected = read_sql_table("test_full", conn, dtype_backend=dtype_backend)
+    result = read_sql_table("test_no_values", conn, dtype_backend=dtype_backend)
+
+    assert len(result) == (2 if all_na else 0)
+    assert result.isna().all(axis=None)
+    tm.assert_series_equal(result.dtypes, expected.dtypes)
+    if dtype_backend == "numpy_nullable":
+        # MySQL stores BOOLEAN as TINYINT(1), which reads back as Int64
+        bool_dtype = pd.Int64Dtype() if "mysql" in conn_name else pd.BooleanDtype()
+        assert list(result.dtypes) == [
+            pd.Int64Dtype(),
+            pd.Float64Dtype(),
+            bool_dtype,
+            pd.StringDtype(),
+        ]
+
+
 @pytest.mark.parametrize("conn", all_connectable)
 @pytest.mark.parametrize("func", ["read_sql", "read_sql_table", "read_sql_query"])
 def test_read_sql_invalid_dtype_backend_table(conn, request, func, dtype_backend_data):
@@ -4635,7 +4748,9 @@ def test_sqlite_datetime_time(tz_aware, sqlite_buildin):
     if not tz_aware:
         tz_times = [time(9, 0, 0), time(9, 1, 30)]
     else:
-        tz_dt = pd.date_range("2013-01-01 09:00:00", periods=2, tz="US/Pacific")
+        tz_dt = pd.date_range(
+            "2013-01-01 09:00:00", periods=2, tz="America/Los_Angeles"
+        )
         tz_times = pd.Series(tz_dt.to_pydatetime()).map(lambda dt: dt.timetz())
 
     df = pd.DataFrame(tz_times, columns=["a"])

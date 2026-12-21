@@ -24,7 +24,10 @@ from pandas._libs import (
     lib,
     missing as libmissing,
 )
-from pandas._libs.tslibs import is_supported_dtype
+from pandas._libs.tslibs import (
+    is_supported_dtype,
+    is_unitless,
+)
 from pandas.compat import (
     IS64,
     is_platform_windows,
@@ -33,6 +36,7 @@ from pandas.errors import (
     AbstractMethodError,
     Pandas4Warning,
 )
+from pandas.errors.messages import INVALID_SETITEM_VALUE
 from pandas.util._exceptions import find_stack_level
 from pandas.util._validators import validate_min_count
 
@@ -85,7 +89,10 @@ from pandas.core.array_algos import (
 from pandas.core.array_algos.quantile import quantile_with_mask
 from pandas.core.array_algos.transforms import shift
 from pandas.core.arraylike import OpsMixin
-from pandas.core.arrays._utils import to_numpy_dtype_inference
+from pandas.core.arrays._utils import (
+    to_numpy_dtype_inference,
+    warn_unitless_to_numpy_dtype,
+)
 from pandas.core.arrays.base import ExtensionArray
 from pandas.core.construction import (
     array as pd_array,
@@ -461,9 +468,7 @@ class BaseMaskedArray(OpsMixin, ExtensionArray):
             #  OverflowError, not TypeError, which Index.where catches and upcasts
             return value
 
-        # Note: without the "str" here, the f-string rendering raises in
-        #  py38 builds.
-        raise TypeError(f"Invalid value '{value!s}' for dtype '{self.dtype}'")
+        raise TypeError(INVALID_SETITEM_VALUE.format(value=value, dtype=self.dtype))
 
     def insert(self, loc: int, item) -> Self:
         if not is_valid_na_for_dtype(item, self.dtype):
@@ -512,7 +517,7 @@ class BaseMaskedArray(OpsMixin, ExtensionArray):
             (kind == "b" and casted_kind == "b")
             or (kind in "iuf" and casted_kind in "iuf")
         ):
-            raise TypeError(f"Invalid value '{value!s}' for dtype '{self.dtype}'")
+            raise TypeError(INVALID_SETITEM_VALUE.format(value=value, dtype=self.dtype))
         return self._coerce_to_array(casted, dtype=self.dtype)
 
     def __setitem__(self, key, value) -> None:
@@ -665,6 +670,10 @@ class BaseMaskedArray(OpsMixin, ExtensionArray):
     # ------------------------------------------------------------------
 
     def _values_for_json(self) -> np.ndarray:
+        if self.dtype.kind == "f":
+            # Keep the float dtype so float32 is written as float32; NA and NaN
+            # are both written as null
+            return self.to_numpy(dtype=self.dtype.numpy_dtype, na_value=np.nan)
         return np.asarray(self, dtype=object)
 
     def to_numpy(
@@ -732,6 +741,7 @@ class BaseMaskedArray(OpsMixin, ExtensionArray):
         >>> a.to_numpy(dtype="bool", na_value=False)
         array([ True, False, False])
         """
+        warn_unitless_to_numpy_dtype(dtype)
         hasna = self._hasna
         dtype, na_value = to_numpy_dtype_inference(self, dtype, na_value, hasna)
         if dtype is None:
@@ -852,6 +862,15 @@ class BaseMaskedArray(OpsMixin, ExtensionArray):
         if dtype.kind == "b" and self._hasna:
             # careful: astype_nansafe converts np.nan to True
             raise ValueError("cannot convert float NaN to bool")
+
+        if dtype.kind in "mM" and is_unitless(dtype):
+            # the unit-less deprecation is for to_numpy, not astype; Series and
+            #  Index.astype reject a unit-less dtype already
+            with warnings.catch_warnings():
+                warnings.filterwarnings(
+                    "ignore", "Passing a unit-less dtype", Pandas4Warning
+                )
+                return self.to_numpy(dtype=dtype, na_value=na_value, copy=copy)
 
         data = self.to_numpy(dtype=dtype, na_value=na_value, copy=copy)
         return data
@@ -1818,13 +1837,18 @@ class BaseMaskedArray(OpsMixin, ExtensionArray):
         else:
             return result
 
-    def _wrap_reduction_result(self, name: str, result, *, skipna, axis):
+    def _wrap_reduction_result(
+        self, name: str, result, *, skipna, axis, ddof: int | None = None
+    ):
         if isinstance(result, np.ndarray):
             if skipna:
                 # we only retain mask for all-NA rows/columns
                 mask = self._mask.all(axis=axis)
             else:
                 mask = self._mask.any(axis=axis)
+            if ddof is not None:
+                # GH#72259 var/std with no more valid values than ddof are NA
+                mask |= self._mask.shape[axis] - self._mask.sum(axis=axis) <= ddof
 
             return self._maybe_mask_result(result, mask)
         return result
@@ -1944,7 +1968,9 @@ class BaseMaskedArray(OpsMixin, ExtensionArray):
             axis=axis,
             ddof=ddof,
         )
-        return self._wrap_reduction_result("var", result, skipna=skipna, axis=axis)
+        return self._wrap_reduction_result(
+            "var", result, skipna=skipna, axis=axis, ddof=ddof
+        )
 
     def std(
         self, *, skipna: bool = True, axis: AxisInt | None = 0, ddof: int = 1, **kwargs
@@ -1957,7 +1983,9 @@ class BaseMaskedArray(OpsMixin, ExtensionArray):
             axis=axis,
             ddof=ddof,
         )
-        return self._wrap_reduction_result("std", result, skipna=skipna, axis=axis)
+        return self._wrap_reduction_result(
+            "std", result, skipna=skipna, axis=axis, ddof=ddof
+        )
 
     def min(self, *, skipna: bool = True, axis: AxisInt | None = 0, **kwargs):
         nv.validate_min((), kwargs)
@@ -2287,7 +2315,7 @@ class BaseMaskedArray(OpsMixin, ExtensionArray):
         *,
         qs: npt.NDArray[np.float64],
         interpolation: Literal["linear", "lower", "higher", "nearest", "midpoint"],
-        ids: npt.NDArray[np.intp],
+        sort_idx: npt.NDArray[np.intp] | None,
         ngroups: int,
         starts: npt.NDArray[np.int64],
         ends: npt.NDArray[np.int64],
@@ -2303,7 +2331,7 @@ class BaseMaskedArray(OpsMixin, ExtensionArray):
             out,
             values=vals,
             mask=mask,  # type: ignore[arg-type]
-            labels=ids,
+            sort_idx=sort_idx,
             qs=qs,
             interpolation=interpolation,
             starts=starts,

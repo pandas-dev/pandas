@@ -142,7 +142,7 @@ class DatetimeIndexConstructor:
         DatetimeIndex(self.list_of_str)
 
     def time_from_list_of_str_with_tz(self):
-        DatetimeIndex(self.list_of_str, tz="US/Eastern")
+        DatetimeIndex(self.list_of_str, tz="America/New_York")
 
 
 from .pandas_vb_common import setup  # noqa: F401 isort:skip
