@@ -41,7 +41,6 @@ Attributes
    Series.name
    Series.flags
    Series.set_flags
-   Series.__getitem__
 
 Conversion
 ----------
@@ -69,6 +68,7 @@ Indexing, iteration
    Series.loc
    Series.iloc
    Series.__iter__
+   Series.__getitem__
    Series.items
    Series.keys
    Series.pop
