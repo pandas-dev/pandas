@@ -435,7 +435,7 @@ def _nbins_to_bins(x_idx: Index, nbins: int, right: bool) -> Index:
     if is_integer_dtype(x_idx.dtype):
         # GH#73128 the bins are float64 anyway, and computing the edge
         # adjustment below in the data's integer dtype can overflow
-        mn, mx = float(mn), float(mx)
+        mn, mx = float(mn), float(mx)  # type: ignore[arg-type]
 
     if is_numeric_dtype(x_idx.dtype) and (np.isinf(mn) or np.isinf(mx)):  # type: ignore[call-overload]
         # GH#24314
