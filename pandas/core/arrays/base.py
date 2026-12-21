@@ -729,9 +729,9 @@ class ExtensionArray:
         dtype : numpy.dtype, optional
             The dtype of the result.
         copy : bool or None, optional
-            ``False`` requires a zero-copy conversion. Returning a new array,
-            and raising ``ValueError`` for ``copy=False``, is always valid;
-            the default implementation does this.
+            Whether to copy the data. With ``False``, raise ``ValueError`` if a
+            copy cannot be avoided. An implementation that always builds a new
+            array can raise for every ``copy=False``, as this default does.
 
         Returns
         -------
