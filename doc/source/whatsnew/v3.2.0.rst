@@ -408,6 +408,7 @@ Indexing
 - Bug in :meth:`DataFrame.loc` and :meth:`Series.loc` with a partial tuple key on a sorted :class:`MultiIndex` ignoring the later levels of the key when a key element equals a level value of a different type, e.g. :class:`numpy.datetime64` on a level of :class:`datetime.date` objects (:issue:`55969`)
 - Bug in :meth:`DataFrame.loc` where setting a scalar column with a :class:`DataFrame` value failed to align indices properly (:issue:`58482`)
 - Bug in :meth:`DataFrame.mask`, :meth:`DataFrame.where`, :meth:`Series.mask`, and :meth:`Series.where` with ``inplace=True`` not replacing values at labels missing from ``cond``, unlike ``inplace=False`` (:issue:`57083`)
+- Bug in :meth:`DataFrame.sort_index` and :meth:`Series.sort_index` accepting ``kind`` and ``na_position`` values other than the documented ones, e.g. when the index is already sorted, instead of raising ``ValueError`` (:issue:`72530`)
 - Bug in :meth:`Index.copy` treating a tuple ``name`` as a list of names (:issue:`19171`)
 - Bug in :meth:`Index.difference` dropping elements that are not in ``other`` when ``other`` was a :class:`DatetimeIndex`, :class:`TimedeltaIndex` or :class:`PeriodIndex` and the elements were strings that parse to its values, or when ``other`` was an :class:`IntervalIndex` and the elements were scalars contained in its intervals (:issue:`58971`)
 - Bug in :meth:`Index.drop` and :meth:`MultiIndex.drop` accepting invalid ``errors`` values when no label was missing, instead of raising ``ValueError`` (:issue:`72530`)

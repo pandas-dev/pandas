@@ -1,3 +1,5 @@
+import re
+
 import numpy as np
 import pytest
 
@@ -1133,3 +1135,28 @@ def test_sort_index_inplace_depr():
     with tm.assert_produces_warning(Pandas4Warning, match=msg):
         df.sort_index(inplace=True)
     tm.assert_frame_equal(df, expected)
+
+
+@pytest.mark.parametrize(
+    "index",
+    [
+        pd.Index([1, 2, 3]),
+        pd.Index([3, 1, 2]),
+        pd.RangeIndex(3, 0, -1),
+        pd.MultiIndex.from_tuples([(1, 2), (1, 1), (2, 1)]),
+    ],
+    ids=["sorted", "unsorted", "descending range", "multiindex"],
+)
+@pytest.mark.parametrize(
+    "option, valid",
+    [
+        ("kind", "('quicksort', 'mergesort', 'heapsort', 'stable')"),
+        ("na_position", "('first', 'last')"),
+    ],
+)
+def test_sort_index_invalid_option(frame_or_series, index, option, valid):
+    # GH#72530
+    obj = frame_or_series(range(3), index=index)
+    msg = re.escape(f"{option} must be one of {valid}, got 'bogus'")
+    with pytest.raises(ValueError, match=msg):
+        obj.sort_index(**{option: "bogus"})
