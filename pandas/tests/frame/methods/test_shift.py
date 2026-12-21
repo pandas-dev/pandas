@@ -957,7 +957,7 @@ class TestDataFrameShift:
         tm.assert_frame_equal(result, expected)
 
 
-        def test_shift_non_keyword_deprecated(frame_or_series):
+def test_shift_non_keyword_deprecated(frame_or_series):
     obj = frame_or_series([1, 2], index=pd.date_range("2016-01-01", periods=2))
     msg = (
         rf"all arguments of {frame_or_series.__name__}\.shift except for the "
