@@ -41,6 +41,7 @@ Attributes
    Series.name
    Series.flags
    Series.set_flags
+   Series.__getitem__
 
 Conversion
 ----------
