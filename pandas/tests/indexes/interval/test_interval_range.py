@@ -51,7 +51,7 @@ class TestIntervalRange:
         )
         tm.assert_index_equal(result, expected)
 
-    @pytest.mark.parametrize("tz", [None, "US/Eastern"])
+    @pytest.mark.parametrize("tz", [None, "America/New_York"])
     @pytest.mark.parametrize(
         "freq, periods", [("D", 364), ("2D", 182), ("22D18h", 16), ("ME", 11)]
     )
@@ -131,10 +131,10 @@ class TestIntervalRange:
                 pd.Timestamp("2018-02-01"),
             ),
             (
-                pd.Timestamp("2018-01-01", tz="US/Eastern"),
-                pd.Timestamp("2018-01-20", tz="US/Eastern"),
+                pd.Timestamp("2018-01-01", tz="America/New_York"),
+                pd.Timestamp("2018-01-20", tz="America/New_York"),
                 "5D12h",
-                pd.Timestamp("2018-01-17 12:00:00", tz="US/Eastern"),
+                pd.Timestamp("2018-01-17 12:00:00", tz="America/New_York"),
             ),
         ],
     )
@@ -224,14 +224,14 @@ class TestIntervalRange:
         "start, mid, end",
         [
             (
-                pd.Timestamp("2018-03-10", tz="US/Eastern"),
-                pd.Timestamp("2018-03-10 23:30:00", tz="US/Eastern"),
-                pd.Timestamp("2018-03-12", tz="US/Eastern"),
+                pd.Timestamp("2018-03-10", tz="America/New_York"),
+                pd.Timestamp("2018-03-10 23:30:00", tz="America/New_York"),
+                pd.Timestamp("2018-03-12", tz="America/New_York"),
             ),
             (
-                pd.Timestamp("2018-11-03", tz="US/Eastern"),
-                pd.Timestamp("2018-11-04 00:30:00", tz="US/Eastern"),
-                pd.Timestamp("2018-11-05", tz="US/Eastern"),
+                pd.Timestamp("2018-11-03", tz="America/New_York"),
+                pd.Timestamp("2018-11-04 00:30:00", tz="America/New_York"),
+                pd.Timestamp("2018-11-05", tz="America/New_York"),
             ),
         ],
     )
@@ -428,8 +428,8 @@ class TestIntervalRange:
             pd.interval_range(end=pd.Timedelta("1 day"), periods=10, freq="foo")
 
         # mixed tz
-        start = pd.Timestamp("2017-01-01", tz="US/Eastern")
-        end = pd.Timestamp("2017-01-07", tz="US/Pacific")
+        start = pd.Timestamp("2017-01-01", tz="America/New_York")
+        end = pd.Timestamp("2017-01-07", tz="America/Los_Angeles")
         msg = "Start and end cannot both be tz-aware with different timezones"
         with pytest.raises(TypeError, match=msg):
             pd.interval_range(start=start, end=end)

@@ -34,6 +34,7 @@ from pandas._libs import (
 from pandas.compat import set_function_name
 from pandas.compat.numpy import function as nv
 from pandas.errors import AbstractMethodError
+from pandas.errors.messages import REDUCTION_MESSAGE
 from pandas.util._decorators import (
     cache_readonly,
     set_module,
@@ -81,6 +82,7 @@ from pandas.core.algorithms import (
     unique,
 )
 from pandas.core.array_algos.quantile import quantile_with_mask
+from pandas.core.arrays._utils import warn_unitless_to_numpy_dtype
 from pandas.core.missing import _fill_limit_area_1d
 from pandas.core.sorting import (
     nargminmax,
@@ -750,6 +752,7 @@ class ExtensionArray:
         >>> arr.to_numpy(dtype="object", na_value=None)
         array([1, 2, None], dtype=object)
         """
+        warn_unitless_to_numpy_dtype(dtype)
         result = np.asarray(self, dtype=dtype)
         if copy or na_value is not lib.no_default:
             result = result.copy()
@@ -2499,7 +2502,7 @@ class ExtensionArray:
         [1, 3, 6]
         Length: 3, dtype: Int64
         """
-        raise NotImplementedError(f"cannot perform {name} with type {self.dtype}")
+        raise NotImplementedError(REDUCTION_MESSAGE.format(dtype=self.dtype, name=name))
 
     def _reduce(
         self, name: str, *, skipna: bool = True, keepdims: bool = False, **kwargs
@@ -2568,10 +2571,7 @@ class ExtensionArray:
         """
         meth = getattr(self, name, None)
         if meth is None:
-            raise TypeError(
-                f"'{type(self).__name__}' with dtype {self.dtype} "
-                f"does not support operation '{name}'"
-            )
+            raise TypeError(REDUCTION_MESSAGE.format(dtype=self.dtype, name=name))
         if name != "count":
             kwargs["skipna"] = skipna
         result = meth(**kwargs)
@@ -3267,9 +3267,7 @@ class ExtensionArray:
                 "skew",
                 "kurt",
             ]:
-                raise TypeError(
-                    f"dtype '{self.dtype}' does not support operation '{how}'"
-                )
+                raise TypeError(REDUCTION_MESSAGE.format(dtype=self.dtype, name=how))
             if op.how not in ["any", "all"]:
                 # Fail early to avoid conversion to object
                 op._get_cython_function(op.kind, op.how, np.dtype(object), False)
@@ -3316,7 +3314,7 @@ class ExtensionArray:
         *,
         qs: npt.NDArray[np.float64],
         interpolation: Literal["linear", "lower", "higher", "nearest", "midpoint"],
-        ids: npt.NDArray[np.intp],
+        sort_idx: npt.NDArray[np.intp] | None,
         ngroups: int,
         starts: npt.NDArray[np.int64],
         ends: npt.NDArray[np.int64],
@@ -3329,11 +3327,17 @@ class ExtensionArray:
         qs : np.ndarray[float64]
             Quantile(s) to compute.
         interpolation : {'linear', 'lower', 'higher', 'nearest', 'midpoint'}
-        ids : np.ndarray[np.intp]
-            Group labels.
+        sort_idx : np.ndarray[np.intp] or None
+            Positions of ``self`` ordered by group, so that group ``i`` is
+            ``self[sort_idx[starts[i]:ends[i]]]``. None if ``self`` is already
+            ordered by group.
         ngroups : int
         starts : np.ndarray[int64]
+            Position in ``sort_idx`` (or ``self`` if ``sort_idx`` is None) at
+            which each group begins.
         ends : np.ndarray[int64]
+            Position in ``sort_idx`` (or ``self`` if ``sort_idx`` is None) at
+            which each group ends.
 
         Returns
         -------
@@ -3341,12 +3345,12 @@ class ExtensionArray:
         """
         from pandas.core.arrays.string_ import StringDtype
 
-        if isinstance(self.dtype, StringDtype) or is_object_dtype(self.dtype):
-            raise TypeError(
-                f"dtype '{self.dtype}' does not support operation 'quantile'"
-            )
-        if is_bool_dtype(self.dtype):
-            raise TypeError("Cannot use quantile with bool dtype")
+        if (
+            isinstance(self.dtype, StringDtype)
+            or is_object_dtype(self.dtype)
+            or is_bool_dtype(self.dtype)
+        ):
+            raise TypeError(REDUCTION_MESSAGE.format(dtype=self.dtype, name="quantile"))
 
         mask = np.asarray(isna(self))
         nqs = len(qs)
@@ -3365,7 +3369,7 @@ class ExtensionArray:
             out,
             values=vals,
             mask=mask,  # type: ignore[arg-type]
-            labels=ids,
+            sort_idx=sort_idx,
             qs=qs,
             interpolation=interpolation,
             starts=starts,

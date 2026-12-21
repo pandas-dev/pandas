@@ -194,10 +194,22 @@ class TestTimestampConstructorFoldKeyword:
         utc1 = pd.Timestamp("2023-11-05T09:30:00Z")
 
         ts0 = pd.Timestamp(
-            year=2023, month=11, day=5, hour=1, minute=30, fold=0, tz="US/Pacific"
+            year=2023,
+            month=11,
+            day=5,
+            hour=1,
+            minute=30,
+            fold=0,
+            tz="America/Los_Angeles",
         )
         ts1 = pd.Timestamp(
-            year=2023, month=11, day=5, hour=1, minute=30, fold=1, tz="US/Pacific"
+            year=2023,
+            month=11,
+            day=5,
+            hour=1,
+            minute=30,
+            fold=1,
+            tz="America/Los_Angeles",
         )
         assert ts0 == utc0
         assert ts1 == utc1
@@ -538,7 +550,7 @@ class TestTimestampConstructorPositionalAndKeywordSupport:
     def test_constructor_positional_tzinfo_slot(self):
         # GH#31930 the 8th positional argument is pydatetime's tzinfo and is
         #  attached, not localized, just like datetime does it
-        tz = zoneinfo.ZoneInfo("US/Eastern")
+        tz = zoneinfo.ZoneInfo("America/New_York")
         result = pd.Timestamp(2000, 1, 2, 3, 4, 5, 6, tz)
         assert result == pd.Timestamp(datetime(2000, 1, 2, 3, 4, 5, 6, tz))
         assert result.tzinfo is tz
@@ -550,7 +562,7 @@ class TestTimestampConstructorPositionalAndKeywordSupport:
         # GH#31930 attaching a pytz timezone gives LMT, matching pydatetime;
         #  localizing via tz=/tzinfo= would not
         pytz = pytest.importorskip("pytz")
-        tz = pytz.timezone("US/Eastern")
+        tz = pytz.timezone("America/New_York")
 
         result = pd.Timestamp(2000, 1, 2, 3, 4, 5, 6, tz)
         expected = datetime(2000, 1, 2, 3, 4, 5, 6, tz)
@@ -561,7 +573,7 @@ class TestTimestampConstructorPositionalAndKeywordSupport:
     def test_constructor_positional_tzinfo_slot_fold(self, fold, utc_time):
         # GH#52117 fold applies to an attached tzinfo just as it does for
         #  pydatetime; this is the form datetime.__replace__ reconstructs through
-        tz = zoneinfo.ZoneInfo("US/Eastern")
+        tz = zoneinfo.ZoneInfo("America/New_York")
         result = pd.Timestamp(2020, 11, 1, 1, 30, 0, 0, tz, fold=fold)
         assert result.fold == fold
         assert result == pd.Timestamp(f"2020-11-01 {utc_time}", tz="UTC")
@@ -571,7 +583,7 @@ class TestTimestampConstructorPositionalAndKeywordSupport:
         # GH#52117 attaching does not localize, so fold is inert for pytz here
         #  exactly as it is for pydatetime; the localizing spellings still raise
         pytz = pytest.importorskip("pytz")
-        tz = pytz.timezone("US/Eastern")
+        tz = pytz.timezone("America/New_York")
 
         result = pd.Timestamp(2020, 11, 1, 1, 30, 0, 0, tz, fold=1)
         assert result == datetime(2020, 11, 1, 1, 30, 0, 0, tz, fold=1)
@@ -600,7 +612,7 @@ class TestTimestampConstructorPositionalAndKeywordSupport:
         #  8-positional-argument form, e.g. in datetime.__replace__.
         #  Use a sub-microsecond, non-us-unit input so the assertions below
         #  pin the timezone rather than passing for unrelated reasons.
-        tz = zoneinfo.ZoneInfo("US/Eastern")
+        tz = zoneinfo.ZoneInfo("America/New_York")
         ts = pd.Timestamp("2020-07-01 12:00:00.000000123", tz=tz)
         assert ts.unit == "ns"
 
@@ -622,7 +634,7 @@ class TestTimestampConstructorPositionalAndKeywordSupport:
         # GH#31930 copy.replace goes through datetime.__replace__, which
         #  reconstructs through the 8-argument form.  NB _Timestamp does not
         #  override __replace__, so the nanoseconds are still lost.
-        tz = zoneinfo.ZoneInfo("US/Eastern")
+        tz = zoneinfo.ZoneInfo("America/New_York")
         ts = pd.Timestamp("2020-07-01 12:00:00.000000123", tz=tz)
 
         replaced = copy.replace(ts, day=2)
@@ -635,7 +647,7 @@ class TestTimestampConstructorPositionalAndKeywordSupport:
         # GH#52117 datetime.__replace__ passes fold alongside the 8 positional
         #  arguments, so that form has to accept it
         ts = pd.Timestamp(datetime(2020, 11, 1, 1, 30)).tz_localize(
-            "US/Eastern", ambiguous=False
+            "America/New_York", ambiguous=False
         )
         assert ts.fold == 1
 
@@ -718,8 +730,8 @@ class TestTimestampClassMethodConstructors:
         assert base == ts
         assert base.toordinal() == ts.toordinal()
 
-        ts = pd.Timestamp.fromordinal(base.toordinal(), tz="US/Eastern")
-        assert pd.Timestamp("2000-01-01", tz="US/Eastern") == ts
+        ts = pd.Timestamp.fromordinal(base.toordinal(), tz="America/New_York")
+        assert pd.Timestamp("2000-01-01", tz="America/New_York") == ts
         assert base.toordinal() == ts.toordinal()
 
         # GH#3042
@@ -728,9 +740,9 @@ class TestTimestampClassMethodConstructors:
         assert ts.to_pydatetime() == dt
 
         # with a tzinfo
-        stamp = pd.Timestamp("2011-4-16", tz="US/Eastern")
+        stamp = pd.Timestamp("2011-4-16", tz="America/New_York")
         dt_tz = stamp.to_pydatetime()
-        ts = pd.Timestamp.fromordinal(dt_tz.toordinal(), tz="US/Eastern")
+        ts = pd.Timestamp.fromordinal(dt_tz.toordinal(), tz="America/New_York")
         assert ts.to_pydatetime() == dt_tz
 
     def test_now(self):
@@ -739,8 +751,10 @@ class TestTimestampClassMethodConstructors:
         ts_from_method = pd.Timestamp.now()  # noqa: TID251
         ts_datetime = datetime.now()  # noqa: TID251
 
-        ts_from_string_tz = pd.Timestamp("now", tz="US/Eastern")  # current-time-ok
-        ts_from_method_tz = pd.Timestamp.now(tz="US/Eastern")  # noqa: TID251
+        ts_from_string_tz = pd.Timestamp(
+            "now", tz="America/New_York"
+        )  # current-time-ok
+        ts_from_method_tz = pd.Timestamp.now(tz="America/New_York")  # noqa: TID251
 
         # Check that the delta between the times is less than 1s (arbitrarily
         # small)
@@ -761,8 +775,10 @@ class TestTimestampClassMethodConstructors:
         ts_from_method = pd.Timestamp.today()  # noqa: TID251
         ts_datetime = datetime.today()  # noqa: TID251
 
-        ts_from_string_tz = pd.Timestamp("today", tz="US/Eastern")  # current-time-ok
-        ts_from_method_tz = pd.Timestamp.today(tz="US/Eastern")  # noqa: TID251
+        ts_from_string_tz = pd.Timestamp(
+            "today", tz="America/New_York"
+        )  # current-time-ok
+        ts_from_method_tz = pd.Timestamp.today(tz="America/New_York")  # noqa: TID251
 
         # Check that the delta between the times is less than 1s (arbitrarily
         # small)
@@ -930,8 +946,8 @@ class TestTimestampConstructors:
             ("UTC", 0),
             (UTC, 0),
             ("Asia/Tokyo", 9),
-            ("US/Eastern", -4),
-            ("dateutil/US/Pacific", -7),
+            ("America/New_York", -4),
+            ("dateutil/America/Los_Angeles", -7),
             (timezone(timedelta(hours=-3)), -3),
             (dateutil.tz.tzoffset(None, 18000), 5),
         ]
@@ -990,8 +1006,8 @@ class TestTimestampConstructors:
             ("UTC", 0),
             (UTC, 0),
             ("Asia/Tokyo", 9),
-            ("US/Eastern", -4),
-            ("dateutil/US/Pacific", -7),
+            ("America/New_York", -4),
+            ("dateutil/America/Los_Angeles", -7),
             (timezone(timedelta(hours=-3)), -3),
             (dateutil.tz.tzoffset(None, 18000), 5),
         ]
@@ -1068,7 +1084,7 @@ class TestTimestampConstructors:
             r"\(expected datetime.tzinfo, got str\)"
         )
         with pytest.raises(TypeError, match=msg):
-            pd.Timestamp("2017-10-22", tzinfo="US/Eastern")
+            pd.Timestamp("2017-10-22", tzinfo="America/New_York")
 
         msg = "at most one of"
         with pytest.raises(ValueError, match=msg):
@@ -1079,7 +1095,7 @@ class TestTimestampConstructors:
             # GH#5168
             # case where user tries to pass tz as an arg, not kwarg, gets
             # interpreted as `year`
-            pd.Timestamp("2012-01-01", "US/Pacific")
+            pd.Timestamp("2012-01-01", "America/Los_Angeles")
 
     def test_constructor_tz_or_tzinfo(self):
         # GH#17943, GH#17690, GH#5168
@@ -1287,10 +1303,10 @@ class TestTimestampConstructors:
         kwargs = {"year": 2018, "month": 1, "day": 1, "tzinfo": UTC}
         msg = "Cannot pass a datetime or Timestamp"
         with pytest.raises(ValueError, match=msg):
-            pd.Timestamp(box(**kwargs), tz="US/Pacific")
+            pd.Timestamp(box(**kwargs), tz="America/Los_Angeles")
         msg = "Cannot pass a datetime or Timestamp"
         with pytest.raises(ValueError, match=msg):
-            pd.Timestamp(box(**kwargs), tzinfo=zoneinfo.ZoneInfo("US/Pacific"))
+            pd.Timestamp(box(**kwargs), tzinfo=zoneinfo.ZoneInfo("America/Los_Angeles"))
 
     def test_dont_convert_dateutil_utc_to_default_utc(self):
         result = pd.Timestamp(datetime(2018, 1, 1), tz=tzutc())
@@ -1376,10 +1392,10 @@ class TestTimestampConstructors:
     @pytest.mark.parametrize(
         "tz",
         [
-            "pytz/US/Eastern",
-            gettz("US/Eastern"),
-            "US/Eastern",
-            "dateutil/US/Eastern",
+            "pytz/America/New_York",
+            gettz("America/New_York"),
+            "America/New_York",
+            "dateutil/America/New_York",
         ],
     )
     def test_timestamp_constructed_by_date_and_tz(self, tz):

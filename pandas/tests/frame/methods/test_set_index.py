@@ -125,7 +125,9 @@ class TestSetIndex:
         assert isinstance(idf.index, pd.DatetimeIndex)
 
     def test_set_index_dst(self):
-        di = pd.date_range("2006-10-29 00:00:00", periods=3, freq="h", tz="US/Pacific")
+        di = pd.date_range(
+            "2006-10-29 00:00:00", periods=3, freq="h", tz="America/Los_Angeles"
+        )
 
         df = pd.DataFrame(data={"a": [0, 1, 2], "b": [3, 4, 5]}, index=di).reset_index()
         # single level
@@ -477,13 +479,13 @@ class TestSetIndex:
             }
         )
         df.index = pd.to_datetime(df.pop("datetime"), utc=True)
-        df.index = df.index.tz_convert("US/Pacific")
+        df.index = df.index.tz_convert("America/Los_Angeles")
 
         expected = pd.DatetimeIndex(
             ["2011-07-19 07:00:00", "2011-07-19 08:00:00", "2011-07-19 09:00:00"],
             name="datetime",
         )
-        expected = expected.tz_localize("UTC").tz_convert("US/Pacific")
+        expected = expected.tz_localize("UTC").tz_convert("America/Los_Angeles")
 
         df = df.set_index("label", append=True)
         tm.assert_index_equal(df.index.levels[0], expected)
@@ -505,7 +507,7 @@ class TestSetIndex:
                 "2011-07-19 08:00:00",
                 "2011-07-19 09:00:00",
             ],
-            tz="US/Eastern",
+            tz="America/New_York",
         )
         idx2 = pd.DatetimeIndex(
             [
@@ -516,7 +518,7 @@ class TestSetIndex:
                 "2012-04-02 09:00",
                 "2012-04-02 09:00",
             ],
-            tz="US/Eastern",
+            tz="America/New_York",
         )
         idx3 = pd.date_range("2011-01-01 09:00", periods=6, tz="Asia/Tokyo")
         idx3 = idx3._with_freq(None)
@@ -527,10 +529,10 @@ class TestSetIndex:
 
         expected1 = pd.DatetimeIndex(
             ["2011-07-19 07:00:00", "2011-07-19 08:00:00", "2011-07-19 09:00:00"],
-            tz="US/Eastern",
+            tz="America/New_York",
         )
         expected2 = pd.DatetimeIndex(
-            ["2012-04-01 09:00", "2012-04-02 09:00"], tz="US/Eastern"
+            ["2012-04-01 09:00", "2012-04-02 09:00"], tz="America/New_York"
         )
 
         tm.assert_index_equal(df.index.levels[0], expected1)

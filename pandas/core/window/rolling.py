@@ -2397,7 +2397,7 @@ class Rolling(RollingAndExpandingMixin):
 
         Notes
         -----
-        See more `here
+        See `piping function calls in the groupby guide
         <https://pandas.pydata.org/docs/user_guide/groupby.html#piping-function-calls>`__.
 
         Examples
@@ -2529,10 +2529,8 @@ class Rolling(RollingAndExpandingMixin):
     def max(
         self,
         numeric_only: bool = False,
-        *args,
         engine: Literal["cython", "numba"] | None = None,
         engine_kwargs: dict[str, bool] | None = None,
-        **kwargs,
     ):
         """
         Calculate the rolling maximum.
@@ -2543,9 +2541,6 @@ class Rolling(RollingAndExpandingMixin):
         ----------
         numeric_only : bool, default False
             Include only float, int, boolean columns.
-
-        *args : iterable, optional
-            Positional arguments passed into ``func``.
 
         engine : str, default None
             * ``'cython'`` : Runs the operation through C-extensions from cython.
@@ -2561,9 +2556,6 @@ class Rolling(RollingAndExpandingMixin):
 
             The default ``engine_kwargs`` for the ``'numba'`` engine is
             ``{'nogil': False, 'parallel': False}``.
-
-        **kwargs : mapping, optional
-            A dictionary of keyword arguments passed into ``func``.
 
         Returns
         -------
@@ -2866,7 +2858,8 @@ class Rolling(RollingAndExpandingMixin):
         The default ``ddof`` of 1 used in :meth:`Series.std` is different
         than the default ``ddof`` of 0 in :func:`numpy.std`.
 
-        A minimum of one period is required for the rolling calculation.
+        A window needs at least ``ddof + 1`` observations to give a non-NaN
+        result.
 
         Examples
         --------
@@ -2943,7 +2936,8 @@ class Rolling(RollingAndExpandingMixin):
         The default ``ddof`` of 1 used in :meth:`Series.var` is different
         than the default ``ddof`` of 0 in :func:`numpy.var`.
 
-        A minimum of one period is required for the rolling calculation.
+        A window needs at least ``ddof + 1`` observations to give a non-NaN
+        result.
 
         Examples
         --------
@@ -3029,7 +3023,7 @@ class Rolling(RollingAndExpandingMixin):
         Calculate the rolling standard error of mean.
 
         This is computed as the rolling standard deviation divided by the
-        square root of the rolling count. A minimum of one period is required.
+        square root of the rolling count.
 
         Parameters
         ----------
@@ -3054,7 +3048,8 @@ class Rolling(RollingAndExpandingMixin):
 
         Notes
         -----
-        A minimum of one period is required for the calculation.
+        A window needs at least ``ddof + 1`` observations to give a non-NaN
+        result.
 
         Examples
         --------
