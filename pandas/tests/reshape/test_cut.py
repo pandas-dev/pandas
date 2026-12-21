@@ -430,7 +430,7 @@ def test_single_bin_edge_adjustment(values, threshold):
 )
 @pytest.mark.parametrize("right", [True, False])
 def test_cut_integer_bins_range_overflows_dtype(data, dtype, right):
-    # GH#73128 the range of the data does not fit in its integer dtype
+    # GH#73128 the edge adjustment overflowed in the data's integer dtype
     ser = pd.Series(data, dtype=dtype)
     result = pd.cut(ser, 3, right=right)
     expected = pd.cut(ser.astype("float64"), 3, right=right)
