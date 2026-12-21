@@ -18,6 +18,7 @@ import make
 from pandas_website import (
     Preprocessors,
     copy_static,
+    is_website_docname,
 )
 
 
@@ -106,18 +107,37 @@ def test_web_preprocessor_creates_releases(mock_response, context) -> None:
         ]
 
 
-def test_web_preprocessor_blog_posts_from_front_matter(tmp_path: pathlib.Path) -> None:
+@pytest.mark.parametrize(
+    "body, summary",
+    [
+        ("Some *text* in the post.", "Some text in the post."),
+        (
+            "word " * 28 + "joined\nwords tail excluded",
+            "word " * 28 + "joined\nwords tail",
+        ),
+        (
+            "See the :doc:`release notes </whatsnew/v1.0.0>`, the :ref:`migration\n"
+            "guide <guide>` and :class:`arrays.IntegerArray`.",
+            "See the release notes, the migration\nguide and arrays.IntegerArray.",
+        ),
+    ],
+)
+def test_web_preprocessor_blog_posts_from_rst(
+    tmp_path: pathlib.Path, body: str, summary: str
+) -> None:
     posts_path = tmp_path / "community" / "blog"
     posts_path.mkdir(parents=True)
-    (posts_path / "my-post.md").write_text(
-        "---\n"
-        "title: 'My post: a test'\n"
-        "date: 2026-01-21\n"
-        "---\n"
+    (posts_path / "my-post.rst").write_text(
+        ":date: 2026-01-21\n"
         "\n"
-        "# My post: a test\n"
+        ".. raw:: html\n"
         "\n"
-        "Some *text* in the post.\n",
+        "   <style>body { color: red; }</style>\n"
+        "\n"
+        "My post: a test\n"
+        "===============\n"
+        "\n"
+        f"{body}\n",
         encoding="utf-8",
     )
     context = {
@@ -135,7 +155,77 @@ def test_web_preprocessor_blog_posts_from_front_matter(tmp_path: pathlib.Path) -
     assert post["title"] == "My post: a test"
     assert post["published"] == datetime.datetime(2026, 1, 21)
     assert post["link"] == "community/blog/my-post.html"
-    assert post["summary"].strip() == "Some text in the post."
+    assert post["summary"] == summary
+
+
+@pytest.mark.parametrize(
+    "docname, expected",
+    [
+        ("about/team", True),
+        ("community/blog/index", True),
+        ("pdeps/0007-copy-on-write", True),
+        ("getting_started", True),
+        ("getting_started/index", False),
+        ("development/contributing", False),
+    ],
+)
+def test_is_website_docname(docname: str, expected: bool) -> None:
+    assert is_website_docname(docname) is expected
+
+
+def test_website_redirects(tmp_path: pathlib.Path, monkeypatch) -> None:
+    source = tmp_path / "source"
+    root = tmp_path / "root"
+    build = tmp_path / "build"
+    (source / "about").mkdir(parents=True)
+    (source / "getting_started").mkdir()
+    (source / "_static" / "img").mkdir(parents=True)
+    (source / "about" / "team.rst").touch()
+    (source / "getting_started.rst").touch()
+    (source / "getting_started" / "index.rst").touch()
+    root.mkdir()
+    (root / "versions.json").write_text("{}", encoding="utf-8")
+    (build / "html").mkdir(parents=True)
+    for name in ("maintainers.json", "releases.json", "pdeps.json"):
+        (build / "html" / name).touch()
+    monkeypatch.setattr(make, "SOURCE_PATH", str(source))
+    monkeypatch.setattr(make, "ROOT_PATH", str(root))
+    monkeypatch.setattr(make, "BUILD_PATH", str(build))
+
+    make.DocBuilder._build_site_root()
+
+    redirects = build / "redirects"
+    assert 'location.replace("/docs/about/team.html"' in (
+        redirects / "about" / "team.html"
+    ).read_text(encoding="utf-8")
+    assert (redirects / "getting_started.html").exists()
+    assert not (redirects / "getting_started" / "index.html").exists()
+
+
+def test_roadmap_reads_rst_pdeps(tmp_path: pathlib.Path, monkeypatch) -> None:
+    pdeps = tmp_path / "pdeps"
+    pdeps.mkdir()
+    (pdeps / "0001-example.rst").write_text(
+        "PDEP-1: Example\n===============\n\n- Status: Accepted\n",
+        encoding="utf-8",
+    )
+    (pdeps / "ignored.md").write_text("ignored", encoding="utf-8")
+    (pdeps / "ignored.RST").write_text("ignored", encoding="utf-8")
+    monkeypatch.setattr(
+        requests, "get", lambda *args, **kwargs: MockResponse(200, {"items": []})
+    )
+    context = {
+        "source_path": tmp_path,
+        "target_path": tmp_path,
+        "roadmap": {"pdeps_path": "pdeps"},
+        "main": {"github_repo_url": "pandas-dev/pandas"},
+    }
+
+    result = Preprocessors.roadmap_pdeps(context)
+
+    assert result["pdeps"]["Accepted"] == [
+        {"title": "PDEP-1: Example", "url": "pdeps/0001-example.html"}
+    ]
 
 
 def test_website_root_copies_static_images(tmp_path: pathlib.Path, monkeypatch) -> None:
@@ -179,8 +269,8 @@ def test_web_preprocessor_blog_feed_dates_are_utc(
 ) -> None:
     posts_path = tmp_path / "blog"
     posts_path.mkdir()
-    (posts_path / "local.md").write_text(
-        "---\ntitle: Local post\ndate: 2024-07-20\n---\n# Local post\n",
+    (posts_path / "local.rst").write_text(
+        ":date: 2024-07-20\n\nLocal post\n==========\n",
         encoding="utf-8",
     )
     feed = feedparser.parse(
