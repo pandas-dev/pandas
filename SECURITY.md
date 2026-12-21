@@ -115,8 +115,9 @@ report it in the [public issue tracker](https://github.com/pandas-dev/pandas/iss
 **Do not report security vulnerabilities in a public issue, pull request, or
 discussion.**
 
-Report security vulnerabilities privately through Tidelift by following the
-instructions at <https://tidelift.com/security>. This allows the maintainers to investigate and release a fix before the
+Report security vulnerabilities privately through GitHub's
+[Report a vulnerability](https://github.com/pandas-dev/pandas/security/advisories/new)
+page. This allows the maintainers to investigate and release a fix before the
 vulnerability is made public.
 
 Please include in your report:
