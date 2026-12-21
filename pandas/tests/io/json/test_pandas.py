@@ -10,7 +10,6 @@ import os
 from pathlib import Path
 import re
 import sys
-from urllib.error import HTTPError
 import uuid
 
 import numpy as np
@@ -1480,12 +1479,8 @@ class TestPandasContainer:
         # GH#29125 a failed fetch must not be reported as a missing file
         httpserver.serve_content("not found", code=404)
 
-        try:
-            with pytest.raises(HTTPError, match="HTTP Error 404") as err:
-                pd.read_json(httpserver.url)
-        finally:
-            # has a file-like handle that we can close
-            err.value.close()
+        with tm.raises_http_error(match="HTTP Error 404"):
+            pd.read_json(httpserver.url)
 
     @pytest.mark.network
     @pytest.mark.single_cpu

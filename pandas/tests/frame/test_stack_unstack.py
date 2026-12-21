@@ -299,7 +299,7 @@ class TestDataFrameReshape:
     def test_unstack_tuplename_in_multiindex(self):
         # GH 19966
         idx = pd.MultiIndex.from_product(
-            [["a", "b", "c"], [1, 2, 3]], names=[("A", "a"), ("B", "b")]
+            [["c", "a", "b"], [1, 2, 3]], names=[("A", "a"), ("B", "b")]
         )
         df = pd.DataFrame({"d": [1] * 9, "e": [2] * 9}, index=idx)
         result = df.unstack(("A", "a"))
@@ -1689,6 +1689,38 @@ def test_unstack_unused_entry_from_nan_in_other_level(sort):
         columns=pd.Index(["a", "b"], name="j"),
     )
     tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize("dtype", ["float64", "Int64"])
+@pytest.mark.parametrize(
+    "level_codes, labels, values",
+    [
+        ([2, 0, 2, 0], ["z", "x"], [[1, 2], [3, 4]]),
+        ([2, -1, 2, 0], ["z", np.nan, "x"], [[1, 2, None], [3, None, 4]]),
+    ],
+)
+def test_unstack_sort_false_unused_level_value(dtype, level_codes, labels, values):
+    # GH#66673 a level value that no row uses shifted the column labels of a
+    #  DataFrame (or EA-backed Series) unstacked with sort=False
+    index = pd.MultiIndex(
+        levels=[["a", "b"], ["x", "y", "z"]],
+        codes=[[0, 0, 1, 1], level_codes],
+        names=["r", "c"],
+    )
+    df = pd.DataFrame({"v": [1, 2, 3, 4]}, index=index, dtype=dtype)
+
+    result = df.unstack(sort=False)
+
+    expected = pd.DataFrame(
+        values,
+        index=pd.Index(["a", "b"], name="r"),
+        columns=pd.MultiIndex.from_product([["v"], labels], names=[None, "c"]),
+        dtype=dtype,
+    )
+    tm.assert_frame_equal(result, expected)
+
+    result = df["v"].unstack(sort=False)
+    tm.assert_frame_equal(result, expected["v"])
 
 
 @pytest.mark.parametrize("dtype", ["complex64", "complex128"])
@@ -3226,6 +3258,27 @@ def test_unstack_sort_unused_level_values():
         columns=pd.Index([1, 5]),
     )
     tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize("dtype", ["Int64", "int64[pyarrow]"])
+@pytest.mark.parametrize("ncols", [1, 2])
+def test_stack_nullable_int_lossless(dtype, ncols):
+    # GH#72178 large ints next to NA must not round-trip through float64
+    if "pyarrow" in dtype:
+        pytest.importorskip("pyarrow")
+    df = pd.DataFrame(
+        {
+            "a": pd.array([2**53 + 1, None], dtype=dtype),
+            "b": pd.array([1, 2], dtype=dtype),
+        }
+    ).iloc[:, :ncols]
+    result = df.stack()
+    values = [2**53 + 1, None] if ncols == 1 else [2**53 + 1, 1, None, 2]
+    expected = pd.Series(
+        pd.array(values, dtype=dtype),
+        index=pd.MultiIndex.from_product([[0, 1], df.columns]),
+    )
+    tm.assert_series_equal(result, expected)
 
 
 def test_unstack_datetime_fill_value_cannot_be_held():

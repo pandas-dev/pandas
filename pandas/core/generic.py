@@ -60,6 +60,7 @@ from pandas.errors.cow import _chained_assignment_method_msg
 from pandas.util._decorators import (
     deprecate_first_arg_keyword,
     deprecate_kwarg,
+    deprecate_nonkeyword_arguments,
 )
 from pandas.util._exceptions import (
     find_stack_level,
@@ -278,6 +279,14 @@ def _fill_bool_ea_na(cond):
     if is_bool_ea(getattr(cond, "dtype", None)):
         return cond.fillna(False)
     return cond
+
+
+def _attrs_equal(left: dict[Hashable, Any], right: dict[Hashable, Any]) -> bool:
+    try:
+        return bool(left == right)
+    except (TypeError, ValueError):
+        # array-like values, GH#45824
+        return False
 
 
 class NDFrame(PandasObject, indexing.IndexingMixin):
@@ -6257,6 +6266,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             return self.iloc[0:0].copy()
         return self.iloc[-n:].copy()
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "n"])
     @final
     def sample(
         self,
@@ -6590,7 +6600,9 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             if all(bool(obj.attrs) for obj in objs):
                 # all inputs have non-empty attrs
                 attrs = objs[0].attrs
-                have_same_attrs = all(obj.attrs == attrs for obj in objs[1:])
+                have_same_attrs = all(
+                    _attrs_equal(obj.attrs, attrs) for obj in objs[1:]
+                )
                 if have_same_attrs:
                     self.attrs = deepcopy(attrs)
 
@@ -10102,6 +10114,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             group_keys=group_keys,
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     @final
     def rank(
         self,
@@ -11256,6 +11269,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             level=level,
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "periods"])
     def shift(
         self,
         periods: int | Sequence[int] = 1,

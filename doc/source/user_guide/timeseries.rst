@@ -6,10 +6,9 @@
 Time series / date functionality
 ********************************
 
-pandas contains extensive capabilities and features for working with time series data for all domains.
-Using the NumPy ``datetime64`` and ``timedelta64`` dtypes, pandas has consolidated a large number of
-features from other Python libraries like ``scikits.timeseries`` as well as created
-a tremendous amount of new functionality for manipulating time series data.
+pandas provides tools for working with time series data. It uses NumPy's
+``datetime64`` and ``timedelta64`` data types, and includes features for
+parsing, creating, and manipulating dates and times.
 
 For example, pandas supports:
 
@@ -91,14 +90,15 @@ millisecond ("ms"), and nanosecond ("ns") are also supported. The resolution can
 :meth:`~Series.dt.as_unit`. Arithmetic keeps the resolution of its operands, see
 :ref:`Timedelta arithmetic <timedeltas.unit_preserving_arithmetic>`.
 
-For time series data, it's conventional to represent the time component in the index of a :class:`Series` or :class:`DataFrame`
-so manipulations can be performed with respect to the time element.
+Time series often store dates in the index of a :class:`Series` or
+:class:`DataFrame`. This lets you select and manipulate data by time.
 
 .. ipython:: python
 
    pd.Series(range(3), index=pd.date_range("2000", freq="D", periods=3))
 
-However, :class:`Series` and :class:`DataFrame` can directly also support the time component as data itself.
+You can also store dates in a :class:`Series` or :class:`DataFrame` as regular
+data:
 
 .. ipython:: python
 
@@ -237,7 +237,7 @@ You can also use the ``DatetimeIndex`` constructor directly:
 
     pd.DatetimeIndex(["2018-01-01", "2018-01-03", "2018-01-05"])
 
-The string 'infer' can be passed in order to set the frequency of the index as the
+The string 'infer' can be passed to set the frequency of the index as the
 inferred frequency upon creation:
 
 .. ipython:: python
@@ -487,7 +487,7 @@ to create a ``DatetimeIndex``. The default frequency for ``date_range`` is a
    index = pd.bdate_range(start, end)
    index
 
-Convenience functions like ``date_range`` and ``bdate_range`` can utilize a
+Convenience functions like ``date_range`` and ``bdate_range`` can use a
 variety of :ref:`frequency aliases <timeseries.offset_aliases>`:
 
 .. ipython:: python
@@ -600,7 +600,7 @@ One of the main uses for ``DatetimeIndex`` is as an index for pandas objects.
 The ``DatetimeIndex`` class contains many time series related optimizations:
 
 * A large range of dates for various offsets are pre-computed and cached
-  under the hood in order to make generating subsequent date ranges very fast
+  under the hood to make generating subsequent date ranges very fast
   (just have to grab a slice).
 * Fast shifting using the ``shift`` method on pandas objects.
 * Unioning of overlapping ``DatetimeIndex`` objects with the same frequency is
@@ -1428,7 +1428,7 @@ Offset aliases
 ~~~~~~~~~~~~~~
 
 A number of string aliases are given to useful common time series
-frequencies. We will refer to these aliases as *offset aliases*.
+frequencies. These are called *offset aliases*.
 
 .. csv-table::
     :header: "Alias", "Description"
@@ -1499,7 +1499,7 @@ Period aliases
 ~~~~~~~~~~~~~~
 
 A number of string aliases are given to useful common time series
-frequencies. We will refer to these aliases as *period aliases*.
+frequencies. These are called *period aliases*.
 
 .. csv-table::
     :header: "Alias", "Description"
@@ -1872,7 +1872,7 @@ The ``resample`` function is very flexible and allows you to specify many
 different parameters to control the frequency conversion and resampling
 operation.
 
-Any built-in method available via :ref:`GroupBy <api.groupby>` is available as
+Any built-in method available via :ref:`api.groupby` is available as
 a method of the returned object, including ``sum``, ``mean``, ``std``, ``sem``,
 ``max``, ``min``, ``median``, ``first``, ``last``, ``ohlc``:
 
@@ -2361,7 +2361,7 @@ objects:
    idx
    idx + pd.offsets.MonthEnd(3)
 
-``PeriodIndex`` has its own dtype named ``period``, refer to :ref:`Period Dtypes <timeseries.period_dtype>`.
+``PeriodIndex`` has its own dtype named ``period``, refer to :ref:`timeseries.period_dtype`.
 
 .. _timeseries.period_dtype:
 
@@ -2551,7 +2551,7 @@ the quarter end:
 Representing out-of-bounds spans
 --------------------------------
 
-If you have data that is outside of the ``Timestamp`` bounds, see :ref:`Timestamp limitations <timeseries.timestamp-limits>`,
+If you have data that is outside of the ``Timestamp`` bounds, see :ref:`timeseries.timestamp-limits`,
 then you can use a ``PeriodIndex`` and/or ``Series`` of ``Periods`` to do computations.
 
 .. ipython:: python
