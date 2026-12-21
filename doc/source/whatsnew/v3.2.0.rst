@@ -218,6 +218,7 @@ Other deprecations
 - Deprecated the ``include_start`` and ``include_end`` keywords in :meth:`DatetimeIndex.indexer_between_time`; use ``inclusive`` instead, as in :meth:`DataFrame.between_time` (:issue:`40245`)
 - Deprecated the ``join`` keyword in :meth:`DataFrame.update`; only ``"left"`` was ever supported, so omit the keyword instead (:issue:`21855`)
 - Deprecated the ``nan_rep`` keyword in :meth:`DataFrame.to_hdf`, :meth:`Series.to_hdf`, :meth:`HDFStore.put`, and :meth:`HDFStore.append`; use ``na_rep`` instead, as in :meth:`DataFrame.to_csv` (:issue:`72544`)
+- Deprecated the ``verbose`` argument in :func:`read_excel` (:issue:`73113`)
 - Deprecated the behavior of ``np.sum``, ``np.prod``, ``np.mean``, ``np.std`` and ``np.var`` on an :class:`Index`; in a future version these will call the new :class:`Index` methods, which skip missing values and do not accept numpy-only keywords such as ``dtype``, matching :class:`Series`. Use ``np.asarray(index)`` to keep the current behavior (:issue:`50021`)
 - Deprecated constructing a :class:`DataFrame` column, :class:`Index` or :func:`array` from a NumPy structured (compound) array, and casting to a compound dtype with :meth:`DataFrame.astype`, :meth:`Series.astype` or :func:`array`; these will raise in a future version, as the :class:`Series` constructor already does. Use ``pd.DataFrame(arr)`` for one column per field or ``arr.astype(object)`` for tuples (:issue:`4464`, :issue:`49388`, :issue:`60108`)
 - Deprecated the undocumented ``how="begin"`` and ``how="finish"`` aliases in :meth:`Period.asfreq`, :meth:`Period.to_timestamp`, and the ``asfreq`` and ``to_timestamp`` methods of other period-holding objects; use ``"start"`` and ``"end"`` instead (:issue:`49132`)
@@ -341,6 +342,7 @@ Conversion
 ^^^^^^^^^^
 - Bug in :class:`DataFrame` constructor and :meth:`DataFrame.from_records` where a list of :class:`Series` with extension dtypes lost those dtypes (:issue:`56231`)
 - Bug in :class:`DataFrame` constructor with an unnamed datetime-like :class:`Series` and a NumPy ``dtype`` such as ``"int64"`` or ``object`` raising ``IndexError`` (:issue:`71692`)
+- Bug in :class:`Series`, :class:`Index` and :class:`DataFrame` constructors with ``dtype="int64"`` and a ``datetime64`` or ``timedelta64`` NumPy array of unit ``"s"``, ``"ms"``, ``"us"`` or ``"ns"`` not matching the result for the equivalent :class:`arrays.DatetimeArray` or :class:`arrays.TimedeltaArray` (:issue:`55140`)
 - Bug in :class:`arrays.FloatingArray` construction where ``NaN`` was not converted to ``NA`` when initializing from a sequence containing strings (:issue:`71918`)
 - Bug in :func:`array`, :func:`factorize` and :func:`unique` with NumPy arrays of non-native byte order raising an unclear error, or for ``datetime64`` and ``timedelta64`` in :func:`factorize` and :func:`unique` returning incorrect values; these now raise a clear ``ValueError`` (:issue:`53234`)
 - Bug in :func:`to_numeric` raising ``TypeError`` for object values containing 0-dimensional :class:`numpy.ndarray` elements instead of converting them (:issue:`47408`)
@@ -364,6 +366,7 @@ Strings
 - Bug in :meth:`DataFrame.replace` and :meth:`Series.replace` with ``regex=True`` on :class:`ArrowDtype` ``string`` and ``large_string`` dtypes raising or silently coercing a replacement the column cannot hold instead of casting to ``object`` (:issue:`70458`)
 - Bug in :meth:`Series.str.contains`, :meth:`Series.str.replace` and :meth:`Series.str.split` silently treating a ``regex`` other than a bool or ``None`` as truthy or falsy instead of raising, and :meth:`Series.str.split` and :meth:`Series.str.replace` mishandling a NumPy bool ``regex`` (:issue:`73025`)
 - Bug in :meth:`Series.str.get_dummies` returning incorrect columns and indicator values for separators containing regular expression metacharacters with ``object``, Python-backed string, or categorical data (:issue:`70811`)
+- Bug in :meth:`Series.str.get_dummies` where using an extension ``dtype`` such as ``"Int8"`` dropped the original index (:issue:`72087`)
 -
 
 Interval
@@ -406,6 +409,7 @@ Indexing
 - Bug in :meth:`Index.copy` treating a tuple ``name`` as a list of names (:issue:`19171`)
 - Bug in :meth:`Index.difference` dropping elements that are not in ``other`` when ``other`` was a :class:`DatetimeIndex`, :class:`TimedeltaIndex` or :class:`PeriodIndex` and the elements were strings that parse to its values, or when ``other`` was an :class:`IntervalIndex` and the elements were scalars contained in its intervals (:issue:`58971`)
 - Bug in :meth:`Index.drop`, :meth:`Series.drop` and :meth:`DataFrame.drop` iterating a ``bytes`` label, or a label that defines ``__getitem__`` but not ``__iter__``, instead of treating it as a single label; an :class:`~enum.Enum` class is now also a single label rather than a list of its members (:issue:`11740`)
+- Bug in :meth:`Index.duplicated` and :meth:`Index.drop_duplicates` accepting invalid ``keep`` values for unique indexes, and :meth:`MultiIndex.duplicated` bypassing validation; invalid values now raise ``ValueError`` (:issue:`72530`)
 - Bug in :meth:`Index.get_indexer`, :meth:`Index.join`, :meth:`Series.reindex`, alignment and :func:`merge` with a ``uint8``, ``uint16`` or ``uint32`` :class:`Index` silently matching a signed integer key too large for that dtype to a smaller label (e.g. ``256`` to ``0`` for ``uint8``) (:issue:`72630`)
 - Bug in :meth:`Index.intersection` between two :class:`RangeIndex` objects that both have a negative ``step`` ignoring ``sort=True`` and ``sort=None``, returning the result in descending instead of ascending order (:issue:`72511`)
 - Bug in :meth:`Series.where` and :meth:`Series.mask` with a list ``other`` of nested tuples, such as ``[(("a", "b"), ("c", "d"))]``, silently returning wrong values (:issue:`43780`)
@@ -506,6 +510,7 @@ I/O
 - Bug in :meth:`DataFrame.to_latex` raising ``ValueError`` when ``columns`` is an :class:`Index`, :class:`Series` or NumPy array, and dropping a ``NaN`` label in ``columns`` (:issue:`72199`)
 - Bug in :meth:`DataFrame.to_parquet` with ``engine="pyarrow"`` where a misspelled keyword argument truncated an existing file at the destination or was reported as an error about the path (:issue:`45815`)
 - Bug in :meth:`DataFrame.to_sql` creating MySQL and MariaDB datetime and time columns that silently dropped fractional seconds (:issue:`48435`)
+- Bug in :meth:`DataFrame.to_sql` creating ``TEXT`` columns for categorical and third-party extension array columns, so that e.g. a categorical of integers was read back as strings; with SQLAlchemy, a ``uint64`` categorical now raises like a ``uint64`` column (:issue:`43783`)
 - Bug in :meth:`DataFrame.to_sql` warning that ``timedelta64`` columns are written as nanoseconds when they are written as integers in the unit of the column, such as microseconds for ``timedelta64[us]`` (:issue:`71941`)
 - Bug in :meth:`DataFrame.to_sql` with ``if_exists="append"`` or ``if_exists="delete_rows"`` writing to an existing table hanging on SQL Server while another session had uncommitted changes to an unrelated table (:issue:`52601`)
 - Bug in :meth:`DataFrame.to_sql` with ``if_exists="delete_rows"`` raising ``InvalidRequestError`` for an existing temporary table (:issue:`52601`)
@@ -628,6 +633,7 @@ Reshaping
 - Bug in :func:`concat` and the :class:`DataFrame` constructor losing the ``freq`` of a :class:`DatetimeIndex` or :class:`TimedeltaIndex` depending on the order of the inputs (:issue:`64253`)
 - Bug in :func:`concat` raising ``ArrowInvalid`` when casting integers exceeding ``2**53`` to a PyArrow float dtype, e.g. ``int64[pyarrow]`` with ``uint64[pyarrow]``; these now round as with NumPy dtypes (:issue:`58819`)
 - Bug in :func:`concat` raising ``ValueError`` when tuple ``keys`` contain a missing value such as ``None`` (:issue:`57993`)
+- Bug in :func:`concat`, :func:`merge` and :meth:`DataFrame.join` raising when the inputs' ``attrs`` held array-like values such as a NumPy array or :class:`DataFrame` (:issue:`45824`)
 - Bug in :func:`cut` with an integer ``bins`` and NumPy integer data returning ``NaN`` for the minimum value (or the maximum with ``right=False``) or raising ``ValueError`` when the range of the data does not fit in its dtype, e.g. ``int8`` data from ``-100`` to ``100``, or when all values equal the dtype's minimum (:issue:`73128`)
 - Bug in :func:`cut` with an integer ``bins`` returning ``NaN`` for the minimum value (or the maximum with ``right=False``) when the data range was tiny relative to its magnitude, or shorter than 1000 units for datetime-like data, e.g. under 1000 seconds for ``datetime64[s]`` (:issue:`72449`)
 - Bug in :func:`cut` with nullable or PyArrow integer data placing values above ``2**53`` in the wrong bin (:issue:`31389`)

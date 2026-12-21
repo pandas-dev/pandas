@@ -9,6 +9,13 @@ including other versions of pandas.
 {{ header }}
 
 .. ---------------------------------------------------------------------------
+.. _whatsnew_313.enhancements:
+
+Enhancements
+~~~~~~~~~~~~
+- Added support for Python 3.15's built-in ``frozendict`` in :class:`DataFrame` constructor, ensuring it behaves consistently with ``dict`` input (:issue:`71853`)
+
+.. ---------------------------------------------------------------------------
 .. _whatsnew_313.regressions:
 
 Fixed regressions

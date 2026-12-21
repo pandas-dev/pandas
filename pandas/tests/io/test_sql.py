@@ -35,6 +35,7 @@ import pandas.util._test_decorators as td
 
 import pandas as pd
 import pandas._testing as tm
+from pandas.tests.extension.array_with_attr import FloatAttrArray
 from pandas.util.version import Version
 
 from pandas.io import sql
@@ -2435,6 +2436,31 @@ def test_api_categorical(conn, request):
     tm.assert_frame_equal(res, df)
 
 
+@pytest.mark.parametrize("conn", [*sqlalchemy_connectable, "sqlite_buildin"])
+@pytest.mark.parametrize(
+    "values, expected",
+    [
+        (pd.Categorical([1, 2, 1]), [1, 2, 1]),
+        (FloatAttrArray(np.array([1.5, np.nan])), [1.5, np.nan]),
+    ],
+    ids=["categorical", "third-party-ea"],
+)
+def test_api_column_type_from_values(conn, request, values, expected):
+    # GH#43783 the SQL column type is inferred from the values, not TEXT
+    if isinstance(values, FloatAttrArray) and "psycopg2" in conn:
+        # psycopg2 writes numpy 2 scalars by their repr, e.g. np.float64(1.5)
+        pytest.skip("psycopg2 cannot store the np.float64 scalars this EA yields")
+    conn = request.getfixturevalue(conn)
+    if sql.has_table("test_column_type", conn):
+        with sql.SQLDatabase(conn, need_transaction=True) as pandasSQL:
+            pandasSQL.drop_table("test_column_type")
+
+    pd.DataFrame({"a": values}).to_sql(name="test_column_type", con=conn, index=False)
+    result = sql.read_sql_query("SELECT * FROM test_column_type", conn)
+
+    tm.assert_frame_equal(result, pd.DataFrame({"a": expected}))
+
+
 @pytest.mark.parametrize("conn", all_connectable)
 def test_api_unicode_column_name(conn, request):
     # GH 11431
@@ -2728,11 +2754,38 @@ def test_sqlalchemy_integer_mapping(conn, request, integer, expected):
 
 
 @pytest.mark.parametrize("conn", sqlalchemy_connectable)
+@pytest.mark.parametrize(
+    "values, expected",
+    [
+        (np.array([0, 1], dtype="int8"), "SMALLINT"),
+        (np.array([0, 1], dtype="int32"), "INTEGER"),
+        (pd.to_datetime(["2020-01-01", "2020-01-02"]), "DATETIME"),
+        (pd.to_datetime(["2020-01-01", "2020-01-02"]).tz_localize("UTC"), "TIMESTAMP"),
+        # written as Timedelta objects, not the integers a timedelta64 column gets
+        (pd.to_timedelta(["1s", "2s"]), "TEXT"),
+    ],
+)
+def test_sqlalchemy_categorical_mapping(conn, request, values, expected):
+    # GH#43783 a categorical is mapped like its categories
+    conn = request.getfixturevalue(conn)
+    df = pd.DataFrame({"a": pd.Categorical(values)})
+    with sql.SQLDatabase(conn) as db:
+        table = sql.SQLTable("test_type", db, frame=df)
+
+        result = str(table.table.c.a.type)
+    assert result == expected
+
+
+@pytest.mark.parametrize("conn", sqlalchemy_connectable)
 @pytest.mark.parametrize("integer", ["uint64", "UInt64"])
-def test_sqlalchemy_integer_overload_mapping(conn, request, integer):
+@pytest.mark.parametrize("categorical", [False, True])
+def test_sqlalchemy_integer_overload_mapping(conn, request, integer, categorical):
     conn = request.getfixturevalue(conn)
     # GH35076 Map pandas integer to optimal SQLAlchemy integer type
     df = pd.DataFrame([0, 1], columns=["a"], dtype=integer)
+    if categorical:
+        # GH#43783 a categorical is mapped like its categories
+        df = df.astype("category")
     with sql.SQLDatabase(conn) as db:
         with pytest.raises(
             ValueError, match="Unsigned 64 bit integer datatype is not supported"
