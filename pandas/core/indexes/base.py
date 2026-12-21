@@ -7792,6 +7792,9 @@ class Index(IndexOpsMixin, PandasObject):
         >>> idx.drop(["a"])
         Index(['b', 'c'], dtype='str')
         """
+        if errors not in ("ignore", "raise"):
+            raise ValueError("The parameter errors must be either 'ignore' or 'raise'")
+
         if not isinstance(labels, Index):
             # avoid materializing e.g. RangeIndex
             arr_dtype = "object" if self.dtype == "object" else None
