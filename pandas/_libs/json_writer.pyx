@@ -1,0 +1,957 @@
+"""
+Write DataFrame columns as JSON text, without a third-party JSON library.
+"""
+cimport cython
+from cython cimport Py_ssize_t
+
+import numpy as np
+
+from cpython.bytes cimport PyBytes_FromStringAndSize
+from cpython.mem cimport (
+    PyMem_Free,
+    PyMem_Malloc,
+    PyMem_Realloc,
+)
+from cpython.object cimport PyObject
+from cpython.unicode cimport PyUnicode_DecodeUTF8
+from libc.math cimport (
+    isfinite,
+    signbit,
+)
+from libc.stdint cimport (
+    INT64_MAX,
+    int64_t,
+    uint8_t,
+    uint32_t,
+    uint64_t,
+)
+from libc.stdio cimport snprintf
+from libc.string cimport (
+    memcpy,
+    memset,
+)
+from numpy cimport ndarray
+
+from pandas._libs.missing cimport C_NA
+from pandas._libs.tslibs.nattype cimport c_NaT
+from pandas._libs.tslibs.np_datetime cimport (
+    NPY_DATETIME_NAT,
+    NPY_DATETIMEUNIT,
+    NPY_FR_ms,
+    NPY_FR_ns,
+    NPY_FR_s,
+    NPY_FR_us,
+    import_pandas_datetime,
+    npy_datetimestruct,
+    pandas_datetime_to_datetimestruct,
+    pandas_timedelta_to_timedeltastruct,
+    pandas_timedeltastruct,
+)
+from pandas._libs.tslibs.np_datetime import OutOfBoundsDatetime
+from pandas._libs.tslibs.timedeltas cimport _Timedelta
+from pandas._libs.tslibs.timestamps cimport _Timestamp
+
+import_pandas_datetime()
+
+
+cdef extern from *:
+    """
+    void dragonbox_to_decimal(double value, uint64_t *significand, int *exponent);
+    void dragonbox_to_decimal_float(float value, uint64_t *significand,
+                                    int *exponent);
+    """
+    void dragonbox_to_decimal(
+        double value, uint64_t* significand, int* exponent
+    ) noexcept nogil
+    void dragonbox_to_decimal_float(
+        float value, uint64_t* significand, int* exponent
+    ) noexcept nogil
+
+
+cdef extern from "Python.h":
+    int PyUnicode_KIND(object)
+    void* PyUnicode_DATA(object)
+    Py_ssize_t PyUnicode_GET_LENGTH(object)
+    bint PyUnicode_IS_ASCII(object)
+    Py_UCS4 PyUnicode_READ(int kind, void* data, Py_ssize_t index) noexcept nogil
+
+
+# Column kinds
+cdef enum:
+    K_INT64 = 0
+    K_UINT64 = 1
+    K_FLOAT64 = 2
+    K_FLOAT32 = 3
+    K_BOOL = 4
+    K_DATETIME = 5
+    K_TIMEDELTA = 6
+    K_OBJECT = 7
+    K_UTF8 = 8
+
+KIND_INT64 = K_INT64
+KIND_UINT64 = K_UINT64
+KIND_FLOAT64 = K_FLOAT64
+KIND_FLOAT32 = K_FLOAT32
+KIND_BOOL = K_BOOL
+KIND_DATETIME = K_DATETIME
+KIND_TIMEDELTA = K_TIMEDELTA
+KIND_OBJECT = K_OBJECT
+KIND_UTF8 = K_UTF8
+
+cdef const char* DIGIT_PAIRS = (
+    b"00010203040506070809"
+    b"10111213141516171819"
+    b"20212223242526272829"
+    b"30313233343536373839"
+    b"40414243444546474849"
+    b"50515253545556575859"
+    b"60616263646566676869"
+    b"70717273747576777879"
+    b"80818283848586878889"
+    b"90919293949596979899"
+)
+cdef const char* HEX_DIGITS = b"0123456789abcdef"
+
+# For each ASCII character: 0 if it is copied as is, otherwise the character
+# written after a backslash ("u" for the \u00XX form).
+cdef char ESCAPE_TABLE[128]
+
+
+cdef void _init_escape_table():
+    cdef int c
+    for c in range(128):
+        ESCAPE_TABLE[c] = 0
+    for c in range(32):
+        ESCAPE_TABLE[c] = b"u"
+    ESCAPE_TABLE[ord('"')] = b'"'
+    ESCAPE_TABLE[ord("\\")] = b"\\"
+    ESCAPE_TABLE[ord("\b")] = b"b"
+    ESCAPE_TABLE[ord("\f")] = b"f"
+    ESCAPE_TABLE[ord("\n")] = b"n"
+    ESCAPE_TABLE[ord("\r")] = b"r"
+    ESCAPE_TABLE[ord("\t")] = b"t"
+
+
+_init_escape_table()
+
+
+cdef NPY_DATETIMEUNIT _parse_unit(str unit) except? NPY_FR_ns:
+    if unit == "s":
+        return NPY_FR_s
+    if unit == "ms":
+        return NPY_FR_ms
+    if unit == "us":
+        return NPY_FR_us
+    if unit == "ns":
+        return NPY_FR_ns
+    raise ValueError(f"Invalid value '{unit}' for option 'date_unit'")
+
+
+cdef inline int64_t _per_second(NPY_DATETIMEUNIT unit) noexcept nogil:
+    if unit == NPY_FR_s:
+        return 1
+    if unit == NPY_FR_ms:
+        return 1_000
+    if unit == NPY_FR_us:
+        return 1_000_000
+    return 1_000_000_000
+
+
+# ----------------------------------------------------------------------
+# Number and date formatting into a caller-provided buffer.
+# Each function returns the number of bytes written.
+
+cdef inline Py_ssize_t _write_uint64(char* out, uint64_t value) noexcept nogil:
+    cdef:
+        char tmp[20]
+        int pos = 20
+        uint64_t q, r
+    while value >= 100:
+        q = value // 100
+        r = (value - q * 100) * 2
+        pos -= 2
+        tmp[pos] = DIGIT_PAIRS[r]
+        tmp[pos + 1] = DIGIT_PAIRS[r + 1]
+        value = q
+    if value >= 10:
+        pos -= 2
+        tmp[pos] = DIGIT_PAIRS[value * 2]
+        tmp[pos + 1] = DIGIT_PAIRS[value * 2 + 1]
+    else:
+        pos -= 1
+        tmp[pos] = <char>(48 + value)
+    memcpy(out, tmp + pos, 20 - pos)
+    return 20 - pos
+
+
+cdef inline Py_ssize_t _write_int64(char* out, int64_t value) noexcept nogil:
+    if value < 0:
+        out[0] = b"-"
+        return 1 + _write_uint64(out + 1, <uint64_t>0 - <uint64_t>value)
+    return _write_uint64(out, <uint64_t>value)
+
+
+cdef Py_ssize_t _write_float(char* out, double value, bint is_float32) noexcept nogil:
+    """
+    Shortest round-trip representation of a finite value, laid out like main's
+    ujson encoder (and orjson): positional notation when the decimal exponent
+    is in [-5, 16) ([-6, 13) for float32), scientific notation otherwise.
+    """
+    cdef:
+        char* w = out
+        double limit
+        uint64_t whole, significand
+        int exponent, ndigits, k, min_exp, max_exp
+        char digits[20]
+
+    if signbit(value):
+        w[0] = b"-"
+        w += 1
+        value = -value
+
+    limit = 16777216.0 if is_float32 else 9007199254740992.0
+    if value < limit and value == <double>(<uint64_t>value):
+        whole = <uint64_t>value
+        w += _write_uint64(w, whole)
+        w[0] = b"."
+        w[1] = b"0"
+        return (w + 2) - out
+
+    if is_float32:
+        dragonbox_to_decimal_float(<float>value, &significand, &exponent)
+    else:
+        dragonbox_to_decimal(value, &significand, &exponent)
+
+    ndigits = <int>_write_uint64(digits, significand)
+    exponent = exponent + ndigits - 1
+
+    min_exp = -6 if is_float32 else -5
+    max_exp = 12 if is_float32 else 15
+    if 0 <= exponent <= max_exp:
+        for k in range(exponent + 1):
+            w[0] = digits[k] if k < ndigits else b"0"
+            w += 1
+        w[0] = b"."
+        w += 1
+        if ndigits > exponent + 1:
+            for k in range(exponent + 1, ndigits):
+                w[0] = digits[k]
+                w += 1
+        else:
+            w[0] = b"0"
+            w += 1
+    elif min_exp <= exponent < 0:
+        w[0] = b"0"
+        w[1] = b"."
+        w += 2
+        memset(w, b"0", -exponent - 1)
+        w += -exponent - 1
+        for k in range(ndigits):
+            w[0] = digits[k]
+            w += 1
+    else:
+        w[0] = digits[0]
+        w += 1
+        if ndigits > 1:
+            w[0] = b"."
+            w += 1
+            for k in range(1, ndigits):
+                w[0] = digits[k]
+                w += 1
+        w += snprintf(w, 6, "e%+d", exponent)
+    return w - out
+
+
+cdef inline void _write_padded(char* out, int64_t value, int width) noexcept nogil:
+    cdef int i
+    for i in range(width - 1, -1, -1):
+        out[i] = <char>(48 + value % 10)
+        value //= 10
+
+
+cdef Py_ssize_t _write_iso_datetime(
+    char* out, int64_t value, NPY_DATETIMEUNIT value_unit,
+    NPY_DATETIMEUNIT out_unit, bint utc
+) noexcept nogil:
+    """ISO 8601 string, quoted."""
+    cdef:
+        npy_datetimestruct dts
+        Py_ssize_t n
+
+    pandas_datetime_to_datetimestruct(value, value_unit, &dts)
+    out[0] = b'"'
+    if 0 <= dts.year <= 9999:
+        _write_padded(out + 1, dts.year, 4)
+        n = 5
+    else:
+        n = 1 + snprintf(out + 1, 24, "%lld", <long long>dts.year)
+    out[n] = b"-"
+    _write_padded(out + n + 1, dts.month, 2)
+    out[n + 3] = b"-"
+    _write_padded(out + n + 4, dts.day, 2)
+    out[n + 6] = b"T"
+    _write_padded(out + n + 7, dts.hour, 2)
+    out[n + 9] = b":"
+    _write_padded(out + n + 10, dts.min, 2)
+    out[n + 12] = b":"
+    _write_padded(out + n + 13, dts.sec, 2)
+    n += 15
+    if out_unit == NPY_FR_ms:
+        out[n] = b"."
+        _write_padded(out + n + 1, dts.us // 1000, 3)
+        n += 4
+    elif out_unit == NPY_FR_us:
+        out[n] = b"."
+        _write_padded(out + n + 1, dts.us, 6)
+        n += 7
+    elif out_unit == NPY_FR_ns:
+        out[n] = b"."
+        _write_padded(out + n + 1, dts.us, 6)
+        _write_padded(out + n + 7, dts.ps // 1000, 3)
+        n += 10
+    if utc:
+        out[n] = b"Z"
+        n += 1
+    out[n] = b'"'
+    return n + 1
+
+
+cdef Py_ssize_t _write_iso_duration(
+    char* out, int64_t value, NPY_DATETIMEUNIT unit
+) noexcept nogil:
+    """
+    ISO 8601 duration, quoted. Fractional seconds are written in groups of
+    three digits, as main's ujson encoder does.
+    """
+    cdef:
+        pandas_timedeltastruct tds
+        Py_ssize_t n
+
+    pandas_timedelta_to_timedeltastruct(value, unit, &tds)
+    out[0] = b'"'
+    n = 1 + snprintf(
+        out + 1, 48, "P%lldDT%dH%dM%d",
+        <long long>tds.days, tds.hrs, tds.min, tds.sec,
+    )
+    if tds.ns:
+        n += snprintf(out + n, 12, ".%03d%03d%03d", tds.ms, tds.us, tds.ns)
+    elif tds.us:
+        n += snprintf(out + n, 12, ".%03d%03d", tds.ms, tds.us)
+    elif tds.ms:
+        n += snprintf(out + n, 12, ".%03d", tds.ms)
+    out[n] = b"S"
+    out[n + 1] = b'"'
+    return n + 2
+
+
+cdef inline Py_ssize_t _write_epoch(
+    char* out, int64_t value, NPY_DATETIMEUNIT value_unit,
+    NPY_DATETIMEUNIT out_unit
+) noexcept nogil:
+    """Epoch value in ``out_unit``; -1 if it does not fit in int64."""
+    cdef int64_t a = _per_second(value_unit), b = _per_second(out_unit), factor
+    if a > b:
+        value = value // (a // b)
+    elif a < b:
+        factor = b // a
+        if value > INT64_MAX // factor or value < -(INT64_MAX // factor):
+            return -1
+        value = value * factor
+    return _write_int64(out, value)
+
+
+# ----------------------------------------------------------------------
+# Columns
+
+@cython.final
+cdef class Column:
+    """
+    One array to be written as JSON values, viewed as raw memory.
+
+    For ``KIND_UTF8``, ``values`` is a uint8 buffer of valid UTF-8 and
+    ``offsets`` holds the ``length + 1`` start offsets of the strings in it,
+    as in an Arrow string array.
+    """
+    cdef:
+        readonly int kind
+        object values
+        object mask_arr
+        const char* data
+        const uint8_t* mask
+        PyObject** objs
+        object offsets_arr
+        const int64_t* offsets
+        NPY_DATETIMEUNIT unit
+        bint utc
+        readonly Py_ssize_t length
+
+    def __cinit__(
+        self, int kind, ndarray values, ndarray mask=None, str unit="ns",
+        bint utc=False, ndarray offsets=None,
+    ):
+        if not values.flags.c_contiguous:
+            raise ValueError("values must be C-contiguous")
+        self.kind = kind
+        self.values = values
+        self.data = <const char*>values.data
+        self.objs = <PyObject**>values.data
+        self.length = values.shape[0]
+        self.offsets_arr = offsets
+        self.offsets = NULL
+        if kind == K_UTF8:
+            if (
+                offsets is None or offsets.dtype != np.int64
+                or not offsets.flags.c_contiguous
+            ):
+                raise ValueError("UTF-8 columns need C-contiguous int64 offsets")
+            self.offsets = <const int64_t*>offsets.data
+            self.length = offsets.shape[0] - 1
+        self.mask_arr = mask
+        self.mask = NULL
+        if mask is not None:
+            if not mask.flags.c_contiguous or mask.dtype.itemsize != 1:
+                raise ValueError("mask must be a C-contiguous bool array")
+            if mask.shape[0] != self.length:
+                raise ValueError("mask must have one entry per value")
+            self.mask = <const uint8_t*>mask.data
+        self.unit = _parse_unit(unit)
+        self.utc = utc
+
+
+# ----------------------------------------------------------------------
+# Writer
+
+@cython.final
+cdef class JSONWriter:
+    cdef:
+        char* buf
+        Py_ssize_t pos
+        Py_ssize_t cap
+        bint force_ascii
+        bint escape_slash
+        # For each byte of UTF-8 input: 0 to copy it, otherwise how to
+        # escape it (see ESCAPE_TABLE; b"x" starts a multi-byte character
+        # that is written as \u escapes).
+        char escapes[256]
+        bint iso_dates
+        NPY_DATETIMEUNIT date_unit
+        object default_handler
+
+    def __cinit__(
+        self, bint force_ascii=True, bint escape_slash=True, bint iso_dates=True,
+        str date_unit="ms", object default_handler=None,
+    ):
+        self.cap = 1 << 16
+        self.buf = <char*>PyMem_Malloc(self.cap)
+        if self.buf == NULL:
+            raise MemoryError
+        self.pos = 0
+        self.force_ascii = force_ascii
+        self.escape_slash = escape_slash
+        memcpy(self.escapes, ESCAPE_TABLE, 128)
+        memset(self.escapes + 128, b"x" if force_ascii else 0, 128)
+        if escape_slash:
+            self.escapes[ord("/")] = b"/"
+        self.iso_dates = iso_dates
+        self.date_unit = _parse_unit(date_unit)
+        self.default_handler = default_handler
+
+    def __dealloc__(self):
+        if self.buf != NULL:
+            PyMem_Free(self.buf)
+
+    cdef inline int reserve(self, Py_ssize_t n) except -1:
+        cdef:
+            Py_ssize_t new_cap
+            char* new_buf
+        if self.pos + n <= self.cap:
+            return 0
+        new_cap = self.cap * 2
+        while new_cap < self.pos + n:
+            new_cap *= 2
+        new_buf = <char*>PyMem_Realloc(self.buf, new_cap)
+        if new_buf == NULL:
+            raise MemoryError
+        self.buf = new_buf
+        self.cap = new_cap
+        return 0
+
+    cdef inline void put(self, char c) noexcept:
+        # Callers reserve space first.
+        self.buf[self.pos] = c
+        self.pos += 1
+
+    cdef inline int append(self, const char* data, Py_ssize_t n) except -1:
+        self.reserve(n)
+        memcpy(self.buf + self.pos, data, n)
+        self.pos += n
+        return 0
+
+    cdef inline int append_bytes(self, bytes data) except -1:
+        return self.append(<const char*>data, len(data))
+
+    cdef str getvalue(self):
+        return PyUnicode_DecodeUTF8(self.buf, self.pos, NULL)
+
+    cdef bytes getbytes(self):
+        return PyBytes_FromStringAndSize(self.buf, self.pos)
+
+    # -- strings -------------------------------------------------------
+
+    cdef int write_str(self, str s) except -1:
+        cdef:
+            Py_ssize_t n = PyUnicode_GET_LENGTH(s), i
+            int kind = PyUnicode_KIND(s)
+            void* data = PyUnicode_DATA(s)
+            uint32_t c
+            char* w
+
+        if PyUnicode_IS_ASCII(s):
+            return self.write_utf8(<const unsigned char*>data, n)
+        # Worst case per character: 12 bytes (a surrogate pair of \u escapes).
+        self.reserve(12 * n + 2)
+        w = self.buf + self.pos
+        w[0] = b'"'
+        w += 1
+        for i in range(n):
+            c = PyUnicode_READ(kind, data, i)
+            if c < 128:
+                if self.escapes[c] == 0:
+                    w[0] = <char>c
+                    w += 1
+                else:
+                    w = self._escape_ascii(w, <unsigned char>c)
+            elif self.force_ascii:
+                if c > 0xFFFF:
+                    c -= 0x10000
+                    w = _write_u_escape(w, 0xD800 + (c >> 10))
+                    w = _write_u_escape(w, 0xDC00 + (c & 0x3FF))
+                else:
+                    w = _write_u_escape(w, c)
+            elif c < 0x800:
+                w[0] = <char>(0xC0 | (c >> 6))
+                w[1] = <char>(0x80 | (c & 0x3F))
+                w += 2
+            elif c < 0x10000:
+                if 0xD800 <= c <= 0xDFFF:
+                    # Lone surrogates cannot be encoded as UTF-8.
+                    w = _write_u_escape(w, c)
+                else:
+                    w[0] = <char>(0xE0 | (c >> 12))
+                    w[1] = <char>(0x80 | ((c >> 6) & 0x3F))
+                    w[2] = <char>(0x80 | (c & 0x3F))
+                    w += 3
+            else:
+                w[0] = <char>(0xF0 | (c >> 18))
+                w[1] = <char>(0x80 | ((c >> 12) & 0x3F))
+                w[2] = <char>(0x80 | ((c >> 6) & 0x3F))
+                w[3] = <char>(0x80 | (c & 0x3F))
+                w += 4
+        w[0] = b'"'
+        w += 1
+        self.pos = w - self.buf
+        return 0
+
+    cdef int write_utf8(self, const unsigned char* data, Py_ssize_t n) except -1:
+        """Write valid UTF-8 ``data`` as a JSON string."""
+        cdef:
+            Py_ssize_t i = 0, run
+            unsigned char b
+            uint32_t c
+            char* w
+
+        # Worst case per input byte: 6 bytes (\u00XX, or a \u escape for
+        # every two bytes of a character, a surrogate pair for four).
+        self.reserve(6 * n + 2)
+        w = self.buf + self.pos
+        w[0] = b'"'
+        w += 1
+        while i < n:
+            run = i
+            while run < n and self.escapes[data[run]] == 0:
+                run += 1
+            if run > i:
+                memcpy(w, data + i, run - i)
+                w += run - i
+                i = run
+            if i == n:
+                break
+            b = data[i]
+            if b < 128:
+                w = self._escape_ascii(w, b)
+                i += 1
+            elif b < 0xE0:
+                c = ((b & 0x1F) << 6) | (data[i + 1] & 0x3F)
+                w = _write_u_escape(w, c)
+                i += 2
+            elif b < 0xF0:
+                c = (
+                    ((b & 0x0F) << 12) | ((data[i + 1] & 0x3F) << 6)
+                    | (data[i + 2] & 0x3F)
+                )
+                w = _write_u_escape(w, c)
+                i += 3
+            else:
+                c = (
+                    ((b & 0x07) << 18) | ((data[i + 1] & 0x3F) << 12)
+                    | ((data[i + 2] & 0x3F) << 6) | (data[i + 3] & 0x3F)
+                ) - 0x10000
+                w = _write_u_escape(w, 0xD800 + (c >> 10))
+                w = _write_u_escape(w, 0xDC00 + (c & 0x3FF))
+                i += 4
+        w[0] = b'"'
+        w += 1
+        self.pos = w - self.buf
+        return 0
+
+    cdef inline char* _escape_ascii(self, char* w, unsigned char c) noexcept:
+        cdef char esc = self.escapes[c]
+        if esc == b"u":
+            return _write_u_escape(w, c)
+        w[0] = b"\\"
+        w[1] = esc
+        return w + 2
+
+    # -- scalars -------------------------------------------------------
+
+    cdef inline int write_null(self) except -1:
+        return self.append(b"null", 4)
+
+    cdef int write_datetime(
+        self, int64_t value, NPY_DATETIMEUNIT unit, bint utc
+    ) except -1:
+        self.reserve(64)
+        if value == NPY_DATETIME_NAT:
+            memcpy(self.buf + self.pos, b"null", 4)
+            self.pos += 4
+        elif self.iso_dates:
+            self.pos += _write_iso_datetime(
+                self.buf + self.pos, value, unit, self.date_unit, utc
+            )
+        else:
+            self.write_epoch(value, unit)
+        return 0
+
+    cdef int write_epoch(self, int64_t value, NPY_DATETIMEUNIT unit) except -1:
+        cdef Py_ssize_t n = _write_epoch(
+            self.buf + self.pos, value, unit, self.date_unit
+        )
+        if n < 0:
+            raise OutOfBoundsDatetime(
+                f"{value} in unit {unit} does not fit in int64 at the requested "
+                "date_unit"
+            )
+        self.pos += n
+        return 0
+
+    cdef int write_timedelta(self, int64_t value, NPY_DATETIMEUNIT unit) except -1:
+        self.reserve(64)
+        if value == NPY_DATETIME_NAT:
+            memcpy(self.buf + self.pos, b"null", 4)
+            self.pos += 4
+        elif self.iso_dates:
+            self.pos += _write_iso_duration(self.buf + self.pos, value, unit)
+        else:
+            self.write_epoch(value, unit)
+        return 0
+
+    cdef int write_cell(self, Column col, Py_ssize_t i) except -1:
+        cdef double fval
+        if col.mask != NULL and col.mask[i]:
+            return self.write_null()
+        if col.kind == K_UTF8:
+            return self.write_utf8(
+                <const unsigned char*>col.data + col.offsets[i],
+                col.offsets[i + 1] - col.offsets[i],
+            )
+        if col.kind == K_OBJECT:
+            return self.write_object(<object>col.objs[i], 0)
+        if col.kind == K_DATETIME:
+            return self.write_datetime((<const int64_t*>col.data)[i], col.unit, col.utc)
+        if col.kind == K_TIMEDELTA:
+            return self.write_timedelta((<const int64_t*>col.data)[i], col.unit)
+        self.reserve(32)
+        if col.kind == K_INT64:
+            self.pos += _write_int64(self.buf + self.pos, (<const int64_t*>col.data)[i])
+        elif col.kind == K_FLOAT64:
+            fval = (<const double*>col.data)[i]
+            if isfinite(fval):
+                self.pos += _write_float(self.buf + self.pos, fval, False)
+            else:
+                memcpy(self.buf + self.pos, b"null", 4)
+                self.pos += 4
+        elif col.kind == K_BOOL:
+            if col.data[i]:
+                memcpy(self.buf + self.pos, b"true", 4)
+                self.pos += 4
+            else:
+                memcpy(self.buf + self.pos, b"false", 5)
+                self.pos += 5
+        elif col.kind == K_UINT64:
+            self.pos += _write_uint64(
+                self.buf + self.pos, (<const uint64_t*>col.data)[i]
+            )
+        elif col.kind == K_FLOAT32:
+            fval = (<const float*>col.data)[i]
+            if isfinite(fval):
+                self.pos += _write_float(self.buf + self.pos, fval, True)
+            else:
+                memcpy(self.buf + self.pos, b"null", 4)
+                self.pos += 4
+        return 0
+
+    cdef int write_object(self, object obj, int depth) except -1:
+        cdef double fval
+        if depth > 1024:
+            raise OverflowError("Maximum recursion level reached")
+        if isinstance(obj, str):
+            return self.write_str(<str>obj)
+        if obj is None or obj is C_NA or obj is c_NaT:
+            return self.write_null()
+        if isinstance(obj, bool):
+            if obj:
+                return self.append(b"true", 4)
+            return self.append(b"false", 5)
+        if isinstance(obj, float):
+            fval = obj
+            self.reserve(32)
+            if isfinite(fval):
+                self.pos += _write_float(self.buf + self.pos, fval, False)
+            else:
+                memcpy(self.buf + self.pos, b"null", 4)
+                self.pos += 4
+            return 0
+        if isinstance(obj, int):
+            if -INT64_MAX <= obj <= INT64_MAX:
+                self.reserve(24)
+                self.pos += _write_int64(self.buf + self.pos, obj)
+                return 0
+            return self.append_bytes(str(int(obj)).encode("ascii"))
+        if isinstance(obj, dict):
+            return self.write_dict(<dict>obj, depth)
+        if isinstance(obj, (list, tuple)):
+            return self.write_sequence(obj, depth)
+        if isinstance(obj, _Timestamp):
+            return self.write_datetime(
+                (<_Timestamp>obj)._value, (<_Timestamp>obj)._creso,
+                obj.tz is not None,
+            )
+        if isinstance(obj, _Timedelta):
+            return self.write_timedelta(
+                (<_Timedelta>obj)._value, (<_Timedelta>obj)._creso
+            )
+        if isinstance(obj, np.generic):
+            if isinstance(obj, (np.floating, np.integer, np.bool_)):
+                return self.write_object(obj.item(), depth)
+        if isinstance(obj, np.ndarray):
+            return self.write_sequence(obj.tolist(), depth)
+        if self.default_handler is not None:
+            return self.write_object(self.default_handler(obj), depth + 1)
+        raise TypeError(f"{type(obj).__name__} is not JSON serializable")
+
+    cdef int write_dict(self, dict obj, int depth) except -1:
+        cdef bint first = True
+        self.append(b"{", 1)
+        for key, value in obj.items():
+            if not first:
+                self.append(b",", 1)
+            first = False
+            if not isinstance(key, str):
+                key = str(key)
+            self.write_str(<str>key)
+            self.append(b":", 1)
+            self.write_object(value, depth + 1)
+        return self.append(b"}", 1)
+
+    cdef int write_sequence(self, object obj, int depth) except -1:
+        cdef bint first = True
+        self.append(b"[", 1)
+        for value in obj:
+            if not first:
+                self.append(b",", 1)
+            first = False
+            self.write_object(value, depth + 1)
+        return self.append(b"]", 1)
+
+    # -- keys ----------------------------------------------------------
+
+    def keys(self, Column col):
+        """
+        Each value of ``col`` as an object key followed by ``:``, as bytes.
+
+        Values that are not written as JSON strings are wrapped in quotes.
+        """
+        cdef:
+            Py_ssize_t i, start
+            list out = []
+        for i in range(col.length):
+            start = self.pos
+            self.write_cell(col, i)
+            self.reserve(3)
+            if self.buf[start] == b'"':
+                self.put(b":")
+                out.append(PyBytes_FromStringAndSize(
+                    self.buf + start, self.pos - start
+                ))
+            else:
+                self.put(b'"')
+                self.put(b":")
+                out.append(
+                    b'"' + PyBytes_FromStringAndSize(
+                        self.buf + start, self.pos - start
+                    )
+                )
+            self.pos = start
+        return out
+
+    # -- documents -----------------------------------------------------
+
+    @cython.boundscheck(False)
+    @cython.wraparound(False)
+    def records(self, list columns, list keys, list labels=None):
+        """
+        ``[{key: value, ...}, ...]``, or ``{label: {key: value, ...}, ...}``
+        when ``labels`` is given (``orient="index"``).
+        """
+        cdef:
+            Py_ssize_t i, j, ncols = len(columns), nrows
+            Column col
+        nrows = _nrows(columns, labels)
+        self.pos = 0
+        self.append(b"{" if labels is not None else b"[", 1)
+        for i in range(nrows):
+            if i:
+                self.append(b",", 1)
+            if labels is not None:
+                self.append_bytes(<bytes>labels[i])
+            self.append(b"{", 1)
+            for j in range(ncols):
+                if j:
+                    self.append(b",", 1)
+                self.append_bytes(<bytes>keys[j])
+                col = <Column>columns[j]
+                self.write_cell(col, i)
+            self.append(b"}", 1)
+        self.append(b"}" if labels is not None else b"]", 1)
+        return self.getvalue()
+
+    @cython.boundscheck(False)
+    @cython.wraparound(False)
+    def columns(self, list columns, list keys, list labels):
+        """``{key: {label: value, ...}, ...}``"""
+        cdef:
+            Py_ssize_t i, j, ncols = len(columns), nrows
+            Column col
+        nrows = _nrows(columns, labels)
+        self.pos = 0
+        self.append(b"{", 1)
+        for j in range(ncols):
+            if j:
+                self.append(b",", 1)
+            self.append_bytes(<bytes>keys[j])
+            self.append(b"{", 1)
+            col = <Column>columns[j]
+            for i in range(nrows):
+                if i:
+                    self.append(b",", 1)
+                self.append_bytes(<bytes>labels[i])
+                self.write_cell(col, i)
+            self.append(b"}", 1)
+        self.append(b"}", 1)
+        return self.getvalue()
+
+    cdef int _rows(self, list columns, Py_ssize_t nrows) except -1:
+        cdef:
+            Py_ssize_t i, j, ncols = len(columns)
+            Column col
+        self.append(b"[", 1)
+        for i in range(nrows):
+            if i:
+                self.append(b",", 1)
+            self.append(b"[", 1)
+            for j in range(ncols):
+                if j:
+                    self.append(b",", 1)
+                col = <Column>columns[j]
+                self.write_cell(col, i)
+            self.append(b"]", 1)
+        return self.append(b"]", 1)
+
+    cdef int _array(self, Column col) except -1:
+        cdef Py_ssize_t i
+        self.append(b"[", 1)
+        for i in range(col.length):
+            if i:
+                self.append(b",", 1)
+            self.write_cell(col, i)
+        return self.append(b"]", 1)
+
+    def values(self, list columns, Py_ssize_t nrows):
+        """``[[value, ...], ...]``"""
+        self.pos = 0
+        self._rows(columns, nrows)
+        return self.getvalue()
+
+    def split(self, Column names, Column index, list columns):
+        """``{"columns": [...], "index": [...], "data": [[...], ...]}``"""
+        self.pos = 0
+        self.append(b'{"columns":', 11)
+        self._array(names)
+        if index is not None:
+            self.append(b',"index":', 9)
+            self._array(index)
+        self.append(b',"data":', 8)
+        self._rows(columns, _nrows(columns, None) if columns else (
+            index.length if index is not None else 0
+        ))
+        self.append(b"}", 1)
+        return self.getvalue()
+
+    def array(self, Column col):
+        """``[value, ...]``"""
+        self.pos = 0
+        self._array(col)
+        return self.getvalue()
+
+    def mapping(self, list labels, Column col):
+        """``{label: value, ...}``"""
+        cdef Py_ssize_t i
+        if len(labels) != col.length:
+            raise ValueError("labels must have one entry per value")
+        self.pos = 0
+        self.append(b"{", 1)
+        for i in range(col.length):
+            if i:
+                self.append(b",", 1)
+            self.append_bytes(<bytes>labels[i])
+            self.write_cell(col, i)
+        self.append(b"}", 1)
+        return self.getvalue()
+
+
+cdef inline char* _write_u_escape(char* w, uint32_t c) noexcept:
+    w[0] = b"\\"
+    w[1] = b"u"
+    w[2] = HEX_DIGITS[(c >> 12) & 0xF]
+    w[3] = HEX_DIGITS[(c >> 8) & 0xF]
+    w[4] = HEX_DIGITS[(c >> 4) & 0xF]
+    w[5] = HEX_DIGITS[c & 0xF]
+    return w + 6
+
+
+cdef Py_ssize_t _nrows(list columns, list labels) except -1:
+    cdef:
+        Py_ssize_t n
+        Column col
+    if columns:
+        n = (<Column>columns[0]).length
+    elif labels is not None:
+        n = len(labels)
+    else:
+        n = 0
+    for col in columns:
+        if col.length != n:
+            raise ValueError("all columns must have the same length")
+    if labels is not None and len(labels) != n:
+        raise ValueError("labels must have one entry per row")
+    return n

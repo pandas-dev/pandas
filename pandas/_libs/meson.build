@@ -41,6 +41,8 @@ fast_float = subproject('fast_float')
 fast_float_dep = fast_float.get_variable('fast_float_dep')
 dragonbox = subproject('dragonbox')
 dragonbox_dep = dragonbox.get_variable('dragonbox_dep')
+yyjson = subproject('yyjson', default_options: ['default_library=static'])
+yyjson_dep = yyjson.get_variable('yyjson_dep')
 
 subdir('simd')
 
@@ -96,6 +98,14 @@ libs_sources = {
     'interval': {
         'sources': ['interval.pyx', pxi['intervaltree']],
         'deps': _khash_primitive_helper_dep,
+    },
+    'json_writer': {
+        'sources': ['json_writer.pyx', 'src/dragonbox_wrappers.cpp'],
+        'deps': [dragonbox_dep],
+    },
+    'json_reader': {
+        'sources': ['json_reader.pyx'],
+        'deps': [yyjson_dep],
     },
     'join': {
         'sources': ['join.pyx'],
