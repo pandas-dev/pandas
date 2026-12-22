@@ -714,7 +714,17 @@ def isin(comps: ListLike, values: ListLike) -> npt.NDArray[np.bool_]:
         return isin(comps_array, values.astype(object))
 
     elif isinstance(values.dtype, ExtensionDtype):
-        return isin(np.asarray(comps_array), np.asarray(values))
+        values_arr = np.asarray(values)
+        if values_arr.dtype.kind == "f":
+            # GH#73321: missing values make integers float64, which cannot represent
+            # all of them above 2**53. If that matters, match the NaNs separately.
+            valid = np.asarray(values.dropna())
+            if _may_lose_precision_as_float64(valid):
+                result = isin(comps_array, valid)
+                if comps_array.dtype.kind not in "iub":
+                    result |= isin(comps_array, np.array([np.nan]))
+                return result
+        return isin(np.asarray(comps_array), values_arr)
 
     # GH#59609: uint64 mixed with int64 has float64 as its common dtype, which
     # is lossy above 2**53. Targets outside the other side's range can never

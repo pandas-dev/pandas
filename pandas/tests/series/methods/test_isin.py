@@ -351,6 +351,30 @@ def test_isin_int_list_cast_to_float_no_precision_loss(values):
     tm.assert_series_equal(result, expected)
 
 
+@pytest.mark.parametrize("dtype", ["int64", "uint64", "Int64", object])
+@pytest.mark.parametrize(
+    "values_dtype",
+    ["Int64", "UInt64", "int64[pyarrow]", pd.CategoricalDtype([2**53 + 1])],
+)
+def test_isin_integer_values_with_na_no_precision_loss(dtype, values_dtype):
+    # GH#73321: a missing value in values must not cast the others to float64
+    if values_dtype == "int64[pyarrow]":
+        pytest.importorskip("pyarrow")
+    ser = pd.Series([2**53, 2**53 + 1], dtype=dtype)
+    result = ser.isin(pd.Series([2**53 + 1, None], dtype=values_dtype))
+    expected = pd.Series([False, True], dtype="boolean" if dtype == "Int64" else bool)
+    tm.assert_series_equal(result, expected)
+
+
+@pytest.mark.parametrize("dtype", ["float64", object])
+def test_isin_nan_in_large_integer_values_with_na(dtype, using_nan_is_na):
+    # GH#73321: NaN still matches the missing value when the integers are exact
+    ser = pd.Series([2**53, 2**53 + 2, np.nan], dtype=dtype)
+    result = ser.isin(pd.Series([2**53 + 1, 2**53 + 2, None], dtype="Int64"))
+    expected = pd.Series([False, True, using_nan_is_na])
+    tm.assert_series_equal(result, expected)
+
+
 def test_isin_bytes_list_trailing_nul():
     # GH#70217: a numpy bytes array would strip the trailing NUL
     ser = pd.Series([b"a", b"a\x00"], dtype=object)
