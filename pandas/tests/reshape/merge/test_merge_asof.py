@@ -3731,17 +3731,22 @@ def test_merge_asof_mismatched_reso(unit, unit2, tz):
     tm.assert_frame_equal(result, expected)
 
 
-def test_merge_asof_by_array_mismatched_reso():
-    # GH#72010 a single datetime64 ndarray by key must not take the int64
-    #  fast path when the resolutions differ
+@pytest.mark.parametrize("extra_by", [[], [np.array([1, 2])]])
+def test_merge_asof_by_array_mismatched_reso(extra_by):
+    # GH#72010 datetime64 ndarray by keys with different resolutions
     left = pd.DataFrame({"ts": [1, 2], "a": [1, 2]})
     right = pd.DataFrame({"ts": [0, 0], "b": [3, 4]})
     by = np.array(["2024-01-01", "2024-01-02"], dtype="M8[s]")
     result = pd.merge_asof(
-        left, right, on="ts", left_by=[by], right_by=[by.astype("M8[us]")]
+        left,
+        right,
+        on="ts",
+        left_by=[by, *extra_by],
+        right_by=[by.astype("M8[us]"), *extra_by],
     )
     expected = left.assign(b=[3, 4])
-    expected.insert(0, "key_0", by)
+    for i, key in enumerate([by, *extra_by]):
+        expected.insert(i, f"key_{i}", key)
     tm.assert_frame_equal(result, expected)
 
 

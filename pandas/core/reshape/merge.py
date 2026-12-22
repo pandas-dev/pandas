@@ -114,7 +114,10 @@ if TYPE_CHECKING:
 
     from pandas import DataFrame
     from pandas.core import groupby
-    from pandas.core.arrays import DatetimeArray
+    from pandas.core.arrays import (
+        DatetimeArray,
+        TimedeltaArray,
+    )
     from pandas.core.indexes.frozen import FrozenList
 
 _factorizers = {
@@ -2673,20 +2676,26 @@ class _AsOfMerge(_OrderedMerge):
     def _get_join_indexers(self) -> tuple[npt.NDArray[np.intp], npt.NDArray[np.intp]]:
         """return the join indexers"""
 
+        # wrap datetimelike ndarrays up front so that resolutions can be matched
+        left_join_keys = [
+            ensure_wrapped_if_datetimelike(k) for k in self.left_join_keys
+        ]
+        right_join_keys = [
+            ensure_wrapped_if_datetimelike(k) for k in self.right_join_keys
+        ]
+
         # values to compare
-        left_values = (
-            self.left.index._values if self.left_index else self.left_join_keys[-1]
-        )
+        left_values = self.left.index._values if self.left_index else left_join_keys[-1]
         right_values = (
-            self.right.index._values if self.right_index else self.right_join_keys[-1]
+            self.right.index._values if self.right_index else right_join_keys[-1]
         )
 
         # _maybe_require_matching_dtypes already checked for dtype matching,
         #  apart from datetime resolution
         if left_values.dtype != right_values.dtype:
-            left_values, right_values = ensure_wrapped_if_datetimelike(
-                left_values
-            )._ensure_matching_resos(ensure_wrapped_if_datetimelike(right_values))
+            left_values, right_values = cast(
+                "DatetimeArray", left_values
+            )._ensure_matching_resos(right_values)
         assert left_values.dtype == right_values.dtype
 
         tolerance = self.tolerance
@@ -2706,7 +2715,7 @@ class _AsOfMerge(_OrderedMerge):
                     if isinstance(left_values, ArrowExtensionArray):
                         unit = left_values.dtype.pyarrow_dtype.unit
                     else:
-                        unit = ensure_wrapped_if_datetimelike(left_values).unit
+                        unit = cast("DatetimeArray | TimedeltaArray", left_values).unit
                     tolerance = tolerance.as_unit(unit)
 
                 tolerance = tolerance._value
@@ -2718,33 +2727,24 @@ class _AsOfMerge(_OrderedMerge):
         # a "by" parameter requires special handling
         if self.left_by is not None:
             # remove 'on' parameter from values if one existed
-            if self.left_index and self.right_index:
-                left_join_keys = self.left_join_keys
-                right_join_keys = self.right_join_keys
-            else:
-                left_join_keys = self.left_join_keys[0:-1]
-                right_join_keys = self.right_join_keys[0:-1]
+            if not (self.left_index and self.right_index):
+                left_join_keys = left_join_keys[0:-1]
+                right_join_keys = right_join_keys[0:-1]
 
             if len(left_join_keys) == 1:
                 lby = left_join_keys[0]
                 rby = right_join_keys[0]
-                if (
-                    isinstance(lby, np.ndarray)
-                    and lby.dtype.kind in "biumM"
-                    and lby.dtype == rby.dtype
-                ):
+                if isinstance(lby, np.ndarray) and lby.dtype.kind in "biu":
                     # Matching dtypes are enforced in
-                    #  _maybe_require_matching_dtypes (apart from datetime
-                    #  resolution), and the int64 representation preserves
-                    #  equality, so these values can be used as group keys
-                    #  directly without factorizing.
+                    #  _maybe_require_matching_dtypes, and the int64
+                    #  representation preserves equality, so these values
+                    #  can be used as group keys directly without
+                    #  factorizing.
                     left_by_values = lby.astype(np.int64, copy=False)
                     right_by_values = rby.astype(np.int64, copy=False)
                 else:
                     left_by_values, right_by_values, _ = _factorize_keys(
-                        ensure_wrapped_if_datetimelike(lby),
-                        ensure_wrapped_if_datetimelike(rby),
-                        sort=False,
+                        lby, rby, sort=False
                     )
             else:
                 mapped = [
