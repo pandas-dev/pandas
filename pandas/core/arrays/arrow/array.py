@@ -3448,9 +3448,7 @@ class ArrowExtensionArray(
     ):
         nv.validate_sum((), kwargs)
         min_count = validate_min_count(min_count)
-        return self._reduce(
-            "sum", skipna=skipna, min_count=min_count, axis=axis, **kwargs
-        )
+        return self._reduce("sum", skipna=skipna, min_count=min_count, axis=axis)
 
     def min(
         self,
@@ -3460,7 +3458,7 @@ class ArrowExtensionArray(
         **kwargs,
     ):
         nv.validate_min((), kwargs)
-        return self._reduce("min", skipna=skipna, axis=axis, **kwargs)
+        return self._reduce("min", skipna=skipna, axis=axis)
 
     def max(
         self,
@@ -3470,7 +3468,7 @@ class ArrowExtensionArray(
         **kwargs,
     ):
         nv.validate_max((), kwargs)
-        return self._reduce("max", skipna=skipna, axis=axis, **kwargs)
+        return self._reduce("max", skipna=skipna, axis=axis)
 
     def mean(
         self,
@@ -3480,7 +3478,7 @@ class ArrowExtensionArray(
         **kwargs,
     ):
         nv.validate_mean((), kwargs)
-        return self._reduce("mean", skipna=skipna, axis=axis, **kwargs)
+        return self._reduce("mean", skipna=skipna, axis=axis)
 
     def sem(
         self,
@@ -3491,7 +3489,7 @@ class ArrowExtensionArray(
         **kwargs,
     ):
         nv.validate_stat_ddof_func((), kwargs, fname="sem")
-        return self._reduce("sem", skipna=skipna, ddof=ddof, axis=axis, **kwargs)
+        return self._reduce("sem", skipna=skipna, ddof=ddof, axis=axis)
 
     def skew(
         self,
@@ -3501,7 +3499,7 @@ class ArrowExtensionArray(
         **kwargs,
     ):
         nv.validate_stat_ddof_func((), kwargs, fname="skew")
-        return self._reduce("skew", skipna=skipna, axis=axis, **kwargs)
+        return self._reduce("skew", skipna=skipna, axis=axis)
 
     def kurt(
         self,
@@ -3511,7 +3509,7 @@ class ArrowExtensionArray(
         **kwargs,
     ):
         nv.validate_stat_ddof_func((), kwargs, fname="kurt")
-        return self._reduce("kurt", skipna=skipna, axis=axis, **kwargs)
+        return self._reduce("kurt", skipna=skipna, axis=axis)
 
     def median(
         self,
@@ -3521,7 +3519,7 @@ class ArrowExtensionArray(
         **kwargs,
     ):
         nv.validate_median((), kwargs)
-        return self._reduce("median", skipna=skipna, axis=axis, **kwargs)
+        return self._reduce("median", skipna=skipna, axis=axis)
 
     def var(
         self,
@@ -3532,7 +3530,7 @@ class ArrowExtensionArray(
         **kwargs,
     ):
         nv.validate_stat_ddof_func((), kwargs, fname="var")
-        return self._reduce("var", skipna=skipna, ddof=ddof, axis=axis, **kwargs)
+        return self._reduce("var", skipna=skipna, ddof=ddof, axis=axis)
 
     def std(
         self,
@@ -3543,7 +3541,7 @@ class ArrowExtensionArray(
         **kwargs,
     ):
         nv.validate_stat_ddof_func((), kwargs, fname="std")
-        return self._reduce("std", skipna=skipna, ddof=ddof, axis=axis, **kwargs)
+        return self._reduce("std", skipna=skipna, ddof=ddof, axis=axis)
 
     def prod(
         self,
@@ -3555,9 +3553,7 @@ class ArrowExtensionArray(
     ):
         nv.validate_prod((), kwargs)
         min_count = validate_min_count(min_count)
-        return self._reduce(
-            "prod", skipna=skipna, min_count=min_count, axis=axis, **kwargs
-        )
+        return self._reduce("prod", skipna=skipna, min_count=min_count, axis=axis)
 
     def _explode(self):
         """
@@ -4466,7 +4462,7 @@ class ArrowExtensionArray(
         *,
         qs: npt.NDArray[np.float64],
         interpolation: Literal["linear", "lower", "higher", "nearest", "midpoint"],
-        ids: npt.NDArray[np.intp],
+        sort_idx: npt.NDArray[np.intp] | None,
         ngroups: int,
         starts: npt.NDArray[np.int64],
         ends: npt.NDArray[np.int64],
@@ -4490,7 +4486,7 @@ class ArrowExtensionArray(
         result = values._groupby_quantile(
             qs=qs,
             interpolation=interpolation,
-            ids=ids,
+            sort_idx=sort_idx,
             ngroups=ngroups,
             starts=starts,
             ends=ends,
