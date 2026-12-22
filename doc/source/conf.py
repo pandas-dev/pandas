@@ -805,19 +805,6 @@ pandas_website_data = {
                 "description": "Matthew Roeschke",
             },
             {
-                "name": "Tidelift",
-                "url": "https://tidelift.com",
-                "logo": "static/img/partners/tidelift.svg",
-                "kind": "regular",
-                "description": (
-                    "<i>pandas</i> is part of the "
-                    '<a href="https://tidelift.com/subscription/pkg/pypi-pandas'
-                    '?utm_source=pypi-pandas&utm_medium=referral&utm_campaign=readme">'
-                    "Tidelift subscription</a>. You can support pandas by becoming a "
-                    "Tidelift subscriber."
-                ),
-            },
-            {
                 "name": "Bodo",
                 "url": "https://www.bodo.ai/",
                 "logo": "static/img/partners/bodo.svg",

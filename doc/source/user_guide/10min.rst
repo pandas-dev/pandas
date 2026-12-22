@@ -7,7 +7,7 @@
 ********************
 
 This short introduction is for people new to pandas. For more complex
-examples, see the :ref:`Cookbook <cookbook>`.
+examples, see the :ref:`cookbook`.
 
 Customarily, we import as follows:
 
@@ -67,7 +67,7 @@ and the values provide the column data.
    df2
 
 The columns of the resulting :class:`DataFrame` have different
-:ref:`dtypes <basics.dtypes>`:
+:ref:`basics.dtypes`:
 
 .. ipython:: python
 
@@ -170,7 +170,7 @@ Selection
    recommend the optimized pandas data access methods, :attr:`DataFrame.at`, :attr:`DataFrame.iat`,
    :meth:`DataFrame.loc` and :meth:`DataFrame.iloc`.
 
-See the indexing documentation :ref:`Indexing and Selecting Data <indexing>` and :ref:`MultiIndex / Advanced Indexing <advanced>`.
+See the indexing documentation :ref:`indexing` and :ref:`advanced`.
 
 Getitem (``[]``)
 ~~~~~~~~~~~~~~~~
@@ -206,7 +206,7 @@ For a :class:`DataFrame`, passing a slice ``:`` selects matching rows:
 Selection by label
 ~~~~~~~~~~~~~~~~~~
 
-See more in :ref:`Selection by Label <indexing.label>` using :meth:`DataFrame.loc` or :attr:`DataFrame.at`.
+See more in :ref:`indexing.label` using :meth:`DataFrame.loc` or :attr:`DataFrame.at`.
 
 Selecting a row matching a label:
 
@@ -241,7 +241,7 @@ For getting fast access to a scalar (equivalent to the prior method):
 Selection by position
 ~~~~~~~~~~~~~~~~~~~~~
 
-See more in :ref:`Selection by Position <indexing.integer>` using :meth:`DataFrame.iloc` or :attr:`DataFrame.iat`.
+See more in :ref:`indexing.integer` using :meth:`DataFrame.iloc` or :attr:`DataFrame.iat`.
 
 Select via the position of the passed integers:
 
