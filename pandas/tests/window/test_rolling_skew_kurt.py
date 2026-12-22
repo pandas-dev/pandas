@@ -388,8 +388,7 @@ def test_small_window_bias(sp_func, roll_func, window, min_periods, bias):
     ],
 )
 def test_bias_not_bool_raises(windower, bias, roll_func):
-    # GH#54556: a non-bool bias used to be taken for its truthiness, silently
-    #  returning the biased result for "yes" and the corrected one for None
+    # GH#54556: a non-bool bias raises instead of being taken for its truthiness
     ser = pd.Series([1.0, 2.0, 4.0, 7.0], index=[0, 0, 0, 0])
     msg = 'For argument "bias" expected type bool'
     with pytest.raises(ValueError, match=msg):
