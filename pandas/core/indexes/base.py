@@ -4486,6 +4486,8 @@ class Index(IndexOpsMixin, PandasObject):
         >>> idx.reindex(["car", "bike"])
         (Index(['car', 'bike'], dtype='str'), array([0, 1]))
         """
+        method = clean_reindex_fill_method(method)
+
         # GH6552: preserve names when reindexing to non-named target
         # (i.e. neither Index nor Series).
         preserve_names = not hasattr(target, "name")
