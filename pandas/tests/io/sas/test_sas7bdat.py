@@ -1,3 +1,4 @@
+from collections.abc import Callable
 import contextlib
 from datetime import datetime
 import io
@@ -11,7 +12,11 @@ import pytest
 
 from pandas._config import using_string_dtype
 
-from pandas.compat import HAS_PYARROW
+from pandas._libs.sas import Parser
+from pandas.compat import (
+    HAS_PYARROW,
+    IS64,
+)
 from pandas.errors import (
     EmptyDataError,
     OutOfBoundsDatetime,
@@ -308,6 +313,23 @@ def test_airline(datapath):
     df0 = pd.read_csv(fname)
     df0 = df0.astype(np.float64)
     tm.assert_frame_equal(df, df0)
+
+
+@pytest.mark.skipif(not IS64, reason="requires a 64-bit row loop counter")
+def test_parser_read_accepts_int64_row_count(datapath: Callable[..., str]) -> None:
+    fname = datapath("io", "sas", "data", "airline.sas7bdat")
+    with SAS7BDATReader(fname, encoding=None) as rdr:
+        nd = rdr._column_types.count(b"d")
+        ns = rdr._column_types.count(b"s")
+        rdr._byte_chunk = np.zeros((nd, 8 * rdr.row_count), dtype=np.uint8)
+        rdr._setup_string_buffers(ns, rdr.row_count)
+        rdr._current_row_in_chunk_index = 0
+        Parser(rdr).read(np.iinfo(np.int32).max + 1)
+        result = rdr._chunk_to_dataframe()
+
+    csv_path = datapath("io", "sas", "data", "airline.csv")
+    expected = pd.read_csv(csv_path, dtype=np.float64)
+    tm.assert_frame_equal(result, expected)
 
 
 def test_date_time(datapath):
