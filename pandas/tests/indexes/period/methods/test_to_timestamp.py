@@ -222,6 +222,21 @@ def test_to_timestamp_short_index_freq(freq, target, periods, start):
     assert result.freq == expected.freq
 
 
+@pytest.mark.parametrize("freq", ["M", "2M", "Q-NOV", "Y"])
+@pytest.mark.parametrize("target", [None, "D", "s"])
+@pytest.mark.parametrize("gap", [1, 2, 3, 5, 12])
+@pytest.mark.parametrize("start", ["2012-01-01", "1960-05-04"])
+def test_to_timestamp_two_periods_with_gap(freq, target, gap, start):
+    # GH#56213 monthly or coarser periods need not be consecutive
+    first = pd.Period(start, freq=freq).ordinal
+    pi = pd.PeriodIndex.from_ordinals(first + gap * np.arange(5), freq=freq)
+    expected = pi.to_timestamp(target)[:2]
+    result = pi[:2].to_timestamp(target)
+    tm.assert_index_equal(result, expected)
+    assert result.freq is not None
+    assert result.freq == expected.freq
+
+
 def test_to_timestamp_short_index_near_bound():
     # GH#56213 extending away from the epoch would leave the ns bounds
     pi = pd.PeriodIndex(["1678", "1679"], freq="Y")
@@ -241,8 +256,15 @@ def test_to_timestamp_short_index_bday():
 @pytest.mark.parametrize(
     "values, freq, target",
     [
-        # not consecutive
-        (["2012-01", "2012-03"], "M", None),
+        # ambiguous between "31D" and "MS"
+        (["2012-01-01", "2012-02-01"], "D", None),
+        # ambiguous between "3D" and "B"
+        (["2012-01-06", "2012-01-09"], "D", None),
+        # ambiguous between "4W-MON" and "WOM-1MON"
+        (["2012-01-02", "2012-01-30"], "W", None),
+        # repeated and decreasing
+        (["2012-01", "2012-01"], "M", None),
+        (["2012-03", "2012-01"], "M", None),
         # anchored target, see comment in PeriodArray._to_timestamp_freq
         (["2000-02-29", "2000-03-01"], "D", "B"),
         (["2012", "2013"], "Y", "W"),
