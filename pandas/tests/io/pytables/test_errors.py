@@ -91,7 +91,9 @@ def test_table_index_period_freq_mismatch_deprecated_freq(temp_h5_path):
     # GH#68523 - building the message looks up PeriodDtype's alias, and for a
     # period[B] index that lookup is itself deprecated; its warning must not
     # escape the error path, where pytest would turn it into a failure.
-    with tm.assert_produces_warning(FutureWarning, match="deprecated"):
+    with tm.assert_produces_warning(
+        FutureWarning, match="deprecated", raise_on_extra_warnings=False
+    ):
         first = pd.DataFrame(
             {"v": [1.0, 2.0]},
             index=pd.period_range("2000-01-03", periods=2, freq="B"),

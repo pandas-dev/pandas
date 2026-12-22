@@ -1132,7 +1132,12 @@ def test_to_file_first_arg_old_keyword_deprecated(
     result_path = tmp_path / f"result{suffix}"
     writer(expected_path, **kwargs)
     msg = f"Passing '{old_name}' as a keyword argument to {kind}.{method}"
-    with tm.assert_produces_warning(pd.errors.Pandas4Warning, match=msg):
+    # PyTables can emit PickleSecurityWarning while writing
+    with tm.assert_produces_warning(
+        pd.errors.Pandas4Warning,
+        match=msg,
+        raise_on_extra_warnings=method != "to_hdf",
+    ):
         writer(**{old_name: result_path}, **kwargs)
     tm.assert_equal(reader(result_path), reader(expected_path))
 

@@ -186,13 +186,17 @@ def test_append_all_nans(temp_hdfstore):
     msg_append = "The 'dropna' keyword in HDFStore.append is deprecated"
 
     # nan some entire rows (dropna=True)
-    with tm.assert_produces_warning(pd.errors.Pandas4Warning, match=msg_append):
+    with tm.assert_produces_warning(
+        pd.errors.Pandas4Warning, match=msg_append, raise_on_extra_warnings=False
+    ):
         temp_hdfstore.append("df", df[:10], dropna=True)
         temp_hdfstore.append("df", df[10:], dropna=True)
     tm.assert_frame_equal(temp_hdfstore["df"], df[-4:], check_index_type=True)
 
     # nan some entire rows (dropna=False)
-    with tm.assert_produces_warning(pd.errors.Pandas4Warning, match=msg_append):
+    with tm.assert_produces_warning(
+        pd.errors.Pandas4Warning, match=msg_append, raise_on_extra_warnings=False
+    ):
         temp_hdfstore.append("df2", df[:10], dropna=False)
         temp_hdfstore.append("df2", df[10:], dropna=False)
     tm.assert_frame_equal(temp_hdfstore["df2"], df, check_index_type=True)
@@ -924,7 +928,9 @@ def test_append_to_multiple_dropna_duplicate_index(temp_hdfstore):
     )
 
     msg = "The 'dropna' keyword in HDFStore.append_to_multiple is deprecated"
-    with tm.assert_produces_warning(pd.errors.Pandas4Warning, match=msg):
+    with tm.assert_produces_warning(
+        pd.errors.Pandas4Warning, match=msg, raise_on_extra_warnings=False
+    ):
         temp_hdfstore.append_to_multiple(
             {"idx": ["d"], "data": None}, df, selector="idx", dropna=True
         )
@@ -950,7 +956,9 @@ def test_append_to_multiple_dropna(temp_hdfstore):
 
     msg = "The 'dropna' keyword in HDFStore.append_to_multiple is deprecated"
     # dropna=True should guarantee rows are synchronized
-    with tm.assert_produces_warning(pd.errors.Pandas4Warning, match=msg):
+    with tm.assert_produces_warning(
+        pd.errors.Pandas4Warning, match=msg, raise_on_extra_warnings=False
+    ):
         temp_hdfstore.append_to_multiple(
             {"df1": ["A", "B"], "df2": None}, df, selector="df1", dropna=True
         )
@@ -974,7 +982,9 @@ def test_append_to_multiple_dropna_false(temp_hdfstore):
 
     depr_msg = "The 'dropna' keyword in HDFStore.append_to_multiple is deprecated"
     # dropna=False shouldn't synchronize row indexes
-    with tm.assert_produces_warning(pd.errors.Pandas4Warning, match=depr_msg):
+    with tm.assert_produces_warning(
+        pd.errors.Pandas4Warning, match=depr_msg, raise_on_extra_warnings=False
+    ):
         temp_hdfstore.append_to_multiple(
             {"df1a": ["A", "B"], "df2a": None},
             df,

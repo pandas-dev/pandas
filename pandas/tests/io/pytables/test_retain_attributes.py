@@ -25,7 +25,9 @@ def test_retain_index_attributes(temp_hdfstore, unit):
     dti2 = pd.date_range("2002-1-1", periods=3, freq="D", unit=unit)
     # try to append a table with a different frequency
     msg = r"the \[freq\] attribute of the existing index"
-    with tm.assert_produces_warning(pd.errors.AttributeConflictWarning, match=msg):
+    with tm.assert_produces_warning(
+        pd.errors.AttributeConflictWarning, match=msg, raise_on_extra_warnings=False
+    ):
         df2 = pd.DataFrame({"A": pd.Series(range(3), index=dti2)})
         temp_hdfstore.append("data", df2)
 
@@ -51,7 +53,9 @@ def test_retain_index_attributes(temp_hdfstore, unit):
 
 def test_retain_index_attributes2(temp_h5_path):
     msg = r"the \[freq\] attribute of the existing index"
-    with tm.assert_produces_warning(pd.errors.AttributeConflictWarning, match=msg):
+    with tm.assert_produces_warning(
+        pd.errors.AttributeConflictWarning, match=msg, raise_on_extra_warnings=False
+    ):
         df = pd.DataFrame(
             {
                 "A": pd.Series(
@@ -78,7 +82,9 @@ def test_retain_index_attributes2(temp_h5_path):
     assert pd.read_hdf(temp_h5_path, key="data").index.name == "foo"
 
     msg = r"the \[index_name\] attribute of the existing index"
-    with tm.assert_produces_warning(pd.errors.AttributeConflictWarning, match=msg):
+    with tm.assert_produces_warning(
+        pd.errors.AttributeConflictWarning, match=msg, raise_on_extra_warnings=False
+    ):
         idx2 = pd.date_range("2001-1-1", periods=3, freq="h")
         idx2.name = "bar"
         df2 = pd.DataFrame({"A": pd.Series(range(3), index=idx2)})

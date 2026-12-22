@@ -206,7 +206,7 @@ partners][partners] involved in the pandas community.
 
 [IPArray]: https://github.com/pandas-dev/pandas/issues/18767
 [cyberpandas]: https://cyberpandas.readthedocs.io
-[IntegerArray]: http://pandas.pydata.org/pandas-docs/version/0.24/reference/api/pandas.arrays.IntegerArray.html
+[IntegerArray]: https://pandas.pydata.org/docs/reference/api/pandas.arrays.IntegerArray.html
 [fletcher]: https://github.com/xhochy/fletcher
 [arrow]: https://arrow.apache.org
 [ufunc]: https://numpy.org/neps/nep-0013-ufunc-overrides.html
@@ -216,5 +216,5 @@ partners][partners] involved in the pandas community.
 [tracker]: https://github.com/pandas-dev/pandas/issues
 [partners]: https://pandas.pydata.org/about/sponsors.html
 [eco]: https://pandas.pydata.org/community/ecosystem.html#data-types
-[whatsnew]: http://pandas.pydata.org/pandas-docs/version/0.24/whatsnew/v0.24.0.html
+[whatsnew]: https://pandas.pydata.org/docs/whatsnew/v0.24.0.html
 [geopandas]: https://github.com/geopandas/geopandas

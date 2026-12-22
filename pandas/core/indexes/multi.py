@@ -3091,6 +3091,9 @@ class MultiIndex(Index):
                     (0, 'purple')],
                    names=['number', 'color'])
         """
+        if errors not in ("ignore", "raise"):
+            raise ValueError("The parameter errors must be either 'ignore' or 'raise'")
+
         if level is not None:
             return self._drop_from_level(codes, level, errors)
 
