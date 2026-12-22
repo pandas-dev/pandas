@@ -11,9 +11,9 @@ from typing import (
     Any,
     Generic,
     Literal,
-    NoReturn,
     Self,
     TypeVar,
+    cast,
     final,
     overload,
 )
@@ -23,8 +23,14 @@ import numpy as np
 
 from pandas._config import option_context
 
-from pandas._libs import lib
-from pandas._libs._ujson import ujson_dumps
+from pandas._libs import (
+    json_reader,
+    lib,
+)
+from pandas._libs._ujson import (
+    ujson_dumps,
+    ujson_loads,
+)
 from pandas._libs.tslibs import iNaT
 from pandas.compat._optional import import_optional_dependency
 from pandas.errors import (
@@ -74,7 +80,6 @@ from pandas.io.common import (
 from pandas.io.json._normalize import convert_to_line_delimits
 from pandas.io.json._table_schema import (
     build_table_schema,
-    loads,
     parse_table_schema,
     set_default_names,
 )
@@ -224,6 +229,8 @@ def to_json(
         obj = _scale_datetimelikes(obj, date_unit)
 
     if engine == "c":
+        # the writer can separate the rows of a DataFrame by newlines itself
+        write_lines = lines and not indent and isinstance(obj, DataFrame)
         s = _write_c_engine(
             obj,
             orient=orient,
@@ -234,9 +241,15 @@ def to_json(
             default_handler=default_handler,
             index=index,
             indent=indent,
+            lines=write_lines,
         )
         return _finish_to_json(
-            s, path_or_buf, lines, mode, compression, storage_options
+            s,
+            path_or_buf,
+            lines and not write_lines,
+            mode,
+            compression,
+            storage_options,
         )
 
     if double_precision is lib.no_default:
@@ -336,6 +349,7 @@ def _write_c_engine(
     default_handler: Callable[[Any], JSONSerializable] | None,
     index: bool,
     indent: int,
+    lines: bool,
 ) -> str:
     """
     Encode ``obj`` with the ``"c"`` engine, raising for arguments and input it
@@ -346,11 +360,18 @@ def _write_c_engine(
         series_to_json,
     )
 
-    def raise_unsupported(what: str) -> NoReturn:
-        raise ValueError(f"{what} is not supported with the 'c' engine")
-
     if double_precision is not lib.no_default and double_precision is not None:
-        raise_unsupported("An integer 'double_precision'")
+        raise ValueError(
+            "An integer 'double_precision' is not supported with the 'c' engine"
+        )
+
+    options: dict[str, Any] = {
+        "date_format": date_format,
+        "date_unit": date_unit,
+        "force_ascii": force_ascii,
+        "default_handler": default_handler,
+        "indent": indent,
+    }
 
     if orient == "table":
         table = JSONTableWriter(
@@ -363,46 +384,21 @@ def _write_c_engine(
             index=index,
             default_handler=default_handler,
         )
-        return frame_to_json(
-            table.obj,
-            orient,
-            date_format=table.date_format,
-            date_unit=date_unit,
-            force_ascii=force_ascii,
-            default_handler=default_handler,
-            indent=indent,
-            schema=table.schema,
-        )
+        table_obj = cast("DataFrame", table.obj)
+        return frame_to_json(table_obj, orient, schema=table.schema, **options)
 
     if isinstance(obj, Series):
         if orient is None:
             orient = SeriesWriter._default_orient
         if not obj.index.is_unique and orient == "index":
             raise ValueError(f"Series index must be unique for orient='{orient}'")
-        return series_to_json(
-            obj,
-            orient,
-            date_format=date_format,
-            date_unit=date_unit,
-            force_ascii=force_ascii,
-            default_handler=default_handler,
-            index=index,
-            indent=indent,
-        )
+        return series_to_json(obj, orient, index=index, **options)
 
     if orient is None:
         orient = FrameWriter._default_orient
+    obj = cast("DataFrame", obj)
     _check_unique_axes(obj, orient)
-    return frame_to_json(
-        obj,
-        orient,
-        date_format=date_format,
-        date_unit=date_unit,
-        force_ascii=force_ascii,
-        default_handler=default_handler,
-        index=index,
-        indent=indent,
-    )
+    return frame_to_json(obj, orient, index=index, lines=lines, **options)
 
 
 def _check_unique_axes(obj: DataFrame, orient: str) -> None:
@@ -510,7 +506,7 @@ class FrameWriter(Writer):
         """
         Try to format axes if they are datelike.
         """
-        _check_unique_axes(self.obj, self.orient)
+        _check_unique_axes(cast("DataFrame", self.obj), self.orient)
 
 
 class JSONTableWriter(FrameWriter):
@@ -1665,11 +1661,13 @@ class Parser:
         raise AbstractMethodError(self)
 
     @final
-    def _loads(self, json: str) -> Any:
+    def _parse_document(self) -> json_reader.Document:
         """
-        Parse ``json`` into Python objects.
+        Parse the JSON text with the ``"c"`` engine.
         """
-        return loads(json, precise_float=self.precise_float, engine=self.engine)
+        return json_reader.Document(
+            ensure_str(self.json), precise_float=self.precise_float
+        )
 
     @final
     def _convert_axes(self, obj: DataFrame | Series) -> DataFrame | Series:
@@ -1931,7 +1929,10 @@ class SeriesParser(Parser):
     _split_keys = ("name", "index", "data")
 
     def _parse(self) -> Series:
-        data = self._loads(self.json)
+        if self.engine == "c":
+            data = self._parse_document().to_python()
+        else:
+            data = ujson_loads(self.json, precise_float=self.precise_float)
 
         if self.orient == "split":
             decoded = {str(k): v for k, v in data.items()}
@@ -1953,22 +1954,26 @@ class FrameParser(Parser):
     _split_keys = ("columns", "index", "data")
 
     def _parse(self) -> DataFrame:
-        json = self.json
         orient = self.orient
 
-        if self.engine == "c" and self.precise_float:
+        if self.engine == "c":
             from pandas.io.json._reader import (
                 Unsupported,
                 parse_frame,
             )
 
-            try:
-                return parse_frame(ensure_str(json), orient)
-            except Unsupported:
-                pass
+            doc = self._parse_document()
+            if self.precise_float:
+                try:
+                    return parse_frame(doc, orient)
+                except Unsupported:
+                    pass
+            data = doc.to_python()
+        else:
+            data = ujson_loads(self.json, precise_float=self.precise_float)
 
         if orient == "split":
-            decoded = {str(k): v for k, v in self._loads(json).items()}
+            decoded = {str(k): v for k, v in data.items()}
             self.check_keys_split(decoded)
             orig_names = [
                 (tuple(col) if isinstance(col, list) else col)
@@ -1982,14 +1987,12 @@ class FrameParser(Parser):
             )
             return DataFrame(dtype=None, **decoded)
         elif orient == "index":
-            return DataFrame.from_dict(self._loads(json), dtype=None, orient="index")
+            return DataFrame.from_dict(data, dtype=None, orient="index")
         elif orient == "table":
-            return parse_table_schema(
-                json, precise_float=self.precise_float, engine=self.engine
-            )
+            return parse_table_schema(data, precise_float=self.precise_float)
         else:
             # includes orient == "columns"
-            return DataFrame(self._loads(json), dtype=None)
+            return DataFrame(data, dtype=None)
 
     def _try_convert_types(self, obj: DataFrame) -> DataFrame:
         arrays = []

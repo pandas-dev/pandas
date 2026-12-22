@@ -48,6 +48,8 @@ yyjson = subproject(
         'writer=disabled',
         'incr-reader=disabled',
         'utils=disabled',
+        # disabling features leaves unused tables, which --werror rejects
+        'werror=false',
     ],
 )
 yyjson_dep = yyjson.get_variable('yyjson_dep')
@@ -204,6 +206,8 @@ sources_to_install = [
     'internals.pyi',
     'interval.pyi',
     'join.pyi',
+    'json_reader.pyi',
+    'json_writer.pyi',
     '_ujson.pyi',
     'lib.pyi',
     'missing.pyi',

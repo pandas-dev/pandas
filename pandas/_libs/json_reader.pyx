@@ -97,7 +97,8 @@ cdef extern from "yyjson.h" nogil:
 
 class Unsupported(Exception):
     """
-    The input has a shape the ``parse_*`` functions do not handle; use ``loads``.
+    The document has a shape the ``parse_*`` functions do not handle; use
+    ``Document.to_python``.
     """
 
 
@@ -346,9 +347,7 @@ cdef object _build_column(yyjson_val** vals, Py_ssize_t n, bint arrow_strings):
             bp[i] = yyjson_is_true(vals[i])
         return out
 
-    if arrow_strings and flags and (flags & ~(F_STR | F_NULL)) == 0 and (
-        flags & F_STR
-    ):
+    if arrow_strings and (flags | F_NULL) == (F_STR | F_NULL):
         data_arr = np.empty(total, dtype=np.uint8)
         offsets_arr = np.empty(n + 1, dtype=np.int64)
         validity_arr = np.zeros((n + 7) // 8, dtype=np.uint8)
@@ -385,11 +384,14 @@ cdef ndarray _object_column(yyjson_val** vals, Py_ssize_t n):
 # ----------------------------------------------------------------------
 # Documents
 
-cdef class _Doc:
+@cython.final
+cdef class Document:
+    """
+    Parsed JSON text.
+    """
     cdef:
         yyjson_doc* doc
-        # The parsed text, which the values of ``doc`` do not point into.
-        object text
+        bint precise_float
         # Whether a string may contain a lone surrogate
         bint surrogates
 
@@ -402,7 +404,7 @@ cdef class _Doc:
             bytes repaired
         if not precise_float:
             flags |= YYJSON_READ_NUMBER_AS_RAW
-        self.text = text
+        self.precise_float = precise_float
         self.surrogates = False
         with nogil:
             self.doc = yyjson_read_opts(<char*>data, size, flags, NULL, &err)
@@ -412,7 +414,6 @@ cdef class _Doc:
         repaired, self.surrogates = _repair(data, size, precise_float)
         if repaired == data[:size]:
             raise ValueError(f"{err.msg.decode()} at position {err.pos}")
-        self.text = repaired
         data = repaired
         size = len(repaired)
         if self.surrogates:
@@ -429,6 +430,16 @@ cdef class _Doc:
 
     cdef yyjson_val* root(self):
         return yyjson_doc_get_root(self.doc)
+
+    @property
+    def is_array(self) -> bool:
+        return yyjson_get_type(self.root()) == YYJSON_TYPE_ARR
+
+    def to_python(self):
+        """
+        The document as Python objects.
+        """
+        return _to_python(self.root(), 0, self.precise_float)
 
 
 cdef inline bint _is_digit(char c) noexcept nogil:
@@ -660,8 +671,7 @@ def loads(str text, bint precise_float=True):
     """
     Parse ``text`` into Python objects.
     """
-    cdef _Doc doc = _Doc(text, precise_float)
-    return _to_python(doc.root(), 0, precise_float)
+    return Document(text, precise_float).to_python()
 
 
 cdef inline bint _same_key(yyjson_val* a, yyjson_val* b) noexcept nogil:
@@ -698,13 +708,12 @@ cdef yyjson_val** _alloc_cells(Py_ssize_t ncols, Py_ssize_t nrows) except NULL:
 
 @cython.boundscheck(False)
 @cython.wraparound(False)
-def parse_records(str text, bint arrow_strings):
+def parse_records(Document doc not None, bint arrow_strings):
     """
     ``[{key: value, ...}, ...]`` -> (keys, columns). Every row must have the
     keys of the first row, in the same order.
     """
     cdef:
-        _Doc doc = _Doc(text)
         yyjson_val* root = doc.root()
         yyjson_val* row
         yyjson_val* first
@@ -727,7 +736,7 @@ def parse_records(str text, bint arrow_strings):
     ncols = yyjson_obj_size(first)
     if ncols == 0:
         raise Unsupported
-    first_keys = <yyjson_val**>PyMem_Malloc(max(ncols, 1) * sizeof(yyjson_val*))
+    first_keys = <yyjson_val**>PyMem_Malloc(ncols * sizeof(yyjson_val*))
     cells = _alloc_cells(ncols, nrows)
     try:
         yyjson_obj_iter_init(first, &it)
@@ -773,13 +782,12 @@ cdef yyjson_val* _obj_get(yyjson_val* obj, const char* name, size_t n):
 
 @cython.boundscheck(False)
 @cython.wraparound(False)
-def parse_split(str text, bint arrow_strings):
+def parse_split(Document doc not None, bint arrow_strings):
     """
     ``{"columns": [...], "index": [...], "data": [[...], ...]}`` ->
     (column labels, index column or None, columns).
     """
     cdef:
-        _Doc doc = _Doc(text)
         yyjson_val* root = doc.root()
         yyjson_val* names
         yyjson_val* index
@@ -843,13 +851,12 @@ def parse_split(str text, bint arrow_strings):
 
 @cython.boundscheck(False)
 @cython.wraparound(False)
-def parse_columns(str text, bint arrow_strings):
+def parse_columns(Document doc not None, bint arrow_strings):
     """
     ``{key: {label: value, ...}, ...}`` -> (keys, labels, columns). Every
     inner object must have the labels of the first, in the same order.
     """
     cdef:
-        _Doc doc = _Doc(text)
         yyjson_val* root = doc.root()
         yyjson_val* col
         yyjson_val* key
@@ -872,7 +879,7 @@ def parse_columns(str text, bint arrow_strings):
     nrows = yyjson_obj_size(col)
     if nrows == 0:
         raise Unsupported
-    first_labels = <yyjson_val**>PyMem_Malloc(max(nrows, 1) * sizeof(yyjson_val*))
+    first_labels = <yyjson_val**>PyMem_Malloc(nrows * sizeof(yyjson_val*))
     cells = _alloc_cells(ncols, nrows)
     try:
         yyjson_obj_iter_init(col, &inner)

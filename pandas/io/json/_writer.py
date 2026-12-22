@@ -5,7 +5,11 @@ Write a DataFrame as JSON using pandas' own Cython writer.
 from __future__ import annotations
 
 from functools import partial
-from typing import TYPE_CHECKING
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    cast,
+)
 
 import numpy as np
 
@@ -50,89 +54,56 @@ if TYPE_CHECKING:
     )
 
 
-def _numpy_column(values: np.ndarray, mask: np.ndarray | None) -> json_writer.Column:
-    kind = values.dtype.kind
-    if kind == "i":
-        return json_writer.Column(
-            json_writer.KIND_INT64,
-            np.ascontiguousarray(values, dtype=np.int64),
-            mask,
-        )
-    if kind == "u":
-        return json_writer.Column(
-            json_writer.KIND_UINT64,
-            np.ascontiguousarray(values, dtype=np.uint64),
-            mask,
-        )
-    if kind == "f":
-        if values.dtype in (np.float16, np.float32):
-            return json_writer.Column(
-                json_writer.KIND_FLOAT32,
-                np.ascontiguousarray(values, dtype=np.float32),
-                mask,
-            )
-        return json_writer.Column(
-            json_writer.KIND_FLOAT64,
-            np.ascontiguousarray(values, dtype=np.float64),
-            mask,
-        )
-    if kind == "b":
-        return json_writer.Column(
-            json_writer.KIND_BOOL,
-            np.ascontiguousarray(values).view(np.uint8),
-            mask,
-        )
-    if kind == "M":
-        if not is_supported_dtype(values.dtype):
-            # only for an array inside an object column
-            unit = np.datetime_data(values.dtype)[0]
-            values = values.view(f"M8[{unit}]")
-            values = astype_overflowsafe(
-                values, get_supported_dtype(values.dtype), round_ok=True
-            )
+def _numpy_column(
+    values: np.ndarray, mask: np.ndarray | None = None
+) -> json_writer.Column:
+    if values.dtype.kind == "M" and not is_supported_dtype(values.dtype):
+        # only for an array inside an object column
         unit = np.datetime_data(values.dtype)[0]
-        return json_writer.Column(
-            json_writer.KIND_DATETIME,
-            np.ascontiguousarray(values).view(np.int64),
-            mask,
-            unit,
+        values = values.view(f"M8[{unit}]")
+        values = astype_overflowsafe(
+            values, get_supported_dtype(values.dtype), round_ok=True
         )
-    if kind == "m":
-        unit = np.datetime_data(values.dtype)[0]
-        return json_writer.Column(
-            json_writer.KIND_TIMEDELTA,
-            np.ascontiguousarray(values).view(np.int64),
-            mask,
-            unit,
-        )
-    return json_writer.Column(
-        json_writer.KIND_OBJECT,
-        np.ascontiguousarray(values, dtype=object),
-        mask,
-    )
+    return json_writer.Column(values, mask)
 
 
-def _arrow_string_column(chunked) -> json_writer.Column | None:
+def _arrow_column(values: ArrowExtensionArray) -> json_writer.Column | None:
+    """
+    Convert an Arrow array without making a Python object per value.
+
+    Returns None for types that are not handled.
+    """
+    import pyarrow as pa
+
+    chunked = values._pa_array
+    pa_type = chunked.type
+    if (
+        pa.types.is_string(pa_type)
+        or pa.types.is_large_string(pa_type)
+        or pa.types.is_string_view(pa_type)
+    ):
+        return _arrow_string_column(chunked)
+    if pa.types.is_integer(pa_type):
+        mask = chunked.is_null().to_numpy()
+        return _numpy_column(chunked.fill_null(0).to_numpy(), mask)
+    if pa.types.is_timestamp(pa_type):
+        return make_column(values._to_datetimearray())
+    if pa.types.is_date(pa_type):
+        return _arrow_date_column(chunked)
+    return None
+
+
+def _arrow_string_column(chunked) -> json_writer.Column:
     """Read the UTF-8 buffers of an Arrow string array without making str objects."""
     import pyarrow as pa
 
-    if pa.types.is_string_view(chunked.type):
-        chunked = chunked.cast(pa.large_string())
-    if pa.types.is_string(chunked.type):
-        offset_dtype = np.int32
-    elif pa.types.is_large_string(chunked.type):
-        offset_dtype = np.int64
-    else:
-        return None
-    arr = chunked.combine_chunks()
+    arr = chunked.cast(pa.large_string()).combine_chunks()
     _, offsets_buf, data_buf = arr.buffers()
     if offsets_buf is None:
         offsets = np.zeros(len(arr) + 1, dtype=np.int64)
     else:
-        offsets = np.frombuffer(offsets_buf, dtype=offset_dtype)
-        offsets = np.ascontiguousarray(
-            offsets[arr.offset : arr.offset + len(arr) + 1], dtype=np.int64
-        )
+        offsets = np.frombuffer(offsets_buf, dtype=np.int64)
+        offsets = offsets[arr.offset : arr.offset + len(arr) + 1]
     if data_buf is None:
         data = np.empty(0, dtype=np.uint8)
     else:
@@ -140,46 +111,31 @@ def _arrow_string_column(chunked) -> json_writer.Column | None:
     mask = None
     if arr.null_count:
         mask = arr.is_null().to_numpy(zero_copy_only=False)
-    return json_writer.Column(json_writer.KIND_UTF8, data, mask, offsets=offsets)
+    return json_writer.Column(data, mask, offsets=offsets)
 
 
-def _arrow_date_column(chunked) -> json_writer.Column | None:
+def _arrow_date_column(chunked) -> json_writer.Column:
     """Convert an Arrow date array to datetimes without making date objects."""
     import pyarrow as pa
 
-    if not pa.types.is_date(chunked.type):
-        return None
     values = chunked.cast(pa.timestamp("ms")).to_numpy()
     # date64 values can have a time of day, which is not part of the date.
     # NumPy rounds down to the day, pyarrow rounds towards 1970-01-01.
-    return _numpy_column(values.astype("M8[D]").astype("M8[s]"), None)
+    return _numpy_column(values.astype("M8[D]").astype("M8[s]"))
 
 
 def make_column(values: ArrayLike) -> json_writer.Column:
     """Wrap an array for the Cython writer."""
     if isinstance(values, np.ndarray):
-        return _numpy_column(values, None)
+        return _numpy_column(values)
     if isinstance(values, BaseMaskedArray):
         return _numpy_column(values._data, values._mask)
     if isinstance(values, DatetimeArray):
-        return json_writer.Column(
-            json_writer.KIND_DATETIME,
-            np.ascontiguousarray(values.asi8),
-            None,
-            values.unit,
-            values.tz is not None,
-        )
+        return json_writer.Column(values._ndarray, utc=values.tz is not None)
     if isinstance(values, TimedeltaArray):
-        return json_writer.Column(
-            json_writer.KIND_TIMEDELTA,
-            np.ascontiguousarray(values.asi8),
-            None,
-            values.unit,
-        )
+        return json_writer.Column(values._ndarray)
     if isinstance(values, ArrowExtensionArray):
-        col = _arrow_string_column(values._pa_array)
-        if col is None:
-            col = _arrow_date_column(values._pa_array)
+        col = _arrow_column(values)
         if col is not None:
             return col
     if isinstance(values, Categorical):
@@ -220,7 +176,7 @@ def _make_writer(
     date_format: str,
     date_unit: str,
     force_ascii: bool,
-    default_handler: Callable | None,
+    default_handler: Callable[[Any], JSONSerializable] | None,
     indent: int = 0,
 ) -> json_writer.JSONWriter:
     nested = partial(
@@ -257,6 +213,7 @@ def _nested_to_json(
     writer = _make_writer(orient, **options)
     if isinstance(obj, ABCIndex):
         return writer.array(_index_column(obj))
+    obj = cast("np.ndarray", obj)
     if obj.ndim == 0:
         raise TypeError("0-dimensional array is not JSON serializable")
     if obj.ndim == 1:
@@ -272,15 +229,17 @@ def frame_to_json(
     date_format: str = "iso",
     date_unit: str = "ms",
     force_ascii: bool = True,
-    default_handler: Callable | None = None,
+    default_handler: Callable[[Any], JSONSerializable] | None = None,
     index: bool = True,
     indent: int = 0,
     schema: dict[str, JSONSerializable] | None = None,
+    lines: bool = False,
 ) -> str:
     """
     Serialize ``df`` with the Cython writer.
 
     ``schema`` is the Table Schema of ``df``, required for ``orient="table"``.
+    ``lines`` is only used for ``orient="records"``, and excludes ``indent``.
     """
     writer = _make_writer(
         orient,
@@ -303,7 +262,7 @@ def frame_to_json(
     if orient == "table":
         return writer.table(schema, columns, keys)
     if orient == "records":
-        return writer.records(columns, keys)
+        return writer.records(columns, keys, lines=lines)
     labels = _label_keys(writer, df.index)
     if orient == "index":
         return writer.records(columns, keys, labels)
@@ -319,7 +278,7 @@ def series_to_json(
     date_format: str = "iso",
     date_unit: str = "ms",
     force_ascii: bool = True,
-    default_handler: Callable | None = None,
+    default_handler: Callable[[Any], JSONSerializable] | None = None,
     index: bool = True,
     indent: int = 0,
 ) -> str:

@@ -117,16 +117,6 @@ cdef enum:
     K_OBJECT = 7
     K_UTF8 = 8
 
-KIND_INT64 = K_INT64
-KIND_UINT64 = K_UINT64
-KIND_FLOAT64 = K_FLOAT64
-KIND_FLOAT32 = K_FLOAT32
-KIND_BOOL = K_BOOL
-KIND_DATETIME = K_DATETIME
-KIND_TIMEDELTA = K_TIMEDELTA
-KIND_OBJECT = K_OBJECT
-KIND_UTF8 = K_UTF8
-
 cdef const char* DIGIT_PAIRS = (
     b"00010203040506070809"
     b"10111213141516171819"
@@ -230,7 +220,7 @@ cdef Py_ssize_t _write_float(char* out, double value, bint is_float32) noexcept 
         char* w = out
         double limit
         uint64_t whole, significand
-        int exponent, ndigits, k, min_exp, max_exp
+        int exponent, ndigits, whole_digits, min_exp, max_exp
         char digits[20]
 
     if signbit(value):
@@ -257,37 +247,38 @@ cdef Py_ssize_t _write_float(char* out, double value, bint is_float32) noexcept 
     min_exp = -6 if is_float32 else -5
     max_exp = 12 if is_float32 else 15
     if 0 <= exponent <= max_exp:
-        for k in range(exponent + 1):
-            w[0] = digits[k] if k < ndigits else b"0"
-            w += 1
-        w[0] = b"."
-        w += 1
-        if ndigits > exponent + 1:
-            for k in range(exponent + 1, ndigits):
-                w[0] = digits[k]
-                w += 1
+        whole_digits = exponent + 1
+        if ndigits > whole_digits:
+            memcpy(w, digits, whole_digits)
+            w[whole_digits] = b"."
+            memcpy(
+                w + whole_digits + 1, digits + whole_digits, ndigits - whole_digits
+            )
+            w += ndigits + 1
         else:
-            w[0] = b"0"
-            w += 1
+            memcpy(w, digits, ndigits)
+            memset(w + ndigits, b"0", whole_digits - ndigits)
+            memcpy(w + whole_digits, b".0", 2)
+            w += whole_digits + 2
     elif min_exp <= exponent < 0:
-        w[0] = b"0"
+        memset(w, b"0", 1 - exponent)
         w[1] = b"."
-        w += 2
-        memset(w, b"0", -exponent - 1)
-        w += -exponent - 1
-        for k in range(ndigits):
-            w[0] = digits[k]
-            w += 1
+        w += 1 - exponent
+        memcpy(w, digits, ndigits)
+        w += ndigits
     else:
         w[0] = digits[0]
         w += 1
         if ndigits > 1:
             w[0] = b"."
+            memcpy(w + 1, digits + 1, ndigits - 1)
+            w += ndigits
+        w[0] = b"e"
+        w += 1
+        if exponent > 0:
+            w[0] = b"+"
             w += 1
-            for k in range(1, ndigits):
-                w[0] = digits[k]
-                w += 1
-        w += snprintf(w, 6, "e%+d", exponent)
+        w += _write_int64(w, exponent)
     return w - out
 
 
@@ -358,16 +349,28 @@ cdef Py_ssize_t _write_iso_duration(
 
     pandas_timedelta_to_timedeltastruct(value, unit, &tds)
     out[0] = b'"'
-    n = 1 + snprintf(
-        out + 1, 48, "P%lldDT%dH%dM%d",
-        <long long>tds.days, tds.hrs, tds.min, tds.sec,
-    )
-    if tds.ns:
-        n += snprintf(out + n, 12, ".%03d%03d%03d", tds.ms, tds.us, tds.ns)
-    elif tds.us:
-        n += snprintf(out + n, 12, ".%03d%03d", tds.ms, tds.us)
-    elif tds.ms:
-        n += snprintf(out + n, 12, ".%03d", tds.ms)
+    out[1] = b"P"
+    n = 2 + _write_int64(out + 2, tds.days)
+    out[n] = b"D"
+    out[n + 1] = b"T"
+    n += 2
+    n += _write_int64(out + n, tds.hrs)
+    out[n] = b"H"
+    n += 1
+    n += _write_int64(out + n, tds.min)
+    out[n] = b"M"
+    n += 1
+    n += _write_int64(out + n, tds.sec)
+    if tds.ms or tds.us or tds.ns:
+        out[n] = b"."
+        _write_padded(out + n + 1, tds.ms, 3)
+        n += 4
+        if tds.us or tds.ns:
+            _write_padded(out + n, tds.us, 3)
+            n += 3
+        if tds.ns:
+            _write_padded(out + n, tds.ns, 3)
+            n += 3
     out[n] = b"S"
     out[n + 1] = b'"'
     return n + 2
@@ -435,12 +438,13 @@ cdef class Column:
     """
     One array to be written as JSON values, viewed as raw memory.
 
-    For ``KIND_UTF8``, ``values`` is a uint8 buffer of valid UTF-8 and
-    ``offsets`` holds the ``length + 1`` start offsets of the strings in it,
-    as in an Arrow string array.
+    With ``offsets``, ``values`` is a uint8 buffer of valid UTF-8 and ``offsets``
+    holds the ``length + 1`` start offsets of the strings in it, as in an Arrow
+    large_string array. Otherwise, the dtype of ``values`` determines how they are
+    written; dtypes without a representation of their own are converted to object.
     """
     cdef:
-        readonly int kind
+        int kind
         object values
         object mask_arr
         const char* data
@@ -450,27 +454,46 @@ cdef class Column:
         const int64_t* offsets
         NPY_DATETIMEUNIT unit
         bint utc
-        readonly Py_ssize_t length
+        Py_ssize_t length
 
     def __cinit__(
-        self, int kind, ndarray values, ndarray mask=None, str unit="ns",
-        bint utc=False, ndarray offsets=None,
+        self, ndarray values, ndarray mask=None, bint utc=False, ndarray offsets=None,
     ):
-        if not values.flags.c_contiguous:
-            raise ValueError("values must be C-contiguous")
-        self.kind = kind
+        cdef str kind = values.dtype.kind
+        dtype = values.dtype
+        self.unit = NPY_FR_ns
+        if offsets is not None:
+            self.kind = K_UTF8
+        elif kind == "i":
+            self.kind = K_INT64
+            dtype = np.int64
+        elif kind == "u":
+            self.kind = K_UINT64
+            dtype = np.uint64
+        elif kind == "f" and dtype.itemsize <= 4:
+            self.kind = K_FLOAT32
+            dtype = np.float32
+        elif kind == "f":
+            self.kind = K_FLOAT64
+            dtype = np.float64
+        elif kind == "b":
+            self.kind = K_BOOL
+        elif kind == "M" or kind == "m":
+            self.kind = K_DATETIME if kind == "M" else K_TIMEDELTA
+            self.unit = _parse_unit(np.datetime_data(dtype)[0])
+        else:
+            self.kind = K_OBJECT
+            dtype = object
+        values = np.ascontiguousarray(values, dtype=dtype)
         self.values = values
         self.data = <const char*>values.data
         self.objs = <PyObject**>values.data
         self.length = values.shape[0]
         self.offsets_arr = offsets
         self.offsets = NULL
-        if kind == K_UTF8:
-            if (
-                offsets is None or offsets.dtype != np.int64
-                or not offsets.flags.c_contiguous
-            ):
-                raise ValueError("UTF-8 columns need C-contiguous int64 offsets")
+        if offsets is not None:
+            if offsets.dtype != np.int64 or not offsets.flags.c_contiguous:
+                raise ValueError("offsets must be C-contiguous int64")
             self.offsets = <const int64_t*>offsets.data
             self.length = offsets.shape[0] - 1
         self.mask_arr = mask
@@ -481,7 +504,6 @@ cdef class Column:
             if mask.shape[0] != self.length:
                 raise ValueError("mask must have one entry per value")
             self.mask = <const uint8_t*>mask.data
-        self.unit = _parse_unit(unit)
         self.utc = utc
 
 
@@ -1078,15 +1100,18 @@ cdef class JSONWriter:
 
     @cython.boundscheck(False)
     @cython.wraparound(False)
-    cdef int _records(self, list columns, list keys, list labels) except -1:
+    cdef int _records(
+        self, list columns, list keys, list labels, bint lines
+    ) except -1:
         cdef:
             Py_ssize_t i, j, ncols = len(columns), nrows
             Column col
         nrows = _nrows(columns, labels)
-        self.append(b"{" if labels is not None else b"[", 1)
+        if not lines:
+            self.append(b"{" if labels is not None else b"[", 1)
         for i in range(nrows):
             if i:
-                self.append(b",", 1)
+                self.append(b"\n" if lines else b",", 1)
             if labels is not None:
                 self.append_bytes(<bytes>labels[i])
             self.append(b"{", 1)
@@ -1097,15 +1122,22 @@ cdef class JSONWriter:
                 col = <Column>columns[j]
                 self.write_cell(col, i)
             self.append(b"}", 1)
+        if lines:
+            return self.append(b"\n", 1)
         return self.append(b"}" if labels is not None else b"]", 1)
 
-    def records(self, list columns, list keys, list labels=None):
+    def records(
+        self, list columns, list keys, list labels=None, bint lines=False
+    ):
         """
         ``[{key: value, ...}, ...]``, or ``{label: {key: value, ...}, ...}``
         when ``labels`` is given (``orient="index"``).
+
+        With ``lines``, which excludes ``labels`` and ``indent``, one
+        ``{key: value, ...}`` per line.
         """
         self.pos = 0
-        self._records(columns, keys, labels)
+        self._records(columns, keys, labels, lines)
         return self.getvalue()
 
     def table(self, dict schema, list columns, list keys):
@@ -1114,7 +1146,7 @@ cdef class JSONWriter:
         self.append(b'{"schema":', 10)
         self.write_object(schema, 0)
         self.append(b',"data":', 8)
-        self._records(columns, keys, None)
+        self._records(columns, keys, None, False)
         self.append(b"}", 1)
         return self.getvalue()
 

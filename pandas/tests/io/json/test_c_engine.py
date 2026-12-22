@@ -203,6 +203,56 @@ def test_to_json_default_handler():
     )
 
 
+@pytest.mark.parametrize(
+    "name",
+    [
+        "numeric",
+        "masked",
+        "dates",
+        "strings",
+        "objects",
+        "labels",
+        "empty",
+        "no_columns",
+    ],
+)
+@pytest.mark.parametrize("indent", [0, 2])
+def test_to_json_lines_matches_ujson(frames, name, indent):
+    kwargs = {"orient": "records", "lines": True, "indent": indent}
+    kwargs["date_format"] = "iso"
+    df = frames[name]
+    expected = _result(lambda: df.to_json(double_precision=None, **kwargs))
+    result = _result(lambda: df.to_json(engine="c", **kwargs))
+    assert result == expected
+
+
+@pytest.mark.parametrize(
+    "dtype, values",
+    [
+        ("int8[pyarrow]", [1, None, -128]),
+        ("int64[pyarrow]", [2**63 - 1, None, -(2**63)]),
+        ("uint64[pyarrow]", [2**64 - 1, None, 0]),
+        ("timestamp[ns][pyarrow]", ["2020-01-02 03:04:05.123456789", None, "1969"]),
+        ("timestamp[s, tz=US/Eastern][pyarrow]", ["2020-01-02 03:04", None, "1969"]),
+    ],
+)
+@pytest.mark.parametrize("orient", ["split", "records", "index", "columns", "values"])
+@pytest.mark.parametrize("date_format", ["epoch", "iso"])
+@pytest.mark.filterwarnings("ignore:'epoch' date format is deprecated")
+def test_to_json_pyarrow_matches_ujson(dtype, values, orient, date_format):
+    pytest.importorskip("pyarrow")
+    if dtype.startswith("timestamp"):
+        values = pd.to_datetime(values, format="ISO8601")
+        if "tz" in dtype:
+            values = values.tz_localize("US/Eastern")
+    arr = pd.array(values, dtype=dtype)
+    # the values are also used as labels
+    df = pd.DataFrame({"a": arr}, index=pd.Index(arr))
+    kwargs = {"orient": orient, "date_format": date_format}
+    expected = df.to_json(double_precision=None, **kwargs)
+    assert df.to_json(engine="c", **kwargs) == expected
+
+
 def test_to_json_lines_and_buffers(tmp_path):
     df = pd.DataFrame({"a": [1, 2], "b": ["x", None]})
     expected = df.to_json(orient="records", lines=True)
