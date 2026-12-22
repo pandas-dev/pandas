@@ -366,6 +366,42 @@ def test_astype_arrow_timestamp_to_string_extreme_years(value, expected):
     tm.assert_series_equal(result, pd.Series([expected], dtype="string[pyarrow]"))
 
 
+@pytest.mark.parametrize("na_value", [pd.NA, np.nan])
+@pytest.mark.parametrize("unit", ["s", "ms", "us", "ns"])
+def test_astype_arrow_duration_to_string(unit, na_value):
+    # matches str(Timedelta): days floored, 9 fractional digits, 6, or none
+    pa = pytest.importorskip("pyarrow")
+    dtype = StringDtype("pyarrow", na_value=na_value)
+    values = pd.to_timedelta(
+        [
+            "0s",
+            "1 days 01:02:03.5",
+            "-5s",
+            "-1 days +23:59:59.999999",
+            "3000 days 00:00:00.000000001",
+            "-1 days",
+            None,
+        ]
+    ).to_numpy()
+    arr = pa.array(values.astype(f"m8[{unit}]"), from_pandas=True)
+    ser = pd.Series(pd.arrays.ArrowExtensionArray(arr))
+    result = ser.astype(dtype)
+    expected = pd.Series([str(x) if x is not pd.NA else None for x in ser], dtype=dtype)
+    tm.assert_series_equal(result, expected)
+
+
+def test_astype_arrow_duration_to_string_int64_min():
+    # the smallest int64 is a valid Arrow duration, not NaT
+    pa = pytest.importorskip("pyarrow")
+    arr = pa.array([np.iinfo(np.int64).min, None], pa.duration("ns"))
+    ser = pd.Series(pd.arrays.ArrowExtensionArray(arr))
+    result = ser.astype("string[pyarrow]")
+    expected = pd.Series(
+        ["-106752 days +00:12:43.145224192", None], dtype="string[pyarrow]"
+    )
+    tm.assert_series_equal(result, expected)
+
+
 def test_string_dtype_error_message():
     # GH#55051
     pytest.importorskip("pyarrow")

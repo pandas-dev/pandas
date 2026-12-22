@@ -111,6 +111,7 @@ class ArrowExtensionArray:
             "int64[pyarrow]",
             "string[pyarrow]",
             "timestamp[ns][pyarrow]",
+            "duration[ns][pyarrow]",
         ],
         [False, True],
     ]
@@ -128,6 +129,8 @@ class ArrowExtensionArray:
             data = np.array([str(i) for i in range(N)], dtype=object)
         elif dtype == "timestamp[ns][pyarrow]":
             data = pd.date_range("2000-01-01", freq="s", periods=N)
+        elif dtype == "duration[ns][pyarrow]":
+            data = pd.timedelta_range("0s", freq="s", periods=N)
         else:
             raise NotImplementedError
 
