@@ -1588,6 +1588,9 @@ def mangle_dupe_names(
     ['x', 'x.2', 'x.1']
     """
     names = list(names)  # so we can index
+    # A renamed name is always still present at an earlier position, so
+    # names only need to be added, never removed.
+    present = set(names)
     unnamed = set(unnamed_col_indices)
     # Ensure that regular columns are used before unnamed ones
     # to keep given names and mangle unnamed columns
@@ -1604,7 +1607,7 @@ def mangle_dupe_names(
             while cur_count > 0:
                 counts[old_col] = cur_count + 1
                 col = f"{old_col}.{cur_count}"
-                if col in names:
+                if col in present:
                     cur_count += 1
                 else:
                     cur_count = counts.get(col, 0)
@@ -1615,6 +1618,8 @@ def mangle_dupe_names(
                 and dtype.get(col) is None
             ):
                 dtype[col] = dtype[old_col]
+
+            present.add(col)
 
         names[i] = col
         counts[col] = cur_count + 1
