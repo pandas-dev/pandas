@@ -116,3 +116,15 @@ def test_groupby_skew_bias_unmasked_nan_stays_nan(bias, using_nan_is_na):
         name="v",
     )
     tm.assert_series_equal(result, expected)
+
+
+@pytest.mark.parametrize("bias", [None, "yes", 1])
+@pytest.mark.parametrize("frame", [False, True])
+def test_groupby_skew_bias_not_bool_raises(bias, frame):
+    # GH#54556
+    obj = pd.Series([1.0, 2.0, 4.0, 10.0], index=[0, 0, 0, 0])
+    if frame:
+        obj = obj.to_frame()
+    msg = 'For argument "bias" expected type bool'
+    with pytest.raises(ValueError, match=msg):
+        obj.groupby(level=0).skew(bias=bias)

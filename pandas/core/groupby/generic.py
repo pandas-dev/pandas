@@ -32,6 +32,7 @@ from pandas.errors import (
 from pandas.errors.messages import REDUCTION_MESSAGE
 from pandas.util._decorators import set_module
 from pandas.util._exceptions import find_stack_level
+from pandas.util._validators import validate_bool_kwarg
 
 from pandas.core.dtypes.cast import infer_dtype_from_scalar
 from pandas.core.dtypes.common import (
@@ -1454,6 +1455,7 @@ class SeriesGroupBy(GroupBy[Series]):
                 stacklevel=find_stack_level(),
             )
 
+        validate_bool_kwarg(bias, "bias", none_allowed=False)
         return self._cython_agg_general(
             "skew",
             alt=None,
@@ -1553,6 +1555,7 @@ class SeriesGroupBy(GroupBy[Series]):
             #  TypeError and not NotImplementedError.
             raise TypeError(REDUCTION_MESSAGE.format(dtype=obj.dtype, name="kurt"))
 
+        validate_bool_kwarg(bias, "bias", none_allowed=False)
         return self._cython_agg_general(
             "kurt",
             alt=alt,
@@ -3817,6 +3820,7 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
             #  TypeError and not NotImplementedError.
             raise TypeError(REDUCTION_MESSAGE.format(dtype=obj.dtype, name="skew"))
 
+        validate_bool_kwarg(bias, "bias", none_allowed=False)
         return self._cython_agg_general(
             "skew",
             alt=alt,
@@ -3943,6 +3947,7 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
         mammal  -0.948969
         """
 
+        validate_bool_kwarg(bias, "bias", none_allowed=False)
         return self._cython_agg_general(
             "kurt",
             alt=None,
