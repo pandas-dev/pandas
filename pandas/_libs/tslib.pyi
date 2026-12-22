@@ -2,6 +2,7 @@ from datetime import tzinfo
 
 import numpy as np
 
+from pandas._libs.tslibs.dtypes import Resolution
 from pandas._typing import npt
 
 def format_array_from_datetime(
@@ -10,6 +11,7 @@ def format_array_from_datetime(
     format: str | None = ...,
     na_rep: str | float = ...,
     reso: int = ...,  # NPY_DATETIMEUNIT
+    resolution: Resolution | None = ...,
 ) -> npt.NDArray[np.object_]: ...
 def first_non_null(values: np.ndarray) -> int: ...
 def array_to_datetime(

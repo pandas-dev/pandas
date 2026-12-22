@@ -1251,3 +1251,298 @@ def test_to_csv_columns_datetimeindex_date_format():
     df = pd.DataFrame([[1, 2, 3]], columns=dti)
     result = df.to_csv(columns=dti[:2], date_format="%Y-%m")
     assert result == tm.convert_rows_list_to_csv_str([",2020-01,2020-01", "0,1,2"])
+
+
+_ISO = {"format": "ISO8601"}
+
+
+def _dti(values, unit="ns"):
+    return pd.to_datetime(values, **_ISO).as_unit(unit)
+
+
+_DATES_AND_TIME = ["2016-01-01", "2016-01-02", "2016-01-02 00:01"]
+
+
+@pytest.mark.parametrize("chunksize", [1, 2])
+@pytest.mark.parametrize(
+    "values, expected",
+    [
+        pytest.param(  # issue example: dates-only chunks
+            _dti(_DATES_AND_TIME),
+            ["2016-01-01 00:00:00", "2016-01-02 00:00:00", "2016-01-02 00:01:00"],
+            id="dt64-dates-only-chunk",
+        ),
+        pytest.param(
+            _dti(_DATES_AND_TIME, "s"),
+            ["2016-01-01 00:00:00", "2016-01-02 00:00:00", "2016-01-02 00:01:00"],
+            id="dt64-s-dates-only-chunk",
+        ),
+        pytest.param(  # a chunk holding only NaT
+            _dti([None, "2016-01-01", "2016-01-01 00:00:00.5"], "ms"),
+            ["", "2016-01-01 00:00:00.000", "2016-01-01 00:00:00.500"],
+            id="dt64-nat-chunk",
+        ),
+        pytest.param(_dti([None, None, None]), ["", "", ""], id="dt64-all-nat"),
+        pytest.param(
+            _dti([None, None, None]).tz_localize("UTC"),
+            ["", "", ""],
+            id="dt64tz-all-nat",
+        ),
+        pytest.param(
+            _dti(
+                ["2016-01-01", "2016-01-01 00:00:01", "2016-01-01 00:00:01.000002"],
+                "us",
+            ),
+            [
+                "2016-01-01 00:00:00.000000",
+                "2016-01-01 00:00:01.000000",
+                "2016-01-01 00:00:01.000002",
+            ],
+            id="dt64-us",
+        ),
+        pytest.param(
+            _dti(
+                ["2016-01-01", "2016-01-01 00:00:01", "2016-01-01 00:00:01.000000003"]
+            ),
+            [
+                "2016-01-01 00:00:00.000000000",
+                "2016-01-01 00:00:01.000000000",
+                "2016-01-01 00:00:01.000000003",
+            ],
+            id="dt64-ns",
+        ),
+        pytest.param(  # fallback: no explicit format for milliseconds
+            _dti(
+                ["2016-01-01", "2016-01-01 00:00:01", "2016-01-01 00:00:01.004"], "ms"
+            ),
+            [
+                "2016-01-01 00:00:00.000",
+                "2016-01-01 00:00:01.000",
+                "2016-01-01 00:00:01.004",
+            ],
+            id="dt64-ms",
+        ),
+        pytest.param(  # fallback: tz-aware with sub-second values
+            _dti(
+                ["2016-01-01", "2016-01-01 00:00:01", "2016-01-01 00:00:01.004"], "ms"
+            ).tz_localize("UTC"),
+            [
+                "2016-01-01 00:00:00.000+00:00",
+                "2016-01-01 00:00:01.000+00:00",
+                "2016-01-01 00:00:01.004+00:00",
+            ],
+            id="dt64tz-ms",
+        ),
+        pytest.param(  # tz-aware whole seconds: already consistent, must stay so
+            _dti(_DATES_AND_TIME).tz_localize("UTC"),
+            [
+                "2016-01-01 00:00:00+00:00",
+                "2016-01-02 00:00:00+00:00",
+                "2016-01-02 00:01:00+00:00",
+            ],
+            id="dt64tz-seconds",
+        ),
+        pytest.param(  # across a DST transition, offsets -05:00 then -04:00
+            _dti(
+                ["2016-03-12", "2016-03-13 01:59:59", "2016-03-13 03:00:00.5"], "ms"
+            ).tz_localize("America/New_York"),
+            [
+                "2016-03-12 00:00:00.000-05:00",
+                "2016-03-13 01:59:59.000-05:00",
+                "2016-03-13 03:00:00.500-04:00",
+            ],
+            id="dt64tz-dst-ms",
+        ),
+        pytest.param(
+            pd.to_timedelta(["1D", "2D", "2D 00:00:01"]),
+            ["1 days 00:00:00", "2 days 00:00:00", "2 days 00:00:01"],
+            id="td64-days-long",
+        ),
+        pytest.param(
+            pd.to_timedelta(["1s", "2s", "2.5s"]),
+            [
+                "0 days 00:00:01.000000",
+                "0 days 00:00:02.000000",
+                "0 days 00:00:02.500000",
+            ],
+            id="td64-long-us",
+        ),
+        pytest.param(
+            pd.to_timedelta([None, None, None]), ["", "", ""], id="td64-all-nat"
+        ),
+    ],
+)
+def test_to_csv_chunksize_datetimelike_column(values, expected, chunksize):
+    # GH#55481 the format is chosen from the whole column, not per chunk
+    df = pd.DataFrame({"A": values})
+    expected_csv = tm.convert_rows_list_to_csv_str(
+        [",A"] + [f"{i},{v}" for i, v in enumerate(expected)]
+    )
+    assert df.to_csv(chunksize=chunksize) == expected_csv
+    assert df.to_csv() == expected_csv
+
+
+@pytest.mark.parametrize(
+    "index, expected",
+    [
+        pytest.param(
+            pd.DatetimeIndex(_dti(_DATES_AND_TIME)),
+            ["2016-01-01 00:00:00", "2016-01-02 00:00:00", "2016-01-02 00:01:00"],
+            id="DatetimeIndex",
+        ),
+        pytest.param(
+            pd.TimedeltaIndex(pd.to_timedelta(["1D", "2D", "2D 00:00:01"])),
+            ["1 days 00:00:00", "2 days 00:00:00", "2 days 00:00:01"],
+            id="TimedeltaIndex",
+        ),
+        pytest.param(
+            pd.CategoricalIndex(_dti(_DATES_AND_TIME)),
+            ["2016-01-01 00:00:00", "2016-01-02 00:00:00", "2016-01-02 00:01:00"],
+            id="CategoricalIndex-dt64",
+        ),
+    ],
+)
+def test_to_csv_chunksize_datetimelike_index(index, expected):
+    # GH#55481
+    df = pd.DataFrame({"x": [1, 2, 3]}, index=index)
+    expected_csv = tm.convert_rows_list_to_csv_str(
+        [",x"] + [f"{v},{i}" for i, v in enumerate(expected, start=1)]
+    )
+    assert df.to_csv(chunksize=1) == expected_csv
+    assert df.to_csv() == expected_csv
+
+
+@pytest.mark.parametrize(
+    "values, expected",
+    [
+        pytest.param(
+            pd.Categorical(_dti(_DATES_AND_TIME)),
+            ["2016-01-01 00:00:00", "2016-01-02 00:00:00", "2016-01-02 00:01:00"],
+            id="dt64",
+        ),
+        pytest.param(
+            pd.Categorical(pd.to_timedelta(["1D", "2D", "2D 00:00:01"])),
+            ["1 days 00:00:00", "2 days 00:00:00", "2 days 00:00:01"],
+            id="td64",
+        ),
+    ],
+)
+def test_to_csv_chunksize_categorical_datetimelike(values, expected):
+    # GH#55481
+    df = pd.DataFrame({"A": values})
+    expected_csv = tm.convert_rows_list_to_csv_str(
+        [",A"] + [f"{i},{v}" for i, v in enumerate(expected)]
+    )
+    assert df.to_csv(chunksize=1) == expected_csv
+    assert df.to_csv() == expected_csv
+
+
+def test_to_csv_chunksize_timedelta_ignores_date_format():
+    # GH#55481 date_format does not apply to timedelta64, so the format must
+    #  still come from the whole column
+    df = pd.DataFrame(
+        {"A": pd.to_timedelta(["1D", "2D", "2D 00:00:01"])},
+        index=pd.to_timedelta(["1D", "2D", "2D 00:00:01"]),
+    )
+    expected = tm.convert_rows_list_to_csv_str(
+        [
+            ",A",
+            "1 days 00:00:00,1 days 00:00:00",
+            "2 days 00:00:00,2 days 00:00:00",
+            "2 days 00:00:01,2 days 00:00:01",
+        ]
+    )
+    assert df.to_csv(chunksize=1, date_format="%Y") == expected
+    assert df.to_csv(date_format="%Y") == expected
+
+
+def test_to_csv_chunksize_datetime_date_format_unchanged():
+    # GH#55481 an explicit date_format is applied as before
+    df = pd.DataFrame({"A": _dti(_DATES_AND_TIME)})
+    expected = tm.convert_rows_list_to_csv_str(
+        [",A", "0,2016-01-01 00", "1,2016-01-02 00", "2,2016-01-02 00"]
+    )
+    assert df.to_csv(chunksize=1, date_format="%Y-%m-%d %H") == expected
+    assert df.to_csv(date_format="%Y-%m-%d %H") == expected
+
+
+def test_to_csv_chunksize_nat_na_rep():
+    # GH#55481
+    df = pd.DataFrame({"A": _dti(["2016-01-01", None, "2016-01-02 00:01"])})
+    expected = tm.convert_rows_list_to_csv_str(
+        [",A", "0,2016-01-01 00:00:00", "1,NA", "2,2016-01-02 00:01:00"]
+    )
+    assert df.to_csv(chunksize=1, na_rep="NA") == expected
+    assert df.to_csv(na_rep="NA") == expected
+
+
+@pytest.mark.parametrize("label", [np.nan, "a"])
+def test_to_csv_chunksize_datetime_column_labels(label):
+    # GH#55481 columns are matched by position: NaN and duplicate labels
+    dates = pd.date_range("2016-01-01", periods=3)
+    df = pd.DataFrame(
+        [[d, t] for d, t in zip(dates, _dti(_DATES_AND_TIME), strict=True)],
+        columns=[label, label],
+    )
+    header = "," if label != label else "a"
+    expected = tm.convert_rows_list_to_csv_str(
+        [
+            f",{header},{header}" if header == "a" else ",,",
+            "0,2016-01-01,2016-01-01 00:00:00",
+            "1,2016-01-02,2016-01-02 00:00:00",
+            "2,2016-01-03,2016-01-02 00:01:00",
+        ]
+    )
+    assert df.to_csv(chunksize=1) == expected
+    assert df.to_csv() == expected
+
+
+def test_to_csv_chunksize_mixed_dtypes_number_format():
+    # GH#55481 other columns are still formatted with float_format/decimal
+    df = pd.DataFrame(
+        {
+            "f": [1.5, 2.25, 3.0],
+            "A": _dti(_DATES_AND_TIME),
+            "T": pd.to_timedelta(["1D", "2D", "2D 00:00:01"]),
+        }
+    )
+    expected = tm.convert_rows_list_to_csv_str(
+        [
+            ",f,A,T",
+            '0,"1,50",2016-01-01 00:00:00,1 days 00:00:00',
+            '1,"2,25",2016-01-02 00:00:00,2 days 00:00:00',
+            '2,"3,00",2016-01-02 00:01:00,2 days 00:00:01',
+        ]
+    )
+    assert df.to_csv(chunksize=1, decimal=",", float_format="%.2f") == expected
+    assert df.to_csv(decimal=",", float_format="%.2f") == expected
+
+
+def test_to_csv_default_chunksize_datetime(monkeypatch):
+    # GH#55481 large frames are chunked even without chunksize
+    monkeypatch.setattr("pandas.io.formats.csvs._DEFAULT_CHUNKSIZE_CELLS", 1)
+    df = pd.DataFrame({"A": _dti(_DATES_AND_TIME)})
+    expected = tm.convert_rows_list_to_csv_str(
+        [
+            ",A",
+            "0,2016-01-01 00:00:00",
+            "1,2016-01-02 00:00:00",
+            "2,2016-01-02 00:01:00",
+        ]
+    )
+    assert df.to_csv() == expected
+
+
+def test_series_to_csv_chunksize_datetime():
+    # GH#55481
+    ser = pd.Series(_dti(_DATES_AND_TIME), name="A")
+    expected = tm.convert_rows_list_to_csv_str(
+        [
+            ",A",
+            "0,2016-01-01 00:00:00",
+            "1,2016-01-02 00:00:00",
+            "2,2016-01-02 00:01:00",
+        ]
+    )
+    assert ser.to_csv(chunksize=1) == expected
+    assert ser.to_csv() == expected

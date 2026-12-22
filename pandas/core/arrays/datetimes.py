@@ -28,6 +28,7 @@ from pandas._libs.tslibs import (
     NaTType,
     OutOfBoundsDatetime,
     OutOfBoundsTimedelta,
+    Resolution,
     Timedelta,
     Timestamp,
     astype_overflowsafe,
@@ -757,17 +758,36 @@ class DatetimeArray(dtl.TimelikeOps, dtl.DatelikeOps):
     # Rendering Methods
 
     def _format_native_types(
-        self, *, na_rep: str | float = "NaT", date_format=None, **kwargs
+        self,
+        *,
+        na_rep: str | float = "NaT",
+        date_format=None,
+        resolution: Resolution | None = None,
+        **kwargs,
     ) -> npt.NDArray[np.object_]:
+        # resolution: if given, the default format (date_format=None) is chosen
+        #  from it instead of from these values, so a slice (e.g. one to_csv
+        #  chunk) is formatted the way the whole array would be (GH#55481).
+        #  _is_dates_only would only see the slice; for tz-naive values,
+        #  RESO_DAY is the same condition: every value at midnight.
         if isinstance(date_format, np.str_):
             # GH#72491 the Cython formatter requires an exact str, not np.str_
             date_format = str(date_format)
-        if date_format is None and self._is_dates_only:
+        if date_format is None and (
+            self._is_dates_only
+            if resolution is None
+            else self.tz is None and resolution == Resolution.RESO_DAY
+        ):
             # Only dates and no timezone: provide a default format
             date_format = "%Y-%m-%d"
 
         return tslib.format_array_from_datetime(
-            self.asi8, tz=self.tz, format=date_format, na_rep=na_rep, reso=self._creso
+            self.asi8,
+            tz=self.tz,
+            format=date_format,
+            na_rep=na_rep,
+            reso=self._creso,
+            resolution=resolution,
         )
 
     # -----------------------------------------------------------------
