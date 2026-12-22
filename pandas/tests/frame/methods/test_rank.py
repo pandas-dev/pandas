@@ -10,6 +10,7 @@ from pandas._libs.algos import (
     Infinity,
     NegInfinity,
 )
+from pandas.errors import Pandas4Warning
 from pandas.errors.messages import REDUCTION_MESSAGE
 
 import pandas as pd
@@ -37,7 +38,7 @@ class TestRank:
         float_frame.loc[::5, "D"] = np.nan
 
         ranks0 = float_frame.rank()
-        ranks1 = float_frame.rank(1)
+        ranks1 = float_frame.rank(axis=1)
         mask = np.isnan(float_frame.values)
 
         fvals = float_frame.fillna(np.inf).values
@@ -60,37 +61,37 @@ class TestRank:
         exp = df.astype(float).rank()
         tm.assert_frame_equal(result, exp)
 
-        result = df.rank(1)
-        exp = df.astype(float).rank(1)
+        result = df.rank(axis=1)
+        exp = df.astype(float).rank(axis=1)
         tm.assert_frame_equal(result, exp)
 
     def test_rank2(self):
         df = pd.DataFrame([[1, 3, 2], [1, 2, 3]])
         expected = pd.DataFrame([[1.0, 3.0, 2.0], [1, 2, 3]]) / 3.0
-        result = df.rank(1, pct=True)
+        result = df.rank(axis=1, pct=True)
         tm.assert_frame_equal(result, expected)
 
         df = pd.DataFrame([[1, 3, 2], [1, 2, 3]])
-        expected = df.rank(0) / 2.0
-        result = df.rank(0, pct=True)
+        expected = df.rank(axis=0) / 2.0
+        result = df.rank(axis=0, pct=True)
         tm.assert_frame_equal(result, expected)
 
         df = pd.DataFrame([["b", "c", "a"], ["a", "c", "b"]])
         expected = pd.DataFrame([[2.0, 3.0, 1.0], [1, 3, 2]])
-        result = df.rank(1, numeric_only=False)
+        result = df.rank(axis=1, numeric_only=False)
         tm.assert_frame_equal(result, expected)
 
         expected = pd.DataFrame([[2.0, 1.5, 1.0], [1, 1.5, 2]])
-        result = df.rank(0, numeric_only=False)
+        result = df.rank(axis=0, numeric_only=False)
         tm.assert_frame_equal(result, expected)
 
         df = pd.DataFrame([["b", np.nan, "a"], ["a", "c", "b"]])
         expected = pd.DataFrame([[2.0, np.nan, 1.0], [1.0, 3.0, 2.0]])
-        result = df.rank(1, numeric_only=False)
+        result = df.rank(axis=1, numeric_only=False)
         tm.assert_frame_equal(result, expected)
 
         expected = pd.DataFrame([[2.0, np.nan, 1.0], [1.0, 1.0, 2.0]])
-        result = df.rank(0, numeric_only=False)
+        result = df.rank(axis=0, numeric_only=False)
         tm.assert_frame_equal(result, expected)
 
         # f7u12, this does not work without extensive workaround
@@ -102,11 +103,11 @@ class TestRank:
 
         # check the rank
         expected = pd.DataFrame([[2.0, np.nan, 1.0], [2.0, 3.0, 1.0]])
-        result = df.rank(1, numeric_only=False, ascending=True)
+        result = df.rank(axis=1, numeric_only=False, ascending=True)
         tm.assert_frame_equal(result, expected)
 
         expected = pd.DataFrame([[1.0, np.nan, 2.0], [2.0, 1.0, 3.0]])
-        result = df.rank(1, numeric_only=False, ascending=False)
+        result = df.rank(axis=1, numeric_only=False, ascending=False)
         tm.assert_frame_equal(result, expected)
 
         df = pd.DataFrame({"a": [1e-20, -5, 1e-20 + 1e-40, 10, 1e60, 1e80, 1e-30]})
@@ -142,7 +143,7 @@ class TestRank:
 
         # bottom
         ranks0 = float_frame.rank(na_option="bottom")
-        ranks1 = float_frame.rank(1, na_option="bottom")
+        ranks1 = float_frame.rank(axis=1, na_option="bottom")
 
         fvals = float_frame.fillna(np.inf).values
 
@@ -154,7 +155,7 @@ class TestRank:
 
         # top
         ranks0 = float_frame.rank(na_option="top")
-        ranks1 = float_frame.rank(1, na_option="top")
+        ranks1 = float_frame.rank(axis=1, na_option="top")
 
         fval0 = float_frame.fillna((float_frame.min() - 1).to_dict()).values
         fval1 = float_frame.T
@@ -171,7 +172,7 @@ class TestRank:
 
         # bottom
         ranks0 = float_frame.rank(na_option="top", ascending=False)
-        ranks1 = float_frame.rank(1, na_option="top", ascending=False)
+        ranks1 = float_frame.rank(axis=1, na_option="top", ascending=False)
 
         fvals = float_frame.fillna(np.inf).values
 
@@ -185,7 +186,7 @@ class TestRank:
 
         # top
         ranks0 = float_frame.rank(na_option="bottom", ascending=False)
-        ranks1 = float_frame.rank(1, na_option="bottom", ascending=False)
+        ranks1 = float_frame.rank(axis=1, na_option="bottom", ascending=False)
 
         fval0 = float_frame.fillna((float_frame.min() - 1).to_dict()).values
         fval1 = float_frame.T
@@ -600,3 +601,11 @@ def test_rank_complex_raises(frame_or_series):
     msg = REDUCTION_MESSAGE.format(dtype="complex128", name="rank")
     with pytest.raises(TypeError, match=msg):
         obj.rank()
+
+
+def test_rank_non_keyword_deprecated(frame_or_series):
+    obj = frame_or_series([1, 2, 2])
+    msg = rf"all arguments of {frame_or_series.__name__}\.rank will be keyword-only"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        result = obj.rank(0)
+    tm.assert_equal(result, obj.rank(axis=0))
