@@ -36,6 +36,7 @@ Fixed regressions
 
 Bug fixes
 ~~~~~~~~~
+- Fixed :func:`merge_asof` raising :class:`~pandas.errors.MergeError` when the datetime keys have different resolutions, e.g. ``datetime64[us]`` and ``datetime64[s]`` (:issue:`72010`)
 - Fixed :meth:`Index.get_indexer`, :meth:`Series.reindex` and :meth:`Index.join` raising when an unsigned integer index is aligned with a nullable or pyarrow integer index that is empty or contains missing values (:issue:`72633`)
 
 
