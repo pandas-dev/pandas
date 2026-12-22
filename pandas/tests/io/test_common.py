@@ -786,7 +786,7 @@ class AutoClosingBuffer(IOBase):
         (pd.read_csv, {"encoding": "latin1"}, "a,b\n1,\N{DEGREE SIGN}\n"),
         (pd.read_csv, {"engine": "python"}, "a,b\n1,x\n"),
         (pd.read_json, {}, '{"a":{"0":1},"b":{"0":"x"}}'),
-        (pd.read_xml, {"parser": "etree"}, "<data><row><a>1</a><b>x</b></row></data>"),
+        (pd.read_xml, {"engine": "etree"}, "<data><row><a>1</a><b>x</b></row></data>"),
     ],
 )
 def test_read_auto_closing_buffer(reader, kwargs, data):
@@ -1132,7 +1132,12 @@ def test_to_file_first_arg_old_keyword_deprecated(
     result_path = tmp_path / f"result{suffix}"
     writer(expected_path, **kwargs)
     msg = f"Passing '{old_name}' as a keyword argument to {kind}.{method}"
-    with tm.assert_produces_warning(pd.errors.Pandas4Warning, match=msg):
+    # PyTables can emit PickleSecurityWarning while writing
+    with tm.assert_produces_warning(
+        pd.errors.Pandas4Warning,
+        match=msg,
+        raise_on_extra_warnings=method != "to_hdf",
+    ):
         writer(**{old_name: result_path}, **kwargs)
     tm.assert_equal(reader(result_path), reader(expected_path))
 
