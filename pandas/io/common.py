@@ -1588,8 +1588,6 @@ def mangle_dupe_names(
     ['x', 'x.2', 'x.1']
     """
     names = list(names)  # so we can index
-    # A renamed name is always still present at an earlier position, so
-    # names only need to be added, never removed.
     present = set(names)
     unnamed = set(unnamed_col_indices)
     # Ensure that regular columns are used before unnamed ones
