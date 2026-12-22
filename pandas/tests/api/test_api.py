@@ -382,7 +382,7 @@ class TestApi(Base):
         "FloatFormatType",
         "FormattersType",
         "FromDictOrient",
-        "HTMLFlavors",
+        "HTMLEngine",
         "IgnoreRaise",
         "IndexLabel",
         "InterpolateOptions",
@@ -427,7 +427,7 @@ class TestApi(Base):
         "WindowingRankType",
         "WriteBuffer",
         "WriteExcelBuffer",
-        "XMLParsers",
+        "XMLEngine",
     ]
 
     def test_api(self):
@@ -479,6 +479,20 @@ class TestApi(Base):
             from pandas.api.typing import RollingGroupby
 
         assert RollingGroupby is api_typing.RollingGroupBy
+
+    @pytest.mark.parametrize(
+        "old, new", [("HTMLFlavors", "HTMLEngine"), ("XMLParsers", "XMLEngine")]
+    )
+    def test_api_typing_aliases_deprecated(self, old, new):
+        # GH#72566
+        msg = f"pandas.api.typing.aliases.{old} is deprecated"
+        with tm.assert_produces_warning(Pandas4Warning, match=msg):
+            result = getattr(api_aliases, old)
+        assert result is getattr(api_aliases, new)
+
+    def test_api_typing_aliases_unknown_attribute(self):
+        with pytest.raises(AttributeError, match="has no attribute 'DoesNotExist'"):
+            api_aliases.DoesNotExist
 
     def test_api_typing_unknown_attribute(self):
         with pytest.raises(AttributeError, match="has no attribute 'DoesNotExist'"):
