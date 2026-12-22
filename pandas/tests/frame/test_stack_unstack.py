@@ -299,7 +299,7 @@ class TestDataFrameReshape:
     def test_unstack_tuplename_in_multiindex(self):
         # GH 19966
         idx = pd.MultiIndex.from_product(
-            [["a", "b", "c"], [1, 2, 3]], names=[("A", "a"), ("B", "b")]
+            [["c", "a", "b"], [1, 2, 3]], names=[("A", "a"), ("B", "b")]
         )
         df = pd.DataFrame({"d": [1] * 9, "e": [2] * 9}, index=idx)
         result = df.unstack(("A", "a"))
