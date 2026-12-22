@@ -1518,3 +1518,41 @@ def test_to_json_datetime64_scalar_frees_dtype():
     grew = _traced_growth(lambda: ujson.ujson_dumps(payload, iso_dates=True), 20_000)
     # a leak here would be ~3.2 MiB over this loop
     assert grew < 1_000_000
+
+
+@pytest.mark.parametrize("codepoint", [0x80, 0x7FF, 0x800, 0xFFFF, 0x10000, 0x10FFFF])
+def test_encode_bytes_utf8_codepoint_boundaries(codepoint):
+    # GH#73129
+    char = chr(codepoint)
+
+    result = ujson.ujson_dumps([char.encode()])
+
+    assert json.loads(result) == [char]
+
+
+@pytest.mark.parametrize(
+    "value, msg",
+    [
+        (b"\xcfa", "Invalid continuation byte in 2-byte UTF-8 sequence"),
+        (b"\xd2\t\x8b\x84", "Invalid continuation byte in 2-byte UTF-8 sequence"),
+        (b"\xe2\x17\xce", "Invalid continuation byte in 3-byte UTF-8 sequence"),
+        (b"\xe2\x17a", "Invalid continuation byte in 3-byte UTF-8 sequence"),
+        (b"\xf0H\xce\x9b", "Invalid continuation byte in 4-byte UTF-8 sequence"),
+        (b"\xf0\xce4\x9b", "Invalid continuation byte in 4-byte UTF-8 sequence"),
+        (b"\xf0\x9f\x98a", "Invalid continuation byte in 4-byte UTF-8 sequence"),
+        (b"\xf4\x90\x80\x80", r">U\+10FFFF in 4-byte UTF-8 sequence"),
+        (b"\xf7\xbf\xbf\xbf", r">U\+10FFFF in 4-byte UTF-8 sequence"),
+    ],
+)
+def test_encode_bytes_invalid_utf8_raises(value, msg):
+    # GH#73129
+    with pytest.raises(OverflowError, match=msg):
+        ujson.ujson_dumps([value])
+
+
+def test_to_json_bytes_invalid_continuation_raises():
+    # GH#73129
+    frame = pd.DataFrame({"c": [b"ok\xcfa"]})
+
+    with pytest.raises(OverflowError, match="Invalid continuation byte"):
+        frame.to_json()

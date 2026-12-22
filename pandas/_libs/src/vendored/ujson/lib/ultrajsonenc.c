@@ -554,6 +554,13 @@ int Buffer_EscapeStringValidated(JSOBJ obj, JSONObjectEncoder *enc,
         SetError(obj, enc, "Unterminated UTF-8 sequence when encoding string");
         return FALSE;
       }
+      if ((io[1] & 0xc0) != 0x80) {
+        enc->offset += (of - enc->offset);
+        SetError(obj, enc,
+                 "Invalid continuation byte in 2-byte UTF-8 sequence "
+                 "detected when encoding string");
+        return FALSE;
+      }
 
       memcpy(&in16, io, sizeof(JSUTF16));
       in = (JSUTF32)in16;
@@ -584,6 +591,13 @@ int Buffer_EscapeStringValidated(JSOBJ obj, JSONObjectEncoder *enc,
       if (end - io < 3) {
         enc->offset += (of - enc->offset);
         SetError(obj, enc, "Unterminated UTF-8 sequence when encoding string");
+        return FALSE;
+      }
+      if ((io[1] & 0xc0) != 0x80 || (io[2] & 0xc0) != 0x80) {
+        enc->offset += (of - enc->offset);
+        SetError(obj, enc,
+                 "Invalid continuation byte in 3-byte UTF-8 sequence "
+                 "detected when encoding string");
         return FALSE;
       }
 
@@ -617,6 +631,22 @@ int Buffer_EscapeStringValidated(JSOBJ obj, JSONObjectEncoder *enc,
       if (end - io < 4) {
         enc->offset += (of - enc->offset);
         SetError(obj, enc, "Unterminated UTF-8 sequence when encoding string");
+        return FALSE;
+      }
+      if ((io[1] & 0xc0) != 0x80 || (io[2] & 0xc0) != 0x80 ||
+          (io[3] & 0xc0) != 0x80) {
+        enc->offset += (of - enc->offset);
+        SetError(obj, enc,
+                 "Invalid continuation byte in 4-byte UTF-8 sequence "
+                 "detected when encoding string");
+        return FALSE;
+      }
+      if (((JSUINT8)io[0] >= 0xf4 && (JSUINT8)io[1] >= 0x90) ||
+          (JSUINT8)io[0] >= 0xf5) {
+        enc->offset += (of - enc->offset);
+        SetError(obj, enc,
+                 ">U+10FFFF in 4-byte UTF-8 sequence detected when "
+                 "encoding string");
         return FALSE;
       }
 
