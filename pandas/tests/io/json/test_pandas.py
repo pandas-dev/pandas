@@ -2798,3 +2798,9 @@ def test_read_json_out_of_ns_bounds_date_strings_converted(dates):
     result = pd.read_json(StringIO(df.to_json()))
     expected = pd.DataFrame({"date": np.array(dates, dtype="M8[us]")})
     tm.assert_frame_equal(result, expected)
+
+
+def test_read_json_container_key_raises():
+    msg = "Key name of object must be 'string' when decoding 'object'"
+    with pytest.raises(ValueError, match=re.escape(msg)):
+        pd.read_json(StringIO('{["k"]:"' + "A" * 100 + '"}'))

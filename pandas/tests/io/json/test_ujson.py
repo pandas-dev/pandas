@@ -508,6 +508,15 @@ class TestUltraJSONTests:
         with pytest.raises(ValueError, match=msg):
             ujson.ujson_loads(invalid_dict)
 
+    @pytest.mark.parametrize(
+        "container_key", ['["k"]', '{"a":"b"}', '[["k"]]', '{"a":["k"]}', "{}"]
+    )
+    def test_decode_container_key_raises(self, container_key):
+        msg = "Key name of object must be 'string' when decoding 'object'"
+        doc = "{" + container_key + ':"' + "A" * 100 + '"}'
+        with pytest.raises(ValueError, match=re.escape(msg)):
+            ujson.ujson_loads(doc)
+
     @pytest.mark.parametrize("numeric_int_as_str", ["31337", "-31337"])
     def test_decode_numeric_int(self, numeric_int_as_str):
         assert int(numeric_int_as_str) == ujson.ujson_loads(numeric_int_as_str)
