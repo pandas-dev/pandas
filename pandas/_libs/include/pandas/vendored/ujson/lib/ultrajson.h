@@ -301,6 +301,7 @@ EXPORTFUNCTION char *JSON_EncodeObject(JSOBJ obj, JSONObjectEncoder *enc,
 
 typedef struct __JSONObjectDecoder {
   JSOBJ (*newString)(void *prv, wchar_t *start, wchar_t *end);
+  /* Takes ownership of name and value, even when it returns 0. */
   int (*objectAddKey)(void *prv, JSOBJ obj, JSOBJ name, JSOBJ value);
   int (*arrayAddItem)(void *prv, JSOBJ obj, JSOBJ value);
   JSOBJ (*newTrue)(void *prv);
