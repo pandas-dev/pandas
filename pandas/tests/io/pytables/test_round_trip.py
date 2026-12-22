@@ -990,7 +990,9 @@ def test_tuple_index(temp_h5_path, performance_warning):
     DF = pd.DataFrame(data, index=idx, columns=col)
 
     msg = "your performance may suffer as PyTables will pickle object types"
-    with tm.assert_produces_warning(performance_warning, match=msg):
+    with tm.assert_produces_warning(
+        performance_warning, match=msg, raise_on_extra_warnings=False
+    ):
         _check_roundtrip(DF, tm.assert_frame_equal, path=temp_h5_path)
 
 

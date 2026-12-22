@@ -450,6 +450,8 @@ filterwarnings = [
   "ignore:You are using a Python version .* which Google will stop supporting:FutureWarning",
   # NumPy 2.5 DeprecationWarning in fastparquet
   "ignore:The 'generic' unit for NumPy timedelta is deprecated:DeprecationWarning:fastparquet",
+  # tables.exceptions.PickleSecurityWarning
+  "ignore:serializing objects with pickle creates data that requires unpickling:Warning",
 ]
 junit_family = "xunit2"
 
