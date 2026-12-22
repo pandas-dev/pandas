@@ -7,7 +7,7 @@ import pandas._testing as tm
 dtlike_dtypes = [
     np.dtype("timedelta64[ns]"),
     np.dtype("datetime64[ns]"),
-    pd.DatetimeTZDtype("ns", "Asia/Tokyo"),
+    pd.DatetimeTZDtype("ns", tz="Asia/Tokyo"),
     pd.PeriodDtype("ns"),
 ]
 

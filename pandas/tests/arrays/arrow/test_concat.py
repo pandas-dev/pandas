@@ -45,7 +45,7 @@ def test_concat_timestamp_tz_aware_and_naive():
             pa.timestamp("ns", tz="America/New_York"),
         ),
         (
-            pd.DatetimeTZDtype("ns", "America/New_York"),
+            pd.DatetimeTZDtype("ns", tz="America/New_York"),
             pa.timestamp("ns", tz="America/New_York"),
         ),
     ],

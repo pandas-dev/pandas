@@ -10,6 +10,7 @@ import numpy as np
 from numpy import iinfo
 import pytest
 
+from pandas.errors import Pandas4Warning
 import pandas.util._test_decorators as td
 
 import pandas as pd
@@ -1105,3 +1106,11 @@ def test_long_mantissa_correctly_rounded(value, sign):
     # GH#44145 a leading "+" bypassed the correctly rounded parser
     result = pd.to_numeric(pd.Series([sign + value]))
     tm.assert_series_equal(result, pd.Series([float(sign + value)]), check_exact=True)
+
+
+def test_to_numeric_positional_args_deprecated():
+    msg = "all arguments of to_numeric except for the argument 'arg' will be"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        result = pd.to_numeric(pd.Series(["1", "x"]), "coerce")
+    expected = pd.to_numeric(pd.Series(["1", "x"]), errors="coerce")
+    tm.assert_series_equal(result, expected)

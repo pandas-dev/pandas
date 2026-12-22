@@ -47,7 +47,7 @@ try:
         pd.UInt64Dtype,
         pd.CategoricalDtype,
         pd.IntervalDtype,
-        pd.DatetimeTZDtype("ns", "UTC"),
+        pd.DatetimeTZDtype("ns", tz="UTC"),
         pd.PeriodDtype("D"),
     ]
 except AttributeError:

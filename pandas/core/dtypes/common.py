@@ -1087,7 +1087,7 @@ def is_datetime64_any_dtype(arr_or_dtype) -> bool:
     False
     >>> is_datetime64_any_dtype(np.datetime64)  # can be tz-naive
     True
-    >>> is_datetime64_any_dtype(DatetimeTZDtype("ns", "America/New_York"))
+    >>> is_datetime64_any_dtype(DatetimeTZDtype("ns", tz="America/New_York"))
     True
     >>> is_datetime64_any_dtype(np.array(["a", "b"]))
     False
@@ -1152,7 +1152,7 @@ def is_datetime64_ns_dtype(arr_or_dtype) -> bool:
     False
     >>> is_datetime64_ns_dtype(np.datetime64)  # no unit
     False
-    >>> is_datetime64_ns_dtype(DatetimeTZDtype("ns", "America/New_York"))
+    >>> is_datetime64_ns_dtype(DatetimeTZDtype("ns", tz="America/New_York"))
     True
     >>> is_datetime64_ns_dtype(np.array(["a", "b"]))
     False

@@ -117,12 +117,12 @@ class TestNonNano:
 
     def test_simple_new_requires_match(self, unit):
         arr = np.arange(5, dtype=np.int64).view(f"M8[{unit}]")
-        dtype = DatetimeTZDtype(unit, "UTC")
+        dtype = DatetimeTZDtype(unit, tz="UTC")
 
         dta = DatetimeArray._simple_new(arr, dtype=dtype)
         assert dta.dtype == dtype
 
-        wrong = DatetimeTZDtype("ns", "UTC")
+        wrong = DatetimeTZDtype("ns", tz="UTC")
         with pytest.raises(AssertionError, match="^$"):
             DatetimeArray._simple_new(arr, dtype=wrong)
 
