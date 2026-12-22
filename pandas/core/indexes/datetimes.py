@@ -1582,11 +1582,11 @@ class DatetimeIndex(DatetimeTimedeltaMixin):
                        '2014-08-01 11:00:00+02:00'],
                       dtype='datetime64[us, Europe/Berlin]', freq='h')
 
-        >>> dti.tz_convert("US/Central")
+        >>> dti.tz_convert("America/Chicago")
         DatetimeIndex(['2014-08-01 02:00:00-05:00',
                        '2014-08-01 03:00:00-05:00',
                        '2014-08-01 04:00:00-05:00'],
-                      dtype='datetime64[us, US/Central]', freq='h')
+                      dtype='datetime64[us, America/Chicago]', freq='h')
 
         With the ``tz=None``, we can remove the timezone (after converting
         to UTC if necessary):
@@ -1690,13 +1690,13 @@ class DatetimeIndex(DatetimeTimedeltaMixin):
                        '2018-03-03 09:00:00'],
                       dtype='datetime64[us]', freq='D')
 
-        Localize DatetimeIndex in US/Eastern time zone:
+        Localize DatetimeIndex in America/New_York time zone:
 
-        >>> tz_aware = tz_naive.tz_localize(tz='US/Eastern')
+        >>> tz_aware = tz_naive.tz_localize(tz='America/New_York')
         >>> tz_aware
         DatetimeIndex(['2018-03-01 09:00:00-05:00', '2018-03-02 09:00:00-05:00',
                        '2018-03-03 09:00:00-05:00'],
-                      dtype='datetime64[us, US/Eastern]', freq='D')
+                      dtype='datetime64[us, America/New_York]', freq='D')
 
         With ``tz=None`` we can remove the time zone information while
         preserving the wall time (no conversion to UTC):
@@ -2140,9 +2140,8 @@ class DatetimeIndex(DatetimeTimedeltaMixin):
         Parameters
         ----------
         freq : str, Timedelta, datetime.timedelta, or DateOffset, default 's'
-            Frequency strings can have multiples, e.g. '5h'. See
-            :ref:`here <timeseries.offset_aliases>` for a list of
-            frequency aliases.
+            Frequency strings can have multiples, e.g. '5h'. See the
+            :ref:`complete list of frequency aliases <timeseries.offset_aliases>`.
 
         Returns
         -------
@@ -2646,9 +2645,8 @@ def date_range(
     periods : int, optional
         Number of periods to generate.
     freq : str, Timedelta, datetime.timedelta, or DateOffset, default 'D'
-        Frequency strings can have multiples, e.g. '5h'. See
-        :ref:`here <timeseries.offset_aliases>` for a list of
-        frequency aliases.
+        Frequency strings can have multiples, e.g. '5h'. See the
+        :ref:`complete list of frequency aliases <timeseries.offset_aliases>`.
     tz : str or tzinfo, optional
         Time zone name for returning localized DatetimeIndex, for example
         'Asia/Hong_Kong'. By default, the resulting DatetimeIndex is

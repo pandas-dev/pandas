@@ -6,7 +6,8 @@ It has been extended and improved by Skipper Seabold from the Statsmodels
 project who also developed the StataWriter and was finally added to pandas in
 a once again improved version.
 
-You can find more information on http://presbrey.mit.edu/PyDTA and
+You can find more information on
+https://web.archive.org/web/20220817151054/http://presbrey.mit.edu/PyDTA and
 https://www.statsmodels.org/devel/
 """
 
@@ -24,7 +25,6 @@ import sys
 from typing import (
     IO,
     TYPE_CHECKING,
-    AnyStr,
     Final,
     Self,
 )
@@ -1088,7 +1088,8 @@ class StataReader(StataParser, abc.Iterator[DataFrame]):
         are forwarded to ``urllib.request.Request`` as header options. For other
         URLs (e.g. starting with "s3://", and "gcs://") the key-value pairs are
         forwarded to ``fsspec.open``. Please see ``fsspec`` and ``urllib`` for more
-        details, and for more examples on storage options refer `here
+        details, and for more examples on storage options refer to the
+        `remote file storage options guide
         <https://pandas.pydata.org/docs/user_guide/io.html?
         highlight=storage_options#reading-writing-remote-files>`_.
 
@@ -2328,7 +2329,8 @@ def read_stata(
         are forwarded to ``urllib.request.Request`` as header options. For other
         URLs (e.g. starting with "s3://", and "gcs://") the key-value pairs are
         forwarded to ``fsspec.open``. Please see ``fsspec`` and ``urllib`` for more
-        details, and for more examples on storage options refer `here
+        details, and for more examples on storage options refer to the
+        `remote file storage options guide
         <https://pandas.pydata.org/docs/user_guide/io.html?
         highlight=storage_options#reading-writing-remote-files>`_.
 
@@ -2409,7 +2411,7 @@ def _set_endianness(endianness: str) -> str:
         raise ValueError(f"Endianness {endianness} not understood")
 
 
-def _pad_bytes(name: AnyStr, length: int) -> AnyStr:
+def _pad_bytes[AnyStr: (bytes, str)](name: AnyStr, length: int) -> AnyStr:
     """
     Take a char string and pads it with null bytes until it's length chars.
     """
@@ -2594,7 +2596,8 @@ class StataWriter(StataParser):
         are forwarded to ``urllib.request.Request`` as header options. For other
         URLs (e.g. starting with "s3://", and "gcs://") the key-value pairs are
         forwarded to ``fsspec.open``. Please see ``fsspec`` and ``urllib`` for more
-        details, and for more examples on storage options refer `here
+        details, and for more examples on storage options refer to the
+        `remote file storage options guide
         <https://pandas.pydata.org/docs/user_guide/io.html?
         highlight=storage_options#reading-writing-remote-files>`_.
 

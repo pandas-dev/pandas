@@ -2128,9 +2128,9 @@ def test_low_memory_reread_iterating_read_resumes(monkeypatch):
     # handle where the reader left it.  The non-ASCII text, over the reader's
     # read size, makes the bytes wrapper around StringIO hold decoded bytes
     # that its position does not count.
-    nrows = 20_000
+    nrows = 1_000
     col_b = ["x" if i in (3, 4) else str(i) for i in range(nrows)]
-    text = "\u00e9" * 7
+    text = "\u00e9" * 300
     rows = [f"{i},{col_b[i]},{text}" for i in range(nrows)]
     data = "a,b,c\n" + "\n".join(rows) + "\n"
     with monkeypatch.context() as m:
@@ -2163,9 +2163,9 @@ def test_low_memory_reread_compressed_path(
 def test_low_memory_codecs_reader_not_reread(monkeypatch):
     # GH#68706: seeking a codecs reader drops the text it has decoded ahead, so
     # a re-read would lose rows from the next chunk of an iterating read
-    nrows = 20_000
+    nrows = 1_000
     col_b = ["x" if i in (3, 4) else str(i) for i in range(nrows)]
-    text = "é" * 7
+    text = "é" * 300
     data = "a,b,c\n" + "".join(f"{i},{col_b[i]},{text}\n" for i in range(nrows))
     handle = codecs.getreader("utf-8")(BytesIO(data.encode()))
     with monkeypatch.context() as m:

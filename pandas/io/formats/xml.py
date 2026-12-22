@@ -107,7 +107,8 @@ class _BaseXMLFormatter:
         are forwarded to ``urllib.request.Request`` as header options. For other
         URLs (e.g. starting with "s3://", and "gcs://") the key-value pairs are
         forwarded to ``fsspec.open``. Please see ``fsspec`` and ``urllib`` for more
-        details, and for more examples on storage options refer `here
+        details, and for more examples on storage options refer to the
+        `remote file storage options guide
         <https://pandas.pydata.org/docs/user_guide/io.html?
         highlight=storage_options#reading-writing-remote-files>`_.
 
@@ -401,7 +402,7 @@ class EtreeXMLFormatter(_BaseXMLFormatter):
 
         if self.stylesheet is not None:
             raise ValueError(
-                "To use stylesheet, you need lxml installed and selected as parser."
+                "To use stylesheet, you need lxml installed and selected as engine."
             )
 
         return self.out_xml

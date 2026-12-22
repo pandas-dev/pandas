@@ -52,7 +52,7 @@ class TestTranspose:
     def test_transpose_tzaware_2col_mixed_tz(self):
         # GH#26825
         dti = pd.date_range("2016-04-05 04:30", periods=3, tz="UTC")
-        dti2 = dti.tz_convert("US/Pacific")
+        dti2 = dti.tz_convert("America/Los_Angeles")
 
         df4 = pd.DataFrame({"A": dti, "B": dti2})
         assert (df4.dtypes == [dti.dtype, dti2.dtype]).all()
@@ -71,7 +71,7 @@ class TestTranspose:
     def test_transpose_object_to_tzaware_mixed_tz(self):
         # GH#26825
         dti = pd.date_range("2016-04-05 04:30", periods=3, tz="UTC")
-        dti2 = dti.tz_convert("US/Pacific")
+        dti2 = dti.tz_convert("America/Los_Angeles")
 
         # mixed all-tzaware dtypes
         df2 = pd.DataFrame([dti, dti2])
@@ -121,7 +121,7 @@ class TestTranspose:
         assert (float_frame.values[5:10] != 5).all()
 
     def test_transpose_get_view_dt64tzget_view(self):
-        dti = pd.date_range("2016-01-01", periods=6, tz="US/Pacific")
+        dti = pd.date_range("2016-01-01", periods=6, tz="America/Los_Angeles")
         arr = dti._data.reshape(3, 2)
         df = pd.DataFrame(arr)
         assert df._mgr.nblocks == 1

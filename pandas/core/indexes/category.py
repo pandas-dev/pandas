@@ -1006,7 +1006,7 @@ class CategoricalIndex(NDArrayBackedExtensionIndex):
         return self.categories._is_comparable_dtype(dtype)
 
     def _intersection(
-        self, other: Index, sort: bool = False
+        self, other: Index, sort: bool | None = False
     ) -> Index | ArrayLike | MultiIndex:
         # Reached only via Index.intersection after dtype reconciliation, so
         # other is necessarily a CategoricalIndex with matching dtype.

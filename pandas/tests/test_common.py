@@ -322,6 +322,7 @@ def test_str_size():
 
 
 @pytest.mark.skipif(WASM, reason="Can't start subprocesses in WASM")
+@pytest.mark.single_cpu
 @pytest.mark.parametrize("lazy_imports", ["normal", "all"])
 def test_import_initializes_c_apis_and_options(lazy_imports):
     # GH#71173

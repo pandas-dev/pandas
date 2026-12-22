@@ -60,7 +60,7 @@ Now users can access your methods using the ``geo`` namespace:
 
 This can be a convenient way to extend pandas objects without subclassing them.
 If you write a custom accessor, make a pull request adding it to our
-`ecosystem <https://pandas.pydata.org/community/ecosystem.html>`_ page.
+:doc:`ecosystem </community/ecosystem>` page.
 
 We highly recommend validating the data in your accessor's ``__init__``.
 In our ``GeoAccessor``, we validate that the data contains the expected columns,
@@ -126,7 +126,7 @@ objects). Many methods like :func:`pandas.isna` will dispatch to the extension
 type's implementation.
 
 If you're building a library that implements the interface, please publicize it
-on `the ecosystem page <https://pandas.pydata.org/community/ecosystem.html>`_.
+on :doc:`the ecosystem page </community/ecosystem>`.
 
 The interface consists of two classes.
 
@@ -261,8 +261,7 @@ and re-boxes it if necessary.
 
 If applicable, we highly recommend that you implement ``__array_ufunc__`` in your
 extension array to avoid coercion to an ndarray. See
-`the NumPy documentation <https://numpy.org/doc/stable/reference/generated/numpy.lib.mixins.NDArrayOperatorsMixin.html>`__
-for an example.
+:external+numpy:py:class:`numpy.lib.mixins.NDArrayOperatorsMixin` for an example.
 
 As part of your implementation, we require that you defer to pandas when a pandas
 container (:class:`Series`, :class:`DataFrame`, :class:`Index`) is detected in ``inputs``.
@@ -336,6 +335,21 @@ See more in the `Arrow documentation <https://arrow.apache.org/docs/python/exten
 Those methods have been implemented for the nullable integer and string extension
 dtypes included in pandas, and ensure roundtrip to pyarrow and the Parquet file format.
 
+.. _extending.extension.sql:
+
+Writing to SQL databases
+^^^^^^^^^^^^^^^^^^^^^^^^
+
+For an ``ExtensionArray`` column whose ``dtype.kind`` is not ``"M"`` or
+``"m"``, :meth:`DataFrame.to_sql` writes the objects returned by
+``ExtensionArray.astype(object)`` and infers the SQL column type from them.
+The database driver must be able to store these objects:
+if it cannot, convert the column before writing, or register an adapter with
+the driver (for example :func:`sqlite3.register_adapter`). Pass ``dtype`` to
+:meth:`DataFrame.to_sql` to override the inferred column type. ADBC
+connections instead convert the column to Arrow, see
+:ref:`extending.extension.arrow`.
+
 .. _extension dtype dtypes: https://github.com/pandas-dev/pandas/blob/main/pandas/core/dtypes/dtypes.py
 .. _extension dtype source: https://github.com/pandas-dev/pandas/blob/main/pandas/core/dtypes/base.py
 .. _extension array source: https://github.com/pandas-dev/pandas/blob/main/pandas/core/arrays/base.py
@@ -349,7 +363,7 @@ Subclassing pandas data structures
 
   1. Extensible method chains with :ref:`pipe <basics.pipe>`
 
-  2. Use *composition*. See `here <https://en.wikipedia.org/wiki/Composition_over_inheritance>`_.
+  2. Use `composition over inheritance <https://en.wikipedia.org/wiki/Composition_over_inheritance>`_.
 
   3. Extending by :ref:`registering an accessor <extending.register-accessors>`
 
