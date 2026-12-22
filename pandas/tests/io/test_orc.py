@@ -8,6 +8,8 @@ import os
 import numpy as np
 import pytest
 
+from pandas.compat import WASM
+
 import pandas as pd
 import pandas._testing as tm
 
@@ -276,7 +278,9 @@ def test_orc_roundtrip_bytesio():
 def test_orc_roundtrip_tz_aware():
     # GH#68426 pyarrow reading .values should not surface a deprecation warning
     pytest.importorskip("pyarrow")
-    df = pd.DataFrame({"a": pd.date_range("2025-01-01", periods=3, tz="US/Eastern")})
+    df = pd.DataFrame(
+        {"a": pd.date_range("2025-01-01", periods=3, tz="America/New_York")}
+    )
 
     with tm.assert_produces_warning(None):
         result = pd.read_orc(BytesIO(df.to_orc()))
@@ -397,7 +401,16 @@ def test_orc_uri_path(temp_file):
     tm.assert_frame_equal(result, expected)
 
 
-@pytest.mark.parametrize("fs_kind", ["pyarrow", "fsspec"])
+@pytest.mark.parametrize(
+    "fs_kind",
+    [
+        "pyarrow",
+        pytest.param(
+            "fsspec",
+            marks=pytest.mark.skipif(WASM, reason="fsspec starts a thread"),
+        ),
+    ],
+)
 def test_read_orc_filesystem(temp_file, fs_kind):
     # GH#58746 a relative path must be resolved by the filesystem, not the cwd
     expected = pd.DataFrame({"int": list(range(1, 4))})

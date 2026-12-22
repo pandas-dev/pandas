@@ -97,19 +97,20 @@ class TestDatetimeIndexTimezones:
 
     def test_date_range_localize(self, unit):
         rng = pd.date_range(
-            "3/11/2012 03:00", periods=15, freq="h", tz="US/Eastern", unit=unit
+            "3/11/2012 03:00", periods=15, freq="h", tz="America/New_York", unit=unit
         )
         rng2 = pd.DatetimeIndex(
-            ["3/11/2012 03:00", "3/11/2012 04:00"], dtype=f"M8[{unit}, US/Eastern]"
+            ["3/11/2012 03:00", "3/11/2012 04:00"],
+            dtype=f"M8[{unit}, America/New_York]",
         )
         rng3 = pd.date_range("3/11/2012 03:00", periods=15, freq="h", unit=unit)
-        rng3 = rng3.tz_localize("US/Eastern")
+        rng3 = rng3.tz_localize("America/New_York")
 
         tm.assert_index_equal(rng._with_freq(None), rng3)
 
         # DST transition time
         val = rng[0]
-        exp = pd.Timestamp("3/11/2012 03:00", tz="US/Eastern")
+        exp = pd.Timestamp("3/11/2012 03:00", tz="America/New_York")
 
         assert val.hour == 3
         assert exp.hour == 3
@@ -119,29 +120,29 @@ class TestDatetimeIndexTimezones:
     def test_date_range_localize2(self, unit):
         # Right before the DST transition
         rng = pd.date_range(
-            "3/11/2012 00:00", periods=2, freq="h", tz="US/Eastern", unit=unit
+            "3/11/2012 00:00", periods=2, freq="h", tz="America/New_York", unit=unit
         )
         rng2 = pd.DatetimeIndex(
             ["3/11/2012 00:00", "3/11/2012 01:00"],
-            dtype=f"M8[{unit}, US/Eastern]",
+            dtype=f"M8[{unit}, America/New_York]",
             freq="h",
         )
         tm.assert_index_equal(rng, rng2)
-        exp = pd.Timestamp("3/11/2012 00:00", tz="US/Eastern")
+        exp = pd.Timestamp("3/11/2012 00:00", tz="America/New_York")
         assert exp.hour == 0
         assert rng[0] == exp
-        exp = pd.Timestamp("3/11/2012 01:00", tz="US/Eastern")
+        exp = pd.Timestamp("3/11/2012 01:00", tz="America/New_York")
         assert exp.hour == 1
         assert rng[1] == exp
 
         rng = pd.date_range(
-            "3/11/2012 00:00", periods=10, freq="h", tz="US/Eastern", unit=unit
+            "3/11/2012 00:00", periods=10, freq="h", tz="America/New_York", unit=unit
         )
         assert rng[2].hour == 3
 
     def test_timestamp_equality_different_timezones(self):
         utc_range = pd.date_range("1/1/2000", periods=20, tz="UTC")
-        eastern_range = utc_range.tz_convert("US/Eastern")
+        eastern_range = utc_range.tz_convert("America/New_York")
         berlin_range = utc_range.tz_convert("Europe/Berlin")
 
         for a, b, c in zip(utc_range, eastern_range, berlin_range, strict=True):
@@ -155,18 +156,18 @@ class TestDatetimeIndexTimezones:
 
     def test_dti_equals_with_tz(self):
         left = pd.date_range("1/1/2011", periods=100, freq="h", tz="utc")
-        right = pd.date_range("1/1/2011", periods=100, freq="h", tz="US/Eastern")
+        right = pd.date_range("1/1/2011", periods=100, freq="h", tz="America/New_York")
 
         assert not left.equals(right)
 
-    @pytest.mark.parametrize("tzstr", ["US/Eastern", "dateutil/US/Eastern"])
+    @pytest.mark.parametrize("tzstr", ["America/New_York", "dateutil/America/New_York"])
     def test_dti_tz_nat(self, tzstr):
         idx = pd.DatetimeIndex([pd.Timestamp("2013-1-1", tz=tzstr), pd.NaT])
 
         assert pd.isna(idx[1])
         assert idx[0].tzinfo is not None
 
-    @pytest.mark.parametrize("tzstr", ["US/Eastern", "dateutil/US/Eastern"])
+    @pytest.mark.parametrize("tzstr", ["America/New_York", "dateutil/America/New_York"])
     def test_utc_box_timestamp_and_localize(self, tzstr):
         tz = timezones.maybe_get_tz(tzstr)
 
@@ -188,7 +189,7 @@ class TestDatetimeIndexTimezones:
             )
 
     @pytest.mark.parametrize(
-        "tz", [zoneinfo.ZoneInfo("US/Central"), gettz("US/Central")]
+        "tz", [zoneinfo.ZoneInfo("America/Chicago"), gettz("America/Chicago")]
     )
     def test_with_tz(self, tz):
         # just want it to work
@@ -222,7 +223,7 @@ class TestDatetimeIndexTimezones:
             pd.bdate_range(datetime(2005, 1, 1, tzinfo=UTC), "1/1/2009", tz=tz)
 
     @pytest.mark.parametrize(
-        "tz", [zoneinfo.ZoneInfo("US/Eastern"), gettz("US/Eastern")]
+        "tz", [zoneinfo.ZoneInfo("America/New_York"), gettz("America/New_York")]
     )
     def test_dti_convert_tz_aware_datetime_datetime(self, tz):
         # GH#1581

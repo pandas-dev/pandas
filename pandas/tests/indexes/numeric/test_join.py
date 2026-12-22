@@ -1,6 +1,8 @@
 import numpy as np
 import pytest
 
+import pandas.util._test_decorators as td
+
 import pandas._testing as tm
 from pandas.core.indexes.api import Index
 
@@ -366,3 +368,26 @@ class TestJoinUInt64Index:
         tm.assert_index_equal(res, eres)
         tm.assert_numpy_array_equal(lidx, elidx)
         tm.assert_numpy_array_equal(ridx, eridx)
+
+    @pytest.mark.parametrize(
+        "dtype",
+        ["Int64", pytest.param("int64[pyarrow]", marks=td.skip_if_no("pyarrow"))],
+    )
+    def test_join_empty_nullable_int(self, dtype):
+        # GH#72633
+        index = Index(np.array([1, 2], dtype="uint64"))
+        result = index.join(Index([], dtype=dtype), how="outer")
+        tm.assert_index_equal(result, index)
+
+
+def test_join_narrow_uint_out_of_range():
+    # an int64 key past uint32's max must not wrap around to match, GH#72630
+    left = Index(np.array([1, 2], dtype="uint32"))
+    right = Index([2, 2**32 + 2])
+    result = left.join(right, how="inner")
+    tm.assert_index_equal(result, Index([2]))
+
+    # a key exactly at the max still takes the uint32 path
+    right = Index([2, 2**32 - 1])
+    result = left.join(right, how="inner")
+    tm.assert_index_equal(result, Index(np.array([2], dtype="uint32")))

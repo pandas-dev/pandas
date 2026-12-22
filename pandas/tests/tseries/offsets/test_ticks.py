@@ -11,6 +11,7 @@ import numpy as np
 import pytest
 
 from pandas._libs.tslibs.offsets import delta_to_tick
+from pandas.errors import Pandas4Warning
 
 import pandas as pd
 import pandas._testing as tm
@@ -289,6 +290,36 @@ def test_tick_mul_float():
     expected = Nano(2500)
     assert result == expected
     assert isinstance(result, Nano)
+
+
+@pytest.mark.parametrize(
+    "values",
+    [
+        np.array([1, 2]),
+        np.array([1.5, 2.0]),
+        pd.Index([1, 2]),
+        pd.Series([1, 2]),
+        pd.Series([1, None], dtype="Int64"),
+        pd.DataFrame({"a": [1, 2]}),
+    ],
+)
+def test_tick_div_numeric_array_deprecated(values):
+    # GH#40461
+    off = Hour(3)
+    msg = "Dividing Hour by a numeric array"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        result = off / values
+    expected = pd.Timedelta(off) / values
+    tm.assert_equal(result, expected)
+
+
+def test_tick_div_array_not_deprecated():
+    # GH#40461 only numeric arrays give timedelta64, so only they warn
+    off = Hour(3)
+    with tm.assert_produces_warning(None):
+        result = off / np.array([1, 2], dtype="m8[h]")
+        tm.assert_numpy_array_equal(result, np.array([3.0, 1.5]))
+        assert off / np.array(2) == Minute(90)
 
 
 @pytest.mark.parametrize("cls", tick_classes)

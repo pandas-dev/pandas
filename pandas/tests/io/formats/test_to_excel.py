@@ -206,6 +206,11 @@ from pandas.io.formats.excel import (
             "border-top-style: slantDashDot; border-top-color: blue",
             {"border": {"top": {"style": "slantDashDot", "color": "0000FF"}}},
         ),
+        # GH#71305
+        (
+            "border-top: 1px solid indigo",
+            {"border": {"top": {"style": "thin", "color": "4B0082"}}},
+        ),
         # ALIGNMENT
         # - horizontal
         ("text-align: center", {"alignment": {"horizontal": "center"}}),
@@ -398,8 +403,6 @@ def test_css_named_colors_from_mpl_present():
 def test_css_excel_cell_precedence(styles, expected):
     """It applies favors latter declarations over former declarations"""
     # See GH 47371
-    converter = CSSToExcelConverter()
-    converter._call_cached.cache_clear()
     css_styles = {(0, 0): styles}
     cell = CssExcelCell(
         row=0,
@@ -409,11 +412,10 @@ def test_css_excel_cell_precedence(styles, expected):
         css_styles=css_styles,
         css_row=0,
         css_col=0,
-        css_converter=converter,
+        css_converter=CSSToExcelConverter(),
     )
-    converter._call_cached.cache_clear()
 
-    assert cell.style == converter(expected)
+    assert cell.style == CSSToExcelConverter()(expected)
 
 
 @pytest.mark.parametrize(
@@ -452,7 +454,6 @@ def test_css_excel_cell_cache(styles, cache_hits, cache_misses):
     """It caches unique cell styles"""
     # See GH 47371
     converter = CSSToExcelConverter()
-    converter._call_cached.cache_clear()
 
     css_styles = {(0, i): _style for i, _style in enumerate(styles)}
     for css_row, css_col in css_styles:
@@ -466,8 +467,7 @@ def test_css_excel_cell_cache(styles, cache_hits, cache_misses):
             css_col=css_col,
             css_converter=converter,
         )
-    cache_info = converter._call_cached.cache_info()
-    converter._call_cached.cache_clear()
+    misses = len(converter._call_cache)
 
-    assert cache_info.hits == cache_hits
-    assert cache_info.misses == cache_misses
+    assert len(css_styles) - misses == cache_hits
+    assert misses == cache_misses
