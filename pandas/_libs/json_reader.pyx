@@ -8,13 +8,19 @@ from cython cimport Py_ssize_t
 import numpy as np
 
 cimport numpy as cnp
+from cpython.bytes cimport PyBytes_FromStringAndSize
 from cpython.mem cimport (
     PyMem_Free,
     PyMem_Malloc,
 )
 from cpython.unicode cimport PyUnicode_DecodeUTF8
+from libc.math cimport (
+    INFINITY,
+    pow,
+)
 from libc.stdint cimport (
     INT64_MAX,
+    UINT64_MAX,
     int64_t,
     uint8_t,
     uint32_t,
@@ -51,7 +57,9 @@ cdef extern from "yyjson.h" nogil:
     ctypedef struct yyjson_obj_iter:
         pass
 
-    const yyjson_read_flag YYJSON_READ_ALLOW_INF_AND_NAN
+    const yyjson_read_flag YYJSON_READ_ALLOW_INVALID_UNICODE
+    const yyjson_read_flag YYJSON_READ_BIGNUM_AS_RAW
+    const yyjson_read_flag YYJSON_READ_NUMBER_AS_RAW
     const uint8_t YYJSON_TYPE_RAW
     const uint8_t YYJSON_TYPE_NULL
     const uint8_t YYJSON_TYPE_BOOL
@@ -88,13 +96,97 @@ cdef extern from "yyjson.h" nogil:
 
 
 class Unsupported(Exception):
-    """The input has a shape the fast path does not handle; use the slow path."""
+    """
+    The input has a shape the ``parse_*`` functions do not handle; use ``loads``.
+    """
 
 
 # ----------------------------------------------------------------------
 # Python objects, for values that cannot go into a typed column
 
-cdef object _to_python(yyjson_val* val):
+cdef enum:
+    # Values nested deeper are an error; converting them is recursive.
+    MAX_DEPTH = 1024
+
+
+cdef inline bint _is_integer(const char* text, size_t n) noexcept nogil:
+    cdef size_t i
+    for i in range(n):
+        if text[i] == b"." or text[i] == b"e" or text[i] == b"E":
+            return False
+    return True
+
+
+cdef double[16] _NEGATIVE_POWERS
+_NEGATIVE_POWERS[:] = [
+    1.0, 0.1, 0.01, 0.001, 0.0001, 0.00001, 0.000001, 0.0000001, 0.00000001,
+    0.000000001, 0.0000000001, 0.00000000001, 0.000000000001, 0.0000000000001,
+    0.00000000000001, 0.000000000000001,
+]
+
+
+cdef double _imprecise_float(str text):
+    """
+    A number with a fraction or an exponent for ``precise_float=False``, which
+    is not always the closest float.
+    """
+    cdef:
+        const char* s
+        Py_ssize_t n, i = 0
+        bint negative
+        uint64_t integer = 0, limit = UINT64_MAX
+        double fraction = 0, exponent = 0, result
+        int decimals = 0, digit, exponent_sign = 1
+    s = PyUnicode_AsUTF8AndSize(text, &n)
+    negative = s[0] == b"-"
+    if negative:
+        i = 1
+        limit = <uint64_t>INT64_MAX + 1
+    while i < n and b"0" <= s[i] <= b"9":
+        digit = s[i] - 48
+        if integer > (limit - digit) // 10:
+            # the integer part does not fit into 64 bits
+            return float(text)
+        integer = integer * 10 + digit
+        i += 1
+    if i < n and s[i] == b".":
+        i += 1
+        while i < n and b"0" <= s[i] <= b"9":
+            if decimals < 15:
+                fraction = fraction * 10.0 + (s[i] - 48)
+                decimals += 1
+            i += 1
+    result = <double>integer + fraction * _NEGATIVE_POWERS[decimals]
+    if negative:
+        result = -result
+    if i < n:
+        i += 1
+        if s[i] == b"-" or s[i] == b"+":
+            exponent_sign = -1 if s[i] == b"-" else 1
+            i += 1
+        while i < n:
+            exponent = exponent * 10.0 + (s[i] - 48)
+            i += 1
+        result = result * pow(10.0, exponent * exponent_sign)
+    return result
+
+
+cdef object _raw_number(yyjson_val* val, bint precise_float):
+    cdef:
+        const char* raw = yyjson_get_raw(val)
+        size_t n = yyjson_get_len(val)
+        str text = PyUnicode_DecodeUTF8(raw, n, NULL)
+    if _is_integer(raw, n):
+        return int(text)
+    if precise_float:
+        return float(text)
+    return _imprecise_float(text)
+
+
+cdef object _to_python(yyjson_val* val, int depth, bint precise_float=True):
+    """
+    ``depth`` is the number of arrays and objects around ``val``.
+    """
     cdef:
         uint8_t typ = yyjson_get_type(val), sub
         yyjson_arr_iter ait
@@ -104,7 +196,9 @@ cdef object _to_python(yyjson_val* val):
         list out_list
         dict out_dict
     if typ == YYJSON_TYPE_STR:
-        return PyUnicode_DecodeUTF8(yyjson_get_str(val), yyjson_get_len(val), NULL)
+        return PyUnicode_DecodeUTF8(
+            yyjson_get_str(val), yyjson_get_len(val), "surrogatepass"
+        )
     if typ == YYJSON_TYPE_NUM:
         sub = yyjson_get_subtype(val)
         if sub == YYJSON_SUBTYPE_SINT:
@@ -116,12 +210,16 @@ cdef object _to_python(yyjson_val* val):
         return None
     if typ == YYJSON_TYPE_BOOL:
         return bool(yyjson_is_true(val))
+    if typ == YYJSON_TYPE_RAW:
+        return _raw_number(val, precise_float)
+    if depth >= MAX_DEPTH:
+        raise ValueError("Reached object decoding depth limit")
     if typ == YYJSON_TYPE_ARR:
         out_list = []
         yyjson_arr_iter_init(val, &ait)
         item = yyjson_arr_iter_next(&ait)
         while item != NULL:
-            out_list.append(_to_python(item))
+            out_list.append(_to_python(item, depth + 1, precise_float))
             item = yyjson_arr_iter_next(&ait)
         return out_list
     if typ == YYJSON_TYPE_OBJ:
@@ -129,11 +227,11 @@ cdef object _to_python(yyjson_val* val):
         yyjson_obj_iter_init(val, &oit)
         key = yyjson_obj_iter_next(&oit)
         while key != NULL:
-            out_dict[_to_python(key)] = _to_python(yyjson_obj_iter_get_val(key))
+            out_dict[_to_python(key, depth + 1)] = _to_python(
+                yyjson_obj_iter_get_val(key), depth + 1, precise_float
+            )
             key = yyjson_obj_iter_next(&oit)
         return out_dict
-    if typ == YYJSON_TYPE_RAW:
-        return int(PyUnicode_DecodeUTF8(yyjson_get_raw(val), yyjson_get_len(val), NULL))
     raise ValueError("unexpected JSON value")
 
 
@@ -198,8 +296,17 @@ cdef object _build_column(yyjson_val** vals, Py_ssize_t n, bint arrow_strings):
             flags |= F_NULL
         elif typ == YYJSON_TYPE_BOOL:
             flags |= F_BOOL
+        elif typ == YYJSON_TYPE_RAW:
+            if _is_integer(yyjson_get_raw(v), yyjson_get_len(v)):
+                # does not fit into 64 bits
+                raise Unsupported
+            # too large for a float
+            flags |= F_REAL
         else:
             flags |= F_OTHER
+
+    if flags & F_BIGUINT and flags & ~(F_BIGUINT | F_INT):
+        raise Unsupported
 
     if flags == F_INT:
         out = np.empty(n, dtype=np.int64)
@@ -215,6 +322,8 @@ cdef object _build_column(yyjson_val** vals, Py_ssize_t n, bint arrow_strings):
             v = vals[i]
             if v == NULL or yyjson_get_type(v) == YYJSON_TYPE_NULL:
                 dp[i] = np.nan
+            elif yyjson_get_type(v) == YYJSON_TYPE_RAW:
+                dp[i] = -INFINITY if yyjson_get_raw(v)[0] == b"-" else INFINITY
             elif yyjson_get_subtype(v) == YYJSON_SUBTYPE_REAL:
                 dp[i] = yyjson_get_real(v)
             else:
@@ -269,7 +378,7 @@ cdef ndarray _object_column(yyjson_val** vals, Py_ssize_t n):
         ndarray out = np.empty(n, dtype=object)
         object[:] op = out
     for i in range(n):
-        op[i] = None if vals[i] == NULL else _to_python(vals[i])
+        op[i] = None if vals[i] == NULL else _to_python(vals[i], 2)
     return out
 
 
@@ -279,20 +388,40 @@ cdef ndarray _object_column(yyjson_val** vals, Py_ssize_t n):
 cdef class _Doc:
     cdef:
         yyjson_doc* doc
+        # The parsed text, which the values of ``doc`` do not point into.
         object text
+        # Whether a string may contain a lone surrogate
+        bint surrogates
 
-    def __cinit__(self, str text):
+    def __cinit__(self, str text, bint precise_float=True):
         cdef:
             Py_ssize_t size
             const char* data = PyUnicode_AsUTF8AndSize(text, &size)
             yyjson_read_err err
+            yyjson_read_flag flags = YYJSON_READ_BIGNUM_AS_RAW
+            bytes repaired
+        if not precise_float:
+            flags |= YYJSON_READ_NUMBER_AS_RAW
         self.text = text
+        self.surrogates = False
         with nogil:
-            self.doc = yyjson_read_opts(
-                <char*>data, size, YYJSON_READ_ALLOW_INF_AND_NAN, NULL, &err
-            )
-        if self.doc == NULL:
+            self.doc = yyjson_read_opts(<char*>data, size, flags, NULL, &err)
+        if self.doc != NULL:
+            return
+
+        repaired, self.surrogates = _repair(data, size, precise_float)
+        if repaired == data[:size]:
             raise ValueError(f"{err.msg.decode()} at position {err.pos}")
+        self.text = repaired
+        data = repaired
+        size = len(repaired)
+        if self.surrogates:
+            flags |= YYJSON_READ_ALLOW_INVALID_UNICODE
+        with nogil:
+            self.doc = yyjson_read_opts(<char*>data, size, flags, NULL, &err)
+        if self.doc == NULL:
+            # the position is one in the repaired text
+            raise ValueError(err.msg.decode())
 
     def __dealloc__(self):
         if self.doc != NULL:
@@ -302,11 +431,251 @@ cdef class _Doc:
         return yyjson_doc_get_root(self.doc)
 
 
+cdef inline bint _is_digit(char c) noexcept nogil:
+    return b"0" <= c <= b"9"
+
+
+cdef inline bint _is_space(char c) noexcept nogil:
+    return c == b" " or c == b"\t" or c == b"\n" or c == b"\r"
+
+
+cdef inline char _hex_digit(int digit) noexcept nogil:
+    # 48 is "0", 97 is "a"
+    return <char>(48 + digit if digit < 10 else 97 + digit - 10)
+
+
+cdef int _hex4(const char* s) noexcept nogil:
+    """The value of four hexadecimal digits, or -1."""
+    cdef:
+        int i, value = 0
+        char c
+    for i in range(4):
+        c = s[i]
+        if b"0" <= c <= b"9":
+            value = value * 16 + (c - 48)
+        elif b"a" <= c <= b"f":
+            value = value * 16 + (c - 97) + 10
+        elif b"A" <= c <= b"F":
+            value = value * 16 + (c - 65) + 10
+        else:
+            return -1
+    return value
+
+
+@cython.boundscheck(False)
+@cython.wraparound(False)
+cdef tuple _repair(const char* s, Py_ssize_t n, bint precise_float):
+    """
+    Rewrite JSON that is accepted although it is not valid as valid JSON.
+
+    This is only called for text yyjson rejects. Anything that remains invalid is
+    copied, such that parsing the result raises.
+
+    - ``NaN`` is read as null, and ``Infinity`` as a float.
+    - Numbers can have leading zeros, and no digits after ``-``, ``.`` or ``e``, but
+      need a digit somewhere before ``e`` unless ``precise_float`` is False.
+    - An object can end with a comma.
+    - Strings can contain control characters. An escaped high surrogate without a
+      low surrogate is dropped, a low surrogate without a high one is kept.
+
+    Returns the text and whether it contains surrogates, encoded like in Python's
+    ``surrogatepass``.
+    """
+    cdef:
+        Py_ssize_t i = 0, j, start
+        # The largest growth is that of a control character, to six bytes.
+        char* out = <char*>PyMem_Malloc(6 * n + 16)
+        char* w = out
+        char c, last = 0
+        int code, high
+        bint surrogates = False
+    if out == NULL:
+        raise MemoryError
+    try:
+        while i < n:
+            c = s[i]
+            if _is_space(c):
+                w[0] = c
+                w += 1
+                i += 1
+                continue
+
+            if c == b'"':
+                high = -1
+                w[0] = c
+                w += 1
+                i += 1
+                while i < n and s[i] != b'"':
+                    c = s[i]
+                    if c == 0:
+                        # An error, but not with ALLOW_INVALID_UNICODE.
+                        return s[:n], False
+                    if 0 < c < 0x20:
+                        memcpy(w, b"\\u00", 4)
+                        w[4] = <char>(48 + (c >> 4))
+                        w[5] = _hex_digit(c & 15)
+                        w += 6
+                        i += 1
+                    elif c != b"\\" or i + 1 == n:
+                        w[0] = c
+                        w += 1
+                        i += 1
+                    elif s[i + 1] != b"u" or i + 6 > n:
+                        w[0] = c
+                        w[1] = s[i + 1]
+                        w += 2
+                        i += 2
+                    else:
+                        code = _hex4(s + i + 2)
+                        if high == -1 and 0xD800 <= code < 0xDC00:
+                            # Other characters may be between the two escapes of
+                            # a pair.
+                            high = code
+                        elif high != -1 and 0xDC00 <= code < 0xE000:
+                            memcpy(w, b"\\u", 2)
+                            _write_hex4(w + 2, high)
+                            memcpy(w + 6, s + i, 6)
+                            w += 12
+                            high = -1
+                        elif high == -1 and 0xDC00 <= code < 0xE000:
+                            w[0] = <char>0xED
+                            w[1] = <char>(0x80 | ((code >> 6) & 0x3F))
+                            w[2] = <char>(0x80 | (code & 0x3F))
+                            w += 3
+                            surrogates = True
+                        elif high != -1:
+                            # An error. Copy the high surrogate, which is one.
+                            memcpy(w, b"\\u", 2)
+                            _write_hex4(w + 2, high)
+                            memcpy(w + 6, s + i, 6)
+                            w += 12
+                            high = -1
+                        else:
+                            memcpy(w, s + i, 6)
+                            w += 6
+                        i += 6
+                if i < n:
+                    w[0] = b'"'
+                    w += 1
+                    i += 1
+                last = b'"'
+                continue
+
+            if _is_digit(c) or c == b"-":
+                if n - i >= 9 and memcmp(s + i, b"-Infinity", 9) == 0:
+                    memcpy(w, b"-1e999 ", 7)
+                    w += 7
+                    i += 9
+                    last = b"0"
+                    continue
+                if c == b"-":
+                    w[0] = c
+                    w += 1
+                    i += 1
+                start = i
+                while i < n and _is_digit(s[i]):
+                    i += 1
+                j = start
+                while j < i - 1 and s[j] == b"0":
+                    j += 1
+                if j == i:
+                    if precise_float and i + 1 < n and (
+                        s[i] == b"e" or s[i] == b"E"
+                        or (s[i] == b"." and not _is_digit(s[i + 1]))
+                    ):
+                        # no digits at all, an error
+                        continue
+                    w[0] = b"0"
+                    w += 1
+                else:
+                    memcpy(w, s + j, i - j)
+                    w += i - j
+                if i < n and s[i] == b".":
+                    w[0] = b"."
+                    w += 1
+                    i += 1
+                    start = i
+                    while i < n and _is_digit(s[i]):
+                        w[0] = s[i]
+                        w += 1
+                        i += 1
+                    if i == start:
+                        w[0] = b"0"
+                        w += 1
+                if i < n and (s[i] == b"e" or s[i] == b"E"):
+                    w[0] = b"e"
+                    w += 1
+                    i += 1
+                    if i < n and (s[i] == b"+" or s[i] == b"-"):
+                        w[0] = s[i]
+                        w += 1
+                        i += 1
+                    start = i
+                    while i < n and _is_digit(s[i]):
+                        w[0] = s[i]
+                        w += 1
+                        i += 1
+                    if i == start:
+                        w[0] = b"0"
+                        w += 1
+                last = b"0"
+                continue
+
+            if c == b"N" and n - i >= 3 and memcmp(s + i, b"NaN", 3) == 0:
+                memcpy(w, b"null", 4)
+                w += 4
+                i += 3
+                last = b"0"
+                continue
+            if c == b"I" and n - i >= 8 and memcmp(s + i, b"Infinity", 8) == 0:
+                # The spaces keep digits next to it from becoming part of it.
+                memcpy(w, b" 1e999 ", 7)
+                w += 7
+                i += 8
+                last = b"0"
+                continue
+            if c == b"," and last != b"{" and last != b"," and last != b":":
+                j = i + 1
+                while j < n and _is_space(s[j]):
+                    j += 1
+                if j < n and s[j] == b"}":
+                    i = j
+                    continue
+            w[0] = c
+            w += 1
+            i += 1
+            last = c
+        return PyBytes_FromStringAndSize(out, w - out), surrogates
+    finally:
+        PyMem_Free(out)
+
+
+cdef void _write_hex4(char* w, int value) noexcept nogil:
+    cdef int i
+    for i in range(4):
+        w[i] = _hex_digit((value >> (12 - 4 * i)) & 15)
+
+
+def loads(str text, bint precise_float=True):
+    """
+    Parse ``text`` into Python objects.
+    """
+    cdef _Doc doc = _Doc(text, precise_float)
+    return _to_python(doc.root(), 0, precise_float)
+
+
 cdef inline bint _same_key(yyjson_val* a, yyjson_val* b) noexcept nogil:
     cdef size_t n = yyjson_get_len(a)
     return n == yyjson_get_len(b) and memcmp(
         yyjson_get_str(a), yyjson_get_str(b), n
     ) == 0
+
+
+cdef int _check_unique(list keys) except -1:
+    # the last value of a duplicate key is used
+    if len(set(keys)) != len(keys):
+        raise Unsupported
+    return 0
 
 
 cdef list _columns_from_cells(
@@ -346,7 +715,7 @@ def parse_records(str text, bint arrow_strings):
         yyjson_obj_iter it
         Py_ssize_t i = 0, j, nrows, ncols
         list keys = []
-    if yyjson_get_type(root) != YYJSON_TYPE_ARR:
+    if doc.surrogates or yyjson_get_type(root) != YYJSON_TYPE_ARR:
         raise Unsupported
     nrows = yyjson_arr_size(root)
     if nrows == 0:
@@ -356,6 +725,8 @@ def parse_records(str text, bint arrow_strings):
     if yyjson_get_type(first) != YYJSON_TYPE_OBJ:
         raise Unsupported
     ncols = yyjson_obj_size(first)
+    if ncols == 0:
+        raise Unsupported
     first_keys = <yyjson_val**>PyMem_Malloc(max(ncols, 1) * sizeof(yyjson_val*))
     cells = _alloc_cells(ncols, nrows)
     try:
@@ -363,7 +734,8 @@ def parse_records(str text, bint arrow_strings):
         for j in range(ncols):
             key = yyjson_obj_iter_next(&it)
             first_keys[j] = key
-            keys.append(_to_python(key))
+            keys.append(_to_python(key, 2))
+        _check_unique(keys)
         yyjson_arr_iter_init(root, &rows)
         row = yyjson_arr_iter_next(&rows)
         while row != NULL:
@@ -417,13 +789,15 @@ def parse_split(str text, bint arrow_strings):
         yyjson_val** index_cells = NULL
         yyjson_arr_iter rows, items
         Py_ssize_t i = 0, j, nrows, ncols
-    if yyjson_get_type(root) != YYJSON_TYPE_OBJ or yyjson_obj_size(root) > 3:
+    if doc.surrogates or yyjson_get_type(root) != YYJSON_TYPE_OBJ:
         raise Unsupported
     names = _obj_get(root, b"columns", 7)
     index = _obj_get(root, b"index", 5)
     data = _obj_get(root, b"data", 4)
     if (
         names == NULL or data == NULL
+        # an unknown or a duplicate key
+        or yyjson_obj_size(root) != (3 if index != NULL else 2)
         or yyjson_get_type(names) != YYJSON_TYPE_ARR
         or yyjson_get_type(data) != YYJSON_TYPE_ARR
         or (index != NULL and yyjson_get_type(index) != YYJSON_TYPE_ARR)
@@ -449,13 +823,17 @@ def parse_split(str text, bint arrow_strings):
             i += 1
             row = yyjson_arr_iter_next(&rows)
         columns = _columns_from_cells(cells, ncols, nrows, arrow_strings)
-        labels = _to_python(names)
+        labels = _to_python(names, 1)
         index_col = None
         if index != NULL:
             index_cells = _alloc_cells(1, nrows)
             yyjson_arr_iter_init(index, &items)
             for i in range(nrows):
                 index_cells[i] = yyjson_arr_iter_next(&items)
+                if yyjson_get_type(index_cells[i]) in (
+                    YYJSON_TYPE_ARR, YYJSON_TYPE_OBJ
+                ):
+                    raise Unsupported
             index_col = _build_column(index_cells, nrows, False)
         return labels, index_col, columns
     finally:
@@ -481,7 +859,7 @@ def parse_columns(str text, bint arrow_strings):
         yyjson_obj_iter outer, inner
         Py_ssize_t i, j = 0, nrows, ncols
         list keys = [], labels = []
-    if yyjson_get_type(root) != YYJSON_TYPE_OBJ:
+    if doc.surrogates or yyjson_get_type(root) != YYJSON_TYPE_OBJ:
         raise Unsupported
     ncols = yyjson_obj_size(root)
     if ncols == 0:
@@ -492,6 +870,8 @@ def parse_columns(str text, bint arrow_strings):
     if yyjson_get_type(col) != YYJSON_TYPE_OBJ:
         raise Unsupported
     nrows = yyjson_obj_size(col)
+    if nrows == 0:
+        raise Unsupported
     first_labels = <yyjson_val**>PyMem_Malloc(max(nrows, 1) * sizeof(yyjson_val*))
     cells = _alloc_cells(ncols, nrows)
     try:
@@ -499,7 +879,8 @@ def parse_columns(str text, bint arrow_strings):
         for i in range(nrows):
             label = yyjson_obj_iter_next(&inner)
             first_labels[i] = label
-            labels.append(_to_python(label))
+            labels.append(_to_python(label, 2))
+        _check_unique(labels)
         yyjson_obj_iter_init(root, &outer)
         key = yyjson_obj_iter_next(&outer)
         while key != NULL:
@@ -509,7 +890,7 @@ def parse_columns(str text, bint arrow_strings):
                 or <Py_ssize_t>yyjson_obj_size(col) != nrows
             ):
                 raise Unsupported
-            keys.append(_to_python(key))
+            keys.append(_to_python(key, 1))
             yyjson_obj_iter_init(col, &inner)
             for i in range(nrows):
                 label = yyjson_obj_iter_next(&inner)
@@ -518,6 +899,7 @@ def parse_columns(str text, bint arrow_strings):
                 cells[j * nrows + i] = yyjson_obj_iter_get_val(label)
             j += 1
             key = yyjson_obj_iter_next(&outer)
+        _check_unique(keys)
         return keys, labels, _columns_from_cells(cells, ncols, nrows, arrow_strings)
     finally:
         PyMem_Free(first_labels)

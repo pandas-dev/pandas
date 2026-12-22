@@ -23,7 +23,7 @@ def lines_json_df():
     return df.to_json(lines=True, orient="records")
 
 
-@pytest.fixture(params=["ujson", "pyarrow"])
+@pytest.fixture(params=["ujson", "pyarrow", "c"])
 def engine(request):
     if request.param == "pyarrow":
         pytest.importorskip("pyarrow.json")

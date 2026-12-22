@@ -4,9 +4,22 @@ Write DataFrame columns as JSON text, without a third-party JSON library.
 cimport cython
 from cython cimport Py_ssize_t
 
+from decimal import Decimal
+import operator
+
 import numpy as np
 
 from cpython.bytes cimport PyBytes_FromStringAndSize
+from cpython.datetime cimport (
+    PyDate_Check,
+    PyDateTime_Check,
+    PyDelta_Check,
+    PyTime_Check,
+    date,
+    datetime,
+    import_datetime,
+    timedelta,
+)
 from cpython.mem cimport (
     PyMem_Free,
     PyMem_Malloc,
@@ -43,14 +56,30 @@ from pandas._libs.tslibs.np_datetime cimport (
     NPY_FR_us,
     import_pandas_datetime,
     npy_datetimestruct,
+    npy_datetimestruct_to_datetime,
     pandas_datetime_to_datetimestruct,
     pandas_timedelta_to_timedeltastruct,
     pandas_timedeltastruct,
+    pydate_to_dt64,
+    pydatetime_to_dt64,
 )
-from pandas._libs.tslibs.np_datetime import OutOfBoundsDatetime
+
+from pandas._libs.tslibs.np_datetime import (
+    OutOfBoundsTimedelta,
+    astype_overflowsafe,
+)
+
+from pandas.core.dtypes.generic import (
+    ABCDataFrame,
+    ABCIndex,
+    ABCSeries,
+)
+
+from pandas._libs.tslibs.period cimport is_period_object
 from pandas._libs.tslibs.timedeltas cimport _Timedelta
 from pandas._libs.tslibs.timestamps cimport _Timestamp
 
+import_datetime()
 import_pandas_datetime()
 
 
@@ -360,6 +389,44 @@ cdef inline Py_ssize_t _write_epoch(
     return _write_int64(out, value)
 
 
+cdef int64_t _value_as_ns(object obj) except? -1:
+    """The ``_value`` of ``obj`` in nanoseconds, according to its ``_creso``."""
+    cdef int64_t value = obj._value
+    creso = obj._creso
+    if not isinstance(creso, int):
+        raise TypeError("_creso must be an integer")
+    return value * _per_second(NPY_FR_ns) // _per_second(<NPY_DATETIMEUNIT>creso)
+
+
+cdef int64_t _subclass_to_us(object obj) except? -1:
+    """
+    Microseconds since the epoch of a ``datetime.date`` subclass, read from its
+    attributes.
+    """
+    cdef npy_datetimestruct dts
+    memset(&dts, 0, sizeof(dts))
+    dts.year = operator.index(obj.year)
+    dts.month = operator.index(obj.month)
+    dts.day = operator.index(obj.day)
+    if all(
+        hasattr(obj, name) for name in ("hour", "minute", "second", "microsecond")
+    ):
+        dts.hour = operator.index(obj.hour)
+        dts.min = operator.index(obj.minute)
+        dts.sec = operator.index(obj.second)
+        dts.us = operator.index(obj.microsecond)
+    return npy_datetimestruct_to_datetime(NPY_FR_us, &dts)
+
+
+cdef int64_t _timedelta_to_us(timedelta td) except? -1:
+    # int64 microseconds hold 106_751_991 days
+    if not -106_751_991 < td.days < 106_751_991:
+        raise OutOfBoundsTimedelta(
+            f"{td!r} does not fit in int64 with unit='us'"
+        )
+    return (td.days * 86_400 + <int64_t>td.seconds) * 1_000_000 + td.microseconds
+
+
 # ----------------------------------------------------------------------
 # Columns
 
@@ -436,10 +503,15 @@ cdef class JSONWriter:
         bint iso_dates
         NPY_DATETIMEUNIT date_unit
         object default_handler
+        # Function returning the JSON text of a pandas object or an array
+        # stored inside an object column
+        object nested
+        Py_ssize_t indent
 
     def __cinit__(
         self, bint force_ascii=True, bint escape_slash=True, bint iso_dates=True,
-        str date_unit="ms", object default_handler=None,
+        str date_unit="ms", object default_handler=None, object nested=None,
+        Py_ssize_t indent=0,
     ):
         self.cap = 1 << 16
         self.buf = <char*>PyMem_Malloc(self.cap)
@@ -455,6 +527,8 @@ cdef class JSONWriter:
         self.iso_dates = iso_dates
         self.date_unit = _parse_unit(date_unit)
         self.default_handler = default_handler
+        self.nested = nested
+        self.indent = indent
 
     def __dealloc__(self):
         if self.buf != NULL:
@@ -491,10 +565,64 @@ cdef class JSONWriter:
         return self.append(<const char*>data, len(data))
 
     cdef str getvalue(self):
+        if self.indent > 0:
+            self._indent_document()
         return PyUnicode_DecodeUTF8(self.buf, self.pos, NULL)
 
     cdef bytes getbytes(self):
         return PyBytes_FromStringAndSize(self.buf, self.pos)
+
+    cdef int _newline(self, Py_ssize_t level) except -1:
+        cdef Py_ssize_t n = level * self.indent
+        self.reserve(n + 1)
+        self.put(b"\n")
+        memset(self.buf + self.pos, b" ", n)
+        self.pos += n
+        return 0
+
+    cdef int _indent_document(self) except -1:
+        """
+        Rewrite the compact document in the buffer with one item per line.
+        """
+        cdef:
+            bytes source = self.getbytes()
+            const char* text = source
+            Py_ssize_t i = 0, start, n = len(source), level = 0
+            char c
+        self.pos = 0
+        while i < n:
+            c = text[i]
+            if c == b'"':
+                # copy the whole string, its content is not structure
+                start = i
+                i += 1
+                while i < n and text[i] != b'"':
+                    i += 2 if text[i] == b"\\" else 1
+                i += 1
+                self.append(text + start, i - start)
+                continue
+            i += 1
+            if c == b"{" or c == b"[":
+                self.append(&c, 1)
+                if text[i] == b"}" or text[i] == b"]":
+                    # an empty container is written with an empty line in it
+                    self._newline(0)
+                    self._newline(level)
+                    self.append(text + i, 1)
+                    i += 1
+                else:
+                    level += 1
+                    self._newline(level)
+            elif c == b"}" or c == b"]":
+                level -= 1
+                self._newline(level)
+                self.append(&c, 1)
+            elif c == b",":
+                self.append(&c, 1)
+                self._newline(level)
+            else:
+                self.append(&c, 1)
+        return 0
 
     # -- strings -------------------------------------------------------
 
@@ -521,6 +649,9 @@ cdef class JSONWriter:
                     w += 1
                 else:
                     w = self._escape_ascii(w, <unsigned char>c)
+            elif 0xD800 <= c <= 0xDFFF:
+                # raises UnicodeEncodeError
+                s.encode("utf-8")
             elif self.force_ascii:
                 if c > 0xFFFF:
                     c -= 0x10000
@@ -533,14 +664,10 @@ cdef class JSONWriter:
                 w[1] = <char>(0x80 | (c & 0x3F))
                 w += 2
             elif c < 0x10000:
-                if 0xD800 <= c <= 0xDFFF:
-                    # Lone surrogates cannot be encoded as UTF-8.
-                    w = _write_u_escape(w, c)
-                else:
-                    w[0] = <char>(0xE0 | (c >> 12))
-                    w[1] = <char>(0x80 | ((c >> 6) & 0x3F))
-                    w[2] = <char>(0x80 | (c & 0x3F))
-                    w += 3
+                w[0] = <char>(0xE0 | (c >> 12))
+                w[1] = <char>(0x80 | ((c >> 6) & 0x3F))
+                w[2] = <char>(0x80 | (c & 0x3F))
+                w += 3
             else:
                 w[0] = <char>(0xF0 | (c >> 18))
                 w[1] = <char>(0x80 | ((c >> 12) & 0x3F))
@@ -637,9 +764,8 @@ cdef class JSONWriter:
             self.buf + self.pos, value, unit, self.date_unit
         )
         if n < 0:
-            raise OutOfBoundsDatetime(
-                f"{value} in unit {unit} does not fit in int64 at the requested "
-                "date_unit"
+            raise OverflowError(
+                "Datetime value is out of bounds for the requested date_unit"
             )
         self.pos += n
         return 0
@@ -700,10 +826,48 @@ cdef class JSONWriter:
                 self.pos += 4
         return 0
 
+    cdef int write_pydatetime(self, object obj) except -1:
+        """Timezone-aware values are written in UTC."""
+        cdef:
+            npy_datetimestruct dts
+            int64_t value
+            object offset = None
+        if type(obj) is datetime:
+            value = pydatetime_to_dt64(obj, &dts, NPY_FR_us)
+        elif type(obj) is date:
+            return self.write_datetime(
+                pydate_to_dt64(obj, &dts, NPY_FR_s), NPY_FR_s, False
+            )
+        else:
+            value = _subclass_to_us(obj)
+        if PyDateTime_Check(obj):
+            offset = obj.utcoffset()
+        if offset is not None:
+            value -= _timedelta_to_us(offset)
+        return self.write_datetime(value, NPY_FR_us, offset is not None)
+
+    cdef int write_datetime64(self, object obj) except -1:
+        if np.isnat(obj):
+            return self.write_null()
+        unit, count = np.datetime_data(obj.dtype)
+        if count != 1:
+            # TODO: the multiplier of e.g. datetime64[10s] is ignored
+            obj = np.datetime64(int(obj.view("i8")), unit)
+        if unit not in ("s", "ms", "us", "ns"):
+            unit = "ns" if unit in ("ps", "fs", "as") else "s"
+            obj = astype_overflowsafe(
+                np.array([obj]), np.dtype(f"M8[{unit}]"), round_ok=True
+            )[0]
+        return self.write_datetime(int(obj.view("i8")), _parse_unit(unit), False)
+
     cdef int write_object(self, object obj, int depth) except -1:
         cdef double fval
         if depth > 1024:
-            raise OverflowError("Maximum recursion level reached")
+            raise ValueError(
+                "Unable to serialize object to JSON: encountered an "
+                "unsupported object type; convert the column to a supported "
+                "type (e.g. str) before calling to_json."
+            )
         if isinstance(obj, str):
             return self.write_str(<str>obj)
         if obj is None or obj is C_NA or obj is c_NaT:
@@ -740,14 +904,77 @@ cdef class JSONWriter:
             return self.write_timedelta(
                 (<_Timedelta>obj)._value, (<_Timedelta>obj)._creso
             )
+        if PyDate_Check(obj):
+            return self.write_pydatetime(obj)
+        if PyDelta_Check(obj):
+            if hasattr(obj, "_value"):
+                return self.write_timedelta(_value_as_ns(obj), NPY_FR_ns)
+            return self.write_timedelta(_timedelta_to_us(obj), NPY_FR_us)
+        if PyTime_Check(obj):
+            return self.write_str(obj.isoformat())
+        if isinstance(obj, bytes):
+            return self.write_str(obj.decode("utf-8"))
         if isinstance(obj, np.generic):
-            if isinstance(obj, (np.floating, np.integer, np.bool_)):
+            if isinstance(obj, np.datetime64):
+                return self.write_datetime64(obj)
+            if isinstance(obj, np.float32):
+                fval = obj
+                if not isfinite(fval):
+                    return self.write_null()
+                self.reserve(32)
+                self.pos += _write_float(self.buf + self.pos, fval, True)
+                return 0
+            if isinstance(obj, np.timedelta64):
+                if np.isnat(obj):
+                    return self.write_null()
+                return self.write_object(int(obj.view("i8")), depth)
+            if isinstance(obj, (np.integer, np.bool_)):
                 return self.write_object(obj.item(), depth)
-        if isinstance(obj, np.ndarray):
+            raise TypeError(
+                f"{obj!r} (numpy-scalar) is not JSON serializable at the moment"
+            )
+        if isinstance(obj, Decimal):
+            if obj != obj:
+                return self.write_null()
+            return self.write_str(format(obj, "f"))
+        if isinstance(obj, (set, frozenset)):
+            return self.write_sequence(obj, depth)
+        if isinstance(obj, np.ndarray) and obj.dtype.kind in "biuO":
             return self.write_sequence(obj.tolist(), depth)
+        if isinstance(obj, (np.ndarray, ABCSeries, ABCIndex, ABCDataFrame)):
+            return self.append_bytes(self.nested(obj).encode("utf-8"))
+        return self.write_unknown(obj, depth)
+
+    cdef int write_unknown(self, object obj, int depth) except -1:
+        """
+        Write an object of a type without a JSON representation, using its
+        ``toDict`` method, ``default_handler`` or its public attributes.
+        """
+        cdef dict attributes
+        if hasattr(obj, "toDict"):
+            try:
+                result = obj.toDict()
+            except Exception:
+                result = None
+            if isinstance(result, dict):
+                return self.write_dict(result, depth)
+            return self.write_null()
         if self.default_handler is not None:
             return self.write_object(self.default_handler(obj), depth + 1)
-        raise TypeError(f"{type(obj).__name__} is not JSON serializable")
+        if is_period_object(obj):
+            raise TypeError(f"{type(obj).__name__} is not JSON serializable")
+
+        attributes = {}
+        for name in dir(obj):
+            if name.startswith("_"):
+                continue
+            try:
+                value = getattr(obj, name)
+            except Exception:
+                continue
+            if not callable(value):
+                attributes[name] = value
+        return self.write_dict(attributes, depth)
 
     cdef int write_dict(self, dict obj, int depth) except -1:
         cdef bint first = True
@@ -756,7 +983,9 @@ cdef class JSONWriter:
             if not first:
                 self.append(b",", 1)
             first = False
-            if not isinstance(key, str):
+            if isinstance(key, bytes):
+                key = key.decode("utf-8")
+            elif not isinstance(key, str):
                 key = str(key)
             self.write_str(<str>key)
             self.append(b":", 1)
@@ -779,14 +1008,15 @@ cdef class JSONWriter:
         """
         Each value of ``col`` as an object key followed by ``:``, as bytes.
 
-        Values that are not written as JSON strings are wrapped in quotes.
+        Datetimes and timedeltas are written as they are as values, everything
+        else as ``str(value)``.
         """
         cdef:
             Py_ssize_t i, start
             list out = []
         for i in range(col.length):
             start = self.pos
-            self.write_cell(col, i)
+            self.write_label(col, i)
             self.reserve(3)
             if self.buf[start] == b'"':
                 self.put(b":")
@@ -804,20 +1034,55 @@ cdef class JSONWriter:
             self.pos = start
         return out
 
+    cdef int write_label(self, Column col, Py_ssize_t i) except -1:
+        cdef object obj
+        if col.mask != NULL and col.mask[i]:
+            return self.write_null()
+        if col.kind == K_OBJECT:
+            obj = <object>col.objs[i]
+            if (
+                (PyDate_Check(obj) or PyDelta_Check(obj))
+                and not isinstance(obj, (_Timestamp, _Timedelta))
+                and obj is not c_NaT
+                and hasattr(obj, "_value")
+            ):
+                return self.write_value_label(obj)
+            if PyDate_Check(obj) or PyDelta_Check(obj) or obj is c_NaT:
+                return self.write_object(obj, 0)
+        elif col.kind == K_BOOL:
+            obj = col.data[i] != 0
+        elif col.kind == K_FLOAT64:
+            obj = (<const double*>col.data)[i]
+        elif col.kind == K_FLOAT32:
+            obj = <double>(<const float*>col.data)[i]
+        else:
+            return self.write_cell(col, i)
+        return self.write_str(str(obj))
+
+    cdef int write_value_label(self, object obj) except -1:
+        """
+        A label of a ``datetime.date`` or ``datetime.timedelta`` subclass with a
+        ``_value`` attribute, which is used like the one of a Timestamp.
+        """
+        cdef int64_t value = _value_as_ns(obj)
+        if value == NPY_DATETIME_NAT:
+            return self.write_null()
+        if not self.iso_dates:
+            self.reserve(32)
+            return self.write_epoch(value, NPY_FR_ns)
+        if PyDelta_Check(obj):
+            return self.write_timedelta(value, NPY_FR_ns)
+        return self.write_pydatetime(obj)
+
     # -- documents -----------------------------------------------------
 
     @cython.boundscheck(False)
     @cython.wraparound(False)
-    def records(self, list columns, list keys, list labels=None):
-        """
-        ``[{key: value, ...}, ...]``, or ``{label: {key: value, ...}, ...}``
-        when ``labels`` is given (``orient="index"``).
-        """
+    cdef int _records(self, list columns, list keys, list labels) except -1:
         cdef:
             Py_ssize_t i, j, ncols = len(columns), nrows
             Column col
         nrows = _nrows(columns, labels)
-        self.pos = 0
         self.append(b"{" if labels is not None else b"[", 1)
         for i in range(nrows):
             if i:
@@ -832,7 +1097,25 @@ cdef class JSONWriter:
                 col = <Column>columns[j]
                 self.write_cell(col, i)
             self.append(b"}", 1)
-        self.append(b"}" if labels is not None else b"]", 1)
+        return self.append(b"}" if labels is not None else b"]", 1)
+
+    def records(self, list columns, list keys, list labels=None):
+        """
+        ``[{key: value, ...}, ...]``, or ``{label: {key: value, ...}, ...}``
+        when ``labels`` is given (``orient="index"``).
+        """
+        self.pos = 0
+        self._records(columns, keys, labels)
+        return self.getvalue()
+
+    def table(self, dict schema, list columns, list keys):
+        """``{"schema": {...}, "data": [{key: value, ...}, ...]}``"""
+        self.pos = 0
+        self.append(b'{"schema":', 10)
+        self.write_object(schema, 0)
+        self.append(b',"data":', 8)
+        self._records(columns, keys, None)
+        self.append(b"}", 1)
         return self.getvalue()
 
     @cython.boundscheck(False)
@@ -864,6 +1147,8 @@ cdef class JSONWriter:
         cdef:
             Py_ssize_t i, j, ncols = len(columns)
             Column col
+        if ncols == 0:
+            return self.append(b"[]", 2)
         self.append(b"[", 1)
         for i in range(nrows):
             if i:
@@ -901,9 +1186,7 @@ cdef class JSONWriter:
             self.append(b',"index":', 9)
             self._array(index)
         self.append(b',"data":', 8)
-        self._rows(columns, _nrows(columns, None) if columns else (
-            index.length if index is not None else 0
-        ))
+        self._rows(columns, _nrows(columns, None))
         self.append(b"}", 1)
         return self.getvalue()
 
@@ -928,6 +1211,19 @@ cdef class JSONWriter:
         self.append(b"}", 1)
         return self.getvalue()
 
+    def series_split(self, object name, Column index, Column values):
+        """``{"name": name, "index": [...], "data": [...]}``"""
+        self.pos = 0
+        self.append(b'{"name":', 8)
+        self.write_object(name, 0)
+        if index is not None:
+            self.append(b',"index":', 9)
+            self._array(index)
+        self.append(b',"data":', 8)
+        self._array(values)
+        self.append(b"}", 1)
+        return self.getvalue()
+
 
 cdef inline char* _write_u_escape(char* w, uint32_t c) noexcept:
     w[0] = b"\\"
@@ -943,12 +1239,10 @@ cdef Py_ssize_t _nrows(list columns, list labels) except -1:
     cdef:
         Py_ssize_t n
         Column col
-    if columns:
-        n = (<Column>columns[0]).length
-    elif labels is not None:
-        n = len(labels)
-    else:
-        n = 0
+    if not columns:
+        # rows are not written if there are no columns
+        return 0
+    n = (<Column>columns[0]).length
     for col in columns:
         if col.length != n:
             raise ValueError("all columns must have the same length")

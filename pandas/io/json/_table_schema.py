@@ -18,13 +18,17 @@ import numpy as np
 
 from pandas._config import option_context
 
-from pandas._libs import lib
+from pandas._libs import (
+    json_reader,
+    lib,
+)
 from pandas._libs._ujson import ujson_loads
 from pandas._libs.tslibs import timezones
 from pandas.util._exceptions import find_stack_level
 
 from pandas.core.dtypes.base import _registry as registry
 from pandas.core.dtypes.common import (
+    ensure_str,
     is_bool_dtype,
     is_complex_dtype,
     is_integer_dtype,
@@ -354,7 +358,16 @@ def build_table_schema(
     return schema
 
 
-def parse_table_schema(json, precise_float: bool) -> DataFrame:
+def loads(json, precise_float: bool, engine: str) -> Any:
+    """
+    Parse ``json`` into Python objects with the ``"ujson"`` or ``"c"`` engine.
+    """
+    if engine == "c":
+        return json_reader.loads(ensure_str(json), precise_float=precise_float)
+    return ujson_loads(json, precise_float=precise_float)
+
+
+def parse_table_schema(json, precise_float: bool, engine: str = "ujson") -> DataFrame:
     """
     Builds a DataFrame from a given schema
 
@@ -365,6 +378,8 @@ def parse_table_schema(json, precise_float: bool) -> DataFrame:
     precise_float : bool
         Flag controlling precision when decoding string to double values, as
         dictated by ``read_json``
+    engine : {"ujson", "c"}, default "ujson"
+        The JSON parser to use.
 
     Returns
     -------
@@ -393,7 +408,7 @@ def parse_table_schema(json, precise_float: bool) -> DataFrame:
     build_table_schema : Inverse function.
     pandas.read_json
     """
-    table = ujson_loads(json, precise_float=precise_float)
+    table = loads(json, precise_float=precise_float, engine=engine)
     schema = table["schema"]
     names = [field["name"] for field in schema["fields"]]
     keys = [str(name) for name in names]

@@ -2383,7 +2383,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             Literal["split", "records", "index", "table", "columns", "values"] | None
         ) = None,
         date_format: str | None = None,
-        double_precision: int | None = 10,
+        double_precision: int | lib.NoDefault | None = lib.no_default,
         force_ascii: bool = True,
         date_unit: TimeUnit = "ms",
         default_handler: Callable[[Any], JSONSerializable] | None = None,
@@ -2393,6 +2393,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         indent: int | None = None,
         storage_options: StorageOptions | None = None,
         mode: Literal["a", "w"] = "w",
+        engine: Literal["ujson", "c"] = "ujson",
     ) -> str | None:
         """
         Convert the object to a JSON string.
@@ -2460,6 +2461,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             If None, floating point values are written with the shortest
             representation that round-trips exactly; float16 values are
             written with the shortest representation as float32.
+            With ``engine="c"``, only None is supported, and it is the default.
 
             .. versionchanged:: 3.2.0
                 Added support for None.
@@ -2519,6 +2521,13 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             Specify the IO mode for output when supplying a destination.
             Accepted args are 'w' (writing) and 'a' (append) only.
             mode='a' is only supported when lines is True and orient is 'records'.
+        engine : {'ujson', 'c'}, default 'ujson'
+            The encoder to use. ``"c"`` is pandas' own encoder, which does not
+            depend on a third-party JSON library. It writes floating point values
+            with the shortest representation that round-trips exactly, and
+            raises ``ValueError`` for an integer ``double_precision``.
+
+            .. versionadded:: 3.2.0
 
         Returns
         -------
@@ -2752,6 +2761,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             indent=indent,
             storage_options=storage_options,
             mode=mode,
+            engine=engine,
         )
 
     @deprecate_first_arg_keyword(Pandas4Warning, "path_or_buf")

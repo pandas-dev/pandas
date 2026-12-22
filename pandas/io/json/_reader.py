@@ -4,11 +4,16 @@ Build a DataFrame from JSON text with yyjson and pandas' Cython column builder.
 
 from __future__ import annotations
 
+import re
+
 import numpy as np
 
 from pandas._config import using_string_dtype
 
-from pandas._libs import json_reader
+from pandas._libs import (
+    json_reader,
+    lib,
+)
 from pandas.compat._optional import import_optional_dependency
 
 from pandas import (
@@ -34,6 +39,11 @@ def _arrow_strings() -> bool:
 def _to_array(col: np.ndarray | tuple):
     """Wrap the Arrow string buffers from the Cython builder as a str array."""
     if not isinstance(col, tuple):
+        if col.dtype == object:
+            # str dtype without pyarrow
+            return lib.maybe_convert_objects(
+                col, convert_numeric=False, convert_non_numeric=True
+            )
         return col
     import pyarrow as pa
 
@@ -53,10 +63,14 @@ def _to_array(col: np.ndarray | tuple):
 def parse_frame(json: str, orient: str | None) -> DataFrame:
     """
     The DataFrame ``FrameParser._parse`` builds from ``json``, before any dtype
-    or date conversion. Raises ``Unsupported`` for input the fast path does not
-    handle.
+    or date conversion. Raises ``Unsupported`` for input it does not handle, which
+    has to be read with ``json_reader.loads``.
     """
     arrow = _arrow_strings()
+    if orient not in ("split", "index", "table"):
+        # the other orients are told apart by the JSON, not by ``orient``
+        is_array = re.match(r"\s*\[", json) is not None
+        orient = "records" if is_array else "columns"
     if orient == "records":
         keys, columns = json_reader.parse_records(json, arrow)
         arrays = [_to_array(c) for c in columns]
@@ -77,7 +91,7 @@ def parse_frame(json: str, orient: str | None) -> DataFrame:
         else:
             index = RangeIndex(len(arrays[0]) if arrays else 0)
         return DataFrame._from_arrays(arrays, names, index, verify_integrity=False)
-    if orient in (None, "columns"):
+    if orient == "columns":
         keys, labels, columns = json_reader.parse_columns(json, arrow)
         return DataFrame._from_arrays(
             [_to_array(c) for c in columns],
