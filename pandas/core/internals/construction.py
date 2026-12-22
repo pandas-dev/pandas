@@ -21,6 +21,7 @@ from numpy import ma
 from pandas._config import using_string_dtype
 
 from pandas._libs import lib
+from pandas.compat import is_dict_or_frozendict
 from pandas.errors import Pandas4Warning
 from pandas.util._exceptions import find_stack_level
 
@@ -333,7 +334,7 @@ def ndarray_to_mgr(
     else:
         # by definition an array here
         # the dtypes will be coerced to a single dtype
-        values = _prep_ndarraylike(values, copy=copy)
+        values = _prep_ndarraylike(values, copy=copy, dtype=dtype)
 
     if dtype is not None and values.dtype != dtype:
         # GH#40110 see similar check inside sanitize_array
@@ -584,7 +585,7 @@ def _check_values_indices_shape_match(
 
 
 def dict_to_mgr(
-    data: dict[Hashable, Any],
+    data: Mapping[Hashable, Any],
     index,
     columns,
     *,
@@ -717,7 +718,9 @@ def treat_as_nested(data) -> bool:
 # ---------------------------------------------------------------------
 
 
-def _prep_ndarraylike(values, copy: bool = True) -> np.ndarray:
+def _prep_ndarraylike(
+    values, copy: bool = True, dtype: DtypeObj | None = None
+) -> np.ndarray:
     # values is specifically _not_ ndarray, EA, Index, or Series
     # We only get here with `not treat_as_nested(values)`
 
@@ -736,7 +739,14 @@ def _prep_ndarraylike(values, copy: bool = True) -> np.ndarray:
         v = extract_array(v, extract_numpy=True)
         if isinstance(v, (list, tuple, range)):
             v = construct_1d_object_array_from_listlike(v)
-        if isinstance(v, np.ndarray) and v.dtype == object:
+        if (
+            isinstance(v, np.ndarray)
+            and v.dtype == object
+            # GH#59380: when the caller explicitly asked for object dtype,
+            # skip maybe_convert_objects so e.g. IntEnum members (or the
+            # original Python scalars in a mixed list) are not cast.
+            and dtype != np.dtype("object")
+        ):
             v = lib.maybe_convert_objects(v)
         # We don't do maybe_infer_objects here bc we will end up doing
         #  it column-by-column in ndarray_to_mgr
@@ -788,7 +798,7 @@ def _homogenize(
             refs.append(val._references)
             val = val._values
         else:
-            if isinstance(val, dict):
+            if is_dict_or_frozendict(val):
                 # GH#41785 this _should_ be equivalent to (but faster than)
                 #  val = Series(val, index=index)._values
                 if oindex is None:
@@ -840,7 +850,7 @@ def _extract_index(data) -> Index:
         if isinstance(val, ABCSeries):
             have_series = True
             indexes.append(val.index)
-        elif isinstance(val, dict):
+        elif is_dict_or_frozendict(val):
             have_dicts = True
             indexes.append(list(val.keys()))
         elif is_list_like(val) and getattr(val, "ndim", 1) == 1:
