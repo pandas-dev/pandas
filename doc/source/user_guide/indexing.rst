@@ -23,7 +23,7 @@ especially ``Series`` and ``DataFrame``.
    are harder to optimize. For production code, use the optimized pandas
    access methods described in this chapter.
 
-See the :ref:`MultiIndex / Advanced Indexing <advanced>` for ``MultiIndex`` and more advanced indexing documentation.
+See :ref:`advanced` for ``MultiIndex`` and more advanced indexing documentation.
 
 See the :ref:`cookbook<cookbook.selection>` for some advanced strategies.
 
@@ -42,15 +42,15 @@ pandas supports three types of multi-axis indexing.
   * A list or array of labels ``['a', 'b', 'c']``.
   * A slice object with labels ``'a':'f'`` (Note that contrary to usual Python
     slices, **both** the start and the stop are included, when present in the
-    index! See :ref:`Slicing with labels <indexing.slicing_with_labels>`
-    and :ref:`Endpoints are inclusive <advanced.endpoints_are_inclusive>`.)
+    index! See :ref:`indexing.slicing_with_labels`
+    and :ref:`advanced.endpoints_are_inclusive`.)
   * A boolean array (any ``NA`` values will be treated as ``False``).
   * A ``callable`` function with one argument (the calling Series or DataFrame) and
     that returns valid output for indexing (one of the above).
   * A tuple of row (and column) indices whose elements are one of the
     above inputs.
 
-  See more at :ref:`Selection by Label <indexing.label>`.
+  See more at :ref:`indexing.label`.
 
 * ``.iloc`` is primarily integer position based (from ``0`` to
   ``length-1`` of the axis), but may also be used with a boolean
@@ -68,11 +68,11 @@ pandas supports three types of multi-axis indexing.
   * A tuple of row (and column) indices whose elements are one of the
     above inputs.
 
-  See more at :ref:`Selection by Position <indexing.integer>`,
-  :ref:`Advanced Indexing <advanced>` and :ref:`Advanced
-  Hierarchical <advanced.advanced_hierarchical>`.
+  See more at :ref:`indexing.integer`,
+  :ref:`Advanced indexing <advanced>` and :ref:`Advanced
+  hierarchical <advanced.advanced_hierarchical>`.
 
-* ``.loc``, ``.iloc``, and also ``[]`` indexing can accept a ``callable`` as indexer. See more at :ref:`Selection By Callable <indexing.callable>`.
+* ``.loc``, ``.iloc``, and also ``[]`` indexing can accept a ``callable`` as indexer. See more at :ref:`indexing.callable`.
 
   .. note::
 
@@ -292,7 +292,7 @@ Slicing ranges
 --------------
 
 The most robust and consistent way of slicing ranges along arbitrary axes is
-described in the :ref:`Selection by Position <indexing.integer>` section
+described in the :ref:`indexing.integer` section
 detailing the ``.iloc`` method. For now, we explain the semantics of slicing using the ``[]`` operator.
 
     .. note::
@@ -360,9 +360,9 @@ The ``.loc`` attribute is the primary access method. The following are valid inp
 * A list or array of labels ``['a', 'b', 'c']``.
 * A slice object with labels ``'a':'f'``. Note that contrary to usual Python
   slices, **both** the start and the stop are included, when present in the
-  index! See :ref:`Slicing with labels <indexing.slicing_with_labels>`.
+  index! See :ref:`indexing.slicing_with_labels`.
 * A boolean array.
-* A ``callable``, see :ref:`Selection By Callable <indexing.callable>`.
+* A ``callable``, see :ref:`indexing.callable`.
 
 .. ipython:: python
 
@@ -451,7 +451,7 @@ as well as potentially ambiguous for mixed type indexes). For instance, in the
 above example, ``s.loc[1:6]`` would raise ``KeyError``.
 
 For the rationale behind this behavior, see
-:ref:`Endpoints are inclusive <advanced.endpoints_are_inclusive>`.
+:ref:`advanced.endpoints_are_inclusive`.
 
 .. ipython:: python
 
@@ -462,7 +462,7 @@ Also, if the index has duplicate labels *and* either the start or the stop label
 an error will be raised. For instance, in the above example, ``s.loc[2:5]`` would raise a ``KeyError``.
 
 For more information about duplicate labels, see
-:ref:`Duplicate Labels <duplicates>`.
+:ref:`duplicates`.
 
 When using a slice with a step, such as ``.loc[start:stop:step]``, note that
 *start* and *stop* are interpreted as **labels**, while *step* is applied over
@@ -507,7 +507,7 @@ The ``.iloc`` attribute is the primary access method. The following are valid in
 * A list or array of integers ``[4, 3, 0]``.
 * A slice object with ints ``1:7``.
 * A boolean array.
-* A ``callable``, see :ref:`Selection By Callable <indexing.callable>`.
+* A ``callable``, see :ref:`indexing.callable`.
 * A tuple of row (and column) indexes, whose elements are one of the
   above types.
 
@@ -919,8 +919,8 @@ more complex criteria:
    # Multiple criteria
    df2[criterion & (df2['b'] == 'x')]
 
-With the choice methods :ref:`Selection by Label <indexing.label>`, :ref:`Selection by Position <indexing.integer>`,
-and :ref:`Advanced Indexing <advanced>` you may select along more than one axis using boolean vectors combined with other indexing expressions.
+With the choice methods :ref:`indexing.label`, :ref:`indexing.integer`,
+and :ref:`Advanced indexing <advanced>` you may select along more than one axis using boolean vectors combined with other indexing expressions.
 
 .. ipython:: python
 
