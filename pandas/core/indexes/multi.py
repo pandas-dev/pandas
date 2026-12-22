@@ -2041,6 +2041,8 @@ class MultiIndex(Index):
         >>> mi.duplicated(keep=False)
         array([ True, False, False,  True])
         """
+        ibase.validate_keep(keep)
+
         shape = tuple(len(lev) for lev in self.levels)
         ids = get_group_index(self.codes, shape, sort=False, xnull=False)
 
@@ -3089,6 +3091,9 @@ class MultiIndex(Index):
                     (0, 'purple')],
                    names=['number', 'color'])
         """
+        if errors not in ("ignore", "raise"):
+            raise ValueError("The parameter errors must be either 'ignore' or 'raise'")
+
         if level is not None:
             return self._drop_from_level(codes, level, errors)
 

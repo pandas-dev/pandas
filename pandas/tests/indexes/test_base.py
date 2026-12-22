@@ -860,6 +860,14 @@ class TestIndex:
 
         tm.assert_index_equal(dropped, expected)
 
+    @pytest.mark.parametrize("labels", [[], [1], [3]])
+    def test_drop_invalid_errors_raises(self, labels):
+        # GH#72530
+        index = Index([1, 2])
+        msg = "The parameter errors must be either 'ignore' or 'raise'"
+        with pytest.raises(ValueError, match=msg):
+            index.drop(labels, errors="bogus")
+
     @pytest.mark.parametrize(
         "values",
         [["a", "b", ("c", "d")], ["a", ("c", "d"), "b"], [("c", "d"), "a", "b"]],

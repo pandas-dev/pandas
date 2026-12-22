@@ -1626,6 +1626,16 @@ def maybe_cast_to_integer_array(
             f"casted to the dtype {dtype}"
         ) from err
 
+    if (
+        isinstance(arr, np.ndarray)
+        and arr.dtype.kind in "mM"
+        and is_supported_dtype(arr.dtype)
+        and dtype == np.int64
+    ):
+        # GH#55140 match DatetimeArray/TimedeltaArray.astype("int64"); other units
+        #  would need conversion to a supported unit first
+        return casted
+
     if isinstance(arr, np.ndarray) and arr.dtype == dtype:
         # avoid expensive array_equal check
         return casted
@@ -1673,7 +1683,7 @@ def maybe_cast_to_integer_array(
         )
 
     if arr.dtype.kind in "mM":
-        # test_constructor_maskedarray_nonfloat
+        # test_constructor_datetimelike_ndarray_int64_unsupported_unit
         raise TypeError(
             f"Constructing a Series or DataFrame from {arr.dtype} values and "
             f"dtype={dtype} is not supported. Use values.view({dtype}) instead."
