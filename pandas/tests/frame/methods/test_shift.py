@@ -135,7 +135,7 @@ class TestDataFrameShift:
             index=pd.date_range("2016-1-1 00:00:00", periods=periods, freq="h"),
         )
 
-        result = obj.shift(1, "2h")
+        result = obj.shift(1, freq="2h")
 
         expected = frame_or_series(
             range(periods),
@@ -317,10 +317,10 @@ class TestDataFrameShift:
         else:
             tm.assert_numpy_array_equal(unshifted.dropna().values, ps.values[:-1])
 
-        shifted2 = ps.shift(1, "D")
-        shifted3 = ps.shift(1, pd.offsets.Day())
+        shifted2 = ps.shift(1, freq="D")
+        shifted3 = ps.shift(1, freq=pd.offsets.Day())
         tm.assert_equal(shifted2, shifted3)
-        tm.assert_equal(ps, shifted2.shift(-1, "D"))
+        tm.assert_equal(ps, shifted2.shift(-1, freq="D"))
 
         msg = "does not match PeriodIndex freq"
         with pytest.raises(ValueError, match=msg):
@@ -926,3 +926,14 @@ class TestDataFrameShift:
             index=[values[2], values[1], values[3]],
         )
         tm.assert_frame_equal(result, expected)
+
+
+def test_shift_non_keyword_deprecated(frame_or_series):
+    obj = frame_or_series([1, 2], index=pd.date_range("2016-01-01", periods=2))
+    msg = (
+        rf"all arguments of {frame_or_series.__name__}\.shift except for the "
+        "argument 'periods' will be keyword-only"
+    )
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        result = obj.shift(1, "D")
+    tm.assert_equal(result, obj.shift(1, freq="D"))
