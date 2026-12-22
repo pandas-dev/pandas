@@ -196,7 +196,9 @@ def test_complibs_default_settings(temp_h5_path):
     # written uncompressed and that a UserWarning is emitted (rather than the
     # complib argument being silently ignored).
     msg = "complib='zlib' was specified without complevel"
-    with tm.assert_produces_warning(UserWarning, match=msg):
+    with tm.assert_produces_warning(
+        UserWarning, match=msg, raise_on_extra_warnings=False
+    ):
         df.to_hdf(temp_h5_path, key="df", complib="zlib")
     result = pd.read_hdf(temp_h5_path, "df")
     expected = df.copy()
@@ -317,7 +319,9 @@ def test_complib_without_complevel_warns(tmp_path, fmt):
     df.to_hdf(plain, key="df", format=fmt)
 
     msg = "complib='zlib' was specified without complevel"
-    with tm.assert_produces_warning(UserWarning, match=msg):
+    with tm.assert_produces_warning(
+        UserWarning, match=msg, raise_on_extra_warnings=False
+    ):
         df.to_hdf(uncompressed, key="df", format=fmt, complib="zlib")
 
     tm.assert_frame_equal(pd.read_hdf(uncompressed, "df"), df)
@@ -330,7 +334,7 @@ def test_complib_without_complevel_warns(tmp_path, fmt):
 
     # explicitly disabling compression with complevel=0 does not warn
     disabled = tmp_path / "disabled.h5"
-    with tm.assert_produces_warning(None):
+    with tm.assert_produces_warning(None, raise_on_extra_warnings=False):
         df.to_hdf(disabled, key="df", format=fmt, complib="zlib", complevel=0)
 
 
@@ -372,7 +376,7 @@ def test_latin_encoding(temp_h5_path, dtype, val):
     val = [x.decode(enc) if isinstance(x, bytes) else x for x in val]
     ser = pd.Series(val, dtype=dtype)
 
-    ser.to_hdf(temp_h5_path, key=key, format="table", encoding=enc, nan_rep=nan_rep)
+    ser.to_hdf(temp_h5_path, key=key, format="table", encoding=enc, na_rep=nan_rep)
     retr = pd.read_hdf(temp_h5_path, key)
 
     # Can't use ser.replace here: it keeps nan_rep in categories

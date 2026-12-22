@@ -6,9 +6,9 @@
 Migration Guides
 ================
 
-For large changes that are difficult or impossible to deprecate in a user-friendly manner,
-pandas will implement the changes under the ``future`` configuration. This section
-goes into detail for each of these changes.
+pandas sometimes makes large changes that are difficult to introduce through
+deprecation warnings. It may first offer these changes behind a ``future``
+configuration option. This section explains each change.
 
 .. _copy_on_write:
 
@@ -96,7 +96,7 @@ rules. The returned array is set to non-writeable to protect against this behavi
 Creating a copy of this array allows modification. You can also make the array
 writeable again if you don't care about the pandas object anymore.
 
-See the section about :ref:`read-only NumPy arrays <copy_on_write_read_only_na>`
+See :ref:`read-only NumPy arrays <copy_on_write_read_only_na>`
 for more details.
 
 **Only one pandas object is updated at once**
@@ -215,7 +215,7 @@ to the same variable:
 The initial object gets out of scope as soon as the result of ``reset_index`` is
 reassigned and hence ``df`` does not share data with any other object. No copy
 is necessary when modifying the object. This is generally true for all methods
-listed in :ref:`Copy-on-Write optimizations <copy_on_write.optimizations>`.
+listed in :ref:`copy_on_write.optimizations`.
 
 Previously, when operating on views, the view and the parent object was modified:
 
@@ -435,7 +435,7 @@ To improve performance, the new string data type will use the ``pyarrow``
 package by default, if installed (and otherwise it uses object dtype under the
 hood as a fallback).
 
-See `PDEP-14: Dedicated string data type for pandas 3.0 <https://pandas.pydata.org/pdeps/0014-string-dtype.html>`__
+See :doc:`PDEP-14: Dedicated string data type for pandas 3.0 </pdeps/0014-string-dtype>`
 for more background and details.
 
 .. - brief primer on the new dtype
@@ -775,7 +775,7 @@ Notable bug fixes
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 The stringifying of missing values is a long standing "bug" or misfeature, as
-discussed in https://github.com/pandas-dev/pandas/issues/25353, but fixing it
+discussed in :issue:`25353`, but fixing it
 introduces a significant behaviour change.
 
 With pandas < 3, when using ``astype(str)`` or ``astype("str")``, the operation
@@ -859,7 +859,7 @@ raise an error regardless of the number of strings:
    ---------------------------------------------------------------------------
    TypeError                                 Traceback (most recent call last)
    ...
-   TypeError: Cannot perform reduction 'prod' with string dtype
+   TypeError: dtype 'str' does not support operation 'prod'
 
 
 .. _string_migration_guide-for_existing_users:
