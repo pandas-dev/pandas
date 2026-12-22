@@ -31,6 +31,7 @@ from pandas.core.dtypes.common import (
     is_extension_array_dtype,
     is_integer,
     is_numeric_dtype,
+    is_object_dtype,
     is_string_dtype,
     pandas_dtype,
 )
@@ -260,6 +261,8 @@ class PythonParser(ParserBase):
 
             # Note: encoding is irrelevant here
             reader = csv.reader(f, strict=True, **fmtparams)
+            # csv.reader has then already converted the unquoted fields to float
+            self._str_is_text = self.quoting == csv.QUOTE_NONNUMERIC
 
         else:
 
@@ -430,6 +433,9 @@ class PythonParser(ParserBase):
 
             if conv_f is not None:
                 # conv_f applied to data before inference
+                values = self._replace_quoted_separators(
+                    values, cast_type, has_converter=True
+                )
                 if cast_type is not None:
                     warnings.warn(
                         (
@@ -459,12 +465,18 @@ class PythonParser(ParserBase):
                 # or casting to an EA
                 try_num_bool = not (cast_type and is_str_or_ea_dtype)
 
+                is_text = cast_type is None and self._has_text(
+                    values, set(col_na_values) | col_na_fvalues
+                )
+                values = self._replace_quoted_separators(values, cast_type)
+
                 # general type inference and conversion
                 cvals, na_count = self._infer_types(
                     values,
                     set(col_na_values) | col_na_fvalues,
                     cast_type is None,
                     try_num_bool,
+                    is_text,
                 )
 
                 # type specified in dtype param or cast_type is an EA
@@ -497,6 +509,13 @@ class PythonParser(ParserBase):
         converted : ndarray or ExtensionArray
         """
         if isinstance(cast_type, CategoricalDtype):
+            is_text = cast_type.categories is None and self._has_text(values, ())
+            if is_text:
+                # csv.reader made the unquoted values float; mixed categories
+                #  cannot be sorted
+                values = lib.ensure_string_array(
+                    values, skipna=True, convert_na_value=False
+                )
             cats = Index(values, copy=False).unique().dropna()
             codes = cats.get_indexer(values)
             if cast_type.categories is None:
@@ -507,13 +526,15 @@ class PythonParser(ParserBase):
                 convert_numeric = (
                     self.thousands is None
                     and self.decimal == parser_defaults["decimal"]
+                    and not is_text
                 )
                 converted = Categorical._maybe_convert_categories(
                     cats,
                     true_values=self.true_values,
                     false_values=self.false_values,
                     convert_numeric=convert_numeric,
-                    convert_bool=True,
+                    convert_bool=not is_text
+                    or bool(self.true_values or self.false_values),
                 )
                 values = Categorical._from_converted_categories(
                     cats if converted is None else converted,
@@ -1107,6 +1128,11 @@ class PythonParser(ParserBase):
     def _search_replace_num_columns(
         self, lines: list[list[Scalar]], search: str, replace: str
     ) -> list[list[Scalar]]:
+        if self._str_is_text:
+            # GH#35713 only a column that is not text needs this; see
+            #  _replace_quoted_separators
+            return lines
+
         ret = []
         for line in lines:
             rl = []
@@ -1122,6 +1148,34 @@ class PythonParser(ParserBase):
                     rl.append(x.replace(search, replace))
             ret.append(rl)
         return ret
+
+    def _replace_quoted_separators(self, values, dtype, has_converter: bool = False):
+        """
+        Apply thousands and decimal to quoted values that are not kept as text.
+
+        csv.reader has already converted the unquoted values to float.
+        """
+        if not self._str_is_text or not is_object_dtype(values.dtype):
+            return values
+        if dtype is None:
+            if not has_converter:
+                return values
+        elif not is_numeric_dtype(dtype):
+            return values
+
+        for search, replace in [(self.thousands, ""), (self.decimal, ".")]:
+            if search is None or search == replace:
+                continue
+            values = np.array(
+                [
+                    x.replace(search, replace)
+                    if isinstance(x, str) and search in x and self.num.search(x.strip())
+                    else x
+                    for x in values
+                ],
+                dtype=object,
+            )
+        return values
 
     def _check_decimal(self, lines: list[list[Scalar]]) -> list[list[Scalar]]:
         if self.decimal == parser_defaults["decimal"]:

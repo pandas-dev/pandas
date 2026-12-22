@@ -2516,3 +2516,24 @@ def test_row_blocked_conversion_late_dtype_miss(tmp_path, monkeypatch, threads):
         result = pd.read_csv(path)
     expected = pd.read_csv(path, engine="python")
     tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize("threads", [1, 6])
+def test_quote_nonnumeric_parallel(tmp_path, monkeypatch, threads):
+    # GH#35713 quoted columns stay text next to batched numeric ones, also when
+    #  only one chunk of the column holds a quoted value
+    df = _blocked_frame()
+    df["code"] = df["i1"].astype(str)
+    data = df.to_csv(index=False, quoting=csv.QUOTE_NONNUMERIC)
+    head, last_row = data.rstrip("\n").rsplit("\n", 1)
+    first, rest = last_row.split(",", 1)
+    path = tmp_path / "quoted.csv"
+    path.write_text(f'{head}\n"{first}",{rest}\n', encoding="utf-8")
+    monkeypatch.setattr(_readers, "_PARALLEL_READ_MIN_BYTES", 1)
+    monkeypatch.setattr(_parsers, "_BLOCK_BYTES", 2048)
+
+    with pd.option_context("mode.max_threads", threads):
+        result = pd.read_csv(path, quoting=csv.QUOTE_NONNUMERIC)
+    expected = df.astype({col: "float64" for col in df.columns if col[0] == "i"})
+    expected["i0"] = df["i0"].astype(str)
+    tm.assert_frame_equal(result, expected)

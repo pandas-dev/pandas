@@ -7,6 +7,7 @@ further arguments when parsing.
 
 import bz2
 import codecs
+import csv
 from decimal import Decimal
 import gzip
 from io import (
@@ -1088,6 +1089,44 @@ def test_low_memory_string_chunks_combined(c_parser_only, monkeypatch, tail):
         m.setattr(libparsers, "DEFAULT_BUFFER_HEURISTIC", 2**3)
         result = parser.read_csv(StringIO(data))
     tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize("quoted_row", [0, 20, 39])
+@pytest.mark.parametrize("dtype", [None, "category"])
+def test_low_memory_quote_nonnumeric(c_parser_only, monkeypatch, quoted_row, dtype):
+    # GH#35713 one quoted value makes the whole column text, including the
+    #  chunks that do not contain it
+    parser = c_parser_only
+    values = [str(i) for i in range(40)]
+    rows = values.copy()
+    rows[quoted_row] = f'"{rows[quoted_row]}"'
+    data = '"a","b"\n' + "".join(f"{row},{i}\n" for i, row in enumerate(rows))
+    kwargs = {"quoting": csv.QUOTE_NONNUMERIC, "dtype": dtype and {"a": dtype}}
+    expected = pd.DataFrame({"a": values, "b": np.arange(40.0)})
+    if dtype is not None:
+        expected["a"] = expected["a"].astype(dtype)
+
+    with monkeypatch.context() as m:
+        m.setattr(libparsers, "DEFAULT_BUFFER_HEURISTIC", 2**3)
+        result = parser.read_csv(StringIO(data), low_memory=True, **kwargs)
+    tm.assert_frame_equal(result, expected)
+    result = parser.read_csv(StringIO(data), low_memory=False, **kwargs)
+    tm.assert_frame_equal(result, expected)
+
+
+def test_chunksize_quote_nonnumeric(c_parser_only):
+    # GH#35713 the record of which values were quoted has to move along with
+    #  the values when a chunk is consumed
+    parser = c_parser_only
+    data = '"a","b"\n"1",1\n"2",2\n3,"3"\n4,"4"\n"5",5\n"6",6\n'
+    with parser.read_csv(
+        StringIO(data), quoting=csv.QUOTE_NONNUMERIC, chunksize=2
+    ) as reader:
+        chunks = [chunk.reset_index(drop=True) for chunk in reader]
+    assert len(chunks) == 3
+    tm.assert_frame_equal(chunks[0], pd.DataFrame({"a": ["1", "2"], "b": [1.0, 2.0]}))
+    tm.assert_frame_equal(chunks[1], pd.DataFrame({"a": [3.0, 4.0], "b": ["3", "4"]}))
+    tm.assert_frame_equal(chunks[2], pd.DataFrame({"a": ["5", "6"], "b": [5.0, 6.0]}))
 
 
 @pytest.mark.parametrize("kwargs", [{}, {"dtype_backend": "pyarrow"}])
