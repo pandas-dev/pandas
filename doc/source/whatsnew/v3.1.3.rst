@@ -37,6 +37,7 @@ Fixed regressions
 Bug fixes
 ~~~~~~~~~
 - Fixed :meth:`Index.get_indexer`, :meth:`Series.reindex` and :meth:`Index.join` raising when an unsigned integer index is aligned with a nullable or pyarrow integer index that is empty or contains missing values (:issue:`72633`)
+- Fixed :func:`read_sas` writing numeric values outside its output buffer, which could corrupt memory or crash, when one read of a sas7bdat file covers more than 268,435,456 rows
 
 
 .. ---------------------------------------------------------------------------
