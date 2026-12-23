@@ -223,3 +223,51 @@ class TestSeriesClip:
         )
         with pytest.raises(TypeError, match="Invalid comparison"):
             ser.clip("c", "zzz")
+
+    def test_clip_with_na_bound_datetimelike(self):
+        # GH#44785
+        ser = pd.Series([1.0, 1.0], dtype="datetime64[ns]")
+        bound = pd.Series([None, 1.0], dtype="datetime64[ns]")
+        tm.assert_series_equal(ser.clip(lower=bound), ser)
+        tm.assert_series_equal(ser.clip(upper=bound), ser)
+
+        dt = pd.Series(pd.date_range("2020-01-01", periods=3, tz="UTC"))
+        dt_lower = pd.Series(
+            [
+                pd.Timestamp("2020-01-02", tz="UTC"),
+                pd.NaT,
+                pd.Timestamp("2020-01-05", tz="UTC"),
+            ]
+        )
+        expected = pd.Series(
+            [
+                pd.Timestamp("2020-01-02", tz="UTC"),
+                pd.Timestamp("2020-01-02", tz="UTC"),
+                pd.Timestamp("2020-01-05", tz="UTC"),
+            ]
+        )
+        tm.assert_series_equal(dt.clip(lower=dt_lower), expected)
+
+        td = pd.Series(pd.to_timedelta([1, 5, 10], unit="D"))
+        td_bound = pd.Series(pd.to_timedelta([3, None, 7], unit="D"))
+        tm.assert_series_equal(
+            td.clip(lower=td_bound),
+            pd.Series(pd.to_timedelta([3, 5, 10], unit="D")),
+        )
+        tm.assert_series_equal(
+            td.clip(upper=td_bound),
+            pd.Series(pd.to_timedelta([1, 5, 7], unit="D")),
+        )
+
+    def test_clip_with_na_bound_nullable_int(self):
+        # GH#44785
+        ser = pd.Series([1, 5, pd.NA, 10], dtype="Int64")
+        bound = pd.Series([3, pd.NA, 3, 7], dtype="Int64")
+        tm.assert_series_equal(
+            ser.clip(lower=bound),
+            pd.Series([3, 5, pd.NA, 10], dtype="Int64"),
+        )
+        tm.assert_series_equal(
+            ser.clip(upper=bound),
+            pd.Series([1, 5, pd.NA, 7], dtype="Int64"),
+        )
