@@ -673,6 +673,7 @@ Sparse
 
 ExtensionArray
 ^^^^^^^^^^^^^^
+- Bug in :meth:`Series.duplicated` and :meth:`Series.drop_duplicates` treating distinct large integers as duplicates in PyArrow-backed integer data with missing values (:issue:`73188`)
 - Bug in :class:`arrays.NumpyExtensionArray` with integer, boolean, string or bytes dtype reporting that it can hold missing values (:issue:`72442`)
 - Bug in :func:`numpy.all` and :func:`numpy.any` raising ``TypeError`` on PyArrow-backed arrays such as ``bool[pyarrow]`` (:issue:`72444`)
 - Bug in :func:`numpy.min`, :func:`numpy.max`, :func:`numpy.sum` and other NumPy reductions raising ``TypeError`` on PyArrow-backed arrays, including the default ``str`` dtype (:issue:`72932`)
