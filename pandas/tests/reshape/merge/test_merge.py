@@ -1124,15 +1124,15 @@ class TestMerge:
     def test_merge_indicator_multiindex_columns(self, indicator, nlevels):
         # GH#49325: indicator columns must use complete MultiIndex labels.
         suffix = ("",) * (nlevels - 2)
-        left_key = ("one", "A") + suffix
-        right_key = ("two", "A") + suffix
+        left_key = ("one", "A", *suffix)
+        right_key = ("two", "A", *suffix)
         left = pd.DataFrame(
             [["a", 1], ["b", 2]],
-            columns=pd.MultiIndex.from_tuples([left_key, ("one", "B") + suffix]),
+            columns=pd.MultiIndex.from_tuples([left_key, ("one", "B", *suffix)]),
         )
         right = pd.DataFrame(
             [["b", 3], ["c", 4]],
-            columns=pd.MultiIndex.from_tuples([right_key, ("two", "B") + suffix]),
+            columns=pd.MultiIndex.from_tuples([right_key, ("two", "B", *suffix)]),
         )
 
         kwargs = {"how": "outer", "left_on": [left_key], "right_on": [right_key]}
