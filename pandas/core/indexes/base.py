@@ -9203,7 +9203,10 @@ def _slice_bound_tzinfo(bound: str | datetime) -> tzinfo | None:
 
 def _validate_join_method(method: str) -> None:
     if method not in ["left", "right", "inner", "outer"]:
-        raise ValueError(f"do not recognize join method {method}")
+        raise ValueError(
+            f"do not recognize join method {method}, valid options are "
+            "'left', 'right', 'inner' and 'outer'"
+        )
 
 
 def maybe_extract_name(name: Hashable, obj: object, cls: type) -> Hashable:

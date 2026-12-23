@@ -343,6 +343,9 @@ class TestDataFrameAlign:
         # GH#72530
         df = pd.DataFrame({"a": [1]}, index=[0])
         other = pd.DataFrame({"a": [2]}, index=other_index)
-        msg = "do not recognize join method bogus"
+        msg = (
+            "do not recognize join method bogus, valid options are "
+            "'left', 'right', 'inner' and 'outer'"
+        )
         with pytest.raises(ValueError, match=msg):
             df.align(other, join="bogus", axis=axis)
