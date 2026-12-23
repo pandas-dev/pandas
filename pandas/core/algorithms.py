@@ -18,6 +18,8 @@ import warnings
 
 import numpy as np
 
+from pandas._config import is_nan_na
+
 from pandas._libs import (
     algos,
     hashtable as htable,
@@ -353,7 +355,7 @@ def _check_object_for_strings(values: np.ndarray) -> str:
 
 
 @overload
-def unique(values: T) -> T: ...
+def unique[T: Index | Categorical | ExtensionArray](values: T) -> T: ...
 @overload
 def unique(values: np.ndarray | Series) -> np.ndarray: ...
 
@@ -418,27 +420,27 @@ def unique(values):
     >>> pd.unique(
     ...     pd.Series(
     ...         [
-    ...             pd.Timestamp("20160101", tz="US/Eastern"),
-    ...             pd.Timestamp("20160101", tz="US/Eastern"),
+    ...             pd.Timestamp("20160101", tz="America/New_York"),
+    ...             pd.Timestamp("20160101", tz="America/New_York"),
     ...         ],
-    ...         dtype="M8[ns, US/Eastern]",
+    ...         dtype="M8[ns, America/New_York]",
     ...     )
     ... )
     <DatetimeArray>
     ['2016-01-01 00:00:00-05:00']
-    Length: 1, dtype: datetime64[ns, US/Eastern]
+    Length: 1, dtype: datetime64[ns, America/New_York]
 
     >>> pd.unique(
     ...     pd.Index(
     ...         [
-    ...             pd.Timestamp("20160101", tz="US/Eastern"),
-    ...             pd.Timestamp("20160101", tz="US/Eastern"),
+    ...             pd.Timestamp("20160101", tz="America/New_York"),
+    ...             pd.Timestamp("20160101", tz="America/New_York"),
     ...         ],
-    ...         dtype="M8[ns, US/Eastern]",
+    ...         dtype="M8[ns, America/New_York]",
     ...     )
     ... )
     DatetimeIndex(['2016-01-01 00:00:00-05:00'],
-            dtype='datetime64[ns, US/Eastern]',
+            dtype='datetime64[ns, America/New_York]',
             freq=None)
 
     >>> pd.unique(np.array(list("baabc"), dtype="O"))
@@ -1594,9 +1596,7 @@ def searchsorted(
         # and `value` is a pd.Timestamp, we may need to convert value
         arr = ensure_wrapped_if_datetimelike(arr)
 
-    # Argument 1 to "searchsorted" of "ndarray" has incompatible type
-    # "Union[NumpyValueArrayLike, ExtensionArray]"; expected "NumpyValueArrayLike"
-    return arr.searchsorted(value, side=side, sorter=sorter)  # type: ignore[arg-type]
+    return arr.searchsorted(value, side=side, sorter=sorter)
 
 
 # ---- #
@@ -2029,9 +2029,26 @@ def map_array(
             # If a dictionary subclass defines a default value method,
             # convert mapper to a lookup function (GH #15999).
             dict_with_default = mapper
-            mapper = lambda x: dict_with_default[
-                np.nan if isinstance(x, float) and np.isnan(x) else x
-            ]
+            # Plain dicts go through an Index lookup, which matches NA to a
+            # nan key for numeric dtypes when NaN and NA are interchangeable.
+            # Mirror that here so dict and defaultdict agree (GH #72094).
+            # Checked once up front, as __missing__ may insert keys during lookup.
+            keys = dict_with_default.keys()
+            na_matches_nan = (
+                is_nan_na()
+                and arr.dtype.kind in "iuf"
+                and NA not in keys
+                and np.nan in keys
+            )
+
+            def lookup(x):
+                if (isinstance(x, float) and np.isnan(x)) or (
+                    na_matches_nan and x is NA
+                ):
+                    x = np.nan
+                return dict_with_default[x]
+
+            mapper = lookup
         else:
             # Dictionary does not have a default. Thus it's safe to
             # convert to a Series for efficiency.

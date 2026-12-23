@@ -48,6 +48,14 @@ class TestDropna:
             assert return_value is None
             tm.assert_series_equal(s2, ser)
 
+    @pytest.mark.parametrize(
+        "data, how", [([1.0, np.nan], "ANY"), ([], pd.NA), ([1], np.array(["any"]))]
+    )
+    def test_dropna_invalid_how(self, data, how):
+        # GH#72530
+        with pytest.raises(ValueError, match="how must be None, 'any', or 'all'"):
+            pd.Series(data).dropna(how=how)
+
     def test_dropna_intervals(self):
         ser = pd.Series(
             [np.nan, 1, 2, 3],

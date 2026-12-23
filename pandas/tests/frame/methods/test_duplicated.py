@@ -4,6 +4,8 @@ import sys
 import numpy as np
 import pytest
 
+from pandas.errors import Pandas4Warning
+
 import pandas as pd
 import pandas._testing as tm
 
@@ -143,3 +145,14 @@ def test_duplicated_no_values_deprecation(values):
 
     tm.assert_series_equal(result, pd.Series([False, True, False]))
     tm.assert_frame_equal(dropped, df.iloc[[0, 2]])
+
+
+def test_duplicated_non_keyword_deprecated():
+    df = pd.DataFrame({"a": [1, 1, 2]})
+    msg = (
+        r"all arguments of DataFrame\.duplicated except for the argument "
+        "'subset' will be keyword-only"
+    )
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        result = df.duplicated(None, "last")
+    tm.assert_series_equal(result, df.duplicated(keep="last"))

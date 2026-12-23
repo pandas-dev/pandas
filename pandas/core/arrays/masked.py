@@ -36,6 +36,7 @@ from pandas.errors import (
     AbstractMethodError,
     Pandas4Warning,
 )
+from pandas.errors.messages import INVALID_SETITEM_VALUE
 from pandas.util._exceptions import find_stack_level
 from pandas.util._validators import validate_min_count
 
@@ -467,9 +468,7 @@ class BaseMaskedArray(OpsMixin, ExtensionArray):
             #  OverflowError, not TypeError, which Index.where catches and upcasts
             return value
 
-        # Note: without the "str" here, the f-string rendering raises in
-        #  py38 builds.
-        raise TypeError(f"Invalid value '{value!s}' for dtype '{self.dtype}'")
+        raise TypeError(INVALID_SETITEM_VALUE.format(value=value, dtype=self.dtype))
 
     def insert(self, loc: int, item) -> Self:
         if not is_valid_na_for_dtype(item, self.dtype):
@@ -518,7 +517,7 @@ class BaseMaskedArray(OpsMixin, ExtensionArray):
             (kind == "b" and casted_kind == "b")
             or (kind in "iuf" and casted_kind in "iuf")
         ):
-            raise TypeError(f"Invalid value '{value!s}' for dtype '{self.dtype}'")
+            raise TypeError(INVALID_SETITEM_VALUE.format(value=value, dtype=self.dtype))
         return self._coerce_to_array(casted, dtype=self.dtype)
 
     def __setitem__(self, key, value) -> None:
@@ -671,6 +670,10 @@ class BaseMaskedArray(OpsMixin, ExtensionArray):
     # ------------------------------------------------------------------
 
     def _values_for_json(self) -> np.ndarray:
+        if self.dtype.kind == "f":
+            # Keep the float dtype so float32 is written as float32; NA and NaN
+            # are both written as null
+            return self.to_numpy(dtype=self.dtype.numpy_dtype, na_value=np.nan)
         return np.asarray(self, dtype=object)
 
     def to_numpy(
@@ -1834,13 +1837,18 @@ class BaseMaskedArray(OpsMixin, ExtensionArray):
         else:
             return result
 
-    def _wrap_reduction_result(self, name: str, result, *, skipna, axis):
+    def _wrap_reduction_result(
+        self, name: str, result, *, skipna, axis, ddof: int | None = None
+    ):
         if isinstance(result, np.ndarray):
             if skipna:
                 # we only retain mask for all-NA rows/columns
                 mask = self._mask.all(axis=axis)
             else:
                 mask = self._mask.any(axis=axis)
+            if ddof is not None:
+                # GH#72259 var/std with no more valid values than ddof are NA
+                mask |= self._mask.shape[axis] - self._mask.sum(axis=axis) <= ddof
 
             return self._maybe_mask_result(result, mask)
         return result
@@ -1960,7 +1968,9 @@ class BaseMaskedArray(OpsMixin, ExtensionArray):
             axis=axis,
             ddof=ddof,
         )
-        return self._wrap_reduction_result("var", result, skipna=skipna, axis=axis)
+        return self._wrap_reduction_result(
+            "var", result, skipna=skipna, axis=axis, ddof=ddof
+        )
 
     def std(
         self, *, skipna: bool = True, axis: AxisInt | None = 0, ddof: int = 1, **kwargs
@@ -1973,7 +1983,9 @@ class BaseMaskedArray(OpsMixin, ExtensionArray):
             axis=axis,
             ddof=ddof,
         )
-        return self._wrap_reduction_result("std", result, skipna=skipna, axis=axis)
+        return self._wrap_reduction_result(
+            "std", result, skipna=skipna, axis=axis, ddof=ddof
+        )
 
     def min(self, *, skipna: bool = True, axis: AxisInt | None = 0, **kwargs):
         nv.validate_min((), kwargs)
@@ -2303,7 +2315,7 @@ class BaseMaskedArray(OpsMixin, ExtensionArray):
         *,
         qs: npt.NDArray[np.float64],
         interpolation: Literal["linear", "lower", "higher", "nearest", "midpoint"],
-        ids: npt.NDArray[np.intp],
+        sort_idx: npt.NDArray[np.intp] | None,
         ngroups: int,
         starts: npt.NDArray[np.int64],
         ends: npt.NDArray[np.int64],
@@ -2319,7 +2331,7 @@ class BaseMaskedArray(OpsMixin, ExtensionArray):
             out,
             values=vals,
             mask=mask,  # type: ignore[arg-type]
-            labels=ids,
+            sort_idx=sort_idx,
             qs=qs,
             interpolation=interpolation,
             starts=starts,

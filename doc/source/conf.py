@@ -196,6 +196,9 @@ pattern = os.environ.get("SPHINX_PATTERN")
 if pattern:
     # Sphinx uses "/"-separated docnames, see GH#26574
     pattern = pattern.replace(os.sep, "/")
+if pattern is None:
+    extensions.append("sphinxext.rediraffe")
+    rediraffe_redirects = "../redirects.txt"
 single_doc = pattern is not None and pattern not in ("-api", "whatsnew")
 include_api = pattern is None or pattern == "whatsnew"
 # The website pages fetch data from GitHub and blog feeds, so they are only built
@@ -802,19 +805,6 @@ pandas_website_data = {
                 "description": "Matthew Roeschke",
             },
             {
-                "name": "Tidelift",
-                "url": "https://tidelift.com",
-                "logo": "static/img/partners/tidelift.svg",
-                "kind": "regular",
-                "description": (
-                    "<i>pandas</i> is part of the "
-                    '<a href="https://tidelift.com/subscription/pkg/pypi-pandas'
-                    '?utm_source=pypi-pandas&utm_medium=referral&utm_campaign=readme">'
-                    "Tidelift subscription</a>. You can support pandas by becoming a "
-                    "Tidelift subscriber."
-                ),
-            },
-            {
                 "name": "Bodo",
                 "url": "https://www.bodo.ai/",
                 "logo": "static/img/partners/bodo.svg",
@@ -897,46 +887,6 @@ htmlhelp_basename = "pandas"
 # -- Options for nbsphinx ------------------------------------------------
 
 nbsphinx_allow_errors = True
-
-# -- Options for LaTeX output --------------------------------------------
-
-latex_elements = {}
-
-# The paper size ('letter' or 'a4').
-# latex_paper_size = 'letter'
-
-# The font size ('10pt', '11pt' or '12pt').
-# latex_font_size = '10pt'
-
-# Grouping the document tree into LaTeX files. List of tuples (source start
-# file, target name, title, author, documentclass [howto/manual]).
-latex_documents = [
-    (
-        "index",
-        "pandas.tex",
-        "pandas: powerful Python data analysis toolkit",
-        "Wes McKinney and the pandas Development Team",
-        "manual",
-    )
-]
-
-# The name of an image file (relative to this directory) to place at the top of
-# the title page.
-# latex_logo = None
-
-# For "manual" documents, if this is true, then toplevel headings are parts,
-# not chapters.
-# latex_use_parts = False
-
-# Additional stuff for the LaTeX preamble.
-# latex_preamble = ''
-
-# Documents to append as an appendix to all manuals.
-# latex_appendices = []
-
-# If false, no module index is generated.
-# latex_use_modindex = True
-
 
 intersphinx_mapping = {
     "dateutil": ("https://dateutil.readthedocs.io/en/stable/", None),

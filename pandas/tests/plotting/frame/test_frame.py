@@ -948,7 +948,7 @@ class TestDataFramePlots:
 
         _check_plot_works(df.plot.scatter, x=x, y=y)
 
-    @pytest.mark.parametrize("tz", [None, "US/Pacific"])
+    @pytest.mark.parametrize("tz", [None, "America/Los_Angeles"])
     def test_scatterplot_datetime_y_data(self, tz):
         # GH#64613 datetime y-column raised instead of plotting; the y axis
         #  should get the same datetime scaling a line plot gets

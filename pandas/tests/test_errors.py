@@ -120,7 +120,7 @@ def test_AbstractMethodError_classmethod():
 def test_pandas_warnings(warn_category, catch_category):
     # https://github.com/pandas-dev/pandas/pull/61468
     with tm.assert_produces_warning(catch_category, match="test"):
-        warnings.warn("test", category=warn_category)
+        warnings.warn("test", category=warn_category, stacklevel=1)
 
 
 @pytest.mark.parametrize(
@@ -137,7 +137,7 @@ def test_pandas_warnings_filter(warn_category, filter_category):
     # Ensure users can suppress warnings.
     with tm.assert_produces_warning(None), warnings.catch_warnings():
         warnings.filterwarnings(category=filter_category, action="ignore")
-        warnings.warn("test", category=warn_category)
+        warnings.warn("test", category=warn_category, stacklevel=1)
 
 
 def test_reduction_message():
