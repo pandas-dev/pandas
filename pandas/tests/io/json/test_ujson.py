@@ -194,12 +194,43 @@ class TestUltraJSONTests:
             assert rounded_input == ujson.ujson_loads(output)
 
     @pytest.mark.parametrize(
+        "double_input, expected",
+        [
+            (1 / 3, "0.3333333333333333"),
+            (0.1 + 0.2, "0.30000000000000004"),
+            (1.0, "1.0"),
+            (100.0, "100.0"),
+            (0.0, "0.0"),
+            (-0.0, "-0.0"),
+            (-123.456, "-123.456"),
+            (1e-5, "0.00001"),
+            (2.5e-5, "0.000025"),
+            (1e-6, "1e-6"),
+            (-1.5e-7, "-1.5e-7"),
+            (1e15, "1000000000000000.0"),
+            (9007199254740991.0, "9007199254740991.0"),
+            (9007199254740992.0, "9007199254740992.0"),
+            (9999999999999998.0, "9999999999999998.0"),
+            (1e16, "1e+16"),
+            (1.2345678901234568e16, "1.2345678901234568e+16"),
+            (1e100, "1e+100"),
+            (5e-324, "5e-324"),
+            (1.7976931348623157e308, "1.7976931348623157e+308"),
+        ],
+    )
+    def test_double_precision_none(self, double_input, expected):
+        # GH#62464
+        output = ujson.ujson_dumps(double_input, double_precision=None)
+        assert output == expected
+        assert json.loads(output) == double_input
+        assert ujson.ujson_loads(output, precise_float=True) == double_input
+
+    @pytest.mark.parametrize(
         "invalid_val",
         [
             20,
             -1,
             "9",
-            None,
         ],
     )
     def test_invalid_double_precision(self, invalid_val):
@@ -527,6 +558,15 @@ class TestUltraJSONTests:
         )
         with pytest.raises(ValueError, match=msg):
             ujson.ujson_loads(invalid_dict)
+
+    @pytest.mark.parametrize(
+        "container_key", ['["k"]', '{"a":"b"}', '[["k"]]', '{"a":["k"]}', "{}"]
+    )
+    def test_decode_container_key_raises(self, container_key):
+        msg = "Key name of object must be 'string' when decoding 'object'"
+        doc = "{" + container_key + ':"' + "A" * 100 + '"}'
+        with pytest.raises(ValueError, match=re.escape(msg)):
+            ujson.ujson_loads(doc)
 
     @pytest.mark.parametrize("numeric_int_as_str", ["31337", "-31337"])
     def test_decode_numeric_int(self, numeric_int_as_str):
@@ -1332,14 +1372,20 @@ def _traced_growth(func, n):
     # file (which is where it attributes the C encoder's allocations); other
     # threads and pytest internals would otherwise add noise
     this_file = (tracemalloc.Filter(True, __file__),)
-    tracemalloc.start()
-    try:
-        before = tracemalloc.take_snapshot().filter_traces(this_file)
-        for _ in range(n):
-            func()
-        after = tracemalloc.take_snapshot().filter_traces(this_file)
-    finally:
-        tracemalloc.stop()
+    # Under branch coverage, the first run of each pair of consecutive lines
+    # (an arc) adds it to coverage's set of arcs for this file. When that set
+    # grows it allocates a new table, which tracemalloc attributes to this file.
+    # A first pass with one call records every arc used here, and only the
+    # second pass is measured.
+    for count in (1, n):
+        tracemalloc.start()
+        try:
+            before = tracemalloc.take_snapshot().filter_traces(this_file)
+            for _ in range(count):
+                func()
+            after = tracemalloc.take_snapshot().filter_traces(this_file)
+        finally:
+            tracemalloc.stop()
     return sum(stat.size_diff for stat in after.compare_to(before, "filename"))
 
 

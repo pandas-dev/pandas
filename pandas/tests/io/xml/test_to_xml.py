@@ -11,6 +11,7 @@ from xml.etree import ElementTree
 import numpy as np
 import pytest
 
+from pandas.errors import Pandas4Warning
 import pandas.util._test_decorators as td
 
 import pandas as pd
@@ -21,10 +22,10 @@ from pandas.io.xml import read_xml
 
 # CHECKLIST
 
-# [x] - ValueError: "Values for parser can only be lxml or etree."
+# [x] - ValueError: "Values for engine can only be lxml or etree."
 
 # etree
-# [x] - ImportError: "lxml not found, please install or use the etree parser."
+# [x] - ImportError: "lxml not found, please install or use the etree engine."
 # [X] - TypeError: "...is not a valid type for attr_cols"
 # [X] - TypeError: "...is not a valid type for elem_cols"
 # [X] - LookupError: "unknown encoding"
@@ -169,9 +170,9 @@ def parser(request):
 
 
 def test_file_output_str_read(xml_books, parser, from_file_expected, temp_file):
-    df_file = read_xml(xml_books, parser=parser)
+    df_file = read_xml(xml_books, engine=parser)
 
-    df_file.to_xml(temp_file, parser=parser)
+    df_file.to_xml(temp_file, engine=parser)
     output = temp_file.read_text(encoding="utf-8").strip()
 
     output = equalize_decl(output)
@@ -180,9 +181,9 @@ def test_file_output_str_read(xml_books, parser, from_file_expected, temp_file):
 
 
 def test_file_output_bytes_read(xml_books, parser, from_file_expected, temp_file):
-    df_file = read_xml(xml_books, parser=parser)
+    df_file = read_xml(xml_books, engine=parser)
 
-    df_file.to_xml(temp_file, parser=parser)
+    df_file.to_xml(temp_file, engine=parser)
     output = temp_file.read_text(encoding="utf-8").strip()
 
     output = equalize_decl(output)
@@ -191,9 +192,9 @@ def test_file_output_bytes_read(xml_books, parser, from_file_expected, temp_file
 
 
 def test_str_output(xml_books, parser, from_file_expected):
-    df_file = read_xml(xml_books, parser=parser)
+    df_file = read_xml(xml_books, engine=parser)
 
-    output = df_file.to_xml(parser=parser)
+    output = df_file.to_xml(engine=parser)
     output = equalize_decl(output)
 
     assert output == from_file_expected
@@ -205,13 +206,13 @@ def test_text_buffer_output(parser, encoding):
     df = pd.DataFrame({"name": ["Zürich", "naïve"]})
 
     text_buffer = StringIO()
-    df.to_xml(text_buffer, parser=parser, encoding=encoding)
+    df.to_xml(text_buffer, engine=parser, encoding=encoding)
     bytes_buffer = BytesIO()
-    df.to_xml(bytes_buffer, parser=parser, encoding=encoding)
+    df.to_xml(bytes_buffer, engine=parser, encoding=encoding)
 
     assert text_buffer.getvalue() == bytes_buffer.getvalue().decode(encoding)
     assert text_buffer.getvalue().rstrip() == df.to_xml(
-        parser=parser, encoding=encoding
+        engine=parser, encoding=encoding
     )
 
 
@@ -223,7 +224,7 @@ def test_text_file_output(parser, temp_file, buffer_encoding, encoding, name):
     # GH#72508
     df = pd.DataFrame({"name": [name]})
     with open(temp_file, "w", encoding=buffer_encoding) as f:
-        df.to_xml(f, parser=parser, encoding=encoding)
+        df.to_xml(f, engine=parser, encoding=encoding)
 
     root = ElementTree.parse(temp_file).getroot()
     assert root.find("row/name").text == name
@@ -237,7 +238,7 @@ def test_text_file_encoding_mismatch(parser, temp_file, buffer_encoding, encodin
     df = pd.DataFrame({"name": ["Zürich"]})
     with open(temp_file, "w", encoding=buffer_encoding) as f:
         with pytest.raises(ValueError, match="Open the file in binary mode"):
-            df.to_xml(f, parser=parser, encoding=encoding)
+            df.to_xml(f, engine=parser, encoding=encoding)
     assert temp_file.read_bytes() == b""
 
 
@@ -248,7 +249,7 @@ def test_wrong_file_path(parser, geom_df):
         OSError,
         match=(r"Cannot save file into a non-existent directory: .*path"),
     ):
-        geom_df.to_xml(path, parser=parser)
+        geom_df.to_xml(path, engine=parser)
 
 
 # INDEX
@@ -281,9 +282,9 @@ def test_index_false(xml_books, parser, temp_file):
   </row>
 </data>"""
 
-    df_file = read_xml(xml_books, parser=parser)
+    df_file = read_xml(xml_books, engine=parser)
 
-    df_file.to_xml(temp_file, index=False, parser=parser)
+    df_file.to_xml(temp_file, index=False, engine=parser)
     output = temp_file.read_text(encoding="utf-8").strip()
 
     output = equalize_decl(output)
@@ -318,10 +319,10 @@ def test_index_false_rename_row_root(xml_books, parser, temp_file):
   </book>
 </books>"""
 
-    df_file = read_xml(xml_books, parser=parser)
+    df_file = read_xml(xml_books, engine=parser)
 
     df_file.to_xml(
-        temp_file, index=False, root_name="books", row_name="book", parser=parser
+        temp_file, index=False, root_name="books", row_name="book", engine=parser
     )
     output = temp_file.read_text(encoding="utf-8").strip()
 
@@ -361,7 +362,7 @@ def test_index_false_with_offset_input_index(parser, typ, geom_df):
     offset_index = [typ(i) for i in range(10, 13)]
     offset_geom_df = geom_df.copy()
     offset_geom_df.index = pd.Index(offset_index)
-    output = offset_geom_df.to_xml(index=False, parser=parser)
+    output = offset_geom_df.to_xml(index=False, engine=parser)
     output = equalize_decl(output)
 
     assert output == expected
@@ -394,14 +395,14 @@ na_expected = """\
 
 
 def test_na_elem_output(parser, geom_df):
-    output = geom_df.to_xml(parser=parser)
+    output = geom_df.to_xml(engine=parser)
     output = equalize_decl(output)
 
     assert output == na_expected
 
 
 def test_na_empty_str_elem_option(parser, geom_df):
-    output = geom_df.to_xml(na_rep="", parser=parser)
+    output = geom_df.to_xml(na_rep="", engine=parser)
     output = equalize_decl(output)
 
     assert output == na_expected
@@ -431,7 +432,7 @@ def test_na_empty_elem_option(parser, geom_df):
   </row>
 </data>"""
 
-    output = geom_df.to_xml(na_rep="0.0", parser=parser)
+    output = geom_df.to_xml(na_rep="0.0", engine=parser)
     output = equalize_decl(output)
 
     assert output == expected
@@ -453,7 +454,7 @@ def test_na_empty_elem_option(parser, geom_df):
 def test_na_rep_none_and_na(parser, values, dtype):
     # GH#54872
     df = pd.DataFrame({"a": pd.array(values, dtype=dtype)})
-    output = df.to_xml(na_rep="foo", parser=parser)
+    output = df.to_xml(na_rep="foo", engine=parser)
     assert output.count("<a>foo</a>") == 1
 
 
@@ -469,7 +470,7 @@ def test_attrs_cols_nan_output(parser, geom_df):
   <row index="2" shape="triangle" degrees="180" sides="3.0"/>
 </data>"""
 
-    output = geom_df.to_xml(attr_cols=["shape", "degrees", "sides"], parser=parser)
+    output = geom_df.to_xml(attr_cols=["shape", "degrees", "sides"], engine=parser)
     output = equalize_decl(output)
 
     assert output == expected
@@ -491,7 +492,7 @@ doc:degrees="180" doc:sides="3.0"/>
         attr_cols=["index", "shape", "degrees", "sides"],
         namespaces={"doc": "http://example.xom"},
         prefix="doc",
-        parser=parser,
+        engine=parser,
     )
     output = equalize_decl(output)
 
@@ -500,12 +501,12 @@ doc:degrees="180" doc:sides="3.0"/>
 
 def test_attrs_unknown_column(parser, geom_df):
     with pytest.raises(KeyError, match=("no valid column")):
-        geom_df.to_xml(attr_cols=["shape", "degree", "sides"], parser=parser)
+        geom_df.to_xml(attr_cols=["shape", "degree", "sides"], engine=parser)
 
 
 def test_attrs_wrong_type(parser, geom_df):
     with pytest.raises(TypeError, match=("is not a valid type for attr_cols")):
-        geom_df.to_xml(attr_cols='"shape", "degree", "sides"', parser=parser)
+        geom_df.to_xml(attr_cols='"shape", "degree", "sides"', engine=parser)
 
 
 # ELEM_COLS
@@ -533,7 +534,7 @@ def test_elems_cols_nan_output(parser, geom_df):
 </data>"""
 
     output = geom_df.to_xml(
-        index=False, elem_cols=["degrees", "sides", "shape"], parser=parser
+        index=False, elem_cols=["degrees", "sides", "shape"], engine=parser
     )
     output = equalize_decl(output)
 
@@ -542,12 +543,12 @@ def test_elems_cols_nan_output(parser, geom_df):
 
 def test_elems_unknown_column(parser, geom_df):
     with pytest.raises(KeyError, match=("no valid column")):
-        geom_df.to_xml(elem_cols=["shape", "degree", "sides"], parser=parser)
+        geom_df.to_xml(elem_cols=["shape", "degree", "sides"], engine=parser)
 
 
 def test_elems_wrong_type(parser, geom_df):
     with pytest.raises(TypeError, match=("is not a valid type for elem_cols")):
-        geom_df.to_xml(elem_cols='"shape", "degree", "sides"', parser=parser)
+        geom_df.to_xml(elem_cols='"shape", "degree", "sides"', engine=parser)
 
 
 def test_elems_and_attrs_cols(parser, geom_df):
@@ -572,7 +573,7 @@ def test_elems_and_attrs_cols(parser, geom_df):
         index=False,
         elem_cols=["degrees", "sides"],
         attr_cols=["shape"],
-        parser=parser,
+        engine=parser,
     )
     output = equalize_decl(output)
 
@@ -623,7 +624,7 @@ def test_hierarchical_columns(parser, planet_df):
         margins=True,
     ).round(2)
 
-    output = pvt.to_xml(parser=parser)
+    output = pvt.to_xml(engine=parser)
     output = equalize_decl(output)
 
     assert output == expected
@@ -650,7 +651,7 @@ sum_mass="2667.54" mean_mass="333.44"/>
         margins=True,
     ).round(2)
 
-    output = pvt.to_xml(attr_cols=list(pvt.reset_index().columns.values), parser=parser)
+    output = pvt.to_xml(attr_cols=list(pvt.reset_index().columns.values), engine=parser)
     output = equalize_decl(output)
 
     assert output == expected
@@ -692,7 +693,7 @@ def test_multi_index(parser, planet_df):
         .round(2)
     )
 
-    output = agg.to_xml(parser=parser)
+    output = agg.to_xml(engine=parser)
     output = equalize_decl(output)
 
     assert output == expected
@@ -715,7 +716,7 @@ sum="189.23" mean="94.61"/>
         .agg(["count", "sum", "mean"])
         .round(2)
     )
-    output = agg.to_xml(attr_cols=list(agg.reset_index().columns.values), parser=parser)
+    output = agg.to_xml(attr_cols=list(agg.reset_index().columns.values), engine=parser)
     output = equalize_decl(output)
 
     assert output == expected
@@ -748,7 +749,7 @@ def test_default_namespace(parser, geom_df):
   </row>
 </data>"""
 
-    output = geom_df.to_xml(namespaces={"": "http://example.com"}, parser=parser)
+    output = geom_df.to_xml(namespaces={"": "http://example.com"}, engine=parser)
     output = equalize_decl(output)
 
     assert output == expected
@@ -780,7 +781,7 @@ def test_unused_namespaces(parser, geom_df):
 
     output = geom_df.to_xml(
         namespaces={"oth": "http://other.org", "ex": "http://example.com"},
-        parser=parser,
+        engine=parser,
     )
     output = equalize_decl(output)
 
@@ -815,7 +816,7 @@ def test_namespace_prefix(parser, geom_df):
 </doc:data>"""
 
     output = geom_df.to_xml(
-        namespaces={"doc": "http://example.com"}, prefix="doc", parser=parser
+        namespaces={"doc": "http://example.com"}, prefix="doc", engine=parser
     )
     output = equalize_decl(output)
 
@@ -825,7 +826,7 @@ def test_namespace_prefix(parser, geom_df):
 def test_missing_prefix_in_nmsp(parser, geom_df):
     with pytest.raises(KeyError, match=("doc is not included in namespaces")):
         geom_df.to_xml(
-            namespaces={"": "http://example.com"}, prefix="doc", parser=parser
+            namespaces={"": "http://example.com"}, prefix="doc", engine=parser
         )
 
 
@@ -856,7 +857,7 @@ def test_namespace_prefix_and_default(parser, geom_df):
     output = geom_df.to_xml(
         namespaces={"": "http://example.com", "doc": "http://other.org"},
         prefix="doc",
-        parser=parser,
+        engine=parser,
     )
     output = equalize_decl(output)
 
@@ -902,9 +903,9 @@ encoding_expected = """\
 
 
 def test_encoding_option_str(xml_baby_names, parser):
-    df_file = read_xml(xml_baby_names, parser=parser, encoding="ISO-8859-1").head(5)
+    df_file = read_xml(xml_baby_names, engine=parser, encoding="ISO-8859-1").head(5)
 
-    output = df_file.to_xml(encoding="ISO-8859-1", parser=parser)
+    output = df_file.to_xml(encoding="ISO-8859-1", engine=parser)
 
     if output is not None:
         # etree and lxml differ on quotes and case in xml declaration
@@ -918,22 +919,22 @@ def test_encoding_option_str(xml_baby_names, parser):
 
 def test_correct_encoding_file(xml_baby_names, temp_file):
     pytest.importorskip("lxml")
-    df_file = read_xml(xml_baby_names, encoding="ISO-8859-1", parser="lxml")
+    df_file = read_xml(xml_baby_names, encoding="ISO-8859-1", engine="lxml")
 
-    df_file.to_xml(temp_file, index=False, encoding="ISO-8859-1", parser="lxml")
+    df_file.to_xml(temp_file, index=False, encoding="ISO-8859-1", engine="lxml")
 
 
 @pytest.mark.parametrize("encoding", ["UTF-8", "UTF-16", "ISO-8859-1"])
 def test_wrong_encoding_option_lxml(xml_baby_names, parser, encoding, temp_file):
     pytest.importorskip("lxml")
-    df_file = read_xml(xml_baby_names, encoding="ISO-8859-1", parser="lxml")
+    df_file = read_xml(xml_baby_names, encoding="ISO-8859-1", engine="lxml")
 
-    df_file.to_xml(temp_file, index=False, encoding=encoding, parser=parser)
+    df_file.to_xml(temp_file, index=False, encoding=encoding, engine=parser)
 
 
 def test_misspelled_encoding(parser, geom_df):
     with pytest.raises(LookupError, match=("unknown encoding")):
-        geom_df.to_xml(encoding="uft-8", parser=parser)
+        geom_df.to_xml(encoding="uft-8", engine=parser)
 
 
 # PRETTY PRINT
@@ -979,7 +980,7 @@ def test_no_pretty_print_with_decl(parser, geom_df):
         "</row></data>"
     )
 
-    output = geom_df.to_xml(pretty_print=False, parser=parser)
+    output = geom_df.to_xml(pretty_print=False, engine=parser)
     output = equalize_decl(output)
 
     # etree adds space for closed tags
@@ -999,7 +1000,7 @@ def test_no_pretty_print_no_decl(parser, geom_df):
         "</row></data>"
     )
 
-    output = geom_df.to_xml(xml_declaration=False, pretty_print=False, parser=parser)
+    output = geom_df.to_xml(xml_declaration=False, pretty_print=False, engine=parser)
 
     # etree adds space for closed tags
     if output is not None:
@@ -1014,16 +1015,31 @@ def test_no_pretty_print_no_decl(parser, geom_df):
 @td.skip_if_installed("lxml")
 def test_default_parser_no_lxml(geom_df):
     with pytest.raises(
-        ImportError, match=("lxml not found, please install or use the etree parser.")
+        ImportError, match=("lxml not found, please install or use the etree engine.")
     ):
         geom_df.to_xml()
 
 
 def test_unknown_parser(geom_df):
     with pytest.raises(
-        ValueError, match=("Values for parser can only be lxml or etree.")
+        ValueError, match=("Values for engine can only be lxml or etree.")
     ):
-        geom_df.to_xml(parser="bs4")
+        geom_df.to_xml(engine="bs4")
+
+
+def test_parser_deprecated(geom_df, parser):
+    # GH#72566
+    msg = "The 'parser' keyword in DataFrame.to_xml is deprecated"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        result = geom_df.to_xml(parser=parser)
+    assert result == geom_df.to_xml(engine=parser)
+
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        with pytest.raises(ValueError, match="Values for engine can only be"):
+            geom_df.to_xml(parser="bs4")
+
+    with pytest.raises(TypeError, match="Cannot specify both"):
+        geom_df.to_xml(engine=parser, parser=parser)
 
 
 # STYLESHEET
@@ -1226,7 +1242,7 @@ def test_stylesheet_with_etree(geom_df):
     </xsl:template>"""
 
     with pytest.raises(ValueError, match="To use stylesheet, you need lxml installed"):
-        geom_df.to_xml(parser="etree", stylesheet=StringIO(xsl))
+        geom_df.to_xml(engine="etree", stylesheet=StringIO(xsl))
 
 
 def test_style_to_csv(geom_df):
@@ -1366,7 +1382,7 @@ geom_xml = """\
 
 def test_compression_output(parser, compression_only, geom_df, temp_file):
     path = temp_file
-    geom_df.to_xml(path, parser=parser, compression=compression_only)
+    geom_df.to_xml(path, engine=parser, compression=compression_only)
 
     with get_handle(
         path,
@@ -1385,7 +1401,7 @@ def test_filename_and_suffix_comp(
 ):
     compfile = "xml." + compression_to_extension[compression_only]
     path = tmp_path / compfile
-    geom_df.to_xml(path, parser=parser, compression=compression_only)
+    geom_df.to_xml(path, engine=parser, compression=compression_only)
 
     with get_handle(
         path,
@@ -1409,24 +1425,24 @@ def test_ea_dtypes(any_numeric_ea_dtype, parser):
   </row>
 </data>"""
     df = pd.DataFrame({"a": [pd.NA]}).astype(any_numeric_ea_dtype)
-    result = df.to_xml(parser=parser)
+    result = df.to_xml(engine=parser)
     assert equalize_decl(result).strip() == expected
 
 
 def test_unsupported_compression(parser, geom_df, temp_file):
     with pytest.raises(ValueError, match="Unrecognized compression type"):
         path = temp_file
-        geom_df.to_xml(path, parser=parser, compression="7z")
+        geom_df.to_xml(path, engine=parser, compression="7z")
 
 
 def test_compression_without_path(parser, geom_df):
     # GH#32326
     msg = "compression has no effect when no path or buffer is given"
     with tm.assert_produces_warning(RuntimeWarning, match=msg):
-        result = geom_df.to_xml(parser=parser, compression="gzip")
-    assert result == geom_df.to_xml(parser=parser)
+        result = geom_df.to_xml(engine=parser, compression="gzip")
+    assert result == geom_df.to_xml(engine=parser)
     with pytest.raises(ValueError, match="Unrecognized compression type"):
-        geom_df.to_xml(parser=parser, compression="7z")
+        geom_df.to_xml(engine=parser, compression="7z")
 
 
 # STORAGE OPTIONS
@@ -1442,5 +1458,5 @@ def test_s3_permission_output(parser, s3_bucket_public, geom_df):
         fs.ls(s3_bucket_public.name)
 
         geom_df.to_xml(
-            f"s3://{s3_bucket_public.name}/geom.xml", compression="zip", parser=parser
+            f"s3://{s3_bucket_public.name}/geom.xml", compression="zip", engine=parser
         )

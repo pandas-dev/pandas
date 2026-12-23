@@ -32,6 +32,7 @@ import warnings
 
 import numpy as np
 
+from pandas._config import using_python_scalars
 from pandas._config.config import (
     _global_config as config,
     set_option,
@@ -54,6 +55,7 @@ from pandas.errors import Pandas4Warning
 from pandas.util._decorators import set_module
 from pandas.util._exceptions import find_stack_level
 
+from pandas.core.dtypes.cast import maybe_unbox_numpy_scalar
 from pandas.core.dtypes.common import (
     is_complex,
     is_complex_dtype,
@@ -583,7 +585,7 @@ class DataFrameFormatter:
 
     def _initialize_columns(self, columns: Axes | None) -> Index:
         if columns is not None:
-            cols = ensure_index(columns)
+            cols = ensure_index(columns, tupleize_list=False)
             self.frame = self.frame[cols]
             return cols
         else:
@@ -1200,6 +1202,17 @@ def format_array(
     if digits is None:
         digits = config["display"]["precision"]
 
+    if using_python_scalars() and values.dtype.type not in (
+        np.longdouble,
+        np.clongdouble,
+    ):
+        # Long double values are passed as is: converting them to float/complex
+        # would lose precision.
+        if formatter is not None:
+            formatter = _unbox_argument(formatter, values)
+        if callable(float_format):
+            float_format = _unbox_argument(float_format, values)
+
     fmt_obj = fmt_klass(
         values,
         digits=digits,
@@ -1215,6 +1228,43 @@ def format_array(
     )
 
     return fmt_obj.get_result()
+
+
+def _unbox_argument(
+    func: Callable[[Any], str], values: ArrayLike
+) -> Callable[[Any], str]:
+    """
+    Wrap a user-supplied formatting function so it receives Python scalars.
+
+    Parameters
+    ----------
+    func : callable
+        Function from ``formatters``, ``float_format`` or the
+        ``display.float_format`` option, called with one element of ``values``.
+    values : np.ndarray or ExtensionArray
+        The data being formatted. Elements of data whose dtype has kind ``"O"``
+        are passed to ``func`` unchanged.
+
+    Returns
+    -------
+    callable
+        Function that unboxes NumPy scalars before calling ``func``.
+    """
+    kind = values.dtype.kind
+    if kind == "O":
+        return func
+
+    if kind in "mM":
+
+        def wrapper(value: Any) -> str:
+            return func(maybe_unbox_numpy_scalar(value))
+
+    else:
+        # Cheaper than maybe_unbox_numpy_scalar
+        def wrapper(value: Any) -> str:
+            return func(value.item() if isinstance(value, np.generic) else value)
+
+    return wrapper
 
 
 class _GenericArrayFormatter:
@@ -1304,7 +1354,7 @@ class _GenericArrayFormatter:
             )
         inferred = lib.map_infer(vals, is_float)
         is_float_type = (
-            inferred  # type: ignore[operator]
+            inferred
             # vals may have 2 or more dimensions
             & np.all(notna(vals), axis=tuple(range(1, len(vals.shape))))
         )
@@ -1443,8 +1493,8 @@ class FloatArrayFormatter(_GenericArrayFormatter):
         def format_complex_with_na_rep(
             values: ArrayLike, formatter: Callable[..., Any], na_rep: str
         ) -> np.ndarray:
-            real_values = np.real(values).ravel()  # type: ignore[arg-type]
-            imag_values = np.imag(values).ravel()  # type: ignore[arg-type]
+            real_values = np.real(values).ravel()
+            imag_values = np.imag(values).ravel()
             real_mask, imag_mask = isna(real_values), isna(imag_values)
             formatted_lst = []
             for val, real_val, imag_val, re_isna, im_isna in zip(

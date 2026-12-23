@@ -1,6 +1,9 @@
 import array
+import builtins
 from collections import (
+    ChainMap,
     OrderedDict,
+    UserDict,
     UserList,
     abc,
     defaultdict,
@@ -17,8 +20,10 @@ from datetime import (
     datetime,
     timedelta,
 )
+from enum import IntEnum
 import functools
 import re
+from types import MappingProxyType
 import zoneinfo
 
 import numpy as np
@@ -64,6 +69,20 @@ MIXED_INT_DTYPES = [
 ]
 
 
+@pytest.fixture
+def frozendict_type():
+    if not hasattr(builtins, "frozendict"):
+        pytest.skip("builtin frozendict is not available")
+    return builtins.frozendict
+
+
+@pytest.fixture(params=["dict", "frozendict"])
+def dict_or_frozendict(request):
+    if request.param == "dict":
+        return dict
+    return request.getfixturevalue("frozendict_type")
+
+
 class TestDataFrameConstructors:
     def test_constructor_from_ndarray_with_str_dtype(self):
         # If we don't ravel/reshape around ensure_str_array, we end up
@@ -74,7 +93,7 @@ class TestDataFrameConstructors:
         tm.assert_frame_equal(df, expected)
 
     def test_constructor_from_2d_datetimearray(self):
-        dti = pd.date_range("2016-01-01", periods=6, tz="US/Pacific")
+        dti = pd.date_range("2016-01-01", periods=6, tz="America/Los_Angeles")
         dta = dti._data.reshape(3, 2)
 
         df = pd.DataFrame(dta)
@@ -116,7 +135,7 @@ class TestDataFrameConstructors:
         # don't cast a DatetimeIndex WITH a tz, leave as object
         # GH#6032
         naive = pd.DatetimeIndex(["2013-1-1 13:00", "2013-1-2 14:00"], name="B")
-        idx = naive.tz_localize("US/Pacific")
+        idx = naive.tz_localize("America/Los_Angeles")
 
         expected = pd.Series(np.array(idx.tolist(), dtype="object"), name="B")
         assert expected.dtype == idx.dtype
@@ -595,15 +614,15 @@ class TestDataFrameConstructors:
         assert frame_none_list._get_value(0, "a") is None
         tm.assert_frame_equal(frame_none, frame_none_list)
 
-    def test_constructor_dict_errors(self):
+    def test_constructor_dict_errors(self, dict_or_frozendict):
         # GH10856
         # dict with scalar values should raise error, even if columns passed
         msg = "If using all scalar values, you must pass an index"
         with pytest.raises(ValueError, match=msg):
-            pd.DataFrame({"a": 0.7})
+            pd.DataFrame(dict_or_frozendict({"a": 0.7}))
 
         with pytest.raises(ValueError, match=msg):
-            pd.DataFrame({"a": 0.7}, columns=["a"])
+            pd.DataFrame(dict_or_frozendict({"a": 0.7}), columns=["a"])
 
     @pytest.mark.parametrize("scalar", [2, np.nan, None, "D"])
     def test_constructor_invalid_items_unused(self, scalar):
@@ -720,7 +739,10 @@ class TestDataFrameConstructors:
     def test_constructor_2d_index(self):
         # GH 25416
         # handling of 2d index in construction
-        df = pd.DataFrame([[1]], columns=[[1]], index=[1, 2])
+        with tm.assert_produces_warning(
+            Pandas4Warning, match="Passing a list of arrays as an index"
+        ):
+            df = pd.DataFrame([[1]], columns=[[1]], index=[1, 2])
         expected = pd.DataFrame(
             [1, 1],
             index=pd.Index([1, 2], dtype="int64"),
@@ -728,7 +750,10 @@ class TestDataFrameConstructors:
         )
         tm.assert_frame_equal(df, expected)
 
-        df = pd.DataFrame([[1]], columns=[[1]], index=[[1, 2]])
+        with tm.assert_produces_warning(
+            Pandas4Warning, match="Passing a list of arrays as an index"
+        ):
+            df = pd.DataFrame([[1]], columns=[[1]], index=[[1, 2]])
         expected = pd.DataFrame(
             [1, 1],
             index=pd.MultiIndex(levels=[[1, 2]], codes=[[0, 1]]),
@@ -809,6 +834,108 @@ class TestDataFrameConstructors:
         data = dict_subclass(data.items())
         df = pd.DataFrame(data)
         tm.assert_frame_equal(refdf, df)
+
+    @pytest.mark.parametrize("mapping_cls", [MappingProxyType, UserDict, ChainMap])
+    def test_constructor_non_dict_mapping_preserved(self, mapping_cls):
+        # GH#71853: non-dict mappings continue to follow the list-like path
+        # iterating over keys, preserving existing behavior until a deprecation cycle.
+        data = {"a": [1, 2], "b": [3, 4]}
+        mapping = mapping_cls(data)
+        result = pd.DataFrame(mapping)
+        expected = pd.DataFrame(list(data.keys()))
+        tm.assert_frame_equal(result, expected)
+
+    @pytest.mark.parametrize(
+        "data, kwargs",
+        [
+            ({"b": [3, 4], "a": [1, 2]}, {}),
+            ({}, {}),
+            ({}, {"index": ["x"], "columns": ["a"]}),
+            ({"b": 3, "a": 1}, {"index": ["x", "y"]}),
+            (
+                {"b": [3, 4], "unused": [5, 6], "a": [1, 2]},
+                {"columns": ["a", "missing", "b", "a"]},
+            ),
+            ({("b", 1): [3, 4], ("a", 2): [1, 2]}, {}),
+        ],
+    )
+    def test_constructor_frozendict(self, frozendict_type, data, kwargs):
+        # GH#71853
+        mapping = frozendict_type(data)
+        result = pd.DataFrame(mapping, **kwargs)
+        expected = pd.DataFrame(data, **kwargs)
+        tm.assert_frame_equal(result, expected)
+
+    @pytest.mark.parametrize("values_type", ["dict", "series", "frozendict"])
+    @pytest.mark.parametrize("outer_mapping", [False, True])
+    @pytest.mark.parametrize("index", [None, ["z", "x", "missing"]])
+    def test_constructor_frozendict_alignment(
+        self, frozendict_type, values_type, outer_mapping, index
+    ):
+        # GH#71853
+        data = {"b": {"y": 3, "x": 4}, "a": {"z": 1, "y": 2}}
+        constructor = {
+            "dict": dict,
+            "series": pd.Series,
+            "frozendict": frozendict_type,
+        }[values_type]
+        mappings = {key: constructor(value) for key, value in data.items()}
+        if outer_mapping:
+            mappings = frozendict_type(mappings)
+        result = pd.DataFrame(mappings, index=index)
+        expected = pd.DataFrame(data, index=index)
+        if values_type == "series" and index is None:
+            expected = expected.sort_index()
+        tm.assert_frame_equal(result, expected)
+
+    @pytest.mark.parametrize(
+        "index",
+        [
+            pd.date_range("2020-01-01", periods=2),
+            pd.timedelta_range("0 days", periods=2),
+            pd.Index([np.nan, "x"]),
+            pd.MultiIndex.from_tuples([("a", 1), ("b", 2)]),
+        ],
+    )
+    def test_constructor_frozendict_index(self, frozendict_type, index):
+        # GH#71853: keep dict key conversion and missing-key alignment.
+        values = dict(zip(index, [1, 2], strict=True))
+        result = pd.DataFrame({"a": frozendict_type(values)}, index=index[::-1])
+        expected = pd.DataFrame({"a": values}, index=index[::-1])
+        tm.assert_frame_equal(result, expected)
+
+    def test_constructor_frozendict_mixed_array(self, frozendict_type):
+        # GH#71853: preserve the error for ambiguous mapping/array ordering.
+        data = {"a": frozendict_type({"x": 1}), "b": [2]}
+        msg = "Mixing dicts with non-Series may lead to ambiguous ordering"
+        with pytest.raises(ValueError, match=msg):
+            pd.DataFrame(data)
+
+    @pytest.mark.parametrize("dtype", [None, "float64", "Int64"])
+    def test_constructor_frozendict_dtype(self, frozendict_type, dtype):
+        # GH#71853
+        data = {"b": pd.Series([3, None], dtype="Int64"), "a": [1, 2]}
+        result = pd.DataFrame(frozendict_type(data), dtype=dtype)
+        expected = pd.DataFrame(data, dtype=dtype)
+        tm.assert_frame_equal(result, expected)
+
+    @pytest.mark.parametrize("copy", [None, True, False])
+    def test_constructor_frozendict_copy(self, frozendict_type, copy):
+        # GH#71853
+        array = np.array([1, 2])
+        series = pd.Series([3, 4])
+        extension = pd.array([5, None], dtype="Int64")
+        data = {"array": array, "series": series, "extension": extension}
+        result = pd.DataFrame(frozendict_type(data), copy=copy)
+        expected = pd.DataFrame(data, copy=copy)
+        tm.assert_frame_equal(result, expected)
+        assert np.shares_memory(result["array"].to_numpy(), array) is (copy is False)
+        assert np.shares_memory(result["series"].to_numpy(), series.to_numpy()) is (
+            copy is False
+        )
+        assert (result["extension"].array is extension) is (copy is False)
+        result.iloc[0, 1] = 99
+        assert series.iloc[0] == 3
 
     def test_constructor_defaultdict(self, float_frame):
         # try with defaultdict
@@ -1056,8 +1183,8 @@ class TestDataFrameConstructors:
             (pd.Period("2020-01"), PeriodDtype("M")),
             (pd.Interval(left=0, right=5), IntervalDtype("int64", "right")),
             (
-                pd.Timestamp("2011-01-01", tz="US/Eastern").as_unit("s"),
-                DatetimeTZDtype(unit="s", tz="US/Eastern"),
+                pd.Timestamp("2011-01-01", tz="America/New_York").as_unit("s"),
+                DatetimeTZDtype(unit="s", tz="America/New_York"),
             ),
         ],
     )
@@ -1206,10 +1333,10 @@ class TestDataFrameConstructors:
         assert len(frame.columns) == 3
         assert pd.isna(frame).values.all()
 
-        # cast type
-        msg = r"datetime64\[ns\] values and dtype=int64 is not supported"
-        with pytest.raises(TypeError, match=msg):
-            pd.DataFrame(mat, columns=["A", "B", "C"], index=[1, 2], dtype=np.int64)
+        # cast type, GH#55140
+        frame = pd.DataFrame(mat, columns=["A", "B", "C"], index=[1, 2], dtype=np.int64)
+        expected = np.full((2, 3), np.iinfo(np.int64).min, dtype=np.int64)
+        tm.assert_numpy_array_equal(frame.values, expected)
 
         # Check non-masked values
         mat2 = ma.copy(mat)
@@ -1424,7 +1551,10 @@ class TestDataFrameConstructors:
     def test_constructor_list_like_data_nested_list_column(self):
         # GH 32173
         arrays = [list("abcd"), list("cdef")]
-        result = pd.DataFrame([[1, 2, 3, 4], [4, 5, 6, 7]], columns=arrays)
+        with tm.assert_produces_warning(
+            Pandas4Warning, match="Passing a list of arrays as an index"
+        ):
+            result = pd.DataFrame([[1, 2, 3, 4], [4, 5, 6, 7]], columns=arrays)
 
         mi = pd.MultiIndex.from_arrays(arrays)
         expected = pd.DataFrame([[1, 2, 3, 4], [4, 5, 6, 7]], columns=mi)
@@ -1436,8 +1566,11 @@ class TestDataFrameConstructors:
         arrays = [list("abc"), list("cde")]
 
         msg = "3 columns passed, passed data had 4"
-        with pytest.raises(ValueError, match=msg):
-            pd.DataFrame([[1, 2, 3, 4], [4, 5, 6, 7]], columns=arrays)
+        with tm.assert_produces_warning(
+            Pandas4Warning, match="Passing a list of arrays as an index"
+        ):
+            with pytest.raises(ValueError, match=msg):
+                pd.DataFrame([[1, 2, 3, 4], [4, 5, 6, 7]], columns=arrays)
 
     def test_constructor_unequal_length_nested_list_column(self):
         # GH 32173
@@ -1445,8 +1578,11 @@ class TestDataFrameConstructors:
 
         # exception raised inside MultiIndex constructor
         msg = "all arrays must be same length"
-        with pytest.raises(ValueError, match=msg):
-            pd.DataFrame([[1, 2, 3, 4], [4, 5, 6, 7]], columns=arrays)
+        with tm.assert_produces_warning(
+            Pandas4Warning, match="Passing a list of arrays as an index"
+        ):
+            with pytest.raises(ValueError, match=msg):
+                pd.DataFrame([[1, 2, 3, 4], [4, 5, 6, 7]], columns=arrays)
 
     @pytest.mark.parametrize(
         "data",
@@ -1704,13 +1840,13 @@ class TestDataFrameConstructors:
         result = pd.DataFrame(data)
         tm.assert_frame_equal(result, result_custom)
 
-    def test_constructor_ragged(self):
+    def test_constructor_ragged(self, dict_or_frozendict):
         data = {
             "A": np.random.default_rng(2).standard_normal(10),
             "B": np.random.default_rng(2).standard_normal(8),
         }
         with pytest.raises(ValueError, match="All arrays must be of the same length"):
-            pd.DataFrame(data)
+            pd.DataFrame(dict_or_frozendict(data))
 
     def test_constructor_scalar(self):
         idx = pd.Index(range(3))
@@ -2158,20 +2294,20 @@ class TestDataFrameConstructors:
     def test_constructor_with_datetimes3(self):
         # GH 7594
         # don't coerce tz-aware
-        dt = datetime(2012, 1, 1, tzinfo=zoneinfo.ZoneInfo("US/Eastern"))
+        dt = datetime(2012, 1, 1, tzinfo=zoneinfo.ZoneInfo("America/New_York"))
 
         df = pd.DataFrame({"End Date": dt}, index=[0])
         assert df.iat[0, 0] == dt
         tm.assert_series_equal(
             df.dtypes,
-            pd.Series({"End Date": "datetime64[us, US/Eastern]"}, dtype=object),
+            pd.Series({"End Date": "datetime64[us, America/New_York]"}, dtype=object),
         )
 
         df = pd.DataFrame([{"End Date": dt}])
         assert df.iat[0, 0] == dt
         tm.assert_series_equal(
             df.dtypes,
-            pd.Series({"End Date": "datetime64[us, US/Eastern]"}, dtype=object),
+            pd.Series({"End Date": "datetime64[us, America/New_York]"}, dtype=object),
         )
 
     def test_constructor_with_datetimes4(self):
@@ -2183,14 +2319,14 @@ class TestDataFrameConstructors:
         dr = pd.date_range("20130101", periods=3, tz="UTC")
         df = pd.DataFrame({"value": dr})
         assert str(df.iat[0, 0].tz) == "UTC"
-        dr = pd.date_range("20130101", periods=3, tz="US/Eastern")
+        dr = pd.date_range("20130101", periods=3, tz="America/New_York")
         df = pd.DataFrame({"value": dr})
-        assert str(df.iat[0, 0].tz) == "US/Eastern"
+        assert str(df.iat[0, 0].tz) == "America/New_York"
 
     def test_constructor_with_datetimes5(self):
         # GH 7822
         # preserver an index with a tz on dict construction
-        i = pd.date_range("1/1/2011", periods=5, freq="10s", tz="US/Eastern")
+        i = pd.date_range("1/1/2011", periods=5, freq="10s", tz="America/New_York")
 
         expected = pd.DataFrame({"a": i.to_series().reset_index(drop=True)})
         df = pd.DataFrame()
@@ -2202,7 +2338,7 @@ class TestDataFrameConstructors:
 
     def test_constructor_with_datetimes6(self):
         # multiples
-        i = pd.date_range("1/1/2011", periods=5, freq="10s", tz="US/Eastern")
+        i = pd.date_range("1/1/2011", periods=5, freq="10s", tz="America/New_York")
         i_no_tz = pd.date_range("1/1/2011", periods=5, freq="10s")
         df = pd.DataFrame({"a": i, "b": i_no_tz})
         expected = pd.DataFrame(
@@ -2779,7 +2915,10 @@ class TestDataFrameConstructors:
         # GH 10863
         v = date(2011, 1, 1)
         tup = v, v
-        result = pd.DataFrame({tup: pd.Series(range(3), index=range(3))}, columns=[tup])
+        result = pd.DataFrame(
+            {tup: pd.Series(range(3), index=range(3))},
+            columns=pd.Index([tup], tupleize_cols=False),
+        )
         expected = pd.DataFrame([0, 1, 2], columns=pd.Index(pd.Series([tup])))
         tm.assert_frame_equal(result, expected)
 
@@ -2790,7 +2929,8 @@ class TestDataFrameConstructors:
         tup = day, day
         ts = pd.Timestamp(day) + timedelta(hours=1)
         result = pd.DataFrame(
-            {(ts, ts): pd.Series(range(3), index=range(3))}, columns=[tup]
+            {(ts, ts): pd.Series(range(3), index=range(3))},
+            columns=pd.Index([tup], tupleize_cols=False),
         )
         expected = pd.DataFrame(columns=pd.Index(pd.Series([tup])))
         tm.assert_frame_equal(result, expected)
@@ -2859,7 +2999,7 @@ class TestDataFrameConstructors:
 
     def test_with_mismatched_index_length_raises(self):
         # GH#33437
-        dti = pd.date_range("2016-01-01", periods=3, tz="US/Pacific")
+        dti = pd.date_range("2016-01-01", periods=3, tz="America/Los_Angeles")
         msg = "|".join(
             ["Shape of passed values", "Passed arrays should have the same length"]
         )
@@ -2878,16 +3018,22 @@ class TestDataFrameConstructors:
     def test_dataframe_constructor_infer_multiindex(self):
         index_lists = [["a", "a", "b", "b"], ["x", "y", "x", "y"]]
 
-        multi = pd.DataFrame(
-            np.random.default_rng(2).standard_normal((4, 4)),
-            index=[np.array(x) for x in index_lists],
-        )
+        with tm.assert_produces_warning(
+            Pandas4Warning, match="Passing a list of arrays as an index"
+        ):
+            multi = pd.DataFrame(
+                np.random.default_rng(2).standard_normal((4, 4)),
+                index=[np.array(x) for x in index_lists],
+            )
         assert isinstance(multi.index, pd.MultiIndex)
         assert not isinstance(multi.columns, pd.MultiIndex)
 
-        multi = pd.DataFrame(
-            np.random.default_rng(2).standard_normal((4, 4)), columns=index_lists
-        )
+        with tm.assert_produces_warning(
+            Pandas4Warning, match="Passing a list of arrays as an index"
+        ):
+            multi = pd.DataFrame(
+                np.random.default_rng(2).standard_normal((4, 4)), columns=index_lists
+            )
         assert isinstance(multi.columns, pd.MultiIndex)
 
     def test_constructor_reindex_integer_multiindex_to_flat(self):
@@ -2895,8 +3041,8 @@ class TestDataFrameConstructors:
         #  flat integer index reindexes rather than raising a buffer-dtype error
         df = pd.DataFrame(
             np.arange(9.0).reshape(3, 3),
-            columns=[[2, 2, 4], [6, 8, 10]],
-            index=[[4, 4, 8], [8, 10, 12]],
+            columns=pd.MultiIndex.from_arrays([[2, 2, 4], [6, 8, 10]]),
+            index=pd.MultiIndex.from_arrays([[4, 4, 8], [8, 10, 12]]),
         )
         result = pd.DataFrame(df.iloc[[0, 1]], index=[8, 10])
         expected = pd.DataFrame(np.nan, index=pd.Index([8, 10]), columns=df.columns)
@@ -2908,7 +3054,13 @@ class TestDataFrameConstructors:
             ([1, 2]),
             (["1", "2"]),
             (list(pd.date_range("1/1/2011", periods=2, freq="h"))),
-            (list(pd.date_range("1/1/2011", periods=2, freq="h", tz="US/Eastern"))),
+            (
+                list(
+                    pd.date_range(
+                        "1/1/2011", periods=2, freq="h", tz="America/New_York"
+                    )
+                )
+            ),
             ([pd.Interval(left=0, right=5)]),
         ],
     )
@@ -3026,9 +3178,11 @@ class TestDataFrameConstructors:
 
     def test_nested_list_columns(self):
         # GH 14467
-        result = pd.DataFrame(
-            [[1, 2, 3], [4, 5, 6]], columns=[["A", "A", "A"], ["a", "b", "c"]]
-        )
+        msg = "Passing a list of arrays as an index"
+        with tm.assert_produces_warning(Pandas4Warning, match=msg):
+            result = pd.DataFrame(
+                [[1, 2, 3], [4, 5, 6]], columns=[["A", "A", "A"], ["a", "b", "c"]]
+            )
         expected = pd.DataFrame(
             [[1, 2, 3], [4, 5, 6]],
             columns=pd.MultiIndex.from_tuples([("A", "a"), ("A", "b"), ("A", "c")]),
@@ -3193,7 +3347,7 @@ class TestDataFrameConstructors:
     )
     def test_construction_datetime_resolution_inference(self, cons):
         ts = pd.Timestamp(2999, 1, 1)
-        ts2 = ts.tz_localize("US/Pacific")
+        ts2 = ts.tz_localize("America/Los_Angeles")
 
         obj = cons([ts])
         res_dtype = tm.get_dtype(obj)
@@ -3201,7 +3355,7 @@ class TestDataFrameConstructors:
 
         obj2 = cons([ts2])
         res_dtype2 = tm.get_dtype(obj2)
-        assert res_dtype2 == "M8[us, US/Pacific]", res_dtype2
+        assert res_dtype2 == "M8[us, America/Los_Angeles]", res_dtype2
 
     def test_construction_nan_value_timedelta64_dtype(self):
         # GH#60064
@@ -3243,7 +3397,7 @@ class TestDataFrameConstructorIndexInference:
 
         ser1 = pd.Series(range(3), index=dti)
         ser2 = pd.Series(range(3), index=dti.tz_localize("UTC"))
-        ser3 = pd.Series(range(3), index=dti.tz_localize("US/Central"))
+        ser3 = pd.Series(range(3), index=dti.tz_localize("America/Chicago"))
         ser4 = pd.Series(range(3))
 
         # no tz-naive, but we do have mixed tzs and a non-DTI
@@ -3331,6 +3485,28 @@ class TestDataFrameConstructorWithDtypeCoercion:
         with pytest.raises(IntCastingNaNError, match=msg):
             pd.Series(arr[0]).astype("i8")
 
+    def test_intenum_dtype_object_preserved(self):
+        # GH#59380 - IntEnum members should not be cast to int when
+        # dtype=object is specified, matching Series behavior.
+        class Color(IntEnum):
+            BLUE = 1
+            RED = 2
+
+        colors = [Color.BLUE, Color.RED]
+
+        result = pd.DataFrame(colors, columns=["color"], dtype=object)
+        assert result["color"].dtype == object
+        assert all(isinstance(v, Color) for v in result["color"])
+
+        # Series with dtype=object correctly preserves IntEnum
+        ser = pd.Series(colors, dtype=object)
+        assert all(isinstance(v, Color) for v in ser)
+
+        # GH#59380 - mixed-type data with dtype=object preserves the
+        # original Python scalar types instead of converting them
+        mixed = pd.DataFrame([1, 2.5, 3], dtype=object)
+        assert [type(v) for v in mixed[0]] == [int, float, int]
+
 
 @pytest.mark.parametrize("data", [[[1], [np.nan]], {0: [1, np.nan]}])
 def test_constructor_nan_masked_dtype_distinguish_nan_and_na(data):
@@ -3345,7 +3521,7 @@ def test_constructor_nan_masked_dtype_distinguish_nan_and_na(data):
 
 
 class TestDataFrameConstructorWithDatetimeTZ:
-    @pytest.mark.parametrize("tz", ["US/Eastern", "dateutil/US/Eastern"])
+    @pytest.mark.parametrize("tz", ["America/New_York", "dateutil/America/New_York"])
     def test_construction_preserves_tzaware_dtypes(self, tz):
         # after GH#7822
         # these retain the timezones on dict construction
@@ -3413,26 +3589,26 @@ class TestDataFrameConstructorWithDatetimeTZ:
         # support datetime64 with tz
 
         idx = pd.Index(
-            pd.date_range("20130101", periods=3, tz="US/Eastern"), name="foo"
+            pd.date_range("20130101", periods=3, tz="America/New_York"), name="foo"
         )
         dr = pd.date_range("20130110", periods=3)
 
         # construction
         df = pd.DataFrame({"A": idx, "B": dr})
-        assert df["A"].dtype, "M8[ns, US/Eastern"
+        assert df["A"].dtype, "M8[ns, America/New_York"
         assert df["A"].name == "A"
         tm.assert_series_equal(df["A"], pd.Series(idx, name="A"))
         tm.assert_series_equal(df["B"], pd.Series(dr, name="B"))
 
     def test_from_index(self):
         # from index
-        idx2 = pd.date_range("20130101", periods=3, tz="US/Eastern", name="foo")
+        idx2 = pd.date_range("20130101", periods=3, tz="America/New_York", name="foo")
         df2 = pd.DataFrame(idx2)
         tm.assert_series_equal(df2["foo"], pd.Series(idx2, name="foo"))
         df2 = pd.DataFrame(pd.Series(idx2))
         tm.assert_series_equal(df2["foo"], pd.Series(idx2, name="foo"))
 
-        idx2 = pd.date_range("20130101", periods=3, tz="US/Eastern")
+        idx2 = pd.date_range("20130101", periods=3, tz="America/New_York")
         df2 = pd.DataFrame(idx2)
         tm.assert_series_equal(df2[0], pd.Series(idx2, name=0))
         df2 = pd.DataFrame(pd.Series(idx2))
@@ -3457,18 +3633,22 @@ class TestDataFrameConstructorWithDatetimeTZ:
     def test_frame_timeseries_column(self):
         # GH19157
         dr = pd.date_range(
-            start="20130101T10:00:00", periods=3, freq="min", tz="US/Eastern", unit="ns"
+            start="20130101T10:00:00",
+            periods=3,
+            freq="min",
+            tz="America/New_York",
+            unit="ns",
         )
         result = pd.DataFrame(dr, columns=["timestamps"])
         expected = pd.DataFrame(
             {
                 "timestamps": [
-                    pd.Timestamp("20130101T10:00:00", tz="US/Eastern"),
-                    pd.Timestamp("20130101T10:01:00", tz="US/Eastern"),
-                    pd.Timestamp("20130101T10:02:00", tz="US/Eastern"),
+                    pd.Timestamp("20130101T10:00:00", tz="America/New_York"),
+                    pd.Timestamp("20130101T10:01:00", tz="America/New_York"),
+                    pd.Timestamp("20130101T10:02:00", tz="America/New_York"),
                 ]
             },
-            dtype="M8[ns, US/Eastern]",
+            dtype="M8[ns, America/New_York]",
         )
         tm.assert_frame_equal(result, expected)
 
@@ -3506,9 +3686,9 @@ class TestDataFrameConstructorWithDatetimeTZ:
                     pd.Timestamp("2013-01-03 00:00:00"),
                 ],
                 [
-                    pd.Timestamp("2013-01-01 00:00:00-0500", tz="US/Eastern"),
+                    pd.Timestamp("2013-01-01 00:00:00-0500", tz="America/New_York"),
                     pd.NaT,
-                    pd.Timestamp("2013-01-03 00:00:00-0500", tz="US/Eastern"),
+                    pd.Timestamp("2013-01-03 00:00:00-0500", tz="America/New_York"),
                 ],
                 [
                     pd.Timestamp("2013-01-01 00:00:00+0100", tz="CET"),
@@ -3522,7 +3702,7 @@ class TestDataFrameConstructorWithDatetimeTZ:
 
         expected_dtypes = [
             "datetime64[us]",
-            "datetime64[us, US/Eastern]",
+            "datetime64[us, America/New_York]",
             "datetime64[us, CET]",
         ]
         assert (res.dtypes == expected_dtypes).all()
@@ -3540,10 +3720,13 @@ class TestDataFrameConstructorWithDatetimeTZ:
         arr = np.array(
             ["2020-01-01", "2020-06-01", "2021-01-01", "2021-06-01"], dtype="M8[ns]"
         ).reshape(2, 2)
-        result = pd.DataFrame(arr, dtype="datetime64[ns, US/Eastern]")
+        result = pd.DataFrame(arr, dtype="datetime64[ns, America/New_York]")
 
         expected = pd.DataFrame(
-            {i: pd.DatetimeIndex(arr[:, i]).tz_localize("US/Eastern") for i in range(2)}
+            {
+                i: pd.DatetimeIndex(arr[:, i]).tz_localize("America/New_York")
+                for i in range(2)
+            }
         )
         tm.assert_frame_equal(result, expected)
 
@@ -3610,11 +3793,11 @@ class TestDataFrameConstructorWithDatetimeTZ:
         dta = pd.array(pd.date_range("2020-01-01", periods=6, tz="UTC"))
         arr2d = dta.reshape(3, 2)
 
-        result = pd.DataFrame(arr2d, dtype="datetime64[ns, US/Eastern]")
+        result = pd.DataFrame(arr2d, dtype="datetime64[ns, America/New_York]")
         expected = pd.DataFrame(
             {
-                0: arr2d[:, 0].astype("datetime64[ns, US/Eastern]"),
-                1: arr2d[:, 1].astype("datetime64[ns, US/Eastern]"),
+                0: arr2d[:, 0].astype("datetime64[ns, America/New_York]"),
+                1: arr2d[:, 1].astype("datetime64[ns, America/New_York]"),
             }
         )
         tm.assert_frame_equal(result, expected)
@@ -3752,7 +3935,7 @@ class TestFromScalar:
         assert dtype == object
 
     def test_tzaware_data_tznaive_dtype(self, constructor, box, frame_or_series):
-        tz = "US/Eastern"
+        tz = "America/New_York"
         ts = pd.Timestamp("2019", tz=tz)
 
         if box is None or (frame_or_series is pd.DataFrame and box is dict):
@@ -3809,3 +3992,201 @@ class TestAllowNonNano:
     def test_frame_from_dict_allow_non_nano(self, arr):
         df = pd.DataFrame({0: arr})
         assert df.dtypes[0] == arr.dtype
+
+
+@pytest.mark.parametrize(
+    "data, kwargs",
+    [
+        ({"a": [1, None], "b": [3, 4]}, {}),
+        ({"a": pd.Series([1, None]), "b": pd.Series([3, 4], index=[1, 2])}, {}),
+        ([{"a": 1, "b": 3}, {"b": 4}], {}),
+        ([[1, 3], [None, 4]], {"columns": ["a", "b"]}),
+        ([pd.Series({"a": 1, "b": 3}), pd.Series({"b": 4})], {}),
+        (np.array([[1, 3], [None, 4]], dtype=object), {"columns": ["a", "b"]}),
+        (np.array([[1.0, 2.0], [np.nan, 3.0]]), {"columns": ["a", "b"]}),
+        (np.array([(1, 2.0)], dtype=[("a", "i8"), ("b", "f8")]), {}),
+        ({"a": [1, 2]}, {"columns": ["a", "b"]}),
+        ([], {"columns": ["a", "b"]}),
+        (1, {"index": [0, 1], "columns": ["a", "b"]}),
+    ],
+)
+def test_dtype_dict(data, kwargs):
+    # GH#71142 a listed column matches dtype=<its dtype>, others are inferred,
+    #  and keys that match no column are ignored
+    result = pd.DataFrame(data, dtype={"a": "Int64", "zz": "int8"}, **kwargs)
+    expected = pd.DataFrame(data, **kwargs)
+    expected["a"] = pd.DataFrame(data, dtype="Int64", **kwargs)["a"]
+    tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "data, kwargs",
+    [
+        ({"a": [2**53 + 1, None]}, {}),
+        ([{"a": 2**53 + 1}, {"a": None}], {}),
+        ([[2**53 + 1], [None]], {"columns": ["a"]}),
+    ],
+)
+def test_dtype_dict_int_with_missing_not_rounded(data, kwargs):
+    # GH#71142 cast from the raw values, not via float64 as astype after would
+    result = pd.DataFrame(data, dtype={"a": "Int64"}, **kwargs)
+    expected = pd.DataFrame({"a": pd.array([2**53 + 1, None], dtype="Int64")})
+    tm.assert_frame_equal(result, expected)
+
+
+def test_dtype_dict_list_of_ea_series():
+    # GH#71142 a listed column casts as dtype=<its dtype> would, not via
+    #  EA.astype, and an unlisted one keeps the common EA dtype
+    rows = [
+        pd.Series([1.5, 1.0], index=["a", "b"], dtype="Float64"),
+        pd.Series([2.0, 3.0], index=["a", "b"], dtype="Float64"),
+    ]
+    with pytest.raises(ValueError, match="Trying to coerce float values to integers"):
+        pd.DataFrame(rows, dtype={"a": "int64"})
+
+    result = pd.DataFrame(rows, dtype={"a": "float32"})
+    expected = pd.DataFrame(
+        {
+            "a": np.array([1.5, 2.0], dtype="float32"),
+            "b": pd.array([1.0, 3.0], dtype="Float64"),
+        }
+    )
+    tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "values, dtype, target",
+    [
+        ([[1, 2], [3, None]], "Int64", "float64"),
+        ([[1, 2], [3, None]], "Int64", "complex128"),
+        ([[1, 2], [3, None]], "Int64", "bool"),
+        ([[1, 2], [3, None]], "Int64", "object"),
+        ([[True, False], [True, None]], "boolean", "object"),
+        ([[True, False], [True, None]], "boolean", "Int64"),
+    ],
+)
+def test_dtype_dict_list_of_ea_series_with_na(values, dtype, target):
+    # GH#71142 NA in a listed column converts as with dtype=<its dtype>
+    rows = [pd.Series(row, index=["a", "b"], dtype=dtype) for row in values]
+    result = pd.DataFrame(rows, dtype={"b": target})
+    expected = pd.DataFrame(rows)
+    expected["b"] = pd.DataFrame(rows, dtype=target)["b"]
+    tm.assert_frame_equal(result, expected)
+
+
+def test_dtype_dict_1d_ea_input():
+    # GH#71142
+    cat = pd.Categorical(["x", "y"])
+    result = pd.DataFrame(cat, columns=["a"], dtype={"a": "object"})
+    expected = pd.DataFrame(cat, columns=["a"], dtype="object")
+    tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "data, kwargs",
+    [
+        ({"a": [1], "b": [2], "c": [3]}, {}),
+        ([[1, 2, 3]], {"columns": ["a", "b", "c"]}),
+        (np.array([[1, 2, 3]]), {"columns": ["a", "b", "c"]}),
+        (pd.DataFrame({"a": [1], "b": [2], "c": [3]}), {}),
+    ],
+)
+def test_dtype_dict_defaultdict(data, kwargs):
+    # GH#71142 like read_csv, the default applies to columns not listed
+    dtype = defaultdict(lambda: "float32", a="int8")
+    result = pd.DataFrame(data, dtype=dtype, **kwargs)
+    expected = pd.DataFrame(
+        {
+            "a": np.array([1], dtype="int8"),
+            "b": np.array([2], dtype="float32"),
+            "c": np.array([3], dtype="float32"),
+        }
+    )
+    tm.assert_frame_equal(result, expected)
+    assert list(dtype) == ["a"]
+
+
+def test_dtype_dict_duplicate_columns():
+    # GH#71142 a key applies to every column with that label
+    result = pd.DataFrame([[1, 2, 3]], columns=["a", "a", "b"], dtype={"a": "int8"})
+    assert list(result.dtypes) == [np.dtype("int8")] * 2 + [np.dtype("int64")]
+
+
+def test_dtype_dict_missing_column_int():
+    # GH#71142 a missing column listed as int is float, as with dtype="int64"
+    result = pd.DataFrame({"a": [1, 2]}, columns=["a", "b"], dtype={"b": "int64"})
+    expected = pd.DataFrame({"a": [1, 2], "b": [np.nan, np.nan]})
+    tm.assert_frame_equal(result, expected)
+
+
+def test_dtype_dict_object_ndarray_not_inferred():
+    # GH#71142 a column listed as object keeps the values, as with dtype=object
+    arr = np.array([[pd.Timestamp("2020"), 1]], dtype=object)
+    result = pd.DataFrame(arr, columns=["a", "b"], dtype={"a": object})
+    expected = pd.DataFrame(arr, columns=["a", "b"], dtype=object)
+    tm.assert_frame_equal(result, expected)
+
+
+def test_dtype_dict_columns_length_mismatch():
+    # GH#71142 the same error as without a dict
+    msg = r"len\(arrays\) must match len\(columns\)"
+    with pytest.raises(ValueError, match=msg):
+        pd.DataFrame(pd.array([1, 2]), columns=["a", "b"], dtype={"a": "Int64"})
+
+
+def test_dtype_dict_invalid_dtype():
+    # GH#71142 validated even when the key matches no column
+    with pytest.raises(TypeError, match="data type 'foo' not understood"):
+        pd.DataFrame({"a": [1]}, dtype={"b": "foo"})
+
+
+@pytest.mark.parametrize("copy", [None, False])
+def test_dtype_dict_frame_input(copy):
+    # GH#71142 writing to the result does not modify the input
+    df = pd.DataFrame({"a": [1, 2], "b": [3, 4]})
+    result = pd.DataFrame(df, dtype={"a": "Int64"}, copy=copy)
+    expected = pd.DataFrame({"a": pd.array([1, 2], dtype="Int64"), "b": [3, 4]})
+    tm.assert_frame_equal(result, expected)
+
+    result.iloc[0, 1] = 100
+    tm.assert_frame_equal(df, pd.DataFrame({"a": [1, 2], "b": [3, 4]}))
+
+
+@pytest.mark.parametrize("box", [pd.Series, pd.Index])
+@pytest.mark.parametrize("dtype", ["Int64", "M8[ns]"])
+def test_dtype_dict_series_index_input(box, dtype):
+    # GH#71142 writing to the result does not modify the input
+    obj = box([1, 2])
+    result = pd.DataFrame(obj, dtype={0: dtype})
+    tm.assert_frame_equal(result, pd.DataFrame(obj, dtype=dtype))
+
+    result.iloc[0, 0] = result.iloc[1, 0]
+    tm.assert_equal(obj, box([1, 2]))
+
+
+@pytest.mark.parametrize(
+    "values",
+    [
+        pd.date_range("2020", periods=3),
+        pd.date_range("2020", periods=3, tz="UTC"),
+        pd.timedelta_range("1D", periods=3),
+        pd.period_range("2020", periods=3),
+    ],
+)
+@pytest.mark.parametrize("dtype", ["int64", object, {0: "int64"}, {0: object}])
+def test_unnamed_datetimelike_series_dtype(values, dtype):
+    # GH#71692 matches a named Series
+    ser = pd.Series(values)
+    result = pd.DataFrame(ser, dtype=dtype)
+    expected = pd.DataFrame(ser.rename(0), dtype=dtype)
+    tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize("box", [np.array, pd.DataFrame])
+def test_dtype_dict_interleaved_columns(box):
+    # GH#71142 columns sharing a dtype need not be adjacent
+    values = np.arange(8).reshape(2, 4)
+    dtype = {0: "int8", 1: "Int64", 2: "int8"}
+    result = pd.DataFrame(box(values), dtype=dtype)
+    expected = pd.DataFrame(values).astype(dtype)
+    tm.assert_frame_equal(result, expected)
