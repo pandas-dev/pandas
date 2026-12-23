@@ -791,6 +791,80 @@ class TestStata:
 
         tm.assert_frame_equal(written_and_read_again.set_index("index"), expected)
 
+    def test_to_stata_weekly_preserves_year_end_and_missing(self):
+        # GH#71280
+        dates = pd.to_datetime(
+            [
+                "1959-12-31",
+                "1960-01-01",
+                "1960-01-07",
+                "1960-01-08",
+                "2001-12-30",
+                "2001-12-31",
+                "2002-01-01",
+                "2004-12-22",
+                "2004-12-23",
+                "2004-12-29",
+                "2004-12-30",
+                "2004-12-31",
+                "2005-01-01",
+                None,
+            ]
+        )
+        frame = DataFrame({"date": dates})
+        buf = io.BytesIO()
+        frame.to_stata(buf, convert_dates={"date": "tw"}, write_index=False)
+
+        buf.seek(0)
+        raw = read_stata(buf, convert_dates=False)["date"]
+        expected_raw = Series(
+            [
+                -1,
+                0,
+                0,
+                1,
+                2183,
+                2183,
+                2184,
+                2338,
+                2339,
+                2339,
+                2339,
+                2339,
+                2340,
+                float("nan"),
+            ],
+            name="date",
+            dtype=raw.dtype,
+        )
+        tm.assert_series_equal(raw, expected_raw)
+
+        buf.seek(0)
+        roundtrip = read_stata(buf)["date"]
+        expected_dates = Series(
+            pd.to_datetime(
+                [
+                    "1959-12-24",
+                    "1960-01-01",
+                    "1960-01-01",
+                    "1960-01-08",
+                    "2001-12-24",
+                    "2001-12-24",
+                    "2002-01-01",
+                    "2004-12-16",
+                    "2004-12-23",
+                    "2004-12-23",
+                    "2004-12-23",
+                    "2004-12-23",
+                    "2005-01-01",
+                    None,
+                ]
+            ),
+            name="date",
+            dtype=roundtrip.dtype,
+        )
+        tm.assert_series_equal(roundtrip, expected_dates)
+
     def test_write_missing_strings(self, temp_file):
         original = DataFrame([["1"], [None]], columns=["foo"])
 
