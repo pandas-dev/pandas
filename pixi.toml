@@ -308,6 +308,23 @@ cmd = [
   "--hook-stage",
   "manual",
   "--all-files",
+  "ty",
+  "&&",
+  "pre-commit",
+  "run",
+  "--verbose",
+  "--hook-stage",
+  "manual",
+  "--all-files",
+  "mypy",
+  "&&",
+  "pre-commit",
+  "run",
+  "--verbose",
+  "--hook-stage",
+  "manual",
+  "--all-files",
+  "stubtest",
 ]
 default-environment = "typing"
 
