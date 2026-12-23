@@ -1,10 +1,13 @@
 # cython: boundscheck=False, wraparound=False, cdivision=True
 
-from libc.math cimport fabs
 from libcpp.cmath cimport signbit
 from libcpp.deque cimport deque
 from libcpp.stack cimport stack
 from libcpp.unordered_map cimport unordered_map
+from libc.math cimport (
+    INFINITY,
+    fabs,
+)
 
 from pandas._libs.algos cimport (
     TiebreakEnumType,
@@ -831,6 +834,8 @@ cdef inline void track_peak_dev(
 
 
 cdef inline bint cancellation_suspected(
+    float64_t mean_x,
+    float64_t mean_y,
     float64_t ssqdm_xy,
     float64_t ssqdm_x,
     float64_t ssqdm_y,
@@ -857,9 +862,11 @@ cdef inline bint cancellation_suspected(
         return True
 
     return (
-        peak_dev_x * peak_dev_y * InvCondTol > fabs(ssqdm_xy)
-        or peak_dev_x * peak_dev_x * InvCondTol > ssqdm_x
-        or peak_dev_y * peak_dev_y * InvCondTol > ssqdm_y
+         peak_dev_x * peak_dev_y * InvCondTol > fabs(ssqdm_xy)
+    or peak_dev_x * peak_dev_x * PeakDevLimit > ssqdm_x
+    or peak_dev_y * peak_dev_y * PeakDevLimit > ssqdm_y
+    or ssqdm_x < mean_x * mean_x * PeakDevLimit < INFINITY
+    or ssqdm_y < mean_y * mean_y * PeakDevLimit < INFINITY
     )
 
 
