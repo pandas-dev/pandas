@@ -5,6 +5,7 @@ Utilities for conversion to writer-agnostic Excel representation.
 from __future__ import annotations
 
 import functools
+import heapq
 import itertools
 import re
 from typing import (
@@ -47,6 +48,7 @@ if TYPE_CHECKING:
         Callable,
         Hashable,
         Iterable,
+        Iterator,
         Mapping,
         Sequence,
     )
@@ -684,17 +686,16 @@ class ExcelFormatter:
         if self.index and isinstance(self.df.index, MultiIndex):
             coloffset = self.df.index.nlevels - 1
 
-        for lnum, name in enumerate(columns.names):
-            yield ExcelCell(
-                row=lnum,
-                col=coloffset,
-                val=name,
-                style=None,
-            )
-
         for lnum, (spans, levels, level_codes) in enumerate(
             zip(level_lengths, columns.levels, columns.codes, strict=True)
         ):
+            yield ExcelCell(
+                row=lnum,
+                col=coloffset,
+                val=columns.names[lnum],
+                style=None,
+            )
+
             # GH#62340 NaN labels have code -1, which would otherwise wrap around
             values = levels.take(level_codes, allow_fill=True)
             for i, span_val in spans.items():
@@ -803,28 +804,17 @@ class ExcelFormatter:
             if isinstance(self.df.index, PeriodIndex):
                 index_values = self.df.index.to_timestamp()
 
-            for idx, idxval in enumerate(index_values):
-                yield CssExcelCell(
-                    row=self.rowcounter + idx,
-                    col=0,
-                    val=idxval,
-                    style=None,
-                    css_styles=getattr(self.styler, "ctx_index", None),
-                    css_row=self._css_rows[idx],
-                    css_col=self._css_index_levels[0],
-                    css_converter=self.style_converter,
-                )
-            coloffset = 1
+            index_cells = [self._format_index_level(index_values, 0)]
         else:
-            coloffset = 0
+            index_cells = []
 
-        yield from self._generate_body(coloffset)
+        yield from self._generate_body(index_cells)
 
     def _format_hierarchical_rows(self) -> Iterable[ExcelCell]:
         if self._has_aliases or self.header:
             self.rowcounter += 1
 
-        gcolidx = 0
+        index_cells: list[Iterator[ExcelCell]] = []
 
         if self.index:
             index_labels = self.df.index.names
@@ -866,57 +856,71 @@ class ExcelFormatter:
                     if isinstance(values[0], Period):
                         values = values.to_timestamp()
 
-                    for i, span_val in spans.items():
-                        mergestart, mergeend = None, None
-                        if span_val > 1:
-                            mergestart = self.rowcounter + i + span_val - 1
-                            mergeend = gcolidx
-                        yield CssExcelCell(
-                            row=self.rowcounter + i,
-                            col=gcolidx,
-                            val=values[i],
-                            style=None,
-                            css_styles=getattr(self.styler, "ctx_index", None),
-                            css_row=self._css_rows[i],
-                            css_col=self._css_index_levels[gcolidx],
-                            css_converter=self.style_converter,
-                            mergestart=mergestart,
-                            mergeend=mergeend,
-                        )
-                    gcolidx += 1
+                    index_cells.append(
+                        self._format_index_level(values, len(index_cells), spans)
+                    )
 
             else:
                 # Format hierarchical rows with non-merged values.
                 for indexcolvals in zip(*self.df.index, strict=True):
-                    for idx, indexcolval in enumerate(indexcolvals):
-                        # GH#60099
-                        if isinstance(indexcolval, Period):
-                            indexcolval = indexcolval.to_timestamp()
+                    # GH#60099
+                    values = [
+                        val.to_timestamp() if isinstance(val, Period) else val
+                        for val in indexcolvals
+                    ]
+                    index_cells.append(
+                        self._format_index_level(values, len(index_cells))
+                    )
 
-                        yield CssExcelCell(
-                            row=self.rowcounter + idx,
-                            col=gcolidx,
-                            val=indexcolval,
-                            style=None,
-                            css_styles=getattr(self.styler, "ctx_index", None),
-                            css_row=self._css_rows[idx],
-                            css_col=self._css_index_levels[gcolidx],
-                            css_converter=self.style_converter,
-                        )
-                    gcolidx += 1
+        yield from self._generate_body(index_cells)
 
-        yield from self._generate_body(gcolidx)
+    def _format_index_level(
+        self, values, col: int, spans: dict[int, int] | None = None
+    ) -> Iterator[ExcelCell]:
+        """
+        Yield the cells of one index level, top to bottom.
+
+        If ``spans`` maps the position of each label to the number of rows it
+        covers, repeated labels are merged.
+        """
+        items = enumerate(values) if spans is None else ((i, values[i]) for i in spans)
+        for i, val in items:
+            mergestart, mergeend = None, None
+            if spans is not None and spans[i] > 1:
+                mergestart = self.rowcounter + i + spans[i] - 1
+                mergeend = col
+            yield CssExcelCell(
+                row=self.rowcounter + i,
+                col=col,
+                val=val,
+                style=None,
+                css_styles=getattr(self.styler, "ctx_index", None),
+                css_row=self._css_rows[i],
+                css_col=self._css_index_levels[col],
+                css_converter=self.style_converter,
+                mergestart=mergestart,
+                mergeend=mergeend,
+            )
 
     @property
     def _has_aliases(self) -> bool:
         """Whether the aliases for column names are present."""
         return is_list_like(self.header)
 
-    def _generate_body(self, coloffset: int) -> Iterable[ExcelCell]:
-        # Write the body of the frame data series by series.
-        for colidx in range(len(self.columns)):
-            series = self.df.iloc[:, colidx]
-            for i, val in enumerate(series):
+    def _generate_body(
+        self, index_cells: list[Iterator[ExcelCell]]
+    ) -> Iterable[ExcelCell]:
+        # GH#15392 write row by row, some engines can only append rows
+        return heapq.merge(
+            *index_cells,
+            self._format_values(coloffset=len(index_cells)),
+            key=lambda cell: cell.row,
+        )
+
+    def _format_values(self, coloffset: int) -> Iterator[ExcelCell]:
+        columns = [self.df.iloc[:, colidx] for colidx in range(len(self.columns))]
+        for i, row in enumerate(zip(*columns, strict=True)):
+            for colidx, val in enumerate(row):
                 yield CssExcelCell(
                     row=self.rowcounter + i,
                     col=colidx + coloffset,
