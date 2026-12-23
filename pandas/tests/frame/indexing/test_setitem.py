@@ -714,6 +714,41 @@ class TestDataFrameSetItem:
         expected = pd.Series([np.uint32, object, object, np.uint8], index=list("abcd"))
         tm.assert_series_equal(result, expected)
 
+    def test_setitem_numpy_bytes_array_to_object(self):
+        # GH#52617
+        arr = np.array([b"abc", b"de"], dtype="S3")
+        expected = pd.DataFrame({"a": [1, 2], "b": arr.astype(object)})
+        tm.assert_frame_equal(pd.DataFrame({"a": [1, 2], "b": arr}), expected)
+
+        df = pd.DataFrame({"a": [1, 2]})
+        df["b"] = arr
+        tm.assert_frame_equal(df, expected)
+
+        df = pd.DataFrame({"a": [1, 2]})
+        df.insert(1, "b", arr)
+        tm.assert_frame_equal(df, expected)
+
+        df = pd.DataFrame({"a": [1, 2]})
+        df.loc[:, "b"] = arr
+        tm.assert_frame_equal(df, expected)
+
+    def test_isetitem_numpy_bytes_array_2d_to_object(self):
+        # GH#52617
+        arr = np.array([[b"a", b"b"], [b"c", b"d"]], dtype="S1")
+        df = pd.DataFrame({"a": [1, 2], "b": [3, 4]})
+        df.isetitem([0, 1], arr)
+        expected = pd.DataFrame(arr.astype(object), columns=["a", "b"])
+        tm.assert_frame_equal(df, expected)
+
+    @pytest.mark.filterwarnings("ignore:.*chararray.*:DeprecationWarning")
+    def test_setitem_numpy_bytes_chararray_to_object(self):
+        # GH#52617 chararray.astype(object) raises
+        arr = np.array([b"abc", b"de"], dtype="S3")
+        df = pd.DataFrame({"a": [1, 2]})
+        df["b"] = arr.view(np.char.chararray)
+        expected = pd.DataFrame({"a": [1, 2], "b": arr.astype(object)})
+        tm.assert_frame_equal(df, expected)
+
     def test_boolean_mask_nullable_int64(self):
         # GH 28928
         result = pd.DataFrame({"a": [3, 4], "b": [5, 6]}).astype(

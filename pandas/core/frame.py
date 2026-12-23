@@ -6624,7 +6624,12 @@ class DataFrame(NDFrame, OpsMixin):
 
         if is_list_like(value):
             com.require_length_match(value, self.index)
-        return sanitize_array(value, self.index, copy=True, allow_2d=True), None
+        arr = sanitize_array(value, self.index, copy=True, allow_2d=True)
+        if isinstance(arr, np.ndarray) and arr.dtype.kind == "S":
+            # GH#52617 match the constructor, see _form_blocks
+            # asarray instead of astype, which raises for np.char.chararray
+            arr = np.asarray(arr, dtype=object)
+        return arr, None
 
     @property
     def _series(self):
