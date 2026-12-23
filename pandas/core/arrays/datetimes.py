@@ -443,8 +443,7 @@ class DatetimeArray(dtl.TimelikeOps, dtl.DatelikeOps):
         left_inclusive, right_inclusive = validate_inclusive(inclusive)
         tz = _infer_tz_from_endpoints(start, end, tz)
 
-        # Calendar offsets use wall time. Normalize before localizing so a
-        # shift to resolve a nonexistent midnight doesn't change the cadence.
+        # Normalize in local time first to prevent a nonexistent midnight from shifting subsequent dates.
         if freq is not None and not isinstance(freq, Tick):
             if start is not None and start.tz is not None:
                 start = start.tz_localize(None)
