@@ -1119,6 +1119,35 @@ class TestMerge:
                 df_badcolumn, on="col1", how="outer", indicator="custom_column_name"
             )
 
+    @pytest.mark.parametrize("indicator", [True, "source"])
+    @pytest.mark.parametrize("nlevels", [2, 3])
+    def test_merge_indicator_multiindex_columns(self, indicator, nlevels):
+        # GH#49325: indicator columns must use complete MultiIndex labels.
+        suffix = ("",) * (nlevels - 2)
+        left_key = ("one", "A") + suffix
+        right_key = ("two", "A") + suffix
+        left = pd.DataFrame(
+            [["a", 1], ["b", 2]],
+            columns=pd.MultiIndex.from_tuples([left_key, ("one", "B") + suffix]),
+        )
+        right = pd.DataFrame(
+            [["b", 3], ["c", 4]],
+            columns=pd.MultiIndex.from_tuples([right_key, ("two", "B") + suffix]),
+        )
+
+        kwargs = {"how": "outer", "left_on": [left_key], "right_on": [right_key]}
+        expected = merge(left, right, **kwargs)
+        name = "_merge" if indicator is True else indicator
+        expected[(name,) + ("",) * (nlevels - 1)] = pd.Categorical(
+            ["left_only", "both", "right_only"],
+            categories=["left_only", "right_only", "both"],
+        )
+
+        with tm.assert_produces_warning(None):
+            result = merge(left, right, indicator=indicator, **kwargs)
+
+        tm.assert_frame_equal(result, expected)
+
     def test_merge_indicator_multiple_columns(self):
         # Merge on multiple columns
         df3 = pd.DataFrame({"col1": [0, 1], "col2": ["a", "b"]})

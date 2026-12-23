@@ -1167,6 +1167,13 @@ class _MergeOperation:
                 "indicator option can only accept boolean or string arguments"
             )
 
+    @staticmethod
+    def _indicator_column_label(columns: Index, name: str) -> str | tuple[str, ...]:
+        # MultiIndex columns require a full-length key to avoid partial indexing.
+        if isinstance(columns, MultiIndex):
+            return (name,) + ("",) * (columns.nlevels - 1)
+        return name
+
     @final
     def _indicator_pre_merge(
         self, left: DataFrame, right: DataFrame
@@ -1194,11 +1201,13 @@ class _MergeOperation:
         left = left.copy(deep=False)
         right = right.copy(deep=False)
 
-        left["_left_indicator"] = 1
-        left["_left_indicator"] = left["_left_indicator"].astype("int8")
+        left_label = self._indicator_column_label(left.columns, "_left_indicator")
+        right_label = self._indicator_column_label(right.columns, "_right_indicator")
+        left[left_label] = 1
+        left[left_label] = left[left_label].astype("int8")
 
-        right["_right_indicator"] = 2
-        right["_right_indicator"] = right["_right_indicator"].astype("int8")
+        right[right_label] = 2
+        right[right_label] = right[right_label].astype("int8")
 
         return left, right
 
@@ -1210,18 +1219,24 @@ class _MergeOperation:
         This column indicates for each row of the output whether it was produced using
         the left, right or both inputs.
         """
-        result["_left_indicator"] = result["_left_indicator"].fillna(0)
-        result["_right_indicator"] = result["_right_indicator"].fillna(0)
+        left_label = self._indicator_column_label(result.columns, "_left_indicator")
+        right_label = self._indicator_column_label(result.columns, "_right_indicator")
+        assert self._indicator_name is not None
+        indicator_label = self._indicator_column_label(
+            result.columns, self._indicator_name
+        )
+        result[left_label] = result[left_label].fillna(0)
+        result[right_label] = result[right_label].fillna(0)
 
-        result[self._indicator_name] = Categorical(
-            (result["_left_indicator"] + result["_right_indicator"]),
+        result[indicator_label] = Categorical(
+            (result[left_label] + result[right_label]),
             categories=[1, 2, 3],
         )
-        result[self._indicator_name] = result[
-            self._indicator_name
-        ].cat.rename_categories(["left_only", "right_only", "both"])
+        result[indicator_label] = result[indicator_label].cat.rename_categories(
+            ["left_only", "right_only", "both"]
+        )
 
-        result = result.drop(labels=["_left_indicator", "_right_indicator"], axis=1)
+        result = result.drop(labels=[left_label, right_label], axis=1)
         return result
 
     @final
