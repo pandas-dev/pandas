@@ -11,10 +11,11 @@ on:
       - 3.1.x
     paths-ignore:
       - "doc/**"
-      # code-scanning workflows; checked by zizmor in security.yml
+      # code-scanning and lockfile-verification workflows; checked by zizmor in security.yml
       - ".github/workflows/codeql.yml"
       - ".github/workflows/scorecard.yml"
       - ".github/workflows/security.yml"
+      - ".github/workflows/verify-lockfile.yml"
 
 permissions: {}
 
@@ -139,7 +140,7 @@ jobs:
 
     steps:
     - name: Checkout
-      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      uses: actions/checkout@v7.0.1
       with:
         fetch-depth: 0
         persist-credentials: false
@@ -153,7 +154,7 @@ jobs:
       if: ${{ matrix.extra_loc && matrix.extra_apt }}
 
     - name: Create virtual environment with Pixi
-      uses: ./.github/actions/setup-pixi
+      uses: $/.github/actions/setup-pixi
       with:
         environment: ${{ matrix.environment }}
 
@@ -171,7 +172,7 @@ jobs:
           ci-check-import
 
     - name: Test (not single_cpu)
-      uses: ./.github/actions/run-tests
+      uses: $/.github/actions/run-tests
       id: test-not-single-cpu
       env:
         # Ensure port matches moto service
@@ -186,7 +187,7 @@ jobs:
 
     - name: Test (single_cpu)
       id: test-single-cpu
-      uses: ./.github/actions/run-tests
+      uses: $/.github/actions/run-tests
       env:
         # Ensure port matches moto service
         PANDAS_MOTO_URL: "http://localhost:5000"
@@ -200,7 +201,7 @@ jobs:
       if: ${{ matrix.pytest_marker_expression == '' && (always() && steps.build.outcome == 'success')}}
 
     - name: Upload test coverage to Codecov
-      uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+      uses: codecov/codecov-action@v7.1.1
       with:
         flags: unittests
         name: codecov-pandas-${{ matrix.name || format('{0}-{1}', matrix.platform, matrix.environment) }}
@@ -229,13 +230,13 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
 
       - name: Create virtual environment with Pixi
-        uses: ./.github/actions/setup-pixi
+        uses: $/.github/actions/setup-pixi
         with:
           environment: ${{ matrix.environment }}
 
@@ -252,7 +253,7 @@ jobs:
             build-pandas
 
       - name: Test
-        uses: ./.github/actions/run-tests
+        uses: $/.github/actions/run-tests
         with:
           environment: ${{ matrix.environment }}
           numprocesses: 'auto'
@@ -350,13 +351,13 @@ jobs:
       contents: read
     steps:
       - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
 
       - name: Create virtual environment with Pixi
-        uses: ./.github/actions/setup-pixi
+        uses: $/.github/actions/setup-pixi
         with:
           environment: mingw
 
@@ -381,13 +382,13 @@ jobs:
       cancel-in-progress: true
     steps:
       - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
 
       - name: Create virtual environment with Pixi
-        uses: ./.github/actions/setup-pixi
+        uses: $/.github/actions/setup-pixi
         with:
           environment: sanitizers
 
@@ -408,7 +409,7 @@ jobs:
           echo "ASAN_LIB_PATH=$(pixi run -e sanitizers clang -print-file-name=libclang_rt.asan-x86_64.so)" >> $GITHUB_ENV
 
       - name: Test
-        uses: ./.github/actions/run-tests
+        uses: $/.github/actions/run-tests
         env:
           LD_PRELOAD: ${{ env.ASAN_LIB_PATH }}
         with:
@@ -439,7 +440,7 @@ jobs:
       cancel-in-progress: true
     steps:
       - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -494,7 +495,7 @@ jobs:
 
       - name: Upload sanitizer logs
         if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: sanitizer-logs
           path: /tmp/sanitizer-logs/
@@ -542,13 +543,13 @@ jobs:
       PYTEST_TARGET: pandas
 
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
 
       - name: Set up Python Dev Version
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        uses: actions/setup-python@v7.1.0
         with:
           python-version: '3.16-dev'
 
@@ -579,12 +580,12 @@ jobs:
       cancel-in-progress: true
     steps:
       - name: Checkout pandas Repo
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
 
       - name: Build and test pandas for Pyodide
-        uses: pypa/cibuildwheel@c00fd09edf27d24e38c7ca523f71e198115bee93 # v4.4.0
+        uses: pypa/cibuildwheel@v4.4.0
         with:
           only: cp314-pyodide_wasm32

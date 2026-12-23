@@ -53,7 +53,7 @@ jobs:
     concurrency:
       group: ${{ github.actor }}-preview-docs
     steps:
-      - uses: pandas-dev/github-doc-previewer@7a1ea7e96d1a24578ec35eedd4256a7d80c3fef8 # v0.3.2
+      - uses: pandas-dev/github-doc-previewer@v0.3.2
         with:
           previewer-server: "https://pandas.pydata.org/preview"
           artifact-job: "Doc Build and Upload"
@@ -70,7 +70,7 @@ jobs:
       # member, collaborator, or bot, unless the label has been applied or
       # removed before.
       - &needs_triage_step
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        uses: actions/github-script@v9.0.0
         with:
           script: |
             const LABEL = 'Needs Triage';
@@ -104,7 +104,7 @@ jobs:
     steps:
       # Covers a `/take` that runs before the `needs_triage` job labels the issue
       - *needs_triage_step
-      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+      - uses: actions/github-script@v9.0.0
         with:
           script: |
             if (context.payload.comment.body.trim() !== '/take') return;
@@ -165,7 +165,7 @@ jobs:
     concurrency:
       group: assign-${{ github.event.issue.number }}
     steps:
-      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+      - uses: actions/github-script@v9.0.0
         with:
           script: |
             if (context.payload.comment.body.trim() !== '/untake') return;

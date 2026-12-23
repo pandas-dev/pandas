@@ -11,10 +11,11 @@ on:
       - 3.1.x
     paths-ignore:
       - "doc/**"
-      # code-scanning workflows; checked by zizmor in security.yml
+      # code-scanning and lockfile-verification workflows; checked by zizmor in security.yml
       - ".github/workflows/codeql.yml"
       - ".github/workflows/scorecard.yml"
       - ".github/workflows/security.yml"
+      - ".github/workflows/verify-lockfile.yml"
 
 defaults:
   run:
@@ -36,13 +37,13 @@ jobs:
 
     steps:
     - name: Checkout
-      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      uses: actions/checkout@v7.0.1
       with:
         fetch-depth: 0
         persist-credentials: false
 
     - name: Create virtual environment with Pixi
-      uses: ./.github/actions/setup-pixi
+      uses: $/.github/actions/setup-pixi
       with:
         environment: "doctests"
 
@@ -71,13 +72,13 @@ jobs:
 
     steps:
     - name: Checkout
-      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      uses: actions/checkout@v7.0.1
       with:
         fetch-depth: 0
         persist-credentials: false
 
     - name: Create virtual environment with Pixi
-      uses: ./.github/actions/setup-pixi
+      uses: $/.github/actions/setup-pixi
       with:
         environment: "typing"
 
@@ -103,13 +104,13 @@ jobs:
 
     steps:
     - name: Checkout
-      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      uses: actions/checkout@v7.0.1
       with:
         fetch-depth: 0
         persist-credentials: false
 
     - name: Create virtual environment with Pixi
-      uses: ./.github/actions/setup-pixi
+      uses: $/.github/actions/setup-pixi
       with:
         environment: "asv"
 

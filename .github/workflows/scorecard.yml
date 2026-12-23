@@ -23,10 +23,10 @@ jobs:
     if: github.repository_owner == 'pandas-dev' && github.ref == 'refs/heads/main'
 
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - uses: ossf/scorecard-action@23f22cd43608bae7a1f1fa2603d7314dee9538a5 # v2.6.0
+      - uses: ossf/scorecard-action@v2.6.0
         # the results file is written before publishing, so an error from the
         # Scorecard API (the reason it was removed in GH#50269) shouldn't fail
         # the run; a failed analysis still fails upload-sarif below
@@ -38,11 +38,11 @@ jobs:
           # .gitattributes export-ignores .github, so the default "archive"
           # mode (the GitHub tarball) doesn't see the workflows
           file_mode: git
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: SARIF file
           path: results.sarif
           retention-days: 5
-      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+      - uses: github/codeql-action/upload-sarif@v4.39.7
         with:
           sarif_file: results.sarif
