@@ -382,7 +382,7 @@ class _Unstacker:
         new_levels: FrozenList | list[Index]
 
         if isinstance(value_columns, MultiIndex):
-            new_levels = value_columns.levels + (self.removed_level_full,)  # pyright: ignore[reportOperatorIssue] # noqa: RUF005
+            new_levels = value_columns.levels + (self.removed_level_full,)  # noqa: RUF005
             new_names = value_columns.names + (self.removed_name,)  # noqa: RUF005
 
             new_codes = [lab.take(propagator) for lab in value_columns.codes]
@@ -863,7 +863,7 @@ def _stack_multi_columns(
         # but if unsorted can get a boolean
         # indexer
         if not isinstance(loc, slice):
-            slice_len = len(loc)  # type: ignore[arg-type]  # pyright: ignore[reportArgumentType]
+            slice_len = len(loc)  # type: ignore[arg-type]
         else:
             slice_len = loc.stop - loc.start
 

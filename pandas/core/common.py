@@ -374,7 +374,7 @@ def is_full_slice(obj: object, line: int) -> bool:
 def get_callable_name(obj: object) -> str | None:
     # typical case has name
     if hasattr(obj, "__name__"):
-        return obj.__name__  # pyright: ignore[reportAttributeAccessIssue]
+        return obj.__name__
     # some objects don't; could recurse
     if isinstance(obj, partial):
         return get_callable_name(obj.func)
@@ -536,7 +536,6 @@ def pipe[ObjT, **P, T](
     object : the return type of ``func``.
     """
     if isinstance(func, tuple):
-        # Assigning to func_ so pyright understands that it's a callable
         func_, target = func
         if target in kwargs:
             msg = f"{target} is both the pipe target and a keyword argument"

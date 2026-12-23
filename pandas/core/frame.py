@@ -2364,10 +2364,7 @@ class DataFrame(NDFrame, OpsMixin):
 
         if exclude:
             arr_exclude = (x for x in exclude if x in arr_columns)
-            to_remove = {
-                arr_columns.get_loc(col)
-                for col in arr_exclude  # pyright: ignore[reportUnhashable]
-            }
+            to_remove = {arr_columns.get_loc(col) for col in arr_exclude}
             arrays = [v for i, v in enumerate(arrays) if i not in to_remove]
 
             columns = columns.drop(exclude)
@@ -2513,13 +2510,9 @@ class DataFrame(NDFrame, OpsMixin):
             # columns, whichever is applicable.
             if is_dict_like(dtype_mapping):
                 if name in dtype_mapping:
-                    dtype_mapping = dtype_mapping[  # pyright: ignore[reportOptionalSubscript]
-                        name
-                    ]
+                    dtype_mapping = dtype_mapping[name]
                 elif index_int in dtype_mapping:
-                    dtype_mapping = dtype_mapping[  # pyright: ignore[reportOptionalSubscript]
-                        index_int
-                    ]
+                    dtype_mapping = dtype_mapping[index_int]
                 else:
                     dtype_mapping = None
 

@@ -39,7 +39,7 @@ def quantile_compat(
         return quantile_with_mask(
             values,
             mask,
-            fill_value,  # pyright: ignore[reportArgumentType]
+            fill_value,
             qs,
             interpolation,
         )

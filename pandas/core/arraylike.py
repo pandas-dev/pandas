@@ -465,7 +465,7 @@ def array_ufunc(self, ufunc: np.ufunc, method: str, *inputs: Any, **kwargs: Any)
         # for np.<ufunc>(..) calls
         # kwargs cannot necessarily be handled block-by-block, so only
         # take this path if there are no kwargs
-        mgr = inputs[0]._mgr  # pyright: ignore[reportGeneralTypeIssues]
+        mgr = inputs[0]._mgr
         result = mgr.apply(getattr(ufunc, method))
     else:
         # otherwise specific ufunc methods (eg np.<ufunc>.accumulate(..))

@@ -32,7 +32,7 @@ class ODSWriter(ExcelWriter["OpenDocumentSpreadsheet"]):
     _engine = "odf"
     _supported_extensions = (".ods",)
 
-    def __init__(  # pyright: ignore[reportInconsistentConstructor]
+    def __init__(
         self,
         path: FilePath | WriteExcelBuffer | ExcelWriter[Any],
         engine: str | None = None,

@@ -371,7 +371,7 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
             else:
                 values = values.fill_null(na)
             return values.to_numpy()
-        elif na is not lib.no_default and not isna(na):  # pyright: ignore [reportGeneralTypeIssues]
+        elif na is not lib.no_default and not isna(na):
             values = values.fill_null(na)
         return BooleanDtype().__from_arrow__(values)
 

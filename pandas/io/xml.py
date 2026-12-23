@@ -526,7 +526,7 @@ class _EtreeFrameParser(_XMLFrameParser):
                 "undeclared namespace prefix."
             ) from err
 
-        return elems  # pyright: ignore[reportReturnType]
+        return elems
 
     def _validate_names(self) -> None:
         children: list[Any]

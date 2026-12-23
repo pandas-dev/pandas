@@ -6,10 +6,10 @@ from pandas.core.internals.managers import (
 )
 
 __all__ = [
-    "Block",  # pyright:ignore[reportUnsupportedDunderAll]
+    "Block",
     "BlockManager",
-    "DatetimeTZBlock",  # pyright:ignore[reportUnsupportedDunderAll]
-    "ExtensionBlock",  # pyright:ignore[reportUnsupportedDunderAll]
+    "DatetimeTZBlock",
+    "ExtensionBlock",
     "SingleBlockManager",
     "concatenate_managers",
     "make_block",

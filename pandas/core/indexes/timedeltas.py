@@ -1100,7 +1100,7 @@ def timedelta_range(
         if freq is not None:
             freq = cast("Tick | Day", freq)
             creso = abbrev_to_npy_unit(unit)
-            if freq._creso > creso:  # pyright: ignore[reportAttributeAccessIssue]
+            if freq._creso > creso:
                 unit = cast("TimeUnit", freq.base.freqstr)
 
     tdarr = TimedeltaArray._generate_range(

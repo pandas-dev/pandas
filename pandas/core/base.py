@@ -1423,7 +1423,7 @@ class IndexOpsMixin(OpsMixin):
         24
         """
         if hasattr(self.array, "memory_usage"):
-            return self.array.memory_usage(  # pyright: ignore[reportAttributeAccessIssue]
+            return self.array.memory_usage(
                 deep=deep,
             )
 

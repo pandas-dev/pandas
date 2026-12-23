@@ -1713,7 +1713,7 @@ class RangeIndex(Index):
         return Series(data, index=self.copy(), name=name)
 
     @overload
-    def searchsorted(  # type: ignore[overload-overlap]  # pyright: ignore[reportOverlappingOverload]
+    def searchsorted(  # type: ignore[overload-overlap]
         self,
         value: ScalarLike_co,
         side: Literal["left", "right"] = ...,

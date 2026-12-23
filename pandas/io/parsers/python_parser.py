@@ -422,7 +422,7 @@ class PythonParser(ParserBase):
                 # but replace nans to ensure to_datetime works
                 mask = algorithms.isin(
                     values,
-                    set(col_na_values) | col_na_fvalues,  # pyright: ignore[reportArgumentType]
+                    set(col_na_values) | col_na_fvalues,
                 )
                 np.putmask(values, mask, np.nan)
                 result[c] = values
@@ -536,9 +536,9 @@ class PythonParser(ParserBase):
                     return array_type._from_sequence_of_strings(  # type: ignore[call-arg]
                         values_str,
                         dtype=cast_type,
-                        true_values=self.true_values,  # pyright: ignore[reportCallIssue]
-                        false_values=self.false_values,  # pyright: ignore[reportCallIssue]
-                        none_values=self.na_values,  # pyright: ignore[reportCallIssue]
+                        true_values=self.true_values,
+                        false_values=self.false_values,
+                        none_values=self.na_values,
                     )
                 elif cast_type._is_boolean and (self.true_values or self.false_values):
                     # GH#47534 these dtypes do not take true_values/false_values,
@@ -1651,7 +1651,7 @@ def _validate_skipfooter_arg(skipfooter: int) -> int:
     if skipfooter < 0:
         raise ValueError("skipfooter cannot be negative")
 
-    return skipfooter  # pyright: ignore[reportReturnType]
+    return skipfooter
 
 
 def _validate_integer_cast(

@@ -493,7 +493,7 @@ def eval(
                 if inplace and isinstance(target, NDFrame):
                     target.loc[:, label] = ret
                 else:
-                    target[label] = ret  # pyright: ignore[reportIndexIssue]
+                    target[label] = ret
             except (TypeError, IndexError) as err:
                 raise ValueError("Cannot assign expression output to target") from err
 

@@ -15,7 +15,7 @@ __all__ = [
     "reset_option",
     "set_option",
 ]
-from pandas._config import dates  # pyright: ignore[reportUnusedImport]  # noqa: F401
+from pandas._config import dates  # noqa: F401
 from pandas._config.config import (
     _global_config,
     describe_option,

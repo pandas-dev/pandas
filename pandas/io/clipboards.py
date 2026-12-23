@@ -98,7 +98,7 @@ def read_clipboard(
     # inspect no more than the 10 first lines, if they
     # all contain an equal number (>0) of tabs, infer
     # that this came from excel and set 'sep' accordingly
-    lines = text[:10000].split("\n")[:-1][:10]  # pyright: ignore[reportOptionalSubscript]
+    lines = text[:10000].split("\n")[:-1][:10]
 
     # Need to remove leading white space, since read_csv
     # accepts:

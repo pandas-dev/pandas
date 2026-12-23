@@ -331,7 +331,7 @@ def _new_Index(cls: type[Index], d: dict[str, Any]) -> Index:
         # Prevent Index.__new__ from conducting inference;
         #  "data" key not in RangeIndex
         d["dtype"] = d["data"].dtype
-    return cls.__new__(cls, **d)  # pyright: ignore[reportArgumentType]
+    return cls.__new__(cls, **d)
 
 
 @set_module("pandas")
@@ -544,7 +544,7 @@ class Index(IndexOpsMixin, PandasObject):
         if isinstance(data, (range, RangeIndex)):
             result = RangeIndex(start=data, copy=bool(copy), name=name)
             if dtype is not None:
-                return result.astype(dtype, copy=False)  # type: ignore[return-value]  # pyright: ignore[reportReturnType]
+                return result.astype(dtype, copy=False)  # type: ignore[return-value]
             # error: Incompatible return value type (got "MultiIndex",
             # expected "Self")
             return result  # type: ignore[return-value]
@@ -635,7 +635,7 @@ class Index(IndexOpsMixin, PandasObject):
             out, (ABCDatetimeIndex, ABCTimedeltaIndex)
         ):
             out._freq = data._freq
-        return out  # type: ignore[return-value]  # pyright: ignore[reportReturnType]
+        return out  # type: ignore[return-value]
 
     @classmethod
     def _ensure_array(cls, data: ArrayLike, dtype: DtypeObj, copy: bool) -> ArrayLike:
@@ -880,10 +880,10 @@ class Index(IndexOpsMixin, PandasObject):
             return True
         elif not hasattr(other, "_id"):
             return False
-        elif self._id is None or other._id is None:  # pyright: ignore[reportAttributeAccessIssue]
+        elif self._id is None or other._id is None:
             return False
         else:
-            return self._id is other._id  # pyright: ignore[reportAttributeAccessIssue]
+            return self._id is other._id
 
     @final
     def _reset_identity(self) -> None:
@@ -1387,7 +1387,7 @@ class Index(IndexOpsMixin, PandasObject):
         except IndexError as err:
             # same wording as Series.take
             raise IndexError("indices are out-of-bounds") from err
-        return self._constructor._simple_new(taken, name=self.name)  # pyright: ignore[reportArgumentType]
+        return self._constructor._simple_new(taken, name=self.name)
 
     def repeat(self, repeats: int | Sequence[int], axis: None = None) -> Self:
         """
@@ -1428,7 +1428,7 @@ class Index(IndexOpsMixin, PandasObject):
         """
         repeats = ensure_platform_int(repeats)  # type: ignore[assignment]
         nv.validate_repeat((), {"axis": axis})
-        res_values = self._values.repeat(repeats)  # pyright: ignore[reportArgumentType]
+        res_values = self._values.repeat(repeats)
 
         # _constructor so RangeIndex-> Index with an int64 dtype
         return self._constructor._simple_new(res_values, name=self.name)
@@ -1654,7 +1654,7 @@ class Index(IndexOpsMixin, PandasObject):
     def _mpl_repr(self) -> np.ndarray:
         # how to represent ourselves to matplotlib
         if isinstance(self.dtype, np.dtype) and self.dtype.kind == "M":
-            return self.astype(object, copy=False)._values  # type: ignore[return-value]  # pyright: ignore[reportReturnType]
+            return self.astype(object, copy=False)._values  # type: ignore[return-value]
         elif isinstance(self.dtype, ExtensionDtype):
             values = cast("ExtensionArray", self._values)
             if self.dtype.kind in "mM":
@@ -1667,7 +1667,7 @@ class Index(IndexOpsMixin, PandasObject):
                 return values.to_numpy(na_value=np.nan)
             else:
                 return values.to_numpy()
-        return self._values  # type: ignore[return-value]  # pyright: ignore[reportReturnType]
+        return self._values  # type: ignore[return-value]
 
     _default_na_rep = "NaN"
 
@@ -1747,13 +1747,13 @@ class Index(IndexOpsMixin, PandasObject):
         if len(self) > 0:
             head = self[0]
             if hasattr(head, "format") and not isinstance(head, str):
-                head = head.format()  # pyright: ignore[reportAttributeAccessIssue]
+                head = head.format()
             elif needs_i8_conversion(self.dtype) or is_float(head):
                 # e.g. Timedelta or NaN, display as values, not quoted
                 head = self._formatter_func(head).replace("'", "")
             tail = self[-1]
             if hasattr(tail, "format") and not isinstance(tail, str):
-                tail = tail.format()  # pyright: ignore[reportAttributeAccessIssue]
+                tail = tail.format()
             elif needs_i8_conversion(self.dtype) or is_float(tail):
                 # e.g. Timedelta or NaN, display as values, not quoted
                 tail = self._formatter_func(tail).replace("'", "")
@@ -2014,7 +2014,7 @@ class Index(IndexOpsMixin, PandasObject):
             else:
                 names = [default] if self.name is None else [self.name]
 
-        return names  # pyright: ignore[reportReturnType]
+        return names
 
     def _get_names(self) -> FrozenList:
         """
@@ -2213,7 +2213,7 @@ class Index(IndexOpsMixin, PandasObject):
 
         idx._set_names(names, level=level)  # type: ignore[arg-type]
         if not inplace:
-            return idx  # pyright: ignore[reportReturnType]
+            return idx
         return None
 
     @overload
@@ -3424,7 +3424,7 @@ class Index(IndexOpsMixin, PandasObject):
             #  (actually don't need either unique, but without this restriction
             #  test_union_same_value_duplicated_in_both fails)
             try:
-                return self._outer_indexer(other)[0]  # pyright: ignore[reportArgumentType]
+                return self._outer_indexer(other)[0]
             except TypeError:
                 # incomparable objects; should only be for object dtype
                 value_list = list(lvals)
@@ -3581,7 +3581,7 @@ class Index(IndexOpsMixin, PandasObject):
         """
         if self._can_use_libjoin and other._can_use_libjoin:
             try:
-                res_indexer, indexer, _ = self._inner_indexer(other)  # pyright: ignore[reportArgumentType]
+                res_indexer, indexer, _ = self._inner_indexer(other)
             except TypeError:
                 # non-comparable; should only be for object dtype
                 pass
@@ -3841,7 +3841,7 @@ class Index(IndexOpsMixin, PandasObject):
         left_indexer = np.setdiff1d(
             np.arange(this.size), common_indexer, assume_unique=True
         )
-        left_diff = this.take(left_indexer)  # pyright: ignore[reportArgumentType]
+        left_diff = this.take(left_indexer)
 
         # {other} minus {this}
         right_indexer = (indexer == -1).nonzero()[0]
@@ -4112,7 +4112,7 @@ class Index(IndexOpsMixin, PandasObject):
             else:
                 tgt_values = target._get_engine_target()
 
-            indexer = self._engine.get_indexer(tgt_values)  # pyright: ignore[reportArgumentType]
+            indexer = self._engine.get_indexer(tgt_values)
 
         if method is not None and target._can_hold_na and not target._is_multi:
             # GH#32572 NaT/NaN in the target should not be matched
@@ -4896,18 +4896,18 @@ class Index(IndexOpsMixin, PandasObject):
                     pass
 
         names = other.names if how == "right" else self.names
-        if join_index.names != names:  # pyright: ignore[reportAttributeAccessIssue]
-            join_index = join_index.set_names(names)  # pyright: ignore[reportAttributeAccessIssue]
+        if join_index.names != names:
+            join_index = join_index.set_names(names)
 
         if join_index is self:
             lindexer = None
         else:
-            lindexer = self.get_indexer_for(join_index)  # pyright: ignore[reportArgumentType]
+            lindexer = self.get_indexer_for(join_index)
         if join_index is other:
             rindexer = None
         else:
-            rindexer = other.get_indexer_for(join_index)  # pyright: ignore[reportArgumentType]
-        return join_index, lindexer, rindexer  # pyright: ignore[reportReturnType]
+            rindexer = other.get_indexer_for(join_index)
+        return join_index, lindexer, rindexer
 
     @final
     def _join_multi(
@@ -5195,15 +5195,15 @@ class Index(IndexOpsMixin, PandasObject):
                 # We can perform much better than the general case
                 join_index = self
                 lidx = None
-                ridx = self._left_indexer_unique(other)  # pyright: ignore[reportArgumentType]
+                ridx = self._left_indexer_unique(other)
             else:
-                join_array, lidx, ridx = self._left_indexer(other)  # pyright: ignore[reportArgumentType]
+                join_array, lidx, ridx = self._left_indexer(other)
                 join_index, lidx, ridx = self._wrap_join_result(
                     join_array,
-                    other,  # pyright: ignore[reportArgumentType]
+                    other,
                     lidx,
                     ridx,
-                    how,  # pyright: ignore[reportArgumentType]
+                    how,
                 )
         elif how == "right":
             if self.is_unique:
@@ -5215,28 +5215,28 @@ class Index(IndexOpsMixin, PandasObject):
                 join_array, ridx, lidx = other._left_indexer(self)
                 join_index, lidx, ridx = self._wrap_join_result(
                     join_array,
-                    other,  # pyright: ignore[reportArgumentType]
+                    other,
                     lidx,
                     ridx,
-                    how,  # pyright: ignore[reportArgumentType]
+                    how,
                 )
         elif how == "inner":
-            join_array, lidx, ridx = self._inner_indexer(other)  # pyright: ignore[reportArgumentType]
+            join_array, lidx, ridx = self._inner_indexer(other)
             join_index, lidx, ridx = self._wrap_join_result(
                 join_array,
-                other,  # pyright: ignore[reportArgumentType]
+                other,
                 lidx,
                 ridx,
-                how,  # pyright: ignore[reportArgumentType]
+                how,
             )
         elif how == "outer":
-            join_array, lidx, ridx = self._outer_indexer(other)  # pyright: ignore[reportArgumentType]
+            join_array, lidx, ridx = self._outer_indexer(other)
             join_index, lidx, ridx = self._wrap_join_result(
                 join_array,
-                other,  # pyright: ignore[reportArgumentType]
+                other,
                 lidx,
                 ridx,
-                how,  # pyright: ignore[reportArgumentType]
+                how,
             )
 
         lidx = None if lidx is None else ensure_platform_int(lidx)
@@ -5932,7 +5932,7 @@ class Index(IndexOpsMixin, PandasObject):
         names = {obj.name for obj in to_concat}
         name = None if len(names) > 1 else self.name
 
-        return self._concat(to_concat, name)  # pyright: ignore[reportArgumentType]
+        return self._concat(to_concat, name)
 
     def _concat(self, to_concat: list[Index], name: Hashable) -> Index:
         """
@@ -6203,7 +6203,7 @@ class Index(IndexOpsMixin, PandasObject):
             if isinstance(loc, slice):
                 return self[loc][-1]
 
-        return self[loc]  # pyright: ignore[reportReturnType]
+        return self[loc]
 
     def asof_locs(
         self, where: Index, mask: npt.NDArray[np.bool_]
@@ -6258,7 +6258,7 @@ class Index(IndexOpsMixin, PandasObject):
         """
         # TODO: will be fixed when ExtensionArray.searchsorted() is fixed
         locs = self._values[mask].searchsorted(
-            where._values,  # pyright: ignore[reportArgumentType]
+            where._values,
             side="right",
         )
         locs = np.where(locs > 0, locs - 1, 0)
@@ -6384,9 +6384,9 @@ class Index(IndexOpsMixin, PandasObject):
         sorted_index = self.take(_as)
 
         if return_indexer:
-            return sorted_index, _as  # pyright: ignore[reportReturnType]
+            return sorted_index, _as
         else:
-            return sorted_index  # pyright: ignore[reportReturnType]
+            return sorted_index
 
     def shift(self, periods: int = 1, freq: Frequency | None = None) -> Self:
         """
@@ -6586,7 +6586,7 @@ class Index(IndexOpsMixin, PandasObject):
         else:
             tgt_values = target._get_engine_target()
 
-        indexer, missing = self._engine.get_indexer_non_unique(tgt_values)  # pyright: ignore[reportArgumentType]
+        indexer, missing = self._engine.get_indexer_non_unique(tgt_values)
         return ensure_platform_int(indexer), ensure_platform_int(missing)
 
     @final
@@ -6662,12 +6662,12 @@ class Index(IndexOpsMixin, PandasObject):
             keyarr = com.asarray_tuplesafe(keyarr)
 
         if self._index_as_unique:
-            indexer = self.get_indexer_for(keyarr)  # pyright: ignore[reportArgumentType]
+            indexer = self.get_indexer_for(keyarr)
             if not isinstance(keyarr, Index):
                 keyarr = ensure_index(keyarr)
                 keyarr.name = self.name
         else:
-            keyarr, indexer, new_indexer = self._reindex_non_unique(keyarr)  # type: ignore[arg-type]  # pyright: ignore[reportArgumentType]
+            keyarr, indexer, new_indexer = self._reindex_non_unique(keyarr)  # type: ignore[arg-type]
 
         self._raise_if_missing(keyarr, indexer, axis_name)
 
@@ -6839,7 +6839,7 @@ class Index(IndexOpsMixin, PandasObject):
                     can_cast = other._can_hold_na
                 else:
                     # the max check keeps the cast from wrapping out-of-range keys
-                    can_cast = other_min >= 0 and (  # type: ignore[operator]  # pyright: ignore[reportOperatorIssue]
+                    can_cast = other_min >= 0 and (  # type: ignore[operator]
                         other.dtype.itemsize <= self.dtype.itemsize  # type: ignore[union-attr]
                         or other.max() < 2 ** (8 * self.dtype.itemsize)  # type: ignore[union-attr]
                     )
@@ -7377,7 +7377,7 @@ class Index(IndexOpsMixin, PandasObject):
             # everything for it to work (element ordering, search side and
             # resulting value).
             pos = self[::-1].searchsorted(  # type: ignore[call-overload]
-                label,  # pyright: ignore[reportArgumentType]
+                label,
                 side="right" if side == "left" else "left",
             )
             return maybe_unbox_numpy_scalar(len(self) - pos)

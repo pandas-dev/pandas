@@ -476,7 +476,7 @@ class HTMLFormatter:
 
             row = []
             if self.fmt.index:
-                row.append(index_values[i])  # pyright: ignore[reportArgumentType]
+                row.append(index_values[i])
             # see gh-22579
             # Column misalignment also occurs for
             # a standard index when the columns index is named.

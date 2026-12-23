@@ -234,7 +234,7 @@ class TimeConverter(munits.ConversionInterface):
         if unit != "time":
             return None
 
-        majloc = mpl.ticker.AutoLocator()  # pyright: ignore[reportAttributeAccessIssue]
+        majloc = mpl.ticker.AutoLocator()
         majfmt = TimeFormatter(majloc)
         return munits.AxisInfo(majloc=majloc, majfmt=majfmt, label="time")
 
@@ -244,7 +244,7 @@ class TimeConverter(munits.ConversionInterface):
 
 
 # time formatter
-class TimeFormatter(mpl.ticker.Formatter):  # pyright: ignore[reportAttributeAccessIssue]
+class TimeFormatter(mpl.ticker.Formatter):
     def __init__(self, locs) -> None:
         self.set_locs(locs)
 
@@ -298,7 +298,7 @@ class PeriodConverter(mdates.DateConverter):
 
         if not hasattr(axis, "freq"):
             raise TypeError("Axis must have `freq` set to convert to Periods")
-        freq = to_offset(axis.freq, is_period=True)  # pyright: ignore[reportAttributeAccessIssue]
+        freq = to_offset(axis.freq, is_period=True)
         return PeriodConverter.convert_from_freq(values, freq)
 
     @staticmethod
@@ -384,7 +384,7 @@ def _get_datevalue(date, freq):
         if FreqGroup.from_period_dtype_code(dtype_code).value < FreqGroup.FR_DAY.value:
             # Coarser axes keep flooring: their own data and user ticks sit
             #  at the period that contains them.
-            return period.ordinal  # pyright: ignore[reportAttributeAccessIssue]
+            return period.ordinal
         # GH#18467 place off-period dates between ordinals instead of flooring;
         #  a string can still carry a tz, and Period used its wall time
         offset = Timestamp(date).tz_localize(None) - period.start_time
@@ -664,7 +664,7 @@ def _get_periods_per_ymd(freq: BaseOffset) -> tuple[int, int, int]:
 
     ppd = -1  # placeholder for above-day freqs
 
-    if dtype_code >= FreqGroup.FR_HR.value:  # pyright: ignore[reportAttributeAccessIssue]
+    if dtype_code >= FreqGroup.FR_HR.value:
         # error: "BaseOffset" has no attribute "_creso"
         ppd = periods_per_day(freq._creso)  # type: ignore[attr-defined]
         ppm = 28 * ppd
@@ -870,7 +870,7 @@ def _daily_finder(
     elif span <= periodsperyear // 4:
         month_start = _period_break(dates_, "month")
         info_maj[month_start] = True
-        if dtype_code < FreqGroup.FR_HR.value:  # pyright: ignore[reportAttributeAccessIssue]
+        if dtype_code < FreqGroup.FR_HR.value:
             info["min"] = True
         else:
             day_start = _period_break(dates_, "day")
@@ -915,7 +915,7 @@ def _daily_finder(
         info_min[month_start] = True
         info_min[year_start] = False
 
-        month_break = dates_[month_start].month  # pyright: ignore[reportAttributeAccessIssue]
+        month_break = dates_[month_start].month
         jan_or_jul = month_start[(month_break == 1) | (month_break == 7)]
         info_fmt[jan_or_jul] = "%b"
         info_fmt[year_start] = "%b\n%Y"
@@ -930,7 +930,7 @@ def _daily_finder(
     # Case 6. More than 12 years ................
     else:
         year_start = _period_break(dates_, "year")
-        year_break = dates_[year_start].year  # pyright: ignore[reportAttributeAccessIssue]
+        year_break = dates_[year_start].year
         nyears = span / periodsperyear
         (min_anndef, maj_anndef) = _get_default_annual_spacing(nyears)
         major_idx = year_start[(year_break % maj_anndef == 0)]
@@ -1102,13 +1102,13 @@ def get_finder(freq: BaseOffset):
         return _quarterly_finder
     elif fgroup == FreqGroup.FR_MTH:
         return _monthly_finder
-    elif (dtype_code >= FreqGroup.FR_BUS.value) or fgroup == FreqGroup.FR_WK:  # pyright: ignore[reportAttributeAccessIssue]
+    elif (dtype_code >= FreqGroup.FR_BUS.value) or fgroup == FreqGroup.FR_WK:
         return _daily_finder
     else:  # pragma: no cover
         raise NotImplementedError(f"Unsupported frequency: {dtype_code}")
 
 
-class TimeSeries_DateLocator(mpl.ticker.Locator):  # pyright: ignore[reportAttributeAccessIssue]
+class TimeSeries_DateLocator(mpl.ticker.Locator):
     """
     Locates the ticks along an axis controlled by a :class:`Series`.
 
@@ -1175,7 +1175,7 @@ class TimeSeries_DateLocator(mpl.ticker.Locator):  # pyright: ignore[reportAttri
 # -------------------------------------------------------------------------
 
 
-class TimeSeries_DateFormatter(mpl.ticker.Formatter):  # pyright: ignore[reportAttributeAccessIssue]
+class TimeSeries_DateFormatter(mpl.ticker.Formatter):
     """
     Formats the ticks along an axis controlled by a :class:`PeriodIndex`.
 
@@ -1251,7 +1251,7 @@ class TimeSeries_DateFormatter(mpl.ticker.Formatter):  # pyright: ignore[reportA
                 if (
                     isinstance(
                         self.axis.get_major_locator(),
-                        mpl.ticker.FixedLocator,  # pyright: ignore[reportAttributeAccessIssue]
+                        mpl.ticker.FixedLocator,
                     )
                     and freq_group.value >= FreqGroup.FR_DAY.value
                 ):
@@ -1286,7 +1286,7 @@ class TimeSeries_DateFormatter(mpl.ticker.Formatter):  # pyright: ignore[reportA
             return period.strftime(fmt)
 
 
-class TimeSeries_TimedeltaFormatter(mpl.ticker.Formatter):  # pyright: ignore[reportAttributeAccessIssue]
+class TimeSeries_TimedeltaFormatter(mpl.ticker.Formatter):
     """
     Formats the ticks along an axis controlled by a :class:`TimedeltaIndex`.
     """

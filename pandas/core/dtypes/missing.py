@@ -668,9 +668,9 @@ def remove_na_arraylike[ArrLikeT: ("Series", "Index", np.ndarray)](
     Return array-like containing only true/non-NaN values, possibly empty.
     """
     if isinstance(arr.dtype, ExtensionDtype):
-        return arr[notna(arr)]  # pyright: ignore[reportReturnType]
+        return arr[notna(arr)]
     else:
-        return arr[notna(np.asarray(arr))]  # pyright: ignore[reportReturnType]
+        return arr[notna(np.asarray(arr))]
 
 
 def is_valid_na_for_dtype(obj: object, dtype: DtypeObj) -> bool:
@@ -686,7 +686,7 @@ def is_valid_na_for_dtype(obj: object, dtype: DtypeObj) -> bool:
     -------
     bool
     """
-    if not lib.is_scalar(obj) or not isna(obj):  # pyright: ignore[reportGeneralTypeIssues]
+    if not lib.is_scalar(obj) or not isna(obj):
         return False
     elif (
         lib.is_float(obj)

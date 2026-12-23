@@ -76,7 +76,7 @@ def make_looper(
     if is_grouped_kernel:
 
         @numba.jit(nogil=nogil, parallel=parallel)
-        def column_looper(  # pyright: ignore[reportRedeclaration]
+        def column_looper(
             values: np.ndarray,
             labels: np.ndarray,
             ngroups: int,
@@ -222,16 +222,16 @@ def generate_shared_aggregator(
         if is_grouped_kernel:
             result, na_positions = column_looper(
                 values,
-                labels,  # pyright: ignore[reportArgumentType]
-                ngroups,  # pyright: ignore[reportArgumentType]
+                labels,
+                ngroups,
                 min_periods,
                 *kwargs.values(),
             )
         else:
             result, na_positions = column_looper(
                 values,
-                start,  # pyright: ignore[reportArgumentType]
-                end,  # pyright: ignore[reportArgumentType]
+                start,
+                end,
                 min_periods,
                 *kwargs.values(),
             )

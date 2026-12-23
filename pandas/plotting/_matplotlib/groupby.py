@@ -141,4 +141,4 @@ def reformat_hist_y_given_by(
     """
     if by is not None and len(y.shape) > 1:
         return [remove_na_arraylike(col) for col in y.T]
-    return remove_na_arraylike(y)  # pyright: ignore[reportReturnType]
+    return remove_na_arraylike(y)

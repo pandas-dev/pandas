@@ -1232,7 +1232,7 @@ class TimedeltaArray(dtl.TimelikeOps):
         hasnans = self._hasna
         if hasnans:
 
-            def f(x):  # pyright: ignore[reportRedeclaration]
+            def f(x):
                 if isna(x):
                     return [np.nan] * len(columns)
                 return x.components

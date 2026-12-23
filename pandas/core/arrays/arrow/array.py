@@ -3134,7 +3134,7 @@ class ArrowExtensionArray(
 
         if name == "sem":
 
-            def pyarrow_meth(data, skip_nulls, **kwargs):  # pyright: ignore[reportRedeclaration]
+            def pyarrow_meth(data, skip_nulls, **kwargs):
                 numerator = pc.stddev(data, skip_nulls=skip_nulls, **kwargs)
                 denominator = pc.sqrt_checked(pc.count(self._pa_array))
                 return pc.divide_checked(numerator, denominator)
@@ -4371,7 +4371,7 @@ class ArrowExtensionArray(
         ]
 
     def _convert_bool_result(self, result, na=lib.no_default, method_name=None):
-        if na is not lib.no_default and not isna(na):  # pyright: ignore [reportGeneralTypeIssues]
+        if na is not lib.no_default and not isna(na):
             result = result.fill_null(na)
         return self._from_pyarrow_array(result)
 

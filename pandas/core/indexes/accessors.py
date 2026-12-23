@@ -936,7 +936,7 @@ class CombinedDatetimelikeProperties(
     dtype: int32
     """
 
-    def __new__(cls, data: Series):  # pyright: ignore[reportInconsistentConstructor]
+    def __new__(cls, data: Series):
         # CombinedDatetimelikeProperties isn't really instantiated. Instead
         # we need to choose which parent (datetime or timedelta) is
         # appropriate. Since we're checking the dtypes anyway, we'll just

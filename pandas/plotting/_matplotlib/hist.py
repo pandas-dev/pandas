@@ -326,10 +326,10 @@ class KdePlot(HistPlot):
     ):
         from scipy.stats import gaussian_kde
 
-        y = remove_na_arraylike(y)  # pyright: ignore[reportAssignmentType]
+        y = remove_na_arraylike(y)
         gkde = gaussian_kde(y, bw_method=bw_method, weights=weights)
 
-        # gaussian_kde.evaluate(None) raises TypeError, so pyright requires this check
+        # gaussian_kde.evaluate(None) raises TypeError
         assert ind is not None
         y = gkde.evaluate(ind)
         lines = MPLPlot._plot(ax, ind, y, style=style, **kwds)

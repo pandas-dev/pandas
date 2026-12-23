@@ -25,7 +25,7 @@ def _get_commit_hash() -> str | None:
     Use vendored versioneer code to get git hash, which handles
     git worktree correctly.
     """
-    from pandas._version_meson import (  # pyright: ignore [reportMissingImports]
+    from pandas._version_meson import (
         __git_version__,
     )
 

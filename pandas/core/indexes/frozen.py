@@ -76,7 +76,7 @@ class FrozenList(PandasObject, list[Any]):
 
     # TODO: Consider deprecating these in favor of `union` (xref gh-15506)
 
-    __add__ = __iadd__ = union  # type: ignore[assignment]  # pyright: ignore[reportAssignmentType]
+    __add__ = __iadd__ = union  # type: ignore[assignment]
 
     def __getitem__(self, n: int | slice) -> Any:  # type: ignore[override]
         if isinstance(n, slice):
@@ -125,4 +125,4 @@ class FrozenList(PandasObject, list[Any]):
     __setitem__ = __setslice__ = _disabled
     __delitem__ = __delslice__ = _disabled
     pop = append = extend = _disabled
-    remove = sort = insert = _disabled  # pyright: ignore[reportAssignmentType]
+    remove = sort = insert = _disabled

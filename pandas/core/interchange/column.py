@@ -173,7 +173,7 @@ class PandasColumn(Column):
             # rather than a bytemask
             return (
                 kind,
-                dtype.itemsize,  # pyright: ignore[reportAttributeAccessIssue]
+                dtype.itemsize,
                 ArrowCTypes.BOOL,
                 byteorder,
             )

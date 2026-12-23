@@ -78,6 +78,7 @@ dependencies:
 
   # code checks
   - mypy=2.4.0  # pre-commit uses locally installed mypy
+  - ty=1.5.0  # pre-commit uses locally installed ty
   - tokenize-rt  # scripts/check_for_inconsistent_pandas_namespace.py
   - pre-commit>=4.2.0
 

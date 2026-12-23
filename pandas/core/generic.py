@@ -1,4 +1,3 @@
-# pyright: reportPropertyTypeMismatch=false
 from __future__ import annotations
 
 __lazy_modules__ = (
@@ -1222,7 +1221,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                 else:
                     f = common.get_rename_function(v)
                     curnames = self._get_axis(axis).names
-                    newnames = [f(name) for name in curnames]  # pyright: ignore[reportOptionalCall]
+                    newnames = [f(name) for name in curnames]
                 result._set_axis_name(newnames, axis=axis, inplace=True)
             if not inplace:
                 return result
@@ -1828,9 +1827,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         # Validate keys
         keys = common.maybe_make_list(keys)
         invalid_keys = [
-            k
-            for k in keys  # pyright: ignore[reportOptionalIterable]
-            if not self._is_label_or_level_reference(k, axis=axis)
+            k for k in keys if not self._is_label_or_level_reference(k, axis=axis)
         ]
 
         if invalid_keys:
@@ -1840,17 +1837,9 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             )
 
         # Compute levels and labels to drop
-        levels_to_drop = [
-            k
-            for k in keys  # pyright: ignore[reportOptionalIterable]
-            if self._is_level_reference(k, axis=axis)
-        ]
+        levels_to_drop = [k for k in keys if self._is_level_reference(k, axis=axis)]
 
-        labels_to_drop = [
-            k
-            for k in keys  # pyright: ignore[reportOptionalIterable]
-            if not self._is_level_reference(k, axis=axis)
-        ]
+        labels_to_drop = [k for k in keys if not self._is_level_reference(k, axis=axis)]
 
         # Perform copy upfront and then use inplace operations below.
         # This ensures that we always perform exactly one copy.
@@ -8431,7 +8420,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                     #  `in foo` is needed for when we have a Series and not dict
                     mapping = {
                         col: (
-                            to_replace[col],  # pyright: ignore[reportOptionalSubscript]
+                            to_replace[col],
                             value[col],
                         )
                         for col in to_replace.keys()

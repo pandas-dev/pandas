@@ -171,10 +171,7 @@ def _preparse(
     the ``tokenize`` module and ``tokval`` is a string.
     """
     assert callable(f), "f must be callable"
-    return tokenize.untokenize(
-        f(x)
-        for x in tokenize_string(source)  # pyright: ignore[reportArgumentType]
-    )
+    return tokenize.untokenize(f(x) for x in tokenize_string(source))
 
 
 def _is_type(t):
@@ -274,7 +271,6 @@ def _node_not_implemented(node_name: str) -> Callable[..., None]:
 
 # should be bound by BaseExprVisitor but that creates a circular dependency:
 # _T is used in disallow, but disallow is used to define BaseExprVisitor
-# https://github.com/microsoft/pyright/issues/2315
 _T = TypeVar("_T")
 
 
