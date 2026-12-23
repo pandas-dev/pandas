@@ -31,6 +31,7 @@ from pandas.core.dtypes.dtypes import (
     DatetimeTZDtype,
     ExtensionDtype,
 )
+from pandas.core.dtypes.missing import isna
 
 from pandas.core.arrays.floating import Float64Dtype
 from pandas.core.reshape.concat import concat
@@ -266,6 +267,10 @@ def describe_numeric_1d(series: Series, percentiles: Sequence[float]) -> Series:
                 import pyarrow as pa
 
                 dtype = ArrowDtype(pa.float64())
+                # GH#72568: cast through Python floats so that values pyarrow
+                # refuses to cast losslessly, e.g. integers above 2**53, round
+                # instead of raising
+                d = [float(value) if not isna(value) else value for value in d]
         else:
             dtype = Float64Dtype()
             try:
