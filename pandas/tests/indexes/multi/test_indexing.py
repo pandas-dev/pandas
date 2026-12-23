@@ -1096,6 +1096,7 @@ def test_loc_repeated_outer_labels():
     labels = ["a", 2, "a"]
     tm.assert_frame_equal(df.loc[(labels,), :], df.loc[labels])
 
+
 def test_loc_repeated_outer_column_labels():
     # GH#53995
     columns = pd.MultiIndex.from_product([[1, 2], ["x", "y"]])
@@ -1103,6 +1104,7 @@ def test_loc_repeated_outer_column_labels():
     result = df.loc[:, ([2, 1, 2],)]
     expected = df.iloc[:, [2, 3, 0, 1, 2, 3]]
     tm.assert_frame_equal(result, expected)
+
 
 @pytest.mark.parametrize("size", [2, 10])
 def test_get_locs_repeated_outer_labels_after_slice(size):

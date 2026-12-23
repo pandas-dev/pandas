@@ -4586,7 +4586,7 @@ class MultiIndex(Index):
                             if not algos.isin(k_codes, level_codes).all():
                                 raise KeyError(k) from None
                             repeated = single_level and duplicated(k_codes).any()
-                        # GH#53995 A boolean mask loses duplicate requests and their order.
+                        # GH#53995 A mask loses duplicate requests and their order.
                         # Use positional indexing to preserve both, including NA labels.
                         if single_level and (repeated or na_count > 1):
                             if na_count:
