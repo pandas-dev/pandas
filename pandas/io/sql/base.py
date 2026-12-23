@@ -958,6 +958,6 @@ def begin_sqlite3_transaction(con) -> None:
         isinstance(con, sqlite3.Connection)
         and not con.in_transaction
         and con.isolation_level is not None
-        and getattr(con, "autocommit", None) is not True
+        and con.autocommit is not True
     ):
         con.execute(f"BEGIN {con.isolation_level}")

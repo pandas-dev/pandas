@@ -28,10 +28,7 @@ import pytest
 from pandas._config import using_string_dtype
 
 from pandas._libs import lib
-from pandas.compat import (
-    PY312,
-    pa_version_under26p0,
-)
+from pandas.compat import pa_version_under26p0
 from pandas.compat._optional import import_optional_dependency
 from pandas.errors import Pandas4Warning
 import pandas.util._test_decorators as td
@@ -3148,14 +3145,7 @@ def test_to_sql_replace_ingest_failure_keeps_table_adbc(sqlite_adbc_conn):
 
 
 @pytest.mark.parametrize(
-    "connect_kwargs",
-    [
-        {"isolation_level": None},
-        pytest.param(
-            {"autocommit": True},
-            marks=pytest.mark.skipif(not PY312, reason="autocommit added in 3.12"),
-        ),
-    ],
+    "connect_kwargs", [{"isolation_level": None}, {"autocommit": True}]
 )
 def test_to_sql_replace_sqlite3_autocommit(connect_kwargs):
     # GH#32933 an autocommit connection is not left inside an explicit BEGIN
