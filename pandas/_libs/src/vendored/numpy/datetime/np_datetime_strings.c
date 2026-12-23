@@ -114,6 +114,7 @@ int parse_iso_8601_datetime(const char *str, int len, int want_exc,
                             int format_len,
                             FormatRequirement format_requirement) {
   int year_leap = 0;
+  int is_negative = 0;
   int i, numdigits;
   const char *substr = str;
   int sublen;
@@ -163,8 +164,11 @@ int parse_iso_8601_datetime(const char *str, int len, int want_exc,
     }
   }
 
-  /* Leading '-' sign for negative year */
-  if (*substr == '-') {
+  /* Leading '-' sign for negative year. Record it here rather than
+   * checking str[0] later, as leading whitespace may have been skipped
+   * above (GH#73130). */
+  if (sublen > 0 && *substr == '-') {
+    is_negative = 1;
     ++substr;
     --sublen;
   }
@@ -183,7 +187,7 @@ int parse_iso_8601_datetime(const char *str, int len, int want_exc,
   }
 
   out->year = 0;
-  if (str[0] == '-') {
+  if (is_negative) {
     /* GH#55954: BC years may have 1-4 digits (e.g. "-111-01-01"); read
      * digits up to a maximum of 4. The number of digits read is later
      * used to validate that at least one digit was provided. */
