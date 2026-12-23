@@ -4518,7 +4518,7 @@ class MultiIndex(Index):
                             and (len(set(k)) < len(k) or _key_isna(k, len(k)).sum() > 1)
                         ):
                             # GH#53995 Keep the matches for each request, even
-                            # when one label selects a range (e.g. a month).
+                            # when one label picks a range (e.g. a week).
                             parts: list[npt.NDArray[np.intp]] = []
                             for label in k:
                                 loc = self._get_level_indexer(label, level=i)
@@ -4586,8 +4586,8 @@ class MultiIndex(Index):
                             if not algos.isin(k_codes, level_codes).all():
                                 raise KeyError(k) from None
                             repeated = single_level and duplicated(k_codes).any()
-                        # GH#53995 A mask loses repeated outer labels. Match
-                        # the validated codes in request order, including NA.
+                        # GH#53995 A boolean mask loses duplicate requests and their order.
+                        # Use positional indexing to preserve both, including NA labels.
                         if single_level and (repeated or na_count > 1):
                             if na_count:
                                 requested[k_isna] = -1
