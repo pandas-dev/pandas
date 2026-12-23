@@ -517,6 +517,12 @@ both automatically and on-demand.
 
 ## Other related libraries
 
+#### [Coactivity](https://github.com/coactivity/coactivity)
+
+Coactivity is a library for building collaborative data science applications with pandas.
+It provides tools for real-time collaboration, shared notebooks, and interactive data exploration
+that integrate seamlessly with pandas DataFrames and Series.
+
 #### [D-Tale](https://github.com/man-group/dtale)
 
 D-Tale is a lightweight web client for visualizing pandas data structures. It
