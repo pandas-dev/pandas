@@ -2637,6 +2637,26 @@ cdef tuple _empty_int_buffers(ndarray values):
     )
 
 
+cdef ndarray _maybe_exact_ints(ndarray values, ndarray floats):
+    """
+    Convert `values` to int64 or uint64 if that is exact but `floats` is not.
+
+    Returns None if `floats` is already exact or if no integer dtype can hold
+    every value.
+    """
+    # Check for non-finite first: int(Decimal("1e999999999")) would hang
+    if not np.isfinite(floats).all() or (floats == values).all():
+        return None
+
+    for dtype in ("i8", "u8"):
+        try:
+            ints = values.astype(dtype)
+        except (OverflowError, ValueError):
+            continue
+        return ints if (ints == values).all() else None
+    return None
+
+
 @cython.boundscheck(False)
 @cython.wraparound(False)
 def maybe_convert_numeric(
@@ -2719,6 +2739,7 @@ def maybe_convert_numeric(
         bint have_complexes = False
         bint have_ints = False
         bint have_bools = False
+        bint large_decimal = False
         float64_t fval
         bint allow_null_in_int = convert_to_masked_nullable
         bint use_na_values = len(na_values) > 0
@@ -2830,10 +2851,14 @@ def maybe_convert_numeric(
             complexes[i] = val
             seen.complex_ = True
         elif is_decimal(val):
-            floats[i] = val
+            fval = val
+            floats[i] = fval
             if have_complexes:
                 complexes[i] = val
             seen.float_ = True
+            # float64 cannot represent every integer beyond 2**53
+            if fval >= 2.0**53 or fval <= -(2.0**53):
+                large_decimal = True
         else:
             try:
                 floatify(val, &fval, &maybe_int)
@@ -2898,6 +2923,19 @@ def maybe_convert_numeric(
 
     if seen.check_uint64_conflict():
         return (values, None)
+
+    if large_decimal and not seen.complex_:
+        # GH#57213 avoid losing precision by going through float64
+        if convert_to_masked_nullable:
+            isna = mask.view(np.bool_)
+            exact = _maybe_exact_ints(
+                np.where(isna, 0, values), np.where(isna, 0, floats)
+            )
+        else:
+            isna = None
+            exact = _maybe_exact_ints(values, floats)
+        if exact is not None:
+            return (exact, isna if seen.null_ else None)
 
     # This occurs since we disabled float nulls showing as null in anticipation
     # of seeing ints that were never seen. So then, we return float
