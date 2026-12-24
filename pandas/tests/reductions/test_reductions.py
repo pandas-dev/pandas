@@ -1326,6 +1326,8 @@ class TestSeriesReductions:
             tm.assert_series_equal(df.all(), expected)
             expected = pd.Series([True, pd.NA], index=["a", "b"], dtype="boolean")
             tm.assert_series_equal(df.all(skipna=False), expected)
+            assert df.any(axis=None)
+            assert df.all(axis=None)
             return
 
         ser = pd.Series(["", "a"], dtype=any_string_dtype)
