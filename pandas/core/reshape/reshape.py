@@ -183,7 +183,7 @@ class _Unstacker:
                 used = unique(codes[codes != -1])
                 unused = np.setdiff1d(np.arange(len(level)), used)
                 order = np.concatenate([used, unused])
-                # The last entry keeps -1 (NA) as -1.
+                # Indexing with -1 (NA) reads the extra last entry, which stays -1.
                 new_codes = np.full(len(level) + 1, -1, dtype=np.intp)
                 new_codes[order] = np.arange(len(level))
                 self._col_levels[i] = level.take(order)
