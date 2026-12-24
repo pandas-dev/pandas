@@ -365,6 +365,8 @@ def _read(
     """Generic reader of line files."""
     if kwds.get("cache_dates") is lib.no_default:
         del kwds["cache_dates"]
+    if kwds.get("iterator") is lib.no_default:
+        del kwds["iterator"]
     # before the `iterator` peek below, which reads it for truthiness
     _validate_bool_kwargs(kwds)
 
@@ -375,6 +377,16 @@ def _read(
             kwds["parse_dates"] = False
         else:
             kwds["parse_dates"] = True
+
+    if "iterator" in kwds:
+        # GH#72481
+        warnings.warn(
+            "The 'iterator' argument is deprecated and will be removed in a "
+            "future version. Omit it, and pass 'chunksize' to read the file in "
+            "chunks.",
+            Pandas4Warning,
+            stacklevel=find_stack_level(),
+        )
 
     # Extract some of the arguments (pass chunksize on).
     iterator = kwds.get("iterator", False)
@@ -1435,7 +1447,7 @@ def read_csv(
     dayfirst: bool = False,
     cache_dates: bool | lib.NoDefault = lib.no_default,
     # Iteration
-    iterator: bool = False,
+    iterator: bool | lib.NoDefault = lib.no_default,
     chunksize: int | None = None,
     # Quoting, Compression, and File Format
     compression: CompressionOptions = "infer",
@@ -1627,7 +1639,7 @@ def read_csv(
 
         When reading from an open file handle, the handle may be advanced past
         the last row returned, so its position afterwards is unspecified. To read
-        a file in pieces, use ``chunksize`` or ``iterator`` instead.
+        a file in pieces, use ``chunksize`` instead.
 
     na_values : Hashable, Iterable of Hashable or dict of {Hashable : Iterable},
         optional
@@ -1705,12 +1717,15 @@ def read_csv(
     iterator : bool, default False
         Return ``TextFileReader`` object for iteration or getting chunks with
         ``get_chunk()``.
+
+        .. deprecated:: 3.2.0
+            Omit it, and pass ``chunksize`` to read the file in chunks.
     chunksize : int, optional
         Number of lines to read from the file per chunk. Passing a value will cause the
         function to return a ``TextFileReader`` object for iteration.
         See the `IO Tools docs
         <https://pandas.pydata.org/docs/user_guide/io.html#io-chunking>`_
-        for more information on ``iterator`` and ``chunksize``.
+        for more information on ``chunksize``.
 
     compression : str or dict, default 'infer'
         For on-the-fly decompression of on-disk data.
@@ -1823,7 +1838,7 @@ def read_csv(
         :class:`~pandas.errors.DtypeWarning`. Specifying the type with
         the ``dtype`` parameter avoids both the re-read and the warning.
         Note that the entire file is read into a single :class:`~pandas.DataFrame`
-        regardless, use the ``chunksize`` or ``iterator``
+        regardless, use the ``chunksize``
         parameter to return the data in
         chunks. (Only valid with C parser).
     memory_map : bool, default False
@@ -2065,7 +2080,7 @@ def read_table(
     dayfirst: bool = False,
     cache_dates: bool | lib.NoDefault = lib.no_default,
     # Iteration
-    iterator: bool = False,
+    iterator: bool | lib.NoDefault = lib.no_default,
     chunksize: int | None = None,
     # Quoting, Compression, and File Format
     compression: CompressionOptions = "infer",
@@ -2254,7 +2269,7 @@ def read_table(
 
         When reading from an open file handle, the handle may be advanced past
         the last row returned, so its position afterwards is unspecified. To read
-        a file in pieces, use ``chunksize`` or ``iterator`` instead.
+        a file in pieces, use ``chunksize`` instead.
 
     na_values : Hashable, Iterable of Hashable or dict of {Hashable : Iterable},
         optional
@@ -2331,12 +2346,15 @@ def read_table(
     iterator : bool, default False
         Return ``TextFileReader`` object for iteration or getting chunks with
         ``get_chunk()``.
+
+        .. deprecated:: 3.2.0
+            Omit it, and pass ``chunksize`` to read the file in chunks.
     chunksize : int, optional
         Number of lines to read from the file per chunk. Passing a value will cause the
         function to return a ``TextFileReader`` object for iteration.
         See the `IO Tools docs
         <https://pandas.pydata.org/docs/dev/user_guide/io.html#io-chunking>`_
-        for more information on ``iterator`` and ``chunksize``.
+        for more information on ``chunksize``.
 
     compression : str or dict, default 'infer'
         For on-the-fly decompression of on-disk data. If 'infer'
@@ -2449,7 +2467,7 @@ def read_table(
         :class:`~pandas.errors.DtypeWarning`. Specifying the type with
         the ``dtype`` parameter avoids both the re-read and the warning.
         Note that the entire file is read into a single :class:`~pandas.DataFrame`
-        regardless, use the ``chunksize`` or ``iterator`` parameter
+        regardless, use the ``chunksize`` parameter
         to return the data in
         chunks. (Only valid with C parser).
     memory_map : bool, default False
@@ -2666,7 +2684,7 @@ def read_fwf(
     colspecs: Sequence[tuple[int, int]] | str | None = "infer",
     widths: Sequence[int] | None = None,
     infer_nrows: int = 100,
-    iterator: bool = False,
+    iterator: bool | lib.NoDefault = lib.no_default,
     chunksize: int | None = None,
     **kwds: Unpack[_read_shared[HashableT, HashableT2]],
 ) -> DataFrame | TextFileReader:
@@ -2717,6 +2735,9 @@ def read_fwf(
     iterator : bool, default False
         Return ``TextFileReader`` object for iteration or getting chunks with
         ``get_chunk()``.
+
+        .. deprecated:: 3.2.0
+            Omit it, and pass ``chunksize`` to read the file in chunks.
     chunksize : int, optional
         Number of lines to read from the file per chunk.
     **kwds : optional
@@ -2798,7 +2819,7 @@ class TextFileReader(abc.Iterator[DataFrame]):
     Iterator over chunks of a delimited text file.
 
     Returned by :func:`read_csv`, :func:`read_table`, and :func:`read_fwf`
-    when ``iterator=True`` or ``chunksize`` is given. Not intended to be
+    when ``chunksize`` is given. Not intended to be
     constructed directly by users.
 
     A ``TextFileReader`` can be iterated over to yield successive chunks as
@@ -2830,7 +2851,7 @@ class TextFileReader(abc.Iterator[DataFrame]):
     ...     for chunk in reader:
     ...         process(chunk)
 
-    >>> with pd.read_csv("data.csv", iterator=True) as reader:  # doctest: +SKIP
+    >>> with pd.read_csv("data.csv", chunksize=1000) as reader:  # doctest: +SKIP
     ...     first = reader.get_chunk(5)
     """
 
@@ -3257,7 +3278,7 @@ class TextFileReader(abc.Iterator[DataFrame]):
         Advances the internal cursor by the number of rows returned, so
         successive calls yield later rows of the file. Used with readers
         created via :func:`read_csv` or :func:`read_table` with
-        ``iterator=True`` or ``chunksize`` set.
+        ``chunksize`` set.
 
         Parameters
         ----------
@@ -3278,7 +3299,7 @@ class TextFileReader(abc.Iterator[DataFrame]):
 
         Examples
         --------
-        >>> with pd.read_csv("data.csv", iterator=True) as reader:  # doctest: +SKIP
+        >>> with pd.read_csv("data.csv", chunksize=1000) as reader:  # doctest: +SKIP
         ...     df = reader.read()
         """
         if self.engine != "pyarrow":
@@ -3324,7 +3345,7 @@ class TextFileReader(abc.Iterator[DataFrame]):
 
         Examples
         --------
-        >>> with pd.read_csv("data.csv", iterator=True) as reader:  # doctest: +SKIP
+        >>> with pd.read_csv("data.csv", chunksize=1000) as reader:  # doctest: +SKIP
         ...     first_five = reader.get_chunk(5)
         """
         if size is None:

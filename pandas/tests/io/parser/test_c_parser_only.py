@@ -1145,9 +1145,7 @@ def test_pyarrow_string_iterator_dtype_stable_across_chunks():
     # per chunk and the second chunk here came back object-dtype.
     pytest.importorskip("pyarrow")
     with pd.option_context("future.infer_string", True):
-        reader = pd.read_csv(
-            StringIO("a\nfoo\nbar\n"), engine="c", chunksize=1, iterator=True
-        )
+        reader = pd.read_csv(StringIO("a\nfoo\nbar\n"), engine="c", chunksize=1)
         first = next(reader)
     with pd.option_context("future.infer_string", False):
         second = next(reader)
@@ -1275,8 +1273,9 @@ def test_pyarrow_string_fast_path_batches_columns_together(chunksize, kwargs):
     with pd.option_context(
         "future.infer_string", True, "mode.string_storage", "pyarrow"
     ):
+        # read() ignores chunksize, so None reads the whole file in one call
         reader = pd.read_csv(
-            StringIO(data), engine="c", iterator=True, chunksize=chunksize, **kwargs
+            StringIO(data), engine="c", chunksize=chunksize or 100, **kwargs
         )
         with reader:
             for _ in reader if chunksize else [reader.read()]:
@@ -1332,7 +1331,7 @@ def test_pyarrow_string_fast_path_batch_mixed_na_filter(kwargs):
     with pd.option_context(
         "future.infer_string", True, "mode.string_storage", "pyarrow"
     ):
-        reader = pd.read_csv(StringIO(data), engine="c", iterator=True, **kwargs)
+        reader = pd.read_csv(StringIO(data), engine="c", chunksize=10, **kwargs)
         with reader:
             result = reader.read()
             # all three, so the na_filter=0 column really is in the batch
