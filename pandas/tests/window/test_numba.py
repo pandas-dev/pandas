@@ -378,6 +378,25 @@ class TestEWM:
 
         tm.assert_frame_equal(result, expected)
 
+    @pytest.mark.parametrize("method", ["single", "table"])
+    def test_times_ignore_na_matches_dropna(self, method, nogil, parallel, adjust):
+        # GH#54604
+        engine_kwargs = {"nogil": nogil, "parallel": parallel}
+        df = pd.DataFrame({"A": [1.0, np.nan, np.nan, 4.0, 2.0]})
+        times = pd.date_range("2020-01-01", periods=5, freq="D")
+        result = df.ewm(
+            halflife="1 day", times=times, adjust=adjust, ignore_na=True, method=method
+        ).mean(engine="numba", engine_kwargs=engine_kwargs)
+        mask = df["A"].notna().to_numpy()
+        expected = (
+            df[mask]
+            .ewm(halflife="1 day", times=times[mask], adjust=adjust)
+            .mean()
+            .reindex(df.index)
+            .ffill()
+        )
+        tm.assert_frame_equal(result, expected)
+
 
 @td.skip_if_no("numba")
 def test_use_global_config():
@@ -581,16 +600,6 @@ class TestTableMethod:
         expected = getattr(df.ewm(com=1, method="single"), method)(
             engine_kwargs=engine_kwargs, engine="numba"
         )
-        tm.assert_frame_equal(result, expected)
-
-    def test_table_method_ewm_times_ignore_na(self, nogil, parallel):
-        # GH#54604
-        engine_kwargs = {"nogil": nogil, "parallel": parallel}
-        df = pd.DataFrame({"A": [1.0, np.nan, 4.0], "B": [2.0, 3.0, np.nan]})
-        times = pd.date_range("2020-01-01", periods=3, freq="D")
-        ewm = df.ewm(halflife="1 day", times=times, ignore_na=True, method="table")
-        result = ewm.mean(engine_kwargs=engine_kwargs, engine="numba")
-        expected = df.ewm(halflife="1 day", times=times, ignore_na=True).mean()
         tm.assert_frame_equal(result, expected)
 
 
