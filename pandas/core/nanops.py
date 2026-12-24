@@ -1562,12 +1562,15 @@ def _nanminmax(meth, fill_value_typ):
             and mask is None
             and values.ndim == 2
             and axis is not None
-            and values.shape[axis] < 64
             and dtype in (np.float64, np.float32, np.int64, np.int32)
+            and (values.flags.c_contiguous or values.flags.f_contiguous)
         ):
-            # GH#70950 bottleneck is faster when each reduced slice is short,
-            #  e.g. a DataFrame with few rows and many columns
-            return getattr(bn, f"nan{meth}")(values, axis=axis)
+            contiguous_axis = 1 if values.flags.c_contiguous else 0
+            cutoff = 64 if axis == contiguous_axis else 16
+            if values.shape[contiguous_axis] < cutoff:
+                # GH#70950 numpy has a per-row overhead that dominates when
+                # the contiguous axis is short; bottleneck does not
+                return getattr(bn, f"nan{meth}")(values, axis=axis)
 
         if mask is None and dtype.kind in "fiub":
             if dtype.kind == "f" and skipna:
