@@ -4,6 +4,7 @@ Write a DataFrame as JSON using pandas' own Cython writer.
 
 from __future__ import annotations
 
+from collections import Counter
 from functools import partial
 from typing import (
     TYPE_CHECKING,
@@ -13,18 +14,11 @@ from typing import (
 
 import numpy as np
 
-from pandas._libs import json_writer
-from pandas._libs.tslibs import (
-    astype_overflowsafe,
-    get_supported_dtype,
-    is_supported_dtype,
-)
+from pandas._config import is_nan_na
 
-from pandas.core.dtypes.dtypes import (
-    ArrowDtype,
-    BaseMaskedDtype,
-    ExtensionDtype,
-)
+from pandas._libs import json_writer
+
+from pandas.core.dtypes.dtypes import ExtensionDtype
 from pandas.core.dtypes.generic import (
     ABCDataFrame,
     ABCIndex,
@@ -57,13 +51,9 @@ if TYPE_CHECKING:
 def _numpy_column(
     values: np.ndarray, mask: np.ndarray | None = None
 ) -> json_writer.Column:
-    if values.dtype.kind == "M" and not is_supported_dtype(values.dtype):
-        # only for an array inside an object column
-        unit = np.datetime_data(values.dtype)[0]
-        values = values.view(f"M8[{unit}]")
-        values = astype_overflowsafe(
-            values, get_supported_dtype(values.dtype), round_ok=True
-        )
+    if values.dtype.kind in "mM":
+        # only an array inside an object column can have another unit
+        values = json_writer.to_supported_unit(values)
     return json_writer.Column(values, mask)
 
 
@@ -83,7 +73,11 @@ def _arrow_column(values: ArrowExtensionArray) -> json_writer.Column | None:
         or pa.types.is_string_view(pa_type)
     ):
         return _arrow_string_column(chunked)
-    if pa.types.is_integer(pa_type):
+    if (
+        pa.types.is_integer(pa_type)
+        or pa.types.is_float32(pa_type)
+        or pa.types.is_float64(pa_type)
+    ):
         mask = chunked.is_null().to_numpy()
         return _numpy_column(chunked.fill_null(0).to_numpy(), mask)
     if pa.types.is_timestamp(pa_type):
@@ -139,15 +133,14 @@ def make_column(values: ArrayLike) -> json_writer.Column:
         if col is not None:
             return col
     if isinstance(values, Categorical):
-        if (
-            isinstance(values.categories.dtype, (ArrowDtype, BaseMaskedDtype))
-            and values._hasna
-        ):
-            # integers are written as floats
-            return make_column(np.asarray(values))
-        return make_column(
-            values.categories.take(values.codes, allow_fill=True)._values
-        )
+        codes = values.codes
+        if not len(values.categories):
+            return make_column(np.full(len(codes), None))
+        # taking missing values as well would convert integers to floats
+        col = make_column(values.categories._values.take(codes.clip(0)))
+        if values._hasna:
+            col.set_mask(codes == -1)
+        return col
     return make_column(values._values_for_json())
 
 
@@ -157,16 +150,14 @@ def _index_column(index: Index) -> json_writer.Column:
 
 def _label_keys(writer: json_writer.JSONWriter, index: Index) -> list[bytes]:
     """The labels of ``index`` as JSON object keys."""
-    keys = writer.keys(_index_column(index))
-    if isinstance(index.dtype, ExtensionDtype):
-        # the column holds every missing value as null, but the key for one
-        # depends on the dtype: "nan", "<NA>" or "null"
-        positions = np.flatnonzero(index.isna())
-        if len(positions):
-            missing = index.array._values_for_json()[positions[:1]]
-            na_key = writer.keys(make_column(missing))[0]
-            for i in positions:
-                keys[i] = na_key
+    nan_is_missing = is_nan_na() or not isinstance(index.dtype, ExtensionDtype)
+    keys = writer.keys(_index_column(index), nan_is_missing)
+    if len(set(keys)) != len(keys):
+        # e.g. 1 and "1", None and NaN, or datetimes that differ by less than date_unit
+        key = next(key for key, count in Counter(keys).items() if count > 1)
+        raise ValueError(
+            f"Cannot write more than one label as the JSON key {key[:-1].decode()}"
+        )
     return keys
 
 
@@ -257,15 +248,16 @@ def frame_to_json(
             _index_column(df.columns),
             _index_column(df.index) if index else None,
             columns,
+            len(df),
         )
     keys = _label_keys(writer, df.columns)
     if orient == "table":
-        return writer.table(schema, columns, keys)
+        return writer.table(schema, columns, keys, len(df))
     if orient == "records":
-        return writer.records(columns, keys, lines=lines)
+        return writer.records(columns, keys, len(df), lines=lines)
     labels = _label_keys(writer, df.index)
     if orient == "index":
-        return writer.records(columns, keys, labels)
+        return writer.records(columns, keys, len(df), labels)
     if orient == "columns":
         return writer.columns(columns, keys, labels)
     raise ValueError(f"Invalid value '{orient}' for option 'orient'")

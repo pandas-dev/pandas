@@ -2525,7 +2525,11 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             The encoder to use. ``"c"`` is pandas' own encoder, which does not
             depend on a third-party JSON library. It writes floating point values
             with the shortest representation that round-trips exactly, and
-            raises ``ValueError`` for an integer ``double_precision``.
+            raises ``ValueError`` for an integer ``double_precision``. Objects
+            without a JSON representation raise ``TypeError`` unless
+            ``default_handler`` is given. The key for a missing label is
+            ``"null"``. Labels with the same key, such as 1 and "1", raise
+            ``ValueError``.
 
             .. versionadded:: 3.2.0
 

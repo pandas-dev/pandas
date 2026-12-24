@@ -1,5 +1,5 @@
 """
-Build a DataFrame from JSON text with yyjson and pandas' Cython column builder.
+Build a DataFrame from JSON text with simdjson and pandas' Cython column builder.
 """
 
 from __future__ import annotations
@@ -35,7 +35,7 @@ def _arrow_strings() -> bool:
     )
 
 
-def _to_array(col: np.ndarray | tuple[np.ndarray, np.ndarray, np.ndarray, int]):
+def _to_array(col: np.ndarray | tuple[np.ndarray, np.ndarray, np.ndarray | None, int]):
     """Wrap the Arrow string buffers from the Cython builder as a str array."""
     if not isinstance(col, tuple):
         if col.dtype == object:
@@ -52,7 +52,7 @@ def _to_array(col: np.ndarray | tuple[np.ndarray, np.ndarray, np.ndarray, int]):
         n,
         pa.py_buffer(offsets),
         pa.py_buffer(data),
-        pa.py_buffer(validity) if null_count else None,
+        None if validity is None else pa.py_buffer(validity),
         null_count,
     )
     dtype = StringDtype(storage="pyarrow", na_value=np.nan)

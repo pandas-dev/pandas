@@ -398,6 +398,12 @@ def parse_table_schema(table: dict[str, Any], precise_float: bool) -> DataFrame:
     data = table["data"]
     dict_records = bool(data) and isinstance(data[0], dict)
     if dict_records:
+        # the "c" engine of to_json writes a missing label as "null"
+        keys = [
+            "null" if name is None and key not in data[0] else key
+            for name, key in zip(names, keys, strict=True)
+        ]
+    if dict_records:
         # "data" keys a label by its string form (GH#19129), so distinct
         #  labels sharing one (5 and "5") cannot be told apart
         seen: dict[str, Any] = {}

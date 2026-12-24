@@ -45,7 +45,10 @@ from libc.string cimport (
 )
 from numpy cimport ndarray
 
-from pandas._libs.missing cimport C_NA
+from pandas._libs.missing cimport (
+    C_NA,
+    checknull,
+)
 from pandas._libs.tslibs.nattype cimport c_NaT
 from pandas._libs.tslibs.np_datetime cimport (
     NPY_DATETIME_NAT,
@@ -64,7 +67,9 @@ from pandas._libs.tslibs.np_datetime cimport (
     pydatetime_to_dt64,
 )
 
+from pandas._libs.interval import Interval
 from pandas._libs.tslibs.np_datetime import (
+    OutOfBoundsDatetime,
     OutOfBoundsTimedelta,
     astype_overflowsafe,
 )
@@ -75,7 +80,6 @@ from pandas.core.dtypes.generic import (
     ABCSeries,
 )
 
-from pandas._libs.tslibs.period cimport is_period_object
 from pandas._libs.tslibs.timedeltas cimport _Timedelta
 from pandas._libs.tslibs.timestamps cimport _Timestamp
 
@@ -430,6 +434,23 @@ cdef int64_t _timedelta_to_us(timedelta td) except? -1:
     return (td.days * 86_400 + <int64_t>td.seconds) * 1_000_000 + td.microseconds
 
 
+def to_supported_unit(values):
+    """
+    Convert a datetime64 or timedelta64 array to one of the units s, ms, us and ns.
+    """
+    kind = values.dtype.kind
+    unit, count = np.datetime_data(values.dtype)
+    if unit == "generic" or (kind == "m" and unit in ("Y", "M")):
+        raise TypeError(f"{values.dtype} is not JSON serializable, use another unit")
+    if count != 1:
+        # e.g. datetime64[10s]
+        values = values.astype(f"{kind}8[{unit}]")
+    if unit in ("s", "ms", "us", "ns"):
+        return values
+    unit = "ns" if unit in ("ps", "fs", "as") else "s"
+    return astype_overflowsafe(values, np.dtype(f"{kind}8[{unit}]"), round_ok=True)
+
+
 # ----------------------------------------------------------------------
 # Columns
 
@@ -496,15 +517,22 @@ cdef class Column:
                 raise ValueError("offsets must be C-contiguous int64")
             self.offsets = <const int64_t*>offsets.data
             self.length = offsets.shape[0] - 1
-        self.mask_arr = mask
         self.mask = NULL
         if mask is not None:
-            if not mask.flags.c_contiguous or mask.dtype.itemsize != 1:
-                raise ValueError("mask must be a C-contiguous bool array")
-            if mask.shape[0] != self.length:
-                raise ValueError("mask must have one entry per value")
-            self.mask = <const uint8_t*>mask.data
+            self.set_mask(mask)
         self.utc = utc
+
+    def set_mask(self, ndarray mask):
+        """
+        Write null where ``mask`` is True. It must be a C-contiguous bool array.
+        """
+        if (
+            not mask.flags.c_contiguous or mask.dtype.itemsize != 1
+            or mask.shape[0] != self.length
+        ):
+            raise ValueError("mask must be C-contiguous with one bool per value")
+        self.mask_arr = mask
+        self.mask = <const uint8_t*>mask.data
 
 
 # ----------------------------------------------------------------------
@@ -778,15 +806,21 @@ cdef class JSONWriter:
                 self.buf + self.pos, value, unit, self.date_unit, utc
             )
         else:
-            self.write_epoch(value, unit)
+            self.write_epoch(value, unit, False)
         return 0
 
-    cdef int write_epoch(self, int64_t value, NPY_DATETIMEUNIT unit) except -1:
+    cdef int write_epoch(
+        self, int64_t value, NPY_DATETIMEUNIT unit, bint is_timedelta
+    ) except -1:
         cdef Py_ssize_t n = _write_epoch(
             self.buf + self.pos, value, unit, self.date_unit
         )
         if n < 0:
-            raise OverflowError(
+            if is_timedelta:
+                raise OutOfBoundsTimedelta(
+                    "Timedelta value is out of bounds for the requested date_unit"
+                )
+            raise OutOfBoundsDatetime(
                 "Datetime value is out of bounds for the requested date_unit"
             )
         self.pos += n
@@ -800,7 +834,7 @@ cdef class JSONWriter:
         elif self.iso_dates:
             self.pos += _write_iso_duration(self.buf + self.pos, value, unit)
         else:
-            self.write_epoch(value, unit)
+            self.write_epoch(value, unit, True)
         return 0
 
     cdef int write_cell(self, Column col, Py_ssize_t i) except -1:
@@ -869,18 +903,15 @@ cdef class JSONWriter:
         return self.write_datetime(value, NPY_FR_us, offset is not None)
 
     cdef int write_datetime64(self, object obj) except -1:
+        """Write a ``np.datetime64`` or ``np.timedelta64``."""
         if np.isnat(obj):
             return self.write_null()
-        unit, count = np.datetime_data(obj.dtype)
-        if count != 1:
-            # TODO: the multiplier of e.g. datetime64[10s] is ignored
-            obj = np.datetime64(int(obj.view("i8")), unit)
-        if unit not in ("s", "ms", "us", "ns"):
-            unit = "ns" if unit in ("ps", "fs", "as") else "s"
-            obj = astype_overflowsafe(
-                np.array([obj]), np.dtype(f"M8[{unit}]"), round_ok=True
-            )[0]
-        return self.write_datetime(int(obj.view("i8")), _parse_unit(unit), False)
+        values = to_supported_unit(np.array([obj]))
+        value = int(values.view("i8")[0])
+        unit = _parse_unit(np.datetime_data(values.dtype)[0])
+        if values.dtype.kind == "M":
+            return self.write_datetime(value, unit, False)
+        return self.write_timedelta(value, unit)
 
     cdef int write_object(self, object obj, int depth) except -1:
         cdef double fval
@@ -937,31 +968,28 @@ cdef class JSONWriter:
         if isinstance(obj, bytes):
             return self.write_str(obj.decode("utf-8"))
         if isinstance(obj, np.generic):
-            if isinstance(obj, np.datetime64):
+            if isinstance(obj, (np.datetime64, np.timedelta64)):
                 return self.write_datetime64(obj)
-            if isinstance(obj, np.float32):
+            if isinstance(obj, (np.float32, np.float16)):
                 fval = obj
                 if not isfinite(fval):
                     return self.write_null()
                 self.reserve(32)
                 self.pos += _write_float(self.buf + self.pos, fval, True)
                 return 0
-            if isinstance(obj, np.timedelta64):
-                if np.isnat(obj):
-                    return self.write_null()
-                return self.write_object(int(obj.view("i8")), depth)
             if isinstance(obj, (np.integer, np.bool_)):
                 return self.write_object(obj.item(), depth)
-            raise TypeError(
-                f"{obj!r} (numpy-scalar) is not JSON serializable at the moment"
-            )
+            if isinstance(obj, np.floating):
+                return self.write_object(float(obj), depth)
+            if isinstance(obj, np.complexfloating):
+                return self.write_unknown(complex(obj), depth)
         if isinstance(obj, Decimal):
             if obj != obj:
                 return self.write_null()
             return self.write_str(format(obj, "f"))
         if isinstance(obj, (set, frozenset)):
             return self.write_sequence(obj, depth)
-        if isinstance(obj, np.ndarray) and obj.dtype.kind in "biuO":
+        if isinstance(obj, np.ndarray) and obj.ndim and obj.dtype.kind in "biuO":
             return self.write_sequence(obj.tolist(), depth)
         if isinstance(obj, (np.ndarray, ABCSeries, ABCIndex, ABCDataFrame)):
             return self.append_bytes(self.nested(obj).encode("utf-8"))
@@ -970,33 +998,26 @@ cdef class JSONWriter:
     cdef int write_unknown(self, object obj, int depth) except -1:
         """
         Write an object of a type without a JSON representation, using its
-        ``toDict`` method, ``default_handler`` or its public attributes.
+        ``toDict`` method or ``default_handler``. Without them, only complex
+        numbers and intervals are supported.
         """
-        cdef dict attributes
         if hasattr(obj, "toDict"):
-            try:
-                result = obj.toDict()
-            except Exception:
-                result = None
-            if isinstance(result, dict):
-                return self.write_dict(result, depth)
-            return self.write_null()
+            result = obj.toDict()
+            if not isinstance(result, dict):
+                raise TypeError(
+                    f"{type(obj).__name__}.toDict() must return a dict, got "
+                    f"{type(result).__name__}"
+                )
+            return self.write_dict(result, depth)
         if self.default_handler is not None:
             return self.write_object(self.default_handler(obj), depth + 1)
-        if is_period_object(obj):
-            raise TypeError(f"{type(obj).__name__} is not JSON serializable")
-
-        attributes = {}
-        for name in dir(obj):
-            if name.startswith("_"):
-                continue
-            try:
-                value = getattr(obj, name)
-            except Exception:
-                continue
-            if not callable(value):
-                attributes[name] = value
-        return self.write_dict(attributes, depth)
+        if isinstance(obj, complex):
+            return self.write_dict({"imag": obj.imag, "real": obj.real}, depth)
+        if isinstance(obj, Interval):
+            return self.write_dict(
+                {"left": obj.left, "right": obj.right, "closed": obj.closed}, depth
+            )
+        raise TypeError(f"{type(obj).__name__} is not JSON serializable")
 
     cdef int write_dict(self, dict obj, int depth) except -1:
         cdef bint first = True
@@ -1026,19 +1047,20 @@ cdef class JSONWriter:
 
     # -- keys ----------------------------------------------------------
 
-    def keys(self, Column col):
+    def keys(self, Column col, bint nan_is_missing=True):
         """
         Each value of ``col`` as an object key followed by ``:``, as bytes.
 
-        Datetimes and timedeltas are written as they are as values, everything
-        else as ``str(value)``.
+        Datetimes and timedeltas are written as they are as values, missing values
+        as ``"null"``, and everything else as ``str(value)``. ``nan_is_missing`` is
+        whether NaN is a missing value in a float column, otherwise it is ``"NaN"``.
         """
         cdef:
             Py_ssize_t i, start
             list out = []
         for i in range(col.length):
             start = self.pos
-            self.write_label(col, i)
+            self.write_label(col, i, nan_is_missing)
             self.reserve(3)
             if self.buf[start] == b'"':
                 self.put(b":")
@@ -1056,27 +1078,36 @@ cdef class JSONWriter:
             self.pos = start
         return out
 
-    cdef int write_label(self, Column col, Py_ssize_t i) except -1:
+    cdef int write_label(
+        self, Column col, Py_ssize_t i, bint nan_is_missing
+    ) except -1:
         cdef object obj
         if col.mask != NULL and col.mask[i]:
             return self.write_null()
         if col.kind == K_OBJECT:
             obj = <object>col.objs[i]
+            if checknull(obj):
+                return self.write_null()
+            if isinstance(obj, (np.datetime64, np.timedelta64)):
+                return self.write_datetime64(obj)
             if (
                 (PyDate_Check(obj) or PyDelta_Check(obj))
                 and not isinstance(obj, (_Timestamp, _Timedelta))
-                and obj is not c_NaT
                 and hasattr(obj, "_value")
             ):
                 return self.write_value_label(obj)
-            if PyDate_Check(obj) or PyDelta_Check(obj) or obj is c_NaT:
+            if PyDate_Check(obj) or PyDelta_Check(obj):
                 return self.write_object(obj, 0)
         elif col.kind == K_BOOL:
             obj = col.data[i] != 0
         elif col.kind == K_FLOAT64:
             obj = (<const double*>col.data)[i]
+            if obj != obj:
+                return self.write_null() if nan_is_missing else self.write_str("NaN")
         elif col.kind == K_FLOAT32:
-            obj = <double>(<const float*>col.data)[i]
+            obj = np.float32((<const float*>col.data)[i])
+            if obj != obj:
+                return self.write_null() if nan_is_missing else self.write_str("NaN")
         else:
             return self.write_cell(col, i)
         return self.write_str(str(obj))
@@ -1091,7 +1122,7 @@ cdef class JSONWriter:
             return self.write_null()
         if not self.iso_dates:
             self.reserve(32)
-            return self.write_epoch(value, NPY_FR_ns)
+            return self.write_epoch(value, NPY_FR_ns, PyDelta_Check(obj))
         if PyDelta_Check(obj):
             return self.write_timedelta(value, NPY_FR_ns)
         return self.write_pydatetime(obj)
@@ -1101,12 +1132,12 @@ cdef class JSONWriter:
     @cython.boundscheck(False)
     @cython.wraparound(False)
     cdef int _records(
-        self, list columns, list keys, list labels, bint lines
+        self, list columns, list keys, list labels, Py_ssize_t nrows, bint lines
     ) except -1:
         cdef:
-            Py_ssize_t i, j, ncols = len(columns), nrows
+            Py_ssize_t i, j, ncols = len(columns)
             Column col
-        nrows = _nrows(columns, labels)
+        _check_lengths(columns, labels, nrows)
         if not lines:
             self.append(b"{" if labels is not None else b"[", 1)
         for i in range(nrows):
@@ -1127,7 +1158,8 @@ cdef class JSONWriter:
         return self.append(b"}" if labels is not None else b"]", 1)
 
     def records(
-        self, list columns, list keys, list labels=None, bint lines=False
+        self, list columns, list keys, Py_ssize_t nrows, list labels=None,
+        bint lines=False,
     ):
         """
         ``[{key: value, ...}, ...]``, or ``{label: {key: value, ...}, ...}``
@@ -1137,16 +1169,16 @@ cdef class JSONWriter:
         ``{key: value, ...}`` per line.
         """
         self.pos = 0
-        self._records(columns, keys, labels, lines)
+        self._records(columns, keys, labels, nrows, lines)
         return self.getvalue()
 
-    def table(self, dict schema, list columns, list keys):
+    def table(self, dict schema, list columns, list keys, Py_ssize_t nrows):
         """``{"schema": {...}, "data": [{key: value, ...}, ...]}``"""
         self.pos = 0
         self.append(b'{"schema":', 10)
         self.write_object(schema, 0)
         self.append(b',"data":', 8)
-        self._records(columns, keys, None, False)
+        self._records(columns, keys, None, nrows, False)
         self.append(b"}", 1)
         return self.getvalue()
 
@@ -1155,9 +1187,9 @@ cdef class JSONWriter:
     def columns(self, list columns, list keys, list labels):
         """``{key: {label: value, ...}, ...}``"""
         cdef:
-            Py_ssize_t i, j, ncols = len(columns), nrows
+            Py_ssize_t i, j, ncols = len(columns), nrows = len(labels)
             Column col
-        nrows = _nrows(columns, labels)
+        _check_lengths(columns, labels, nrows)
         self.pos = 0
         self.append(b"{", 1)
         for j in range(ncols):
@@ -1179,8 +1211,7 @@ cdef class JSONWriter:
         cdef:
             Py_ssize_t i, j, ncols = len(columns)
             Column col
-        if ncols == 0:
-            return self.append(b"[]", 2)
+        _check_lengths(columns, None, nrows)
         self.append(b"[", 1)
         for i in range(nrows):
             if i:
@@ -1209,7 +1240,7 @@ cdef class JSONWriter:
         self._rows(columns, nrows)
         return self.getvalue()
 
-    def split(self, Column names, Column index, list columns):
+    def split(self, Column names, Column index, list columns, Py_ssize_t nrows):
         """``{"columns": [...], "index": [...], "data": [[...], ...]}``"""
         self.pos = 0
         self.append(b'{"columns":', 11)
@@ -1218,7 +1249,7 @@ cdef class JSONWriter:
             self.append(b',"index":', 9)
             self._array(index)
         self.append(b',"data":', 8)
-        self._rows(columns, _nrows(columns, None))
+        self._rows(columns, nrows)
         self.append(b"}", 1)
         return self.getvalue()
 
@@ -1267,17 +1298,11 @@ cdef inline char* _write_u_escape(char* w, uint32_t c) noexcept:
     return w + 6
 
 
-cdef Py_ssize_t _nrows(list columns, list labels) except -1:
-    cdef:
-        Py_ssize_t n
-        Column col
-    if not columns:
-        # rows are not written if there are no columns
-        return 0
-    n = (<Column>columns[0]).length
+cdef int _check_lengths(list columns, list labels, Py_ssize_t nrows) except -1:
+    cdef Column col
     for col in columns:
-        if col.length != n:
-            raise ValueError("all columns must have the same length")
-    if labels is not None and len(labels) != n:
+        if col.length != nrows:
+            raise ValueError("all columns must have one entry per row")
+    if labels is not None and len(labels) != nrows:
         raise ValueError("labels must have one entry per row")
-    return n
+    return 0

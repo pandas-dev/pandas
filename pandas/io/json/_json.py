@@ -226,11 +226,12 @@ def to_json(
     if date_format == "epoch":
         if date_unit not in ["s", "ms", "us", "ns"]:
             raise ValueError(f"Invalid value '{date_unit}' for option 'date_unit'")
-        obj = _scale_datetimelikes(obj, date_unit)
 
     if engine == "c":
+        if lines and indent:
+            raise ValueError("'indent' is not supported with lines=True")
         # the writer can separate the rows of a DataFrame by newlines itself
-        write_lines = lines and not indent and isinstance(obj, DataFrame)
+        write_lines = lines and isinstance(obj, DataFrame)
         s = _write_c_engine(
             obj,
             orient=orient,
@@ -252,6 +253,8 @@ def to_json(
             storage_options,
         )
 
+    if date_format == "epoch":
+        obj = _scale_datetimelikes(obj, date_unit)
     if double_precision is lib.no_default:
         double_precision = 10
 
@@ -991,8 +994,10 @@ def read_json(
         ``date_unit``, ``precise_float``, ``encoding``, or a non-``ArrowDtype``
         ``dtype``) raises ``ValueError``.
 
-        The ``"c"`` engine supports the same input and options as ``"ujson"``.
-        It is faster, in particular if all rows have the same columns.
+        The ``"c"`` engine is faster than ``"ujson"``. It raises ``ValueError`` for
+        invalid JSON that ``"ujson"`` accepts, such as numbers with leading zeros,
+        but reads ``NaN``, ``Infinity`` and ``-Infinity``. It does not support
+        ``precise_float=False``.
 
         .. versionadded:: 2.0
 
@@ -1311,6 +1316,8 @@ class JsonReader(abc.Iterator[DataFrame | Series], Generic[FrameSeriesStrT]):
             raise ValueError(
                 f"The engine type {self.engine} is currently not supported."
             )
+        if self.engine == "c" and not self.precise_float:
+            raise ValueError("precise_float=False is not supported with the 'c' engine")
         if self.chunksize is not None:
             self.chunksize = validate_integer("chunksize", self.chunksize, 1)
             if not self.lines:
@@ -1665,9 +1672,7 @@ class Parser:
         """
         Parse the JSON text with the ``"c"`` engine.
         """
-        return json_reader.Document(
-            ensure_str(self.json), precise_float=self.precise_float
-        )
+        return json_reader.Document(ensure_str(self.json))
 
     @final
     def _convert_axes(self, obj: DataFrame | Series) -> DataFrame | Series:
@@ -1963,12 +1968,10 @@ class FrameParser(Parser):
             )
 
             doc = self._parse_document()
-            if self.precise_float:
-                try:
-                    return parse_frame(doc, orient)
-                except Unsupported:
-                    pass
-            data = doc.to_python()
+            try:
+                return parse_frame(doc, orient)
+            except Unsupported:
+                data = doc.to_python()
         else:
             data = ujson_loads(self.json, precise_float=self.precise_float)
 
