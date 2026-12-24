@@ -1093,6 +1093,7 @@ class TestDataFrameSetItemWithExpansion:
         expected = pd.DataFrame([[10, 30, 20]], columns=[0, 2, 1])
         tm.assert_frame_equal(df, expected)
 
+
 class TestDataFrameSetItemSlicing:
     def test_setitem_slice_position(self):
         # GH#31469
