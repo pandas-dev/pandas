@@ -1183,7 +1183,7 @@ def test_to_numeric_decimal_large_integers_dtype_backend(dtype_backend):
         [2**64 - 1, -1],
         [2**64 + 1],
         [2**53 + 1, "NaN"],
-        [2**53 + 1, "1e999999999"],
+        [2**53 + 1, "1e400000000"],
     ],
 )
 def test_to_numeric_decimal_stays_float(values):
