@@ -509,7 +509,7 @@ def test_take_or_slice_of_mask_composes_positions(data, select):
     pending = data[mask]
     result = select(pending)
     assert _is_pending(result)
-    assert result._pending_take.selection.dtype == np.intp
+    assert result._pending_take.source(positions=True)[1].dtype == np.intp
     tm.assert_extension_array_equal(result, select(data[mask].copy()))
     # the mask itself is still gathered with filter
     assert pending._pending_take.selection.dtype == np.bool_
@@ -684,7 +684,8 @@ def test_long_chain_of_slices():
         window._pa_array
         rest = rest[1:]
         # the links stay one deep, so reading ``rest`` does not recurse
-        assert rest._pending_take.origin in (root, None)
+        pending = rest._pending_take
+        assert pending is None or pending.origin in (root, None)
     tm.assert_extension_array_equal(rest, data[::-1][2000:])
     # the windows count against the rows of ``root``, so once they would
     # gather more than it holds, ``root`` is gathered whole
@@ -743,9 +744,7 @@ def test_fixed_width_not_deferred():
 
 
 @pytest.mark.parametrize("sort", [True, False], ids=["sorted", "unsorted"])
-@pytest.mark.parametrize("min_chunk_length", [0, 100])
-def test_gather_across_chunks(data, sort, min_chunk_length, monkeypatch):
-    monkeypatch.setattr(deferred, "_MIN_CHUNK_LENGTH", min_chunk_length)
+def test_gather_across_chunks(data, sort):
     rng = np.random.default_rng(2)
     positions = rng.choice(len(data), size=60, replace=False)
     if sort:
@@ -754,12 +753,8 @@ def test_gather_across_chunks(data, sort, min_chunk_length, monkeypatch):
     assert _is_pending(result)
     gathered = result._pa_array
     tm.assert_extension_array_equal(result, _expected(data, positions))
-    if sort and not min_chunk_length:
-        # increasing positions select what a mask does: gathered with
-        # filter, chunk by chunk, and combined only if the chunks are small
-        assert gathered.num_chunks == data._pa_array.num_chunks
-    else:
-        assert gathered.num_chunks == 1
+    # one chunk, as an eager take returns
+    assert gathered.num_chunks == 1
 
 
 @pytest.mark.slow
@@ -1039,7 +1034,7 @@ def test_series_mask_and_merge():
 @pytest.mark.parametrize("how", ["take", "mask"])
 def test_few_rows_are_gathered_right_away(data, how, default_share):
     # deferring would keep all of the parent in memory for them
-    for n_kept, pending in [(49, False), (50, True)]:
+    for n_kept, pending in [(40, False), (70, True)]:
         mask = np.zeros(100, dtype=bool)
         mask[:n_kept] = True
         result = data[mask] if how == "mask" else data.take(np.flatnonzero(mask))
@@ -1048,8 +1043,8 @@ def test_few_rows_are_gathered_right_away(data, how, default_share):
 
 
 def test_few_rows_of_the_original_are_gathered(data, default_share):
-    # the share is of the rows kept in memory, not of the deferred take
-    result = data.take(np.arange(60))
+    # the share is of the memory kept alive, not of the deferred take
+    result = data.take(np.arange(70))
     assert _is_pending(result)
     composed = result.take(np.arange(40))
     assert not _is_pending(composed)
@@ -1058,7 +1053,7 @@ def test_few_rows_of_the_original_are_gathered(data, default_share):
 
 
 def test_short_slice_stays_deferred(data, default_share):
-    result = data.take(np.arange(60))[:3]
+    result = data.take(np.arange(70))[:3]
     assert _is_pending(result)
     tm.assert_extension_array_equal(result, _expected(data, np.arange(3)))
 
@@ -1108,7 +1103,7 @@ def test_subclass_keeps_its_attributes(select):
     assert result.tag == "tag"
 
 
-def test_frame_mask_combines_small_chunks(data):
+def test_frame_mask_returns_one_chunk(data):
     ser = pd.concat([pd.Series(data)] * 20, ignore_index=True)
     assert ser.array._pa_array.num_chunks > 1
     df = pd.DataFrame({"i": np.arange(len(ser)), "s": ser})
@@ -1156,3 +1151,111 @@ def test_fork_while_another_thread_gathers(data, sliced):
         release.set()
         thread.join()
     assert status == 0
+
+
+def test_few_bytes_are_gathered_right_away(default_share):
+    # most of the rows, but little of the memory
+    long = pd.array(["a"] * 5_000 + ["b" * 1_000] * 500, dtype=STR)
+    short_values = np.arange(len(long)) < 5_000
+    assert not _is_pending(long[short_values])
+    assert not _is_pending(long.take(np.flatnonzero(short_values)))
+    # few of the rows, but most of the memory
+    assert _is_pending(long[~short_values])
+
+
+def test_selection_of_a_short_slice_is_gathered(data, default_share):
+    # a slice keeps all of the buffers it is a view of
+    part = data[45:55]
+    result = part[np.arange(10) != 3]
+    assert not _is_pending(result)
+    tm.assert_extension_array_equal(
+        result, _expected(data, np.delete(np.arange(45, 55), 3))
+    )
+
+
+def test_slice_does_not_keep_the_parent_of_a_gathered_take(data):
+    result = data.take(np.arange(99, 9, -1))
+    top = result[5:10]
+    assert _is_pending(top)
+    result._pa_array
+    pending = top._pending_take
+    assert pending.parent is None
+    # reads the result of the take it was cut from, and lets go of that take
+    assert len(pending.source()[0]) == 5
+    assert pending.origin is None
+    tm.assert_extension_array_equal(top, _expected(data, np.arange(94, 89, -1)))
+    ours = top._pa_array.chunk(0).buffers()[2].address
+    assert ours == result._pa_array.chunk(0).buffers()[2].address
+
+
+@pytest.mark.parametrize(
+    "read",
+    [
+        lambda arr, i: arr[i : i + 2]._pa_array,
+        lambda arr, i: arr[i : i + 2].copy(),
+        lambda arr, i: arr.copy(),
+        lambda arr, i: arr.take(np.array([i, i + 5])),
+        lambda arr, i: arr[np.arange(len(arr)) == i],
+    ],
+    ids=["slice", "copy_of_slice", "copy", "take", "mask"],
+)
+@pytest.mark.parametrize("sort", [True, False])
+def test_repeated_reads_gather_whole(data, read, sort, monkeypatch, default_share):
+    # each gather may read all of a parent with several chunks
+    values = data._pa_array.combine_chunks()
+    values = pa.chunked_array([values.slice(0, 40), values.slice(40)])
+    data = data._from_pyarrow_array(values)
+    gathers = []
+    select = deferred._select
+    monkeypatch.setattr(
+        deferred, "_select", lambda *args: gathers.append(args[0]) or select(*args)
+    )
+    positions = np.arange(90)
+    result = data.take(positions if sort else positions[::-1])
+    for i in range(20):
+        read(result, i)
+    assert result._pending_take is None or result._pending_take.result is not None
+    # the parent was read once for a part and once for the whole
+    assert [parent for parent in gathers if parent is data._pa_array] == [
+        data._pa_array
+    ] * 2
+
+
+@pytest.mark.parametrize(
+    "select",
+    [
+        lambda arr: arr.take(np.array([], dtype=np.intp)),
+        lambda arr: arr.take([]),
+        lambda arr: arr.take([], allow_fill=True),
+        lambda arr: arr[np.zeros(len(arr), dtype=bool)],
+        lambda arr: arr[3:3],
+    ],
+    ids=["take", "take_list", "take_fill", "mask", "slice"],
+)
+def test_empty_selection_does_not_gather(data, select):
+    result = data.take(np.arange(90))
+    empty = select(result)
+    assert _is_pending(result)
+    assert result._pending_take.result is None
+    assert not _is_pending(empty)
+    tm.assert_extension_array_equal(empty, data[:0])
+
+
+def test_read_during_gather_on_the_same_thread(data, monkeypatch):
+    # as a signal handler or a finalizer could: this must not deadlock
+    result = data.take(np.arange(99, 9, -1))
+    view = result.view()
+    select = deferred._select
+    read = []
+
+    def interrupted(*args):
+        if not read:
+            read.append(view[0])
+            read.append(view[:3]._pa_array)
+            read.append(view._pa_array)
+        return select(*args)
+
+    monkeypatch.setattr(deferred, "_select", interrupted)
+    assert result._pa_array is read[2]
+    assert read[0] == data[99]
+    tm.assert_extension_array_equal(result, _expected(data, np.arange(99, 9, -1)))

@@ -2744,6 +2744,12 @@ class ArrowExtensionArray(
         if indices_array.size > 0 and indices_array.max() >= n:
             raise IndexError("out of bounds value in 'indices'.")
 
+        if n and indices_array.size == 0 and self._pending_take is not None:
+            # no need to gather this array for none of its values
+            result = self._take_deferred(np.empty(0, dtype=np.intp))
+            if result is not None:
+                return result
+
         if (
             indices_array.ndim == 1
             and indices_array.dtype.kind in "iu"

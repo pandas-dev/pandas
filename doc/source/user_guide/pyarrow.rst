@@ -177,7 +177,8 @@ NumPy-backed, ``object`` and ``StringDtype("python")`` columns and other PyArrow
 types, is copied right away.
 
 **What is deferred.** A selection of existing rows, by position or by boolean
-mask, that has at least half as many rows as the original array. This includes:
+mask, whose values take at least half of the memory of the original array. This
+includes:
 
 * :func:`merge` and :meth:`DataFrame.join`, for the rows that have a match
 * boolean indexing, such as ``df[mask]``, ``ser[mask]``, ``df.loc[mask]`` and
@@ -193,18 +194,19 @@ mask, that has at least half as many rows as the original array. This includes:
 Selecting rows of a deferred result, by position, mask or slice, is also
 deferred and is combined with the earlier selection, so the values are copied
 straight from the original array, with no copy in between. A slice, such as
-``df.iloc[:10]``, copies only its own rows. Once the slices of one deferred
-result would copy more rows between them than the result has, the result is
-copied whole instead, and that slice and later ones share its memory, as
-slices of any other array do. :meth:`DataFrame.head` and :meth:`DataFrame.tail`
+``df.iloc[:10]``, copies only its own rows. Once the slices, copies and small
+selections of one deferred result would copy more rows between them than the
+result has, the result is copied whole instead and serves them all. If the
+original array has several chunks, as after :func:`concat`, that happens from
+the second of them on. :meth:`DataFrame.head` and :meth:`DataFrame.tail`
 return a copy, so they copy their rows right away.
 
 A selection that introduces missing values, such as the unmatched rows of a
 ``"left"``, ``"right"`` or ``"outer"`` merge or :meth:`DataFrame.reindex` to new
-labels, copies right away. So does a selection with fewer than half as many rows
-as the original array: there is little to copy, and deferring would keep the
-whole original in memory for a few of its rows. Subclasses of the array types
-above always copy right away.
+labels, copies right away. So does a selection whose values take less than half
+of the memory of the original array: there is little to copy, and deferring
+would keep the whole original in memory for it. Their size is estimated from a
+sample. Subclasses of the array types above always copy right away.
 
 **When the values are gathered.** The first time an operation reads them. For
 example:
@@ -229,10 +231,10 @@ between them and share the result. :meth:`DataFrame.copy` gathers the values
 into new memory and leaves the original object deferred.
 
 **Memory.** Until its values are gathered, a deferred result keeps the original
-array in memory, as a slice does. Selections that keep fewer than half of the
-rows are never deferred, so filtering a large file chunk by chunk to a few rows
-does not keep the whole file. A selection that keeps more can hold up to twice
-the rows it selects. Call :meth:`DataFrame.copy` on it to release the original.
+array in memory, as a slice does. Selections of less than half of it are never
+deferred, so filtering a large file chunk by chunk to a few rows does not keep
+the whole file. A larger selection can hold up to about twice the memory of its
+values. Call :meth:`DataFrame.copy` on it to release the original.
 
 **Errors.** An error raised by the gather, such as a ``MemoryError``, is raised
 by the operation that first reads the values, not by the selection.

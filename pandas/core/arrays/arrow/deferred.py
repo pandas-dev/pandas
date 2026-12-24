@@ -1,12 +1,12 @@
 """
 Deferred gathers of string and binary Arrow data, for ``ArrowExtensionArray``.
 
-A ``take`` or a boolean mask that keeps at least half of such an array stores
-the parent array and the selection (see ``PendingTake``) and gathers on first
-use. Everything here
-works on ``pyarrow.ChunkedArray`` and NumPy arrays only. ``ArrowExtensionArray``
-holds a ``PendingTake`` in ``_pending_take`` instead of ``_pa_array`` until
-the gather runs, and hooks into it at these points:
+A ``take`` or a boolean mask that keeps at least half of such an array's memory
+stores the parent array and the selection (see ``PendingTake``) and gathers on
+first use. Everything here works on ``pyarrow.ChunkedArray`` and NumPy arrays
+only. ``ArrowExtensionArray`` holds a ``PendingTake`` in ``_pending_take``
+instead of ``_pa_array`` until the gather runs, and hooks into it at these
+points:
 
 * creating a deferred array: ``take`` and ``__getitem__`` with a mask call
   ``defer``, or ``PendingTake.select`` if the array is already deferred;
@@ -67,28 +67,29 @@ _shared: ContextVar[dict[tuple[int, int], _SharedEntry] | None] = ContextVar(
     "_shared_selections", default=None
 )
 
-# A selection that keeps less than this share of the parent's rows is gathered
-# right away. Few values are copied then, while deferring would keep all of the
-# parent in memory for them: filtering each chunk of a large file to a few rows
-# would hold the whole file. This way a deferred take never keeps more than
-# 1 / _MIN_DEFERRED_SHARE rows alive for each row it selects.
+# A selection is deferred only if its values take at least this share of the
+# memory that deferring would keep alive, and is gathered right away otherwise.
+# Few bytes are copied then, while deferring would keep all of the parent for
+# them: filtering each chunk of a large file to a few rows would hold the whole
+# file. This way a deferred take keeps at most 1 / _MIN_DEFERRED_SHARE times
+# the memory of its values alive.
 _MIN_DEFERRED_SHARE = 0.5
 
-# After a filter, chunks with fewer values than this on average are combined:
-# many tiny chunks make every later operation slower than one copy costs
-_MIN_CHUNK_LENGTH = 2**16
+# The number of selected values whose lengths are read to estimate the size of
+# a selection. Reading every length would take a good part of a gather's time.
+_SIZE_SAMPLE = 1024
 
 # The number of forks between the first process and this one. A lock that
 # another thread held during a fork is never released in the child, so a
 # PendingTake replaces a lock made before the last fork (see _acquire).
 _forks = 0
-_replace_lock = threading.Lock()
+_replace_lock = threading.RLock()
 
 
 def _after_fork_in_child() -> None:
     global _forks, _replace_lock
     _forks += 1
-    _replace_lock = threading.Lock()
+    _replace_lock = threading.RLock()
 
 
 if hasattr(os, "register_at_fork"):
@@ -142,11 +143,11 @@ def _filter(parent: pa.ChunkedArray, mask: npt.NDArray[np.bool_]) -> pa.ChunkedA
     return parent.filter(pa.Array.from_buffers(pa.bool_(), len(mask), [None, bits]))
 
 
-def _combine_small_chunks(values: pa.ChunkedArray) -> pa.ChunkedArray:
+def _combine_chunks(values: pa.ChunkedArray) -> pa.ChunkedArray:
     """
-    ``values`` in one chunk if its chunks are small, as ``take`` returns them.
+    ``values`` in one chunk, as ``take`` returns them, if they fit in one.
     """
-    if values.num_chunks <= 1 or len(values) >= values.num_chunks * _MIN_CHUNK_LENGTH:
+    if values.num_chunks <= 1:
         return values
     try:
         return pa.chunked_array([pa.concat_arrays(values.chunks)])
@@ -174,7 +175,7 @@ def _gather(parent: pa.ChunkedArray, indices: npt.NDArray[np.intp]) -> pa.Chunke
     if bool((indices[1:] > indices[:-1]).all()):
         mask = np.zeros(len(parent), dtype=bool)
         mask[indices] = True
-        return _combine_small_chunks(_filter(parent, mask))
+        return _combine_chunks(_filter(parent, mask))
     try:
         return parent.take(pa.array(indices))
     except pa.ArrowInvalid:
@@ -209,6 +210,68 @@ def _select(
     # must copy, and copies more slowly than NumPy (for 1.7M positions,
     # 2.9 ms against 1.7 ms); a contiguous array is used without a copy
     return _gather(parent, np.ascontiguousarray(selection, dtype=np.intp))
+
+
+def _sample_positions(
+    selection: npt.NDArray[np.intp] | npt.NDArray[np.bool_],
+) -> npt.NDArray[np.intp]:
+    """Positions of some of the selected rows, or all of them if few."""
+    n = len(selection)
+    if n <= _SIZE_SAMPLE:
+        where = np.arange(n)
+    else:
+        # one random row from each of evenly sized stretches: evenly spaced
+        # rows could follow a pattern in the data
+        jitter = np.random.default_rng(0).random(_SIZE_SAMPLE)
+        where = ((np.arange(_SIZE_SAMPLE) + jitter) * (n / _SIZE_SAMPLE)).astype(
+            np.intp
+        )
+    if selection.dtype == np.bool_:
+        return where[selection[where]]
+    return selection[where].astype(np.intp, copy=False)
+
+
+def _value_lengths(
+    parent: pa.ChunkedArray, positions: npt.NDArray[np.intp]
+) -> npt.NDArray[np.int64]:
+    """The length in bytes of the values at ``positions``, a null as any other."""
+    chunks = parent.chunks
+    ends = np.cumsum([len(chunk) for chunk in chunks])
+    chunk_ids = np.searchsorted(ends, positions, side="right")
+    result = np.empty(len(positions), dtype=np.int64)
+    for i in np.unique(chunk_ids):
+        chunk = chunks[i]
+        here = chunk_ids == i
+        dtype = np.dtype(np.int32 if _offset_width(chunk.type) == 4 else np.int64)
+        offsets = np.frombuffer(chunk.buffers()[1], dtype=dtype)
+        at = positions[here] - (ends[i] - len(chunk)) + chunk.offset
+        result[here] = offsets[at + 1] - offsets[at]
+    return result
+
+
+def _offset_width(pa_type: pa.DataType) -> int:
+    is_large = pa.types.is_large_string(pa_type) or pa.types.is_large_binary(pa_type)
+    return 8 if is_large else 4
+
+
+def _worth_deferring(
+    parent: pa.ChunkedArray,
+    selection: npt.NDArray[np.intp] | npt.NDArray[np.bool_],
+    length: int,
+) -> bool:
+    """
+    Whether the ``length`` selected values take a large enough share of the
+    memory they would keep alive (see ``_MIN_DEFERRED_SHARE``).
+
+    That is all of the buffers of ``parent``, which may be a short slice of
+    them. The size of the values is estimated from a sample.
+    """
+    needed = parent.get_total_buffer_size() * _MIN_DEFERRED_SHARE
+    positions = _sample_positions(selection)
+    if not len(positions):
+        return not needed
+    mean = _value_lengths(parent, positions).mean()
+    return bool(length * (mean + _offset_width(parent.type)) >= needed)
 
 
 def _drop_unused_validity(values: pa.ChunkedArray) -> pa.ChunkedArray:
@@ -251,20 +314,23 @@ class PendingTake:
     gather. Views share one instance, so the gather runs once for all of them
     and they share its buffers.
 
-    A slice of a deferred take that has not run gathers only its own rows,
-    so displaying a large result stays cheap, but it keeps a link to the
-    take it was cut from (``origin``). Overlapping slices would otherwise
-    gather the rows they share once each. So once the rows gathered through
-    slices of a take would exceed its length, the take is gathered whole,
-    and that slice and later ones become views of its result, as slices of
-    an eager result are. A slice of such a slice links to the same take,
-    so the links are never more than one deep and every slice counts
-    against the same rows. Gathering costs about one copy per row, so this
-    never gathers more than twice the rows an eager take would.
+    A contiguous slice of a deferred take holds only the take it was cut from
+    (``origin``) and where it starts. Once that take is gathered, the slice is
+    a view of its result, as a slice of an eager result is, and does not keep
+    the parent alive. Before, it gathers only its own rows, so displaying a
+    large result stays cheap. A slice of such a slice links to the same take,
+    so the links are never more than one deep.
+
+    Slices, copies and small selections of a deferred take each gather on
+    their own, which would cost more than an eager take if repeated. The rows
+    they read are counted (see ``_gathers_whole``), and once they would exceed
+    the length of the take, it is gathered whole and serves them all. If the
+    parent has several chunks, a gather may read all of it however few rows it
+    returns, so it counts as that many: only the first runs on its own.
 
     Like a slice, which is a view of its parent's buffers, a deferred take
-    keeps its parent alive until it is gathered, so a selection that keeps
-    few of the parent's rows is never deferred. ``copy`` returns an array
+    keeps its parent alive until it is gathered, so a selection of
+    little of what the parent holds is never deferred. ``copy`` returns an array
     gathered into new buffers, which does not keep the parent alive, but
     leaves the array it was called on deferred.
     """
@@ -278,33 +344,45 @@ class PendingTake:
         "parent",
         "positions",
         "result",
+        "rows_read",
         "selection",
-        "sliced_rows",
     )
 
     def __init__(
         self,
-        parent: pa.ChunkedArray,
-        selection: npt.NDArray[np.intp] | npt.NDArray[np.bool_],
+        parent: pa.ChunkedArray | None,
+        selection: npt.NDArray[np.intp] | npt.NDArray[np.bool_] | None,
+        length: int,
     ) -> None:
+        # both None for a contiguous slice, which reads them from its origin
         self.parent: pa.ChunkedArray | None = parent
         self.selection: npt.NDArray[np.intp] | npt.NDArray[np.bool_] | None = selection
         # the positions of a mask's selected rows, computed when needed
         self.positions: npt.NDArray[np.intp] | None = None
-        self.length = _selection_length(selection)
+        self.length = length
         self.result: pa.ChunkedArray | None = None
-        self.lock = threading.Lock()
+        # reentrant, since a signal handler or a finalizer that runs during a
+        # gather may read the same take
+        self.lock = threading.RLock()
         self.forks = _forks
         # the deferred take this is a contiguous slice of, from origin_start
         self.origin: PendingTake | None = None
         self.origin_start = 0
-        # rows gathered so far by slices of this take, on their own
-        self.sliced_rows = 0
+        # rows read so far by gathers of parts and copies of this take
+        self.rows_read = 0
+
+    @classmethod
+    def slice_of(cls, origin: PendingTake, start: int, length: int) -> PendingTake:
+        """``length`` rows of ``origin`` from ``start``."""
+        result = cls(None, None, length)
+        result.origin = origin
+        result.origin_start = start
+        return result
 
     def __len__(self) -> int:
         return self.length
 
-    def _acquire(self) -> threading.Lock:
+    def _acquire(self) -> threading.RLock:
         """
         The lock, for use in a ``with`` statement, replaced first if it was
         made before this process was forked. The state it guards is valid at
@@ -313,7 +391,7 @@ class PendingTake:
         if self.forks != _forks:
             with _replace_lock:
                 if self.forks != _forks:
-                    self.lock = threading.Lock()
+                    self.lock = threading.RLock()
                     self.forks = _forks
         return self.lock
 
@@ -328,18 +406,20 @@ class PendingTake:
                 return self.origin, self.origin_start
             return self, 0
 
-    def _slice_gathers_whole(self, length: int) -> bool:
+    def _gathers_whole(self, length: int) -> bool:
         """
-        Whether a slice of ``length`` rows should be cut from this take's
-        result, gathering it first if needed, rather than gather its rows on
-        its own. The slice's rows are counted if it gathers on its own.
+        Whether a gather of ``length`` rows of this take, or of a copy of it,
+        should read them from its result, gathering that first if needed,
+        rather than from the parent. The rows it reads are counted if not.
         """
         with self._acquire():
             if self.result is not None:
                 return True
-            if self.sliced_rows + length > self.length:
+            assert self.parent is not None
+            cost = length if self.parent.num_chunks <= 1 else len(self.parent)
+            if self.rows_read and self.rows_read + cost > self.length:
                 return True
-            self.sliced_rows += length
+            self.rows_read += cost
             return False
 
     def source(
@@ -351,6 +431,13 @@ class PendingTake:
         positions it selects.
         """
         with self._acquire():
+            if self.result is None and self.origin is not None:
+                start = self.origin_start
+                parent, base = self.origin.source(positions=True)
+                if base is not None:
+                    return parent, base[start : start + self.length]
+                # the origin has been gathered: this is a view of its result
+                self._set_result(parent.slice(start, self.length))
             if self.result is not None:
                 return self.result, None
             assert self.parent is not None
@@ -361,24 +448,39 @@ class PendingTake:
                 return self.parent, self.positions
             return self.parent, self.selection
 
+    def _set_result(self, result: pa.ChunkedArray) -> None:
+        """Store the gathered values, and release what they came from."""
+        # a signal handler that read this take during its gather may have
+        # stored a result, which others may already share
+        if self.result is None:
+            self.result = result
+        self.parent = self.selection = self.positions = None
+        self.origin = None
+
     def materialize(self) -> pa.ChunkedArray:
         with self._acquire():
-            if self.result is None:
-                assert self.parent is not None
-                assert self.selection is not None
-                origin = self.origin
-                # a slice only ever locks the take it was cut from, never
-                # the other way round, so the locks cannot deadlock
-                if origin is not None and origin._slice_gathers_whole(self.length):
-                    self.result = origin.materialize().slice(
-                        self.origin_start, self.length
-                    )
-                else:
-                    self.result = _select(self.parent, self.selection)
-                # release the parent, the selection and the origin
-                self.parent = self.selection = self.positions = None
-                self.origin = None
+            # a slice only ever locks the take it was cut from, never the
+            # other way round, so the locks cannot deadlock
+            origin = self.origin
+            if origin is not None and origin._gathers_whole(self.length):
+                origin.materialize()
+            values, base = self.source()
+            if base is not None:
+                self._set_result(_select(values, base))
+            assert self.result is not None
             return self.result
+
+    def _gather_whole_if_due(self, length: int) -> bool:
+        """
+        Gather the take this is a slice of, or this one, if a gather of
+        ``length`` of its rows should (see ``_gathers_whole``), and return
+        whether it did.
+        """
+        origin, _ = self.slice_origin()
+        if not origin._gathers_whole(length):
+            return False
+        origin.materialize()
+        return True
 
     def select(
         self, positions: npt.NDArray[np.integer] | npt.NDArray[np.bool_] | slice
@@ -386,16 +488,16 @@ class PendingTake:
         """
         The rows of this take at ``positions``, composed with its selection
         so they are gathered straight from the parent: a ``PendingTake``, or
-        the gathered values if they are few (see ``_pending_or_gathered``).
+        the gathered values if they are few (see ``_worth_deferring``).
         None if this take has already been gathered, so the caller should
-        select from its result.
+        select from its result; this includes a take gathered here because
+        too many small selections were made from it.
 
         A mask is kept as a mask, to be gathered with ``filter``, while only
         masks are applied to it; a take or a slice of it composes with the
         positions it selects.
         """
         is_mask = isinstance(positions, np.ndarray) and positions.dtype == np.bool_
-        is_slice = isinstance(positions, slice)
         parent, base = self.source(positions=not is_mask)
         if base is None:
             return None
@@ -408,7 +510,7 @@ class PendingTake:
             entry = shared.get(key)
             if entry is not None:
                 # another column composed this pair already: share its result
-                return _pending_or_gathered(parent, entry[2])
+                return self._defer_or_gather(parent, entry[2])
         composed: npt.NDArray[np.intp] | npt.NDArray[np.bool_]
         if base.dtype == np.bool_:
             # a mask of a mask: select among the rows ``base`` keeps
@@ -425,7 +527,25 @@ class PendingTake:
             # keeps it unchanged without copying it into ``bytes``.
             composed.flags.writeable = False
             shared[key] = (base, positions, composed)
-        return _pending_or_gathered(parent, composed, is_slice=is_slice)
+        return self._defer_or_gather(parent, composed)
+
+    def _defer_or_gather(
+        self,
+        parent: pa.ChunkedArray,
+        composed: npt.NDArray[np.intp] | npt.NDArray[np.bool_],
+    ) -> PendingTake | pa.ChunkedArray | None:
+        """
+        The rows of ``parent`` at ``composed``, some of this take's rows, for
+        ``select``.
+        """
+        length = _selection_length(composed)
+        if not length:
+            return _no_values(parent)
+        if _worth_deferring(parent, composed, length):
+            return PendingTake(parent, composed, length)
+        if self._gather_whole_if_due(length):
+            return None
+        return _select(parent, composed)
 
     def select_slice(self, item: slice) -> PendingTake | pa.ChunkedArray | None:
         """
@@ -436,11 +556,15 @@ class PendingTake:
         start, stop, step = item.indices(self.length)
         if (start, stop, step) == (0, self.length, 1):
             return self
-        result = self.select(item)
-        if isinstance(result, PendingTake) and step == 1:
-            result.origin, offset = self.slice_origin()
-            result.origin_start = offset + start
-        return result
+        if self.source()[1] is None:
+            return None
+        if step != 1:
+            return self.select(item)
+        length = max(stop - start, 0)
+        if not length:
+            return _no_values(self.source()[0])
+        origin, offset = self.slice_origin()
+        return PendingTake.slice_of(origin, offset + start, length)
 
     def value_at(self, i: int | np.integer) -> pa.Scalar | None:
         """
@@ -455,8 +579,11 @@ class PendingTake:
     def gather_copy(self) -> pa.ChunkedArray | None:
         """
         The values gathered into new buffers, which do not keep the parent
-        alive, leaving this take deferred; None if it has been gathered.
+        alive, leaving this take deferred; None if it has been gathered,
+        which repeated copies do.
         """
+        if self._gather_whole_if_due(self.length):
+            return None
         parent, base = self.source()
         if base is None:
             return None
@@ -500,7 +627,7 @@ def defer(
 ) -> PendingTake | pa.ChunkedArray:
     """
     The rows of ``parent`` at ``positions``, as a ``PendingTake``, or the
-    gathered values if they are few (see ``_pending_or_gathered``).
+    gathered values if they are few (see ``_worth_deferring``).
 
     Integer ``positions`` must be in bounds and non-negative, and a boolean
     mask must have the length of ``parent``. Unless ``copy`` is False,
@@ -514,23 +641,14 @@ def defer(
         composed = np.array(positions, dtype=np.bool_, copy=copy_if)
     else:
         composed = np.array(positions, dtype=np.intp, copy=copy_if)
-    return _pending_or_gathered(parent, composed)
+    length = _selection_length(composed)
+    if not length:
+        return _no_values(parent)
+    if _worth_deferring(parent, composed, length):
+        return PendingTake(parent, composed, length)
+    return _select(parent, composed)
 
 
-def _pending_or_gathered(
-    parent: pa.ChunkedArray,
-    selection: npt.NDArray[np.intp] | npt.NDArray[np.bool_],
-    *,
-    is_slice: bool = False,
-) -> PendingTake | pa.ChunkedArray:
-    """
-    A ``PendingTake``, or the gathered values if ``selection`` keeps too few
-    rows of ``parent`` to be worth keeping it alive.
-
-    A slice of a deferred take stays deferred however short it is: like a
-    slice of any other array, it keeps what it was cut from in memory.
-    """
-    length = _selection_length(selection)
-    if not length or (not is_slice and length < len(parent) * _MIN_DEFERRED_SHARE):
-        return _select(parent, selection)
-    return PendingTake(parent, selection)
+def _no_values(parent: pa.ChunkedArray) -> pa.ChunkedArray:
+    """An empty array of the type of ``parent``, which it does not keep alive."""
+    return pa.chunked_array([pa.array([], type=parent.type)])
