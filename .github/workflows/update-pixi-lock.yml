@@ -25,7 +25,7 @@ jobs:
         persist-credentials: false
 
     - name: Install Pixi
-      uses: $/.github/actions/setup-pixi
+      uses: ./.github/actions/setup-pixi
       with:
         run-install: false
 

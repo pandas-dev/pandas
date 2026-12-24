@@ -6,7 +6,6 @@ workflows:
     '.github/workflows/cache-cleanup.yml': []
     '.github/workflows/code-checks.yml':
         - 'actions/checkout@v7.0.1'
-        - 'prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e'
     '.github/workflows/codeql.yml':
         - 'actions/checkout@v7.0.1'
         - 'github/codeql-action@v4.39.7'
@@ -18,7 +17,6 @@ workflows:
     '.github/workflows/docbuild-and-upload.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/upload-artifact@v7.0.2'
-        - 'prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e'
     '.github/workflows/linkcheck.yml':
         - 'actions/checkout@v7.0.1'
         - 'lycheeverse/lychee-action@v2.9.0'
@@ -39,12 +37,10 @@ workflows:
         - 'actions/setup-python@v7.1.0'
         - 'actions/upload-artifact@v7.0.2'
         - 'codecov/codecov-action@v7.1.1'
-        - 'prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e'
         - 'pypa/cibuildwheel@v4.4.0'
     '.github/workflows/update-pixi-lock.yml':
         - 'actions/checkout@v7.0.1'
         - 'peter-evans/create-pull-request@v8.1.4'
-        - 'prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e'
     '.github/workflows/verify-lockfile.yml':
         - 'actions/checkout@v7.0.1'
         - 'github/gh-actions-lock@verify/v0.5.1'
@@ -146,11 +142,6 @@ dependencies:
         commit: 'sha1-197560e40247a4a511e4a792e6dbcfbcabd37b03'
         owner_id: 18365890
         repo_id: 197176365
-    'prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e':
-        ref: 'v0.11.3'
-        commit: 'sha1-9936258fee697aff89b3fed6ca1f80a382ef694e'
-        owner_id: 111356225
-        repo_id: 686703662
     'prefix-dev/setup-pixi@ad1da6449d9e506fd127fd67ab2d054a769f6a94':
         ref: 'v0.11.2'
         commit: 'sha1-ad1da6449d9e506fd127fd67ab2d054a769f6a94'

@@ -28,3 +28,5 @@ jobs:
 
       - name: Verify actions.lock
         uses: github/gh-actions-lock@verify/v0.5.1
+        with:
+          args: --verify --ignore-local-actions
