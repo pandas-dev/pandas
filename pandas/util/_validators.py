@@ -27,6 +27,7 @@ from pandas.util._exceptions import find_stack_level
 from pandas.core.dtypes.common import (
     is_bool,
     is_integer,
+    is_list_like,
 )
 
 if TYPE_CHECKING:
@@ -406,6 +407,23 @@ def validate_ascending[BoolishT: (bool, int)](
         return validate_bool_kwarg(ascending, "ascending", **kwargs)
 
     return [validate_bool_kwarg(item, "ascending", **kwargs) for item in ascending]  # ty: ignore[invalid-argument-type]
+
+
+def validate_scalar_ascending(ascending: Any, obj_name: str) -> bool:
+    """
+    Validate ``ascending`` for a 1-D ``sort_values``, unwrapping a length-1 list.
+    """
+    if is_list_like(ascending):
+        if len(ascending) != 1:
+            raise ValueError(
+                f"Length of ascending ({len(ascending)}) must be 1 for {obj_name}"
+            )
+        ascending = ascending[0]
+    return bool(
+        validate_bool_kwarg(
+            ascending, "ascending", none_allowed=False, int_allowed=True
+        )
+    )
 
 
 def validate_inclusive(inclusive: str | None) -> tuple[bool, bool]:
