@@ -96,6 +96,23 @@ def test_value_counts_with_bins_dropna_false():
     tm.assert_series_equal(result, expected)
 
 
+def test_value_counts_with_bins_normalize_dropna():
+    # GH#44946 missing values should not count towards the denominator
+    #  when normalizing with bins and dropna=True (the default)
+    df = pd.DataFrame(
+        {"key": [0, 0, 0, 1, 1, 1], "score": [0, 3, np.nan, 1, 9, np.nan]}
+    )
+    result = df.groupby("key")["score"].value_counts(
+        bins=[0, 2, 4], normalize=True, sort=False
+    )
+    bins = pd.IntervalIndex.from_breaks([-0.001, 2.0, 4.0])
+    index = pd.MultiIndex.from_arrays(
+        [[0, 0, 1, 1], bins.append(bins)], names=["key", "score"]
+    )
+    expected = pd.Series([0.5, 0.5, 0.5, 0.0], index=index, name="proportion")
+    tm.assert_series_equal(result, expected)
+
+
 def seed_df(seed_nans, n, m):
     days = pd.date_range("2015-08-24", periods=10)
 
