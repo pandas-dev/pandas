@@ -1,4 +1,5 @@
 import contextlib
+import re
 import uuid
 
 import pytest
@@ -102,3 +103,11 @@ def test_book_and_sheets_consistent(tmp_excel):
         assert writer.sheets == {}
         sheet = writer.book.add_worksheet("test_name")
         assert writer.sheets == {"test_name": sheet}
+
+
+def test_check_extension_error_shows_engine_name(tmp_path):
+    # GH#72488
+    path = str(tmp_path / "f.xlsm")
+    msg = re.escape("Invalid extension for engine 'xlsxwriter': 'xlsm'")
+    with pytest.raises(ValueError, match=msg):
+        ExcelWriter(path, engine="xlsxwriter")
