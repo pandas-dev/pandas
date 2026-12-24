@@ -617,13 +617,14 @@ To request that a project be added, open a pull request editing
 [this page](https://github.com/pandas-dev/pandas/blob/main/doc/source/community/ecosystem.md).
 The project must satisfy all of the following:
 
-- **Works with pandas:** It extends pandas, or working with pandas objects is a main part of
-  what it does. Accepting a DataFrame as one of many inputs is not enough.
+- **Works with pandas:** It extends pandas or works directly with pandas objects. This must be a
+  documented feature, but it need not be the project's main purpose.
 - **Open source:** It has an [OSI-approved license](https://opensource.org/licenses).
-- **Released:** It can be installed from PyPI or conda-forge, and its first release there was at
-  least six months ago.
-- **Maintained:** It has had a release in the last year and works with the latest
-  pandas release.
+- **Installable:** It can be installed by following its public instructions. Publishing to PyPI or
+  conda-forge is recommended but not required.
+- **Established:** It has been publicly available for at least six months.
+- **Maintained:** It has had meaningful development activity in the last year and works with the
+  latest pandas release.
 - **Documented:** It has public documentation that includes an example using pandas.
 - **Used by others:** There is public evidence of use by people other than its authors, such as
   issues opened by users, projects by other people that depend on it, or publications by other
