@@ -9,6 +9,7 @@ import decimal
 import operator
 from typing import (
     TYPE_CHECKING,
+    Any,
     Literal,
     TypeVar,
     cast,
@@ -84,6 +85,8 @@ from pandas.core.construction import (
 from pandas.core.indexers import validate_indices
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from pandas._typing import (
         AnyArrayLike,
         ArrayLike,
@@ -1990,6 +1993,55 @@ def union_with_duplicates(
     return np.repeat(unique_vals, repeats)
 
 
+def _map_dict_with_default(
+    arr: ArrayLike,
+    mapper: dict,
+    lookup: Callable[[Any], Any],
+    na_action: Literal["ignore"] | None,
+    convert: bool,
+) -> np.ndarray | None:
+    """
+    Map with a dict subclass defining ``__missing__``, matching keys like a plain dict.
+
+    Values found in the mapper's keys are matched with the same Index lookup a
+    plain dict goes through, so a defaultdict finds every key a plain dict finds.
+    Only the remaining values go through the per-element ``lookup``, which can
+    still find an exact key and calls ``__missing__`` only for keys that are
+    truly absent.
+
+    Returns None when the per-element lookup should be used instead.
+    """
+    from pandas import Index
+
+    if not len(arr) or type(mapper).__getitem__ is not dict.__getitem__:
+        # a custom __getitem__ must still see every key
+        return None
+    keys = Index(mapper.keys(), tupleize_cols=False)
+    if not keys.is_unique:
+        # e.g. None and np.nan keys that the Index treats as the same value
+        return None
+
+    # Compute every hit before calling ``__missing__``, which may insert keys.
+    indexer = keys.get_indexer(arr)
+    values = arr.astype(object, copy=False)
+    mapped = construct_1d_object_array_from_listlike(list(mapper.values()))
+
+    result = np.empty(len(values), dtype=object)
+    hits = indexer != -1
+    result[hits] = mapped[indexer[hits]]
+    misses = ~hits
+    if na_action == "ignore":
+        mask = isna(values)
+        result[mask] = values[mask]
+        misses &= ~mask
+    if misses.any():
+        result[misses] = lib.map_infer(values[misses], lookup, convert=False)
+
+    if convert:
+        return lib.maybe_convert_objects(result)
+    return result
+
+
 def map_array(
     arr: ArrayLike,
     mapper,
@@ -2050,6 +2102,11 @@ def map_array(
                     x = np.nan
                 return dict_with_default[x]
 
+            result = _map_dict_with_default(
+                arr, dict_with_default, lookup, na_action, convert
+            )
+            if result is not None:
+                return result
             mapper = lookup
         else:
             # Dictionary does not have a default. Thus it's safe to
