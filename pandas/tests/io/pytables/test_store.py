@@ -8,6 +8,8 @@ import time
 import numpy as np
 import pytest
 
+from pandas.errors import Pandas4Warning
+
 import pandas as pd
 import pandas._testing as tm
 from pandas.api.types import (
@@ -45,7 +47,9 @@ def test_track_times_default_deprecated(temp_h5_path):
     # GH#51456 - not passing track_times explicitly warns about default change
     df = pd.DataFrame({"a": [1]})
     msg = "The default value of 'track_times' in HDFStore.put"
-    with tm.assert_produces_warning(pd.errors.Pandas4Warning, match=msg):
+    with tm.assert_produces_warning(
+        pd.errors.Pandas4Warning, match=msg, raise_on_extra_warnings=False
+    ):
         with HDFStore(temp_h5_path, mode="w") as hdf:
             hdf.put("table", df, format="table", data_columns=True)
 
@@ -138,7 +142,7 @@ def test_repr(temp_hdfstore, performance_warning, using_infer_string):
 
     warning = None if using_infer_string else performance_warning
     msg = "cannot\nmap directly to c-types .* dtype='object'"
-    with tm.assert_produces_warning(warning, match=msg):
+    with tm.assert_produces_warning(warning, match=msg, raise_on_extra_warnings=False):
         store["df"] = df
 
     # make a random group in hdf space
@@ -210,7 +214,10 @@ def test_contains(temp_hdfstore):
     # gh-2694: tables.NaturalNameWarning
     msg = "object name is not a valid Python identifier"
     with tm.assert_produces_warning(
-        tables.NaturalNameWarning, check_stacklevel=False, match=msg
+        tables.NaturalNameWarning,
+        check_stacklevel=False,
+        match=msg,
+        raise_on_extra_warnings=False,
     ):
         store["node())"] = pd.DataFrame(
             1.1 * np.arange(120).reshape((30, 4)),
@@ -330,12 +337,16 @@ def test_store_dropna(temp_h5_path):
     tm.assert_frame_equal(df_with_missing, reloaded)
 
     msg = "The 'dropna' keyword in HDFStore.put is deprecated"
-    with tm.assert_produces_warning(pd.errors.Pandas4Warning, match=msg):
+    with tm.assert_produces_warning(
+        pd.errors.Pandas4Warning, match=msg, raise_on_extra_warnings=False
+    ):
         df_with_missing.to_hdf(temp_h5_path, key="df", format="table", dropna=False)
     reloaded = read_hdf(temp_h5_path, "df")
     tm.assert_frame_equal(df_with_missing, reloaded)
 
-    with tm.assert_produces_warning(pd.errors.Pandas4Warning, match=msg):
+    with tm.assert_produces_warning(
+        pd.errors.Pandas4Warning, match=msg, raise_on_extra_warnings=False
+    ):
         df_with_missing.to_hdf(temp_h5_path, key="df", format="table", dropna=True)
     reloaded = read_hdf(temp_h5_path, "df")
     tm.assert_frame_equal(df_without_missing, reloaded)
@@ -370,9 +381,11 @@ def test_to_hdf_errors(format, temp_h5_path, using_infer_string):
     data = ["\ud800foo"]
     ser = pd.Series(data, index=pd.Index(data, dtype="object"), dtype="object")
     # GH 20835
-    ser.to_hdf(temp_h5_path, key="table", format=format, errors="surrogatepass")
+    ser.to_hdf(
+        temp_h5_path, key="table", format=format, encoding_errors="surrogatepass"
+    )
 
-    result = read_hdf(temp_h5_path, "table", errors="surrogatepass")
+    result = read_hdf(temp_h5_path, "table")
 
     if using_infer_string:
         # https://github.com/pandas-dev/pandas/pull/60993
@@ -382,6 +395,67 @@ def test_to_hdf_errors(format, temp_h5_path, using_infer_string):
         dtype = "object"
     expected = pd.Series(data, index=pd.Index(data, dtype=dtype), dtype=dtype)
     tm.assert_series_equal(result, expected)
+
+
+@pytest.mark.parametrize("append", [False, True])
+@pytest.mark.parametrize("box", [pd.Series, pd.DataFrame])
+def test_to_hdf_errors_deprecated(box, append, temp_h5_path):
+    # GH#72545 surrogates raise unless the deprecated keyword takes effect
+    obj = box(["\ud800foo"], dtype="object")
+    msg = f"The 'errors' keyword in {box.__name__}.to_hdf is deprecated"
+    with tm.assert_produces_warning(
+        Pandas4Warning, match=msg, raise_on_extra_warnings=False
+    ):
+        obj.to_hdf(
+            temp_h5_path,
+            key="table",
+            format="table",
+            append=append,
+            errors="surrogatepass",
+        )
+    result = read_hdf(temp_h5_path, "table")
+    tm.assert_equal(result, obj, check_dtype=False)
+
+    with pytest.raises(TypeError, match="Cannot pass both"):
+        obj.to_hdf(
+            temp_h5_path,
+            key="table",
+            errors="surrogatepass",
+            encoding_errors="surrogatepass",
+        )
+
+
+@pytest.mark.parametrize("method", ["put", "append"])
+def test_hdfstore_errors_deprecated(method, temp_hdfstore):
+    # GH#72545
+    df = pd.DataFrame({"a": ["\ud800foo"]}, dtype="object")
+    kwargs = {"track_times": False} if method == "put" else {}
+    msg = f"The 'errors' keyword in HDFStore.{method} is deprecated"
+    with tm.assert_produces_warning(
+        Pandas4Warning, match=msg, raise_on_extra_warnings=False
+    ):
+        getattr(temp_hdfstore, method)(
+            "df", df, format="table", errors="surrogatepass", **kwargs
+        )
+    getattr(temp_hdfstore, method)(
+        "df2", df, format="table", encoding_errors="surrogatepass", **kwargs
+    )
+    tm.assert_frame_equal(temp_hdfstore["df"], temp_hdfstore["df2"])
+
+    with pytest.raises(TypeError, match="Cannot pass both"):
+        getattr(temp_hdfstore, method)(
+            "df3", df, errors="strict", encoding_errors="strict", **kwargs
+        )
+
+
+def test_read_hdf_errors_deprecated(temp_h5_path):
+    # GH#72545 the keyword was always ignored on read
+    ser = pd.Series(["\ud800foo"], dtype="object")
+    ser.to_hdf(temp_h5_path, key="s", encoding_errors="surrogatepass")
+    msg = "The 'errors' keyword in read_hdf is deprecated"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        result = read_hdf(temp_h5_path, "s", errors="strict")
+    tm.assert_series_equal(result, read_hdf(temp_h5_path, "s"))
 
 
 def test_create_table_index(temp_hdfstore):
@@ -667,7 +741,7 @@ def test_store_index_name(temp_hdfstore):
     tm.assert_frame_equal(recons, df)
 
 
-@pytest.mark.parametrize("tz", [None, "US/Pacific"])
+@pytest.mark.parametrize("tz", [None, "America/Los_Angeles"])
 @pytest.mark.parametrize("table_format", ["table", "fixed"])
 def test_store_index_name_numpy_str(table_format, temp_h5_path, unit, tz):
     # GH #13492

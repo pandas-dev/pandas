@@ -111,7 +111,7 @@ def df_cross_compat():
             "e": [True, False, True],
             "f": pd.date_range("20130101", periods=3),
             # 'g': pd.date_range('20130101', periods=3,
-            #                    tz='US/Eastern'),
+            #                    tz='America/New_York'),
             # 'h': pd.date_range('20130101', periods=3, freq='ns')
         }
     )
@@ -585,7 +585,8 @@ class TestBasic(Base):
             ["one", "two", "one", "two", "one", "two", "one", "two"],
         ]
         df = pd.DataFrame(
-            {"one": list(range(8)), "two": [-i for i in range(8)]}, index=arrays
+            {"one": list(range(8)), "two": [-i for i in range(8)]},
+            index=pd.MultiIndex.from_arrays(arrays),
         )
 
         expected = df.reset_index(drop=True)
@@ -616,7 +617,8 @@ class TestBasic(Base):
             [1, 2, 1, 2, 1, 2, 1, 2],
         ]
         df = pd.DataFrame(
-            np.random.default_rng(2).standard_normal((8, 8)), columns=arrays
+            np.random.default_rng(2).standard_normal((8, 8)),
+            columns=pd.MultiIndex.from_arrays(arrays),
         )
         df.columns.names = ["Level1", "Level2"]
         if engine == "fastparquet":
@@ -635,7 +637,8 @@ class TestBasic(Base):
             ["one", "two", "one", "two", "one", "two", "one", "two"],
         ]
         df = pd.DataFrame(
-            np.random.default_rng(2).standard_normal((8, 8)), columns=arrays
+            np.random.default_rng(2).standard_normal((8, 8)),
+            columns=pd.MultiIndex.from_arrays(arrays),
         )
         df.columns.names = ["ColLevel1", "ColLevel2"]
 
@@ -1478,7 +1481,7 @@ class TestParquetFastParquet(Base):
             )
         pytz = pytest.importorskip("pytz")
 
-        tz = pytz.timezone("US/Eastern")
+        tz = pytz.timezone("America/New_York")
         df = df_full
 
         dti = pd.date_range("20130101", periods=3, tz=tz)

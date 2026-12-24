@@ -704,9 +704,7 @@ class ParserBase:
         """
         if not self.index_col and len(columns) != len(data) and columns:
             empty_str = is_object_dtype(data[-1]) and data[-1] == ""
-            # error: No overload variant of "__ror__" of "ndarray" matches
-            # argument type "ExtensionArray"
-            empty_str_or_na = empty_str | isna(data[-1])  # type: ignore[operator]
+            empty_str_or_na = empty_str | isna(data[-1])
             if len(columns) == len(data) - 1 and np.all(empty_str_or_na):
                 return
             self._warn_parser(
@@ -987,6 +985,24 @@ def get_na_values(col, na_values, na_fvalues, keep_default_na: bool):
 
 def is_index_col(col) -> bool:
     return col is not None and col is not False
+
+
+def sniff_delimiter(line: str) -> str:
+    """
+    Detect the ``sep=None`` separator from a single row with ``csv.Sniffer``.
+
+    Letters, digits and quotes are never picked, and a row with no other
+    separator is read as a single column (GH#53035).
+    """
+    if not line.strip("\r\n"):
+        # the python engine does not skip blank lines; keep the sniffer's error
+        raise csv.Error("Could not determine delimiter")
+    candidates = {char for char in line if not char.isalnum()} - set("\"'\r\n")
+    try:
+        return csv.Sniffer().sniff(line, delimiters="".join(candidates)).delimiter
+    except csv.Error:
+        # ASCII unit separator, which text rarely contains; "," would split "1,5"
+        return "\x1f"
 
 
 def validate_parse_dates_presence(

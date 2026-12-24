@@ -46,6 +46,10 @@ from pandas.errors import (
     OutOfBoundsTimedelta,
     Pandas4Warning,
 )
+from pandas.errors.messages import (
+    INVALID_SETITEM_VALUE,
+    REDUCTION_MESSAGE,
+)
 from pandas.util._decorators import (
     cache_readonly,
     set_module,
@@ -95,7 +99,10 @@ from pandas.core import (
 from pandas.core.array_algos.quantile import quantile_with_mask
 from pandas.core.arraylike import OpsMixin
 from pandas.core.arrays._arrow_string_mixins import ArrowStringArrayMixin
-from pandas.core.arrays._utils import to_numpy_dtype_inference
+from pandas.core.arrays._utils import (
+    to_numpy_dtype_inference,
+    warn_unitless_to_numpy_dtype,
+)
 from pandas.core.arrays.arrow.util import _arrow_dtype_mapping
 from pandas.core.arrays.base import (
     ExtensionArray,
@@ -1794,12 +1801,18 @@ class ArrowExtensionArray(
         return self._pa_array.is_null().to_numpy()
 
     @overload
-    def any(self, *, skipna: Literal[True] = ..., **kwargs) -> bool: ...
+    def any(
+        self, *, skipna: Literal[True] = ..., axis: AxisInt | None = ..., **kwargs
+    ) -> bool: ...
 
     @overload
-    def any(self, *, skipna: bool, **kwargs) -> bool | NAType: ...
+    def any(
+        self, *, skipna: bool, axis: AxisInt | None = ..., **kwargs
+    ) -> bool | NAType: ...
 
-    def any(self, *, skipna: bool = True, **kwargs) -> bool | NAType:
+    def any(
+        self, *, skipna: bool = True, axis: AxisInt | None = 0, **kwargs
+    ) -> bool | NAType:
         """
         Return whether any element is truthy.
 
@@ -1816,10 +1829,19 @@ class ArrowExtensionArray(
             If `skipna` is False, the result will still be True if there is
             at least one element that is truthy, otherwise NA will be returned
             if there are NA's present.
+        axis : {0, None}, default 0
+            Accepted for compatibility with NumPy; only NumPy's default values
+            are allowed.
+        **kwargs
+            Additional keywords accepted for compatibility with NumPy, such as
+            ``dtype``, ``out`` and ``keepdims``; only NumPy's default values
+            are allowed.
 
         Returns
         -------
         bool or :attr:`pandas.NA`
+            Whether any element is truthy. If ``skipna=False`` and missing values
+            make the result ambiguous, :attr:`pandas.NA` is returned.
 
         See Also
         --------
@@ -1855,15 +1877,22 @@ class ArrowExtensionArray(
         >>> pd.array([0, 0, pd.NA], dtype="boolean[pyarrow]").any(skipna=False)
         <NA>
         """
-        return self._reduce("any", skipna=skipna, **kwargs)
+        nv.validate_any((), kwargs)
+        return self._reduce("any", skipna=skipna, axis=axis)
 
     @overload
-    def all(self, *, skipna: Literal[True] = ..., **kwargs) -> bool: ...
+    def all(
+        self, *, skipna: Literal[True] = ..., axis: AxisInt | None = ..., **kwargs
+    ) -> bool: ...
 
     @overload
-    def all(self, *, skipna: bool, **kwargs) -> bool | NAType: ...
+    def all(
+        self, *, skipna: bool, axis: AxisInt | None = ..., **kwargs
+    ) -> bool | NAType: ...
 
-    def all(self, *, skipna: bool = True, **kwargs) -> bool | NAType:
+    def all(
+        self, *, skipna: bool = True, axis: AxisInt | None = 0, **kwargs
+    ) -> bool | NAType:
         """
         Return whether all elements are truthy.
 
@@ -1880,10 +1909,19 @@ class ArrowExtensionArray(
             If `skipna` is False, the result will still be False if there is
             at least one element that is falsey, otherwise NA will be returned
             if there are NA's present.
+        axis : {0, None}, default 0
+            Accepted for compatibility with NumPy; only NumPy's default values
+            are allowed.
+        **kwargs
+            Additional keywords accepted for compatibility with NumPy, such as
+            ``dtype``, ``out`` and ``keepdims``; only NumPy's default values
+            are allowed.
 
         Returns
         -------
         bool or :attr:`pandas.NA`
+            Whether all elements are truthy. If ``skipna=False`` and missing values
+            make the result ambiguous, :attr:`pandas.NA` is returned.
 
         See Also
         --------
@@ -1919,7 +1957,8 @@ class ArrowExtensionArray(
         >>> pd.array([1, 0, pd.NA], dtype="boolean[pyarrow]").all(skipna=False)
         False
         """
-        return self._reduce("all", skipna=skipna, **kwargs)
+        nv.validate_all((), kwargs)
+        return self._reduce("all", skipna=skipna, axis=axis)
 
     def argsort(
         self,
@@ -2639,6 +2678,10 @@ class ArrowExtensionArray(
         return TimedeltaArray._simple_new(np_array, dtype=np_dtype)
 
     def _values_for_json(self) -> np.ndarray:
+        if self.dtype.kind == "f":
+            # Keep the float dtype so float32 is written as float32; NA and NaN
+            # are both written as null
+            return self.to_numpy(dtype=self.dtype.numpy_dtype, na_value=np.nan)
         if is_numeric_dtype(self.dtype):
             return np.asarray(self, dtype=object)
         return super()._values_for_json()
@@ -2672,6 +2715,9 @@ class ArrowExtensionArray(
         numpy.ndarray
         """
         original_na_value = na_value
+        if not is_arrow_temporal_dtype(self.dtype):
+            # temporal data warns in DatetimeArray/TimedeltaArray.to_numpy below
+            warn_unitless_to_numpy_dtype(dtype)
         dtype, na_value = to_numpy_dtype_inference(self, dtype, na_value, self._hasna)
         pa_type = self._pa_array.type
         if not self._hasna or isna(na_value) or pa.types.is_null(pa_type):
@@ -2953,7 +2999,7 @@ class ArrowExtensionArray(
         try:
             result = pyarrow_meth(data_to_accum, skip_nulls=skipna, **kwargs)
         except pa.ArrowNotImplementedError as err:
-            msg = f"operation '{name}' not supported for dtype '{self.dtype}'"
+            msg = REDUCTION_MESSAGE.format(dtype=self.dtype, name=name)
             raise TypeError(msg) from err
 
         if convert_to_int:
@@ -2970,7 +3016,7 @@ class ArrowExtensionArray(
         pyarrow.compute does not implement these methods for strings.
         """
         if name == "cumprod":
-            msg = f"operation '{name}' not supported for dtype '{self.dtype}'"
+            msg = REDUCTION_MESSAGE.format(dtype=self.dtype, name=name)
             raise TypeError(msg)
 
         # We may need to strip out trailing NA values
@@ -3138,10 +3184,7 @@ class ArrowExtensionArray(
             # "Callable[[Any, Any, KwArg(Any)], Any]")
             pyarrow_meth = getattr(pc, pyarrow_name, None)  # type: ignore[assignment]
             if pyarrow_meth is None:
-                raise TypeError(
-                    f"'{type(self).__name__}' with dtype {self.dtype} "
-                    f"does not support operation '{name}'"
-                )
+                raise TypeError(REDUCTION_MESSAGE.format(dtype=self.dtype, name=name))
 
         # GH51624: pyarrow defaults to min_count=1, pandas behavior is min_count=0
         if name in ["any", "all", "sum", "prod"] and "min_count" not in kwargs:
@@ -3157,10 +3200,9 @@ class ArrowExtensionArray(
             result = pyarrow_meth(data_to_reduce, skip_nulls=skipna, **kwargs)
         except (AttributeError, NotImplementedError, TypeError) as err:
             msg = (
-                f"'{type(self).__name__}' with dtype {self.dtype} "
-                f"does not support operation '{name}' with pyarrow "
-                f"version {pa.__version__}. '{name}' may be supported by "
-                f"upgrading pyarrow."
+                REDUCTION_MESSAGE.format(dtype=self.dtype, name=name)
+                + f" with pyarrow version {pa.__version__}. '{name}' may be "
+                "supported by upgrading pyarrow."
             )
             raise TypeError(msg) from err
         if name == "median":
@@ -3273,9 +3315,7 @@ class ArrowExtensionArray(
     ):
         nv.validate_sum((), kwargs)
         min_count = validate_min_count(min_count)
-        return self._reduce(
-            "sum", skipna=skipna, min_count=min_count, axis=axis, **kwargs
-        )
+        return self._reduce("sum", skipna=skipna, min_count=min_count, axis=axis)
 
     def min(
         self,
@@ -3285,7 +3325,7 @@ class ArrowExtensionArray(
         **kwargs,
     ):
         nv.validate_min((), kwargs)
-        return self._reduce("min", skipna=skipna, axis=axis, **kwargs)
+        return self._reduce("min", skipna=skipna, axis=axis)
 
     def max(
         self,
@@ -3295,7 +3335,7 @@ class ArrowExtensionArray(
         **kwargs,
     ):
         nv.validate_max((), kwargs)
-        return self._reduce("max", skipna=skipna, axis=axis, **kwargs)
+        return self._reduce("max", skipna=skipna, axis=axis)
 
     def mean(
         self,
@@ -3305,7 +3345,7 @@ class ArrowExtensionArray(
         **kwargs,
     ):
         nv.validate_mean((), kwargs)
-        return self._reduce("mean", skipna=skipna, axis=axis, **kwargs)
+        return self._reduce("mean", skipna=skipna, axis=axis)
 
     def sem(
         self,
@@ -3316,7 +3356,7 @@ class ArrowExtensionArray(
         **kwargs,
     ):
         nv.validate_stat_ddof_func((), kwargs, fname="sem")
-        return self._reduce("sem", skipna=skipna, ddof=ddof, axis=axis, **kwargs)
+        return self._reduce("sem", skipna=skipna, ddof=ddof, axis=axis)
 
     def skew(
         self,
@@ -3326,7 +3366,7 @@ class ArrowExtensionArray(
         **kwargs,
     ):
         nv.validate_stat_ddof_func((), kwargs, fname="skew")
-        return self._reduce("skew", skipna=skipna, axis=axis, **kwargs)
+        return self._reduce("skew", skipna=skipna, axis=axis)
 
     def kurt(
         self,
@@ -3336,7 +3376,7 @@ class ArrowExtensionArray(
         **kwargs,
     ):
         nv.validate_stat_ddof_func((), kwargs, fname="kurt")
-        return self._reduce("kurt", skipna=skipna, axis=axis, **kwargs)
+        return self._reduce("kurt", skipna=skipna, axis=axis)
 
     def median(
         self,
@@ -3346,7 +3386,7 @@ class ArrowExtensionArray(
         **kwargs,
     ):
         nv.validate_median((), kwargs)
-        return self._reduce("median", skipna=skipna, axis=axis, **kwargs)
+        return self._reduce("median", skipna=skipna, axis=axis)
 
     def var(
         self,
@@ -3357,7 +3397,7 @@ class ArrowExtensionArray(
         **kwargs,
     ):
         nv.validate_stat_ddof_func((), kwargs, fname="var")
-        return self._reduce("var", skipna=skipna, ddof=ddof, axis=axis, **kwargs)
+        return self._reduce("var", skipna=skipna, ddof=ddof, axis=axis)
 
     def std(
         self,
@@ -3368,7 +3408,7 @@ class ArrowExtensionArray(
         **kwargs,
     ):
         nv.validate_stat_ddof_func((), kwargs, fname="std")
-        return self._reduce("std", skipna=skipna, ddof=ddof, axis=axis, **kwargs)
+        return self._reduce("std", skipna=skipna, ddof=ddof, axis=axis)
 
     def prod(
         self,
@@ -3380,9 +3420,7 @@ class ArrowExtensionArray(
     ):
         nv.validate_prod((), kwargs)
         min_count = validate_min_count(min_count)
-        return self._reduce(
-            "prod", skipna=skipna, min_count=min_count, axis=axis, **kwargs
-        )
+        return self._reduce("prod", skipna=skipna, min_count=min_count, axis=axis)
 
     def _explode(self):
         """
@@ -3493,10 +3531,11 @@ class ArrowExtensionArray(
                 raise ValueError("Length of indexer and values mismatch")
             if len(indices) == 0:
                 return
-            # GH#58530 wrong item assignment by repeated key
-            _, argsort = np.unique(indices, return_index=True)
-            indices = indices[argsort]
-            value = value.take(argsort)
+            # GH#58530 dedup repeated keys; keep the last value like numpy, GH#53996
+            _, rev_pos = np.unique(indices[::-1], return_index=True)
+            last_pos = len(indices) - 1 - rev_pos
+            indices = indices[last_pos]
+            value = value.take(last_pos)
             mask = np.zeros(len(self), dtype=np.bool_)
             mask[indices] = True
             data = self._replace_with_mask(self._pa_array, mask, value)
@@ -3753,7 +3792,9 @@ class ArrowExtensionArray(
             value = lib.item_from_zerodim(value)
             bad = _first_truncated_to_integer(value)
             if bad is not None:
-                raise TypeError(f"Invalid value '{bad!s}' for dtype '{self.dtype}'")
+                raise TypeError(
+                    INVALID_SETITEM_VALUE.format(value=bad, dtype=self.dtype)
+                )
         self_temporal = _is_temporal_pa_type(pa_type)
         if self_temporal is not None:
             value_temporal = _is_temporal_value(value)
@@ -3762,7 +3803,7 @@ class ArrowExtensionArray(
                 #  temporal direction is rejected, matching int64/Int64, see
                 #  test_setitem_all_na_temporal_array_still_raises
                 if value_temporal or not _is_all_na(value):
-                    msg = f"Invalid value '{value!s}' for dtype '{self.dtype}'"
+                    msg = INVALID_SETITEM_VALUE.format(value=value, dtype=self.dtype)
                     raise TypeError(msg)
                 if is_list_like(value) and getattr(value, "ndim", 1) == 1:
                     # _box_pa would still cast, and e.g. double -> timestamp has
@@ -3772,7 +3813,7 @@ class ArrowExtensionArray(
         try:
             value = self._box_pa(value, pa_type)
         except pa.ArrowTypeError as err:
-            msg = f"Invalid value '{value!s}' for dtype '{self.dtype}'"
+            msg = INVALID_SETITEM_VALUE.format(value=value, dtype=self.dtype)
             raise TypeError(msg) from err
         return value
 
@@ -3917,6 +3958,23 @@ class ArrowExtensionArray(
             # GH#52059 replace_with_mask segfaults for chunked array
             # https://github.com/apache/arrow/issues/34634
             values = values.combine_chunks()
+        if pa.types.is_dictionary(values.type):
+            # pc.replace_with_mask has no dictionary kernel, and the NumPy
+            #  fallback below decodes a missing index (-1) to the last
+            #  dictionary value: replace on the decoded values instead, which
+            #  goes through the workarounds below for the value type
+            value_type = values.type.value_type
+            if isinstance(replacements, (pa.Array, pa.Scalar)):
+                replacements = replacements.cast(value_type)
+            result = cls._replace_with_mask(values.cast(value_type), mask, replacements)
+            # encode each chunk on its own: one dictionary for all chunks
+            #  may not fit the index type
+            if isinstance(result, pa.ChunkedArray):
+                return pa.chunked_array(
+                    [pc.dictionary_encode(c).cast(values.type) for c in result.chunks],
+                    type=values.type,
+                )
+            return pc.dictionary_encode(result).cast(values.type)
         if pa_version_under25p0 and pa.types.is_null(values.type):
             # GH#66703 pc.replace_with_mask aborts the process for null dtype
             # (apache/arrow#47447, fixed in pyarrow 25.0.0). The null type
@@ -4200,9 +4258,7 @@ class ArrowExtensionArray(
                 "var",
                 "skew",
             ]:
-                raise TypeError(
-                    f"dtype '{self.dtype}' does not support operation '{how}'"
-                )
+                raise TypeError(REDUCTION_MESSAGE.format(dtype=self.dtype, name=how))
             # Fall through to Arrow-native path below
 
         pa_type = self._pa_array.type
@@ -4273,7 +4329,7 @@ class ArrowExtensionArray(
         *,
         qs: npt.NDArray[np.float64],
         interpolation: Literal["linear", "lower", "higher", "nearest", "midpoint"],
-        ids: npt.NDArray[np.intp],
+        sort_idx: npt.NDArray[np.intp] | None,
         ngroups: int,
         starts: npt.NDArray[np.int64],
         ends: npt.NDArray[np.int64],
@@ -4292,12 +4348,12 @@ class ArrowExtensionArray(
             values = self._to_groupby_compatible()
         except NotImplementedError as err:
             raise TypeError(
-                f"dtype '{self.dtype}' does not support operation 'quantile'"
+                REDUCTION_MESSAGE.format(dtype=self.dtype, name="quantile")
             ) from err
         result = values._groupby_quantile(
             qs=qs,
             interpolation=interpolation,
-            ids=ids,
+            sort_idx=sort_idx,
             ngroups=ngroups,
             starts=starts,
             ends=ends,
@@ -4669,8 +4725,7 @@ class ArrowExtensionArray(
         Raises ``AttributeError`` for non-duration dtypes so the duration
         component accessors (``_dt_days``, ``_dt_seconds``, etc.) are rejected
         for e.g. ``timestamp[pyarrow]`` instead of silently treating the
-        underlying int64 as a duration. The ``dt`` dispatcher turns this into
-        the usual "dt.<name> is not supported for <dtype>" error.
+        underlying int64 as a duration.
         """
         pa_type = self._pa_array.type
         if not pa.types.is_duration(pa_type):

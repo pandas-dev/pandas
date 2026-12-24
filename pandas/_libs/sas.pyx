@@ -214,7 +214,7 @@ cdef int rle_decompress(Buffer inbuff, Buffer outbuff) except? 0:
 
 # rdc_decompress decompresses data using the Ross Data Compression algorithm:
 #
-# http://collaboration.cmc.ec.gc.ca/science/rpn/biblio/ddj/Website/articles/CUJ/1992/9210/ross/ross.htm
+# https://web.archive.org/web/20150408232213/http://collaboration.cmc.ec.gc.ca/science/rpn/biblio/ddj/Website/articles/CUJ/1992/9210/ross/ross.htm
 cdef int rdc_decompress(Buffer inbuff, Buffer outbuff) except? 0:
 
     cdef:
@@ -568,8 +568,8 @@ cdef class Parser:
         int current_page_block_count
         int n_data_subheaders
         int current_page_subheaders_count
-        int current_row_in_chunk_index
-        int current_row_in_file_index
+        int64_t current_row_in_chunk_index
+        int64_t current_row_in_file_index
         bint blank_missing
         int header_length
         Py_ssize_t row_length
@@ -693,7 +693,7 @@ cdef class Parser:
             result.append(values)
         return result
 
-    def read(self, int nrows):
+    def read(self, int64_t nrows):
         cdef:
             bint done
             Py_ssize_t _
@@ -906,8 +906,9 @@ cdef class Parser:
 
         cdef:
             Py_ssize_t j
-            int s, k, m, jb, js, current_row, rpos
+            int k, jb, js, rpos
             int bi, blen, table_width
+            int64_t s, m, current_row
             int64_t lngt, start, ct
             uint8_t bval
             bint ascii_identity, mode_object, mode_utf8
