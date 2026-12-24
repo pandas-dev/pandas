@@ -130,30 +130,30 @@ if HAS_PYARROW:
     from pandas.compat.pyarrow import _safe_fill_null
 
     ARROW_CMP_FUNCS = {
-        "eq": pc.equal,  # ty: ignore[missing-attribute]
-        "ne": pc.not_equal,  # ty: ignore[missing-attribute]
-        "lt": pc.less,  # ty: ignore[missing-attribute]
-        "gt": pc.greater,  # ty: ignore[missing-attribute]
-        "le": pc.less_equal,  # ty: ignore[missing-attribute]
-        "ge": pc.greater_equal,  # ty: ignore[missing-attribute]
+        "eq": pc.equal,
+        "ne": pc.not_equal,
+        "lt": pc.less,
+        "gt": pc.greater,
+        "le": pc.less_equal,
+        "ge": pc.greater_equal,
     }
 
     ARROW_LOGICAL_FUNCS = {
-        "and_": pc.and_kleene,  # ty: ignore[missing-attribute]
-        "rand_": lambda x, y: pc.and_kleene(y, x),  # ty: ignore[missing-attribute]
-        "or_": pc.or_kleene,  # ty: ignore[missing-attribute]
-        "ror_": lambda x, y: pc.or_kleene(y, x),  # ty: ignore[missing-attribute]
-        "xor": pc.xor,  # ty: ignore[missing-attribute]
-        "rxor": lambda x, y: pc.xor(y, x),  # ty: ignore[missing-attribute]
+        "and_": pc.and_kleene,
+        "rand_": lambda x, y: pc.and_kleene(y, x),
+        "or_": pc.or_kleene,
+        "ror_": lambda x, y: pc.or_kleene(y, x),
+        "xor": pc.xor,
+        "rxor": lambda x, y: pc.xor(y, x),
     }
 
     ARROW_BIT_WISE_FUNCS = {
-        "and_": pc.bit_wise_and,  # ty: ignore[missing-attribute]
-        "rand_": lambda x, y: pc.bit_wise_and(y, x),  # ty: ignore[missing-attribute]
-        "or_": pc.bit_wise_or,  # ty: ignore[missing-attribute]
-        "ror_": lambda x, y: pc.bit_wise_or(y, x),  # ty: ignore[missing-attribute]
-        "xor": pc.bit_wise_xor,  # ty: ignore[missing-attribute]
-        "rxor": lambda x, y: pc.bit_wise_xor(y, x),  # ty: ignore[missing-attribute]
+        "and_": pc.bit_wise_and,
+        "rand_": lambda x, y: pc.bit_wise_and(y, x),
+        "or_": pc.bit_wise_or,
+        "ror_": lambda x, y: pc.bit_wise_or(y, x),
+        "xor": pc.bit_wise_xor,
+        "rxor": lambda x, y: pc.bit_wise_xor(y, x),
     }
 
     def cast_for_truediv(
@@ -179,29 +179,29 @@ if HAS_PYARROW:
         # TODO: Replace with pyarrow floordiv kernel.
         # https://github.com/apache/arrow/issues/39386
         if pa.types.is_integer(left.type) and pa.types.is_integer(right.type):
-            divided = pc.divide_checked(left, right)  # ty: ignore[missing-attribute]
+            divided = pc.divide_checked(left, right)
             if pa.types.is_signed_integer(divided.type):
                 # GH 56676
-                has_remainder = pc.not_equal(pc.multiply(divided, right), left)  # ty: ignore[missing-attribute]
-                has_one_negative_operand = pc.less(  # ty: ignore[missing-attribute]
-                    pc.bit_wise_xor(left, right),  # ty: ignore[missing-attribute]
+                has_remainder = pc.not_equal(pc.multiply(divided, right), left)
+                has_one_negative_operand = pc.less(
+                    pc.bit_wise_xor(left, right),
                     pa.scalar(0, type=divided.type),
                 )
-                result = pc.if_else(  # ty: ignore[missing-attribute]
-                    pc.and_(  # ty: ignore[missing-attribute]
+                result = pc.if_else(
+                    pc.and_(
                         has_remainder,
                         has_one_negative_operand,
                     ),
                     # GH: 55561
-                    pc.subtract(divided, pa.scalar(1, type=divided.type)),  # ty: ignore[missing-attribute]
+                    pc.subtract(divided, pa.scalar(1, type=divided.type)),
                     divided,
                 )
             else:
                 result = divided
             result = result.cast(left.type)
         else:
-            divided = pc.divide(left, right)  # ty: ignore[missing-attribute]
-            result = pc.floor(divided)  # ty: ignore[missing-attribute]
+            divided = pc.divide(left, right)
+            result = pc.floor(divided)
         return result
 
     # Conversion factors for duration units to various time components.
@@ -238,16 +238,16 @@ if HAS_PYARROW:
         (toward negative infinity) to match pandas behavior for negative durations.
         Uses a fast path for all-non-negative arrays (the common case).
         """
-        min_scalar = pc.min(arr)  # ty: ignore[missing-attribute]
+        min_scalar = pc.min(arr)
         if not min_scalar.is_valid or min_scalar.as_py() >= 0:
             # Fast path: truncation equals floor when all values are non-negative
-            return pc.divide(arr, divisor)  # ty: ignore[missing-attribute]
+            return pc.divide(arr, divisor)
         # Truncated division (toward zero) and remainder with the dividend's sign
-        trunc_div = pc.divide(arr, divisor)  # ty: ignore[missing-attribute]
-        remainder = pc.subtract(arr, pc.multiply(trunc_div, divisor))  # ty: ignore[missing-attribute]
+        trunc_div = pc.divide(arr, divisor)
+        remainder = pc.subtract(arr, pc.multiply(trunc_div, divisor))
         # floor(a/b) = trunc(a/b) - 1 when a < 0 and remainder != 0
-        needs_adjustment = pc.and_(pc.less(arr, 0), pc.not_equal(remainder, 0))  # ty: ignore[missing-attribute]
-        return pc.subtract(trunc_div, pc.if_else(needs_adjustment, 1, 0))  # ty: ignore[missing-attribute]
+        needs_adjustment = pc.and_(pc.less(arr, 0), pc.not_equal(remainder, 0))
+        return pc.subtract(trunc_div, pc.if_else(needs_adjustment, 1, 0))
 
     def mod_int(
         arr: pa.Array | pa.ChunkedArray, modulo: int
@@ -258,26 +258,26 @@ if HAS_PYARROW:
         PyArrow lacks a modulo kernel, so emulate it with divide/multiply/subtract.
         TODO: revisit once Arrow has a modulo kernel.
         """
-        quotient = pc.divide(arr, modulo)  # ty: ignore[missing-attribute]
-        return pc.subtract(arr, pc.multiply(quotient, modulo))  # ty: ignore[missing-attribute]
+        quotient = pc.divide(arr, modulo)
+        return pc.subtract(arr, pc.multiply(quotient, modulo))
 
     ARROW_ARITHMETIC_FUNCS = {
-        "add": pc.add_checked,  # ty: ignore[missing-attribute]
-        "radd": lambda x, y: pc.add_checked(y, x),  # ty: ignore[missing-attribute]
-        "sub": pc.subtract_checked,  # ty: ignore[missing-attribute]
-        "rsub": lambda x, y: pc.subtract_checked(y, x),  # ty: ignore[missing-attribute]
-        "mul": pc.multiply_checked,  # ty: ignore[missing-attribute]
-        "rmul": lambda x, y: pc.multiply_checked(y, x),  # ty: ignore[missing-attribute]
-        "truediv": lambda x, y: pc.divide(*cast_for_truediv(x, y)),  # ty: ignore[missing-attribute]
-        "rtruediv": lambda x, y: pc.divide(*cast_for_truediv(y, x)),  # ty: ignore[missing-attribute]
+        "add": pc.add_checked,
+        "radd": lambda x, y: pc.add_checked(y, x),
+        "sub": pc.subtract_checked,
+        "rsub": lambda x, y: pc.subtract_checked(y, x),
+        "mul": pc.multiply_checked,
+        "rmul": lambda x, y: pc.multiply_checked(y, x),
+        "truediv": lambda x, y: pc.divide(*cast_for_truediv(x, y)),
+        "rtruediv": lambda x, y: pc.divide(*cast_for_truediv(y, x)),
         "floordiv": lambda x, y: floordiv_compat(x, y),
         "rfloordiv": lambda x, y: floordiv_compat(y, x),
         "mod": NotImplemented,
         "rmod": NotImplemented,
         "divmod": NotImplemented,
         "rdivmod": NotImplemented,
-        "pow": pc.power_checked,  # ty: ignore[missing-attribute]
-        "rpow": lambda x, y: pc.power_checked(y, x),  # ty: ignore[missing-attribute]
+        "pow": pc.power_checked,
+        "rpow": lambda x, y: pc.power_checked(y, x),
     }
 
 if TYPE_CHECKING:
@@ -686,7 +686,7 @@ class ArrowExtensionArray(
                         strings, mask, pa.scalar(None, type=strings.type)
                     )
                 else:
-                    strings = pc.if_else(mask, None, strings)  # ty: ignore[missing-attribute]
+                    strings = pc.if_else(mask, None, strings)
                 try:
                     scalars = strings.cast(pa.int64())
                 except pa.ArrowInvalid:
@@ -707,8 +707,8 @@ class ArrowExtensionArray(
                 scalars = strings
             else:
                 scalars = pa.array(strings, type=pa.string(), mask=isna(strings))
-            scalars = pc.if_else(pc.equal(scalars, "1.0"), "1", scalars)  # ty: ignore[missing-attribute]
-            scalars = pc.if_else(pc.equal(scalars, "0.0"), "0", scalars)  # ty: ignore[missing-attribute]
+            scalars = pc.if_else(pc.equal(scalars, "1.0"), "1", scalars)
+            scalars = pc.if_else(pc.equal(scalars, "0.0"), "0", scalars)
             scalars = scalars.cast(pa.bool_())
         elif pa.types.is_decimal(pa_type):
             # cast the strings directly: going through float64 via to_numeric
@@ -724,7 +724,7 @@ class ArrowExtensionArray(
                 # utf8_trim_whitespace has no kernel for e.g. string_view or binary
                 strings = strings.cast(pa.string())
             # to_numeric strips whitespace but pyarrow's cast does not
-            scalars = pc.utf8_trim_whitespace(strings).cast(pa_type)  # ty: ignore[missing-attribute]
+            scalars = pc.utf8_trim_whitespace(strings).cast(pa_type)
         elif pa.types.is_integer(pa_type) or pa.types.is_floating(pa_type):
             from pandas.core.tools.numeric import to_numeric
 
@@ -1369,18 +1369,18 @@ class ArrowExtensionArray(
     def __invert__(self) -> Self:
         # This is a bit wise op for integer types
         if pa.types.is_integer(self._pa_array.type):
-            return self._from_pyarrow_array(pc.bit_wise_not(self._pa_array))  # ty: ignore[unsound-return, missing-attribute]
+            return self._from_pyarrow_array(pc.bit_wise_not(self._pa_array))  # ty: ignore[unsound-return]
         elif pa.types.is_string(self._pa_array.type) or pa.types.is_large_string(
             self._pa_array.type
         ):
             # Raise TypeError instead of pa.ArrowNotImplementedError
             raise TypeError("__invert__ is not supported for string dtypes")
         else:
-            return self._from_pyarrow_array(pc.invert(self._pa_array))  # ty: ignore[unsound-return, missing-attribute]
+            return self._from_pyarrow_array(pc.invert(self._pa_array))  # ty: ignore[unsound-return]
 
     def __neg__(self) -> Self:
         try:
-            return self._from_pyarrow_array(pc.negate_checked(self._pa_array))  # ty: ignore[unsound-return, missing-attribute]
+            return self._from_pyarrow_array(pc.negate_checked(self._pa_array))  # ty: ignore[unsound-return]
         except pa.ArrowNotImplementedError as err:
             raise TypeError(
                 f"unary '-' not supported for dtype '{self.dtype}'"
@@ -1390,7 +1390,7 @@ class ArrowExtensionArray(
         return self._from_pyarrow_array(self._pa_array)  # ty: ignore[unsound-return]
 
     def __abs__(self) -> Self:
-        return self._from_pyarrow_array(pc.abs_checked(self._pa_array))  # ty: ignore[unsound-return, missing-attribute]
+        return self._from_pyarrow_array(pc.abs_checked(self._pa_array))  # ty: ignore[unsound-return]
 
     # GH 42600: __getstate__/__setstate__ not necessary once
     # https://issues.apache.org/jira/browse/ARROW-10739 is addressed
@@ -1482,7 +1482,7 @@ class ArrowExtensionArray(
                     except TypeError:
                         result = ops.invalid_comparison(self, other, op)
                     result = pa.array(result, type=pa.bool_())
-                    result = pc.if_else(valid, result, None)  # ty: ignore[missing-attribute]
+                    result = pc.if_else(valid, result, None)
         else:
             raise NotImplementedError(
                 f"{op.__name__} not implemented for {type(other)}"
@@ -1546,7 +1546,7 @@ class ArrowExtensionArray(
 
                 sep = pa.scalar("", type=self_array.type)
                 if isinstance(other, pa.Scalar):
-                    if pc.is_null(other).as_py():  # ty: ignore[missing-attribute]
+                    if pc.is_null(other).as_py():
                         other = other.cast(self_array.type)
                 elif len(other) == 0 and pa.types.is_null(other.type):
                     # GH#40624 a length-zero object-dtype other boxes to the
@@ -1554,9 +1554,9 @@ class ArrowExtensionArray(
                     other = other.cast(self_array.type)
                 try:
                     if op is operator.add:
-                        result = pc.binary_join_element_wise(self_array, other, sep)  # ty: ignore[missing-attribute]
+                        result = pc.binary_join_element_wise(self_array, other, sep)
                     elif op is roperator.radd:
-                        result = pc.binary_join_element_wise(other, self_array, sep)  # ty: ignore[missing-attribute]
+                        result = pc.binary_join_element_wise(other, self_array, sep)
                 except pa.ArrowNotImplementedError as err:
                     raise TypeError(
                         self._op_method_error_message(other_original, op)
@@ -1567,8 +1567,8 @@ class ArrowExtensionArray(
                 integral = other
                 if not pa.types.is_integer(integral.type):
                     raise TypeError("Can only string multiply by an integer.")
-                pa_integral = pc.if_else(pc.less(integral, 0), 0, integral)  # ty: ignore[missing-attribute]
-                result = pc.binary_repeat(binary, pa_integral)  # ty: ignore[missing-attribute]
+                pa_integral = pc.if_else(pc.less(integral, 0), 0, integral)
+                result = pc.binary_repeat(binary, pa_integral)
                 return self._from_pyarrow_array(result)  # ty: ignore[unsound-return]
         elif (
             pa.types.is_string(other.type)
@@ -1579,8 +1579,8 @@ class ArrowExtensionArray(
             integral = self._pa_array
             if not pa.types.is_integer(integral.type):
                 raise TypeError("Can only string multiply by an integer.")
-            pa_integral = pc.if_else(pc.less(integral, 0), 0, integral)  # ty: ignore[missing-attribute]
-            result = pc.binary_repeat(binary, pa_integral)  # ty: ignore[missing-attribute]
+            pa_integral = pc.if_else(pc.less(integral, 0), 0, integral)
+            result = pc.binary_repeat(binary, pa_integral)
             return self._from_pyarrow_array(result)  # ty: ignore[unsound-return]
 
         self_array = self._pa_array
@@ -1591,10 +1591,10 @@ class ArrowExtensionArray(
             ):
                 op_name = op.__name__
                 if op_name in {"add", "radd"}:
-                    result = pc.or_(self_array, other.cast(pa_type))  # ty: ignore[missing-attribute]
+                    result = pc.or_(self_array, other.cast(pa_type))
                     return self._from_pyarrow_array(result)  # ty: ignore[unsound-return]
                 elif op_name in {"mul", "rmul"}:
-                    result = pc.and_(self_array, other.cast(pa_type))  # ty: ignore[missing-attribute]
+                    result = pc.and_(self_array, other.cast(pa_type))
                     return self._from_pyarrow_array(result)  # ty: ignore[unsound-return]
                 elif op_name in {
                     "truediv",
@@ -1625,7 +1625,7 @@ class ArrowExtensionArray(
 
         if (
             isinstance(other, pa.Scalar)
-            and pc.is_null(other).as_py()  # ty: ignore[missing-attribute]
+            and pc.is_null(other).as_py()
             and op.__name__ in ARROW_LOGICAL_FUNCS
         ):
             # pyarrow kleene ops require null to be typed
@@ -1731,8 +1731,8 @@ class ArrowExtensionArray(
             return result
         if is_nan_na() and result.dtype.kind == "f":
             parr = result._pa_array
-            mask = pc.is_nan(parr).fill_null(False).to_numpy()  # ty: ignore[missing-attribute]
-            arr = pc.replace_with_mask(parr, mask, pa.scalar(None, type=parr.type))  # ty: ignore[missing-attribute]
+            mask = pc.is_nan(parr).fill_null(False).to_numpy()
+            arr = pc.replace_with_mask(parr, mask, pa.scalar(None, type=parr.type))
             result = type(self)(arr)
         return result
 
@@ -1774,7 +1774,7 @@ class ArrowExtensionArray(
                 return self.dtype.na_value in self
             elif self.dtype.kind == "f" and lib.is_float(key):
                 # Check specifically for NaN
-                return pc.any(pc.is_nan(self._pa_array)).as_py()  # ty: ignore[missing-attribute, unsound-return]
+                return pc.any(pc.is_nan(self._pa_array)).as_py()  # ty: ignore[unsound-return]
 
             # e.g. date or timestamp types we do not allow None here to match pd.NA
             return False
@@ -1974,7 +1974,7 @@ class ArrowExtensionArray(
         if null_placement is None:
             raise ValueError(f"invalid na_position: {na_position}")
 
-        result = pc.array_sort_indices(  # ty: ignore[missing-attribute]
+        result = pc.array_sort_indices(
             self._pa_array, order=order, null_placement=null_placement
         )
         np_result = result.to_numpy()
@@ -2069,7 +2069,7 @@ class ArrowExtensionArray(
         -------
         ArrowExtensionArray
         """
-        return self._from_pyarrow_array(pc.drop_null(self._pa_array))  # ty: ignore[unsound-return, missing-attribute]
+        return self._from_pyarrow_array(pc.drop_null(self._pa_array))  # ty: ignore[unsound-return]
 
     def _pad_or_backfill(
         self,
@@ -2089,11 +2089,11 @@ class ArrowExtensionArray(
             try:
                 if method == "pad":
                     return self._from_pyarrow_array(
-                        pc.fill_null_forward(self._pa_array)  # ty: ignore[missing-attribute]
+                        pc.fill_null_forward(self._pa_array)
                     )  # ty: ignore[unsound-return]
                 elif method == "backfill":  # ty: ignore[redundant-condition-strict]
                     return self._from_pyarrow_array(
-                        pc.fill_null_backward(self._pa_array)  # ty: ignore[missing-attribute]
+                        pc.fill_null_backward(self._pa_array)
                     )  # ty: ignore[unsound-return]
             except pa.ArrowNotImplementedError:
                 # ArrowNotImplementedError: Function 'coalesce' has no kernel
@@ -2209,7 +2209,7 @@ class ArrowExtensionArray(
 
         try:
             value_set = self._box_pa(values)
-            result = pc.is_in(self._pa_array, value_set=value_set)  # ty: ignore[missing-attribute]
+            result = pc.is_in(self._pa_array, value_set=value_set)
         except (pa.ArrowInvalid, pa.ArrowTypeError, OverflowError):
             # pyarrow cannot box e.g. [1, 2**63], ["a", 1] or [2**53 + 1, 1.5];
             # compare the non-null entries as a numpy array instead
@@ -2248,7 +2248,7 @@ class ArrowExtensionArray(
             # Use pyarrow's dictionary_encode instead of numpy factorize.
             # dictionary_encode on a ChunkedArray unifies dictionaries
             # across chunks, so we can work with the result directly.
-            encoded = pc.dictionary_encode(self._pa_array)  # ty: ignore[missing-attribute]
+            encoded = pc.dictionary_encode(self._pa_array)
             if encoded.num_chunks <= 1:
                 if encoded.num_chunks == 0:
                     return np.array([], dtype=np.uint64)
@@ -2481,7 +2481,7 @@ class ArrowExtensionArray(
             # non-numeric types; defer to the base for the (copy / TypeError)
             # contract.
             return super().round(decimals, *args, **kwargs)
-        result = pc.round(self._pa_array, ndigits=decimals)  # ty: ignore[missing-attribute]
+        result = pc.round(self._pa_array, ndigits=decimals)
         return self._from_pyarrow_array(result)  # ty: ignore[unsound-return]
 
     def searchsorted(
@@ -2833,7 +2833,7 @@ class ArrowExtensionArray(
         -------
         ArrowExtensionArray
         """
-        pa_result = pc.unique(self._pa_array)  # ty: ignore[missing-attribute]
+        pa_result = pc.unique(self._pa_array)
         return self._from_pyarrow_array(pa_result)  # ty: ignore[unsound-return]
 
     def _unique_by_run_ends(self) -> Self | None:
@@ -2853,7 +2853,7 @@ class ArrowExtensionArray(
         """
 
         def strictly_increasing(arr: pa.Array) -> bool:
-            return pc.all(pc.less(arr[:-1], arr[1:])).as_py() is True  # ty: ignore[missing-attribute]
+            return pc.all(pc.less(arr[:-1], arr[1:])).as_py() is True
 
         pa_array = self._pa_array
         try:
@@ -2866,7 +2866,7 @@ class ArrowExtensionArray(
             has_null = values.null_count > 0
             # strictly increasing values are already unique
             if has_null or not strictly_increasing(values):
-                values = pc.run_end_encode(values).values  # ty: ignore[missing-attribute]
+                values = pc.run_end_encode(values).values
                 if len(values) > 1 and (has_null or not strictly_increasing(values)):
                     return None
         except (pa.ArrowNotImplementedError, pa.ArrowInvalid):
@@ -3032,16 +3032,16 @@ class ArrowExtensionArray(
         }[name]
 
         if self._hasna:
-            na_mask = pc.is_null(pa_array)  # ty: ignore[missing-attribute]
-            if pc.all(na_mask) == pa.scalar(True):  # ty: ignore[missing-attribute]
+            na_mask = pc.is_null(pa_array)
+            if pc.all(na_mask) == pa.scalar(True):
                 return self._from_pyarrow_array(pa_array)  # ty: ignore[unsound-return]
             if skipna:
                 if name == "cumsum":
                     pa_array = _safe_fill_null(pa_array, "")
                 else:
                     # We can retain the running min/max by forward/backward filling.
-                    pa_array = pc.fill_null_forward(pa_array)  # ty: ignore[missing-attribute]
-                    pa_array = pc.fill_null_backward(pa_array)  # ty: ignore[missing-attribute]
+                    pa_array = pc.fill_null_forward(pa_array)
+                    pa_array = pc.fill_null_backward(pa_array)
             else:
                 # When not skipping NA values, the result should be null from
                 # the first NA value onward.
@@ -3055,7 +3055,7 @@ class ArrowExtensionArray(
         if tail is not None:
             pa_result = pa.concat_arrays([pa_result, tail])
         elif na_mask is not None:
-            pa_result = pc.if_else(na_mask, None, pa_result)  # ty: ignore[missing-attribute]
+            pa_result = pc.if_else(na_mask, None, pa_result)
 
         result = self._from_pyarrow_array(pa_result)
         return result  # ty: ignore[unsound-return]
@@ -3117,7 +3117,7 @@ class ArrowExtensionArray(
             else:
                 data_to_cmp = self._pa_array
 
-            not_eq = pc.not_equal(data_to_cmp, 0)  # ty: ignore[missing-attribute]
+            not_eq = pc.not_equal(data_to_cmp, 0)
             data_to_reduce = not_eq
 
         elif name in ["min", "max", "sum"] and pa.types.is_duration(pa_type):
@@ -3137,16 +3137,16 @@ class ArrowExtensionArray(
         if name == "sem":
 
             def pyarrow_meth(data, skip_nulls, **kwargs):
-                numerator = pc.stddev(data, skip_nulls=skip_nulls, **kwargs)  # ty: ignore[missing-attribute]
-                denominator = pc.sqrt_checked(pc.count(self._pa_array))  # ty: ignore[missing-attribute]
-                return pc.divide_checked(numerator, denominator)  # ty: ignore[missing-attribute]
+                numerator = pc.stddev(data, skip_nulls=skip_nulls, **kwargs)
+                denominator = pc.sqrt_checked(pc.count(self._pa_array))
+                return pc.divide_checked(numerator, denominator)
 
         elif name == "sum" and (
             pa.types.is_string(pa_type) or pa.types.is_large_string(pa_type)
         ):
 
             def pyarrow_meth(data, skip_nulls, min_count=0):  # type: ignore[misc]
-                mask = pc.is_null(data) if data.null_count > 0 else None  # ty: ignore[missing-attribute]
+                mask = pc.is_null(data) if data.null_count > 0 else None
                 if skip_nulls:
                     if min_count > 0 and check_below_min_count(
                         (len(data),),
@@ -3157,7 +3157,7 @@ class ArrowExtensionArray(
                     if data.null_count > 0:
                         # binary_join returns null if there is any null ->
                         # have to filter out any nulls
-                        data = data.filter(pc.invert(mask))  # ty: ignore[missing-attribute]
+                        data = data.filter(pc.invert(mask))
                 elif mask is not None or check_below_min_count(
                     (len(data),), None, min_count
                 ):
@@ -3169,7 +3169,7 @@ class ArrowExtensionArray(
                 data_list = pa.ListArray.from_arrays(
                     [0, len(data)], data.combine_chunks()
                 )[0]
-                return pc.binary_join(data_list, "")  # ty: ignore[missing-attribute]
+                return pc.binary_join(data_list, "")
         elif name in ["argmin", "argmax"]:
             return super()._reduce(name, skipna=skipna, **kwargs)
 
@@ -3294,7 +3294,7 @@ class ArrowExtensionArray(
                 )
             return result
 
-        if pc.is_null(pa_result).as_py():  # ty: ignore[missing-attribute]
+        if pc.is_null(pa_result).as_py():
             return self.dtype.na_value
         elif isinstance(pa_result, pa.Scalar):
             result = pa_result.as_py()
@@ -3443,7 +3443,7 @@ class ArrowExtensionArray(
         if mask.any():
             # pc.if_else here is similar to `values[mask] = fill_value`
             #  but this avoids an object-dtype round-trip.
-            pa_values = pc.if_else(~mask, values._pa_array, fill_value)  # ty: ignore[missing-attribute]
+            pa_values = pc.if_else(~mask, values._pa_array, fill_value)
             values = self._from_pyarrow_array(pa_values)
             counts = counts.copy()
             counts[mask] = 1
@@ -3612,27 +3612,27 @@ class ArrowExtensionArray(
             # specifying it per sort key
             rank_kwargs = {"sort_keys": [("", order, null_placement)]}
 
-        result = pc.rank(data, tiebreaker=tiebreaker, **rank_kwargs)  # ty: ignore[missing-attribute]
+        result = pc.rank(data, tiebreaker=tiebreaker, **rank_kwargs)
 
         if na_option == "keep":
-            mask = pc.is_null(self._pa_array)  # ty: ignore[missing-attribute]
+            mask = pc.is_null(self._pa_array)
             null = pa.scalar(None, type=result.type)
-            result = pc.if_else(mask, null, result)  # ty: ignore[missing-attribute]
+            result = pc.if_else(mask, null, result)
 
         if method == "average":
-            result_max = pc.rank(data, tiebreaker="max", **rank_kwargs)  # ty: ignore[missing-attribute]
+            result_max = pc.rank(data, tiebreaker="max", **rank_kwargs)
             result_max = result_max.cast(pa.float64())
             result_min = result.cast(pa.float64())
-            result = pc.divide(pc.add(result_min, result_max), 2)  # ty: ignore[missing-attribute]
+            result = pc.divide(pc.add(result_min, result_max), 2)
 
         if pct:
             if not pa.types.is_floating(result.type):
                 result = result.cast(pa.float64())
             if method == "dense":
-                divisor = pc.max(result)  # ty: ignore[missing-attribute]
+                divisor = pc.max(result)
             else:
-                divisor = pc.count(result)  # ty: ignore[missing-attribute]
-            result = pc.divide(result, divisor)  # ty: ignore[missing-attribute]
+                divisor = pc.count(result)
+            result = pc.divide(result, divisor)
 
         return result
 
@@ -3644,7 +3644,7 @@ class ArrowExtensionArray(
         if len(pa_array) <= 1:
             return True
         try:
-            return pc.all(pc.greater_equal(pa_array[1:], pa_array[:-1])).as_py()  # ty: ignore[missing-attribute, unsound-return]
+            return pc.all(pc.greater_equal(pa_array[1:], pa_array[:-1])).as_py()  # ty: ignore[unsound-return]
         except pa.ArrowNotImplementedError:
             # If the type doesn't support comparison, e.g. list types
             return False
@@ -3657,7 +3657,7 @@ class ArrowExtensionArray(
         if len(pa_array) <= 1:
             return True
         try:
-            return pc.all(pc.less_equal(pa_array[1:], pa_array[:-1])).as_py()  # ty: ignore[missing-attribute, unsound-return]
+            return pc.all(pc.less_equal(pa_array[1:], pa_array[:-1])).as_py()  # ty: ignore[unsound-return]
         except pa.ArrowNotImplementedError:
             # If the type doesn't support comparison, e.g. list types
             return False
@@ -3728,11 +3728,11 @@ class ArrowExtensionArray(
             else:
                 data = data.cast(pa.int64())
 
-        result = pc.quantile(data, q=qs, interpolation=interpolation)  # ty: ignore[missing-attribute]
+        result = pc.quantile(data, q=qs, interpolation=interpolation)
 
         if pa.types.is_temporal(pa_dtype):
             if pa.types.is_floating(result.type):
-                result = pc.floor(result)  # ty: ignore[missing-attribute]
+                result = pc.floor(result)
             nbits = pa_dtype.bit_width
             if nbits == 32:
                 result = result.cast(pa.int32())
@@ -3773,15 +3773,15 @@ class ArrowExtensionArray(
         if dropna:
             data = data.drop_null()
 
-        res = pc.value_counts(data)  # ty: ignore[missing-attribute]
+        res = pc.value_counts(data)
         most_common = res.field("values").filter(
-            pc.equal(res.field("counts"), pc.max(res.field("counts")))  # ty: ignore[missing-attribute]
+            pc.equal(res.field("counts"), pc.max(res.field("counts")))
         )
 
         if pa.types.is_temporal(pa_type):
             most_common = most_common.cast(pa_type)
 
-        most_common = most_common.take(pc.array_sort_indices(most_common))  # ty: ignore[missing-attribute]
+        most_common = most_common.take(pc.array_sort_indices(most_common))
         return self._from_pyarrow_array(most_common)  # ty: ignore[unsound-return]
 
     def _validate_setitem_value(self, value):
@@ -3905,7 +3905,7 @@ class ArrowExtensionArray(
         left_c, right_c = _maybe_combine(left), _maybe_combine(right)
         if left_c is not None and right_c is not None:
             try:
-                return pc.if_else(cond, left_c, right_c)  # ty: ignore[missing-attribute]
+                return pc.if_else(cond, left_c, right_c)
             except pa.ArrowNotImplementedError:
                 pass
         if left_c is not None:
@@ -3973,17 +3973,17 @@ class ArrowExtensionArray(
             #  may not fit the index type
             if isinstance(result, pa.ChunkedArray):
                 return pa.chunked_array(
-                    [pc.dictionary_encode(c).cast(values.type) for c in result.chunks],  # ty: ignore[missing-attribute]
+                    [pc.dictionary_encode(c).cast(values.type) for c in result.chunks],
                     type=values.type,
                 )
-            return pc.dictionary_encode(result).cast(values.type)  # ty: ignore[missing-attribute]
+            return pc.dictionary_encode(result).cast(values.type)
         if pa_version_under25p0 and pa.types.is_null(values.type):
             # GH#66703 pc.replace_with_mask aborts the process for null dtype
             # (apache/arrow#47447, fixed in pyarrow 25.0.0). The null type
             # has no non-null values to replace; return it unchanged.
             return values
         try:
-            return pc.replace_with_mask(values, mask, replacements)  # ty: ignore[missing-attribute]
+            return pc.replace_with_mask(values, mask, replacements)
         except pa.ArrowNotImplementedError:
             pass
         if isinstance(replacements, pa.Array):
@@ -4068,7 +4068,7 @@ class ArrowExtensionArray(
         mask = ids >= 0
         if not mask.all():
             ids = ids[mask]
-            values = pc.filter(self._pa_array, mask)  # ty: ignore[missing-attribute]
+            values = pc.filter(self._pa_array, mask)
         else:
             values = self._pa_array
 
@@ -4098,9 +4098,8 @@ class ArrowExtensionArray(
         result_values = result_table.column(f"value_{pa_agg_func}")
 
         if how == "sem":
-            result_values = pc.divide(  # ty: ignore[missing-attribute]
-                result_values,
-                pc.sqrt(result_table.column("value_count")),  # ty: ignore[missing-attribute]
+            result_values = pc.divide(
+                result_values, pc.sqrt(result_table.column("value_count"))
             )
         elif how in ["sum", "prod"] and pa.types.is_decimal(result_values.type):
             # A sum or a product needs more digits than the input holds, but
@@ -4133,15 +4132,13 @@ class ArrowExtensionArray(
             and how in ["sum", "prod"]
             and min_count == 0
         ):
-            result_values = pc.if_else(  # ty: ignore[missing-attribute]
-                pc.is_null(result_values),  # ty: ignore[missing-attribute]
-                default_value,
-                result_values,
+            result_values = pc.if_else(
+                pc.is_null(result_values), default_value, result_values
             )
 
         # Null out groups below min_count
         if min_count > 0:
-            below_min_count = pc.less(  # ty: ignore[missing-attribute]
+            below_min_count = pc.less(
                 result_table.column("value_count"), pa.scalar(min_count)
             )
             # _if_else works around pc.if_else on chunked strings (GH#64320)
@@ -4174,7 +4171,7 @@ class ArrowExtensionArray(
                 pa_result = _safe_fill_null(pa_result, default_value)
             else:
                 # keep the skipna=False nulls, fill only the empty groups
-                pa_result = pc.if_else(pc.is_null(indices), default_value, pa_result)  # ty: ignore[missing-attribute]
+                pa_result = pc.if_else(pc.is_null(indices), default_value, pa_result)
         return self._from_pyarrow_array(pa_result)  # ty: ignore[unsound-return]
 
     def _groupby_string_sum(
@@ -4207,10 +4204,10 @@ class ArrowExtensionArray(
         lists = pa.LargeListArray.from_arrays(offsets, values)
         # binary_join gives null for a group containing a null, "" for an empty one;
         # the separator's type must match the values'
-        result = pc.binary_join(lists, pa.scalar("", type=pa_type))  # ty: ignore[missing-attribute]
+        result = pc.binary_join(lists, pa.scalar("", type=pa_type))
 
         if min_count > 0:
-            result = pc.if_else(  # ty: ignore[missing-attribute]
+            result = pc.if_else(
                 counts < min_count, pa.scalar(None, type=pa_type), result
             )
         return self._from_pyarrow_array(result)  # ty: ignore[unsound-return]
@@ -4476,7 +4473,7 @@ class ArrowExtensionArray(
             )
             return self._convert_int_result(self._apply_re_fallback(func, pa_type))  # ty: ignore[unsound-return]
 
-        result = pc.count_substring_regex(self._pa_array, pat, ignore_case=not case)  # ty: ignore[missing-attribute]
+        result = pc.count_substring_regex(self._pa_array, pat, ignore_case=not case)
         return self._convert_int_result(result)  # ty: ignore[unsound-return]
 
     def _str_replace(
@@ -4517,7 +4514,7 @@ class ArrowExtensionArray(
             raise NotImplementedError(
                 f"repeat is not implemented when repeats is {type(repeats).__name__}"
             )
-        return self._from_pyarrow_array(pc.binary_repeat(self._pa_array, repeats))  # ty: ignore[unsound-return, missing-attribute]
+        return self._from_pyarrow_array(pc.binary_repeat(self._pa_array, repeats))  # ty: ignore[unsound-return]
 
     def _str_join(self, sep: str) -> Self:
         pa_type = self._pa_array.type
@@ -4526,8 +4523,8 @@ class ArrowExtensionArray(
             # pc.binary_join has no kernel for large_string values, so join as
             #  string and restore the input's own type afterwards
             listed = pa.chunked_array(result, type=pa.list_(pa.string()))
-            return self._from_pyarrow_array(pc.binary_join(listed, sep).cast(pa_type))  # ty: ignore[unsound-return, missing-attribute]
-        return self._from_pyarrow_array(pc.binary_join(self._pa_array, sep))  # ty: ignore[unsound-return, missing-attribute]
+            return self._from_pyarrow_array(pc.binary_join(listed, sep).cast(pa_type))  # ty: ignore[unsound-return]
+        return self._from_pyarrow_array(pc.binary_join(self._pa_array, sep))  # ty: ignore[unsound-return]
 
     def _str_partition(self, sep: str, expand: bool):
         if expand:
@@ -4597,14 +4594,14 @@ class ArrowExtensionArray(
                 return extract_group(1)
             return {label: extract_group(1 + i) for i, label in enumerate(labels)}
 
-        result = pc.extract_regex(self._pa_array, pat)  # ty: ignore[missing-attribute]
+        result = pc.extract_regex(self._pa_array, pat)
         if expand:
             return {
-                label: self._from_pyarrow_array(pc.struct_field(result, [i]))  # ty: ignore[missing-attribute]
+                label: self._from_pyarrow_array(pc.struct_field(result, [i]))
                 for i, label in enumerate(labels)
             }
         else:
-            return type(self)(pc.struct_field(result, [0]))  # ty: ignore[missing-attribute]
+            return type(self)(pc.struct_field(result, [0]))
 
     def _str_findall(self, pat: str, flags: int = 0) -> Self:
         regex = re.compile(pat, flags=flags)
@@ -4617,14 +4614,14 @@ class ArrowExtensionArray(
     def _str_get_dummies(self, sep: str = "|", dtype: NpDtype | None = None):
         if dtype is None:
             dtype = np.bool_
-        split = pc.split_pattern(self._pa_array, sep)  # ty: ignore[missing-attribute]
-        flattened_values = pc.list_flatten(split)  # ty: ignore[missing-attribute]
+        split = pc.split_pattern(self._pa_array, sep)
+        flattened_values = pc.list_flatten(split)
         uniques = flattened_values.unique()
         uniques_sorted = uniques.take(pa.compute.array_sort_indices(uniques))  # ty: ignore[missing-attribute]
-        lengths = pc.list_value_length(split).fill_null(0).to_numpy()  # ty: ignore[missing-attribute]
+        lengths = pc.list_value_length(split).fill_null(0).to_numpy()
         n_rows = len(self)
         n_cols = len(uniques)
-        indices = pc.index_in(flattened_values, uniques_sorted).to_numpy()  # ty: ignore[missing-attribute]
+        indices = pc.index_in(flattened_values, uniques_sorted).to_numpy()
         indices = indices + np.arange(n_rows).repeat(lengths) * n_cols
         _dtype = pandas_dtype(dtype)
         dummies_dtype: NpDtype
@@ -4663,16 +4660,16 @@ class ArrowExtensionArray(
         if n in {-1, 0}:
             n = None
         if pat is None:
-            split_func = pc.utf8_split_whitespace  # ty: ignore[missing-attribute]
+            split_func = pc.utf8_split_whitespace
         elif regex is True:
-            split_func = functools.partial(pc.split_pattern_regex, pattern=pat)  # ty: ignore[missing-attribute]
+            split_func = functools.partial(pc.split_pattern_regex, pattern=pat)
         elif regex is False:
-            split_func = functools.partial(pc.split_pattern, pattern=pat)  # ty: ignore[missing-attribute]
+            split_func = functools.partial(pc.split_pattern, pattern=pat)
         # GH#58321: regex is None — infer: single-char literal, multi-char regex
         elif len(pat) == 1:
-            split_func = functools.partial(pc.split_pattern, pattern=pat)  # ty: ignore[missing-attribute]
+            split_func = functools.partial(pc.split_pattern, pattern=pat)
         else:
-            split_func = functools.partial(pc.split_pattern_regex, pattern=pat)  # ty: ignore[missing-attribute]
+            split_func = functools.partial(pc.split_pattern_regex, pattern=pat)
         return self._from_pyarrow_array(split_func(self._pa_array, max_splits=n))  # ty: ignore[unsound-return]
 
     def _str_rsplit(self, pat: str | None = None, n: int | None = -1) -> Self:
@@ -4683,10 +4680,10 @@ class ArrowExtensionArray(
             n = None
         if pat is None:
             return self._from_pyarrow_array(
-                pc.utf8_split_whitespace(self._pa_array, max_splits=n, reverse=True)  # ty: ignore[missing-attribute]
+                pc.utf8_split_whitespace(self._pa_array, max_splits=n, reverse=True)
             )  # ty: ignore[unsound-return]
         return self._from_pyarrow_array(
-            pc.split_pattern(self._pa_array, pat, max_splits=n, reverse=True)  # ty: ignore[missing-attribute]
+            pc.split_pattern(self._pa_array, pat, max_splits=n, reverse=True)
         )  # ty: ignore[unsound-return]
 
     def _str_translate(self, table: dict[int, str]) -> Self:
@@ -4715,8 +4712,8 @@ class ArrowExtensionArray(
         second-resolution duration).
         """
         return self._from_pyarrow_array(
-            pc.if_else(  # ty: ignore[missing-attribute]
-                pc.is_null(self._pa_array),  # ty: ignore[missing-attribute]
+            pc.if_else(
+                pc.is_null(self._pa_array),
                 pa.scalar(None, type=pa.int32()),
                 pa.scalar(0, type=pa.int32()),
             )
@@ -4753,7 +4750,7 @@ class ArrowExtensionArray(
         arr = self._pa_array.cast(pa.int64())
         days = floor_div_int64(arr, divisor)
         # remainder = arr - days * divisor (always non-negative)
-        return pc.subtract(arr, pc.multiply(days, divisor))  # ty: ignore[missing-attribute]
+        return pc.subtract(arr, pc.multiply(days, divisor))
 
     def _dt_subday_component(self, component: str, modulo: int) -> Self:
         """
@@ -4767,7 +4764,7 @@ class ArrowExtensionArray(
         if unit not in divisors:
             return self._dt_zero_or_null_int32()
         # Integer division is fine here since remainder is non-negative
-        result = pc.divide(self._dt_day_remainder, divisors[unit])  # ty: ignore[missing-attribute]
+        result = pc.divide(self._dt_day_remainder, divisors[unit])
         result = mod_int(result, modulo)
         return self._from_pyarrow_array(result.cast(pa.int32()))  # ty: ignore[unsound-return]
 
@@ -4794,7 +4791,7 @@ class ArrowExtensionArray(
         # needed here.
         unit = self._duration_unit
         # Convert remainder to seconds (no modulo - we want total sub-day seconds)
-        result = pc.divide(self._dt_day_remainder, _DURATION_DIVISORS["second"][unit])  # ty: ignore[missing-attribute]
+        result = pc.divide(self._dt_day_remainder, _DURATION_DIVISORS["second"][unit])
         return self._from_pyarrow_array(result.cast(pa.int32()))  # ty: ignore[unsound-return]
 
     @property
@@ -4814,10 +4811,10 @@ class ArrowExtensionArray(
         micros_per_second = divisors["second"]["us"]
         if units_per_second >= micros_per_second:
             # Unit at least as fine as microseconds: divide down (e.g. ns -> us)
-            result = pc.divide(sub_second, units_per_second // micros_per_second)  # ty: ignore[missing-attribute]
+            result = pc.divide(sub_second, units_per_second // micros_per_second)
         else:
             # Unit coarser than microseconds: scale up (e.g. ms -> us)
-            result = pc.multiply(sub_second, micros_per_second // units_per_second)  # ty: ignore[missing-attribute]
+            result = pc.multiply(sub_second, micros_per_second // units_per_second)
         return self._from_pyarrow_array(result.cast(pa.int32()))  # ty: ignore[unsound-return]
 
     @property
@@ -4855,7 +4852,7 @@ class ArrowExtensionArray(
     def _dt_total_seconds(self) -> Self:
         unit = self._pa_array.type.unit
         unit_per_second = {"s": 1.0, "ms": 1e3, "us": 1e6, "ns": 1e9}
-        result = pc.divide(pc.cast(self._pa_array, pa.int64()), unit_per_second[unit])  # ty: ignore[missing-attribute]
+        result = pc.divide(pc.cast(self._pa_array, pa.int64()), unit_per_second[unit])
         return self._from_pyarrow_array(result)  # ty: ignore[unsound-return]
 
     def _dt_as_unit(self, unit: str) -> Self:
@@ -4891,29 +4888,27 @@ class ArrowExtensionArray(
             # pre-epoch timestamps (GH#63573).
             ratio = pa.scalar(to_nanos // from_nanos, type=pa.int64())
             i8 = pc.cast(self._pa_array, pa.int64())
-            quotient = pc.divide(i8, ratio)  # ty: ignore[missing-attribute]
-            remainder = pc.subtract(i8, pc.multiply(quotient, ratio))  # ty: ignore[missing-attribute]
-            floored = pc.if_else(  # ty: ignore[missing-attribute]
-                pc.less(remainder, 0),  # ty: ignore[missing-attribute]
-                pc.subtract(quotient, 1),  # ty: ignore[missing-attribute]
-                quotient,
+            quotient = pc.divide(i8, ratio)
+            remainder = pc.subtract(i8, pc.multiply(quotient, ratio))
+            floored = pc.if_else(
+                pc.less(remainder, 0), pc.subtract(quotient, 1), quotient
             )
             result = pc.cast(floored, target_type)
         return self._from_pyarrow_array(result)  # ty: ignore[unsound-return]
 
     @property
     def _dt_year(self) -> Self:
-        result = pc.year(self._pa_array)  # ty: ignore[missing-attribute]
+        result = pc.year(self._pa_array)
         return self._from_pyarrow_array(result)  # ty: ignore[unsound-return]
 
     @property
     def _dt_day(self) -> Self:
-        result = pc.day(self._pa_array)  # ty: ignore[missing-attribute]
+        result = pc.day(self._pa_array)
         return self._from_pyarrow_array(result)  # ty: ignore[unsound-return]
 
     @property
     def _dt_day_of_week(self) -> Self:
-        result = pc.day_of_week(self._pa_array)  # ty: ignore[missing-attribute]
+        result = pc.day_of_week(self._pa_array)
         return self._from_pyarrow_array(result)  # ty: ignore[unsound-return]
 
     @property
@@ -4939,7 +4934,7 @@ class ArrowExtensionArray(
 
     @property
     def _dt_day_of_year(self) -> Self:
-        result = pc.day_of_year(self._pa_array)  # ty: ignore[missing-attribute]
+        result = pc.day_of_year(self._pa_array)
         return self._from_pyarrow_array(result)  # ty: ignore[unsound-return]
 
     @property
@@ -4954,29 +4949,29 @@ class ArrowExtensionArray(
 
     @property
     def _dt_hour(self) -> Self:
-        result = pc.hour(self._pa_array)  # ty: ignore[missing-attribute]
+        result = pc.hour(self._pa_array)
         return self._from_pyarrow_array(result)  # ty: ignore[unsound-return]
 
     def _dt_isocalendar(self) -> Self:
-        result = pc.iso_calendar(self._pa_array)  # ty: ignore[missing-attribute]
+        result = pc.iso_calendar(self._pa_array)
         return self._from_pyarrow_array(result)  # ty: ignore[unsound-return]
 
     @property
     def _dt_is_leap_year(self) -> Self:
-        result = pc.is_leap_year(self._pa_array)  # ty: ignore[missing-attribute]
+        result = pc.is_leap_year(self._pa_array)
         return self._from_pyarrow_array(result)  # ty: ignore[unsound-return]
 
     @property
     def _dt_is_month_start(self) -> Self:
-        result = pc.equal(pc.day(self._pa_array), 1)  # ty: ignore[missing-attribute]
+        result = pc.equal(pc.day(self._pa_array), 1)
         return self._from_pyarrow_array(result)  # ty: ignore[unsound-return]
 
     @property
     def _dt_is_month_end(self) -> Self:
-        result = pc.equal(  # ty: ignore[missing-attribute]
-            pc.days_between(  # ty: ignore[missing-attribute]
-                pc.floor_temporal(self._pa_array, unit="day"),  # ty: ignore[missing-attribute]
-                pc.ceil_temporal(self._pa_array, unit="month"),  # ty: ignore[missing-attribute]
+        result = pc.equal(
+            pc.days_between(
+                pc.floor_temporal(self._pa_array, unit="day"),
+                pc.ceil_temporal(self._pa_array, unit="month"),
             ),
             1,
         )
@@ -4984,34 +4979,34 @@ class ArrowExtensionArray(
 
     @property
     def _dt_is_year_start(self) -> Self:
-        result = pc.and_(  # ty: ignore[missing-attribute]
-            pc.equal(pc.month(self._pa_array), 1),  # ty: ignore[missing-attribute]
-            pc.equal(pc.day(self._pa_array), 1),  # ty: ignore[missing-attribute]
+        result = pc.and_(
+            pc.equal(pc.month(self._pa_array), 1),
+            pc.equal(pc.day(self._pa_array), 1),
         )
         return self._from_pyarrow_array(result)  # ty: ignore[unsound-return]
 
     @property
     def _dt_is_year_end(self) -> Self:
-        result = pc.and_(  # ty: ignore[missing-attribute]
-            pc.equal(pc.month(self._pa_array), 12),  # ty: ignore[missing-attribute]
-            pc.equal(pc.day(self._pa_array), 31),  # ty: ignore[missing-attribute]
+        result = pc.and_(
+            pc.equal(pc.month(self._pa_array), 12),
+            pc.equal(pc.day(self._pa_array), 31),
         )
         return self._from_pyarrow_array(result)  # ty: ignore[unsound-return]
 
     @property
     def _dt_is_quarter_start(self) -> Self:
-        result = pc.equal(  # ty: ignore[missing-attribute]
-            pc.floor_temporal(self._pa_array, unit="quarter"),  # ty: ignore[missing-attribute]
-            pc.floor_temporal(self._pa_array, unit="day"),  # ty: ignore[missing-attribute]
+        result = pc.equal(
+            pc.floor_temporal(self._pa_array, unit="quarter"),
+            pc.floor_temporal(self._pa_array, unit="day"),
         )
         return self._from_pyarrow_array(result)  # ty: ignore[unsound-return]
 
     @property
     def _dt_is_quarter_end(self) -> Self:
-        result = pc.equal(  # ty: ignore[missing-attribute]
-            pc.days_between(  # ty: ignore[missing-attribute]
-                pc.floor_temporal(self._pa_array, unit="day"),  # ty: ignore[missing-attribute]
-                pc.ceil_temporal(self._pa_array, unit="quarter"),  # ty: ignore[missing-attribute]
+        result = pc.equal(
+            pc.days_between(
+                pc.floor_temporal(self._pa_array, unit="day"),
+                pc.ceil_temporal(self._pa_array, unit="quarter"),
             ),
             1,
         )
@@ -5019,9 +5014,9 @@ class ArrowExtensionArray(
 
     @property
     def _dt_days_in_month(self) -> Self:
-        result = pc.days_between(  # ty: ignore[missing-attribute]
-            pc.floor_temporal(self._pa_array, unit="month"),  # ty: ignore[missing-attribute]
-            pc.ceil_temporal(self._pa_array, unit="month"),  # ty: ignore[missing-attribute]
+        result = pc.days_between(
+            pc.floor_temporal(self._pa_array, unit="month"),
+            pc.ceil_temporal(self._pa_array, unit="month"),
         )
         return self._from_pyarrow_array(result)  # ty: ignore[unsound-return]
 
@@ -5038,34 +5033,34 @@ class ArrowExtensionArray(
     @property
     def _dt_microsecond(self) -> Self:
         # GH 59154
-        us = pc.microsecond(self._pa_array)  # ty: ignore[missing-attribute]
-        ms_to_us = pc.multiply(pc.millisecond(self._pa_array), 1000)  # ty: ignore[missing-attribute]
-        result = pc.add(us, ms_to_us)  # ty: ignore[missing-attribute]
+        us = pc.microsecond(self._pa_array)
+        ms_to_us = pc.multiply(pc.millisecond(self._pa_array), 1000)
+        result = pc.add(us, ms_to_us)
         return self._from_pyarrow_array(result)  # ty: ignore[unsound-return]
 
     @property
     def _dt_minute(self) -> Self:
-        result = pc.minute(self._pa_array)  # ty: ignore[missing-attribute]
+        result = pc.minute(self._pa_array)
         return self._from_pyarrow_array(result)  # ty: ignore[unsound-return]
 
     @property
     def _dt_month(self) -> Self:
-        result = pc.month(self._pa_array)  # ty: ignore[missing-attribute]
+        result = pc.month(self._pa_array)
         return self._from_pyarrow_array(result)  # ty: ignore[unsound-return]
 
     @property
     def _dt_nanosecond(self) -> Self:
-        result = pc.nanosecond(self._pa_array)  # ty: ignore[missing-attribute]
+        result = pc.nanosecond(self._pa_array)
         return self._from_pyarrow_array(result)  # ty: ignore[unsound-return]
 
     @property
     def _dt_quarter(self) -> Self:
-        result = pc.quarter(self._pa_array)  # ty: ignore[missing-attribute]
+        result = pc.quarter(self._pa_array)
         return self._from_pyarrow_array(result)  # ty: ignore[unsound-return]
 
     @property
     def _dt_second(self) -> Self:
-        result = pc.second(self._pa_array)  # ty: ignore[missing-attribute]
+        result = pc.second(self._pa_array)
         return self._from_pyarrow_array(result)  # ty: ignore[unsound-return]
 
     @property
@@ -5092,7 +5087,7 @@ class ArrowExtensionArray(
         return self.dtype.pyarrow_dtype.unit
 
     def _dt_normalize(self) -> Self:
-        result = pc.floor_temporal(self._pa_array, 1, "day")  # ty: ignore[missing-attribute]
+        result = pc.floor_temporal(self._pa_array, 1, "day")
         return self._from_pyarrow_array(result)  # ty: ignore[unsound-return]
 
     def _dt_strftime(self, format: str) -> Self:
@@ -5101,7 +5096,7 @@ class ArrowExtensionArray(
             arr = type(self)(self._pa_array.cast(pa.timestamp("s")))
         if not pa.types.is_timestamp(arr._pa_array.type):
             # e.g. duration; let pyarrow raise
-            result = pc.strftime(self._pa_array, format=format)  # ty: ignore[missing-attribute]
+            result = pc.strftime(self._pa_array, format=format)
         elif "%f" in format or "%N" in format:
             # not supported by pyarrow; use the DatetimeArray implementation
             values = np.asarray(arr._to_datetimearray().strftime(format), dtype=object)
@@ -5109,7 +5104,7 @@ class ArrowExtensionArray(
         else:
             # pyarrow's %S includes fractional seconds for sub-second units,
             #  GH#55001
-            result = pc.strftime(arr._dt_as_unit("s")._pa_array, format=format)  # ty: ignore[missing-attribute]
+            result = pc.strftime(arr._dt_as_unit("s")._pa_array, format=format)
         return self._from_pyarrow_array(result)  # ty: ignore[unsound-return]
 
     def _round_temporally(
@@ -5177,13 +5172,13 @@ class ArrowExtensionArray(
     def _dt_day_name(self, locale: str | None = None) -> Self:
         if locale is None:
             locale = "C"
-        result = pc.strftime(self._pa_array, format="%A", locale=locale)  # ty: ignore[missing-attribute]
+        result = pc.strftime(self._pa_array, format="%A", locale=locale)
         return self._from_pyarrow_array(result)  # ty: ignore[unsound-return]
 
     def _dt_month_name(self, locale: str | None = None) -> Self:
         if locale is None:
             locale = "C"
-        result = pc.strftime(self._pa_array, format="%B", locale=locale)  # ty: ignore[missing-attribute]
+        result = pc.strftime(self._pa_array, format="%B", locale=locale)
         return self._from_pyarrow_array(result)  # ty: ignore[unsound-return]
 
     def _dt_to_pydatetime(self) -> Series:
@@ -5218,9 +5213,9 @@ class ArrowExtensionArray(
         if nonexistent_pa is None:
             raise NotImplementedError(f"{nonexistent=} is not supported")
         if tz is None:
-            result = pc.local_timestamp(self._pa_array)  # ty: ignore[missing-attribute]
+            result = pc.local_timestamp(self._pa_array)
         else:
-            result = pc.assume_timezone(  # ty: ignore[missing-attribute]
+            result = pc.assume_timezone(
                 self._pa_array, str(tz), ambiguous=ambiguous, nonexistent=nonexistent_pa
             )
         return self._from_pyarrow_array(result)  # ty: ignore[unsound-return]

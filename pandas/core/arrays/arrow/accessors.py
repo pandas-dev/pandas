@@ -60,11 +60,11 @@ class ArrowAccessor(metaclass=ABCMeta):
 def _list_element_neg(chunk: pa.Array, key: int) -> pa.Array:
     if pa.types.is_fixed_size_list(chunk.type):
         chunk = chunk.cast(pa.list_(chunk.type.value_type))
-    if pc.any(pc.less(pc.list_value_length(chunk), -key)).as_py():  # ty: ignore[missing-attribute]
+    if pc.any(pc.less(pc.list_value_length(chunk), -key)).as_py():
         raise IndexError(f"list index {key} out of range")
-    indices = pc.add(chunk.offsets[1:], key)  # ty: ignore[missing-attribute]
+    indices = pc.add(chunk.offsets[1:], key)
     if chunk.null_count:
-        indices = pc.if_else(chunk.is_valid(), indices, None)  # ty: ignore[missing-attribute]
+        indices = pc.if_else(chunk.is_valid(), indices, None)
     return chunk.values.take(indices)
 
 
@@ -127,7 +127,7 @@ class ListAccessor(ArrowAccessor):
         """
         from pandas import Series
 
-        value_lengths = pc.list_value_length(self._pa_array)  # ty: ignore[missing-attribute]
+        value_lengths = pc.list_value_length(self._pa_array)
         return Series(
             value_lengths,
             dtype=ArrowDtype(value_lengths.type),
@@ -182,7 +182,7 @@ class ListAccessor(ArrowAccessor):
                     type=pa_array.type.value_type,
                 )
             else:
-                element = pc.list_element(pa_array, key)  # ty: ignore[missing-attribute]
+                element = pc.list_element(pa_array, key)
             return Series(
                 element,
                 dtype=ArrowDtype(element.type),
@@ -200,7 +200,7 @@ class ListAccessor(ArrowAccessor):
                 start = 0
             if step is None:
                 step = 1
-            sliced = pc.list_slice(self._pa_array, start, stop, step)  # ty: ignore[missing-attribute]
+            sliced = pc.list_slice(self._pa_array, start, stop, step)
             return Series(
                 sliced,
                 dtype=ArrowDtype(sliced.type),
@@ -483,7 +483,7 @@ class StructAccessor(ArrowAccessor):
 
         pa_arr = self._data.array._pa_array
         name = get_name(name_or_index, pa_arr)
-        field_arr = pc.struct_field(pa_arr, name_or_index)  # ty: ignore[missing-attribute]
+        field_arr = pc.struct_field(pa_arr, name_or_index)
 
         return Series(
             field_arr,

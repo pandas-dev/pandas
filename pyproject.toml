@@ -657,6 +657,9 @@ return-type-inference = "always"
 strict-equality-semantics = true
 strict-generic-narrowing = true
 allowed-unresolved-imports = ["pandas._version_meson", "lxml.etree"]
+# pyarrow generates most of the functions in pyarrow.compute at runtime and has no
+# type stubs. Remove this if pyarrow adds them.
+replace-imports-with-any = ["pyarrow.compute"]
 
 [tool.ty.rules]
 all = "error"

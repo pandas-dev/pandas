@@ -93,10 +93,10 @@ def _timestamp_to_string(pa_array: pa.ChunkedArray) -> pa.ChunkedArray | None:
         return None
     pa_array = pa_array.cast(pa.timestamp(pa_type.unit))
     if pa_type.unit != "ns":
-        min_max = pc.min_max(pa_array)  # ty: ignore[missing-attribute]
+        min_max = pc.min_max(pa_array)
         if min_max["min"].is_valid and not (
-            pc.year(min_max["min"]).as_py() >= 1  # ty: ignore[missing-attribute]
-            and pc.year(min_max["max"]).as_py() <= 9999  # ty: ignore[missing-attribute]
+            pc.year(min_max["min"]).as_py() >= 1
+            and pc.year(min_max["max"]).as_py() <= 9999
         ):
             # Arrow writes other years differently
             return None
@@ -104,13 +104,13 @@ def _timestamp_to_string(pa_array: pa.ChunkedArray) -> pa.ChunkedArray | None:
     result = pc.cast(pa_array, pa.large_string())
     # str(Timestamp) shows 9 fractional digits, 6, or none
     for zeros in ["000", ".000000"] if pa_type.unit == "ns" else [".000000"]:
-        result = pc.if_else(  # ty: ignore[missing-attribute]
-            pc.ends_with(result, zeros),  # ty: ignore[missing-attribute]
-            pc.utf8_slice_codeunits(result, 0, -len(zeros)),  # ty: ignore[missing-attribute]
+        result = pc.if_else(
+            pc.ends_with(result, zeros),
+            pc.utf8_slice_codeunits(result, 0, -len(zeros)),
             result,
         )
     if pa_type.tz is not None:
-        result = pc.binary_join_element_wise(  # ty: ignore[missing-attribute]
+        result = pc.binary_join_element_wise(
             result,
             pa.scalar("+00:00", pa.large_string()),
             pa.scalar("", pa.large_string()),
@@ -292,7 +292,7 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
                 pa_arr = pa.array(result, mask=na_values)
                 pa_arr = pc.cast(pa_arr, pa.large_string())
                 if result.dtype.kind == "b":
-                    pa_arr = pc.utf8_capitalize(pa_arr)  # ty: ignore[missing-attribute]
+                    pa_arr = pc.utf8_capitalize(pa_arr)
             else:
                 result = lib.ensure_string_array(
                     result, copy=copy, convert_na_value=False, skipna=False
@@ -312,7 +312,7 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
             ):
                 pa_arr = pc.cast(scalars._pa_array, pa.large_string())
                 if pa.types.is_boolean(pa_type):
-                    pa_arr = pc.utf8_capitalize(pa_arr)  # ty: ignore[missing-attribute]
+                    pa_arr = pc.utf8_capitalize(pa_arr)
             else:
                 pa_arr = None
                 if pa.types.is_timestamp(pa_type):
@@ -330,7 +330,7 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
             pa_arr = pa.array(scalars, from_pandas=True)
             pa_arr = pc.cast(pa_arr, pa.large_string())
             if scalars.dtype.kind == "b":
-                pa_arr = pc.utf8_capitalize(pa_arr)  # ty: ignore[missing-attribute]
+                pa_arr = pc.utf8_capitalize(pa_arr)
         else:
             # convert non-na-likes to str
             result = lib.ensure_string_array(scalars, copy=copy)
@@ -434,7 +434,7 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
         if not value_set:
             return np.zeros(len(self), dtype=bool)
 
-        result = pc.is_in(  # ty: ignore[missing-attribute]
+        result = pc.is_in(
             self._pa_array, value_set=pa.array(value_set, type=self._pa_array.type)
         )
         # pyarrow 2.0.0 returned nulls, so we explicitly specify dtype to convert nulls
@@ -600,7 +600,7 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
             return super()._str_count(pat, flags)
 
         pat, case, _ = self._preprocess_re_pattern(pat, True, 0)
-        result = pc.count_substring_regex(self._pa_array, pat, ignore_case=not case)  # ty: ignore[missing-attribute]
+        result = pc.count_substring_regex(self._pa_array, pat, ignore_case=not case)
         return self._convert_int_result(result)
 
     def _str_partition(self, sep: str, expand: bool):
@@ -662,10 +662,10 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
         nv.validate_minmax_axis(axis, self.ndim)
         if self.dtype.na_value is np.nan and name in ["any", "all"]:
             if not skipna:
-                nas = pc.is_null(self._pa_array)  # ty: ignore[missing-attribute]
-                arr = pc.or_kleene(nas, pc.not_equal(self._pa_array, ""))  # ty: ignore[missing-attribute]
+                nas = pc.is_null(self._pa_array)
+                arr = pc.or_kleene(nas, pc.not_equal(self._pa_array, ""))
             else:
-                arr = pc.not_equal(self._pa_array, "")  # ty: ignore[missing-attribute]
+                arr = pc.not_equal(self._pa_array, "")
             result = ArrowExtensionArray(arr)._reduce(
                 name, skipna=skipna, keepdims=keepdims, **kwargs
             )

@@ -73,10 +73,10 @@ def _safe_fill_null(
     if pa.types.is_duration(arr.type):
 
         def fill_null_duration(arr: pa.Array, fill_scalar: pa.Scalar) -> pa.Array:
-            mask = pc.is_null(arr)  # ty: ignore[missing-attribute]
+            mask = pc.is_null(arr)
             zero_duration = pa.scalar(0, type=arr.type)
-            arr_zeroed = pc.if_else(mask, zero_duration, arr)  # ty: ignore[missing-attribute]
-            return pc.if_else(mask, fill_scalar, arr_zeroed)  # ty: ignore[missing-attribute]
+            arr_zeroed = pc.if_else(mask, zero_duration, arr)
+            return pc.if_else(mask, fill_scalar, arr_zeroed)
 
         if isinstance(arr, pa.ChunkedArray):
             return pa.chunked_array(
@@ -86,6 +86,6 @@ def _safe_fill_null(
 
     if isinstance(arr, pa.ChunkedArray):
         return pa.chunked_array(
-            [pc.if_else(pc.is_null(chunk), fill_scalar, chunk) for chunk in arr.chunks]  # ty: ignore[missing-attribute]
+            [pc.if_else(pc.is_null(chunk), fill_scalar, chunk) for chunk in arr.chunks]
         )
-    return pc.if_else(pc.is_null(arr), fill_scalar, arr)  # ty: ignore[missing-attribute]
+    return pc.if_else(pc.is_null(arr), fill_scalar, arr)

@@ -1400,7 +1400,7 @@ default 'raise'
 
         pa_months = pa.array(MONTHS_FULL, type=pa.large_string())
         pa_ts = self._to_local_pa_timestamp()
-        result = pc.take(pa_months, pc.month(pa_ts))  # ty: ignore[missing-attribute]
+        result = pc.take(pa_months, pc.month(pa_ts))
         return self._wrap_pa_str_result(result)
 
     def day_name(self, locale=None) -> npt.NDArray[np.object_]:
@@ -1484,7 +1484,7 @@ default 'raise'
 
         pa_days = pa.array(DAYS_FULL, type=pa.large_string())
         pa_ts = self._to_local_pa_timestamp()
-        result = pc.take(pa_days, pc.day_of_week(pa_ts))  # ty: ignore[missing-attribute]
+        result = pc.take(pa_days, pc.day_of_week(pa_ts))
         return self._wrap_pa_str_result(result)
 
     def _to_local_pa_timestamp(self) -> pa.Array:
