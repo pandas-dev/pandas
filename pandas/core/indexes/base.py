@@ -49,6 +49,7 @@ from pandas._libs.lib import (
 )
 from pandas._libs.missing import (
     NA,
+    checknull,
     is_matching_na,
 )
 from pandas._libs.tslibs import (
@@ -65,13 +66,17 @@ from pandas.errors import (
 )
 from pandas.util._decorators import (
     cache_readonly,
+    deprecate_nonkeyword_arguments,
     set_module,
 )
 from pandas.util._exceptions import (
     find_stack_level,
     rewrite_exception,
 )
-from pandas.util._validators import validate_min_count
+from pandas.util._validators import (
+    validate_min_count,
+    validate_scalar_ascending,
+)
 
 from pandas.core.dtypes.astype import (
     astype_array,
@@ -236,6 +241,14 @@ __all__ = ["Index"]
 str_t = str
 
 _dtype_obj = np.dtype("object")
+
+
+def validate_keep(keep: DropKeep) -> None:
+    if not (lib.is_bool(keep) and not keep) and (
+        not isinstance(keep, str) or keep not in ("first", "last")
+    ):
+        raise ValueError('keep must be either "first", "last" or False')
+
 
 _masked_engines = {
     "Complex128": libindex.MaskedComplex128Engine,
@@ -585,7 +598,11 @@ class Index(IndexOpsMixin, PandasObject):
                     # error: Incompatible return value type (got "MultiIndex",
                     # expected "Self")
                     return MultiIndex.from_tuples(  # type: ignore[return-value]
-                        data, names=name
+                        data,
+                        # error: Argument "names" to "from_tuples" of "MultiIndex"
+                        # has incompatible type "Hashable"; expected
+                        # "Sequence[Hashable] | None"
+                        names=name,  # type: ignore[arg-type]
                     )
             # other iterable of some kind
 
@@ -1360,13 +1377,19 @@ class Index(IndexOpsMixin, PandasObject):
             return self.copy()
 
         values = self._values
-        if isinstance(values, np.ndarray):
-            taken = algos.take(
-                values, indices, allow_fill=allow_fill, fill_value=fill_value
-            )
-        else:
-            # algos.take passes 'axis' keyword which not all EAs accept
-            taken = values.take(indices, allow_fill=allow_fill, fill_value=fill_value)
+        try:
+            if isinstance(values, np.ndarray):
+                taken = algos.take(
+                    values, indices, allow_fill=allow_fill, fill_value=fill_value
+                )
+            else:
+                # algos.take passes 'axis' keyword which not all EAs accept
+                taken = values.take(
+                    indices, allow_fill=allow_fill, fill_value=fill_value
+                )
+        except IndexError as err:
+            # same wording as Series.take
+            raise IndexError("indices are out-of-bounds") from err
         return self._constructor._simple_new(taken, name=self.name)  # pyright: ignore[reportArgumentType]
 
     def repeat(self, repeats: int | Sequence[int], axis: None = None) -> Self:
@@ -1905,9 +1928,10 @@ class Index(IndexOpsMixin, PandasObject):
         from pandas import DataFrame
 
         if name is lib.no_default:
-            result_name = self._get_level_names()
+            # GH#18484 tuple names are labels, not a passed axis
+            result_name = Index(self._get_level_names(), tupleize_cols=False)
         else:
-            result_name = Index([name])  # type: ignore[assignment]
+            result_name = Index([name])
         result = DataFrame(self, copy=False)
         result.columns = result_name
 
@@ -3100,11 +3124,13 @@ class Index(IndexOpsMixin, PandasObject):
         >>> idx.drop_duplicates(keep=False)
         Index(['cow', 'beetle', 'hippo'], dtype='str')
         """
+        validate_keep(keep)
         if self.is_unique:
             return self._view()
 
         return super().drop_duplicates(keep=keep)
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def duplicated(self, keep: DropKeep = "first") -> npt.NDArray[np.bool_]:
         """
         Indicate duplicate index values.
@@ -3160,6 +3186,7 @@ class Index(IndexOpsMixin, PandasObject):
         >>> idx.duplicated(keep=False)
         array([ True, False,  True, False,  True])
         """
+        validate_keep(keep)
         if self.is_unique:
             # fastpath available bc we are immutable
             return np.zeros(len(self), dtype=bool)
@@ -3454,7 +3481,7 @@ class Index(IndexOpsMixin, PandasObject):
         return result
 
     @final
-    def intersection(self, other: Axes, sort: bool = False) -> Index:
+    def intersection(self, other: Axes, sort: bool | None = False) -> Index:
         # default sort keyword is different here from other setops intentionally
         #  done in GH#25063
         """
@@ -3550,7 +3577,7 @@ class Index(IndexOpsMixin, PandasObject):
         return self._wrap_intersection_result(other, result)
 
     def _intersection(
-        self, other: Index, sort: bool = False
+        self, other: Index, sort: bool | None = False
     ) -> Index | ArrayLike | MultiIndex:
         """
         intersection specialized to the case with matching dtypes.
@@ -4477,7 +4504,10 @@ class Index(IndexOpsMixin, PandasObject):
                 idx = self
             target = idx[:0]
         else:
-            target = ensure_index(target)
+            # MultiIndex.reindex already tupleizes equal-length tuples
+            target = ensure_index(
+                target, tupleize_list=False if self._is_multi else None
+            )
 
         if level is not None and (
             isinstance(self, ABCMultiIndex) or isinstance(target, ABCMultiIndex)
@@ -4712,7 +4742,7 @@ class Index(IndexOpsMixin, PandasObject):
                 stacklevel=find_stack_level(),
             )
 
-        other = ensure_index(other)
+        other = ensure_index(other, tupleize_list=False)
         sort = sort or how == "outer"
 
         if isinstance(self, ABCDatetimeIndex) and isinstance(other, ABCDatetimeIndex):
@@ -5928,9 +5958,8 @@ class Index(IndexOpsMixin, PandasObject):
         ----------
         mask : array-like of bool
             Array of booleans denoting where values should be replaced.
-        value : scalar
-            Scalar value to use to fill holes (e.g. 0).
-            This value cannot be a list-likes.
+        value : scalar or array-like
+            Value to use to fill holes (e.g. 0).
 
         Returns
         -------
@@ -6230,12 +6259,10 @@ class Index(IndexOpsMixin, PandasObject):
         >>> idx.asof_locs(where, mask)
         array([-1,  0,  0])
         """
-        # error: No overload variant of "searchsorted" of "ndarray" matches argument
-        # types "Union[ExtensionArray, ndarray[Any, Any]]", "str"
         # TODO: will be fixed when ExtensionArray.searchsorted() is fixed
         locs = self._values[mask].searchsorted(
             where._values,  # pyright: ignore[reportArgumentType]
-            side="right",  # type: ignore[call-overload]
+            side="right",
         )
         locs = np.where(locs > 0, locs - 1, 0)
 
@@ -6335,6 +6362,8 @@ class Index(IndexOpsMixin, PandasObject):
         >>> idx.sort_values(ascending=False, return_indexer=True)
         (Index([1000, 100, 10, 1], dtype='int64'), array([3, 1, 0, 2]))
         """
+        ascending = validate_scalar_ascending(ascending, "Index")
+
         if key is None and (
             (ascending and self.is_monotonic_increasing)
             or (not ascending and self.is_monotonic_decreasing)
@@ -6805,10 +6834,22 @@ class Index(IndexOpsMixin, PandasObject):
 
         elif self.dtype.kind == "u" and other.dtype.kind == "i":
             # GH#41873
-            if other.min() >= 0:  # type: ignore[operator]  # pyright: ignore[reportOperatorIssue]
-                # lookup min as it may be cached
-                # TODO: may need itemsize check if we have non-64-bit Indexes
-                return self, other.astype(self.dtype)
+            # numpy uint can't hold the NAs of a masked/arrow target
+            if self._can_hold_na or not other.hasnans:
+                # lookup min/max as they may be cached
+                other_min = other.min()
+                if checknull(other_min):
+                    # empty or all-NA: nothing to lose; leave an empty numpy other
+                    #  uncast so join result dtypes are unchanged
+                    can_cast = other._can_hold_na
+                else:
+                    # the max check keeps the cast from wrapping out-of-range keys
+                    can_cast = other_min >= 0 and (  # type: ignore[operator]  # pyright: ignore[reportOperatorIssue]
+                        other.dtype.itemsize <= self.dtype.itemsize  # type: ignore[union-attr]
+                        or other.max() < 2 ** (8 * self.dtype.itemsize)  # type: ignore[union-attr]
+                    )
+                if can_cast:
+                    return self, other.astype(self.dtype)
 
         elif self._is_multi and not other._is_multi:
             try:
@@ -7270,7 +7311,7 @@ class Index(IndexOpsMixin, PandasObject):
         """
         Analogue to maybe_cast_indexer for get_indexer instead of get_loc.
         """
-        target_index = ensure_index(target)
+        target_index = ensure_index(target, tupleize_list=False)
         if (
             not hasattr(target, "dtype")
             and self.dtype == object
@@ -7754,6 +7795,9 @@ class Index(IndexOpsMixin, PandasObject):
         >>> idx.drop(["a"])
         Index(['b', 'c'], dtype='str')
         """
+        if errors not in ("ignore", "raise"):
+            raise ValueError("The parameter errors must be either 'ignore' or 'raise'")
+
         if not isinstance(labels, Index):
             # avoid materializing e.g. RangeIndex
             arr_dtype = "object" if self.dtype == "object" else None
@@ -8446,12 +8490,7 @@ class Index(IndexOpsMixin, PandasObject):
                     "dtype": None,
                     **changed,
                 }
-                # error: Argument 1 to "reduce" of "_UFunc_Nin2_Nout1" has
-                # incompatible type "ExtensionArray | ndarray[...]"
-                result = ufunc.reduce(
-                    self._values,  # type: ignore[arg-type]
-                    **reduce_kwargs,
-                )
+                result = ufunc.reduce(self._values, **reduce_kwargs)
                 result = maybe_unbox_numpy_scalar(
                     lib.item_from_zerodim(result), object_with_dtype=self
                 )
@@ -9039,7 +9078,9 @@ def ensure_index_from_sequences(
         return MultiIndex.from_arrays(sequences, names=names)
 
 
-def ensure_index(index_like: Axes, copy: bool = False) -> Index:
+def ensure_index(
+    index_like: Axes, copy: bool = False, *, tupleize_list: bool | None = None
+) -> Index:
     """
     Ensure that we have an index from some index-like object.
 
@@ -9048,6 +9089,11 @@ def ensure_index(index_like: Axes, copy: bool = False) -> Index:
     index_like : sequence
         An Index or other sequence
     copy : bool, default False
+    tupleize_list : bool or None, default None
+        Whether a list or iterator of tuples becomes a MultiIndex, as it does in
+        ``Index``. None gives an Index of tuples and warns that this will
+        change (GH#18484); pass False for inputs that are not an axis, such as
+        lookup keys.
 
     Returns
     -------
@@ -9061,14 +9107,6 @@ def ensure_index(index_like: Axes, copy: bool = False) -> Index:
     --------
     >>> ensure_index(["a", "b"])
     Index(['a', 'b'], dtype='str')
-
-    >>> ensure_index([("a", "a"), ("b", "c")])
-    Index([('a', 'a'), ('b', 'c')], dtype='object')
-
-    >>> ensure_index([["a", "a"], ["b", "c"]])
-    MultiIndex([('a', 'b'),
-            ('a', 'c')],
-           )
     """
     if isinstance(index_like, Index):
         if copy:
@@ -9091,9 +9129,33 @@ def ensure_index(index_like: Axes, copy: bool = False) -> Index:
         if index_like and lib.is_all_arraylike(index_like):
             from pandas.core.indexes.multi import MultiIndex
 
+            # GH#37670
+            warnings.warn(
+                "Passing a list of arrays as an index or columns currently "
+                "creates a MultiIndex with one level per array. In a future "
+                "version this will create an Index with one label per array, "
+                "matching pd.Index. To keep the current behavior, pass "
+                "pd.MultiIndex.from_arrays(values) instead.",
+                Pandas4Warning,
+                stacklevel=find_stack_level(),
+            )
             return MultiIndex.from_arrays(index_like)
-        else:
-            return Index(index_like, copy=copy, tupleize_cols=False)
+        if tupleize_list:
+            return Index(index_like, copy=copy)
+        if (
+            tupleize_list is None
+            and index_like
+            and all(isinstance(x, tuple) for x in index_like)
+        ):
+            warnings.warn(
+                "Passing a list of tuples as an index or columns currently "
+                "creates an Index of tuples. In a future version this will "
+                "create a MultiIndex, matching pd.Index. To keep the current "
+                "behavior, pass pd.Index(values, tupleize_cols=False) instead.",
+                Pandas4Warning,
+                stacklevel=find_stack_level(),
+            )
+        return Index(index_like, copy=copy, tupleize_cols=False)
     else:
         return Index(index_like, copy=copy)
 

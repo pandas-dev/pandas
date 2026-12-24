@@ -33,6 +33,7 @@ from pandas import (
     PeriodIndex,
 )
 import pandas.core.common as com
+from pandas.core.indexes.api import ensure_index
 
 from pandas.io.formats._color_data import CSS4_COLORS
 from pandas.io.formats.css import (
@@ -583,7 +584,8 @@ class ExcelFormatter:
                 # Deprecated in GH#17295, enforced in 1.0.0
                 raise KeyError("Not all names specified in 'columns' are found")
 
-            self.df = df.reindex(columns=cols)
+            # GH#18484 cols selects columns, not a new axis to tupleize
+            self.df = df.reindex(columns=ensure_index(cols, tupleize_list=False))
             _, indexer = df.columns.reindex(self.df.columns)
             if indexer is not None:
                 self._css_cols = indexer
@@ -993,7 +995,8 @@ class ExcelFormatter:
             are forwarded to ``urllib.request.Request`` as header options. For other
             URLs (e.g. starting with "s3://", and "gcs://") the key-value pairs are
             forwarded to ``fsspec.open``. Please see ``fsspec`` and ``urllib`` for more
-            details, and for more examples on storage options refer `here
+            details, and for more examples on storage options refer to the
+            `remote file storage options guide
             <https://pandas.pydata.org/docs/user_guide/io.html?
             highlight=storage_options#reading-writing-remote-files>`_.
 

@@ -63,6 +63,7 @@ from pandas.errors import (
     DataError,
     Pandas4Warning,
 )
+from pandas.errors.messages import REDUCTION_MESSAGE
 from pandas.util._decorators import cache_readonly
 from pandas.util._exceptions import find_stack_level
 from pandas.util._validators import validate_min_count
@@ -558,7 +559,7 @@ class BaseGroupBy(PandasObject, SelectionMixin[NDFrameT], GroupByIndexingMixin):
 
         Notes
         -----
-        See more `here
+        See `piping function calls in the groupby guide
         <https://pandas.pydata.org/docs/user_guide/groupby.html#piping-function-calls>`_
 
         Examples
@@ -1609,7 +1610,9 @@ class GroupBy(BaseGroupBy[NDFrameT]):
                 for group in self._grouper._get_splitter(ser)
             ]
         except (TypeError, NotImplementedError) as err:
-            raise TypeError(f"{how} is not supported for {values.dtype} dtype") from err
+            raise TypeError(
+                REDUCTION_MESSAGE.format(dtype=values.dtype, name=how)
+            ) from err
         # rows in a dropped NA group are absent from results and become NA
         res = concat(results) if results else ser.iloc[:0]
         return res.reindex(range(len(ser)))._values
@@ -1657,7 +1660,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
                 # TODO: shouldn't min_count matter?
                 if alt is None or how in ["any", "all", "std", "sem"]:
                     raise TypeError(
-                        f"{how} is not supported for {values.dtype} dtype"
+                        REDUCTION_MESSAGE.format(dtype=values.dtype, name=how)
                     ) from err
             else:
                 if use_bool_fastpath and result.dtype.kind == "f":
@@ -4585,11 +4588,6 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         b    3.0
         """
         mgr = self._get_data_to_aggregate(numeric_only=numeric_only, name="quantile")
-        obj = self._wrap_agged_manager(mgr)
-        splitter = self._grouper._get_splitter(obj)
-        sdata = splitter._sorted_data
-
-        starts, ends = lib.generate_slices(splitter._slabels, splitter.ngroups)
 
         if is_scalar(q):
             qs = np.array([q], dtype=np.float64)
@@ -4598,16 +4596,26 @@ class GroupBy(BaseGroupBy[NDFrameT]):
             qs = np.asarray(q, dtype=np.float64)
             pass_qs = qs
 
-        ids = self._grouper.ids
-        ngroups = self._grouper.ngroups
-        if self.dropna:
-            # splitter drops NA groups, we need to do the same
-            ids = ids[ids >= 0]
+        # Group i is rows sort_idx[starts[i]:ends[i]], or rows starts[i]:ends[i]
+        # when sort_idx is None (the data is already in group order).
+        grouper = self._grouper
+        ids = grouper.ids
+        ngroups = grouper.ngroups
+        if grouper.has_dropped_na:
+            counts = np.bincount(ids + 1, minlength=ngroups + 1)[1:]
+        else:
+            counts = np.bincount(ids, minlength=ngroups)
+        ends = np.cumsum(counts, dtype=np.int64)
+        starts = ends - counts
+        result_ilocs = grouper.result_ilocs
+        sort_idx: npt.NDArray[np.intp] | None = (
+            None if lib.is_range_indexer(result_ilocs, len(ids)) else result_ilocs
+        )
         nqs = len(qs)
 
         func = partial(
             libgroupby.group_quantile,
-            labels=ids,
+            sort_idx=sort_idx,
             qs=qs,
             interpolation=interpolation,
             starts=starts,
@@ -4619,23 +4627,24 @@ class GroupBy(BaseGroupBy[NDFrameT]):
                 return values._groupby_quantile(
                     qs=qs,
                     interpolation=interpolation,
-                    ids=ids,
+                    sort_idx=sort_idx,
                     ngroups=ngroups,
                     starts=starts,
                     ends=ends,
                 )
 
             # ndarray path
-            if is_object_dtype(values.dtype) or values.dtype.kind == "c":
-                # GH#43770 complex has no ordering, so no quantile
+            # GH#43770 complex has no ordering, so no quantile
+            # GH#51424 remove bool to match Series/DataFrame behavior
+            if (
+                is_object_dtype(values.dtype)
+                or values.dtype.kind == "c"
+                or is_bool_dtype(values.dtype)
+            ):
                 raise TypeError(
-                    f"dtype '{values.dtype}' does not support operation 'quantile'"
+                    REDUCTION_MESSAGE.format(dtype=values.dtype, name="quantile")
                 )
-            if is_bool_dtype(values.dtype):
-                # GH#51424 remove to match Series/DataFrame behavior
-                raise TypeError("Cannot use quantile with bool dtype")
 
-            mask = isna(values)
             inference: np.dtype | None = (
                 np.dtype(np.int64) if is_integer_dtype(values.dtype) else None
             )
@@ -4651,7 +4660,9 @@ class GroupBy(BaseGroupBy[NDFrameT]):
                 func(
                     out[0],
                     values=vals,
-                    mask=mask,  # type: ignore[arg-type]
+                    # The kernel treats float NaN as NA; other numpy dtypes
+                    # that reach here cannot hold NA.
+                    mask=None,
                     result_mask=None,
                     is_datetimelike=False,
                 )
@@ -4660,7 +4671,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
                     func(
                         out[i],
                         values=vals[i],
-                        mask=mask[i],
+                        mask=None,
                         result_mask=None,
                         is_datetimelike=False,
                     )
@@ -4678,7 +4689,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
 
             return out
 
-        res_mgr = sdata._mgr.grouped_reduce(blk_func)
+        res_mgr = mgr.grouped_reduce(blk_func)
 
         res = self._wrap_agged_manager(res_mgr)
         return self._wrap_aggregated_output(res, qs=pass_qs)
@@ -5318,7 +5329,6 @@ class GroupBy(BaseGroupBy[NDFrameT]):
 
         suffix : str, optional
             A string to add to each shifted column if there are multiple periods.
-            Ignored otherwise.
 
         Returns
         -------
@@ -5394,12 +5404,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
                     f"Periods must be integer, but {period} is {type(period)}."
                 )
             if freq is not None:
-                f = lambda x: x.shift(
-                    period,
-                    freq,
-                    0,  # axis
-                    fill_value,
-                )
+                f = lambda x: x.shift(period, freq=freq, axis=0, fill_value=fill_value)
                 shifted = self._python_apply_general(
                     f, self._obj_with_exclusions, is_transform=True
                 )

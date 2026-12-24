@@ -27,6 +27,7 @@ from pandas.util._exceptions import find_stack_level
 from pandas.core.dtypes.common import (
     is_bool,
     is_integer,
+    is_list_like,
 )
 
 if TYPE_CHECKING:
@@ -257,7 +258,7 @@ def validate_args_and_kwargs(
     validate_kwargs(fname, kwargs, compat_args)
 
 
-def validate_bool_kwarg(
+def validate_bool_kwarg[BoolishNoneT: (bool, int, None)](
     value: BoolishNoneT,
     arg_name: str,
     none_allowed: bool = True,
@@ -388,14 +389,16 @@ def validate_percentile(q: float | Iterable[float]) -> np.ndarray:
 
 
 @overload
-def validate_ascending(ascending: BoolishT) -> BoolishT: ...
+def validate_ascending[BoolishT: (bool, int)](ascending: BoolishT) -> BoolishT: ...
 
 
 @overload
-def validate_ascending(ascending: Sequence[BoolishT]) -> list[BoolishT]: ...
+def validate_ascending[BoolishT: (bool, int)](
+    ascending: Sequence[BoolishT],
+) -> list[BoolishT]: ...
 
 
-def validate_ascending(
+def validate_ascending[BoolishT: (bool, int)](
     ascending: bool | int | Sequence[BoolishT],
 ) -> bool | int | list[BoolishT]:
     """Validate ``ascending`` kwargs for ``sort_index`` method."""
@@ -404,6 +407,23 @@ def validate_ascending(
         return validate_bool_kwarg(ascending, "ascending", **kwargs)
 
     return [validate_bool_kwarg(item, "ascending", **kwargs) for item in ascending]
+
+
+def validate_scalar_ascending(ascending: Any, obj_name: str) -> bool:
+    """
+    Validate ``ascending`` for a 1-D ``sort_values``, unwrapping a length-1 list.
+    """
+    if is_list_like(ascending):
+        if len(ascending) != 1:
+            raise ValueError(
+                f"Length of ascending ({len(ascending)}) must be 1 for {obj_name}"
+            )
+        ascending = ascending[0]
+    return bool(
+        validate_bool_kwarg(
+            ascending, "ascending", none_allowed=False, int_allowed=True
+        )
+    )
 
 
 def validate_inclusive(inclusive: str | None) -> tuple[bool, bool]:

@@ -7,11 +7,10 @@
 IO tools (text, CSV, HDF5, ...)
 ===============================
 
-The pandas I/O API is a set of top level ``reader`` functions accessed like
-:func:`pandas.read_csv` that generally return a pandas object. The corresponding
-``writer`` functions are object methods that are accessed like
-:meth:`DataFrame.to_csv`. Below is a table containing available ``readers`` and
-``writers``.
+The pandas I/O API provides top-level reader functions, such as
+:func:`pandas.read_csv`, that return pandas objects. The corresponding writer
+functions are methods on pandas objects, such as :meth:`DataFrame.to_csv`. The
+table below lists the available readers and writers.
 
 .. csv-table::
     :header: "Format Type", "Data Description", "Reader", "Writer"
@@ -37,7 +36,7 @@ The pandas I/O API is a set of top level ``reader`` functions accessed like
     binary,`Python Pickle Format <https://docs.python.org/3/library/pickle.html>`__, :ref:`read_pickle<io.pickle>`, :ref:`to_pickle<io.pickle>`
     SQL,`SQL <https://en.wikipedia.org/wiki/SQL>`__, :ref:`read_sql<io.sql>`,:ref:`to_sql<io.sql>`
 
-:ref:`Here <io.perf>` is an informal performance comparison for some of these IO methods.
+See the informal :ref:`I/O performance comparison <io.perf>` for some of these methods.
 
 .. note::
    For examples that use the ``StringIO`` class, make sure you import it
@@ -59,7 +58,7 @@ Parsing options
 Basic
 +++++
 
-filepath_or_buffer : various
+source : various
   Either a path to a file (a :class:`python:str`, :class:`python:pathlib.Path`)
   URL (including http, ftp, and S3
   locations), or any object with a ``read()`` method (such as an open file or
@@ -219,7 +218,7 @@ low_memory : boolean, default ``True``
   use the ``chunksize`` or ``iterator`` parameter to return the data in chunks.
   (Only valid with C parser)
 memory_map : boolean, default False
-  If a filepath is provided for ``filepath_or_buffer``, map the file object
+  If a filepath is provided for ``source``, map the file object
   directly onto memory and access the data directly from there. Using this
   option can improve performance because there is no longer any I/O overhead.
 
@@ -298,7 +297,7 @@ Quoting, compression, and file format
 
 compression : {``'infer'``, ``'gzip'``, ``'bz2'``, ``'zip'``, ``'xz'``, ``'zstd'``, ``None``, ``dict``}, default ``'infer'``
   For on-the-fly decompression of on-disk data. If 'infer', then use gzip,
-  bz2, zip, xz, or zstandard if ``filepath_or_buffer`` is path-like ending in '.gz', '.bz2',
+  bz2, zip, xz, or zstandard if ``source`` is path-like ending in '.gz', '.bz2',
   '.zip', '.xz', '.zst', respectively, and no decompression otherwise. If using 'zip',
   the ZIP file must contain only one data file to be read in.
   Set to ``None`` for no decompression. Can also be a dict with key ``'method'``
@@ -386,9 +385,8 @@ form written by :meth:`DataFrame.to_csv` and bare ``1+2j`` are accepted.
 
 Fortunately, pandas offers more than one way to ensure that your column(s)
 contain only one ``dtype``. If you're unfamiliar with these concepts, you can
-see :ref:`here<basics.dtypes>` to learn more about dtypes, and
-:ref:`here<basics.object_conversion>` to learn more about ``object`` conversion in
-pandas.
+see the guides to :ref:`basics.dtypes` and
+:ref:`basics.object_conversion`.
 
 
 For instance, you can use the ``converters`` argument
@@ -887,7 +885,7 @@ Note that format inference is sensitive to ``dayfirst``.  With
 If you try to parse a column of date strings, pandas will attempt to guess the format
 from the first non-NaN element, and will then parse the rest of the column with that
 format. If pandas fails to guess the format (for example if your first string is
-``'01 December US/Pacific 2000'``), then a warning will be raised and each
+``'01 December America/Los_Angeles 2000'``), then a warning will be raised and each
 row will be parsed individually by ``dateutil.parser.parse``. The safest
 way to parse dates is to explicitly set ``format=``.
 
@@ -970,7 +968,7 @@ Specifying method for floating-point conversion
    The ``float_precision`` parameter is deprecated. All float precision
    modes now use the same converter.
 
-The parameter ``float_precision`` can be specified in order to use
+The parameter ``float_precision`` can be specified to use
 a specific floating-point converter during parsing with the C engine.
 The options are the ordinary converter, the high-precision converter, and
 the round-trip converter (which is guaranteed to round-trip values after
@@ -1554,7 +1552,7 @@ When reading a large file with the C engine, :func:`read_csv` splits the file
 into chunks and parses them in multiple threads, which can speed up reading
 considerably. This happens automatically when all of the following hold:
 
-* ``filepath_or_buffer`` is a local, uncompressed file path
+* ``source`` is a local, uncompressed file path
 * the C engine is used (the default)
 * the file's data rows total at least 5 MB, excluding any header preamble
 * more than one thread is in use -- see ``mode.max_threads`` below, which
@@ -1626,7 +1624,7 @@ for those not included in the main ``fsspec``
 distribution.
 
 You can also pass parameters directly to the backend driver. Since ``fsspec`` does not
-utilize the ``AWS_S3_HOST`` environment variable, we can directly define a
+use the ``AWS_S3_HOST`` environment variable, we can directly define a
 dictionary containing the endpoint_url and pass the object into the storage
 option parameter:
 
@@ -1682,7 +1680,7 @@ The ``Series`` and ``DataFrame`` objects have an instance method ``to_csv`` whic
 allows storing the contents of the object as a comma-separated-values file. The
 function takes a number of arguments. Only the first is required.
 
-* ``path_or_buf``: A string path to the file to write or a file object.  If a file object it must be opened with ``newline=''``
+* ``destination``: A string path to the file to write or a file object.  If a file object it must be opened with ``newline=''``
 * ``sep`` : Field delimiter for the output file (default ",")
 * ``na_rep``: A string representation of a missing value (default '')
 * ``float_format``: Format string for floating point numbers
@@ -1748,7 +1746,7 @@ Writing JSON
 A ``Series`` or ``DataFrame`` can be converted to a valid JSON string. Use ``to_json``
 with optional parameters:
 
-* ``path_or_buf`` : the pathname or buffer to write the output.
+* ``destination`` : the pathname or buffer to write the output.
   This can be ``None`` in which case a JSON string is returned.
 * ``orient`` :
 
@@ -1773,7 +1771,7 @@ with optional parameters:
      ``table``, adhering to the JSON `Table Schema`_
 
 * ``date_format`` : string, type of date conversion, 'epoch' for timestamp, 'iso' for ISO8601.
-* ``double_precision`` : The number of decimal places to use when encoding floating point values, default 10.
+* ``double_precision`` : The number of decimal places to use when encoding floating point values, default 10. If ``None``, floating point values are written with the shortest representation that round-trips exactly.
 * ``force_ascii`` : force encoded string to be ASCII, default True.
 * ``date_unit`` : The time unit to encode to, governs timestamp and ISO8601 precision. One of 's', 'ms', 'us' or 'ns' for seconds, milliseconds, microseconds and nanoseconds respectively. Default 'ms'.
 * ``default_handler`` : The handler to call if an object cannot otherwise be converted to a suitable format for JSON. Takes a single argument, which is the object to convert, and returns a serializable object.
@@ -1932,7 +1930,7 @@ Reading a JSON string to pandas object can take a number of parameters.
 The parser will try to parse a ``DataFrame`` if ``typ`` is not supplied or
 is ``None``. To explicitly force ``Series`` parsing, pass ``typ=series``
 
-* ``filepath_or_buffer`` : a **VALID** JSON string or file handle / StringIO. The string could be
+* ``source`` : a **VALID** JSON string or file handle / StringIO. The string could be
   a URL. Valid URL schemes include http, ftp, S3, and file. For file URLs, a host
   is expected. For instance, a local file could be
   file ://localhost/path/to/table.json
@@ -2257,11 +2255,11 @@ A few notes on the generated table schema:
      build_table_schema(s)
 
 * datetimes with a timezone (before serializing), include an additional field
-  ``tz`` with the time zone name (e.g. ``'US/Central'``).
+  ``tz`` with the time zone name (e.g. ``'America/Chicago'``).
 
   .. ipython:: python
 
-     s_tz = pd.Series(pd.date_range("2016", periods=12, tz="US/Central"))
+     s_tz = pd.Series(pd.date_range("2016", periods=12, tz="America/Chicago"))
      build_table_schema(s_tz)
 
 * Periods are converted to timestamps before serialization, and so have the
@@ -2371,7 +2369,7 @@ Reading HTML content
 
 .. warning::
 
-   We **highly encourage** you to read the :ref:`HTML Table Parsing gotchas <io.html.gotchas>`
+   We **highly encourage** you to read :ref:`io.html.gotchas`
    below regarding the issues surrounding the BeautifulSoup4/html5lib/lxml parsers.
 
 The top-level :func:`~pandas.read_html` function can accept an HTML
@@ -2546,13 +2544,13 @@ for example, the function expects a sequence of strings. You may use:
 
 .. code-block:: python
 
-   dfs = pd.read_html(url, "Metcalf Bank", index_col=0, flavor=["lxml"])
+   dfs = pd.read_html(url, match="Metcalf Bank", index_col=0, engine=["lxml"])
 
-Or you could pass ``flavor='lxml'`` without a list:
+Or you could pass ``engine='lxml'`` without a list:
 
 .. code-block:: python
 
-   dfs = pd.read_html(url, "Metcalf Bank", index_col=0, flavor="lxml")
+   dfs = pd.read_html(url, match="Metcalf Bank", index_col=0, engine="lxml")
 
 However, if you have bs4 and html5lib installed and pass ``None`` or ``['lxml',
 'bs4']`` then the parse will most likely succeed. Note that *as soon as a parse
@@ -2560,7 +2558,7 @@ succeeds, the function will return*.
 
 .. code-block:: python
 
-   dfs = pd.read_html(url, "Metcalf Bank", index_col=0, flavor=["lxml", "bs4"])
+   dfs = pd.read_html(url, match="Metcalf Bank", index_col=0, engine=["lxml", "bs4"])
 
 Links can be extracted from cells along with the text using ``extract_links="all"``.
 
@@ -2912,7 +2910,7 @@ Biomedical and Life Science Journals:
          journal-id  journal-title  issn  publisher
    0 Cardiovasc Ultrasound Cardiovascular Ultrasound 1476-7120 NaN
 
-With `lxml`_ as default ``parser``, you access the full-featured XML library
+With `lxml`_ as default ``engine``, you access the full-featured XML library
 that extends Python's ElementTree API. One powerful tool is ability to query
 nodes selectively or conditionally with more expressive XPath:
 
@@ -3366,11 +3364,11 @@ See the :ref:`cookbook<cookbook.excel>` for some advanced strategies.
 
    When ``engine=None``, the following logic will be used to determine the engine:
 
-   - If ``path_or_buffer`` is an OpenDocument format (.odf, .ods, .odt),
+   - If ``source`` is an OpenDocument format (.odf, .ods, .odt),
      then `odf <https://pypi.org/project/odfpy/>`_ will be used.
-   - Otherwise if ``path_or_buffer`` is an xls format, ``xlrd`` will be used
+   - Otherwise if ``source`` is an xls format, ``xlrd`` will be used
      if installed (deprecated), and ``calamine`` otherwise.
-   - Otherwise if ``path_or_buffer`` is in xlsb format, ``pyxlsb`` will be used
+   - Otherwise if ``source`` is in xlsb format, ``pyxlsb`` will be used
      if installed (deprecated), and ``calamine`` otherwise.
    - Otherwise ``openpyxl`` will be used (deprecated default, see below).
 
@@ -3840,8 +3838,8 @@ The look and feel of Excel worksheets created from pandas can be modified using 
     As of pandas 3.0, by default spreadsheets created with the ``to_excel`` method
     will not contain any styling. Users wishing to bold text, add bordered styles,
     etc in a worksheet output by ``to_excel`` can do so by using :meth:`Styler.to_excel`
-    to create styled excel files. For documentation on styling spreadsheets, see
-    `here <https://pandas.pydata.org/docs/user_guide/style.html#Export-to-Excel>`__.
+    to create styled Excel files. See the
+    :ref:`Styler guide to exporting spreadsheets to Excel </user_guide/style.ipynb#Export-to-Excel>`.
 
 
 .. code-block:: python
@@ -4026,7 +4024,7 @@ The compression type can be an explicit parameter or be inferred from the file e
 If 'infer', then use ``gzip``, ``bz2``, ``zip``, ``xz``, ``zstd`` if filename ends in ``'.gz'``, ``'.bz2'``, ``'.zip'``,
 ``'.xz'``, or ``'.zst'``, respectively.
 
-The compression parameter can also be a ``dict`` in order to pass options to the
+The compression parameter can also be a ``dict`` to pass options to the
 compression protocol. It must have a ``'method'`` key set to the name
 of the compression protocol, which must be one of
 {``'zip'``, ``'gzip'``, ``'bz2'``, ``'xz'``, ``'zstd'``}. All other key-value pairs are passed to
@@ -4071,7 +4069,7 @@ The default is to 'infer':
    rt = pd.read_pickle("s1.pkl.bz2")
    rt
 
-Passing options to the compression protocol in order to speed up compression:
+Passing options to the compression protocol to speed up compression:
 
 .. ipython:: python
 
@@ -4094,8 +4092,8 @@ pandas support for ``msgpack`` has been removed in version 1.0.0. It is
 recommended to use :ref:`pickle <io.pickle>` instead.
 
 Alternatively, you can also the Arrow IPC serialization format for on-the-wire
-transmission of pandas objects. For documentation on pyarrow, see
-`here <https://arrow.apache.org/docs/python/ipc.html>`__.
+transmission of pandas objects. See the
+`Apache Arrow IPC documentation <https://arrow.apache.org/docs/python/ipc.html>`__.
 
 
 .. _io.hdf5:
@@ -4139,6 +4137,7 @@ Objects can be written to the file just like adding key-value pairs to a
 dict:
 
 .. ipython:: python
+   :okwarning:
 
    index = pd.date_range("1/1/2000", periods=8)
    s = pd.Series(np.random.randn(5), index=["a", "b", "c", "d", "e"])
@@ -4197,6 +4196,7 @@ Read/write API
 similar to how ``read_csv`` and ``to_csv`` work.
 
 .. ipython:: python
+   :okwarning:
 
    df_tl = pd.DataFrame({"A": list(range(5)), "B": list(range(5))})
    df_tl.to_hdf("store_tl.h5", key="table", format="table", append=True)
@@ -4231,6 +4231,7 @@ rows before writing, use :meth:`DataFrame.dropna` before calling
 
 
 .. ipython:: python
+   :okwarning:
 
    df_with_missing = pd.DataFrame(
        {
@@ -4273,6 +4274,7 @@ This format is specified by default when using ``put`` or ``to_hdf`` or by ``for
    A ``fixed`` format will raise a ``TypeError`` if you try to retrieve using a ``where``:
 
    .. ipython:: python
+      :okwarning:
       :okexcept:
 
       pd.DataFrame(np.random.randn(10, 2)).to_hdf("test_fixed.h5", key="df")
@@ -4306,6 +4308,7 @@ enable ``put/append/to_hdf`` to by default store in the ``table`` format.
    os.remove("store.h5")
 
 .. ipython:: python
+   :okwarning:
 
    store = pd.HDFStore("store.h5")
    df1 = df[0:4]
@@ -4346,6 +4349,7 @@ absolute (e.g. 'foo' refers to '/foo'). Removal operations can remove
 everything in the sub-store and **below**, so be *careful*.
 
 .. ipython:: python
+   :okwarning:
 
    store.put("foo/bar/bah", df, track_times=False)
    store.append("food/orange", df)
@@ -4416,6 +4420,7 @@ on disk for missing values (which converts to/from ``np.nan``); see
 :ref:`na_rep <io.hdf5-nan-rep>` below.
 
 .. ipython:: python
+    :okwarning:
 
     df_mixed = pd.DataFrame(
         {
@@ -4446,6 +4451,7 @@ Storing MultiIndex ``DataFrames`` as tables is very similar to
 storing/selecting from homogeneous index ``DataFrames``.
 
 .. ipython:: python
+   :okwarning:
 
    index = pd.MultiIndex(
       levels=[["foo", "bar", "baz", "qux"], ["one", "two", "three"]],
@@ -4561,6 +4567,7 @@ The right-hand side of the sub-expression (after a comparison operator) can be:
 Here are some examples:
 
 .. ipython:: python
+    :okwarning:
 
     dfq = pd.DataFrame(
         np.random.randn(10, 4),
@@ -4628,6 +4635,7 @@ specified in the format: ``<float>(<unit>)``, where float may be signed (and fra
 ``D,s,ms,us,ns`` for the timedelta. Here's an example:
 
 .. ipython:: python
+   :okwarning:
 
    from datetime import timedelta
 
@@ -4661,6 +4669,7 @@ If the ``MultiIndex`` levels names are ``None``, the levels are automatically ma
 the ``level_n`` keyword with ``n`` the level of the ``MultiIndex`` you want to select from.
 
 .. ipython:: python
+   :okwarning:
 
    index = pd.MultiIndex(
        levels=[["foo", "bar", "baz", "qux"], ["one", "two", "three"]],
@@ -4704,6 +4713,7 @@ indexed dimension as the ``where``.
 Oftentimes when appending large amounts of data to a store, it is useful to turn off index creation for each append, then recreate at the end.
 
 .. ipython:: python
+   :okwarning:
 
    df_1 = pd.DataFrame(np.random.randn(10, 2), columns=list("AB"))
    df_2 = pd.DataFrame(np.random.randn(10, 2), columns=list("AB"))
@@ -4728,7 +4738,7 @@ Then create the index when finished appending.
 
    os.remove("appends.h5")
 
-See `here <https://stackoverflow.com/questions/17893370/ptrepack-sortby-needs-full-index>`__ for how to create a completely-sorted-index (CSI) on an existing store.
+`See how to create a completely-sorted index (CSI) <https://stackoverflow.com/questions/17893370/ptrepack-sortby-needs-full-index>`__.
 
 .. _io.hdf5-query-data-columns:
 
@@ -4743,6 +4753,7 @@ query. You can specify ``data_columns = True`` to force all columns to
 be ``data_columns``.
 
 .. ipython:: python
+   :okwarning:
 
    df_dc = df.copy()
    df_dc["string"] = "foo"
@@ -4802,6 +4813,7 @@ Here is a recipe for generating a query and using it to create equal sized retur
 chunks.
 
 .. ipython:: python
+   :okwarning:
 
    dfeq = pd.DataFrame({"number": np.arange(1, 11)})
    dfeq
@@ -4842,6 +4854,7 @@ Sometimes you want to get the coordinates (a.k.a the index locations) of your qu
 ``where`` operations.
 
 .. ipython:: python
+   :okwarning:
 
    df_coord = pd.DataFrame(
        np.random.randn(1000, 2), index=pd.date_range("20000101", periods=1000)
@@ -4861,6 +4874,7 @@ be a resulting ``index`` from an indexing operation. This example selects the mo
 a datetimeindex which are 5.
 
 .. ipython:: python
+   :okwarning:
 
    df_mask = pd.DataFrame(
        np.random.randn(1000, 2), index=pd.date_range("20000101", periods=1000)
@@ -4911,6 +4925,7 @@ and therefore ``select_as_multiple`` may not work or it may return unexpected
 results.
 
 .. ipython:: python
+   :okwarning:
 
    df_mt = pd.DataFrame(
        np.random.randn(8, 6),
@@ -4976,7 +4991,7 @@ the table using a ``where`` that selects all but the missing data.
    automatically. Thus, repeatedly deleting (or removing nodes) and adding
    again, **WILL TEND TO INCREASE THE FILE SIZE**.
 
-   To *repack and clean* the file, use :ref:`ptrepack <io.hdf5-ptrepack>`.
+   To *repack and clean* the file, use :ref:`io.hdf5-ptrepack`.
 
 .. _io.hdf5-notes:
 
@@ -5094,7 +5109,7 @@ Caveats
   convenience you can use ``store.flush(fsync=True)`` to do this for you.
 * Once a ``table`` is created columns (DataFrame)
   are fixed; only exactly the same columns can be appended
-* Be aware that timezones (e.g., ``zoneinfo.ZoneInfo('US/Eastern')``)
+* Be aware that timezones (e.g., ``zoneinfo.ZoneInfo('America/New_York')``)
   are not necessarily equal across timezone versions.  So if data is
   localized to a specific timezone in the HDFStore using one version
   of a timezone library and that data is updated with another version, the data
@@ -5156,6 +5171,7 @@ value. However, the ``category`` dtyped data is stored in a more efficient
 manner.
 
 .. ipython:: python
+   :okwarning:
 
    dfcat = pd.DataFrame(
        {"A": pd.Series(list("aabbcdba")).astype("category"), "B": np.random.randn(8)}
@@ -5199,6 +5215,7 @@ Passing a ``min_itemsize`` dict will cause all passed columns to be created as *
    If you are not passing any ``data_columns``, then the ``min_itemsize`` will be the maximum of the length of any string passed
 
 .. ipython:: python
+   :okwarning:
 
    dfs = pd.DataFrame({"A": "foo", "B": "bar"}, index=list(range(5)))
    dfs
@@ -5221,6 +5238,7 @@ sentinel is chosen so it collides with no value in the column, so a literal
 ``"nan"`` and an actual missing value both round-trip.
 
 .. ipython:: python
+   :okwarning:
 
    dfss = pd.DataFrame({"A": ["foo", "bar", "nan", np.nan]})
    dfss
@@ -5234,6 +5252,7 @@ passed is then read back as a missing value, so pick one your data cannot
 contain.
 
 .. ipython:: python
+   :okwarning:
 
    store.append("dfss2", dfss, na_rep="nan")
    store.select("dfss2")
@@ -5259,11 +5278,9 @@ Performance
 * Duplicate rows can be written to tables, but are filtered out in
   selection (with the last items being selected; thus a table is
   unique on major, minor pairs)
-* A ``PerformanceWarning`` will be raised if you are attempting to
-  store types that will be pickled by PyTables (rather than stored as
-  endemic types). See
-  `Here <https://stackoverflow.com/questions/14355151/how-to-make-pandas-hdfstore-put-operation-faster/14370190#14370190>`__
-  for more information and some solutions.
+* A ``PerformanceWarning`` is raised when PyTables pickles a type instead of
+  storing it natively. `Read more about improving HDFStore performance
+  <https://stackoverflow.com/questions/14355151/how-to-make-pandas-hdfstore-put-operation-faster/14370190#14370190>`__.
 
 
 .. ipython:: python
@@ -5309,7 +5326,7 @@ See the `Full Documentation <https://github.com/wesm/feather>`__.
            "e": [True, False, True],
            "f": pd.Categorical(list("abc")),
            "g": pd.date_range("20130101", periods=3),
-           "h": pd.date_range("20130101", periods=3, tz=pytz.timezone("US/Eastern")),
+           "h": pd.date_range("20130101", periods=3, tz=pytz.timezone("America/New_York")),
            "i": pd.date_range("20130101", periods=3, freq="ns"),
        }
    )
@@ -5393,7 +5410,7 @@ See the documentation for `pyarrow <https://arrow.apache.org/docs/python/>`__ an
            "d": np.arange(4.0, 7.0, dtype="float64"),
            "e": [True, False, True],
            "f": pd.date_range("20130101", periods=3),
-           "g": pd.date_range("20130101", periods=3, tz="US/Eastern"),
+           "g": pd.date_range("20130101", periods=3, tz="America/New_York"),
            "h": pd.Categorical(list("abc")),
            "i": pd.Categorical(list("abc"), ordered=True),
        }
@@ -5494,9 +5511,9 @@ Parquet supports partitioning of data based on the values of one or more columns
 .. ipython:: python
 
     df = pd.DataFrame({"a": [0, 0, 1, 1], "b": [0, 1, 0, 1]})
-    df.to_parquet(path="test", partition_cols=["a"], compression=None)
+    df.to_parquet("test", partition_cols=["a"], compression=None)
 
-The ``path`` specifies the parent directory to which data will be saved.
+The first argument specifies the parent directory to which data will be saved.
 The ``partition_cols`` are the column names by which the dataset will be partitioned.
 Columns are partitioned in the order they are given. The partition splits are
 determined by the unique values in the partition columns.
@@ -5727,7 +5744,7 @@ Where an ADBC driver is not available or may be missing functionality,
 users should opt for installing SQLAlchemy alongside their database driver library.
 Examples of such drivers are `psycopg 3 <https://www.psycopg.org/psycopg3/docs/>`__
 for PostgreSQL or `pymysql <https://github.com/PyMySQL/PyMySQL>`__ for MySQL.
-For `SQLite <https://docs.python.org/3/library/sqlite3.html>`__ this is
+For :external+python:py:mod:`SQLite <sqlite3>` this is
 included in Python's standard library by default.
 You can find an overview of supported drivers for each SQL dialect in the
 `SQLAlchemy docs <https://docs.sqlalchemy.org/en/latest/dialects/index.html>`__.
@@ -6293,7 +6310,7 @@ Google BigQuery
 
 The ``pandas-gbq`` package provides functionality to read/write from Google BigQuery.
 
-Full documentation can be found `here <https://pandas-gbq.readthedocs.io/en/latest/>`__.
+See the `pandas-gbq documentation <https://pandas-gbq.readthedocs.io/en/latest/>`__.
 
 .. _io.stata:
 
@@ -6474,10 +6491,10 @@ The top-level function :func:`read_sas` can read (but not write) SAS
 XPORT (.xpt) and SAS7BDAT (.sas7bdat) format files.
 
 SAS files only contain two value types: ASCII text and floating point
-values (usually 8 bytes but sometimes truncated).  For xport files,
-there is no automatic type conversion to integers, dates, or
-categoricals.  For SAS7BDAT files, the format codes may allow date
-variables to be automatically converted to dates.  By default the
+values (usually 8 bytes but sometimes truncated).  :func:`read_sas`
+converts numeric variables with a SAS date or datetime format (for
+example ``DATE9.`` or ``DATETIME20.``) to ``datetime64``.  There is no
+automatic conversion to integers or categoricals.  By default the
 whole file is read and returned as a ``DataFrame``.
 
 Specify a ``chunksize`` or use ``iterator=True`` to obtain reader
@@ -6554,9 +6571,7 @@ avoid converting categorical columns into ``pd.Categorical``:
         convert_categoricals=False,
     )
 
-More information about the SAV and ZSAV file formats is available here_.
-
-.. _here: https://www.ibm.com/docs/en/spss-statistics/22.0.0
+See the `IBM SPSS documentation on SAV and ZSAV files <https://www.ibm.com/docs/en/spss-statistics/22.0.0>`_.
 
 .. _io.other:
 
