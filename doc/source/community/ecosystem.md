@@ -4,9 +4,7 @@ This is a community-maintained list of projects that build on pandas in order to
 in the PyData space. The pandas core development team does not necessarily endorse any particular
 project on this list or have any knowledge of the maintenance status of any particular library.
 
-To add a project, open a pull request editing
-[this page](https://github.com/pandas-dev/pandas/blob/main/doc/source/community/ecosystem.md).
-Projects that are archived, deprecated, or inactive for about two years may be removed.
+See [Adding a project](#adding-a-project) for the requirements a project must satisfy to be listed.
 
 ## Extensions
 
@@ -612,3 +610,31 @@ STUMPY is a powerful and scalable Python library for modern time series analysis
 At its core, STUMPY efficiently computes something called a
 [matrix profile](https://stumpy.readthedocs.io/en/latest/Tutorial_The_Matrix_Profile.html),
 which can be used for a wide variety of time series data mining tasks.
+
+## Adding a project
+
+To request that a project be added, open a pull request editing
+[this page](https://github.com/pandas-dev/pandas/blob/main/doc/source/community/ecosystem.md).
+The project must satisfy all of the following:
+
+- **Works with pandas:** It extends pandas, or working with pandas objects is a main part of
+  what it does. Accepting a DataFrame as one of many inputs is not enough.
+- **Open source:** It has an [OSI-approved license](https://opensource.org/licenses).
+- **Released:** It can be installed from PyPI or conda-forge, and its first release there was at
+  least six months ago.
+- **Maintained:** It has had a release in the last year and works with the latest
+  pandas release.
+- **Documented:** It has public documentation that includes an example using pandas.
+- **Used by others:** There is public evidence of use by people other than its authors, such as
+  issues opened by users, projects by other people that depend on it, or publications by other
+  people that use it. Stars and download counts can support this, but are not enough alone.
+
+In the pull request description, show how the project satisfies each requirement, with links, and
+state whether you are an author of the project. The entry should be a few sentences that
+describe what the project does, without promotional language.
+
+Satisfying these requirements does not guarantee that a project will be added.
+
+## Removing a project
+
+Projects that are archived, deprecated, or inactive for about two years may be removed.
