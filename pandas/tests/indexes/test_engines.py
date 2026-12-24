@@ -211,3 +211,38 @@ def test_get_indexer_concurrent_first_lookup():
         # create the engine up front so the threads share it
         idx._engine
         tm.run_multithreaded(lookup, max_workers=4, arguments=(idx,), pass_barrier=True)
+
+
+class TestMaskedBoolEnginePyArrow:
+    # GH#66626 bool[pyarrow] indexes should use MaskedBoolEngine, not ObjectEngine
+
+    def test_engine_type(self):
+        pytest.importorskip("pyarrow")
+        idx = pd.Index(pd.array([True, False, None], dtype="bool[pyarrow]"))
+        assert isinstance(idx._engine, libindex.MaskedBoolEngine)
+
+    def test_get_loc_matches_masked_boolean(self):
+        pytest.importorskip("pyarrow")
+        idx = pd.Index(pd.array([True, False, None, True], dtype="bool[pyarrow]"))
+        expected = pd.Index(pd.array([True, False, None, True], dtype="boolean"))
+
+        result = idx.get_loc(True)
+        tm.assert_numpy_array_equal(
+            np.asarray(result), np.asarray(expected.get_loc(True))
+        )
+        assert idx.get_loc(False) == expected.get_loc(False)
+
+    def test_is_unique_and_monotonic(self):
+        pytest.importorskip("pyarrow")
+        idx = pd.Index(pd.array([True, False, True], dtype="bool[pyarrow]"))
+        assert idx.is_unique is False
+        assert idx.is_monotonic_increasing is False
+
+        idx_sorted = idx.sort_values()
+        assert idx_sorted.is_monotonic_increasing is True
+
+    def test_isin(self):
+        pytest.importorskip("pyarrow")
+        idx = pd.Index(pd.array([True, False, None, True], dtype="bool[pyarrow]"))
+        expected = pd.Index(pd.array([True, False, None, True], dtype="boolean"))
+        assert list(idx.isin([True])) == list(expected.isin([True]))
