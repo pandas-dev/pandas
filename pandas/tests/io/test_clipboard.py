@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 
 from pandas.errors import (
+    Pandas4Warning,
     PyperclipException,
     PyperclipWindowsException,
 )
@@ -494,3 +495,11 @@ y,2,5.0,,,,,False,"""
         )
         with pytest.raises(ValueError, match=msg):
             pd.read_clipboard(dtype_backend="numpy")
+
+
+def test_positional_args_deprecated():
+    msg = "all arguments of read_clipboard except for the argument 'sep'"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        # the invalid dtype_backend raises before the clipboard is read
+        with pytest.raises(ValueError, match="dtype_backend numpy is invalid"):
+            pd.read_clipboard(",", "numpy")

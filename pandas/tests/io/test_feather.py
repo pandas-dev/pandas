@@ -10,6 +10,7 @@ import pytest
 from pandas.compat.pyarrow import (
     pa_version_under18p0,
 )
+from pandas.errors import Pandas4Warning
 
 import pandas as pd
 import pandas._testing as tm
@@ -236,6 +237,18 @@ class TestFeather:
         df.to_feather(temp_file)
         with pytest.raises(ValueError, match=msg):
             read_feather(temp_file, dtype_backend="numpy")
+
+    def test_positional_args_deprecated(self, temp_file):
+        df = pd.DataFrame({"a": [1, 2], "b": [3, 4]})
+        df.to_feather(temp_file)
+        msg = "all arguments of read_feather except for the argument 'source'"
+        with tm.assert_produces_warning(Pandas4Warning, match=msg):
+            result = read_feather(temp_file, ["a"])
+        tm.assert_frame_equal(result, df[["a"]])
+
+        with tm.assert_produces_warning(None):
+            result = read_feather(temp_file, columns=["a"])
+        tm.assert_frame_equal(result, df[["a"]])
 
     def test_string_inference(self, temp_file):
         # GH#54431
