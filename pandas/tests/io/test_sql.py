@@ -4259,13 +4259,15 @@ def test_read_sql_pyarrow_date_time_typed_columns(conn, request, chunksize):
     )
     assert result["d"].isna().all()
 
-    if chunksize is None:
-        # read_sql_table still converts DATE to datetime64; TIME is inferred
-        result = read_sql_table("date_time_test", engine, dtype_backend="pyarrow")
-        assert result["d"].dtype.kind == "M"
-        assert result["d"].iloc[0] == pd.Timestamp("2024-01-02")
-        assert result["t"].dtype == "time64[us][pyarrow]"
-        assert result["t"].iloc[0] == time(12, 30, 1, 5)
+    # read_sql_table, and read_sql given a table name, keep the pyarrow types
+    result = read_sql_table(
+        "date_time_test", engine, dtype_backend="pyarrow", chunksize=chunksize
+    )
+    if chunksize is not None:
+        result = pd.concat(result, ignore_index=True)
+    tm.assert_frame_equal(result, expected)
+    result = sql.read_sql("date_time_test", engine, dtype_backend="pyarrow")
+    tm.assert_frame_equal(result, expected)
 
 
 def test_parse_date_columns_pyarrow_date32_applies_format():

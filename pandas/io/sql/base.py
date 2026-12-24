@@ -203,6 +203,17 @@ def _to_arrow_date_time(values: np.ndarray):
     return pa.array(values)
 
 
+def _datetime_to_arrow(col: Series, as_date: bool) -> Series:
+    """
+    Convert a datetime64 column to a pyarrow timestamp, or date32 if ``as_date``.
+    """
+    pa = import_optional_dependency("pyarrow")
+    pa_array = pa.array(col, from_pandas=True)
+    if as_date:
+        pa_array = pa_array.cast(pa.date32())
+    return Series(ArrowExtensionArray(pa_array), index=col.index, name=col.name)
+
+
 def _convert_arrays_to_dataframe(
     data,
     columns,
@@ -708,9 +719,22 @@ class SQLTable(PandasObject):
                     or col_type is date
                     or col_type is DatetimeTZDtype
                 ):
+                    if (
+                        dtype_backend == "pyarrow"
+                        and col_type is date
+                        and isinstance(df_col.dtype, ArrowDtype)
+                        and df_col.dtype.type is date
+                    ):
+                        # GH#56551 already inferred as date32
+                        continue
                     # Convert tz-aware Datetime SQL columns to UTC
                     utc = col_type is DatetimeTZDtype
-                    self.frame[col_name] = _handle_date_column(df_col, utc=utc)
+                    result = _handle_date_column(df_col, utc=utc)
+                    if dtype_backend == "pyarrow":
+                        # GH#56551 keep the pyarrow backend for SQL date and
+                        # datetime columns instead of returning datetime64
+                        result = _datetime_to_arrow(result, as_date=col_type is date)
+                    self.frame[col_name] = result
                 elif dtype_backend is lib.no_default and col_type is float:
                     # floats support NA, can always convert!
                     self.frame[col_name] = df_col.astype(col_type)
