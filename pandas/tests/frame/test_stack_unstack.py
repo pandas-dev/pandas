@@ -3412,7 +3412,7 @@ def test_unstack_sort_false_slice_columns():
 
 @pytest.mark.parametrize("columns", [["v"], [("v", "w")]])
 def test_unstack_multiple_levels_column_order(sort, columns):
-    # GH#73115
+    # GH#9514, GH#73115
     index = pd.MultiIndex.from_tuples(
         [("x", 2, "b"), ("x", 1, "a"), ("y", 2, "b")], names=["i", "j", "k"]
     )
