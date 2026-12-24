@@ -201,8 +201,8 @@ class ExponentialMovingWindow(BaseWindow):
           [:math:`x_0`, None, :math:`x_2`] are :math:`1-\alpha` and :math:`1` if
           ``adjust=True``, and :math:`1-\alpha` and :math:`\alpha` if ``adjust=False``.
 
-        - When ``times`` is given, weights are based on the time elapsed, so
-          ``ignore_na`` has no effect.
+        - When ``times`` is given, ``ignore_na=True`` gives the same result as
+          dropping the missing values first.
 
     times : np.ndarray, Series, default None
 
@@ -597,8 +597,9 @@ class ExponentialMovingWindow(BaseWindow):
         3    2.775068
         dtype: float64
         """
-        # With times, weights follow the elapsed time, so skipping NaNs must
-        # still decay by the time they span, as ignore_na=False does, GH#54604
+        # With times, skipping NaNs must still decay by the time they span,
+        # which the ignore_na=False path does, GH#54604. For adjust=False this
+        # relies on how that path weights NaN gaps, see GH#66523
         ignore_na = self.ignore_na and self.times is None
         if maybe_use_numba(engine):
             if self.method == "single":
