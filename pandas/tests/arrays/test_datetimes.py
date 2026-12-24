@@ -404,12 +404,12 @@ class TestDatetimeArray:
     def test_astype_non_nano_tzaware(self):
         dti = pd.date_range("2016-01-01", periods=3, tz="UTC")
 
-        res = dti.astype("M8[s, US/Pacific]")
-        assert res.dtype == "M8[s, US/Pacific]"
+        res = dti.astype("M8[s, America/Los_Angeles]")
+        assert res.dtype == "M8[s, America/Los_Angeles]"
 
         dta = dti._data
-        res = dta.astype("M8[s, US/Pacific]")
-        assert res.dtype == "M8[s, US/Pacific]"
+        res = dta.astype("M8[s, America/Los_Angeles]")
+        assert res.dtype == "M8[s, America/Los_Angeles]"
 
         # from non-nano to non-nano, preserving reso
         res2 = res.astype("M8[s, UTC]")
@@ -422,9 +422,9 @@ class TestDatetimeArray:
 
     def test_astype_to_same(self):
         arr = DatetimeArray._from_sequence(
-            ["2000"], dtype=DatetimeTZDtype(tz="US/Central")
+            ["2000"], dtype=DatetimeTZDtype(tz="America/Chicago")
         )
-        result = arr.astype(DatetimeTZDtype(tz="US/Central"), copy=False)
+        result = arr.astype(DatetimeTZDtype(tz="America/Chicago"), copy=False)
         assert result is arr
 
     @pytest.mark.parametrize("dtype", ["datetime64[ns]", "datetime64[ns, UTC]"])
@@ -479,7 +479,7 @@ class TestDatetimeArray:
 
     def test_tz_setter_raises(self):
         arr = DatetimeArray._from_sequence(
-            ["2000"], dtype=DatetimeTZDtype(tz="US/Central")
+            ["2000"], dtype=DatetimeTZDtype(tz="America/Chicago")
         )
         with pytest.raises(AttributeError, match="tz_localize"):
             arr.tz = "UTC"
@@ -512,14 +512,14 @@ class TestDatetimeArray:
         #  tzawareness-match
         data = np.array([1, 2, 3], dtype="M8[ns]")
         arr = DatetimeArray._from_sequence(
-            data, copy=False, dtype=DatetimeTZDtype(tz="US/Central")
+            data, copy=False, dtype=DatetimeTZDtype(tz="America/Chicago")
         )
         with pytest.raises(TypeError, match="Cannot compare tz-naive and tz-aware"):
             arr[0] = pd.Timestamp("2000")
 
-        ts = pd.Timestamp("2000", tz="US/Eastern")
+        ts = pd.Timestamp("2000", tz="America/New_York")
         arr[0] = ts
-        assert arr[0] == ts.tz_convert("US/Central")
+        assert arr[0] == ts.tz_convert("America/Chicago")
 
     @pytest.mark.parametrize(
         "obj",
@@ -538,7 +538,7 @@ class TestDatetimeArray:
         assert arr[0] == obj
 
     def test_repeat_preserves_tz(self):
-        dti = pd.date_range("2000", periods=2, freq="D", tz="US/Central")
+        dti = pd.date_range("2000", periods=2, freq="D", tz="America/Chicago")
         arr = dti._data
 
         repeated = arr.repeat([1, 1])
@@ -548,7 +548,7 @@ class TestDatetimeArray:
         tm.assert_equal(repeated, expected)
 
     def test_value_counts_preserves_tz(self):
-        dti = pd.date_range("2000", periods=2, freq="D", tz="US/Central")
+        dti = pd.date_range("2000", periods=2, freq="D", tz="America/Chicago")
         arr = dti._data.repeat([4, 3])
 
         result = arr.value_counts()
@@ -564,7 +564,7 @@ class TestDatetimeArray:
     @pytest.mark.parametrize("method", ["pad", "backfill"])
     def test_fillna_preserves_tz(self, method):
         dti = pd.date_range(
-            "2000-01-01", periods=5, freq="D", tz="US/Central", unit="ns"
+            "2000-01-01", periods=5, freq="D", tz="America/Chicago", unit="ns"
         )
         arr = DatetimeArray._from_sequence(dti, dtype=dti.dtype, copy=True)
         arr[2] = pd.NaT
@@ -572,7 +572,7 @@ class TestDatetimeArray:
         fill_val = dti[1] if method == "pad" else dti[3]
         expected = DatetimeArray._from_sequence(
             [dti[0], dti[1], fill_val, dti[3], dti[4]],
-            dtype=DatetimeTZDtype(tz="US/Central"),
+            dtype=DatetimeTZDtype(tz="America/Chicago"),
         )
 
         result = arr._pad_or_backfill(method=method)
@@ -580,10 +580,10 @@ class TestDatetimeArray:
 
         # assert that arr and dti were not modified in-place
         assert arr[2] is pd.NaT
-        assert dti[2] == pd.Timestamp("2000-01-03", tz="US/Central")
+        assert dti[2] == pd.Timestamp("2000-01-03", tz="America/Chicago")
 
     def test_fillna_2d(self):
-        dti = pd.date_range("2016-01-01", periods=6, tz="US/Pacific")
+        dti = pd.date_range("2016-01-01", periods=6, tz="America/Los_Angeles")
         dta = dti._data.reshape(3, 2).copy()
         dta[0, 1] = pd.NaT
         dta[1, 0] = pd.NaT
@@ -624,7 +624,7 @@ class TestDatetimeArray:
         tm.assert_frame_equal(res, expected)
 
     def test_array_interface_tz(self):
-        tz = "US/Central"
+        tz = "America/Chicago"
         data = pd.date_range("2017", periods=2, tz=tz, unit="ns")._data
         result = np.asarray(data)
 
@@ -770,25 +770,25 @@ class TestDatetimeArray:
         dti = pd.date_range("2016-01-01", periods=3, tz="UTC")
         dta = dti._data
 
-        fill_value = pd.Timestamp("2020-10-18 18:44", tz="US/Pacific")
+        fill_value = pd.Timestamp("2020-10-18 18:44", tz="America/Los_Angeles")
 
         result = dta.shift(1, fill_value=fill_value)
         expected = dta.shift(1, fill_value=fill_value.tz_convert("UTC"))
         tm.assert_equal(result, expected)
 
     def test_tz_localize_t2d(self):
-        dti = pd.date_range("1994-05-12", periods=12, tz="US/Pacific")
+        dti = pd.date_range("1994-05-12", periods=12, tz="America/Los_Angeles")
         dta = dti._data.reshape(3, 4)
         result = dta.tz_localize(None)
 
         expected = dta.ravel().tz_localize(None).reshape(dta.shape)
         tm.assert_datetime_array_equal(result, expected)
 
-        roundtrip = expected.tz_localize("US/Pacific")
+        roundtrip = expected.tz_localize("America/Los_Angeles")
         tm.assert_datetime_array_equal(roundtrip, dta)
 
     @pytest.mark.parametrize(
-        "tz", ["US/Eastern", "dateutil/US/Eastern", "pytz/US/Eastern"]
+        "tz", ["America/New_York", "dateutil/America/New_York", "pytz/America/New_York"]
     )
     def test_iter_zoneinfo_fold(self, tz):
         # GH#49684
@@ -810,9 +810,9 @@ class TestDatetimeArray:
         right = list(dta)[2]
         assert str(left) == str(right)
         # previously there was a bug where with non-pytz right would be
-        #  Timestamp('2011-11-06 01:00:00-0400', tz='US/Eastern')
+        #  Timestamp('2011-11-06 01:00:00-0400', tz='America/New_York')
         # while left would be
-        #  Timestamp('2011-11-06 01:00:00-0500', tz='US/Eastern')
+        #  Timestamp('2011-11-06 01:00:00-0500', tz='America/New_York')
         # The .value's would match (so they would compare as equal),
         #  but the folds would not
         assert left.utcoffset() == right.utcoffset()
