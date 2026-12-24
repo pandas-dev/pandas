@@ -168,8 +168,23 @@ class _Unstacker:
             tuple(sizes[i] for i in self.clocs),
             sort,
         )
-        # For each column of the result, the codes in index of its labels.
+        self._col_levels = [index.levels[i] for i in self.clocs]
+        # For each column of the result, the codes in _col_levels of its labels.
         self._col_label_codes = [index.codes[i][col_representative] for i in self.clocs]
+        if not sort:
+            # Order each level by first appearance, with unused values last, so
+            # that the columns are lexsorted when unstacking a single level.
+            for i, (level, codes) in enumerate(
+                zip(self._col_levels, self._col_label_codes, strict=True)
+            ):
+                used = unique(codes[codes != -1])
+                unused = np.setdiff1d(np.arange(len(level)), used)
+                order = np.concatenate([used, unused])
+                # The last entry keeps -1 (NA) as -1.
+                new_codes = np.full(len(level) + 1, -1, dtype=np.intp)
+                new_codes[order] = np.arange(len(level))
+                self._col_levels[i] = level.take(order)
+                self._col_label_codes[i] = new_codes[codes]
         self.full_shape = ngroups, width
 
         if config["mode"]["performance_warnings"]:
@@ -305,11 +320,10 @@ class _Unstacker:
         clocs = self.clocs
         if value_columns is None:
             if len(clocs) == 1:
-                loc = clocs[0]
-                codes = self._col_label_codes[0]
-                return _take_with_na(index.levels[loc], codes).rename(index.names[loc])
+                level, codes = self._col_levels[0], self._col_label_codes[0]
+                return _take_with_na(level, codes).rename(index.names[clocs[0]])
             return MultiIndex(
-                levels=[index.levels[i] for i in clocs],
+                levels=self._col_levels,
                 codes=self._col_label_codes,
                 names=[index.names[i] for i in clocs],
                 verify_integrity=False,
@@ -328,7 +342,7 @@ class _Unstacker:
             new_names = [value_columns.name]
             new_codes = [propagator]
 
-        new_levels.extend(index.levels[i] for i in clocs)
+        new_levels.extend(self._col_levels)
         new_names.extend(index.names[i] for i in clocs)
         new_codes.extend(
             np.tile(codes, len(value_columns)) for codes in self._col_label_codes
@@ -403,14 +417,15 @@ def unstack(
             f"index must be a MultiIndex to unstack, {type(index)} was passed"
         )
 
-    if len(levels) == index.nlevels:
+    if len(set(levels)) == index.nlevels:
         # Nothing is left to label the rows.
         if isinstance(obj, Series):
             raise ValueError(
                 "Cannot unstack all levels of the index of a Series; at least "
                 "one level must remain"
             )
-        return obj.T.stack(list(range(index.nlevels)))
+        obj = obj.set_axis(index._reorder_ilevels(levels), axis=0)
+        return stack_v3(obj.T, list(range(index.nlevels)))
 
     unstacker = _Unstacker(index, levels, sort=sort)
     if isinstance(obj, Series):

@@ -3399,3 +3399,51 @@ def test_pivot_complex_missing_cells(method):
         columns=pd.Index([0, 1], name="b"),
     )
     tm.assert_frame_equal(result, expected)
+
+
+def test_pivot_table_sort_false_multiple_index_keys():
+    # GH#73115
+    df = pd.DataFrame(
+        {"r": ["y", "x", "x"], "r2": [2, 1, 2], "c": [1, 2, 3], "v": [1, 2, 3]}
+    )
+    result = df.pivot_table(
+        index=["r", "r2"], columns="c", values="v", aggfunc="sum", sort=False
+    )
+    expected = pd.DataFrame(
+        [[1.0, np.nan, np.nan], [np.nan, 2.0, np.nan], [np.nan, np.nan, 3.0]],
+        index=pd.MultiIndex.from_tuples(
+            [("y", 2), ("x", 1), ("x", 2)], names=["r", "r2"]
+        ),
+        columns=pd.Index([1, 2, 3], name="c"),
+    )
+    tm.assert_frame_equal(result, expected)
+
+
+def test_pivot_table_sort_false_unobserved_categories(dropna):
+    # GH#73115
+    dtype = CategoricalDtype(["c", "b", "a"])
+    df = pd.DataFrame(
+        {
+            "r": ["y", "x", np.nan],
+            "c": pd.Categorical(["b", "a", "b"], dtype=dtype),
+            "v": [1, 2, 3],
+        }
+    )
+    result = df.pivot_table(
+        index="r",
+        columns="c",
+        values="v",
+        aggfunc="sum",
+        sort=False,
+        observed=False,
+        dropna=dropna,
+    )
+    # unobserved categories are after the observed ones
+    expected = pd.DataFrame(
+        [[1, 0, 0], [0, 2, 0], [3, 0, 0]],
+        index=pd.Index(["y", "x", np.nan], name="r"),
+        columns=pd.CategoricalIndex(["b", "a", "c"], dtype=dtype, name="c"),
+    )
+    if dropna:
+        expected = expected.iloc[:2]
+    tm.assert_frame_equal(result, expected)
