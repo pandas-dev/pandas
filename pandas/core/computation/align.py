@@ -83,7 +83,7 @@ def _filter_special_cases(f) -> Callable[[F], F]:
 
         return f(terms)
 
-    return wrapper
+    return wrapper  # pyrefly: ignore[bad-return]
 
 
 @_filter_special_cases
@@ -173,7 +173,7 @@ def align_terms(terms):
     name = names.pop() if len(names) == 1 else None
 
     # perform the main alignment
-    typ, axes = _align_core(terms)
+    typ, axes = _align_core(terms)  # pyrefly: ignore[bad-specialization]
     return typ, axes, name
 
 
@@ -209,8 +209,8 @@ def reconstruct_object(typ, obj, axes, dtype, name):
         #  copy it is to get column-major layout, see GH#57459
         copy = not obj.flags.f_contiguous
         if name is None:
-            return typ(obj, dtype=res_t, copy=copy, **axes)
-        return typ(obj, dtype=res_t, name=name, copy=copy, **axes)
+            return typ(obj, dtype=res_t, copy=copy, **axes)  # pyrefly: ignore[bad-argument-count, unexpected-keyword]
+        return typ(obj, dtype=res_t, name=name, copy=copy, **axes)  # pyrefly: ignore[bad-argument-count, unexpected-keyword]
 
     # special case for pathological things like ~True/~False
     if hasattr(res_t, "type") and typ == np.bool_ and res_t != np.bool_:

@@ -116,8 +116,8 @@ class NumpyExtensionArray(
     # pandas internals, which turns off things like block consolidation.
     _typ = "npy_extension"
     __array_priority__ = 1000
-    _ndarray: np.ndarray
-    _dtype: NumpyEADtype
+    _ndarray: np.ndarray  # pyrefly: ignore[uninitialized-instance-variable]
+    _dtype: NumpyEADtype  # pyrefly: ignore[bad-override-mutable-attribute, uninitialized-instance-variable]
     _internal_fill_value = np.nan
 
     # ------------------------------------------------------------------------
@@ -150,7 +150,7 @@ class NumpyExtensionArray(
         if isinstance(dtype, NumpyEADtype):
             dtype = dtype._dtype
         if dtype is not None:
-            dtype = np.dtype(dtype)  # type: ignore[arg-type]
+            dtype = np.dtype(dtype)  # type: ignore[arg-type]  # pyrefly: ignore[no-matching-overload]
 
         if dtype is not None and dtype.kind in "iu":
             # GH#41724 - validate NaN before casting float -> int
@@ -333,7 +333,7 @@ class NumpyExtensionArray(
     # ------------------------------------------------------------------------
     # Pandas ExtensionArray Interface
 
-    def astype(self, dtype, copy: bool = True):
+    def astype(self, dtype, copy: bool = True):  # pyrefly: ignore[bad-override]
         dtype = pandas_dtype(dtype)
 
         if dtype == self.dtype:
@@ -347,7 +347,7 @@ class NumpyExtensionArray(
     def isna(self) -> np.ndarray:
         return isna(self._ndarray)
 
-    def _validate_scalar(self, fill_value):
+    def _validate_scalar(self, fill_value):  # pyrefly: ignore[bad-override-param-name]
         if fill_value is None:
             # Primarily for subclasses
             fill_value = self.dtype.na_value
@@ -486,7 +486,7 @@ class NumpyExtensionArray(
         result = nanops.nanmin(
             values=self._ndarray, axis=axis, mask=self.isna(), skipna=skipna
         )
-        return self._wrap_reduction_result(axis, result)
+        return self._wrap_reduction_result(axis, result)  # pyrefly: ignore[no-any-return-explicit]
 
     def max(
         self, *, axis: AxisInt | None = None, skipna: bool = True, **kwargs
@@ -495,7 +495,7 @@ class NumpyExtensionArray(
         result = nanops.nanmax(
             values=self._ndarray, axis=axis, mask=self.isna(), skipna=skipna
         )
-        return self._wrap_reduction_result(axis, result)
+        return self._wrap_reduction_result(axis, result)  # pyrefly: ignore[no-any-return-explicit]
 
     def sum(
         self,
@@ -510,7 +510,7 @@ class NumpyExtensionArray(
         result = nanops.nansum(
             self._ndarray, axis=axis, skipna=skipna, min_count=min_count
         )
-        return self._wrap_reduction_result(axis, result)
+        return self._wrap_reduction_result(axis, result)  # pyrefly: ignore[no-any-return-explicit]
 
     def prod(
         self,
@@ -525,7 +525,7 @@ class NumpyExtensionArray(
         result = nanops.nanprod(
             self._ndarray, axis=axis, skipna=skipna, min_count=min_count
         )
-        return self._wrap_reduction_result(axis, result)
+        return self._wrap_reduction_result(axis, result)  # pyrefly: ignore[no-any-return-explicit]
 
     def mean(
         self,

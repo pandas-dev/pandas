@@ -36,7 +36,7 @@ _escaped_unicode_char = re.compile(r"(?<!\\)(?:\\\\)*\\(?:[uU]|N{)")
 
 
 class ArrowStringArrayMixin:
-    _pa_array: pa.ChunkedArray
+    _pa_array: pa.ChunkedArray  # pyrefly: ignore[uninitialized-instance-variable]
 
     def __init__(self, *args, **kwargs) -> None:
         raise NotImplementedError
@@ -59,7 +59,9 @@ class ArrowStringArrayMixin:
     def _re_parser() -> ModuleType:
         try:
             # error: Module "re" has no attribute "_parser"
-            from re import _parser  # type: ignore[attr-defined]
+            from re import (  # type: ignore[attr-defined]  # isort: skip
+                _parser,  # pyrefly: ignore[missing-module-attribute]
+            )
         except Exception as err:
             raise type(err)(
                 "Incompatible version for regex; you will need to upgrade pandas "
@@ -263,10 +265,10 @@ class ArrowStringArrayMixin:
                 # GH#59624 fall back to object dtype
                 from pandas import array
 
-                obj_arr = self.astype(object, copy=False)  # type: ignore[attr-defined]
+                obj_arr = self.astype(object, copy=False)  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
                 obj = array(obj_arr, dtype=object)
-                result = obj._str_pad(width, side, fillchar)  # type: ignore[attr-defined]
-                return type(self)._from_sequence(result, dtype=self.dtype)  # type: ignore[attr-defined]
+                result = obj._str_pad(width, side, fillchar)  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
+                return type(self)._from_sequence(result, dtype=self.dtype)  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
             else:
                 # GH#54792
                 # https://github.com/apache/arrow/issues/15053#issuecomment-2317032347

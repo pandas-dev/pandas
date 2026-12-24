@@ -618,7 +618,7 @@ class ExtensionArray:
         # GH37867
         # comparisons of any item to pd.NA always return pd.NA, so e.g. "a" in [pd.NA]
         # would raise a TypeError. The implementation below works around that.
-        if is_scalar(item) and isna(item):
+        if is_scalar(item) and isna(item):  # pyrefly: ignore[invalid-argument]
             if not self._can_hold_na:
                 return False
             elif item is self.dtype.na_value or isinstance(item, self.dtype.type):
@@ -628,7 +628,7 @@ class ExtensionArray:
         else:
             # error: Item "ExtensionArray" of "Union[ExtensionArray, ndarray]" has no
             # attribute "any"
-            return (item == self).any()  # type: ignore[union-attr]
+            return (item == self).any()  # type: ignore[union-attr]  # pyrefly: ignore[missing-attribute]
 
     def __getstate__(self) -> object:
         # Don't pickle the cache, whose contents depend on access history,
@@ -641,7 +641,7 @@ class ExtensionArray:
         return state
 
     # error: Signature of "__eq__" incompatible with supertype "object"
-    def __eq__(self, other: object) -> ArrayLike:  # type: ignore[override]
+    def __eq__(self, other: object) -> ArrayLike:  # type: ignore[override]  # pyrefly: ignore[bad-override]
         """
         Return for `self == other` (element-wise equality).
         """
@@ -654,12 +654,12 @@ class ExtensionArray:
         raise AbstractMethodError(self)
 
     # error: Signature of "__ne__" incompatible with supertype "object"
-    def __ne__(self, other: object) -> ArrayLike:  # type: ignore[override]
+    def __ne__(self, other: object) -> ArrayLike:  # type: ignore[override]  # pyrefly: ignore[bad-override]
         """
         Return for `self != other` (element-wise in-equality).
         """
         # error: Unsupported operand type for ~ ("ExtensionArray")
-        return ~(self == other)  # type: ignore[operator]
+        return ~(self == other)  # type: ignore[operator]  # pyrefly: ignore[unsupported-operation]
 
     def item(self, index: int | None = None):
         """
@@ -742,8 +742,8 @@ class ExtensionArray:
         if mro_array is not None:
             # e.g. a mixin listed after ExtensionArray in the bases
             if copy is None:
-                return mro_array(dtype)
-            return mro_array(dtype, copy=copy)
+                return mro_array(dtype)  # pyrefly: ignore[no-any-return-explicit]
+            return mro_array(dtype, copy=copy)  # pyrefly: ignore[no-any-return-explicit]
 
         warnings.warn(
             f"{type(self).__name__} does not implement __array__. Converting it "
@@ -900,7 +900,7 @@ class ExtensionArray:
         """
         # error: Incompatible return value type (got "signedinteger[_64Bit]",
         # expected "int")  [return-value]
-        return np.prod(self.shape)  # type: ignore[return-value]
+        return np.prod(self.shape)  # type: ignore[return-value]  # pyrefly: ignore[bad-return]
 
     @property
     def ndim(self) -> int:
@@ -1563,7 +1563,7 @@ class ExtensionArray:
             # isna can return an ExtensionArray, we're assuming that comparisons
             # are implemented.
             # mypy doesn't like that mask can be an EA which need not have `cumsum`
-            modify = mask.cumsum() > limit  # type: ignore[union-attr]
+            modify = mask.cumsum() > limit  # type: ignore[union-attr]  # pyrefly: ignore[missing-attribute]
             if modify.any():
                 # Only copy mask if necessary
                 mask = mask.copy()
@@ -1572,7 +1572,7 @@ class ExtensionArray:
         # "ExtensionArray"; expected "ndarray"
         value = missing.check_value_size(
             value,
-            mask,  # type: ignore[arg-type]
+            mask,  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
             len(self),
         )
 
@@ -1617,7 +1617,7 @@ class ExtensionArray:
         Length: 2, dtype: Int64
         """
         # isna can return an ExtensionArrayNaResult
-        return self[~self.isna()]  # type: ignore[index]
+        return self[~self.isna()]  # type: ignore[index]  # pyrefly: ignore[bad-index]
 
     def duplicated(
         self, keep: Literal["first", "last", False] = "first"
@@ -1709,7 +1709,7 @@ class ExtensionArray:
         if not len(self) or periods == 0:
             return self.copy()
 
-        if isna(fill_value):
+        if isna(fill_value):  # pyrefly: ignore[invalid-argument]
             fill_value = self.dtype.na_value
 
         empty = self._from_sequence(
@@ -1851,9 +1851,9 @@ class ExtensionArray:
         """
         if type(self) != type(other):
             return False
-        if self.dtype != other.dtype:
+        if self.dtype != other.dtype:  # pyrefly: ignore[missing-attribute]
             return False
-        elif len(self) != len(other):
+        elif len(self) != len(other):  # pyrefly: ignore[bad-argument-type]
             return False
         else:
             equal_values = self == other
@@ -1861,7 +1861,7 @@ class ExtensionArray:
                 # boolean array with NA -> fill with False
                 equal_values = equal_values.fillna(False)
             # error: Unsupported left operand type for & ("ExtensionArray")
-            equal_na = self.isna() & other.isna()  # type: ignore[operator]
+            equal_na = self.isna() & other.isna()  # type: ignore[operator]  # pyrefly: ignore[missing-attribute]
             return bool((equal_values | equal_na).all())
 
     def isin(self, values: ArrayLike) -> npt.NDArray[np.bool_]:
@@ -3096,7 +3096,7 @@ class ExtensionArray:
         # error: Incompatible return value type (got "Union[ExtensionArray,
         # Tuple[np.ndarray, npt.NDArray[np.bool_]]", expected "Self")
         result, _ = mode(self, dropna=dropna)
-        return result  # type: ignore[return-value]
+        return result  # type: ignore[return-value]  # pyrefly: ignore[bad-return]
 
     def round(self, decimals: int = 0) -> Self:
         """
@@ -3430,7 +3430,7 @@ class ExtensionArray:
         libgroupby.group_quantile(
             out,
             values=vals,
-            mask=mask,  # type: ignore[arg-type]
+            mask=mask,  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
             sort_idx=sort_idx,
             qs=qs,
             interpolation=interpolation,
@@ -3589,24 +3589,26 @@ class ExtensionOpsMixin:
 
     @classmethod
     def _add_arithmetic_ops(cls) -> None:
-        setattr(cls, "__add__", cls._create_arithmetic_method(operator.add))
-        setattr(cls, "__radd__", cls._create_arithmetic_method(roperator.radd))
-        setattr(cls, "__sub__", cls._create_arithmetic_method(operator.sub))
-        setattr(cls, "__rsub__", cls._create_arithmetic_method(roperator.rsub))
-        setattr(cls, "__mul__", cls._create_arithmetic_method(operator.mul))
-        setattr(cls, "__rmul__", cls._create_arithmetic_method(roperator.rmul))
-        setattr(cls, "__pow__", cls._create_arithmetic_method(operator.pow))
-        setattr(cls, "__rpow__", cls._create_arithmetic_method(roperator.rpow))
-        setattr(cls, "__mod__", cls._create_arithmetic_method(operator.mod))
-        setattr(cls, "__rmod__", cls._create_arithmetic_method(roperator.rmod))
-        setattr(cls, "__floordiv__", cls._create_arithmetic_method(operator.floordiv))
+        setattr(cls, "__add__", cls._create_arithmetic_method(operator.add))  # pyrefly: ignore[implicitly-defined-attribute]
+        setattr(cls, "__radd__", cls._create_arithmetic_method(roperator.radd))  # pyrefly: ignore[implicitly-defined-attribute]
+        setattr(cls, "__sub__", cls._create_arithmetic_method(operator.sub))  # pyrefly: ignore[implicitly-defined-attribute]
+        setattr(cls, "__rsub__", cls._create_arithmetic_method(roperator.rsub))  # pyrefly: ignore[implicitly-defined-attribute]
+        setattr(cls, "__mul__", cls._create_arithmetic_method(operator.mul))  # pyrefly: ignore[implicitly-defined-attribute]
+        setattr(cls, "__rmul__", cls._create_arithmetic_method(roperator.rmul))  # pyrefly: ignore[implicitly-defined-attribute]
+        setattr(cls, "__pow__", cls._create_arithmetic_method(operator.pow))  # pyrefly: ignore[implicitly-defined-attribute]
+        setattr(cls, "__rpow__", cls._create_arithmetic_method(roperator.rpow))  # pyrefly: ignore[implicitly-defined-attribute]
+        setattr(cls, "__mod__", cls._create_arithmetic_method(operator.mod))  # pyrefly: ignore[implicitly-defined-attribute]
+        setattr(cls, "__rmod__", cls._create_arithmetic_method(roperator.rmod))  # pyrefly: ignore[implicitly-defined-attribute]
+        setattr(cls, "__floordiv__", cls._create_arithmetic_method(operator.floordiv))  # pyrefly: ignore[implicitly-defined-attribute]
         setattr(
-            cls, "__rfloordiv__", cls._create_arithmetic_method(roperator.rfloordiv)
+            cls,
+            "__rfloordiv__",  # pyrefly: ignore[implicitly-defined-attribute]
+            cls._create_arithmetic_method(roperator.rfloordiv),
         )
-        setattr(cls, "__truediv__", cls._create_arithmetic_method(operator.truediv))
-        setattr(cls, "__rtruediv__", cls._create_arithmetic_method(roperator.rtruediv))
-        setattr(cls, "__divmod__", cls._create_arithmetic_method(divmod))
-        setattr(cls, "__rdivmod__", cls._create_arithmetic_method(roperator.rdivmod))
+        setattr(cls, "__truediv__", cls._create_arithmetic_method(operator.truediv))  # pyrefly: ignore[implicitly-defined-attribute]
+        setattr(cls, "__rtruediv__", cls._create_arithmetic_method(roperator.rtruediv))  # pyrefly: ignore[implicitly-defined-attribute]
+        setattr(cls, "__divmod__", cls._create_arithmetic_method(divmod))  # pyrefly: ignore[implicitly-defined-attribute]
+        setattr(cls, "__rdivmod__", cls._create_arithmetic_method(roperator.rdivmod))  # pyrefly: ignore[implicitly-defined-attribute]
 
     @classmethod
     def _create_comparison_method(cls, op):
@@ -3614,12 +3616,12 @@ class ExtensionOpsMixin:
 
     @classmethod
     def _add_comparison_ops(cls) -> None:
-        setattr(cls, "__eq__", cls._create_comparison_method(operator.eq))
-        setattr(cls, "__ne__", cls._create_comparison_method(operator.ne))
-        setattr(cls, "__lt__", cls._create_comparison_method(operator.lt))
-        setattr(cls, "__gt__", cls._create_comparison_method(operator.gt))
-        setattr(cls, "__le__", cls._create_comparison_method(operator.le))
-        setattr(cls, "__ge__", cls._create_comparison_method(operator.ge))
+        setattr(cls, "__eq__", cls._create_comparison_method(operator.eq))  # pyrefly: ignore[implicitly-defined-attribute]
+        setattr(cls, "__ne__", cls._create_comparison_method(operator.ne))  # pyrefly: ignore[implicitly-defined-attribute]
+        setattr(cls, "__lt__", cls._create_comparison_method(operator.lt))  # pyrefly: ignore[implicitly-defined-attribute]
+        setattr(cls, "__gt__", cls._create_comparison_method(operator.gt))  # pyrefly: ignore[implicitly-defined-attribute]
+        setattr(cls, "__le__", cls._create_comparison_method(operator.le))  # pyrefly: ignore[implicitly-defined-attribute]
+        setattr(cls, "__ge__", cls._create_comparison_method(operator.ge))  # pyrefly: ignore[implicitly-defined-attribute]
 
     @classmethod
     def _create_logical_method(cls, op):
@@ -3627,12 +3629,12 @@ class ExtensionOpsMixin:
 
     @classmethod
     def _add_logical_ops(cls) -> None:
-        setattr(cls, "__and__", cls._create_logical_method(operator.and_))
-        setattr(cls, "__rand__", cls._create_logical_method(roperator.rand_))
-        setattr(cls, "__or__", cls._create_logical_method(operator.or_))
-        setattr(cls, "__ror__", cls._create_logical_method(roperator.ror_))
-        setattr(cls, "__xor__", cls._create_logical_method(operator.xor))
-        setattr(cls, "__rxor__", cls._create_logical_method(roperator.rxor))
+        setattr(cls, "__and__", cls._create_logical_method(operator.and_))  # pyrefly: ignore[implicitly-defined-attribute]
+        setattr(cls, "__rand__", cls._create_logical_method(roperator.rand_))  # pyrefly: ignore[implicitly-defined-attribute]
+        setattr(cls, "__or__", cls._create_logical_method(operator.or_))  # pyrefly: ignore[implicitly-defined-attribute]
+        setattr(cls, "__ror__", cls._create_logical_method(roperator.ror_))  # pyrefly: ignore[implicitly-defined-attribute]
+        setattr(cls, "__xor__", cls._create_logical_method(operator.xor))  # pyrefly: ignore[implicitly-defined-attribute]
+        setattr(cls, "__rxor__", cls._create_logical_method(roperator.rxor))  # pyrefly: ignore[implicitly-defined-attribute]
 
 
 @set_module("pandas.api.extensions")
@@ -3744,9 +3746,9 @@ class ExtensionScalarOpsMixin(ExtensionOpsMixin):
         return set_function_name(_binop, op_name, cls)
 
     @classmethod
-    def _create_arithmetic_method(cls, op):
+    def _create_arithmetic_method(cls, op):  # pyrefly: ignore[bad-override]
         return cls._create_method(op)
 
     @classmethod
-    def _create_comparison_method(cls, op):
+    def _create_comparison_method(cls, op):  # pyrefly: ignore[bad-override]
         return cls._create_method(op, coerce_to_dtype=False, result_dtype=bool)

@@ -207,13 +207,13 @@ def _stata_elapsed_date_to_datetime_vec(dates: Series, fmt: str) -> Series:
     if fmt.startswith(("%tc", "tc")):
         # Delta ms relative to base
         td = np.timedelta64(stata_epoch - unix_epoch, "ms")
-        res = _stata_ordinals_to_datetime64(dates._values, fmt, "ms", td)
+        res = _stata_ordinals_to_datetime64(dates._values, fmt, "ms", td)  # pyrefly: ignore[bad-argument-type]
         return Series(res, index=dates.index)
 
     elif fmt.startswith(("%td", "td", "%d", "d")):
         # Delta days relative to base
         td = np.timedelta64(stata_epoch - unix_epoch, "D")
-        res = _stata_ordinals_to_datetime64(dates._values, fmt, "D", td)
+        res = _stata_ordinals_to_datetime64(dates._values, fmt, "D", td)  # pyrefly: ignore[bad-argument-type]
         return Series(res, index=dates.index)
 
     elif fmt.startswith(("%tm", "tm")):
@@ -328,7 +328,7 @@ def _datetime_to_stata_elapsed_vec(dates: Series, fmt: str) -> Series:
                 stacklevel=find_stack_level(),
             )
             if delta:
-                delta = dates._values - stata_epoch
+                delta = dates._values - stata_epoch  # pyrefly: ignore[unsupported-operation]
 
                 def f(x: timedelta) -> float:
                     return US_PER_DAY * x.days + 1_000_000 * x.seconds + x.microseconds
@@ -505,10 +505,10 @@ def _cast_to_stata_types(data: DataFrame) -> DataFrame:
         if is_nullable_int:
             fv = 0 if data[col].dtype.kind in "iu" else False
             # Replace with NumPy-compatible column
-            data[col] = data[col].fillna(fv).astype(data[col].dtype.numpy_dtype)
+            data[col] = data[col].fillna(fv).astype(data[col].dtype.numpy_dtype)  # pyrefly: ignore[missing-attribute]
         elif isinstance(data[col].dtype, ExtensionDtype):
             if getattr(data[col].dtype, "numpy_dtype", None) is not None:
-                data[col] = data[col].astype(data[col].dtype.numpy_dtype)
+                data[col] = data[col].astype(data[col].dtype.numpy_dtype)  # pyrefly: ignore[missing-attribute]
             elif is_string_dtype(data[col].dtype):
                 # TODO could avoid converting string dtype to object here,
                 # but handle string dtype in _encode_strings
@@ -520,12 +520,12 @@ def _cast_to_stata_types(data: DataFrame) -> DataFrame:
         empty_df = data.shape[0] == 0
         for c_data in conversion_data:
             if dtype == c_data[0]:
-                if empty_df or data[col].max() <= np.iinfo(c_data[1]).max:
+                if empty_df or data[col].max() <= np.iinfo(c_data[1]).max:  # pyrefly: ignore[invalid-argument]
                     dtype = c_data[1]
                 else:
                     dtype = c_data[2]
                 if c_data[2] == np.int64:  # Warn if necessary
-                    if data[col].max() >= 2**53:
+                    if data[col].max() >= 2**53:  # pyrefly: ignore[invalid-argument]
                         ws = precision_loss_doc.format("uint64", "float64")
 
                 data[col] = data[col].astype(dtype)
@@ -533,19 +533,19 @@ def _cast_to_stata_types(data: DataFrame) -> DataFrame:
         # Check values and upcast if necessary
 
         if dtype == np.int8 and not empty_df:
-            if data[col].max() > 100 or data[col].min() < -127:
+            if data[col].max() > 100 or data[col].min() < -127:  # pyrefly: ignore[invalid-argument]
                 data[col] = data[col].astype(np.int16)
         elif dtype == np.int16 and not empty_df:
-            if data[col].max() > 32740 or data[col].min() < -32767:
+            if data[col].max() > 32740 or data[col].min() < -32767:  # pyrefly: ignore[invalid-argument]
                 data[col] = data[col].astype(np.int32)
         elif dtype == np.int64:
-            if empty_df or (
+            if empty_df or (  # pyrefly: ignore[invalid-argument]
                 data[col].max() <= 2147483620 and data[col].min() >= -2147483647
             ):
                 data[col] = data[col].astype(np.int32)
             else:
                 data[col] = data[col].astype(np.float64)
-                if data[col].max() >= 2**53 or data[col].min() <= -(2**53):
+                if data[col].max() >= 2**53 or data[col].min() <= -(2**53):  # pyrefly: ignore[invalid-argument]
                     ws = precision_loss_doc.format("int64", "float64")
         elif dtype in (np.float32, np.float64):
             if np.isinf(data[col]).any():
@@ -563,7 +563,7 @@ def _cast_to_stata_types(data: DataFrame) -> DataFrame:
                         f"supported by Stata ({float64_max})"
                     )
         if is_nullable_int:
-            if orig_missing.any():
+            if orig_missing.any():  # pyrefly: ignore[invalid-argument]
                 # Replace missing by Stata sentinel value
                 sentinel = StataMissingValue.BASE_MISSING_VALUES[data[col].dtype.name]
                 data.loc[orig_missing, col] = sentinel
@@ -604,14 +604,14 @@ class StataValueLabel:
     def _prepare_value_labels(self) -> None:
         """Encode value labels."""
 
-        self.text_len = 0
-        self.txt: list[bytes] = []
-        self.n = 0
+        self.text_len = 0  # pyrefly: ignore[implicitly-defined-attribute]
+        self.txt: list[bytes] = []  # pyrefly: ignore[implicitly-defined-attribute]
+        self.n = 0  # pyrefly: ignore[implicitly-defined-attribute]
         # Offsets (length of categories), converted to int32
-        self.off = np.array([], dtype=np.int32)
+        self.off = np.array([], dtype=np.int32)  # pyrefly: ignore[implicitly-defined-attribute]
         # Values, converted to int32
-        self.val = np.array([], dtype=np.int32)
-        self.len = 0
+        self.val = np.array([], dtype=np.int32)  # pyrefly: ignore[implicitly-defined-attribute]
+        self.len = 0  # pyrefly: ignore[implicitly-defined-attribute]
 
         # Compute lengths and setup lists of offsets and labels
         offsets: list[int] = []
@@ -706,7 +706,7 @@ class StataNonCatValueLabel(StataValueLabel):
         Encoding to use for value labels.
     """
 
-    def __init__(
+    def __init__(  # pyrefly: ignore[missing-super-call]
         self,
         labname: str,
         value_labels: dict[float, str],
@@ -717,7 +717,7 @@ class StataNonCatValueLabel(StataValueLabel):
 
         self.labname = labname
         self._encoding = encoding
-        self.value_labels = sorted(  # type: ignore[assignment]
+        self.value_labels = sorted(  # type: ignore[assignment]  # pyrefly: ignore[bad-assignment]
             value_labels.items(), key=lambda x: x[0]
         )
         self._prepare_value_labels()
@@ -1118,7 +1118,7 @@ class StataReader(StataParser, abc.Iterator[DataFrame]):
     (2, 1)
     """
 
-    _path_or_buf: IO[bytes]  # Will be assigned by `_open_file`.
+    _path_or_buf: IO[bytes]  # Will be assigned by `_open_file`.  # pyrefly: ignore[uninitialized-instance-variable]
 
     def __init__(
         self,
@@ -1229,31 +1229,31 @@ class StataReader(StataParser, abc.Iterator[DataFrame]):
             self._encoding = "utf-8"
 
     def _read_int8(self) -> int:
-        return struct.unpack("b", self._path_or_buf.read(1))[0]
+        return struct.unpack("b", self._path_or_buf.read(1))[0]  # pyrefly: ignore[no-any-return-explicit]
 
     def _read_uint8(self) -> int:
-        return struct.unpack("B", self._path_or_buf.read(1))[0]
+        return struct.unpack("B", self._path_or_buf.read(1))[0]  # pyrefly: ignore[no-any-return-explicit]
 
     def _read_uint16(self) -> int:
-        return struct.unpack(f"{self._byteorder}H", self._path_or_buf.read(2))[0]
+        return struct.unpack(f"{self._byteorder}H", self._path_or_buf.read(2))[0]  # pyrefly: ignore[no-any-return-explicit]
 
     def _read_uint32(self) -> int:
-        return struct.unpack(f"{self._byteorder}I", self._path_or_buf.read(4))[0]
+        return struct.unpack(f"{self._byteorder}I", self._path_or_buf.read(4))[0]  # pyrefly: ignore[no-any-return-explicit]
 
     def _read_uint64(self) -> int:
-        return struct.unpack(f"{self._byteorder}Q", self._path_or_buf.read(8))[0]
+        return struct.unpack(f"{self._byteorder}Q", self._path_or_buf.read(8))[0]  # pyrefly: ignore[no-any-return-explicit]
 
     def _read_int16(self) -> int:
-        return struct.unpack(f"{self._byteorder}h", self._path_or_buf.read(2))[0]
+        return struct.unpack(f"{self._byteorder}h", self._path_or_buf.read(2))[0]  # pyrefly: ignore[no-any-return-explicit]
 
     def _read_int32(self) -> int:
-        return struct.unpack(f"{self._byteorder}i", self._path_or_buf.read(4))[0]
+        return struct.unpack(f"{self._byteorder}i", self._path_or_buf.read(4))[0]  # pyrefly: ignore[no-any-return-explicit]
 
     def _read_int64(self) -> int:
-        return struct.unpack(f"{self._byteorder}q", self._path_or_buf.read(8))[0]
+        return struct.unpack(f"{self._byteorder}q", self._path_or_buf.read(8))[0]  # pyrefly: ignore[no-any-return-explicit]
 
     def _read_char8(self) -> bytes:
-        return struct.unpack("c", self._path_or_buf.read(1))[0]
+        return struct.unpack("c", self._path_or_buf.read(1))[0]  # pyrefly: ignore[no-any-return-explicit]
 
     def _read_int16_count(self, count: int) -> tuple[int, ...]:
         return struct.unpack(
@@ -1271,57 +1271,57 @@ class StataReader(StataParser, abc.Iterator[DataFrame]):
     def _read_new_header(self) -> None:
         # The first part of the header is common to 117 - 119.
         self._path_or_buf.read(27)  # stata_dta><header><release>
-        self._format_version = int(self._path_or_buf.read(3))
+        self._format_version = int(self._path_or_buf.read(3))  # pyrefly: ignore[implicitly-defined-attribute]
         if self._format_version not in _new_format_versions:
             raise ValueError(_version_error.format(version=self._format_version))
         self._set_encoding()
         self._path_or_buf.read(21)  # </release><byteorder>
-        self._byteorder = ">" if self._path_or_buf.read(3) == b"MSF" else "<"
+        self._byteorder = ">" if self._path_or_buf.read(3) == b"MSF" else "<"  # pyrefly: ignore[implicitly-defined-attribute]
         self._path_or_buf.read(15)  # </byteorder><K>
-        self._nvar = (
+        self._nvar = (  # pyrefly: ignore[implicitly-defined-attribute]
             self._read_uint16() if self._format_version <= 118 else self._read_uint32()
         )
         self._path_or_buf.read(7)  # </K><N>
 
-        self._nobs = self._get_nobs()
+        self._nobs = self._get_nobs()  # pyrefly: ignore[implicitly-defined-attribute]
         self._path_or_buf.read(11)  # </N><label>
-        self._data_label = self._get_data_label()
+        self._data_label = self._get_data_label()  # pyrefly: ignore[implicitly-defined-attribute]
         self._path_or_buf.read(19)  # </label><timestamp>
-        self._time_stamp = self._get_time_stamp()
+        self._time_stamp = self._get_time_stamp()  # pyrefly: ignore[implicitly-defined-attribute]
         self._path_or_buf.read(26)  # </timestamp></header><map>
         self._path_or_buf.read(8)  # 0x0000000000000000
         self._path_or_buf.read(8)  # position of <map>
 
-        self._seek_vartypes = self._read_int64() + 16
-        self._seek_varnames = self._read_int64() + 10
-        self._seek_sortlist = self._read_int64() + 10
-        self._seek_formats = self._read_int64() + 9
-        self._seek_value_label_names = self._read_int64() + 19
+        self._seek_vartypes = self._read_int64() + 16  # pyrefly: ignore[implicitly-defined-attribute]
+        self._seek_varnames = self._read_int64() + 10  # pyrefly: ignore[implicitly-defined-attribute]
+        self._seek_sortlist = self._read_int64() + 10  # pyrefly: ignore[implicitly-defined-attribute]
+        self._seek_formats = self._read_int64() + 9  # pyrefly: ignore[implicitly-defined-attribute]
+        self._seek_value_label_names = self._read_int64() + 19  # pyrefly: ignore[implicitly-defined-attribute]
 
         # Requires version-specific treatment
-        self._seek_variable_labels = self._get_seek_variable_labels()
+        self._seek_variable_labels = self._get_seek_variable_labels()  # pyrefly: ignore[implicitly-defined-attribute]
 
         self._path_or_buf.read(8)  # <characteristics>
-        self._data_location = self._read_int64() + 6
-        self._seek_strls = self._read_int64() + 7
-        self._seek_value_labels = self._read_int64() + 14
+        self._data_location = self._read_int64() + 6  # pyrefly: ignore[implicitly-defined-attribute]
+        self._seek_strls = self._read_int64() + 7  # pyrefly: ignore[implicitly-defined-attribute]
+        self._seek_value_labels = self._read_int64() + 14  # pyrefly: ignore[implicitly-defined-attribute]
 
-        self._typlist, self._dtyplist = self._get_dtypes(self._seek_vartypes)
+        self._typlist, self._dtyplist = self._get_dtypes(self._seek_vartypes)  # pyrefly: ignore[implicitly-defined-attribute, non-convergent-recursion]
 
         self._path_or_buf.seek(self._seek_varnames)
-        self._varlist = self._get_varlist()
+        self._varlist = self._get_varlist()  # pyrefly: ignore[implicitly-defined-attribute]
 
         self._path_or_buf.seek(self._seek_sortlist)
-        self._srtlist = self._read_int16_count(self._nvar + 1)[:-1]
+        self._srtlist = self._read_int16_count(self._nvar + 1)[:-1]  # pyrefly: ignore[implicitly-defined-attribute]
 
         self._path_or_buf.seek(self._seek_formats)
-        self._fmtlist = self._get_fmtlist()
+        self._fmtlist = self._get_fmtlist()  # pyrefly: ignore[implicitly-defined-attribute, non-convergent-recursion]
 
         self._path_or_buf.seek(self._seek_value_label_names)
-        self._lbllist = self._get_lbllist()
+        self._lbllist = self._get_lbllist()  # pyrefly: ignore[implicitly-defined-attribute, non-convergent-recursion]
 
         self._path_or_buf.seek(self._seek_variable_labels)
-        self._variable_labels = self._get_variable_labels()
+        self._variable_labels = self._get_variable_labels()  # pyrefly: ignore[implicitly-defined-attribute]
 
     # Get data type information, works for versions 117-119.
     def _get_dtypes(
@@ -1337,12 +1337,12 @@ class StataReader(StataParser, abc.Iterator[DataFrame]):
                 dtyplist.append(str(typ))
             else:
                 try:
-                    typlist.append(self.TYPE_MAP_XML[typ])  # type: ignore[arg-type]
-                    dtyplist.append(self.DTYPE_MAP_XML[typ])  # type: ignore[arg-type]
+                    typlist.append(self.TYPE_MAP_XML[typ])  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
+                    dtyplist.append(self.DTYPE_MAP_XML[typ])  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
                 except KeyError as err:
                     raise ValueError(f"cannot convert stata types [{typ}]") from err
 
-        return typlist, dtyplist  # type: ignore[return-value]
+        return typlist, dtyplist  # type: ignore[return-value]  # pyrefly: ignore[bad-return]
 
     def _get_varlist(self) -> list[str]:
         # 33 in order formats, 129 in formats 118 and 119
@@ -1432,7 +1432,7 @@ class StataReader(StataParser, abc.Iterator[DataFrame]):
             raise ValueError
 
     def _read_old_header(self, first_char: bytes) -> None:
-        self._format_version = int(first_char[0])
+        self._format_version = int(first_char[0])  # pyrefly: ignore[unnecessary-type-conversion]
         if self._format_version not in _old_format_versions:
             raise ValueError(_version_error.format(version=self._format_version))
         self._set_encoding()
@@ -1441,7 +1441,7 @@ class StataReader(StataParser, abc.Iterator[DataFrame]):
         # even though for later releases strictly speaking the value should
         # be either one or two to be valid
         self._byteorder = ">" if self._read_int8() == 0x1 else "<"
-        self._filetype = self._read_int8()
+        self._filetype = self._read_int8()  # pyrefly: ignore[implicitly-defined-attribute]
         self._path_or_buf.read(1)  # unused
 
         self._nvar = self._read_uint16()
@@ -1454,7 +1454,7 @@ class StataReader(StataParser, abc.Iterator[DataFrame]):
 
         # descriptors
         if self._format_version >= 111:
-            typlist = [int(c) for c in self._path_or_buf.read(self._nvar)]
+            typlist = [int(c) for c in self._path_or_buf.read(self._nvar)]  # pyrefly: ignore[unnecessary-type-conversion]
         else:
             buf = self._path_or_buf.read(self._nvar)
             typlistb = np.frombuffer(buf, dtype=np.uint8)
@@ -1463,7 +1463,7 @@ class StataReader(StataParser, abc.Iterator[DataFrame]):
                 if tp in self.OLD_TYPE_MAPPING:
                     typlist.append(self.OLD_TYPE_MAPPING[tp])  # type: ignore[index]
                 else:
-                    typlist.append(tp - 127)  # type: ignore[arg-type]
+                    typlist.append(tp - 127)  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
 
         try:
             self._typlist = [self.TYPE_MAP[typ] for typ in typlist]
@@ -1634,7 +1634,7 @@ the string values returned are correct."""
     def _read_strls(self) -> None:
         self._path_or_buf.seek(self._seek_strls)
         # Wrap v_o in a string to allow uint64 values as keys on 32bit OS
-        self.GSO = {"0": ""}
+        self.GSO = {"0": ""}  # pyrefly: ignore[implicitly-defined-attribute]
         while True:
             if self._path_or_buf.read(3) != b"GSO":
                 break
@@ -1801,7 +1801,10 @@ the string values returned are correct."""
             if convert_categoricals:
                 self._read_value_labels()
                 data = self._do_convert_categoricals(
-                    data, self._value_label_dict, self._lbllist, order_categoricals
+                    data,
+                    self._value_label_dict,
+                    self._lbllist,  # pyrefly: ignore[bad-argument-type]
+                    order_categoricals,
                 )
             return data
 
@@ -1871,14 +1874,18 @@ the string values returned are correct."""
 
         if convert_dates:
             for i, fmt in enumerate(self._fmtlist):
-                if any(fmt.startswith(date_fmt) for date_fmt in _date_formats):
+                if any(fmt.startswith(date_fmt) for date_fmt in _date_formats):  # pyrefly: ignore[missing-attribute]
                     data.isetitem(
-                        i, _stata_elapsed_date_to_datetime_vec(data.iloc[:, i], fmt)
+                        i,
+                        _stata_elapsed_date_to_datetime_vec(data.iloc[:, i], fmt),  # pyrefly: ignore[bad-argument-type]
                     )
 
         if convert_categoricals:
             data = self._do_convert_categoricals(
-                data, self._value_label_dict, self._lbllist, order_categoricals
+                data,
+                self._value_label_dict,
+                self._lbllist,  # pyrefly: ignore[bad-argument-type]
+                order_categoricals,
             )
 
         if not preserve_dtypes:
@@ -2008,7 +2015,7 @@ the string values returned are correct."""
             self._lbllist = lbllist  # type: ignore[assignment]
             self._column_selector_set = True
 
-        return data[columns]
+        return data[columns]  # pyrefly: ignore[bad-return]
 
     def _do_convert_categoricals(
         self,
@@ -2029,10 +2036,10 @@ the string values returned are correct."""
                 vl = value_label_dict[label]
                 keys = np.array(list(vl.keys()))
                 column = data[col]
-                key_matches = column.isin(keys)
+                key_matches = column.isin(keys)  # pyrefly: ignore[bad-argument-type]
                 # An empty column has no codes to take the categories from, so use
                 # all the value labels, as when iterating.
-                if (self._using_iterator or column.empty) and key_matches.all():
+                if (self._using_iterator or column.empty) and key_matches.all():  # pyrefly: ignore[invalid-argument]
                     initial_categories: np.ndarray | None = keys
                     # If all categories are in the keys and we are iterating,
                     # use the same keys for all chunks. If some are missing
@@ -2087,7 +2094,7 @@ The repeated labels are:
                 cat_series = Series(cat_data, index=data.index, copy=False)
                 cat_converted_data.append((col, cat_series))
             else:
-                cat_converted_data.append((col, data[col]))
+                cat_converted_data.append((col, data[col]))  # pyrefly: ignore[bad-argument-type]
         data = DataFrame(dict(cat_converted_data), copy=False)
         return data
 
@@ -2685,7 +2692,7 @@ class StataWriter(StataParser):
             byteorder = sys.byteorder
         self._byteorder = _set_endianness(byteorder)
         self._fname = fname
-        self.type_converters = {253: np.int32, 252: np.int16, 251: np.int8}
+        self.type_converters = {253: np.int32, 252: np.int16, 251: np.int8}  # pyrefly: ignore[bad-assignment]
 
     def _write(self, to_write: str) -> None:
         """
@@ -2747,7 +2754,7 @@ class StataWriter(StataParser):
         data_formatted = []
         for col, col_is_cat in zip(data, is_cat, strict=True):
             if col_is_cat:
-                svl = StataValueLabel(data[col], encoding=self._encoding)
+                svl = StataValueLabel(data[col], encoding=self._encoding)  # pyrefly: ignore[bad-argument-type]
                 self._value_labels.append(svl)
                 dtype = data[col].cat.codes.dtype
                 if dtype == np.int64:
@@ -2898,11 +2905,11 @@ class StataWriter(StataParser):
         return data
 
     def _set_formats_and_types(self, dtypes: Series) -> None:
-        self.fmtlist: list[str] = []
-        self.typlist: list[int] = []
+        self.fmtlist: list[str] = []  # pyrefly: ignore[implicitly-defined-attribute]
+        self.typlist: list[int] = []  # pyrefly: ignore[implicitly-defined-attribute]
         for col, dtype in dtypes.items():
-            self.fmtlist.append(_dtype_to_default_stata_fmt(dtype, self.data[col]))
-            self.typlist.append(_dtype_to_stata_type(dtype, self.data[col]))
+            self.fmtlist.append(_dtype_to_default_stata_fmt(dtype, self.data[col]))  # pyrefly: ignore[bad-argument-type]
+            self.typlist.append(_dtype_to_stata_type(dtype, self.data[col]))  # pyrefly: ignore[bad-argument-type]
 
     def _prepare_pandas(self, data: DataFrame) -> None:
         # NOTE: we might need a different API / class for pandas objects so
@@ -2939,9 +2946,9 @@ class StataWriter(StataParser):
         # Convert categoricals to int data, and strip labels
         data = self._prepare_categoricals(data)
 
-        self.nobs, self.nvar = data.shape
+        self.nobs, self.nvar = data.shape  # pyrefly: ignore[implicitly-defined-attribute]
         self.data = data
-        self.varlist = data.columns.tolist()
+        self.varlist = data.columns.tolist()  # pyrefly: ignore[implicitly-defined-attribute]
 
         dtypes = data.dtypes
 
@@ -3058,7 +3065,7 @@ supported types."""
             compression=self._compression,
             is_text=False,
             storage_options=self.storage_options,
-        ) as self.handles:
+        ) as self.handles:  # pyrefly: ignore[implicitly-defined-attribute]
             if self.handles.compression["method"] is not None:
                 # ZipFile creates a file (with the same name) for each write call.
                 # Write it first into a buffer and then write the buffer to the ZipFile.
@@ -3260,7 +3267,8 @@ supported types."""
             for i, col in enumerate(data):
                 if i in convert_dates:
                     data[col] = _datetime_to_stata_elapsed_vec(
-                        data[col], self.fmtlist[i]
+                        data[col],  # pyrefly: ignore[bad-argument-type]
+                        self.fmtlist[i],
                     )
         # 2. Convert strls
         data = self._convert_strls(data)
@@ -3279,8 +3287,8 @@ supported types."""
             else:
                 dtype = data[col].dtype
                 if not native_byteorder:
-                    dtype = dtype.newbyteorder(self._byteorder)
-                dtypes[col] = dtype
+                    dtype = dtype.newbyteorder(self._byteorder)  # pyrefly: ignore[missing-attribute]
+                dtypes[col] = dtype  # pyrefly: ignore[unsupported-operation]
 
         return data.to_records(index=False, column_dtypes=dtypes)
 
@@ -3417,10 +3425,10 @@ class StataStrLWriter:
     def _convert_key(self, key: tuple[int, int]) -> int:
         v, o = key
         if self._native_byteorder:
-            return v + self._o_offet * o
+            return v + self._o_offet * o  # pyrefly: ignore[no-any-return-explicit]
         else:
             # v, o will be swapped when applying byteorder
-            return o + self._o_offet * v
+            return o + self._o_offet * v  # pyrefly: ignore[no-any-return-explicit]
 
     def generate_table(self) -> tuple[dict[str, tuple[int, int]], DataFrame]:
         """
@@ -3912,13 +3920,13 @@ class StataWriter117(StataWriter):
             force_strl = col in self._convert_strl
             fmt = _dtype_to_default_stata_fmt(
                 dtype,
-                self.data[col],
+                self.data[col],  # pyrefly: ignore[bad-argument-type]
                 dta_version=self._dta_version,
                 force_strl=force_strl,
             )
             self.fmtlist.append(fmt)
             self.typlist.append(
-                _dtype_to_stata_type_117(dtype, self.data[col], force_strl)
+                _dtype_to_stata_type_117(dtype, self.data[col], force_strl)  # pyrefly: ignore[bad-argument-type]
             )
 
 
@@ -4017,7 +4025,7 @@ class StataWriterUTF8(StataWriter117):
     >>> writer.write_file()
     """
 
-    _encoding: Literal["utf-8"] = "utf-8"
+    _encoding: Literal["utf-8"] = "utf-8"  # pyrefly: ignore[bad-override-mutable-attribute]
 
     def __init__(
         self,

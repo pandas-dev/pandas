@@ -25,7 +25,7 @@ def _get_commit_hash() -> str | None:
     Use vendored versioneer code to get git hash, which handles
     git worktree correctly.
     """
-    from pandas._version_meson import (  # pyright: ignore [reportMissingImports]
+    from pandas._version_meson import (
         __git_version__,
     )
 
@@ -136,7 +136,7 @@ def show_versions(as_json: str | bool = False) -> None:
         j = {"system": sys_info, "dependencies": deps}
 
         if as_json is True:
-            sys.stdout.writelines(json.dumps(j, indent=2))
+            sys.stdout.writelines(json.dumps(j, indent=2))  # pyrefly: ignore[string-as-iterable]
         else:
             assert isinstance(as_json, str)  # needed for mypy
             with open(as_json, "w", encoding="utf-8") as f:

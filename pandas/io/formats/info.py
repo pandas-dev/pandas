@@ -92,8 +92,8 @@ class _BaseInfo(ABC):
         values.
     """
 
-    data: DataFrame | Series
-    memory_usage: bool | str
+    data: DataFrame | Series  # pyrefly: ignore[uninitialized-instance-variable]
+    memory_usage: bool | str  # pyrefly: ignore[uninitialized-instance-variable]
 
     @property
     @abstractmethod
@@ -171,7 +171,7 @@ class DataFrameInfo(_BaseInfo):
         data: DataFrame,
         memory_usage: bool | str | None = None,
     ) -> None:
-        self.data: DataFrame = data
+        self.data: DataFrame = data  # pyrefly: ignore[bad-override-mutable-attribute]
         self.memory_usage = _initialize_memory_usage(memory_usage)
 
     @property
@@ -188,7 +188,7 @@ class DataFrameInfo(_BaseInfo):
         dtypes
             Dtype of each of the DataFrame's columns.
         """
-        return self.data.dtypes
+        return self.data.dtypes  # pyrefly: ignore[no-any-return-explicit]
 
     @property
     def ids(self) -> Index:
@@ -215,7 +215,7 @@ class DataFrameInfo(_BaseInfo):
     @property
     def memory_usage_bytes(self) -> int:
         deep = self.memory_usage == "deep"
-        return self.data.memory_usage(index=True, deep=deep).sum()
+        return self.data.memory_usage(index=True, deep=deep).sum()  # pyrefly: ignore[no-any-return-explicit]
 
     def render(
         self,
@@ -244,7 +244,7 @@ class SeriesInfo(_BaseInfo):
         data: Series,
         memory_usage: bool | str | None = None,
     ) -> None:
-        self.data: Series = data
+        self.data: Series = data  # pyrefly: ignore[bad-override-mutable-attribute]
         self.memory_usage = _initialize_memory_usage(memory_usage)
 
     def render(
@@ -308,7 +308,7 @@ class _InfoPrinterAbstract:
         fmt.buffer_put_lines(buf, lines)
 
     @abstractmethod
-    def _create_table_builder(self) -> _TableBuilderAbstract:
+    def _create_table_builder(self) -> _TableBuilderAbstract:  # pyrefly: ignore[invalid-abstract-method]
         """Create instance of table builder."""
 
 
@@ -344,17 +344,17 @@ class _DataFrameInfoPrinter(_InfoPrinterAbstract):
     @property
     def max_rows(self) -> int:
         """Maximum info rows to be displayed."""
-        return config["display"]["max_info_rows"]
+        return config["display"]["max_info_rows"]  # pyrefly: ignore[no-any-return-explicit]
 
     @property
     def exceeds_info_cols(self) -> bool:
         """Check if number of columns to be summarized does not exceed maximum."""
-        return bool(self.col_count > self.max_cols)
+        return bool(self.col_count > self.max_cols)  # pyrefly: ignore[unnecessary-type-conversion]
 
     @property
     def exceeds_info_rows(self) -> bool:
         """Check if number of rows to be summarized does not exceed maximum."""
-        return bool(len(self.data) > self.max_rows)
+        return bool(len(self.data) > self.max_rows)  # pyrefly: ignore[unnecessary-type-conversion]
 
     @property
     def col_count(self) -> int:
@@ -363,12 +363,12 @@ class _DataFrameInfoPrinter(_InfoPrinterAbstract):
 
     def _initialize_max_cols(self, max_cols: int | None) -> int:
         if max_cols is None:
-            return config["display"]["max_info_columns"]
+            return config["display"]["max_info_columns"]  # pyrefly: ignore[no-any-return-explicit]
         return max_cols
 
     def _initialize_show_counts(self, show_counts: bool | None) -> bool:
         if show_counts is None:
-            return bool(not self.exceeds_info_cols and not self.exceeds_info_rows)
+            return bool(not self.exceeds_info_cols and not self.exceeds_info_rows)  # pyrefly: ignore[unnecessary-type-conversion]
         else:
             return show_counts
 
@@ -440,8 +440,8 @@ class _TableBuilderAbstract(ABC):
     Abstract builder for info table.
     """
 
-    _lines: list[str]
-    info: _BaseInfo
+    _lines: list[str]  # pyrefly: ignore[uninitialized-instance-variable]
+    info: _BaseInfo  # pyrefly: ignore[uninitialized-instance-variable]
 
     @abstractmethod
     def get_lines(self) -> list[str]:
@@ -491,7 +491,7 @@ class _TableBuilderAbstract(ABC):
         self._lines.append(f"dtypes: {', '.join(collected_dtypes)}")
 
 
-class _DataFrameTableBuilder(_TableBuilderAbstract):
+class _DataFrameTableBuilder(_TableBuilderAbstract):  # pyrefly: ignore[implicit-abstract-class]
     """
     Abstract builder for dataframe info table.
 
@@ -502,7 +502,7 @@ class _DataFrameTableBuilder(_TableBuilderAbstract):
     """
 
     def __init__(self, *, info: DataFrameInfo) -> None:
-        self.info: DataFrameInfo = info
+        self.info: DataFrameInfo = info  # pyrefly: ignore[bad-override-mutable-attribute]
 
     def get_lines(self) -> list[str]:
         self._lines = []
@@ -560,15 +560,15 @@ class _DataFrameTableBuilderNonVerbose(_DataFrameTableBuilder):
         self._lines.append(self.ids._summary(name="Columns"))
 
 
-class _TableBuilderVerboseMixin(_TableBuilderAbstract):
+class _TableBuilderVerboseMixin(_TableBuilderAbstract):  # pyrefly: ignore[implicit-abstract-class]
     """
     Mixin for verbose info output.
     """
 
     SPACING: str = " " * 2
-    strrows: Sequence[Sequence[str]]
-    gross_column_widths: Sequence[int]
-    with_counts: bool
+    strrows: Sequence[Sequence[str]]  # pyrefly: ignore[uninitialized-instance-variable]
+    gross_column_widths: Sequence[int]  # pyrefly: ignore[uninitialized-instance-variable]
+    with_counts: bool  # pyrefly: ignore[uninitialized-instance-variable]
 
     @cached_property
     def _adj(self) -> printing._TextAdjustment:
@@ -672,13 +672,13 @@ class _DataFrameTableBuilderVerbose(_DataFrameTableBuilder, _TableBuilderVerbose
     Dataframe info table builder for verbose output.
     """
 
-    def __init__(
+    def __init__(  # pyrefly: ignore[missing-super-call]
         self,
         *,
         info: DataFrameInfo,
         with_counts: bool,
     ) -> None:
-        self.info = info
+        self.info = info  # pyrefly: ignore[bad-override-mutable-attribute]
         self.with_counts = with_counts
         self.strrows: Sequence[Sequence[str]] = list(self._gen_rows())
         self.gross_column_widths: Sequence[int] = self._get_gross_column_widths()
@@ -735,7 +735,7 @@ class _DataFrameTableBuilderVerbose(_DataFrameTableBuilder, _TableBuilderVerbose
             yield pprint_thing(col)
 
 
-class _SeriesTableBuilder(_TableBuilderAbstract):
+class _SeriesTableBuilder(_TableBuilderAbstract):  # pyrefly: ignore[implicit-abstract-class]
     """
     Abstract builder for series info table.
 
@@ -746,7 +746,7 @@ class _SeriesTableBuilder(_TableBuilderAbstract):
     """
 
     def __init__(self, *, info: SeriesInfo) -> None:
-        self.info: SeriesInfo = info
+        self.info: SeriesInfo = info  # pyrefly: ignore[bad-override-mutable-attribute]
 
     def get_lines(self) -> list[str]:
         self._lines = []
@@ -786,13 +786,13 @@ class _SeriesTableBuilderVerbose(_SeriesTableBuilder, _TableBuilderVerboseMixin)
     Series info table builder for verbose output.
     """
 
-    def __init__(
+    def __init__(  # pyrefly: ignore[missing-super-call]
         self,
         *,
         info: SeriesInfo,
         with_counts: bool,
     ) -> None:
-        self.info = info
+        self.info = info  # pyrefly: ignore[bad-override-mutable-attribute]
         self.with_counts = with_counts
         self.strrows: Sequence[Sequence[str]] = list(self._gen_rows())
         self.gross_column_widths: Sequence[int] = self._get_gross_column_widths()
@@ -833,4 +833,4 @@ def _get_dataframe_dtype_counts(df: DataFrame) -> Mapping[str, int]:
     Create mapping between datatypes and their number of occurrences.
     """
     # groupby dtype.name to collect e.g. Categorical columns
-    return df.dtypes.value_counts().groupby(lambda x: x.name).sum()
+    return df.dtypes.value_counts().groupby(lambda x: x.name).sum()  # pyrefly: ignore[no-any-return-explicit]

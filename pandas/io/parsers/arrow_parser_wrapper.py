@@ -140,7 +140,7 @@ class ArrowParserWrapper(ParserBase):
         Validates keywords before passing to pyarrow.
         """
         encoding: str | None = self.kwds.get("encoding")
-        self.encoding = "utf-8" if encoding is None else encoding
+        self.encoding = "utf-8" if encoding is None else encoding  # pyrefly: ignore[implicitly-defined-attribute]
 
         # GH#66317 validate the single-character options up front so the user
         #  gets the same informative errors as with the other engines instead
@@ -211,7 +211,7 @@ class ArrowParserWrapper(ParserBase):
             date_format = None
         self.kwds["timestamp_parsers"] = date_format
 
-        self.parse_options = {
+        self.parse_options = {  # pyrefly: ignore[implicitly-defined-attribute]
             option_name: option_value
             for option_name, option_value in self.kwds.items()
             if option_value is not None
@@ -242,7 +242,7 @@ class ArrowParserWrapper(ParserBase):
             elif on_bad_lines == ParserBase.BadLineHandleMethod.BLHM_SKIP:
                 self.parse_options["invalid_row_handler"] = lambda _: "skip"
 
-        self.convert_options = {
+        self.convert_options = {  # pyrefly: ignore[implicitly-defined-attribute]
             option_name: option_value
             for option_name, option_value in self.kwds.items()
             if option_value is not None
@@ -339,7 +339,7 @@ class ArrowParserWrapper(ParserBase):
         # GH#48507 pyarrow skips rows before reading the header, so the header
         # is at row skiprows + header.
         skip_rows = skiprows + (header or 0)
-        self.read_options = {
+        self.read_options = {  # pyrefly: ignore[implicitly-defined-attribute]
             "autogenerate_column_names": header is None or self.names is not None,
             "skip_rows": skip_rows,
             "skip_rows_after_names": skip_rows_after_names,
@@ -402,7 +402,7 @@ class ArrowParserWrapper(ParserBase):
     def _adjust_column_names(self, table: pa.Table) -> bool:
         num_cols = len(table.columns)
         multi_index_named = True
-        self._implicit_index_count = 0
+        self._implicit_index_count = 0  # pyrefly: ignore[implicitly-defined-attribute]
         if self.header is None and self.names is None:
             self.names = range(num_cols)
         if self.names is not None and len(self.names) != num_cols:
@@ -478,7 +478,7 @@ class ArrowParserWrapper(ParserBase):
                             and parse_as_dates
                         ):
                             casted = frame[key].astype(new_dtype)
-                            validate_integer_cast(frame[key], casted.dtype)
+                            validate_integer_cast(frame[key], casted.dtype)  # pyrefly: ignore[bad-argument-type]
                             frame[key] = casted
                         del self.dtype[key]
 

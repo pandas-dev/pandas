@@ -279,7 +279,7 @@ class Grouper:
             from pandas.core.resample import TimeGrouper
 
             cls = TimeGrouper
-        return super().__new__(cls)
+        return super().__new__(cls)  # pyrefly: ignore[bad-argument-type]
 
     def __init__(
         self,
@@ -375,9 +375,9 @@ class Grouper:
                 if self._indexer is not None:
                     reverse_indexer = self._indexer.argsort()
                     unsorted_ax = self._grouper.take(reverse_indexer)
-                    ax = unsorted_ax.take(obj.index)  # type: ignore[arg-type]
+                    ax = unsorted_ax.take(obj.index)  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
                 else:
-                    ax = self._grouper.take(obj.index)  # type: ignore[arg-type]
+                    ax = self._grouper.take(obj.index)  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
             else:
                 if key not in obj._info_axis:
                     raise KeyError(f"The grouper name {key} is not found")
@@ -560,8 +560,8 @@ class Grouping:
                 grouping_vector = Series(grouping_vector).to_numpy()
         elif isinstance(getattr(grouping_vector, "dtype", None), CategoricalDtype):
             # a passed Categorical
-            self._orig_cats = grouping_vector.categories
-            grouping_vector = recode_for_groupby(grouping_vector, sort, observed)
+            self._orig_cats = grouping_vector.categories  # pyrefly: ignore[missing-attribute]
+            grouping_vector = recode_for_groupby(grouping_vector, sort, observed)  # pyrefly: ignore[bad-argument-type]
 
         self.grouping_vector = grouping_vector
 
@@ -580,7 +580,7 @@ class Grouping:
     def name(self) -> Hashable:
         ilevel = self._ilevel
         if ilevel is not None:
-            return self._index.names[ilevel]
+            return self._index.names[ilevel]  # pyrefly: ignore[no-any-return-explicit]
 
         if isinstance(self._orig_grouper, (Index, Series)):
             return self._orig_grouper.name
@@ -626,7 +626,7 @@ class Grouping:
     def indices(self) -> dict[Hashable, npt.NDArray[np.intp]]:
         # we have a list of groupers
         if isinstance(self.grouping_vector, ops.BaseGrouper):
-            return self.grouping_vector.indices
+            return self.grouping_vector.indices  # pyrefly: ignore[bad-return]
 
         values = Categorical(self.grouping_vector)
         return values._reverse_indexer()
@@ -647,10 +647,10 @@ class Grouping:
             # preserving the categories / ordered attributes;
             # doesn't (yet - GH#46909) handle dropna=False
             cat = self.grouping_vector
-            categories = cat.categories
+            categories = cat.categories  # pyrefly: ignore[missing-attribute]
 
             if self._observed:
-                ucodes = algorithms.unique1d(cat.codes)
+                ucodes = algorithms.unique1d(cat.codes)  # pyrefly: ignore[missing-attribute]
                 ucodes = ucodes[ucodes != -1]
                 if self._sort:
                     ucodes = np.sort(ucodes)
@@ -659,7 +659,7 @@ class Grouping:
 
             has_dropped_na = False
             if not self._dropna:
-                na_mask = cat.isna()
+                na_mask = cat.isna()  # pyrefly: ignore[missing-attribute]
                 if np.any(na_mask):
                     has_dropped_na = True
                     if self._sort:
@@ -669,19 +669,22 @@ class Grouping:
                         # Insert NA in result based on first appearance, need
                         # the number of unique codes prior
                         na_idx = na_mask.argmax()
-                        na_code = algorithms.nunique_ints(cat.codes[:na_idx])
+                        na_code = algorithms.nunique_ints(cat.codes[:na_idx])  # pyrefly: ignore[missing-attribute]
                     ucodes = np.insert(ucodes, na_code, -1)
 
             uniques = Categorical.from_codes(
-                codes=ucodes, categories=categories, ordered=cat.ordered, validate=False
+                codes=ucodes,
+                categories=categories,
+                ordered=cat.ordered,  # pyrefly: ignore[missing-attribute]
+                validate=False,
             )
-            codes = cat.codes
+            codes = cat.codes  # pyrefly: ignore[missing-attribute]
 
             if has_dropped_na:
                 if not self._sort:
                     # NA code is based on first appearance, increment higher codes
-                    codes = np.where(codes >= na_code, codes + 1, codes)
-                codes = np.where(na_mask, na_code, codes)
+                    codes = np.where(codes >= na_code, codes + 1, codes)  # pyrefly: ignore[unbound-name]
+                codes = np.where(na_mask, na_code, codes)  # pyrefly: ignore[unbound-name]
 
             return codes, uniques
 
@@ -690,7 +693,7 @@ class Grouping:
             codes = self.grouping_vector.codes_info
             # Pass the full Index (not ._values) so DatetimeIndex/TimedeltaIndex
             # freq survives the trip through _with_infer.
-            uniques = self.grouping_vector.result_index  # type: ignore[assignment]
+            uniques = self.grouping_vector.result_index  # type: ignore[assignment]  # pyrefly: ignore[bad-assignment]
         elif self._uniques is not None:
             # GH#50486 Code grouping_vector using _uniques; allows
             # including uniques that are not present in grouping_vector.
@@ -706,7 +709,7 @@ class Grouping:
                 # error: Incompatible types in assignment (expression has type
                 # "Union[ndarray[Any, Any], Index]", variable has type
                 # "Categorical")
-                codes, uniques = algorithms.factorize(  # type: ignore[assignment]
+                codes, uniques = algorithms.factorize(  # type: ignore[assignment]  # pyrefly: ignore[bad-assignment]
                     self.grouping_vector,
                     sort=self._sort,
                     use_na_sentinel=self._dropna,
@@ -914,19 +917,19 @@ def get_grouper(
     for gpr, level in zip(keys, levels, strict=True):
         if is_in_obj(gpr):  # df.groupby(df['name'])
             in_axis = True
-            exclusions.add(gpr.name)
+            exclusions.add(gpr.name)  # pyrefly: ignore[missing-attribute]
 
         elif is_in_axis(gpr):  # df.groupby('name')
             if obj.ndim != 1 and gpr in obj:
                 if validate:
-                    obj._check_label_or_level_ambiguity(gpr, axis=0)
+                    obj._check_label_or_level_ambiguity(gpr, axis=0)  # pyrefly: ignore[bad-argument-type]
                 in_axis, name, gpr = True, gpr, obj[gpr]
                 if gpr.ndim != 1:
                     # non-unique columns; raise here to get the name in the
                     # exception message
                     raise ValueError(f"Grouper for '{name}' not 1-dimensional")
-                exclusions.add(name)
-            elif obj._is_level_reference(gpr, axis=0):
+                exclusions.add(name)  # pyrefly: ignore[bad-argument-type]
+            elif obj._is_level_reference(gpr, axis=0):  # pyrefly: ignore[bad-argument-type]
                 in_axis, level, gpr = False, gpr, None
             else:
                 raise KeyError(gpr)

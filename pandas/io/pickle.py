@@ -285,10 +285,10 @@ def read_pickle(
             with warnings.catch_warnings(record=True):
                 # We want to silence any warnings about, e.g. moved modules.
                 warnings.simplefilter("ignore", Warning)
-                return pickle.load(handles.handle)
+                return pickle.load(handles.handle)  # pyrefly: ignore[no-any-return-explicit]
         except excs_to_catch:
             # e.g.
             #  "No module named 'pandas.core.sparse.series'"
             #  "Can't get attribute '_nat_unpickle' on <module 'pandas._libs.tslib"
             handles.handle.seek(0)
-            return pickle_compat.Unpickler(handles.handle).load()
+            return pickle_compat.Unpickler(handles.handle).load()  # pyrefly: ignore[no-any-return-explicit]

@@ -218,7 +218,7 @@ def hash_pandas_object(
                 for _ in [None]
             )
             arrays = itertools.chain([h], index_iter)
-            h = combine_hash_arrays(arrays, 2)
+            h = combine_hash_arrays(arrays, 2)  # pyrefly: ignore[bad-argument-type]
 
         ser = Series(h, index=obj.index, dtype="uint64", copy=False)
 
@@ -244,7 +244,7 @@ def hash_pandas_object(
             # keep `hashes` specifically a generator to keep mypy happy
             _hashes = itertools.chain(hashes, index_hash_generator)
             hashes = (x for x in _hashes)
-        h = combine_hash_arrays(hashes, num_items, len(obj))
+        h = combine_hash_arrays(hashes, num_items, len(obj))  # pyrefly: ignore[bad-argument-type]
 
         ser = Series(h, index=obj.index, dtype="uint64", copy=False)
     else:

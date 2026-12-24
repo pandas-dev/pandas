@@ -260,7 +260,7 @@ class BaseWindow(SelectionMixin["NDFrame"]):
         obj subset to numeric-only columns.
         """
         result = obj.select_dtypes(include=["number"], exclude=["timedelta"])
-        return result
+        return result  # pyrefly: ignore[no-any-return-explicit]
 
     def _create_data(self, obj: NDFrameT, numeric_only: bool = False) -> NDFrameT:
         """
@@ -273,7 +273,7 @@ class BaseWindow(SelectionMixin["NDFrame"]):
             obj = self._make_numeric_only(obj)
         return obj
 
-    def _gotitem(self, key, ndim, subset=None):
+    def _gotitem(self, key, ndim, subset=None):  # pyrefly: ignore[bad-override]
         """
         Sub-classes to define. Return a sliced object.
 
@@ -296,7 +296,7 @@ class BaseWindow(SelectionMixin["NDFrame"]):
             # a Series subset no longer has the ``on`` column, GH#43769
             kwargs["on"] = self._on
 
-        selection = self._infer_selection(key, subset)
+        selection = self._infer_selection(key, subset)  # pyrefly: ignore[bad-argument-type]
         new_win = type(self)(subset, selection=selection, **kwargs)
         return new_win
 
@@ -427,7 +427,7 @@ class BaseWindow(SelectionMixin["NDFrame"]):
                 window_size=self._win_freq_i8,
                 center=self.center,
             )
-        return FixedWindowIndexer(window_size=self.window)
+        return FixedWindowIndexer(window_size=self.window)  # pyrefly: ignore[bad-argument-type]
 
     def _apply_series(
         self, homogeneous_func: Callable[..., ArrayLike], name: str | None = None
@@ -447,7 +447,7 @@ class BaseWindow(SelectionMixin["NDFrame"]):
 
         result = homogeneous_func(values)
         index = self._slice_axis_for_step(obj.index, result)
-        return obj._constructor(result, index=index, name=obj.name)
+        return obj._constructor(result, index=index, name=obj.name)  # pyrefly: ignore[bad-return]
 
     def _apply_columnwise(
         self,
@@ -487,14 +487,14 @@ class BaseWindow(SelectionMixin["NDFrame"]):
         index = self._slice_axis_for_step(
             obj.index, res_values[0] if len(res_values) > 0 else None
         )
-        df = type(obj)._from_arrays(
+        df = type(obj)._from_arrays(  # pyrefly: ignore[missing-attribute]
             res_values,
             index=index,
             columns=obj.columns.take(taker),
             verify_integrity=False,
         )
 
-        return self._resolve_output(df, obj)
+        return self._resolve_output(df, obj)  # pyrefly: ignore[bad-argument-type]
 
     def _apply_tablewise(
         self,
@@ -518,7 +518,7 @@ class BaseWindow(SelectionMixin["NDFrame"]):
         )
         out = obj._constructor(result, index=index, columns=columns)
 
-        return self._resolve_output(out, obj)
+        return self._resolve_output(out, obj)  # pyrefly: ignore[bad-argument-type]
 
     def _apply_pairwise(
         self,
@@ -650,9 +650,9 @@ class BaseWindow(SelectionMixin["NDFrame"]):
         else:
             columns = self._slice_axis_for_step(obj.columns, result.T)
             out = obj._constructor(result, index=index, columns=columns)
-            return self._resolve_output(out, obj)
+            return self._resolve_output(out, obj)  # pyrefly: ignore[bad-argument-type]
 
-    def aggregate(self, func=None, *args, **kwargs):
+    def aggregate(self, func=None, *args, **kwargs):  # pyrefly: ignore[bad-override]
         relabeling, func, columns, order = reconstruct_func(func, **kwargs)
         if relabeling:
             kwargs = {}
@@ -664,7 +664,7 @@ class BaseWindow(SelectionMixin["NDFrame"]):
             return self.apply(func, raw=False, args=args, kwargs=kwargs)
         return result
 
-    agg = aggregate
+    agg = aggregate  # pyrefly: ignore[bad-override]
 
 
 class BaseWindowGroupBy(BaseWindow):
@@ -1145,7 +1145,7 @@ class Window(BaseWindow):
         signal = import_optional_dependency(
             "scipy.signal.windows", extra="Scipy is required to generate window weight."
         )
-        self._scipy_weight_generator = getattr(signal, self.win_type, None)
+        self._scipy_weight_generator = getattr(signal, self.win_type, None)  # pyrefly: ignore[implicitly-defined-attribute]
         if self._scipy_weight_generator is None:
             raise ValueError(f"Invalid win_type {self.win_type}")
 
@@ -1197,7 +1197,7 @@ class Window(BaseWindow):
         y : type of input
         """
         # "None" not callable  [misc]
-        window = self._scipy_weight_generator(  # type: ignore[misc]
+        window = self._scipy_weight_generator(  # type: ignore[misc]  # pyrefly: ignore[not-callable]
             self.window, **kwargs
         )
         offset = (len(window) - 1) // 2 if self.center else 0
@@ -1302,10 +1302,10 @@ class Window(BaseWindow):
         1  1.5  4.5  7.5
         2  2.5  5.5  8.5
         """
-        result = ResamplerWindowApply(self, func, args=args, kwargs=kwargs).agg()
+        result = ResamplerWindowApply(self, func, args=args, kwargs=kwargs).agg()  # pyrefly: ignore[bad-argument-type]
         if result is None:
             # these must apply directly
-            result = func(self)  # pyright: ignore[reportOptionalCall]
+            result = func(self)  # pyrefly: ignore[not-callable]
 
         return result
 
@@ -1367,7 +1367,7 @@ class Window(BaseWindow):
         # "Callable[[ndarray, ndarray, int], ndarray]"; expected
         # "Callable[[ndarray, int, int], ndarray]"
         return self._apply(
-            window_func,  # type: ignore[arg-type]
+            window_func,  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
             name="sum",
             numeric_only=numeric_only,
             **kwargs,
@@ -1428,7 +1428,7 @@ class Window(BaseWindow):
         # "Callable[[ndarray, ndarray, int], ndarray]"; expected
         # "Callable[[ndarray, int, int], ndarray]"
         return self._apply(
-            window_func,  # type: ignore[arg-type]
+            window_func,  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
             name="mean",
             numeric_only=numeric_only,
             **kwargs,
@@ -1489,7 +1489,7 @@ class Window(BaseWindow):
         """
         window_func = partial(window_aggregations.roll_weighted_var, ddof=ddof)
         kwargs.pop("name", None)
-        return self._apply(window_func, name="var", numeric_only=numeric_only, **kwargs)
+        return self._apply(window_func, name="var", numeric_only=numeric_only, **kwargs)  # pyrefly: ignore[bad-argument-type]
 
     def std(self, ddof: int = 1, numeric_only: bool = False, **kwargs):
         """
@@ -1948,7 +1948,11 @@ class RollingAndExpandingMixin(BaseWindow):
             return Series(result, index=x.index, name=x.name, copy=False)
 
         return self._apply_pairwise(
-            self._selected_obj, other, pairwise, cov_func, numeric_only
+            self._selected_obj,  # pyrefly: ignore[bad-argument-type]
+            other,
+            pairwise,
+            cov_func,
+            numeric_only,
         )
 
     def corr(
@@ -1988,7 +1992,11 @@ class RollingAndExpandingMixin(BaseWindow):
             return Series(result, index=x.index, name=x.name, copy=False)
 
         return self._apply_pairwise(
-            self._selected_obj, other, pairwise, corr_func, numeric_only
+            self._selected_obj,  # pyrefly: ignore[bad-argument-type]
+            other,
+            pairwise,
+            corr_func,
+            numeric_only,
         )
 
 
@@ -2027,12 +2035,12 @@ class Rolling(RollingAndExpandingMixin):
             if isinstance(self._on, PeriodIndex):
                 # error: Incompatible types in assignment (expression has type
                 # "float", variable has type "Optional[int]")
-                self._win_freq_i8 = freq.nanos / (  # type: ignore[assignment]
+                self._win_freq_i8 = freq.nanos / (  # type: ignore[assignment]  # pyrefly: ignore[bad-assignment]
                     self._on.freq.nanos / self._on.freq.n
                 )
             else:
                 try:
-                    unit = dtype_to_unit(self._on.dtype)  # type: ignore[arg-type]
+                    unit = dtype_to_unit(self._on.dtype)  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
                 except TypeError:
                     # if not a datetime dtype, eg for empty dataframes
                     unit = "ns"
@@ -3608,7 +3616,7 @@ class RollingGroupBy(BaseWindowGroupBy, Rolling):
             window = self.window
         window_indexer = GroupByIndexer(
             index_array=index_array,
-            window_size=window,
+            window_size=window,  # pyrefly: ignore[bad-argument-type]
             groupby_indices=self._grouper.indices,
             window_indexer=rolling_indexer,
             indexer_kwargs=indexer_kwargs,

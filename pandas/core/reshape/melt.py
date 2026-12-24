@@ -280,7 +280,7 @@ def melt(
     for i, col in enumerate(var_name):
         mdata[col] = frame.columns._get_level_values(i).repeat(num_rows)
 
-    result = frame._constructor(mdata, columns=mcolumns)
+    result = frame._constructor(mdata, columns=mcolumns)  # pyrefly: ignore[bad-argument-type]
 
     if not ignore_index:
         taker = np.tile(np.arange(len(frame)), num_cols_adjusted)
@@ -364,7 +364,7 @@ def lreshape(
         pivot_cols.append(target)
         all_cols = all_cols.union(names)
 
-    id_cols = list(data.columns.difference(all_cols))  # type: ignore[arg-type]
+    id_cols = list(data.columns.difference(all_cols))  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
     for col in id_cols:
         mdata[col] = np.tile(data[col]._values, K)
 

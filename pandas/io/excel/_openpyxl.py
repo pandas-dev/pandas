@@ -20,9 +20,11 @@ from pandas.io.excel._util import (
 )
 
 if TYPE_CHECKING:
-    from openpyxl import Workbook
-    from openpyxl.descriptors.serialisable import Serialisable
-    from openpyxl.styles import Fill
+    from openpyxl import Workbook  # pyrefly: ignore[untyped-import]
+    from openpyxl.descriptors.serialisable import (  # pyrefly: ignore[untyped-import]
+        Serialisable,
+    )
+    from openpyxl.styles import Fill  # pyrefly: ignore[untyped-import]
 
     from pandas._typing import (
         ExcelWriterIfSheetExists,
@@ -38,7 +40,7 @@ class OpenpyxlWriter(ExcelWriter["Workbook"]):
     _engine = "openpyxl"
     _supported_extensions = (".xlsx", ".xlsm")
 
-    def __init__(  # pyright: ignore[reportInconsistentConstructor]
+    def __init__(
         self,
         path: FilePath | WriteExcelBuffer | ExcelWriter[Any],
         engine: str | None = None,
@@ -51,7 +53,7 @@ class OpenpyxlWriter(ExcelWriter["Workbook"]):
         **kwargs,
     ) -> None:
         # Use the openpyxl module as the Excel writer.
-        from openpyxl.workbook import Workbook
+        from openpyxl.workbook import Workbook  # pyrefly: ignore[untyped-import]
 
         engine_kwargs = combine_kwargs(engine_kwargs, kwargs)
 
@@ -68,7 +70,7 @@ class OpenpyxlWriter(ExcelWriter["Workbook"]):
         # ExcelWriter replaced "a" by "r+" to allow us to first read the excel file from
         # the file and later write to it
         if "r+" in self._mode:  # Load from existing workbook
-            from openpyxl import load_workbook
+            from openpyxl import load_workbook  # pyrefly: ignore[untyped-import]
 
             try:
                 self._book = load_workbook(self._handles.handle, **engine_kwargs)
@@ -173,7 +175,7 @@ class OpenpyxlWriter(ExcelWriter["Workbook"]):
         -------
         color : openpyxl.styles.Color
         """
-        from openpyxl.styles import Color
+        from openpyxl.styles import Color  # pyrefly: ignore[untyped-import]
 
         if isinstance(color_spec, str):
             return Color(color_spec)
@@ -208,7 +210,7 @@ class OpenpyxlWriter(ExcelWriter["Workbook"]):
         -------
         font : openpyxl.styles.Font
         """
-        from openpyxl.styles import Font
+        from openpyxl.styles import Font  # pyrefly: ignore[untyped-import]
 
         _font_key_map = {
             "sz": "size",
@@ -271,7 +273,7 @@ class OpenpyxlWriter(ExcelWriter["Workbook"]):
         -------
         fill : openpyxl.styles.Fill
         """
-        from openpyxl.styles import (
+        from openpyxl.styles import (  # pyrefly: ignore[untyped-import]
             GradientFill,
             PatternFill,
         )
@@ -326,12 +328,12 @@ class OpenpyxlWriter(ExcelWriter["Workbook"]):
         -------
         side : openpyxl.styles.Side
         """
-        from openpyxl.styles import Side
+        from openpyxl.styles import Side  # pyrefly: ignore[untyped-import]
 
         _side_key_map = {"border_style": "style"}
 
         if isinstance(side_spec, str):
-            return Side(style=side_spec)
+            return Side(style=side_spec)  # pyrefly: ignore[bad-argument-type]
 
         side_kwargs = {}
         for k, v in side_spec.items():
@@ -367,7 +369,7 @@ class OpenpyxlWriter(ExcelWriter["Workbook"]):
         -------
         border : openpyxl.styles.Border
         """
-        from openpyxl.styles import Border
+        from openpyxl.styles import Border  # pyrefly: ignore[untyped-import]
 
         _border_key_map = {"diagonalup": "diagonalUp", "diagonaldown": "diagonalDown"}
 
@@ -401,7 +403,7 @@ class OpenpyxlWriter(ExcelWriter["Workbook"]):
         -------
         alignment : openpyxl.styles.Alignment
         """
-        from openpyxl.styles import Alignment
+        from openpyxl.styles import Alignment  # pyrefly: ignore[untyped-import]
 
         return Alignment(**alignment_dict)
 
@@ -438,7 +440,7 @@ class OpenpyxlWriter(ExcelWriter["Workbook"]):
         Returns
         -------
         """
-        from openpyxl.styles import Protection
+        from openpyxl.styles import Protection  # pyrefly: ignore[untyped-import]
 
         return Protection(**protection_dict)
 
@@ -515,8 +517,8 @@ class OpenpyxlWriter(ExcelWriter["Workbook"]):
         # Write-only mode: buffer cells by row then append for memory
         # efficiency (GH#41681). Cells may arrive column-by-column rather
         # than row-by-row, so we must buffer all cells before writing.
-        from openpyxl.cell.cell import Cell
-        from openpyxl.utils import get_column_letter
+        from openpyxl.cell.cell import Cell  # pyrefly: ignore[untyped-import]
+        from openpyxl.utils import get_column_letter  # pyrefly: ignore[untyped-import]
 
         if validate_freeze_panes(freeze_panes):
             col_letter = get_column_letter(freeze_panes[1] + 1)
@@ -685,14 +687,14 @@ class OpenpyxlReader(BaseExcelReader["Workbook"]):
 
     @property
     def _workbook_class(self) -> type[Workbook]:
-        from openpyxl import Workbook
+        from openpyxl import Workbook  # pyrefly: ignore[untyped-import]
 
         return Workbook
 
     def load_workbook(
         self, filepath_or_buffer: FilePath | ReadBuffer[bytes], engine_kwargs
     ) -> Workbook:
-        from openpyxl import load_workbook
+        from openpyxl import load_workbook  # pyrefly: ignore[untyped-import]
 
         default_kwargs = {"read_only": True, "data_only": True, "keep_links": False}
 
@@ -714,7 +716,7 @@ class OpenpyxlReader(BaseExcelReader["Workbook"]):
         return self.book.worksheets[index]
 
     def _convert_cell(self, cell) -> Scalar:
-        from openpyxl.cell.cell import (
+        from openpyxl.cell.cell import (  # pyrefly: ignore[untyped-import]
             TYPE_ERROR,
             TYPE_NUMERIC,
         )
@@ -729,9 +731,9 @@ class OpenpyxlReader(BaseExcelReader["Workbook"]):
                 return val
             return float(cell.value)
 
-        return cell.value
+        return cell.value  # pyrefly: ignore[no-any-return-implicit]
 
-    def get_sheet_data(
+    def get_sheet_data(  # pyrefly: ignore[bad-override-param-name]
         self, sheet, file_rows_needed: int | None = None
     ) -> list[list[Scalar]]:
         saved_dimensions: tuple[int | None, int | None] | None = None

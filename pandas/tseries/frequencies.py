@@ -132,9 +132,9 @@ def infer_freq_str(
         if isinstance(index.dtype, ArrowDtype):
             import pyarrow as pa
 
-            if pa.types.is_timestamp(values.dtype.pyarrow_dtype):
+            if pa.types.is_timestamp(values.dtype.pyarrow_dtype):  # pyrefly: ignore[missing-attribute]
                 # GH#58403
-                values = values._to_datetimearray()
+                values = values._to_datetimearray()  # pyrefly: ignore[missing-attribute]
 
         if not (
             lib.is_np_dtype(values.dtype, "mM")
@@ -145,7 +145,7 @@ def infer_freq_str(
                 "cannot infer freq from a non-convertible dtype "
                 f"on a Series of {index.dtype}"
             )
-        index = values
+        index = values  # pyrefly: ignore[bad-assignment]
 
     inferer: _FrequencyInferer
 
@@ -240,7 +240,7 @@ class _FrequencyInferer:
             # error: Item "ndarray[Any, Any]" of "Union[ExtensionArray,
             # ndarray[Any, Any]]" has no attribute "_ndarray"
             self._creso = get_unit_from_dtype(
-                index._data._ndarray.dtype  # type: ignore[union-attr]
+                index._data._ndarray.dtype  # type: ignore[union-attr]  # pyrefly: ignore[missing-attribute]
             )
         else:
             # otherwise we have DTA/TDA
@@ -524,7 +524,7 @@ class _TimedeltaFrequencyInferer(_FrequencyInferer):
 
 
 def _is_multiple(us, mult: int) -> bool:
-    return us % mult == 0
+    return us % mult == 0  # pyrefly: ignore[no-any-return-implicit]
 
 
 def _maybe_add_count(base: str, count: float) -> str:
@@ -685,7 +685,7 @@ def _maybe_coerce_freq(code) -> str:
     if code in {"h", "min", "s", "ms", "us", "ns"}:
         return code
     else:
-        return code.upper()
+        return code.upper()  # pyrefly: ignore[no-any-return-implicit]
 
 
 def _quarter_months_conform(source: str, target: str) -> bool:

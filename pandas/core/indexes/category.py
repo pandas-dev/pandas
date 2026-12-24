@@ -152,8 +152,8 @@ class CategoricalIndex(NDArrayBackedExtensionIndex):
     def _can_hold_strings(self) -> bool:
         return self.categories._can_hold_strings
 
-    _data: Categorical
-    _values: Categorical
+    _data: Categorical  # pyrefly: ignore[bad-override-mutable-attribute, uninitialized-instance-variable]
+    _values: Categorical  # pyrefly: ignore[uninitialized-instance-variable]
 
     # --------------------------------------------------------------------
     # Categories/Codes/Ordered
@@ -632,7 +632,7 @@ class CategoricalIndex(NDArrayBackedExtensionIndex):
         result = self._data.as_unordered()
         return self._wrap_categorical_result(result)
 
-    def min(self, *, skipna: bool = True, **kwargs: Any) -> Any:  # type: ignore[override]
+    def min(self, *, skipna: bool = True, **kwargs: Any) -> Any:  # type: ignore[override]  # pyrefly: ignore[bad-override]
         """
         Return the minimum value of the CategoricalIndex.
 
@@ -667,7 +667,7 @@ class CategoricalIndex(NDArrayBackedExtensionIndex):
         """
         return self._data.min(skipna=skipna, **kwargs)
 
-    def max(self, *, skipna: bool = True, **kwargs: Any) -> Any:  # type: ignore[override]
+    def max(self, *, skipna: bool = True, **kwargs: Any) -> Any:  # type: ignore[override]  # pyrefly: ignore[bad-override]
         """
         Return the maximum value of the CategoricalIndex.
 
@@ -715,12 +715,12 @@ class CategoricalIndex(NDArrayBackedExtensionIndex):
             np.int16: libindex.Int16Engine,
             np.int32: libindex.Int32Engine,
             np.int64: libindex.Int64Engine,
-        }[self.codes.dtype.type]
+        }[self.codes.dtype.type]  # pyrefly: ignore[bad-index]
 
     # --------------------------------------------------------------------
     # Constructors
 
-    def __new__(
+    def __new__(  # pyrefly: ignore[missing-super-call]
         cls,
         data: Axes,
         categories: Axes | None = None,
@@ -850,7 +850,7 @@ class CategoricalIndex(NDArrayBackedExtensionIndex):
         >>> ci_ordered.equals(ci2_ordered)
         False
         """
-        if self.is_(other):  # type: ignore[arg-type]
+        if self.is_(other):  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
             return True
 
         if not isinstance(other, Index):
@@ -985,7 +985,7 @@ class CategoricalIndex(NDArrayBackedExtensionIndex):
                 return -1
             raise
 
-    def _maybe_cast_listlike_indexer(self, values: Axes) -> CategoricalIndex:
+    def _maybe_cast_listlike_indexer(self, values: Axes) -> CategoricalIndex:  # pyrefly: ignore[bad-override-param-name]
         if isinstance(values, CategoricalIndex):
             values = values._data
         if isinstance(values, Categorical):

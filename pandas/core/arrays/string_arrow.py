@@ -130,7 +130,7 @@ _unescaped_end_anchor = re.compile(r"(?<!\\)((?:\\\\)*)\\Z")
 
 
 @set_module("pandas.arrays")
-class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringArray):
+class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringArray):  # pyrefly: ignore[inconsistent-inheritance]
     """
     Extension array for string data in a ``pyarrow.ChunkedArray``.
 
@@ -173,7 +173,7 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
 
     # error: Incompatible types in assignment (expression has type "StringDtype",
     # base class "ArrowExtensionArray" defined the type as "ArrowDtype")
-    _dtype: StringDtype  # type: ignore[assignment]
+    _dtype: StringDtype  # type: ignore[assignment]  # pyrefly: ignore[bad-override]
 
     def __init__(self, values, *, dtype: StringDtype | None = None) -> None:
         _check_pyarrow_available()
@@ -223,7 +223,7 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
 
     def _cast_pointwise_result(self, values) -> ArrayLike:
         if len(values) == 0:
-            return self[:0].copy()
+            return self[:0].copy()  # pyrefly: ignore[no-any-return-implicit]
 
         try:
             arr = pa.array(values, from_pandas=True)
@@ -336,7 +336,7 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
             result = lib.ensure_string_array(scalars, copy=copy)
             pa_arr = pa.array(result, type=pa.large_string(), from_pandas=True)
         # error: Argument "dtype" to "ArrowStringArray" has incompatible type
-        return cls(pa_arr, dtype=dtype)  # type: ignore[arg-type]
+        return cls(pa_arr, dtype=dtype)  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
 
     @classmethod
     def _from_sequence_of_strings(
@@ -345,7 +345,7 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
         return cls._from_sequence(strings, dtype=dtype, copy=copy)
 
     @property
-    def dtype(self) -> StringDtype:  # type: ignore[override]
+    def dtype(self) -> StringDtype:  # type: ignore[override]  # pyrefly: ignore[bad-override]
         """
         An instance of 'string[pyarrow]'.
         """
@@ -362,7 +362,7 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
             )
         return super().insert(loc, item)
 
-    def _convert_bool_result(self, values, na=lib.no_default, method_name=None):
+    def _convert_bool_result(self, values, na=lib.no_default, method_name=None):  # pyrefly: ignore[bad-override-param-name]
         validate_na_arg(na, name="na")
         if self.dtype.na_value is np.nan:
             if na is lib.no_default or isna(na):
@@ -371,7 +371,7 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
             else:
                 values = values.fill_null(na)
             return values.to_numpy()
-        elif na is not lib.no_default and not isna(na):  # pyright: ignore [reportGeneralTypeIssues]
+        elif na is not lib.no_default and not isna(na):
             values = values.fill_null(na)
         return BooleanDtype().__from_arrow__(values)
 
@@ -473,25 +473,25 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
     _str_map = BaseStringArray._str_map
     _str_startswith = ArrowStringArrayMixin._str_startswith
     _str_endswith = ArrowStringArrayMixin._str_endswith
-    _str_pad = ArrowStringArrayMixin._str_pad
-    _str_lower = ArrowStringArrayMixin._str_lower
-    _str_upper = ArrowStringArrayMixin._str_upper
-    _str_strip = ArrowStringArrayMixin._str_strip
-    _str_lstrip = ArrowStringArrayMixin._str_lstrip
-    _str_rstrip = ArrowStringArrayMixin._str_rstrip
-    _str_removesuffix = ArrowStringArrayMixin._str_removesuffix
-    _str_removeprefix = ArrowStringArrayMixin._str_removeprefix
+    _str_pad = ArrowStringArrayMixin._str_pad  # pyrefly: ignore[bad-override]
+    _str_lower = ArrowStringArrayMixin._str_lower  # pyrefly: ignore[bad-override]
+    _str_upper = ArrowStringArrayMixin._str_upper  # pyrefly: ignore[bad-override]
+    _str_strip = ArrowStringArrayMixin._str_strip  # pyrefly: ignore[bad-override]
+    _str_lstrip = ArrowStringArrayMixin._str_lstrip  # pyrefly: ignore[bad-override]
+    _str_rstrip = ArrowStringArrayMixin._str_rstrip  # pyrefly: ignore[bad-override]
+    _str_removesuffix = ArrowStringArrayMixin._str_removesuffix  # pyrefly: ignore[bad-override]
+    _str_removeprefix = ArrowStringArrayMixin._str_removeprefix  # pyrefly: ignore[bad-override]
     _str_find = ArrowStringArrayMixin._str_find
-    _str_get = ArrowStringArrayMixin._str_get
-    _str_getitem = ArrowStringArrayMixin._str_getitem
-    _str_capitalize = ArrowStringArrayMixin._str_capitalize
-    _str_title = ArrowStringArrayMixin._str_title
-    _str_swapcase = ArrowStringArrayMixin._str_swapcase
-    _str_slice_replace = ArrowStringArrayMixin._str_slice_replace
+    _str_get = ArrowStringArrayMixin._str_get  # pyrefly: ignore[bad-override]
+    _str_getitem = ArrowStringArrayMixin._str_getitem  # pyrefly: ignore[bad-override]
+    _str_capitalize = ArrowStringArrayMixin._str_capitalize  # pyrefly: ignore[bad-override]
+    _str_title = ArrowStringArrayMixin._str_title  # pyrefly: ignore[bad-override]
+    _str_swapcase = ArrowStringArrayMixin._str_swapcase  # pyrefly: ignore[bad-override]
+    _str_slice_replace = ArrowStringArrayMixin._str_slice_replace  # pyrefly: ignore[bad-override]
     _str_len = ArrowStringArrayMixin._str_len
-    _str_slice = ArrowStringArrayMixin._str_slice
-    _str_zfill = ArrowStringArrayMixin._str_zfill
-    _str_normalize = ArrowStringArrayMixin._str_normalize
+    _str_slice = ArrowStringArrayMixin._str_slice  # pyrefly: ignore[bad-override]
+    _str_zfill = ArrowStringArrayMixin._str_zfill  # pyrefly: ignore[bad-override]
+    _str_normalize = ArrowStringArrayMixin._str_normalize  # pyrefly: ignore[bad-override]
 
     @classmethod
     def _preprocess_re_pattern(
@@ -505,7 +505,7 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
 
         return pattern, case, flags
 
-    def _str_contains(
+    def _str_contains(  # pyrefly: ignore[bad-override]
         self,
         pat,
         case: bool = True,
@@ -527,7 +527,7 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
             pat, case, flags = self._preprocess_re_pattern(pat, case, flags)
         return ArrowStringArrayMixin._str_contains(self, pat, case, flags, na, regex)
 
-    def _str_match(
+    def _str_match(  # pyrefly: ignore[bad-override]
         self,
         pat: str | re.Pattern[str],
         case: bool = True,
@@ -539,7 +539,7 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
         pat, case, _ = self._preprocess_re_pattern(pat, case)
         return ArrowStringArrayMixin._str_match(self, pat, case, na)
 
-    def _str_fullmatch(
+    def _str_fullmatch(  # pyrefly: ignore[bad-override]
         self,
         pat: str | re.Pattern[str],
         case: bool = True,
@@ -585,7 +585,7 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
             self, pat, repl, n, case, flags, regex
         )
 
-    def _str_repeat(self, repeats: int | Sequence[int]):
+    def _str_repeat(self, repeats: int | Sequence[int]):  # pyrefly: ignore[bad-override]
         if not isinstance(repeats, int):
             return super()._str_repeat(repeats)
         else:
@@ -612,7 +612,7 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
         # expand=False wants tuples, which the object path produces directly
         return ObjectStringArrayMixin._str_partition(self, sep, expand)
 
-    def _str_get_dummies(self, sep: str = "|", dtype: NpDtype | None = None):
+    def _str_get_dummies(self, sep: str = "|", dtype: NpDtype | None = None):  # pyrefly: ignore[bad-override]
         if dtype is None:
             dtype = np.int64
         dummies_pa, labels = ArrowExtensionArray(self._pa_array)._str_get_dummies(
@@ -620,7 +620,7 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
         )
         if len(labels) == 0:
             return np.empty(shape=(0, 0), dtype=dtype), labels
-        dummies = np.vstack(dummies_pa.to_numpy())
+        dummies = np.vstack(dummies_pa.to_numpy())  # pyrefly: ignore[no-matching-overload]
         _dtype = pandas_dtype(dtype)
         dummies_dtype: NpDtype
         if isinstance(_dtype, np.dtype):
@@ -629,7 +629,7 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
             dummies_dtype = np.bool_
         return dummies.astype(dummies_dtype, copy=False), labels
 
-    def _convert_int_result(self, result):
+    def _convert_int_result(self, result):  # pyrefly: ignore[bad-override]
         if self.dtype.na_value is np.nan:
             result = result.cast(pa.int64())
             if isinstance(result, pa.Array):
@@ -640,7 +640,7 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
 
         return Int64Dtype().__from_arrow__(result)
 
-    def _convert_rank_result(self, result):
+    def _convert_rank_result(self, result):  # pyrefly: ignore[bad-override]
         if self.dtype.na_value is np.nan:
             if isinstance(result, pa.Array):
                 result = result.to_numpy(zero_copy_only=False)
@@ -689,13 +689,13 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
     def value_counts(self, dropna: bool = True) -> Series:
         result = super().value_counts(dropna=dropna)
         if self.dtype.na_value is np.nan:
-            res_values = result._values.to_numpy()
+            res_values = result._values.to_numpy()  # pyrefly: ignore[missing-attribute]
             return result._constructor(
                 res_values, index=result.index, name=result.name, copy=False
             )
         return result
 
-    def _cmp_method(self, other, op):
+    def _cmp_method(self, other, op):  # pyrefly: ignore[bad-override]
         if (
             isinstance(other, (BaseStringArray, ArrowExtensionArray))
             and self.dtype.na_value is not libmissing.NA

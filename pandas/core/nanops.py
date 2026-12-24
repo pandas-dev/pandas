@@ -66,7 +66,7 @@ def set_use_bottleneck(v: bool = True) -> None:
     # set/unset to use bottleneck
     global _USE_BOTTLENECK
     if _BOTTLENECK_INSTALLED:
-        _USE_BOTTLENECK = v
+        _USE_BOTTLENECK = v  # pyrefly: ignore[bad-assignment]
 
 
 set_use_bottleneck(config["compute"]["use_bottleneck"])
@@ -142,7 +142,7 @@ class bottleneck_switch:
                     # `mask` is not recognised by bottleneck, would raise
                     #  TypeError if called
                     kwds.pop("mask", None)
-                    result = bn_func(values, axis=axis, **kwds)  # pyright: ignore[reportOptionalCall]
+                    result = bn_func(values, axis=axis, **kwds)  # pyrefly: ignore[not-callable]
                 else:
                     result = alt(values, axis=axis, skipna=skipna, **kwds)
             else:
@@ -371,7 +371,7 @@ def _wrap_results(result, dtype: np.dtype, fill_value=None, result_mask=None):
         if not isinstance(result, np.ndarray):
             if result_mask or result == fill_value or np.isnan(result):
                 unit = np.datetime_data(dtype)[0]
-                result = np.timedelta64("NaT", unit)  # type: ignore[call-overload]
+                result = np.timedelta64("NaT", unit)  # type: ignore[call-overload]  # pyrefly: ignore[no-matching-overload]
 
             elif np.fabs(result) > lib.i8max:
                 # GH#43178: raise if the result is too large for the dtype's unit
@@ -691,7 +691,7 @@ def nanany(
         # GH#26032 fastpath
         # error: Incompatible return value type (got "Union[bool_, ndarray]",
         # expected "bool")
-        return values.any(axis)  # type: ignore[return-value]
+        return values.any(axis)  # type: ignore[return-value]  # pyrefly: ignore[bad-return]
 
     if values.dtype.kind == "M":
         # GH#34479
@@ -706,7 +706,7 @@ def nanany(
 
     # error: Incompatible return value type (got "Union[bool_, ndarray]", expected
     # "bool")
-    return values.any(axis)  # type: ignore[return-value]
+    return values.any(axis)  # type: ignore[return-value]  # pyrefly: ignore[bad-return]
 
 
 def nanall(
@@ -747,7 +747,7 @@ def nanall(
         # GH#26032 fastpath
         # error: Incompatible return value type (got "Union[bool_, ndarray]",
         # expected "bool")
-        return values.all(axis)  # type: ignore[return-value]
+        return values.all(axis)  # type: ignore[return-value]  # pyrefly: ignore[bad-return]
 
     if values.dtype.kind == "M":
         # GH#34479
@@ -762,7 +762,7 @@ def nanall(
 
     # error: Incompatible return value type (got "Union[bool_, ndarray]", expected
     # "bool")
-    return values.all(axis)  # type: ignore[return-value]
+    return values.all(axis)  # type: ignore[return-value]  # pyrefly: ignore[bad-return]
 
 
 @disallow("M8")
@@ -819,7 +819,7 @@ def nansum(
             if values.ndim == 1 or axis is None:
                 # error: Incompatible return value type (got "Union[Scalar,
                 # ndarray]", expected "Union[ndarray, float, NaTType]")
-                return _na_for_min_count(values, axis)  # type: ignore[return-value]
+                return _na_for_min_count(values, axis)  # type: ignore[return-value]  # pyrefly: ignore[bad-return]
             values = _blank_object_na_slices(values, mask, axis, 0)
             min_count = _na_min_count(values, axis, min_count)
     elif dtype == object:
@@ -1017,7 +1017,7 @@ def nanmean(
     else:
         the_mean = the_sum / count if count > 0 else np.nan
 
-    return the_mean
+    return the_mean  # pyrefly: ignore[bad-return]
 
 
 def warn_complex_unordered() -> None:
@@ -1149,7 +1149,7 @@ def nanmedian(
     else:
         # otherwise return a scalar value
         res = get_median(values, mask) if notempty else np.nan
-    return _wrap_results(res, dtype)
+    return _wrap_results(res, dtype)  # pyrefly: ignore[no-any-return-implicit]
 
 
 def _get_empty_reduction_result(
@@ -1407,7 +1407,7 @@ def nansem(
     count, _ = _get_counts_nanvar(values.shape, mask, axis, ddof, dtype_count)
     var = nanvar(values, axis=axis, skipna=skipna, ddof=ddof, mask=mask)
 
-    return np.sqrt(var) / np.sqrt(count)
+    return np.sqrt(var) / np.sqrt(count)  # pyrefly: ignore[no-any-return-explicit]
 
 
 def _blank_object_na_slices(
@@ -1664,7 +1664,7 @@ def nanargmax(
     result = values.argmax(axis)
     # error: Argument 1 to "_maybe_fix_arg_at_na" has incompatible type "Any |
     # signedinteger[Any]"; expected "ndarray[Any, Any]"
-    result = _maybe_fix_arg_at_na(result, mask, axis)  # type: ignore[arg-type]
+    result = _maybe_fix_arg_at_na(result, mask, axis)  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
     result = _maybe_arg_null_out(result, axis, mask, skipna)  # type: ignore[assignment]
     return result
 
@@ -1714,7 +1714,7 @@ def nanargmin(
     result = values.argmin(axis)
     # error: Argument 1 to "_maybe_fix_arg_at_na" has incompatible type "Any |
     # signedinteger[Any]"; expected "ndarray[Any, Any]"
-    result = _maybe_fix_arg_at_na(result, mask, axis)  # type: ignore[arg-type]
+    result = _maybe_fix_arg_at_na(result, mask, axis)  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
     result = _maybe_arg_null_out(result, axis, mask, skipna)  # type: ignore[assignment]
     return result
 
@@ -1777,7 +1777,7 @@ def nanskew(
     if dtype.kind == "f":
         result = result.astype(dtype, copy=False)
 
-    return result
+    return result  # pyrefly: ignore[bad-return]
 
 
 @_ensure_numeric_input
@@ -1838,7 +1838,7 @@ def nankurt(
     if dtype.kind == "f":
         result = result.astype(dtype, copy=False)
 
-    return result
+    return result  # pyrefly: ignore[bad-return]
 
 
 @disallow("M8", "m8")
@@ -1885,18 +1885,18 @@ def nanprod(
             except TypeError:
                 pass
             else:
-                return _maybe_null_out(  # type: ignore[return-value]
+                return _maybe_null_out(  # type: ignore[return-value]  # pyrefly: ignore[bad-return]
                     result, axis, mask, values.shape, min_count=min_count
                 )
             if values.ndim == 1 or axis is None:
                 # error: Incompatible return value type (got "Union[Scalar,
                 # ndarray]", expected "float")
-                return _na_for_min_count(values, axis)  # type: ignore[return-value]
+                return _na_for_min_count(values, axis)  # type: ignore[return-value]  # pyrefly: ignore[bad-return]
             values = _blank_object_na_slices(values, mask, axis, 1)
             min_count = _na_min_count(values, axis, min_count)
     elif values.dtype == object and mask is not None and mask.any():
         result = _reduce_object_skipna(values, mask, axis, np.multiply)
-        return _maybe_null_out(  # type: ignore[return-value]
+        return _maybe_null_out(  # type: ignore[return-value]  # pyrefly: ignore[bad-return]
             result, axis, mask, values.shape, min_count=min_count
         )
     elif skipna and mask is not None:
@@ -1905,7 +1905,7 @@ def nanprod(
     result = values.prod(axis)
     # error: Incompatible return value type (got "Union[ndarray, float]", expected
     # "float")
-    return _maybe_null_out(  # type: ignore[return-value]
+    return _maybe_null_out(  # type: ignore[return-value]  # pyrefly: ignore[bad-return]
         result, axis, mask, values.shape, min_count=min_count
     )
 
@@ -1926,7 +1926,7 @@ def _maybe_fix_arg_at_na(
         if mask.ravel()[result] and not mask.all():
             # error: Incompatible return value type (got "signedinteger[_32Bit
             # | _64Bit]", expected "ndarray[tuple[Any, ...], dtype[Any]]")
-            return (~mask).ravel().argmax()  # type: ignore[return-value]
+            return (~mask).ravel().argmax()  # type: ignore[return-value]  # pyrefly: ignore[bad-return]
     else:
         indexer = np.expand_dims(result, axis)
         arg_is_na = np.take_along_axis(mask, indexer, axis).squeeze(axis)
@@ -1995,7 +1995,7 @@ def _get_counts(
 
     if is_integer(count):
         return dtype.type(count)
-    return count.astype(dtype, copy=False)
+    return count.astype(dtype, copy=False)  # pyrefly: ignore[missing-attribute]
 
 
 def _maybe_null_out(
@@ -2043,7 +2043,7 @@ def _maybe_null_out(
             result_dtype = getattr(result, "dtype", None)
             if is_float_dtype(result_dtype):
                 # error: Item "None" of "Optional[Any]" has no attribute "type"
-                result = result_dtype.type("nan")  # type: ignore[union-attr]
+                result = result_dtype.type("nan")  # type: ignore[union-attr]  # pyrefly: ignore[missing-attribute]
             else:
                 result = np.nan
 
@@ -2119,14 +2119,14 @@ def get_corr_func(
     if method == "kendall":
         from scipy.stats import kendalltau
 
-        def func(a, b):  # pyright: ignore[reportRedeclaration]
+        def func(a, b):
             return kendalltau(a, b)[0]
 
-        return func
+        return func  # pyrefly: ignore[bad-return]
     elif method == "spearman":
         from scipy.stats import spearmanr
 
-        def func(a, b):  # pyright: ignore[reportRedeclaration]
+        def func(a, b):
             return spearmanr(a, b)[0]
 
         return func
@@ -2147,7 +2147,7 @@ def get_corr_func(
 
 def _pearson_corr(a: np.ndarray, b: np.ndarray) -> float:
     if a.ndim != 1 or b.ndim != 1 or np.iscomplexobj(a) or np.iscomplexobj(b):
-        return np.corrcoef(a, b)[0, 1]
+        return np.corrcoef(a, b)[0, 1]  # pyrefly: ignore[no-any-return-explicit]
 
     if len(a) < 2:
         return np.nan
@@ -2210,7 +2210,7 @@ def nancov(
     a = _ensure_numeric(a)
     b = _ensure_numeric(b)
 
-    return np.cov(a, b, ddof=ddof)[0, 1]
+    return np.cov(a, b, ddof=ddof)[0, 1]  # pyrefly: ignore[no-any-return-explicit]
 
 
 def na_accum_func(values: ArrayLike, accum_func, *, skipna: bool) -> ArrayLike:
@@ -2249,7 +2249,7 @@ def na_accum_func(values: ArrayLike, accum_func, *, skipna: bool) -> ArrayLike:
         # combine with arbitrary objects, e.g. str or Decimal
         mask = isna(values)
         if not mask.any():
-            return accum_func(values, axis=0)
+            return accum_func(values, axis=0)  # pyrefly: ignore[no-any-return-implicit]
         if values.ndim == 1:
             result = np.full(values.shape, mask_b, dtype=object)
             result[~mask] = accum_func(values[~mask])

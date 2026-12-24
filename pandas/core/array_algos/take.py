@@ -260,7 +260,7 @@ def take_2d_multi(
         needs_fill = True
 
     if func is not None:
-        func(arr, indexer, out=out, fill_value=fill_value, allow_fill=needs_fill)
+        func(arr, indexer, out=out, fill_value=fill_value, allow_fill=needs_fill)  # pyrefly: ignore[bad-argument-type]
     else:
         # test_reindex_multi
         _take_2d_multi_object(
@@ -287,7 +287,7 @@ def _get_take_nd_function_cached(
             func = _take_2d_axis0_dict.get(tup, None)
         else:
             func = _take_2d_axis1_dict.get(tup, None)
-    if func is not None:
+    if func is not None:  # pyrefly: ignore[unbound-name]
         return func
 
     # We get here with string, uint, float16, and complex dtypes that could
@@ -360,7 +360,7 @@ def _view_wrapper(f, arr_dtype=None, out_dtype=None, fill_wrap=None):
         if out_dtype is not None:
             out = out.view(out_dtype)
         if fill_wrap is not None:
-            fill_value = fill_value.view("i8")
+            fill_value = fill_value.view("i8")  # pyrefly: ignore[missing-attribute]
 
         f(arr, indexer, out, fill_value=fill_value, allow_fill=allow_fill)
 
@@ -377,7 +377,7 @@ def _convert_wrapper(f, conv_dtype):
     ) -> None:
         if conv_dtype == object:
             # GH#39755 avoid casting dt64/td64 to integers
-            arr = ensure_wrapped_if_datetimelike(arr)
+            arr = ensure_wrapped_if_datetimelike(arr)  # pyrefly: ignore[bad-assignment]
         arr = arr.astype(conv_dtype)
         f(arr, indexer, out, fill_value=fill_value, allow_fill=allow_fill)
 

@@ -1419,7 +1419,7 @@ class PlotAccessor(PandasObject):
                         isinstance(kwargs[kw], str) or is_integer(kwargs[kw])
                     ):
                         try:
-                            kwargs[kw] = data[kwargs[kw]]
+                            kwargs[kw] = data[kwargs[kw]]  # pyrefly: ignore[unsupported-operation]
                         except (IndexError, KeyError, TypeError):
                             pass
 
@@ -1431,7 +1431,7 @@ class PlotAccessor(PandasObject):
                 else:
                     # error: Argument 1 to "len" has incompatible type "Any | bool";
                     # expected "Sized"  [arg-type]
-                    match = is_list_like(label_kw) and len(label_kw) == len(y)  # type: ignore[arg-type]
+                    match = is_list_like(label_kw) and len(label_kw) == len(y)  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
                     if label_kw and not match:
                         raise ValueError(
                             "label should be list-like and same length as y"
@@ -1557,7 +1557,7 @@ class PlotAccessor(PandasObject):
         """
         if color is not None:
             kwargs["color"] = color
-        return self(kind="line", x=x, y=y, **kwargs)
+        return self(kind="line", x=x, y=y, **kwargs)  # pyrefly: ignore[no-any-return-explicit]
 
     def bar(
         self,
@@ -1705,7 +1705,7 @@ class PlotAccessor(PandasObject):
         """
         if color is not None:
             kwargs["color"] = color
-        return self(kind="bar", x=x, y=y, **kwargs)
+        return self(kind="bar", x=x, y=y, **kwargs)  # pyrefly: ignore[no-any-return-explicit]
 
     def barh(
         self,
@@ -1851,7 +1851,7 @@ class PlotAccessor(PandasObject):
         """
         if color is not None:
             kwargs["color"] = color
-        return self(kind="barh", x=x, y=y, **kwargs)
+        return self(kind="barh", x=x, y=y, **kwargs)  # pyrefly: ignore[no-any-return-explicit]
 
     def box(self, by: IndexLabel | None = None, **kwargs) -> PlotAccessor:
         r"""
@@ -1918,7 +1918,7 @@ class PlotAccessor(PandasObject):
             >>> df = pd.DataFrame({"gender": list("MMMMMMMMFFFFFF"), "age": age_list})
             >>> ax = df.plot.box(column="age", by="gender", figsize=(10, 8))
         """
-        return self(kind="box", by=by, **kwargs)
+        return self(kind="box", by=by, **kwargs)  # pyrefly: ignore[no-any-return-explicit]
 
     def hist(
         self,
@@ -1985,7 +1985,7 @@ class PlotAccessor(PandasObject):
             >>> df = pd.DataFrame({"gender": list("MMMMMMMMFFFFFF"), "age": age_list})
             >>> ax = df.plot.hist(column=["age"], by="gender", figsize=(10, 8))
         """
-        return self(kind="hist", by=by, bins=bins, **kwargs)
+        return self(kind="hist", by=by, bins=bins, **kwargs)  # pyrefly: ignore[no-any-return-explicit]
 
     def kde(
         self,
@@ -2113,7 +2113,7 @@ class PlotAccessor(PandasObject):
 
             >>> ax = df.plot.kde(ind=[1, 2, 3, 4, 5, 6])
         """
-        return self(kind="kde", bw_method=bw_method, ind=ind, weights=weights, **kwargs)
+        return self(kind="kde", bw_method=bw_method, ind=ind, weights=weights, **kwargs)  # pyrefly: ignore[no-any-return-explicit]
 
     density = kde
 
@@ -2206,7 +2206,7 @@ class PlotAccessor(PandasObject):
             ... )
             >>> ax = df.plot.area(x="day")
         """
-        return self(kind="area", x=x, y=y, stacked=stacked, **kwargs)
+        return self(kind="area", x=x, y=y, stacked=stacked, **kwargs)  # pyrefly: ignore[no-any-return-explicit]
 
     def pie(self, y: IndexLabel | None = None, **kwargs) -> PlotAccessor:
         """
@@ -2269,7 +2269,7 @@ class PlotAccessor(PandasObject):
             and not kwargs.get("subplots", False)
         ):
             raise ValueError("pie requires either y column or 'subplots=True'")
-        return self(kind="pie", **kwargs)
+        return self(kind="pie", **kwargs)  # pyrefly: ignore[no-any-return-explicit]
 
     def scatter(
         self,
@@ -2369,7 +2369,7 @@ class PlotAccessor(PandasObject):
             ...     x="length", y="width", c="species", colormap="viridis"
             ... )
         """
-        return self(kind="scatter", x=x, y=y, s=s, c=c, **kwargs)
+        return self(kind="scatter", x=x, y=y, s=s, c=c, **kwargs)  # pyrefly: ignore[no-any-return-explicit]
 
     def hexbin(
         self,
@@ -2480,7 +2480,7 @@ class PlotAccessor(PandasObject):
         if gridsize is not None:
             kwargs["gridsize"] = gridsize
 
-        return self(kind="hexbin", x=x, y=y, C=C, **kwargs)
+        return self(kind="hexbin", x=x, y=y, C=C, **kwargs)  # pyrefly: ignore[no-any-return-explicit]
 
 
 _backends: dict[str, types.ModuleType] = {}
@@ -2524,7 +2524,7 @@ def _load_backend(backend: str) -> types.ModuleType:
     if hasattr(eps, "select"):
         entry = eps.select(group=key)
     else:
-        entry = eps.get(key, ())  # type: ignore[attr-defined]
+        entry = eps.get(key, ())  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
     for entry_point in entry:
         found_backend = entry_point.name == backend
         if found_backend:
@@ -2541,7 +2541,7 @@ def _load_backend(backend: str) -> types.ModuleType:
             pass
 
     if found_backend:
-        if hasattr(module, "plot"):
+        if hasattr(module, "plot"):  # pyrefly: ignore[unbound-name]
             # Validate that the interface is implemented when the option is set,
             # rather than at plot time.
             return module

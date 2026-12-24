@@ -193,7 +193,7 @@ class TimedeltaArray(dtl.TimelikeOps):
     _is_recognized_dtype: Callable[[DtypeObj], bool] = lambda x: lib.is_np_dtype(x, "m")
 
     @property
-    def _internal_fill_value(self) -> np.timedelta64:
+    def _internal_fill_value(self) -> np.timedelta64:  # pyrefly: ignore[bad-override]
         return np.timedelta64("NaT", self.unit)
 
     @property
@@ -218,7 +218,7 @@ class TimedeltaArray(dtl.TimelikeOps):
     # Note: ndim must be defined to ensure NaT.__richcmp__(TimedeltaArray)
     #  operates pointwise.
 
-    def _box_func(self, x: np.timedelta64) -> Timedelta | NaTType:
+    def _box_func(self, x: np.timedelta64) -> Timedelta | NaTType:  # pyrefly: ignore[bad-override]
         y = x.view("i8")
         if y == NaT._value:
             return NaT
@@ -227,7 +227,7 @@ class TimedeltaArray(dtl.TimelikeOps):
     @property
     # error: Return type "dtype" of "dtype" incompatible with return type
     # "ExtensionDtype" in supertype "ExtensionArray"
-    def dtype(self) -> np.dtype[np.timedelta64]:  # type: ignore[override]
+    def dtype(self) -> np.dtype[np.timedelta64]:  # type: ignore[override]  # pyrefly: ignore[bad-override]
         """
         The dtype for the TimedeltaArray.
 
@@ -251,7 +251,7 @@ class TimedeltaArray(dtl.TimelikeOps):
     # Constructors
 
     @classmethod
-    def _validate_dtype(cls, values, dtype):
+    def _validate_dtype(cls, values, dtype):  # pyrefly: ignore[bad-override]
         # used in TimeLikeOps.__init__
         dtype = _validate_td64_dtype(dtype)
         _validate_td64_dtype(values.dtype)
@@ -261,7 +261,7 @@ class TimedeltaArray(dtl.TimelikeOps):
 
     # error: Signature of "_simple_new" incompatible with supertype "NDArrayBacked"
     @classmethod
-    def _simple_new(  # type: ignore[override]
+    def _simple_new(  # type: ignore[override]  # pyrefly: ignore[bad-override]
         cls,
         values: npt.NDArray[np.timedelta64],
         dtype: np.dtype[np.timedelta64] = TD64NS_DTYPE,
@@ -275,7 +275,7 @@ class TimedeltaArray(dtl.TimelikeOps):
         return super()._simple_new(values=values, dtype=dtype)
 
     @classmethod
-    def _from_sequence(cls, data, *, dtype=None, copy: bool = False) -> Self:
+    def _from_sequence(cls, data, *, dtype=None, copy: bool = False) -> Self:  # pyrefly: ignore[bad-override-param-name]
         if dtype:
             dtype = _validate_td64_dtype(dtype)
 
@@ -289,21 +289,21 @@ class TimedeltaArray(dtl.TimelikeOps):
                 # GH#68639 the unit applies to the numeric entries, matching
                 #  to_timedelta(data, unit=...), except that a str alongside
                 #  them would make array_to_timedelta64 reject the unit
-                apply_unit = not contains_str(data)
+                apply_unit = not contains_str(data)  # pyrefly: ignore[bad-argument-type]
             else:
                 apply_unit = data.dtype.kind in "iuf"
             if apply_unit:
-                unit = np.datetime_data(dtype)[0]
+                unit = np.datetime_data(dtype)[0]  # pyrefly: ignore[bad-argument-type]
 
         data = sequence_to_td64ns(data, copy=copy, unit=unit)
 
         if dtype is not None:
-            data = astype_overflowsafe(data, dtype=dtype, copy=False)
+            data = astype_overflowsafe(data, dtype=dtype, copy=False)  # pyrefly: ignore[bad-argument-type]
 
         return cls._simple_new(data, dtype=data.dtype)
 
     @classmethod
-    def _generate_range(
+    def _generate_range(  # pyrefly: ignore[bad-override]
         cls,
         start,
         end,
@@ -346,7 +346,7 @@ class TimedeltaArray(dtl.TimelikeOps):
         else:
             # Space the offsets from start, as DatetimeArray._generate_range
             #  does, so that values far from zero keep their precision
-            span = end._value - start._value
+            span = end._value - start._value  # pyrefly: ignore[missing-attribute]
             if abs(span) <= np.iinfo(np.int64).max:
                 offsets = np.linspace(0, span, periods, dtype="int64")
             else:
@@ -355,15 +355,15 @@ class TimedeltaArray(dtl.TimelikeOps):
                 half = span // 2
                 offsets = np.linspace(0, half, periods, dtype="int64")
                 offsets += np.linspace(0, span - half, periods, dtype="int64")
-            index = offsets + start._value
+            index = offsets + start._value  # pyrefly: ignore[missing-attribute]
             # The first value is exactly start, but float64 rounding can still
             #  move the last value off end when end - start exceeds 2**53, so
             #  trim by position; a single value stands for start, not end
             if start == end:
-                start_i8 = end_i8 = start._value
+                start_i8 = end_i8 = start._value  # pyrefly: ignore[missing-attribute]
             else:
                 start_i8 = None
-                end_i8 = None if periods > 1 else end._value
+                end_i8 = None if periods > 1 else end._value  # pyrefly: ignore[missing-attribute]
 
         index = trim_range_endpoints(
             index, start_i8, end_i8, left_inclusive, right_inclusive
@@ -385,7 +385,7 @@ class TimedeltaArray(dtl.TimelikeOps):
             #  error: Incompatible return value type (got "timedelta64[timedelta |
             # int | None] | datetime64[date | int | None]",
             # expected "timedelta64[timedelta | int | None]")
-            return value.as_unit(self.unit, round_ok=False).asm8  # type: ignore[return-value]
+            return value.as_unit(self.unit, round_ok=False).asm8  # type: ignore[return-value]  # pyrefly: ignore[bad-return]
 
     def _scalar_from_string(self, value) -> Timedelta | NaTType:
         return Timedelta(value)
@@ -498,12 +498,12 @@ class TimedeltaArray(dtl.TimelikeOps):
         formatter = get_format_timedelta64(self, na_rep)
         # equiv: np.array([formatter(x) for x in self._ndarray])
         #  but independent of dimension
-        return np.frompyfunc(formatter, 1, 1)(self._ndarray)
+        return np.frompyfunc(formatter, 1, 1)(self._ndarray)  # pyrefly: ignore[no-any-return-implicit]
 
     # ----------------------------------------------------------------
     # Arithmetic Methods
 
-    def _add_offset(self, other):
+    def _add_offset(self, other):  # pyrefly: ignore[bad-override-param-name]
         assert not isinstance(other, (Tick, Day))
         raise TypeError(
             f"cannot add the type {type(other).__name__} to a {type(self).__name__}"
@@ -548,7 +548,7 @@ class TimedeltaArray(dtl.TimelikeOps):
         return type(self)._simple_new(result, dtype=result.dtype)
 
     @unpack_zerodim_and_defer("__mul__")
-    def __mul__(self, other) -> Self:
+    def __mul__(self, other) -> Self:  # pyrefly: ignore[bad-override]
         if is_scalar(other):
             if lib.is_bool(other):
                 raise TypeError(
@@ -640,7 +640,7 @@ class TimedeltaArray(dtl.TimelikeOps):
             raise TypeError(f"Cannot multiply with {type(other).__name__}")
         return type(self)._simple_new(result, dtype=result.dtype)
 
-    __rmul__ = __mul__
+    __rmul__ = __mul__  # pyrefly: ignore[bad-override]
 
     def _check_float_div_overflow(
         self, other: float | np.floating | npt.NDArray[np.floating]
@@ -740,7 +740,7 @@ class TimedeltaArray(dtl.TimelikeOps):
                 result = result.astype(np.float64)
                 np.putmask(result, mask, np.nan)
 
-        return result
+        return result  # pyrefly: ignore[no-any-return-implicit]
 
     @unpack_zerodim_and_defer("__truediv__")
     def __truediv__(self, other):
@@ -858,7 +858,7 @@ class TimedeltaArray(dtl.TimelikeOps):
         return other - (other // self) * self
 
     @unpack_zerodim_and_defer("__divmod__")
-    def __divmod__(self, other):
+    def __divmod__(self, other):  # pyrefly: ignore[bad-override]
         # Note: This is a naive implementation, can likely be optimized
         if isinstance(other, self._recognized_scalars):
             other = Timedelta(other)
@@ -868,7 +868,7 @@ class TimedeltaArray(dtl.TimelikeOps):
         return res1, res2
 
     @unpack_zerodim_and_defer("__rdivmod__")
-    def __rdivmod__(self, other):
+    def __rdivmod__(self, other):  # pyrefly: ignore[bad-override]
         # Note: This is a naive implementation, can likely be optimized
         if isinstance(other, self._recognized_scalars):
             other = Timedelta(other)
@@ -1232,7 +1232,7 @@ class TimedeltaArray(dtl.TimelikeOps):
         hasnans = self._hasna
         if hasnans:
 
-            def f(x):  # pyright: ignore[reportRedeclaration]
+            def f(x):
                 if isna(x):
                     return [np.nan] * len(columns)
                 return x.components
@@ -1319,7 +1319,7 @@ def sequence_to_td64ns(
     elif is_integer_dtype(data.dtype):
         # treat as multiples of the given unit
         try:
-            data, copy_made = _ints_to_td64ns(data, unit=unit)
+            data, copy_made = _ints_to_td64ns(data, unit=unit)  # pyrefly: ignore[bad-argument-type]
         except OutOfBoundsTimedelta:
             if errors == "raise":
                 raise
@@ -1339,8 +1339,8 @@ def sequence_to_td64ns(
         # cast the unit, multiply base/frac separately
         # to avoid precision issues from float -> int
         if isinstance(data.dtype, ExtensionDtype):
-            mask = data._mask
-            data = data._data
+            mask = data._mask  # pyrefly: ignore[missing-attribute]
+            data = data._data  # pyrefly: ignore[missing-attribute]
         else:
             mask = np.isnan(data)
 
@@ -1385,10 +1385,10 @@ def sequence_to_td64ns(
             data = data.astype(data.dtype.newbyteorder("<"))
             copy = False
 
-        if not is_supported_dtype(data.dtype):
+        if not is_supported_dtype(data.dtype):  # pyrefly: ignore[bad-argument-type]
             # cast to closest supported unit, i.e. s or ns
-            new_dtype = get_supported_dtype(data.dtype)
-            data = astype_overflowsafe(data, dtype=new_dtype, copy=False)
+            new_dtype = get_supported_dtype(data.dtype)  # pyrefly: ignore[bad-argument-type]
+            data = astype_overflowsafe(data, dtype=new_dtype, copy=False)  # pyrefly: ignore[bad-argument-type]
             copy = False
 
     else:

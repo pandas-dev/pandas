@@ -110,7 +110,7 @@ def compare_or_regex_search(
         result = op(a)
 
     _check_comparison_types(result, a, b)
-    return result
+    return result  # pyrefly: ignore[no-any-return-explicit]
 
 
 def replace_regex(

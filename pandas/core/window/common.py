@@ -45,13 +45,13 @@ def flex_binary_moment(arg1, arg2, f, pairwise: bool = False):
                     if not arg2.columns.is_unique:
                         raise ValueError("'arg2' columns are not unique")
                     X, Y = arg1.align(arg2, join="outer")
-                    X, Y = prep_binary(X, Y)
+                    X, Y = prep_binary(X, Y)  # pyrefly: ignore[bad-assignment]
                     res_columns = arg1.columns.union(arg2.columns)
                     for col in res_columns:
                         if col in X and col in Y:
                             results[col] = f(X[col], Y[col])
                     return DataFrame(results, index=X.index, columns=res_columns)
-            elif pairwise is True:
+            elif pairwise is True:  # pyrefly: ignore[unnecessary-comparison]
                 results = defaultdict(dict)
                 for i in range(len(arg1.columns)):
                     for j in range(len(arg2.columns)):
@@ -107,7 +107,7 @@ def flex_binary_moment(arg1, arg2, f, pairwise: bool = False):
                         )
                         # GH 34440
                         num_levels = len(
-                            result.index.levels  # pyright: ignore[reportAttributeAccessIssue]
+                            result.index.levels  # pyrefly: ignore[missing-attribute]
                         )
                         new_order = [num_levels - 1, *range(num_levels - 1)]
                         result = result.reorder_levels(new_order).sort_index()

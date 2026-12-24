@@ -155,7 +155,7 @@ def _exact_int64_targets(values: Axes | set[Any]) -> npt.NDArray[np.int64] | Non
             # may already have been rounded, e.g. np.asarray([2**53 + 3, 1.5])
             return None
         # non-integral floats such as 1.5 never match
-        return floats[floats == np.trunc(floats)].astype(np.int64)
+        return floats[floats == np.trunc(floats)].astype(np.int64)  # pyrefly: ignore[no-any-return-explicit]
     return None
 
 
@@ -223,8 +223,8 @@ class RangeIndex(Index):
 
     _typ = "rangeindex"
     _dtype_validation_metadata = (is_signed_integer_dtype, "signed integer")
-    _range: range
-    _values: np.ndarray
+    _range: range  # pyrefly: ignore[uninitialized-instance-variable]
+    _values: np.ndarray  # pyrefly: ignore[uninitialized-instance-variable]
 
     @property
     def _engine_type(self) -> type[libindex.Int64Engine]:
@@ -233,7 +233,7 @@ class RangeIndex(Index):
     # --------------------------------------------------------------------
     # Constructors
 
-    def __new__(
+    def __new__(  # pyrefly: ignore[missing-super-call]
         cls,
         start: int | np.integer | range | RangeIndex | None = None,
         stop: int | np.integer | None = None,
@@ -255,7 +255,7 @@ class RangeIndex(Index):
         if com.all_none(start, stop, step):
             raise TypeError("RangeIndex(...) must be called with integers")
 
-        start = ensure_python_int(start) if start is not None else 0  # type: ignore[arg-type]
+        start = ensure_python_int(start) if start is not None else 0  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
 
         if stop is None:
             start, stop = 0, start
@@ -321,7 +321,7 @@ class RangeIndex(Index):
     #  supertype defines the argument type as
     #  "Union[ExtensionArray, ndarray[Any, Any]]"  [override]
     @classmethod
-    def _simple_new(  # type: ignore[override]
+    def _simple_new(  # type: ignore[override]  # pyrefly: ignore[bad-override]
         cls, values: range, name: Hashable | None = None
     ) -> Self:
         result = object.__new__(cls)
@@ -336,7 +336,7 @@ class RangeIndex(Index):
         return result
 
     @cache_readonly
-    def _references(self) -> BlockValuesRefs:  # type: ignore[override]
+    def _references(self) -> BlockValuesRefs:  # type: ignore[override]  # pyrefly: ignore[bad-override]
         result = BlockValuesRefs()
         result.add_index_reference(self)
         return result
@@ -357,13 +357,13 @@ class RangeIndex(Index):
     # error: Return type "Type[Index]" of "_constructor" incompatible with return
     # type "Type[RangeIndex]" in supertype "Index"
     @cache_readonly
-    def _constructor(self) -> type[Index]:  # type: ignore[override]
+    def _constructor(self) -> type[Index]:  # type: ignore[override]  # pyrefly: ignore[bad-override]
         """return the class to use for construction"""
         return Index
 
     # error: Signature of "_data" incompatible with supertype "Index"
     @cache_readonly
-    def _data(self) -> np.ndarray:  # type: ignore[override]
+    def _data(self) -> np.ndarray:  # type: ignore[override]  # pyrefly: ignore[bad-override]
         """
         An int array that for performance reasons is created only when needed.
 
@@ -384,7 +384,7 @@ class RangeIndex(Index):
     # --------------------------------------------------------------------
     # Rendering Methods
 
-    def _format_attrs(self) -> list[tuple[str, str | int]]:  # type: ignore[override]
+    def _format_attrs(self) -> list[tuple[str, str | int]]:  # type: ignore[override]  # pyrefly: ignore[bad-override]
         """
         Return a list of tuples of the (attr, formatted_value)
         """
@@ -567,7 +567,7 @@ class RangeIndex(Index):
     # --------------------------------------------------------------------
     # Indexing Methods
 
-    def get_loc(self, key: int) -> int:  # type: ignore[override]
+    def get_loc(self, key: int) -> int:  # type: ignore[override]  # pyrefly: ignore[bad-override]
         """
         Get integer location for requested label.
 
@@ -613,7 +613,7 @@ class RangeIndex(Index):
         2
         """
         if is_integer(key) or (is_float(key) and key.is_integer()):
-            new_key = int(key)
+            new_key = int(key)  # pyrefly: ignore[unnecessary-type-conversion]
             try:
                 return self._range.index(new_key)
             except ValueError as err:
@@ -694,7 +694,7 @@ class RangeIndex(Index):
         """
         yield from self._range
 
-    def _shallow_copy(  # type: ignore[override]
+    def _shallow_copy(  # type: ignore[override]  # pyrefly: ignore[bad-override]
         self, values: ArrayLike, name: Hashable = no_default
     ) -> Index:
         """
@@ -819,7 +819,7 @@ class RangeIndex(Index):
     ) -> int:
         nv.validate_minmax_axis(axis)
         if len(self) == 0:
-            return getattr(super(), f"arg{meth}")(
+            return getattr(super(), f"arg{meth}")(  # pyrefly: ignore[no-any-return-explicit]
                 axis=axis,
                 skipna=skipna,
             )
@@ -980,7 +980,7 @@ class RangeIndex(Index):
         # caller is responsible for checking self and other are both non-empty
 
         if not isinstance(other, RangeIndex):
-            return super()._intersection(other, sort=sort)  # type: ignore[return-value]
+            return super()._intersection(other, sort=sort)  # type: ignore[return-value]  # pyrefly: ignore[bad-return]
 
         first = self._range[::-1] if self.step < 0 else self._range
         second = other._range[::-1] if other.step < 0 else other._range
@@ -1068,7 +1068,7 @@ class RangeIndex(Index):
         """
         if isinstance(other, RangeIndex):
             if sort in (None, True) or (
-                sort is False and self.step > 0 and self._range_in_self(other._range)
+                sort is False and self.step > 0 and self._range_in_self(other._range)  # pyrefly: ignore[unnecessary-comparison]
             ):
                 # GH 47557: Can still return a RangeIndex
                 # if other range in self and sort=False
@@ -1102,7 +1102,7 @@ class RangeIndex(Index):
                     ):
                         # e.g. range(0, 10, 2) and range(1, 11, 2)
                         #  but not range(0, 20, 4) and range(1, 21, 4) GH#44019
-                        return type(self)(start_r, end_r + step_s / 2, step_s / 2)  # type: ignore[arg-type]
+                        return type(self)(start_r, end_r + step_s / 2, step_s / 2)  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
 
                 elif step_o % step_s == 0:
                     if (
@@ -1119,7 +1119,7 @@ class RangeIndex(Index):
                     ):
                         return type(self)(start_r, end_r + step_o, step_o)
 
-        return super()._union(other, sort=sort)  # type: ignore[return-value]
+        return super()._union(other, sort=sort)  # type: ignore[return-value]  # pyrefly: ignore[bad-return]
 
     def _difference(self, other: Index, sort: bool | None = None) -> Index:
         # optimized set operation if we have another RangeIndex
@@ -1137,7 +1137,7 @@ class RangeIndex(Index):
 
         first = self._range[::-1] if self.step < 0 else self._range
         overlap = self.intersection(other)
-        if overlap.step < 0:  # type: ignore[attr-defined]
+        if overlap.step < 0:  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
             overlap = overlap[::-1]
 
         if len(overlap) == 0:
@@ -1164,14 +1164,14 @@ class RangeIndex(Index):
             # e.g. range(-8, 20, 7) and range(13, -9, -3)
             return self[1:-1]
 
-        if overlap.step == first.step:  # type: ignore[attr-defined]
+        if overlap.step == first.step:  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
             if overlap[0] == first.start:
                 # The difference is everything after the intersection
                 new_rng = range(overlap[-1] + first.step, first.stop, first.step)
             elif overlap[-1] == first[-1]:
                 # The difference is everything before the intersection
                 new_rng = range(first.start, overlap[0], first.step)
-            elif overlap._range == first[1:-1]:  # type: ignore[attr-defined]
+            elif overlap._range == first[1:-1]:  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
                 # e.g. range(4) and range(1, 3)
                 step = len(first) - 1
                 new_rng = first[::step]
@@ -1274,7 +1274,7 @@ class RangeIndex(Index):
 
     # error: Return type "Index" of "delete" incompatible with return type
     #  "RangeIndex" in supertype "Index"
-    def delete(  # type: ignore[override]
+    def delete(  # type: ignore[override]  # pyrefly: ignore[bad-override]
         self, loc: int | np.integer | list[int] | npt.NDArray[np.integer]
     ) -> Index:
         # In some cases we can retain RangeIndex, see also
@@ -1323,7 +1323,7 @@ class RangeIndex(Index):
 
         return super().insert(loc, item)
 
-    def _concat(self, indexes: list[Index], name: Hashable) -> Index:
+    def _concat(self, indexes: list[Index], name: Hashable) -> Index:  # pyrefly: ignore[bad-override-param-name]
         """
         Overriding parent method for the case of all RangeIndex instances.
 
@@ -1419,7 +1419,7 @@ class RangeIndex(Index):
         return len(self)
 
     @overload  # type: ignore[override]
-    def __getitem__(self, key: int) -> int: ...
+    def __getitem__(self, key: int) -> int: ...  # pyrefly: ignore[bad-override]
 
     @overload
     def __getitem__(self, key: slice | np.ndarray | list[int] | list[bool]) -> Self: ...
@@ -1450,15 +1450,15 @@ class RangeIndex(Index):
             )
         elif com.is_bool_indexer(key):
             if isinstance(getattr(key, "dtype", None), ExtensionDtype):
-                key = key.to_numpy(dtype=bool, na_value=False)
+                key = key.to_numpy(dtype=bool, na_value=False)  # pyrefly: ignore[missing-attribute]
             else:
                 key = np.asarray(key, dtype=bool)
-            check_array_indexer(self._range, key)  # type: ignore[arg-type]
+            check_array_indexer(self._range, key)  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
             key = np.flatnonzero(key)
         try:
-            return self.take(key)
+            return self.take(key)  # pyrefly: ignore[bad-argument-type]
         except (TypeError, ValueError):
-            return super().__getitem__(key)
+            return super().__getitem__(key)  # pyrefly: ignore[no-matching-overload]
 
     def _getitem_slice(self, slobj: slice) -> Self:
         """
@@ -1468,7 +1468,7 @@ class RangeIndex(Index):
         return type(self)._simple_new(res, name=self._name)
 
     @unpack_zerodim_and_defer("__floordiv__")
-    def __floordiv__(self, other: object) -> Index:  # type: ignore[override]
+    def __floordiv__(self, other: object) -> Index:  # type: ignore[override]  # pyrefly: ignore[bad-override]
         if is_integer(other) and other != 0:
             if len(self) == 0 or (self.start % other == 0 and self.step % other == 0):
                 start = self.start // other
@@ -1496,7 +1496,7 @@ class RangeIndex(Index):
 
     # error: Return type "RangeIndex | Index" of "round" incompatible with
     # return type "RangeIndex" in supertype "Index"
-    def round(self, decimals: int = 0) -> Self | Index:  # type: ignore[override]
+    def round(self, decimals: int = 0) -> Self | Index:  # type: ignore[override]  # pyrefly: ignore[bad-override]
         """
         Round each value in the Index to the given number of decimals.
 
@@ -1633,7 +1633,7 @@ class RangeIndex(Index):
 
     # error: Return type "Index" of "take" incompatible with return type
     # "RangeIndex" in supertype "Index"
-    def take(  # type: ignore[override]
+    def take(  # type: ignore[override]  # pyrefly: ignore[bad-override]
         self,
         indices: Sequence[int] | np.ndarray,
         axis: Axis = 0,
@@ -1715,7 +1715,7 @@ class RangeIndex(Index):
         return Series(data, index=self.copy(), name=name)
 
     @overload
-    def searchsorted(  # type: ignore[overload-overlap]  # pyright: ignore[reportOverlappingOverload]
+    def searchsorted(  # type: ignore[overload-overlap]
         self,
         value: ScalarLike_co,
         side: Literal["left", "right"] = ...,
@@ -1762,7 +1762,7 @@ class RangeIndex(Index):
             result = len(self) - result
         result = np.maximum(np.minimum(result, len(self)), 0)
         if was_scalar:
-            return maybe_unbox_numpy_scalar(np.intp(result.item()))
+            return maybe_unbox_numpy_scalar(np.intp(result.item()))  # pyrefly: ignore[no-any-return-explicit]
         return result.astype(np.intp, copy=False)
 
     def isin(

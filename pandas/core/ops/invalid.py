@@ -149,7 +149,7 @@ def _is_datetimelike_dtype(dtype: object) -> bool:
             # the arrow spellings of the CategoricalDtype unwrap above
             pa_type = pa_type.value_type
         # kind is "O" for those two, for time32/time64 and for month_day_nano_interval
-        return pa.types.is_temporal(pa_type)
+        return pa.types.is_temporal(pa_type)  # pyrefly: ignore[no-any-return-implicit]
     # kind covers numpy M8/m8 and DatetimeTZDtype; PeriodDtype has kind "O" and needs
     #  naming.  Plain object dtype is excluded on purpose, see
     #  test_logical_op_object_dtype_still_truthy

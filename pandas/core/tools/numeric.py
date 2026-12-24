@@ -264,8 +264,8 @@ def to_numeric(
 
     values_dtype = getattr(values, "dtype", None)
     if isinstance(values_dtype, ArrowDtype):
-        mask = values.isna()
-        values = values.dropna().to_numpy()
+        mask = values.isna()  # pyrefly: ignore[missing-attribute]
+        values = values.dropna().to_numpy()  # pyrefly: ignore[missing-attribute]
     new_mask: np.ndarray | None = None
     if is_numeric_dtype(values_dtype):
         if (
@@ -325,8 +325,8 @@ def to_numeric(
             # from smallest to largest
             for typecode in typecodes:
                 dtype = np.dtype(typecode)
-                if dtype.itemsize <= values.dtype.itemsize:
-                    values = maybe_downcast_numeric(values, dtype)
+                if dtype.itemsize <= values.dtype.itemsize:  # pyrefly: ignore[missing-attribute]
+                    values = maybe_downcast_numeric(values, dtype)  # pyrefly: ignore[no-matching-overload]
 
                     # successful conversion
                     if values.dtype == dtype:
@@ -347,7 +347,7 @@ def to_numeric(
         else:
             mask = mask.copy()
         assert isinstance(mask, np.ndarray)
-        data = np.zeros(mask.shape, dtype=values.dtype)
+        data = np.zeros(mask.shape, dtype=values.dtype)  # pyrefly: ignore[no-matching-overload]
         data[~mask] = values
 
         from pandas.core.arrays import (

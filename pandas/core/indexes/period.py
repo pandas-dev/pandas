@@ -159,9 +159,9 @@ class PeriodIndex(DatetimeIndexOpsMixin):
 
     _typ = "periodindex"
 
-    _data: PeriodArray
-    freq: BaseOffset
-    dtype: PeriodDtype
+    _data: PeriodArray  # pyrefly: ignore[bad-override-mutable-attribute, uninitialized-instance-variable]
+    freq: BaseOffset  # pyrefly: ignore[uninitialized-instance-variable]
+    dtype: PeriodDtype  # pyrefly: ignore[uninitialized-instance-variable]
 
     _data_cls = PeriodArray
     _supports_partial_string_indexing = True
@@ -772,7 +772,7 @@ class PeriodIndex(DatetimeIndexOpsMixin):
     # ------------------------------------------------------------------------
     # Index Constructors
 
-    def __new__(
+    def __new__(  # pyrefly: ignore[missing-super-call]
         cls,
         data,
         freq=None,
@@ -959,7 +959,7 @@ class PeriodIndex(DatetimeIndexOpsMixin):
             if isinstance(self.freq, (Tick, Day)):
                 # _check_timedeltalike_freq_compat will raise if incompatible
                 delta = self._data._check_timedeltalike_freq_compat(other)
-                return delta
+                return delta  # pyrefly: ignore[bad-return]
         elif isinstance(other, BaseOffset):
             if other.base == self.freq.base:
                 return other.n
@@ -1034,7 +1034,7 @@ class PeriodIndex(DatetimeIndexOpsMixin):
     # ------------------------------------------------------------------------
     # Indexing Methods
 
-    def _convert_tolerance(self, tolerance, target):
+    def _convert_tolerance(self, tolerance, target):  # pyrefly: ignore[bad-override]
         # Returned tolerance must be in dtype/units so that
         #  `|self._get_engine_target() - target._engine_target()| <= tolerance`
         #  is meaningful.  Since PeriodIndex returns int64 for engine_target,

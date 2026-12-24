@@ -76,7 +76,7 @@ class BoxPlot(LinePlot):
         ax: Axes
         lines: dict[str, list[Line2D]]
 
-    def __init__(self, data, return_type: str = "axes", **kwargs) -> None:
+    def __init__(self, data, return_type: str = "axes", **kwargs) -> None:  # pyrefly: ignore[missing-super-call]
         if return_type not in self._valid_return_types:
             raise ValueError("return_type must be {None, 'axes', 'dict', 'both'}")
 
@@ -94,7 +94,7 @@ class BoxPlot(LinePlot):
 
     # error: Signature of "_plot" incompatible with supertype "MPLPlot"
     @classmethod
-    def _plot(  # type: ignore[override]
+    def _plot(  # type: ignore[override]  # pyrefly: ignore[bad-override]
         cls, ax: Axes, y: np.ndarray, column_num=None, return_type: str = "axes", **kwds
     ):
         ys: np.ndarray | list[np.ndarray]
@@ -228,7 +228,7 @@ class BoxPlot(LinePlot):
                 )
             # GH#18484 keep tuple column labels flat
             index = pd.Index(obj_labels, tupleize_cols=False)
-            self._return_obj = pd.Series(obj_axes, index=index, dtype=object)
+            self._return_obj = pd.Series(obj_axes, index=index, dtype=object)  # pyrefly: ignore[implicitly-defined-attribute]
         else:
             y = self.data.values.T
             ax = self._get_ax(0)
@@ -276,13 +276,13 @@ def maybe_color_bp(bp, color_tup, **kwds) -> None:
     # GH#30346, when users specifying those arguments explicitly, our defaults
     # for these four kwargs should be overridden; if not, use Pandas settings
     if not kwds.get("boxprops"):
-        mpl.artist.setp(bp["boxes"], color=color_tup[0], alpha=1)
+        mpl.artist.setp(bp["boxes"], color=color_tup[0], alpha=1)  # pyrefly: ignore[implicit-import]
     if not kwds.get("whiskerprops"):
-        mpl.artist.setp(bp["whiskers"], color=color_tup[1], alpha=1)
+        mpl.artist.setp(bp["whiskers"], color=color_tup[1], alpha=1)  # pyrefly: ignore[implicit-import]
     if not kwds.get("medianprops"):
-        mpl.artist.setp(bp["medians"], color=color_tup[2], alpha=1)
+        mpl.artist.setp(bp["medians"], color=color_tup[2], alpha=1)  # pyrefly: ignore[implicit-import]
     if not kwds.get("capprops"):
-        mpl.artist.setp(bp["caps"], color=color_tup[3], alpha=1)
+        mpl.artist.setp(bp["caps"], color=color_tup[3], alpha=1)  # pyrefly: ignore[implicit-import]
 
 
 def _grouped_plot_by_column(

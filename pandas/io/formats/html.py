@@ -97,7 +97,7 @@ class HTMLFormatter:
     def to_string(self) -> str:
         lines = self.render()
         if any(isinstance(x, str) for x in lines):
-            lines = [str(x) for x in lines]
+            lines = [str(x) for x in lines]  # pyrefly: ignore[unnecessary-type-conversion]
         return "\n".join(lines)
 
     def render(self) -> list[str]:
@@ -476,7 +476,7 @@ class HTMLFormatter:
 
             row = []
             if self.fmt.index:
-                row.append(index_values[i])  # pyright: ignore[reportArgumentType]
+                row.append(index_values[i])  # pyrefly: ignore[unbound-name]
             # see gh-22579
             # Column misalignment also occurs for
             # a standard index when the columns index is named.

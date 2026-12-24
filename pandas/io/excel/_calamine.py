@@ -101,7 +101,7 @@ class CalamineReader(BaseExcelReader["CalamineWorkbook"]):
         self.raise_if_bad_sheet_by_index(index)
         return self.book.get_sheet_by_index(index)
 
-    def get_sheet_data(
+    def get_sheet_data(  # pyrefly: ignore[bad-override-param-name]
         self, sheet: CalamineSheet, file_rows_needed: int | None = None
     ) -> list[list[Scalar | NaTType | time]]:
         def _convert_cell(value: _CellValue) -> Scalar | NaTType | time:

@@ -309,7 +309,7 @@ def is_terminal() -> bool:
     """
     try:
         # error: Name 'get_ipython' is not defined
-        ip = get_ipython()  # type: ignore[name-defined]
+        ip = get_ipython()  # type: ignore[name-defined]  # pyrefly: ignore[unknown-name]
     except NameError:  # assume standard Python interpreter in a terminal
         return True
     else:
@@ -669,7 +669,7 @@ with cf.config_prefix("plotting"):
         "backend",
         defval="matplotlib",
         doc=plotting_backend_doc,
-        validator=register_plotting_backend_cb,  # type: ignore[arg-type]
+        validator=register_plotting_backend_cb,  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
     )
 
 
@@ -891,7 +891,7 @@ with cf.config_prefix("styler"):
         None,
         styler_formatter,
         validator=is_instance_factory(
-            (type(None), dict, Callable, str)  # type: ignore[arg-type]
+            (type(None), dict, Callable, str)  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
         ),
     )
 

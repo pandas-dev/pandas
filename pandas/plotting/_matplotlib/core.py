@@ -203,7 +203,7 @@ class MPLPlot(ABC):
             if self._kind in ("hist", "box") and not data.columns.is_unique:
                 raise ValueError("plotting requires unique column names")
             if column:
-                self.columns = com.maybe_make_list(column)
+                self.columns = com.maybe_make_list(column)  # pyrefly: ignore[possibly-uninitialized-attribute]
             elif self.by is None:
                 self.columns = [
                     col for col in data.columns if is_numeric_dtype(data[col])
@@ -218,7 +218,7 @@ class MPLPlot(ABC):
         # For `hist` plot, need to get grouped original data before `self.data` is
         # updated later
         if self.by is not None and self._kind == "hist":
-            self._grouped = data.groupby(unpack_single_str_list(self.by))
+            self._grouped = data.groupby(unpack_single_str_list(self.by))  # pyrefly: ignore[possibly-uninitialized-attribute]
 
         self.kind = kind
 
@@ -272,7 +272,7 @@ class MPLPlot(ABC):
         self.label = label
         if is_list_like(style, allow_sets=False) and not isinstance(style, Mapping):
             # e.g. tuple or ndarray, used positionally like a list GH#46289
-            style = list(style)
+            style = list(style)  # pyrefly: ignore[bad-argument-type]
         self.style = style
         self.mark_right = mark_right
         self.stacked = stacked
@@ -449,7 +449,7 @@ class MPLPlot(ABC):
                     "When subplots is an iterable, each entry "
                     "should be a list/tuple of column names."
                 )
-            idx_locs = columns.get_indexer_for(group)  # type: ignore[arg-type]
+            idx_locs = columns.get_indexer_for(group)  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
             if (idx_locs == -1).any():
                 bad_labels = np.extract(idx_locs == -1, group)
                 raise ValueError(
@@ -465,7 +465,7 @@ class MPLPlot(ABC):
             seen_columns = seen_columns.union(unique_columns)
             out.append(tuple(idx_locs))
 
-        unseen_columns = columns.difference(seen_columns)  # type: ignore[arg-type]
+        unseen_columns = columns.difference(seen_columns)  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
         for column in unseen_columns:
             idx_loc = columns.get_loc(column)
             out.append((idx_loc,))
@@ -503,14 +503,14 @@ class MPLPlot(ABC):
 
         if self.style is not None:
             if isinstance(self.style, dict):
-                styles = [self.style[col] for col in self.columns if col in self.style]  # type: ignore[union-attr]  # pyright: ignore[reportOptionalIterable]
+                styles = [self.style[col] for col in self.columns if col in self.style]  # type: ignore[union-attr]  # pyrefly: ignore[not-iterable]
             elif is_list_like(self.style):
                 styles = self.style
             else:
                 styles = [self.style]
             # need only a single match
             for s in styles:
-                if _color_in_style(s):
+                if _color_in_style(s):  # pyrefly: ignore[bad-argument-type]
                     raise ValueError(
                         "Cannot pass 'style' string with a color symbol and "
                         "'color' keyword argument. Please use one or the "
@@ -537,7 +537,7 @@ class MPLPlot(ABC):
         elif self.by is not None and self._kind == "hist":
             return len(self._grouped)
         elif self.by is not None and self._kind == "box":
-            return len(self.columns)  # type: ignore[arg-type]
+            return len(self.columns)  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
         else:
             return data.shape[1]
 
@@ -576,11 +576,11 @@ class MPLPlot(ABC):
     def _maybe_right_yaxis(self, ax: Axes, axes_num: int) -> Axes:
         if not self.on_right(axes_num):
             # secondary axes may be passed via ax kw
-            return self._get_ax_layer(ax)
+            return self._get_ax_layer(ax)  # pyrefly: ignore[no-any-return-implicit]
 
         if hasattr(ax, "right_ax"):
             # if it has right_ax property, ``ax`` must be left axes
-            return ax.right_ax
+            return ax.right_ax  # pyrefly: ignore[no-any-return-implicit]
         elif hasattr(ax, "left_ax"):
             # if it has left_ax property, ``ax`` must be right axes
             return ax
@@ -588,13 +588,13 @@ class MPLPlot(ABC):
             # otherwise, create twin axes
             orig_ax, new_ax = ax, ax.twinx()
             # TODO: use Matplotlib public API when available
-            new_ax._get_lines = orig_ax._get_lines  # type: ignore[attr-defined]
+            new_ax._get_lines = orig_ax._get_lines  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
             # TODO #54485
-            new_ax._get_patches_for_fill = (  # type: ignore[attr-defined]
-                orig_ax._get_patches_for_fill  # type: ignore[attr-defined]
+            new_ax._get_patches_for_fill = (  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
+                orig_ax._get_patches_for_fill  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
             )
             # TODO #54485
-            orig_ax.right_ax, new_ax.left_ax = (  # type: ignore[attr-defined]
+            orig_ax.right_ax, new_ax.left_ax = (  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
                 new_ax,
                 orig_ax,
             )
@@ -669,7 +669,7 @@ class MPLPlot(ABC):
         if self.subplots:
             if self.layout is not None and not is_list_like(self.ax):
                 # error: "Sequence[Any]" has no attribute "reshape"
-                return self.axes.reshape(*self.layout)  # type: ignore[attr-defined]
+                return self.axes.reshape(*self.layout)  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
             else:
                 return self.axes
         else:
@@ -677,7 +677,7 @@ class MPLPlot(ABC):
             # error: Argument 1 to "len" has incompatible type "Union[bool,
             # Tuple[Any, ...], List[Any], ndarray[Any, Any]]"; expected "Sized"
             all_sec = (
-                is_list_like(self.secondary_y) and len(self.secondary_y) == self.nseries  # type: ignore[arg-type]
+                is_list_like(self.secondary_y) and len(self.secondary_y) == self.nseries  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
             )
             if sec_true or all_sec:
                 # if all data is plotted on secondary, return right axes
@@ -723,9 +723,9 @@ class MPLPlot(ABC):
             else:
                 data = data.to_frame(name=label)
         elif self._kind in ("hist", "box"):
-            cols = self.columns if self.by is None else self.columns + self.by  # type: ignore[operator]
+            cols = self.columns if self.by is None else self.columns + self.by  # type: ignore[operator]  # pyrefly: ignore[unsupported-operation]
             data = data.loc[:, cols]
-        return data
+        return data  # pyrefly: ignore[no-any-return-implicit]
 
     @final
     def _compute_plot_data(self) -> None:
@@ -756,7 +756,7 @@ class MPLPlot(ABC):
 
         # GH 18755, include numpy object and category type for scatter plot
         if self._kind == "scatter":
-            include_type.extend([np.object_, CategoricalDtypeType, str, bytes])
+            include_type.extend([np.object_, CategoricalDtypeType, str, bytes])  # pyrefly: ignore[bad-argument-type]
 
         # GH 64535 Utilize mgr subset instead of DataFrame select_dtypes
         def dtype_predicate(dtype, types) -> bool:
@@ -821,7 +821,7 @@ class MPLPlot(ABC):
     def _add_table(self) -> None:
         if self.table is False:
             return
-        elif self.table is True:
+        elif self.table is True:  # pyrefly: ignore[unnecessary-comparison]
             data = self.data.transpose()
         else:
             data = self.table
@@ -1008,7 +1008,7 @@ class MPLPlot(ABC):
             if self.legend:
                 if self.legend == "reverse":
                     handles += reversed(self.legend_handles)
-                    labels += reversed(self.legend_labels)
+                    labels += reversed(self.legend_labels)  # pyrefly: ignore[unsupported-operation]
                 else:
                     handles += self.legend_handles
                     labels += self.legend_labels
@@ -1017,7 +1017,7 @@ class MPLPlot(ABC):
                     title = self.legend_title
 
             if len(handles) > 0:
-                ax.legend(handles, labels, loc="best", title=title)
+                ax.legend(handles, labels, loc="best", title=title)  # pyrefly: ignore[bad-argument-type]
 
         elif self.subplots and self.legend:
             for ax in self.axes:
@@ -1166,7 +1166,7 @@ class MPLPlot(ABC):
             ax = self.axes[i]
             ax = self._maybe_right_yaxis(ax, i)
             # error: Unsupported target for indexed assignment ("Sequence[Any]")
-            self.axes[i] = ax  # type: ignore[index]
+            self.axes[i] = ax  # type: ignore[index]  # pyrefly: ignore[unsupported-operation]
         else:
             ax = self.axes[0]
             ax = self._maybe_right_yaxis(ax, i)
@@ -1314,7 +1314,7 @@ class MPLPlot(ABC):
                 err = np.tile(err, (nseries, 1))
 
         elif is_number(err):
-            err = np.tile(
+            err = np.tile(  # pyrefly: ignore[no-matching-overload]
                 [err],
                 (nseries, len(data)),
             )
@@ -1352,7 +1352,7 @@ class MPLPlot(ABC):
         return [
             ax
             for ax in fig.get_axes()
-            if (isinstance(ax, mpl.axes.Axes) and ax.get_subplotspec() is not None)
+            if (isinstance(ax, mpl.axes.Axes) and ax.get_subplotspec() is not None)  # pyrefly: ignore[implicit-import]
         ]
 
     @final
@@ -1375,7 +1375,7 @@ class PlanePlot(MPLPlot, ABC):
 
     _layout_type = "single"
 
-    def __init__(self, data, x, y, **kwargs) -> None:
+    def __init__(self, data, x, y, **kwargs) -> None:  # pyrefly: ignore[missing-super-call]
         MPLPlot.__init__(self, data, **kwargs)
         if x is None or y is None:
             raise ValueError(self._kind + " requires an x and y column")
@@ -1398,8 +1398,8 @@ class PlanePlot(MPLPlot, ABC):
         ylabel = self.ylabel if self.ylabel is not None else pprint_thing(y)
         # error: Argument 1 to "set_xlabel" of "_AxesBase" has incompatible
         # type "Hashable"; expected "str"
-        ax.set_xlabel(xlabel)  # type: ignore[arg-type]
-        ax.set_ylabel(ylabel)  # type: ignore[arg-type]
+        ax.set_xlabel(xlabel)  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
+        ax.set_ylabel(ylabel)  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
 
     @final
     def _plot_colorbar(self, ax: Axes, *, fig: Figure, **kwds):
@@ -1494,12 +1494,12 @@ class ScatterPlot(PlanePlot):
         create_colors = not self._are_valid_colors(c_values)
         if create_colors:
             color_mapping = self._get_color_mapping(c_values)
-            c_values = [color_mapping[s] for s in c_values]  # pyright: ignore[reportOptionalIterable]
+            c_values = [color_mapping[s] for s in c_values]
 
             # build legend for labeling custom colors
             ax.legend(
                 handles=[
-                    mpl.patches.Circle((0, 0), facecolor=c, label=s)
+                    mpl.patches.Circle((0, 0), facecolor=c, label=s)  # pyrefly: ignore[implicit-import]
                     for s, c in color_mapping.items()
                 ]
             )
@@ -1523,7 +1523,7 @@ class ScatterPlot(PlanePlot):
             cbar = self._plot_colorbar(ax, fig=fig, label=cbar_label)
             if color_by_categorical:
                 n_cats = len(self.data[c].cat.categories)
-                cbar.set_ticks(np.linspace(0.5, n_cats - 0.5, n_cats))
+                cbar.set_ticks(np.linspace(0.5, n_cats - 0.5, n_cats))  # pyrefly: ignore[bad-argument-type]
                 cbar.ax.set_yticklabels(self.data[c].cat.categories)
 
         if label is not None:
@@ -1531,7 +1531,7 @@ class ScatterPlot(PlanePlot):
                 # error: Argument 2 to "_append_legend_handles_labels" of
                 # "MPLPlot" has incompatible type "Hashable"; expected "str"
                 scatter,
-                label,  # type: ignore[arg-type]
+                label,  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
             )
 
         errors_x = self._get_errorbars(label=x, index=0, yerr=False)
@@ -1581,7 +1581,7 @@ class ScatterPlot(PlanePlot):
         n_colors = len(unique)
 
         # passing `None` here will default to :rc:`image.cmap`
-        cmap = mpl.colormaps.get_cmap(self.colormap)
+        cmap = mpl.colormaps.get_cmap(self.colormap)  # pyrefly: ignore[bad-argument-type]
         colors = cmap(np.linspace(0, 1, n_colors))  # RGB tuples
 
         return dict(zip(unique, colors, strict=True))
@@ -1629,7 +1629,7 @@ class HexBinPlot(PlanePlot):
     def __init__(self, data, x, y, C=None, *, colorbar: bool = True, **kwargs) -> None:
         super().__init__(data, x, y, **kwargs)
         if is_integer(C) and not holds_integer(self.data.columns):
-            C = self.data.columns[C]
+            C = self.data.columns[C]  # pyrefly: ignore[bad-assignment]
         self.C = C
 
         self.colorbar = colorbar
@@ -1677,7 +1677,7 @@ class LinePlot(MPLPlot):
     def _kind(self) -> Literal["line", "area", "hist", "kde", "box"]:
         return "line"
 
-    def __init__(self, data, **kwargs) -> None:
+    def __init__(self, data, **kwargs) -> None:  # pyrefly: ignore[missing-super-call]
         MPLPlot.__init__(self, data, **kwargs)
         if self.stacked:
             self.data = self.data.fillna(value=0)
@@ -1711,7 +1711,7 @@ class LinePlot(MPLPlot):
         ts_axes: list[Axes] = []
         seen_ax_ids: set[int] = set()
         # Index actually drawn on each ts axes, keyed by id(ax); see _ts_plot.
-        self._ts_index: dict[int, Index] = {}
+        self._ts_index: dict[int, Index] = {}  # pyrefly: ignore[implicitly-defined-attribute]
         # datetimes on a sharex/twinx sibling of a ts axes must be converted
         # to its period ordinals (GH#40470)
         adopt = (
@@ -1732,7 +1732,7 @@ class LinePlot(MPLPlot):
                 i,
                 # error: Argument 4 to "_apply_style_colors" of "MPLPlot" has
                 # incompatible type "Hashable"; expected "str"
-                label,  # type: ignore[arg-type]
+                label,  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
             )
 
             errors = self._get_errorbars(label=label, index=i)
@@ -1745,7 +1745,7 @@ class LinePlot(MPLPlot):
             newlines = plotf(
                 ax,
                 x,
-                y,
+                y,  # pyrefly: ignore[bad-argument-type]
                 style=style,
                 column_num=i,
                 stacking_id=stacking_id,
@@ -1763,7 +1763,7 @@ class LinePlot(MPLPlot):
             for ax in ts_axes:
                 index = self._ts_index[id(ax)]
                 # TODO #54485
-                format_dateaxis(ax, ax.freq, index)  # type: ignore[attr-defined]
+                format_dateaxis(ax, ax.freq, index)  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
                 lines = get_all_lines(ax)
                 left, right = get_xlim(lines)
                 # don't cut off data on sharex siblings; siblings at another
@@ -1772,7 +1772,7 @@ class LinePlot(MPLPlot):
                     sibling_freq = getattr(sibling, "freq", None)
                     if (
                         sibling is not ax
-                        and sibling_freq == ax.freq  # type: ignore[attr-defined]
+                        and sibling_freq == ax.freq  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
                         # set by ax.clear(), which leaves a stale dataLim
                         and not sibling.ignore_existing_data_limits
                     ):
@@ -1782,7 +1782,7 @@ class LinePlot(MPLPlot):
 
     # error: Signature of "_plot" incompatible with supertype "MPLPlot"
     @classmethod
-    def _plot(  # type: ignore[override]
+    def _plot(  # type: ignore[override]  # pyrefly: ignore[bad-override]
         cls,
         ax: Axes,
         x,
@@ -1832,7 +1832,7 @@ class LinePlot(MPLPlot):
         )
         # keep the artist so the entry can be dropped once it leaves the axes
         # TODO #54485
-        ax._plot_data.append((cached, self._kind, kwds, lines[0]))  # type: ignore[attr-defined]
+        ax._plot_data.append((cached, self._kind, kwds, lines[0]))  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
         # format_dateaxis and xlim are handled once per axis in _make_plot.
         return lines
 
@@ -1850,14 +1850,14 @@ class LinePlot(MPLPlot):
             return
         if not hasattr(ax, "_stacker_pos_prior"):
             # TODO #54485
-            ax._stacker_pos_prior = {}  # type: ignore[attr-defined]
+            ax._stacker_pos_prior = {}  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
         if not hasattr(ax, "_stacker_neg_prior"):
             # TODO #54485
-            ax._stacker_neg_prior = {}  # type: ignore[attr-defined]
+            ax._stacker_neg_prior = {}  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
         # TODO #54485
-        ax._stacker_pos_prior[stacking_id] = np.zeros(n)  # type: ignore[attr-defined]
+        ax._stacker_pos_prior[stacking_id] = np.zeros(n)  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
         # TODO #54485
-        ax._stacker_neg_prior[stacking_id] = np.zeros(n)  # type: ignore[attr-defined]
+        ax._stacker_neg_prior[stacking_id] = np.zeros(n)  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
 
     @final
     @classmethod
@@ -1873,13 +1873,13 @@ class LinePlot(MPLPlot):
         if (values >= 0).all():
             # TODO #54485
             return (
-                ax._stacker_pos_prior[stacking_id]  # type: ignore[attr-defined]
+                ax._stacker_pos_prior[stacking_id]  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
                 + values
             )
         elif (values <= 0).all():
             # TODO #54485
             return (
-                ax._stacker_neg_prior[stacking_id]  # type: ignore[attr-defined]
+                ax._stacker_neg_prior[stacking_id]  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
                 + values
             )
 
@@ -1896,10 +1896,10 @@ class LinePlot(MPLPlot):
             return
         if (values >= 0).all():
             # TODO #54485
-            ax._stacker_pos_prior[stacking_id] += values  # type: ignore[attr-defined]
+            ax._stacker_pos_prior[stacking_id] += values  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
         elif (values <= 0).all():
             # TODO #54485
-            ax._stacker_neg_prior[stacking_id] += values  # type: ignore[attr-defined]
+            ax._stacker_neg_prior[stacking_id] += values  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
 
     def _post_plot_logic(self, ax: Axes, data) -> None:
         def get_label(tick):
@@ -1914,7 +1914,7 @@ class LinePlot(MPLPlot):
             xticklabels = [get_label(x) for x in xticks]
             # error: Argument 1 to "FixedLocator" has incompatible type "ndarray[Any,
             # Any]"; expected "Sequence[float]"
-            ax.xaxis.set_major_locator(mpl.ticker.FixedLocator(xticks))  # type: ignore[arg-type]
+            ax.xaxis.set_major_locator(mpl.ticker.FixedLocator(xticks))  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type, implicit-import]
             ax.set_xticklabels(xticklabels)
         elif (
             self.use_index
@@ -1953,7 +1953,7 @@ class AreaPlot(LinePlot):
     def _kind(self) -> Literal["area"]:
         return "area"
 
-    def __init__(self, data, **kwargs) -> None:
+    def __init__(self, data, **kwargs) -> None:  # pyrefly: ignore[missing-super-call]
         kwargs.setdefault("stacked", True)
 
         def _fillna(col: Series) -> Series:
@@ -1977,7 +1977,7 @@ class AreaPlot(LinePlot):
 
     # error: Signature of "_plot" incompatible with supertype "MPLPlot"
     @classmethod
-    def _plot(  # type: ignore[override]
+    def _plot(  # type: ignore[override]  # pyrefly: ignore[bad-override]
         cls,
         ax: Axes,
         x,
@@ -2005,15 +2005,16 @@ class AreaPlot(LinePlot):
             start = np.zeros(len(y))
         elif (y >= 0).all():
             # TODO #54485
-            start = ax._stacker_pos_prior[stacking_id]  # type: ignore[attr-defined]
+            start = ax._stacker_pos_prior[stacking_id]  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
         elif (y <= 0).all():
             # TODO #54485
-            start = ax._stacker_neg_prior[stacking_id]  # type: ignore[attr-defined]
+            start = ax._stacker_neg_prior[stacking_id]  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
         else:
             start = np.zeros(len(y))
 
-        fill_kwds = mpl.cbook.normalize_kwargs(
-            fill_kwds, mpl.collections.PolyCollection
+        fill_kwds = mpl.cbook.normalize_kwargs(  # pyrefly: ignore[implicit-import]
+            fill_kwds,
+            mpl.collections.PolyCollection,  # pyrefly: ignore[implicit-import]
         )
         # one hatch per column, as in matplotlib's stackplot
         if is_list_like(fill_kwds.get("hatch")):
@@ -2044,8 +2045,8 @@ class AreaPlot(LinePlot):
         line_kwds: dict[str, Any] = {}
         fill_kwds: dict[str, Any] = {}
         for key, value in kwds.items():
-            on_line = hasattr(mpl.lines.Line2D, f"set_{key}")
-            on_fill = hasattr(mpl.collections.PolyCollection, f"set_{key}") or key in {
+            on_line = hasattr(mpl.lines.Line2D, f"set_{key}")  # pyrefly: ignore[implicit-import]
+            on_fill = hasattr(mpl.collections.PolyCollection, f"set_{key}") or key in {  # pyrefly: ignore[implicit-import]
                 "where",
                 "interpolate",
             }
@@ -2084,7 +2085,7 @@ class BarPlot(MPLPlot):
     def orientation(self) -> PlottingOrientation:
         return "vertical"
 
-    def __init__(
+    def __init__(  # pyrefly: ignore[missing-super-call]
         self,
         data,
         *,
@@ -2172,7 +2173,7 @@ class BarPlot(MPLPlot):
             # period and mark each one a minor tick, so a multiplied frequency
             # there would label ticks that fall between the bars.
             # error: "BaseOffset" has no attribute "_period_dtype_code"
-            code = freq._period_dtype_code  # type: ignore[attr-defined]
+            code = freq._period_dtype_code  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
             if FreqGroup.from_period_dtype_code(code) in (
                 FreqGroup.FR_MTH,
                 FreqGroup.FR_QTR,
@@ -2211,7 +2212,7 @@ class BarPlot(MPLPlot):
     # error: Signature of "_plot" incompatible with supertype "MPLPlot"
     @classmethod
     @register_pandas_matplotlib_converters
-    def _plot(  # type: ignore[override]
+    def _plot(  # type: ignore[override]  # pyrefly: ignore[bad-override]
         cls,
         ax: Axes,
         x,
@@ -2247,7 +2248,7 @@ class BarPlot(MPLPlot):
         _stacked_subplots_ind: dict[int, int] = {}
         _stacked_subplots_offsets: dict[int, tuple[np.ndarray, np.ndarray]] = {}
 
-        self.subplots: list[Any]
+        self.subplots: list[Any]  # pyrefly: ignore[bad-override-mutable-attribute]
 
         if not isinstance(self.subplots, bool):
             if bool(self.subplots) and self.stacked:
@@ -2356,7 +2357,7 @@ class BarPlot(MPLPlot):
                     log=self.log,
                     **kwds,
                 )
-            self._append_legend_handles_labels(rect, label)
+            self._append_legend_handles_labels(rect, label)  # pyrefly: ignore[bad-argument-type]
 
         if self._use_dynamic_dateaxis:
             for ax in self.axes:
@@ -2383,7 +2384,7 @@ class BarPlot(MPLPlot):
             # it alone keeps date-valued calls resolving at the scale of the
             # data already drawn there
             # TODO #54485
-            xaxis.freq = self._ts_freq  # type: ignore[attr-defined]
+            xaxis.freq = self._ts_freq  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
 
         # Convert DatetimeIndex to PeriodIndex (int64 business-day ordinals
         # for BDay freq, avoiding deprecated Period[B]) to match the
@@ -2491,7 +2492,7 @@ class BarhPlot(BarPlot):
             ax.set_ylabel(name)
         # error: Argument 1 to "set_xlabel" of "_AxesBase" has incompatible type
         # "Hashable | None"; expected "str"
-        ax.set_xlabel(self.xlabel)  # type: ignore[arg-type]
+        ax.set_xlabel(self.xlabel)  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
 
 
 class PiePlot(MPLPlot):
@@ -2501,7 +2502,7 @@ class PiePlot(MPLPlot):
 
     _layout_type = "horizontal"
 
-    def __init__(self, data: Series | DataFrame, kind=None, **kwargs) -> None:
+    def __init__(self, data: Series | DataFrame, kind=None, **kwargs) -> None:  # pyrefly: ignore[missing-super-call]
         data = data.fillna(value=0)
         if isinstance(data, ABCDataFrame) and (data < 0).any().any():
             raise ValueError(f"{self._kind} plot doesn't allow negative values")

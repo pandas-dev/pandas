@@ -72,9 +72,9 @@ class PyTablesScope(_scope.Scope):
 
 
 class Term(ops.Term):
-    env: PyTablesScope
+    env: PyTablesScope  # pyrefly: ignore[uninitialized-instance-variable]
 
-    def __new__(cls, name, env, side=None, encoding=None):
+    def __new__(cls, name, env, side=None, encoding=None):  # pyrefly: ignore[missing-super-call]
         if isinstance(name, str):
             klass = cls
         else:
@@ -100,7 +100,7 @@ class Term(ops.Term):
 
     # read-only property overwriting read/write property
     @property  # type: ignore[misc]
-    def value(self):
+    def value(self):  # pyrefly: ignore[bad-override]
         return self._value
 
 
@@ -116,7 +116,7 @@ class Constant(Term):
 class BinOp(ops.BinOp):
     _max_selectors = 31
 
-    op: str
+    op: str  # pyrefly: ignore[uninitialized-instance-variable]
     queryables: dict[str, Any]
     condition: str | None
 
@@ -180,7 +180,7 @@ class BinOp(ops.BinOp):
         elif not (is_term(left) or is_term(right)):
             res = pr(left.prune(klass), right.prune(klass))
 
-        return res
+        return res  # pyrefly: ignore[unbound-name]
 
     def conform(self, rhs):
         """inplace conform rhs"""
@@ -244,7 +244,7 @@ class BinOp(ops.BinOp):
                 return f"(({lhs} <= {val}) | ({lhs} > {val}))"
             op = "<=" if self.op in ("<", "<=") else ">"
             return f"({lhs} {op} {val})"
-        kind = ensure_decoded(self.kind) or ""
+        kind = ensure_decoded(self.kind) or ""  # pyrefly: ignore[bad-argument-type]
         if self.op in ("<", "<=") and kind.startswith(("datetime", "timedelta")):
             # datetime64/timedelta64 columns are stored as int64 with NaT as
             # iNaT, which sorts below every real value, so an unguarded "less
@@ -263,8 +263,8 @@ class BinOp(ops.BinOp):
                 return pprint_thing_encoded(value, encoding=self.encoding)
             return pprint_thing(value)
 
-        kind = ensure_decoded(self.kind)
-        meta = ensure_decoded(self.meta)
+        kind = ensure_decoded(self.kind)  # pyrefly: ignore[bad-argument-type]
+        meta = ensure_decoded(self.meta)  # pyrefly: ignore[bad-argument-type]
         if kind == "datetime" or (kind and kind.startswith("datetime64")):
             if isinstance(conv_val, (int, float)):
                 conv_val = stringify(conv_val)
@@ -287,7 +287,7 @@ class BinOp(ops.BinOp):
             else:
                 conv_val = Timedelta(conv_val)
             conv_val = conv_val.as_unit(unit)._value
-            return TermValue(int(conv_val), conv_val, kind)
+            return TermValue(int(conv_val), conv_val, kind)  # pyrefly: ignore[unnecessary-type-conversion]
 
         elif meta == "category":
             # `ordered` may be a np.bool_, and is None for files written before
@@ -302,7 +302,7 @@ class BinOp(ops.BinOp):
                 )
             metadata = extract_array(self.metadata, extract_numpy=True)
             result: npt.NDArray[np.intp] | np.intp | int
-            if conv_val not in metadata:
+            if conv_val not in metadata:  # pyrefly: ignore[not-iterable]
                 # GH#22977 value is not a category; use -2 as a code that
                 # matches no row, unlike -1 which is the code for NaN values.
                 result = -2
@@ -380,7 +380,7 @@ class FilterBinOp(BinOp):
         return [self.filter]
 
     # error: Signature of "evaluate" incompatible with supertype "BinOp"
-    def evaluate(self) -> Self | None:  # type: ignore[override]
+    def evaluate(self) -> Self | None:  # type: ignore[override]  # pyrefly: ignore[bad-override]
         if not self.is_valid:
             raise ValueError(f"query term is not valid [{self}]")
 
@@ -434,7 +434,7 @@ class ConditionBinOp(BinOp):
         return self.condition
 
     # error: Signature of "evaluate" incompatible with supertype "BinOp"
-    def evaluate(self) -> Self | None:  # type: ignore[override]
+    def evaluate(self) -> Self | None:  # type: ignore[override]  # pyrefly: ignore[bad-override]
         if not self.is_valid:
             raise ValueError(f"query term is not valid [{self}]")
 
@@ -629,11 +629,11 @@ class PyTablesExpr(expr.Expr):
     "major_axis>=20130101"
     """
 
-    _visitor: PyTablesExprVisitor | None
-    env: PyTablesScope
+    _visitor: PyTablesExprVisitor | None  # pyrefly: ignore[bad-override]
+    env: PyTablesScope  # pyrefly: ignore[bad-override-mutable-attribute]
     expr: str
 
-    def __init__(
+    def __init__(  # pyrefly: ignore[missing-super-call]
         self,
         where,
         queryables: dict[str, Any] | None = None,

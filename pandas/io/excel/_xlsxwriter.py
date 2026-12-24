@@ -183,7 +183,7 @@ class XlsxWriter(ExcelWriter["Workbook"]):
     _engine = "xlsxwriter"
     _supported_extensions = (".xlsx",)
 
-    def __init__(  # pyright: ignore[reportInconsistentConstructor]
+    def __init__(
         self,
         path: FilePath | WriteExcelBuffer | ExcelWriter[Any],
         engine: str | None = None,

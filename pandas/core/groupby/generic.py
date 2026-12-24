@@ -340,7 +340,7 @@ class SeriesGroupBy(GroupBy[Series]):
         """
         return super().apply(func, *args, **kwargs)
 
-    def aggregate(
+    def aggregate(  # pyrefly: ignore[bad-override]
         self, func=None, *args, engine=None, engine_kwargs=None, **kwargs
     ) -> Series | DataFrame:
         """
@@ -487,7 +487,7 @@ class SeriesGroupBy(GroupBy[Series]):
                 kwargs["engine"] = engine
             if engine_kwargs is not None:
                 kwargs["engine_kwargs"] = engine_kwargs
-            return getattr(self, func)(*args, **kwargs)
+            return getattr(self, func)(*args, **kwargs)  # pyrefly: ignore[no-any-return-explicit]
 
         elif isinstance(func, abc.Iterable):
             # Catch instances of lists / tuples
@@ -526,7 +526,7 @@ class SeriesGroupBy(GroupBy[Series]):
                 )
             return self._python_agg_general(func, *args, **kwargs)
 
-    agg = aggregate
+    agg = aggregate  # pyrefly: ignore[bad-override]
 
     def _python_agg_general(self, func, *args, **kwargs):
         f = lambda x: func(x, *args, **kwargs)
@@ -571,7 +571,7 @@ class SeriesGroupBy(GroupBy[Series]):
 
         return output
 
-    def _wrap_applied_output(
+    def _wrap_applied_output(  # pyrefly: ignore[bad-override]
         self,
         data: Series,
         values: list[Any],
@@ -629,7 +629,7 @@ class SeriesGroupBy(GroupBy[Series]):
             )
             if isinstance(result, Series):
                 result.name = self.obj.name
-            return result.__finalize__(self.obj, method="groupby")
+            return result.__finalize__(self.obj, method="groupby")  # pyrefly: ignore[no-any-return-implicit]
         else:
             # GH #6265 #24880
             result = self.obj._constructor(
@@ -784,7 +784,7 @@ class SeriesGroupBy(GroupBy[Series]):
             func, *args, engine=engine, engine_kwargs=engine_kwargs, **kwargs
         )
 
-    def _cython_transform(self, how: str, numeric_only: bool = False, **kwargs):
+    def _cython_transform(self, how: str, numeric_only: bool = False, **kwargs):  # pyrefly: ignore[bad-override]
         obj = self._obj_with_exclusions
 
         try:
@@ -1166,7 +1166,7 @@ class SeriesGroupBy(GroupBy[Series]):
 
         # lab holds the positions of each value's bin in lev, -1 for NA
         cat_ser = cut(Series(val, copy=False), bins, include_lowest=True)
-        cat_obj = cast("Categorical", cat_ser._values)
+        cat_obj = cast("Categorical", cat_ser._values)  # pyrefly: ignore[missing-attribute]
         lev = cat_obj.categories
         lab = cat_obj.codes
 
@@ -1240,7 +1240,7 @@ class SeriesGroupBy(GroupBy[Series]):
         # "List[ndarray[Any, Any]]"; expected "List[Union[Union[ExtensionArray,
         # ndarray[Any, Any]], Index, Series]]
         _, idx = get_join_indexers(
-            left,  # type: ignore[arg-type]
+            left,  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
             right,
             sort=False,
             how="left",
@@ -1444,7 +1444,7 @@ class SeriesGroupBy(GroupBy[Series]):
                 stacklevel=find_stack_level(),
             )
 
-        return self._cython_agg_general(
+        return self._cython_agg_general(  # pyrefly: ignore[bad-return]
             "skew", alt=None, skipna=skipna, numeric_only=numeric_only, **kwargs
         )
 
@@ -1526,7 +1526,7 @@ class SeriesGroupBy(GroupBy[Series]):
             #  TypeError and not NotImplementedError.
             raise TypeError(REDUCTION_MESSAGE.format(dtype=obj.dtype, name="kurt"))
 
-        return self._cython_agg_general(
+        return self._cython_agg_general(  # pyrefly: ignore[bad-return]
             "kurt", alt=alt, skipna=skipna, numeric_only=numeric_only, **kwargs
         )
 
@@ -2121,7 +2121,7 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
     b      3
     """
 
-    def aggregate(
+    def aggregate(  # pyrefly: ignore[bad-override]
         self, func=None, *args, engine=None, engine_kwargs=None, **kwargs
     ) -> DataFrame:
         """
@@ -2342,7 +2342,7 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
             # "Optional[List[str]]", variable has type
             # "Union[Union[Union[ExtensionArray, ndarray[Any, Any]],
             # Index, Series], Sequence[Any]]")
-            result.columns = columns  # type: ignore[assignment]
+            result.columns = columns  # type: ignore[assignment]  # pyrefly: ignore[bad-argument-type]
 
         if result is None:
             # Remove the kwargs we inserted
@@ -2364,7 +2364,7 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
 
         return cast("DataFrame", result)
 
-    agg = aggregate
+    agg = aggregate  # pyrefly: ignore[bad-override]
 
     def _python_agg_general(self, func, *args, **kwargs):
         f = lambda x: func(x, *args, **kwargs)
@@ -2385,7 +2385,7 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
             res.columns = obj.columns.copy(deep=False)
         return self._wrap_aggregated_output(res)
 
-    def _wrap_applied_output(
+    def _wrap_applied_output(  # pyrefly: ignore[bad-override]
         self,
         data: DataFrame,
         values: list[Any],
@@ -2432,7 +2432,7 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
             # GH 18930
             if not is_hashable(self._selection):
                 # error: Need type annotation for "name"
-                name = tuple(self._selection)  # type: ignore[var-annotated, arg-type]
+                name = tuple(self._selection)  # type: ignore[var-annotated, arg-type]  # pyrefly: ignore[bad-argument-type]
             else:
                 # error: Incompatible types in assignment
                 # (expression has type "Hashable", variable
@@ -2476,7 +2476,7 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
 
         if not all_indexed_same:
             # GH 8467
-            return self._concat_objects(
+            return self._concat_objects(  # pyrefly: ignore[no-any-return-implicit]
                 values,
                 not_indexed_same=True,
                 is_transform=is_transform,
@@ -2504,7 +2504,7 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
 
         return result.__finalize__(self.obj, method="groupby")
 
-    def _cython_transform(
+    def _cython_transform(  # pyrefly: ignore[bad-override]
         self,
         how: str,
         numeric_only: bool = False,
@@ -2570,7 +2570,7 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
             if group.size == 0:
                 continue
             group._pin_deprecated_group_name(name)
-            res = path(group)
+            res = path(group)  # pyrefly: ignore[unbound-name]
 
             res = _wrap_transform_general_frame(self.obj, group, res)
             applied.append(res)
@@ -2910,7 +2910,7 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
             Transformed Series with the same index as the original DataFrame.
         """
         data = self._gotitem(column_name, ndim=1)
-        return data.transform(
+        return data.transform(  # pyrefly: ignore[bad-return]
             agg_func, *args, engine=engine, engine_kwargs=engine_kwargs, **kwargs
         )
 
@@ -3078,7 +3078,7 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
 
         return self._apply_filter(indices, dropna)
 
-    def __getitem__(self, key) -> DataFrameGroupBy | SeriesGroupBy:
+    def __getitem__(self, key) -> DataFrameGroupBy | SeriesGroupBy:  # pyrefly: ignore[bad-override]
         # per GH 23566
         if isinstance(key, tuple) and len(key) > 1:
             # if len == 1, then it becomes a SeriesGroupBy and this is actually
@@ -3089,7 +3089,7 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
             )
         return super().__getitem__(key)
 
-    def _gotitem(self, key, ndim: int, subset=None):
+    def _gotitem(self, key, ndim: int, subset=None):  # pyrefly: ignore[bad-override]
         """
         sub-classes to define
         return a sliced object
@@ -3122,7 +3122,7 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
             if subset is None:
                 subset = self.obj[key]
             return SeriesGroupBy(
-                subset,
+                subset,  # pyrefly: ignore[bad-argument-type]
                 self.keys,
                 level=self.level,
                 grouper=self._grouper,
@@ -3774,7 +3774,7 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
             #  TypeError and not NotImplementedError.
             raise TypeError(REDUCTION_MESSAGE.format(dtype=obj.dtype, name="skew"))
 
-        return self._cython_agg_general(
+        return self._cython_agg_general(  # pyrefly: ignore[bad-return]
             "skew", alt=alt, skipna=skipna, numeric_only=numeric_only, **kwargs
         )
 
@@ -3883,7 +3883,7 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
         mammal   0.204125
         """
 
-        return self._cython_agg_general(
+        return self._cython_agg_general(  # pyrefly: ignore[bad-return]
             "kurt", alt=None, skipna=skipna, numeric_only=numeric_only, **kwargs
         )
 

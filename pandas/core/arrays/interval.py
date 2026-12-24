@@ -223,9 +223,9 @@ class IntervalArray(IntervalMixin, ExtensionArray):
         return 1
 
     # To make mypy recognize the fields
-    _left: IntervalSide
-    _right: IntervalSide
-    _dtype: IntervalDtype
+    _left: IntervalSide  # pyrefly: ignore[uninitialized-instance-variable]
+    _right: IntervalSide  # pyrefly: ignore[uninitialized-instance-variable]
+    _dtype: IntervalDtype  # pyrefly: ignore[uninitialized-instance-variable]
 
     # ---------------------------------------------------------------------
     # Constructors
@@ -362,15 +362,16 @@ class IntervalArray(IntervalMixin, ExtensionArray):
         if isinstance(left, ABCPeriodIndex):
             msg = "Period dtypes are not supported, use a PeriodIndex instead"
             raise ValueError(msg)
-        if isinstance(left, ABCDatetimeIndex) and str(left.tz) != str(right.tz):
+        if isinstance(left, ABCDatetimeIndex) and str(left.tz) != str(right.tz):  # pyrefly: ignore[missing-attribute]
             msg = (
+                # pyrefly: ignore[missing-attribute]
                 "left and right must have the same time zone, got "
                 f"'{left.tz}' and '{right.tz}'"
             )
             raise ValueError(msg)
-        elif needs_i8_conversion(left.dtype) and left.unit != right.unit:
+        elif needs_i8_conversion(left.dtype) and left.unit != right.unit:  # pyrefly: ignore[missing-attribute]
             # e.g. m8[s] vs m8[ms], try to cast to a common dtype GH#55714
-            left_arr, right_arr = left._data._ensure_matching_resos(right._data)
+            left_arr, right_arr = left._data._ensure_matching_resos(right._data)  # pyrefly: ignore[missing-attribute]
             left = ensure_index(left_arr)
             right = ensure_index(right_arr)
 
@@ -386,9 +387,9 @@ class IntervalArray(IntervalMixin, ExtensionArray):
             pass
         else:
             lbase = getattr(left, "_ndarray", left)
-            lbase = getattr(lbase, "_data", lbase).base
+            lbase = getattr(lbase, "_data", lbase).base  # pyrefly: ignore[missing-attribute]
             rbase = getattr(right, "_ndarray", right)
-            rbase = getattr(rbase, "_data", rbase).base
+            rbase = getattr(rbase, "_data", rbase).base  # pyrefly: ignore[missing-attribute]
             if lbase is not None and lbase is rbase:
                 # If these share data, then setitem could corrupt our IA
                 right = right.copy()
@@ -407,7 +408,7 @@ class IntervalArray(IntervalMixin, ExtensionArray):
                 f"Left and right arrays must have matching signedness. "
                 f"Got {left_dtype} and {right_dtype}."
             )
-        return left, right, dtype
+        return left, right, dtype  # pyrefly: ignore[bad-return]
 
     @classmethod
     def _from_sequence(
@@ -420,7 +421,7 @@ class IntervalArray(IntervalMixin, ExtensionArray):
         return cls(scalars, dtype=dtype, copy=copy)
 
     @classmethod
-    def _from_factorized(cls, values: np.ndarray, original: IntervalArray) -> Self:
+    def _from_factorized(cls, values: np.ndarray, original: IntervalArray) -> Self:  # pyrefly: ignore[bad-override]
         return cls._from_sequence(values, dtype=original.dtype)
 
     @classmethod
@@ -710,7 +711,7 @@ class IntervalArray(IntervalMixin, ExtensionArray):
         return reduced[0], reduced[1], (attrs,)
 
     @overload
-    def __getitem__(self, key: ScalarIndexer) -> IntervalOrNA: ...
+    def __getitem__(self, key: ScalarIndexer) -> IntervalOrNA: ...  # pyrefly: ignore[bad-override]
 
     @overload
     def __getitem__(self, key: SequenceIndexer) -> Self: ...
@@ -722,9 +723,9 @@ class IntervalArray(IntervalMixin, ExtensionArray):
 
         if not isinstance(left, (np.ndarray, ExtensionArray)):
             # scalar
-            if is_scalar(left) and isna(left):
+            if is_scalar(left) and isna(left):  # pyrefly: ignore[invalid-argument]
                 return self._fill_value
-            return Interval(left, right, self.closed)
+            return Interval(left, right, self.closed)  # pyrefly: ignore[bad-argument-type, bad-specialization]
         if np.ndim(left) > 1:
             # GH#30588 multi-dimensional indexer disallowed
             raise ValueError("multi-dimensional indexing not allowed")
@@ -732,7 +733,7 @@ class IntervalArray(IntervalMixin, ExtensionArray):
         # "Union[Period, Timestamp, Timedelta, NaTType, DatetimeArray, TimedeltaArray,
         # ndarray[Any, Any]]"; expected "Union[Union[DatetimeArray, TimedeltaArray],
         # ndarray[Any, Any]]"
-        result = self._simple_new(left, right, dtype=self.dtype)  # type: ignore[arg-type]
+        result = self._simple_new(left, right, dtype=self.dtype)  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
         if getitem_returns_view(self, key):
             result._readonly = self._readonly
         return result
@@ -782,20 +783,22 @@ class IntervalArray(IntervalMixin, ExtensionArray):
             other_dtype = other.dtype
         else:
             # for categorical defer to categories for dtype
-            other_dtype = other.categories.dtype
+            other_dtype = other.categories.dtype  # pyrefly: ignore[missing-attribute]
 
             # extract intervals if we have interval categories with matching closed
             if isinstance(other_dtype, IntervalDtype):
-                if self.closed != other.categories.closed:
+                if self.closed != other.categories.closed:  # pyrefly: ignore[missing-attribute]
                     return invalid_comparison(self, other, op)
 
-                other = other.categories._values.take(
-                    other.codes, allow_fill=True, fill_value=other.categories._na_value
+                other = other.categories._values.take(  # pyrefly: ignore[missing-attribute]
+                    other.codes,  # pyrefly: ignore[missing-attribute]
+                    allow_fill=True,
+                    fill_value=other.categories._na_value,  # pyrefly: ignore[missing-attribute]
                 )
 
         # interval-like -> need same closed and matching endpoints
         if isinstance(other_dtype, IntervalDtype):
-            if self.closed != other.closed:
+            if self.closed != other.closed:  # pyrefly: ignore[missing-attribute]
                 return invalid_comparison(self, other, op)
             elif not isinstance(other, Interval):
                 other = type(self)(other)
@@ -824,7 +827,7 @@ class IntervalArray(IntervalMixin, ExtensionArray):
 
         # object dtype -> iteratively check for intervals
         result = np.zeros(len(self), dtype=bool)
-        for i, obj in enumerate(other):
+        for i, obj in enumerate(other):  # pyrefly: ignore[not-iterable]
             try:
                 result[i] = op(self[i], obj)
             except TypeError:
@@ -896,7 +899,7 @@ class IntervalArray(IntervalMixin, ExtensionArray):
             obj = self
 
         indexer = obj.argsort()[0]
-        return obj[indexer]
+        return obj[indexer]  # pyrefly: ignore[no-any-return-implicit]
 
     def max(self, *, axis: AxisInt | None = None, skipna: bool = True) -> IntervalOrNA:
         nv.validate_minmax_axis(axis, self.ndim)
@@ -913,7 +916,7 @@ class IntervalArray(IntervalMixin, ExtensionArray):
             obj = self
 
         indexer = obj.argsort()[-1]
-        return obj[indexer]
+        return obj[indexer]  # pyrefly: ignore[no-any-return-implicit]
 
     def fillna(self, value, limit: int | None = None, copy: bool = True) -> Self:
         """
@@ -955,7 +958,7 @@ class IntervalArray(IntervalMixin, ExtensionArray):
         right = self.right.fillna(value=value_right)
         return self._shallow_copy(left, right)
 
-    def astype(self, dtype, copy: bool = True):
+    def astype(self, dtype, copy: bool = True):  # pyrefly: ignore[bad-override]
         """
         Cast to an ExtensionArray or NumPy array with dtype 'dtype'.
 
@@ -996,8 +999,8 @@ class IntervalArray(IntervalMixin, ExtensionArray):
             try:
                 # We need to use Index rules for astype to prevent casting
                 #  np.nan entries to int subtypes
-                new_left = Index(self._left, copy=False).astype(dtype.subtype)
-                new_right = Index(self._right, copy=False).astype(dtype.subtype)
+                new_left = Index(self._left, copy=False).astype(dtype.subtype)  # pyrefly: ignore[bad-argument-type]
+                new_right = Index(self._right, copy=False).astype(dtype.subtype)  # pyrefly: ignore[bad-argument-type]
             except IntCastingNaNError:
                 # e.g test_subtype_integer
                 raise
@@ -1011,7 +1014,7 @@ class IntervalArray(IntervalMixin, ExtensionArray):
             return self._shallow_copy(new_left, new_right)
         else:
             try:
-                return super().astype(dtype, copy=copy)
+                return super().astype(dtype, copy=copy)  # pyrefly: ignore[no-matching-overload]
             except (TypeError, ValueError) as err:
                 msg = f"Cannot cast {type(self).__name__} to dtype {dtype}"
                 raise TypeError(msg) from err
@@ -1109,7 +1112,7 @@ class IntervalArray(IntervalMixin, ExtensionArray):
 
         self._validate_scalar(fill_value)
 
-        if isna(fill_value):
+        if isna(fill_value):  # pyrefly: ignore[invalid-argument]
             # ExtensionArray.shift would build the NA fill with _from_sequence,
             #  which raises on a numpy integer subtype instead of upcasting.
             #  take keeps the subtype unless it must upcast to hold NA.
@@ -1246,7 +1249,7 @@ class IntervalArray(IntervalMixin, ExtensionArray):
                 try:
                     self.left._validate_fill_value(endpoint)
                 except TypeError as err:
-                    if self.dtype.subtype.kind == "M" and isinstance(
+                    if self.dtype.subtype.kind == "M" and isinstance(  # pyrefly: ignore[missing-attribute]
                         endpoint, datetime
                     ):
                         # tz-awareness mismatch; keep the more specific message
@@ -1437,7 +1440,7 @@ class IntervalArray(IntervalMixin, ExtensionArray):
         subtype = self.dtype.subtype
         # pyarrow ints already raise on overflow, and comparing them with a
         #  float mid raises past 2**53
-        if subtype.kind == "f" or (
+        if subtype.kind == "f" or (  # pyrefly: ignore[missing-attribute]
             subtype.kind in "iu" and not isinstance(subtype, ArrowDtype)
         ):
             # an overflowing sum lands outside the interval; there, halve before
@@ -1517,7 +1520,7 @@ class IntervalArray(IntervalMixin, ExtensionArray):
         # disjoint = (A.left > B.right) or (B.left > A.right)
         # (simplifying the negation allows this to be done in less operations)
         overlaps = op1(self.left, other.right) & op2(other.left, self.right)
-        return overlaps & ~self.is_empty
+        return overlaps & ~self.is_empty  # pyrefly: ignore[deprecated]
 
     # ---------------------------------------------------------------------
 
@@ -1693,7 +1696,7 @@ class IntervalArray(IntervalMixin, ExtensionArray):
             if mask[i]:
                 result[i] = np.nan
             else:
-                result[i] = Interval(left_value, right[i], closed)
+                result[i] = Interval(left_value, right[i], closed)  # pyrefly: ignore[bad-specialization]
         return result
 
     def __arrow_array__(self, type=None):
@@ -1821,9 +1824,9 @@ class IntervalArray(IntervalMixin, ExtensionArray):
         value_left, value_right = self._validate_setitem_value(value)
 
         if isinstance(self._left, np.ndarray):
-            np.putmask(self._left, mask, value_left)
+            np.putmask(self._left, mask, value_left)  # pyrefly: ignore[bad-argument-type]
             assert isinstance(self._right, np.ndarray)
-            np.putmask(self._right, mask, value_right)
+            np.putmask(self._right, mask, value_right)  # pyrefly: ignore[bad-argument-type]
         else:
             self._left._putmask(mask, value_left)
             assert not isinstance(self._right, np.ndarray)
@@ -1978,8 +1981,8 @@ class IntervalArray(IntervalMixin, ExtensionArray):
     def _combined(self) -> IntervalSide:
         # error: Item "ExtensionArray" of "ExtensionArray | ndarray[Any, Any]"
         # has no attribute "reshape"  [union-attr]
-        left = self.left._values.reshape(-1, 1)  # type: ignore[union-attr]
-        right = self.right._values.reshape(-1, 1)  # type: ignore[union-attr]
+        left = self.left._values.reshape(-1, 1)  # type: ignore[union-attr]  # pyrefly: ignore[missing-attribute]
+        right = self.right._values.reshape(-1, 1)  # type: ignore[union-attr]  # pyrefly: ignore[missing-attribute]
         # GH#38353 instead of casting to object, operating on a
         # complex128 ndarray is much more performant.
         if needs_i8_conversion(left.dtype):
@@ -2043,12 +2046,12 @@ def _maybe_convert_platform_interval(values) -> ArrayLike:
         return np.array([], dtype=np.int64)
     elif not is_list_like(values) or isinstance(values, ABCDataFrame):
         # This will raise later
-        return values
+        return values  # pyrefly: ignore[no-any-return-implicit]
     elif isinstance(getattr(values, "dtype", None), CategoricalDtype):
         values = np.asarray(values)
     elif not hasattr(values, "dtype") and not isinstance(values, (list, tuple, range)):
         # TODO: should we just cast these to list?
-        return values
+        return values  # pyrefly: ignore[no-any-return-implicit]
     else:
         values = extract_array(values, extract_numpy=True)
 
@@ -2068,7 +2071,7 @@ def _maybe_convert_platform_interval(values) -> ArrayLike:
     accessors=["left", "right", "mid", "length", "is_empty", "closed"],
     typ="property",
 )
-@delegate_names(
+@delegate_names(  # pyrefly: ignore[untyped-class-decorator]
     delegate=IntervalArray,
     accessors=["overlaps", "contains", "set_closed"],
     typ="method",
@@ -2135,7 +2138,7 @@ class IntervalAccessor(PandasDelegate, PandasObject, NoNewAttributesMixin):
             copy=copy,
         ).__finalize__(self._parent)
 
-    def _delegate_property_get(self, name: str):
+    def _delegate_property_get(self, name: str):  # pyrefly: ignore[bad-override]
         result = getattr(self._values, name)
         if name == "closed":
             return result
@@ -2150,7 +2153,7 @@ class IntervalAccessor(PandasDelegate, PandasObject, NoNewAttributesMixin):
             return obj._values
         return obj
 
-    def _delegate_method(self, name: str, *args, **kwargs) -> Series:
+    def _delegate_method(self, name: str, *args, **kwargs) -> Series:  # pyrefly: ignore[bad-override]
         args = tuple(self._unbox(arg) for arg in args)
         kwargs = {key: self._unbox(val) for key, val in kwargs.items()}
         method = getattr(self._values, name)

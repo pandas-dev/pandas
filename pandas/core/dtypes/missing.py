@@ -255,7 +255,7 @@ def _isna_array(values: ArrayLike) -> npt.NDArray[np.bool_] | NDFrame:
         # error: Incompatible types in assignment (expression has type
         # "Union[ndarray[Any, Any], ExtensionArrayNaResult]", variable has
         # type "ndarray[Any, dtype[bool_]]")
-        result = values.isna()  # type: ignore[assignment]
+        result = values.isna()  # type: ignore[assignment]  # pyrefly: ignore[bad-assignment]
     elif dtype.names is not None:
         # GH#48526 (np.rec.recarray), GH#55011 (structured np.ndarray)
         result = _isna_recarray_dtype(values)
@@ -481,7 +481,7 @@ def array_equivalent(
     if left.dtype.kind in "fc":
         if not (left.size and right.size):
             return True
-        return ((left == right) | (isna(left) & isna(right))).all()
+        return ((left == right) | (isna(left) & isna(right))).all()  # pyrefly: ignore[no-any-return-explicit]
 
     elif left.dtype.kind in "mM" or right.dtype.kind in "mM":
         # datetime64, timedelta64, Period
@@ -647,7 +647,7 @@ def na_value_for_dtype(dtype: DtypeObj, compat: bool = True) -> Scalar:
         return cast("Scalar", dtype.na_value)
     elif dtype.kind in "mM":
         unit = np.datetime_data(dtype)[0]
-        return dtype.type("NaT", unit)
+        return dtype.type("NaT", unit)  # pyrefly: ignore[no-any-return-explicit]
     elif dtype.kind in "fc":
         return np.nan
     elif dtype.kind in "iu":
@@ -668,9 +668,9 @@ def remove_na_arraylike[ArrLikeT: ("Series", "Index", np.ndarray)](
     Return array-like containing only true/non-NaN values, possibly empty.
     """
     if isinstance(arr.dtype, ExtensionDtype):
-        return arr[notna(arr)]  # pyright: ignore[reportReturnType]
+        return arr[notna(arr)]
     else:
-        return arr[notna(np.asarray(arr))]  # pyright: ignore[reportReturnType]
+        return arr[notna(np.asarray(arr))]
 
 
 def is_valid_na_for_dtype(obj: object, dtype: DtypeObj) -> bool:
@@ -686,7 +686,7 @@ def is_valid_na_for_dtype(obj: object, dtype: DtypeObj) -> bool:
     -------
     bool
     """
-    if not lib.is_scalar(obj) or not isna(obj):  # pyright: ignore[reportGeneralTypeIssues]
+    if not lib.is_scalar(obj) or not isna(obj):
         return False
     elif (
         lib.is_float(obj)

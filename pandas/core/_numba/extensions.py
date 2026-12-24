@@ -58,10 +58,10 @@ def set_numba_data(index: Index):
             )
         numba_data = numba_data.astype("U")
     try:
-        index._numba_data = numba_data
+        index._numba_data = numba_data  # pyrefly: ignore[missing-attribute]
         yield index
     finally:
-        del index._numba_data
+        del index._numba_data  # pyrefly: ignore[missing-attribute]
 
 
 # TODO: Range index support
@@ -71,7 +71,7 @@ class IndexType(types.Type):
     The type class for Index objects.
     """
 
-    def __init__(self, dtype, layout, pyclass: any) -> None:
+    def __init__(self, dtype, layout, pyclass: any) -> None:  # pyrefly: ignore[not-a-type]
         self.pyclass = pyclass
         name = f"index({dtype}, {layout})"
         self.dtype = dtype
@@ -91,7 +91,7 @@ class IndexType(types.Type):
         if dtype is None:
             dtype = self.dtype
         layout = layout or self.layout
-        return type(self)(dtype, layout, self.pyclass)
+        return type(self)(dtype, layout, self.pyclass)  # pyrefly: ignore[no-any-return-explicit]
 
 
 class SeriesType(types.Type):
@@ -121,7 +121,7 @@ class SeriesType(types.Type):
         assert layout == "C"
         if dtype is None:
             dtype = self.dtype
-        return type(self)(dtype, self.index, self.namety)
+        return type(self)(dtype, self.index, self.namety)  # pyrefly: ignore[no-any-return-explicit]
 
 
 @typeof_impl.register(Index)
@@ -133,8 +133,8 @@ def typeof_index(val, c) -> IndexType:
     """
     # arrty = typeof_impl(val._data, c)
     arrty = typeof_impl(val._numba_data, c)
-    assert arrty.ndim == 1
-    return IndexType(arrty.dtype, arrty.layout, type(val))
+    assert arrty.ndim == 1  # pyrefly: ignore[missing-attribute]
+    return IndexType(arrty.dtype, arrty.layout, type(val))  # pyrefly: ignore[missing-attribute, no-any-return-explicit]
 
 
 @typeof_impl.register(Series)
@@ -142,9 +142,9 @@ def typeof_series(val, c) -> SeriesType:
     index = typeof_impl(val.index, c)
     arrty = typeof_impl(val.values, c)
     namety = typeof_impl(val.name, c)
-    assert arrty.ndim == 1
-    assert arrty.layout == "C"
-    return SeriesType(arrty.dtype, index, namety)
+    assert arrty.ndim == 1  # pyrefly: ignore[missing-attribute]
+    assert arrty.layout == "C"  # pyrefly: ignore[missing-attribute]
+    return SeriesType(arrty.dtype, index, namety)  # pyrefly: ignore[missing-attribute, no-any-return-explicit]
 
 
 @type_callable(Series)
@@ -172,9 +172,9 @@ def type_index_constructor(context):
 
 
 # Backend extensions for Index and Series and Frame
-@register_model(IndexType)
+@register_model(IndexType)  # pyrefly: ignore[untyped-class-decorator]
 class IndexModel(models.StructModel):
-    def __init__(self, dmm, fe_type) -> None:
+    def __init__(self, dmm, fe_type) -> None:  # pyrefly: ignore[missing-super-call]
         # We don't want the numpy string scalar type in our hashmap
         members = [
             ("data", fe_type.as_array),
@@ -190,9 +190,9 @@ class IndexModel(models.StructModel):
         models.StructModel.__init__(self, dmm, fe_type, members)
 
 
-@register_model(SeriesType)
+@register_model(SeriesType)  # pyrefly: ignore[untyped-class-decorator]
 class SeriesModel(models.StructModel):
-    def __init__(self, dmm, fe_type) -> None:
+    def __init__(self, dmm, fe_type) -> None:  # pyrefly: ignore[missing-super-call]
         members = [
             ("index", fe_type.index),
             ("values", fe_type.as_array),
@@ -209,7 +209,7 @@ make_attribute_wrapper(SeriesType, "values", "values")
 make_attribute_wrapper(SeriesType, "name", "name")
 
 
-@lower_builtin(Series, types.Array, IndexType)
+@lower_builtin(Series, types.Array, IndexType)  # pyrefly: ignore[untyped-function-decorator]
 def pdseries_constructor(context, builder, sig, args):
     data, index = args
     series = cgutils.create_struct_proxy(sig.return_type)(context, builder)
@@ -221,7 +221,7 @@ def pdseries_constructor(context, builder, sig, args):
 
 @lower_builtin(Series, types.Array, IndexType, types.intp)
 @lower_builtin(Series, types.Array, IndexType, types.float64)
-@lower_builtin(Series, types.Array, IndexType, types.unicode_type)
+@lower_builtin(Series, types.Array, IndexType, types.unicode_type)  # pyrefly: ignore[untyped-function-decorator]
 def pdseries_constructor_with_name(context, builder, sig, args):
     data, index, name = args
     series = cgutils.create_struct_proxy(sig.return_type)(context, builder)
@@ -231,7 +231,7 @@ def pdseries_constructor_with_name(context, builder, sig, args):
     return impl_ret_borrowed(context, builder, sig.return_type, series._getvalue())
 
 
-@lower_builtin(Index, types.Array, types.DictType, types.pyobject)
+@lower_builtin(Index, types.Array, types.DictType, types.pyobject)  # pyrefly: ignore[untyped-function-decorator]
 def index_constructor_2arg(context, builder, sig, args):
     (data, hashmap, parent) = args
     index = cgutils.create_struct_proxy(sig.return_type)(context, builder)
@@ -242,7 +242,7 @@ def index_constructor_2arg(context, builder, sig, args):
     return impl_ret_borrowed(context, builder, sig.return_type, index._getvalue())
 
 
-@lower_builtin(Index, types.Array, types.DictType)
+@lower_builtin(Index, types.Array, types.DictType)  # pyrefly: ignore[untyped-function-decorator]
 def index_constructor_2arg_parent(context, builder, sig, args):
     # Basically same as index_constructor_1arg, but also lets you specify the
     # parent object
@@ -254,7 +254,7 @@ def index_constructor_2arg_parent(context, builder, sig, args):
     return impl_ret_borrowed(context, builder, sig.return_type, index._getvalue())
 
 
-@lower_builtin(Index, types.Array)
+@lower_builtin(Index, types.Array)  # pyrefly: ignore[untyped-function-decorator]
 def index_constructor_1arg(context, builder, sig, args):
     from numba.typed import Dict
 
@@ -284,7 +284,7 @@ def maybe_cast_str_impl(x):
         return lambda x: x
 
 
-@unbox(IndexType)
+@unbox(IndexType)  # pyrefly: ignore[untyped-function-decorator]
 def unbox_index(typ, obj, c):
     """
     Convert an Index object to a native structure.
@@ -317,7 +317,7 @@ def unbox_index(typ, obj, c):
     return NativeValue(index._getvalue())
 
 
-@unbox(SeriesType)
+@unbox(SeriesType)  # pyrefly: ignore[untyped-function-decorator]
 def unbox_series(typ, obj, c):
     """
     Convert a Series object to a native structure.
@@ -339,7 +339,7 @@ def unbox_series(typ, obj, c):
     return NativeValue(series._getvalue())
 
 
-@box(IndexType)
+@box(IndexType)  # pyrefly: ignore[untyped-function-decorator]
 def box_index(typ, val, c):
     """
     Convert a native index structure to an Index object.
@@ -384,7 +384,7 @@ def box_index(typ, val, c):
     return c.builder.load(res)
 
 
-@box(SeriesType)
+@box(SeriesType)  # pyrefly: ignore[untyped-function-decorator]
 def box_series(typ, val, c):
     """
     Convert a native series structure to a Series object.
@@ -536,7 +536,7 @@ class IlocType(types.Type):
 @typeof_impl.register(_iLocIndexer)
 def typeof_iloc(val, c) -> IlocType:
     objtype = typeof_impl(val.obj, c)
-    return IlocType(objtype)
+    return IlocType(objtype)  # pyrefly: ignore[no-any-return-explicit]
 
 
 @type_callable(_iLocIndexer)
@@ -548,7 +548,7 @@ def type_iloc_constructor(context):
     return typer
 
 
-@lower_builtin(_iLocIndexer, SeriesType)
+@lower_builtin(_iLocIndexer, SeriesType)  # pyrefly: ignore[untyped-function-decorator]
 def iloc_constructor(context, builder, sig, args):
     (obj,) = args
     iloc_indexer = cgutils.create_struct_proxy(sig.return_type)(context, builder)
@@ -558,9 +558,9 @@ def iloc_constructor(context, builder, sig, args):
     )
 
 
-@register_model(IlocType)
+@register_model(IlocType)  # pyrefly: ignore[untyped-class-decorator]
 class ILocModel(models.StructModel):
-    def __init__(self, dmm, fe_type) -> None:
+    def __init__(self, dmm, fe_type) -> None:  # pyrefly: ignore[missing-super-call]
         members = [("obj", fe_type.obj_type)]
         models.StructModel.__init__(self, dmm, fe_type, members)
 
@@ -571,7 +571,7 @@ make_attribute_wrapper(IlocType, "obj", "obj")
 @overload_attribute(SeriesType, "iloc")
 def series_iloc(series):
     def get(series):
-        return _iLocIndexer(series)
+        return _iLocIndexer(series)  # pyrefly: ignore[missing-argument]
 
     return get
 
