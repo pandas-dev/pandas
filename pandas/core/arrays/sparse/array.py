@@ -45,6 +45,10 @@ from pandas.errors import (
     Pandas4Warning,
     PerformanceWarning,
 )
+from pandas.errors.messages import (
+    INVALID_SETITEM_VALUE,
+    REDUCTION_MESSAGE,
+)
 from pandas.util._decorators import (
     set_module,
 )
@@ -1453,13 +1457,7 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
             if mask.any():
                 counts[mask] += fcounts
             else:
-                # error: Argument 1 to "insert" has incompatible type "Union[
-                # ExtensionArray,ndarray[Any, Any]]"; expected "Union[
-                # _SupportsArray[dtype[Any]], Sequence[_SupportsArray[dtype
-                # [Any]]], Sequence[Sequence[_SupportsArray[dtype[Any]]]],
-                # Sequence[Sequence[Sequence[_SupportsArray[dtype[Any]]]]], Sequence
-                # [Sequence[Sequence[Sequence[_SupportsArray[dtype[Any]]]]]]]"
-                keys = np.insert(keys, 0, self.fill_value)  # type: ignore[arg-type]
+                keys = np.insert(keys, 0, self.fill_value)
                 counts = np.insert(counts, 0, fcounts)
 
         if not isinstance(keys, ABCIndex):
@@ -1770,7 +1768,9 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
             # GH#69028 our _from_sequence casts to the subtype instead of
             #  raising, so validate here; Index.insert widens on the raise
             if not _can_hold_for_fill(self.dtype.subtype, item):
-                raise TypeError(f"Invalid value '{item!s}' for dtype '{self.dtype}'")
+                raise TypeError(
+                    INVALID_SETITEM_VALUE.format(value=item, dtype=self.dtype)
+                )
         return super().insert(loc, item)
 
     def astype(self, dtype: AstypeArg | None = None, copy: bool = True):
@@ -2082,7 +2082,7 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
         method = getattr(self, name, None)
 
         if method is None:
-            raise TypeError(f"cannot perform {name} with type {self.dtype}")
+            raise TypeError(REDUCTION_MESSAGE.format(dtype=self.dtype, name=name))
 
         if name in _skipna_aware_reductions:
             # these methods handle skipna themselves; dropping NAs beforehand
@@ -2318,7 +2318,9 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
             "cummax": np.maximum.accumulate,
         }.get(name)
         if accum_func is None:
-            raise NotImplementedError(f"cannot perform {name} with type {self.dtype}")
+            raise NotImplementedError(
+                REDUCTION_MESSAGE.format(dtype=self.dtype, name=name)
+            )
 
         if name == "cumsum" and skipna and self.dtype.subtype.kind in "biufc":
             # numeric cumsum keeps the NA gaps as gaps instead of densifying;

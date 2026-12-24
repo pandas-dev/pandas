@@ -33,7 +33,11 @@ from pandas._libs import (
 )
 from pandas.compat import set_function_name
 from pandas.compat.numpy import function as nv
-from pandas.errors import AbstractMethodError
+from pandas.errors import (
+    AbstractMethodError,
+    Pandas4Warning,
+)
+from pandas.errors.messages import REDUCTION_MESSAGE
 from pandas.util._decorators import (
     cache_readonly,
     set_module,
@@ -220,11 +224,13 @@ class ExtensionArray:
     * __repr__ : A default repr for the ExtensionArray.
     * _formatter : Print scalars inside a Series or DataFrame.
 
+    Subclasses should implement ``__array__``, such that ``np.asarray(arr)``
+    matches ``arr.to_numpy()``. The default implementation is deprecated.
+
     Some methods convert the ExtensionArray to an ndarray of Python objects,
-    with ``self.astype(object)`` or with ``np.asarray(self)`` when
-    ``__array__`` is not implemented, which may be expensive. When
-    performance is a concern, we highly recommend overriding the following
-    methods:
+    with ``self.astype(object)`` or with ``np.asarray(self)``, which may be
+    expensive. When performance is a concern, we highly recommend overriding
+    the following methods:
 
     * unique
     * factorize / _values_for_factorize
@@ -708,6 +714,63 @@ class ExtensionArray:
                 raise TypeError(f"index must be an integer, got {type(index)}")
             return self[index]
 
+    def __array__(
+        self, dtype: np.dtype | None = None, copy: bool | None = None
+    ) -> np.ndarray:
+        """
+        Convert to a NumPy ndarray for ``np.asarray(arr)``.
+
+        Subclasses should implement this. ``np.asarray(arr)`` with no arguments
+        should match ``arr.to_numpy()``. The default implementation iterates over
+        the elements, which is slow and is deprecated.
+
+        Parameters
+        ----------
+        dtype : numpy.dtype, optional
+            The dtype of the result.
+        copy : bool or None, optional
+            Whether to copy the data. With ``False``, raise ``ValueError`` if a
+            copy cannot be avoided. An implementation that always builds a new
+            array can raise for every ``copy=False``, as this default does.
+
+        Returns
+        -------
+        numpy.ndarray
+        """
+        # GH#45093
+        mro_array = getattr(super(), "__array__", None)
+        if mro_array is not None:
+            # e.g. a mixin listed after ExtensionArray in the bases
+            if copy is None:
+                return mro_array(dtype)
+            return mro_array(dtype, copy=copy)
+
+        warnings.warn(
+            f"{type(self).__name__} does not implement __array__. Converting it "
+            "to a NumPy array by iterating over its elements is deprecated and "
+            "will raise in a future version. ExtensionArray subclasses should "
+            "implement __array__.",
+            Pandas4Warning,
+            stacklevel=find_stack_level(),
+        )
+        if copy is False:
+            raise ValueError(
+                "Unable to avoid copy while creating an array as requested."
+            )
+        values = list(self)
+        if dtype is not None and dtype != object:
+            return np.array(values, dtype=dtype)
+        try:
+            result = np.array(values, dtype=dtype)
+        except ValueError:
+            # ragged list-like elements
+            result = None
+        if result is None or result.ndim != self.ndim:
+            # keep list-like elements as elements; numpy would otherwise
+            #  broadcast them when assigning into an object array
+            return construct_1d_object_array_from_listlike(values)
+        return result
+
     def to_numpy(
         self,
         dtype: npt.DTypeLike | None = None,
@@ -761,7 +824,7 @@ class ExtensionArray:
             result.flags.writeable = False
 
         if na_value is not lib.no_default:
-            result[self.isna()] = na_value  # type: ignore[index]
+            result[self.isna()] = na_value
 
         return result
 
@@ -2501,7 +2564,7 @@ class ExtensionArray:
         [1, 3, 6]
         Length: 3, dtype: Int64
         """
-        raise NotImplementedError(f"cannot perform {name} with type {self.dtype}")
+        raise NotImplementedError(REDUCTION_MESSAGE.format(dtype=self.dtype, name=name))
 
     def _reduce(
         self, name: str, *, skipna: bool = True, keepdims: bool = False, **kwargs
@@ -2570,10 +2633,7 @@ class ExtensionArray:
         """
         meth = getattr(self, name, None)
         if meth is None:
-            raise TypeError(
-                f"'{type(self).__name__}' with dtype {self.dtype} "
-                f"does not support operation '{name}'"
-            )
+            raise TypeError(REDUCTION_MESSAGE.format(dtype=self.dtype, name=name))
         if name != "count":
             kwargs["skipna"] = skipna
         result = meth(**kwargs)
@@ -3269,9 +3329,7 @@ class ExtensionArray:
                 "skew",
                 "kurt",
             ]:
-                raise TypeError(
-                    f"dtype '{self.dtype}' does not support operation '{how}'"
-                )
+                raise TypeError(REDUCTION_MESSAGE.format(dtype=self.dtype, name=how))
             if op.how not in ["any", "all"]:
                 # Fail early to avoid conversion to object
                 op._get_cython_function(op.kind, op.how, np.dtype(object), False)
@@ -3318,7 +3376,7 @@ class ExtensionArray:
         *,
         qs: npt.NDArray[np.float64],
         interpolation: Literal["linear", "lower", "higher", "nearest", "midpoint"],
-        ids: npt.NDArray[np.intp],
+        sort_idx: npt.NDArray[np.intp] | None,
         ngroups: int,
         starts: npt.NDArray[np.int64],
         ends: npt.NDArray[np.int64],
@@ -3331,11 +3389,17 @@ class ExtensionArray:
         qs : np.ndarray[float64]
             Quantile(s) to compute.
         interpolation : {'linear', 'lower', 'higher', 'nearest', 'midpoint'}
-        ids : np.ndarray[np.intp]
-            Group labels.
+        sort_idx : np.ndarray[np.intp] or None
+            Positions of ``self`` ordered by group, so that group ``i`` is
+            ``self[sort_idx[starts[i]:ends[i]]]``. None if ``self`` is already
+            ordered by group.
         ngroups : int
         starts : np.ndarray[int64]
+            Position in ``sort_idx`` (or ``self`` if ``sort_idx`` is None) at
+            which each group begins.
         ends : np.ndarray[int64]
+            Position in ``sort_idx`` (or ``self`` if ``sort_idx`` is None) at
+            which each group ends.
 
         Returns
         -------
@@ -3343,12 +3407,12 @@ class ExtensionArray:
         """
         from pandas.core.arrays.string_ import StringDtype
 
-        if isinstance(self.dtype, StringDtype) or is_object_dtype(self.dtype):
-            raise TypeError(
-                f"dtype '{self.dtype}' does not support operation 'quantile'"
-            )
-        if is_bool_dtype(self.dtype):
-            raise TypeError("Cannot use quantile with bool dtype")
+        if (
+            isinstance(self.dtype, StringDtype)
+            or is_object_dtype(self.dtype)
+            or is_bool_dtype(self.dtype)
+        ):
+            raise TypeError(REDUCTION_MESSAGE.format(dtype=self.dtype, name="quantile"))
 
         mask = np.asarray(isna(self))
         nqs = len(qs)
@@ -3367,7 +3431,7 @@ class ExtensionArray:
             out,
             values=vals,
             mask=mask,  # type: ignore[arg-type]
-            labels=ids,
+            sort_idx=sort_idx,
             qs=qs,
             interpolation=interpolation,
             starts=starts,

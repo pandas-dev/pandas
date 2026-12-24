@@ -1,6 +1,8 @@
 import numpy as np
 import pytest
 
+from pandas.errors.messages import REDUCTION_MESSAGE
+
 import pandas as pd
 import pandas._testing as tm
 
@@ -163,7 +165,7 @@ def test_quantile_raises():
         [["foo", "a"], ["foo", "b"], ["foo", "c"]], columns=["key", "val"]
     )
 
-    msg = "dtype '(object|str)' does not support operation 'quantile'"
+    msg = REDUCTION_MESSAGE.format(dtype="(object|str)", name="quantile")
     with pytest.raises(TypeError, match=msg):
         df.groupby("key").quantile()
 
@@ -252,7 +254,7 @@ def test_groupby_quantile_raises_on_invalid_dtype(q, numeric_only):
         expected = df.groupby("a")[["b"]].quantile(q)
         tm.assert_frame_equal(result, expected)
     else:
-        msg = "dtype '.*' does not support operation 'quantile'"
+        msg = REDUCTION_MESSAGE.format(dtype=".*", name="quantile")
         with pytest.raises(TypeError, match=msg):
             df.groupby("a").quantile(q, numeric_only=numeric_only)
 
@@ -417,7 +419,7 @@ def test_groupby_quantile_dt64tz_period():
     # GH#51373
     dti = pd.date_range("2016-01-01", periods=1000, unit="ns")
     df = pd.Series(dti).to_frame().copy()
-    df[1] = dti.tz_localize("US/Pacific")
+    df[1] = dti.tz_localize("America/Los_Angeles")
     df[2] = dti.to_period("D")
     df[3] = dti - dti[0]
     df.iloc[-1] = pd.NaT
@@ -519,3 +521,29 @@ def test_groupby_quantile_all_nat_group():
         name="val",
     )
     tm.assert_series_equal(result, expected)
+
+
+@pytest.mark.parametrize("keys", ["sorted", "unsorted", "unsorted_with_na"])
+@pytest.mark.parametrize("order", ["C", "F"])
+@pytest.mark.parametrize("dropna", [True, False])
+def test_groupby_quantile_matches_per_group(keys, order, dropna):
+    # GH#72293
+    rng = np.random.default_rng(2)
+    n = 100
+    key = rng.integers(0, 5, n).astype(float)
+    if keys == "sorted":
+        key = np.sort(key)
+    elif keys == "unsorted_with_na":
+        key[rng.random(n) < 0.2] = np.nan
+    arr = np.asarray(rng.standard_normal((n, 3)), order=order)
+    arr[rng.random((n, 3)) < 0.2] = np.nan
+    df = pd.DataFrame(arr, columns=["a", "b", "c"])
+    df["key"] = key
+    gb = df.groupby("key", dropna=dropna)
+
+    result = gb.quantile([0.25, 0.5])
+    expected = pd.concat(
+        {name: group[["a", "b", "c"]].quantile([0.25, 0.5]) for name, group in gb},
+        names=["key", None],
+    )
+    tm.assert_frame_equal(result, expected)

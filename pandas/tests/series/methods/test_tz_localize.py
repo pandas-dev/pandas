@@ -17,26 +17,26 @@ class TestTZLocalize:
 
         # GH#14402
         ts = pd.Timestamp("2015-11-01 01:00:03")
-        expected0 = pd.Timestamp("2015-11-01 01:00:03-0500", tz="US/Central")
-        expected1 = pd.Timestamp("2015-11-01 01:00:03-0600", tz="US/Central")
+        expected0 = pd.Timestamp("2015-11-01 01:00:03-0500", tz="America/Chicago")
+        expected1 = pd.Timestamp("2015-11-01 01:00:03-0600", tz="America/Chicago")
 
         ser = pd.Series([ts])
         expected0 = pd.Series([expected0])
         expected1 = pd.Series([expected1])
 
         with tm.external_error_raised(ValueError):
-            ser.dt.tz_localize("US/Central")
+            ser.dt.tz_localize("America/Chicago")
 
-        result = ser.dt.tz_localize("US/Central", ambiguous=True)
+        result = ser.dt.tz_localize("America/Chicago", ambiguous=True)
         tm.assert_series_equal(result, expected0)
 
-        result = ser.dt.tz_localize("US/Central", ambiguous=[True])
+        result = ser.dt.tz_localize("America/Chicago", ambiguous=[True])
         tm.assert_series_equal(result, expected0)
 
-        result = ser.dt.tz_localize("US/Central", ambiguous=False)
+        result = ser.dt.tz_localize("America/Chicago", ambiguous=False)
         tm.assert_series_equal(result, expected1)
 
-        result = ser.dt.tz_localize("US/Central", ambiguous=[False])
+        result = ser.dt.tz_localize("America/Chicago", ambiguous=[False])
         tm.assert_series_equal(result, expected1)
 
     def test_series_tz_localize_matching_index(self):
@@ -139,7 +139,7 @@ class TestTZLocalize:
         res_index = dti.tz_localize(tz, nonexistent=offset)
         tm.assert_index_equal(res_index, expected_index)
 
-    @pytest.mark.parametrize("tzstr", ["US/Eastern", "dateutil/US/Eastern"])
+    @pytest.mark.parametrize("tzstr", ["America/New_York", "dateutil/America/New_York"])
     def test_series_tz_localize_empty(self, tzstr):
         # GH#2248
         ser = pd.Series(dtype=object)

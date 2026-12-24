@@ -233,8 +233,8 @@ class TestSemiMonthEnd:
     def test_vectorized_offset_addition(self, klass):
         shift = klass(
             [
-                Timestamp("2000-01-15 00:15:00", tz="US/Central"),
-                Timestamp("2000-02-15", tz="US/Central"),
+                Timestamp("2000-01-15 00:15:00", tz="America/Chicago"),
+                Timestamp("2000-02-15", tz="America/Chicago"),
             ],
             name="a",
         )
@@ -247,8 +247,8 @@ class TestSemiMonthEnd:
 
         exp = klass(
             [
-                Timestamp("2000-01-31 00:15:00", tz="US/Central"),
-                Timestamp("2000-02-29", tz="US/Central"),
+                Timestamp("2000-01-31 00:15:00", tz="America/Chicago"),
+                Timestamp("2000-02-29", tz="America/Chicago"),
             ],
             name="a",
         )
@@ -257,8 +257,8 @@ class TestSemiMonthEnd:
 
         shift = klass(
             [
-                Timestamp("2000-01-01 00:15:00", tz="US/Central"),
-                Timestamp("2000-02-01", tz="US/Central"),
+                Timestamp("2000-01-01 00:15:00", tz="America/Chicago"),
+                Timestamp("2000-02-01", tz="America/Chicago"),
             ],
             name="a",
         )
@@ -271,8 +271,8 @@ class TestSemiMonthEnd:
 
         exp = klass(
             [
-                Timestamp("2000-01-15 00:15:00", tz="US/Central"),
-                Timestamp("2000-02-15", tz="US/Central"),
+                Timestamp("2000-01-15 00:15:00", tz="America/Chicago"),
+                Timestamp("2000-02-15", tz="America/Chicago"),
             ],
             name="a",
         )
@@ -466,8 +466,8 @@ class TestSemiMonthBegin:
     def test_vectorized_offset_addition(self, klass):
         shift = klass(
             [
-                Timestamp("2000-01-15 00:15:00", tz="US/Central"),
-                Timestamp("2000-02-15", tz="US/Central"),
+                Timestamp("2000-01-15 00:15:00", tz="America/Chicago"),
+                Timestamp("2000-02-15", tz="America/Chicago"),
             ],
             name="a",
         )
@@ -479,8 +479,8 @@ class TestSemiMonthBegin:
 
         exp = klass(
             [
-                Timestamp("2000-02-01 00:15:00", tz="US/Central"),
-                Timestamp("2000-03-01", tz="US/Central"),
+                Timestamp("2000-02-01 00:15:00", tz="America/Chicago"),
+                Timestamp("2000-03-01", tz="America/Chicago"),
             ],
             name="a",
         )
@@ -489,8 +489,8 @@ class TestSemiMonthBegin:
 
         shift = klass(
             [
-                Timestamp("2000-01-01 00:15:00", tz="US/Central"),
-                Timestamp("2000-02-01", tz="US/Central"),
+                Timestamp("2000-01-01 00:15:00", tz="America/Chicago"),
+                Timestamp("2000-02-01", tz="America/Chicago"),
             ],
             name="a",
         )
@@ -502,8 +502,8 @@ class TestSemiMonthBegin:
 
         exp = klass(
             [
-                Timestamp("2000-01-15 00:15:00", tz="US/Central"),
-                Timestamp("2000-02-15", tz="US/Central"),
+                Timestamp("2000-01-15 00:15:00", tz="America/Chicago"),
+                Timestamp("2000-02-15", tz="America/Chicago"),
             ],
             name="a",
         )
