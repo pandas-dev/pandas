@@ -50,7 +50,7 @@ class PandasBuffer(Buffer):
         """
         Pointer to start of the buffer as an integer.
         """
-        return self._x.__array_interface__["data"][0]
+        return self._x.__array_interface__["data"][0]  # ty: ignore[unsound-return]
 
     def __dlpack__(self) -> Any:
         """
@@ -100,14 +100,14 @@ class PandasBufferPyarrow(Buffer):
         """
         Buffer size in bytes.
         """
-        return self._buffer.size
+        return self._buffer.size  # ty: ignore[unsound-return]
 
     @property
     def ptr(self) -> int:
         """
         Pointer to start of the buffer as an integer.
         """
-        return self._buffer.address
+        return self._buffer.address  # ty: ignore[unsound-return]
 
     def __dlpack__(self) -> Any:
         """

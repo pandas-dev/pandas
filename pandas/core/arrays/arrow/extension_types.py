@@ -77,7 +77,7 @@ class ArrowIntervalType(pyarrow.ExtensionType):
 
     @property
     def closed(self) -> IntervalClosedType:
-        return self._closed
+        return self._closed  # ty: ignore[unsound-return]
 
     def __arrow_ext_serialize__(self) -> bytes:
         metadata = {"subtype": str(self.subtype), "closed": self.closed}

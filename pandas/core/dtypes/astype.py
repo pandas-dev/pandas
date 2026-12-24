@@ -325,7 +325,7 @@ def astype_is_view(dtype: DtypeObj, new_dtype: DtypeObj) -> bool:
     if dtype.kind in "iufb" and dtype.kind == new_dtype.kind:
         # fastpath for numeric dtypes
         if hasattr(dtype, "itemsize") and hasattr(new_dtype, "itemsize"):
-            return dtype.itemsize == new_dtype.itemsize  # pyright: ignore[reportAttributeAccessIssue]
+            return dtype.itemsize == new_dtype.itemsize
 
     if isinstance(dtype, np.dtype) and not isinstance(new_dtype, np.dtype):
         new_dtype, dtype = dtype, new_dtype
@@ -361,7 +361,7 @@ def astype_is_view(dtype: DtypeObj, new_dtype: DtypeObj) -> bool:
     elif dtype.kind in "mM" and new_dtype.kind in "mM":
         dtype = getattr(dtype, "numpy_dtype", dtype)
         new_dtype = getattr(new_dtype, "numpy_dtype", new_dtype)
-        return getattr(dtype, "unit", None) == getattr(new_dtype, "unit", None)
+        return getattr(dtype, "unit", None) == getattr(new_dtype, "unit", None)  # ty: ignore[unsound-return]
 
     elif new_dtype == object and isinstance(
         dtype, (DatetimeTZDtype, PeriodDtype, IntervalDtype)
@@ -387,7 +387,7 @@ def astype_is_view(dtype: DtypeObj, new_dtype: DtypeObj) -> bool:
         # they are only a view when the numpy dtypes are equal, e.g.
         # int64 -> Int64 or int64[pyarrow]
         # int64 -> Int32 copies
-        return numpy_dtype == new_numpy_dtype
+        return numpy_dtype == new_numpy_dtype  # ty: ignore[unsound-return]
 
     # Assume this is a view since we don't know for sure if a copy was made
     return True

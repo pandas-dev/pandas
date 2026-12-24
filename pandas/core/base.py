@@ -212,7 +212,7 @@ class SelectionMixin(Generic[NDFrameT]):
     @final
     @cache_readonly
     def ndim(self) -> int:
-        return self._selected_obj.ndim
+        return self._selected_obj.ndim  # ty: ignore[unsound-return]
 
     @final
     @cache_readonly
@@ -383,7 +383,7 @@ class IndexOpsMixin(OpsMixin):
         >>> s.shape
         (3,)
         """
-        return self._values.shape
+        return self._values.shape  # ty: ignore[unsound-return]
 
     def __len__(self) -> int:
         # We need this defined here for mypy
@@ -883,7 +883,7 @@ class IndexOpsMixin(OpsMixin):
             result = nanops.nanargmax(  # type: ignore[assignment]
                 delegate, skipna=skipna
             )
-        return maybe_unbox_numpy_scalar(result)
+        return maybe_unbox_numpy_scalar(result)  # ty: ignore[unsound-return]
 
     def argmin(
         self, axis: AxisInt | None = None, skipna: bool = True, *args, **kwargs
@@ -958,7 +958,7 @@ class IndexOpsMixin(OpsMixin):
             result = nanops.nanargmin(  # type: ignore[assignment]
                 delegate, skipna=skipna
             )
-        return maybe_unbox_numpy_scalar(result)
+        return maybe_unbox_numpy_scalar(result)  # ty: ignore[unsound-return]
 
     def tolist(self) -> list[Any]:
         """
@@ -1086,7 +1086,7 @@ class IndexOpsMixin(OpsMixin):
         """
         # error: Item "bool" of "Union[bool, ndarray[Any, dtype[bool_]], NDFrame]"
         # has no attribute "any"
-        return bool(isna(self).any())  # type: ignore[union-attr]
+        return bool(isna(self).any())  # type: ignore[union-attr]  # ty: ignore[missing-union-attribute]
 
     @final
     def _map_values(self, mapper, na_action=None):
@@ -1293,7 +1293,7 @@ class IndexOpsMixin(OpsMixin):
         """
         uniqs = self.unique()
         if dropna:
-            uniqs = remove_na_arraylike(uniqs)
+            uniqs = remove_na_arraylike(uniqs)  # ty: ignore[invalid-argument-type]
         return len(uniqs)
 
     @property
@@ -1423,9 +1423,9 @@ class IndexOpsMixin(OpsMixin):
         24
         """
         if hasattr(self.array, "memory_usage"):
-            return self.array.memory_usage(  # pyright: ignore[reportAttributeAccessIssue]
+            return self.array.memory_usage(
                 deep=deep,
-            )
+            )  # ty: ignore[not-callable, unsound-return]
 
         v = self.array.nbytes
         if deep and is_object_dtype(self.dtype) and not PYPY:
@@ -1580,7 +1580,7 @@ class IndexOpsMixin(OpsMixin):
                 # not all dtypes are supported in Index that are allowed for Series
                 # e.g. float16 or bytes
                 uniques = Index(uniques, copy=False)
-        return codes, uniques
+        return codes, uniques  # ty: ignore[invalid-explicit-return]
 
     # This overload is needed so that the call to searchsorted in
     # pandas.core.resample.TimeGrouper._get_period_bins picks the correct result
@@ -1729,7 +1729,7 @@ class IndexOpsMixin(OpsMixin):
     def drop_duplicates(self, *, keep: DropKeep = "first") -> Self:
         duplicated = self._duplicated(keep=keep)
         # error: Value of type "IndexOpsMixin" is not indexable
-        return self[~duplicated]  # type: ignore[index]
+        return self[~duplicated]  # type: ignore[index]  # ty: ignore[not-subscriptable, unsound-return]
 
     @final
     def _duplicated(self, keep: DropKeep = "first") -> npt.NDArray[np.bool_]:

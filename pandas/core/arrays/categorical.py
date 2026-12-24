@@ -181,7 +181,7 @@ def _cat_compare_op(op):
                     ret[mask] = fill_value
                 return ret
             else:
-                return ops.invalid_comparison(self, other, op)
+                return ops.invalid_comparison(self, other, op)  # ty: ignore[invalid-argument-type]
         else:
             # allow categorical vs object dtype array comparisons for equality
             # these are only positional comparisons
@@ -385,7 +385,7 @@ class Categorical(NDArrayBackedExtensionArray, PandasObject, ObjectStringArrayMi
     _hidden_attrs = PandasObject._hidden_attrs | frozenset(["tolist"])
     _typ = "categorical"
 
-    _dtype: CategoricalDtype
+    _dtype: CategoricalDtype  # ty: ignore[incompatible-mutable-override]
 
     @classmethod
     # error: Argument 2 of "_simple_new" is incompatible with supertype
@@ -393,7 +393,7 @@ class Categorical(NDArrayBackedExtensionArray, PandasObject, ObjectStringArrayMi
     # "Union[dtype[Any], ExtensionDtype]"
     def _simple_new(  # type: ignore[override]
         cls, codes: np.ndarray, dtype: CategoricalDtype
-    ) -> Self:
+    ) -> Self:  # ty: ignore[incompatible-method-override]
         # NB: This is not _quite_ as simple as the "usual" _simple_new
         codes = coerce_indexer_dtype(codes, dtype.categories)
         if dtype.ordered is None:
@@ -426,7 +426,7 @@ class Categorical(NDArrayBackedExtensionArray, PandasObject, ObjectStringArrayMi
         # sanitize input
         vdtype = getattr(values, "dtype", None)
         if isinstance(vdtype, CategoricalDtype):
-            if dtype.categories is None:
+            if dtype.categories is None:  # ty: ignore[redundant-condition-strict]
                 dtype = CategoricalDtype(values.categories, dtype.ordered)
         elif isinstance(values, range):
             from pandas.core.indexes.range import RangeIndex
@@ -462,7 +462,7 @@ class Categorical(NDArrayBackedExtensionArray, PandasObject, ObjectStringArrayMi
                     arr = sanitize_array(arr_list, None, dtype=sanitize_dtype)
                 values = arr
 
-        if dtype.categories is None:
+        if dtype.categories is None:  # ty: ignore[redundant-condition-strict]
             if isinstance(values.dtype, ArrowDtype) and issubclass(
                 values.dtype.type, CategoricalDtypeType
             ):
@@ -507,7 +507,7 @@ class Categorical(NDArrayBackedExtensionArray, PandasObject, ObjectStringArrayMi
                 dtype = CategoricalDtype(categories, dtype.ordered)
 
         elif isinstance(values.dtype, CategoricalDtype):
-            old_codes = extract_array(values)._codes
+            old_codes = extract_array(values)._codes  # ty: ignore[missing-union-attribute]
             codes = recode_for_categories(
                 old_codes,
                 values.dtype.categories,
@@ -555,11 +555,11 @@ class Categorical(NDArrayBackedExtensionArray, PandasObject, ObjectStringArrayMi
         return self._dtype
 
     @property
-    def _internal_fill_value(self) -> int:
+    def _internal_fill_value(self) -> int:  # ty: ignore[incompatible-property-override]
         # using the specific numpy integer instead of python int to get
         #  the correct dtype back from _quantile in the all-NA case
         dtype = self._ndarray.dtype
-        return dtype.type(-1)
+        return dtype.type(-1)  # ty: ignore[unsound-return]
 
     @classmethod
     def _from_sequence(
@@ -862,10 +862,10 @@ class Categorical(NDArrayBackedExtensionArray, PandasObject, ObjectStringArrayMi
             codes = recode_for_categories(
                 inferred_codes, cats, categories, copy=False, warn=True
             )
-        elif sort_categories and not cats.is_monotonic_increasing:
+        elif sort_categories and not cats.is_monotonic_increasing:  # ty: ignore[missing-union-attribute]
             # Sort categories and recode for unknown categories.
-            unsorted = cats.copy()
-            categories = cats.sort_values()
+            unsorted = cats.copy()  # ty: ignore[missing-union-attribute]
+            categories = cats.sort_values()  # ty: ignore[missing-union-attribute]
 
             codes = recode_for_categories(
                 inferred_codes, unsorted, categories, copy=False, warn=True
@@ -1131,7 +1131,7 @@ class Categorical(NDArrayBackedExtensionArray, PandasObject, ObjectStringArrayMi
             new_dtype = CategoricalDtype(categories, ordered=self.ordered)
         if (
             not fastpath
-            and self.dtype.categories is not None
+            and self.dtype.categories is not None  # ty: ignore[redundant-condition-strict]
             and len(new_dtype.categories) != len(self.dtype.categories)
         ):
             raise ValueError(
@@ -1348,7 +1348,7 @@ class Categorical(NDArrayBackedExtensionArray, PandasObject, ObjectStringArrayMi
 
         cat = self.copy()
         if rename:
-            if cat.dtype.categories is not None and len(new_dtype.categories) < len(
+            if cat.dtype.categories is not None and len(new_dtype.categories) < len(  # ty: ignore[redundant-condition-strict]
                 cat.dtype.categories
             ):
                 # remove all _codes which are larger and set to -1/NaN
@@ -1571,7 +1571,7 @@ class Categorical(NDArrayBackedExtensionArray, PandasObject, ObjectStringArrayMi
 
             dtype = find_common_type(
                 [self.dtype.categories.dtype, new_categories.dtype]
-            )
+            )  # ty: ignore[no-matching-overload]
             new_categories = Series(
                 list(self.dtype.categories) + list(new_categories), dtype=dtype
             )
@@ -1855,7 +1855,7 @@ class Categorical(NDArrayBackedExtensionArray, PandasObject, ObjectStringArrayMi
         else:
             return self._validate_scalar(value)
 
-    def _validate_scalar(self, fill_value):
+    def _validate_scalar(self, fill_value):  # ty: ignore[lost-keyword-for-regular-parameter]
         """
         Convert a user-facing fill_value to a representation to use with our
         underlying ndarray, raising TypeError if this is not possible.
@@ -2160,7 +2160,7 @@ class Categorical(NDArrayBackedExtensionArray, PandasObject, ObjectStringArrayMi
     @classmethod
     def _empty(  # type: ignore[override]
         cls, shape: Shape, dtype: CategoricalDtype
-    ) -> Self:
+    ) -> Self:  # ty: ignore[incompatible-method-override]
         """
         Analogous to np.empty(shape, dtype=dtype)
 
@@ -2205,7 +2205,7 @@ class Categorical(NDArrayBackedExtensionArray, PandasObject, ObjectStringArrayMi
 
     def check_for_ordered(self, op) -> None:
         """assert that we are ordered"""
-        if not self.ordered:
+        if not self.ordered:  # ty: ignore[truthiness-test-of-none-union]
             raise TypeError(
                 f"Categorical is not ordered for operation {op}\n"
                 "you can use .as_ordered() to change the "
@@ -2402,7 +2402,7 @@ class Categorical(NDArrayBackedExtensionArray, PandasObject, ObjectStringArrayMi
         """
         from pandas import Series
 
-        if self.ordered:
+        if self.ordered:  # ty: ignore[truthiness-test-of-none-union]
             values = self.codes
             mask = values == -1
             if mask.any():
@@ -2470,7 +2470,7 @@ class Categorical(NDArrayBackedExtensionArray, PandasObject, ObjectStringArrayMi
     def _codes(self) -> np.ndarray:
         return self._ndarray
 
-    def _box_func(self, i: int):
+    def _box_func(self, i: int):  # ty: ignore[lost-keyword-for-regular-parameter]
         if i == -1:
             return np.nan
         return self.categories[i]
@@ -2480,7 +2480,7 @@ class Categorical(NDArrayBackedExtensionArray, PandasObject, ObjectStringArrayMi
         # to same dtype as self.codes, we get much faster performance.
         code = self.categories.get_loc(key)
         code = self._ndarray.dtype.type(code)
-        return code
+        return code  # ty: ignore[unsound-return]
 
     # ------------------------------------------------------------------
 
@@ -2493,7 +2493,7 @@ class Categorical(NDArrayBackedExtensionArray, PandasObject, ObjectStringArrayMi
         else:
             return (self[n] for n in range(len(self)))
 
-    def __contains__(self, key) -> bool:
+    def __contains__(self, key) -> bool:  # ty: ignore[lost-keyword-for-regular-parameter]
         """
         Returns True if `key` is in this Categorical.
         """
@@ -2508,7 +2508,7 @@ class Categorical(NDArrayBackedExtensionArray, PandasObject, ObjectStringArrayMi
 
     # error: Return type "None" of "_formatter" incompatible with return
     # type "Callable[[Any], str | None]" in supertype "ExtensionArray"
-    def _formatter(self, boxed: bool = False) -> None:  # type: ignore[override]
+    def _formatter(self, boxed: bool = False) -> None:  # type: ignore[override]  # ty: ignore[incompatible-method-override]
         # Returning None here will cause format_array to do inference.
         return None
 
@@ -2561,7 +2561,7 @@ class Categorical(NDArrayBackedExtensionArray, PandasObject, ObjectStringArrayMi
         parts: list[str] = []
         start = True
         cur_col_len = len(levheader)  # header
-        sep_len, sep = (3, " < ") if self.ordered else (2, ", ")
+        sep_len, sep = (3, " < ") if self.ordered else (2, ", ")  # ty: ignore[truthiness-test-of-none-union]
         linesep = f"{sep.rstrip()}\n"  # remove whitespace
         for val in category_strs:
             if max_width != 0 and cur_col_len + sep_len + len(val) > max_width:
@@ -2903,12 +2903,12 @@ class Categorical(NDArrayBackedExtensionArray, PandasObject, ObjectStringArrayMi
             res_flat = cls._concat_same_type(tc_flat, axis=0)
 
             result = res_flat.reshape(len(first), -1, order="F")
-            return result
+            return result  # ty: ignore[unsound-return]
 
         # error: Incompatible types in assignment (expression has type "Categorical",
         # variable has type "Self")
         result = union_categoricals(to_concat)  # type: ignore[assignment]
-        return result
+        return result  # ty: ignore[invalid-explicit-return]
 
     # ------------------------------------------------------------------
 
@@ -3021,9 +3021,9 @@ class Categorical(NDArrayBackedExtensionArray, PandasObject, ObjectStringArrayMi
         categories = self.categories
         codes = self.codes
         if categories.dtype == "string":
-            result = categories.array._str_map(f, na_value, dtype)  # type: ignore[attr-defined]
+            result = categories.array._str_map(f, na_value, dtype)  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
             if (
-                categories.dtype.na_value is np.nan  # type: ignore[union-attr]
+                categories.dtype.na_value is np.nan  # type: ignore[union-attr]  # ty: ignore[missing-union-attribute]
                 and is_bool_dtype(dtype)
                 and (na_value is lib.no_default or isna(na_value))
             ):
@@ -3063,7 +3063,7 @@ class Categorical(NDArrayBackedExtensionArray, PandasObject, ObjectStringArrayMi
         op = WrappedCythonOp(how=how, has_dropped_na=has_dropped_na)
 
         dtype = self.dtype
-        if how in ["min", "max", "rank", "idxmin", "idxmax"] and not dtype.ordered:
+        if how in ["min", "max", "rank", "idxmin", "idxmax"] and not dtype.ordered:  # ty: ignore[truthiness-test-of-none-union]
             # raise TypeError instead of NotImplementedError to ensure we
             #  don't go down a group-by-group path, since in the empty-groups
             #  case that would fail to raise
@@ -3084,7 +3084,7 @@ class Categorical(NDArrayBackedExtensionArray, PandasObject, ObjectStringArrayMi
         result_mask = None
         mask = self.isna()
         if how == "rank":
-            assert self.ordered  # checked earlier
+            assert self.ordered  # checked earlier  # ty: ignore[truthiness-test-of-none-union]
             npvalues = self._ndarray
         elif how in ["first", "last", "min", "max", "idxmin", "idxmax"]:
             npvalues = self._ndarray
@@ -3262,7 +3262,7 @@ class CategoricalAccessor(PandasDelegate, PandasObject, NoNewAttributesMixin):
     def _delegate_property_get(self, name: str):
         return getattr(self._parent, name)
 
-    def _delegate_property_set(self, name: str, new_values) -> None:
+    def _delegate_property_set(self, name: str, new_values) -> None:  # ty: ignore[incompatible-method-override]
         setattr(self._parent, name, new_values)
 
     @property

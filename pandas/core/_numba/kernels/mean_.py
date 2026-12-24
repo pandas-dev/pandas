@@ -108,7 +108,7 @@ def sliding_mean(
                     neg_ct,
                     compensation_add,
                     num_consecutive_same_value,
-                    prev_value,  # pyright: ignore[reportArgumentType]
+                    prev_value,
                 )
         else:
             for j in range(start[i - 1], s):
@@ -132,14 +132,14 @@ def sliding_mean(
                     sum_x,
                     neg_ct,
                     compensation_add,
-                    num_consecutive_same_value,
-                    prev_value,  # pyright: ignore[reportArgumentType]
+                    num_consecutive_same_value,  # ty: ignore[possibly-unresolved-reference]
+                    prev_value,  # ty: ignore[possibly-unresolved-reference]
                 )
 
         if nobs >= min_periods and nobs > 0:
             result = sum_x / nobs
-            if num_consecutive_same_value >= nobs:
-                result = prev_value
+            if num_consecutive_same_value >= nobs:  # ty: ignore[possibly-unresolved-reference]
+                result = prev_value  # ty: ignore[possibly-unresolved-reference]
             elif neg_ct == 0 and result < 0:
                 result = 0
             elif neg_ct == nobs and result > 0:

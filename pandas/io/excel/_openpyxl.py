@@ -38,7 +38,7 @@ class OpenpyxlWriter(ExcelWriter["Workbook"]):
     _engine = "openpyxl"
     _supported_extensions = (".xlsx", ".xlsm")
 
-    def __init__(  # pyright: ignore[reportInconsistentConstructor]
+    def __init__(
         self,
         path: FilePath | WriteExcelBuffer | ExcelWriter[Any],
         engine: str | None = None,
@@ -296,9 +296,9 @@ class OpenpyxlWriter(ExcelWriter["Workbook"]):
                 v = cls._convert_to_color(v)
             if gk == "stop":
                 v = cls._convert_to_stop(v)
-            if pk:
+            if pk:  # ty: ignore[truthiness-test-of-none-union]
                 pfill_kwargs[pk] = v
-            elif gk:
+            elif gk:  # ty: ignore[truthiness-test-of-none-union]
                 gfill_kwargs[gk] = v
             else:
                 pfill_kwargs[k] = v
@@ -535,7 +535,7 @@ class OpenpyxlWriter(ExcelWriter["Workbook"]):
 
             xcell = Cell(wks, row=1, column=1)
             xcell.value, fmt = self._value_with_fmt(cell.val)
-            if fmt:
+            if fmt:  # ty: ignore[truthiness-test-of-none-union]
                 xcell.number_format = fmt
 
             style_kwargs: dict[str, Serialisable] | None = {}
@@ -571,7 +571,7 @@ class OpenpyxlWriter(ExcelWriter["Workbook"]):
                     wks.append([])
                     continue
                 row_data = rows[row_idx]
-                row_cells: list[Cell | None] = [None] * (max_col + 1)
+                row_cells: list[Cell | None] = [None] * (max_col + 1)  # ty: ignore[unsound-assignment]
                 for col_idx, xcell in row_data.items():
                     row_cells[col_idx] = xcell
                 wks.append(row_cells)
@@ -581,7 +581,7 @@ class OpenpyxlWriter(ExcelWriter["Workbook"]):
         for merge_range in merge_ranges:
             wks.merged_cells.add(merge_range)
 
-        if autofilter_range:
+        if autofilter_range:  # ty: ignore[truthiness-test-of-none-union]
             wks.auto_filter.ref = autofilter_range
 
     def _write_cells_normal(
@@ -604,7 +604,7 @@ class OpenpyxlWriter(ExcelWriter["Workbook"]):
                 row=startrow + cell.row + 1, column=startcol + cell.col + 1
             )
             xcell.value, fmt = self._value_with_fmt(cell.val)
-            if fmt:
+            if fmt:  # ty: ignore[truthiness-test-of-none-union]
                 xcell.number_format = fmt
 
             style_kwargs: dict[str, Serialisable] | None = {}
@@ -645,7 +645,7 @@ class OpenpyxlWriter(ExcelWriter["Workbook"]):
                             for attr, value in style_kwargs.items():
                                 setattr(xcell, attr, value)
 
-        if autofilter_range:
+        if autofilter_range:  # ty: ignore[truthiness-test-of-none-union]
             wks.auto_filter.ref = autofilter_range
 
 
@@ -733,13 +733,13 @@ class OpenpyxlReader(BaseExcelReader["Workbook"]):
 
     def get_sheet_data(
         self, sheet, file_rows_needed: int | None = None
-    ) -> list[list[Scalar]]:
+    ) -> list[list[Scalar]]:  # ty: ignore[lost-keyword-for-regular-parameter]
         saved_dimensions: tuple[int | None, int | None] | None = None
         if self.book.read_only:
             # Declared sheet dimensions can be incorrect, so have openpyxl
             # infer the real extent while iterating (GH 39486); save them to
             # restore the user's worksheet handle afterwards (GH 63010)
-            saved_dimensions = (sheet.max_row, sheet.max_column)
+            saved_dimensions = (sheet.max_row, sheet.max_column)  # ty: ignore[unsound-assignment]
             sheet.reset_dimensions()
 
         data: list[list[Scalar]] = []

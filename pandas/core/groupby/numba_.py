@@ -58,7 +58,7 @@ def validate_udf(func: Callable[..., Any]) -> None:
         or udf_signature[:min_number_args] != expected_args
     ):
         raise NumbaUtilError(
-            f"The first {min_number_args} arguments to {func.__name__} must be "
+            f"The first {min_number_args} arguments to {func.__name__} must be "  # ty: ignore[missing-attribute]
             f"{expected_args}"
         )
 

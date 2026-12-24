@@ -103,7 +103,7 @@ def assert_produces_warning(
     __tracebackhide__ = True
 
     if match is lib.no_default:
-        if expected_warning:
+        if expected_warning:  # ty: ignore[truthiness-test-of-none-union]
             raise TypeError(
                 "assert_produces_warning() requires a match argument so the "
                 "warning message is checked and not just its class. Pass "
@@ -116,7 +116,7 @@ def assert_produces_warning(
         try:
             yield w
         finally:
-            if expected_warning:
+            if expected_warning:  # ty: ignore[truthiness-test-of-none-union]
                 if isinstance(expected_warning, tuple) and must_find_all_warnings:
                     match = (
                         match
@@ -138,7 +138,7 @@ def assert_produces_warning(
                         expected_warning,
                     )
                     match = (
-                        "|".join(m for m in match if m)
+                        "|".join(m for m in match if m)  # ty: ignore[truthiness-test-of-none-union]
                         if isinstance(match, tuple)
                         else match
                     )
@@ -204,7 +204,7 @@ def _assert_caught_expected_warnings(
     if not saw_warning:
         raise AssertionError(f"Did not see expected warning of class {warning_name!r}")
 
-    if match and not matched_message:
+    if match and not matched_message:  # ty: ignore[truthiness-test-of-none-union]
         raise AssertionError(
             f"Did not see warning {warning_name!r} "
             f"matching '{match}'. The emitted warning messages are "
@@ -256,7 +256,7 @@ def _is_unexpected_warning(
     expected_warning: type[Warning] | bool | tuple[type[Warning], ...] | None,
 ) -> bool:
     """Check if the actual warning issued is unexpected."""
-    if actual_warning and not expected_warning:
+    if actual_warning and not expected_warning:  # ty: ignore[truthiness-test-of-none-union]
         return True
     expected_warning = cast("type[Warning]", expected_warning)
     return bool(not issubclass(actual_warning.category, expected_warning))
@@ -268,9 +268,9 @@ def _assert_raised_with_correct_stacklevel(
     # https://stackoverflow.com/questions/17407119/python-inspect-stack-is-slow
     frame = inspect.currentframe()
     for _ in range(4):
-        frame = frame.f_back  # type: ignore[union-attr]
+        frame = frame.f_back  # type: ignore[union-attr]  # ty: ignore[missing-union-attribute]
     try:
-        caller_filename = inspect.getfile(frame)  # type: ignore[arg-type]
+        caller_filename = inspect.getfile(frame)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
     finally:
         # See note in
         # https://docs.python.org/3/library/inspect.html#inspect.Traceback

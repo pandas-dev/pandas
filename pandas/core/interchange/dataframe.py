@@ -69,11 +69,11 @@ class PandasDataFrameXchg(DataFrameXchg):
         return PandasColumn(self._df.iloc[:, i], allow_copy=self._allow_copy)
 
     def get_column_by_name(self, name: str) -> PandasColumn:
-        return PandasColumn(self._df[name], allow_copy=self._allow_copy)
+        return PandasColumn(self._df[name], allow_copy=self._allow_copy)  # ty: ignore[invalid-argument-type]
 
     def get_columns(self) -> list[PandasColumn]:
         return [
-            PandasColumn(self._df[name], allow_copy=self._allow_copy)
+            PandasColumn(self._df[name], allow_copy=self._allow_copy)  # ty: ignore[invalid-argument-type]
             for name in self._df.columns
         ]
 
@@ -87,10 +87,10 @@ class PandasDataFrameXchg(DataFrameXchg):
             self._df.iloc[:, indices], allow_copy=self._allow_copy
         )
 
-    def select_columns_by_name(self, names: list[str]) -> PandasDataFrameXchg:  # type: ignore[override]
+    def select_columns_by_name(self, names: list[str]) -> PandasDataFrameXchg:  # type: ignore[override]  # ty: ignore[incompatible-method-override]
         if not isinstance(names, abc.Sequence):
             raise ValueError("`names` is not a sequence")
-        if not isinstance(names, list):
+        if not isinstance(names, list):  # ty: ignore[redundant-condition-strict]
             names = list(names)
 
         return PandasDataFrameXchg(self._df.loc[:, names], allow_copy=self._allow_copy)
@@ -99,7 +99,7 @@ class PandasDataFrameXchg(DataFrameXchg):
         """
         Return an iterator yielding the chunks.
         """
-        if n_chunks and n_chunks > 1:
+        if n_chunks and n_chunks > 1:  # ty: ignore[truthiness-test-of-none-union]
             size = len(self._df)
             step = size // n_chunks
             if size % n_chunks != 0:

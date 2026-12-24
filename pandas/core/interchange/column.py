@@ -122,7 +122,7 @@ class PandasColumn(Column):
         dtype = self._col.dtype
 
         if isinstance(dtype, pd.CategoricalDtype):
-            codes = self._col.values.codes
+            codes = self._col.values.codes  # ty: ignore[missing-union-attribute]
             (
                 _,
                 bitwidth,
@@ -173,15 +173,15 @@ class PandasColumn(Column):
             # rather than a bytemask
             return (
                 kind,
-                dtype.itemsize,  # pyright: ignore[reportAttributeAccessIssue]
+                dtype.itemsize,
                 ArrowCTypes.BOOL,
                 byteorder,
-            )
+            )  # ty: ignore[unsound-return]
 
-        return kind, dtype.itemsize * 8, dtype_to_arrow_c_fmt(dtype), byteorder
+        return kind, dtype.itemsize * 8, dtype_to_arrow_c_fmt(dtype), byteorder  # ty: ignore[unsound-return]
 
     @property
-    def describe_categorical(self):
+    def describe_categorical(self):  # ty: ignore[incompatible-property-override]
         """
         If the dtype is categorical, there are two options:
         - There are only values in the data buffer.
@@ -218,7 +218,7 @@ class PandasColumn(Column):
         if isinstance(self._col.dtype, ArrowDtype):
             # We already rechunk (if necessary / allowed) upon initialization, so this
             # is already single-chunk by the time we get here.
-            if self._col.array._pa_array.chunks[0].buffers()[0] is None:  # type: ignore[attr-defined]
+            if self._col.array._pa_array.chunks[0].buffers()[0] is None:  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
                 return ColumnNullType.NON_NULLABLE, None
             return ColumnNullType.USE_BITMASK, 0
         kind = self.dtype[0]
@@ -237,7 +237,7 @@ class PandasColumn(Column):
         result = self._col.isna().sum()
         if not using_python_scalars():
             result = result.item()
-        return result
+        return result  # ty: ignore[unsound-return]
 
     @property
     def metadata(self) -> dict[str, pd.Index]:
@@ -257,7 +257,7 @@ class PandasColumn(Column):
         Return an iterator yielding the chunks.
         See `DataFrame.get_chunks` for details on ``n_chunks``.
         """
-        if n_chunks and n_chunks > 1:
+        if n_chunks and n_chunks > 1:  # ty: ignore[truthiness-test-of-none-union]
             size = len(self._col)
             step = size // n_chunks
             if size % n_chunks != 0:
@@ -338,19 +338,19 @@ class PandasColumn(Column):
             if isinstance(self._col.dtype, ArrowDtype):
                 # We already rechunk (if necessary / allowed) upon initialization, so
                 # this is already single-chunk by the time we get here.
-                arr = arr._pa_array.chunks[0]  # type: ignore[attr-defined]
+                arr = arr._pa_array.chunks[0]  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
                 buffer = PandasBufferPyarrow(
                     arr.buffers()[1],
                     length=len(arr),
                 )
                 return buffer, dtype
             if isinstance(self._col.dtype, BaseMaskedDtype):
-                np_arr = arr._data  # type: ignore[attr-defined]
+                np_arr = arr._data  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
             else:
-                np_arr = arr._ndarray  # type: ignore[attr-defined]
+                np_arr = arr._ndarray  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
             buffer = PandasBuffer(np_arr, allow_copy=self._allow_copy)
         elif self.dtype[0] == DtypeKind.CATEGORICAL:
-            codes = self._col.values._codes
+            codes = self._col.values._codes  # ty: ignore[missing-union-attribute]
             buffer = PandasBuffer(codes, allow_copy=self._allow_copy)
             dtype = self._dtype_from_pandasdtype(codes.dtype)
         elif self.dtype[0] == DtypeKind.STRING:
@@ -388,7 +388,7 @@ class PandasColumn(Column):
         if isinstance(self._col.dtype, ArrowDtype):
             # We already rechunk (if necessary / allowed) upon initialization, so this
             # is already single-chunk by the time we get here.
-            arr = self._col.array._pa_array.chunks[0]  # type: ignore[attr-defined]
+            arr = self._col.array._pa_array.chunks[0]  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
             dtype = (DtypeKind.BOOL, 1, ArrowCTypes.BOOL, Endianness.NATIVE)
             if arr.buffers()[0] is None:
                 return None
@@ -399,7 +399,7 @@ class PandasColumn(Column):
             return buffer, dtype
 
         if isinstance(self._col.dtype, BaseMaskedDtype):
-            mask = self._col.array._mask  # type: ignore[attr-defined]
+            mask = self._col.array._mask  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
             buffer = PandasBuffer(mask)
             dtype = (DtypeKind.BOOL, 8, ArrowCTypes.BOOL, Endianness.NATIVE)
             return buffer, dtype

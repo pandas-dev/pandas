@@ -98,7 +98,7 @@ def skip_if_no(package: str, min_version: str | None = None) -> pytest.MarkDecor
         parametrization mark.
     """
     msg = f"Could not import '{package}'"
-    if min_version:
+    if min_version:  # ty: ignore[truthiness-test-of-none-union]
         msg += f" satisfying a min_version of {min_version}"
     return pytest.mark.skipif(
         not bool(
@@ -149,7 +149,7 @@ def parametrize_fixture_doc(*args: str) -> Callable[[F], F]:
     """
 
     def documented_fixture(fixture: F) -> F:
-        if fixture.__doc__:
+        if fixture.__doc__:  # ty: ignore[truthiness-test-of-none-union]
             fixture.__doc__ = fixture.__doc__.format(*args)
         return fixture
 

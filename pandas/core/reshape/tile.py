@@ -432,7 +432,7 @@ def _nbins_to_bins(x_idx: Index, nbins: int, right: bool) -> Index:
     rng = (x_idx.min(), x_idx.max())
     mn, mx = rng
 
-    if is_numeric_dtype(x_idx.dtype) and (np.isinf(mn) or np.isinf(mx)):  # type: ignore[call-overload]
+    if is_numeric_dtype(x_idx.dtype) and (np.isinf(mn) or np.isinf(mx)):  # type: ignore[call-overload]  # ty: ignore[no-matching-overload]
         # GH#24314
         raise ValueError(
             "cannot specify integer `bins` when input data contains infinity"
@@ -443,21 +443,21 @@ def _nbins_to_bins(x_idx: Index, nbins: int, right: bool) -> Index:
             # using seconds=1 is pretty arbitrary here
             # error: Argument 1 to "dtype_to_unit" has incompatible type
             # "dtype[Any] | ExtensionDtype"; expected "DatetimeTZDtype | dtype[Any]"
-            unit = dtype_to_unit(x_idx.dtype)  # type: ignore[arg-type]
+            unit = dtype_to_unit(x_idx.dtype)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
             td = Timedelta(seconds=1).as_unit(cast("TimeUnit", unit))
             # Use DatetimeArray/TimedeltaArray method instead of linspace
             # error: Item "ExtensionArray" of "ExtensionArray | ndarray[Any, Any]"
             # has no attribute "_generate_range"
-            bins = x_idx._values._generate_range(  # type: ignore[union-attr]
-                start=mn - td,  # type: ignore[operator]
-                end=mx + td,  # type: ignore[operator]
+            bins = x_idx._values._generate_range(  # type: ignore[union-attr]  # ty: ignore[missing-attribute]
+                start=mn - td,  # type: ignore[operator]  # ty: ignore[unsupported-operator]
+                end=mx + td,  # type: ignore[operator]  # ty: ignore[unsupported-operator]
                 periods=nbins + 1,
                 freq=None,
                 unit=unit,
             )
         else:
-            mn -= 0.001 * abs(mn) if mn != 0 else 0.001  # type: ignore[operator, arg-type]
-            mx += 0.001 * abs(mx) if mx != 0 else 0.001  # type: ignore[operator, arg-type]
+            mn -= 0.001 * abs(mn) if mn != 0 else 0.001  # type: ignore[operator, arg-type]  # ty: ignore[invalid-argument-type, unsupported-operator]
+            mx += 0.001 * abs(mx) if mx != 0 else 0.001  # type: ignore[operator, arg-type]  # ty: ignore[invalid-argument-type, unsupported-operator]
 
             bins = np.linspace(mn, mx, nbins + 1, endpoint=True)
     else:  # adjust end points after binning
@@ -466,19 +466,19 @@ def _nbins_to_bins(x_idx: Index, nbins: int, right: bool) -> Index:
 
             # error: Argument 1 to "dtype_to_unit" has incompatible type
             # "dtype[Any] | ExtensionDtype"; expected "DatetimeTZDtype | dtype[Any]"
-            unit = dtype_to_unit(x_idx.dtype)  # type: ignore[arg-type]
+            unit = dtype_to_unit(x_idx.dtype)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
             # error: Item "ExtensionArray" of "ExtensionArray | ndarray[Any, Any]"
             # has no attribute "_generate_range"
-            bins = x_idx._values._generate_range(  # type: ignore[union-attr]
+            bins = x_idx._values._generate_range(  # type: ignore[union-attr]  # ty: ignore[missing-attribute]
                 start=mn, end=mx, periods=nbins + 1, freq=None, unit=unit
             )
         else:
-            bins = np.linspace(mn, mx, nbins + 1, endpoint=True)  # type: ignore[call-overload]
-        adj = (mx - mn) * 0.001  # type: ignore[operator]  # 0.1% of the range
+            bins = np.linspace(mn, mx, nbins + 1, endpoint=True)  # type: ignore[call-overload]  # ty: ignore[no-matching-overload]
+        adj = (mx - mn) * 0.001  # type: ignore[operator]  # 0.1% of the range  # ty: ignore[unsupported-operator]
         if _is_dt_or_td(x_idx.dtype):
             # 0.1% of a range shorter than 1000 units truncates to zero, which
             # would leave the extreme value on the open edge of its bin
-            unit = cast("TimeUnit", unit)
+            unit = cast("TimeUnit", unit)  # ty: ignore[possibly-unresolved-reference]
             adj = max(adj, Timedelta(1, unit=unit).as_unit(unit))
         if right:
             edge = bins[0]
@@ -590,7 +590,7 @@ def _bins_to_cuts(
             )
         # TODO: handle mismatch between categorical label order and pandas.cut order.
         np.putmask(ids, na_mask, 0)
-        result = algos.take_nd(labels, ids - 1)
+        result = algos.take_nd(labels, ids - 1)  # ty: ignore[no-matching-overload]
 
     else:
         result = ids - 1
@@ -673,7 +673,7 @@ def _format_labels(
     if _is_dt_or_td(bins.dtype):
         # error: Argument 1 to "dtype_to_unit" has incompatible type
         # "dtype[Any] | ExtensionDtype"; expected "DatetimeTZDtype | dtype[Any]"
-        unit = dtype_to_unit(bins.dtype)  # type: ignore[arg-type]
+        unit = dtype_to_unit(bins.dtype)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
         unit = cast("TimeUnit", unit)
         formatter = lambda x: x
         adjust = lambda x: x - Timedelta(1, unit=unit).as_unit(unit)
@@ -689,7 +689,7 @@ def _format_labels(
 
     if _is_dt_or_td(bins.dtype):
         # error: "Index" has no attribute "as_unit"
-        breaks = type(bins)(breaks).as_unit(unit)  # type: ignore[attr-defined]
+        breaks = type(bins)(breaks).as_unit(unit)  # type: ignore[attr-defined]  # ty: ignore[missing-attribute, possibly-unresolved-reference]
 
     return IntervalIndex.from_breaks(breaks, closed=closed)
 

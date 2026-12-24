@@ -127,7 +127,7 @@ def pytest_sessionstart(session):
     # When we modify the __module__ of a class, the __module__ on the methods
     # of that class do not change. When these two disagree, doctests would not
     # typically run. We hack `DocTestFinder` to avoid this.
-    orig = doctest.DocTestFinder._from_module  # type: ignore[attr-defined]
+    orig = doctest.DocTestFinder._from_module  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
 
     def _from_module(self, module, object):
         # When . is in __qualname__, object is a method of a class.
@@ -138,7 +138,7 @@ def pytest_sessionstart(session):
             return True
         return orig(self, module, object)
 
-    doctest.DocTestFinder._from_module = _from_module  # type: ignore[attr-defined]
+    doctest.DocTestFinder._from_module = _from_module  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
 
 
 def ignore_doctest_warning(item: pytest.Item, path: str, message: str) -> None:
@@ -546,7 +546,7 @@ def non_dict_mapping_subclass() -> type[abc.Mapping[Any, Any]]:
             return self._data.__iter__()
 
         def __len__(self) -> int:
-            return self._data.__len__()
+            return self._data.__len__()  # ty: ignore[unsound-return]
 
     return TestNonDictMapping
 
@@ -567,7 +567,7 @@ def multiindex_year_month_day_dataframe_random_data():
     )
     ymd = tdf.groupby([lambda x: x.year, lambda x: x.month, lambda x: x.day]).sum()
     # use int64 Index, to make sure things work
-    ymd.index = ymd.index.set_levels([lev.astype("i8") for lev in ymd.index.levels])
+    ymd.index = ymd.index.set_levels([lev.astype("i8") for lev in ymd.index.levels])  # ty: ignore[missing-union-attribute]
     ymd.index.set_names(["year", "month", "day"], inplace=True)
     return ymd
 
@@ -1477,7 +1477,7 @@ def fixed_now_ts() -> pd.Timestamp:
     """
     Fixture emits fixed Timestamp.now()
     """
-    return pd.Timestamp(  # pyright: ignore[reportReturnType]
+    return pd.Timestamp(
         year=2021, month=1, day=1, hour=12, minute=4, second=13, microsecond=22
     )
 
@@ -2036,7 +2036,7 @@ def names(request) -> tuple[Hashable, Hashable, Hashable]:
     """
     A 3-tuple of names, the first two for operands, the last for a result.
     """
-    return request.param
+    return request.param  # ty: ignore[unsound-return]
 
 
 @pytest.fixture(params=[tm.setitem, tm.loc, tm.iloc])
@@ -2120,7 +2120,7 @@ def warsaw(request) -> str:
     """
     tzinfo for Europe/Warsaw using pytz, dateutil, or zoneinfo.
     """
-    return request.param
+    return request.param  # ty: ignore[unsound-return]
 
 
 @pytest.fixture

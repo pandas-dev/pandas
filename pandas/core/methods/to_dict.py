@@ -117,7 +117,7 @@ def to_dict(
         "dict", "list", "series", "split", "tight", "records", "index"
     ] = "dict",
     *,
-    into: type[MutableMappingT] | MutableMappingT = dict,  # type: ignore[assignment]
+    into: type[MutableMappingT] | MutableMappingT = dict,  # type: ignore[assignment]  # ty: ignore[invalid-parameter-default]
     index: bool = True,
 ) -> MutableMappingT | list[MutableMappingT]:
     """
@@ -174,7 +174,7 @@ def to_dict(
     #  error: Incompatible types in assignment (expression has type "str",
     # variable has type "Literal['dict', 'list', 'series', 'split', 'tight',
     # 'records', 'index']")
-    orient = orient.lower()  # type: ignore[assignment]
+    orient = orient.lower()  # type: ignore[assignment]  # ty: ignore[invalid-assignment]
 
     if not index and orient not in ["split", "tight"]:
         raise ValueError(
@@ -213,7 +213,7 @@ def to_dict(
 
         def column_values(i: int, box_na_value: object, ser: Series) -> list[object]:
             if python_scalars and ser.dtype == np.dtype(object):
-                return ser._values.tolist()
+                return ser._values.tolist()  # ty: ignore[unsound-return]
             if python_scalars and ser.dtype.kind == "O":
                 # to_numpy on a Categorical with e.g. integer categories gives
                 # NumPy scalars, where iterating it gives Python scalars

@@ -233,7 +233,7 @@ def get_dummies(
         if isinstance(prefix_sep, str):
             prefix_sep = itertools.repeat(prefix_sep, len(data_to_encode.columns))
         elif isinstance(prefix_sep, dict):
-            prefix_sep = [prefix_sep[col] for col in data_to_encode.columns]
+            prefix_sep = [prefix_sep[col] for col in data_to_encode.columns]  # ty: ignore[invalid-assignment]
 
         with_dummies: list[DataFrame]
         if data_to_encode.shape == data.shape:
@@ -305,12 +305,12 @@ def _get_dummies_1d(
         if isinstance(input_dtype, ArrowDtype):
             import pyarrow as pa
 
-            dtype = ArrowDtype(pa.bool_())  # type: ignore[assignment]
+            dtype = ArrowDtype(pa.bool_())  # type: ignore[assignment]  # ty: ignore[invalid-assignment]
         elif (
             isinstance(input_dtype, StringDtype)
             and input_dtype.na_value is libmissing.NA
         ):
-            dtype = pandas_dtype("boolean")  # type: ignore[assignment]
+            dtype = pandas_dtype("boolean")  # type: ignore[assignment]  # ty: ignore[invalid-assignment]
         else:
             dtype = np.dtype(bool)
     elif dtype is None:

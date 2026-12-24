@@ -16,7 +16,7 @@ ci:
     autofix_prs: false
     autoupdate_schedule: monthly
     # manual stage hooks
-    skip: [pyright, mypy]
+    skip: [ty, mypy]
 repos:
 -   repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.17.6
@@ -105,25 +105,14 @@ repos:
         args: ["--severity=warning"]
 -   repo: local
     hooks:
-    -   id: pyright
+    -   id: ty
         # note: assumes python env is setup and activated
-        name: pyright
-        entry: pyright
-        language: node
+        name: ty
+        entry: ty check
+        language: system
         pass_filenames: false
-        types: [python]
+        types_or: [python, pyi]
         stages: [manual]
-        additional_dependencies: &pyright_dependencies
-        - pyright@1.1.409
-    -   id: pyright
-        # note: assumes python env is setup and activated
-        name: pyright reportGeneralTypeIssues
-        entry: pyright -p pyright_reportGeneralTypeIssues.json --level warning
-        language: node
-        pass_filenames: false
-        types: [python]
-        stages: [manual]
-        additional_dependencies: *pyright_dependencies
     -   id: mypy
         # note: assumes python env is setup and activated
         name: mypy

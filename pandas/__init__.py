@@ -25,12 +25,12 @@ for _dependency in _hard_dependencies:
             "Please see the traceback for details."
         ) from _e
 
-del _hard_dependencies, _dependency
+del _hard_dependencies, _dependency  # ty: ignore[possibly-unresolved-reference]
 
 try:
     # numpy compat
     from pandas.compat import (
-        is_numpy_dev as _is_numpy_dev,  # pyright: ignore[reportUnusedImport] # noqa: F401
+        is_numpy_dev as _is_numpy_dev,  # noqa: F401
     )
 except ImportError as _err:  # pragma: no cover
     _module = _err.name
@@ -186,7 +186,7 @@ from pandas.io.json._normalize import json_normalize
 from pandas.util._tester import test
 
 # use the closest tagged version if possible
-from pandas._version_meson import (  # pyright: ignore [reportMissingImports]
+from pandas._version_meson import (
     __version__,
     __git_version__,
 )

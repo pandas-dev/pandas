@@ -480,7 +480,7 @@ def _groupby_and_merge(
                 # key doesn't exist in left
                 lcols = lhs.columns.tolist()
                 cols = lcols + [r for r in right.columns if r not in set(lcols)]
-                merged = lhs.reindex(columns=cols)
+                merged = lhs.reindex(columns=cols)  # ty: ignore[unknown-argument]
                 merged.index = range(len(merged))
                 pieces.append(merged)
                 continue
@@ -498,7 +498,7 @@ def _groupby_and_merge(
     from pandas.core.reshape.concat import concat
 
     result = concat(pieces, ignore_index=True)
-    result = result.reindex(columns=pieces[0].columns)
+    result = result.reindex(columns=pieces[0].columns)  # ty: ignore[unknown-argument]
     return result, lby
 
 
@@ -643,7 +643,7 @@ def merge_ordered(
         )
     else:
         result = _merger(left, right)
-    return result
+    return result  # ty: ignore[invalid-explicit-return]
 
 
 @set_module("pandas")
@@ -1006,7 +1006,7 @@ class _MergeOperation:
             )
             raise MergeError(msg)
 
-        self.left_on, self.right_on = self._validate_left_right_on(left_on, right_on)
+        self.left_on, self.right_on = self._validate_left_right_on(left_on, right_on)  # ty: ignore[invalid-assignment]
 
         (
             self.left_join_keys,
@@ -1061,7 +1061,7 @@ class _MergeOperation:
             )
         anti_join = False
         if how in {"left_anti", "right_anti"}:
-            how = how.split("_")[0]  # type: ignore[assignment]
+            how = how.split("_")[0]  # type: ignore[assignment]  # ty: ignore[invalid-assignment]
             anti_join = True
         how = cast("JoinHow | Literal['asof']", how)
         return how, anti_join
@@ -1253,12 +1253,12 @@ class _MergeOperation:
                 # Argument 1 to "_is_level_reference" of "NDFrame" has incompatible
                 # type "Union[Hashable, ExtensionArray, Index, Series]"; expected
                 # "Hashable"
-                self.orig_left._is_level_reference(left_key)  # type: ignore[arg-type]
+                self.orig_left._is_level_reference(left_key)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
                 # Argument 1 to "_is_level_reference" of "NDFrame" has incompatible
                 # type "Union[Hashable, ExtensionArray, Index, Series]"; expected
                 # "Hashable"
                 and self.orig_right._is_level_reference(
-                    right_key  # type: ignore[arg-type]
+                    right_key  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
                 )
                 and left_key == right_key
                 and name not in result.index.names
@@ -1267,7 +1267,8 @@ class _MergeOperation:
 
         if names_to_restore:
             index = ensure_index_from_sequences(
-                [result[col] for col in names_to_restore], names_to_restore
+                [result[col] for col in names_to_restore],  # ty: ignore[invalid-argument-type]
+                names_to_restore,
             )
             for col in names_to_restore:
                 del result[col]
@@ -1563,7 +1564,7 @@ class _MergeOperation:
         else:
             # Filter to rows where right keys are not in left keys
             filt = left_indexer == -1
-        join_index = join_index[filt]
+        join_index = join_index[filt]  # ty: ignore[unsound-assignment]
         left_indexer = left_indexer[filt]
         right_indexer = right_indexer[filt]
 
@@ -1773,13 +1774,13 @@ class _MergeOperation:
                         # error: Argument 1 to "astype" of "ndarray" has incompatible
                         # type "Union[ExtensionDtype, Any, dtype[Any]]"; expected
                         # "Union[dtype[Any], Type[Any], _SupportsDType[dtype[Any]]]"
-                        casted = lk.astype(rk.dtype)  # type: ignore[arg-type]
+                        casted = lk.astype(rk.dtype)  # type: ignore[arg-type]  # ty: ignore[no-matching-overload]
 
                     mask = ~np.isnan(lk)
                     match = lk == casted
                     # error: Item "ExtensionArray" of
                     # "ExtensionArray | Any" has no attribute "all"
-                    if not match[mask].all():  # type: ignore[union-attr]
+                    if not match[mask].all():  # type: ignore[union-attr]  # ty: ignore[missing-union-attribute]
                         warnings.warn(
                             "You are merging on int and float "
                             "columns where the float values "
@@ -1795,13 +1796,13 @@ class _MergeOperation:
                         # error: Argument 1 to "astype" of "ndarray" has incompatible
                         # type "Union[ExtensionDtype, Any, dtype[Any]]"; expected
                         # "Union[dtype[Any], Type[Any], _SupportsDType[dtype[Any]]]"
-                        casted = rk.astype(lk.dtype)  # type: ignore[arg-type]
+                        casted = rk.astype(lk.dtype)  # type: ignore[arg-type]  # ty: ignore[no-matching-overload]
 
                     mask = ~np.isnan(rk)
                     match = rk == casted
                     # error: Item "ExtensionArray" of
                     # "ExtensionArray | Any" has no attribute "all"
-                    if not match[mask].all():  # type: ignore[union-attr]
+                    if not match[mask].all():  # type: ignore[union-attr]  # ty: ignore[missing-union-attribute]
                         warnings.warn(
                             "You are merging on int and float "
                             "columns where the float values "
@@ -1838,8 +1839,8 @@ class _MergeOperation:
                     if is_string_dtype(obj_key.dtype):
                         raise ValueError(msg)
                 elif (
-                    lib.is_string_array(obj_key, skipna=True)
-                    or lib.is_bytes_array(obj_key, skipna=True)
+                    lib.is_string_array(obj_key, skipna=True)  # ty: ignore[invalid-argument-type]
+                    or lib.is_bytes_array(obj_key, skipna=True)  # ty: ignore[invalid-argument-type]
                 ) and not isna(obj_key).all():
                     raise ValueError(msg)
 
@@ -1954,17 +1955,17 @@ class _MergeOperation:
                 raise MergeError(
                     'Can only pass argument "right_on" OR "right_index" not both.'
                 )
-            if not self.left_index and left_on is None:
+            if not self.left_index and left_on is None:  # ty: ignore[redundant-condition-strict]
                 raise MergeError('Must pass "left_on" OR "left_index".')
             n = len(right_on)
-            if self.left_index:
+            if self.left_index:  # ty: ignore[redundant-condition-strict]
                 if len(right_on) != self.left.index.nlevels:
                     raise ValueError(
                         "len(right_on) must equal the number "
                         'of levels in the index of "left"'
                     )
                 left_on = [None] * n
-        if len(right_on) != len(left_on):
+        if len(right_on) != len(left_on):  # ty: ignore[invalid-argument-type]
             raise ValueError("len(right_on) must equal len(left_on)")
 
         return left_on, right_on
@@ -2207,7 +2208,7 @@ def get_join_indexers_non_unique(
         ridx, lidx = libjoin.left_outer_join(rkey, lkey, count, sort=sort)
     elif how == "inner":
         lidx, ridx = libjoin.inner_join(lkey, rkey, count, sort=sort)
-    elif how == "outer":
+    elif how == "outer":  # ty: ignore[redundant-condition-strict]
         lidx, ridx = libjoin.full_outer_join(lkey, rkey, count)
     return lidx, ridx
 
@@ -2288,7 +2289,7 @@ def restore_dropped_levels_multijoin(
         # Inject -1 in the codes list where a join was not possible
         # IOW indexer[i]=-1
         codes = idx.codes[name_idx]
-        if indexer is None:
+        if indexer is None:  # ty: ignore[redundant-condition-strict]
             restore_codes = codes
         else:
             restore_codes = algos.take_nd(codes, indexer, fill_value=-1)
@@ -2320,7 +2321,7 @@ class _CrossMergeOperation(_MergeOperation):
         _right = _validate_operand(right)
         self.left = self.orig_left = _left
         self.right = self.orig_right = _right
-        self.how: JoinHow = "inner"
+        self.how: JoinHow = "inner"  # ty: ignore[incompatible-mutable-override]
         self.on = None
         self.suffixes = suffixes
         self.sort = False
@@ -2475,10 +2476,10 @@ class _AsOfMerge(_OrderedMerge):
         left_on, right_on = super()._validate_left_right_on(left_on, right_on)
 
         # we only allow on to be a single item for on
-        if len(left_on) != 1 and not self.left_index:
+        if len(left_on) != 1 and not self.left_index:  # ty: ignore[invalid-argument-type]
             raise MergeError("can only asof on a key for left")
 
-        if len(right_on) != 1 and not self.right_index:
+        if len(right_on) != 1 and not self.right_index:  # ty: ignore[invalid-argument-type]
             raise MergeError("can only asof on a key for right")
 
         if self.left_index and isinstance(self.left.index, MultiIndex):
@@ -2499,7 +2500,7 @@ class _AsOfMerge(_OrderedMerge):
 
         # GH#29130 Check that merge keys do not have dtype object
         if not self.left_index:
-            left_on_0 = left_on[0]  # pyright: ignore[reportOptionalSubscript]
+            left_on_0 = left_on[0]  # ty: ignore[index-out-of-bounds, not-subscriptable]
             if isinstance(left_on_0, _known):
                 lo_dtype = left_on_0.dtype
             else:
@@ -2512,7 +2513,7 @@ class _AsOfMerge(_OrderedMerge):
             lo_dtype = self.left.index.dtype
 
         if not self.right_index:
-            right_on_0 = right_on[0]  # pyright: ignore[reportOptionalSubscript]
+            right_on_0 = right_on[0]  # ty: ignore[index-out-of-bounds, not-subscriptable]
             if isinstance(right_on_0, _known):
                 ro_dtype = right_on_0.dtype
             else:
@@ -2543,11 +2544,11 @@ class _AsOfMerge(_OrderedMerge):
             if not is_list_like(self.right_by):
                 self.right_by = [self.right_by]
 
-            if len(self.left_by) != len(self.right_by):
+            if len(self.left_by) != len(self.right_by):  # ty: ignore[invalid-argument-type]
                 raise MergeError("left_by and right_by must be the same length")
 
-            left_on = self.left_by + list(left_on)
-            right_on = self.right_by + list(right_on)  # pyright: ignore[reportOptionalOperand]
+            left_on = self.left_by + list(left_on)  # ty: ignore[invalid-argument-type]
+            right_on = self.right_by + list(right_on)  # ty: ignore[invalid-argument-type, unsupported-operator]
 
         return left_on, right_on
 
@@ -2627,7 +2628,7 @@ class _AsOfMerge(_OrderedMerge):
                 if not is_number(self.tolerance):
                     raise MergeError(msg)
                 # error: Unsupported operand types for > ("int" and "Number")
-                if self.tolerance < 0:  # type: ignore[operator]
+                if self.tolerance < 0:  # type: ignore[operator]  # ty: ignore[unsupported-operator]
                     raise MergeError("tolerance must be non-negative")
 
             else:
@@ -2657,7 +2658,7 @@ class _AsOfMerge(_OrderedMerge):
         # error: Incompatible return value type (got "Union[ExtensionArray,
         # Any, ndarray[Any, Any], ndarray[Any, dtype[Any]], Index, Series]",
         # expected "ndarray[Any, Any]")
-        return values  # type: ignore[return-value]
+        return values  # type: ignore[return-value]  # ty: ignore[invalid-explicit-return]
 
     def _get_join_indexers(self) -> tuple[npt.NDArray[np.intp], npt.NDArray[np.intp]]:
         """return the join indexers"""
@@ -2747,18 +2748,18 @@ class _AsOfMerge(_OrderedMerge):
 
             # choose appropriate function by type
             func = _asof_by_function(self.direction)
-            return func(  # pyright: ignore[reportOptionalCall]
+            return func(
                 left_values,
                 right_values,
                 left_by_values,
                 right_by_values,
                 self.allow_exact_matches,
                 tolerance,
-            )
+            )  # ty: ignore[not-callable]
         else:
             # choose appropriate function by type
             func = _asof_by_function(self.direction)
-            return func(  # pyright: ignore[reportOptionalCall]
+            return func(
                 left_values,
                 right_values,
                 None,
@@ -2766,7 +2767,7 @@ class _AsOfMerge(_OrderedMerge):
                 self.allow_exact_matches,
                 tolerance,
                 False,
-            )
+            )  # ty: ignore[not-callable]
 
 
 def _get_multiindex_indexer(
@@ -2962,8 +2963,8 @@ def _factorize_keys(
             from pandas.compat.pyarrow import _safe_fill_null
 
             len_lk = len(lk)
-            lk = lk._pa_array  # type: ignore[attr-defined]
-            rk = rk._pa_array  # type: ignore[union-attr]
+            lk = lk._pa_array  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
+            rk = rk._pa_array  # type: ignore[union-attr]  # ty: ignore[missing-attribute]
             dc = (
                 pa.chunked_array(lk.chunks + rk.chunks)  # type: ignore[union-attr]
                 .combine_chunks()
@@ -3003,7 +3004,7 @@ def _factorize_keys(
 
             # error: Item "ndarray" of "Union[Any, ndarray]" has no attribute
             # "_values_for_factorize"
-            rk, _ = rk._values_for_factorize()  # type: ignore[union-attr]
+            rk, _ = rk._values_for_factorize()  # type: ignore[union-attr]  # ty: ignore[missing-union-attribute]
 
     if needs_i8_conversion(lk.dtype) and lk.dtype == rk.dtype:
         # GH#23917 TODO: Needs tests for non-matching dtypes
@@ -3039,12 +3040,12 @@ def _factorize_keys(
         how in ("inner", "left") and not sort and lk.dtype.kind in "iufb"
     )
     if hash_join_available:
-        rlab = rizer.factorize(rk_data, mask=rk_mask)
+        rlab = rizer.factorize(rk_data, mask=rk_mask)  # ty: ignore[invalid-argument-type]
         if rizer.get_count() == len(rlab):
             # GH#38418 Use lookup instead of hash_inner_join for unique right
             # keys. lookup pre-allocates the result array and fills directly,
             # avoiding dynamic vector resizing and scatter.
-            ridx = rizer.table.lookup(lk_data, lk_mask)  # type: ignore[attr-defined]
+            ridx = rizer.table.lookup(lk_data, lk_mask)  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
             if how == "inner":
                 mask = ridx != -1
                 lidx = mask.nonzero()[0].astype(np.intp, copy=False)
@@ -3054,10 +3055,10 @@ def _factorize_keys(
             # One output row per left row, ridx=-1 for unmatched rows.
             return np.arange(len(lk_data), dtype=np.intp), ridx, -1
         else:
-            llab = rizer.factorize(lk_data, mask=lk_mask)
+            llab = rizer.factorize(lk_data, mask=lk_mask)  # ty: ignore[invalid-argument-type]
     else:
-        llab = rizer.factorize(lk_data, mask=lk_mask)
-        rlab = rizer.factorize(rk_data, mask=rk_mask)
+        llab = rizer.factorize(lk_data, mask=lk_mask)  # ty: ignore[invalid-argument-type]
+        rlab = rizer.factorize(rk_data, mask=rk_mask)  # ty: ignore[invalid-argument-type]
 
     assert llab.dtype == np.dtype(np.intp), llab.dtype
     assert rlab.dtype == np.dtype(np.intp), rlab.dtype
@@ -3073,7 +3074,7 @@ def _factorize_keys(
             #  permutation to map old codes to sorted-order codes.
             # NAs never enter the table, so the lookup mask is all-False.
             lookup_mask = np.zeros(len(uniques), dtype=np.uint8) if uses_mask else None
-            sorter = rizer.table.lookup(  # type: ignore[attr-defined]
+            sorter = rizer.table.lookup(  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
                 np.sort(uniques), mask=lookup_mask
             )
             ranks = np.empty(len(sorter), dtype=np.intp)
@@ -3121,7 +3122,7 @@ def _convert_arrays_and_get_rizer_klass(
                 lk = lk.astype(dtype, copy=False)
                 rk = rk.astype(dtype, copy=False)
         if isinstance(lk, BaseMaskedArray):
-            klass = _factorizers[lk.dtype.type]
+            klass = _factorizers[lk.dtype.type]  # ty: ignore[invalid-argument-type]
         elif isinstance(lk.dtype, ArrowDtype):
             klass = _factorizers[lk.dtype.numpy_dtype.type]
         else:
@@ -3343,7 +3344,7 @@ def _items_overlap_with_suffix(
 
     lsuffix, rsuffix = suffixes
 
-    if not lsuffix and not rsuffix:
+    if not lsuffix and not rsuffix:  # ty: ignore[truthiness-test-of-none-union]
         raise ValueError(f"columns overlap but no suffix specified: {to_rename}")
 
     def renamer(x, suffix: str | None):

@@ -99,7 +99,7 @@ class XlrdReader(BaseExcelReader["Book"]):
 
     def get_sheet_data(
         self, sheet, file_rows_needed: int | None = None
-    ) -> list[list[Scalar]]:
+    ) -> list[list[Scalar]]:  # ty: ignore[lost-keyword-for-regular-parameter]
         from xlrd import (
             XL_CELL_BOOLEAN,
             XL_CELL_DATE,
@@ -160,4 +160,4 @@ class XlrdReader(BaseExcelReader["Book"]):
                 )
             ]
             for i in range(nrows)
-        ]
+        ]  # ty: ignore[invalid-explicit-return]

@@ -28,7 +28,7 @@ def detect_console_encoding() -> str:
         pass
 
     # try again for something better
-    if not encoding or "ascii" in encoding.lower():
+    if not encoding or "ascii" in encoding.lower():  # ty: ignore[truthiness-test-of-none-union]
         try:
             encoding = locale.getpreferredencoding()
         except locale.Error:
@@ -38,15 +38,15 @@ def detect_console_encoding() -> str:
             pass
 
     # when all else fails. this will usually be "ascii"
-    if not encoding or "ascii" in encoding.lower():
+    if not encoding or "ascii" in encoding.lower():  # ty: ignore[truthiness-test-of-none-union]
         encoding = sys.getdefaultencoding()
 
     # GH#3360, save the reported defencoding at import time
     # MPL backends may change it. Make available for debugging.
-    if not _initial_defencoding:
+    if not _initial_defencoding:  # ty: ignore[truthiness-test-of-none-union]
         _initial_defencoding = sys.getdefaultencoding()
 
-    return encoding
+    return encoding  # ty: ignore[unsound-return]
 
 
 pc_encoding_doc = """

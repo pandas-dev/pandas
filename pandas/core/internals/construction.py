@@ -311,7 +311,7 @@ def ndarray_to_mgr(
         if copy:
             values = values.copy()
         if values.ndim == 1:
-            values = values.reshape(-1, 1)
+            values = values.reshape(-1, 1)  # ty: ignore[missing-union-attribute]
 
     elif isinstance(values, (ABCSeries, Index)):
         if copy:
@@ -319,7 +319,7 @@ def ndarray_to_mgr(
         else:
             values = values._values
 
-        values = _ensure_2d(values)
+        values = _ensure_2d(values)  # ty: ignore[invalid-argument-type]
 
     elif isinstance(values, (np.ndarray, ExtensionArray)):
         # drop subclass info
@@ -354,7 +354,7 @@ def ndarray_to_mgr(
         values.shape[0], values.shape[1], index=index, columns=columns
     )
 
-    _check_values_indices_shape_match(values, index, columns)
+    _check_values_indices_shape_match(values, index, columns)  # ty: ignore[invalid-argument-type]
 
     values = values.T
 
@@ -563,7 +563,7 @@ def _resolve_dtypes(
     default = None
     if isinstance(dtype, defaultdict) and dtype.default_factory is not None:
         default = dtype.default_factory()
-    return [dtype.get(col, default) for col in columns]
+    return [dtype.get(col, default) for col in columns]  # ty: ignore[invalid-explicit-return]
 
 
 def _check_values_indices_shape_match(
@@ -611,7 +611,7 @@ def dict_to_mgr(
             for col_dtype in col_dtypes
         ]
         midxs = set()
-        data_keys = ensure_index(data.keys())  # type: ignore[arg-type]
+        data_keys = ensure_index(data.keys())  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
         data_values = list(data.values())
 
         for i, column in enumerate(columns):
@@ -620,7 +620,7 @@ def dict_to_mgr(
             except KeyError:
                 midxs.add(i)
                 continue
-            array = data_values[idx]
+            array = data_values[idx]  # ty: ignore[invalid-argument-type]
             arrays[i] = array
             if is_scalar(array) and isna(array):
                 midxs.add(i)
@@ -643,7 +643,7 @@ def dict_to_mgr(
             if not is_integer_dtype(col_dtype):
                 # GH#1783
                 arr = construct_1d_arraylike_from_scalar(
-                    arrays[i],
+                    arrays[i],  # ty: ignore[invalid-argument-type]
                     len(index),
                     col_dtype if col_dtype is not None else np.dtype("object"),
                 )
@@ -660,7 +660,7 @@ def dict_to_mgr(
         arr_dtypes = _resolve_dtypes(dtype, columns)
         arrays = [
             (
-                x.copy()
+                x.copy()  # ty: ignore[missing-attribute]
                 if isinstance(x, ExtensionArray) or _views_as_ea(x, arr_dtype)
                 else (
                     x.copy(deep=True)
@@ -711,7 +711,7 @@ def treat_as_nested(data) -> bool:
         len(data) > 0
         and is_list_like(data[0])
         and getattr(data[0], "ndim", 1) == 1
-        and not (isinstance(data, ExtensionArray) and data.ndim == 2)
+        and not (isinstance(data, ExtensionArray) and data.ndim == 2)  # ty: ignore[unsound-return]
     )
 
 
@@ -820,7 +820,7 @@ def _homogenize(
                     val = Series(val).reindex(index)._values
                 else:
                     # Fast path: use lib.fast_multiget for dicts without missing keys
-                    val = lib.fast_multiget(val, oindex._values, default=np.nan)  # type: ignore[arg-type]
+                    val = lib.fast_multiget(val, oindex._values, default=np.nan)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
 
             val = sanitize_array(val, index, dtype=val_dtype, copy=False)
             com.require_length_match(val, index)
@@ -877,16 +877,16 @@ def _extract_index(data) -> Index:
             )
         raw_length = raw_lengths.pop()
         if have_series:
-            if raw_length != len(index):
+            if raw_length != len(index):  # ty: ignore[possibly-unresolved-reference]
                 msg = (
                     f"array length {raw_length} does not match index "
-                    f"length {len(index)}"
+                    f"length {len(index)}"  # ty: ignore[possibly-unresolved-reference]
                 )
                 raise ValueError(msg)
         else:
             index = default_index(raw_length)
 
-    return ensure_index(index)
+    return ensure_index(index)  # ty: ignore[possibly-unresolved-reference]
 
 
 def reorder_arrays(
@@ -1025,7 +1025,7 @@ def to_arrays(
                 arrays = [data[:, idx] for idx in range(data.shape[1])]
                 if columns is None:
                     columns = default_index(data.shape[1])
-                return arrays, columns
+                return arrays, columns  # ty: ignore[invalid-explicit-return]
         return [], ensure_index([])
 
     elif isinstance(data, np.ndarray) and data.dtype.names is not None:
@@ -1041,7 +1041,7 @@ def to_arrays(
         arrays = [data[:, idx] for idx in range(data.shape[1])]
         if columns is None:
             columns = default_index(data.shape[1])
-        return arrays, columns
+        return arrays, columns  # ty: ignore[invalid-explicit-return]
 
     if isinstance(data[0], (list, tuple)):
         arr = _list_to_arrays(data)
@@ -1082,11 +1082,11 @@ def to_arrays(
                 constructor([row[col_idx] for row in data], dtype=common_dtype)
                 for col_idx in range(ncols)
             ]
-            columns = _validate_or_indexify_columns(arrays, columns)
+            columns = _validate_or_indexify_columns(arrays, columns)  # ty: ignore[invalid-argument-type]
             return arrays, columns
 
         data = [tuple(x) for x in data]
-        arr = _list_to_arrays(data, check_ragged=not has_str_rows)
+        arr = _list_to_arrays(data, check_ragged=not has_str_rows)  # ty: ignore[invalid-argument-type]
 
     content, columns = _finalize_columns_and_data(arr, columns, dtype)
     return content, columns
@@ -1150,7 +1150,7 @@ def _validate_scalar_rows(data: list[Any]) -> list[bool]:
                 "store list-likes as values of a single column, construct a "
                 "Series and call to_frame() instead."
             ) from err
-    return null_rows
+    return null_rows  # ty: ignore[unsound-return]
 
 
 def _warn_if_str_rows(row_types: set[type]) -> bool:
@@ -1383,7 +1383,7 @@ def convert_object_array(
                         convert_non_numeric=True,
                         convert_to_nullable_dtype=convert_to_nullable_dtype,
                         dtype_if_all_nat=np.dtype("M8[s]"),
-                    )
+                    )  # ty: ignore[no-matching-overload]
                     if convert_to_nullable_dtype and arr.dtype == np.dtype("O"):
                         new_dtype = StringDtype()
                         arr_cls = new_dtype.construct_array_type()
@@ -1406,7 +1406,7 @@ def convert_object_array(
                 # Here we know:
                 #  1) dtype.kind in "mM" and
                 #  2) arr is either object or numeric dtype
-                arr = maybe_cast_to_datetime(arr, dtype)
+                arr = maybe_cast_to_datetime(arr, dtype)  # ty: ignore[invalid-argument-type]
 
         return arr
 

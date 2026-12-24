@@ -503,7 +503,7 @@ class Grouping:
                 grouping_vector = index_level
             else:
                 mapper = grouping_vector
-                grouping_vector = index_level.map(mapper)
+                grouping_vector = index_level.map(mapper)  # ty: ignore[invalid-argument-type]
 
         # a passed Grouper like, directly get the grouper in the same way
         # as single grouper groupby, use the group_info to get codes
@@ -560,8 +560,8 @@ class Grouping:
                 grouping_vector = Series(grouping_vector).to_numpy()
         elif isinstance(getattr(grouping_vector, "dtype", None), CategoricalDtype):
             # a passed Categorical
-            self._orig_cats = grouping_vector.categories
-            grouping_vector = recode_for_groupby(grouping_vector, sort, observed)
+            self._orig_cats = grouping_vector.categories  # ty: ignore[missing-union-attribute]
+            grouping_vector = recode_for_groupby(grouping_vector, sort, observed)  # ty: ignore[invalid-argument-type]
 
         self.grouping_vector = grouping_vector
 
@@ -580,7 +580,7 @@ class Grouping:
     def name(self) -> Hashable:
         ilevel = self._ilevel
         if ilevel is not None:
-            return self._index.names[ilevel]
+            return self._index.names[ilevel]  # ty: ignore[unsound-return]
 
         if isinstance(self._orig_grouper, (Index, Series)):
             return self._orig_grouper.name
@@ -647,10 +647,10 @@ class Grouping:
             # preserving the categories / ordered attributes;
             # doesn't (yet - GH#46909) handle dropna=False
             cat = self.grouping_vector
-            categories = cat.categories
+            categories = cat.categories  # ty: ignore[missing-union-attribute]
 
             if self._observed:
-                ucodes = algorithms.unique1d(cat.codes)
+                ucodes = algorithms.unique1d(cat.codes)  # ty: ignore[missing-union-attribute, no-matching-overload]
                 ucodes = ucodes[ucodes != -1]
                 if self._sort:
                     ucodes = np.sort(ucodes)
@@ -659,7 +659,7 @@ class Grouping:
 
             has_dropped_na = False
             if not self._dropna:
-                na_mask = cat.isna()
+                na_mask = cat.isna()  # ty: ignore[missing-union-attribute]
                 if np.any(na_mask):
                     has_dropped_na = True
                     if self._sort:
@@ -669,28 +669,31 @@ class Grouping:
                         # Insert NA in result based on first appearance, need
                         # the number of unique codes prior
                         na_idx = na_mask.argmax()
-                        na_code = algorithms.nunique_ints(cat.codes[:na_idx])
+                        na_code = algorithms.nunique_ints(cat.codes[:na_idx])  # ty: ignore[invalid-argument-type, missing-union-attribute]
                     ucodes = np.insert(ucodes, na_code, -1)
 
             uniques = Categorical.from_codes(
-                codes=ucodes, categories=categories, ordered=cat.ordered, validate=False
+                codes=ucodes,
+                categories=categories,
+                ordered=cat.ordered,  # ty: ignore[missing-union-attribute]
+                validate=False,
             )
-            codes = cat.codes
+            codes = cat.codes  # ty: ignore[missing-union-attribute]
 
             if has_dropped_na:
                 if not self._sort:
                     # NA code is based on first appearance, increment higher codes
-                    codes = np.where(codes >= na_code, codes + 1, codes)
-                codes = np.where(na_mask, na_code, codes)
+                    codes = np.where(codes >= na_code, codes + 1, codes)  # ty: ignore[possibly-unresolved-reference, unsupported-operator]
+                codes = np.where(na_mask, na_code, codes)  # ty: ignore[possibly-unresolved-reference]
 
-            return codes, uniques
+            return codes, uniques  # ty: ignore[invalid-explicit-return]
 
         elif isinstance(self.grouping_vector, ops.BaseGrouper):
             # we have a list of groupers
             codes = self.grouping_vector.codes_info
             # Pass the full Index (not ._values) so DatetimeIndex/TimedeltaIndex
             # freq survives the trip through _with_infer.
-            uniques = self.grouping_vector.result_index  # type: ignore[assignment]
+            uniques = self.grouping_vector.result_index  # type: ignore[assignment]  # ty: ignore[invalid-assignment]
         elif self._uniques is not None:
             # GH#50486 Code grouping_vector using _uniques; allows
             # including uniques that are not present in grouping_vector.
@@ -710,7 +713,7 @@ class Grouping:
                     self.grouping_vector,
                     sort=self._sort,
                     use_na_sentinel=self._dropna,
-                )
+                )  # ty: ignore[invalid-assignment]
         return codes, uniques
 
     @cache_readonly
@@ -914,19 +917,19 @@ def get_grouper(
     for gpr, level in zip(keys, levels, strict=True):
         if is_in_obj(gpr):  # df.groupby(df['name'])
             in_axis = True
-            exclusions.add(gpr.name)
+            exclusions.add(gpr.name)  # ty: ignore[missing-union-attribute]
 
         elif is_in_axis(gpr):  # df.groupby('name')
             if obj.ndim != 1 and gpr in obj:
                 if validate:
-                    obj._check_label_or_level_ambiguity(gpr, axis=0)
+                    obj._check_label_or_level_ambiguity(gpr, axis=0)  # ty: ignore[invalid-argument-type]
                 in_axis, name, gpr = True, gpr, obj[gpr]
                 if gpr.ndim != 1:
                     # non-unique columns; raise here to get the name in the
                     # exception message
                     raise ValueError(f"Grouper for '{name}' not 1-dimensional")
-                exclusions.add(name)
-            elif obj._is_level_reference(gpr, axis=0):
+                exclusions.add(name)  # ty: ignore[invalid-argument-type]
+            elif obj._is_level_reference(gpr, axis=0):  # ty: ignore[invalid-argument-type]
                 in_axis, level, gpr = False, gpr, None
             else:
                 raise KeyError(gpr)

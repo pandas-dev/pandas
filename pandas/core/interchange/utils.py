@@ -133,7 +133,7 @@ def dtype_to_arrow_c_fmt(dtype: DtypeObj) -> str:
 
     format_str = getattr(ArrowCTypes, dtype.name.upper(), None)
     if format_str is not None:
-        return format_str
+        return format_str  # ty: ignore[unsound-return]
 
     if isinstance(dtype, pd.StringDtype):
         # TODO(infer_string) this should be LARGE_STRING for pyarrow storage,
@@ -170,7 +170,7 @@ def maybe_rechunk(series: pd.Series, *, allow_copy: bool) -> pd.Series | None:
     """
     if not isinstance(series.dtype, pd.ArrowDtype):
         return None
-    chunked_array = series.array._pa_array  # type: ignore[attr-defined]
+    chunked_array = series.array._pa_array  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
     if len(chunked_array.chunks) == 1:
         return None
     if not allow_copy:

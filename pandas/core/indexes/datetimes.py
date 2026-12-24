@@ -259,7 +259,7 @@ class DatetimeIndex(DatetimeTimedeltaMixin):
     def _engine_type(self) -> type[libindex.DatetimeEngine]:
         return libindex.DatetimeEngine
 
-    _data: DatetimeArray
+    _data: DatetimeArray  # ty: ignore[incompatible-mutable-override]
     _values: DatetimeArray
 
     # --------------------------------------------------------------------
@@ -294,7 +294,7 @@ class DatetimeIndex(DatetimeTimedeltaMixin):
         >>> idx.tz
         datetime.timezone.utc
         """  # noqa: E501
-        return self._data.tz
+        return self._data.tz  # ty: ignore[unsound-return]
 
     @tz.setter
     def tz(self, value) -> None:
@@ -858,7 +858,7 @@ class DatetimeIndex(DatetimeTimedeltaMixin):
         >>> idx.is_leap_year
         array([ True, False, False])
         """
-        return self._data.is_leap_year
+        return self._data.is_leap_year  # ty: ignore[invalid-explicit-return]
 
     # --------------------------------------------------------------------
     # properties and methods dispatching to DatetimeArray, result not wrapped
@@ -1015,7 +1015,7 @@ class DatetimeIndex(DatetimeTimedeltaMixin):
         ddof: int = 1,
         keepdims: bool = False,
         skipna: bool = True,
-    ) -> Timedelta:
+    ) -> Timedelta:  # ty: ignore[incompatible-method-override]
         """
         Return sample standard deviation over requested axis.
 
@@ -1216,7 +1216,7 @@ class DatetimeIndex(DatetimeTimedeltaMixin):
         freq,
         ambiguous: TimeAmbiguous = "raise",
         nonexistent: TimeNonexistent = "raise",
-    ) -> Self:
+    ) -> Self:  # ty: ignore[incompatible-method-override]
         """
         Perform round operation on the data to the specified `freq`.
 
@@ -1852,10 +1852,10 @@ class DatetimeIndex(DatetimeTimedeltaMixin):
             if dt_freq is not None and hasattr(dt_freq, "_period_dtype_code"):
                 freq = PeriodDtype(dt_freq)._freqstr
 
-            if freq is None:
+            if freq is None:  # ty: ignore[redundant-condition-strict]
                 freq = self._inferred_freq_str
 
-            if freq is not None:
+            if freq is not None:  # ty: ignore[redundant-condition-strict]
                 res = get_period_alias(freq)
                 if res is not None:
                     freq = res
@@ -2352,7 +2352,7 @@ class DatetimeIndex(DatetimeTimedeltaMixin):
 
         label = super()._maybe_cast_slice_bound(label, side)
         self._data._assert_tzawareness_compat(label)
-        return Timestamp(label)
+        return Timestamp(label)  # ty: ignore[no-matching-overload]
 
     def slice_indexer(self, start=None, end=None, step=None):
         """
@@ -2397,19 +2397,19 @@ class DatetimeIndex(DatetimeTimedeltaMixin):
         if start is not None:
             start_casted = self._maybe_cast_slice_bound(start, "left")
             mask = start_casted <= self
-            in_index &= (start_casted == self).any()
+            in_index &= (start_casted == self).any()  # ty: ignore[missing-attribute]
 
         if end is not None:
             end_casted = self._maybe_cast_slice_bound(end, "right")
             mask = (self <= end_casted) & mask
-            in_index &= (end_casted == self).any()
+            in_index &= (end_casted == self).any()  # ty: ignore[missing-attribute]
 
         if not in_index:
             raise KeyError(
                 "Value based partial slicing on non-monotonic DatetimeIndexes "
                 "with non-existing keys is not allowed.",
             )
-        indexer = mask.nonzero()[0][::step]
+        indexer = mask.nonzero()[0][::step]  # ty: ignore[missing-union-attribute]
         if len(indexer) == len(self):
             return slice(None)
         else:
@@ -2496,13 +2496,13 @@ class DatetimeIndex(DatetimeTimedeltaMixin):
                         stacklevel=find_stack_level(),
                     )
 
-        if time.tzinfo:
+        if time.tzinfo:  # ty: ignore[missing-union-attribute]
             if self.tz is None:
                 raise ValueError("Index must be timezone aware.")
-            time_micros = self.tz_convert(time.tzinfo)._get_time_micros()
+            time_micros = self.tz_convert(time.tzinfo)._get_time_micros()  # ty: ignore[missing-union-attribute]
         else:
             time_micros = self._get_time_micros()
-        micros = _time_to_micros(time)
+        micros = _time_to_micros(time)  # ty: ignore[invalid-argument-type]
         return (time_micros == micros).nonzero()[0]
 
     def indexer_between_time(
@@ -2590,13 +2590,13 @@ class DatetimeIndex(DatetimeTimedeltaMixin):
         start_time = to_time(start_time)
         end_time = to_time(end_time)
         time_micros = self._get_time_micros()
-        start_micros = _time_to_micros(start_time)
-        end_micros = _time_to_micros(end_time)
+        start_micros = _time_to_micros(start_time)  # ty: ignore[invalid-argument-type]
+        end_micros = _time_to_micros(end_time)  # ty: ignore[invalid-argument-type]
 
         lop = operator.le if left_inclusive else operator.lt
         rop = operator.le if right_inclusive else operator.lt
 
-        if start_time <= end_time:
+        if start_time <= end_time:  # ty: ignore[unsupported-operator]
             join_op = operator.and_
         else:
             join_op = operator.or_
@@ -2847,15 +2847,15 @@ def date_range(
             start = Timestamp(start)
             end = Timestamp(end)
             if abbrev_to_npy_unit(start.unit) > abbrev_to_npy_unit(end.unit):
-                unit = start.unit
+                unit = start.unit  # ty: ignore[unsound-assignment]
             else:
-                unit = end.unit
+                unit = end.unit  # ty: ignore[unsound-assignment]
         elif start is not None:
             start = Timestamp(start)
-            unit = start.unit
+            unit = start.unit  # ty: ignore[unsound-assignment]
         elif end is not None:
             end = Timestamp(end)
-            unit = end.unit
+            unit = end.unit  # ty: ignore[unsound-assignment]
         else:
             raise ValueError(
                 "Of the four parameters: start, end, periods, "
@@ -2868,12 +2868,12 @@ def date_range(
             creso = abbrev_to_npy_unit(unit)
             if isinstance(freq, Tick):
                 if freq._creso > creso:
-                    unit = freq.base.freqstr  # type: ignore[assignment]
+                    unit = freq.base.freqstr  # type: ignore[assignment]  # ty: ignore[invalid-assignment]
             elif hasattr(freq, "offset") and freq.offset is not None:
                 # e.g. BDay with an offset
                 td = Timedelta(freq.offset)
-                if abbrev_to_npy_unit(td.unit) > creso:
-                    unit = td.unit
+                if abbrev_to_npy_unit(td.unit) > creso:  # ty: ignore[missing-union-attribute]
+                    unit = td.unit  # ty: ignore[missing-union-attribute]
             elif type(freq) is DateOffset:
                 if getattr(freq, "nanoseconds", 0) != 0:
                     # e.g. test_freq_dateoffset_with_relateivedelta_nanos
@@ -2893,7 +2893,7 @@ def date_range(
         ambiguous=ambiguous,
         nonexistent=nonexistent,
         inclusive=inclusive,
-        unit=unit,
+        unit=unit,  # ty: ignore[invalid-argument-type]
         **kwargs,
     )
     result = DatetimeIndex._simple_new(dtarr, name=name)
@@ -2994,7 +2994,7 @@ def bdate_range(
             raise ValueError(f"{msg}, did you mean cbh?")
         try:
             weekmask = weekmask or "Mon Tue Wed Thu Fri"
-            freq = prefix_mapping[freq](holidays=holidays, weekmask=weekmask)
+            freq = prefix_mapping[freq](holidays=holidays, weekmask=weekmask)  # ty: ignore[unsound-assignment]
         except (KeyError, TypeError) as err:
             raise ValueError(msg) from err
     elif holidays or weekmask:

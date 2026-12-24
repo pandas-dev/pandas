@@ -81,7 +81,7 @@ class SparseAccessor(BaseAccessor, PandasDelegate):
             raise AttributeError(self._validation_msg)
 
     def _delegate_property_get(self, name: str, *args, **kwargs):
-        return getattr(self._parent.array, name)
+        return getattr(self._parent.array, name)  # ty: ignore[missing-union-attribute]
 
     def _delegate_method(self, name: str, *args, **kwargs):
         if name == "from_coo":
@@ -245,7 +245,10 @@ class SparseAccessor(BaseAccessor, PandasDelegate):
         from pandas.core.arrays.sparse.scipy_sparse import sparse_series_to_coo
 
         A, rows, columns = sparse_series_to_coo(
-            self._parent, row_levels, column_levels, sort_labels=sort_labels
+            self._parent,  # ty: ignore[invalid-argument-type]
+            row_levels,
+            column_levels,
+            sort_labels=sort_labels,
         )
         return A, rows, columns
 
@@ -276,9 +279,9 @@ class SparseAccessor(BaseAccessor, PandasDelegate):
         from pandas import Series
 
         return Series(
-            self._parent.array.to_dense(),
-            index=self._parent.index,
-            name=self._parent.name,
+            self._parent.array.to_dense(),  # ty: ignore[missing-union-attribute]
+            index=self._parent.index,  # ty: ignore[missing-union-attribute]
+            name=self._parent.name,  # ty: ignore[missing-union-attribute]
             copy=False,
         )
 
@@ -404,10 +407,12 @@ class SparseFrameAccessor(BaseAccessor, PandasDelegate):
         1  1
         2  0
         """
-        data = {k: v.array.to_dense() for k, v in self._parent.items()}
-        return self._parent._constructor(
-            data, index=self._parent.index, columns=self._parent.columns
-        )
+        data = {k: v.array.to_dense() for k, v in self._parent.items()}  # ty: ignore[missing-union-attribute]
+        return self._parent._constructor(  # ty: ignore[missing-union-attribute]
+            data,
+            index=self._parent.index,  # ty: ignore[missing-union-attribute]
+            columns=self._parent.columns,  # ty: ignore[missing-union-attribute]
+        )  # ty: ignore[unsound-return]
 
     def to_coo(self) -> spmatrix:
         """
@@ -451,12 +456,12 @@ class SparseFrameAccessor(BaseAccessor, PandasDelegate):
         import_optional_dependency("scipy")
         from scipy.sparse import coo_matrix
 
-        dtype = find_common_type(self._parent.dtypes.to_list())
+        dtype = find_common_type(self._parent.dtypes.to_list())  # ty: ignore[missing-union-attribute]
         if isinstance(dtype, SparseDtype):
             dtype = dtype.subtype
 
         cols, rows, data = [], [], []
-        for col, (_, ser) in enumerate(self._parent.items()):
+        for col, (_, ser) in enumerate(self._parent.items()):  # ty: ignore[missing-union-attribute]
             sp_arr = ser.array
             # isna first: `pd.NA != 0` is NA, which is not usable as a condition
             if isna(sp_arr.fill_value) or sp_arr.fill_value != 0:
@@ -470,7 +475,7 @@ class SparseFrameAccessor(BaseAccessor, PandasDelegate):
         cols_arr = np.concatenate(cols)
         rows_arr = np.concatenate(rows)
         data_arr = np.concatenate(data)
-        return coo_matrix((data_arr, (rows_arr, cols_arr)), shape=self._parent.shape)
+        return coo_matrix((data_arr, (rows_arr, cols_arr)), shape=self._parent.shape)  # ty: ignore[missing-union-attribute]
 
     @property
     def density(self) -> float:
@@ -492,10 +497,10 @@ class SparseFrameAccessor(BaseAccessor, PandasDelegate):
         >>> df.sparse.density
         np.float64(0.5)
         """
-        if len(self._parent.columns) == 0:
+        if len(self._parent.columns) == 0:  # ty: ignore[missing-union-attribute]
             # mean of an empty list is undefined
             return np.nan
-        return np.mean([column.array.density for _, column in self._parent.items()])
+        return np.mean([column.array.density for _, column in self._parent.items()])  # ty: ignore[missing-union-attribute, unsound-return]
 
     @staticmethod
     def _prep_index(data, index, columns):

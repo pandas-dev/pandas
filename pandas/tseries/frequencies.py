@@ -132,9 +132,9 @@ def infer_freq_str(
         if isinstance(index.dtype, ArrowDtype):
             import pyarrow as pa
 
-            if pa.types.is_timestamp(values.dtype.pyarrow_dtype):
+            if pa.types.is_timestamp(values.dtype.pyarrow_dtype):  # ty: ignore[missing-union-attribute]
                 # GH#58403
-                values = values._to_datetimearray()
+                values = values._to_datetimearray()  # ty: ignore[missing-union-attribute]
 
         if not (
             lib.is_np_dtype(values.dtype, "mM")
@@ -145,7 +145,7 @@ def infer_freq_str(
                 "cannot infer freq from a non-convertible dtype "
                 f"on a Series of {index.dtype}"
             )
-        index = values
+        index = values  # ty: ignore[invalid-assignment]
 
     inferer: _FrequencyInferer
 
@@ -361,14 +361,14 @@ class _FrequencyInferer:
 
     def _infer_daily_rule(self) -> str | None:
         annual_rule = self._get_annual_rule()
-        if annual_rule:
+        if annual_rule:  # ty: ignore[truthiness-test-of-none-union]
             nyears = self.ydiffs[0]
             month = MONTH_ALIASES[self.rep_stamp.month]
             alias = f"{annual_rule}-{month}"
             return _maybe_add_count(alias, nyears)
 
         quarterly_rule = self._get_quarterly_rule()
-        if quarterly_rule:
+        if quarterly_rule:  # ty: ignore[truthiness-test-of-none-union]
             nquarters = self.mdiffs[0] / 3
             if quarterly_rule in ("QS", "BQS"):
                 # GH#36939 the anchor month is only known up to mod 3; use the
@@ -383,7 +383,7 @@ class _FrequencyInferer:
             return _maybe_add_count(alias, nquarters)
 
         monthly_rule = self._get_monthly_rule()
-        if monthly_rule:
+        if monthly_rule:  # ty: ignore[truthiness-test-of-none-union]
             return _maybe_add_count(monthly_rule, self.mdiffs[0])
 
         if self.is_unique:
@@ -393,14 +393,14 @@ class _FrequencyInferer:
         #  evenly spaced index that also fits SMS (e.g. 1st/15th across a
         #  28-day February) keeps its fixed-delta rule such as "2W-MON"
         semi_monthly_rule = self._get_semi_monthly_rule()
-        if semi_monthly_rule:
+        if semi_monthly_rule:  # ty: ignore[truthiness-test-of-none-union]
             return semi_monthly_rule
 
         if self._is_business_daily():
             return "B"
 
         wom_rule = self._get_wom_rule()
-        if wom_rule:
+        if wom_rule:  # ty: ignore[truthiness-test-of-none-union]
             return wom_rule
 
         return None
@@ -524,7 +524,7 @@ class _TimedeltaFrequencyInferer(_FrequencyInferer):
 
 
 def _is_multiple(us, mult: int) -> bool:
-    return us % mult == 0
+    return us % mult == 0  # ty: ignore[unsound-return]
 
 
 def _maybe_add_count(base: str, count: float) -> str:
@@ -683,9 +683,9 @@ def _maybe_coerce_freq(code) -> str:
     # is_subperiod / is_superperiod can compare base frequency codes.  GH#50355
     code = code.lstrip("0123456789")
     if code in {"h", "min", "s", "ms", "us", "ns"}:
-        return code
+        return code  # ty: ignore[unsound-return]
     else:
-        return code.upper()
+        return code.upper()  # ty: ignore[unsound-return]
 
 
 def _quarter_months_conform(source: str, target: str) -> bool:

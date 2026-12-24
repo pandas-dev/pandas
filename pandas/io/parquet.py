@@ -60,7 +60,7 @@ if TYPE_CHECKING:
 def get_engine(engine: str) -> BaseImpl:
     """return our implementation"""
     if engine == "auto":
-        engine = config["io"]["parquet"]["engine"]
+        engine = config["io"]["parquet"]["engine"]  # ty: ignore[unsound-assignment]
 
     if engine == "auto":
         # try engines in this order
@@ -112,7 +112,7 @@ def _get_path_or_handle(
         pa_fs = import_optional_dependency("pyarrow.fs", errors="ignore")
         fsspec = import_optional_dependency("fsspec", errors="ignore")
         if pa_fs is not None and isinstance(fs, pa_fs.FileSystem):
-            if storage_options:
+            if storage_options:  # ty: ignore[truthiness-test-of-none-union]
                 raise NotImplementedError(
                     "storage_options not supported with a pyarrow FileSystem."
                 )
@@ -150,7 +150,7 @@ def _get_path_or_handle(
                     raise
                 # keep pyarrow's error, e.g. a missing JVM
                 raise err from pa_error
-    elif storage_options and (not is_url(path_or_handle) or mode != "rb"):
+    elif storage_options and (not is_url(path_or_handle) or mode != "rb"):  # ty: ignore[truthiness-test-of-none-union]
         # can't write to a remote url
         # without making use of fsspec at the moment
         raise ValueError("storage_options passed with buffer, or non-supported URL")
@@ -215,7 +215,7 @@ class PyArrowImpl(BaseImpl):
         import pyarrow.parquet
 
         # import utils to register the pyarrow extension types
-        import pandas.core.arrays.arrow.extension_types  # pyright: ignore[reportUnusedImport] # noqa: F401
+        import pandas.core.arrays.arrow.extension_types  # noqa: F401
 
         self.api = pyarrow
 
@@ -389,7 +389,7 @@ class FastParquetImpl(BaseImpl):
             kwargs["open_with"] = lambda path, _: fsspec.open(
                 path, "wb", **(storage_options or {})
             ).open()
-        elif storage_options:
+        elif storage_options:  # ty: ignore[truthiness-test-of-none-union]
             raise ValueError(
                 "storage_options passed with file object or non-fsspec file path"
             )
@@ -456,7 +456,7 @@ class FastParquetImpl(BaseImpl):
                 )
                 return parquet_file.to_pandas(
                     columns=columns, filters=filters, **kwargs
-                )
+                )  # ty: ignore[unsound-return]
         finally:
             if handles is not None:
                 handles.close()

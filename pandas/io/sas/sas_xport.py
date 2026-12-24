@@ -319,11 +319,11 @@ class XportReader(SASReader):
         file_info = _split_line(line2, fif)
         if file_info["prefix"] != "SAS     SAS     SASLIB":
             raise ValueError("Header record has invalid prefix.")
-        file_info["created"] = _parse_date(file_info["created"])
+        file_info["created"] = _parse_date(file_info["created"])  # ty: ignore[invalid-assignment]
         self.file_info = file_info
 
         line3 = self._get_row()
-        file_info["modified"] = _parse_date(line3[:16])
+        file_info["modified"] = _parse_date(line3[:16])  # ty: ignore[invalid-assignment]
 
         # read member header
         header1 = self._get_row()
@@ -348,8 +348,8 @@ class XportReader(SASReader):
         member_info = _split_line(self._get_row(), mem)
         mem = [["modified", 16], ["_", 16], ["label", 40], ["type", 8]]
         member_info.update(_split_line(self._get_row(), mem))
-        member_info["modified"] = _parse_date(member_info["modified"])
-        member_info["created"] = _parse_date(member_info["created"])
+        member_info["modified"] = _parse_date(member_info["modified"])  # ty: ignore[invalid-assignment]
+        member_info["created"] = _parse_date(member_info["created"])  # ty: ignore[invalid-assignment]
         self.member_info = member_info
 
         # read field names
@@ -376,19 +376,19 @@ class XportReader(SASReader):
             fieldstruct = struct.unpack(">hhhh8s40s8shhh2s8shhl52s", fieldbytes)
             field = dict(zip(_fieldkeys, fieldstruct, strict=True))
             del field["_"]
-            field["ntype"] = types[field["ntype"]]
+            field["ntype"] = types[field["ntype"]]  # ty: ignore[invalid-argument-type, invalid-assignment]
             fl = field["field_length"]
-            if field["ntype"] == "numeric" and ((fl < 2) or (fl > 8)):
+            if field["ntype"] == "numeric" and ((fl < 2) or (fl > 8)):  # ty: ignore[unsupported-operator]
                 msg = f"Floating field width {fl} is not between 2 and 8."
                 raise TypeError(msg)
 
             for k, v in field.items():
                 try:
-                    field[k] = v.strip()
+                    field[k] = v.strip()  # ty: ignore[missing-union-attribute]
                 except AttributeError:
                     pass
 
-            obs_length += field["field_length"]
+            obs_length += field["field_length"]  # ty: ignore[unsupported-operator]
             fields += [field]
 
         header = self._get_row()
@@ -459,7 +459,7 @@ class XportReader(SASReader):
 
         if self.record_length > 80:
             self.filepath_or_buffer.seek(self.record_start)
-            return total_records_length // self.record_length
+            return total_records_length // self.record_length  # ty: ignore[unsound-return]
 
         self.filepath_or_buffer.seek(-80, 2)
         last_card_bytes = self.filepath_or_buffer.read(80)
@@ -475,7 +475,7 @@ class XportReader(SASReader):
 
         self.filepath_or_buffer.seek(self.record_start)
 
-        return (total_records_length - tail_pad) // self.record_length
+        return (total_records_length - tail_pad) // self.record_length  # ty: ignore[unsound-return]
 
     def get_chunk(self, size: int | None = None) -> pd.DataFrame:
         """
@@ -548,7 +548,7 @@ class XportReader(SASReader):
                 if self._encoding is not None:
                     v = [y.decode(self._encoding) for y in v]
 
-            df_data.update({x: v})
+            df_data.update({x: v})  # ty: ignore[possibly-unresolved-reference]
         df = pd.DataFrame(df_data, columns=self._output_columns)
 
         if self._index is None:

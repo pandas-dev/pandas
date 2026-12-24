@@ -62,7 +62,7 @@ def deprecate(
         The message to display in the warning.
         Default is '{name} is deprecated. Use {alt_name} instead.'
     """
-    alt_name = alt_name or alternative.__name__
+    alt_name = alt_name or alternative.__name__  # ty: ignore[missing-attribute, unsound-assignment]
     warning_msg = msg or f"{name} is deprecated, use {alt_name} instead."
 
     @wraps(alternative)
@@ -82,7 +82,7 @@ def deprecate(
     # when python is running in optimized mode (i.e. `-OO`), docstrings are
     # removed, so we check that a docstring with correct formatting is used
     # but we allow empty docstrings
-    if alternative.__doc__:
+    if alternative.__doc__:  # ty: ignore[truthiness-test-of-none-union]
         if alternative.__doc__.count("\n") < 3:
             raise AssertionError(doc_error_msg)
         empty1, summary, empty2, doc_string = alternative.__doc__.split("\n", 3)
@@ -188,12 +188,12 @@ def deprecate_kwarg(
                         f"steps to stop the use of {old_arg_name!r}"
                     )
                     warnings.warn(msg, klass, stacklevel=stacklevel)
-                    kwargs[old_arg_name] = old_arg_value
+                    kwargs[old_arg_name] = old_arg_value  # ty: ignore[invalid-assignment]
                     return func(*args, **kwargs)
 
                 elif mapping is not None:
                     if callable(mapping):
-                        new_arg_value = mapping(old_arg_value)
+                        new_arg_value = mapping(old_arg_value)  # ty: ignore[call-to-function-with-unknown-signature]
                     else:
                         new_arg_value = mapping.get(old_arg_value, old_arg_value)
                     msg = (
@@ -215,7 +215,7 @@ def deprecate_kwarg(
                         f"or {new_arg_name!r}, not both."
                     )
                     raise TypeError(msg)
-                kwargs[new_arg_name] = new_arg_value
+                kwargs[new_arg_name] = new_arg_value  # ty: ignore[invalid-assignment]
             return func(*args, **kwargs)
 
         return wrapper
@@ -320,7 +320,7 @@ def deprecate_nonkeyword_arguments(
 
         num_allow_args = len(allow_args)
         is_method = next(iter(old_sig.parameters), None) == "self"
-        func_name = name or (func.__name__ if is_method else func.__qualname__)
+        func_name = name or (func.__name__ if is_method else func.__qualname__)  # ty: ignore[missing-attribute]
 
         @wraps(func)
         def wrapper(*args: P.args, **kwargs: P.kwargs) -> T:
@@ -342,7 +342,7 @@ def deprecate_nonkeyword_arguments(
             return func(*args, **kwargs)
 
         # error: "Callable[P, T]" has no attribute "__signature__"
-        wrapper.__signature__ = new_sig  # type: ignore[attr-defined]
+        wrapper.__signature__ = new_sig  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
         return wrapper
 
     return decorate
@@ -376,7 +376,7 @@ def deprecate_first_arg_keyword(
 
         @wraps(func)
         def wrapper(*args: Any, **kwargs: Any) -> T:
-            name = func.__name__
+            name = func.__name__  # ty: ignore[missing-attribute]
             if is_method and args:
                 name = f"{type(args[0]).__name__}.{name}"
             # without this check, **kwargs would swallow the new name
@@ -499,15 +499,15 @@ class Appender:
         self.join = join
 
     def __call__(self, func: T) -> T:
-        func.__doc__ = func.__doc__ if func.__doc__ else ""
-        self.addendum = self.addendum if self.addendum else ""
+        func.__doc__ = func.__doc__ if func.__doc__ else ""  # ty: ignore[truthiness-test-of-none-union]
+        self.addendum = self.addendum if self.addendum else ""  # ty: ignore[truthiness-test-of-none-union]
         docitems = [func.__doc__, self.addendum]
         func.__doc__ = dedent(self.join.join(docitems))
         return func
 
 
 def indent(text: str | None, indents: int = 1) -> str:
-    if not text or not isinstance(text, str):
+    if not text or not isinstance(text, str):  # ty: ignore[redundant-condition-strict, truthiness-test-of-none-union]
         return ""
     jointext = "".join(["\n"] + ["    "] * indents)
     return jointext.join(text.split("\n"))
@@ -543,11 +543,11 @@ def set_module(module: str | None) -> Callable[[F], F]:
                 # Store the original module for classes to ensure the docs build
                 # can resolve the true source location after re-exporting
                 try:
-                    func._module_source = func.__module__  # type: ignore[attr-defined]
+                    func._module_source = func.__module__  # type: ignore[attr-defined]  # ty: ignore[invalid-assignment]
                 except AttributeError:
                     pass
 
             func.__module__ = module
-        return cast("F", func)  # type: ignore[redundant-cast]
+        return cast("F", func)  # type: ignore[redundant-cast]  # ty: ignore[redundant-cast]
 
     return decorator

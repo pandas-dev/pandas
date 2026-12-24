@@ -141,10 +141,7 @@ def generate_daily_offset_range(
         # end + periods: anchor at the last on-offset date <= end so that
         # ``periods`` on-offset dates are returned (GH#64834).
         tod: Timedelta = end - end.normalize()
-        # pyright can't see through the NaT-returning Timestamp constructor.
-        anchor: Timestamp = Timestamp(  # pyright: ignore[reportAssignmentType]
-            freq.rollback(end.normalize())
-        )
+        anchor: Timestamp = Timestamp(freq.rollback(end.normalize()))
         start = (anchor - (periods - 1) * freq + tod).as_unit(unit)
         end = (anchor + tod).as_unit(unit)
     else:
@@ -153,9 +150,7 @@ def generate_daily_offset_range(
         assert start is not None
         # Roll an off-offset start forward to the first on-offset date (n >= 1).
         tod = start - start.normalize()
-        anchor = Timestamp(  # pyright: ignore[reportAssignmentType]
-            freq.rollforward(start.normalize())
-        )
+        anchor = Timestamp(freq.rollforward(start.normalize()))
         start = (anchor + tod).as_unit(unit)
         if periods is not None:
             # start + periods.
@@ -163,7 +158,7 @@ def generate_daily_offset_range(
 
     i8values = generate_regular_range(start, end, None, Day(), unit=unit)
     dt64 = i8values.view(f"datetime64[{unit}]")
-    i8values = i8values[freq._get_daily_offset_mask(dt64)]  # type: ignore[attr-defined]
+    i8values = i8values[freq._get_daily_offset_mask(dt64)]  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
 
     if abs_n > 1:
         # start is the first on-offset date and end the last, so a forward

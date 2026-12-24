@@ -45,7 +45,7 @@ def get_console_size() -> tuple[int | None, int | None]:
     # Note if the User sets width/Height to None (auto-detection)
     # and we're in a script (non-inter), this will return (None,None)
     # caller needs to deal.
-    return display_width or terminal_width, display_height or terminal_height
+    return display_width or terminal_width, display_height or terminal_height  # ty: ignore[unsound-return]
 
 
 # ----------------------------------------------------------------------
@@ -67,12 +67,12 @@ def in_interactive_session() -> bool:
         try:
             import __main__ as main
         except ModuleNotFoundError:
-            return config["mode"]["sim_interactive"]
-        return not hasattr(main, "__file__") or config["mode"]["sim_interactive"]
+            return config["mode"]["sim_interactive"]  # ty: ignore[unsound-return]
+        return not hasattr(main, "__file__") or config["mode"]["sim_interactive"]  # ty: ignore[unsound-return]
 
     try:
         # error: Name '__IPYTHON__' is not defined
-        return __IPYTHON__ or check_main()  # type: ignore[name-defined]
+        return __IPYTHON__ or check_main()  # type: ignore[name-defined]  # ty: ignore[unresolved-reference, unsound-return]
     except NameError:
         return check_main()
 
@@ -87,7 +87,7 @@ def in_ipython_frontend() -> bool:
     """
     try:
         # error: Name 'get_ipython' is not defined
-        ip = get_ipython()  # type: ignore[name-defined]
+        ip = get_ipython()  # type: ignore[name-defined]  # ty: ignore[unresolved-reference]
         return "zmq" in str(type(ip)).lower()
     except NameError:
         pass

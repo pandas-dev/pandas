@@ -163,7 +163,7 @@ def maybe_box_datetimelike(value: Scalar, dtype: Dtype | None = None) -> Scalar:
     elif isinstance(value, (np.timedelta64, dt.timedelta)):
         # error: Incompatible types in assignment (expression has type
         # "Timedelta | NaTType", variable has type "Scalar")
-        value = Timedelta(value)  # type: ignore[assignment]
+        value = Timedelta(value)  # type: ignore[assignment]  # ty: ignore[invalid-assignment]
 
     return value
 
@@ -352,12 +352,12 @@ def maybe_downcast_numeric(
     if dtype.kind in "biu":
         if not result.size:
             # if we don't have any elements, just astype it
-            return trans(result).astype(dtype)
+            return trans(result).astype(dtype)  # ty: ignore[invalid-argument-type]
 
         if isinstance(result, np.ndarray):
             element = result.item(0)
         else:
-            element = result.iloc[0]
+            element = result.iloc[0]  # ty: ignore[missing-attribute]
         if not isinstance(element, (np.integer, np.floating, int, float, bool)):
             # a comparable, e.g. a Decimal may slip in here
             return result
@@ -366,7 +366,7 @@ def maybe_downcast_numeric(
             issubclass(result.dtype.type, (np.object_, np.number))
             and notna(result).all()
         ):
-            new_result = trans(result)
+            new_result = trans(result)  # ty: ignore[invalid-argument-type]
             if new_result.dtype.kind == "f" and dtype.kind in "iu":
                 # GH#66394 an out-of-range or non-finite float->int cast is
                 # platform-dependent (aarch64 saturates, x86 wraps), and the
@@ -433,11 +433,11 @@ def maybe_upcast_numeric_to_64bit(arr: NumpyIndexT) -> NumpyIndexT:
     """
     dtype = arr.dtype
     if dtype.kind == "i" and dtype != np.int64:
-        return arr.astype(np.int64)
+        return arr.astype(np.int64)  # ty: ignore[invalid-explicit-return]
     elif dtype.kind == "u" and dtype != np.uint64:
-        return arr.astype(np.uint64)
+        return arr.astype(np.uint64)  # ty: ignore[invalid-explicit-return]
     elif dtype.kind == "f" and dtype != np.float64:
-        return arr.astype(np.float64)
+        return arr.astype(np.float64)  # ty: ignore[invalid-explicit-return]
     else:
         return arr
 
@@ -790,7 +790,7 @@ def infer_dtype_from_scalar(val: object) -> tuple[DtypeObj, Any]:
     if isinstance(val, Period):
         dtype = PeriodDtype(freq=val.freq)
     elif isinstance(val, Interval):
-        subtype = infer_dtype_from_scalar(val.left)[0]
+        subtype = infer_dtype_from_scalar(val.left)[0]  # ty: ignore[invalid-attribute-access]
         dtype = IntervalDtype(subtype=subtype, closed=val.closed)
 
     return dtype, val
@@ -885,7 +885,7 @@ def _maybe_infer_dtype_type(element: object) -> DtypeObj | None:
     elif is_list_like(element):
         element = np.asarray(element)
         tipo = element.dtype
-    return tipo
+    return tipo  # ty: ignore[invalid-explicit-return]
 
 
 def coerce_indexer_dtype(indexer: np.ndarray, categories: Index) -> np.ndarray:
@@ -993,7 +993,7 @@ def convert_dtypes(
                 #  that can actually hold them and retain object if there is none
                 maybe_casted = lib.maybe_convert_objects(
                     input_array.ravel(), convert_to_nullable_dtype=True
-                )
+                )  # ty: ignore[no-matching-overload]
                 if isinstance(maybe_casted.dtype, BaseMaskedDtype):
                     inferred_dtype = maybe_casted.dtype
                 else:
@@ -1078,7 +1078,7 @@ def convert_dtypes(
             else:
                 base_dtype = inferred_dtype
             if (
-                base_dtype.kind == "O"  # type: ignore[union-attr]
+                base_dtype.kind == "O"  # type: ignore[union-attr]  # ty: ignore[missing-union-attribute]
                 and input_array.size > 0
                 and isna(input_array).all()
             ):
@@ -1226,7 +1226,7 @@ def find_result_type(left_dtype: DtypeObj, right: Any) -> DtypeObj:
         # e.g. with int8 dtype and right=512, we want to end up with
         # np.int16, whereas infer_dtype_from(512) gives np.int64,
         #  which will make us upcast too far.
-        if lib.is_float(right) and right.is_integer() and left_dtype.kind != "f":
+        if lib.is_float(right) and right.is_integer() and left_dtype.kind != "f":  # ty: ignore[redundant-condition-strict]
             right = int(right)
         # After NEP 50, numpy won't inspect Python scalars
         # TODO: do we need to recreate numpy's inspection logic for floats too
@@ -1332,11 +1332,11 @@ def np_find_common_type(*dtypes: np.dtype) -> np.dtype:
 
 
 @overload
-def find_common_type(types: list[np.dtype]) -> np.dtype: ...
+def find_common_type(types: list[np.dtype]) -> np.dtype: ...  # ty: ignore[inconsistent-overload-implementation]
 
 
 @overload
-def find_common_type(types: list[ExtensionDtype]) -> DtypeObj: ...
+def find_common_type(types: list[ExtensionDtype]) -> DtypeObj: ...  # ty: ignore[inconsistent-overload-implementation]
 
 
 @overload
@@ -1382,7 +1382,7 @@ def find_common_type(types: list[DtypeObj]) -> DtypeObj:  # type: ignore[misc]
         return np.dtype("object")
 
     # At this point, all types are np.dtype (ExtensionDtype was handled above)
-    np_types = cast("list[np.dtype]", types)
+    np_types = cast("list[np.dtype]", types)  # ty: ignore[disjoint-cast]
 
     # take lowest unit
     if all(lib.is_np_dtype(t, "M") for t in np_types):
@@ -1722,7 +1722,7 @@ def can_hold_element(arr: ArrayLike, element: Any) -> bool:
 
         if dtype == "string":
             try:
-                arr._validate_setitem_value(element)  # type: ignore[union-attr]
+                arr._validate_setitem_value(element)  # type: ignore[union-attr]  # ty: ignore[missing-attribute]
                 return True
             except (ValueError, TypeError):
                 return False
@@ -1827,7 +1827,7 @@ def np_can_hold_element(dtype: np.dtype, element: Any) -> Any:
             if isinstance(tipo, SparseDtype):
                 tipo_itemsize = tipo.subtype.itemsize
             else:
-                tipo_itemsize = tipo.itemsize  # type: ignore[union-attr]
+                tipo_itemsize = tipo.itemsize  # type: ignore[union-attr]  # ty: ignore[missing-union-attribute]
             if dtype.itemsize < tipo_itemsize:
                 raise LossySetitemError
             if not isinstance(tipo, np.dtype):
@@ -1960,7 +1960,7 @@ def np_can_hold_element(dtype: np.dtype, element: Any) -> Any:
         # TODO: test tests.frame.methods.test_replace tests get here,
         #  need more targeted tests.  xref phofl has a PR about this
         if tipo is not None:
-            if tipo.kind == "S" and tipo.itemsize <= dtype.itemsize:  # type: ignore[union-attr]
+            if tipo.kind == "S" and tipo.itemsize <= dtype.itemsize:  # type: ignore[union-attr]  # ty: ignore[missing-union-attribute]
                 return element
             raise LossySetitemError
         if isinstance(element, bytes) and len(element) <= dtype.itemsize:

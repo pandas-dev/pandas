@@ -76,7 +76,7 @@ class Unpickler(pickle._Unpickler):
     dispatch = pickle._Unpickler.dispatch.copy()
 
     def load_reduce(self) -> None:
-        stack = self.stack  # type: ignore[attr-defined]
+        stack = self.stack  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
         args = stack.pop()
         func = stack[-1]
 
@@ -112,27 +112,27 @@ class Unpickler(pickle._Unpickler):
                 return
             raise
 
-    dispatch[pickle.REDUCE[0]] = load_reduce  # type: ignore[assignment]
+    dispatch[pickle.REDUCE[0]] = load_reduce  # type: ignore[assignment]  # ty: ignore[invalid-assignment]
 
     def load_newobj(self) -> None:
-        args = self.stack.pop()  # type: ignore[attr-defined]
-        cls = self.stack.pop()  # type: ignore[attr-defined]
+        args = self.stack.pop()  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
+        cls = self.stack.pop()  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
 
         # compat
         if issubclass(cls, DatetimeArray) and not args:
             arr = np.array([], dtype="M8[ns]")
-            obj = cls.__new__(cls, arr, arr.dtype)  # pyright: ignore[reportCallIssue]
+            obj = cls.__new__(cls, arr, arr.dtype)
         elif issubclass(cls, TimedeltaArray) and not args:
             arr = np.array([], dtype="m8[ns]")
-            obj = cls.__new__(cls, arr, arr.dtype)  # pyright: ignore[reportCallIssue]
+            obj = cls.__new__(cls, arr, arr.dtype)
         elif cls is BlockManager and not args:
             # error: Too many arguments for "__new__" of "object"
             obj = cls.__new__(cls, (), [], False)  # type: ignore[call-arg]
         else:
             obj = cls.__new__(cls, *args)
-        self.append(obj)  # type: ignore[attr-defined]
+        self.append(obj)  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
 
-    dispatch[pickle.NEWOBJ[0]] = load_newobj  # type: ignore[assignment]
+    dispatch[pickle.NEWOBJ[0]] = load_newobj  # type: ignore[assignment]  # ty: ignore[invalid-assignment]
 
 
 def loads(

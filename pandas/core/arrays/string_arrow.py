@@ -130,7 +130,7 @@ _unescaped_end_anchor = re.compile(r"(?<!\\)((?:\\\\)*)\\Z")
 
 
 @set_module("pandas.arrays")
-class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringArray):
+class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringArray):  # ty: ignore[incompatible-method-override]
     """
     Extension array for string data in a ``pyarrow.ChunkedArray``.
 
@@ -173,7 +173,7 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
 
     # error: Incompatible types in assignment (expression has type "StringDtype",
     # base class "ArrowExtensionArray" defined the type as "ArrowDtype")
-    _dtype: StringDtype  # type: ignore[assignment]
+    _dtype: StringDtype  # type: ignore[assignment]  # ty: ignore[incompatible-attribute-override]
 
     def __init__(self, values, *, dtype: StringDtype | None = None) -> None:
         _check_pyarrow_available()
@@ -223,7 +223,7 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
 
     def _cast_pointwise_result(self, values) -> ArrayLike:
         if len(values) == 0:
-            return self[:0].copy()
+            return self[:0].copy()  # ty: ignore[missing-union-attribute]
 
         try:
             arr = pa.array(values, from_pandas=True)
@@ -277,7 +277,7 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
 
         _check_pyarrow_available()
 
-        if dtype and not (isinstance(dtype, str) and dtype == "string"):
+        if dtype and not (isinstance(dtype, str) and dtype == "string"):  # ty: ignore[truthiness-test-of-none-union]
             dtype = pandas_dtype(dtype)
             assert isinstance(dtype, StringDtype) and dtype.storage == "pyarrow"
 
@@ -336,7 +336,7 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
             result = lib.ensure_string_array(scalars, copy=copy)
             pa_arr = pa.array(result, type=pa.large_string(), from_pandas=True)
         # error: Argument "dtype" to "ArrowStringArray" has incompatible type
-        return cls(pa_arr, dtype=dtype)  # type: ignore[arg-type]
+        return cls(pa_arr, dtype=dtype)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
 
     @classmethod
     def _from_sequence_of_strings(
@@ -345,7 +345,7 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
         return cls._from_sequence(strings, dtype=dtype, copy=copy)
 
     @property
-    def dtype(self) -> StringDtype:  # type: ignore[override]
+    def dtype(self) -> StringDtype:  # type: ignore[override]  # ty: ignore[incompatible-property-override]
         """
         An instance of 'string[pyarrow]'.
         """
@@ -362,7 +362,7 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
             )
         return super().insert(loc, item)
 
-    def _convert_bool_result(self, values, na=lib.no_default, method_name=None):
+    def _convert_bool_result(self, values, na=lib.no_default, method_name=None):  # ty: ignore[lost-keyword-for-regular-parameter]
         validate_na_arg(na, name="na")
         if self.dtype.na_value is np.nan:
             if na is lib.no_default or isna(na):
@@ -371,7 +371,7 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
             else:
                 values = values.fill_null(na)
             return values.to_numpy()
-        elif na is not lib.no_default and not isna(na):  # pyright: ignore [reportGeneralTypeIssues]
+        elif na is not lib.no_default and not isna(na):
             values = values.fill_null(na)
         return BooleanDtype().__from_arrow__(values)
 
@@ -572,7 +572,7 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
             or flags
             or (  # substitution contains a named group pattern
                 # https://docs.python.org/3/library/re.html
-                isinstance(repl, str) and r"\g<" in repl
+                isinstance(repl, str) and r"\g<" in repl  # ty: ignore[redundant-condition-strict]
             )
             or (regex and self._needs_python_regex(pat))
         ):
@@ -689,7 +689,7 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
     def value_counts(self, dropna: bool = True) -> Series:
         result = super().value_counts(dropna=dropna)
         if self.dtype.na_value is np.nan:
-            res_values = result._values.to_numpy()
+            res_values = result._values.to_numpy()  # ty: ignore[missing-union-attribute]
             return result._constructor(
                 res_values, index=result.index, name=result.name, copy=False
             )

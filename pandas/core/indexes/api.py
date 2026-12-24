@@ -232,8 +232,8 @@ def union_indexes(
             if not sort or sort is lib.no_default:
                 result = Index(result)
             else:
-                result = Index(sorted(result))
-        return result, True
+                result = Index(sorted(result))  # ty: ignore[invalid-argument-type]
+        return result, True  # ty: ignore[unsound-return]
 
     indexes, kind = _sanitize_and_check(indexes)
 
@@ -291,7 +291,7 @@ def union_indexes(
         name = get_unanimous_names(*indexes)[0]
         if name != index.name:
             index = index.rename(name)
-        return index, all_equal
+        return index, all_equal  # ty: ignore[unsound-return]
 
     elif kind == "list":
         dtypes = [idx.dtype for idx in indexes if isinstance(idx, Index)]
@@ -337,7 +337,7 @@ def _maybe_restore_freq(result: Index, indexes: list[Index]) -> Index:
         type(result._data)._validate_frequency(result, freq)
     except ValueError:
         return result
-    return result._with_freq(freq)
+    return result._with_freq(freq)  # ty: ignore[unsound-return]
 
 
 def _sanitize_and_check(indexes):

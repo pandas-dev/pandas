@@ -90,13 +90,13 @@ def _asfreq_plotting(index: Index, freq: str | BaseOffset) -> Index:
             # already business-day ordinals
             return index
         # PeriodIndex -> timestamps -> business-day ordinals
-        dti = index.to_timestamp()  # type: ignore[attr-defined]
+        dti = index.to_timestamp()  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
         return Index(bday_count_array(dti.values), dtype=np.int64)
     if is_integer_dtype(index):
         # business-day ordinals -> timestamps -> PeriodIndex at freq
         dt64 = bday_offset_array(np.asarray(index, dtype=np.int64))
         return DatetimeIndex(dt64).to_period(freq)
-    return index.asfreq(freq, how="S")  # type: ignore[attr-defined]
+    return index.asfreq(freq, how="S")  # type: ignore[attr-defined]  # ty: ignore[missing-attribute, unsound-return]
 
 
 def _roll_to_bday(index: DatetimeIndex, source_freq: BaseOffset | None) -> np.ndarray:
@@ -158,15 +158,15 @@ def maybe_resample(
                 # as daily Periods first (GH#66222)
                 series = series.copy(deep=False)
                 series.index = _asfreq_plotting(series.index, "D")
-            series = getattr(series.resample("D"), how)().dropna()
-            series = getattr(series.resample(ax_freq), how)().dropna()
+            series = getattr(series.resample("D"), how)().dropna()  # ty: ignore[unsound-assignment]
+            series = getattr(series.resample(ax_freq), how)().dropna()  # ty: ignore[unsound-assignment]
             freq = ax_freq
             if timestamps is not None:
                 # put each weekly bin on its last day, where the timestamps of
                 # weekly data fall
-                timestamps = series.index.asfreq("D", how="E").to_timestamp()  # type: ignore[attr-defined]
+                timestamps = series.index.asfreq("D", how="E").to_timestamp()  # type: ignore[attr-defined]  # ty: ignore[unsound-assignment]
         elif is_subperiod(freq, ax_freq) or _is_sub(freq, ax_freq):
-            _upsample_others(ax, freq, kwargs)
+            _upsample_others(ax, freq, kwargs)  # ty: ignore[invalid-argument-type]
         else:  # pragma: no cover
             raise ValueError("Incompatible frequency conversion")
     return freq, series, timestamps
@@ -196,7 +196,7 @@ def _upsample_others(ax: Axes, freq: BaseOffset, kwargs: dict[str, Any]) -> None
         other_ax = ax.right_ax
 
     if other_ax is not None:
-        rlines, rlabels = _replot_ax(other_ax, freq)
+        rlines, rlabels = _replot_ax(other_ax, freq)  # ty: ignore[invalid-argument-type]
         lines.extend(rlines)
         labels.extend(rlabels)
 
@@ -213,7 +213,7 @@ def _replot_ax(ax: Axes, freq: BaseOffset):
 
     # clear current axes and data
     # TODO #54485
-    ax._plot_data = []  # type: ignore[attr-defined]
+    ax._plot_data = []  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
     ax.clear()
 
     decorate_axes(ax, freq)
@@ -237,7 +237,7 @@ def _replot_ax(ax: Axes, freq: BaseOffset):
                 if stacking_id not in stacks:
                     stacks.add(stacking_id)
                     # only the line/area plot classes define _initialize_stacker
-                    plot_cls._initialize_stacker(  # type: ignore[attr-defined]
+                    plot_cls._initialize_stacker(  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
                         ax, stacking_id, len(series)
                     )
 
@@ -246,7 +246,7 @@ def _replot_ax(ax: Axes, freq: BaseOffset):
             # keep the cached index as-is so a later replot also converts from
             # the original timestamps
             # TODO #54485
-            ax._plot_data.append((series, kind, kwds, line))  # type: ignore[attr-defined]
+            ax._plot_data.append((series, kind, kwds, line))  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
             lines.append(line)
             labels.append(pprint_thing(series.name))
 
@@ -266,25 +266,25 @@ def _drop_removed_lines(ax: Axes) -> None:
     # errorbar(fmt="none") draws no data line; such entries are never dropped
     live = [entry for entry in data if entry[-1] is None or entry[-1].axes is ax]
     # TODO #54485
-    ax._plot_data = live  # type: ignore[attr-defined]
+    ax._plot_data = live  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
     # True after clear() (or relim() with nothing left); after line.remove()
     # other artists may still be drawn in this freq's units
     if not live and ax.ignore_existing_data_limits:
-        ax.freq = None  # type: ignore[attr-defined]
-        ax.xaxis.freq = None  # type: ignore[attr-defined]
+        ax.freq = None  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
+        ax.xaxis.freq = None  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
 
 
 def decorate_axes(ax: Axes, freq: BaseOffset) -> None:
     """Initialize axes for time-series plotting"""
     if not hasattr(ax, "_plot_data"):
         # TODO #54485
-        ax._plot_data = []  # type: ignore[attr-defined]
+        ax._plot_data = []  # type: ignore[attr-defined]  # ty: ignore[invalid-assignment]
 
     # TODO #54485
-    ax.freq = freq  # type: ignore[attr-defined]
+    ax.freq = freq  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
     xaxis = ax.get_xaxis()
     # TODO #54485
-    xaxis.freq = freq  # type: ignore[attr-defined]
+    xaxis.freq = freq  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
 
 
 def _get_ax_freq(ax: Axes):
@@ -297,9 +297,9 @@ def _get_ax_freq(ax: Axes):
     if ax_freq is None:
         # check for left/right ax in case of secondary yaxis
         if hasattr(ax, "left_ax"):
-            ax_freq = _live_ax_freq(ax.left_ax)
+            ax_freq = _live_ax_freq(ax.left_ax)  # ty: ignore[invalid-argument-type]
         elif hasattr(ax, "right_ax"):
-            ax_freq = _live_ax_freq(ax.right_ax)
+            ax_freq = _live_ax_freq(ax.right_ax)  # ty: ignore[invalid-argument-type]
     if ax_freq is None:
         # check if a shared ax (sharex/twinx) has already freq set
         shared_axes = ax.get_shared_x_axes().get_siblings(ax)
@@ -365,7 +365,7 @@ def _get_freq(ax: Axes, series: Series, index_freq: str | None = None):
         freq = ax_freq
 
     # get the period frequency
-    freq = _get_period_alias(freq)
+    freq = _get_period_alias(freq)  # ty: ignore[invalid-argument-type]
     return freq, ax_freq
 
 
@@ -401,11 +401,11 @@ def use_dynamic_x(ax: Axes, index: Index) -> bool:
     if isinstance(index, ABCDatetimeIndex):
         # error: "BaseOffset" has no attribute "_period_dtype_code"
         freq_str = OFFSET_TO_PERIOD_FREQSTR.get(freq_str, freq_str)
-        base = to_offset(freq_str, is_period=True)._period_dtype_code  # type: ignore[attr-defined]
+        base = to_offset(freq_str, is_period=True)._period_dtype_code  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
         if base <= FreqGroup.FR_DAY.value:
             # Daily-or-coarser: any midnight timestamp is valid (e.g. month-end
             # dates plotted monthly). Avoids tz_localize() on DST gaps.
-            return index[:1].is_normalized
+            return index[:1].is_normalized  # ty: ignore[unsound-return]
         period = Period(index[0].tz_localize(None), freq_str)
         assert isinstance(period, Period)
         # GH#62936: compare wall-clock times. Localizing the period's timestamp
@@ -453,7 +453,7 @@ def _get_index_freq(index: Index) -> BaseOffset | None:
     if freq is None:
         freq = getattr(index, "_inferred_freq_str", None)
         freq = to_offset(freq)
-    return freq
+    return freq  # ty: ignore[unsound-return]
 
 
 def maybe_convert_index(ax: Axes, data: NDFrameT) -> tuple[NDFrameT, str | None]:
@@ -544,7 +544,7 @@ def adopt_period_converter(ax: Axes) -> None:
             other_xaxis.get_converter(), PeriodConverter
         ):
             # TODO #54485
-            xaxis.freq = freq  # type: ignore[attr-defined]
+            xaxis.freq = freq  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
             set_period_converter(ax)
             return
 
@@ -630,14 +630,14 @@ def prepare_ts_data(
     index_freq: str | None = None,
     timestamps: Index | None = None,
 ) -> tuple[BaseOffset | str, Series, Index | None]:
-    freq, data, timestamps = maybe_resample(series, ax, kwargs, index_freq, timestamps)
+    freq, data, timestamps = maybe_resample(series, ax, kwargs, index_freq, timestamps)  # ty: ignore[unsound-assignment]
 
     # Set ax with freq info
-    decorate_axes(ax, freq)
+    decorate_axes(ax, freq)  # ty: ignore[invalid-argument-type]
     # digging deeper
     if hasattr(ax, "left_ax"):
-        decorate_axes(ax.left_ax, freq)
+        decorate_axes(ax.left_ax, freq)  # ty: ignore[invalid-argument-type]
     if hasattr(ax, "right_ax"):
-        decorate_axes(ax.right_ax, freq)
+        decorate_axes(ax.right_ax, freq)  # ty: ignore[invalid-argument-type]
 
-    return freq, data, timestamps
+    return freq, data, timestamps  # ty: ignore[unsound-return]

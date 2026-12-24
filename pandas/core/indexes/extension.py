@@ -30,7 +30,7 @@ class ExtensionIndex(Index):
     # The base class already passes through to _data:
     #  size, __len__, dtype
 
-    _data: IntervalArray | NDArrayBackedExtensionArray
+    _data: IntervalArray | NDArrayBackedExtensionArray  # ty: ignore[incompatible-mutable-override]
 
     # ---------------------------------------------------------------------
 
@@ -44,7 +44,7 @@ class ExtensionIndex(Index):
     def _isnan(self) -> npt.NDArray[np.bool_]:
         # error: Incompatible return value type (got "ExtensionArray", expected
         # "ndarray")
-        return self._data.isna()  # type: ignore[return-value]
+        return self._data.isna()  # type: ignore[return-value]  # ty: ignore[invalid-explicit-return]
 
 
 class NDArrayBackedExtensionIndex(ExtensionIndex):
@@ -52,7 +52,7 @@ class NDArrayBackedExtensionIndex(ExtensionIndex):
     Index subclass for indexes backed by NDArrayBackedExtensionArray.
     """
 
-    _data: NDArrayBackedExtensionArray
+    _data: NDArrayBackedExtensionArray  # ty: ignore[incompatible-mutable-override]
 
     def _get_engine_target(self) -> np.ndarray:
         return self._data._ndarray

@@ -89,7 +89,7 @@ class ListAccessor(ArrowAccessor):
         return (
             pa.types.is_list(pyarrow_dtype)
             or pa.types.is_fixed_size_list(pyarrow_dtype)
-            or pa.types.is_large_list(pyarrow_dtype)
+            or pa.types.is_large_list(pyarrow_dtype)  # ty: ignore[unsound-return]
         )
 
     def len(self) -> Series:
@@ -249,8 +249,8 @@ class ListAccessor(ArrowAccessor):
         """
         from pandas import Series
 
-        counts = pa.compute.list_value_length(self._pa_array)
-        flattened = pa.compute.list_flatten(self._pa_array)
+        counts = pa.compute.list_value_length(self._pa_array)  # ty: ignore[missing-attribute]
+        flattened = pa.compute.list_flatten(self._pa_array)  # ty: ignore[missing-attribute]
         index = self._data.index.repeat(counts.fill_null(pa.scalar(0, counts.type)))
         return Series(
             flattened,
@@ -280,7 +280,7 @@ class StructAccessor(ArrowAccessor):
         )
 
     def _is_valid_pyarrow_dtype(self, pyarrow_dtype) -> bool:
-        return pa.types.is_struct(pyarrow_dtype)
+        return pa.types.is_struct(pyarrow_dtype)  # ty: ignore[unsound-return]
 
     @property
     def dtypes(self) -> Series:
@@ -479,7 +479,7 @@ class StructAccessor(ArrowAccessor):
                     "name_or_index must be an int, str, bytes, "
                     "pyarrow.compute.Expression, or list of those"
                 )
-            return name
+            return name  # ty: ignore[possibly-unresolved-reference]
 
         pa_arr = self._data.array._pa_array
         name = get_name(name_or_index, pa_arr)

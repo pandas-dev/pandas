@@ -113,7 +113,7 @@ class Flags:
         if key not in self._keys:
             raise KeyError(key)
 
-        return getattr(self, key)
+        return getattr(self, key)  # ty: ignore[unsound-return]
 
     def __setitem__(self, key: str, value: bool) -> None:
         if key not in self._keys:

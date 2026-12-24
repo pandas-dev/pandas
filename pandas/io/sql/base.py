@@ -165,7 +165,7 @@ def parse_date_columns(data_frame: DataFrame, parse_dates) -> DataFrame:
     for i, (col_name, df_col) in enumerate(data_frame.items()):
         if isinstance(df_col.dtype, DatetimeTZDtype) or col_name in parse_dates:
             try:
-                fmt = parse_dates[col_name]
+                fmt = parse_dates[col_name]  # ty: ignore[invalid-argument-type]
             except (KeyError, TypeError):
                 fmt = None
             data_frame.isetitem(i, _handle_date_column(df_col, format=fmt))
@@ -226,7 +226,7 @@ def wrap_result(
     """Wrap result set of a SQLAlchemy query in a DataFrame."""
     frame = _convert_arrays_to_dataframe(data, columns, coerce_float, dtype_backend)
 
-    if dtype:
+    if dtype:  # ty: ignore[truthiness-test-of-none-union]
         frame = frame.astype(dtype)
 
     frame = parse_date_columns(frame, parse_dates)
@@ -374,7 +374,7 @@ class SQLTable(PandasObject):
         """
         data = [dict(zip(keys, row, strict=True)) for row in data_iter]
         result = self.pd_sql.execute(self.table.insert(), data)
-        return result.rowcount
+        return result.rowcount  # ty: ignore[unsound-return]
 
     def _execute_insert_multi(self, conn, keys: list[str], data_iter) -> int:
         """
@@ -391,11 +391,11 @@ class SQLTable(PandasObject):
         data = [dict(zip(keys, row, strict=True)) for row in data_iter]
         stmt = insert(self.table).values(data)
         result = self.pd_sql.execute(stmt)
-        return result.rowcount
+        return result.rowcount  # ty: ignore[unsound-return]
 
     def insert_data(self) -> tuple[list[str], list[np.ndarray]]:
         if self.index is not None:
-            temp = self.frame.copy(deep=False)
+            temp = self.frame.copy(deep=False)  # ty: ignore[missing-union-attribute]
             temp.index.names = self.index
             try:
                 temp = temp.reset_index()
@@ -404,24 +404,24 @@ class SQLTable(PandasObject):
         else:
             temp = self.frame
 
-        column_names = list(map(str, temp.columns))
+        column_names = list(map(str, temp.columns))  # ty: ignore[missing-union-attribute]
         ncols = len(column_names)
         # this just pre-allocates the list: None's will be replaced with ndarrays
         # error: List item 0 has incompatible type "None"; expected "ndarray"
-        data_list: list[np.ndarray] = [None] * ncols  # type: ignore[list-item]
+        data_list: list[np.ndarray] = [None] * ncols  # type: ignore[list-item]  # ty: ignore[invalid-assignment]
 
-        for i, (_, ser) in enumerate(temp.items()):
+        for i, (_, ser) in enumerate(temp.items()):  # ty: ignore[missing-union-attribute]
             if ser.dtype.kind == "M":
                 if isinstance(ser._values, ArrowExtensionArray):
                     import pyarrow as pa
 
-                    if pa.types.is_date(ser.dtype.pyarrow_dtype):
+                    if pa.types.is_date(ser.dtype.pyarrow_dtype):  # ty: ignore[missing-attribute]
                         # GH#53854 to_pydatetime not supported for pyarrow date dtypes
                         d = ser._values.to_numpy(dtype=object)
                     else:
                         d = ser.dt.to_pydatetime()._values
                 else:
-                    d = ser._values.to_pydatetime()
+                    d = ser._values.to_pydatetime()  # ty: ignore[missing-union-attribute]
             elif ser.dtype.kind == "m":
                 vals = ser._values
                 if isinstance(vals, ArrowExtensionArray):
@@ -461,7 +461,7 @@ class SQLTable(PandasObject):
 
         keys, data_list = self.insert_data()
 
-        nrows = len(self.frame)
+        nrows = len(self.frame)  # ty: ignore[invalid-argument-type]
 
         if nrows == 0:
             return 0
@@ -490,7 +490,7 @@ class SQLTable(PandasObject):
                         total_inserted = num_inserted
                     else:
                         total_inserted += num_inserted
-        return total_inserted
+        return total_inserted  # ty: ignore[unsound-return]
 
     def _query_iterator(
         self,
@@ -579,7 +579,7 @@ class SQLTable(PandasObject):
     def _index_name(self, index, index_label):
         # for writing: index=True to include index in sql table
         if index is True:
-            nlevels = self.frame.index.nlevels
+            nlevels = self.frame.index.nlevels  # ty: ignore[missing-union-attribute]
             # if index_label is specified, set this as index name(s)
             if index_label is not None:
                 if not isinstance(index_label, list):
@@ -593,12 +593,12 @@ class SQLTable(PandasObject):
             # return the used column labels for the index columns
             if (
                 nlevels == 1
-                and "index" not in self.frame.columns
-                and self.frame.index.name is None
+                and "index" not in self.frame.columns  # ty: ignore[missing-union-attribute]
+                and self.frame.index.name is None  # ty: ignore[missing-union-attribute]
             ):
                 return ["index"]
             else:
-                return com.fill_missing_names(self.frame.index.names)
+                return com.fill_missing_names(self.frame.index.names)  # ty: ignore[missing-union-attribute]
 
         # for reading: index=(list of) string to specify column to set as index
         elif isinstance(index, str):
@@ -612,12 +612,12 @@ class SQLTable(PandasObject):
         column_names_and_types = []
         if self.index is not None:
             for i, idx_label in enumerate(self.index):
-                idx_type = dtype_mapper(self.frame.index._get_level_values(i))
+                idx_type = dtype_mapper(self.frame.index._get_level_values(i))  # ty: ignore[missing-union-attribute]
                 column_names_and_types.append((str(idx_label), idx_type, True))
 
         column_names_and_types += [
-            (str(self.frame.columns[i]), dtype_mapper(self.frame.iloc[:, i]), False)
-            for i in range(len(self.frame.columns))
+            (str(self.frame.columns[i]), dtype_mapper(self.frame.iloc[:, i]), False)  # ty: ignore[missing-union-attribute]
+            for i in range(len(self.frame.columns))  # ty: ignore[missing-union-attribute]
         ]
 
         return column_names_and_types
@@ -752,7 +752,7 @@ class SQLTable(PandasObject):
             # timezone information
             try:
                 # error: Item "Index" of "Union[Index, Series]" has no attribute "dt"
-                is_tz_aware = col.dt.tz is not None  # type: ignore[union-attr]
+                is_tz_aware = col.dt.tz is not None  # type: ignore[union-attr]  # ty: ignore[missing-union-attribute]
             except AttributeError:
                 # The column is actually a DatetimeIndex
                 # GH 26761 or an Index with date-like data e.g. 9999-01-01

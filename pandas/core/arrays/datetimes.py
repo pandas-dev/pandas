@@ -227,7 +227,7 @@ class DatetimeArray(dtl.TimelikeOps, dtl.DatelikeOps):
     )
 
     @property
-    def _internal_fill_value(self) -> np.datetime64:
+    def _internal_fill_value(self) -> np.datetime64:  # ty: ignore[incompatible-property-override]
         return np.datetime64("NaT", self.unit)
 
     @property
@@ -283,7 +283,7 @@ class DatetimeArray(dtl.TimelikeOps, dtl.DatelikeOps):
     # -----------------------------------------------------------------
     # Constructors
 
-    _dtype: np.dtype[np.datetime64] | DatetimeTZDtype
+    _dtype: np.dtype[np.datetime64] | DatetimeTZDtype  # ty: ignore[incompatible-mutable-override]
 
     @classmethod
     def _validate_dtype(cls, values, dtype):
@@ -305,7 +305,7 @@ class DatetimeArray(dtl.TimelikeOps, dtl.DatelikeOps):
         cls,
         values: npt.NDArray[np.datetime64],
         dtype: np.dtype[np.datetime64] | DatetimeTZDtype = DT64NS_DTYPE,
-    ) -> Self:
+    ) -> Self:  # ty: ignore[incompatible-method-override]
         assert isinstance(values, np.ndarray)
         assert dtype.kind == "M"
         if isinstance(dtype, np.dtype):
@@ -390,7 +390,7 @@ class DatetimeArray(dtl.TimelikeOps, dtl.DatelikeOps):
             # error: Argument 1 to "as_unit" of "TimelikeOps" has
             # incompatible type "str"; expected "Literal['s', 'ms', 'us', 'ns']"
             # [arg-type]
-            result = result.as_unit(unit)  # type: ignore[arg-type]
+            result = result.as_unit(unit)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
 
         return result
 
@@ -429,7 +429,7 @@ class DatetimeArray(dtl.TimelikeOps, dtl.DatelikeOps):
         if start is NaT or end is NaT:
             raise ValueError("Neither `start` nor `end` can be NaT")
 
-        if unit is not None:
+        if unit is not None:  # ty: ignore[redundant-condition-strict]
             if unit not in ["s", "ms", "us", "ns"]:
                 raise ValueError("'unit' must be one of 's', 'ms', 'us', 'ns'")
         else:
@@ -490,7 +490,7 @@ class DatetimeArray(dtl.TimelikeOps, dtl.DatelikeOps):
                 )
                 i8values = np.array([x._value for x in xdr], dtype=np.int64)
 
-            endpoint_tz = start.tz if start is not None else end.tz
+            endpoint_tz = start.tz if start is not None else end.tz  # ty: ignore[missing-union-attribute]
 
             if tz is not None and endpoint_tz is None:
                 if not timezones.is_utc(tz):
@@ -508,9 +508,9 @@ class DatetimeArray(dtl.TimelikeOps, dtl.DatelikeOps):
                 # i8values is localized datetime64 array -> have to convert
                 # start/end as well to compare
                 if start is not None:
-                    start = start.tz_localize(tz, ambiguous, nonexistent)
+                    start = start.tz_localize(tz, ambiguous, nonexistent)  # ty: ignore[invalid-argument-type]
                 if end is not None:
-                    end = end.tz_localize(tz, ambiguous, nonexistent)
+                    end = end.tz_localize(tz, ambiguous, nonexistent)  # ty: ignore[invalid-argument-type]
         else:
             # Create a linearly spaced date_range in local time
             # Nanosecond-granularity timestamps aren't always correctly
@@ -518,8 +518,8 @@ class DatetimeArray(dtl.TimelikeOps, dtl.DatelikeOps):
             # pass to np.linspace as much as possible
             periods = cast("int", periods)
             i8values = (
-                np.linspace(0, end._value - start._value, periods, dtype="int64")
-                + start._value
+                np.linspace(0, end._value - start._value, periods, dtype="int64")  # ty: ignore[missing-union-attribute]
+                + start._value  # ty: ignore[missing-union-attribute]
             )
             if i8values.dtype != "i8":
                 # 2022-01-09 I (brock) am not sure if it is possible for this
@@ -551,7 +551,7 @@ class DatetimeArray(dtl.TimelikeOps, dtl.DatelikeOps):
             return value.as_unit(self.unit, round_ok=False).asm8
 
     def _scalar_from_string(self, value) -> Timestamp | NaTType:
-        return Timestamp(value, tz=self.tz)
+        return Timestamp(value, tz=self.tz)  # ty: ignore[unsound-return]
 
     def _check_compatible_with(self, other) -> None:
         if other is NaT:
@@ -571,7 +571,7 @@ class DatetimeArray(dtl.TimelikeOps, dtl.DatelikeOps):
     # error: Return type "Union[dtype, DatetimeTZDtype]" of "dtype"
     # incompatible with return type "ExtensionDtype" in supertype
     # "ExtensionArray"
-    def dtype(self) -> np.dtype[np.datetime64] | DatetimeTZDtype:  # type: ignore[override]
+    def dtype(self) -> np.dtype[np.datetime64] | DatetimeTZDtype:  # type: ignore[override]  # ty: ignore[incompatible-property-override]
         """
         The dtype for the DatetimeArray.
 
@@ -593,7 +593,7 @@ class DatetimeArray(dtl.TimelikeOps, dtl.DatelikeOps):
         return self._dtype
 
     @property
-    def tz(self) -> tzinfo | None:
+    def tz(self) -> tzinfo | None:  # ty: ignore[invalid-type-form]
         """
         Return the timezone.
 
@@ -646,7 +646,7 @@ class DatetimeArray(dtl.TimelikeOps, dtl.DatelikeOps):
         )
 
     @property
-    def tzinfo(self) -> tzinfo | None:
+    def tzinfo(self) -> tzinfo | None:  # ty: ignore[invalid-type-form]
         """
         Alias for tz attribute
         """
@@ -671,7 +671,7 @@ class DatetimeArray(dtl.TimelikeOps, dtl.DatelikeOps):
         if warn_unitless_to_numpy_dtype(dtype):
             # numpy passes dtype=None to __array__ for a unit-less request, which for
             # tz-aware data means converting via Timestamp objects, GH#59772
-            dtype = np.dtype(f"{np.dtype(dtype).kind}8[{self.unit}]")
+            dtype = np.dtype(f"{np.dtype(dtype).kind}8[{self.unit}]")  # ty: ignore[no-matching-overload]
         return super().to_numpy(dtype=dtype, copy=copy, na_value=na_value)
 
     def __array__(self, dtype=None, copy=None) -> np.ndarray:
@@ -813,8 +813,8 @@ class DatetimeArray(dtl.TimelikeOps, dtl.DatelikeOps):
             # that is finer than self's.
             result = self._add_timedeltalike_scalar(offset._pd_timedelta)
             if offset.normalize:
-                result = result.normalize()
-            return result
+                result = result.normalize()  # ty: ignore[missing-union-attribute]
+            return result  # ty: ignore[invalid-explicit-return]
 
         if self.tz is not None:
             values = self.tz_localize(None)
@@ -834,12 +834,12 @@ class DatetimeArray(dtl.TimelikeOps, dtl.DatelikeOps):
                     PerformanceWarning,
                     stacklevel=find_stack_level(),
                 )
-            res_values = self.astype("O") + offset
+            res_values = self.astype("O") + offset  # ty: ignore[unsupported-operator]
             # GH#56586 use the finer resolution between self and offset.offset
             # to avoid truncating sub-unit precision
             res_unit = self.unit
             if hasattr(offset, "offset") and offset.offset:
-                offset_unit = Timedelta(offset.offset).unit
+                offset_unit = Timedelta(offset.offset).unit  # ty: ignore[missing-union-attribute]
                 if abbrev_to_npy_unit(offset_unit) > abbrev_to_npy_unit(res_unit):
                     res_unit = offset_unit
             dtype = tz_to_dtype(self.tz, unit=res_unit)
@@ -1377,7 +1377,7 @@ default 'raise'
         Index(['Janeiro', 'Fevereiro', 'Março'], dtype='str')
         """
         if self._use_arrow_names(locale):
-            return self._month_name_arrow()  # type: ignore[return-value]
+            return self._month_name_arrow()  # type: ignore[return-value]  # ty: ignore[invalid-explicit-return]
 
         values = self._local_timestamps()
 
@@ -1391,7 +1391,7 @@ default 'raise'
                 array as pd_array,
             )
 
-            return pd_array(result, dtype=StringDtype(na_value=np.nan))  # type: ignore[return-value]
+            return pd_array(result, dtype=StringDtype(na_value=np.nan))  # type: ignore[return-value]  # ty: ignore[invalid-explicit-return]
         return result
 
     def _month_name_arrow(self) -> ArrowStringArray:
@@ -1461,7 +1461,7 @@ default 'raise'
         Index(['Segunda', 'Terça', 'Quarta'], dtype='str')
         """
         if self._use_arrow_names(locale):
-            return self._day_name_arrow()  # type: ignore[return-value]
+            return self._day_name_arrow()  # type: ignore[return-value]  # ty: ignore[invalid-explicit-return]
 
         values = self._local_timestamps()
 
@@ -1475,7 +1475,7 @@ default 'raise'
                 array as pd_array,
             )
 
-            return pd_array(result, dtype=StringDtype(na_value=np.nan))  # type: ignore[return-value]
+            return pd_array(result, dtype=StringDtype(na_value=np.nan))  # type: ignore[return-value]  # ty: ignore[invalid-explicit-return]
         return result
 
     def _day_name_arrow(self) -> ArrowStringArray:
@@ -1508,7 +1508,7 @@ default 'raise'
         """Wrap a pyarrow StringArray in an ArrowStringArray with StringDtype."""
         dtype = StringDtype(na_value=np.nan)
         cls = dtype.construct_array_type()
-        return cls(pa_arr, dtype=dtype)  # type: ignore[call-arg, return-value]
+        return cls(pa_arr, dtype=dtype)  # type: ignore[call-arg, return-value]  # ty: ignore[invalid-explicit-return, too-many-positional-arguments, unknown-argument]
 
     @property
     def time(self) -> npt.NDArray[np.object_]:
@@ -2679,7 +2679,7 @@ default 'raise'
 
         tda = TimedeltaArray._simple_new(self._ndarray.view(dtype), dtype=dtype)
 
-        return tda.std(axis=axis, out=out, ddof=ddof, keepdims=keepdims, skipna=skipna)
+        return tda.std(axis=axis, out=out, ddof=ddof, keepdims=keepdims, skipna=skipna)  # ty: ignore[unsound-return]
 
 
 # -------------------------------------------------------------------
@@ -3103,18 +3103,18 @@ def _validate_tz_from_dtype(
                 raise ValueError("cannot supply both a tz and a dtype with a tz")
             if explicit_tz_none:
                 raise ValueError("Cannot pass both a timezone-aware dtype and tz=None")
-            tz = dtz
+            tz = dtz  # ty: ignore[unsound-assignment]
 
         if tz is not None and lib.is_np_dtype(dtype, "M"):
             # We also need to check for the case where the user passed a
             #  tz-naive dtype (i.e. datetime64[ns])
-            if tz is not None and not timezones.tz_compare(tz, dtz):
+            if tz is not None and not timezones.tz_compare(tz, dtz):  # ty: ignore[redundant-condition-strict]
                 raise ValueError(
                     "cannot supply both a tz and a "
                     "timezone-naive dtype (i.e. datetime64[ns])"
                 )
 
-    return tz
+    return tz  # ty: ignore[unsound-return]
 
 
 def _infer_tz_from_endpoints(
@@ -3255,22 +3255,22 @@ def _generate_range(
     # Without this, periods=1 also leaves freq pinned to an off-grid end.
     if end is not None and periods is not None and not offset.is_on_offset(end):
         if offset.n >= 0:
-            end = offset.rollback(end)  # type: ignore[assignment]
+            end = offset.rollback(end)  # type: ignore[assignment]  # ty: ignore[invalid-assignment]
         else:
-            end = offset.rollforward(end)  # type: ignore[assignment]
+            end = offset.rollforward(end)  # type: ignore[assignment]  # ty: ignore[invalid-assignment]
 
-    if start and not offset.is_on_offset(start):
+    if start and not offset.is_on_offset(start):  # ty: ignore[truthiness-test-of-none-union]
         # Incompatible types in assignment (expression has type "datetime",
         # variable has type "Optional[Timestamp]")
 
         # GH #56147 account for negative direction and range bounds
         if offset.n >= 0:
-            start = offset.rollforward(start)  # type: ignore[assignment]
+            start = offset.rollforward(start)  # type: ignore[assignment]  # ty: ignore[invalid-assignment]
         else:
-            start = offset.rollback(start)  # type: ignore[assignment]
+            start = offset.rollback(start)  # type: ignore[assignment]  # ty: ignore[invalid-assignment]
 
     # Unsupported operand types for < ("Timestamp" and "None")
-    if periods is None and end < start and offset.n >= 0:  # type: ignore[operator]
+    if periods is None and end < start and offset.n >= 0:  # type: ignore[operator]  # ty: ignore[unsupported-operator]
         end = None
         periods = 0
 
@@ -3281,16 +3281,16 @@ def _generate_range(
         else:
             # error: No overload variant of "__radd__" of "BaseOffset" matches
             # argument type "None"
-            end = start + (periods - 1) * offset  # type: ignore[operator]
+            end = start + (periods - 1) * offset  # type: ignore[operator]  # ty: ignore[unsound-assignment, unsupported-operator]
 
     if start is None:
         # GH#41563 avoid 0 * offset for offsets where n=0 is not allowed
         if periods == 1:
-            start = end
+            start = end  # ty: ignore[unsound-assignment]
         else:
             # error: No overload variant of "__radd__" of "BaseOffset" matches
             # argument type "None"
-            start = end - (periods - 1) * offset  # type: ignore[operator]
+            start = end - (periods - 1) * offset  # type: ignore[operator]  # ty: ignore[unsound-assignment, unsupported-operator]
 
     start = cast("Timestamp", start)
     end = cast("Timestamp", end)

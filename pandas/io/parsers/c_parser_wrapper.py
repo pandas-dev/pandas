@@ -132,7 +132,7 @@ class CParserWrapper(ParserBase):
 
         passed_names = self.names is None
 
-        if self._reader.header is None:
+        if self._reader.header is None:  # ty: ignore[redundant-condition-strict]
             self.names = None
         else:
             (
@@ -146,7 +146,7 @@ class CParserWrapper(ParserBase):
                 passed_names,
             )
 
-        if self.names is None:
+        if self.names is None:  # ty: ignore[redundant-condition-strict]
             self.names = list(range(self._reader.table_width))
 
         # gh-9755
@@ -160,7 +160,7 @@ class CParserWrapper(ParserBase):
         self.orig_names = self.names[:]
 
         if self.usecols:
-            usecols = evaluate_callable_usecols(self.usecols, self.orig_names)
+            usecols = evaluate_callable_usecols(self.usecols, self.orig_names)  # ty: ignore[no-matching-overload]
 
             # GH 14671
             # assert for mypy, orig_names is List or None, None would error in issubset
@@ -201,7 +201,7 @@ class CParserWrapper(ParserBase):
             if self.index_names is None:
                 self.index_names = index_names
 
-        if self._reader.header is None and not passed_names:
+        if self._reader.header is None and not passed_names:  # ty: ignore[redundant-condition-strict]
             assert self.index_names is not None
             self.index_names = [None] * len(self.index_names)
 
@@ -225,11 +225,11 @@ class CParserWrapper(ParserBase):
         # error: Cannot determine type of 'names'
 
         # much faster than using orig_names.index(x) xref GH#44106
-        names_dict = {x: i for i, x in enumerate(self.orig_names)}  # pyright: ignore[reportOptionalIterable]
-        col_indices = [names_dict[x] for x in self.names]  # pyright: ignore[reportOptionalIterable]
+        names_dict = {x: i for i, x in enumerate(self.orig_names)}
+        col_indices = [names_dict[x] for x in self.names]  # ty: ignore[not-iterable]
         noconvert_columns = self._set_noconvert_dtype_columns(
             col_indices,
-            self.names,
+            self.names,  # ty: ignore[invalid-argument-type]
         )
         for col in noconvert_columns:
             self._reader.set_noconvert(col)
@@ -389,7 +389,7 @@ class CParserWrapper(ParserBase):
                 assert self.orig_names is not None
                 names = dedup_names(
                     self.orig_names,
-                    is_potential_multi_index(self.orig_names, self.index_col),
+                    is_potential_multi_index(self.orig_names, self.index_col),  # ty: ignore[invalid-argument-type]
                 )
                 index, columns, col_dict = self._get_empty_meta(
                     names,
@@ -401,7 +401,7 @@ class CParserWrapper(ParserBase):
                     columns, self.col_names
                 )
 
-                columns = _filter_usecols(self.usecols, columns)
+                columns = _filter_usecols(self.usecols, columns)  # ty: ignore[invalid-argument-type]
                 columns_set = set(columns)
 
                 col_dict = {k: v for k, v in col_dict.items() if k in columns_set}
@@ -433,7 +433,7 @@ class CParserWrapper(ParserBase):
                 if self.index_col is None:
                     values = data.pop(i)
                 else:
-                    values = data.pop(self.index_col[i])
+                    values = data.pop(self.index_col[i])  # ty: ignore[invalid-argument-type]
 
                 if self._should_parse_dates(i):
                     values = date_converter(
@@ -451,9 +451,9 @@ class CParserWrapper(ParserBase):
 
             index = ensure_index_from_sequences(arrays)
 
-            names = _filter_usecols(self.usecols, names)
+            names = _filter_usecols(self.usecols, names)  # ty: ignore[invalid-argument-type]
 
-            names = dedup_names(names, is_potential_multi_index(names, self.index_col))
+            names = dedup_names(names, is_potential_multi_index(names, self.index_col))  # ty: ignore[invalid-argument-type]
 
             # rename dict keys
             data_tups = sorted(data.items())
@@ -473,7 +473,7 @@ class CParserWrapper(ParserBase):
             # assert for mypy, orig_names is List or None, None would error in list(...)
             assert self.orig_names is not None
             names = list(self.orig_names)
-            names = dedup_names(names, is_potential_multi_index(names, self.index_col))
+            names = dedup_names(names, is_potential_multi_index(names, self.index_col))  # ty: ignore[invalid-argument-type]
 
             names = _filter_usecols(self.usecols, names)
 
@@ -532,14 +532,14 @@ def _harmonize_empty_categories(arrs: list[ArrayLike]) -> list[ArrayLike]:
     rejects.  When every chunk is empty there is nothing to match, so an
     all-NA column keeps its object categories.
     """
-    populated = {arr.categories.dtype for arr in arrs if len(arr.categories)}  # type: ignore[union-attr]
+    populated = {arr.categories.dtype for arr in arrs if len(arr.categories)}  # type: ignore[union-attr]  # ty: ignore[missing-attribute]
     if len(populated) != 1:
         return arrs
     cat_dtype = populated.pop()
     return [
         arr
-        if len(arr.categories)  # type: ignore[union-attr]
-        else arr.set_categories(arr.categories.astype(cat_dtype))  # type: ignore[union-attr]
+        if len(arr.categories)  # type: ignore[union-attr]  # ty: ignore[missing-attribute]
+        else arr.set_categories(arr.categories.astype(cat_dtype))  # type: ignore[union-attr]  # ty: ignore[missing-attribute]
         for arr in arrs
     ]
 
@@ -625,7 +625,7 @@ def _concatenate_chunks(
         dtype = dtypes.pop()
         if isinstance(dtype, CategoricalDtype):
             arrs = _harmonize_empty_categories(arrs)
-            result[name] = union_categoricals(arrs, sort_categories=False)  # type: ignore[arg-type]
+            result[name] = union_categoricals(arrs, sort_categories=False)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
         else:
             result[name] = concat_compat(arrs)
             if len(non_cat_dtypes) > 1 and result[name].dtype == np.dtype(object):
@@ -657,15 +657,15 @@ def ensure_dtype_objs(
     """
     if isinstance(dtype, defaultdict):
         # "None" not callable  [misc]
-        default_dtype = pandas_dtype(dtype.default_factory())  # type: ignore[misc]
+        default_dtype = pandas_dtype(dtype.default_factory())  # type: ignore[misc]  # ty: ignore[not-callable]
         dtype_converted: defaultdict[Hashable, DtypeObj] = defaultdict(
             lambda: default_dtype
         )
         for key in dtype.keys():
-            dtype_converted[key] = pandas_dtype(dtype[key])
+            dtype_converted[key] = pandas_dtype(dtype[key])  # ty: ignore[invalid-argument-type]
         return dtype_converted
     elif isinstance(dtype, dict):
-        return {k: pandas_dtype(dtype[k]) for k in dtype}
+        return {k: pandas_dtype(dtype[k]) for k in dtype}  # ty: ignore[invalid-argument-type]
     elif dtype is not None:
         return pandas_dtype(dtype)
     return dtype

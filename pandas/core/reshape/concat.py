@@ -426,7 +426,7 @@ def concat(
             "Only can inner (intersect) or outer (union) join the other axis"
         )
 
-    objs, keys, ndims = _clean_keys_and_objs(objs, keys)
+    objs, keys, ndims = _clean_keys_and_objs(objs, keys)  # ty: ignore[unsound-assignment]
 
     if sort is lib.no_default:
         if axis == 0:
@@ -484,7 +484,7 @@ def concat(
 
     orig_axis = axis
     axis = 1 - bm_axis if is_frame else 0
-    names = names or getattr(keys, "names", None)
+    names = names or getattr(keys, "names", None)  # ty: ignore[unsound-assignment]
     result = _get_result(
         objs,
         is_series,
@@ -521,7 +521,7 @@ def concat(
             )
             warnings.warn(msg, Pandas4Warning, stacklevel=find_stack_level())
 
-    return result
+    return result  # ty: ignore[unsound-return]
 
 
 def _sanitize_mixed_ndim(
@@ -780,7 +780,7 @@ def _get_concat_axis_series(
         else:
             return default_index(len(objs))
     else:
-        return ensure_index(keys).set_names(names)  # type: ignore[arg-type]
+        return ensure_index(keys).set_names(names)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
 
 
 def _get_concat_axis_dataframe(
@@ -832,7 +832,7 @@ def _clean_keys_and_objs(
     if isinstance(objs, abc.Mapping):
         if keys is None:
             keys = objs.keys()
-        objs = [objs[k] for k in keys]
+        objs = [objs[k] for k in keys]  # ty: ignore[invalid-argument-type, invalid-assignment]
     elif isinstance(objs, (ABCSeries, ABCDataFrame)) or is_scalar(objs):
         raise TypeError(
             "first argument must be an iterable of pandas "
@@ -841,17 +841,17 @@ def _clean_keys_and_objs(
     elif not isinstance(objs, abc.Sized):
         objs = list(objs)
 
-    if len(objs) == 0:
+    if len(objs) == 0:  # ty: ignore[invalid-argument-type]
         raise ValueError("No objects to concatenate")
 
     if keys is not None:
         if not isinstance(keys, Index):
             keys = Index(keys)
-        if len(keys) != len(objs):
+        if len(keys) != len(objs):  # ty: ignore[invalid-argument-type]
             # GH#43485
             raise ValueError(
                 f"The length of the keys ({len(keys)}) must match "
-                f"the length of the objects to concatenate ({len(objs)})"
+                f"the length of the objects to concatenate ({len(objs)})"  # ty: ignore[invalid-argument-type]
             )
 
     # GH#1649
@@ -877,7 +877,7 @@ def _clean_keys_and_objs(
 
     if len(clean_objs) == 0:
         raise ValueError("All objects passed were None")
-    if len(clean_objs) < len(objs):
+    if len(clean_objs) < len(objs):  # ty: ignore[invalid-argument-type]
         # GH#57846
         warnings.warn(
             "Passing None in the objects to concat is deprecated and will raise "
@@ -921,7 +921,7 @@ def _get_sample_object(
 
 
 def _concat_indexes(indexes) -> Index:
-    return indexes[0].append(indexes[1:])
+    return indexes[0].append(indexes[1:])  # ty: ignore[unsound-return]
 
 
 def validate_unique_levels(levels: list[Index]) -> None:

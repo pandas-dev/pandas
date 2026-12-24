@@ -51,7 +51,7 @@ def flex_binary_moment(arg1, arg2, f, pairwise: bool = False):
                         if col in X and col in Y:
                             results[col] = f(X[col], Y[col])
                     return DataFrame(results, index=X.index, columns=res_columns)
-            elif pairwise is True:
+            elif pairwise is True:  # ty: ignore[redundant-condition-strict]
                 results = defaultdict(dict)
                 for i in range(len(arg1.columns)):
                     for j in range(len(arg2.columns)):
@@ -106,9 +106,7 @@ def flex_binary_moment(arg1, arg2, f, pairwise: bool = False):
                             [*arg2_levels, result_level], names=result_names
                         )
                         # GH 34440
-                        num_levels = len(
-                            result.index.levels  # pyright: ignore[reportAttributeAccessIssue]
-                        )
+                        num_levels = len(result.index.levels)  # ty: ignore[missing-attribute]
                         new_order = [num_levels - 1, *range(num_levels - 1)]
                         result = result.reorder_levels(new_order).sort_index()
                     else:

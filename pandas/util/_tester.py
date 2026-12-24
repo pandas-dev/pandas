@@ -40,8 +40,8 @@ def test(extra_args: list[str] | None = None, run_doctests: bool = False) -> Non
     """
     pytest = import_optional_dependency("pytest")
     cmd = ["-m not slow and not network and not db"]
-    if extra_args:
-        if not isinstance(extra_args, list):
+    if extra_args:  # ty: ignore[truthiness-test-of-none-union]
+        if not isinstance(extra_args, list):  # ty: ignore[redundant-condition-strict]
             extra_args = [extra_args]
         cmd = extra_args
     if run_doctests:

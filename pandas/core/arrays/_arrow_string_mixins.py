@@ -59,13 +59,15 @@ class ArrowStringArrayMixin:
     def _re_parser() -> ModuleType:
         try:
             # error: Module "re" has no attribute "_parser"
-            from re import _parser  # type: ignore[attr-defined]
+            from re import (  # type: ignore[attr-defined]  # isort: skip
+                _parser,  # ty: ignore[missing-module-member]
+            )
         except Exception as err:
             raise type(err)(
                 "Incompatible version for regex; you will need to upgrade pandas "
                 "or downgrade Python"
             ) from err
-        return _parser
+        return _parser  # ty: ignore[unsound-return]
 
     @staticmethod
     def _regex_nodes(pat: str) -> list[tuple[Any, Any]]:
@@ -263,10 +265,10 @@ class ArrowStringArrayMixin:
                 # GH#59624 fall back to object dtype
                 from pandas import array
 
-                obj_arr = self.astype(object, copy=False)  # type: ignore[attr-defined]
+                obj_arr = self.astype(object, copy=False)  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
                 obj = array(obj_arr, dtype=object)
-                result = obj._str_pad(width, side, fillchar)  # type: ignore[attr-defined]
-                return type(self)._from_sequence(result, dtype=self.dtype)  # type: ignore[attr-defined]
+                result = obj._str_pad(width, side, fillchar)  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
+                return type(self)._from_sequence(result, dtype=self.dtype)  # type: ignore[attr-defined]  # ty: ignore[missing-attribute, unsound-return]
             else:
                 # GH#54792
                 # https://github.com/apache/arrow/issues/15053#issuecomment-2317032347
@@ -374,7 +376,7 @@ class ArrowStringArrayMixin:
             or callable(repl)
             or not case
             or flags
-            or (isinstance(repl, str) and r"\g<" in repl)
+            or (isinstance(repl, str) and r"\g<" in repl)  # ty: ignore[redundant-condition-strict]
         ):
             raise NotImplementedError(
                 "replace is not supported with a re.Pattern, callable repl, "
@@ -578,7 +580,7 @@ class ArrowStringArrayMixin:
             res_list = self._apply_elementwise(lambda val: val.find(sub, start, end))
             return self._convert_int_result(pa.chunked_array(res_list, type=pa.int64()))
 
-        if (start == 0 or start is None) and end is None:
+        if (start == 0 or start is None) and end is None:  # ty: ignore[redundant-condition-strict]
             result = pc.find_substring(self._pa_array, sub)
         else:
             if sub == "":
@@ -589,7 +591,7 @@ class ArrowStringArrayMixin:
                 return self._convert_int_result(
                     pa.chunked_array(res_list, type=pa.int64())
                 )
-            if start is None:
+            if start is None:  # ty: ignore[redundant-condition-strict]
                 start_offset = 0
                 start = 0
             elif start < 0:

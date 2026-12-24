@@ -121,7 +121,7 @@ def reconstruct_data_with_by(
     for key, group in grouped:
         # error: List item 1 has incompatible type "Union[Hashable,
         # Sequence[Hashable]]"; expected "Iterable[Hashable]"
-        columns = MultiIndex.from_product([[key], cols])  # type: ignore[list-item]
+        columns = MultiIndex.from_product([[key], cols])  # type: ignore[list-item]  # ty: ignore[invalid-argument-type]
         sub_group = group[cols]
         sub_group.columns = columns
         data_list.append(sub_group)
@@ -141,4 +141,4 @@ def reformat_hist_y_given_by(
     """
     if by is not None and len(y.shape) > 1:
         return [remove_na_arraylike(col) for col in y.T]
-    return remove_na_arraylike(y)  # pyright: ignore[reportReturnType]
+    return remove_na_arraylike(y)

@@ -352,7 +352,7 @@ def validate_min_count(min_count: int) -> int:
             stacklevel=find_stack_level(),
         )
         return 0
-    return min_count  # pyright: ignore[reportReturnType]
+    return min_count
 
 
 def validate_percentile(q: float | Iterable[float]) -> np.ndarray:
@@ -406,7 +406,7 @@ def validate_ascending[BoolishT: (bool, int)](
     if not isinstance(ascending, Sequence):
         return validate_bool_kwarg(ascending, "ascending", **kwargs)
 
-    return [validate_bool_kwarg(item, "ascending", **kwargs) for item in ascending]
+    return [validate_bool_kwarg(item, "ascending", **kwargs) for item in ascending]  # ty: ignore[invalid-argument-type]
 
 
 def validate_scalar_ascending(ascending: Any, obj_name: str) -> bool:
@@ -472,10 +472,10 @@ def validate_insert_loc(loc: int, length: int) -> int:
         raise TypeError(f"loc must be an integer between -{length} and {length}")
 
     if loc < 0:
-        loc += length
+        loc += length  # ty: ignore[unsound-assignment]
     if not 0 <= loc <= length:
         raise IndexError(f"loc must be an integer between -{length} and {length}")
-    return loc  # pyright: ignore[reportReturnType]
+    return loc  # ty: ignore[invalid-explicit-return]
 
 
 def check_dtype_backend(dtype_backend: DtypeBackend | lib.NoDefault) -> None:

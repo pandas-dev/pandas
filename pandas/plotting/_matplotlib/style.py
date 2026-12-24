@@ -98,7 +98,7 @@ def get_standard_colors(
         Parameter `color` will override.
     """
     if isinstance(color, dict):
-        return color
+        return color  # ty: ignore[invalid-explicit-return]
 
     colors = _derive_colors(
         color=color,
@@ -257,7 +257,7 @@ def _get_colors_from_color_type(color_type: str, num_colors: int) -> list[Color]
             for c in itertools.islice(prop_cycle, min(num_colors, len(prop_cycle)))
         ]
     elif color_type == "random":
-        return np.random.default_rng(num_colors).random((num_colors, 3)).tolist()
+        return np.random.default_rng(num_colors).random((num_colors, 3)).tolist()  # ty: ignore[unsound-return]
     else:
         raise ValueError("color_type must be either 'default' or 'random'")
 
@@ -288,7 +288,7 @@ def _is_single_string_color(color: Color) -> bool:
     try:
         # error: Argument 1 to "to_rgba" of "ColorConverter" has incompatible type
         # "str | Sequence[float]"; expected "tuple[float, float, float] | ..."
-        conv.to_rgba(color)  # type: ignore[arg-type]
+        conv.to_rgba(color)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
     except ValueError:
         return False
     else:

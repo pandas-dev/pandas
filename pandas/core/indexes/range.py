@@ -144,7 +144,7 @@ def _exact_int64_targets(values: Axes | set[Any]) -> npt.NDArray[np.int64] | Non
         return arr.astype(np.int64, copy=False)
     if kind == "u":
         # uint64 values above the int64 maximum can never match
-        return arr[arr <= np.iinfo(np.int64).max].astype(np.int64)
+        return arr[arr <= np.iinfo(np.int64).max].astype(np.int64)  # ty: ignore[unsupported-operator]
     if kind == "f" and arr.dtype.itemsize <= 8:
         # float16 cannot hold 2**53, so compare in float64
         floats = arr.astype(np.float64, copy=False)
@@ -255,7 +255,7 @@ class RangeIndex(Index):
         if com.all_none(start, stop, step):
             raise TypeError("RangeIndex(...) must be called with integers")
 
-        start = ensure_python_int(start) if start is not None else 0  # type: ignore[arg-type]
+        start = ensure_python_int(start) if start is not None else 0  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
 
         if stop is None:
             start, stop = 0, start
@@ -323,7 +323,7 @@ class RangeIndex(Index):
     @classmethod
     def _simple_new(  # type: ignore[override]
         cls, values: range, name: Hashable | None = None
-    ) -> Self:
+    ) -> Self:  # ty: ignore[incompatible-method-override]
         result = object.__new__(cls)
 
         assert isinstance(values, range)
@@ -336,7 +336,7 @@ class RangeIndex(Index):
         return result
 
     @cache_readonly
-    def _references(self) -> BlockValuesRefs:  # type: ignore[override]
+    def _references(self) -> BlockValuesRefs:  # type: ignore[override]  # ty: ignore[incompatible-property-override]
         result = BlockValuesRefs()
         result.add_index_reference(self)
         return result
@@ -357,13 +357,13 @@ class RangeIndex(Index):
     # error: Return type "Type[Index]" of "_constructor" incompatible with return
     # type "Type[RangeIndex]" in supertype "Index"
     @cache_readonly
-    def _constructor(self) -> type[Index]:  # type: ignore[override]
+    def _constructor(self) -> type[Index]:  # type: ignore[override]  # ty: ignore[incompatible-property-override]
         """return the class to use for construction"""
         return Index
 
     # error: Signature of "_data" incompatible with supertype "Index"
     @cache_readonly
-    def _data(self) -> np.ndarray:  # type: ignore[override]
+    def _data(self) -> np.ndarray:  # type: ignore[override]  # ty: ignore[incompatible-property-override]
         """
         An int array that for performance reasons is created only when needed.
 
@@ -384,11 +384,11 @@ class RangeIndex(Index):
     # --------------------------------------------------------------------
     # Rendering Methods
 
-    def _format_attrs(self) -> list[tuple[str, str | int]]:  # type: ignore[override]
+    def _format_attrs(self) -> list[tuple[str, str | int]]:  # type: ignore[override]  # ty: ignore[incompatible-method-override]
         """
         Return a list of tuples of the (attr, formatted_value)
         """
-        attrs = cast("list[tuple[str, str | int]]", self._get_data_as_items())
+        attrs = cast("list[tuple[str, str | int]]", self._get_data_as_items())  # ty: ignore[disjoint-cast]
         if self._name is not None:
             attrs.append(("name", ibase.default_pprint(self._name)))
         return attrs
@@ -567,7 +567,7 @@ class RangeIndex(Index):
     # --------------------------------------------------------------------
     # Indexing Methods
 
-    def get_loc(self, key: int) -> int:  # type: ignore[override]
+    def get_loc(self, key: int) -> int:  # type: ignore[override]  # ty: ignore[incompatible-method-override]
         """
         Get integer location for requested label.
 
@@ -696,7 +696,7 @@ class RangeIndex(Index):
 
     def _shallow_copy(  # type: ignore[override]
         self, values: ArrayLike, name: Hashable = no_default
-    ) -> Index:
+    ) -> Index:  # ty: ignore[incompatible-method-override]
         """
         Create a new RangeIndex with the same class as the caller, don't copy the
         data, use the same object attributes with passed in attributes taking
@@ -822,7 +822,7 @@ class RangeIndex(Index):
             return getattr(super(), f"arg{meth}")(
                 axis=axis,
                 skipna=skipna,
-            )
+            )  # ty: ignore[unsound-return]
         elif meth == "min":
             if self.step > 0:
                 return 0
@@ -980,7 +980,7 @@ class RangeIndex(Index):
         # caller is responsible for checking self and other are both non-empty
 
         if not isinstance(other, RangeIndex):
-            return super()._intersection(other, sort=sort)  # type: ignore[return-value]
+            return super()._intersection(other, sort=sort)  # type: ignore[return-value]  # ty: ignore[invalid-explicit-return]
 
         first = self._range[::-1] if self.step < 0 else self._range
         second = other._range[::-1] if other.step < 0 else other._range
@@ -1068,7 +1068,7 @@ class RangeIndex(Index):
         """
         if isinstance(other, RangeIndex):
             if sort in (None, True) or (
-                sort is False and self.step > 0 and self._range_in_self(other._range)
+                sort is False and self.step > 0 and self._range_in_self(other._range)  # ty: ignore[redundant-condition-strict]
             ):
                 # GH 47557: Can still return a RangeIndex
                 # if other range in self and sort=False
@@ -1102,7 +1102,7 @@ class RangeIndex(Index):
                     ):
                         # e.g. range(0, 10, 2) and range(1, 11, 2)
                         #  but not range(0, 20, 4) and range(1, 21, 4) GH#44019
-                        return type(self)(start_r, end_r + step_s / 2, step_s / 2)  # type: ignore[arg-type]
+                        return type(self)(start_r, end_r + step_s / 2, step_s / 2)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
 
                 elif step_o % step_s == 0:
                     if (
@@ -1119,7 +1119,7 @@ class RangeIndex(Index):
                     ):
                         return type(self)(start_r, end_r + step_o, step_o)
 
-        return super()._union(other, sort=sort)  # type: ignore[return-value]
+        return super()._union(other, sort=sort)  # type: ignore[return-value]  # ty: ignore[invalid-explicit-return]
 
     def _difference(self, other: Index, sort: bool | None = None) -> Index:
         # optimized set operation if we have another RangeIndex
@@ -1137,7 +1137,7 @@ class RangeIndex(Index):
 
         first = self._range[::-1] if self.step < 0 else self._range
         overlap = self.intersection(other)
-        if overlap.step < 0:  # type: ignore[attr-defined]
+        if overlap.step < 0:  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
             overlap = overlap[::-1]
 
         if len(overlap) == 0:
@@ -1164,14 +1164,14 @@ class RangeIndex(Index):
             # e.g. range(-8, 20, 7) and range(13, -9, -3)
             return self[1:-1]
 
-        if overlap.step == first.step:  # type: ignore[attr-defined]
+        if overlap.step == first.step:  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
             if overlap[0] == first.start:
                 # The difference is everything after the intersection
                 new_rng = range(overlap[-1] + first.step, first.stop, first.step)
             elif overlap[-1] == first[-1]:
                 # The difference is everything before the intersection
                 new_rng = range(first.start, overlap[0], first.step)
-            elif overlap._range == first[1:-1]:  # type: ignore[attr-defined]
+            elif overlap._range == first[1:-1]:  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
                 # e.g. range(4) and range(1, 3)
                 step = len(first) - 1
                 new_rng = first[::step]
@@ -1185,7 +1185,7 @@ class RangeIndex(Index):
             #  len(overlap) == 0 and len(overlap) == len(self)
             assert len(self) > 1
 
-            if overlap.step == first.step * 2:  # type: ignore[attr-defined]
+            if overlap.step == first.step * 2:  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
                 if overlap[0] == first[0] and overlap[-1] in (first[-1], first[-2]):
                     # e.g. range(1, 10, 1) and range(1, 10, 2)
                     new_rng = first[1::2]
@@ -1261,7 +1261,7 @@ class RangeIndex(Index):
             join_index = self.intersection(other)  # type: ignore[assignment]
             lidx = self.get_indexer(join_index)
             ridx = other.get_indexer(join_index)
-        elif how == "outer":
+        elif how == "outer":  # ty: ignore[redundant-condition-strict]
             join_index = self.union(other)  # type: ignore[assignment]
             lidx = self.get_indexer(join_index)
             ridx = other.get_indexer(join_index)
@@ -1276,7 +1276,7 @@ class RangeIndex(Index):
     #  "RangeIndex" in supertype "Index"
     def delete(  # type: ignore[override]
         self, loc: int | np.integer | list[int] | npt.NDArray[np.integer]
-    ) -> Index:
+    ) -> Index:  # ty: ignore[incompatible-method-override]
         # In some cases we can retain RangeIndex, see also
         #  DatetimeTimedeltaMixin._get_delete_Freq
         if is_integer(loc):
@@ -1323,7 +1323,7 @@ class RangeIndex(Index):
 
         return super().insert(loc, item)
 
-    def _concat(self, indexes: list[Index], name: Hashable) -> Index:
+    def _concat(self, indexes: list[Index], name: Hashable) -> Index:  # ty: ignore[lost-keyword-for-regular-parameter]
         """
         Overriding parent method for the case of all RangeIndex instances.
 
@@ -1341,7 +1341,7 @@ class RangeIndex(Index):
         elif len(indexes) == 1:
             return indexes[0]
 
-        rng_indexes = cast("list[RangeIndex]", indexes)
+        rng_indexes = cast("list[RangeIndex]", indexes)  # ty: ignore[disjoint-cast]
 
         start = step = next_ = None
 
@@ -1424,7 +1424,7 @@ class RangeIndex(Index):
     @overload
     def __getitem__(self, key: slice | np.ndarray | list[int] | list[bool]) -> Self: ...
 
-    def __getitem__(self, key: Any) -> Any:
+    def __getitem__(self, key: Any) -> Any:  # ty: ignore[incompatible-method-override]
         """
         Conserve RangeIndex type for scalar and slice keys.
         """
@@ -1450,15 +1450,15 @@ class RangeIndex(Index):
             )
         elif com.is_bool_indexer(key):
             if isinstance(getattr(key, "dtype", None), ExtensionDtype):
-                key = key.to_numpy(dtype=bool, na_value=False)
+                key = key.to_numpy(dtype=bool, na_value=False)  # ty: ignore[missing-attribute]
             else:
                 key = np.asarray(key, dtype=bool)
-            check_array_indexer(self._range, key)  # type: ignore[arg-type]
+            check_array_indexer(self._range, key)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
             key = np.flatnonzero(key)
         try:
-            return self.take(key)
+            return self.take(key)  # ty: ignore[invalid-argument-type]
         except (TypeError, ValueError):
-            return super().__getitem__(key)
+            return super().__getitem__(key)  # ty: ignore[no-matching-overload]
 
     def _getitem_slice(self, slobj: slice) -> Self:
         """
@@ -1468,7 +1468,7 @@ class RangeIndex(Index):
         return type(self)._simple_new(res, name=self._name)
 
     @unpack_zerodim_and_defer("__floordiv__")
-    def __floordiv__(self, other: object) -> Index:  # type: ignore[override]
+    def __floordiv__(self, other: object) -> Index:  # type: ignore[override]  # ty: ignore[incompatible-method-override]
         if is_integer(other) and other != 0:
             if len(self) == 0 or (self.start % other == 0 and self.step % other == 0):
                 start = self.start // other
@@ -1496,7 +1496,7 @@ class RangeIndex(Index):
 
     # error: Return type "RangeIndex | Index" of "round" incompatible with
     # return type "RangeIndex" in supertype "Index"
-    def round(self, decimals: int = 0) -> Self | Index:  # type: ignore[override]
+    def round(self, decimals: int = 0) -> Self | Index:  # type: ignore[override]  # ty: ignore[incompatible-method-override]
         """
         Round each value in the Index to the given number of decimals.
 
@@ -1640,7 +1640,7 @@ class RangeIndex(Index):
         allow_fill: bool | lib.NoDefault = no_default,
         fill_value: object = no_default,
         **kwargs: Any,
-    ) -> Self | Index:
+    ) -> Self | Index:  # ty: ignore[incompatible-method-override]
         if kwargs:
             nv.validate_take((), kwargs)
         if is_scalar(indices):
@@ -1715,7 +1715,7 @@ class RangeIndex(Index):
         return Series(data, index=self.copy(), name=name)
 
     @overload
-    def searchsorted(  # type: ignore[overload-overlap]  # pyright: ignore[reportOverlappingOverload]
+    def searchsorted(  # type: ignore[overload-overlap]
         self,
         value: ScalarLike_co,
         side: Literal["left", "right"] = ...,

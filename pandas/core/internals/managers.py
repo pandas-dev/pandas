@@ -602,7 +602,7 @@ class BaseBlockManager(PandasObject):
                     blk_loc, inverse = np.unique(blk_loc, return_inverse=True)
                     values = values[blk_loc]
                     # "T" has no attribute "_iset_split_block"
-                    self._iset_split_block(  # type: ignore[attr-defined]
+                    self._iset_split_block(  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
                         0, blk_loc, values
                     )
 
@@ -619,7 +619,7 @@ class BaseBlockManager(PandasObject):
                     elif isinstance(indexer[1], slice):
                         # the new block holds the columns sorted, so a slice
                         # over them differs from the caller's only in direction
-                        step = -1 if (indexer[1].step or 1) < 0 else None
+                        step = -1 if (indexer[1].step or 1) < 0 else None  # ty: ignore[unsupported-operator]
                         indexer[1] = slice(None, None, step)
                     else:
                         indexer[1] = inverse
@@ -776,7 +776,7 @@ class BaseBlockManager(PandasObject):
         if self.ndim > 1:
             # Avoid needing to re-compute these
             blknos = self._blknos
-            if blknos is not None:
+            if blknos is not None:  # ty: ignore[redundant-condition-strict]
                 res._blknos = blknos.copy()
                 res._blklocs = self._blklocs.copy()
 
@@ -960,7 +960,7 @@ class BaseBlockManager(PandasObject):
                 if sllen == 0:
                     return
                 bp = BlockPlacement(slice(0, sllen))
-                yield blk.getitem_block_columns(slobj, new_mgr_locs=bp)
+                yield blk.getitem_block_columns(slobj, new_mgr_locs=bp)  # ty: ignore[invalid-argument-type]
                 return
             elif not allow_fill or self.ndim == 1:
                 if allow_fill and fill_value is None:
@@ -969,7 +969,7 @@ class BaseBlockManager(PandasObject):
                 if not allow_fill and only_slice:
                     # GH#33597 slice instead of take, so we get
                     #  views instead of copies
-                    for i, ml in enumerate(slobj):
+                    for i, ml in enumerate(slobj):  # ty: ignore[invalid-argument-type]
                         yield blk.getitem_block_columns(
                             slice(ml, ml + 1),
                             new_mgr_locs=BlockPlacement(i),
@@ -978,7 +978,7 @@ class BaseBlockManager(PandasObject):
                 else:
                     bp = BlockPlacement(slice(0, sllen))
                     yield blk.take_nd(
-                        slobj,
+                        slobj,  # ty: ignore[invalid-argument-type]
                         axis=0,
                         new_mgr_locs=bp,
                         fill_value=fill_value,
@@ -1037,7 +1037,7 @@ class BaseBlockManager(PandasObject):
                     #  we may try to only slice
                     taker = blklocs[mgr_locs.indexer]
                     max_len = max(len(mgr_locs), taker.max() + 1)
-                    taker = lib.maybe_indices_to_slice(taker, max_len)
+                    taker = lib.maybe_indices_to_slice(taker, max_len)  # ty: ignore[invalid-argument-type]
 
                     if isinstance(taker, slice):
                         nb = blk.getitem_block_columns(taker, new_mgr_locs=mgr_locs)
@@ -1309,7 +1309,7 @@ class BlockManager(libinternals.BlockManager, BaseBlockManager):
 
         # error: Incompatible return value type (got "List[None]",
         # expected "List[ndarray[Any, Any]]")
-        return result  # type: ignore[return-value]
+        return result  # type: ignore[return-value]  # ty: ignore[invalid-explicit-return]
 
     def iset(
         self,
@@ -1373,12 +1373,12 @@ class BlockManager(libinternals.BlockManager, BaseBlockManager):
             # error: Incompatible types in assignment (expression has type
             # "List[Union[int, slice, ndarray]]", variable has type "Union[int,
             # slice, ndarray]")
-            loc = [loc]  # type: ignore[assignment]
+            loc = [loc]  # type: ignore[assignment]  # ty: ignore[invalid-assignment]
 
         # categorical/sparse/datetimetz
         if value_is_extension_type:
 
-            def value_getitem(placement):  # pyright: ignore[reportRedeclaration]
+            def value_getitem(placement):
                 return value
 
         else:
@@ -1969,7 +1969,7 @@ class BlockManager(libinternals.BlockManager, BaseBlockManager):
 
                 # error: Item "ndarray" of "Union[ndarray, ExtensionArray]" has no
                 # attribute "to_numpy"
-                arr = blk.values.to_numpy(  # type: ignore[union-attr]
+                arr = blk.values.to_numpy(  # type: ignore[union-attr]  # ty: ignore[missing-union-attribute]
                     dtype=dtype,
                     na_value=na_value,
                     copy=copy,
@@ -2015,16 +2015,16 @@ class BlockManager(libinternals.BlockManager, BaseBlockManager):
             # "Optional[Union[dtype[Any], ExtensionDtype]]", variable has
             # type "Optional[dtype[Any]]")
             # GH#62263 use cached interleaved_dtype
-            dtype = self._get_interleaved_dtype()  # type: ignore[assignment]
+            dtype = self._get_interleaved_dtype()  # type: ignore[assignment]  # ty: ignore[invalid-assignment]
             # not cached since it depends on the values, GH#38240
             dtype = common_dtype_categorical_compat(  # type: ignore[assignment]
                 [blk.values for blk in self.blocks],
-                dtype,  # type: ignore[arg-type]
-            )
+                dtype,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
+            )  # ty: ignore[invalid-assignment]
 
         # error: Argument 1 to "ensure_np_dtype" has incompatible type
         # "Optional[dtype[Any]]"; expected "Union[dtype[Any], ExtensionDtype]"
-        dtype = ensure_np_dtype(dtype)  # type: ignore[arg-type]
+        dtype = ensure_np_dtype(dtype)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
         result = np.empty(self.shape, dtype=dtype)
 
         itemmask = np.zeros(self.shape[0])
@@ -2045,7 +2045,7 @@ class BlockManager(libinternals.BlockManager, BaseBlockManager):
 
                 # error: Item "ndarray" of "Union[ndarray, ExtensionArray]" has no
                 # attribute "to_numpy"
-                arr = blk.values.to_numpy(  # type: ignore[union-attr]
+                arr = blk.values.to_numpy(  # type: ignore[union-attr]  # ty: ignore[missing-union-attribute]
                     dtype=dtype,
                     na_value=na_value,
                 )
@@ -2277,7 +2277,7 @@ class SingleBlockManager(BaseBlockManager):
             return type(self)(blk.copy(deep=False), self.index)
         array = blk.values[indexer]
 
-        if isinstance(indexer, np.ndarray) and indexer.dtype.kind == "b":
+        if isinstance(indexer, np.ndarray) and indexer.dtype.kind == "b":  # ty: ignore[redundant-condition-strict]
             # boolean indexing always gives a copy with numpy
             refs = None
         else:
@@ -2543,7 +2543,7 @@ def _form_blocks(
                 values = ensure_wrapped_if_datetimelike(values)
             else:
                 warn_non_native_byteorder(values)
-            blk = block_type(values, placement=BlockPlacement(placement), ndim=2)
+            blk = block_type(values, placement=BlockPlacement(placement), ndim=2)  # ty: ignore[invalid-argument-type]
             nbs.append(blk)
 
         elif is_1d_only_ea_dtype(dtype):

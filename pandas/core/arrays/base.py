@@ -628,7 +628,7 @@ class ExtensionArray:
         else:
             # error: Item "ExtensionArray" of "Union[ExtensionArray, ndarray]" has no
             # attribute "any"
-            return (item == self).any()  # type: ignore[union-attr]
+            return (item == self).any()  # type: ignore[union-attr]  # ty: ignore[missing-union-attribute]
 
     def __getstate__(self) -> object:
         # Don't pickle the cache, whose contents depend on access history,
@@ -641,7 +641,7 @@ class ExtensionArray:
         return state
 
     # error: Signature of "__eq__" incompatible with supertype "object"
-    def __eq__(self, other: object) -> ArrayLike:  # type: ignore[override]
+    def __eq__(self, other: object) -> ArrayLike:  # type: ignore[override]  # ty: ignore[incompatible-method-override]
         """
         Return for `self == other` (element-wise equality).
         """
@@ -654,12 +654,12 @@ class ExtensionArray:
         raise AbstractMethodError(self)
 
     # error: Signature of "__ne__" incompatible with supertype "object"
-    def __ne__(self, other: object) -> ArrayLike:  # type: ignore[override]
+    def __ne__(self, other: object) -> ArrayLike:  # type: ignore[override]  # ty: ignore[incompatible-method-override]
         """
         Return for `self != other` (element-wise in-equality).
         """
         # error: Unsupported operand type for ~ ("ExtensionArray")
-        return ~(self == other)  # type: ignore[operator]
+        return ~(self == other)  # type: ignore[operator]  # ty: ignore[unsupported-operator]
 
     def item(self, index: int | None = None):
         """
@@ -900,7 +900,7 @@ class ExtensionArray:
         """
         # error: Incompatible return value type (got "signedinteger[_64Bit]",
         # expected "int")  [return-value]
-        return np.prod(self.shape)  # type: ignore[return-value]
+        return np.prod(self.shape)  # type: ignore[return-value]  # ty: ignore[invalid-explicit-return]
 
     @property
     def ndim(self) -> int:
@@ -1563,7 +1563,7 @@ class ExtensionArray:
             # isna can return an ExtensionArray, we're assuming that comparisons
             # are implemented.
             # mypy doesn't like that mask can be an EA which need not have `cumsum`
-            modify = mask.cumsum() > limit  # type: ignore[union-attr]
+            modify = mask.cumsum() > limit  # type: ignore[union-attr]  # ty: ignore[missing-union-attribute]
             if modify.any():
                 # Only copy mask if necessary
                 mask = mask.copy()
@@ -1572,7 +1572,7 @@ class ExtensionArray:
         # "ExtensionArray"; expected "ndarray"
         value = missing.check_value_size(
             value,
-            mask,  # type: ignore[arg-type]
+            mask,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
             len(self),
         )
 
@@ -1617,7 +1617,7 @@ class ExtensionArray:
         Length: 2, dtype: Int64
         """
         # isna can return an ExtensionArrayNaResult
-        return self[~self.isna()]  # type: ignore[index]
+        return self[~self.isna()]  # type: ignore[index]  # ty: ignore[invalid-argument-type, unsound-return]
 
     def duplicated(
         self, keep: Literal["first", "last", False] = "first"
@@ -1851,9 +1851,9 @@ class ExtensionArray:
         """
         if type(self) != type(other):
             return False
-        if self.dtype != other.dtype:
+        if self.dtype != other.dtype:  # ty: ignore[missing-attribute]
             return False
-        elif len(self) != len(other):
+        elif len(self) != len(other):  # ty: ignore[invalid-argument-type]
             return False
         else:
             equal_values = self == other
@@ -1861,7 +1861,7 @@ class ExtensionArray:
                 # boolean array with NA -> fill with False
                 equal_values = equal_values.fillna(False)
             # error: Unsupported left operand type for & ("ExtensionArray")
-            equal_na = self.isna() & other.isna()  # type: ignore[operator]
+            equal_na = self.isna() & other.isna()  # type: ignore[operator]  # ty: ignore[missing-attribute]
             return bool((equal_values | equal_na).all())
 
     def isin(self, values: ArrayLike) -> npt.NDArray[np.bool_]:
@@ -3096,7 +3096,7 @@ class ExtensionArray:
         # error: Incompatible return value type (got "Union[ExtensionArray,
         # Tuple[np.ndarray, npt.NDArray[np.bool_]]", expected "Self")
         result, _ = mode(self, dropna=dropna)
-        return result  # type: ignore[return-value]
+        return result  # type: ignore[return-value]  # ty: ignore[invalid-explicit-return]
 
     def round(self, decimals: int = 0) -> Self:
         """
@@ -3430,7 +3430,7 @@ class ExtensionArray:
         libgroupby.group_quantile(
             out,
             values=vals,
-            mask=mask,  # type: ignore[arg-type]
+            mask=mask,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
             sort_idx=sort_idx,
             qs=qs,
             interpolation=interpolation,

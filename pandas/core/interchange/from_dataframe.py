@@ -121,7 +121,7 @@ def from_dataframe(df, allow_copy: bool = True) -> pd.DataFrame:
                 # zero-copy is only possible without block consolidation
                 return pa.table(df).to_pandas(
                     zero_copy_only=not allow_copy, split_blocks=not allow_copy
-                )
+                )  # ty: ignore[unsound-return]
             except pa.ArrowInvalid as e:
                 raise RuntimeError(e) from e
 
@@ -396,7 +396,7 @@ def string_column_to_ndarray(col: Column) -> tuple[np.ndarray, Any]:
     else:
         res = np.asarray(str_list, dtype="object")  # type: ignore[assignment]
 
-    return res, buffers  # type: ignore[return-value]
+    return res, buffers  # type: ignore[return-value]  # ty: ignore[invalid-explicit-return]
 
 
 def parse_datetime_format_str(format_str, data) -> pd.Series | np.ndarray:

@@ -90,7 +90,7 @@ def read_clipboard(
 
     # Try to decode (if needed, as "text" might already be a string here).
     try:
-        text = text.decode(kwargs.get("encoding") or config["display"]["encoding"])
+        text = text.decode(kwargs.get("encoding") or config["display"]["encoding"])  # ty: ignore[missing-union-attribute]
     except AttributeError:
         pass
 
@@ -98,7 +98,7 @@ def read_clipboard(
     # inspect no more than the 10 first lines, if they
     # all contain an equal number (>0) of tabs, infer
     # that this came from excel and set 'sep' accordingly
-    lines = text[:10000].split("\n")[:-1][:10]  # pyright: ignore[reportOptionalSubscript]
+    lines = text[:10000].split("\n")[:-1][:10]  # ty: ignore[not-subscriptable]
 
     # Need to remove leading white space, since read_csv
     # accepts:
@@ -173,7 +173,7 @@ def to_clipboard(
 
         # Validate sep here rather than catching to_csv's TypeError, which would
         # also blame sep for unrelated failures such as a bad keyword (GH#44120)
-        if isinstance(sep, str) and len(sep) == 1:
+        if isinstance(sep, str) and len(sep) == 1:  # ty: ignore[redundant-condition-strict]
             buf = StringIO()
 
             # clipboard_set (pyperclip) expects unicode

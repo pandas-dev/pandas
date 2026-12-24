@@ -259,7 +259,7 @@ def pivot_table(
                 index=index,
                 columns=columns,
                 fill_value=fill_value,
-                aggfunc=func,
+                aggfunc=func,  # ty: ignore[invalid-argument-type]
                 margins=margins,
                 dropna=dropna,
                 margins_name=margins_name,
@@ -333,7 +333,7 @@ def __internal_pivot_table(
             except TypeError:
                 pass
         if len(to_filter) < len(data.columns):
-            data = data[to_filter]
+            data = data[to_filter]  # ty: ignore[invalid-assignment]
 
     else:
         values = data.columns
@@ -398,7 +398,7 @@ def __internal_pivot_table(
 
     if margins:
         if dropna:
-            data = data[data.notna().all(axis=1)]
+            data = data[data.notna().all(axis=1)]  # ty: ignore[invalid-assignment]
         table = _add_margins(
             table,
             data,
@@ -414,7 +414,7 @@ def __internal_pivot_table(
         )
 
     # discard the top level
-    if values_passed and not values_multi and table.columns.nlevels > 1:
+    if values_passed and not values_multi and table.columns.nlevels > 1:  # ty: ignore[possibly-unresolved-reference]
         table.columns = table.columns.droplevel(0)
     if len(index) == 0 and len(columns) > 0:
         table = table.T
@@ -500,7 +500,7 @@ def _add_margins(
         if isinstance(k, str):
             row_margin[k] = grand_margin[k]
         else:
-            row_margin[k] = grand_margin[k[0]]
+            row_margin[k] = grand_margin[k[0]]  # ty: ignore[not-subscriptable]
 
     # GH#55484 recover the correct dtype when row_margin was initialized as
     # object (len(cols)==0 path); no-op for already-typed series.
@@ -511,13 +511,13 @@ def _add_margins(
     row_margin = row_margin.reindex(result.columns, fill_value=fill_value)
     margin_dummy = DataFrame(row_margin, columns=Index([key])).T
 
-    for dtype in set(result.dtypes):
+    for dtype in set(result.dtypes):  # ty: ignore[invalid-argument-type]
         cols = result.select_dtypes([dtype]).columns
         if isinstance(dtype, ExtensionDtype):
             # GH#55484 margin_dummy may be object-dtype when row_margin was
             # initialized with dtype=object (len(cols)==0 path); cast back.
             margin_dummy[cols] = margin_dummy[cols].astype(dtype)
-        elif dtype != object and (margin_dummy[cols].dtypes == object).all():
+        elif dtype != object and (margin_dummy[cols].dtypes == object).all():  # ty: ignore[missing-union-attribute]
             # GH#55484 object-initialized row_margin can leave non-EA columns
             # as object (mixed-values case); astype back to the target dtype.
             margin_dummy[cols] = margin_dummy[cols].astype(dtype)
@@ -617,11 +617,11 @@ def _generate_marginal_results(
                 else:
                     all_key = margins_name
                 table_pieces.append(piece)
-                transformed_piece = margin[key].to_frame().T
+                transformed_piece = margin[key].to_frame().T  # ty: ignore[missing-union-attribute]
                 if isinstance(piece.index, MultiIndex):
                     # We are adding an empty level
                     transformed_piece.index = MultiIndex.from_tuples(
-                        [all_key],
+                        [all_key],  # ty: ignore[invalid-argument-type]
                         names=[*piece.index.names, None],
                     )
                 else:
@@ -641,7 +641,7 @@ def _generate_marginal_results(
             return result
     else:
         result = table
-        margin_keys = table.columns
+        margin_keys = table.columns  # ty: ignore[unsound-assignment]
 
     if len(cols) > 0:
         row_margin = (
@@ -654,7 +654,7 @@ def _generate_marginal_results(
         # GH#26568. Use names instead of indices in case of numeric names
         new_order_indices = itertools.chain([len(cols)], range(len(cols)))
         new_order_names = [row_margin.index.names[i] for i in new_order_indices]
-        row_margin.index = row_margin.index.reorder_levels(new_order_names)
+        row_margin.index = row_margin.index.reorder_levels(new_order_names)  # ty: ignore[missing-union-attribute]
     else:
         # GH#55484 use object dtype so setitem works for grand-margin scalars
         # whose dtype cannot hold NA (e.g. IntervalDtype with integer subtype);
@@ -938,7 +938,7 @@ def pivot(
         # error: Unsupported operand types for + ("List[Any]" and "ExtensionArray")
         # error: Unsupported left operand type for + ("ExtensionArray")
         indexed = data.set_index(
-            cols + columns_listlike,  # type: ignore[operator]
+            cols + columns_listlike,  # type: ignore[operator]  # ty: ignore[unsupported-operator]
             append=append,
         )
     else:
@@ -954,10 +954,10 @@ def pivot(
                     data._constructor_sliced(data.index, name=data.index.name)
                 ]
         else:
-            index_list = [data[idx] for idx in com.convert_to_list_like(index)]
+            index_list = [data[idx] for idx in com.convert_to_list_like(index)]  # ty: ignore[invalid-assignment]
 
         data_columns = [data[col] for col in columns_listlike]
-        index_list.extend(data_columns)
+        index_list.extend(data_columns)  # ty: ignore[invalid-argument-type]
         multiindex = MultiIndex.from_arrays(index_list)
 
         if is_list_like(values) and not isinstance(values, tuple):
@@ -967,14 +967,14 @@ def pivot(
             value_labels = Index(values, tupleize_cols=False)
             indexed = (
                 data[values].set_axis(multiindex, axis=0).set_axis(value_labels, axis=1)
-            )
+            )  # ty: ignore[unsound-assignment]
         else:
             indexed = data._constructor_sliced(data[values]._values, index=multiindex)
     # error: Argument 1 to "unstack" of "DataFrame" has incompatible type "Union
     # [List[Any], ExtensionArray, ndarray[Any, Any], Index, Series]"; expected
     # "Hashable"
     # unstack with a MultiIndex returns a DataFrame
-    result = cast("DataFrame", indexed.unstack(columns_listlike))  # type: ignore[arg-type]
+    result = cast("DataFrame", indexed.unstack(columns_listlike))  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
     result.index.names = [
         name if name is not lib.no_default else None for name in result.index.names
     ]
@@ -1196,7 +1196,7 @@ def crosstab(
         margins_name=margins_name,
         dropna=dropna,
         observed=dropna,
-        **kwargs,  # type: ignore[arg-type]
+        **kwargs,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
     )
 
     # Post-process
@@ -1236,8 +1236,8 @@ def _normalize(
         except KeyError as err:
             raise ValueError("Not a valid normalize argument") from err
 
-        table = f(table)
-        table = table.fillna(0)
+        table = f(table)  # ty: ignore[unsound-assignment]
+        table = table.fillna(0)  # ty: ignore[unsound-assignment]
 
     elif margins is True:
         # keep index and column of pivoted table
@@ -1253,7 +1253,7 @@ def _normalize(
         index_margin = table.iloc[-1, :-1]
 
         # keep the core table
-        table = table.iloc[:-1, :-1]
+        table = table.iloc[:-1, :-1]  # ty: ignore[unsound-assignment]
 
         # Normalize core
         table = _normalize(table, normalize=normalize, margins=False)
@@ -1295,7 +1295,7 @@ def _normalize(
     else:
         raise ValueError("Not a valid margins argument")
 
-    return table
+    return table  # ty: ignore[unsound-return]
 
 
 def _get_names(arrs, names, prefix: str = "row") -> list[Any]:

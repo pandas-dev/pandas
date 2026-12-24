@@ -92,9 +92,9 @@ def truediv_object_array(
 
 class Timedelta(timedelta):
     _creso: int
-    min: ClassVar[Timedelta]
-    max: ClassVar[Timedelta]
-    resolution: ClassVar[Timedelta]
+    min: ClassVar[Timedelta]  # ty: ignore[incompatible-mutable-override]
+    max: ClassVar[Timedelta]  # ty: ignore[incompatible-mutable-override]
+    resolution: ClassVar[Timedelta]  # ty: ignore[incompatible-mutable-override]
     value: int  # np.int64
     _value: int  # np.int64
     # error: "__new__" must return a class instance (got "NaTType")

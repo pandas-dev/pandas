@@ -220,7 +220,7 @@ class BaseMaskedArray(OpsMixin, ExtensionArray):
 
     @classmethod
     def _from_sequence(cls, scalars, *, dtype=None, copy: bool = False) -> Self:
-        values, mask = cls._coerce_to_array(scalars, dtype=dtype, copy=copy)
+        values, mask = cls._coerce_to_array(scalars, dtype=dtype, copy=copy)  # ty: ignore[invalid-argument-type]
         return cls(values, mask)
 
     def _cast_pointwise_result(self, values) -> ArrayLike:
@@ -326,7 +326,7 @@ class BaseMaskedArray(OpsMixin, ExtensionArray):
                 if limit_area == "inside":
                     new_mask[:first] |= mask[:first]
                     new_mask[last + 1 :] |= mask[last + 1 :]
-                elif limit_area == "outside":
+                elif limit_area == "outside":  # ty: ignore[redundant-condition-strict]
                     new_mask[first + 1 : last] |= mask[first + 1 : last]
 
             if copy:
@@ -541,7 +541,7 @@ class BaseMaskedArray(OpsMixin, ExtensionArray):
         self._data[key] = value
         self._mask[key] = mask
 
-    def __contains__(self, key) -> bool:
+    def __contains__(self, key) -> bool:  # ty: ignore[lost-keyword-for-regular-parameter]
         if isna(key) and key is not self.dtype.na_value:
             # GH#52840
             if lib.is_float(key) and is_nan_na():
@@ -572,7 +572,7 @@ class BaseMaskedArray(OpsMixin, ExtensionArray):
 
     @property
     def shape(self) -> Shape:
-        return self._data.shape
+        return self._data.shape  # ty: ignore[unsound-return]
 
     @property
     def ndim(self) -> int:
@@ -848,7 +848,7 @@ class BaseMaskedArray(OpsMixin, ExtensionArray):
                 #  downstream, so the sentinel goes unused
                 na_value = lib.no_default
             else:
-                na_value = np.datetime64("NaT", unit)  # type: ignore[call-overload]
+                na_value = np.datetime64("NaT", unit)  # type: ignore[call-overload]  # ty: ignore[no-matching-overload]
         else:
             na_value = lib.no_default
 
@@ -1105,7 +1105,7 @@ class BaseMaskedArray(OpsMixin, ExtensionArray):
             elif op_name in {"divmod", "rdivmod"}:
                 # GH#62196
                 res = self._maybe_mask_result(result, mask)
-                return res, res.copy()
+                return res, res.copy()  # ty: ignore[missing-union-attribute]
         else:
             # Make sure we do this before the "pow" mask checks
             #  to get an expected exception message on shape mismatch.
@@ -1135,7 +1135,7 @@ class BaseMaskedArray(OpsMixin, ExtensionArray):
             # x ** 0 is 1.
             mask = np.where((self._data == 0) & ~self._mask, False, mask)
 
-        return self._maybe_mask_result(result, mask)
+        return self._maybe_mask_result(result, mask)  # ty: ignore[invalid-argument-type]
 
     _logical_method = _arith_method
 
@@ -1231,7 +1231,7 @@ class BaseMaskedArray(OpsMixin, ExtensionArray):
             from pandas.core.arrays import TimedeltaArray
 
             unit = np.datetime_data(result.dtype)[0]
-            result[mask] = np.timedelta64("NaT", unit)  # type: ignore[call-overload]
+            result[mask] = np.timedelta64("NaT", unit)  # type: ignore[call-overload]  # ty: ignore[no-matching-overload]
 
             if not isinstance(result, TimedeltaArray):
                 return TimedeltaArray._simple_new(result, dtype=result.dtype)
@@ -1287,7 +1287,7 @@ class BaseMaskedArray(OpsMixin, ExtensionArray):
         allow_fill: bool = False,
         fill_value: Scalar | None = None,
         axis: AxisInt = 0,
-    ) -> Self:
+    ) -> Self:  # ty: ignore[lost-keyword-for-regular-parameter]
         # we always fill with 1 internally
         # to avoid upcasting
         data_fill_value = (
@@ -1318,7 +1318,7 @@ class BaseMaskedArray(OpsMixin, ExtensionArray):
 
     # error: Return type "BooleanArray" of "isin" incompatible with return type
     # "ndarray" in supertype "ExtensionArray"
-    def isin(self, values: ArrayLike) -> BooleanArray:  # type: ignore[override]
+    def isin(self, values: ArrayLike) -> BooleanArray:  # type: ignore[override]  # ty: ignore[incompatible-method-override]
         from pandas.core.arrays import BooleanArray
 
         # algorithms.isin will eventually convert values to an ndarray, so no extra
@@ -1686,7 +1686,7 @@ class BaseMaskedArray(OpsMixin, ExtensionArray):
         arr = IntegerArray(value_counts, mask)
         index = Index(
             self.dtype.construct_array_type()(
-                keys,  # type: ignore[arg-type]
+                keys,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
                 mask_index,
             ),
             copy=False,
@@ -1787,7 +1787,7 @@ class BaseMaskedArray(OpsMixin, ExtensionArray):
                 out_mask = np.zeros(res.shape, dtype=bool)
         else:
             out_mask = np.zeros(res.shape, dtype=bool)
-        return self._maybe_mask_result(res, mask=out_mask)
+        return self._maybe_mask_result(res, mask=out_mask)  # ty: ignore[invalid-explicit-return]
 
     # ------------------------------------------------------------------
     # Reductions
@@ -2095,7 +2095,7 @@ class BaseMaskedArray(OpsMixin, ExtensionArray):
             else:
                 # Kleene logic: False | NA = NA, True | NA = True
                 mask = ~result & self._mask.any(axis=axis)
-            return self._maybe_mask_result(result, mask)
+            return self._maybe_mask_result(result, mask)  # ty: ignore[invalid-argument-type, invalid-explicit-return]
 
         if skipna:
             return result
@@ -2189,7 +2189,7 @@ class BaseMaskedArray(OpsMixin, ExtensionArray):
             else:
                 # Kleene logic: True & NA = NA, False & NA = False
                 mask = result & self._mask.any(axis=axis)
-            return self._maybe_mask_result(result, mask)
+            return self._maybe_mask_result(result, mask)  # ty: ignore[invalid-argument-type, invalid-explicit-return]
 
         if skipna:
             return result
@@ -2242,9 +2242,9 @@ class BaseMaskedArray(OpsMixin, ExtensionArray):
             **kwargs,
         )
         if not copy:
-            return self  # type: ignore[return-value]
+            return self  # type: ignore[return-value]  # ty: ignore[invalid-explicit-return]
         if self.dtype.kind == "f":
-            return type(self)._simple_new(data, mask)  # type: ignore[return-value]
+            return type(self)._simple_new(data, mask)  # type: ignore[return-value]  # ty: ignore[invalid-explicit-return]
         else:
             from pandas.core.arrays import FloatingArray
 
@@ -2330,7 +2330,7 @@ class BaseMaskedArray(OpsMixin, ExtensionArray):
         libgroupby.group_quantile(
             out,
             values=vals,
-            mask=mask,  # type: ignore[arg-type]
+            mask=mask,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
             sort_idx=sort_idx,
             qs=qs,
             interpolation=interpolation,
@@ -2349,7 +2349,7 @@ class BaseMaskedArray(OpsMixin, ExtensionArray):
                 warnings.filterwarnings("ignore", category=RuntimeWarning)
                 out = out.astype(self.dtype.numpy_dtype)
 
-        return self._maybe_mask_result(out, result_mask)
+        return self._maybe_mask_result(out, result_mask)  # ty: ignore[invalid-explicit-return]
 
 
 def transpose_homogeneous_masked_arrays(

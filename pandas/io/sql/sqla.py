@@ -120,7 +120,7 @@ class SQLAlchemyEngine(BaseEngine):
 def get_engine(engine: str) -> BaseEngine:
     """return our implementation"""
     if engine == "auto":
-        engine = config["io"]["sql"]["engine"]
+        engine = config["io"]["sql"]["engine"]  # ty: ignore[unsound-assignment]
 
     if engine == "auto":
         # try engines in this order
@@ -218,7 +218,7 @@ class SQLDatabase(PandasSQL):
             execute_function = self.con.execute
 
         try:
-            return execute_function(sql, *args, **kwargs)
+            return execute_function(sql, *args, **kwargs)  # ty: ignore[invalid-argument-type, no-matching-overload]
         except SQLAlchemyError as exc:
             raise DatabaseError(f"Execution failed on sql '{sql}': {exc}") from exc
 
@@ -442,7 +442,7 @@ class SQLDatabase(PandasSQL):
 
         Returns the table and whether it was (re)created.
         """
-        if dtype:
+        if dtype:  # ty: ignore[truthiness-test-of-none-union]
             if not is_dict_like(dtype):
                 # error: Value expression in dictionary comprehension has incompatible
                 # type "Union[ExtensionDtype, str, dtype[Any], Type[object],
@@ -450,13 +450,13 @@ class SQLDatabase(PandasSQL):
                 # Type[str], Type[float], Type[int], Type[complex], Type[bool],
                 # Type[object]]]]"; expected type "Union[ExtensionDtype, str,
                 # dtype[Any], Type[object]]"
-                dtype = dict.fromkeys(frame, dtype)  # type: ignore[arg-type]
+                dtype = dict.fromkeys(frame, dtype)  # type: ignore[arg-type]  # ty: ignore[invalid-assignment]
             else:
                 dtype = cast("Mapping[Hashable, Any]", dtype)
 
             from sqlalchemy.types import TypeEngine
 
-            for col, my_type in dtype.items():
+            for col, my_type in dtype.items():  # ty: ignore[missing-union-attribute]
                 if isinstance(my_type, type) and issubclass(my_type, TypeEngine):
                     pass
                 elif isinstance(my_type, TypeEngine):
@@ -605,7 +605,7 @@ class SQLDatabase(PandasSQL):
         from sqlalchemy import inspect as sqlalchemy_inspect
 
         insp = sqlalchemy_inspect(self.con)
-        return insp.has_table(name, schema or self.meta.schema)
+        return insp.has_table(name, schema or self.meta.schema)  # ty: ignore[unsound-return]
 
     def get_table(self, table_name: str, schema: str | None = None) -> Table:
         from sqlalchemy import (

@@ -174,7 +174,7 @@ class GroupByNthSelector:
         n: PositionalIndexer | tuple[int | slice, ...],
         dropna: Literal["any", "all"] | None = None,
     ) -> DataFrame | Series:
-        return self.groupby_object._nth(n, dropna)
+        return self.groupby_object._nth(n, dropna)  # ty: ignore[unsound-return]
 
     def __getitem__(
         self, n: PositionalIndexer | tuple[int | slice, ...]
@@ -185,4 +185,4 @@ class GroupByNthSelector:
             Pandas4Warning,
             stacklevel=find_stack_level(),
         )
-        return self.groupby_object._nth(n)
+        return self.groupby_object._nth(n)  # ty: ignore[unsound-return]

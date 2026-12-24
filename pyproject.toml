@@ -644,34 +644,27 @@ force_sort_within_sections = true
 skip_glob = "env"
 skip = "pandas/__init__.py"
 
-[tool.pyright]
-pythonVersion = "3.12"
-typeCheckingMode = "basic"
-useLibraryCodeForTypes = false
+[tool.ty.src]
 include = ["pandas"]
-exclude = ["pandas/tests", "pandas/io/clipboard", "pandas/util/version", "pandas/core/_numba/extensions.py"]
-# enable subset of "strict"
-reportDuplicateImport = true
-reportInconsistentConstructor = true
-reportInvalidStubStatement = true
-reportOverlappingOverload = true
-reportPropertyTypeMismatch = true
-reportUntypedClassDecorator = true
-reportUntypedFunctionDecorator = true
-reportUntypedNamedTuple = true
-reportUnusedImport = true
-disableBytesTypePromotions = true
-# disable subset of "basic"
-reportArgumentType = false
-reportAssignmentType = false
-reportAttributeAccessIssue = false
-reportCallIssue = false
-reportGeneralTypeIssues = false
-reportIndexIssue = false
-reportMissingModuleSource = false
-reportOperatorIssue = false
-reportOptionalMemberAccess = false
-reportReturnType = false
+exclude = ["pandas/tests", "pandas/io/clipboard", "pandas/util/version"]
+
+[tool.ty.environment]
+python-platform = "all"
+
+[tool.ty.analysis]
+respect-type-ignore-comments = false
+return-type-inference = "always"
+strict-equality-semantics = true
+strict-generic-narrowing = true
+allowed-unresolved-imports = ["pandas._version_meson", "lxml.etree"]
+# pyarrow generates most of the functions in pyarrow.compute at runtime and has no
+# type stubs. Remove this if pyarrow adds them.
+replace-imports-with-any = ["pyarrow.compute"]
+
+[tool.ty.rules]
+all = "error"
+missing-override-decorator = "ignore"
+missing-direct-dependency = "ignore"
 
 [tool.coverage.run]
 # Reported coverage will be less than expected due to

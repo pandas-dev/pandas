@@ -212,7 +212,7 @@ def melt(
                 f"the DataFrame: {missing_labels}"
             )
         if value_vars_was_not_none:
-            frame = frame.iloc[:, algos.unique(idx)]
+            frame = frame.iloc[:, algos.unique(idx)]  # ty: ignore[unsound-assignment]
         else:
             frame = frame.copy(deep=False)
     else:
@@ -286,7 +286,7 @@ def melt(
         taker = np.tile(np.arange(len(frame)), num_cols_adjusted)
         result.index = frame.index.take(taker)
 
-    return result
+    return result  # ty: ignore[unsound-return]
 
 
 @set_module("pandas")
@@ -364,7 +364,7 @@ def lreshape(
         pivot_cols.append(target)
         all_cols = all_cols.union(names)
 
-    id_cols = list(data.columns.difference(all_cols))  # type: ignore[arg-type]
+    id_cols = list(data.columns.difference(all_cols))  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
     for col in id_cols:
         mdata[col] = np.tile(data[col]._values, K)
 
@@ -690,6 +690,6 @@ def wide_to_long(
     new = df[id_vars]
 
     if len(i) == 1:
-        return new.set_index(i).join(melted)
+        return new.set_index(i).join(melted)  # ty: ignore[unsound-return]
     else:
-        return new.merge(melted.reset_index(), on=i).set_index([*i, j])
+        return new.merge(melted.reset_index(), on=i).set_index([*i, j])  # ty: ignore[unsound-return]

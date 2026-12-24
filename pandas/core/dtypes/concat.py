@@ -53,7 +53,7 @@ def _is_nonempty(x: ArrayLike, axis: AxisInt) -> bool:
     # 1-d dtypes always are included here
     if x.ndim <= axis:
         return True
-    return x.shape[axis] > 0
+    return x.shape[axis] > 0  # ty: ignore[unsound-return]
 
 
 def concat_compat(
@@ -228,7 +228,7 @@ def _get_result_dtype(
     else:
         # error: Argument 1 to "np_find_common_type" has incompatible type
         # "*Set[Union[ExtensionDtype, Any]]"; expected "dtype[Any]"
-        target_dtype = np_find_common_type(*dtypes)  # type: ignore[arg-type]
+        target_dtype = np_find_common_type(*dtypes)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
 
     return any_ea, kinds, target_dtype
 
@@ -349,13 +349,13 @@ def union_categoricals(
         x: CategoricalIndex | Series | Categorical,
     ) -> Categorical:
         if isinstance(x, (ABCCategoricalIndex, ABCSeries)):
-            return x._values
+            return x._values  # ty: ignore[invalid-explicit-return]
         elif isinstance(x, Categorical):
             return x
         else:
             raise TypeError("all components to combine must be Categorical")
 
-    to_union = cast("list[Categorical]", [_maybe_unwrap(x) for x in to_union])
+    to_union = cast("list[Categorical]", [_maybe_unwrap(x) for x in to_union])  # ty: ignore[redundant-cast]
     first = to_union[0]
 
     if not lib.dtypes_all_equal([obj.categories.dtype for obj in to_union]):
@@ -370,7 +370,7 @@ def union_categoricals(
         all_codes = [first._encode_with_my_categories(x)._codes for x in to_union]
         new_codes = np.concatenate(all_codes)
 
-        if sort_categories and not ignore_order and ordered:
+        if sort_categories and not ignore_order and ordered:  # ty: ignore[truthiness-test-of-none-union]
             raise TypeError("Cannot use sort_categories=True with ordered Categoricals")
 
         if sort_categories and not categories.is_monotonic_increasing:
@@ -380,7 +380,7 @@ def union_categoricals(
             from pandas.core.algorithms import take_nd
 
             new_codes = take_nd(indexer, new_codes, fill_value=-1)
-    elif ignore_order or all(not c.ordered for c in to_union):
+    elif ignore_order or all(not c.ordered for c in to_union):  # ty: ignore[truthiness-test-of-none-union]
         # different categories - union and recode
         cats = first.categories.append([c.categories for c in to_union[1:]])
         categories = cats.unique()

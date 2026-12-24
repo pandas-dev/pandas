@@ -580,7 +580,7 @@ def read_excel(
         # make sure to close opened file handles
         if should_close:
             source.close()
-    return data
+    return data  # ty: ignore[unsound-return]
 
 
 _WorkbookT = TypeVar("_WorkbookT")
@@ -634,11 +634,11 @@ class BaseExcelReader(Generic[_WorkbookT]):
                 # pyxlsb: opens a TemporaryFile
                 # openpyxl: https://stackoverflow.com/questions/31416842/
                 #     openpyxl-does-not-close-excel-workbook-in-read-only-mode
-                self.book.close()
+                self.book.close()  # ty: ignore[not-callable]
             elif hasattr(self.book, "release_resources"):
                 # xlrd
                 # https://github.com/python-excel/xlrd/blob/2.0.1/xlrd/book.py#L548
-                self.book.release_resources()
+                self.book.release_resources()  # ty: ignore[not-callable]
         self.handles.close()
 
     @property
@@ -753,7 +753,7 @@ class BaseExcelReader(Generic[_WorkbookT]):
             return self._check_skiprows_func(partial(f, skiprows), header_rows + nrows)
         if callable(skiprows):
             return self._check_skiprows_func(
-                skiprows,
+                skiprows,  # ty: ignore[invalid-argument-type]
                 header_rows + nrows,
             )
         # else unexpected skiprows type: read_excel will not optimize
@@ -802,7 +802,7 @@ class BaseExcelReader(Generic[_WorkbookT]):
             sheets = [sheet_name]
 
         # handle same-type duplicates.
-        sheets = cast("list[int] | list[str]", list(dict.fromkeys(sheets).keys()))
+        sheets = cast("list[int] | list[str]", list(dict.fromkeys(sheets).keys()))  # ty: ignore[disjoint-cast]
 
         output = {}
 
@@ -909,7 +909,7 @@ class BaseExcelReader(Generic[_WorkbookT]):
 
             # fill parent rows before their children, whatever order the
             # header rows were passed in (GH#47011)
-            for row in sorted(header):
+            for row in sorted(header):  # ty: ignore[invalid-argument-type]
                 row += offset
                 if row > len(data) - 1:
                     raise ValueError(
@@ -921,7 +921,7 @@ class BaseExcelReader(Generic[_WorkbookT]):
 
             if index_col is not None:
                 for row in header:
-                    header_name, _ = pop_header_name(data[row + offset], index_col)
+                    header_name, _ = pop_header_name(data[row + offset], index_col)  # ty: ignore[unsupported-operator]
                     header_names.append(header_name)
 
         # If there is a MultiIndex header and an index then there is also
@@ -943,7 +943,7 @@ class BaseExcelReader(Generic[_WorkbookT]):
                 has_index_names = all(
                     x == "" or x is None
                     for i, x in enumerate(potential_index_names)
-                    if not control_row[i] and i not in index_col_set
+                    if not control_row[i] and i not in index_col_set  # ty: ignore[possibly-unresolved-reference]
                 )
 
         if is_list_like(index_col):
@@ -967,13 +967,13 @@ class BaseExcelReader(Generic[_WorkbookT]):
                 assert isinstance(index_col, Sequence)
 
                 for col in index_col:
-                    last = data[offset][col]
+                    last = data[offset][col]  # ty: ignore[invalid-argument-type]
 
                     for row in range(offset + 1, len(data)):
-                        if data[row][col] == "" or data[row][col] is None:
-                            data[row][col] = last
+                        if data[row][col] == "" or data[row][col] is None:  # ty: ignore[invalid-argument-type]
+                            data[row][col] = last  # ty: ignore[invalid-assignment]
                         else:
-                            last = data[row][col]
+                            last = data[row][col]  # ty: ignore[invalid-argument-type]
 
         # GH 12292 : error when read one empty column from excel file
         try:
@@ -1003,7 +1003,7 @@ class BaseExcelReader(Generic[_WorkbookT]):
 
             output[asheetname] = parser.read(nrows=nrows)
 
-            if header_names and len(output[asheetname].columns) > 0:
+            if header_names and len(output[asheetname].columns) > 0:  # ty: ignore[truthiness-test-of-none-union]
                 output[asheetname].columns = output[asheetname].columns.set_names(
                     header_names
                 )
@@ -1255,14 +1255,14 @@ class ExcelWriter(Generic[_WorkbookT]):
     ) -> Self:
         # only switch class if generic(ExcelWriter)
         if cls is ExcelWriter:
-            if engine is None or (isinstance(engine, str) and engine == "auto"):
+            if engine is None or (isinstance(engine, str) and engine == "auto"):  # ty: ignore[redundant-condition-strict]
                 if isinstance(path, str):
                     ext = os.path.splitext(path)[-1][1:]
                 else:
                     ext = "xlsx"
 
                 try:
-                    engine = config["io"]["excel"][ext]["writer"]
+                    engine = config["io"]["excel"][ext]["writer"]  # ty: ignore[unsound-assignment]
                     if engine == "auto":
                         engine = get_default_engine(ext, mode="writer")
                 except KeyError as err:
@@ -1274,7 +1274,7 @@ class ExcelWriter(Generic[_WorkbookT]):
             #  "type[ExcelWriter[Any]]", variable has type "type[Self]")
             cls = get_writer(engine)  # type: ignore[assignment]
 
-        return object.__new__(cls)
+        return object.__new__(cls)  # ty: ignore[invalid-explicit-return]
 
     @property
     def supported_extensions(self) -> tuple[str, ...]:
@@ -1410,14 +1410,14 @@ class ExcelWriter(Generic[_WorkbookT]):
         return self._if_sheet_exists
 
     def __fspath__(self) -> str:
-        return getattr(self._handles.handle, "name", "")
+        return getattr(self._handles.handle, "name", "")  # ty: ignore[unsound-return]
 
     def _get_sheet_name(self, sheet_name: str | None) -> str:
         if sheet_name is None:
-            sheet_name = self._cur_sheet
+            sheet_name = self._cur_sheet  # ty: ignore[unsound-assignment]
         if sheet_name is None:  # pragma: no cover
             raise ValueError("Must pass explicit sheet_name or set _cur_sheet property")
-        return sheet_name
+        return sheet_name  # ty: ignore[unsound-return]
 
     def _value_with_fmt(
         self, val
@@ -1465,7 +1465,7 @@ class ExcelWriter(Generic[_WorkbookT]):
                     UserWarning,
                     stacklevel=find_stack_level(),
                 )
-        return val, fmt
+        return val, fmt  # ty: ignore[invalid-explicit-return]
 
     @classmethod
     def check_extension(cls, ext: str) -> Literal[True]:
@@ -1721,7 +1721,7 @@ class ExcelFile:
                     "an engine manually."
                 )
 
-            engine = config["io"]["excel"][ext]["reader"]
+            engine = config["io"]["excel"][ext]["reader"]  # ty: ignore[unsound-assignment]
             if engine == "auto":
                 engine = get_default_engine(ext, mode="reader")
                 # GH#56542 - the calamine engine will become the default
@@ -1949,7 +1949,7 @@ class ExcelFile:
             skipfooter=skipfooter,
             dtype_backend=dtype_backend,
             **kwds,
-        )
+        )  # ty: ignore[unsound-return]
 
     @property
     def book(self):

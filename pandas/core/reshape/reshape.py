@@ -302,15 +302,15 @@ class _Unstacker:
             new_values, index=index, columns=columns, dtype=new_values.dtype, copy=False
         )
         if isinstance(values, np.ndarray):
-            base, new_base = values.base, new_values.base
+            base, new_base = values.base, new_values.base  # ty: ignore[missing-union-attribute]
         elif isinstance(values, NDArrayBackedExtensionArray):
-            base, new_base = values._ndarray.base, new_values._ndarray.base
+            base, new_base = values._ndarray.base, new_values._ndarray.base  # ty: ignore[missing-union-attribute]
         else:
             base, new_base = 1, 2  # type: ignore[assignment]
         if base is new_base:
             # We can only get here if one of the dimensions is size 1
             result._mgr.add_references(obj._mgr)
-        return result
+        return result  # ty: ignore[unsound-return]
 
     def unstack_block_values(self, values, fill_value=None):
         """
@@ -382,7 +382,7 @@ class _Unstacker:
         new_levels: FrozenList | list[Index]
 
         if isinstance(value_columns, MultiIndex):
-            new_levels = value_columns.levels + (self.removed_level_full,)  # pyright: ignore[reportOperatorIssue] # noqa: RUF005
+            new_levels = value_columns.levels + (self.removed_level_full,)  # noqa: RUF005
             new_names = value_columns.names + (self.removed_name,)  # noqa: RUF005
 
             new_codes = [lab.take(propagator) for lab in value_columns.codes]
@@ -439,7 +439,7 @@ class _Unstacker:
             level, level_codes = self.new_index_levels[0], result_codes[0]
             if lib.has_sentinel(level_codes, -1):
                 level = level.insert(len(level), level._na_value)
-            return level.take(level_codes).rename(self.new_index_names[0])
+            return level.take(level_codes).rename(self.new_index_names[0])  # ty: ignore[unsound-return]
 
         return MultiIndex(
             levels=self.new_index_levels,
@@ -580,7 +580,7 @@ def unstack(
         if isinstance(obj.index, MultiIndex):
             return _unstack_frame(obj, level, fill_value=fill_value, sort=sort)
         else:
-            return obj.T.stack()
+            return obj.T.stack()  # ty: ignore[unsound-return]
     elif not isinstance(obj.index, MultiIndex):
         # GH 36113
         # Give nicer error messages when unstack a Series whose
@@ -650,7 +650,7 @@ def _unstack_extension_series(
     result.columns = result.columns._drop_level_numbers([0])
     # error: Incompatible return value type (got "DataFrame | Series", expected
     # "DataFrame")
-    return result  # type: ignore[return-value]
+    return result  # type: ignore[return-value]  # ty: ignore[invalid-explicit-return]
 
 
 def stack(
@@ -742,7 +742,7 @@ def stack_multiple(frame: DataFrame, level, dropna: bool = True, sort: bool = Tr
         for lev in level:
             # error: Incompatible types in assignment (expression has type
             # "Series | DataFrame", variable has type "DataFrame")
-            result = stack(result, lev, dropna=dropna, sort=sort)  # type: ignore[assignment]
+            result = stack(result, lev, dropna=dropna, sort=sort)  # type: ignore[assignment]  # ty: ignore[invalid-argument-type]
 
     # Otherwise, level numbers may change as each successive level is stacked
     elif all(isinstance(lev, int) for lev in level):
@@ -757,7 +757,7 @@ def stack_multiple(frame: DataFrame, level, dropna: bool = True, sort: bool = Tr
             lev = level.pop(0)
             # error: Incompatible types in assignment (expression has type
             # "Series | DataFrame", variable has type "DataFrame")
-            result = stack(result, lev, dropna=dropna, sort=sort)  # type: ignore[assignment]
+            result = stack(result, lev, dropna=dropna, sort=sort)  # type: ignore[assignment]  # ty: ignore[invalid-argument-type]
             # Decrement all level numbers greater than current, as these
             # have now shifted down by one
             level = [v if v <= lev else v - 1 for v in level]
@@ -774,7 +774,7 @@ def stack_multiple(frame: DataFrame, level, dropna: bool = True, sort: bool = Tr
 def _stack_multi_column_index(columns: MultiIndex) -> MultiIndex | Index:
     """Creates a MultiIndex from the first N-1 levels of this MultiIndex."""
     if len(columns.levels) <= 2:
-        return columns.levels[0]._rename(name=columns.names[0])
+        return columns.levels[0]._rename(name=columns.names[0])  # ty: ignore[unsound-return]
 
     levs = (
         [lev[c] if c >= 0 else None for c in codes]
@@ -863,7 +863,7 @@ def _stack_multi_columns(
         # but if unsorted can get a boolean
         # indexer
         if not isinstance(loc, slice):
-            slice_len = len(loc)  # type: ignore[arg-type]  # pyright: ignore[reportArgumentType]
+            slice_len = len(loc)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
         else:
             slice_len = loc.stop - loc.start
 
@@ -927,7 +927,7 @@ def _stack_multi_columns(
     if dropna:
         result = result.dropna(axis=0, how="all")
 
-    return result
+    return result  # ty: ignore[invalid-explicit-return]
 
 
 def _reorder_for_extension_array_stack(

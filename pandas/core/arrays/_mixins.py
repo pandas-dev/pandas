@@ -162,7 +162,7 @@ class NDArrayBackedExtensionArray(NDArrayBacked, ExtensionArray):
             return TimedeltaArray._simple_new(td64_values, dtype=dtype)
         # error: Argument "dtype" to "view" of "ndarray" has incompatible type
         # "ExtensionDtype | dtype[Any]"; expected "dtype[Any] | _HasDType[dtype[Any]]"
-        return arr.view(dtype=dtype)  # type: ignore[arg-type]
+        return arr.view(dtype=dtype)  # type: ignore[arg-type]  # ty: ignore[no-matching-overload]
 
     def take(
         self,
@@ -216,11 +216,11 @@ class NDArrayBackedExtensionArray(NDArrayBacked, ExtensionArray):
 
     def _cast_pointwise_result(self, values: ArrayLike) -> ArrayLike:
         if not (isinstance(values, np.ndarray) and values.dtype == object):
-            values = construct_1d_object_array_from_listlike(values)  # type: ignore[arg-type]
-        return lib.maybe_convert_objects(values, convert_non_numeric=True)
+            values = construct_1d_object_array_from_listlike(values)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
+        return lib.maybe_convert_objects(values, convert_non_numeric=True)  # ty: ignore[no-matching-overload]
 
     # Signature of "argmin" incompatible with supertype "ExtensionArray"
-    def argmin(self, axis: AxisInt = 0, skipna: bool = True):  # type: ignore[override]
+    def argmin(self, axis: AxisInt = 0, skipna: bool = True):  # type: ignore[override]  # ty: ignore[incompatible-method-override]
         # override base class by adding axis keyword
         validate_bool_kwarg(skipna, "skipna")
         if not skipna and self._hasna:
@@ -228,7 +228,7 @@ class NDArrayBackedExtensionArray(NDArrayBacked, ExtensionArray):
         return nargminmax(self, "argmin", axis=axis)
 
     # Signature of "argmax" incompatible with supertype "ExtensionArray"
-    def argmax(self, axis: AxisInt = 0, skipna: bool = True):  # type: ignore[override]
+    def argmax(self, axis: AxisInt = 0, skipna: bool = True):  # type: ignore[override]  # ty: ignore[incompatible-method-override]
         # override base class by adding axis keyword
         validate_bool_kwarg(skipna, "skipna")
         if not skipna and self._hasna:
@@ -392,7 +392,7 @@ class NDArrayBackedExtensionArray(NDArrayBacked, ExtensionArray):
     def __getitem__(
         self,
         key: PositionalIndexer2D,
-    ) -> Self | Any:
+    ) -> Self | Any:  # ty: ignore[lost-keyword-for-regular-parameter]
         if lib.is_integer(key):
             # fast-path
             result = self._ndarray[key]
@@ -405,7 +405,7 @@ class NDArrayBackedExtensionArray(NDArrayBacked, ExtensionArray):
 
         # error: Incompatible types in assignment (expression has type "ExtensionArray",
         # variable has type "Union[int, slice, ndarray]")
-        key = extract_array(key, extract_numpy=True)  # type: ignore[assignment]
+        key = extract_array(key, extract_numpy=True)  # type: ignore[assignment]  # ty: ignore[invalid-assignment]
         key = check_array_indexer(self, key)
         result = self._ndarray[key]
         if lib.is_scalar(result):
@@ -434,7 +434,7 @@ class NDArrayBackedExtensionArray(NDArrayBacked, ExtensionArray):
                 npvalues = npvalues.copy()
             elif self._readonly:
                 raise ValueError("Cannot modify read-only array")
-            func(npvalues, limit=limit, limit_area=limit_area, mask=mask.T)
+            func(npvalues, limit=limit, limit_area=limit_area, mask=mask.T)  # ty: ignore[invalid-argument-type]
             npvalues = npvalues.T
 
             if copy:
@@ -470,7 +470,7 @@ class NDArrayBackedExtensionArray(NDArrayBacked, ExtensionArray):
         mask = self.isna()
         if limit is not None and limit < len(self):
             # mypy doesn't like that mask can be an EA which need not have `cumsum`
-            modify = mask.cumsum() > limit  # type: ignore[union-attr]
+            modify = mask.cumsum() > limit  # type: ignore[union-attr]  # ty: ignore[missing-union-attribute]
             if modify.any():
                 # Only copy mask if necessary
                 mask = mask.copy()
@@ -479,7 +479,7 @@ class NDArrayBackedExtensionArray(NDArrayBacked, ExtensionArray):
         # "ExtensionArray"; expected "ndarray"
         value = missing.check_value_size(
             value,
-            mask,  # type: ignore[arg-type]
+            mask,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
             len(self),
         )
 
@@ -614,7 +614,7 @@ class NDArrayBackedExtensionArray(NDArrayBacked, ExtensionArray):
 
         if dropna:
             # error: Invalid index type
-            values = self[~self.isna()]._ndarray  # type: ignore[index]
+            values = self[~self.isna()]._ndarray  # type: ignore[index]  # ty: ignore[invalid-argument-type]
         else:
             values = self._ndarray
 
@@ -643,7 +643,7 @@ class NDArrayBackedExtensionArray(NDArrayBacked, ExtensionArray):
             #  has floating dtype
             # TODO: technically __init__ isn't defined here.
             #  Should we raise NotImplementedError and handle this on NumpyEA?
-            return type(self)(res_values)  # type: ignore[call-arg]
+            return type(self)(res_values)  # type: ignore[call-arg]  # ty: ignore[missing-argument]
 
     # ------------------------------------------------------------------------
     # numpy-like methods

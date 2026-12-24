@@ -195,12 +195,14 @@ def _post_convert_dtypes(
                     # Any key that the user didn't explicitly specify
                     #  that got converted to IntegerDtype now gets converted
                     #  to numpy dtype.
-                    dtype[col] = df[col].dtype.numpy_dtype
+                    dtype[col] = df[col].dtype.numpy_dtype  # ty: ignore[missing-union-attribute]
 
             # Ignore non-existent columns from dtype mapping
             # like other parsers do
             dtype = {
-                key: pandas_dtype(dtype[key]) for key in dtype if key in df.columns
+                key: pandas_dtype(dtype[key])  # ty: ignore[invalid-argument-type]
+                for key in dtype
+                if key in df.columns
             }
 
             # GH#65056 pyarrow returns datetime.date objects which trigger
@@ -210,7 +212,7 @@ def _post_convert_dtypes(
             for col, col_dtype in dtype.items():
                 if (
                     isinstance(col_dtype, CategoricalDtype)
-                    and col_dtype.categories is not None
+                    and col_dtype.categories is not None  # ty: ignore[redundant-condition-strict]
                     and isinstance(col_dtype.categories, DatetimeIndex)
                     and df[col].dtype == np.dtype("object")
                     and lib.infer_dtype(df[col]) == "date"
@@ -245,7 +247,7 @@ def _post_convert_dtypes(
                 requested = dtype
             if (
                 isinstance(requested, CategoricalDtype)
-                and requested.categories is not None
+                and requested.categories is not None  # ty: ignore[redundant-condition-strict]
             ):
                 # the user explicitly asked for these categories
                 continue
@@ -319,7 +321,7 @@ def validate_integer_cast(original: Series, dtype: DtypeObj) -> None:
     lo, hi = original.min(), original.max()
     if isna(lo):
         return
-    info = np.iinfo(_numpy_dtype(dtype))
+    info = np.iinfo(_numpy_dtype(dtype))  # ty: ignore[no-matching-overload]
     # int() truncates exactly, so e.g. 2.0**63 does not equal int64 max
     if int(lo) < info.min or int(hi) > info.max:
         raise ValueError(
@@ -383,9 +385,9 @@ def _normalize_pytz_timezone(tz: dt.tzinfo) -> dt.tzinfo:
     if timezones.is_utc(tz):
         return dt.UTC
 
-    if tz.zone is not None:  # type: ignore[attr-defined]
+    if tz.zone is not None:  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
         try:
-            return zoneinfo.ZoneInfo(tz.zone)  # type: ignore[attr-defined]
+            return zoneinfo.ZoneInfo(tz.zone)  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
         except Exception:
             # some pytz timezones might not be available for zoneinfo
             pass
@@ -413,7 +415,7 @@ def _normalize_timezone_index(index: Index) -> Index:
     if isinstance(index.dtype, DatetimeTZDtype):
         normalized_tz = _normalize_pytz_timezone(index.dtype.tz)
         if normalized_tz is not index.dtype.tz:
-            return index.tz_convert(normalized_tz)  # type: ignore[attr-defined]
+            return index.tz_convert(normalized_tz)  # type: ignore[attr-defined]  # ty: ignore[missing-attribute, unsound-return]
 
     return index
 

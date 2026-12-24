@@ -307,7 +307,7 @@ def _maybe_cache(
             # GH#39882 and GH#35888 in case of None and NaT we get duplicates
             if not cache_array.index.is_unique:
                 cache_array = cache_array[~cache_array.index.duplicated()]
-    return cache_array
+    return cache_array  # ty: ignore[invalid-explicit-return]
 
 
 def _box_as_indexlike(
@@ -434,9 +434,9 @@ def _convert_listlike_datetimes(
                 arg = Index(arg_array, copy=False)
             # ArrowExtensionArray
             elif arg_dtype.pyarrow_dtype.tz is not None:
-                arg = arg._dt_tz_convert("UTC")
+                arg = arg._dt_tz_convert("UTC")  # ty: ignore[missing-union-attribute]
             else:
-                arg = arg._dt_tz_localize("UTC")
+                arg = arg._dt_tz_localize("UTC")  # ty: ignore[missing-union-attribute]
         return arg
 
     elif lib.is_np_dtype(arg_dtype, "M"):
@@ -537,7 +537,7 @@ def _is_string_input(arg) -> bool:
         if dtype.kind in "UT":
             return True
         # unlike is_all_strings, allow missing values
-        return dtype == object and lib.is_string_array(np.asarray(arg), skipna=True)
+        return dtype == object and lib.is_string_array(np.asarray(arg), skipna=True)  # ty: ignore[unsound-return]
     return is_all_strings(arg)
 
 
@@ -822,7 +822,7 @@ def _coerce_origin_overflow(offset: Timestamp, tda: TimedeltaArray) -> DatetimeA
     mask = (i8vals < lo) | (i8vals > hi)
     new_vals = np.where(mask, iNaT, i8vals).view(tda.dtype)
     tda = type(tda)._simple_new(new_vals, dtype=tda.dtype)
-    return offset + tda
+    return offset + tda  # ty: ignore[unsound-return]
 
 
 @overload
@@ -1270,12 +1270,12 @@ def to_datetime(
         arg_name = getattr(arg, "name", None)
         arg_index = arg.index if isinstance(arg, ABCSeries) else None
         is_series = isinstance(arg, ABCSeries)
-        arg = _adjust_to_origin(arg, origin, unit, errors=errors)
+        arg = _adjust_to_origin(arg, origin, unit, errors=errors)  # ty: ignore[invalid-assignment]
         if origin != "julian":
             # GH#63419 _adjust_to_origin already produced the final datetime
             # result; localize and re-wrap into the input's container type.
             if utc:
-                arg = arg.tz_localize("utc")  # type: ignore[union-attr]
+                arg = arg.tz_localize("utc")  # type: ignore[union-attr]  # ty: ignore[missing-union-attribute]
             if is_series:
                 from pandas import Series
 
@@ -1283,7 +1283,7 @@ def to_datetime(
             if is_list_like(arg):
                 return DatetimeIndex(arg, name=arg_name)
             else:
-                return arg  # type: ignore[return-value]
+                return arg  # type: ignore[return-value]  # ty: ignore[invalid-explicit-return]
 
     convert_listlike = partial(
         _convert_listlike_datetimes,
@@ -1292,7 +1292,7 @@ def to_datetime(
         dayfirst=dayfirst,
         yearfirst=yearfirst,
         errors=errors,
-        exact=exact,  # type: ignore[arg-type]
+        exact=exact,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
     )
     result: Timestamp | NaTType | Series | Index
 
@@ -1318,7 +1318,7 @@ def to_datetime(
         if not cache_array.empty:
             result = _convert_and_box_cache(arg, cache_array, name=arg.name)
         else:
-            result = convert_listlike(arg, format, name=arg.name)
+            result = convert_listlike(arg, format, name=arg.name)  # ty: ignore[invalid-assignment]
     elif is_list_like(arg):
         try:
             # error: Argument 1 to "_maybe_cache" has incompatible type
@@ -1327,7 +1327,7 @@ def to_datetime(
             # Union[Union[ExtensionArray, ndarray[Any, Any]], Index, Series], Series]"
             argc = cast(
                 "list[Any] | tuple[Any, ...] | ExtensionArray | np.ndarray | Series "
-                "| Index",
+                "| Index",  # ty: ignore[implicit-string-concatenation-in-annotation]
                 arg,
             )
             cache_array = _maybe_cache(argc, format, cache, convert_listlike, unit)
@@ -1341,18 +1341,18 @@ def to_datetime(
 
             cache_array = Series([], dtype=object)  # just an empty array
         if not cache_array.empty:
-            result = _convert_and_box_cache(argc, cache_array)
+            result = _convert_and_box_cache(argc, cache_array)  # ty: ignore[possibly-unresolved-reference]
         else:
-            result = convert_listlike(argc, format)
+            result = convert_listlike(argc, format)  # ty: ignore[invalid-assignment, possibly-unresolved-reference]
     else:
-        result = convert_listlike(np.array([arg]), format)[0]
+        result = convert_listlike(np.array([arg]), format)[0]  # ty: ignore[unsound-assignment]
         if isinstance(arg, bool) and isinstance(result, np.bool_):
-            result = bool(result)  # TODO: avoid this kludge.
+            result = bool(result)  # TODO: avoid this kludge.  # ty: ignore[invalid-assignment]
 
     #  error: Incompatible return value type (got "Union[Timestamp, NaTType,
     # Series, Index]", expected "Union[DatetimeIndex, Series, float, str,
     # NaTType, None]")
-    return result  # type: ignore[return-value]
+    return result  # type: ignore[return-value]  # ty: ignore[invalid-explicit-return]
 
 
 # mappings for assembling units
@@ -1481,12 +1481,12 @@ def _assemble_from_unit_mappings(
         values = to_numeric(values, errors=errors)
 
         # prevent precision issues in case of float32 # GH#60506
-        if is_float_dtype(values.dtype):
-            values = values.astype("float64")
+        if is_float_dtype(values.dtype):  # ty: ignore[missing-union-attribute]
+            values = values.astype("float64")  # ty: ignore[missing-union-attribute]
 
         # prevent overflow in case of int8 or int16
-        if is_integer_dtype(values.dtype):
-            values = values.astype("int64")
+        if is_integer_dtype(values.dtype):  # ty: ignore[missing-union-attribute]
+            values = values.astype("int64")  # ty: ignore[missing-union-attribute]
         return values
 
     # Convert field values to int64 arrays, tracking rows where a
@@ -1535,12 +1535,12 @@ def _assemble_from_unit_mappings(
             if fits_struct:
                 field_arrs.append(arr.astype(np.int64, copy=False))
             else:
-                td_units.append((cast("UnitChoices", field), vals))
+                td_units.append((cast("UnitChoices", field), vals))  # ty: ignore[invalid-argument-type]
                 field_arrs.append(np.zeros(len(arg), dtype=np.int64))
             continue
 
         # year/month/day
-        if is_bool_dtype(vals.dtype):
+        if is_bool_dtype(vals.dtype):  # ty: ignore[missing-union-attribute]
             if errors == "raise":
                 raise ValueError(
                     f"cannot assemble the datetimes: column {col_name!r} has dtype bool"
@@ -1637,7 +1637,7 @@ def _assemble_from_unit_mappings(
         value = unit_rev.get(u)
         if value is not None and value in arg:
             try:
-                values += to_timedelta(coerce(arg[value]), unit=u, errors=errors)
+                values += to_timedelta(coerce(arg[value]), unit=u, errors=errors)  # ty: ignore[no-matching-overload]
             except (TypeError, ValueError) as err:
                 raise ValueError(
                     f"cannot assemble the datetimes [{value}]: {err}"

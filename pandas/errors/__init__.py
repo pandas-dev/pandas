@@ -771,7 +771,7 @@ class UndefinedVariableError(NameError):
 
     def __init__(self, name: str, is_local: bool | None = None) -> None:
         base_msg = f"{name!r} is not defined"
-        if is_local:
+        if is_local:  # ty: ignore[truthiness-test-of-none-union]
             msg = f"local variable {base_msg}"
         else:
             msg = f"name {base_msg}"
@@ -827,7 +827,7 @@ class PyperclipWindowsException(PyperclipException):
 
     def __init__(self, message: str) -> None:
         # attr only exists on Windows, so typing fails on other platforms
-        message += f" ({ctypes.WinError()})"  # type: ignore[attr-defined]
+        message += f" ({ctypes.WinError()})"  # type: ignore[attr-defined]  # ty: ignore[possibly-missing-attribute]
         super().__init__(message)
 
 

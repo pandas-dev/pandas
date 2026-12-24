@@ -142,7 +142,7 @@ class FixedWindowIndexer(BaseIndexer):
         A tuple of ndarray[int64]s, indicating the boundaries of each
         window
         """
-        if center or self.window_size == 0:
+        if center or self.window_size == 0:  # ty: ignore[truthiness-test-of-none-union]
             offset = (self.window_size - 1) // 2
         else:
             offset = 0
@@ -206,7 +206,7 @@ class VariableWindowIndexer(BaseIndexer):
             num_values,
             self.window_size,
             min_periods,
-            center,  # type: ignore[arg-type]
+            center,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
             closed,
             self.index_array,
         )
@@ -330,7 +330,7 @@ class VariableOffsetWindowIndexer(BaseIndexer):
 
         # if windows is variable, default is 'right', otherwise default is 'both'
         if closed is None:
-            closed = "right" if self.index is not None else "both"
+            closed = "right" if self.index is not None else "both"  # ty: ignore[redundant-condition-strict]
 
         right_closed = closed in ["right", "both"]
         left_closed = closed in ["left", "both"]
@@ -509,7 +509,7 @@ class FixedForwardWindowIndexer(BaseIndexer):
         A tuple of ndarray[int64]s, indicating the boundaries of each
         window
         """
-        if center:
+        if center:  # ty: ignore[truthiness-test-of-none-union]
             raise ValueError("Forward-looking windows can't have center=True")
         if closed is not None:
             raise ValueError(
@@ -558,7 +558,7 @@ class GroupByIndexer(BaseIndexer):
         """
         self.groupby_indices = groupby_indices or {}
         self.window_indexer = window_indexer
-        self.indexer_kwargs = indexer_kwargs.copy() if indexer_kwargs else {}
+        self.indexer_kwargs = indexer_kwargs.copy() if indexer_kwargs else {}  # ty: ignore[truthiness-test-of-none-union]
         super().__init__(
             index_array=index_array,
             window_size=self.indexer_kwargs.pop("window_size", window_size),

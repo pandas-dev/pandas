@@ -73,7 +73,7 @@ def _cum_func(
             np.maximum.accumulate: np.iinfo(np.int64).min,
             np.cumsum: 0,
             np.minimum.accumulate: np.iinfo(np.int64).max,
-        }[func]
+        }[func]  # ty: ignore[invalid-argument-type]
     except KeyError as err:
         raise ValueError(
             f"No accumulation for {func} implemented on BaseMaskedArray"

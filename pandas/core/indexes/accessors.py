@@ -203,7 +203,7 @@ class Properties(PandasDelegate, PandasObject, NoNewAttributesMixin):
                 )
             values = PeriodIndex(values, copy=False)
         elif freq is None:
-            freq = values._inferred_freq_str
+            freq = values._inferred_freq_str  # ty: ignore[unsound-assignment]
         result = values.shift(periods, freq)
         return Series(
             result._values, index=self._parent.index, name=self.name
@@ -304,7 +304,7 @@ class ArrowDatetimeProperties(ArrowTemporalProperties):
         fields = result.flatten()
         iso_calendar_df = DataFrame(
             {
-                col: type(self._parent.array)(fields[i])  # type: ignore[call-arg]
+                col: type(self._parent.array)(fields[i])  # type: ignore[call-arg]  # ty: ignore[too-many-positional-arguments]
                 for i, col in enumerate(["year", "week", "day"])
             },
             index=self._parent.index,
@@ -460,7 +460,7 @@ class DatetimeProperties(Properties):
         from pandas import Series
 
         return Series(
-            self._get_values().to_pydatetime(),
+            self._get_values().to_pydatetime(),  # ty: ignore[missing-union-attribute]
             index=self._parent.index,
             name=self._parent.name,
             dtype=object,
@@ -537,7 +537,7 @@ class DatetimeProperties(Properties):
         1    <NA>
         Name: week, dtype: UInt32
         """
-        return self._get_values().isocalendar().set_index(self._parent.index)
+        return self._get_values().isocalendar().set_index(self._parent.index)  # ty: ignore[missing-union-attribute, unsound-return]
 
     @property
     def weekday(self) -> Series:
@@ -553,7 +553,7 @@ class DatetimeProperties(Properties):
             Pandas4Warning,
             stacklevel=find_stack_level(),
         )
-        return self.day_of_week  # type: ignore[attr-defined]
+        return self.day_of_week  # type: ignore[attr-defined]  # ty: ignore[missing-attribute, unsound-return]
 
     @property
     def dayofweek(self) -> Series:
@@ -569,7 +569,7 @@ class DatetimeProperties(Properties):
             Pandas4Warning,
             stacklevel=find_stack_level(),
         )
-        return self.day_of_week  # type: ignore[attr-defined]
+        return self.day_of_week  # type: ignore[attr-defined]  # ty: ignore[missing-attribute, unsound-return]
 
     @property
     def dayofyear(self) -> Series:
@@ -585,7 +585,7 @@ class DatetimeProperties(Properties):
             Pandas4Warning,
             stacklevel=find_stack_level(),
         )
-        return self.day_of_year  # type: ignore[attr-defined]
+        return self.day_of_year  # type: ignore[attr-defined]  # ty: ignore[missing-attribute, unsound-return]
 
     @property
     def daysinmonth(self) -> Series:
@@ -601,7 +601,7 @@ class DatetimeProperties(Properties):
             Pandas4Warning,
             stacklevel=find_stack_level(),
         )
-        return self.days_in_month  # type: ignore[attr-defined]
+        return self.days_in_month  # type: ignore[attr-defined]  # ty: ignore[missing-attribute, unsound-return]
 
 
 @delegate_names(
@@ -680,7 +680,7 @@ class TimedeltaProperties(Properties):
             Pandas4Warning,
             stacklevel=find_stack_level(),
         )
-        return self._get_values().to_pytimedelta()
+        return self._get_values().to_pytimedelta()  # ty: ignore[missing-union-attribute]
 
     @property
     def components(self) -> DataFrame:
@@ -721,8 +721,8 @@ class TimedeltaProperties(Properties):
         """
         return (
             self._get_values()
-            .components.set_index(self._parent.index)
-            .__finalize__(self._parent)
+            .components.set_index(self._parent.index)  # ty: ignore[missing-union-attribute]
+            .__finalize__(self._parent)  # ty: ignore[unsound-return]
         )
 
     @property
@@ -843,7 +843,7 @@ class PeriodProperties(Properties):
             Pandas4Warning,
             stacklevel=find_stack_level(),
         )
-        return self.day_of_week  # type: ignore[attr-defined]
+        return self.day_of_week  # type: ignore[attr-defined]  # ty: ignore[missing-attribute, unsound-return]
 
     @property
     def dayofweek(self):
@@ -859,7 +859,7 @@ class PeriodProperties(Properties):
             Pandas4Warning,
             stacklevel=find_stack_level(),
         )
-        return self.day_of_week  # type: ignore[attr-defined]
+        return self.day_of_week  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
 
     @property
     def dayofyear(self):
@@ -875,7 +875,7 @@ class PeriodProperties(Properties):
             Pandas4Warning,
             stacklevel=find_stack_level(),
         )
-        return self.day_of_year  # type: ignore[attr-defined]
+        return self.day_of_year  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
 
     @property
     def daysinmonth(self):
@@ -891,7 +891,7 @@ class PeriodProperties(Properties):
             Pandas4Warning,
             stacklevel=find_stack_level(),
         )
-        return self.days_in_month  # type: ignore[attr-defined]
+        return self.days_in_month  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
 
 
 class CombinedDatetimelikeProperties(
@@ -944,7 +944,7 @@ class CombinedDatetimelikeProperties(
     dtype: int32
     """
 
-    def __new__(cls, data: Series):  # pyright: ignore[reportInconsistentConstructor]
+    def __new__(cls, data: Series):
         # CombinedDatetimelikeProperties isn't really instantiated. Instead
         # we need to choose which parent (datetime or timedelta) is
         # appropriate. Since we're checking the dtypes anyway, we'll just
@@ -961,7 +961,7 @@ class CombinedDatetimelikeProperties(
                 orig.array,
                 name=orig.name,
                 copy=False,
-                dtype=orig._values.categories.dtype,
+                dtype=orig._values.categories.dtype,  # ty: ignore[missing-union-attribute]
                 index=orig.index,
             )
 

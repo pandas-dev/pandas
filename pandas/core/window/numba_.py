@@ -156,7 +156,7 @@ def generate_numba_ewm_func(
                                 # avoid numerical errors on constant series
                                 if weighted != cur:
                                     weighted = old_wt * weighted + new_wt * cur
-                                    if normalize:
+                                    if normalize:  # ty: ignore[redundant-condition-strict]
                                         weighted = weighted / (old_wt + new_wt)
                                 if adjust:
                                     old_wt += new_wt
@@ -337,7 +337,7 @@ def generate_numba_ewm_table_func(
                                     weighted[j] = (
                                         old_wt[j] * weighted[j] + new_wt * cur[j]
                                     )
-                                    if normalize:
+                                    if normalize:  # ty: ignore[redundant-condition-strict]
                                         weighted[j] = weighted[j] / (old_wt[j] + new_wt)
                                 if adjust:
                                     old_wt[j] += new_wt

@@ -240,9 +240,9 @@ def to_json(
         elif isinstance(obj, Series):
             if _has_dt_accessor(obj.dtype):
                 obj = obj.copy(deep=False)
-                obj = obj.dt.as_unit(date_unit)
+                obj = obj.dt.as_unit(date_unit)  # ty: ignore[unsound-assignment]
             if _has_dt_accessor(obj.index.dtype):
-                obj = obj.copy(deep=False)
+                obj = obj.copy(deep=False)  # ty: ignore[unsound-assignment]
                 obj.index = Series(obj.index).dt.as_unit(date_unit)
 
     writer: type[Writer]
@@ -960,9 +960,9 @@ def read_json(
     valid_orients = (None, "split", "records", "index", "columns", "values", "table")
     if orient not in valid_orients:
         raise ValueError(f"orient must be one of {valid_orients}, got {orient!r}")
-    if orient == "table" and dtype:
+    if orient == "table" and dtype:  # ty: ignore[truthiness-test-of-none-union]
         raise ValueError("cannot pass both dtype and orient='table'")
-    if orient == "table" and convert_axes:
+    if orient == "table" and convert_axes:  # ty: ignore[truthiness-test-of-none-union]
         raise ValueError("cannot pass both convert_axes and orient='table'")
 
     check_dtype_backend(dtype_backend)
@@ -1013,7 +1013,7 @@ def read_json(
         # Type[int], Type[complex], Type[bool], Type[object], Dict[Hashable,
         # Union[ExtensionDtype, Union[str, dtype[Any]], Type[str], Type[float],
         # Type[int], Type[complex], Type[bool], Type[object]]], None]")
-        dtype = True  # type: ignore[assignment]
+        dtype = True  # type: ignore[assignment]  # ty: ignore[invalid-assignment]
     if convert_axes is None and orient != "table":
         convert_axes = True
 
@@ -1038,7 +1038,7 @@ def read_json(
         engine=engine,
     )
 
-    if chunksize:
+    if chunksize:  # ty: ignore[truthiness-test-of-none-union]
         return json_reader
     else:
         return json_reader.read()
@@ -1211,7 +1211,7 @@ class JsonReader(abc.Iterator[DataFrame | Series], Generic[FrameSeriesStrT]):
                     "the line-delimited JSON format"
                 )
             self.data = filepath_or_buffer
-        elif self.engine == "ujson":
+        elif self.engine == "ujson":  # ty: ignore[redundant-condition-strict]
             data = self._get_data_from_filepath(filepath_or_buffer)
             # If self.chunksize, we prepare the data for the `__next__` method.
             # Otherwise, we read it into memory for the `read` method.
@@ -1292,7 +1292,7 @@ class JsonReader(abc.Iterator[DataFrame | Series], Generic[FrameSeriesStrT]):
         with self:
             if self.engine == "pyarrow":
                 obj = self._read_pyarrow()
-            elif self.engine == "ujson":
+            elif self.engine == "ujson":  # ty: ignore[redundant-condition-strict]
                 obj = self._read_ujson()
 
         return obj
@@ -1328,7 +1328,7 @@ class JsonReader(abc.Iterator[DataFrame | Series], Generic[FrameSeriesStrT]):
         """
         obj: DataFrame | Series
         if self.lines:
-            if self.chunksize:
+            if self.chunksize:  # ty: ignore[truthiness-test-of-none-union]
                 chunks = list(self)
                 if chunks:
                     obj = concat(chunks)
@@ -1343,7 +1343,7 @@ class JsonReader(abc.Iterator[DataFrame | Series], Generic[FrameSeriesStrT]):
                 data_lines = data.split("\n")
                 obj = self._get_object_parser(self._combine_lines(data_lines))
         else:
-            obj = self._get_object_parser(self.data)
+            obj = self._get_object_parser(self.data)  # ty: ignore[invalid-argument-type]
         if self.dtype_backend is not lib.no_default:
             with option_context("future.distinguish_nan_and_na", False):
                 return obj.convert_dtypes(dtype_backend=self.dtype_backend)
@@ -1367,11 +1367,11 @@ class JsonReader(abc.Iterator[DataFrame | Series], Generic[FrameSeriesStrT]):
             "dtype_backend": self.dtype_backend,
         }
         if typ == "frame":
-            return FrameParser(json, **kwargs).parse()
+            return FrameParser(json, **kwargs).parse()  # ty: ignore[invalid-argument-type]
         elif typ == "series":
             if not isinstance(dtype, bool):
                 kwargs["dtype"] = dtype
-            return SeriesParser(json, **kwargs).parse()
+            return SeriesParser(json, **kwargs).parse()  # ty: ignore[invalid-argument-type]
         else:
             raise ValueError(f"{typ=} must be 'frame' or 'series'.")
 
@@ -1415,7 +1415,7 @@ class JsonReader(abc.Iterator[DataFrame | Series], Generic[FrameSeriesStrT]):
         self: JsonReader[Literal["frame", "series"]],
     ) -> DataFrame | Series: ...
 
-    def __next__(self) -> DataFrame | Series:
+    def __next__(self) -> DataFrame | Series:  # ty: ignore[incompatible-method-override]
         chunk_size: int | None
         if self.nrows is not None:
             remaining = self.nrows - self.nrows_seen
@@ -1529,7 +1529,7 @@ class Parser:
         if self.convert_axes:
             obj = self._convert_axes(obj)
         obj = self._try_convert_types(obj)
-        return obj
+        return obj  # ty: ignore[unsound-return]
 
     def _parse(self) -> DataFrame | Series:
         raise AbstractMethodError(self)
@@ -1572,7 +1572,7 @@ class Parser:
         org_data = data
         # don't try to coerce, unless a force conversion
         if use_dtypes:
-            if not self.dtype:
+            if not self.dtype:  # ty: ignore[truthiness-test-of-none-union]
                 # fillna would discard the non-NaN part of a complex value
                 if data.dtype.kind == "c" or all(notna(data)):
                     return data, False
@@ -1584,7 +1584,7 @@ class Parser:
             # | str | dtype[Any] | type[object] | Mapping[Hashable, ExtensionDtype
             # | str | dtype[Any] | type[str] | type[complex] | type[bool]
             # | type[object]]", right operand type: "Literal[True]")
-            elif self.dtype is True:  # type: ignore[comparison-overlap]
+            elif self.dtype is True:  # type: ignore[comparison-overlap]  # ty: ignore[redundant-condition-strict]
                 pass
             elif not _should_convert_dates(
                 convert_dates, self.keep_default_dates, name
@@ -1738,7 +1738,7 @@ class Parser:
                     # all units failed to cast to ns (eg with mixed string / int)
                     # but to_datetime still returned a result -> use this this
                     # result (with the last unit) and re-emit any warning
-                    _reemit_parse_warnings(record)
+                    _reemit_parse_warnings(record)  # ty: ignore[possibly-unresolved-reference]
                     data = converted
         return data
 

@@ -439,8 +439,8 @@ class DataFrame(NDFrame, OpsMixin):
     _typ = "dataframe"
     _HANDLED_TYPES = (Series, Index, ExtensionArray, np.ndarray)
     _accessors: set[str] = {"sparse"}
-    _hidden_attrs: frozenset[str] = NDFrame._hidden_attrs | frozenset([])
-    _mgr: BlockManager
+    _hidden_attrs: frozenset[str] = NDFrame._hidden_attrs | frozenset([])  # ty: ignore[unsound-assignment]
+    _mgr: BlockManager  # ty: ignore[incompatible-mutable-override]
 
     # similar to __array_priority__, positions DataFrame before Series, Index,
     #  and ExtensionArray.  Should NOT be overridden by subclasses.
@@ -509,14 +509,14 @@ class DataFrame(NDFrame, OpsMixin):
     ) -> None:
         allow_mgr = False
         if isinstance(dtype, abc.Mapping):
-            dtype = self._validate_dtype_mapping(dtype)
+            dtype = self._validate_dtype_mapping(dtype)  # ty: ignore[invalid-argument-type]
         elif dtype is not None:
             dtype = self._validate_dtype(dtype)
 
         if isinstance(data, DataFrame):
             data = data._mgr
             allow_mgr = True
-            if not copy:
+            if not copy:  # ty: ignore[truthiness-test-of-none-union]
                 # if not copying data, ensure to still return a shallow copy
                 # to avoid the result sharing the same Manager
                 data = data.copy(deep=False)
@@ -535,7 +535,7 @@ class DataFrame(NDFrame, OpsMixin):
             data = data.copy(deep=False)
             # first check if a Manager is passed without any other arguments
             # -> use fastpath (without checking Manager type)
-            if index is None and columns is None and dtype is None and not copy:
+            if index is None and columns is None and dtype is None and not copy:  # ty: ignore[truthiness-test-of-none-union]
                 # GH#33357 fastpath
                 NDFrame.__init__(self, data)
                 return
@@ -566,7 +566,7 @@ class DataFrame(NDFrame, OpsMixin):
                 mgr = self._init_mgr(
                     data, axes={"index": index, "columns": columns}, copy=copy
                 )
-                mgr = astype_columns(cast("BlockManager", mgr), dtype)
+                mgr = astype_columns(cast("BlockManager", mgr), dtype)  # ty: ignore[invalid-argument-type]
             else:
                 mgr = self._init_mgr(
                     data,
@@ -600,7 +600,7 @@ class DataFrame(NDFrame, OpsMixin):
             )
 
         elif isinstance(data, (np.ndarray, Series, Index, ExtensionArray)):
-            if data.dtype.names:
+            if data.dtype.names:  # ty: ignore[truthiness-test-of-none-union]
                 # i.e. numpy structured array
                 data = cast("np.ndarray", data)
                 mgr = rec_array_to_mgr(
@@ -652,7 +652,7 @@ class DataFrame(NDFrame, OpsMixin):
                         # type "Optional[Collection[Any]]"; expected "Optional[Index]"
                         data,
                         columns,
-                        index,  # type: ignore[arg-type]
+                        index,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
                         dtype,
                     )
                     mgr = arrays_to_mgr(
@@ -685,7 +685,7 @@ class DataFrame(NDFrame, OpsMixin):
             columns = ensure_index(columns)
 
             if isinstance(dtype, dict):
-                mgr = scalar_to_mgr(data, index, columns, dtype, copy)
+                mgr = scalar_to_mgr(data, index, columns, dtype, copy)  # ty: ignore[invalid-argument-type]
                 NDFrame.__init__(self, mgr)
                 return
 
@@ -697,13 +697,13 @@ class DataFrame(NDFrame, OpsMixin):
                 # TODO(EA2D): special case not needed with 2D EAs
 
                 values = [
-                    construct_1d_arraylike_from_scalar(data, len(index), dtype)
+                    construct_1d_arraylike_from_scalar(data, len(index), dtype)  # ty: ignore[invalid-argument-type]
                     for _ in range(len(columns))
                 ]
                 mgr = arrays_to_mgr(values, columns, index, dtype=None)
             else:
                 arr2d = construct_2d_arraylike_from_scalar(
-                    data,
+                    data,  # ty: ignore[invalid-argument-type]
                     len(index),
                     len(columns),
                     dtype,
@@ -969,7 +969,7 @@ class DataFrame(NDFrame, OpsMixin):
 
         # exceed max columns
         if (max_columns and nb_columns > max_columns) or (
-            width and nb_columns > (width // 2)
+            width and nb_columns > (width // 2)  # ty: ignore[truthiness-test-of-none-union]
         ):
             return False
 
@@ -1012,7 +1012,7 @@ class DataFrame(NDFrame, OpsMixin):
         info_repr_option = config["display"]["large_repr"] == "info"
         return info_repr_option and not (
             self._repr_fits_horizontal_() and self._repr_fits_vertical_()
-        )
+        )  # ty: ignore[unsound-return]
 
     @reprlib.recursive_repr("...")  # GH#25833
     def __repr__(self) -> str:
@@ -1666,7 +1666,7 @@ class DataFrame(NDFrame, OpsMixin):
         Matrix multiplication using binary `@` operator.
         """
         try:
-            return self.T.dot(np.transpose(other)).T
+            return self.T.dot(np.transpose(other)).T  # ty: ignore[unsound-return]
         except ValueError as err:
             if "shape mismatch" not in str(err):
                 raise
@@ -1842,7 +1842,7 @@ class DataFrame(NDFrame, OpsMixin):
                 Pandas4Warning,
                 stacklevel=find_stack_level(),
             )
-        orient = orient.lower()  # type: ignore[assignment]
+        orient = orient.lower()  # type: ignore[assignment]  # ty: ignore[invalid-assignment]
         if orient == "index":
             if len(data) > 0:
                 # TODO speed up Series case
@@ -1856,14 +1856,14 @@ class DataFrame(NDFrame, OpsMixin):
                     index = ensure_index(list(data.keys()), tupleize_list=False)
                     # error: Incompatible types in assignment (expression has type
                     # "List[Any]", variable has type "Dict[Any, Any]")
-                    data = list(data.values())  # type: ignore[assignment]
+                    data = list(data.values())  # type: ignore[assignment]  # ty: ignore[invalid-assignment]
                     check_list_like = not is_list_like(data[0])
         elif orient in ("columns", "tight"):
             if columns is not None:
                 raise ValueError(f"cannot use columns parameter with orient='{orient}'")
             if (
                 orient == "columns"
-                and isinstance(data, dict)
+                and isinstance(data, dict)  # ty: ignore[redundant-condition-strict]
                 and len(data) > 0
                 and all(is_scalar(value) for value in data.values())
             ):
@@ -2033,7 +2033,7 @@ class DataFrame(NDFrame, OpsMixin):
             "dict", "list", "series", "split", "tight", "records", "index"
         ] = "dict",
         *,
-        into: type[MutableMappingT] | MutableMappingT = dict,  # type: ignore[assignment]
+        into: type[MutableMappingT] | MutableMappingT = dict,  # type: ignore[assignment]  # ty: ignore[invalid-parameter-default]
         index: bool = True,
     ) -> MutableMappingT | list[MutableMappingT]:
         """
@@ -2312,7 +2312,10 @@ class DataFrame(NDFrame, OpsMixin):
 
                 arr_columns = Index(arr_columns_list)
                 arrays, arr_columns, result_index = maybe_reorder(
-                    arrays, arr_columns, columns, index
+                    arrays,  # ty: ignore[invalid-argument-type]
+                    arr_columns,
+                    columns,
+                    index,
                 )
 
         elif isinstance(data, np.ndarray):
@@ -2329,7 +2332,7 @@ class DataFrame(NDFrame, OpsMixin):
                         arrays[i] = lib.maybe_convert_objects(
                             arr,  # type: ignore[arg-type]
                             try_float=True,
-                        )
+                        )  # ty: ignore[no-matching-overload]
 
             arr_columns = ensure_index(arr_columns)
             if columns is None:
@@ -2349,12 +2352,12 @@ class DataFrame(NDFrame, OpsMixin):
                 i = columns.get_loc(index)
                 exclude.add(index)
                 if len(arrays) > 0:
-                    result_index = Index(arrays[i], name=index)
+                    result_index = Index(arrays[i], name=index)  # ty: ignore[invalid-argument-type]
                 else:
                     result_index = Index([], name=index)
             else:
                 try:
-                    index_data = [arrays[arr_columns.get_loc(field)] for field in index]
+                    index_data = [arrays[arr_columns.get_loc(field)] for field in index]  # ty: ignore[invalid-argument-type]
                 except (KeyError, TypeError):
                     # raised by get_loc, see GH#29258
                     result_index = index
@@ -2364,10 +2367,7 @@ class DataFrame(NDFrame, OpsMixin):
 
         if exclude:
             arr_exclude = (x for x in exclude if x in arr_columns)
-            to_remove = {
-                arr_columns.get_loc(col)
-                for col in arr_exclude  # pyright: ignore[reportUnhashable]
-            }
+            to_remove = {arr_columns.get_loc(col) for col in arr_exclude}
             arrays = [v for i, v in enumerate(arrays) if i not in to_remove]
 
             columns = columns.drop(exclude)
@@ -2512,14 +2512,10 @@ class DataFrame(NDFrame, OpsMixin):
             # position in DataFrame's array of indices or
             # columns, whichever is applicable.
             if is_dict_like(dtype_mapping):
-                if name in dtype_mapping:
-                    dtype_mapping = dtype_mapping[  # pyright: ignore[reportOptionalSubscript]
-                        name
-                    ]
-                elif index_int in dtype_mapping:
-                    dtype_mapping = dtype_mapping[  # pyright: ignore[reportOptionalSubscript]
-                        index_int
-                    ]
+                if name in dtype_mapping:  # ty: ignore[unsupported-operator]
+                    dtype_mapping = dtype_mapping[name]  # ty: ignore[not-subscriptable]
+                elif index_int in dtype_mapping:  # ty: ignore[unsupported-operator]
+                    dtype_mapping = dtype_mapping[index_int]  # ty: ignore[not-subscriptable]
                 else:
                     dtype_mapping = None
 
@@ -2942,7 +2938,7 @@ class DataFrame(NDFrame, OpsMixin):
         tabulate = import_optional_dependency("tabulate")
         result = tabulate.tabulate(self, **kwargs)
         if destination is None:
-            return result
+            return result  # ty: ignore[unsound-return]
 
         with get_handle(destination, mode, storage_options=storage_options) as handles:
             handles.handle.write(result)
@@ -4454,7 +4450,7 @@ class DataFrame(NDFrame, OpsMixin):
         for i in range(len(self.columns)):
             yield self._get_column_array(i)
 
-    def __getitem__(self, key):
+    def __getitem__(self, key):  # ty: ignore[lost-keyword-for-regular-parameter]
         check_dict_or_set_indexers(key)
         key = lib.item_from_zerodim(key)
         key = com.apply_if_callable(key, self)
@@ -4479,7 +4475,7 @@ class DataFrame(NDFrame, OpsMixin):
                     # int: key unique; slice/array: key duplicated (fall through).
                     if isinstance(loc, int):
                         return self._get_item(key)
-            elif is_mi and self.columns.is_unique and key in self.columns:
+            elif is_mi and self.columns.is_unique and key in self.columns:  # ty: ignore[redundant-condition-strict]
                 return self._getitem_multilevel(key)
 
         # Do we have a slicer (on rows)?
@@ -4511,7 +4507,7 @@ class DataFrame(NDFrame, OpsMixin):
 
         # take() does not accept boolean indexers
         if getattr(indexer, "dtype", None) == bool:
-            indexer = np.where(indexer)[0]  # type: ignore[arg-type, assignment]
+            indexer = np.where(indexer)[0]  # type: ignore[arg-type, assignment]  # ty: ignore[no-matching-overload]
 
         if isinstance(indexer, slice):
             return self._slice(indexer, axis=1)
@@ -4525,7 +4521,7 @@ class DataFrame(NDFrame, OpsMixin):
             # - we have a MultiIndex on columns (test on self.columns, #21309)
             if data.shape[1] == 1 and not isinstance(self.columns, MultiIndex):
                 # GH#26490 using data[key] can cause RecursionError
-                return data._get_item(key)
+                return data._get_item(key)  # ty: ignore[invalid-argument-type]
 
         return data
 
@@ -4576,7 +4572,7 @@ class DataFrame(NDFrame, OpsMixin):
                 if not isinstance(k, (slice, list, np.ndarray))
             ]
             if levels_to_drop:
-                new_columns = new_columns.droplevel(levels_to_drop)
+                new_columns = new_columns.droplevel(levels_to_drop)  # ty: ignore[missing-union-attribute]
             result = self.iloc[:, loc]
             result.columns = new_columns
             return result
@@ -4584,7 +4580,7 @@ class DataFrame(NDFrame, OpsMixin):
         loc = self.columns.get_loc(key)
         if isinstance(loc, (slice, np.ndarray)):
             new_columns = self.columns[loc]
-            result_columns = maybe_droplevels(new_columns, key)
+            result_columns = maybe_droplevels(new_columns, key)  # ty: ignore[invalid-argument-type]
             result = self.iloc[:, loc]
             result.columns = result_columns
 
@@ -4653,7 +4649,7 @@ class DataFrame(NDFrame, OpsMixin):
             # e.g. partial string slicing on DatetimeIndex level;
             #  see GH#43395
             loc = self.index.get_loc(index)
-        return series._ixs(loc)
+        return series._ixs(loc)  # ty: ignore[invalid-argument-type]
 
     def isetitem(self, loc, value) -> None:
         """
@@ -4703,27 +4699,27 @@ class DataFrame(NDFrame, OpsMixin):
             if is_integer(loc):
                 loc = [loc]
 
-            if len(loc) != len(value.columns):
+            if len(loc) != len(value.columns):  # ty: ignore[invalid-argument-type]
                 raise ValueError(
-                    f"Got {len(loc)} positions but value has {len(value.columns)} "
+                    f"Got {len(loc)} positions but value has {len(value.columns)} "  # ty: ignore[invalid-argument-type]
                     f"columns."
                 )
 
-            for i, idx in enumerate(loc):
+            for i, idx in enumerate(loc):  # ty: ignore[invalid-argument-type]
                 arraylike, refs = self._sanitize_column(value.iloc[:, i])
-                self._iset_item_mgr(idx, arraylike, inplace=False, refs=refs)
+                self._iset_item_mgr(idx, arraylike, inplace=False, refs=refs)  # ty: ignore[invalid-argument-type]
             return
 
         if not is_list_like(value) and not is_integer(loc):
             # GH#71098 a scalar fills every selected column, as df[cols] = 5
             #  does; sanitize per position so the columns don't share one array
-            for idx in loc:
+            for idx in loc:  # ty: ignore[not-iterable]
                 arraylike, refs = self._sanitize_column(value)
                 self._iset_item_mgr(idx, arraylike, inplace=False, refs=refs)
             return
 
         arraylike, refs = self._sanitize_column(value)
-        self._iset_item_mgr(loc, arraylike, inplace=False, refs=refs)
+        self._iset_item_mgr(loc, arraylike, inplace=False, refs=refs)  # ty: ignore[invalid-argument-type]
 
     def __setitem__(self, key, value) -> None:
         """
@@ -5022,7 +5018,7 @@ class DataFrame(NDFrame, OpsMixin):
             elif is_scalar(loc):
                 locs = [loc]
             else:
-                locs = loc.nonzero()[0]  # type: ignore[union-attr]
+                locs = loc.nonzero()[0]  # type: ignore[union-attr]  # ty: ignore[missing-union-attribute]
 
             return self.isetitem(locs, value)
 
@@ -5074,7 +5070,7 @@ class DataFrame(NDFrame, OpsMixin):
             #  contract, only NDArrayBacked honours it; see GH#69153
             # error: Item "ExtensionArray" of "ExtensionArray | ndarray[Any, Any]"
             # has no attribute "reshape"  [union-attr]
-            value = value.reshape(1, -1)  # type: ignore[union-attr]
+            value = value.reshape(1, -1)  # type: ignore[union-attr]  # ty: ignore[missing-union-attribute]
             value = value.repeat(len(positions), axis=0).T
             refs = None
 
@@ -5135,7 +5131,7 @@ class DataFrame(NDFrame, OpsMixin):
             else:
                 icol = self.columns.get_loc(col)
                 iindex = self.index.get_loc(index)  # type: ignore[assignment]
-            self._mgr.column_setitem(icol, iindex, value, inplace_only=True)
+            self._mgr.column_setitem(icol, iindex, value, inplace_only=True)  # ty: ignore[invalid-argument-type]
 
         except (KeyError, TypeError, ValueError, LossySetitemError):
             # get_loc might raise a KeyError for missing labels (falling back
@@ -5181,7 +5177,7 @@ class DataFrame(NDFrame, OpsMixin):
 
     def _get_item(self, item: Hashable) -> Series:
         loc = self.columns.get_loc(item)
-        return self._ixs(loc, axis=1)  # type: ignore[arg-type]
+        return self._ixs(loc, axis=1)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
 
     # ----------------------------------------------------------------------
     # Unsorted
@@ -5476,7 +5472,7 @@ class DataFrame(NDFrame, OpsMixin):
             self._update_inplace(result)
             return None
         else:
-            return result
+            return result  # ty: ignore[invalid-explicit-return]
 
     @overload
     def eval(self, expr: str, *, inplace: Literal[False] = ..., **kwargs) -> Any: ...
@@ -5779,7 +5775,7 @@ class DataFrame(NDFrame, OpsMixin):
         if not is_list_like(exclude):
             exclude = (exclude,) if exclude is not None else ()
         # GH#68448: see test_select_dtypes_listlike_spec_container
-        include, exclude = tuple(include), tuple(exclude)
+        include, exclude = tuple(include), tuple(exclude)  # ty: ignore[invalid-argument-type]
 
         selection = (frozenset(include), frozenset(exclude))
 
@@ -5965,7 +5961,7 @@ class DataFrame(NDFrame, OpsMixin):
                             "use 'str' or 'object' instead"
                         )
                     if isinstance(dtype, IntervalDtype):
-                        if dtype.subtype is None and dtype.closed is None:
+                        if dtype.subtype is None and dtype.closed is None:  # ty: ignore[redundant-condition-strict]
                             # a spec that gives no attribute names the family,
                             # as the class and the "interval" string do
                             resolved.add(IntervalDtype)
@@ -7707,7 +7703,7 @@ class DataFrame(NDFrame, OpsMixin):
         2    lion       80.5
         3  monkey        NaN
         """
-        return super().pop(item=item)
+        return super().pop(item=item)  # ty: ignore[unsound-return]
 
     def _replace_columnwise(
         self, mapping: dict[Hashable, tuple[Any, Any]], inplace: bool, regex
@@ -7892,11 +7888,11 @@ class DataFrame(NDFrame, OpsMixin):
                     )
                 shifted_dataframes.append(
                     super()
-                    .shift(periods=period, freq=freq, axis=axis, fill_value=fill_value)
-                    .add_suffix(f"{suffix}_{period}" if suffix else f"_{period}")
+                    .shift(periods=period, freq=freq, axis=axis, fill_value=fill_value)  # ty: ignore[invalid-argument-type]
+                    .add_suffix(f"{suffix}_{period}" if suffix else f"_{period}")  # ty: ignore[truthiness-test-of-none-union]
                 )
             return concat(shifted_dataframes, axis=1, sort=False)
-        elif suffix:
+        elif suffix:  # ty: ignore[truthiness-test-of-none-union]
             raise ValueError("Cannot specify `suffix` if `periods` is an int.")
         periods = cast("int", periods)
 
@@ -7925,7 +7921,7 @@ class DataFrame(NDFrame, OpsMixin):
                         )
 
                 result.columns = self.columns.copy()
-                return result
+                return result  # ty: ignore[unsound-return]
             elif len(self._mgr.blocks) > 1 or (
                 # If we only have one block and we know that we can't
                 #  keep the same dtype (i.e. the _can_hold_element check)
@@ -8221,11 +8217,11 @@ class DataFrame(NDFrame, OpsMixin):
             elif isinstance(col, abc.Iterator):
                 # error: Argument 1 to "append" of "list" has incompatible type
                 # "List[Any]"; expected "Index"
-                arrays.append(list(col))  # type: ignore[arg-type]
+                arrays.append(list(col))  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
                 names.append(None)
             # from here, col can only be a column label
             else:
-                arrays.append(frame[col])
+                arrays.append(frame[col])  # ty: ignore[invalid-argument-type]
                 names.append(col)
                 if drop:
                     to_remove.add(col)
@@ -8501,7 +8497,7 @@ class DataFrame(NDFrame, OpsMixin):
             to_insert: Iterable[tuple[Any, Any | None]]
 
             default = "index" if "index" not in self else "level_0"
-            names = self.index._get_default_index_names(names, default)  # type: ignore[arg-type]
+            names = self.index._get_default_index_names(names, default)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
 
             if isinstance(self.index, MultiIndex):
                 to_insert = zip(
@@ -8526,7 +8522,7 @@ class DataFrame(NDFrame, OpsMixin):
                                 "col_fill=None is incompatible "
                                 f"with incomplete column name {name}"
                             )
-                        col_fill = col_name[0]
+                        col_fill = col_name[0]  # ty: ignore[unsound-assignment]
 
                     lev_num = self.columns._get_level_number(col_level)
                     name_lst = [col_fill] * lev_num + col_name
@@ -8537,7 +8533,7 @@ class DataFrame(NDFrame, OpsMixin):
                 # to ndarray and maybe infer different dtype
                 level_values = lev._values
                 if level_values.dtype == np.object_:
-                    level_values = lib.maybe_convert_objects(level_values)
+                    level_values = lib.maybe_convert_objects(level_values)  # ty: ignore[no-matching-overload]
 
                 if lab is not None:
                     # if we have the codes, extract the values with a mask
@@ -9022,7 +9018,7 @@ class DataFrame(NDFrame, OpsMixin):
                     com.maybe_iterable_to_list(subset), self._get_axis_name(agg_axis)
                 )
             else:
-                indices = ax.get_indexer_for(subset)  # type: ignore[arg-type]
+                indices = ax.get_indexer_for(subset)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
                 check = indices == -1
                 if check.any():
                     raise KeyError(np.array(subset)[check].tolist())
@@ -9056,7 +9052,7 @@ class DataFrame(NDFrame, OpsMixin):
             result.index = default_index(len(result))
 
         if not inplace:
-            return result
+            return result  # ty: ignore[unsound-return]
         self._update_inplace(result)
         return None
 
@@ -9214,7 +9210,7 @@ class DataFrame(NDFrame, OpsMixin):
             self._update_inplace(result)
             return None
         else:
-            return result
+            return result  # ty: ignore[invalid-explicit-return]
 
     @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "subset"])
     def duplicated(
@@ -9324,7 +9320,7 @@ class DataFrame(NDFrame, OpsMixin):
             return labels.astype("i8"), len(shape)
 
         if subset is None:
-            subset = self.columns
+            subset = self.columns  # ty: ignore[unsound-assignment]
         elif (
             not np.iterable(subset)
             or isinstance(subset, str)
@@ -9355,7 +9351,7 @@ class DataFrame(NDFrame, OpsMixin):
 
             ids = get_group_index(labels, tuple(shape), sort=False, xnull=False)
             result = self._constructor_sliced(duplicated(ids, keep), index=self.index)
-        return result.__finalize__(self, method="duplicated")
+        return result.__finalize__(self, method="duplicated")  # ty: ignore[unsound-return]
 
     # ----------------------------------------------------------------------
     # Sorting
@@ -9399,7 +9395,7 @@ class DataFrame(NDFrame, OpsMixin):
         na_position: str = "last",
         ignore_index: bool = False,
         key: ValueKeyFunc | None = None,
-    ) -> DataFrame | None:
+    ) -> DataFrame | None:  # ty: ignore[incompatible-method-override]
         """
         Sort by the values along either axis.
 
@@ -9604,12 +9600,12 @@ class DataFrame(NDFrame, OpsMixin):
         # error: Argument 1 to "len" has incompatible type "Union[bool, List[bool]]";
         # expected "Sized"
         if is_sequence(ascending) and (
-            len(by) != len(ascending)  # type: ignore[arg-type]
+            len(by) != len(ascending)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
         ):
             # error: Argument 1 to "len" has incompatible type "Union[bool,
             # List[bool]]"; expected "Sized"
             raise ValueError(
-                f"Length of ascending ({len(ascending)})"  # type: ignore[arg-type]
+                f"Length of ascending ({len(ascending)})"  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
                 f" != length of by ({len(by)})"
             )
         if len(by) > 1:
@@ -9976,7 +9972,7 @@ class DataFrame(NDFrame, OpsMixin):
         Name: count, dtype: int64
         """
         if subset is None:
-            subset = self.columns.tolist()
+            subset = self.columns.tolist()  # ty: ignore[unsound-assignment]
 
         name = "proportion" if normalize else "count"
         counts = self.groupby(
@@ -9990,7 +9986,7 @@ class DataFrame(NDFrame, OpsMixin):
             counts /= counts.sum()
 
         # Force MultiIndex for a list_like subset with a single column
-        if is_list_like(subset) and len(subset) == 1:  # type: ignore[arg-type]
+        if is_list_like(subset) and len(subset) == 1:  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
             counts.index = MultiIndex.from_arrays(
                 [counts.index], names=[counts.index.name]
             )
@@ -10431,7 +10427,7 @@ class DataFrame(NDFrame, OpsMixin):
 
         # See GH#4537 for discussion of scalar op behavior
         new_data = self._dispatch_frame_op(other, op, axis=axis)
-        return self._construct_result(new_data, other=other)
+        return self._construct_result(new_data, other=other)  # ty: ignore[unsound-return]
 
     def _arith_method(self, other, op) -> DataFrame:
         if self._should_reindex_frame_op(other, op, 1, None, None):
@@ -10444,7 +10440,7 @@ class DataFrame(NDFrame, OpsMixin):
 
         with np.errstate(all="ignore"):
             new_data = self._dispatch_frame_op(other, op, axis=axis)
-        return self._construct_result(new_data, other=other)
+        return self._construct_result(new_data, other=other)  # ty: ignore[unsound-return]
 
     _logical_method = _arith_method
 
@@ -10587,7 +10583,7 @@ class DataFrame(NDFrame, OpsMixin):
         else:
             result = result.reindex(join_columns, axis=1)
 
-        return result
+        return result  # ty: ignore[unsound-return]
 
     def _should_reindex_frame_op(self, right, op, axis: int, fill_value, level) -> bool:
         """
@@ -10616,7 +10612,7 @@ class DataFrame(NDFrame, OpsMixin):
             # GH#60903 Don't reindex if fill_value is provided
             return True
 
-        if fill_value is None and level is None and axis == 1:
+        if fill_value is None and level is None and axis == 1:  # ty: ignore[redundant-condition-strict]
             # TODO: any other cases we should handle here?
 
             # Intersection is always unique so we have to check the unique columns
@@ -10765,8 +10761,8 @@ class DataFrame(NDFrame, OpsMixin):
                     )
         elif isinstance(right, Series):
             # axis=1 is default for DataFrame-with-Series op
-            axis = axis if axis is not None else 1
-            if not flex:
+            axis = axis if axis is not None else 1  # ty: ignore[redundant-condition-strict]
+            if not flex:  # ty: ignore[truthiness-test-of-none-union]
                 if not left.axes[axis].equals(right.index):
                     raise ValueError(
                         "Operands are not aligned. Do "
@@ -10829,7 +10825,7 @@ class DataFrame(NDFrame, OpsMixin):
     def _flex_arith_method(
         self, other, op, *, axis: Axis = "columns", level=None, fill_value=None
     ):
-        axis = self._get_axis_number(axis) if axis is not None else 1
+        axis = self._get_axis_number(axis) if axis is not None else 1  # ty: ignore[redundant-condition-strict]
 
         if self._should_reindex_frame_op(other, op, axis, fill_value, level):
             return self._arith_method_with_reindex(other, op)
@@ -10877,23 +10873,23 @@ class DataFrame(NDFrame, OpsMixin):
         # Naive implementation, room for optimization
         div = self // other
         mod = self - div * other
-        return div, mod
+        return div, mod  # ty: ignore[unsound-return]
 
     def __rdivmod__(self, other) -> tuple[DataFrame, DataFrame]:
         # Naive implementation, room for optimization
         div = other // self
         mod = other - div * self
-        return div, mod
+        return div, mod  # ty: ignore[unsound-return]
 
     def _flex_cmp_method(
         self, other, op, *, axis: Axis = "columns", level=None
     ) -> DataFrame:
-        axis = self._get_axis_number(axis) if axis is not None else 1
+        axis = self._get_axis_number(axis) if axis is not None else 1  # ty: ignore[redundant-condition-strict]
 
         self, other = self._align_for_op(other, axis, flex=True, level=level)
 
         new_data = self._dispatch_frame_op(other, op, axis=axis)
-        return self._construct_result(new_data, other=other)
+        return self._construct_result(new_data, other=other)  # ty: ignore[unsound-return]
 
     @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def eq(self, other, axis: Axis = "columns", level=None) -> DataFrame:
@@ -11949,7 +11945,7 @@ class DataFrame(NDFrame, OpsMixin):
         """
         return self._flex_arith_method(
             other, operator.add, level=level, fill_value=fill_value, axis=axis
-        )
+        )  # ty: ignore[unsound-return]
 
     @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def radd(
@@ -12067,7 +12063,7 @@ class DataFrame(NDFrame, OpsMixin):
         """
         return self._flex_arith_method(
             other, roperator.radd, level=level, fill_value=fill_value, axis=axis
-        )
+        )  # ty: ignore[unsound-return]
 
     @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def sub(
@@ -12184,7 +12180,7 @@ class DataFrame(NDFrame, OpsMixin):
         """
         return self._flex_arith_method(
             other, operator.sub, level=level, fill_value=fill_value, axis=axis
-        )
+        )  # ty: ignore[unsound-return]
 
     subtract = sub
 
@@ -12303,7 +12299,7 @@ class DataFrame(NDFrame, OpsMixin):
         """
         return self._flex_arith_method(
             other, roperator.rsub, level=level, fill_value=fill_value, axis=axis
-        )
+        )  # ty: ignore[unsound-return]
 
     @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def mul(
@@ -12422,7 +12418,7 @@ class DataFrame(NDFrame, OpsMixin):
         """
         return self._flex_arith_method(
             other, operator.mul, level=level, fill_value=fill_value, axis=axis
-        )
+        )  # ty: ignore[unsound-return]
 
     multiply = mul
 
@@ -12525,7 +12521,7 @@ class DataFrame(NDFrame, OpsMixin):
         """
         return self._flex_arith_method(
             other, roperator.rmul, level=level, fill_value=fill_value, axis=axis
-        )
+        )  # ty: ignore[unsound-return]
 
     @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def truediv(
@@ -12640,7 +12636,7 @@ class DataFrame(NDFrame, OpsMixin):
         """
         return self._flex_arith_method(
             other, operator.truediv, level=level, fill_value=fill_value, axis=axis
-        )
+        )  # ty: ignore[unsound-return]
 
     div = truediv
     divide = truediv
@@ -12737,7 +12733,7 @@ class DataFrame(NDFrame, OpsMixin):
         """
         return self._flex_arith_method(
             other, roperator.rtruediv, level=level, fill_value=fill_value, axis=axis
-        )
+        )  # ty: ignore[unsound-return]
 
     rdiv = rtruediv
 
@@ -12833,7 +12829,7 @@ class DataFrame(NDFrame, OpsMixin):
         """
         return self._flex_arith_method(
             other, operator.floordiv, level=level, fill_value=fill_value, axis=axis
-        )
+        )  # ty: ignore[unsound-return]
 
     @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def rfloordiv(
@@ -12927,7 +12923,7 @@ class DataFrame(NDFrame, OpsMixin):
         """
         return self._flex_arith_method(
             other, roperator.rfloordiv, level=level, fill_value=fill_value, axis=axis
-        )
+        )  # ty: ignore[unsound-return]
 
     @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def mod(
@@ -13021,7 +13017,7 @@ class DataFrame(NDFrame, OpsMixin):
         """
         return self._flex_arith_method(
             other, operator.mod, level=level, fill_value=fill_value, axis=axis
-        )
+        )  # ty: ignore[unsound-return]
 
     @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def rmod(
@@ -13115,7 +13111,7 @@ class DataFrame(NDFrame, OpsMixin):
         """
         return self._flex_arith_method(
             other, roperator.rmod, level=level, fill_value=fill_value, axis=axis
-        )
+        )  # ty: ignore[unsound-return]
 
     @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def pow(
@@ -13209,7 +13205,7 @@ class DataFrame(NDFrame, OpsMixin):
         """
         return self._flex_arith_method(
             other, operator.pow, level=level, fill_value=fill_value, axis=axis
-        )
+        )  # ty: ignore[unsound-return]
 
     @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def rpow(
@@ -13303,7 +13299,7 @@ class DataFrame(NDFrame, OpsMixin):
         """
         return self._flex_arith_method(
             other, roperator.rpow, level=level, fill_value=fill_value, axis=axis
-        )
+        )  # ty: ignore[unsound-return]
 
     # ----------------------------------------------------------------------
     # Combination-Related
@@ -13466,7 +13462,7 @@ class DataFrame(NDFrame, OpsMixin):
             keep_shape=keep_shape,
             keep_equal=keep_equal,
             result_names=result_names,
-        )
+        )  # ty: ignore[unsound-return]
 
     def combine(
         self,
@@ -13645,7 +13641,7 @@ class DataFrame(NDFrame, OpsMixin):
                 # argument types "Union[Series, Hashable]", "dtype[Any]"
                 arr = maybe_downcast_to_dtype(  # type: ignore[call-overload]
                     arr, new_dtype
-                )
+                )  # ty: ignore[no-matching-overload]
 
             result[i] = arr
 
@@ -14852,13 +14848,13 @@ class DataFrame(NDFrame, OpsMixin):
                 raise ValueError("column must be nonempty")
             if len(column) > len(set(column)):
                 raise ValueError("column must be unique")
-            columns = column
+            columns = column  # ty: ignore[invalid-assignment]
         else:
             raise ValueError("column must be a scalar, tuple, or list thereof")
 
         df = self.reset_index(drop=True)
         if len(columns) == 1:
-            result = df[columns[0]].explode()
+            result = df[columns[0]].explode()  # ty: ignore[missing-argument]
         else:
             mylen = lambda x: len(x) if (is_list_like(x) and len(x) > 0) else 1
             exploded = {}
@@ -14870,12 +14866,12 @@ class DataFrame(NDFrame, OpsMixin):
                     values, counts = reshape.explode(np.asarray(series._values))
                     exploded[c] = Series(
                         values,
-                        index=df.index.repeat(counts),  # type: ignore[arg-type]
+                        index=df.index.repeat(counts),  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
                         copy=False,
                     )
                 else:
                     counts = series.apply(mylen).to_numpy()
-                    exploded[c] = series.explode()
+                    exploded[c] = series.explode()  # ty: ignore[missing-argument]
 
                 if counts0 is None:
                     counts0 = counts
@@ -14886,7 +14882,7 @@ class DataFrame(NDFrame, OpsMixin):
         if ignore_index:
             result.index = default_index(len(result))
         else:
-            result.index = self.index.take(result.index)  # type: ignore[arg-type]
+            result.index = self.index.take(result.index)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
         result = result.reindex(columns=self.columns)
 
         return result.__finalize__(self, method="explode")
@@ -15228,13 +15224,13 @@ class DataFrame(NDFrame, OpsMixin):
                 # in the periods == 0 case, this is equivalent diff of 0 periods
                 #  along axis=0, and the Manager method may be somewhat more
                 #  performant, so we dispatch in that case.
-                shifted = self.shift(periods, axis=axis)
+                shifted = self.shift(periods, axis=axis)  # ty: ignore[invalid-argument-type]
 
                 def array_op(left: ArrayLike, right: ArrayLike) -> ArrayLike:
                     # GH#52579 bool has no subtraction; use xor like axis=0
                     if is_bool_dtype(left.dtype) and is_bool_dtype(right.dtype):
                         return ops.logical_op(left, right, operator.xor)
-                    return ops.arithmetic_op(left, right, operator.sub)
+                    return ops.arithmetic_op(left, right, operator.sub)  # ty: ignore[invalid-explicit-return]
 
                 with np.errstate(all="ignore"):
                     bm = self._mgr.operate_blockwise(shifted._mgr, array_op)
@@ -15243,7 +15239,7 @@ class DataFrame(NDFrame, OpsMixin):
             # With periods=0 this is equivalent to a diff with axis=0
             axis = 0
 
-        new_data = self._mgr.diff(n=periods)
+        new_data = self._mgr.diff(n=periods)  # ty: ignore[invalid-argument-type]
         res_df = self._constructor_from_mgr(new_data, axes=new_data.axes)
         return res_df.__finalize__(self, "diff")
 
@@ -15272,7 +15268,7 @@ class DataFrame(NDFrame, OpsMixin):
         elif subset.ndim == 1:  # is Series
             return subset
 
-        return subset[key]
+        return subset[key]  # ty: ignore[invalid-explicit-return]
 
     def aggregate(
         self, func=None, axis: Axis = 0, *args, **kwargs
@@ -15393,7 +15389,7 @@ class DataFrame(NDFrame, OpsMixin):
 
         axis = self._get_axis_number(axis)
 
-        op = frame_apply(self, func=func, axis=axis, args=args, kwargs=kwargs)
+        op = frame_apply(self, func=func, axis=axis, args=args, kwargs=kwargs)  # ty: ignore[invalid-argument-type]
         result = op.agg()
         result = reconstruct_and_relabel_result(result, func, **kwargs)
         return result
@@ -15846,7 +15842,7 @@ class DataFrame(NDFrame, OpsMixin):
                 # We should probably pass a list of 1D arrays instead, at
                 # lest for ``axis=0``
                 data = self.values
-            result = engine.__pandas_udf__.apply(
+            result = engine.__pandas_udf__.apply(  # ty: ignore[missing-attribute]
                 data=data,
                 func=func,
                 args=args,
@@ -15955,7 +15951,7 @@ class DataFrame(NDFrame, OpsMixin):
         def infer(x):
             return x._map_values(func, na_action=na_action)
 
-        return self.apply(infer).__finalize__(self, "map")
+        return self.apply(infer).__finalize__(self, "map")  # ty: ignore[invalid-explicit-return]
 
     # ----------------------------------------------------------------------
     # Merging / joining methods
@@ -16047,7 +16043,7 @@ class DataFrame(NDFrame, OpsMixin):
                     #  optimization must not make a working append raise.
                     adopt = False
                 if adopt:
-                    row_df.isetitem(i, casted)
+                    row_df.isetitem(i, casted)  # ty: ignore[possibly-unresolved-reference]
 
         from pandas.core.reshape.concat import concat
 
@@ -16354,7 +16350,7 @@ class DataFrame(NDFrame, OpsMixin):
                     validate=validate,
                 )
 
-            return joined
+            return joined  # ty: ignore[invalid-explicit-return]
 
     def merge(
         self,
@@ -16731,7 +16727,7 @@ class DataFrame(NDFrame, OpsMixin):
             # Argument "decimals" to "round" of "BaseBlockManager" has incompatible
             # type "Union[int, integer[Any]]"; expected "int"
             new_mgr = self._mgr.round(
-                decimals=decimals,  # type: ignore[arg-type]
+                decimals=decimals,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
             )
             return self._constructor_from_mgr(new_mgr, axes=new_mgr.axes).__finalize__(
                 self, method="round"
@@ -16739,7 +16735,7 @@ class DataFrame(NDFrame, OpsMixin):
         else:
             raise TypeError("decimals must be an integer, a dict-like or a Series")
 
-        if new_cols is not None and len(new_cols) > 0:
+        if new_cols is not None and len(new_cols) > 0:  # ty: ignore[redundant-condition-strict]
             return self._constructor(
                 concat(new_cols, axis=1), index=self.index, columns=self.columns
             ).__finalize__(self, method="round")
@@ -16973,7 +16969,7 @@ class DataFrame(NDFrame, OpsMixin):
         elif method == "kendall":
             correl = libalgos.nancorr_kendall(mat, minp=min_periods)
         elif callable(method):
-            if min_periods is None:
+            if min_periods is None:  # ty: ignore[redundant-condition-strict]
                 min_periods = 1
             mat = mat.T
             corrf = nanops.get_corr_func(method)
@@ -17224,7 +17220,7 @@ class DataFrame(NDFrame, OpsMixin):
 
         if isinstance(other, Series):
             result = this.apply(
-                lambda x: other.corr(x, method=method, min_periods=min_periods),
+                lambda x: other.corr(x, method=method, min_periods=min_periods),  # ty: ignore[invalid-argument-type, parameter-already-assigned]
                 axis=axis,
             )
             if isinstance(result.dtype, ExtensionDtype):
@@ -17232,7 +17228,7 @@ class DataFrame(NDFrame, OpsMixin):
                 #  result; a correlation coefficient is a float, see
                 #  test_corrwith_series_ea_frame_is_float64. GH#61812
                 result = result.astype(np.float64)
-            return result
+            return result  # ty: ignore[invalid-explicit-return]
 
         if numeric_only:
             other = other._get_numeric_data()
@@ -17389,7 +17385,7 @@ class DataFrame(NDFrame, OpsMixin):
         assert filter_type is None or filter_type == "bool", filter_type
         out_dtype = "bool" if filter_type == "bool" else None
 
-        if axis is not None:
+        if axis is not None:  # ty: ignore[redundant-condition-strict]
             axis = self._get_axis_number(axis)
 
         def func(values: np.ndarray):
@@ -17411,7 +17407,7 @@ class DataFrame(NDFrame, OpsMixin):
                 # GH#25101, GH#24434
                 assert filter_type == "bool"
                 data = self._get_bool_data()
-            return data
+            return data  # ty: ignore[unsound-return]
 
         # Case with EAs see GH#35881
         df = self
@@ -17532,7 +17528,7 @@ class DataFrame(NDFrame, OpsMixin):
                                 skipna=skipna,
                                 **op_kwargs,
                             )
-                            .reshape(-1)
+                            .reshape(-1)  # ty: ignore[missing-union-attribute]
                         )
                         if isinstance(arr, ArrowExtensionArray):
                             res_values = arr._groupby_result_to_arrow(res_values)
@@ -17565,7 +17561,9 @@ class DataFrame(NDFrame, OpsMixin):
                         # preserve -1 (all-NA) sentinel from the cython op.
                         assert isinstance(res_values, np.ndarray)
                         result_values = np.where(
-                            res_values >= 0, res_values // nrows, -1
+                            res_values >= 0,  # ty: ignore[unsupported-operator]
+                            res_values // nrows,  # ty: ignore[unsupported-operator]
+                            -1,
                         ).astype(np.intp, copy=False)
                         return Series(result_values, index=df.index)
                     return Series(res_values, index=df.index)
@@ -17604,7 +17602,7 @@ class DataFrame(NDFrame, OpsMixin):
             dtypes = [blk.dtype for blk in self._mgr.blocks]
             # skip structured blocks; np.result_type raises on dtype.kind "V"
             if all(dtype.kind in "biufc" for dtype in dtypes):
-                acc_dtype = np.result_type(*dtypes)  # type: ignore[arg-type]
+                acc_dtype = np.result_type(*dtypes)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
                 if name == "mean" and acc_dtype.kind not in "fc":
                     # nanmean sums integers in f8 too; a bool sum is exact in f8
                     acc_dtype = np.dtype(np.float64)
@@ -17647,7 +17645,7 @@ class DataFrame(NDFrame, OpsMixin):
             if name in ("min", "max"):
                 middle = ufunc.reduce(vals, axis=0)
             elif name == "mean":
-                middle = nanops.nansum(vals, axis=0, skipna=skipna, min_count=0)  # type: ignore[arg-type]
+                middle = nanops.nansum(vals, axis=0, skipna=skipna, min_count=0)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
             elif name in ("sum", "prod"):
                 # min_count=0 here so each block produces a result;
                 # the actual min_count threshold is applied across
@@ -17656,9 +17654,9 @@ class DataFrame(NDFrame, OpsMixin):
             else:
                 middle = func(vals, axis=0, skipna=skipna)
             if result is None:
-                result = middle.copy()
+                result = middle.copy()  # ty: ignore[missing-union-attribute]
             else:
-                result = ufunc(result, middle)
+                result = ufunc(result, middle)  # ty: ignore[no-matching-overload]
 
         # Handle min_count for sum/prod, and compute mean from sum/count
         if name in ("sum", "prod", "mean"):
@@ -17676,14 +17674,14 @@ class DataFrame(NDFrame, OpsMixin):
                 if name == "mean":
                     null_mask = non_null_count == 0
                     # nanmean divides by a float64 count, so c8 widens to c16
-                    result = _widen_for_nan(result)
+                    result = _widen_for_nan(result)  # ty: ignore[invalid-argument-type]
                     result[~null_mask] /= non_null_count[~null_mask]
                     result[null_mask] = np.nan
                 else:
                     null_mask = non_null_count < min_count
                     if null_mask.any():
                         # _maybe_null_out widens complex the same way
-                        result = _widen_for_nan(result)
+                        result = _widen_for_nan(result)  # ty: ignore[invalid-argument-type]
                         result[null_mask] = np.nan
 
         assert result is not None
@@ -17728,7 +17726,7 @@ class DataFrame(NDFrame, OpsMixin):
         bool_only: bool = False,
         skipna: bool = True,
         **kwargs,
-    ) -> Series | bool:
+    ) -> Series | bool:  # ty: ignore[incompatible-method-override]
         """
         Return whether any element is True, potentially over an axis.
 
@@ -18020,7 +18018,7 @@ class DataFrame(NDFrame, OpsMixin):
         skipna: bool = True,
         numeric_only: bool = False,
         **kwargs,
-    ) -> Series | Any:
+    ) -> Series | Any:  # ty: ignore[incompatible-method-override]
         """
         Return the minimum of the values over the requested axis.
 
@@ -18128,7 +18126,7 @@ class DataFrame(NDFrame, OpsMixin):
         skipna: bool = True,
         numeric_only: bool = False,
         **kwargs,
-    ) -> Series | Any:
+    ) -> Series | Any:  # ty: ignore[incompatible-method-override]
         """
         Return the maximum of the values over the requested axis.
 
@@ -18298,7 +18296,7 @@ class DataFrame(NDFrame, OpsMixin):
         )
         if isinstance(result, Series):
             result = result.__finalize__(self, method="sum")
-        return result
+        return result  # ty: ignore[unsound-return]
 
     @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def prod(
@@ -18391,7 +18389,7 @@ class DataFrame(NDFrame, OpsMixin):
         )
         if isinstance(result, Series):
             result = result.__finalize__(self, method="prod")
-        return result
+        return result  # ty: ignore[unsound-return]
 
     # error: Signature of "mean" incompatible with supertype "NDFrame"
     @overload  # type: ignore[override]
@@ -18431,7 +18429,7 @@ class DataFrame(NDFrame, OpsMixin):
         skipna: bool = True,
         numeric_only: bool = False,
         **kwargs,
-    ) -> Series | Any:
+    ) -> Series | Any:  # ty: ignore[incompatible-method-override]
         """
         Return the mean of the values over the requested axis.
 
@@ -18554,7 +18552,7 @@ class DataFrame(NDFrame, OpsMixin):
         skipna: bool = True,
         numeric_only: bool = False,
         **kwargs,
-    ) -> Series | Any:
+    ) -> Series | Any:  # ty: ignore[incompatible-method-override]
         """
         Return the median of the values over the requested axis.
 
@@ -18681,7 +18679,7 @@ class DataFrame(NDFrame, OpsMixin):
         ddof: int = 1,
         numeric_only: bool = False,
         **kwargs,
-    ) -> Series | Any:
+    ) -> Series | Any:  # ty: ignore[incompatible-method-override]
         """
         Return unbiased standard error of the mean over requested axis.
 
@@ -18802,7 +18800,7 @@ class DataFrame(NDFrame, OpsMixin):
         ddof: int = 1,
         numeric_only: bool = False,
         **kwargs,
-    ) -> Series | Any:
+    ) -> Series | Any:  # ty: ignore[incompatible-method-override]
         """
         Return unbiased variance over requested axis.
 
@@ -18922,7 +18920,7 @@ class DataFrame(NDFrame, OpsMixin):
         ddof: int = 1,
         numeric_only: bool = False,
         **kwargs,
-    ) -> Series | Any:
+    ) -> Series | Any:  # ty: ignore[incompatible-method-override]
         """
         Return sample standard deviation over requested axis.
 
@@ -19046,7 +19044,7 @@ class DataFrame(NDFrame, OpsMixin):
         skipna: bool = True,
         numeric_only: bool = False,
         **kwargs,
-    ) -> Series | Any:
+    ) -> Series | Any:  # ty: ignore[incompatible-method-override]
         """
         Return unbiased skew over requested axis.
 
@@ -19167,7 +19165,7 @@ class DataFrame(NDFrame, OpsMixin):
         skipna: bool = True,
         numeric_only: bool = False,
         **kwargs,
-    ) -> Series | Any:
+    ) -> Series | Any:  # ty: ignore[incompatible-method-override]
         """
         Return unbiased kurtosis over requested axis.
 
@@ -19256,7 +19254,7 @@ class DataFrame(NDFrame, OpsMixin):
         return result
 
     # error: Incompatible types in assignment
-    kurtosis = kurt  # type: ignore[assignment]
+    kurtosis = kurt  # type: ignore[assignment]  # ty: ignore[incompatible-method-override]
     product = prod
 
     def cummin(
@@ -19734,7 +19732,7 @@ class DataFrame(NDFrame, OpsMixin):
             #  result; a count of distinct values stays int64, as in count()
             #  and groupby.nunique. GH#61812
             result = result.astype(np.int64)
-        return result
+        return result  # ty: ignore[invalid-explicit-return]
 
     def idxmin(
         self, axis: Axis = 0, skipna: bool = True, numeric_only: bool = False
@@ -19823,7 +19821,7 @@ class DataFrame(NDFrame, OpsMixin):
         indices = res._values
         # indices will always be np.ndarray since axis is not N
 
-        if (indices == -1).any():
+        if (indices == -1).any():  # ty: ignore[missing-union-attribute]
             if skipna:
                 msg = "Encountered all NA values"
             else:
@@ -19831,7 +19829,7 @@ class DataFrame(NDFrame, OpsMixin):
             raise ValueError(msg)
 
         index = data._get_axis(axis)
-        result = index.take(indices, allow_fill=True)._values
+        result = index.take(indices, allow_fill=True)._values  # ty: ignore[invalid-argument-type]
         final_result = data._constructor_sliced(result, index=data._get_agg_axis(axis))
         return final_result.__finalize__(self, method="idxmin")
 
@@ -19922,7 +19920,7 @@ class DataFrame(NDFrame, OpsMixin):
         indices = res._values
         # indices will always be 1d array since axis is not None
 
-        if (indices == -1).any():
+        if (indices == -1).any():  # ty: ignore[missing-union-attribute]
             if skipna:
                 msg = "Encountered all NA values"
             else:
@@ -19930,7 +19928,7 @@ class DataFrame(NDFrame, OpsMixin):
             raise ValueError(msg)
 
         index = data._get_axis(axis)
-        result = index.take(indices, allow_fill=True)._values
+        result = index.take(indices, allow_fill=True)._values  # ty: ignore[invalid-argument-type]
         final_result = data._constructor_sliced(result, index=data._get_agg_axis(axis))
         return final_result.__finalize__(self, method="idxmax")
 
@@ -20039,7 +20037,7 @@ class DataFrame(NDFrame, OpsMixin):
         if data.empty:
             data.index = default_index(0)
 
-        return data
+        return data  # ty: ignore[invalid-explicit-return]
 
     @overload
     def quantile(
@@ -20182,7 +20180,7 @@ class DataFrame(NDFrame, OpsMixin):
                 numeric_only=numeric_only,
                 interpolation=interpolation,
                 method=method,
-            )
+            )  # ty: ignore[no-matching-overload]
             if method == "single":
                 res = res_df.iloc[0]
             else:
@@ -20192,8 +20190,8 @@ class DataFrame(NDFrame, OpsMixin):
                 # GH#41544 try to get an appropriate dtype
                 dtype = find_common_type(list(self.dtypes))
                 if needs_i8_conversion(dtype):
-                    return res.astype(dtype)
-            return res
+                    return res.astype(dtype)  # ty: ignore[unsound-return]
+            return res  # ty: ignore[unsound-return]
 
         q = Index(q, dtype=np.float64)
         data = self._get_numeric_data() if numeric_only else self
@@ -20222,7 +20220,7 @@ class DataFrame(NDFrame, OpsMixin):
             )
         if method == "single":
             res = data._mgr.quantile(qs=q, interpolation=interpolation)
-        elif method == "table":
+        elif method == "table":  # ty: ignore[redundant-condition-strict]
             valid_interpolation = {"nearest", "lower", "higher"}
             if interpolation not in valid_interpolation:
                 raise ValueError(
@@ -20541,7 +20539,7 @@ class DataFrame(NDFrame, OpsMixin):
                 # Series], List[Any], range]"
                 result = algorithms.isin(
                     x.ravel(),
-                    values,  # type: ignore[arg-type]
+                    values,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
                 )
                 return result.reshape(x.shape)
 
@@ -20561,8 +20559,8 @@ class DataFrame(NDFrame, OpsMixin):
         "columns": 1,
     }
     _AXIS_LEN = len(_AXIS_ORDERS)
-    _info_axis_number: Literal[1] = 1
-    _info_axis_name: Literal["columns"] = "columns"
+    _info_axis_number: Literal[1] = 1  # ty: ignore[incompatible-mutable-override]
+    _info_axis_name: Literal["columns"] = "columns"  # ty: ignore[incompatible-mutable-override]
 
     index = properties.AxisProperty(
         axis=1,

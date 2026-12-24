@@ -184,12 +184,12 @@ class _BaseXMLFormatter:
         ValueError
             * If value is not a list and less then length of nodes.
         """
-        if self.attr_cols and not is_list_like(self.attr_cols):
+        if self.attr_cols and not is_list_like(self.attr_cols):  # ty: ignore[truthiness-test-of-none-union]
             raise TypeError(
                 f"{type(self.attr_cols).__name__} is not a valid type for attr_cols"
             )
 
-        if self.elem_cols and not is_list_like(self.elem_cols):
+        if self.elem_cols and not is_list_like(self.elem_cols):  # ty: ignore[truthiness-test-of-none-union]
             raise TypeError(
                 f"{type(self.elem_cols).__name__} is not a valid type for elem_cols"
             )
@@ -245,10 +245,10 @@ class _BaseXMLFormatter:
             x for x in self.frame_dicts[first_key].keys() if x not in self.orig_cols
         ]
 
-        if self.attr_cols:
+        if self.attr_cols:  # ty: ignore[truthiness-test-of-none-union]
             self.attr_cols = indexes + self.attr_cols
 
-        if self.elem_cols:
+        if self.elem_cols:  # ty: ignore[truthiness-test-of-none-union]
             self.elem_cols = indexes + self.elem_cols
 
     def _get_prefix_uri(self) -> str:
@@ -276,7 +276,7 @@ class _BaseXMLFormatter:
         """
 
         nmsp_dict: dict[str, str] = {}
-        if self.namespaces:
+        if self.namespaces:  # ty: ignore[truthiness-test-of-none-union]
             nmsp_dict = {
                 f"xmlns{p if p == '' else f':{p}'}": n
                 for p, n in self.namespaces.items()
@@ -294,7 +294,7 @@ class _BaseXMLFormatter:
         works with tuples for multindex or hierarchical columns.
         """
 
-        if not self.attr_cols:
+        if not self.attr_cols:  # ty: ignore[truthiness-test-of-none-union]
             return elem_row
 
         for col in self.attr_cols:
@@ -331,7 +331,7 @@ class _BaseXMLFormatter:
         """
         sub_element_cls = self._sub_element_cls
 
-        if not self.elem_cols:
+        if not self.elem_cols:  # ty: ignore[truthiness-test-of-none-union]
             return
 
         for col in self.elem_cols:
@@ -382,7 +382,7 @@ class EtreeXMLFormatter(_BaseXMLFormatter):
         for d in self.frame_dicts.values():
             elem_row = SubElement(self.root, f"{self.prefix_uri}{self.row_name}")
 
-            if not self.attr_cols and not self.elem_cols:
+            if not self.attr_cols and not self.elem_cols:  # ty: ignore[truthiness-test-of-none-union]
                 self.elem_cols = list(d.keys())
                 self._build_elems(d, elem_row)
 
@@ -397,7 +397,7 @@ class EtreeXMLFormatter(_BaseXMLFormatter):
             xml_declaration=self.xml_declaration,
         )
 
-        if self.pretty_print:
+        if self.pretty_print:  # ty: ignore[truthiness-test-of-none-union]
             self.out_xml = self._prettify_tree()
 
         if self.stylesheet is not None:
@@ -405,17 +405,17 @@ class EtreeXMLFormatter(_BaseXMLFormatter):
                 "To use stylesheet, you need lxml installed and selected as engine."
             )
 
-        return self.out_xml
+        return self.out_xml  # ty: ignore[unsound-return]
 
     def _get_prefix_uri(self) -> str:
         from xml.etree.ElementTree import register_namespace
 
         uri = ""
-        if self.namespaces:
+        if self.namespaces:  # ty: ignore[truthiness-test-of-none-union]
             for p, n in self.namespaces.items():
-                if isinstance(p, str) and isinstance(n, str):
+                if isinstance(p, str) and isinstance(n, str):  # ty: ignore[redundant-condition-strict]
                     register_namespace(p, n)
-            if self.prefix:
+            if self.prefix:  # ty: ignore[truthiness-test-of-none-union]
                 try:
                     uri = f"{{{self.namespaces[self.prefix]}}}"
                 except KeyError as err:
@@ -477,7 +477,7 @@ class LxmlXMLFormatter(_BaseXMLFormatter):
         for d in self.frame_dicts.values():
             elem_row = SubElement(self.root, f"{self.prefix_uri}{self.row_name}")
 
-            if not self.attr_cols and not self.elem_cols:
+            if not self.attr_cols and not self.elem_cols:  # ty: ignore[truthiness-test-of-none-union]
                 self.elem_cols = list(d.keys())
                 self._build_elems(d, elem_row)
 
@@ -496,7 +496,7 @@ class LxmlXMLFormatter(_BaseXMLFormatter):
         if self.stylesheet is not None:
             self.out_xml = self._transform_doc()
 
-        return self.out_xml
+        return self.out_xml  # ty: ignore[unsound-return]
 
     def _convert_empty_str_key(self) -> None:
         """
@@ -506,13 +506,13 @@ class LxmlXMLFormatter(_BaseXMLFormatter):
         requirement that empty string prefixes are not allowed.
         """
 
-        if self.namespaces and "" in self.namespaces.keys():
+        if self.namespaces and "" in self.namespaces.keys():  # ty: ignore[truthiness-test-of-none-union]
             self.namespaces[None] = self.namespaces.pop("", "default")
 
     def _get_prefix_uri(self) -> str:
         uri = ""
-        if self.namespaces:
-            if self.prefix:
+        if self.namespaces:  # ty: ignore[truthiness-test-of-none-union]
+            if self.prefix:  # ty: ignore[truthiness-test-of-none-union]
                 try:
                     uri = f"{{{self.namespaces[self.prefix]}}}"
                 except KeyError as err:

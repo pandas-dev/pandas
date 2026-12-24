@@ -145,7 +145,7 @@ def _validate_float_format(fmt: FloatFormatType | None) -> FloatFormatType | Non
     if fmt is None or callable(fmt):
         return fmt
 
-    if isinstance(fmt, str):
+    if isinstance(fmt, str):  # ty: ignore[redundant-condition-strict]
         if "%" in fmt:
             # Old-style strings are applied with "%" by the array formatters
             return fmt
@@ -206,9 +206,9 @@ class SeriesFormatter:
         # used below by min_rows
         is_truncated_vertically = max_rows and (len(self.series) > max_rows)
         series = self.series
-        if is_truncated_vertically:
+        if is_truncated_vertically:  # ty: ignore[truthiness-test-of-none-union]
             max_rows = cast("int", max_rows)
-            if min_rows:
+            if min_rows:  # ty: ignore[truthiness-test-of-none-union]
                 # if min_rows is set (not None or 0), set max_rows to minimum
                 # of both
                 max_rows = min(min_rows, max_rows)
@@ -246,13 +246,13 @@ class SeriesFormatter:
             footer += f"Name: {format_name(name)}"
 
         if self.length is True or (
-            self.length == "truncate" and self.is_truncated_vertically
+            self.length == "truncate" and self.is_truncated_vertically  # ty: ignore[truthiness-test-of-none-union]
         ):
             if footer:
                 footer += ", "
             footer += f"Length: {len(self.series)}"
 
-        if self.dtype is not False and self.dtype is not None:
+        if self.dtype is not False and self.dtype is not None:  # ty: ignore[redundant-condition-strict]
             dtype_name = getattr(self.tr_series.dtype, "name", None)
             if dtype_name:
                 if footer:
@@ -262,7 +262,7 @@ class SeriesFormatter:
         # level infos are added to the end and in a new line, like it is done
         # for Categoricals
         if isinstance(self.tr_series.dtype, CategoricalDtype):
-            level_info = self.tr_series._values._get_repr_footer()
+            level_info = self.tr_series._values._get_repr_footer()  # ty: ignore[missing-union-attribute]
             if footer:
                 footer += "\n"
             footer += level_info
@@ -297,7 +297,7 @@ class SeriesFormatter:
             fmt_index = index._format_flat(include_name=True)
         fmt_values = self._get_formatted_values()
 
-        if self.is_truncated_vertically:
+        if self.is_truncated_vertically:  # ty: ignore[truthiness-test-of-none-union]
             n_header_rows = 0
             row_num = self.tr_row_num
             row_num = cast("int", row_num)
@@ -537,15 +537,15 @@ class DataFrameFormatter:
 
     @property
     def dimensions_info(self) -> str:
-        return f"\n\n[{len(self.frame)} rows x {len(self.frame.columns)} columns]"
+        return f"\n\n[{len(self.frame)} rows x {len(self.frame.columns)} columns]"  # ty: ignore[missing-union-attribute]
 
     @property
     def has_index_names(self) -> bool:
-        return _has_names(self.frame.index)
+        return _has_names(self.frame.index)  # ty: ignore[missing-union-attribute]
 
     @property
     def has_column_names(self) -> bool:
-        return _has_names(self.frame.columns)
+        return _has_names(self.frame.columns)  # ty: ignore[missing-union-attribute]
 
     @property
     def show_row_idx_names(self) -> bool:
@@ -561,7 +561,7 @@ class DataFrameFormatter:
 
     def _initialize_sparsify(self, sparsify: bool | None) -> bool:
         if sparsify is None:
-            return config["display"]["multi_sparse"]
+            return config["display"]["multi_sparse"]  # ty: ignore[unsound-return]
         return sparsify
 
     def _initialize_formatters(
@@ -569,17 +569,17 @@ class DataFrameFormatter:
     ) -> FormattersType:
         if formatters is None:
             return {}
-        elif len(self.frame.columns) == len(formatters) or isinstance(formatters, dict):
+        elif len(self.frame.columns) == len(formatters) or isinstance(formatters, dict):  # ty: ignore[missing-union-attribute]
             return formatters
         else:
             raise ValueError(
                 f"Formatters length({len(formatters)}) should match "
-                f"DataFrame number of columns({len(self.frame.columns)})"
+                f"DataFrame number of columns({len(self.frame.columns)})"  # ty: ignore[missing-union-attribute]
             )
 
     def _initialize_justify(self, justify: str | None) -> str:
         if justify is None:
-            return config["display"]["colheader_justify"]
+            return config["display"]["colheader_justify"]  # ty: ignore[unsound-return]
         else:
             return justify
 
@@ -589,31 +589,31 @@ class DataFrameFormatter:
             self.frame = self.frame[cols]
             return cols
         else:
-            return self.frame.columns
+            return self.frame.columns  # ty: ignore[missing-union-attribute, unsound-return]
 
     def _initialize_colspace(self, col_space: ColspaceArgType | None) -> ColspaceType:
         result: ColspaceType
 
         if col_space is None:
-            result = {}
+            result = {}  # ty: ignore[unsound-assignment]
         elif isinstance(col_space, (int, str)):
             result = {"": col_space}
-            result.update(dict.fromkeys(self.frame.columns, col_space))
+            result.update(dict.fromkeys(self.frame.columns, col_space))  # ty: ignore[missing-union-attribute]
         elif isinstance(col_space, Mapping):
             for column in col_space.keys():
-                if column not in self.frame.columns and column != "":
+                if column not in self.frame.columns and column != "":  # ty: ignore[missing-union-attribute]
                     raise ValueError(
                         f"Col_space is defined for an unknown column: {column}"
                     )
-            result = col_space
+            result = col_space  # ty: ignore[invalid-assignment]
         else:
-            if len(self.frame.columns) != len(col_space):
+            if len(self.frame.columns) != len(col_space):  # ty: ignore[missing-union-attribute]
                 raise ValueError(
                     f"Col_space length({len(col_space)}) should match "
-                    f"DataFrame number of columns({len(self.frame.columns)})"
+                    f"DataFrame number of columns({len(self.frame.columns)})"  # ty: ignore[missing-union-attribute]
                 )
-            result = dict(zip(self.frame.columns, col_space, strict=True))
-        return result
+            result = dict(zip(self.frame.columns, col_space, strict=True))  # ty: ignore[missing-union-attribute]
+        return result  # ty: ignore[unsound-return]
 
     def _calc_max_cols_fitted(self) -> int | None:
         """Number of columns fitting the screen."""
@@ -653,8 +653,8 @@ class DataFrameFormatter:
 
         GH #37359
         """
-        if max_rows:
-            if (len(self.frame) > max_rows) and self.min_rows:
+        if max_rows:  # ty: ignore[truthiness-test-of-none-union]
+            if (len(self.frame) > max_rows) and self.min_rows:  # ty: ignore[truthiness-test-of-none-union]
                 # if truncated, set max_rows showed to min_rows
                 max_rows = min(self.min_rows, max_rows)
         return max_rows
@@ -664,7 +664,7 @@ class DataFrameFormatter:
         return bool(self.max_cols == 0 or self.max_rows == 0)
 
     def _is_screen_narrow(self, max_width) -> bool:
-        return bool(self.max_cols == 0 and len(self.frame.columns) > max_width)
+        return bool(self.max_cols == 0 and len(self.frame.columns) > max_width)  # ty: ignore[missing-union-attribute]
 
     def _is_screen_short(self, max_height) -> bool:
         return bool(self.max_rows == 0 and len(self.frame) > max_height)
@@ -802,12 +802,12 @@ class DataFrameFormatter:
         if isinstance(self.formatters, (list, tuple)):
             if is_integer(i):
                 i = cast("int", i)
-                return self.formatters[i]
+                return self.formatters[i]  # ty: ignore[invalid-explicit-return]
             else:
                 return None
         else:
             if is_integer(i):
-                i = self.tr_frame.columns[i]
+                i = self.tr_frame.columns[i]  # ty: ignore[unsound-assignment]
             return self.formatters.get(i, None)
 
     def _get_formatted_column_labels(self, frame: DataFrame) -> list[list[str]]:
@@ -844,10 +844,10 @@ class DataFrameFormatter:
                     else x
                 ]
                 for i, (x, dtype) in enumerate(
-                    zip(fmt_columns, self.frame.dtypes, strict=False)
+                    zip(fmt_columns, self.frame.dtypes, strict=False)  # ty: ignore[invalid-argument-type, missing-union-attribute]
                 )
             ]
-        return str_columns
+        return str_columns  # ty: ignore[unsound-return]
 
     def _get_formatted_index(self, frame: DataFrame) -> list[str]:
         # Note: this is only used by to_string() and to_latex(), not by
@@ -892,7 +892,7 @@ class DataFrameFormatter:
 
     def _get_column_name_list(self) -> list[Hashable]:
         names: list[Hashable] = []
-        columns = self.frame.columns
+        columns = self.frame.columns  # ty: ignore[missing-union-attribute]
         if isinstance(columns, MultiIndex):
             names.extend(columns.names)
         else:
@@ -1078,7 +1078,7 @@ def save_to_buffer(
         fd.write(string)
         if buf is None:
             # error: "WriteBuffer[str]" has no attribute "getvalue"
-            return fd.getvalue()  # type: ignore[attr-defined]
+            return fd.getvalue()  # type: ignore[attr-defined]  # ty: ignore[missing-union-attribute]
         return None
 
 
@@ -1103,7 +1103,7 @@ def _get_buffer(
     if hasattr(buf, "write"):
         # Incompatible types in "yield" (actual type "Union[str, WriteBuffer[str],
         # StringIO]", expected type "Union[WriteBuffer[str], StringIO]")
-        yield buf  # type: ignore[misc]
+        yield buf  # type: ignore[misc]  # ty: ignore[invalid-yield]
     elif isinstance(buf, str):
         check_parent_directory(str(buf))
         with open(buf, "w", encoding=encoding, newline="") as f:
@@ -1200,7 +1200,7 @@ def format_array(
         float_format = config["display"]["float_format"]
 
     if digits is None:
-        digits = config["display"]["precision"]
+        digits = config["display"]["precision"]  # ty: ignore[unsound-assignment]
 
     if using_python_scalars() and values.dtype.type not in (
         np.longdouble,
@@ -1211,12 +1211,12 @@ def format_array(
         if formatter is not None:
             formatter = _unbox_argument(formatter, values)
         if callable(float_format):
-            float_format = _unbox_argument(float_format, values)
+            float_format = _unbox_argument(float_format, values)  # ty: ignore[invalid-argument-type]
 
     fmt_obj = fmt_klass(
-        values,
+        values,  # ty: ignore[invalid-argument-type]
         digits=digits,
-        na_rep=na_rep,
+        na_rep=na_rep,  # ty: ignore[invalid-argument-type]
         float_format=float_format,
         formatter=formatter,
         space=space,
@@ -1328,7 +1328,7 @@ class _GenericArrayFormatter:
             )
 
         def _format(x):
-            if self.na_rep is not None and is_scalar(x) and isna(x):
+            if self.na_rep is not None and is_scalar(x) and isna(x):  # ty: ignore[redundant-condition-strict]
                 if not self._na_rep_is_default:
                     return self.na_rep
                 elif x is None:
@@ -1380,7 +1380,7 @@ class _GenericArrayFormatter:
                     tpl = " {v}"
                 fmt_values.append(tpl.format(v=_format(v)))
 
-        return fmt_values
+        return fmt_values  # ty: ignore[unsound-return]
 
 
 class FloatArrayFormatter(_GenericArrayFormatter):
@@ -1412,15 +1412,15 @@ class FloatArrayFormatter(_GenericArrayFormatter):
 
         # when there is no float_format, we use str instead of '%g'
         # because str(0.0) = '0.0' while '%g' % 0.0 = '0'
-        if float_format:
+        if float_format:  # ty: ignore[truthiness-test-of-none-union]
 
-            def base_formatter(v):  # pyright: ignore[reportRedeclaration]
+            def base_formatter(v):
                 assert float_format is not None  # for mypy
                 # error: "str" not callable
                 # error: Unexpected keyword argument "value" for "__call__" of
                 # "EngFormatter"
                 return (
-                    float_format(value=v)  # type: ignore[operator,call-arg]
+                    float_format(value=v)  # type: ignore[operator,call-arg]  # ty: ignore[missing-argument, not-callable, unknown-argument]
                     if notna(v)
                     else self.na_rep
                 )
@@ -1610,7 +1610,7 @@ class _IntArrayFormatter(_GenericArrayFormatter):
             formatter_str = lambda x: f"{x: d}"
         formatter = self.formatter or formatter_str
         fmt_values = [formatter(x) for x in self.values]
-        return fmt_values
+        return fmt_values  # ty: ignore[unsound-return]
 
 
 class _Datetime64Formatter(_GenericArrayFormatter):
@@ -1635,7 +1635,7 @@ class _Datetime64Formatter(_GenericArrayFormatter):
         fmt_values = values._format_native_types(
             na_rep=self.na_rep, date_format=self.date_format
         )
-        return fmt_values.tolist()
+        return fmt_values.tolist()  # ty: ignore[unsound-return]
 
 
 class _ExtensionArrayFormatter(_GenericArrayFormatter):
@@ -1822,7 +1822,7 @@ def get_precision(array: np.ndarray | Sequence[float]) -> int:
     diff = abs(diff)
     prec = -np.floor(np.log10(np.min(diff))).astype(int)
     prec = max(1, prec)
-    return prec
+    return prec  # ty: ignore[unsound-return]
 
 
 def _format_datetime64(x: NaTType | Timestamp, na_rep: str = "NaT") -> str:
@@ -1842,7 +1842,7 @@ def _format_datetime64_dateonly(
     if isinstance(x, NaTType):
         return na_rep
 
-    if date_format:
+    if date_format:  # ty: ignore[truthiness-test-of-none-union]
         return x.strftime(date_format)
     else:
         # Timestamp._date_repr relies on string formatting (faster than strftime)
@@ -1955,7 +1955,7 @@ def _make_fixed_width(
         ]
 
     result = adjustment.justify(strings, max_len, mode=justify)
-    return result, max_len
+    return result, max_len  # ty: ignore[unsound-return]
 
 
 def _format_longdouble(
@@ -2049,7 +2049,7 @@ def _trim_zeros_float(
         x + "0" if is_num and x.endswith(decimal) else x
         for x, is_num in zip(trimmed, is_number, strict=True)
     ]
-    return result
+    return result  # ty: ignore[unsound-return]
 
 
 def _has_names(index: Index) -> bool:

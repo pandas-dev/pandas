@@ -153,7 +153,7 @@ class StylerRenderer:
         self.tooltips: Tooltips | None = None
         precision = (
             config["styler"]["format"]["precision"] if precision is None else precision
-        )
+        )  # ty: ignore[unsound-assignment]
         self._display_funcs: defaultdict[  # maps (row, col) -> format func
             tuple[int, int], Callable[[Any], str]
         ] = defaultdict(lambda: partial(_default_formatter, precision=precision))
@@ -234,7 +234,7 @@ class StylerRenderer:
             **d,
             html_table_tpl=self.template_html_table,
             html_style_tpl=self.template_html_style,
-        )
+        )  # ty: ignore[unsound-return]
 
     def _render_latex(
         self, sparse_index: bool, sparse_columns: bool, clines: str | None, **kwargs
@@ -250,7 +250,7 @@ class StylerRenderer:
         self.template_latex.globals["parse_cell"] = _parse_latex_cell_styles
         self.template_latex.globals["parse_header"] = _parse_latex_header_span
         d.update(kwargs)
-        return self.template_latex.render(**d)
+        return self.template_latex.render(**d)  # ty: ignore[unsound-return]
 
     def _render_typst(
         self,
@@ -292,7 +292,7 @@ class StylerRenderer:
             for row in d["body"]
         ]
         d.update(kwargs)
-        return self.template_typst.render(**d)
+        return self.template_typst.render(**d)  # ty: ignore[unsound-return]
 
     def _render_string(
         self,
@@ -307,7 +307,7 @@ class StylerRenderer:
         """
         d = self._render(sparse_index, sparse_columns, max_rows, max_cols)
         d.update(kwargs)
-        return self.template_string.render(**d)
+        return self.template_string.render(**d)  # ty: ignore[unsound-return]
 
     def _compute(self):
         """
@@ -379,10 +379,10 @@ class StylerRenderer:
 
         if trim:
             max_elements = config["styler"]["render"]["max_elements"]
-            max_rows = max_rows if max_rows else config["styler"]["render"]["max_rows"]
+            max_rows = max_rows if max_rows else config["styler"]["render"]["max_rows"]  # ty: ignore[truthiness-test-of-none-union, unsound-assignment]
             max_cols = (
-                max_cols if max_cols else config["styler"]["render"]["max_columns"]
-            )
+                max_cols if max_cols else config["styler"]["render"]["max_columns"]  # ty: ignore[truthiness-test-of-none-union]
+            )  # ty: ignore[unsound-assignment]
             max_rows, max_cols = _get_trimming_maximums(
                 len(self.data.index),
                 len(self.data.columns),
@@ -1010,7 +1010,7 @@ class StylerRenderer:
                 f"of 'all;data', 'all;index', 'skip-last;data', 'skip-last;index'."
             )
         if clines is not None:
-            data_len = len(row_body_cells) if "data" in clines and d["body"] else 0
+            data_len = len(row_body_cells) if "data" in clines and d["body"] else 0  # ty: ignore[possibly-unresolved-reference]
 
             d["clines"] = defaultdict(list)
             visible_row_indexes: list[int] = [
@@ -1288,7 +1288,7 @@ class StylerRenderer:
         ris = self.index.get_indexer_for(data.index)
         for ci in cis:
             format_func = _maybe_wrap_formatter(
-                formatter.get(self.columns[ci]),
+                formatter.get(self.columns[ci]),  # ty: ignore[invalid-argument-type]
                 na_rep=na_rep,
                 precision=precision,
                 decimal=decimal,
@@ -1477,11 +1477,11 @@ class StylerRenderer:
             formatter = {
                 obj._get_level_number(level): formatter_
                 for level, formatter_ in formatter.items()
-            }
+            }  # ty: ignore[invalid-assignment]
 
         for lvl in levels_:
             format_func = _maybe_wrap_formatter(
-                formatter.get(lvl),
+                formatter.get(lvl),  # ty: ignore[missing-union-attribute]
                 na_rep=na_rep,
                 precision=precision,
                 decimal=decimal,
@@ -1779,11 +1779,11 @@ class StylerRenderer:
             formatter = {
                 obj._get_level_number(level): formatter_
                 for level, formatter_ in formatter.items()
-            }
+            }  # ty: ignore[invalid-assignment]
 
         for lvl in levels_:
             format_func = _maybe_wrap_formatter(
-                formatter.get(lvl),
+                formatter.get(lvl),  # ty: ignore[missing-union-attribute]
                 na_rep=na_rep,
                 precision=precision,
                 decimal=decimal,
@@ -1859,7 +1859,7 @@ def _get_trimming_maximums(
     while rn * cn > max_elements:
         rn, cn = scale_down(rn, cn)
 
-    return rn, cn
+    return rn, cn  # ty: ignore[unsound-return]
 
 
 def _get_level_lengths(
@@ -1894,7 +1894,7 @@ def _get_level_lengths(
         levels = index._format_flat(include_name=False)
 
     if hidden_elements is None:
-        hidden_elements = []
+        hidden_elements = []  # ty: ignore[unsound-assignment]
 
     lengths = {}
     if not isinstance(index, MultiIndex):
@@ -1913,12 +1913,12 @@ def _get_level_lengths(
                 if j not in hidden_elements:
                     lengths[(i, j)] = 1
                     visible_row_count += 1
-            elif (row is not lib.no_default) and (j not in hidden_elements):
+            elif (row is not lib.no_default) and (j not in hidden_elements):  # ty: ignore[redundant-condition-strict]
                 # this element has not been sparsified so must be the start of section
                 last_label = j
                 lengths[(i, last_label)] = 1
                 visible_row_count += 1
-            elif row is not lib.no_default:
+            elif row is not lib.no_default:  # ty: ignore[redundant-condition-strict]
                 # even if the above is hidden, keep track of it in case length > 1 and
                 # later elements are visible
                 last_label = j
@@ -2072,7 +2072,7 @@ def _maybe_wrap_formatter(
     elif formatter is None:
         precision = (
             config["styler"]["format"]["precision"] if precision is None else precision
-        )
+        )  # ty: ignore[unsound-assignment]
         func_0 = partial(
             _default_formatter, precision=precision, thousands=(thousands is not None)
         )

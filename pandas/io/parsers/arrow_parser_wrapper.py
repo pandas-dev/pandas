@@ -71,7 +71,7 @@ def _pyarrow_parse_type(dtype) -> pa.DataType | None:
 
     dtype = pandas_dtype(dtype)
     if isinstance(dtype, CategoricalDtype):
-        if dtype.categories is None:
+        if dtype.categories is None:  # ty: ignore[redundant-condition-strict]
             # GH#56044 the categories are inferred like any other column,
             #  so leave the parsing to inference
             return None
@@ -109,7 +109,7 @@ class _NewlineTerminatedReader:
 
     def read(self, size: int = -1) -> bytes:
         data = self.src.read(size)
-        if not self._first or not isinstance(data, bytes):
+        if not self._first or not isinstance(data, bytes):  # ty: ignore[redundant-condition-strict]
             return data
         self._first = False
         # a short read need not be EOF, so read until full or EOF
@@ -139,7 +139,7 @@ class ArrowParserWrapper(ParserBase):
         """
         Validates keywords before passing to pyarrow.
         """
-        encoding: str | None = self.kwds.get("encoding")
+        encoding: str | None = self.kwds.get("encoding")  # ty: ignore[unsound-assignment]
         self.encoding = "utf-8" if encoding is None else encoding
 
         # GH#66317 validate the single-character options up front so the user
@@ -478,7 +478,7 @@ class ArrowParserWrapper(ParserBase):
                             and parse_as_dates
                         ):
                             casted = frame[key].astype(new_dtype)
-                            validate_integer_cast(frame[key], casted.dtype)
+                            validate_integer_cast(frame[key], casted.dtype)  # ty: ignore[invalid-argument-type]
                             frame[key] = casted
                         del self.dtype[key]
 

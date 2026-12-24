@@ -62,7 +62,7 @@ def is_mask(key: object) -> bool:
         # lib.is_bool_array iterates a 2-D array flat, so a list of bool tuples
         # (labels for a MultiIndex) would otherwise be mistaken for a mask.
         return False
-    return lib.is_bool_array(values, skipna=True)
+    return lib.is_bool_array(values, skipna=True)  # ty: ignore[unsound-return]
 
 
 def filter_mask(
@@ -102,4 +102,4 @@ def filter_mask(
     else:
         key = np_mask
     aligned_mask = check_bool_indexer(labels, key)
-    return obj.loc(axis=axis)[aligned_mask]
+    return obj.loc(axis=axis)[aligned_mask]  # ty: ignore[unsound-return]

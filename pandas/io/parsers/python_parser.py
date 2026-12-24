@@ -146,7 +146,7 @@ class PythonParser(ParserBase):
         # Set self.data to something that can read lines.
         if isinstance(f, list):
             # read_excel: f is a nested list, can contain non-str
-            self.data = f
+            self.data = f  # ty: ignore[invalid-assignment]
         else:
             assert hasattr(f, "readline")
             # yields list of str
@@ -176,13 +176,13 @@ class PythonParser(ParserBase):
         )
 
         # get popped off for index
-        self.orig_names: list[Hashable] = list(self.columns)
+        self.orig_names: list[Hashable] = list(self.columns)  # ty: ignore[incompatible-mutable-override]
 
         index_names, self.orig_names, self.columns = self._get_index_name()
         if self.index_names is None:
             self.index_names = index_names
 
-        if self._col_indices is None:
+        if self._col_indices is None:  # ty: ignore[redundant-condition-strict]
             self._col_indices = list(range(len(self.columns)))
 
         self._no_thousands_columns = self._set_no_thousand_columns()
@@ -243,7 +243,7 @@ class PythonParser(ParserBase):
                     self.pos += 1
                     line = f.readline()
                     lines = self._check_comments([[line]])[0]
-                lines_str = cast("list[str]", lines)
+                lines_str = cast("list[str]", lines)  # ty: ignore[disjoint-cast]
 
                 # since `line` was a string, lines will be a list containing
                 # only a single string
@@ -274,7 +274,7 @@ class PythonParser(ParserBase):
 
             reader = _read()
 
-        return reader
+        return reader  # ty: ignore[unsound-return]
 
     def _read_arrays(
         self, nrows: int | None = None
@@ -304,7 +304,7 @@ class PythonParser(ParserBase):
                 self.orig_names,
                 is_potential_multi_index(
                     self.orig_names,
-                    self.index_col,
+                    self.index_col,  # ty: ignore[invalid-argument-type]
                 ),
             )
             index, columns, col_dict = self._get_empty_meta(
@@ -341,7 +341,7 @@ class PythonParser(ParserBase):
             self.orig_names,
             is_potential_multi_index(
                 self.orig_names,
-                self.index_col,
+                self.index_col,  # ty: ignore[invalid-argument-type]
             ),
         )
 
@@ -422,7 +422,7 @@ class PythonParser(ParserBase):
                 # but replace nans to ensure to_datetime works
                 mask = algorithms.isin(
                     values,
-                    set(col_na_values) | col_na_fvalues,  # pyright: ignore[reportArgumentType]
+                    set(col_na_values) | col_na_fvalues,  # ty: ignore[invalid-argument-type]
                 )
                 np.putmask(values, mask, np.nan)
                 result[c] = values
@@ -477,7 +477,7 @@ class PythonParser(ParserBase):
                     cvals = self._cast_types(cvals, cast_type, c)
 
             result[c] = cvals
-        return result
+        return result  # ty: ignore[invalid-explicit-return]
 
     @final
     def _cast_types(self, values: ArrayLike, cast_type: DtypeObj, column) -> ArrayLike:
@@ -499,7 +499,7 @@ class PythonParser(ParserBase):
         if isinstance(cast_type, CategoricalDtype):
             cats = Index(values, copy=False).unique().dropna()
             codes = cats.get_indexer(values)
-            if cast_type.categories is None:
+            if cast_type.categories is None:  # ty: ignore[redundant-condition-strict]
                 # GH#56044 mirror the type inference performed on ordinary
                 #  (non-categorical) columns so that all engines agree.
                 #  to_numeric is unaware of the thousands/decimal options, so
@@ -536,9 +536,9 @@ class PythonParser(ParserBase):
                     return array_type._from_sequence_of_strings(  # type: ignore[call-arg]
                         values_str,
                         dtype=cast_type,
-                        true_values=self.true_values,  # pyright: ignore[reportCallIssue]
-                        false_values=self.false_values,  # pyright: ignore[reportCallIssue]
-                        none_values=self.na_values,  # pyright: ignore[reportCallIssue]
+                        true_values=self.true_values,  # ty: ignore[unknown-argument]
+                        false_values=self.false_values,  # ty: ignore[unknown-argument]
+                        none_values=self.na_values,  # ty: ignore[unknown-argument]
                     )
                 elif cast_type._is_boolean and (self.true_values or self.false_values):
                     # GH#47534 these dtypes do not take true_values/false_values,
@@ -687,8 +687,8 @@ class PythonParser(ParserBase):
                     this_columns = cast(
                         "list[Scalar | None]",
                         mangle_dupe_names(this_columns, this_unnamed_cols, self.dtype),
-                    )
-                elif have_mi_columns:
+                    )  # ty: ignore[disjoint-cast]
+                elif have_mi_columns:  # ty: ignore[redundant-condition-strict]
                     # if we have grabbed an extra line, but it's not in our
                     # format so save in the buffer, and create a blank extra
                     # line for the rest of the parsing code
@@ -754,12 +754,12 @@ class PythonParser(ParserBase):
                     columns, columns[0], num_original_columns
                 )
         else:
-            ncols = len(self._header_line)
+            ncols = len(self._header_line)  # ty: ignore[invalid-argument-type]
             num_original_columns = ncols
 
             if not names:
                 columns = [list(range(ncols))]
-                columns = self._handle_usecols(columns, columns[0], ncols)
+                columns = self._handle_usecols(columns, columns[0], ncols)  # ty: ignore[invalid-argument-type]
             elif self.usecols is None or len(names) >= ncols:
                 columns = self._handle_usecols([names], names, ncols)
                 num_original_columns = len(names)
@@ -804,7 +804,7 @@ class PythonParser(ParserBase):
         col_indices: set[int] | list[int]
         if self.usecols is not None:
             if callable(self.usecols):
-                col_indices = evaluate_callable_usecols(self.usecols, usecols_key)
+                col_indices = evaluate_callable_usecols(self.usecols, usecols_key)  # ty: ignore[no-matching-overload, unsound-assignment]
             elif any(isinstance(u, str) for u in self.usecols):
                 if len(columns) > 1:
                     raise ValueError(
@@ -817,7 +817,7 @@ class PythonParser(ParserBase):
                         try:
                             col_indices.append(usecols_key.index(col))
                         except ValueError:
-                            self._validate_usecols_names(self.usecols, usecols_key)
+                            self._validate_usecols_names(self.usecols, usecols_key)  # ty: ignore[invalid-argument-type]
                     else:
                         col_indices.append(col)
             else:
@@ -829,7 +829,7 @@ class PythonParser(ParserBase):
                         "Defining usecols with out-of-bounds indices is not allowed. "
                         f"{missing_usecols} are out-of-bounds.",
                     )
-                col_indices = self.usecols
+                col_indices = self.usecols  # ty: ignore[unsound-assignment]
 
             columns = [
                 [n for i, n in enumerate(column) if i in col_indices]
@@ -924,11 +924,11 @@ class PythonParser(ParserBase):
 
             while True:
                 try:
-                    line = self._check_comments([self.data[self.pos]])[0]
+                    line = self._check_comments([self.data[self.pos]])[0]  # ty: ignore[invalid-argument-type]
                     self.pos += 1
                     # either uncommented or blank to begin with
                     if not self.skip_blank_lines and (
-                        self._is_line_empty(self.data[self.pos - 1]) or line
+                        self._is_line_empty(self.data[self.pos - 1]) or line  # ty: ignore[invalid-argument-type]
                     ):
                         break
                     if self.skip_blank_lines:
@@ -1018,7 +1018,7 @@ class PythonParser(ParserBase):
             assert not isinstance(self.data, list)
             line = next(self.data)
             # lie about list[str] vs list[Scalar] to minimize ignores
-            return line  # type: ignore[return-value]
+            return line  # type: ignore[return-value]  # ty: ignore[invalid-explicit-return]
         except csv.Error as e:
             if self.on_bad_lines in (
                 self.BadLineHandleMethod.BLHM_ERROR,
@@ -1199,7 +1199,7 @@ class PythonParser(ParserBase):
                     # Update list of original names to include all indices.
                     orig_names = list(columns)
                     self.num_original_columns = len(columns)
-                    return line, orig_names, columns
+                    return line, orig_names, columns  # ty: ignore[unsound-return]
 
         if implicit_first_cols > 0:
             # Case 1
@@ -1215,7 +1215,7 @@ class PythonParser(ParserBase):
                 columns, self.index_col
             )
 
-        return index_name, orig_names, columns
+        return index_name, orig_names, columns  # ty: ignore[unsound-return]
 
     def _rows_to_cols(self, content: list[list[Scalar]]) -> list[np.ndarray]:
         col_len = self.num_original_columns
@@ -1333,7 +1333,7 @@ class PythonParser(ParserBase):
                     new_rows = self.data[self.pos : self.pos + rows]
                     new_pos = self.pos + rows
 
-                new_rows = self._remove_skipped_rows(new_rows)
+                new_rows = self._remove_skipped_rows(new_rows)  # ty: ignore[invalid-argument-type]
                 lines.extend(new_rows)
                 self.pos = new_pos
 
@@ -1343,7 +1343,7 @@ class PythonParser(ParserBase):
                     if rows is not None:
                         row_index = 0
                         row_ct = 0
-                        offset = self.pos if self.pos is not None else 0
+                        offset = self.pos if self.pos is not None else 0  # ty: ignore[redundant-condition-strict]
                         while row_ct < rows:
                             new_row = next(self.data)
                             if not self.skipfunc(offset + row_index):
@@ -1352,7 +1352,7 @@ class PythonParser(ParserBase):
                             new_rows.append(new_row)
 
                         len_new_rows = len(new_rows)
-                        new_rows = self._remove_skipped_rows(new_rows)
+                        new_rows = self._remove_skipped_rows(new_rows)  # ty: ignore[invalid-argument-type]
                         lines.extend(new_rows)
                     else:
                         rows = 0
@@ -1366,7 +1366,7 @@ class PythonParser(ParserBase):
 
                 except StopIteration:
                     len_new_rows = len(new_rows)
-                    new_rows = self._remove_skipped_rows(new_rows)
+                    new_rows = self._remove_skipped_rows(new_rows)  # ty: ignore[invalid-argument-type]
                     lines.extend(new_rows)
                     if len(lines) == 0:
                         raise
@@ -1460,7 +1460,7 @@ class FixedWidthReader(abc.Iterator[list[str]]):
     ) -> None:
         self.f = f
         self.buffer: Iterator[str] | None = None
-        self.delimiter = "\r\n" + delimiter if delimiter else "\n\r\t "
+        self.delimiter = "\r\n" + delimiter if delimiter else "\n\r\t "  # ty: ignore[truthiness-test-of-none-union]
         self.comment = comment
         if colspecs == "infer":
             self.colspecs = self.detect_colspecs(
@@ -1545,7 +1545,7 @@ class FixedWidthReader(abc.Iterator[list[str]]):
         shifted[0] = 0
         edges = np.where((mask ^ shifted) == 1)[0]
         edge_pairs = list(zip(edges[::2], edges[1::2], strict=True))
-        return edge_pairs
+        return edge_pairs  # ty: ignore[unsound-return]
 
     def __next__(self) -> list[str]:
         if self.buffer is not None:
@@ -1553,9 +1553,9 @@ class FixedWidthReader(abc.Iterator[list[str]]):
                 line = next(self.buffer)
             except StopIteration:
                 self.buffer = None
-                line = next(self.f)  # type: ignore[arg-type]
+                line = next(self.f)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
         else:
-            line = next(self.f)  # type: ignore[arg-type]
+            line = next(self.f)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
         if self.comment is not None and self.comment in line:
             # GH#53922 a comment inside a column is handled by _check_comments;
             #  text after one outside every column would otherwise be read as data.
@@ -1572,7 +1572,7 @@ class FixedWidthReader(abc.Iterator[list[str]]):
                     # Pass on just the comment character so the line is dropped
                     #  as a comment, not kept as blank or matched to na_values.
                     return [self.comment]
-                return fields
+                return fields  # ty: ignore[unsound-return]
         # Note: 'colspecs' is a sequence of half-open intervals.
         return [line[from_:to].strip(self.delimiter) for (from_, to) in self.colspecs]
 
@@ -1651,7 +1651,7 @@ def _validate_skipfooter_arg(skipfooter: int) -> int:
     if skipfooter < 0:
         raise ValueError("skipfooter cannot be negative")
 
-    return skipfooter  # pyright: ignore[reportReturnType]
+    return skipfooter  # ty: ignore[invalid-explicit-return]
 
 
 def _validate_integer_cast(

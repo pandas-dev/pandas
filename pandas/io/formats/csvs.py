@@ -139,17 +139,17 @@ class CSVFormatter:
         return index_label
 
     def _get_index_label_from_obj(self) -> Sequence[Hashable]:
-        if isinstance(self.obj.index, ABCMultiIndex):
+        if isinstance(self.obj.index, ABCMultiIndex):  # ty: ignore[missing-union-attribute]
             return self._get_index_label_multiindex()
         else:
             return self._get_index_label_flat()
 
     def _get_index_label_multiindex(self) -> Sequence[Hashable]:
-        return [name or "" for name in self.obj.index.names]
+        return [name or "" for name in self.obj.index.names]  # ty: ignore[missing-union-attribute, unsound-return]
 
     def _get_index_label_flat(self) -> Sequence[Hashable]:
-        index_label = self.obj.index.name
-        return [""] if index_label is None else [index_label]
+        index_label = self.obj.index.name  # ty: ignore[missing-union-attribute]
+        return [""] if index_label is None else [index_label]  # ty: ignore[unsound-return]
 
     def _initialize_quotechar(self, quotechar: str | None) -> str | None:
         if self.quoting != csvlib.QUOTE_NONE or self.escapechar is not None:
@@ -159,7 +159,7 @@ class CSVFormatter:
 
     @property
     def has_mi_columns(self) -> bool:
-        return bool(isinstance(self.obj.columns, ABCMultiIndex))
+        return bool(isinstance(self.obj.columns, ABCMultiIndex))  # ty: ignore[missing-union-attribute]
 
     def _initialize_columns(
         self, cols: Iterable[Hashable] | None
@@ -171,11 +171,11 @@ class CSVFormatter:
                 raise TypeError(msg)
 
         if cols is not None:
-            self.obj = self.obj.loc[:, list(cols)]
+            self.obj = self.obj.loc[:, list(cols)]  # ty: ignore[missing-union-attribute]
 
         # update columns to include possible multiplicity of dupes
         # and make sure cols is just a list of labels
-        new_cols = self.obj.columns
+        new_cols = self.obj.columns  # ty: ignore[missing-union-attribute]
         return new_cols._get_values_for_csv(**self._number_format)
 
     def _initialize_chunksize(self, chunksize: int | None) -> int:
@@ -196,7 +196,7 @@ class CSVFormatter:
 
     @cache_readonly
     def data_index(self) -> Index:
-        data_index = self.obj.index
+        data_index = self.obj.index  # ty: ignore[missing-union-attribute]
         if (
             isinstance(data_index, (ABCDatetimeIndex, ABCPeriodIndex))
             and self.date_format is not None
@@ -220,12 +220,12 @@ class CSVFormatter:
                 )
         elif isinstance(data_index, ABCMultiIndex):
             data_index = data_index.remove_unused_levels()
-        return data_index
+        return data_index  # ty: ignore[unsound-return]
 
     @property
     def nlevels(self) -> int:
         if self.index:
-            return getattr(self.data_index, "nlevels", 1)
+            return getattr(self.data_index, "nlevels", 1)  # ty: ignore[unsound-return]
         else:
             return 0
 
@@ -284,7 +284,7 @@ class CSVFormatter:
                 handles.handle,
                 lineterminator=self.lineterminator,
                 delimiter=self.sep,
-                quoting=self.quoting,  # type: ignore[arg-type]
+                quoting=self.quoting,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
                 doublequote=self.doublequote,
                 escapechar=self.escapechar,
                 quotechar=self.quotechar,
@@ -305,7 +305,7 @@ class CSVFormatter:
                 self.writer.writerow(row)
 
     def _generate_multiindex_header_rows(self) -> Iterator[list[Hashable]]:
-        columns = self.obj.columns
+        columns = self.obj.columns  # ty: ignore[missing-union-attribute]
         for i in range(columns.nlevels):
             # we need at least 1 index column to write our col names
             col_line = []
@@ -317,21 +317,21 @@ class CSVFormatter:
                     col_line.extend([""] * (len(self.index_label) - 1))
 
             col_line.extend(columns._get_level_values(i))
-            yield col_line
+            yield col_line  # ty: ignore[unsound-yield]
 
         if self.encoded_labels and set(self.encoded_labels) != {""}:
             yield self.encoded_labels + [""] * len(columns)
         elif self.index and self._first_row_reads_as_index_line():
             # Otherwise skip the all-blank index line, unless read_csv would
             # then take the first data row for it (GH#21995).
-            yield [""] * len(col_line)
+            yield [""] * len(col_line)  # ty: ignore[possibly-unresolved-reference]
 
     def _first_row_reads_as_index_line(self) -> bool:
         # Mirrors read_csv, which takes the line after a multi-row header as
         # index names when it has at least as many blanks as non-index fields.
         if len(self.obj) == 0:
             return False
-        res = self.obj.iloc[:1]._get_values_for_csv(**self._number_format)
+        res = self.obj.iloc[:1]._get_values_for_csv(**self._number_format)  # ty: ignore[missing-union-attribute]
         num_blank = sum(_is_blank(arr[0]) for arr in res._iter_column_arrays())
         index_values = self.data_index[:1]._get_values_for_csv(**self._number_format)
         if self.nlevels > 1:
@@ -353,7 +353,7 @@ class CSVFormatter:
     def _save_chunk(self, start_i: int, end_i: int) -> None:
         # create the data for a chunk
         slicer = slice(start_i, end_i)
-        df = self.obj.iloc[slicer]
+        df = self.obj.iloc[slicer]  # ty: ignore[missing-union-attribute]
 
         res = df._get_values_for_csv(**self._number_format)
         data = list(res._iter_column_arrays())

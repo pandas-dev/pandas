@@ -469,7 +469,7 @@ def _default_n_workers() -> int:
         # WASM cannot spawn threads, regardless of mode.max_threads.
         return 1
     if max_threads is not None:
-        return max_threads
+        return max_threads  # ty: ignore[unsound-return]
     n_workers = min(os.cpu_count() or 1, _MAX_DEFAULT_WORKERS)
     # os.cpu_count() counts the machine's CPUs, not the ones this process may
     # use, so it alone would put _MAX_DEFAULT_WORKERS parse threads on a
@@ -917,7 +917,7 @@ def _read_csv_chunks(
         "usecols": None,
     }
     try:
-        name_reader = TextFileReader(name_buf, **name_kwds)
+        name_reader = TextFileReader(name_buf, **name_kwds)  # ty: ignore[invalid-argument-type]
     except EmptyDataError:
         # The one data line we sliced off is blank (e.g. header=None on a file
         # whose first physical line is empty), so the name-inference read sees
@@ -1004,7 +1004,7 @@ def _read_csv_chunks(
                 "converters": None,
                 "skiprows": None,
                 "na_filter": False,
-            },
+            },  # ty: ignore[invalid-argument-type]
         )
         try:
             raw_names = list(raw_reader.read().iloc[0])
@@ -1262,7 +1262,7 @@ def _read_csv_chunks(
                         for piece in nd_pieces
                     ):
                         groups.setdefault(first.dtype, []).append(pos)
-                        col_nd_pieces[pos] = cast("list[np.ndarray]", nd_pieces)
+                        col_nd_pieces[pos] = cast("list[np.ndarray]", nd_pieces)  # ty: ignore[disjoint-cast]
                     else:
                         leftover_pos.append(pos)
 
@@ -1290,7 +1290,7 @@ def _read_csv_chunks(
             for fut in close_futures:
                 fut.result()
     finally:
-        if not readers_closing:
+        if not readers_closing:  # ty: ignore[redundant-condition-strict]
             for reader in workers_readers:
                 try:
                     reader.close()
@@ -1306,7 +1306,7 @@ def _read_csv_chunks(
     # Rebuild the MultiIndex that the flattened worker labels lost, as the
     # serial read does for all-tuple names.
     column_index = (
-        MultiIndex.from_tuples(cast("list[tuple[Hashable, ...]]", columns))
+        MultiIndex.from_tuples(cast("list[tuple[Hashable, ...]]", columns))  # ty: ignore[disjoint-cast]
         if is_potential_multi_index(columns)
         else ensure_index(columns)
     )
@@ -2749,7 +2749,7 @@ def read_fwf(
 
     # Compute 'colspecs' from 'widths', if specified.
     if widths is not None:
-        colspecs, col = [], 0
+        colspecs, col = [], 0  # ty: ignore[unsound-assignment]
         for w in widths:
             colspecs.append((col, col + w))
             col += w
@@ -3046,7 +3046,7 @@ class TextFileReader(abc.Iterator[DataFrame]):
                     engine = "python"
                     break
 
-        if fallback_reason and self._engine_specified:
+        if fallback_reason and self._engine_specified:  # ty: ignore[truthiness-test-of-none-union]
             raise ValueError(fallback_reason)
 
         if engine == "c":
@@ -3055,7 +3055,7 @@ class TextFileReader(abc.Iterator[DataFrame]):
 
         if "python" in engine:
             for arg in _python_unsupported:
-                if fallback_reason and result[arg] != _c_parser_defaults.get(arg):
+                if fallback_reason and result[arg] != _c_parser_defaults.get(arg):  # ty: ignore[truthiness-test-of-none-union]
                     raise ValueError(
                         "Falling back to the 'python' engine because "
                         f"{fallback_reason}, but this causes {arg!r} to be "
@@ -3063,7 +3063,7 @@ class TextFileReader(abc.Iterator[DataFrame]):
                     )
                 del result[arg]
 
-        if fallback_reason:
+        if fallback_reason:  # ty: ignore[truthiness-test-of-none-union]
             warnings.warn(
                 (
                     "Falling back to the 'python' engine because "
@@ -3328,12 +3328,12 @@ class TextFileReader(abc.Iterator[DataFrame]):
         ...     first_five = reader.get_chunk(5)
         """
         if size is None:
-            size = self.chunksize
+            size = self.chunksize  # ty: ignore[unsound-assignment]
         if self.nrows is not None:
             if self._currow >= self.nrows:
                 raise StopIteration
             if size is None:
-                size = self.nrows - self._currow
+                size = self.nrows - self._currow  # ty: ignore[unsound-assignment]
             else:
                 size = min(size, self.nrows - self._currow)
         return self.read(nrows=size)
@@ -3750,11 +3750,11 @@ def _iter_physical_lines(
         if not chunk:
             tail = partial[0][:0].join(partial) if partial else ""
             if tail:
-                yield tail
+                yield tail  # ty: ignore[unsound-yield]
             return
         chunks.append(chunk)
         if eol is None:
-            pattern = re.escape(lineterminator) if lineterminator else r"\r\n|\r|\n"
+            pattern = re.escape(lineterminator) if lineterminator else r"\r\n|\r|\n"  # ty: ignore[truthiness-test-of-none-union]
             eol = re.compile(pattern.encode() if isinstance(chunk, bytes) else pattern)
         start = 0
         if skip_lf and chunk[:1] in (b"\n", "\n"):
@@ -3762,8 +3762,8 @@ def _iter_physical_lines(
             start = 1
         for match in eol.finditer(chunk, start):
             partial.append(chunk[start : match.start()])
-            yield chunk[:0].join(partial)
+            yield chunk[:0].join(partial)  # ty: ignore[unsound-yield]
             partial = []
             start = match.end()
         partial.append(chunk[start:])
-        skip_lf = not lineterminator and chunk[-1:] in (b"\r", "\r")
+        skip_lf = not lineterminator and chunk[-1:] in (b"\r", "\r")  # ty: ignore[truthiness-test-of-none-union]

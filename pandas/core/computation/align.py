@@ -173,7 +173,7 @@ def align_terms(terms):
     name = names.pop() if len(names) == 1 else None
 
     # perform the main alignment
-    typ, axes = _align_core(terms)
+    typ, axes = _align_core(terms)  # ty: ignore[invalid-argument-type]
     return typ, axes, name
 
 

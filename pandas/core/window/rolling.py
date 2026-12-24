@@ -260,7 +260,7 @@ class BaseWindow(SelectionMixin["NDFrame"]):
         obj subset to numeric-only columns.
         """
         result = obj.select_dtypes(include=["number"], exclude=["timedelta"])
-        return result
+        return result  # ty: ignore[unsound-return]
 
     def _create_data(self, obj: NDFrameT, numeric_only: bool = False) -> NDFrameT:
         """
@@ -296,7 +296,7 @@ class BaseWindow(SelectionMixin["NDFrame"]):
             # a Series subset no longer has the ``on`` column, GH#43769
             kwargs["on"] = self._on
 
-        selection = self._infer_selection(key, subset)
+        selection = self._infer_selection(key, subset)  # ty: ignore[invalid-argument-type]
         new_win = type(self)(subset, selection=selection, **kwargs)
         return new_win
 
@@ -427,7 +427,7 @@ class BaseWindow(SelectionMixin["NDFrame"]):
                 window_size=self._win_freq_i8,
                 center=self.center,
             )
-        return FixedWindowIndexer(window_size=self.window)
+        return FixedWindowIndexer(window_size=self.window)  # ty: ignore[invalid-argument-type]
 
     def _apply_series(
         self, homogeneous_func: Callable[..., ArrayLike], name: str | None = None
@@ -447,7 +447,7 @@ class BaseWindow(SelectionMixin["NDFrame"]):
 
         result = homogeneous_func(values)
         index = self._slice_axis_for_step(obj.index, result)
-        return obj._constructor(result, index=index, name=obj.name)
+        return obj._constructor(result, index=index, name=obj.name)  # ty: ignore[invalid-explicit-return]
 
     def _apply_columnwise(
         self,
@@ -487,14 +487,14 @@ class BaseWindow(SelectionMixin["NDFrame"]):
         index = self._slice_axis_for_step(
             obj.index, res_values[0] if len(res_values) > 0 else None
         )
-        df = type(obj)._from_arrays(
+        df = type(obj)._from_arrays(  # ty: ignore[missing-union-attribute]
             res_values,
             index=index,
             columns=obj.columns.take(taker),
             verify_integrity=False,
         )
 
-        return self._resolve_output(df, obj)
+        return self._resolve_output(df, obj)  # ty: ignore[invalid-argument-type]
 
     def _apply_tablewise(
         self,
@@ -518,7 +518,7 @@ class BaseWindow(SelectionMixin["NDFrame"]):
         )
         out = obj._constructor(result, index=index, columns=columns)
 
-        return self._resolve_output(out, obj)
+        return self._resolve_output(out, obj)  # ty: ignore[invalid-argument-type]
 
     def _apply_pairwise(
         self,
@@ -541,7 +541,7 @@ class BaseWindow(SelectionMixin["NDFrame"]):
         elif other.ndim == 2 and numeric_only:
             other = self._make_numeric_only(other)
 
-        return flex_binary_moment(target, other, func, pairwise=bool(pairwise))
+        return flex_binary_moment(target, other, func, pairwise=bool(pairwise))  # ty: ignore[unsound-return]
 
     def _apply(
         self,
@@ -650,7 +650,7 @@ class BaseWindow(SelectionMixin["NDFrame"]):
         else:
             columns = self._slice_axis_for_step(obj.columns, result.T)
             out = obj._constructor(result, index=index, columns=columns)
-            return self._resolve_output(out, obj)
+            return self._resolve_output(out, obj)  # ty: ignore[invalid-argument-type]
 
     def aggregate(self, func=None, *args, **kwargs):
         relabeling, func, columns, order = reconstruct_func(func, **kwargs)
@@ -759,7 +759,7 @@ class BaseWindowGroupBy(BaseWindow):
         result.index = result_index
         if not self._as_index:
             result = result.reset_index(level=list(range(len(groupby_keys))))
-        return result
+        return result  # ty: ignore[unsound-return]
 
     def _apply_pairwise(
         self,
@@ -1199,8 +1199,8 @@ class Window(BaseWindow):
         # "None" not callable  [misc]
         window = self._scipy_weight_generator(  # type: ignore[misc]
             self.window, **kwargs
-        )
-        offset = (len(window) - 1) // 2 if self.center else 0
+        )  # ty: ignore[not-callable]
+        offset = (len(window) - 1) // 2 if self.center else 0  # ty: ignore[truthiness-test-of-none-union]
 
         def homogeneous_func(values: np.ndarray):
             # calculation function
@@ -1221,7 +1221,7 @@ class Window(BaseWindow):
                 # Our weighted aggregations return memoryviews
                 result = np.asarray(calc(values))
 
-            if self.center:
+            if self.center:  # ty: ignore[truthiness-test-of-none-union]
                 result = self._center_window(result, offset)
 
             return result
@@ -1302,10 +1302,10 @@ class Window(BaseWindow):
         1  1.5  4.5  7.5
         2  2.5  5.5  8.5
         """
-        result = ResamplerWindowApply(self, func, args=args, kwargs=kwargs).agg()
+        result = ResamplerWindowApply(self, func, args=args, kwargs=kwargs).agg()  # ty: ignore[invalid-argument-type]
         if result is None:
             # these must apply directly
-            result = func(self)  # pyright: ignore[reportOptionalCall]
+            result = func(self)  # ty: ignore[not-callable]
 
         return result
 
@@ -1367,7 +1367,7 @@ class Window(BaseWindow):
         # "Callable[[ndarray, ndarray, int], ndarray]"; expected
         # "Callable[[ndarray, int, int], ndarray]"
         return self._apply(
-            window_func,  # type: ignore[arg-type]
+            window_func,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
             name="sum",
             numeric_only=numeric_only,
             **kwargs,
@@ -1428,7 +1428,7 @@ class Window(BaseWindow):
         # "Callable[[ndarray, ndarray, int], ndarray]"; expected
         # "Callable[[ndarray, int, int], ndarray]"
         return self._apply(
-            window_func,  # type: ignore[arg-type]
+            window_func,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
             name="mean",
             numeric_only=numeric_only,
             **kwargs,
@@ -1489,7 +1489,7 @@ class Window(BaseWindow):
         """
         window_func = partial(window_aggregations.roll_weighted_var, ddof=ddof)
         kwargs.pop("name", None)
-        return self._apply(window_func, name="var", numeric_only=numeric_only, **kwargs)
+        return self._apply(window_func, name="var", numeric_only=numeric_only, **kwargs)  # ty: ignore[invalid-argument-type]
 
     def std(self, ddof: int = 1, numeric_only: bool = False, **kwargs):
         """
@@ -1948,7 +1948,11 @@ class RollingAndExpandingMixin(BaseWindow):
             return Series(result, index=x.index, name=x.name, copy=False)
 
         return self._apply_pairwise(
-            self._selected_obj, other, pairwise, cov_func, numeric_only
+            self._selected_obj,  # ty: ignore[invalid-argument-type]
+            other,
+            pairwise,
+            cov_func,
+            numeric_only,
         )
 
     def corr(
@@ -1988,7 +1992,11 @@ class RollingAndExpandingMixin(BaseWindow):
             return Series(result, index=x.index, name=x.name, copy=False)
 
         return self._apply_pairwise(
-            self._selected_obj, other, pairwise, corr_func, numeric_only
+            self._selected_obj,  # ty: ignore[invalid-argument-type]
+            other,
+            pairwise,
+            corr_func,
+            numeric_only,
         )
 
 
@@ -2032,7 +2040,7 @@ class Rolling(RollingAndExpandingMixin):
                 )
             else:
                 try:
-                    unit = dtype_to_unit(self._on.dtype)  # type: ignore[arg-type]
+                    unit = dtype_to_unit(self._on.dtype)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
                 except TypeError:
                     # if not a datetime dtype, eg for empty dataframes
                     unit = "ns"
@@ -3608,7 +3616,7 @@ class RollingGroupBy(BaseWindowGroupBy, Rolling):
             window = self.window
         window_indexer = GroupByIndexer(
             index_array=index_array,
-            window_size=window,
+            window_size=window,  # ty: ignore[invalid-argument-type]
             groupby_indices=self._grouper.indices,
             window_indexer=rolling_indexer,
             indexer_kwargs=indexer_kwargs,
