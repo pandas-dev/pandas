@@ -1089,7 +1089,7 @@ class _LocationIndexer(_NDFrameIndexerBase):
 
         iloc: _iLocIndexer = (
             cast("_iLocIndexer", self) if self.name == "iloc" else self.obj.iloc
-        )
+        )  # ty: ignore[unsound-assignment]
         orig_mgr = self.obj._mgr
         try:
             iloc._setitem_with_indexer(indexer, value, self.name)
@@ -2003,7 +2003,7 @@ class _LocIndexer(_LocationIndexer):
     def _getitem_axis(self, key, axis: AxisInt):
         key = item_from_zerodim(key)
         if is_iterator(key):
-            key = list(key)
+            key = list(key)  # ty: ignore[invalid-argument-type]
         if key is Ellipsis:
             key = slice(None)
 
@@ -2022,7 +2022,7 @@ class _LocIndexer(_LocationIndexer):
         elif is_list_like_indexer(key):
             # an iterable multi-selection
             if not (isinstance(key, tuple) and isinstance(labels, MultiIndex)):
-                if hasattr(key, "ndim") and key.ndim > 1:
+                if hasattr(key, "ndim") and key.ndim > 1:  # ty: ignore[unsupported-operator]
                     raise ValueError("Cannot index with multidimensional key")
 
                 return self._getitem_iterable(key, axis=axis)
@@ -2389,8 +2389,8 @@ class _iLocIndexer(_LocationIndexer):
 
             if len(arr):
                 if isinstance(arr.dtype, ExtensionDtype):
-                    arr_max = arr._reduce("max")
-                    arr_min = arr._reduce("min")
+                    arr_max = arr._reduce("max")  # ty: ignore[missing-union-attribute]
+                    arr_min = arr._reduce("min")  # ty: ignore[missing-union-attribute]
                 else:
                     arr_max = np.max(arr)
                     arr_min = np.min(arr)
@@ -2822,7 +2822,7 @@ class _iLocIndexer(_LocationIndexer):
                 # We are setting nested data into a single cell, only possible
                 #  for object dtype. Bypasses length checks, and precedes the
                 #  2-D check to match the single-block path. GH#69152
-                self._setitem_single_column(ilocs[0], value, pi)
+                self._setitem_single_column(ilocs[0], value, pi)  # ty: ignore[invalid-argument-type]
 
             elif (
                 is_scalar(pi)
@@ -2832,14 +2832,14 @@ class _iLocIndexer(_LocationIndexer):
                 # One row: one element per column even if the elements are
                 #  nested, matching the single-block path. GH#72446
                 for loc, v in zip(ilocs, value, strict=True):
-                    self._setitem_single_column(loc, v, pi)
+                    self._setitem_single_column(loc, v, pi)  # ty: ignore[invalid-argument-type]
 
             elif _is_2d_value_for_columns(value, len(ilocs)):
                 self._setitem_with_indexer_2d_value(indexer, value)
 
             elif len(ilocs) == 1 and lplane_indexer == len(value) and not is_scalar(pi):
                 # We are setting multiple rows in a single column.
-                self._setitem_single_column(ilocs[0], value, pi)
+                self._setitem_single_column(ilocs[0], value, pi)  # ty: ignore[invalid-argument-type]
 
             elif len(ilocs) == 1 and 0 != lplane_indexer != len(value):
                 # We are trying to set N values into M entries of a single
@@ -2849,7 +2849,7 @@ class _iLocIndexer(_LocationIndexer):
                 if len(value) == 1 and not is_integer(info_axis):
                     # This is a case like df.iloc[:3, [1]] = [0]
                     #  where we treat as df.iloc[:3, 1] = 0
-                    return self._setitem_with_indexer((pi, info_axis[0]), value[0])
+                    return self._setitem_with_indexer((pi, info_axis[0]), value[0])  # ty: ignore[not-subscriptable]
 
                 raise ValueError(
                     "Must have equal len keys and value when setting with an iterable"
@@ -2867,12 +2867,12 @@ class _iLocIndexer(_LocationIndexer):
                 #  df.loc[:, "x"] = [1, 2, 3]
                 # Checked before the single-row case so a length-1 value
                 #  enlarges too, GH#56203
-                self._setitem_single_column(ilocs[0], value, pi)
+                self._setitem_single_column(ilocs[0], value, pi)  # ty: ignore[invalid-argument-type]
 
             elif len(ilocs) == len(value):
                 # We are setting multiple columns in a single row.
                 for loc, v in zip(ilocs, value, strict=True):
-                    self._setitem_single_column(loc, v, pi)
+                    self._setitem_single_column(loc, v, pi)  # ty: ignore[invalid-argument-type]
 
             else:
                 raise ValueError(
@@ -2882,7 +2882,7 @@ class _iLocIndexer(_LocationIndexer):
         else:
             # scalar value
             for loc in ilocs:
-                self._setitem_single_column(loc, value, pi)
+                self._setitem_single_column(loc, value, pi)  # ty: ignore[invalid-argument-type]
 
     def _setitem_with_indexer_2d_value(self, indexer, value) -> None:
         # We get here with a 2D value (array-like or list-of-lists),
@@ -2927,7 +2927,7 @@ class _iLocIndexer(_LocationIndexer):
                 value_col = value[:, pos]
                 if is_object_dtype(value_col.dtype):
                     value_col = value_col.tolist()
-            self._setitem_single_column(loc, value_col, pi)
+            self._setitem_single_column(loc, value_col, pi)  # ty: ignore[invalid-argument-type]
 
         if _is_single_row_key(indexer):
             _warn_2d_value_for_row()
@@ -2948,7 +2948,7 @@ class _iLocIndexer(_LocationIndexer):
         if name == "iloc":
             for i, loc in enumerate(ilocs):
                 val = value.iloc[:, i]
-                self._setitem_single_column(loc, val, pi)
+                self._setitem_single_column(loc, val, pi)  # ty: ignore[invalid-argument-type]
 
         elif not unique_cols and value.columns.equals(self.obj.columns):
             # We assume we are already aligned, see
@@ -2965,7 +2965,7 @@ class _iLocIndexer(_LocationIndexer):
                 else:
                     val = np.nan
 
-                self._setitem_single_column(loc, val, pi)
+                self._setitem_single_column(loc, val, pi)  # ty: ignore[invalid-argument-type]
 
         elif not unique_cols:
             raise ValueError("Setting with non-unique columns is not allowed.")
@@ -2978,7 +2978,7 @@ class _iLocIndexer(_LocationIndexer):
                     ser = value[item]
                     val = self._align_series(
                         tuple(sub_indexer),
-                        ser,
+                        ser,  # ty: ignore[invalid-argument-type]
                         multiindex_indexer,
                     )
                     # If _align_series did not need to reindex, pass the
@@ -2989,7 +2989,7 @@ class _iLocIndexer(_LocationIndexer):
                 else:
                     val = np.nan
 
-                self._setitem_single_column(loc, val, pi)
+                self._setitem_single_column(loc, val, pi)  # ty: ignore[invalid-argument-type]
 
         if _is_single_row_key(indexer):
             _warn_2d_value_for_row()
@@ -3650,7 +3650,7 @@ class _AtIndexer(_ScalarAccessIndexer):
     def _axes_are_unique(self) -> bool:
         # Only relevant for self.ndim == 2
         assert self.ndim == 2
-        return self.obj.index.is_unique and self.obj.columns.is_unique
+        return self.obj.index.is_unique and self.obj.columns.is_unique  # ty: ignore[unsound-return]
 
     def __getitem__(self, key):
         if self.ndim == 2 and not self._axes_are_unique:
@@ -3841,7 +3841,7 @@ def _is_2d_value(value) -> bool:
             not isinstance(first, (str, bytes, type, abc.Mapping))
             and hasattr(first, "__len__")
             and hasattr(first, "__getitem__")
-            and getattr(first, "ndim", 1) == 1
+            and getattr(first, "ndim", 1) == 1  # ty: ignore[unsound-return]
         )
     return np.ndim(value) == 2
 
@@ -3948,7 +3948,7 @@ def _holds_bool_label(index: Index, key: bool) -> bool:
     For a MultiIndex, the key is matched against the first level.
     """
     if isinstance(index, MultiIndex):
-        index = index.levels[0]
+        index = index.levels[0]  # ty: ignore[unsound-assignment]
     if is_bool_dtype(index.dtype):
         return True
     if index.dtype != object:
@@ -3961,7 +3961,7 @@ def _holds_bool_label(index: Index, key: bool) -> bool:
         return False
     values = index._values[loc]
     if isinstance(values, np.ndarray):
-        return is_bool_array(values)
+        return is_bool_array(values)  # ty: ignore[unsound-return]
     return is_bool(values)
 
 
@@ -4058,7 +4058,7 @@ def need_slice(obj: slice) -> bool:
     return (
         obj.start is not None
         or obj.stop is not None
-        or (obj.step is not None and obj.step != 1)
+        or (obj.step is not None and obj.step != 1)  # ty: ignore[unsound-return]
     )
 
 
@@ -4196,7 +4196,7 @@ def infer_and_maybe_downcast(
     arr_type = None
     if isinstance(new_arr.dtype, NumpyEADtype):
         arr_type = type(new_arr)
-        new_arr = new_arr._ndarray
+        new_arr = new_arr._ndarray  # ty: ignore[missing-attribute]
 
     if is_np_dtype(new_arr.dtype, "f") and is_np_dtype(dtype, "iu"):
         new_arr = maybe_downcast_to_dtype(new_arr, dtype)
@@ -4220,7 +4220,7 @@ def infer_and_maybe_downcast(
             if np_dtype is None or floats_fit_integer_dtype(
                 floats[~np.isnan(floats)], np_dtype
             ):
-                converted = new_arr.astype(orig.dtype)
+                converted = new_arr.astype(orig.dtype)  # ty: ignore[no-matching-overload]
                 # Only accept the conversion if no values were truncated.  The
                 #  comparison is done in numpy float space because pyarrow
                 #  refuses its own int64->double cast above 2**53, even for
@@ -4235,7 +4235,7 @@ def infer_and_maybe_downcast(
         #  resolution when every value still fits in it.
         wrapped = ensure_wrapped_if_datetimelike(new_arr)
         try:
-            converted = wrapped.as_unit(orig.unit, round_ok=False)  # type: ignore[attr-defined]
+            converted = wrapped.as_unit(orig.unit, round_ok=False)  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
         except (AttributeError, ValueError, TypeError):
             pass
         else:
@@ -4269,5 +4269,5 @@ def infer_and_maybe_downcast(
             )
 
     if arr_type is not None:
-        new_arr = arr_type(new_arr)
+        new_arr = arr_type(new_arr)  # ty: ignore[invalid-argument-type, too-many-positional-arguments]
     return new_arr

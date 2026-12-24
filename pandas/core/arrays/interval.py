@@ -330,7 +330,7 @@ class IntervalArray(IntervalMixin, ExtensionArray):
                 msg = f"dtype must be an IntervalDtype, got {dtype}"
                 raise TypeError(msg)
 
-            if dtype.closed is None:
+            if dtype.closed is None:  # ty: ignore[redundant-condition-strict]
                 # possibly loading an old pickle
                 dtype = IntervalDtype(dtype.subtype, closed)
             elif closed != dtype.closed:
@@ -362,15 +362,15 @@ class IntervalArray(IntervalMixin, ExtensionArray):
         if isinstance(left, ABCPeriodIndex):
             msg = "Period dtypes are not supported, use a PeriodIndex instead"
             raise ValueError(msg)
-        if isinstance(left, ABCDatetimeIndex) and str(left.tz) != str(right.tz):
+        if isinstance(left, ABCDatetimeIndex) and str(left.tz) != str(right.tz):  # ty: ignore[missing-attribute]
             msg = (
                 "left and right must have the same time zone, got "
-                f"'{left.tz}' and '{right.tz}'"
+                f"'{left.tz}' and '{right.tz}'"  # ty: ignore[missing-attribute]
             )
             raise ValueError(msg)
-        elif needs_i8_conversion(left.dtype) and left.unit != right.unit:
+        elif needs_i8_conversion(left.dtype) and left.unit != right.unit:  # ty: ignore[missing-attribute]
             # e.g. m8[s] vs m8[ms], try to cast to a common dtype GH#55714
-            left_arr, right_arr = left._data._ensure_matching_resos(right._data)
+            left_arr, right_arr = left._data._ensure_matching_resos(right._data)  # ty: ignore[missing-attribute]
             left = ensure_index(left_arr)
             right = ensure_index(right_arr)
 
@@ -386,9 +386,9 @@ class IntervalArray(IntervalMixin, ExtensionArray):
             pass
         else:
             lbase = getattr(left, "_ndarray", left)
-            lbase = getattr(lbase, "_data", lbase).base
+            lbase = getattr(lbase, "_data", lbase).base  # ty: ignore[missing-union-attribute]
             rbase = getattr(right, "_ndarray", right)
-            rbase = getattr(rbase, "_data", rbase).base
+            rbase = getattr(rbase, "_data", rbase).base  # ty: ignore[missing-union-attribute]
             if lbase is not None and lbase is rbase:
                 # If these share data, then setitem could corrupt our IA
                 right = right.copy()
@@ -407,7 +407,7 @@ class IntervalArray(IntervalMixin, ExtensionArray):
                 f"Left and right arrays must have matching signedness. "
                 f"Got {left_dtype} and {right_dtype}."
             )
-        return left, right, dtype
+        return left, right, dtype  # ty: ignore[invalid-explicit-return]
 
     @classmethod
     def _from_sequence(
@@ -715,7 +715,7 @@ class IntervalArray(IntervalMixin, ExtensionArray):
     @overload
     def __getitem__(self, key: SequenceIndexer) -> Self: ...
 
-    def __getitem__(self, key: PositionalIndexer) -> Self | IntervalOrNA:
+    def __getitem__(self, key: PositionalIndexer) -> Self | IntervalOrNA:  # ty: ignore[lost-keyword-for-regular-parameter]
         key = check_array_indexer(self, key)
         left = self._left[key]
         right = self._right[key]
@@ -782,37 +782,39 @@ class IntervalArray(IntervalMixin, ExtensionArray):
             other_dtype = other.dtype
         else:
             # for categorical defer to categories for dtype
-            other_dtype = other.categories.dtype
+            other_dtype = other.categories.dtype  # ty: ignore[missing-attribute]
 
             # extract intervals if we have interval categories with matching closed
             if isinstance(other_dtype, IntervalDtype):
-                if self.closed != other.categories.closed:
+                if self.closed != other.categories.closed:  # ty: ignore[missing-attribute]
                     return invalid_comparison(self, other, op)
 
-                other = other.categories._values.take(
-                    other.codes, allow_fill=True, fill_value=other.categories._na_value
+                other = other.categories._values.take(  # ty: ignore[missing-attribute]
+                    other.codes,  # ty: ignore[missing-attribute]
+                    allow_fill=True,
+                    fill_value=other.categories._na_value,  # ty: ignore[missing-attribute]
                 )
 
         # interval-like -> need same closed and matching endpoints
         if isinstance(other_dtype, IntervalDtype):
-            if self.closed != other.closed:
+            if self.closed != other.closed:  # ty: ignore[missing-union-attribute]
                 return invalid_comparison(self, other, op)
             elif not isinstance(other, Interval):
                 other = type(self)(other)
 
             if op is operator.eq:
-                return (self._left == other.left) & (self._right == other.right)
+                return (self._left == other.left) & (self._right == other.right)  # ty: ignore[invalid-attribute-access]
             elif op is operator.ne:
-                return (self._left != other.left) | (self._right != other.right)
+                return (self._left != other.left) | (self._right != other.right)  # ty: ignore[invalid-attribute-access]
             elif op is operator.gt:
-                return (self._left > other.left) | (
-                    (self._left == other.left) & (self._right > other.right)
+                return (self._left > other.left) | (  # ty: ignore[invalid-attribute-access]
+                    (self._left == other.left) & (self._right > other.right)  # ty: ignore[invalid-attribute-access]
                 )
             elif op is operator.ge:
                 return (self == other) | (self > other)
             elif op is operator.lt:
-                return (self._left < other.left) | (
-                    (self._left == other.left) & (self._right < other.right)
+                return (self._left < other.left) | (  # ty: ignore[invalid-attribute-access]
+                    (self._left == other.left) & (self._right < other.right)  # ty: ignore[invalid-attribute-access]
                 )
             else:
                 # operator.lt
@@ -996,8 +998,8 @@ class IntervalArray(IntervalMixin, ExtensionArray):
             try:
                 # We need to use Index rules for astype to prevent casting
                 #  np.nan entries to int subtypes
-                new_left = Index(self._left, copy=False).astype(dtype.subtype)
-                new_right = Index(self._right, copy=False).astype(dtype.subtype)
+                new_left = Index(self._left, copy=False).astype(dtype.subtype)  # ty: ignore[invalid-argument-type]
+                new_right = Index(self._right, copy=False).astype(dtype.subtype)  # ty: ignore[invalid-argument-type]
             except IntCastingNaNError:
                 # e.g test_subtype_integer
                 raise
@@ -1246,7 +1248,7 @@ class IntervalArray(IntervalMixin, ExtensionArray):
                 try:
                     self.left._validate_fill_value(endpoint)
                 except TypeError as err:
-                    if self.dtype.subtype.kind == "M" and isinstance(
+                    if self.dtype.subtype.kind == "M" and isinstance(  # ty: ignore[missing-union-attribute]
                         endpoint, datetime
                     ):
                         # tz-awareness mismatch; keep the more specific message
@@ -1437,8 +1439,8 @@ class IntervalArray(IntervalMixin, ExtensionArray):
         subtype = self.dtype.subtype
         # pyarrow ints already raise on overflow, and comparing them with a
         #  float mid raises past 2**53
-        if subtype.kind == "f" or (
-            subtype.kind in "iu" and not isinstance(subtype, ArrowDtype)
+        if subtype.kind == "f" or (  # ty: ignore[missing-union-attribute]
+            subtype.kind in "iu" and not isinstance(subtype, ArrowDtype)  # ty: ignore[missing-union-attribute]
         ):
             # an overflowing sum lands outside the interval; there, halve before
             #  adding, which cannot overflow but rounds more, see GH#25499
@@ -1517,7 +1519,7 @@ class IntervalArray(IntervalMixin, ExtensionArray):
         # disjoint = (A.left > B.right) or (B.left > A.right)
         # (simplifying the negation allows this to be done in less operations)
         overlaps = op1(self.left, other.right) & op2(other.left, self.right)
-        return overlaps & ~self.is_empty
+        return overlaps & ~self.is_empty  # ty: ignore[deprecated]
 
     # ---------------------------------------------------------------------
 
@@ -1693,7 +1695,7 @@ class IntervalArray(IntervalMixin, ExtensionArray):
             if mask[i]:
                 result[i] = np.nan
             else:
-                result[i] = Interval(left_value, right[i], closed)
+                result[i] = Interval(left_value, right[i], closed)  # ty: ignore[invalid-argument-type]
         return result
 
     def __arrow_array__(self, type=None):
@@ -1821,9 +1823,9 @@ class IntervalArray(IntervalMixin, ExtensionArray):
         value_left, value_right = self._validate_setitem_value(value)
 
         if isinstance(self._left, np.ndarray):
-            np.putmask(self._left, mask, value_left)
+            np.putmask(self._left, mask, value_left)  # ty: ignore[invalid-argument-type]
             assert isinstance(self._right, np.ndarray)
-            np.putmask(self._right, mask, value_right)
+            np.putmask(self._right, mask, value_right)  # ty: ignore[invalid-argument-type]
         else:
             self._left._putmask(mask, value_left)
             assert not isinstance(self._right, np.ndarray)
@@ -1978,14 +1980,14 @@ class IntervalArray(IntervalMixin, ExtensionArray):
     def _combined(self) -> IntervalSide:
         # error: Item "ExtensionArray" of "ExtensionArray | ndarray[Any, Any]"
         # has no attribute "reshape"  [union-attr]
-        left = self.left._values.reshape(-1, 1)  # type: ignore[union-attr]
-        right = self.right._values.reshape(-1, 1)  # type: ignore[union-attr]
+        left = self.left._values.reshape(-1, 1)  # type: ignore[union-attr]  # ty: ignore[missing-union-attribute]
+        right = self.right._values.reshape(-1, 1)  # type: ignore[union-attr]  # ty: ignore[missing-union-attribute]
         # GH#38353 instead of casting to object, operating on a
         # complex128 ndarray is much more performant.
         if needs_i8_conversion(left.dtype):
             # error: Item "ndarray[Any, Any]" of "Any | ndarray[Any, Any]" has
             # no attribute "_concat_same_type"
-            comb = left._concat_same_type(  # type: ignore[union-attr]
+            comb = left._concat_same_type(  # type: ignore[union-attr]  # ty: ignore[missing-attribute]
                 [left, right], axis=1
             )
             comb = comb.view("complex128")[:, 0]

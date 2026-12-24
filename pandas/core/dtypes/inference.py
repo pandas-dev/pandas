@@ -216,7 +216,7 @@ def is_re_compilable(obj: object) -> bool:
     False
     """
     try:
-        re.compile(obj)  # type: ignore[call-overload]
+        re.compile(obj)  # type: ignore[call-overload]  # ty: ignore[no-matching-overload]
     except TypeError:
         return False
     else:
@@ -298,8 +298,8 @@ def is_nested_list_like(obj: object) -> bool:
         is_list_like(obj)
         and hasattr(obj, "__len__")
         # need PEP 724 to handle these typing errors
-        and len(obj) > 0
-        and all(is_list_like(item) for item in obj)  # type: ignore[attr-defined]
+        and len(obj) > 0  # ty: ignore[invalid-argument-type]
+        and all(is_list_like(item) for item in obj)  # type: ignore[attr-defined]  # ty: ignore[not-iterable]
     )
 
 
@@ -476,9 +476,9 @@ def is_sequence(obj: object) -> bool:
     """
     try:
         # Can iterate over it.
-        iter(obj)  # type: ignore[call-overload]
+        iter(obj)  # type: ignore[call-overload]  # ty: ignore[no-matching-overload]
         # Has a length associated with it.
-        len(obj)  # type: ignore[arg-type]
+        len(obj)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
         return not isinstance(obj, (str, bytes))
     except (TypeError, AttributeError):
         return False

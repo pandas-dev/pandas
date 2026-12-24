@@ -215,7 +215,7 @@ class ParserBase:
             col_dict,
             # error: Argument "columns" to "DataFrame" has incompatible type
             # "Sequence[Hashable] | MultiIndex"; expected "... | None"
-            columns=columns,  # type: ignore[arg-type]
+            columns=columns,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
             index=index,
             copy=False,
         )
@@ -266,7 +266,7 @@ class ParserBase:
 
         """
         if len(header) < 2:
-            return header[0], index_names, None, passed_names
+            return header[0], index_names, None, passed_names  # ty: ignore[unsound-return]
 
         # the names are the tuples of the header that are not the index cols
         # 0 is the name of the index, assuming index_col is a list of column
@@ -280,8 +280,8 @@ class ParserBase:
         sic = set(ic)
 
         # clean the index_names
-        index_names = header.pop(-1)
-        index_names, _, _ = self._clean_index_names(index_names, self.index_col)
+        index_names = header.pop(-1)  # ty: ignore[unsound-assignment]
+        index_names, _, _ = self._clean_index_names(index_names, self.index_col)  # ty: ignore[unsound-assignment]
 
         # extract the columns
         field_count = len(header[0])
@@ -296,7 +296,7 @@ class ParserBase:
         columns = list(zip(*(extract(r) for r in header), strict=True))
         names = columns.copy()
         for single_ic in sorted(ic):
-            names.insert(single_ic, single_ic)
+            names.insert(single_ic, single_ic)  # ty: ignore[invalid-argument-type]
 
         # Clean the column names (if we have an index_col).
         if ic:
@@ -311,7 +311,7 @@ class ParserBase:
 
         passed_names = True
 
-        return names, index_names, col_names, passed_names
+        return names, index_names, col_names, passed_names  # ty: ignore[unsound-return]
 
     @final
     def _maybe_make_multi_index_columns(
@@ -347,7 +347,7 @@ class ParserBase:
             index = self._agg_index(indexes)
 
             # add names for the index
-            if indexnamerow:
+            if indexnamerow:  # ty: ignore[truthiness-test-of-none-union]
                 coffset = len(indexnamerow) - len(columns)
                 index = index.set_names(indexnamerow[:coffset])
         else:
@@ -356,7 +356,7 @@ class ParserBase:
         # maybe create a mi on the columns
         columns = self._maybe_make_multi_index_columns(columns, self.col_names)
 
-        return index, columns
+        return index, columns  # ty: ignore[unsound-return]
 
     @final
     def _clean_mapping(self, mapping):
@@ -506,7 +506,7 @@ class ParserBase:
             if not is_integer(x):
                 x = col_indices[names.index(x)]
 
-            return x
+            return x  # ty: ignore[invalid-explicit-return]
 
         if isinstance(self.parse_dates, list):
             validate_parse_dates_presence(self.parse_dates, names)
@@ -568,7 +568,7 @@ class ParserBase:
                     na_values,
                     False,
                     convert_to_masked_nullable=non_default_dtype_backend,  # type: ignore[arg-type]
-                )
+                )  # ty: ignore[no-matching-overload]
             except (ValueError, TypeError):
                 # e.g. encountering datetime string gets ValueError
                 #  TypeError can be raised in floatify
@@ -608,7 +608,7 @@ class ParserBase:
                 true_values=self.true_values,
                 false_values=self.false_values,
                 convert_to_masked_nullable=non_default_dtype_backend,  # type: ignore[arg-type]
-            )
+            )  # ty: ignore[no-matching-overload]
             if result.dtype == np.bool_ and non_default_dtype_backend:
                 if bool_mask is None:
                     bool_mask = np.zeros(result.shape, dtype=np.bool_)
@@ -682,7 +682,7 @@ class ParserBase:
             )
             # error: Unsupported target for indexed assignment
             # ("Mapping[Hashable, ExtensionArray | ndarray[Any, Any]] | DataFrame")
-            data[colspec] = result  # type: ignore[index]
+            data[colspec] = result  # type: ignore[index]  # ty: ignore[invalid-assignment]
 
         return data
 
@@ -862,7 +862,7 @@ def wrap_object_columns(
         return col_dict
     return {
         key: (
-            Series(values, index=index, dtype=requested[key], copy=False)
+            Series(values, index=index, dtype=requested[key], copy=False)  # ty: ignore[invalid-argument-type]
             if requested[key] is not None
             and pandas_dtype(requested[key]) in (np.str_, np.object_)
             # GH#57512 don't undo a parse_dates conversion
@@ -899,7 +899,7 @@ def date_converter(
         # test_multi_index_parse_dates
         return str_objs
 
-    if isinstance(result, DatetimeIndex) and result.tz is None:
+    if isinstance(result, DatetimeIndex) and result.tz is None:  # ty: ignore[redundant-condition-strict]
         arr = result.to_numpy()
         arr.flags.writeable = True
         return arr
@@ -1126,5 +1126,5 @@ def evaluate_callable_usecols(
     If not a callable, returns 'usecols'.
     """
     if callable(usecols):
-        return {i for i, name in enumerate(names) if usecols(name)}
+        return {i for i, name in enumerate(names) if usecols(name)}  # ty: ignore[call-to-function-with-unknown-signature]
     return usecols

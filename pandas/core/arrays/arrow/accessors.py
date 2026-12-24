@@ -60,11 +60,11 @@ class ArrowAccessor(metaclass=ABCMeta):
 def _list_element_neg(chunk: pa.Array, key: int) -> pa.Array:
     if pa.types.is_fixed_size_list(chunk.type):
         chunk = chunk.cast(pa.list_(chunk.type.value_type))
-    if pc.any(pc.less(pc.list_value_length(chunk), -key)).as_py():
+    if pc.any(pc.less(pc.list_value_length(chunk), -key)).as_py():  # ty: ignore[missing-attribute]
         raise IndexError(f"list index {key} out of range")
-    indices = pc.add(chunk.offsets[1:], key)
+    indices = pc.add(chunk.offsets[1:], key)  # ty: ignore[missing-attribute]
     if chunk.null_count:
-        indices = pc.if_else(chunk.is_valid(), indices, None)
+        indices = pc.if_else(chunk.is_valid(), indices, None)  # ty: ignore[missing-attribute]
     return chunk.values.take(indices)
 
 
@@ -89,7 +89,7 @@ class ListAccessor(ArrowAccessor):
         return (
             pa.types.is_list(pyarrow_dtype)
             or pa.types.is_fixed_size_list(pyarrow_dtype)
-            or pa.types.is_large_list(pyarrow_dtype)
+            or pa.types.is_large_list(pyarrow_dtype)  # ty: ignore[unsound-return]
         )
 
     def len(self) -> Series:
@@ -127,7 +127,7 @@ class ListAccessor(ArrowAccessor):
         """
         from pandas import Series
 
-        value_lengths = pc.list_value_length(self._pa_array)
+        value_lengths = pc.list_value_length(self._pa_array)  # ty: ignore[missing-attribute]
         return Series(
             value_lengths,
             dtype=ArrowDtype(value_lengths.type),
@@ -182,7 +182,7 @@ class ListAccessor(ArrowAccessor):
                     type=pa_array.type.value_type,
                 )
             else:
-                element = pc.list_element(pa_array, key)
+                element = pc.list_element(pa_array, key)  # ty: ignore[missing-attribute]
             return Series(
                 element,
                 dtype=ArrowDtype(element.type),
@@ -200,7 +200,7 @@ class ListAccessor(ArrowAccessor):
                 start = 0
             if step is None:
                 step = 1
-            sliced = pc.list_slice(self._pa_array, start, stop, step)
+            sliced = pc.list_slice(self._pa_array, start, stop, step)  # ty: ignore[missing-attribute]
             return Series(
                 sliced,
                 dtype=ArrowDtype(sliced.type),
@@ -249,8 +249,8 @@ class ListAccessor(ArrowAccessor):
         """
         from pandas import Series
 
-        counts = pa.compute.list_value_length(self._pa_array)
-        flattened = pa.compute.list_flatten(self._pa_array)
+        counts = pa.compute.list_value_length(self._pa_array)  # ty: ignore[missing-attribute]
+        flattened = pa.compute.list_flatten(self._pa_array)  # ty: ignore[missing-attribute]
         index = self._data.index.repeat(counts.fill_null(pa.scalar(0, counts.type)))
         return Series(
             flattened,
@@ -280,7 +280,7 @@ class StructAccessor(ArrowAccessor):
         )
 
     def _is_valid_pyarrow_dtype(self, pyarrow_dtype) -> bool:
-        return pa.types.is_struct(pyarrow_dtype)
+        return pa.types.is_struct(pyarrow_dtype)  # ty: ignore[unsound-return]
 
     @property
     def dtypes(self) -> Series:
@@ -479,11 +479,11 @@ class StructAccessor(ArrowAccessor):
                     "name_or_index must be an int, str, bytes, "
                     "pyarrow.compute.Expression, or list of those"
                 )
-            return name
+            return name  # ty: ignore[possibly-unresolved-reference]
 
         pa_arr = self._data.array._pa_array
         name = get_name(name_or_index, pa_arr)
-        field_arr = pc.struct_field(pa_arr, name_or_index)
+        field_arr = pc.struct_field(pa_arr, name_or_index)  # ty: ignore[missing-attribute]
 
         return Series(
             field_arr,

@@ -188,7 +188,7 @@ def _split_by_backtick(s: str) -> list[tuple[bool, str]]:
     while i < len(s):
         char = s[i]
 
-        match char:
+        match char:  # ty: ignore[non-exhaustive-match]
             case "`":
                 # start of a backtick-quoted string
                 if parse_state == ParseState.DEFAULT:

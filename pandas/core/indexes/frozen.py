@@ -76,9 +76,9 @@ class FrozenList(PandasObject, list[Any]):
 
     # TODO: Consider deprecating these in favor of `union` (xref gh-15506)
 
-    __add__ = __iadd__ = union  # type: ignore[assignment]
+    __add__ = __iadd__ = union  # type: ignore[assignment]  # ty: ignore[incompatible-method-override]
 
-    def __getitem__(self, n: int | slice) -> Any:  # type: ignore[override]
+    def __getitem__(self, n: int | slice) -> Any:  # type: ignore[override]  # ty: ignore[incompatible-method-override]
         if isinstance(n, slice):
             return type(self)(super().__getitem__(n))
         return super().__getitem__(n)

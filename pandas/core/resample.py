@@ -138,7 +138,7 @@ class Resampler(BaseGroupBy[Any], PandasObject):
     After resampling, see aggregate, apply, and transform functions.
     """
 
-    _grouper: BinGrouper
+    _grouper: BinGrouper  # ty: ignore[incompatible-mutable-override]
     _timegrouper: TimeGrouper
     binner: DatetimeIndex | TimedeltaIndex | PeriodIndex  # depends on subclass
     exclusions: frozenset[Hashable] = frozenset()  # for SelectionMixin compat
@@ -229,7 +229,7 @@ class Resampler(BaseGroupBy[Any], PandasObject):
         -------
         Series or DataFrame
         """
-        return obj._consolidate()
+        return obj._consolidate()  # ty: ignore[unsound-return]
 
     def _get_binner_for_time(self):
         raise AbstractMethodError(self)
@@ -445,7 +445,7 @@ class Resampler(BaseGroupBy[Any], PandasObject):
         2013-01-01 00:00:02      3.5      7
         2013-01-01 00:00:04      5.0      5
         """
-        result = ResamplerWindowApply(self, func, args=args, kwargs=kwargs).agg()
+        result = ResamplerWindowApply(self, func, args=args, kwargs=kwargs).agg()  # ty: ignore[invalid-argument-type]
         if result is None:
             how = func
             result = self._groupby_and_aggregate(how, *args, **kwargs)
@@ -1066,10 +1066,10 @@ class Resampler(BaseGroupBy[Any], PandasObject):
 
         # Make sure that original data points which do not align with the
         # resampled index are removed
-        result_interpolated = result_interpolated.loc[final_index]
+        result_interpolated = result_interpolated.loc[final_index]  # ty: ignore[possibly-unresolved-reference]
 
         # Make sure frequency indexes are preserved
-        result_interpolated.index = final_index
+        result_interpolated.index = final_index  # ty: ignore[possibly-unresolved-reference]
         return result_interpolated
 
     @final
@@ -2192,7 +2192,7 @@ class DatetimeIndexResampler(Resampler):
             binner = binner[:-1]
         return binner
 
-    def _upsample(self, method, limit: int | None = None, fill_value=None):
+    def _upsample(self, method, limit: int | None = None, fill_value=None):  # ty: ignore[lost-keyword-for-regular-parameter]
         """
         Parameters
         ----------
@@ -2256,7 +2256,7 @@ class DatetimeIndexResampler(Resampler):
 # with definition in base class "DatetimeIndexResampler"
 class DatetimeIndexResamplerGroupBy(  # type: ignore[misc]
     _GroupByMixin, DatetimeIndexResampler
-):
+):  # ty: ignore[incompatible-method-override, lost-keyword-for-regular-parameter]
     """
     Provides a resample of a groupby implementation
     """
@@ -2269,10 +2269,10 @@ class DatetimeIndexResamplerGroupBy(  # type: ignore[misc]
 class PeriodIndexResampler(DatetimeIndexResampler):
     # error: Incompatible types in assignment (expression has type "PeriodIndex", base
     # class "DatetimeIndexResampler" defined the type as "DatetimeIndex")
-    ax: PeriodIndex  # type: ignore[assignment]
+    ax: PeriodIndex  # type: ignore[assignment]  # ty: ignore[incompatible-attribute-override]
 
     @property
-    def _resampler_for_grouping(self):
+    def _resampler_for_grouping(self):  # ty: ignore[incompatible-property-override]
         return PeriodIndexResamplerGroupBy
 
     def _get_binner_for_time(self):
@@ -2356,7 +2356,7 @@ class PeriodIndexResampler(DatetimeIndexResampler):
 # definition in base class "PeriodIndexResampler"
 class PeriodIndexResamplerGroupBy(  # type: ignore[misc]
     _GroupByMixin, PeriodIndexResampler
-):
+):  # ty: ignore[incompatible-method-override, lost-keyword-for-regular-parameter]
     """
     Provides a resample of a groupby implementation.
     """
@@ -2369,10 +2369,10 @@ class PeriodIndexResamplerGroupBy(  # type: ignore[misc]
 class TimedeltaIndexResampler(DatetimeIndexResampler):
     # error: Incompatible types in assignment (expression has type "TimedeltaIndex",
     # base class "DatetimeIndexResampler" defined the type as "DatetimeIndex")
-    ax: TimedeltaIndex  # type: ignore[assignment]
+    ax: TimedeltaIndex  # type: ignore[assignment]  # ty: ignore[incompatible-attribute-override]
 
     @property
-    def _resampler_for_grouping(self):
+    def _resampler_for_grouping(self):  # ty: ignore[incompatible-property-override]
         return TimedeltaIndexResamplerGroupBy
 
     def _get_binner_for_time(self):
@@ -2393,7 +2393,7 @@ class TimedeltaIndexResampler(DatetimeIndexResampler):
 # definition in base class "DatetimeIndexResampler"
 class TimedeltaIndexResamplerGroupBy(  # type: ignore[misc]
     _GroupByMixin, TimedeltaIndexResampler
-):
+):  # ty: ignore[incompatible-method-override, lost-keyword-for-regular-parameter]
     """
     Provides a resample of a groupby implementation.
     """
@@ -2416,7 +2416,7 @@ def get_resampler(obj: Series | DataFrame, **kwds) -> Resampler:
     """
     Create a TimeGrouper and return our resampler.
     """
-    tg = TimeGrouper(obj, **kwds)  # type: ignore[arg-type]
+    tg = TimeGrouper(obj, **kwds)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
     return tg._get_resampler(obj)
 
 
@@ -2438,7 +2438,7 @@ def get_resampler_for_grouping(
     # .resample uses 'on' similar to how .groupby uses 'key'
     tg = TimeGrouper(freq=rule, key=on, **kwargs)
     resampler = tg._get_resampler(groupby.obj)
-    return resampler._get_resampler_for_grouping(groupby=groupby, key=tg.key)
+    return resampler._get_resampler_for_grouping(groupby=groupby, key=tg.key)  # ty: ignore[unsound-return]
 
 
 @set_module("pandas.api.typing")
@@ -2496,10 +2496,10 @@ class TimeGrouper(Grouper):
         if convention not in {None, "start", "end", "e", "s"}:
             raise ValueError(f"Unsupported value {convention} for `convention`")
 
-        if (key is None and obj is not None and isinstance(obj.index, PeriodIndex)) or (  # type: ignore[attr-defined]
+        if (key is None and obj is not None and isinstance(obj.index, PeriodIndex)) or (  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
             key is not None
             and obj is not None
-            and getattr(obj[key], "dtype", None) == "period"  # type: ignore[index]
+            and getattr(obj[key], "dtype", None) == "period"  # type: ignore[index]  # ty: ignore[not-subscriptable]
         ):
             freq = to_offset(freq, is_period=True)
         else:
@@ -2572,7 +2572,7 @@ class TimeGrouper(Grouper):
             # Literal['epoch', 'start', 'start_day', 'end', 'end_day']]", variable has
             # type "Union[Timestamp, Literal['epoch', 'start', 'start_day', 'end',
             # 'end_day']]")
-            self.origin = origin  # type: ignore[assignment]
+            self.origin = origin  # type: ignore[assignment]  # ty: ignore[invalid-assignment]
         else:
             try:
                 # error: Incompatible types in assignment (expression has type
@@ -2588,7 +2588,7 @@ class TimeGrouper(Grouper):
         try:
             # error: Incompatible types in assignment (expression has type
             # "Timedelta | NaTType | None", variable has type "Timedelta | None")
-            self.offset = Timedelta(offset) if offset is not None else None  # type: ignore[assignment]
+            self.offset = Timedelta(offset) if offset is not None else None  # type: ignore[assignment]  # ty: ignore[invalid-assignment]
         except (ValueError, TypeError) as err:
             raise ValueError(
                 "'offset' should be a Timedelta convertible type. "
@@ -2710,7 +2710,10 @@ class TimeGrouper(Grouper):
 
         if len(ax) == 0:
             binner = labels = DatetimeIndex(
-                data=[], freq=self.freq, name=ax.name, dtype=ax.dtype
+                data=[],
+                freq=self.freq,  # ty: ignore[invalid-argument-type]
+                name=ax.name,
+                dtype=ax.dtype,
             )
             return binner, [], labels
 
@@ -2718,12 +2721,15 @@ class TimeGrouper(Grouper):
         nat_count = 0
         if ax.hasnans:
             nat_count = ax.isna().sum()  # type: ignore[assignment]
-            ax = ax[~ax.isna()]
+            ax = ax[~ax.isna()]  # ty: ignore[unsound-assignment]
 
         if len(ax) == 0:
             # all-NaT case
             binner = labels = DatetimeIndex(
-                data=[], freq=self.freq, name=ax.name, dtype=ax.dtype
+                data=[],
+                freq=self.freq,  # ty: ignore[invalid-argument-type]
+                name=ax.name,
+                dtype=ax.dtype,
             )
             bins = np.array([], dtype=np.int64)
             binner = binner.insert(0, NaT)
@@ -2731,9 +2737,9 @@ class TimeGrouper(Grouper):
             return binner, np.insert(bins, 0, nat_count), labels
 
         first, last = _get_timestamp_range_edges(
-            ax.min(),  # type: ignore[arg-type]
-            ax.max(),  # type: ignore[arg-type]
-            self.freq,
+            ax.min(),  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
+            ax.max(),  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
+            self.freq,  # ty: ignore[invalid-argument-type]
             unit=ax.unit,
             closed=self.closed,
             origin=self.origin,
@@ -2790,7 +2796,7 @@ class TimeGrouper(Grouper):
     ) -> tuple[DatetimeIndex, npt.NDArray[np.int64]]:
         # Some hacks for > daily data, see #1471, #1458, #1483
 
-        rule = _rule_code(self.freq)
+        rule = _rule_code(self.freq)  # ty: ignore[invalid-argument-type]
         if rule in ("BME", "ME", "W") or rule.split("-")[0] in (
             "BQE",
             "BYE",
@@ -2820,7 +2826,7 @@ class TimeGrouper(Grouper):
             # intraday values on last day
             if bin_edges[-2] > ax_values.max():
                 bin_edges = bin_edges[:-1]
-                binner = binner[:-1]
+                binner = binner[:-1]  # ty: ignore[unsound-assignment]
         else:
             bin_edges = binner.asi8
         return binner, bin_edges
@@ -2858,7 +2864,7 @@ class TimeGrouper(Grouper):
 
         bins = ax.searchsorted(end_stamps, side=self.closed)
 
-        if self.offset:
+        if self.offset:  # ty: ignore[truthiness-test-of-none-union]
             # GH 10530 & 31809
             labels += self.offset
 
@@ -2914,10 +2920,10 @@ class TimeGrouper(Grouper):
                 binner, bins, labels = _insert_nat_bin(binner, bins, labels, len(ax))
             return binner, bins, labels
 
-        freq_mult = self.freq.n
+        freq_mult = self.freq.n  # ty: ignore[missing-union-attribute]
 
-        start = ax.min().asfreq(self.freq, how=self.convention)  # type: ignore[attr-defined]
-        end = ax.max().asfreq(self.freq, how="end")  # type: ignore[attr-defined]
+        start = ax.min().asfreq(self.freq, how=self.convention)  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
+        end = ax.max().asfreq(self.freq, how="end")  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
         bin_shift = 0
 
         if isinstance(self.freq, Tick):
@@ -2942,7 +2948,7 @@ class TimeGrouper(Grouper):
             start=start, end=end, freq=self.freq, name=ax.name
         )
 
-        i8 = memb.asi8
+        i8 = memb.asi8  # ty: ignore[missing-attribute]
 
         # when upsampling to subperiods, we need to generate enough bins
         expected_bins_count = len(binner) * freq_mult
@@ -2953,11 +2959,11 @@ class TimeGrouper(Grouper):
         rng -= bin_shift
 
         # Wrap in PeriodArray for PeriodArray.searchsorted
-        prng = type(memb._data)(rng, dtype=memb.dtype)
+        prng = type(memb._data)(rng, dtype=memb.dtype)  # ty: ignore[invalid-argument-type, too-many-positional-arguments, unknown-argument]
         bins = memb.searchsorted(prng, side="left")
 
         if nat_count > 0:
-            binner, bins, labels = _insert_nat_bin(binner, bins, labels, nat_count)
+            binner, bins, labels = _insert_nat_bin(binner, bins, labels, nat_count)  # ty: ignore[invalid-argument-type]
 
         return binner, bins, labels
 
@@ -3157,10 +3163,10 @@ def _insert_nat_bin(
 
     # Incompatible types in assignment (expression has type "Index", variable
     # has type "PeriodIndex")
-    binner = binner.insert(0, NaT)  # type: ignore[assignment]
+    binner = binner.insert(0, NaT)  # type: ignore[assignment]  # ty: ignore[invalid-assignment]
     # Incompatible types in assignment (expression has type "Index", variable
     # has type "PeriodIndex")
-    labels = labels.insert(0, NaT)  # type: ignore[assignment]
+    labels = labels.insert(0, NaT)  # type: ignore[assignment]  # ty: ignore[invalid-assignment]
     return binner, bins, labels
 
 
@@ -3199,9 +3205,9 @@ def _adjust_dates_anchored(
             sub_freq_times += 1
         #  error: Incompatible types in assignment (expression has type
         # "Timestamp | NaTType", variable has type "Timestamp")
-        first = origin_last - sub_freq_times * freq  # type: ignore[assignment]
+        first = origin_last - sub_freq_times * freq  # type: ignore[assignment]  # ty: ignore[invalid-assignment]
         origin_timestamp = first._value
-    origin_timestamp += offset._value if offset else 0
+    origin_timestamp += offset._value if offset else 0  # ty: ignore[truthiness-test-of-none-union]
 
     # GH 10117 & GH 19375. If first and last contain timezone information,
     # Perform the calculation in UTC in order to avoid localizing on an
@@ -3317,4 +3323,4 @@ def _asfreq_compat(index: FreqIndexT, freq) -> FreqIndexT:
         new_index = TimedeltaIndex([], dtype=index.dtype, freq=freq, name=index.name)
     else:  # pragma: no cover
         raise TypeError(type(index))
-    return new_index
+    return new_index  # ty: ignore[invalid-explicit-return]

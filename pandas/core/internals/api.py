@@ -79,7 +79,7 @@ def _make_block(values: ArrayLike, placement: np.ndarray) -> Block:
 class _DatetimeTZBlock(DatetimeLikeBlock):
     """implement a datetime64 block with a tz attribute"""
 
-    values: DatetimeArray
+    values: DatetimeArray  # ty: ignore[incompatible-mutable-override]
 
     __slots__ = ()
 
@@ -135,11 +135,11 @@ def make_block(
             # incompatible type "ExtensionArray | ndarray[tuple[Any, ...],
             # dtype[Any]]"; expected
             # "ndarray[tuple[Any, ...], dtype[datetime64[date | int | None]]]"
-            values,  # type: ignore[arg-type]
+            values,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
             # error: Argument "dtype" to "_simple_new" of "DatetimeArray" has
             # incompatible type "Union[ExtensionDtype, dtype[Any], None]";
             # expected "Union[dtype[datetime64], DatetimeTZDtype]"
-            dtype=dtype,  # type: ignore[arg-type]
+            dtype=dtype,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
         )
 
     if not isinstance(placement, BlockPlacement):

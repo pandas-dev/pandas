@@ -266,7 +266,7 @@ class ExtensionDtype:
         ExtensionArray
         """
         cls = self.construct_array_type()
-        return cls._empty(shape, dtype=self)
+        return cls._empty(shape, dtype=self)  # ty: ignore[unsound-return]
 
     @classmethod
     def construct_from_string(cls, string: str) -> Self:

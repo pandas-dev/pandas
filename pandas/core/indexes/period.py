@@ -159,7 +159,7 @@ class PeriodIndex(DatetimeIndexOpsMixin):
 
     _typ = "periodindex"
 
-    _data: PeriodArray
+    _data: PeriodArray  # ty: ignore[incompatible-mutable-override]
     freq: BaseOffset
     dtype: PeriodDtype
 
@@ -781,7 +781,7 @@ class PeriodIndex(DatetimeIndexOpsMixin):
         name: Hashable | None = None,
     ) -> Self:
         refs = None
-        if not copy and isinstance(data, (Index, ABCSeries)):
+        if not copy and isinstance(data, (Index, ABCSeries)):  # ty: ignore[truthiness-test-of-none-union]
             refs = data._references
         if dtype is not None:
             dtype = pandas_dtype(dtype)
@@ -959,7 +959,7 @@ class PeriodIndex(DatetimeIndexOpsMixin):
             if isinstance(self.freq, (Tick, Day)):
                 # _check_timedeltalike_freq_compat will raise if incompatible
                 delta = self._data._check_timedeltalike_freq_compat(other)
-                return delta
+                return delta  # ty: ignore[invalid-explicit-return]
         elif isinstance(other, BaseOffset):
             if other.base == self.freq.base:
                 return other.n

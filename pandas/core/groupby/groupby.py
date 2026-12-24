@@ -667,8 +667,8 @@ class BaseGroupBy(PandasObject, SelectionMixin[NDFrameT], GroupByIndexingMixin):
         keys = self.keys
         level = self.level
         # mypy doesn't recognize level/keys as being sized when passed to len
-        if (is_list_like(level) and len(level) == 1) or (  # type: ignore[arg-type]
-            is_list_like(keys) and len(keys) == 1  # type: ignore[arg-type]
+        if (is_list_like(level) and len(level) == 1) or (  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
+            is_list_like(keys) and len(keys) == 1  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
         ):
             # GH#25971
             if isinstance(name, tuple) and len(name) == 1:
@@ -679,7 +679,7 @@ class BaseGroupBy(PandasObject, SelectionMixin[NDFrameT], GroupByIndexingMixin):
         inds = self._get_index(name)
         if not len(inds):
             raise KeyError(name)
-        return self._selected_obj.iloc[inds]
+        return self._selected_obj.iloc[inds]  # ty: ignore[unsound-return]
 
     @final
     def __iter__(self) -> Iterator[tuple[Hashable, NDFrameT]]:
@@ -775,12 +775,12 @@ class BaseGroupBy(PandasObject, SelectionMixin[NDFrameT], GroupByIndexingMixin):
         level = self.level
         result = self._grouper.get_iterator(self._selected_obj)
         # mypy: Argument 1 to "len" has incompatible type "Hashable"; expected "Sized"
-        if (is_list_like(level) and len(level) == 1) or (  # type: ignore[arg-type]
+        if (is_list_like(level) and len(level) == 1) or (  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
             isinstance(keys, list) and len(keys) == 1
         ):
             # GH#42795 - when keys is a list, return tuples even when length is 1
             result = (((key,), group) for key, group in result)
-        return result
+        return result  # ty: ignore[unsound-return]
 
 
 # To track operations that expand dimensions, like ohlc
@@ -896,7 +896,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         self.observed = observed
         self.obj = obj
         self._grouper = grouper
-        self.exclusions = frozenset(exclusions) if exclusions else frozenset()
+        self.exclusions = frozenset(exclusions) if exclusions else frozenset()  # ty: ignore[truthiness-test-of-none-union]
 
     def __getattr__(self, attr: str):
         if attr in self._internal_names_set:
@@ -928,7 +928,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         is_transform = name in base.transformation_kernels
         result = self._python_apply_general(
             curried,
-            self._obj_with_exclusions,
+            self._obj_with_exclusions,  # ty: ignore[invalid-argument-type]
             is_transform=is_transform,
             not_indexed_same=not is_transform,
         )
@@ -1120,7 +1120,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
             # `not self.as_index` is only relevant for DataFrameGroupBy,
             #   enforced in __init__
             result = self._insert_inaxis_grouper(result, qs=qs)
-            result = result._consolidate()
+            result = result._consolidate()  # ty: ignore[unsound-assignment]
             result.index = default_index(len(result))
 
         else:
@@ -1228,7 +1228,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         index_sorting = self._grouper.result_ilocs
         df = data if data.ndim == 2 else data.to_frame()
 
-        starts, ends, sorted_index, sorted_data = self._numba_prep(df)
+        starts, ends, sorted_index, sorted_data = self._numba_prep(df)  # ty: ignore[invalid-argument-type]
         numba_.validate_udf(func)
         args, kwargs = prepare_function_arguments(
             func, args, kwargs, num_required_args=2
@@ -1267,7 +1267,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         data = self._obj_with_exclusions
         df = data if data.ndim == 2 else data.to_frame()
 
-        starts, ends, sorted_index, sorted_data = self._numba_prep(df)
+        starts, ends, sorted_index, sorted_data = self._numba_prep(df)  # ty: ignore[invalid-argument-type]
         numba_.validate_udf(func)
         args, kwargs = prepare_function_arguments(
             func, args, kwargs, num_required_args=2
@@ -1291,7 +1291,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
             result_kwargs = {"columns": data.columns}
         res = data._constructor(result, index=index, **result_kwargs)
         if not self.as_index:
-            res = self._insert_inaxis_grouper(res)
+            res = self._insert_inaxis_grouper(res)  # ty: ignore[invalid-argument-type]
             res.index = default_index(len(res))
         return res
 
@@ -1441,10 +1441,10 @@ class GroupBy(BaseGroupBy[NDFrameT]):
             if hasattr(self, func):
                 res = getattr(self, func)
                 if callable(res):
-                    return res(*args, **kwargs)
+                    return res(*args, **kwargs)  # ty: ignore[unsound-return]
                 elif args or kwargs:
                     raise ValueError(f"Cannot pass arguments to property {func}")
-                return res
+                return res  # ty: ignore[unsound-return]
 
             else:
                 raise TypeError(f"apply func should be callable, not '{func}'")
@@ -1463,7 +1463,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         else:
             f = func
 
-        return self._python_apply_general(f, self._obj_with_exclusions)
+        return self._python_apply_general(f, self._obj_with_exclusions)  # ty: ignore[invalid-argument-type]
 
     @final
     def _python_apply_general(
@@ -1504,7 +1504,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
             values,
             not_indexed_same,
             is_transform,
-        )
+        )  # ty: ignore[unsound-return]
 
     @final
     def _python_apply_plot(
@@ -1535,7 +1535,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
             values.append(f(group, key))
         # plotting functions return matplotlib objects, never something
         #  indexed like the group, so this is always not_indexed_same
-        return self._wrap_applied_output(data, values, not_indexed_same=True)
+        return self._wrap_applied_output(data, values, not_indexed_same=True)  # ty: ignore[unsound-return]
 
     def _agg_py_fallback(
         self, how: str, values: ArrayLike, ndim: int, alt: Callable[..., Any]
@@ -1575,7 +1575,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
             res_values = res_values.astype(object, copy=False)
         elif is_string_dtype(dtype):
             # mypy doesn't infer dtype is an ExtensionDtype
-            string_array_cls = dtype.construct_array_type()  # type: ignore[union-attr]
+            string_array_cls = dtype.construct_array_type()  # type: ignore[union-attr]  # ty: ignore[missing-union-attribute]
             res_values = string_array_cls._from_sequence(res_values, dtype=dtype)
 
         # If we are DataFrameGroupBy and went through a SeriesGroupByPath
@@ -1678,8 +1678,8 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         res = self._wrap_agged_manager(new_mgr)
         if how in ["idxmin", "idxmax"]:
             # mypy expects how to be Literal["idxmin", "idxmax"].
-            res = self._wrap_idxmax_idxmin(res, how=how, skipna=kwargs["skipna"])  # type: ignore[arg-type]
-        out = self._wrap_aggregated_output(res)
+            res = self._wrap_idxmax_idxmin(res, how=how, skipna=kwargs["skipna"])  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
+        out = self._wrap_aggregated_output(res)  # ty: ignore[invalid-argument-type]
         return out.__finalize__(self.obj, method="groupby")
 
     def _cython_transform(self, how: str, numeric_only: bool = False, **kwargs):
@@ -1763,7 +1763,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
             new_ax = result.index.take(ids)
             output = result._reindex_with_indexers({0: (new_ax, ids)}, allow_dups=True)
             output = output.set_axis(obj.index, axis=0)
-        return output
+        return output  # ty: ignore[unsound-return]
 
     # -----------------------------------------------------------------
     # Utilities
@@ -1896,7 +1896,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
             "any",
             alt=lambda x: Series(x, copy=False).any(skipna=skipna),
             skipna=skipna,
-        )
+        )  # ty: ignore[invalid-explicit-return]
 
     @final
     def all(self, skipna: bool = True) -> NDFrameT:
@@ -1960,7 +1960,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
             "all",
             alt=lambda x: Series(x, copy=False).all(skipna=skipna),
             skipna=skipna,
-        )
+        )  # ty: ignore[invalid-explicit-return]
 
     @final
     def count(self) -> NDFrameT:
@@ -2066,7 +2066,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         new_obj = self._wrap_agged_manager(new_mgr)
         result = self._wrap_aggregated_output(new_obj)
 
-        return result
+        return result  # ty: ignore[invalid-explicit-return]
 
     @final
     def mean(
@@ -2271,7 +2271,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
             ),
             numeric_only=numeric_only,
             skipna=skipna,
-        )
+        )  # ty: ignore[invalid-explicit-return]
 
     @final
     def std(
@@ -2532,7 +2532,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         }
         if isinstance(obj, Series):
             _name = obj.name
-            keys: Iterable[Series] = [] if _name in in_axis_names else [obj]
+            keys: Iterable[Series] = [] if _name in in_axis_names else [obj]  # ty: ignore[unsound-assignment]
         else:
             unique_cols = set(obj.columns)
             if subset is not None:
@@ -2742,7 +2742,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
             numeric_only=numeric_only,
             ddof=ddof,
             skipna=skipna,
-        )
+        )  # ty: ignore[invalid-explicit-return]
 
     @final
     def size(self) -> DataFrame | Series:
@@ -2837,7 +2837,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
 
         if not self.as_index:
             result = result.rename("size").reset_index()
-        return result
+        return result  # ty: ignore[unsound-return]
 
     @final
     def sum(
@@ -3046,7 +3046,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
             numeric_only=numeric_only,
             min_count=min_count,
             skipna=skipna,
-        )
+        )  # ty: ignore[invalid-explicit-return]
 
     @final
     def min(
@@ -3380,7 +3380,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
             numeric_only=numeric_only,
             min_count=min_count,
             skipna=skipna,
-        )
+        )  # ty: ignore[invalid-explicit-return]
 
     @final
     def last(
@@ -3451,7 +3451,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
             numeric_only=numeric_only,
             min_count=min_count,
             skipna=skipna,
-        )
+        )  # ty: ignore[invalid-explicit-return]
 
     @final
     def ohlc(self, numeric_only: bool = False) -> DataFrame:
@@ -3579,12 +3579,12 @@ class GroupBy(BaseGroupBy[NDFrameT]):
                 result = result.astype(obj.dtype)
             if not self.as_index:
                 result = result.reset_index()
-            return result
+            return result  # ty: ignore[unsound-return]
 
         result = self._apply_to_column_groupbys(
             lambda sgb: sgb.ohlc(), numeric_only=numeric_only
         )
-        return result
+        return result  # ty: ignore[unsound-return]
 
     def describe(
         self,
@@ -3602,14 +3602,14 @@ class GroupBy(BaseGroupBy[NDFrameT]):
                 result = described
             else:
                 result = described.unstack()
-            return result.to_frame().T.iloc[:0]
+            return result.to_frame().T.iloc[:0]  # ty: ignore[unsound-return]
 
         with com.temp_setattr(self, "as_index", True):
             result = self._python_apply_general(
                 lambda x: x.describe(
                     percentiles=percentiles, include=include, exclude=exclude
                 ),
-                obj,
+                obj,  # ty: ignore[invalid-argument-type]
                 not_indexed_same=True,
             )
 
@@ -3619,7 +3619,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
             result = self._insert_inaxis_grouper(result)
             result.index = default_index(len(result))
 
-        return result
+        return result  # ty: ignore[invalid-explicit-return]
 
     @final
     def resample(
@@ -3955,7 +3955,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         from pandas.core.window import RollingGroupBy
 
         return RollingGroupBy(
-            self._selected_obj,
+            self._selected_obj,  # ty: ignore[invalid-argument-type]
             window=window,
             min_periods=min_periods,
             center=center,
@@ -4034,7 +4034,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         from pandas.core.window import ExpandingGroupBy
 
         return ExpandingGroupBy(
-            self._selected_obj,
+            self._selected_obj,  # ty: ignore[invalid-argument-type]
             min_periods=min_periods,
             method=method,
             _grouper=self._grouper,
@@ -4192,7 +4192,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
             mask = isna(values)
             if values.ndim == 1:
                 indexer = np.empty(values.shape, dtype=np.intp)
-                col_func(out=indexer, mask=mask)  # type: ignore[arg-type]
+                col_func(out=indexer, mask=mask)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
                 return algorithms.take_nd(values, indexer)
 
             else:
@@ -4529,11 +4529,11 @@ class GroupBy(BaseGroupBy[NDFrameT]):
                 nulls = grouper == -1
                 # error: No overload variant of "where" matches argument types
                 #        "Any", "NAType", "Any"
-                values = np.where(nulls, NA, grouper)  # type: ignore[call-overload]
+                values = np.where(nulls, NA, grouper)  # type: ignore[call-overload]  # ty: ignore[no-matching-overload]
                 grouper = Index(values, dtype="Int64", copy=False)
 
         grb = dropped.groupby(grouper, as_index=self.as_index, sort=self.sort)
-        return grb.nth(n)
+        return grb.nth(n)  # ty: ignore[unsound-return]
 
     @final
     def quantile(
@@ -4936,7 +4936,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
             "rank",
             numeric_only=numeric_only,
             **kwargs,
-        )
+        )  # ty: ignore[unsound-return]
 
     @final
     def cumprod(
@@ -5027,7 +5027,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
                 Pandas4Warning,
                 stacklevel=find_stack_level(),
             )
-        return self._cython_transform("cumprod", numeric_only, skipna=skipna)
+        return self._cython_transform("cumprod", numeric_only, skipna=skipna)  # ty: ignore[unsound-return]
 
     @final
     def cumsum(
@@ -5118,7 +5118,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
                 Pandas4Warning,
                 stacklevel=find_stack_level(),
             )
-        return self._cython_transform("cumsum", numeric_only, skipna=skipna)
+        return self._cython_transform("cumsum", numeric_only, skipna=skipna)  # ty: ignore[unsound-return]
 
     @final
     def cummin(
@@ -5208,7 +5208,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
             )
         return self._cython_transform(
             "cummin", numeric_only=numeric_only, skipna=skipna
-        )
+        )  # ty: ignore[unsound-return]
 
     @final
     def cummax(
@@ -5299,7 +5299,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
             )
         return self._cython_transform(
             "cummax", numeric_only=numeric_only, skipna=skipna
-        )
+        )  # ty: ignore[unsound-return]
 
     @final
     def shift(
@@ -5392,7 +5392,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
                 raise TypeError(
                     f"Periods must be integer, but {periods} is {type(periods)}."
                 )
-            if suffix:
+            if suffix:  # ty: ignore[truthiness-test-of-none-union]
                 raise ValueError("Cannot specify `suffix` if `periods` is an int.")
             periods = [cast("int", periods)]
             add_suffix = False
@@ -5406,7 +5406,9 @@ class GroupBy(BaseGroupBy[NDFrameT]):
             if freq is not None:
                 f = lambda x: x.shift(period, freq=freq, axis=0, fill_value=fill_value)
                 shifted = self._python_apply_general(
-                    f, self._obj_with_exclusions, is_transform=True
+                    f,
+                    self._obj_with_exclusions,  # ty: ignore[invalid-argument-type]
+                    is_transform=True,
                 )
             else:
                 if fill_value is lib.no_default:
@@ -5415,7 +5417,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
                 ngroups = self._grouper.ngroups
                 res_indexer = np.zeros(len(ids), dtype=np.int64)
 
-                libgroupby.group_shift_indexer(res_indexer, ids, ngroups, period)
+                libgroupby.group_shift_indexer(res_indexer, ids, ngroups, period)  # ty: ignore[invalid-argument-type]
 
                 obj = self._obj_with_exclusions
 
@@ -5429,14 +5431,14 @@ class GroupBy(BaseGroupBy[NDFrameT]):
                 if isinstance(shifted, Series):
                     shifted = cast("NDFrameT", shifted.to_frame())
                 shifted = shifted.add_suffix(
-                    f"{suffix}_{period}" if suffix else f"_{period}"
+                    f"{suffix}_{period}" if suffix else f"_{period}"  # ty: ignore[truthiness-test-of-none-union]
                 )
             shifted_dataframes.append(cast("Series | DataFrame", shifted))
 
         return (
             shifted_dataframes[0]
             if len(shifted_dataframes) == 1
-            else concat(shifted_dataframes, axis=1, sort=False)
+            else concat(shifted_dataframes, axis=1, sort=False)  # ty: ignore[possibly-unresolved-reference]
         )
 
     @final
@@ -5527,7 +5529,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
             if to_coerce:
                 shifted = shifted.astype(dict.fromkeys(to_coerce, "float32"))
 
-        return obj - shifted
+        return obj - shifted  # ty: ignore[invalid-explicit-return]
 
     @final
     def pct_change(
@@ -5622,7 +5624,9 @@ class GroupBy(BaseGroupBy[NDFrameT]):
                 axis=0,
             )
             return self._python_apply_general(
-                f, self._obj_with_exclusions, is_transform=True
+                f,
+                self._obj_with_exclusions,  # ty: ignore[invalid-argument-type]
+                is_transform=True,
             )
 
         shifted = self.shift(periods=periods)
@@ -5732,7 +5736,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         """
         ids = self._grouper.ids
         mask = mask & (ids != -1)
-        return self._selected_obj[mask]
+        return self._selected_obj[mask]  # ty: ignore[unsound-return]
 
     @final
     def sample(
@@ -5851,7 +5855,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
                 group_size,
                 size=sample_size,
                 replace=replace,
-                weights=None if weights is None else weights_arr[grp_indices],
+                weights=None if weights is None else weights_arr[grp_indices],  # ty: ignore[possibly-unresolved-reference]
                 random_state=random_state,
             )
             sampled_indices.append(grp_indices[grp_sample])
@@ -5895,7 +5899,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
             assert result_len <= expected_len
             has_unobserved = result_len < expected_len
 
-            raise_err: bool | np.bool_ = not ignore_unobserved and has_unobserved
+            raise_err: bool | np.bool_ = not ignore_unobserved and has_unobserved  # ty: ignore[unsound-assignment]
             # Only raise an error if there are columns to compute; otherwise we return
             # an empty DataFrame with an index (possibly including unobserved) but no
             # columns
@@ -5919,7 +5923,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
             min_count=1,
             skipna=skipna,
         )
-        return result
+        return result  # ty: ignore[invalid-explicit-return]
 
     def _wrap_idxmax_idxmin(
         self, res: NDFrameT, how: Literal["idxmax", "idxmin"], skipna: bool
@@ -5952,7 +5956,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
                     )
                 result = self.obj._constructor(data, index=res.index)
                 result.columns = res.columns
-        return result
+        return result  # ty: ignore[invalid-explicit-return]
 
 
 def get_groupby(

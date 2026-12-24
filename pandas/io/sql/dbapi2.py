@@ -75,20 +75,20 @@ class DBAPI2Table(SQLTable):
     """
 
     def sql_schema(self) -> str:
-        return str(";\n".join(self.table))
+        return str(";\n".join(self.table))  # ty: ignore[no-matching-overload]
 
     def _execute_create(self) -> None:
         with self.pd_sql.run_transaction() as cur:
-            for stmt in self.table:
+            for stmt in self.table:  # ty: ignore[not-iterable]
                 cur.execute(stmt)
 
     def insert_statement(self, *, num_rows: int) -> str:
-        names = list(map(str, self.frame.columns))
+        names = list(map(str, self.frame.columns))  # ty: ignore[missing-union-attribute]
         escape = self.pd_sql._escape_identifier
 
         if self.index is not None:
             for idx in self.index[::-1]:
-                names.insert(0, idx)
+                names.insert(0, idx)  # ty: ignore[invalid-argument-type]
 
         bracketed_names = [escape(column) for column in names]
         col_names = ",".join(bracketed_names)
@@ -112,13 +112,13 @@ class DBAPI2Table(SQLTable):
             conn.executemany(self.insert_statement(num_rows=1), data_list)
         except driver_error as exc:
             raise DatabaseError("Execution failed") from exc
-        return conn.rowcount
+        return conn.rowcount  # ty: ignore[unsound-return]
 
     def _execute_insert_multi(self, conn, keys, data_iter) -> int:
         data_list = list(data_iter)
         flattened_data = [x for row in data_list for x in row]
         conn.execute(self.insert_statement(num_rows=len(data_list)), flattened_data)
-        return conn.rowcount
+        return conn.rowcount  # ty: ignore[unsound-return]
 
     def _create_table_setup(self):
         """
@@ -316,7 +316,7 @@ class DBAPI2Database(PandasSQL):
                     result = DataFrame.from_records(
                         [], columns=columns, coerce_float=coerce_float
                     )
-                    if dtype:
+                    if dtype:  # ty: ignore[truthiness-test-of-none-union]
                         result = result.astype(dtype)
                     yield result
                 break
@@ -431,7 +431,7 @@ class DBAPI2Database(PandasSQL):
             Details and a sample callable implementation can be found in the
             section :ref:`insert method <io.sql.method>`.
         """
-        if dtype:
+        if dtype:  # ty: ignore[truthiness-test-of-none-union]
             if not is_dict_like(dtype):
                 # error: Value expression in dictionary comprehension has incompatible
                 # type "Union[ExtensionDtype, str, dtype[Any], Type[object],
@@ -439,11 +439,11 @@ class DBAPI2Database(PandasSQL):
                 # Type[str], Type[float], Type[int], Type[complex], Type[bool],
                 # Type[object]]]]"; expected type "Union[ExtensionDtype, str,
                 # dtype[Any], Type[object]]"
-                dtype = dict.fromkeys(frame, dtype)  # type: ignore[arg-type]
+                dtype = dict.fromkeys(frame, dtype)  # type: ignore[arg-type]  # ty: ignore[invalid-assignment]
             else:
                 dtype = cast("Mapping[Hashable, Any]", dtype)
 
-            for col, my_type in dtype.items():
+            for col, my_type in dtype.items():  # ty: ignore[missing-union-attribute]
                 if not isinstance(my_type, str):
                     raise ValueError(
                         f"Invalid type '{my_type}' for dtype of column '{col}': "

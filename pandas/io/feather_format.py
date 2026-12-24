@@ -190,6 +190,8 @@ def read_feather(
                 FutureWarning,
             )
             pa_table = feather.read_table(
-                handles.handle, columns=columns, use_threads=bool(use_threads)
+                handles.handle,
+                columns=columns,
+                use_threads=bool(use_threads),
             )
         return arrow_table_to_pandas(pa_table, dtype_backend=dtype_backend)

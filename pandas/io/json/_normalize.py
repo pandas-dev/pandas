@@ -269,7 +269,7 @@ def _simple_json_normalize(
     # expect a dictionary, as most jsons are. However, lists are perfectly valid
     if isinstance(ds, dict):
         normalized_json_object = _normalize_json_ordered(data=ds, separator=sep)
-    elif isinstance(ds, list):
+    elif isinstance(ds, list):  # ty: ignore[redundant-condition-strict]
         normalized_json_list = [_simple_json_normalize(row, sep=sep) for row in ds]
         return normalized_json_list
     return normalized_json_object
@@ -363,10 +363,10 @@ def _get_col_dtype(dtype: DtypeArg | None, col: Hashable) -> Dtype | None:
     if not isinstance(dtype, abc.Mapping):
         return dtype
     if col in dtype:
-        return dtype[col]
+        return dtype[col]  # ty: ignore[invalid-argument-type, invalid-explicit-return]
     if isinstance(dtype, defaultdict) and dtype.default_factory is not None:
         # like read_csv; default_factory() rather than dtype[col], which inserts
-        return dtype.default_factory()
+        return dtype.default_factory()  # ty: ignore[invalid-explicit-return]
     return None
 
 
@@ -643,7 +643,7 @@ def json_normalize(
         # generator input
         data = list(data)
         for i, item in enumerate(data):
-            if isinstance(item, dict):
+            if isinstance(item, dict):  # ty: ignore[redundant-condition-strict]
                 continue
             if is_scalar(item) and pd.isna(item):
                 data[i] = {}

@@ -1004,7 +1004,7 @@ def assert_extension_array_equal(
         and left.dtype.na_value is np.nan
     ):
         assert np.all(
-            [np.isnan(val) for val in left._ndarray[left_na]]  # type: ignore[attr-defined]
+            [np.isnan(val) for val in left._ndarray[left_na]]  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
         ), "wrong missing value sentinels"
     if (
         isinstance(right.dtype, StringDtype)
@@ -1012,7 +1012,7 @@ def assert_extension_array_equal(
         and right.dtype.na_value is np.nan
     ):
         assert np.all(
-            [np.isnan(val) for val in right._ndarray[right_na]]  # type: ignore[attr-defined]
+            [np.isnan(val) for val in right._ndarray[right_na]]  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
         ), "wrong missing value sentinels"
 
     left_valid = left[~left_na].to_numpy(dtype=object)
@@ -1302,8 +1302,8 @@ def assert_series_equal(
         right.dtype, ExtensionDtype
     ):
         assert_extension_array_equal(
-            left._values,
-            right._values,
+            left._values,  # ty: ignore[invalid-argument-type]
+            right._values,  # ty: ignore[invalid-argument-type]
             rtol=rtol,
             atol=atol,
             check_dtype=check_dtype,
@@ -1314,8 +1314,8 @@ def assert_series_equal(
         left.dtype, right.dtype
     ) or is_extension_array_dtype_and_needs_i8_conversion(right.dtype, left.dtype):
         assert_extension_array_equal(
-            left._values,
-            right._values,
+            left._values,  # ty: ignore[invalid-argument-type]
+            right._values,  # ty: ignore[invalid-argument-type]
             check_dtype=check_dtype,
             index_values=left.index,
             obj=str(obj),
@@ -1323,8 +1323,8 @@ def assert_series_equal(
     elif needs_i8_conversion(left.dtype) and needs_i8_conversion(right.dtype):
         # DatetimeArray or TimedeltaArray
         assert_extension_array_equal(
-            left._values,
-            right._values,
+            left._values,  # ty: ignore[invalid-argument-type]
+            right._values,  # ty: ignore[invalid-argument-type]
             check_dtype=check_dtype,
             index_values=left.index,
             obj=str(obj),
@@ -1349,8 +1349,8 @@ def assert_series_equal(
             right.dtype, CategoricalDtype
         ):
             assert_categorical_equal(
-                left._values,
-                right._values,
+                left._values,  # ty: ignore[invalid-argument-type]
+                right._values,  # ty: ignore[invalid-argument-type]
                 obj=f"{obj} category",
                 check_category_order=check_category_order,
                 check_freq=check_freq,
@@ -1744,7 +1744,7 @@ def assert_indexing_slices_equivalent(ser: Series, l_slc: slice, i_slc: slice) -
 
     if not is_integer_dtype(ser.index):
         # For integer indices, .loc and plain getitem are position-based.
-        assert_series_equal(ser[l_slc], expected)
+        assert_series_equal(ser[l_slc], expected)  # ty: ignore[invalid-argument-type]
 
 
 def assert_metadata_equivalent(

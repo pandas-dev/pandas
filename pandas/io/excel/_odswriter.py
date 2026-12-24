@@ -28,7 +28,7 @@ if TYPE_CHECKING:
     from pandas.io.formats.excel import ExcelCell
 
 
-class ODSWriter(ExcelWriter["OpenDocumentSpreadsheet"]):
+class ODSWriter(ExcelWriter["OpenDocumentSpreadsheet"]):  # ty: ignore[invalid-type-form]
     _engine = "odf"
     _supported_extensions = (".ods",)
 
@@ -63,7 +63,7 @@ class ODSWriter(ExcelWriter["OpenDocumentSpreadsheet"]):
         self._style_dict: dict[str, str] = {}
 
     @property
-    def book(self) -> OpenDocumentSpreadsheet:
+    def book(self) -> OpenDocumentSpreadsheet:  # ty: ignore[invalid-type-form]
         """
         Book instance of class odf.opendocument.OpenDocumentSpreadsheet.
 
@@ -103,7 +103,7 @@ class ODSWriter(ExcelWriter["OpenDocumentSpreadsheet"]):
         Write the frame cells using odf
         """
 
-        if autofilter_range:
+        if autofilter_range:  # ty: ignore[truthiness-test-of-none-union]
             raise ValueError("Autofilter is not supported with odf!")
 
         from odf.table import (
@@ -131,7 +131,7 @@ class ODSWriter(ExcelWriter["OpenDocumentSpreadsheet"]):
         for _ in range(startrow):
             wks.addElement(TableRow())
 
-        rows: defaultdict[int, TableRow] = defaultdict(TableRow)
+        rows: defaultdict[int, TableRow] = defaultdict(TableRow)  # ty: ignore[invalid-type-form]
         col_count: defaultdict[int, int] = defaultdict(int)
 
         for cell in sorted(cells, key=lambda cell: (cell.row, cell.col)):
@@ -181,7 +181,7 @@ class ODSWriter(ExcelWriter["OpenDocumentSpreadsheet"]):
         """
         attributes: dict[str, int | str] = {}
         style_name = self._process_style(cell.style)
-        if style_name is not None:
+        if style_name is not None:  # ty: ignore[redundant-condition-strict]
             attributes["stylename"] = style_name
         if cell.mergestart is not None and cell.mergeend is not None:
             attributes["numberrowsspanned"] = cell.mergestart - cell.row + 1

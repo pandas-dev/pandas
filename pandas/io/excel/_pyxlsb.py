@@ -89,17 +89,17 @@ class PyxlsbReader(BaseExcelReader["Workbook"]):
 
     @property
     def sheet_names(self) -> list[str]:
-        return self.book.sheets
+        return self.book.sheets  # ty: ignore[unsound-return]
 
     def get_sheet_by_name(self, name: str) -> Worksheet:
         self.raise_if_bad_sheet_by_name(name)
-        return self.book.get_sheet(name)
+        return self.book.get_sheet(name)  # ty: ignore[unsound-return]
 
     def get_sheet_by_index(self, index: int) -> Worksheet:
         self.raise_if_bad_sheet_by_index(index)
         # pyxlsb sheets are indexed from 1 onwards
         # There's a fix for this in the source, but the pypi package doesn't have it
-        return self.book.get_sheet(index + 1)
+        return self.book.get_sheet(index + 1)  # ty: ignore[unsound-return]
 
     def _convert_cell(self, cell: Any) -> Scalar:
         # TODO: there is no way to distinguish between floats and datetimes in pyxlsb
@@ -119,7 +119,7 @@ class PyxlsbReader(BaseExcelReader["Workbook"]):
         self,
         sheet: Worksheet,
         file_rows_needed: int | None = None,
-    ) -> list[list[Scalar]]:
+    ) -> list[list[Scalar]]:  # ty: ignore[lost-keyword-for-regular-parameter]
         data: list[list[Scalar]] = []
         previous_row_number = -1
         # When sparse=True the rows can have different lengths and empty rows are

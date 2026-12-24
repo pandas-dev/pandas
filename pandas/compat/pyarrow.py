@@ -11,7 +11,7 @@ PYARROW_MIN_VERSION = "16.0.0"
 try:
     import pyarrow as pa
 
-    _palv = Version(Version(pa.__version__).base_version)
+    _palv = Version(Version(pa.__version__).base_version)  # ty: ignore[invalid-argument-type]
     pa_version_under17p0 = _palv < Version("17.0.0")
     pa_version_under18p0 = _palv < Version("18.0.0")
     pa_version_under19p0 = _palv < Version("19.0.0")
@@ -73,10 +73,10 @@ def _safe_fill_null(
     if pa.types.is_duration(arr.type):
 
         def fill_null_duration(arr: pa.Array, fill_scalar: pa.Scalar) -> pa.Array:
-            mask = pc.is_null(arr)
+            mask = pc.is_null(arr)  # ty: ignore[missing-attribute]
             zero_duration = pa.scalar(0, type=arr.type)
-            arr_zeroed = pc.if_else(mask, zero_duration, arr)
-            return pc.if_else(mask, fill_scalar, arr_zeroed)
+            arr_zeroed = pc.if_else(mask, zero_duration, arr)  # ty: ignore[missing-attribute]
+            return pc.if_else(mask, fill_scalar, arr_zeroed)  # ty: ignore[missing-attribute]
 
         if isinstance(arr, pa.ChunkedArray):
             return pa.chunked_array(
@@ -86,6 +86,6 @@ def _safe_fill_null(
 
     if isinstance(arr, pa.ChunkedArray):
         return pa.chunked_array(
-            [pc.if_else(pc.is_null(chunk), fill_scalar, chunk) for chunk in arr.chunks]
+            [pc.if_else(pc.is_null(chunk), fill_scalar, chunk) for chunk in arr.chunks]  # ty: ignore[missing-attribute]
         )
-    return pc.if_else(pc.is_null(arr), fill_scalar, arr)
+    return pc.if_else(pc.is_null(arr), fill_scalar, arr)  # ty: ignore[missing-attribute]

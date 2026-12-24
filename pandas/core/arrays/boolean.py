@@ -98,7 +98,7 @@ class BooleanDtype(BaseMaskedDtype):
     # https://github.com/python/mypy/issues/4125
     # error: Signature of "type" incompatible with supertype "BaseMaskedDtype"
     @property
-    def type(self) -> type:  # type: ignore[override]
+    def type(self) -> type:  # type: ignore[override]  # ty: ignore[incompatible-property-override, invalid-type-form]
         return np.bool_
 
     @property
@@ -265,10 +265,10 @@ def coerce_to_array(
         if mask_values is not None:
             mask = mask | mask_values
 
-    if values.shape != mask.shape:
+    if values.shape != mask.shape:  # ty: ignore[missing-union-attribute]
         raise ValueError("values.shape and mask.shape must match")
 
-    return values, mask
+    return values, mask  # ty: ignore[invalid-explicit-return]
 
 
 @set_module("pandas.arrays")
@@ -387,7 +387,7 @@ class BooleanArray(BaseMaskedArray):
     @classmethod
     def _coerce_to_array(
         cls, value, *, dtype: DtypeObj, copy: bool = False
-    ) -> tuple[np.ndarray, np.ndarray]:
+    ) -> tuple[np.ndarray, np.ndarray]:  # ty: ignore[lost-keyword-for-regular-parameter]
         if dtype:
             assert dtype == "boolean"
         return coerce_to_array(value, copy=copy)

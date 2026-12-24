@@ -193,7 +193,7 @@ class TimedeltaArray(dtl.TimelikeOps):
     _is_recognized_dtype: Callable[[DtypeObj], bool] = lambda x: lib.is_np_dtype(x, "m")
 
     @property
-    def _internal_fill_value(self) -> np.timedelta64:
+    def _internal_fill_value(self) -> np.timedelta64:  # ty: ignore[incompatible-property-override]
         return np.timedelta64("NaT", self.unit)
 
     @property
@@ -227,7 +227,7 @@ class TimedeltaArray(dtl.TimelikeOps):
     @property
     # error: Return type "dtype" of "dtype" incompatible with return type
     # "ExtensionDtype" in supertype "ExtensionArray"
-    def dtype(self) -> np.dtype[np.timedelta64]:  # type: ignore[override]
+    def dtype(self) -> np.dtype[np.timedelta64]:  # type: ignore[override]  # ty: ignore[incompatible-property-override]
         """
         The dtype for the TimedeltaArray.
 
@@ -265,7 +265,7 @@ class TimedeltaArray(dtl.TimelikeOps):
         cls,
         values: npt.NDArray[np.timedelta64],
         dtype: np.dtype[np.timedelta64] = TD64NS_DTYPE,
-    ) -> Self:
+    ) -> Self:  # ty: ignore[incompatible-method-override]
         # Require td64 dtype, not unit-less, matching values.dtype
         assert lib.is_np_dtype(dtype, "m")
         assert not tslibs.is_unitless(dtype)
@@ -275,7 +275,7 @@ class TimedeltaArray(dtl.TimelikeOps):
         return super()._simple_new(values=values, dtype=dtype)
 
     @classmethod
-    def _from_sequence(cls, data, *, dtype=None, copy: bool = False) -> Self:
+    def _from_sequence(cls, data, *, dtype=None, copy: bool = False) -> Self:  # ty: ignore[lost-keyword-for-regular-parameter]
         if dtype:
             dtype = _validate_td64_dtype(dtype)
 
@@ -289,16 +289,16 @@ class TimedeltaArray(dtl.TimelikeOps):
                 # GH#68639 the unit applies to the numeric entries, matching
                 #  to_timedelta(data, unit=...), except that a str alongside
                 #  them would make array_to_timedelta64 reject the unit
-                apply_unit = not contains_str(data)
+                apply_unit = not contains_str(data)  # ty: ignore[invalid-argument-type]
             else:
                 apply_unit = data.dtype.kind in "iuf"
             if apply_unit:
-                unit = np.datetime_data(dtype)[0]
+                unit = np.datetime_data(dtype)[0]  # ty: ignore[invalid-argument-type]
 
         data = sequence_to_td64ns(data, copy=copy, unit=unit)
 
         if dtype is not None:
-            data = astype_overflowsafe(data, dtype=dtype, copy=False)
+            data = astype_overflowsafe(data, dtype=dtype, copy=False)  # ty: ignore[invalid-argument-type]
 
         return cls._simple_new(data, dtype=data.dtype)
 
@@ -332,9 +332,9 @@ class TimedeltaArray(dtl.TimelikeOps):
         if unit not in ["s", "ms", "us", "ns"]:
             raise ValueError("'unit' must be one of 's', 'ms', 'us', 'ns'")
 
-        if start is not None and unit is not None:
+        if start is not None and unit is not None:  # ty: ignore[redundant-condition-strict]
             start = start.as_unit(unit, round_ok=False)
-        if end is not None and unit is not None:
+        if end is not None and unit is not None:  # ty: ignore[redundant-condition-strict]
             end = end.as_unit(unit, round_ok=False)
 
         left_inclusive, right_inclusive = validate_inclusive(inclusive)
@@ -388,7 +388,7 @@ class TimedeltaArray(dtl.TimelikeOps):
             return value.as_unit(self.unit, round_ok=False).asm8  # type: ignore[return-value]
 
     def _scalar_from_string(self, value) -> Timedelta | NaTType:
-        return Timedelta(value)
+        return Timedelta(value)  # ty: ignore[unsound-return]
 
     def _check_compatible_with(self, other) -> None:
         # we don't have anything to validate.
@@ -503,7 +503,7 @@ class TimedeltaArray(dtl.TimelikeOps):
     # ----------------------------------------------------------------
     # Arithmetic Methods
 
-    def _add_offset(self, other):
+    def _add_offset(self, other):  # ty: ignore[lost-keyword-for-regular-parameter]
         assert not isinstance(other, (Tick, Day))
         raise TypeError(
             f"cannot add the type {type(other).__name__} to a {type(self).__name__}"
@@ -548,7 +548,7 @@ class TimedeltaArray(dtl.TimelikeOps):
         return type(self)._simple_new(result, dtype=result.dtype)
 
     @unpack_zerodim_and_defer("__mul__")
-    def __mul__(self, other) -> Self:
+    def __mul__(self, other) -> Self:  # ty: ignore[incompatible-method-override]
         if is_scalar(other):
             if lib.is_bool(other):
                 raise TypeError(
@@ -640,7 +640,7 @@ class TimedeltaArray(dtl.TimelikeOps):
             raise TypeError(f"Cannot multiply with {type(other).__name__}")
         return type(self)._simple_new(result, dtype=result.dtype)
 
-    __rmul__ = __mul__
+    __rmul__ = __mul__  # ty: ignore[incompatible-method-override]
 
     def _check_float_div_overflow(
         self, other: float | np.floating | npt.NDArray[np.floating]
@@ -1319,7 +1319,7 @@ def sequence_to_td64ns(
     elif is_integer_dtype(data.dtype):
         # treat as multiples of the given unit
         try:
-            data, copy_made = _ints_to_td64ns(data, unit=unit)
+            data, copy_made = _ints_to_td64ns(data, unit=unit)  # ty: ignore[invalid-argument-type]
         except OutOfBoundsTimedelta:
             if errors == "raise":
                 raise
@@ -1339,8 +1339,8 @@ def sequence_to_td64ns(
         # cast the unit, multiply base/frac separately
         # to avoid precision issues from float -> int
         if isinstance(data.dtype, ExtensionDtype):
-            mask = data._mask
-            data = data._data
+            mask = data._mask  # ty: ignore[missing-attribute]
+            data = data._data  # ty: ignore[missing-attribute]
         else:
             mask = np.isnan(data)
 
@@ -1354,7 +1354,7 @@ def sequence_to_td64ns(
             # check pass incorrectly for OOB values like float(2**63).
             # Exclude values outside the int64 domain from the check; NaN is
             # not outside it by that predicate, but mask already covers NaN.
-            in_int64_range = ~float_outside_int64(data)
+            in_int64_range = ~float_outside_int64(data)  # ty: ignore[invalid-argument-type]
             all_round = (mask | (in_int64_range & (data == int_data))).all()
             if all_round:
                 result = sequence_to_td64ns(
@@ -1385,10 +1385,10 @@ def sequence_to_td64ns(
             data = data.astype(data.dtype.newbyteorder("<"))
             copy = False
 
-        if not is_supported_dtype(data.dtype):
+        if not is_supported_dtype(data.dtype):  # ty: ignore[invalid-argument-type]
             # cast to closest supported unit, i.e. s or ns
-            new_dtype = get_supported_dtype(data.dtype)
-            data = astype_overflowsafe(data, dtype=new_dtype, copy=False)
+            new_dtype = get_supported_dtype(data.dtype)  # ty: ignore[invalid-argument-type]
+            data = astype_overflowsafe(data, dtype=new_dtype, copy=False)  # ty: ignore[invalid-argument-type]
             copy = False
 
     else:
@@ -1423,7 +1423,7 @@ def _ints_to_td64ns(data, unit: str = "ns") -> tuple[np.ndarray, bool]:
     bool : whether a copy was made
     """
     copy_made = False
-    unit = unit if unit is not None else "ns"
+    unit = unit if unit is not None else "ns"  # ty: ignore[redundant-condition-strict]
 
     if data.dtype != np.int64:
         # GH#60677 unsigned integers > int64 max overflow silently

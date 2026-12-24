@@ -474,7 +474,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         False
         >>> df.flags["allows_duplicate_labels"] = True
         """
-        return self._flags
+        return self._flags  # ty: ignore[unsound-return]
 
     @final
     def set_flags(
@@ -568,7 +568,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
     # error: Signature of "_constructor" incompatible with supertype "PandasObject"
     @property
-    def _constructor(self) -> Callable[..., Self]:  # type: ignore[override]
+    def _constructor(self) -> Callable[..., Self]:  # type: ignore[override]  # ty: ignore[incompatible-property-override]
         """
         Used when a manipulation result has the same dimensions as the
         original.
@@ -591,7 +591,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         d = {a: self._get_axis(a) for a in (axes or self._AXIS_ORDERS)}
         # error: Argument 1 to "update" of "MutableMapping" has incompatible type
         # "Dict[str, Any]"; expected "SupportsKeysAndGetItem[Union[int, str], Any]"
-        d.update(kwargs)  # type: ignore[arg-type]
+        d.update(kwargs)  # type: ignore[arg-type]  # ty: ignore[no-matching-overload]
         return d
 
     @final
@@ -614,7 +614,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
     def _get_axis(self, axis: Axis) -> Index:
         axis_number = self._get_axis_number(axis)
         assert axis_number in {0, 1}
-        return self.index if axis_number == 0 else self.columns
+        return self.index if axis_number == 0 else self.columns  # ty: ignore[unsound-return]
 
     @final
     @classmethod
@@ -656,7 +656,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             dindex = axis_index.to_series()
 
         d[axis] = dindex
-        return d
+        return d  # ty: ignore[unsound-return]
 
     @final
     def _get_index_resolvers(self) -> dict[Hashable, Series | MultiIndex]:
@@ -666,7 +666,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         for axis_name in self._AXIS_ORDERS:
             d.update(self._get_axis_resolvers(axis_name))
 
-        return clean_resolvers((k, v) for k, v in d.items() if not isinstance(k, int))
+        return clean_resolvers((k, v) for k, v in d.items() if not isinstance(k, int))  # ty: ignore[unsound-return]
 
     @final
     def _get_cleaned_column_resolvers(self) -> dict[Hashable, Series | DataFrame]:
@@ -685,12 +685,12 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         if isinstance(self, ABCSeries):
             return {clean_column_name(self.name): self}
 
-        return clean_resolvers((k, self[k]) for k in self.columns)
+        return clean_resolvers((k, self[k]) for k in self.columns)  # ty: ignore[unsound-return]
 
     @final
     @property
     def _info_axis(self) -> Index:
-        return getattr(self, self._info_axis_name)
+        return getattr(self, self._info_axis_name)  # ty: ignore[unsound-return]
 
     @property
     def shape(self) -> tuple[int, ...]:
@@ -1097,7 +1097,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                     "Cannot specify both 'mapper' and any of 'index' or 'columns'"
                 )
         # use the mapper argument
-        elif axis and self._get_axis_number(axis) == 1:
+        elif axis and self._get_axis_number(axis) == 1:  # ty: ignore[truthiness-test-of-none-union]
             columns = mapper
         else:
             index = mapper
@@ -1122,9 +1122,9 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             # GH 13473
             if not callable(replacements):
                 if ax._is_multi and level is not None:
-                    indexer = ax.get_level_values(level).get_indexer_for(replacements)  # type: ignore[arg-type]
+                    indexer = ax.get_level_values(level).get_indexer_for(replacements)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
                 else:
-                    indexer = ax.get_indexer_for(replacements)  # type: ignore[arg-type]
+                    indexer = ax.get_indexer_for(replacements)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
 
                 if errors == "raise" and len(indexer[indexer == -1]):
                     missing_labels = [
@@ -1192,7 +1192,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         self._check_copy_deprecation(copy)
         axes = {"index": index, "columns": columns}
 
-        if axis is not None:
+        if axis is not None:  # ty: ignore[redundant-condition-strict]
             axis = self._get_axis_number(axis)
 
         inplace = validate_bool_kwarg(inplace, "inplace")
@@ -1426,13 +1426,13 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                 # error: Argument 1 to "inv" has incompatible type "Union
                 # [ExtensionArray, ndarray[Any, Any]]"; expected
                 # "_SupportsInversion[ndarray[Any, dtype[bool_]]]"
-                return operator.inv(values)  # type: ignore[arg-type]
+                return operator.inv(values)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
             else:
                 return ops.unary_op(values, operator.neg)
 
         new_data = self._mgr.apply(blk_func)
         res = self._constructor_from_mgr(new_data, axes=new_data.axes)
-        return res.__finalize__(self, method="__neg__")
+        return res.__finalize__(self, method="__neg__")  # ty: ignore[unsound-return]
 
     @final
     def __pos__(self) -> Self:
@@ -1444,7 +1444,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
         new_data = self._mgr.apply(blk_func)
         res = self._constructor_from_mgr(new_data, axes=new_data.axes)
-        return res.__finalize__(self, method="__pos__")
+        return res.__finalize__(self, method="__pos__")  # ty: ignore[unsound-return]
 
     @final
     def __invert__(self) -> Self:
@@ -1499,7 +1499,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
         new_data = self._mgr.apply(operator.invert)
         res = self._constructor_from_mgr(new_data, axes=new_data.axes)
-        return res.__finalize__(self, method="__invert__")
+        return res.__finalize__(self, method="__invert__")  # ty: ignore[unsound-return]
 
     @final
     def __bool__(self) -> NoReturn:
@@ -1584,7 +1584,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         res_mgr = self._mgr.apply(ops.unary_op, op=np.abs)
         return self._constructor_from_mgr(res_mgr, axes=res_mgr.axes).__finalize__(
             self, name="abs"
-        )
+        )  # ty: ignore[unsound-return]
 
     @final
     def __abs__(self) -> Self:
@@ -1592,7 +1592,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
     @final
     def __round__(self, decimals: int = 0) -> Self:
-        return self.round(decimals).__finalize__(self, method="__round__")
+        return self.round(decimals).__finalize__(self, method="__round__")  # ty: ignore[unsound-return]
 
     # -------------------------------------------------------------------------
     # Label or Level Combination Helpers
@@ -1827,7 +1827,9 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         # Validate keys
         keys = common.maybe_make_list(keys)
         invalid_keys = [
-            k for k in keys if not self._is_label_or_level_reference(k, axis=axis)
+            k
+            for k in keys  # ty: ignore[not-iterable]
+            if not self._is_label_or_level_reference(k, axis=axis)
         ]
 
         if invalid_keys:
@@ -1837,9 +1839,9 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             )
 
         # Compute levels and labels to drop
-        levels_to_drop = [k for k in keys if self._is_level_reference(k, axis=axis)]
+        levels_to_drop = [k for k in keys if self._is_level_reference(k, axis=axis)]  # ty: ignore[not-iterable]
 
-        labels_to_drop = [k for k in keys if not self._is_level_reference(k, axis=axis)]
+        labels_to_drop = [k for k in keys if not self._is_level_reference(k, axis=axis)]  # ty: ignore[not-iterable]
 
         # Perform copy upfront and then use inplace operations below.
         # This ensures that we always perform exactly one copy.
@@ -2936,7 +2938,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         pytables.to_hdf(
             destination,
             key,
-            self,  # type: ignore[arg-type]
+            self,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
             mode=mode,
             complevel=complevel,
             complib=complib,
@@ -3736,15 +3738,15 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         if self.ndim == 1:
             self = self.to_frame()
         if longtable is None:
-            longtable = config["styler"]["latex"]["environment"] == "longtable"
+            longtable = config["styler"]["latex"]["environment"] == "longtable"  # ty: ignore[unsound-assignment]
         if escape is None:
-            escape = config["styler"]["format"]["escape"] == "latex"
+            escape = config["styler"]["format"]["escape"] == "latex"  # ty: ignore[unsound-assignment]
         if multicolumn is None:
-            multicolumn = config["styler"]["sparse"]["columns"]
+            multicolumn = config["styler"]["sparse"]["columns"]  # ty: ignore[unsound-assignment]
         if multicolumn_format is None:
-            multicolumn_format = config["styler"]["latex"]["multicol_align"]
+            multicolumn_format = config["styler"]["latex"]["multicol_align"]  # ty: ignore[unsound-assignment]
         if multirow is None:
-            multirow = config["styler"]["sparse"]["index"]
+            multirow = config["styler"]["sparse"]["index"]  # ty: ignore[unsound-assignment]
 
         if column_format is not None and not isinstance(column_format, str):
             raise ValueError("`column_format` must be str or unicode")
@@ -3854,7 +3856,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             format_index=format_index_,
             format_index_names=format_index_names_,
             render_kwargs=render_kwargs_,
-        )
+        )  # ty: ignore[unsound-return]
 
     @final
     def _to_latex_via_styler(
@@ -4327,7 +4329,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         )
         return self._constructor_from_mgr(new_data, axes=new_data.axes).__finalize__(
             self, method="take"
-        )
+        )  # ty: ignore[unsound-return]
 
     @final
     def xs(
@@ -4449,16 +4451,16 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
             # create the tuple of the indexer
             _indexer = [slice(None)] * self.ndim
-            _indexer[axis] = loc
+            _indexer[axis] = loc  # ty: ignore[invalid-assignment]
             indexer = tuple(_indexer)
 
             result = self.iloc[indexer]
             setattr(result, result._get_axis_name(axis), new_ax)
-            return result
+            return result  # ty: ignore[unsound-return]
 
         if axis == 1:
             if drop_level:
-                return self[key]
+                return self[key]  # ty: ignore[unsound-return]
             index = self.columns
         else:
             index = self.index
@@ -4490,13 +4492,13 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                 # if we encounter an array-like and we only have 1 dim
                 # that means that their are list/ndarrays inside the Series!
                 # so just return them (GH 6394)
-                return self._ixs(loc, axis=0)
+                return self._ixs(loc, axis=0)  # ty: ignore[unsound-return]
 
             if not drop_level and isinstance(index, MultiIndex):
                 # GH#6507 - honor drop_level=False for fully specified keys
                 result = self.iloc[loc : loc + 1]
-                result.index = new_index
-                return result
+                result.index = new_index  # ty: ignore[possibly-unresolved-reference]
+                return result  # ty: ignore[unsound-return]
 
             result = self._ixs(loc, axis=0)
         elif is_scalar(loc):
@@ -4507,12 +4509,12 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             # GH#38650: bypass iloc dispatch and pass new_index
             # directly to avoid redundantly slicing the index
             # in the manager path.
-            result = self._slice(loc, new_index=new_index)
+            result = self._slice(loc, new_index=new_index)  # ty: ignore[possibly-unresolved-reference]
         else:
             result = self.iloc[loc]
-            result.index = new_index
+            result.index = new_index  # ty: ignore[possibly-unresolved-reference]
 
-        return result
+        return result  # ty: ignore[unsound-return]
 
     def __getitem__(self, item):
         raise AbstractMethodError(self)
@@ -4547,7 +4549,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         new_mgr = self._mgr.get_slice(slobj, axis=axis, new_index=new_index)
         result = self._constructor_from_mgr(new_mgr, axes=new_mgr.axes)
         result = result.__finalize__(self)
-        return result
+        return result  # ty: ignore[unsound-return]
 
     @final
     def __delitem__(self, key) -> None:
@@ -4900,7 +4902,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
         obj = self
 
-        for axis, labels in axes.items():
+        for axis, labels in axes.items():  # ty: ignore[invalid-assignment]
             if labels is not None:
                 obj = obj._drop_axis(labels, axis, level=level, errors=errors)
 
@@ -4974,7 +4976,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
             if isinstance(mask.dtype, ExtensionDtype):
                 # GH#45860
-                mask = mask.to_numpy(dtype=bool)
+                mask = mask.to_numpy(dtype=bool)  # ty: ignore[missing-attribute]
 
             indexer = mask.nonzero()[0]
             new_axis = axis.take(indexer)
@@ -4991,7 +4993,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         if self.ndim == 1:
             result._name = self.name
 
-        return result.__finalize__(self)
+        return result.__finalize__(self)  # ty: ignore[unsound-return]
 
     @final
     def _update_inplace(self, result) -> None:
@@ -5076,7 +5078,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         # error: Keywords must be strings
         # error: No overload variant of "_rename" of "NDFrame" matches
         # argument type "dict[Literal['index', 'columns'], Callable[[Any], str]]"
-        return self._rename(**mapper)  # type: ignore[call-overload]
+        return self._rename(**mapper)  # type: ignore[call-overload]  # ty: ignore[unsound-return]
 
     @final
     def add_suffix(self, suffix: str, axis: Axis | None = None) -> Self:
@@ -5147,7 +5149,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         # error: Keywords must be strings
         # error: No overload variant of "_rename" of "NDFrame" matches argument
         # type "dict[Literal['index', 'columns'], Callable[[Any], str]]"
-        return self._rename(**mapper)  # type: ignore[call-overload]
+        return self._rename(**mapper)  # type: ignore[call-overload]  # ty: ignore[unsound-return]
 
     @overload
     def sort_values(
@@ -5454,7 +5456,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         if inplace:
             return self._update_inplace(result)
         else:
-            return result.__finalize__(self, method="sort_index")
+            return result.__finalize__(self, method="sort_index")  # ty: ignore[unsound-return]
 
     def reindex(
         self,
@@ -5686,7 +5688,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             and not isinstance(self.index, MultiIndex)
             and self.index.name in index.names
         ):
-            level = self.index.name
+            level = self.index.name  # ty: ignore[unsound-assignment]
         self._check_copy_deprecation(copy)
 
         if index is not None and columns is not None and labels is not None:
@@ -5701,7 +5703,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                     columns = labels
                 else:
                     index = labels
-        elif axis and self._get_axis_number(axis) == 1:
+        elif axis and self._get_axis_number(axis) == 1:  # ty: ignore[truthiness-test-of-none-union]
             columns = labels
         else:
             index = labels
@@ -5722,7 +5724,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
         # check if we are a multi reindex
         if self._needs_reindex_multi(axes, method, level):
-            return self._reindex_multi(axes, fill_value)
+            return self._reindex_multi(axes, fill_value)  # ty: ignore[unsound-return]
 
         # perform the reindex on the axes
         return self._reindex_axes(
@@ -5768,7 +5770,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             and level is None
             # reindex_multi calls self.values, so we only want to go
             #  down that path when doing so is cheap.
-            and self._can_fast_transpose
+            and self._can_fast_transpose  # ty: ignore[unsound-return]
         )
 
     def _reindex_multi(self, axes, fill_value):
@@ -5809,7 +5811,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
         return self._constructor_from_mgr(new_data, axes=new_data.axes).__finalize__(
             self
-        )
+        )  # ty: ignore[unsound-return]
 
     def filter(
         self,
@@ -6057,22 +6059,22 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                 # Keep the dtype of labels when we are empty
                 items = items.astype(labels.dtype)
             return self.reindex(**{name: items})
-        elif like:
+        elif like:  # ty: ignore[truthiness-test-of-none-union]
 
             def f(x) -> bool:
                 assert like is not None  # needed for mypy
                 return like in ensure_str(x)
 
             values = labels.map(f)
-            return self.loc(axis=axis)[values]
-        elif regex:
+            return self.loc(axis=axis)[values]  # ty: ignore[unsound-return]
+        elif regex:  # ty: ignore[truthiness-test-of-none-union]
 
             def f(x) -> bool:
                 return matcher.search(ensure_str(x)) is not None
 
             matcher = re.compile(regex)
             values = labels.map(f)
-            return self.loc(axis=axis)[values]
+            return self.loc(axis=axis)[values]  # ty: ignore[unsound-return]
         else:
             raise TypeError(
                 "Must pass a positional argument or one of `items`, `cond`, "
@@ -6166,7 +6168,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         4     monkey
         5     parrot
         """
-        return self.iloc[:n].copy()
+        return self.iloc[:n].copy()  # ty: ignore[unsound-return]
 
     @final
     def tail(self, n: int = 5) -> Self:
@@ -6255,8 +6257,8 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         8   zebra
         """
         if n == 0:
-            return self.iloc[0:0].copy()
-        return self.iloc[-n:].copy()
+            return self.iloc[0:0].copy()  # ty: ignore[unsound-return]
+        return self.iloc[-n:].copy()  # ty: ignore[unsound-return]
 
     @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "n"])
     @final
@@ -6718,7 +6720,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                 if isinstance(existing, Index):
                     object.__setattr__(self, name, value)
                 elif name in self._info_axis:
-                    self[name] = value
+                    self[name] = value  # ty: ignore[invalid-assignment]
                 else:
                     object.__setattr__(self, name, value)
             except (AttributeError, TypeError):
@@ -6779,12 +6781,12 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             #  so we pretend this is "mixed'"
             return True
 
-        return self.dtypes.nunique() > 1
+        return self.dtypes.nunique() > 1  # ty: ignore[unsound-return]
 
     @final
     def _get_numeric_data(self) -> Self:
         new_mgr = self._mgr.get_numeric_data()
-        return self._constructor_from_mgr(new_mgr, axes=new_mgr.axes).__finalize__(self)
+        return self._constructor_from_mgr(new_mgr, axes=new_mgr.axes).__finalize__(self)  # ty: ignore[unsound-return]
 
     @final
     def _get_bool_data(self):
@@ -7092,9 +7094,9 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                 #  (or ignored) for the first failing column in column order.
                 pieces = [(locs, cast_by_column(locs, column_dtypes))]
 
-            new_mgr = mgr.replace_columns(pieces)
+            new_mgr = mgr.replace_columns(pieces)  # ty: ignore[invalid-argument-type]
             new = self._constructor_from_mgr(new_mgr, axes=new_mgr.axes)
-            return new.__finalize__(self, method="astype")
+            return new.__finalize__(self, method="astype")  # ty: ignore[unsound-return]
 
         elif is_extension_array_dtype(dtype) and self.ndim > 1:
             # TODO(EA2D): special case not needed with 2D EAs
@@ -7111,7 +7113,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             # else, only a single dtype is given
             new_data = self._mgr.astype(dtype=dtype, errors=errors)
             res = self._constructor_from_mgr(new_data, axes=new_data.axes)
-            return res.__finalize__(self, method="astype")
+            return res.__finalize__(self, method="astype")  # ty: ignore[unsound-return]
 
         # GH 33113: handle empty frame or series
         if not results:
@@ -7126,7 +7128,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         result.columns = self.columns
         result = result.__finalize__(self, method="astype")
         # https://github.com/python/mypy/issues/8354
-        return cast("Self", result)
+        return cast("Self", result)  # ty: ignore[redundant-cast]
 
     @final
     def copy(self, deep: bool = True) -> Self:
@@ -7233,7 +7235,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         data = self._mgr.copy(deep=deep)
         return self._constructor_from_mgr(data, axes=data.axes).__finalize__(
             self, method="copy"
-        )
+        )  # ty: ignore[unsound-return]
 
     @final
     def __copy__(self) -> Self:
@@ -7307,7 +7309,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         self._check_copy_deprecation(copy)
         new_mgr = self._mgr.convert()
         res = self._constructor_from_mgr(new_mgr, axes=new_mgr.axes)
-        return res.__finalize__(self, method="infer_objects")
+        return res.__finalize__(self, method="infer_objects")  # ty: ignore[unsound-return]
 
     @final
     def convert_dtypes(
@@ -7513,7 +7515,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             dtype_backend=dtype_backend,
         )
         res = self._constructor_from_mgr(new_mgr, axes=new_mgr.axes)
-        return res.__finalize__(self, method="convert_dtypes")
+        return res.__finalize__(self, method="convert_dtypes")  # ty: ignore[unsound-return]
 
     # ----------------------------------------------------------------------
     # Filling NA's
@@ -7705,7 +7707,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
                 value = Series(value)
                 value = value.reindex(self.index)
-                value = value._values
+                value = value._values  # ty: ignore[invalid-assignment]
             elif not is_list_like(value):
                 pass
             else:
@@ -7747,7 +7749,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                     res_k = result[k].fillna(v, limit=limit)
 
                     if not inplace:
-                        result[k] = res_k
+                        result[k] = res_k  # ty: ignore[invalid-assignment]
                     # We can write into our existing column(s) iff dtype
                     #  was preserved.
                     elif isinstance(res_k, ABCSeries):
@@ -7756,7 +7758,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                             result.loc[:, k] = res_k
                         else:
                             # Different dtype -> no way to do inplace.
-                            result[k] = res_k
+                            result[k] = res_k  # ty: ignore[invalid-assignment]
                     else:
                         # see test_fillna_dict_inplace_nonunique_columns
                         locs = result.columns.get_loc(k)
@@ -7781,7 +7783,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                                 result.iloc[:, loc] = res_loc
                             else:
                                 result.isetitem(loc, res_loc)
-            return result
+            return result  # ty: ignore[unsound-return]
 
         elif not is_list_like(value):
             if axis == 1:
@@ -7802,7 +7804,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             self._update_inplace(result)
             return self
         else:
-            return result.__finalize__(self, method="fillna")
+            return result.__finalize__(self, method="fillna")  # ty: ignore[unsound-return]
 
     @final
     def ffill(
@@ -7904,7 +7906,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             inplace=inplace,
             limit=limit,
             limit_area=limit_area,
-        )
+        )  # ty: ignore[unsound-return]
 
     @final
     def bfill(
@@ -8014,7 +8016,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             inplace=inplace,
             limit=limit,
             limit_area=limit_area,
-        )
+        )  # ty: ignore[unsound-return]
 
     @final
     def replace(
@@ -8371,7 +8373,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                 to_replace = regex
                 regex = True
 
-            items = list(to_replace.items())
+            items = list(to_replace.items())  # ty: ignore[missing-union-attribute]
             if items:
                 keys, values = zip(*items, strict=True)
             else:
@@ -8420,13 +8422,13 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                     #  `in foo` is needed for when we have a Series and not dict
                     mapping = {
                         col: (
-                            to_replace[col],
+                            to_replace[col],  # ty: ignore[not-subscriptable]
                             value[col],
                         )
-                        for col in to_replace.keys()
+                        for col in to_replace.keys()  # ty: ignore[missing-union-attribute]
                         if col in value.keys() and col in self
                     }
-                    return self._replace_columnwise(mapping, inplace, regex)
+                    return self._replace_columnwise(mapping, inplace, regex)  # ty: ignore[unsound-return]
 
                 # {'A': NA} -> 0
                 elif not is_list_like(value):
@@ -8437,9 +8439,10 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                             "'to_replace' and a 'value'"
                         )
                     mapping = {
-                        col: (to_rep, value) for col, to_rep in to_replace.items()
+                        col: (to_rep, value)
+                        for col, to_rep in to_replace.items()  # ty: ignore[missing-union-attribute]
                     }
-                    return self._replace_columnwise(mapping, inplace, regex)
+                    return self._replace_columnwise(mapping, inplace, regex)  # ty: ignore[unsound-return]
                 else:
                     raise TypeError("value argument must be scalar, dict, or Series")
 
@@ -8447,16 +8450,16 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                 if not is_list_like(value):
                     # e.g. to_replace = [NA, ''] and value is 0,
                     #  so we replace NA with 0 and then replace '' with 0
-                    value = [value] * len(to_replace)
+                    value = [value] * len(to_replace)  # ty: ignore[invalid-argument-type]
 
                 # e.g. we have to_replace = [NA, ''] and value = [0, 'missing']
-                if len(to_replace) != len(value):
+                if len(to_replace) != len(value):  # ty: ignore[invalid-argument-type]
                     raise ValueError(
                         f"Replacement lists must match in length. "
-                        f"Expecting {len(to_replace)} got {len(value)} "
+                        f"Expecting {len(to_replace)} got {len(value)} "  # ty: ignore[invalid-argument-type]
                     )
                 new_data = self._mgr.replace_list(
-                    src_list=to_replace,
+                    src_list=to_replace,  # ty: ignore[invalid-argument-type]
                     dest_list=value,
                     inplace=inplace,
                     regex=regex,
@@ -8482,7 +8485,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                         "Series.replace cannot use dict-value and non-None to_replace"
                     )
                 mapping = {col: (to_replace, val) for col, val in value.items()}
-                return self._replace_columnwise(mapping, inplace, regex)
+                return self._replace_columnwise(mapping, inplace, regex)  # ty: ignore[unsound-return]
 
             elif not is_list_like(value):  # NA -> 0
                 regex = should_use_regex(regex, to_replace)
@@ -8506,7 +8509,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             self._update_inplace(result)
             return self
         else:
-            return result.__finalize__(self, method="replace")
+            return result.__finalize__(self, method="replace")  # ty: ignore[unsound-return]
 
     @final
     def interpolate(
@@ -8738,7 +8741,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             self._update_inplace(result)
             return self
         else:
-            return result.__finalize__(self, method="interpolate")
+            return result.__finalize__(self, method="interpolate")  # ty: ignore[unsound-return]
 
     # ----------------------------------------------------------------------
     # Timeseries methods Methods
@@ -8910,7 +8913,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
         # error: Unsupported operand type for
         # ~ ("ExtensionArray | ndarray[Any, Any] | Any")
-        locs = self.index.asof_locs(where, ~nulls._values)  # type: ignore[operator]
+        locs = self.index.asof_locs(where, ~nulls._values)  # type: ignore[operator]  # ty: ignore[unsupported-operator]
 
         # mask the missing
         mask = locs == -1
@@ -9430,13 +9433,13 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         ):
             dtypes = set(self._mgr.get_dtypes())
             dtype = dtypes.pop() if len(dtypes) == 1 else None
-            if isinstance(dtype, CategoricalDtype) and dtype.ordered:
+            if isinstance(dtype, CategoricalDtype) and dtype.ordered:  # ty: ignore[truthiness-test-of-none-union]
                 # GH#49217 order by category position, not by value
                 pos = dtype.categories.get_indexer([lower, upper])
                 if pos.min() >= 0 and pos[0] > pos[1]:
                     lower, upper = upper, lower
             else:
-                lower, upper = min(lower, upper), max(lower, upper)
+                lower, upper = min(lower, upper), max(lower, upper)  # ty: ignore[invalid-argument-type]
 
         # fast-path for scalars
         if (lower is None or is_number(lower)) and (upper is None or is_number(upper)):
@@ -10271,7 +10274,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             ranks_obj = self._constructor(
                 rank_values(values, axis_int), **data._construct_axes_dict()
             )
-        return ranks_obj.__finalize__(self, method="rank")
+        return ranks_obj.__finalize__(self, method="rank")  # ty: ignore[unsound-return]
 
     def compare(
         self,
@@ -10315,7 +10318,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             )
 
         # error: Unsupported left operand type for & ("Self")
-        mask = ~((self == other) | (self.isna() & other.isna()))  # type: ignore[operator]
+        mask = ~((self == other) | (self.isna() & other.isna()))  # type: ignore[operator]  # ty: ignore[unsupported-operator]
         mask.fillna(True, inplace=True)
 
         # drop rows/columns before masking so that values in dropped
@@ -10325,16 +10328,16 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                 cmask = mask.any()
                 rmask = mask.any(axis=1)
                 self = self.loc[rmask, cmask]
-                other = other.loc[rmask, cmask]
+                other = other.loc[rmask, cmask]  # ty: ignore[unsound-assignment]
                 mask = mask.loc[rmask, cmask]
             else:
                 self = self[mask]
-                other = other[mask]
+                other = other[mask]  # ty: ignore[unsound-assignment]
                 mask = mask[mask]
 
         if not keep_equal:
             self = self.where(mask)
-            other = other.where(mask)
+            other = other.where(mask)  # ty: ignore[unsound-assignment]
 
         if not isinstance(result_names, tuple):
             raise TypeError(
@@ -10353,7 +10356,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             [self, other],  # type: ignore[list-item]
             axis=axis,
             keys=result_names,
-        )
+        )  # ty: ignore[no-matching-overload]
 
         if axis >= self.ndim:
             # No need to reorganize data if stacking on new axis
@@ -10612,7 +10615,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             fill_value=fill_value,
             allow_dups=True,
         )
-        return left, right, join_index
+        return left, right, join_index  # ty: ignore[unsound-return]
 
     @final
     def _align_series(
@@ -10632,7 +10635,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             raise ValueError("cannot align series to a series other than axis 0")
 
         # series/series compat, other must always be a Series
-        if not axis:
+        if not axis:  # ty: ignore[truthiness-test-of-none-union]
             # equal
             if self.index.equals(other.index):
                 join_index, lidx, ridx = None, None, None
@@ -10675,7 +10678,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             left = left.fillna(fill_value)
             right = right.fillna(fill_value)
 
-        return left, right, join_index
+        return left, right, join_index  # ty: ignore[unsound-return]
 
     @final
     def _where(
@@ -10815,7 +10818,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                                 )
                                 for i in range(self.shape[1])
                             ]
-                        res = self._constructor(dict(enumerate(res_cols)))
+                        res = self._constructor(dict(enumerate(res_cols)))  # ty: ignore[possibly-unresolved-reference]
                         res.index = self.index
                         res.columns = self.columns
                         if inplace:
@@ -10847,7 +10850,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                 )
             ):
                 # GH#63842 line up a list against the mask like an ndarray
-                other = common.asarray_tuplesafe(other)
+                other = common.asarray_tuplesafe(other)  # ty: ignore[no-matching-overload]
 
         if isinstance(other, (np.ndarray, ExtensionArray)):
             if self.ndim == 1 and other.ndim == 1 and len(other) == 1:
@@ -10899,7 +10902,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                 align=align,
             )
             result = self._constructor_from_mgr(new_data, axes=new_data.axes)
-            return result.__finalize__(self)
+            return result.__finalize__(self)  # ty: ignore[unsound-return]
 
     @final
     def where(
@@ -11399,7 +11402,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                 fill_value=fill_value,
                 suffix=suffix,
             )
-        elif suffix:
+        elif suffix:  # ty: ignore[truthiness-test-of-none-union]
             raise ValueError("Cannot specify `suffix` if `periods` is an int.")
         periods = cast("int", periods)
 
@@ -11413,7 +11416,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             new_data = self._mgr.shift(periods=periods, fill_value=fill_value)
             return self._constructor_from_mgr(
                 new_data, axes=new_data.axes
-            ).__finalize__(self, method="shift")
+            ).__finalize__(self, method="shift")  # ty: ignore[unsound-return]
 
         return self._shift_with_freq(periods, axis, freq)
 
@@ -11633,7 +11636,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
         result = result.copy(deep=False)
 
-        return result
+        return result  # ty: ignore[unsound-return]
 
     @final
     def tz_convert(
@@ -12106,13 +12109,13 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         axis = self._get_axis_number(kwargs.pop("axis", "index"))
         shifted = self.shift(periods=periods, freq=freq, axis=axis, **kwargs)
         # Unsupported left operand type for / ("Self")
-        rs = self / shifted - 1  # type: ignore[operator]
+        rs = self / shifted - 1  # type: ignore[operator]  # ty: ignore[unsupported-operator]
         if freq is not None:
             # Shift method is implemented differently when freq is not None
             # We want to restore the original index
             rs = rs.loc[~rs.index.duplicated()]
             rs = rs.reindex_like(self)
-        return rs.__finalize__(self, method="pct_change")  # type: ignore[return-value]
+        return rs.__finalize__(self, method="pct_change")  # type: ignore[return-value]  # ty: ignore[unsound-return]
 
     @final
     def _logical_func(
@@ -12133,7 +12136,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                 name, func, axis=0, bool_only=bool_only, skipna=skipna, **kwargs
             )
             # error: Item "bool" of "Series | bool" has no attribute "_logical_func"
-            return res._logical_func(  # type: ignore[union-attr]
+            return res._logical_func(  # type: ignore[union-attr]  # ty: ignore[missing-union-attribute]
                 name, func, skipna=skipna, **kwargs
             )
         elif axis is None:
@@ -12151,7 +12154,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             obj = self
             if bool_only:
                 obj = self._get_bool_data()
-            return obj._reduce_axis1(name, func, skipna=skipna)
+            return obj._reduce_axis1(name, func, skipna=skipna)  # ty: ignore[unsound-return]
 
         return self._reduce(
             func,
@@ -12160,7 +12163,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             skipna=skipna,
             numeric_only=bool_only,
             filter_type="bool",
-        )
+        )  # ty: ignore[unsound-return]
 
     def any(
         self,
@@ -12233,18 +12236,18 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
     def cummax(self, axis: Axis = 0, skipna: bool = True, *args, **kwargs) -> Self:
         return self._accum_func(
             "cummax", np.maximum.accumulate, axis, skipna, *args, **kwargs
-        )
+        )  # ty: ignore[unsound-return]
 
     def cummin(self, axis: Axis = 0, skipna: bool = True, *args, **kwargs) -> Self:
         return self._accum_func(
             "cummin", np.minimum.accumulate, axis, skipna, *args, **kwargs
-        )
+        )  # ty: ignore[unsound-return]
 
     def cumsum(self, axis: Axis = 0, skipna: bool = True, *args, **kwargs) -> Self:
-        return self._accum_func("cumsum", np.cumsum, axis, skipna, *args, **kwargs)
+        return self._accum_func("cumsum", np.cumsum, axis, skipna, *args, **kwargs)  # ty: ignore[unsound-return]
 
     def cumprod(self, axis: Axis = 0, skipna: bool = True, *args, **kwargs) -> Self:
-        return self._accum_func("cumprod", np.cumprod, axis, skipna, *args, **kwargs)
+        return self._accum_func("cumprod", np.cumprod, axis, skipna, *args, **kwargs)  # ty: ignore[unsound-return]
 
     @final
     def _stat_function_ddof(
@@ -12269,7 +12272,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
         return self._reduce(
             func, name, axis=axis, numeric_only=numeric_only, skipna=skipna, ddof=ddof
-        )
+        )  # ty: ignore[unsound-return]
 
     def sem(
         self,
@@ -12380,7 +12383,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
     ) -> Series | float:
         return self._stat_function(
             "mean", nanops.nanmean, axis, skipna, numeric_only, **kwargs
-        )
+        )  # ty: ignore[unsound-return]
 
     def median(
         self,
@@ -12392,7 +12395,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
     ) -> Series | float:
         return self._stat_function(
             "median", nanops.nanmedian, axis, skipna, numeric_only, **kwargs
-        )
+        )  # ty: ignore[unsound-return]
 
     def skew(
         self,
@@ -12404,7 +12407,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
     ) -> Series | float:
         return self._stat_function(
             "skew", nanops.nanskew, axis, skipna, numeric_only, **kwargs
-        )
+        )  # ty: ignore[unsound-return]
 
     def kurt(
         self,
@@ -12416,7 +12419,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
     ) -> Series | float:
         return self._stat_function(
             "kurt", nanops.nankurt, axis, skipna, numeric_only, **kwargs
-        )
+        )  # ty: ignore[unsound-return]
 
     kurtosis = kurt
 
@@ -13120,24 +13123,24 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
     @final
     def __iadd__(self, other) -> Self:
         # error: Unsupported left operand type for + ("Type[NDFrame]")
-        return self._inplace_method(other, type(self).__add__)  # type: ignore[operator]
+        return self._inplace_method(other, type(self).__add__)  # type: ignore[operator]  # ty: ignore[missing-attribute]
 
     @final
     def __isub__(self, other) -> Self:
         # error: Unsupported left operand type for - ("Type[NDFrame]")
-        return self._inplace_method(other, type(self).__sub__)  # type: ignore[operator]
+        return self._inplace_method(other, type(self).__sub__)  # type: ignore[operator]  # ty: ignore[missing-attribute]
 
     @final
     def __imul__(self, other) -> Self:
         # error: Unsupported left operand type for * ("Type[NDFrame]")
-        return self._inplace_method(other, type(self).__mul__)  # type: ignore[operator]
+        return self._inplace_method(other, type(self).__mul__)  # type: ignore[operator]  # ty: ignore[missing-attribute]
 
     @final
     def __itruediv__(self, other) -> Self:
         # error: Unsupported left operand type for / ("Type[NDFrame]")
         return self._inplace_method(
             other,
-            type(self).__truediv__,  # type: ignore[operator]
+            type(self).__truediv__,  # type: ignore[operator]  # ty: ignore[missing-attribute]
         )
 
     @final
@@ -13145,23 +13148,23 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         # error: Unsupported left operand type for // ("Type[NDFrame]")
         return self._inplace_method(
             other,
-            type(self).__floordiv__,  # type: ignore[operator]
+            type(self).__floordiv__,  # type: ignore[operator]  # ty: ignore[missing-attribute]
         )
 
     @final
     def __imod__(self, other) -> Self:
         # error: Unsupported left operand type for % ("Type[NDFrame]")
-        return self._inplace_method(other, type(self).__mod__)  # type: ignore[operator]
+        return self._inplace_method(other, type(self).__mod__)  # type: ignore[operator]  # ty: ignore[missing-attribute]
 
     @final
     def __ipow__(self, other) -> Self:
         # error: Unsupported left operand type for ** ("Type[NDFrame]")
-        return self._inplace_method(other, type(self).__pow__)  # type: ignore[operator]
+        return self._inplace_method(other, type(self).__pow__)  # type: ignore[operator]  # ty: ignore[missing-attribute]
 
     @final
     def __iand__(self, other) -> Self:
         # error: Unsupported left operand type for & ("Type[NDFrame]")
-        return self._inplace_method(other, type(self).__and__)  # type: ignore[operator]
+        return self._inplace_method(other, type(self).__and__)  # type: ignore[operator]  # ty: ignore[missing-attribute]
 
     @final
     def __ior__(self, other) -> Self:
@@ -13170,7 +13173,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
     @final
     def __ixor__(self, other) -> Self:
         # error: Unsupported left operand type for ^ ("Type[NDFrame]")
-        return self._inplace_method(other, type(self).__xor__)  # type: ignore[operator]
+        return self._inplace_method(other, type(self).__xor__)  # type: ignore[operator]  # ty: ignore[missing-attribute]
 
     # ----------------------------------------------------------------------
     # Misc methods
@@ -13193,7 +13196,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         idxpos = find_valid_index(how=how, is_valid=is_valid)
         if idxpos is None:
             return None
-        return self.index[idxpos]
+        return self.index[idxpos]  # ty: ignore[unsound-return]
 
     @final
     def first_valid_index(self) -> Hashable:

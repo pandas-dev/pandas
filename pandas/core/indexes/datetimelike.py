@@ -112,7 +112,7 @@ class DatetimeIndexOpsMixin(NDArrayBackedExtensionIndex, ABC):
     """
 
     _can_hold_strings = False
-    _data: DatetimeArray | TimedeltaArray | PeriodArray
+    _data: DatetimeArray | TimedeltaArray | PeriodArray  # ty: ignore[incompatible-mutable-override]
     _warn_quarter: bool = True
 
     def mean(
@@ -205,7 +205,7 @@ class DatetimeIndexOpsMixin(NDArrayBackedExtensionIndex, ABC):
         """
         # PeriodIndex reads from the array (derived from dtype);
         # DatetimeTimedeltaMixin overrides to read from self._freq.
-        return self._data.freq  # type: ignore[union-attr]
+        return self._data.freq  # type: ignore[union-attr]  # ty: ignore[missing-union-attribute]
 
     @property
     def asi8(self) -> npt.NDArray[np.int64]:
@@ -288,7 +288,7 @@ class DatetimeIndexOpsMixin(NDArrayBackedExtensionIndex, ABC):
         """
         freq = self.freq
         if freq is None:
-            return freq  # type: ignore[return-value]
+            return freq  # type: ignore[return-value]  # ty: ignore[invalid-explicit-return]
         if isinstance(self._data, PeriodArray):
             return PeriodDtype(freq)._freqstr
         return freq.freqstr
@@ -298,9 +298,9 @@ class DatetimeIndexOpsMixin(NDArrayBackedExtensionIndex, ABC):
         if isinstance(self.dtype, PeriodDtype):
             return self.dtype._resolution_obj
         elif self.dtype.kind == "M":
-            return get_resolution(self.asi8, self.tz, reso=self._data._creso)  # type: ignore[attr-defined,union-attr]
+            return get_resolution(self.asi8, self.tz, reso=self._data._creso)  # type: ignore[attr-defined,union-attr]  # ty: ignore[missing-attribute, missing-union-attribute]
         else:
-            return get_resolution(self.asi8, tz=None, reso=self._data._creso)  # type: ignore[union-attr]
+            return get_resolution(self.asi8, tz=None, reso=self._data._creso)  # type: ignore[union-attr]  # ty: ignore[missing-union-attribute]
 
     @cache_readonly
     def resolution(self) -> str:
@@ -454,7 +454,7 @@ class DatetimeIndexOpsMixin(NDArrayBackedExtensionIndex, ABC):
         # matches base class except for whitespace padding and date_format
         return header + list(
             self._get_values_for_csv(na_rep=na_rep, date_format=date_format)
-        )
+        )  # ty: ignore[invalid-explicit-return]
 
     def _formatter_func(self, val) -> str:
         return self._data._formatter()(val)
@@ -468,7 +468,7 @@ class DatetimeIndexOpsMixin(NDArrayBackedExtensionIndex, ABC):
             # iterating over _attributes prevents us from doing this for PeriodIndex
             if attrib == "freq":
                 freq = self.freqstr
-                if freq is not None:
+                if freq is not None:  # ty: ignore[redundant-condition-strict]
                     freq = repr(freq)  # e.g. D -> 'D'
                 attrs.append(("freq", freq))
         return attrs
@@ -530,7 +530,7 @@ class DatetimeIndexOpsMixin(NDArrayBackedExtensionIndex, ABC):
         reso = Resolution.from_attrname(reso_str)
         return parsed, reso
 
-    def _get_string_slice(self, key: str) -> slice | npt.NDArray[np.intp]:  # type: ignore[override]
+    def _get_string_slice(self, key: str) -> slice | npt.NDArray[np.intp]:  # type: ignore[override]  # ty: ignore[incompatible-method-override]
         # overridden by TimedeltaIndex
         parsed, reso = self._parse_with_reso(key)
         try:
@@ -627,7 +627,7 @@ class DatetimeIndexOpsMixin(NDArrayBackedExtensionIndex, ABC):
                 # PI -> string cannot be parsed as datetime-like
                 self._raise_invalid_indexer("slice", label, err)
 
-            lower, upper = self._parsed_string_to_bounds(reso, parsed)
+            lower, upper = self._parsed_string_to_bounds(reso, parsed)  # ty: ignore[possibly-unresolved-reference]
             return lower if side == "left" else upper
         elif not isinstance(label, self._data._recognized_scalars):
             self._raise_invalid_indexer("slice", label)
@@ -668,7 +668,7 @@ class DatetimeIndexOpsMixin(NDArrayBackedExtensionIndex, ABC):
 
     # --------------------------------------------------------------------
 
-    def _maybe_cast_listlike_indexer(self, keyarr):
+    def _maybe_cast_listlike_indexer(self, keyarr):  # ty: ignore[lost-keyword-for-regular-parameter]
         """
         Analogue to maybe_cast_indexer for get_indexer instead of get_loc.
         """
@@ -690,7 +690,7 @@ class DatetimeTimedeltaMixin(DatetimeIndexOpsMixin, ABC):
     but not PeriodIndex
     """
 
-    _data: DatetimeArray | TimedeltaArray
+    _data: DatetimeArray | TimedeltaArray  # ty: ignore[incompatible-mutable-override]
     _comparables = ["name", "freq"]
     _attributes = ["name", "freq"]
     _freq: BaseOffset | None = None
@@ -1138,7 +1138,7 @@ class DatetimeTimedeltaMixin(DatetimeIndexOpsMixin, ABC):
             if isinstance(freq, str):
                 freq = to_offset(freq)
             offset = periods * freq
-            return self + offset
+            return self + offset  # ty: ignore[unsound-return]
 
         if periods == 0 or len(self) == 0:
             # GH#14811 empty case
@@ -1249,7 +1249,7 @@ class DatetimeTimedeltaMixin(DatetimeIndexOpsMixin, ABC):
             # incompatible type "Union[dtype[Any], ExtensionDtype]"; expected
             # "Union[dtype[datetime64], DatetimeTZDtype]"
             res_values,
-            dtype=self.dtype,  # type: ignore[arg-type]
+            dtype=self.dtype,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
         )
         result = cast("Self", self._wrap_setop_result(other, arr))
         result._freq = new_freq
@@ -1287,10 +1287,10 @@ class DatetimeTimedeltaMixin(DatetimeIndexOpsMixin, ABC):
             #  and type(result) is type(self._data)
             result = self._wrap_setop_result(other, result)
             # error: "Index" has no attribute "_with_freq"; maybe "_with_infer"?
-            return result._with_freq(None)._with_freq("infer")  # type: ignore[attr-defined]
+            return result._with_freq(None)._with_freq("infer")  # type: ignore[attr-defined]  # ty: ignore[missing-attribute, unsound-return]
 
         else:
-            return self._fast_intersect(other, sort)
+            return self._fast_intersect(other, sort)  # ty: ignore[unsound-return]
 
     def _fast_intersect(self, other, sort):
         # to make our life easier, "sort" the two ranges
@@ -1392,7 +1392,7 @@ class DatetimeTimedeltaMixin(DatetimeIndexOpsMixin, ABC):
         left_end = left[-1]
 
         # Only need to "adjoin", not overlap
-        return (right_start == left_end + freq) or right_start in left
+        return (right_start == left_end + freq) or right_start in left  # ty: ignore[unsound-return]
 
     def _fast_union(self, other: Self) -> Self:
         # Caller is responsible for ensuring self and other are non-empty
@@ -1438,7 +1438,7 @@ class DatetimeTimedeltaMixin(DatetimeIndexOpsMixin, ABC):
         else:
             # super()._union can return an ArrayLike; wrap into an Index first
             result = self._wrap_setop_result(other, super()._union(other, sort))
-            return result._with_freq("infer")  # type: ignore[attr-defined]
+            return result._with_freq("infer")  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
 
     # --------------------------------------------------------------------
     # Join Methods
@@ -1525,7 +1525,7 @@ class DatetimeTimedeltaMixin(DatetimeIndexOpsMixin, ABC):
             new_key = lib.maybe_booleans_to_slice(key.view(np.uint8))
             if isinstance(new_key, slice):
                 return self._get_getitem_freq(new_key)
-        return freq
+        return freq  # ty: ignore[unsound-return]
 
     def _concat(self, to_concat: list[Index], name: Hashable) -> Index:
         result = super()._concat(to_concat, name)
@@ -1536,7 +1536,7 @@ class DatetimeTimedeltaMixin(DatetimeIndexOpsMixin, ABC):
         to_concat_nonempty = cast(
             "list[DatetimeTimedeltaMixin]",
             [idx for idx in to_concat if len(idx)],
-        )
+        )  # ty: ignore[disjoint-cast]
         if (
             isinstance(result, type(self))
             and obj.freq is not None
@@ -1579,7 +1579,7 @@ class DatetimeTimedeltaMixin(DatetimeIndexOpsMixin, ABC):
                     # "Union[int, slice, Sequence[int]]")
                     loc = lib.maybe_indices_to_slice(  # type: ignore[assignment]
                         np.asarray(loc, dtype=np.intp), len(self)
-                    )
+                    )  # ty: ignore[invalid-assignment]
                 if isinstance(loc, slice) and loc.step in (1, None):
                     if loc.start in (0, None) or loc.stop in (len(self), None):
                         freq = self.freq
@@ -1590,7 +1590,7 @@ class DatetimeTimedeltaMixin(DatetimeIndexOpsMixin, ABC):
         Find the `freq` for self.insert(loc, item).
         """
         value = self._data._validate_scalar(item)
-        item = self._data._box_func(value)
+        item = self._data._box_func(value)  # ty: ignore[invalid-argument-type]
 
         freq = None
         if self.freq is not None:
@@ -1600,14 +1600,14 @@ class DatetimeTimedeltaMixin(DatetimeIndexOpsMixin, ABC):
                     pass
                 elif loc in (0, -len(self)) and item + self.freq == self[0]:
                     freq = self.freq
-                elif (loc == len(self)) and item - self.freq == self[-1]:
+                elif (loc == len(self)) and item - self.freq == self[-1]:  # ty: ignore[unsupported-operator]
                     freq = self.freq
             # Adding a single item to an empty index may preserve freq
             elif isinstance(self.freq, Tick):
                 # all TimedeltaIndex cases go through here; is_on_offset
                 #  would raise TypeError
                 freq = self.freq
-            elif self.freq.is_on_offset(item):
+            elif self.freq.is_on_offset(item):  # ty: ignore[invalid-argument-type]
                 freq = self.freq
         return freq
 

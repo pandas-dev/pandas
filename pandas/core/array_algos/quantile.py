@@ -155,7 +155,7 @@ def _nanquantile_1d(
         # types "ndarray[Any, Any]", "ndarray[Any, dtype[floating[_64Bit]]]"
         # , "Dict[str, str]"  [call-overload]
         method=interpolation,  # type: ignore[call-overload]
-    )
+    )  # ty: ignore[no-matching-overload]
 
 
 def _nanquantile(
@@ -195,7 +195,7 @@ def _nanquantile(
         result = _nanquantile(
             values.view("i8"),
             qs=qs,
-            na_value=na_value.view("i8"),  # type: ignore[union-attr, arg-type]
+            na_value=na_value.view("i8"),  # type: ignore[union-attr, arg-type]  # ty: ignore[missing-union-attribute]
             mask=mask,
             interpolation=interpolation,
         )
@@ -208,7 +208,7 @@ def _nanquantile(
         # Caller is responsible for ensuring mask shape match
         assert mask.shape == values.shape
         result_list = [
-            _nanquantile_1d(val, m, qs, na_value, interpolation=interpolation)
+            _nanquantile_1d(val, m, qs, na_value, interpolation=interpolation)  # ty: ignore[invalid-argument-type]
             for (val, m) in zip(list(values), list(mask), strict=True)
         ]
         if values.dtype.kind == "f":
@@ -235,7 +235,7 @@ def _nanquantile(
             # "ndarray[Any, Any]", "ndarray[Any, dtype[floating[_64Bit]]]",
             # "int", "Dict[str, str]"  [call-overload]
             method=interpolation,  # type: ignore[call-overload]
-        )
+        )  # ty: ignore[no-matching-overload]
 
 
 def _nanquantile_i8_exact(

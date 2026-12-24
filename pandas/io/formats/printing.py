@@ -96,7 +96,7 @@ def adjoin(space: int, *lists: list[str], **kwargs: Any) -> str:
         nl = ([" " * lengths[i]] * (maxLen - len(lst))) + nl
         newLists.append(nl)
     toJoin = zip(*newLists, strict=True)
-    return "\n".join("".join(lines) for lines in toJoin)
+    return "\n".join("".join(lines) for lines in toJoin)  # ty: ignore[unsound-return]
 
 
 def _adj_justify(texts: Iterable[str], max_len: int, mode: str = "right") -> list[str]:
@@ -350,7 +350,7 @@ def pprint_thing(
             # error: Argument 1 to "_pprint_seq" has incompatible type "object";
             # expected "ExtensionArray | ndarray[Any, Any] | Index | Series |
             # SequenceNotStr[Any] | range"
-            thing,  # type: ignore[arg-type]
+            thing,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
             _nest_lvl,
             escape_chars=escape_chars,
             quote_strings=quote_strings,
@@ -369,7 +369,7 @@ def _as_escaped_string(
     translate = {"\t": r"\t", "\n": r"\n", "\r": r"\r", "'": r"\'"}
     if isinstance(escape_chars, Mapping):
         if default_escapes:
-            translate.update(escape_chars)
+            translate.update(escape_chars)  # ty: ignore[no-matching-overload]
         else:
             translate = escape_chars  # type: ignore[assignment]
         escape_chars = list(escape_chars.keys())
@@ -378,8 +378,8 @@ def _as_escaped_string(
 
     result = str(thing)
     for c in escape_chars:
-        result = result.replace(c, translate[c])
-    return result
+        result = result.replace(c, translate[c])  # ty: ignore[invalid-argument-type, no-matching-overload]
+    return result  # ty: ignore[unsound-return]
 
 
 def pprint_thing_encoded(
@@ -567,7 +567,7 @@ def format_object_summary(
         line = space2
 
         for head_value in head:
-            word = head_value + sep + " "
+            word = head_value + sep + " "  # ty: ignore[unsupported-operator]
             summary, line = _extend_line(summary, line, word, display_width, space2)
 
         if is_truncated:
@@ -576,11 +576,11 @@ def format_object_summary(
             line = space2
 
         for tail_item in tail[:-1]:
-            word = tail_item + sep + " "
+            word = tail_item + sep + " "  # ty: ignore[unsupported-operator]
             summary, line = _extend_line(summary, line, word, display_width, space2)
 
         # last value: no sep added + 1 space of width used for trailing ','
-        summary, line = _extend_line(summary, line, tail[-1], display_width - 2, space2)
+        summary, line = _extend_line(summary, line, tail[-1], display_width - 2, space2)  # ty: ignore[invalid-argument-type]
         summary += line
 
         # right now close is either '' or ', '
@@ -708,7 +708,7 @@ class _EastAsianTextAdjustment(_TextAdjustment):
         """
         Calculate display width considering unicode East Asian Width
         """
-        if not isinstance(text, str):
+        if not isinstance(text, str):  # ty: ignore[redundant-condition-strict]
             return len(text)
 
         if "\x1b" in text:

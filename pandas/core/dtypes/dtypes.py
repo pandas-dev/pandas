@@ -223,7 +223,7 @@ class CategoricalDtype(PandasExtensionDtype, ExtensionDtype):
 
     # TODO: Document public vs. private API
     name = "category"
-    type: type[CategoricalDtypeType] = CategoricalDtypeType
+    type: type[CategoricalDtypeType] = CategoricalDtypeType  # ty: ignore[invalid-type-form]
     kind: str_type = "O"
     str = "|O08"
     base = np.dtype("O")
@@ -329,7 +329,7 @@ class CategoricalDtype(PandasExtensionDtype, ExtensionDtype):
                 if dtype == "category":
                     if ordered is None and cls.is_dtype(values):
                         # GH#49309 preserve orderedness
-                        ordered = values.dtype.ordered
+                        ordered = values.dtype.ordered  # ty: ignore[missing-union-attribute, unsound-assignment]
 
                     dtype = CategoricalDtype(categories, ordered)
                 else:
@@ -343,8 +343,10 @@ class CategoricalDtype(PandasExtensionDtype, ExtensionDtype):
         elif cls.is_dtype(values):
             # If no "dtype" was passed, use the one from "values", but honor
             # the "ordered" and "categories" arguments
-            dtype = values.dtype._from_categorical_dtype(
-                values.dtype, categories, ordered
+            dtype = values.dtype._from_categorical_dtype(  # ty: ignore[missing-union-attribute]
+                values.dtype,  # ty: ignore[missing-union-attribute]
+                categories,
+                ordered,
             )
         else:
             # If dtype=None and values is not categorical, create a new dtype.
@@ -405,7 +407,7 @@ class CategoricalDtype(PandasExtensionDtype, ExtensionDtype):
     def __hash__(self) -> int:
         # _hash_categories returns a uint64, so use the negative
         # space for when we have unknown categories to avoid a conflict
-        if self.categories is None:
+        if self.categories is None:  # ty: ignore[redundant-condition-strict]
             if self.ordered:
                 return -1
             else:
@@ -432,12 +434,12 @@ class CategoricalDtype(PandasExtensionDtype, ExtensionDtype):
             return True
         elif not (hasattr(other, "ordered") and hasattr(other, "categories")):
             return False
-        elif self.categories is None or other.categories is None:
+        elif self.categories is None or other.categories is None:  # ty: ignore[redundant-condition-strict]
             # For non-fully-initialized dtypes, these are only equal to
             #  - the string "category" (handled above)
             #  - other CategoricalDtype with categories=None
             return self.categories is other.categories
-        elif self.ordered or other.ordered:
+        elif self.ordered or other.ordered:  # ty: ignore[truthiness-test-of-none-union]
             # At least one has ordered=True; equal if both have ordered=True
             # and the same values for categories in the same order.
             return (self.ordered == other.ordered) and self.categories.equals(
@@ -452,10 +454,10 @@ class CategoricalDtype(PandasExtensionDtype, ExtensionDtype):
             right = other.categories
 
             # GH#36280 the ordering of checks here is for performance
-            if not left.dtype == right.dtype:
+            if not left.dtype == right.dtype:  # ty: ignore[missing-attribute]
                 return False
 
-            if len(left) != len(right):
+            if len(left) != len(right):  # ty: ignore[invalid-argument-type]
                 return False
 
             if self.categories.equals(other.categories):
@@ -464,7 +466,7 @@ class CategoricalDtype(PandasExtensionDtype, ExtensionDtype):
 
             if left.dtype != object:
                 # Faster than calculating hash
-                indexer = left.get_indexer(right)
+                indexer = left.get_indexer(right)  # ty: ignore[invalid-argument-type]
                 # Because left and right have the same length and are unique,
                 #  `indexer` not having any -1s implies that there is a
                 #  bijection between `left` and `right`.
@@ -472,10 +474,10 @@ class CategoricalDtype(PandasExtensionDtype, ExtensionDtype):
 
             # With object-dtype we need a comparison that identifies
             #  e.g. int(2) as distinct from float(2)
-            return set(left) == set(right)
+            return set(left) == set(right)  # ty: ignore[invalid-argument-type]
 
     def __repr__(self) -> str_type:
-        if self.categories is None:
+        if self.categories is None:  # ty: ignore[redundant-condition-strict]
             data = "None"
             dtype = "None"
         else:
@@ -506,7 +508,7 @@ class CategoricalDtype(PandasExtensionDtype, ExtensionDtype):
             # everything to a str first, which means we treat
             # {'1', '2'} the same as {'1', 2}
             # find a better solution
-            if ordered:
+            if ordered:  # ty: ignore[truthiness-test-of-none-union]
                 return hash((tuple(categories), True))
             # unordered: must not depend on category order, GH#51543
             return hash(frozenset(categories))
@@ -516,14 +518,14 @@ class CategoricalDtype(PandasExtensionDtype, ExtensionDtype):
             cat_array = hash_tuples(cat_list)
         else:
             cat_array = hash_array(categories._values, categorize=False)
-        if ordered:
+        if ordered:  # ty: ignore[truthiness-test-of-none-union]
             cat_array = np.vstack(
                 [cat_array, np.arange(len(cat_array), dtype=cat_array.dtype)]
             )
         else:
             cat_array = cat_array.reshape(1, len(cat_array))
         combined_hashed = combine_hash_arrays(iter(cat_array), num_items=len(cat_array))
-        return np.bitwise_xor.reduce(combined_hashed)
+        return np.bitwise_xor.reduce(combined_hashed)  # ty: ignore[unsound-return]
 
     def construct_array_type(self) -> type_t[Categorical]:
         """
@@ -618,16 +620,16 @@ class CategoricalDtype(PandasExtensionDtype, ExtensionDtype):
 
         # update categories/ordered unless they've been explicitly passed as None
         if (
-            isinstance(dtype, CategoricalDtype)
-            and dtype.categories is not None
+            isinstance(dtype, CategoricalDtype)  # ty: ignore[redundant-condition-strict]
+            and dtype.categories is not None  # ty: ignore[redundant-condition-strict]
             and dtype.ordered is not None
         ):
             # Avoid re-validation in CategoricalDtype constructor
             return dtype
         new_categories = (
-            dtype.categories if dtype.categories is not None else self.categories
+            dtype.categories if dtype.categories is not None else self.categories  # ty: ignore[redundant-condition-strict]
         )
-        new_ordered = dtype.ordered if dtype.ordered is not None else self.ordered
+        new_ordered = dtype.ordered if dtype.ordered is not None else self.ordered  # ty: ignore[redundant-condition-strict]
 
         return CategoricalDtype._from_fastpath(new_categories, new_ordered)
 
@@ -650,7 +652,7 @@ class CategoricalDtype(PandasExtensionDtype, ExtensionDtype):
         >>> cat_type.categories
         Index(['a', 'b'], dtype='str')
         """
-        return self._categories
+        return self._categories  # ty: ignore[unsound-return]
 
     @property
     def ordered(self) -> Ordered:
@@ -674,7 +676,7 @@ class CategoricalDtype(PandasExtensionDtype, ExtensionDtype):
         >>> cat_type.ordered
         False
         """
-        return self._ordered
+        return self._ordered  # ty: ignore[unsound-return]
 
     @property
     def _is_boolean(self) -> bool:
@@ -763,7 +765,7 @@ class DatetimeTZDtype(PandasExtensionDtype):
     datetime64[ns, Europe/Paris]
     """
 
-    type: type[Timestamp] = Timestamp
+    type: type[Timestamp] = Timestamp  # ty: ignore[invalid-type-form]
     kind: str_type = "M"
     num = 101
     _metadata = ("unit", "tz")
@@ -777,12 +779,12 @@ class DatetimeTZDtype(PandasExtensionDtype):
         return NaT
 
     @cache_readonly
-    def base(self) -> DtypeObj:  # type: ignore[override]
+    def base(self) -> DtypeObj:  # type: ignore[override]  # ty: ignore[incompatible-property-override]
         return np.dtype(f"M8[{self.unit}]")
 
     # error: Signature of "str" incompatible with supertype "PandasExtensionDtype"
     @cache_readonly
-    def str(self) -> str:  # type: ignore[override]
+    def str(self) -> str:  # type: ignore[override]  # ty: ignore[incompatible-property-override, invalid-type-form]
         return f"|M8[{self.unit}]"
 
     def __init__(self, unit: TimeUnit | DatetimeTZDtype = "ns", tz=None) -> None:
@@ -808,7 +810,7 @@ class DatetimeTZDtype(PandasExtensionDtype):
 
         if tz:
             tz = timezones.maybe_get_tz(tz)
-            tz = timezones.tz_standardize(tz)
+            tz = timezones.tz_standardize(tz)  # ty: ignore[invalid-argument-type]
         elif tz is not None:
             raise zoneinfo.ZoneInfoNotFoundError(tz)
         if tz is None:
@@ -843,7 +845,7 @@ class DatetimeTZDtype(PandasExtensionDtype):
         >>> dtype.unit
         'ns'
         """
-        return self._unit
+        return self._unit  # ty: ignore[invalid-explicit-return]
 
     @property
     def tz(self) -> tzinfo:
@@ -864,7 +866,7 @@ class DatetimeTZDtype(PandasExtensionDtype):
         >>> dtype.tz
         zoneinfo.ZoneInfo(key='America/Los_Angeles')
         """
-        return self._tz
+        return self._tz  # ty: ignore[unsound-return]
 
     def construct_array_type(self) -> type_t[DatetimeArray]:
         """
@@ -1034,7 +1036,7 @@ class PeriodDtype(PeriodDtypeBase, PandasExtensionDtype):
     period[M]
     """
 
-    type: type[Period] = Period
+    type: type[Period] = Period  # ty: ignore[invalid-type-form]
     kind: str_type = "O"
     str = "|O08"
     base = np.dtype("O")
@@ -1044,7 +1046,7 @@ class PeriodDtype(PeriodDtypeBase, PandasExtensionDtype):
     # error: Incompatible types in assignment (expression has type
     # "Dict[int, PandasExtensionDtype]", base class "PandasExtensionDtype"
     # defined the type as "Dict[str, PandasExtensionDtype]")  [assignment]
-    _cache_dtypes: dict[BaseOffset, int] = {}  # type: ignore[assignment]
+    _cache_dtypes: dict[BaseOffset, int] = {}  # type: ignore[assignment]  # ty: ignore[incompatible-attribute-override]
     __hash__ = PeriodDtypeBase.__hash__
     _freq: BaseOffset
     _supports_2d = True
@@ -1078,7 +1080,7 @@ class PeriodDtype(PeriodDtypeBase, PandasExtensionDtype):
         try:
             dtype_code = cls._cache_dtypes[freq]
         except KeyError:
-            dtype_code = freq._period_dtype_code
+            dtype_code = freq._period_dtype_code  # ty: ignore[missing-attribute]
             cls._cache_dtypes[freq] = dtype_code
         u = PeriodDtypeBase.__new__(cls, dtype_code, freq.n)
         u._freq = freq
@@ -1116,14 +1118,14 @@ class PeriodDtype(PeriodDtypeBase, PandasExtensionDtype):
 
     @classmethod
     def _parse_dtype_strict(cls, freq: str_type) -> BaseOffset:
-        if isinstance(freq, str):  # note: freq is already of type str!
+        if isinstance(freq, str):  # note: freq is already of type str!  # ty: ignore[redundant-condition-strict]
             if freq.startswith(("Period[", "period[")):
                 m = cls._match.search(freq)
                 if m is not None:
-                    freq = m.group("freq")
+                    freq = m.group("freq")  # ty: ignore[unsound-assignment]
 
             freq_offset = to_offset(freq, is_period=True)
-            if freq_offset is not None:
+            if freq_offset is not None:  # ty: ignore[redundant-condition-strict]
                 return freq_offset
 
         raise TypeError(
@@ -1138,7 +1140,7 @@ class PeriodDtype(PeriodDtypeBase, PandasExtensionDtype):
         possible
         """
         if (
-            isinstance(string, str) and (string.startswith(("period[", "Period[")))
+            isinstance(string, str) and (string.startswith(("period[", "Period[")))  # ty: ignore[redundant-condition-strict]
         ) or isinstance(string, BaseOffset):
             # do not parse string like U as period[U]
             # avoid tuple to be regarded as freq
@@ -1146,7 +1148,7 @@ class PeriodDtype(PeriodDtypeBase, PandasExtensionDtype):
                 return cls(freq=string)
             except ValueError:
                 pass
-        if isinstance(string, str):
+        if isinstance(string, str):  # ty: ignore[redundant-condition-strict]
             msg = f"Cannot construct a 'PeriodDtype' from '{string}'"
         else:
             msg = f"'construct_from_string' expects a string, got {type(string)}"
@@ -1224,7 +1226,7 @@ class PeriodDtype(PeriodDtypeBase, PandasExtensionDtype):
             parr = PeriodArray(data.copy(), dtype=self, copy=False)
             # error: Invalid index type "ndarray[Any, dtype[bool_]]" for "PeriodArray";
             # expected type "Union[int, Sequence[int], Sequence[bool], slice]"
-            parr[~mask] = NaT  # type: ignore[index]
+            parr[~mask] = NaT  # type: ignore[index]  # ty: ignore[invalid-assignment]
             results.append(parr)
 
         if not results:
@@ -1330,7 +1332,7 @@ class IntervalDtype(PandasExtensionDtype):
                                     "'closed' keyword does not match value "
                                     "specified in dtype string"
                                 )
-                        closed = gd["closed"]  # type: ignore[assignment]
+                        closed = gd["closed"]  # type: ignore[assignment]  # ty: ignore[invalid-assignment]
 
             try:
                 subtype = pandas_dtype(subtype)
@@ -1343,7 +1345,7 @@ class IntervalDtype(PandasExtensionDtype):
                     "for IntervalDtype"
                 )
                 raise TypeError(msg)
-            self._subtype = subtype
+            self._subtype = subtype  # ty: ignore[invalid-assignment]
             self._closed = closed
 
     @cache_readonly
@@ -1360,7 +1362,7 @@ class IntervalDtype(PandasExtensionDtype):
 
     @property
     def closed(self) -> IntervalClosedType:
-        return self._closed  # type: ignore[return-value]
+        return self._closed  # type: ignore[return-value]  # ty: ignore[invalid-explicit-return]
 
     @property
     def subtype(self):
@@ -1382,7 +1384,7 @@ class IntervalDtype(PandasExtensionDtype):
         """
         return self._subtype
 
-    def construct_array_type(self) -> type[IntervalArray]:
+    def construct_array_type(self) -> type[IntervalArray]:  # ty: ignore[invalid-type-form]
         """
         Return the array type associated with this dtype.
 
@@ -1417,13 +1419,13 @@ class IntervalDtype(PandasExtensionDtype):
         raise TypeError(msg)
 
     @property
-    def type(self) -> type[Interval[Any]]:
+    def type(self) -> type[Interval[Any]]:  # ty: ignore[incompatible-property-override, invalid-type-form]
         return Interval
 
     def __str__(self) -> str_type:
         if self.subtype is None:
             return "interval"
-        if self.closed is None:
+        if self.closed is None:  # ty: ignore[redundant-condition-strict]
             # Only partially initialized GH#38394
             return f"interval[{self.subtype}]"
         return f"interval[{self.subtype}, {self.closed}]"
@@ -1443,7 +1445,7 @@ class IntervalDtype(PandasExtensionDtype):
         elif self.closed != other.closed:
             return False
         else:
-            return self.subtype == other.subtype
+            return self.subtype == other.subtype  # ty: ignore[unsound-return]
 
     def __setstate__(self, state) -> None:
         # for pickle compat. __get_state__ is defined in the
@@ -1489,7 +1491,7 @@ class IntervalDtype(PandasExtensionDtype):
         def _convert(values: pyarrow.Array):
             if subtype_is_numpy:
                 return np.asarray(values, dtype=self.subtype)
-            return self.subtype.__from_arrow__(values)
+            return self.subtype.__from_arrow__(values)  # ty: ignore[missing-union-attribute]
 
         results = []
         for arr in chunks:
@@ -1514,7 +1516,7 @@ class IntervalDtype(PandasExtensionDtype):
 
         from pandas.core.dtypes.cast import find_common_type
 
-        common = find_common_type([cast("IntervalDtype", x).subtype for x in dtypes])
+        common = find_common_type([cast("IntervalDtype", x).subtype for x in dtypes])  # ty: ignore[no-matching-overload]
         if common == object:
             return np.dtype(object)
         return IntervalDtype(common, closed=closed)
@@ -1571,7 +1573,7 @@ class NumpyEADtype(ExtensionDtype):
         return self._dtype.name
 
     @property
-    def type(self) -> type[np.generic]:
+    def type(self) -> type[np.generic]:  # ty: ignore[invalid-type-form]
         """
         The type object used to instantiate a scalar of this NumPy data-type.
         """
@@ -1596,7 +1598,7 @@ class NumpyEADtype(ExtensionDtype):
         try:
             dtype = np.dtype(string)
         except TypeError as err:
-            if not isinstance(string, str):
+            if not isinstance(string, str):  # ty: ignore[redundant-condition-strict]
                 msg = f"'construct_from_string' expects a string, got {type(string)}"
             else:
                 msg = f"Cannot construct a 'NumpyEADtype' from '{string}'"
@@ -1638,7 +1640,7 @@ class NumpyEADtype(ExtensionDtype):
 
         common_dtype = find_common_type(dtypes)
         # error: Argument 1 to "NumpyEADtype" has incompatible type
-        return NumpyEADtype(common_dtype)  # type: ignore[arg-type]
+        return NumpyEADtype(common_dtype)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
 
 
 class BaseMaskedDtype(ExtensionDtype):
@@ -1904,7 +1906,7 @@ class SparseDtype(ExtensionDtype):
 
                     fill_value = self.fill_value == other.fill_value
 
-            return subtype and fill_value
+            return subtype and fill_value  # ty: ignore[unsound-return]
         return False
 
     @property
@@ -1959,7 +1961,7 @@ class SparseDtype(ExtensionDtype):
     def _is_na_fill_value(self) -> bool:
         from pandas import isna
 
-        return isna(self.fill_value)
+        return isna(self.fill_value)  # ty: ignore[unsound-return]
 
     @property
     def _is_numeric(self) -> bool:
@@ -1967,14 +1969,14 @@ class SparseDtype(ExtensionDtype):
 
     @property
     def _is_boolean(self) -> bool:
-        return self.subtype.kind == "b"
+        return self.subtype.kind == "b"  # ty: ignore[unsound-return]
 
     @property
     def kind(self) -> str:
         """
         The sparse kind. Either 'integer', or 'block'.
         """
-        return self.subtype.kind
+        return self.subtype.kind  # ty: ignore[unsound-return]
 
     @property
     def type(self):
@@ -2087,7 +2089,7 @@ class SparseDtype(ExtensionDtype):
             subtype = "float64"
         else:
             raise ValueError(f"Cannot parse {dtype}")
-        return subtype, has_fill_value
+        return subtype, has_fill_value  # ty: ignore[unsound-return]
 
     @classmethod
     def is_dtype(cls, dtype: object) -> bool:
@@ -2293,7 +2295,7 @@ class ArrowDtype(StorageExtensionDtype):
     def __eq__(self, other: object) -> bool:
         if not isinstance(other, type(self)):
             return super().__eq__(other)
-        return self.pyarrow_dtype == other.pyarrow_dtype
+        return self.pyarrow_dtype == other.pyarrow_dtype  # ty: ignore[unsound-return]
 
     @property
     def type(self):
@@ -2351,7 +2353,7 @@ class ArrowDtype(StorageExtensionDtype):
         raise NotImplementedError(pa_type)
 
     @property
-    def name(self) -> str:  # type: ignore[override]
+    def name(self) -> str:  # type: ignore[override]  # ty: ignore[incompatible-property-override]
         """
         A string identifying the data type.
         """
@@ -2417,7 +2419,7 @@ class ArrowDtype(StorageExtensionDtype):
         # Use pyarrow itemsize for fixed-width data types
         # e.g. int32 -> 32 bits // 8 = 4 bytes
         try:
-            return self.pyarrow_dtype.bit_width // 8
+            return self.pyarrow_dtype.bit_width // 8  # ty: ignore[unsound-return]
         except (ValueError, AttributeError, NotImplementedError):
             return self.numpy_dtype.itemsize
 
@@ -2518,7 +2520,7 @@ class ArrowDtype(StorageExtensionDtype):
         return (
             pa.types.is_integer(self.pyarrow_dtype)
             or pa.types.is_floating(self.pyarrow_dtype)
-            or pa.types.is_decimal(self.pyarrow_dtype)
+            or pa.types.is_decimal(self.pyarrow_dtype)  # ty: ignore[unsound-return]
         )
 
     @property
@@ -2526,7 +2528,7 @@ class ArrowDtype(StorageExtensionDtype):
         """
         Whether this dtype should be considered boolean.
         """
-        return pa.types.is_boolean(self.pyarrow_dtype)
+        return pa.types.is_boolean(self.pyarrow_dtype)  # ty: ignore[unsound-return]
 
     def _get_common_dtype(self, dtypes: list[DtypeObj]) -> DtypeObj | None:
         # We unwrap any masked dtypes, find the common dtype we would use

@@ -154,13 +154,13 @@ class _XlsxStyler:
                         "dashDotDot",
                         "mediumDashDotDot",
                         "slantDashDot",
-                    ].index(props[k])
+                    ].index(props[k])  # ty: ignore[invalid-argument-type]
                 except ValueError:
                     props[k] = 2
 
         if isinstance(props.get("font_script"), str):
             props["font_script"] = ["baseline", "superscript", "subscript"].index(
-                props["font_script"]
+                props["font_script"]  # ty: ignore[invalid-argument-type]
             )
 
         if isinstance(props.get("underline"), str):
@@ -170,7 +170,7 @@ class _XlsxStyler:
                 "double": 2,
                 "singleAccounting": 33,
                 "doubleAccounting": 34,
-            }[props["underline"]]
+            }[props["underline"]]  # ty: ignore[invalid-argument-type]
 
         # GH 30107 - xlsxwriter uses different name
         if props.get("valign") == "center":
@@ -265,7 +265,7 @@ class XlsxWriter(ExcelWriter["Workbook"]):
             val, fmt = self._value_with_fmt(cell.val)
 
             stylekey = json.dumps(cell.style)
-            if fmt:
+            if fmt:  # ty: ignore[truthiness-test-of-none-union]
                 stylekey += fmt
 
             if stylekey in style_dict:
@@ -286,5 +286,5 @@ class XlsxWriter(ExcelWriter["Workbook"]):
             else:
                 wks.write(startrow + cell.row, startcol + cell.col, val, style)
 
-        if autofilter_range:
+        if autofilter_range:  # ty: ignore[truthiness-test-of-none-union]
             wks.autofilter(autofilter_range)

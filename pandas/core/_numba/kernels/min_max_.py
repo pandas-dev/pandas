@@ -54,9 +54,9 @@ def sliding_min_max(
 
     def cmp(a: Any, b: Any, is_max: bool) -> bool:
         if is_max:
-            return a >= b
+            return a >= b  # ty: ignore[unsound-return]
         else:
-            return a <= b
+            return a <= b  # ty: ignore[unsound-return]
 
     # Indices of bounded extrema in `values`. `candidates[i]` is always increasing.
     # `values[candidates[i]]` is decreasing for max and increasing for min.

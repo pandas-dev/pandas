@@ -255,7 +255,7 @@ def _isna_array(values: ArrayLike) -> npt.NDArray[np.bool_] | NDFrame:
         # error: Incompatible types in assignment (expression has type
         # "Union[ndarray[Any, Any], ExtensionArrayNaResult]", variable has
         # type "ndarray[Any, dtype[bool_]]")
-        result = values.isna()  # type: ignore[assignment]
+        result = values.isna()  # type: ignore[assignment]  # ty: ignore[invalid-assignment]
     elif dtype.names is not None:
         # GH#48526 (np.rec.recarray), GH#55011 (structured np.ndarray)
         result = _isna_recarray_dtype(values)
@@ -481,7 +481,7 @@ def array_equivalent(
     if left.dtype.kind in "fc":
         if not (left.size and right.size):
             return True
-        return ((left == right) | (isna(left) & isna(right))).all()
+        return ((left == right) | (isna(left) & isna(right))).all()  # ty: ignore[unsound-return]
 
     elif left.dtype.kind in "mM" or right.dtype.kind in "mM":
         # datetime64, timedelta64, Period
@@ -668,9 +668,9 @@ def remove_na_arraylike[ArrLikeT: ("Series", "Index", np.ndarray)](
     Return array-like containing only true/non-NaN values, possibly empty.
     """
     if isinstance(arr.dtype, ExtensionDtype):
-        return arr[notna(arr)]
+        return arr[notna(arr)]  # ty: ignore[invalid-explicit-return]
     else:
-        return arr[notna(np.asarray(arr))]
+        return arr[notna(np.asarray(arr))]  # ty: ignore[invalid-explicit-return]
 
 
 def is_valid_na_for_dtype(obj: object, dtype: DtypeObj) -> bool:

@@ -138,7 +138,7 @@ def _is_datetimelike_dtype(dtype: object) -> bool:
         #  third-party dtype may have no kind at all, or one that is not a string,
         #  and must fall through rather than crash, see test_logical_op_third_party
         return False
-    if isinstance(dtype, CategoricalDtype) and dtype.categories is not None:
+    if isinstance(dtype, CategoricalDtype) and dtype.categories is not None:  # ty: ignore[redundant-condition-strict]
         # a Categorical hides its categories behind kind "O"
         return _is_datetimelike_dtype(dtype.categories.dtype)
     if isinstance(dtype, ArrowDtype):
@@ -149,7 +149,7 @@ def _is_datetimelike_dtype(dtype: object) -> bool:
             # the arrow spellings of the CategoricalDtype unwrap above
             pa_type = pa_type.value_type
         # kind is "O" for those two, for time32/time64 and for month_day_nano_interval
-        return pa.types.is_temporal(pa_type)
+        return pa.types.is_temporal(pa_type)  # ty: ignore[unsound-return]
     # kind covers numpy M8/m8 and DatetimeTZDtype; PeriodDtype has kind "O" and needs
     #  naming.  Plain object dtype is excluded on purpose, see
     #  test_logical_op_object_dtype_still_truthy
@@ -185,7 +185,7 @@ def disallow_datetimelike_logical_op(
     #  entry, NaT included, True
     if _is_datetimelike_array(left) or _is_datetimelike_array(right):
         raise TypeError(
-            f"operation '{op.__name__}' not supported for "
+            f"operation '{op.__name__}' not supported for "  # ty: ignore[missing-attribute]
             f"{_operand_repr(left)} with {_operand_repr(right)}"
         )
 

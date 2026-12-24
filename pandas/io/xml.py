@@ -228,7 +228,7 @@ class _XMLFrameParser:
         if self.elems_only and self.attrs_only:
             raise ValueError("Either element or attributes can be parsed not both.")
         if self.elems_only:
-            if self.names:
+            if self.names:  # ty: ignore[truthiness-test-of-none-union]
                 dicts = [
                     {
                         **(
@@ -254,7 +254,7 @@ class _XMLFrameParser:
                 {k: v if v else None for k, v in el.attrib.items()} for el in elems
             ]
 
-        elif self.names:
+        elif self.names:  # ty: ignore[truthiness-test-of-none-union]
             dicts = [
                 {
                     **el.attrib,
@@ -284,7 +284,7 @@ class _XMLFrameParser:
         keys = list(dict.fromkeys([k for d in dicts for k in d.keys()]))
         dicts = [{k: d[k] if k in d.keys() else None for k in keys} for d in dicts]
 
-        if self.names:
+        if self.names:  # ty: ignore[truthiness-test-of-none-union]
             dicts = [dict(zip(self.names, d.values(), strict=True)) for d in dicts]
 
         return dicts
@@ -359,7 +359,7 @@ class _XMLFrameParser:
                         open_slots = []
 
                 if row is not None:
-                    if self.names and iterparse_repeats:
+                    if self.names and iterparse_repeats:  # ty: ignore[truthiness-test-of-none-union]
                         # Claim the element's column on "start" to keep document
                         # order, but read its text on "end", as it may not be
                         # parsed yet at "start".
@@ -409,7 +409,7 @@ class _XMLFrameParser:
         keys = list(dict.fromkeys([k for d in dicts for k in d.keys()]))
         dicts = [{k: d[k] if k in d.keys() else None for k in keys} for d in dicts]
 
-        if self.names:
+        if self.names:  # ty: ignore[truthiness-test-of-none-union]
             dicts = [dict(zip(self.names, d.values(), strict=True)) for d in dicts]
 
         return dicts
@@ -502,7 +502,7 @@ class _EtreeFrameParser(_XMLFrameParser):
             "use them in xpath."
         )
         try:
-            elems = self.xml_doc.findall(  # type: ignore[union-attr]
+            elems = self.xml_doc.findall(  # type: ignore[union-attr]  # ty: ignore[missing-union-attribute]
                 self.xpath, namespaces=self.namespaces
             )
             children = [ch for el in elems for ch in el.findall("*")]
@@ -511,7 +511,7 @@ class _EtreeFrameParser(_XMLFrameParser):
             if elems is None:
                 raise ValueError(msg)
 
-            if elems is not None:
+            if elems is not None:  # ty: ignore[redundant-condition-strict]
                 if self.elems_only and children == []:
                     raise ValueError(msg)
                 if self.attrs_only and attrs == {}:
@@ -531,11 +531,11 @@ class _EtreeFrameParser(_XMLFrameParser):
     def _validate_names(self) -> None:
         children: list[Any]
 
-        if self.names:
-            if self.iterparse:
+        if self.names:  # ty: ignore[truthiness-test-of-none-union]
+            if self.iterparse:  # ty: ignore[truthiness-test-of-none-union]
                 children = self.iterparse[next(iter(self.iterparse))]
             else:
-                parent = self.xml_doc.find(  # type: ignore[union-attr]
+                parent = self.xml_doc.find(  # type: ignore[union-attr]  # ty: ignore[missing-union-attribute]
                     self.xpath, namespaces=self.namespaces
                 )
                 children = parent.findall("*") if parent is not None else []
@@ -593,7 +593,7 @@ class _LxmlFrameParser(_XMLFrameParser):
         if self.iterparse is None:
             self.xml_doc = self._parse_doc(self.path_or_buffer)
 
-            if self.stylesheet:
+            if self.stylesheet:  # ty: ignore[truthiness-test-of-none-union]
                 self.xsl_doc = self._parse_doc(self.stylesheet)
                 self.xml_doc = self._transform_doc()
 
@@ -621,7 +621,7 @@ class _LxmlFrameParser(_XMLFrameParser):
             "use them in xpath."
         )
 
-        elems = self.xml_doc.xpath(  # type: ignore[union-attr]
+        elems = self.xml_doc.xpath(  # type: ignore[union-attr]  # ty: ignore[missing-union-attribute]
             self.xpath, namespaces=self.namespaces
         )
         children = [ch for el in elems for ch in el.xpath("*")]
@@ -643,11 +643,11 @@ class _LxmlFrameParser(_XMLFrameParser):
     def _validate_names(self) -> None:
         children: list[Any]
 
-        if self.names:
-            if self.iterparse:
+        if self.names:  # ty: ignore[truthiness-test-of-none-union]
+            if self.iterparse:  # ty: ignore[truthiness-test-of-none-union]
                 children = self.iterparse[next(iter(self.iterparse))]
             else:
-                children = self.xml_doc.xpath(  # type: ignore[union-attr]
+                children = self.xml_doc.xpath(  # type: ignore[union-attr]  # ty: ignore[missing-union-attribute]
                     self.xpath + "[1]/*", namespaces=self.namespaces
                 )
 

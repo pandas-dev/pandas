@@ -108,7 +108,7 @@ class ODFReader(BaseExcelReader["OpenDocument"]):
 
     def get_sheet_data(
         self, sheet, file_rows_needed: int | None = None
-    ) -> list[list[Scalar | NaTType]]:
+    ) -> list[list[Scalar | NaTType]]:  # ty: ignore[lost-keyword-for-regular-parameter]
         """
         Parse an ODF Table into a list of lists
         """

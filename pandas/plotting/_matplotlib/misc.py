@@ -53,7 +53,7 @@ def scatter_matrix(
 
     mask = notna(df)
 
-    marker = _get_marker_compat(marker)
+    marker = _get_marker_compat(marker)  # ty: ignore[unsound-assignment]
 
     hist_kwds = hist_kwds or {}
     density_kwds = density_kwds or {}
@@ -63,7 +63,7 @@ def scatter_matrix(
 
     boundaries_list = []
     for a in df.columns:
-        values = df[a].values[mask[a].values]
+        values = df[a].values[mask[a].values]  # ty: ignore[invalid-argument-type]
         rmin_, rmax_ = np.min(values), np.max(values)
         rdelta_ext = (rmax_ - rmin_) * range_padding / 2
         boundaries_list.append((rmin_ - rdelta_ext, rmax_ + rdelta_ext))
@@ -81,9 +81,9 @@ def scatter_matrix(
                 elif diagonal in ("kde", "density"):
                     from scipy.stats import gaussian_kde
 
-                    y = df[a].values[mask[a].values]
+                    y = df[a].values[mask[a].values]  # ty: ignore[invalid-argument-type]
                     gkde = gaussian_kde(y)
-                    ind = np.linspace(y.min(), y.max(), 1000)
+                    ind = np.linspace(y.min(), y.max(), 1000)  # ty: ignore[missing-union-attribute]
                     ax.plot(ind, gkde.evaluate(ind), **density_kwds)
 
                 ax.set_xlim(boundaries_list[i])
@@ -148,7 +148,7 @@ def scatter_matrix(
 
 
 def _get_marker_compat(marker):
-    if marker not in mpl.lines.lineMarkers:
+    if marker not in mpl.lines.lineMarkers:  # ty: ignore[possibly-missing-submodule]
         return "o"
     return marker
 
@@ -209,10 +209,10 @@ def radviz(
         )
     ax.legend()
 
-    ax.add_patch(mpl.patches.Circle((0.0, 0.0), radius=1.0, facecolor="none"))
+    ax.add_patch(mpl.patches.Circle((0.0, 0.0), radius=1.0, facecolor="none"))  # ty: ignore[possibly-missing-submodule]
 
     for xy, name in zip(s, df.columns, strict=True):
-        ax.add_patch(mpl.patches.Circle(xy, radius=0.025, facecolor="gray"))
+        ax.add_patch(mpl.patches.Circle(xy, radius=0.025, facecolor="gray"))  # ty: ignore[possibly-missing-submodule]
 
         if xy[0] < 0.0 and xy[1] < 0.0:
             ax.text(
@@ -397,13 +397,13 @@ def parallel_coordinates(
     if use_columns is True:
         if not np.all(np.isreal(list(df.columns))):
             raise ValueError("Columns must be numeric to be used as xticks")
-        x = df.columns
+        x = df.columns  # ty: ignore[unsound-assignment]
     elif xticks is not None:
         if not np.all(np.isreal(xticks)):
             raise ValueError("xticks specified must be numeric")
         if len(xticks) != ncols:
             raise ValueError("Length of xticks must match number of columns")
-        x = xticks
+        x = xticks  # ty: ignore[unsound-assignment]
     else:
         x = list(range(ncols))
 
@@ -431,7 +431,7 @@ def parallel_coordinates(
 
     if axvlines:
         for i in x:
-            ax.axvline(i, **axvlines_kwds)
+            ax.axvline(i, **axvlines_kwds)  # ty: ignore[invalid-argument-type]
 
     ax.set_xticks(x)
     ax.set_xticklabels(df.columns)

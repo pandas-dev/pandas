@@ -56,7 +56,7 @@ def format_date_labels(ax: Axes, rot) -> None:
     fig = ax.get_figure()
     if fig is not None:
         # should always be a Figure but can technically be None
-        maybe_adjust_figure(fig, bottom=0.2)  # type: ignore[arg-type]
+        maybe_adjust_figure(fig, bottom=0.2)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
 
 
 def table(
@@ -79,13 +79,13 @@ def table(
 
     # error: Argument "cellText" to "table" has incompatible type "ndarray[Any,
     # Any]"; expected "Sequence[Sequence[str]] | None"
-    return mpl.table.table(
+    return mpl.table.table(  # ty: ignore[possibly-missing-submodule]
         ax,
         cellText=cellText,  # type: ignore[arg-type]
         rowLabels=rowLabels,
         colLabels=colLabels,
         **kwargs,
-    )
+    )  # ty: ignore[unsound-return]
 
 
 def _get_layout(
@@ -329,10 +329,10 @@ def _remove_labels_from_axis(axis: Axis) -> None:
 
     # set_visible will not be effective if
     # minor axis has NullLocator and NullFormatter (default)
-    if isinstance(axis.get_minor_locator(), mpl.ticker.NullLocator):
-        axis.set_minor_locator(mpl.ticker.AutoLocator())
-    if isinstance(axis.get_minor_formatter(), mpl.ticker.NullFormatter):
-        axis.set_minor_formatter(mpl.ticker.FormatStrFormatter(""))
+    if isinstance(axis.get_minor_locator(), mpl.ticker.NullLocator):  # ty: ignore[possibly-missing-submodule]
+        axis.set_minor_locator(mpl.ticker.AutoLocator())  # ty: ignore[possibly-missing-submodule]
+    if isinstance(axis.get_minor_formatter(), mpl.ticker.NullFormatter):  # ty: ignore[possibly-missing-submodule]
+        axis.set_minor_formatter(mpl.ticker.FormatStrFormatter(""))  # ty: ignore[possibly-missing-submodule]
     for t in axis.get_minorticklabels():
         t.set_visible(False)
 
@@ -452,11 +452,11 @@ def handle_shared_axes(
 
 def flatten_axes(axes: Axes | Iterable[Axes]) -> Generator[Axes]:
     if not is_list_like(axes):
-        yield axes  # type: ignore[misc]
+        yield axes  # type: ignore[misc]  # ty: ignore[invalid-yield]
     elif isinstance(axes, (np.ndarray, ABCIndex)):
-        yield from np.asarray(axes).reshape(-1)
+        yield from np.asarray(axes).reshape(-1)  # ty: ignore[unsound-yield]
     else:
-        yield from axes  # type: ignore[misc]
+        yield from axes  # type: ignore[misc]  # ty: ignore[not-iterable]
 
 
 def set_ticks_props(
@@ -468,13 +468,13 @@ def set_ticks_props(
 ):
     for ax in flatten_axes(axes):
         if xlabelsize is not None:
-            mpl.artist.setp(ax.get_xticklabels(), fontsize=xlabelsize)  # type: ignore[arg-type]
+            mpl.artist.setp(ax.get_xticklabels(), fontsize=xlabelsize)  # type: ignore[arg-type]  # ty: ignore[possibly-missing-submodule]
         if xrot is not None:
-            mpl.artist.setp(ax.get_xticklabels(), rotation=xrot)  # type: ignore[arg-type]
+            mpl.artist.setp(ax.get_xticklabels(), rotation=xrot)  # type: ignore[arg-type]  # ty: ignore[possibly-missing-submodule]
         if ylabelsize is not None:
-            mpl.artist.setp(ax.get_yticklabels(), fontsize=ylabelsize)  # type: ignore[arg-type]
+            mpl.artist.setp(ax.get_yticklabels(), fontsize=ylabelsize)  # type: ignore[arg-type]  # ty: ignore[possibly-missing-submodule]
         if yrot is not None:
-            mpl.artist.setp(ax.get_yticklabels(), rotation=yrot)  # type: ignore[arg-type]
+            mpl.artist.setp(ax.get_yticklabels(), rotation=yrot)  # type: ignore[arg-type]  # ty: ignore[possibly-missing-submodule]
     return axes
 
 
@@ -482,10 +482,10 @@ def get_all_lines(ax: Axes) -> list[Line2D]:
     lines = ax.get_lines()
 
     if hasattr(ax, "right_ax"):
-        lines += ax.right_ax.get_lines()
+        lines += ax.right_ax.get_lines()  # ty: ignore[missing-attribute]
 
     if hasattr(ax, "left_ax"):
-        lines += ax.left_ax.get_lines()
+        lines += ax.left_ax.get_lines()  # ty: ignore[missing-attribute]
 
     return lines
 
@@ -504,6 +504,6 @@ def get_xlim(lines: Iterable[Line2D]) -> tuple[float, float]:
             # e.g. axhline, whose x is in axes coordinates
             continue
         x = line.get_xdata(orig=False)
-        left = min(np.nanmin(x), left)  # type: ignore[arg-type]
-        right = max(np.nanmax(x), right)  # type: ignore[arg-type]
-    return left, right
+        left = min(np.nanmin(x), left)  # type: ignore[arg-type]  # ty: ignore[no-matching-overload]
+        right = max(np.nanmax(x), right)  # type: ignore[arg-type]  # ty: ignore[no-matching-overload]
+    return left, right  # ty: ignore[unsound-return]

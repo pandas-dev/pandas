@@ -80,7 +80,7 @@ def get_version(module: types.ModuleType) -> str:
     if module.__name__ == "psycopg2":
         # psycopg2 appends " (dt dec pq3 ext lo64)" to its version
         version = version.split()[0]
-    return version
+    return version  # ty: ignore[unsound-return]
 
 
 @overload
@@ -169,7 +169,7 @@ def import_optional_dependency(
     else:
         module_to_get = module
     minimum_version = min_version if min_version is not None else VERSIONS.get(parent)
-    if minimum_version:
+    if minimum_version:  # ty: ignore[truthiness-test-of-none-union]
         version = get_version(module_to_get)
         if version and Version(version) < Version(minimum_version):
             msg = (

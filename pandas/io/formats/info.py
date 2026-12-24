@@ -74,8 +74,8 @@ def _initialize_memory_usage(
 ) -> bool | str:
     """Get memory usage based on inputs and display options."""
     if memory_usage is None:
-        memory_usage = config["display"]["memory_usage"]
-    return memory_usage
+        memory_usage = config["display"]["memory_usage"]  # ty: ignore[unsound-assignment]
+    return memory_usage  # ty: ignore[unsound-return]
 
 
 class _BaseInfo(ABC):
@@ -171,12 +171,12 @@ class DataFrameInfo(_BaseInfo):
         data: DataFrame,
         memory_usage: bool | str | None = None,
     ) -> None:
-        self.data: DataFrame = data
+        self.data: DataFrame = data  # ty: ignore[incompatible-mutable-override]
         self.memory_usage = _initialize_memory_usage(memory_usage)
 
     @property
     def dtype_counts(self) -> Mapping[str, int]:
-        return _get_dataframe_dtype_counts(self.data)
+        return _get_dataframe_dtype_counts(self.data)  # ty: ignore[invalid-argument-type]
 
     @property
     def dtypes(self) -> Iterable[Dtype]:
@@ -188,7 +188,7 @@ class DataFrameInfo(_BaseInfo):
         dtypes
             Dtype of each of the DataFrame's columns.
         """
-        return self.data.dtypes
+        return self.data.dtypes  # ty: ignore[invalid-explicit-return]
 
     @property
     def ids(self) -> Index:
@@ -200,7 +200,7 @@ class DataFrameInfo(_BaseInfo):
         ids : Index
             DataFrame's column names.
         """
-        return self.data.columns
+        return self.data.columns  # ty: ignore[unsound-return]
 
     @property
     def col_count(self) -> int:
@@ -210,12 +210,12 @@ class DataFrameInfo(_BaseInfo):
     @property
     def non_null_counts(self) -> Series:
         """Sequence of non-null counts for all columns or column (if series)."""
-        return self.data.count()
+        return self.data.count()  # ty: ignore[invalid-explicit-return]
 
     @property
     def memory_usage_bytes(self) -> int:
         deep = self.memory_usage == "deep"
-        return self.data.memory_usage(index=True, deep=deep).sum()
+        return self.data.memory_usage(index=True, deep=deep).sum()  # ty: ignore[missing-union-attribute, unsound-return]
 
     def render(
         self,
@@ -244,7 +244,7 @@ class SeriesInfo(_BaseInfo):
         data: Series,
         memory_usage: bool | str | None = None,
     ) -> None:
-        self.data: Series = data
+        self.data: Series = data  # ty: ignore[incompatible-mutable-override]
         self.memory_usage = _initialize_memory_usage(memory_usage)
 
     def render(
@@ -269,7 +269,7 @@ class SeriesInfo(_BaseInfo):
 
     @property
     def non_null_counts(self) -> list[int]:
-        return [self.data.count()]
+        return [self.data.count()]  # ty: ignore[invalid-explicit-return]
 
     @property
     def dtypes(self) -> Iterable[Dtype]:
@@ -291,7 +291,7 @@ class SeriesInfo(_BaseInfo):
             Object's total memory usage in bytes.
         """
         deep = self.memory_usage == "deep"
-        return self.data.memory_usage(index=True, deep=deep)
+        return self.data.memory_usage(index=True, deep=deep)  # ty: ignore[invalid-explicit-return]
 
 
 class _InfoPrinterAbstract:
@@ -344,7 +344,7 @@ class _DataFrameInfoPrinter(_InfoPrinterAbstract):
     @property
     def max_rows(self) -> int:
         """Maximum info rows to be displayed."""
-        return config["display"]["max_info_rows"]
+        return config["display"]["max_info_rows"]  # ty: ignore[unsound-return]
 
     @property
     def exceeds_info_cols(self) -> bool:
@@ -363,7 +363,7 @@ class _DataFrameInfoPrinter(_InfoPrinterAbstract):
 
     def _initialize_max_cols(self, max_cols: int | None) -> int:
         if max_cols is None:
-            return config["display"]["max_info_columns"]
+            return config["display"]["max_info_columns"]  # ty: ignore[unsound-return]
         return max_cols
 
     def _initialize_show_counts(self, show_counts: bool | None) -> bool:
@@ -376,7 +376,7 @@ class _DataFrameInfoPrinter(_InfoPrinterAbstract):
         """
         Create instance of table builder based on verbosity and display settings.
         """
-        if self.verbose:
+        if self.verbose:  # ty: ignore[truthiness-test-of-none-union]
             return _DataFrameTableBuilderVerbose(
                 info=self.info,
                 with_counts=self.show_counts,
@@ -420,7 +420,7 @@ class _SeriesInfoPrinter(_InfoPrinterAbstract):
         """
         Create instance of table builder based on verbosity.
         """
-        if self.verbose or self.verbose is None:
+        if self.verbose or self.verbose is None:  # ty: ignore[truthiness-test-of-none-union]
             return _SeriesTableBuilderVerbose(
                 info=self.info,
                 with_counts=self.show_counts,
@@ -502,7 +502,7 @@ class _DataFrameTableBuilder(_TableBuilderAbstract):
     """
 
     def __init__(self, *, info: DataFrameInfo) -> None:
-        self.info: DataFrameInfo = info
+        self.info: DataFrameInfo = info  # ty: ignore[incompatible-mutable-override]
 
     def get_lines(self) -> list[str]:
         self._lines = []
@@ -525,17 +525,17 @@ class _DataFrameTableBuilder(_TableBuilderAbstract):
     @property
     def data(self) -> DataFrame:
         """DataFrame."""
-        return self.info.data
+        return self.info.data  # ty: ignore[invalid-explicit-return]
 
     @property
     def ids(self) -> Index:
         """Dataframe columns."""
-        return self.info.ids
+        return self.info.ids  # ty: ignore[missing-attribute, unsound-return]
 
     @property
     def col_count(self) -> int:
         """Number of dataframe columns to be summarized."""
-        return self.info.col_count
+        return self.info.col_count  # ty: ignore[missing-attribute, unsound-return]
 
     def add_memory_usage_line(self) -> None:
         """Add line containing memory usage."""
@@ -600,7 +600,7 @@ class _TableBuilderVerboseMixin(_TableBuilderAbstract):
 
     def _get_body_column_widths(self) -> Sequence[int]:
         """Get widths of table content columns."""
-        strcols: Sequence[Sequence[str]] = list(zip(*self.strrows, strict=True))
+        strcols: Sequence[Sequence[str]] = list(zip(*self.strrows, strict=True))  # ty: ignore[unsound-assignment]
         return [max(self._adj.len(x) for x in col) for col in strcols]
 
     def _gen_rows(self) -> Iterator[Sequence[str]]:
@@ -746,7 +746,7 @@ class _SeriesTableBuilder(_TableBuilderAbstract):
     """
 
     def __init__(self, *, info: SeriesInfo) -> None:
-        self.info: SeriesInfo = info
+        self.info: SeriesInfo = info  # ty: ignore[incompatible-mutable-override]
 
     def get_lines(self) -> list[str]:
         self._lines = []
@@ -756,7 +756,7 @@ class _SeriesTableBuilder(_TableBuilderAbstract):
     @property
     def data(self) -> Series:
         """Series."""
-        return self.info.data
+        return self.info.data  # ty: ignore[invalid-explicit-return]
 
     def add_memory_usage_line(self) -> None:
         """Add line containing memory usage."""
@@ -833,4 +833,4 @@ def _get_dataframe_dtype_counts(df: DataFrame) -> Mapping[str, int]:
     Create mapping between datatypes and their number of occurrences.
     """
     # groupby dtype.name to collect e.g. Categorical columns
-    return df.dtypes.value_counts().groupby(lambda x: x.name).sum()
+    return df.dtypes.value_counts().groupby(lambda x: x.name).sum()  # ty: ignore[unsound-return]

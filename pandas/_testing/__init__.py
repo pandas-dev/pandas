@@ -366,7 +366,7 @@ class SubclassedSeries(Series):
     _metadata = ["testattr", "name"]
 
     @property
-    def _constructor(self) -> Callable[..., Any]:  # type: ignore[override]
+    def _constructor(self) -> Callable[..., Any]:  # type: ignore[override]  # ty: ignore[incompatible-property-override]
         # For testing, those properties return a generic callable, and not
         # the actual class. In this case that is equivalent, but it is to
         # ensure we don't rely on the property returning a class
@@ -383,12 +383,12 @@ class SubclassedDataFrame(DataFrame):
     _metadata = ["testattr"]
 
     @property
-    def _constructor(self) -> Callable[..., Any]:  # type: ignore[override]
+    def _constructor(self) -> Callable[..., Any]:  # type: ignore[override]  # ty: ignore[incompatible-property-override]
         return lambda *args, **kwargs: SubclassedDataFrame(*args, **kwargs)
 
     # error: Cannot override writeable attribute with read-only property
     @property
-    def _constructor_sliced(self) -> Callable[..., Any]:  # type: ignore[override]
+    def _constructor_sliced(self) -> Callable[..., Any]:  # type: ignore[override]  # ty: ignore[incompatible-property-override]
         return lambda *args, **kwargs: SubclassedSeries(*args, **kwargs)
 
 
@@ -542,9 +542,9 @@ def shares_memory(left: Any, right: Any) -> bool:
 
     if isinstance(left, NDArrayBackedExtensionArray):
         return shares_memory(left._ndarray, right)
-    if isinstance(left, pd.core.arrays.SparseArray):
+    if isinstance(left, pd.core.arrays.SparseArray):  # ty: ignore[possibly-missing-submodule]
         return shares_memory(left.sp_values, right)
-    if isinstance(left, pd.core.arrays.IntervalArray):
+    if isinstance(left, pd.core.arrays.IntervalArray):  # ty: ignore[possibly-missing-submodule]
         return shares_memory(left._left, right) or shares_memory(left._right, right)
 
     if isinstance(left, ArrowExtensionArray):
@@ -604,7 +604,7 @@ def run_multithreaded(
             )
         finally:
             if len(futures) < max_workers and pass_barrier:
-                barrier.abort()
+                barrier.abort()  # ty: ignore[possibly-unresolved-reference]
         for f in futures:
             f.result()
 

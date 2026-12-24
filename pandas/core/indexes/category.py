@@ -152,7 +152,7 @@ class CategoricalIndex(NDArrayBackedExtensionIndex):
     def _can_hold_strings(self) -> bool:
         return self.categories._can_hold_strings
 
-    _data: Categorical
+    _data: Categorical  # ty: ignore[incompatible-mutable-override]
     _values: Categorical
 
     # --------------------------------------------------------------------
@@ -632,7 +632,7 @@ class CategoricalIndex(NDArrayBackedExtensionIndex):
         result = self._data.as_unordered()
         return self._wrap_categorical_result(result)
 
-    def min(self, *, skipna: bool = True, **kwargs: Any) -> Any:  # type: ignore[override]
+    def min(self, *, skipna: bool = True, **kwargs: Any) -> Any:  # type: ignore[override]  # ty: ignore[incompatible-method-override]
         """
         Return the minimum value of the CategoricalIndex.
 
@@ -667,7 +667,7 @@ class CategoricalIndex(NDArrayBackedExtensionIndex):
         """
         return self._data.min(skipna=skipna, **kwargs)
 
-    def max(self, *, skipna: bool = True, **kwargs: Any) -> Any:  # type: ignore[override]
+    def max(self, *, skipna: bool = True, **kwargs: Any) -> Any:  # type: ignore[override]  # ty: ignore[incompatible-method-override]
         """
         Return the maximum value of the CategoricalIndex.
 
@@ -850,7 +850,7 @@ class CategoricalIndex(NDArrayBackedExtensionIndex):
         >>> ci_ordered.equals(ci2_ordered)
         False
         """
-        if self.is_(other):  # type: ignore[arg-type]
+        if self.is_(other):  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
             return True
 
         if not isinstance(other, Index):
@@ -985,7 +985,7 @@ class CategoricalIndex(NDArrayBackedExtensionIndex):
                 return -1
             raise
 
-    def _maybe_cast_listlike_indexer(self, values: Axes) -> CategoricalIndex:
+    def _maybe_cast_listlike_indexer(self, values: Axes) -> CategoricalIndex:  # ty: ignore[lost-keyword-for-regular-parameter]
         if isinstance(values, CategoricalIndex):
             values = values._data
         if isinstance(values, Categorical):
@@ -1015,7 +1015,7 @@ class CategoricalIndex(NDArrayBackedExtensionIndex):
         # codes map to different values, giving incorrect results (GH#55335).
         # Reorder other's categories to match self so the codes align.
         other = cast("CategoricalIndex", other)
-        if not self.ordered and not self.categories.equals(other.categories):
+        if not self.ordered and not self.categories.equals(other.categories):  # ty: ignore[truthiness-test-of-none-union]
             reordered = other._data.reorder_categories(self.categories)
             other = other._shallow_copy(reordered)
         return super()._intersection(other, sort=sort)
@@ -1023,7 +1023,7 @@ class CategoricalIndex(NDArrayBackedExtensionIndex):
     def _union(self, other: Index, sort: bool | None) -> Index | ArrayLike | MultiIndex:
         # See _intersection for explanation of GH#55335.
         other = cast("CategoricalIndex", other)
-        if not self.ordered and not self.categories.equals(other.categories):
+        if not self.ordered and not self.categories.equals(other.categories):  # ty: ignore[truthiness-test-of-none-union]
             reordered = other._data.reorder_categories(self.categories)
             other = other._shallow_copy(reordered)
         return super()._union(other, sort)

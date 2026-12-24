@@ -47,7 +47,7 @@ def to_numpy_dtype_inference(
                 if arr.dtype.kind in "iu":
                     result_dtype = np.dtype(np.float64)
                 else:
-                    result_dtype = arr.dtype.numpy_dtype  # type: ignore[attr-defined]
+                    result_dtype = arr.dtype.numpy_dtype  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
                 if na_value is lib.no_default:
                     if not is_nan_na():
                         na_value = NA
@@ -55,7 +55,7 @@ def to_numpy_dtype_inference(
                     else:
                         na_value = np.nan
         else:
-            result_dtype = arr.dtype.numpy_dtype  # type: ignore[attr-defined]
+            result_dtype = arr.dtype.numpy_dtype  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
     elif dtype is not None:
         result_dtype = np.dtype(dtype)
     else:
@@ -67,17 +67,17 @@ def to_numpy_dtype_inference(
         elif result_dtype.kind == "f":
             na_value = np.nan
         elif result_dtype.kind == "M":
-            unit = np.datetime_data(result_dtype)[0]  # type: ignore[arg-type]
-            na_value = np.datetime64("NaT", unit)  # type: ignore[call-overload]
+            unit = np.datetime_data(result_dtype)[0]  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
+            na_value = np.datetime64("NaT", unit)  # type: ignore[call-overload]  # ty: ignore[no-matching-overload]
         elif result_dtype.kind == "m":
-            unit = np.datetime_data(result_dtype)[0]  # type: ignore[arg-type]
-            na_value = np.timedelta64("NaT", unit)  # type: ignore[call-overload]
+            unit = np.datetime_data(result_dtype)[0]  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
+            na_value = np.timedelta64("NaT", unit)  # type: ignore[call-overload]  # ty: ignore[no-matching-overload]
         else:
             na_value = arr.dtype.na_value
 
     if inferred_numeric_dtype and hasna:
         try:
-            np_can_hold_element(result_dtype, na_value)  # type: ignore[arg-type]
+            np_can_hold_element(result_dtype, na_value)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
         except LossySetitemError:
             result_dtype = np.dtype(np.object_)
     return result_dtype, na_value

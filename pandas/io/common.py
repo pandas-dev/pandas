@@ -292,8 +292,8 @@ def stringify_path[BaseBufferT: BaseBuffer](
         return cast("BaseBufferT", filepath_or_buffer)
 
     if isinstance(filepath_or_buffer, os.PathLike):
-        filepath_or_buffer = filepath_or_buffer.__fspath__()
-    return _expand_user(filepath_or_buffer)
+        filepath_or_buffer = filepath_or_buffer.__fspath__()  # ty: ignore[invalid-assignment]
+    return _expand_user(filepath_or_buffer)  # ty: ignore[no-matching-overload, unsound-return]
 
 
 def urlopen(*args: Any, **kwargs: Any) -> Any:
@@ -533,7 +533,7 @@ def _get_filepath_or_buffer(
             should_close=True,
             mode=fsspec_mode,
         )
-    elif storage_options:
+    elif storage_options:  # ty: ignore[truthiness-test-of-none-union]
         raise ValueError(
             "storage_options passed with file object or non-fsspec file path"
         )
@@ -620,7 +620,7 @@ def get_compression_method(
     if isinstance(compression, Mapping):
         compression_args = dict(compression)
         try:
-            compression_method = compression_args.pop("method")
+            compression_method = compression_args.pop("method")  # ty: ignore[unsound-assignment]
         except KeyError as err:
             raise ValueError("If mapping, compression must have key 'method'") from err
     else:
@@ -869,7 +869,7 @@ def get_handle(
 
     # validate encoding and errors
     codecs.lookup(encoding)
-    if isinstance(errors, str):
+    if isinstance(errors, str):  # ty: ignore[redundant-condition-strict]
         codecs.lookup_error(errors)
 
     # open URLs
@@ -922,7 +922,7 @@ def get_handle(
                         fileobj=handle,  # type: ignore[call-overload]
                         mode=ioargs.mode,
                         **compression_args,
-                    )
+                    )  # ty: ignore[no-matching-overload]
 
             # BZ Compression
             elif compression == "bz2":
@@ -934,7 +934,7 @@ def get_handle(
                     handle,
                     mode=ioargs.mode,
                     **compression_args,
-                )
+                )  # ty: ignore[no-matching-overload]
 
             # ZIP Compression
             elif compression == "zip":
@@ -942,13 +942,13 @@ def get_handle(
                 # "Union[str, BaseBuffer]"; expected "Union[Union[str, PathLike[str]],
                 # ReadBuffer[bytes], WriteBuffer[bytes]]"
                 handle = _BytesZipFile(
-                    handle,  # type: ignore[arg-type]
+                    handle,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
                     ioargs.mode,
                     **compression_args,
                 )
                 if handle.buffer.mode == "r":
                     handles.append(handle)
-                    zip_names = handle.buffer.namelist()
+                    zip_names = handle.buffer.namelist()  # ty: ignore[missing-union-attribute]
                     if len(zip_names) == 1:
                         # Read the entire zip entry into memory rather than
                         # returning a streaming ZipExtFile via .open(). On
@@ -957,7 +957,7 @@ def get_handle(
                         # other consumers that issue many small reads
                         # (GH#59279). Can be reverted to .open() once the
                         # minimum Python version is 3.12.
-                        handle = BytesIO(handle.buffer.read(zip_names.pop()))
+                        handle = BytesIO(handle.buffer.read(zip_names.pop()))  # ty: ignore[invalid-argument-type]
                     elif not zip_names:
                         raise ValueError(f"Zero files found in ZIP file {path_or_buf}")
                     else:
@@ -976,15 +976,15 @@ def get_handle(
                     # type "BaseBuffer"; expected "Union[ReadBuffer[bytes],
                     # WriteBuffer[bytes], None]"
                     handle = _BytesTarFile(
-                        fileobj=handle,  # type: ignore[arg-type]
+                        fileobj=handle,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
                         **compression_args,
                     )
                 assert isinstance(handle, _BytesTarFile)
                 if "r" in handle.buffer.mode:
                     handles.append(handle)
-                    files = handle.buffer.getnames()
+                    files = handle.buffer.getnames()  # ty: ignore[missing-union-attribute]
                     if len(files) == 1:
-                        file = handle.buffer.extractfile(files[0])
+                        file = handle.buffer.extractfile(files[0])  # ty: ignore[missing-union-attribute]
                         assert file is not None
                         handle = file
                     elif not files:
@@ -1005,7 +1005,7 @@ def get_handle(
                 import lzma
 
                 handle = lzma.LZMAFile(
-                    handle,  # type: ignore[arg-type]
+                    handle,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
                     ioargs.mode,
                     **compression_args,
                 )
@@ -1071,7 +1071,7 @@ def get_handle(
             # error: Value of type variable "_BufferT_co" of "TextIOWrapper" cannot
             # be "_IOWrapper | BaseBuffer" [type-var]
             handle = TextIOWrapper(
-                handle,  # type: ignore[type-var]
+                handle,  # type: ignore[type-var]  # ty: ignore[invalid-argument-type]
                 encoding=ioargs.encoding,
                 errors=errors,
                 newline="",
@@ -1090,7 +1090,7 @@ def get_handle(
 
         completed = True
     finally:
-        if not completed:
+        if not completed:  # ty: ignore[redundant-condition-strict]
             # Do not leak the handles that were opened before the failure; the
             # caller never receives an IOHandles to close them with (GH#58131)
             for created_handle in reversed(handles):
@@ -1111,13 +1111,13 @@ def get_handle(
         # error: Argument "handle" to "IOHandles" has incompatible type
         # "Union[TextIOWrapper, GzipFile, BaseBuffer, typing.IO[bytes],
         # typing.IO[Any]]"; expected "pandas._typing.IO[Any]"
-        handle=handle,  # type: ignore[arg-type]
+        handle=handle,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
         # error: Argument "created_handles" to "IOHandles" has incompatible type
         # "List[BaseBuffer]"; expected "List[Union[IO[bytes], IO[str]]]"
-        created_handles=handles,  # type: ignore[arg-type]
+        created_handles=handles,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
         is_wrapped=is_wrapped,
         compression=ioargs.compression,
-    )
+    )  # ty: ignore[unsound-return]
 
 
 class _BufferedWriter(BytesIO, ABC):
@@ -1167,7 +1167,7 @@ class _BytesTarFile(_BufferedWriter):
             mode=self.extend_mode(mode),
             fileobj=fileobj,
             **kwargs,
-        )
+        )  # ty: ignore[no-matching-overload]
 
     def extend_mode(self, mode: str) -> str:
         mode = mode.replace("b", "")
@@ -1199,7 +1199,7 @@ class _BytesTarFile(_BufferedWriter):
         archive_name = os.fspath(self.archive_name or self.infer_filename() or "tar")
         tarinfo = tarfile.TarInfo(name=archive_name)
         tarinfo.size = len(self.getvalue())
-        self.buffer.addfile(tarinfo, self)
+        self.buffer.addfile(tarinfo, self)  # ty: ignore[missing-union-attribute]
 
 
 class _BytesZipFile(_BufferedWriter):
@@ -1222,15 +1222,15 @@ class _BytesZipFile(_BufferedWriter):
         # base class "_BufferedWriter" defined the type as "BytesIO")
         self.buffer: zipfile.ZipFile = zipfile.ZipFile(  # type: ignore[call-overload, assignment]
             file, mode, **kwargs
-        )
+        )  # ty: ignore[no-matching-overload]
 
     def infer_filename(self) -> str | None:
         """
         If an explicit archive_name is not given, we still want the file inside the zip
         file not to be named something.zip, because that causes confusion (GH39465).
         """
-        if isinstance(self.buffer.filename, (os.PathLike, str)):
-            filename = Path(self.buffer.filename)
+        if isinstance(self.buffer.filename, (os.PathLike, str)):  # ty: ignore[missing-union-attribute]
+            filename = Path(self.buffer.filename)  # ty: ignore[missing-union-attribute]
             if filename.suffix == ".zip":
                 return filename.with_suffix("").name
             return filename.name
@@ -1239,7 +1239,7 @@ class _BytesZipFile(_BufferedWriter):
     def write_to_buffer(self) -> None:
         # ZipFile needs a non-empty string, not a PathLike (GH#31934)
         archive_name = os.fspath(self.archive_name or self.infer_filename() or "zip")
-        self.buffer.writestr(archive_name, self.getvalue())
+        self.buffer.writestr(archive_name, self.getvalue())  # ty: ignore[missing-union-attribute]
 
 
 class _IOWrapper:
@@ -1257,7 +1257,7 @@ class _IOWrapper:
 
     def readable(self) -> bool:
         if hasattr(self.buffer, "readable"):
-            return self.buffer.readable()
+            return self.buffer.readable()  # ty: ignore[not-callable, unsound-return]
         return True
 
     def seekable(self) -> bool:
@@ -1267,7 +1267,7 @@ class _IOWrapper:
 
     def writable(self) -> bool:
         if hasattr(self.buffer, "writable"):
-            return self.buffer.writable()
+            return self.buffer.writable()  # ty: ignore[not-callable, unsound-return]
         return True
 
 
@@ -1387,7 +1387,7 @@ class ReplayHandle:
     def read(self, size: int) -> bytes | str:
         if self._chunks:
             return self._chunks.popleft()
-        return self.handle.read(size)
+        return self.handle.read(size)  # ty: ignore[unsound-return]
 
 
 def _maybe_memory_map(
@@ -1416,7 +1416,7 @@ def _maybe_memory_map(
                 handle.fileno(),
                 0,
                 access=mmap.ACCESS_READ,  # type: ignore[arg-type]
-            )
+            )  # ty: ignore[invalid-argument-type]
         )
     except UnsupportedOperation as err:
         # GH#45630 in-memory buffers like BytesIO/StringIO have a fileno
@@ -1429,9 +1429,9 @@ def _maybe_memory_map(
     finally:
         for handle in reversed(handles):
             # error: "BaseBuffer" has no attribute "close"
-            handle.close()  # type: ignore[attr-defined]
+            handle.close()  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
 
-    return wrapped, memory_map, [wrapped]
+    return wrapped, memory_map, [wrapped]  # ty: ignore[invalid-explicit-return]
 
 
 def file_exists(filepath_or_buffer: FilePath | BaseBuffer) -> bool:
@@ -1469,7 +1469,7 @@ def _is_binary_mode(handle: FilePath | BaseBuffer, mode: str) -> bool:
         return True
 
     if hasattr(handle, "mode"):
-        return "b" in handle.mode
+        return "b" in handle.mode  # ty: ignore[unsupported-operator]
 
     # GH#52252 buffers without a "mode" attribute that are not covered by the
     # classes above, e.g. mmap.mmap and botocore's StreamingBody, which is an
@@ -1615,7 +1615,7 @@ def mangle_dupe_names(
                 and dtype.get(old_col) is not None
                 and dtype.get(col) is None
             ):
-                dtype[col] = dtype[old_col]
+                dtype[col] = dtype[old_col]  # ty: ignore[invalid-argument-type, invalid-assignment]
 
             present.add(col)
 

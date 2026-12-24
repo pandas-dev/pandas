@@ -196,7 +196,7 @@ def _check_for_locals(expr: str, stack_level: int, parser: str) -> None:
     if at_top_of_stack or not_pandas_parser:
         for toknum, tokval in tokenize_string(expr):
             if toknum == tokenize.OP and tokval == "@":
-                raise SyntaxError(msg)
+                raise SyntaxError(msg)  # ty: ignore[possibly-unresolved-reference]
 
 
 @set_module("pandas")

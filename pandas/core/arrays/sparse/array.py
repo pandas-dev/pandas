@@ -285,8 +285,8 @@ def _sparse_array_op(
         ltype = SparseDtype(subtype, left.fill_value)
         rtype = SparseDtype(subtype, right.fill_value)
 
-        left = left.astype(ltype, copy=False)
-        right = right.astype(rtype, copy=False)
+        left = left.astype(ltype, copy=False)  # ty: ignore[invalid-assignment]
+        right = right.astype(rtype, copy=False)  # ty: ignore[invalid-assignment]
         dtype = ltype.subtype
     else:
         dtype = ltype
@@ -353,7 +353,7 @@ def _sparse_array_op(
         return (  # type: ignore[return-value]
             _wrap_result(name, result[0], index, fill[0], dtype=result_dtype),
             _wrap_result(name, result[1], index, fill[1], dtype=result_dtype),
-        )
+        )  # ty: ignore[invalid-explicit-return]
 
     if result_dtype is None:
         result_dtype = result.dtype
@@ -395,7 +395,7 @@ def _dense_array_op(
         return (  # type: ignore[return-value]
             _wrap_dense_result(name, result[0], fill[0], left.kind),
             _wrap_dense_result(name, result[1], fill[1], left.kind),
-        )
+        )  # ty: ignore[invalid-explicit-return]
     return _wrap_dense_result(name, result, fill, left.kind)
 
 
@@ -461,7 +461,7 @@ def _wrap_result(
     data, sparse_index = _prune_fill_value(data, sparse_index, fill_value)
 
     if dtype is not None:
-        data = np.asarray(data, dtype=dtype)  # type: ignore[arg-type]
+        data = np.asarray(data, dtype=dtype)  # type: ignore[arg-type]  # ty: ignore[no-matching-overload]
     else:
         data = np.asarray(data)
     sparse_dtype = SparseDtype(data.dtype, fill_value)
@@ -648,7 +648,7 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
     """
 
     _subtyp = "sparse_array"  # register ABCSparseArray
-    _hidden_attrs = PandasObject._hidden_attrs | frozenset([])
+    _hidden_attrs = PandasObject._hidden_attrs | frozenset([])  # ty: ignore[unsound-assignment]
     _sparse_index: SparseIndex
     _sparse_values: np.ndarray
     _dtype: SparseDtype
@@ -719,7 +719,7 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
             # "Union[ExtensionDtype, dtype[Any], None]"; expected "Union[dtype[Any],
             # None, type, _SupportsDType, str, Union[Tuple[Any, int], Tuple[Any,
             # Union[int, Sequence[int]]], List[Any], _DTypeDict, Tuple[Any, Any]]]"
-            data = np.array([], dtype=dtype)  # type: ignore[arg-type]
+            data = np.array([], dtype=dtype)  # type: ignore[arg-type]  # ty: ignore[no-matching-overload]
 
         try:
             data = sanitize_array(data, index=None)
@@ -743,7 +743,7 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
 
         if fill_value is None:
             fill_value_dtype = data.dtype if dtype is None else dtype
-            if fill_value_dtype is None:
+            if fill_value_dtype is None:  # ty: ignore[redundant-condition-strict]
                 fill_value = np.nan
             else:
                 fill_value = na_value_for_dtype(fill_value_dtype)
@@ -755,7 +755,7 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
             sparse_values = np.asarray(
                 data.sp_values,
                 dtype=dtype,  # type: ignore[arg-type]
-            )
+            )  # ty: ignore[no-matching-overload]
         elif sparse_index is None:
             data = extract_array(data, extract_numpy=True)
             if not isinstance(data, np.ndarray):
@@ -779,12 +779,12 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
                 data,
                 kind=kind,
                 fill_value=fill_value,
-                dtype=dtype,  # type: ignore[arg-type]
+                dtype=dtype,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
             )
         else:
             # error: Argument "dtype" to "asarray" has incompatible type
             # "Union[ExtensionDtype, dtype[Any], None]"; expected "None"
-            sparse_values = np.asarray(data, dtype=dtype)  # type: ignore[arg-type]
+            sparse_values = np.asarray(data, dtype=dtype)  # type: ignore[arg-type]  # ty: ignore[no-matching-overload]
             if len(sparse_values) != sparse_index.npoints:
                 raise AssertionError(
                     f"Non array-like type {type(sparse_values)} must "
@@ -907,7 +907,7 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
         sparse_values = np.asarray(
             sanitize_array(data, index=None),  # type: ignore[arg-type]
             dtype=dtype,  # type: ignore[arg-type]
-        )
+        )  # ty: ignore[no-matching-overload]
         if (
             dtype is None
             and lib.is_np_dtype(sparse_values.dtype, "mM")
@@ -1225,7 +1225,7 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
 
     # error: Return type "SparseArray" of "isna" incompatible with return type
     # "ndarray[Any, Any] | ExtensionArrayNaResult" in supertype "ExtensionArray"
-    def isna(self) -> Self:  # type: ignore[override]
+    def isna(self) -> Self:  # type: ignore[override]  # ty: ignore[incompatible-method-override]
         # If null fill value, we want SparseDtype[bool, true]
         # to preserve the same memory usage.
         if self._null_fill_value:
@@ -1333,7 +1333,7 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
         else:
             a = arr[abs(periods) :]
             b = empty
-        return arr._concat_same_type([a, b])
+        return arr._concat_same_type([a, b])  # ty: ignore[invalid-argument-type, invalid-explicit-return, missing-union-attribute]
 
     def _first_fill_value_loc(self):
         """
@@ -1403,7 +1403,7 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
             # is not large, maybe minor performance hurt
             # is worthwhile to the correctness.
             insert_loc = len(algos.unique(self.sp_values[:fill_loc]))
-            uniques = np.insert(uniques, insert_loc, self.fill_value)
+            uniques = np.insert(uniques, insert_loc, self.fill_value)  # ty: ignore[no-matching-overload]
         return type(self)._from_sequence(uniques, dtype=self.dtype)
 
     def _values_for_factorize(self):
@@ -1454,10 +1454,10 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
                 mask = ops.comp_method_OBJECT_ARRAY(operator.eq, keys, self.fill_value)
             else:
                 mask = keys == self.fill_value
-            if mask.any():
+            if mask.any():  # ty: ignore[missing-union-attribute]
                 counts[mask] += fcounts
             else:
-                keys = np.insert(keys, 0, self.fill_value)
+                keys = np.insert(keys, 0, self.fill_value)  # ty: ignore[no-matching-overload]
                 counts = np.insert(counts, 0, fcounts)
 
         if not isinstance(keys, ABCIndex):
@@ -1475,7 +1475,7 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
     @overload
     def __getitem__(self, key: SequenceIndexer) -> Self: ...
 
-    def __getitem__(self, key: PositionalIndexer) -> Self | Any:
+    def __getitem__(self, key: PositionalIndexer) -> Self | Any:  # ty: ignore[lost-keyword-for-regular-parameter]
         if isinstance(key, tuple):
             key = unpack_tuple_and_ellipses(key)
             if key is ...:
@@ -1696,7 +1696,7 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
         v: ArrayLike | object,
         side: Literal["left", "right"] = "left",
         sorter: NumpySorter | None = None,
-    ) -> npt.NDArray[np.intp] | np.intp:
+    ) -> npt.NDArray[np.intp] | np.intp:  # ty: ignore[lost-keyword-for-regular-parameter]
         if config["mode"]["performance_warnings"]:
             msg = "searchsorted requires high memory usage."
             warnings.warn(msg, PerformanceWarning, stacklevel=find_stack_level())
@@ -2131,7 +2131,7 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
                 # which turns a datetime64 column into a timedelta64 one. Go by
                 # the reduction, not the result: a boxed result no longer says which.
                 if dtype.subtype.kind == "M" and name in _complex_to_real_reductions:
-                    unit = np.datetime_data(dtype.subtype)[0]
+                    unit = np.datetime_data(dtype.subtype)[0]  # ty: ignore[invalid-argument-type]
                     dtype = SparseDtype(np.dtype(f"m8[{unit}]"))
                 if result is NaT:
                     # a boxed NaT is inferred as datetime64, so a timedelta64
@@ -2307,7 +2307,7 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
             nsparse = self.sp_index.ngaps
             if check_below_min_count(valid_vals.shape, None, min_count - nsparse):
                 return self._na_scalar
-            result = sp_sum + self.fill_value * nsparse
+            result = sp_sum + self.fill_value * nsparse  # ty: ignore[unsupported-operator]
         return maybe_box_datetimelike(result, self.dtype.subtype)
 
     def _accumulate(self, name: str, *, skipna: bool = True, **kwargs) -> SparseArray:
@@ -2403,7 +2403,7 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
         """
         nv.validate_cumsum(args, kwargs)
 
-        if axis is not None and axis >= self.ndim:  # Mimic ndarray behaviour.
+        if axis is not None and axis >= self.ndim:  # Mimic ndarray behaviour.  # ty: ignore[redundant-condition-strict]
             raise ValueError(f"axis(={axis}) out of bounds")
 
         if not self._null_fill_value:
@@ -2462,7 +2462,7 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
         if self._null_fill_value:
             mean = sp_sum / nobs
         else:
-            mean = (sp_sum + self.fill_value * nsparse) / nobs
+            mean = (sp_sum + self.fill_value * nsparse) / nobs  # ty: ignore[unsupported-operator]
 
         if not skipna and self._hasna:
             return self._na_scalar
@@ -2766,7 +2766,7 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
             # If a non-null fill value is currently present, it might be the min/max
             if has_nonnull_fill_vals:
                 func = max if kind == "max" else min
-                result = func(sp_min_max, self.fill_value)
+                result = func(sp_min_max, self.fill_value)  # ty: ignore[invalid-argument-type]
             else:
                 # A present NA with skipna=False is handled above, so the min/max
                 # of the valid sparse values is the result.
@@ -2795,7 +2795,7 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
             # No stored value survives the mask, so the fill value is the only
             # candidate; if it is NA or holds no position, the all-NA check
             # below raises. GH#68462
-            return self._first_fill_value_loc()
+            return self._first_fill_value_loc()  # ty: ignore[unsound-return]
 
         if not len(non_nans) and len(self) and self.isna().all():
             # mask covers sp_values only, which is empty when every value is
@@ -2806,17 +2806,17 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
         candidate = index[_candidate]
 
         if isna(self.fill_value):
-            return candidate
+            return candidate  # ty: ignore[unsound-return]
         if kind == "argmin" and self[candidate] < self.fill_value:
-            return candidate
+            return candidate  # ty: ignore[unsound-return]
         if kind == "argmax" and self[candidate] > self.fill_value:
-            return candidate
+            return candidate  # ty: ignore[unsound-return]
         _loc = self._first_fill_value_loc()
         if _loc == -1:
             # fill_value doesn't exist
-            return candidate
+            return candidate  # ty: ignore[unsound-return]
         else:
-            return _loc
+            return _loc  # ty: ignore[unsound-return]
 
     def argmax(self, skipna: bool = True) -> int:
         validate_bool_kwarg(skipna, "skipna")
@@ -3216,7 +3216,7 @@ def _make_sparse(
     length = len(arr)
     if length != len(mask):
         # the arr is a SparseArray
-        indices = mask.sp_index.indices
+        indices = mask.sp_index.indices  # ty: ignore[missing-union-attribute]
     else:
         indices = mask.nonzero()[0].astype(np.int32)
 

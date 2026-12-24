@@ -339,7 +339,7 @@ class CSSResolver:
         inherited: dict[str, str],
     ) -> dict[str, str]:
         # 2. resolve relative font size
-        if props.get("font-size"):
+        if props.get("font-size"):  # ty: ignore[truthiness-test-of-none-union]
             props["font-size"] = self.size_to_pt(
                 props["font-size"],
                 self._get_font_size(inherited),
@@ -348,7 +348,7 @@ class CSSResolver:
         return props
 
     def _get_font_size(self, props: dict[str, str]) -> float | None:
-        if props.get("font-size"):
+        if props.get("font-size"):  # ty: ignore[truthiness-test-of-none-union]
             font_size_string = props["font-size"]
             return self._get_float_font_size_from_pt(font_size_string)
         return None

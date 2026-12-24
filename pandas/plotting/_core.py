@@ -1408,10 +1408,10 @@ class PlotAccessor(PandasObject):
                 data = data.set_index(x, drop=y is None)
             if y is not None:
                 # check if we have y as int or list of ints
-                int_ylist = is_list_like(y) and all(is_integer(c) for c in y)
+                int_ylist = is_list_like(y) and all(is_integer(c) for c in y)  # ty: ignore[not-iterable]
                 int_y_arg = is_integer(y) or int_ylist
                 if int_y_arg and not holds_integer(data.columns):
-                    y = data_cols[y]
+                    y = data_cols[y]  # ty: ignore[invalid-argument-type]
 
                 label_kw = kwargs["label"] if "label" in kwargs else False
                 for kw in ["xerr", "yerr"]:
@@ -1431,12 +1431,12 @@ class PlotAccessor(PandasObject):
                 else:
                     # error: Argument 1 to "len" has incompatible type "Any | bool";
                     # expected "Sized"  [arg-type]
-                    match = is_list_like(label_kw) and len(label_kw) == len(y)  # type: ignore[arg-type]
-                    if label_kw and not match:
+                    match = is_list_like(label_kw) and len(label_kw) == len(y)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
+                    if label_kw and not match:  # ty: ignore[truthiness-test-of-none-union]
                         raise ValueError(
                             "label should be list-like and same length as y"
                         )
-                    if label_kw:
+                    if label_kw:  # ty: ignore[truthiness-test-of-none-union]
                         # GH#18484 legend labels, not a new axis to tupleize
                         data.columns = Index(label_kw, tupleize_cols=False)
 
@@ -1557,7 +1557,7 @@ class PlotAccessor(PandasObject):
         """
         if color is not None:
             kwargs["color"] = color
-        return self(kind="line", x=x, y=y, **kwargs)
+        return self(kind="line", x=x, y=y, **kwargs)  # ty: ignore[unsound-return]
 
     def bar(
         self,
@@ -1705,7 +1705,7 @@ class PlotAccessor(PandasObject):
         """
         if color is not None:
             kwargs["color"] = color
-        return self(kind="bar", x=x, y=y, **kwargs)
+        return self(kind="bar", x=x, y=y, **kwargs)  # ty: ignore[unsound-return]
 
     def barh(
         self,
@@ -1851,7 +1851,7 @@ class PlotAccessor(PandasObject):
         """
         if color is not None:
             kwargs["color"] = color
-        return self(kind="barh", x=x, y=y, **kwargs)
+        return self(kind="barh", x=x, y=y, **kwargs)  # ty: ignore[unsound-return]
 
     def box(self, by: IndexLabel | None = None, **kwargs) -> PlotAccessor:
         r"""
@@ -1918,7 +1918,7 @@ class PlotAccessor(PandasObject):
             >>> df = pd.DataFrame({"gender": list("MMMMMMMMFFFFFF"), "age": age_list})
             >>> ax = df.plot.box(column="age", by="gender", figsize=(10, 8))
         """
-        return self(kind="box", by=by, **kwargs)
+        return self(kind="box", by=by, **kwargs)  # ty: ignore[unsound-return]
 
     def hist(
         self,
@@ -1985,7 +1985,7 @@ class PlotAccessor(PandasObject):
             >>> df = pd.DataFrame({"gender": list("MMMMMMMMFFFFFF"), "age": age_list})
             >>> ax = df.plot.hist(column=["age"], by="gender", figsize=(10, 8))
         """
-        return self(kind="hist", by=by, bins=bins, **kwargs)
+        return self(kind="hist", by=by, bins=bins, **kwargs)  # ty: ignore[unsound-return]
 
     def kde(
         self,
@@ -2113,7 +2113,7 @@ class PlotAccessor(PandasObject):
 
             >>> ax = df.plot.kde(ind=[1, 2, 3, 4, 5, 6])
         """
-        return self(kind="kde", bw_method=bw_method, ind=ind, weights=weights, **kwargs)
+        return self(kind="kde", bw_method=bw_method, ind=ind, weights=weights, **kwargs)  # ty: ignore[unsound-return]
 
     density = kde
 
@@ -2206,7 +2206,7 @@ class PlotAccessor(PandasObject):
             ... )
             >>> ax = df.plot.area(x="day")
         """
-        return self(kind="area", x=x, y=y, stacked=stacked, **kwargs)
+        return self(kind="area", x=x, y=y, stacked=stacked, **kwargs)  # ty: ignore[unsound-return]
 
     def pie(self, y: IndexLabel | None = None, **kwargs) -> PlotAccessor:
         """
@@ -2269,7 +2269,7 @@ class PlotAccessor(PandasObject):
             and not kwargs.get("subplots", False)
         ):
             raise ValueError("pie requires either y column or 'subplots=True'")
-        return self(kind="pie", **kwargs)
+        return self(kind="pie", **kwargs)  # ty: ignore[unsound-return]
 
     def scatter(
         self,
@@ -2369,7 +2369,7 @@ class PlotAccessor(PandasObject):
             ...     x="length", y="width", c="species", colormap="viridis"
             ... )
         """
-        return self(kind="scatter", x=x, y=y, s=s, c=c, **kwargs)
+        return self(kind="scatter", x=x, y=y, s=s, c=c, **kwargs)  # ty: ignore[unsound-return]
 
     def hexbin(
         self,
@@ -2480,7 +2480,7 @@ class PlotAccessor(PandasObject):
         if gridsize is not None:
             kwargs["gridsize"] = gridsize
 
-        return self(kind="hexbin", x=x, y=y, C=C, **kwargs)
+        return self(kind="hexbin", x=x, y=y, C=C, **kwargs)  # ty: ignore[unsound-return]
 
 
 _backends: dict[str, types.ModuleType] = {}
@@ -2541,10 +2541,10 @@ def _load_backend(backend: str) -> types.ModuleType:
             pass
 
     if found_backend:
-        if hasattr(module, "plot"):
+        if hasattr(module, "plot"):  # ty: ignore[possibly-unresolved-reference]
             # Validate that the interface is implemented when the option is set,
             # rather than at plot time.
-            return module
+            return module  # ty: ignore[possibly-unresolved-reference, unsound-return]
 
     raise ValueError(
         f"Could not find plotting backend '{backend}'. Ensure that you've "
@@ -2572,7 +2572,7 @@ def _get_plot_backend(backend: str | None = None):
     -----
     Modifies `_backends` with imported backend as a side effect.
     """
-    backend_str: str = backend or config["plotting"]["backend"]
+    backend_str: str = backend or config["plotting"]["backend"]  # ty: ignore[unsound-assignment]
 
     if backend_str in _backends:
         return _backends[backend_str]

@@ -80,7 +80,7 @@ def _evaluate_standard(op, op_str, left_op, right_op):
     """
     Standard evaluation.
     """
-    if _TEST_MODE:
+    if _TEST_MODE:  # ty: ignore[truthiness-test-of-none-union]
         _store_test_result(False)
     return op(left_op, right_op)
 
@@ -173,7 +173,7 @@ def _evaluate_numexpr(op, op_str, left_op, right_op):
             # reverse order to original for fallback
             left_op, right_op = right_op, left_op
 
-    if _TEST_MODE:
+    if _TEST_MODE:  # ty: ignore[truthiness-test-of-none-union]
         _store_test_result(result is not None)
 
     if result is None:
@@ -295,7 +295,7 @@ def evaluate(op, left_op, right_op, use_numexpr: bool = True):
     if op_str is not None:
         if use_numexpr:
             # error: "None" not callable
-            return _evaluate(op, op_str, left_op, right_op)  # type: ignore[misc]
+            return _evaluate(op, op_str, left_op, right_op)  # type: ignore[misc]  # ty: ignore[not-callable]
     return _evaluate_standard(op, op_str, left_op, right_op)
 
 

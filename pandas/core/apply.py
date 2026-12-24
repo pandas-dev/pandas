@@ -263,7 +263,7 @@ def frame_apply(
     kwargs=None,
 ) -> FrameApply:
     """construct and return a row or column based frame apply object"""
-    relabeling, func, columns, _ = reconstruct_func(func, **kwargs)
+    relabeling, func, columns, _ = reconstruct_func(func, **kwargs)  # ty: ignore[invalid-argument-type]
     if relabeling:
         # kwargs held the named aggregation spec, now consumed into func
         kwargs = {}
@@ -273,13 +273,13 @@ def frame_apply(
     if axis == 0:
         klass = FrameRowApply
     elif axis == 1:
-        if columns:
+        if columns:  # ty: ignore[truthiness-test-of-none-union]
             raise NotImplementedError(
                 f"Named aggregation is not supported when {axis=}."
             )
         klass = FrameColumnApply
 
-    return klass(
+    return klass(  # ty: ignore[possibly-unresolved-reference]
         obj,
         func,
         raw=raw,
@@ -394,7 +394,7 @@ class Apply(metaclass=abc.ABCMeta):
 
         if obj._get_axis_number(axis) == 1:
             assert not is_series
-            return obj.T.transform(func, 0, *args, **kwargs).T
+            return obj.T.transform(func, 0, *args, **kwargs).T  # ty: ignore[unsound-return]
 
         if is_list_like(func) and not is_dict_like(func):
             func = cast("list[AggFuncTypeBase]", func)
@@ -453,7 +453,7 @@ class Apply(metaclass=abc.ABCMeta):
         if len(func) == 0:
             raise ValueError("No transform functions were provided")
 
-        func = self.normalize_dictlike_arg("transform", obj, func)
+        func = self.normalize_dictlike_arg("transform", obj, func)  # ty: ignore[invalid-argument-type]
 
         results: dict[Hashable, DataFrame | Series] = {}
         for name, how in func.items():
@@ -470,13 +470,13 @@ class Apply(metaclass=abc.ABCMeta):
         kwargs = self.kwargs
 
         if isinstance(func, str):
-            return self._apply_str(obj, func, *args, **kwargs)
+            return self._apply_str(obj, func, *args, **kwargs)  # ty: ignore[unsound-return]
 
         # Two possible ways to use a UDF - apply or call directly
         try:
-            return obj.apply(func, args=args, **kwargs)
+            return obj.apply(func, args=args, **kwargs)  # ty: ignore[unsound-return]
         except Exception:
-            return func(obj, *args, **kwargs)
+            return func(obj, *args, **kwargs)  # ty: ignore[unsound-return]
 
     def agg_list_like(self) -> DataFrame | Series:
         """
@@ -489,7 +489,7 @@ class Apply(metaclass=abc.ABCMeta):
         result = self.agg_or_apply_list_like(op_name="agg")
         # per-column results are concatenated one block per column; consolidate so
         #  a later insert (e.g. reset_index) does not warn about fragmentation, GH#61628
-        return result._consolidate() if isinstance(result, ABCDataFrame) else result
+        return result._consolidate() if isinstance(result, ABCDataFrame) else result  # ty: ignore[unsound-return]
 
     def compute_list_like(
         self,
@@ -529,7 +529,7 @@ class Apply(metaclass=abc.ABCMeta):
                 colg = obj._gotitem(selected_obj.name, ndim=1, subset=selected_obj)
                 args = (
                     [self.axis, *self.args]
-                    if include_axis(op_name, colg)
+                    if include_axis(op_name, colg)  # ty: ignore[invalid-argument-type]
                     else self.args
                 )
                 new_res = getattr(colg, op_name)(a, *args, **kwargs)
@@ -545,7 +545,7 @@ class Apply(metaclass=abc.ABCMeta):
                 colg = obj._gotitem(col, ndim=1, subset=selected_obj.iloc[:, index])
                 args = (
                     [self.axis, *self.args]
-                    if include_axis(op_name, colg)
+                    if include_axis(op_name, colg)  # ty: ignore[invalid-argument-type]
                     else self.args
                 )
                 new_res = getattr(colg, op_name)(func, *args, **kwargs)
@@ -553,7 +553,7 @@ class Apply(metaclass=abc.ABCMeta):
                 indices.append(index)
             # error: Incompatible types in assignment (expression has type "Any |
             # Index", variable has type "list[Any | Callable[..., Any] | str]")
-            keys = selected_obj.columns.take(indices)  # type: ignore[assignment]
+            keys = selected_obj.columns.take(indices)  # type: ignore[assignment]  # ty: ignore[invalid-assignment]
 
         return keys, results
 
@@ -611,7 +611,7 @@ class Apply(metaclass=abc.ABCMeta):
         """
         result = self.agg_or_apply_dict_like(op_name="agg")
         # see agg_list_like
-        return result._consolidate() if isinstance(result, ABCDataFrame) else result
+        return result._consolidate() if isinstance(result, ABCDataFrame) else result  # ty: ignore[unsound-return]
 
     def compute_dict_like(
         self,
@@ -701,7 +701,7 @@ class Apply(metaclass=abc.ABCMeta):
                     results.append(call(series, how))
                     keys.append(key)
                 else:
-                    for _, col in cols.items():
+                    for _, col in cols.items():  # ty: ignore[missing-union-attribute]
                         series = obj._gotitem(key, ndim=1, subset=col)
                         results.append(call(series, how))
                         keys.append(key)
@@ -757,7 +757,7 @@ class Apply(metaclass=abc.ABCMeta):
                 # keys are columns, so we can preserve names
                 ktu = Index(keys_to_use)
                 ktu._set_names(selected_obj.columns.names)
-                keys_to_use = ktu
+                keys_to_use = ktu  # ty: ignore[unsound-assignment]
 
             axis: AxisInt = 0 if isinstance(obj, ABCSeries) else 1
             result = concat(
@@ -823,7 +823,7 @@ class Apply(metaclass=abc.ABCMeta):
                 obj, (SeriesGroupBy, DataFrameGroupBy)
             ):
                 self.kwargs["axis"] = self.axis
-        return self._apply_str(obj, func, *self.args, **self.kwargs)
+        return self._apply_str(obj, func, *self.args, **self.kwargs)  # ty: ignore[unsound-return]
 
     def apply_list_or_dict_like(self) -> DataFrame | Series:
         """
@@ -842,7 +842,7 @@ class Apply(metaclass=abc.ABCMeta):
             )
 
         if self.axis == 1 and isinstance(self.obj, ABCDataFrame):
-            return self.obj.T.apply(self.func, 0, args=self.args, **self.kwargs).T
+            return self.obj.T.apply(self.func, 0, args=self.args, **self.kwargs).T  # ty: ignore[unsound-return]
 
         func = self.func
         kwargs = self.kwargs
@@ -944,7 +944,7 @@ class NDFrameApply(Apply):
 
     @property
     def agg_axis(self) -> Index:
-        return self.obj._get_agg_axis(self.axis)
+        return self.obj._get_agg_axis(self.axis)  # ty: ignore[unsound-return]
 
     def agg_or_apply_list_like(
         self, op_name: Literal["agg", "apply"]
@@ -972,7 +972,7 @@ class NDFrameApply(Apply):
 
         keys, results = self.compute_list_like(op_name, obj, kwargs)
         result = self.wrap_results_list_like(keys, results)
-        return result
+        return result  # ty: ignore[invalid-explicit-return]
 
     def agg_or_apply_dict_like(
         self, op_name: Literal["agg", "apply"]
@@ -996,11 +996,11 @@ class NDFrameApply(Apply):
             op_name, obj, selection, kwargs
         )
         result = self.wrap_results_dict_like(obj, result_index, result_data)
-        return result
+        return result  # ty: ignore[unsound-return]
 
 
 class FrameApply(NDFrameApply):
-    obj: DataFrame
+    obj: DataFrame  # ty: ignore[incompatible-mutable-override]
 
     def __init__(
         self,
@@ -1106,7 +1106,7 @@ class FrameApply(NDFrameApply):
 
         # all empty
         if len(self.columns) == 0 and len(self.index) == 0:
-            return self.apply_empty_result()
+            return self.apply_empty_result()  # ty: ignore[unsound-return]
 
         # string dispatch
         if isinstance(self.func, str):
@@ -1139,13 +1139,13 @@ class FrameApply(NDFrameApply):
 
         # one axis empty
         elif not all(self.obj.shape):
-            return self.apply_empty_result()
+            return self.apply_empty_result()  # ty: ignore[unsound-return]
 
         # raw
         elif self.raw:
-            return self.apply_raw(engine=self.engine, engine_kwargs=self.engine_kwargs)
+            return self.apply_raw(engine=self.engine, engine_kwargs=self.engine_kwargs)  # ty: ignore[unsound-return]
 
-        return self.apply_standard()
+        return self.apply_standard()  # ty: ignore[unsound-return]
 
     def agg(self):
         obj = self.obj
@@ -1197,7 +1197,7 @@ class FrameApply(NDFrameApply):
             return None
 
         obj = self.obj
-        func_names = cast("list[str]", func)
+        func_names = cast("list[str]", func)  # ty: ignore[disjoint-cast]
 
         # Cannot reindex with duplicate column names
         if not obj.columns.is_unique:
@@ -1217,7 +1217,7 @@ class FrameApply(NDFrameApply):
             obj = obj._get_bool_data()
 
         if obj.columns.empty or len(func_names) == 0:
-            return obj._constructor(index=func_names, columns=obj.columns)
+            return obj._constructor(index=func_names, columns=obj.columns)  # ty: ignore[unsound-return]
 
         # Compute reductions per dtype group to preserve per-column dtypes.
         groups = obj.columns.groupby(obj.dtypes)
@@ -1280,13 +1280,13 @@ class FrameApply(NDFrameApply):
                 if self.axis == 0:
                     r = self.func(
                         Series([], dtype=np.float64), *self.args, **self.kwargs
-                    )
+                    )  # ty: ignore[call-to-function-with-unknown-signature]
                 else:
                     r = self.func(
                         Series(index=self.columns, dtype=np.float64),
                         *self.args,
                         **self.kwargs,
-                    )
+                    )  # ty: ignore[call-to-function-with-unknown-signature]
             except Exception:
                 pass
             else:
@@ -1294,7 +1294,7 @@ class FrameApply(NDFrameApply):
 
         if should_reduce:
             if len(self.agg_axis):
-                r = self.func(Series([], dtype=np.float64), *self.args, **self.kwargs)
+                r = self.func(Series([], dtype=np.float64), *self.args, **self.kwargs)  # ty: ignore[call-to-function-with-unknown-signature]
             else:
                 r = np.nan
 
@@ -1307,7 +1307,7 @@ class FrameApply(NDFrameApply):
 
         if engine == "numba":
             args, kwargs = prepare_function_arguments(
-                self.func,  # type: ignore[arg-type]
+                self.func,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
                 self.args,
                 self.kwargs,
                 num_required_args=1,
@@ -1317,7 +1317,7 @@ class FrameApply(NDFrameApply):
             # [..., Any] | str] | dict[Hashable,Callable[..., Any] | str |
             # list[Callable[..., Any] | str]]"; expected "Hashable"
             nb_looper = generate_apply_looper(
-                self.func,  # type: ignore[arg-type]
+                self.func,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
                 **get_jit_arguments(engine_kwargs),
             )
             result = nb_looper(self.values, self.axis, *args)
@@ -1362,7 +1362,7 @@ class FrameApply(NDFrameApply):
         result_compare = target.shape[0]
 
         for i, col in enumerate(target.columns):
-            res = self.func(target[col], *self.args, **self.kwargs)
+            res = self.func(target[col], *self.args, **self.kwargs)  # ty: ignore[call-to-function-with-unknown-signature]
             ares = np.asarray(res).ndim
 
             # must be a scalar or 1d
@@ -1370,7 +1370,7 @@ class FrameApply(NDFrameApply):
                 raise ValueError("too many dims to broadcast")
             if ares == 1:
                 # must match return dim
-                if result_compare != len(res):
+                if result_compare != len(res):  # ty: ignore[invalid-argument-type]
                     raise ValueError("cannot broadcast result")
 
             result_values[:, i] = res
@@ -1399,11 +1399,11 @@ class FrameApply(NDFrameApply):
         results = {}
 
         for i, v in enumerate(series_gen):
-            results[i] = self.func(v, *self.args, **self.kwargs)
+            results[i] = self.func(v, *self.args, **self.kwargs)  # ty: ignore[call-to-function-with-unknown-signature]
             if isinstance(results[i], ABCSeries):
                 # If we have a view on v, we need to make a copy because
                 #  series_generator will swap out the underlying data
-                results[i] = results[i].copy(deep=False)
+                results[i] = results[i].copy(deep=False)  # ty: ignore[missing-attribute]
 
         return results, res_index
 
@@ -1517,7 +1517,7 @@ class FrameRowApply(FrameApply):
 
         # Currently the parallel argument doesn't get passed through here
         # (it's disabled) since the dicts in numba aren't thread-safe.
-        @numba.jit(nogil=nogil, parallel=parallel)
+        @numba.jit(nogil=nogil, parallel=parallel)  # ty: ignore[dynamic-function-decorator-return]
         def numba_func(values, col_names, df_index, *args):
             results = {}
             for j in range(values.shape[1]):
@@ -1715,7 +1715,7 @@ class FrameColumnApply(FrameApply):
 
         jitted_udf = numba.extending.register_jitable(func)
 
-        @numba.jit(nogil=nogil, parallel=parallel)
+        @numba.jit(nogil=nogil, parallel=parallel)  # ty: ignore[dynamic-function-decorator-return]
         def numba_func(values, col_names_index, index, *args):
             results = {}
             # Currently the parallel argument doesn't get passed through here
@@ -1799,7 +1799,7 @@ class FrameColumnApply(FrameApply):
 
 
 class SeriesApply(NDFrameApply):
-    obj: Series
+    obj: Series  # ty: ignore[incompatible-mutable-override]
     axis: AxisInt = 0
     by_row: Literal[False, "compat", "_compat"]  # only relevant for apply()
 
@@ -1837,7 +1837,7 @@ class SeriesApply(NDFrameApply):
             return self.apply_str()
 
         if self.by_row == "_compat":
-            return self.apply_compat()
+            return self.apply_compat()  # ty: ignore[unsound-return]
 
         # self.func is Callable
         return self.apply_standard()
@@ -1849,7 +1849,7 @@ class SeriesApply(NDFrameApply):
             func = self.func
             # string, list-like, and dict-like are entirely handled in super
             assert callable(func)
-            result = func(obj, *self.args, **self.kwargs)
+            result = func(obj, *self.args, **self.kwargs)  # ty: ignore[call-to-function-with-unknown-signature]
         return result
 
     def apply_empty_result(self) -> Series:
@@ -1871,7 +1871,7 @@ class SeriesApply(NDFrameApply):
 
         if callable(func):
             f = com.get_cython_func(func)
-            if f and not self.args and not self.kwargs:
+            if f and not self.args and not self.kwargs:  # ty: ignore[truthiness-test-of-none-union]
                 return obj.apply(func, by_row=False)
 
         try:
@@ -1887,9 +1887,9 @@ class SeriesApply(NDFrameApply):
 
         if isinstance(func, np.ufunc):
             with np.errstate(all="ignore"):
-                return func(obj, *self.args, **self.kwargs)
+                return func(obj, *self.args, **self.kwargs)  # ty: ignore[unsound-return]
         elif not self.by_row:
-            return func(obj, *self.args, **self.kwargs)
+            return func(obj, *self.args, **self.kwargs)  # ty: ignore[unsound-return]
 
         if self.args or self.kwargs:
             # _map_values does not support args/kwargs
@@ -1956,7 +1956,7 @@ class GroupByApply(Apply):
             selected_obj = obj._selected_obj
         else:
             selected_obj = obj._obj_with_exclusions
-            if kwargs.get("numeric_only") and isinstance(obj, BaseGroupBy):
+            if kwargs.get("numeric_only") and isinstance(obj, BaseGroupBy):  # ty: ignore[truthiness-test-of-none-union]
                 # match DataFrameGroupBy reductions, GH#53839
                 selected_obj = selected_obj._get_numeric_data()
 
@@ -1965,9 +1965,9 @@ class GroupByApply(Apply):
         with com.temp_setattr(
             obj, "as_index", True, condition=hasattr(obj, "as_index")
         ):
-            keys, results = self.compute_list_like(op_name, selected_obj, kwargs)
+            keys, results = self.compute_list_like(op_name, selected_obj, kwargs)  # ty: ignore[invalid-argument-type]
         result = self.wrap_results_list_like(keys, results)
-        return result
+        return result  # ty: ignore[invalid-explicit-return]
 
     def agg_or_apply_dict_like(
         self, op_name: Literal["agg", "apply"]
@@ -1990,15 +1990,18 @@ class GroupByApply(Apply):
             obj, "as_index", True, condition=hasattr(obj, "as_index")
         ):
             result_index, result_data = self.compute_dict_like(
-                op_name, selected_obj, selection, kwargs
+                op_name,
+                selected_obj,  # ty: ignore[invalid-argument-type]
+                selection,
+                kwargs,
             )
-        result = self.wrap_results_dict_like(selected_obj, result_index, result_data)
-        return result
+        result = self.wrap_results_dict_like(selected_obj, result_index, result_data)  # ty: ignore[invalid-argument-type]
+        return result  # ty: ignore[unsound-return]
 
 
 class ResamplerWindowApply(GroupByApply):
     axis: AxisInt = 0
-    obj: Resampler | BaseWindow
+    obj: Resampler | BaseWindow  # ty: ignore[incompatible-mutable-override]
 
     def __init__(
         self,
@@ -2032,7 +2035,7 @@ def _groupby_result_index(obj: BaseGroupBy[Any]) -> Index:
 
     if isinstance(obj, Resampler):
         # a groupby-resample has no single grouper to take the index from
-        return obj.size().index
+        return obj.size().index  # ty: ignore[unsound-return]
     return obj._grouper.result_index
 
 
@@ -2156,7 +2159,7 @@ def reconstruct_func(
         if normalization_needed:
             func, columns, order = normalize_keyword_aggregation(  # type: ignore[assignment]
                 converted_kwargs
-            )
+            )  # ty: ignore[invalid-assignment]
         else:
             # When names match, convert to dict format {column: aggfunc}
             # and disable relabeling since no reordering is needed
@@ -2255,7 +2258,7 @@ def normalize_keyword_aggregation(
     uniquified_aggspec = _make_unique_kwarg_list(aggspec_order)
 
     # get the new index of columns by comparison
-    col_idx_order = Index(uniquified_aggspec).get_indexer(uniquified_order)  # type: ignore[arg-type]
+    col_idx_order = Index(uniquified_aggspec).get_indexer(uniquified_order)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
     return aggspec, columns, col_idx_order
 
 
@@ -2322,7 +2325,7 @@ def relabel_result(
 
     reorder_mask = not isinstance(result, ABCSeries) and len(result.columns) > 1
     for col, fun in func.items():
-        s = result[col].dropna()
+        s = result[col].dropna()  # ty: ignore[missing-union-attribute]
 
         # In the `_aggregate`, the callable names are obtained and used in `result`, and
         # these names are ordered alphabetically. e.g.
@@ -2357,7 +2360,7 @@ def relabel_result(
         # it based on the whole user-provided names.
         if not s.empty:
             s.index = reordered_indexes[idx : idx + len(fun)]
-        reordered_result_in_dict[col] = s.reindex(columns)
+        reordered_result_in_dict[col] = s.reindex(columns)  # ty: ignore[invalid-assignment]
         idx = idx + len(fun)
     return reordered_result_in_dict
 
@@ -2376,10 +2379,10 @@ def reconstruct_and_relabel_result(result, func, **kwargs) -> DataFrame | Series
         assert columns is not None
         assert order is not None
 
-        result_in_dict = relabel_result(result, func, columns, order)
+        result_in_dict = relabel_result(result, func, columns, order)  # ty: ignore[invalid-argument-type]
         result = DataFrame(result_in_dict, index=columns)
 
-    return result
+    return result  # ty: ignore[unsound-return]
 
 
 # TODO: Can't use, because mypy doesn't like us setting __name__
@@ -2416,7 +2419,7 @@ def _managle_lambda_list(aggfuncs: Sequence[Any]) -> Sequence[Any]:
         if com.get_callable_name(aggfunc) == "<lambda>":
             aggfunc = partial(aggfunc)
             # error: "partial[Any]" has no attribute "__name__"; maybe "__new__"?
-            aggfunc.__name__ = f"<lambda_{i}>"  # type: ignore[attr-defined]
+            aggfunc.__name__ = f"<lambda_{i}>"  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
             i += 1
         mangled_aggfuncs.append(aggfunc)
 

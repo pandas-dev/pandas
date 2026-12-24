@@ -346,12 +346,12 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
     _HANDLED_TYPES = (Index, ExtensionArray, np.ndarray)
 
     _name: Hashable
-    _metadata: list[str] = ["_name"]
+    _metadata: list[str] = ["_name"]  # ty: ignore[invalid-type-form]
     _internal_names_set = {"index", "name"} | NDFrame._internal_names_set
     _accessors = {"dt", "cat", "str", "sparse"}
     _hidden_attrs = (
         base.IndexOpsMixin._hidden_attrs | NDFrame._hidden_attrs | frozenset([])
-    )
+    )  # ty: ignore[unsound-assignment]
 
     def __init_subclass__(cls, **kwargs) -> None:
         super().__init_subclass__(**kwargs)
@@ -368,7 +368,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         base.IndexOpsMixin.hasnans.fget,  # type: ignore[attr-defined]
         doc=base.IndexOpsMixin.hasnans.__doc__,
     )
-    _mgr: SingleBlockManager
+    _mgr: SingleBlockManager  # ty: ignore[incompatible-mutable-override]
 
     # ----------------------------------------------------------------------
     # Constructors
@@ -388,7 +388,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             and dtype is None
             and (copy is False or copy is None)
         ):
-            if not allow_mgr:
+            if not allow_mgr:  # ty: ignore[redundant-condition-strict]
                 # GH#52419
                 warnings.warn(
                     f"Passing a {type(data).__name__} to {type(self).__name__} "
@@ -414,7 +414,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         if isinstance(data, SingleBlockManager) and not copy:
             data = data.copy(deep=False)
 
-            if not allow_mgr:
+            if not allow_mgr:  # ty: ignore[redundant-condition-strict]
                 warnings.warn(
                     f"Passing a {type(data).__name__} to {type(self).__name__} "
                     "is deprecated and will raise in a future version. "
@@ -460,7 +460,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
                 refs = data._references
 
         elif isinstance(data, np.ndarray):
-            if len(data.dtype):
+            if len(data.dtype):  # ty: ignore[invalid-argument-type]
                 # GH#13296 we are dealing with a compound dtype, which
                 #  should be treated as 2D
                 raise ValueError(
@@ -477,7 +477,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
                 if data._has_no_reference(0):
                     copy = False
         elif isinstance(data, Mapping):
-            data, index = self._init_dict(data, index, dtype)
+            data, index = self._init_dict(data, index, dtype)  # ty: ignore[invalid-argument-type]
             dtype = None
             copy = False
         elif isinstance(data, SingleBlockManager):
@@ -1084,7 +1084,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
 
     # indexers
     @property
-    def axes(self) -> list[Index]:
+    def axes(self) -> list[Index]:  # ty: ignore[invalid-type-form]
         """
         Return a list of the row axis labels.
         """
@@ -1116,9 +1116,9 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         mgr = self._mgr.get_slice(slobj, axis=axis, new_index=new_index)
         out = self._constructor_from_mgr(mgr, axes=mgr.axes)
         out._name = self._name
-        return out.__finalize__(self)
+        return out.__finalize__(self)  # ty: ignore[unsound-return]
 
-    def __getitem__(self, key):
+    def __getitem__(self, key):  # ty: ignore[lost-keyword-for-regular-parameter]
         check_dict_or_set_indexers(key)
         key = com.apply_if_callable(key, self)
 
@@ -1184,7 +1184,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             # mpl compat if we look up e.g. ser[:, np.newaxis];
             #  see tests.series.timeseries.test_mpl_compat_hack
             # the asarray is needed to avoid returning a 2D DatetimeArray
-            result = np.asarray(self._values[key])
+            result = np.asarray(self._values[key])  # ty: ignore[invalid-argument-type]
             disallow_ndim_indexing(result)
             return result
 
@@ -1193,14 +1193,14 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
 
         # If key is contained, would have returned by now
         indexer, new_index = self.index.get_loc_level(key)
-        new_ser = self._constructor(self._values[indexer], index=new_index, copy=False)
+        new_ser = self._constructor(self._values[indexer], index=new_index, copy=False)  # ty: ignore[invalid-argument-type]
         if isinstance(indexer, slice):
             new_ser._mgr.add_references(self._mgr)
         return new_ser.__finalize__(self)
 
     def _get_rows_with_mask(self, indexer: npt.NDArray[np.bool_]) -> Series:
         new_mgr = self._mgr.get_rows_with_mask(indexer)
-        return self._constructor_from_mgr(new_mgr, axes=new_mgr.axes).__finalize__(self)
+        return self._constructor_from_mgr(new_mgr, axes=new_mgr.axes).__finalize__(self)  # ty: ignore[unsound-return]
 
     def _get_value(self, label, takeable: bool = False):
         """
@@ -1234,7 +1234,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
                 )
 
             new_index = mi[loc]
-            new_index = maybe_droplevels(new_index, label)
+            new_index = maybe_droplevels(new_index, label)  # ty: ignore[invalid-argument-type]
             new_ser = self._constructor(
                 new_values, index=new_index, name=self.name, copy=False
             )
@@ -1622,7 +1622,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
                 if not isinstance(level, (tuple, list)):
                     level_list = [level]
                 else:
-                    level_list = level
+                    level_list = level  # ty: ignore[unsound-assignment]
                 level_list = [self.index._get_level_number(lev) for lev in level_list]
                 if len(level_list) < self.index.nlevels:
                     new_index = self.index.droplevel(level_list)  # type: ignore[assignment]
@@ -1656,14 +1656,14 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
     # Rendering Methods
 
     @reprlib.recursive_repr("...")  # GH#25833
-    def __repr__(self) -> str:
+    def __repr__(self) -> str:  # ty: ignore[invalid-type-form]
         """
         Return a string representation for a particular Series.
         """
         repr_params = fmt.get_series_repr_params()
         return self.to_string(**repr_params)
 
-    def _repr_html_(self) -> str | None:
+    def _repr_html_(self) -> str | None:  # ty: ignore[invalid-type-form]
         """
         Return a html representation for a particular Series.
 
@@ -1702,7 +1702,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         destination: None = ...,
         /,
         *,
-        na_rep: str | lib.NoDefault = ...,
+        na_rep: str | lib.NoDefault = ...,  # ty: ignore[invalid-type-form]
         float_format: fmt.FloatFormatType | None = ...,
         header: bool = ...,
         index: bool = ...,
@@ -1711,15 +1711,15 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         name=...,
         max_rows: int | None = ...,
         min_rows: int | None = ...,
-    ) -> str: ...
+    ) -> str: ...  # ty: ignore[invalid-type-form]
 
     @overload
     def to_string(
         self,
-        destination: FilePath | WriteBuffer[str],
+        destination: FilePath | WriteBuffer[str],  # ty: ignore[invalid-type-form]
         /,
         *,
-        na_rep: str | lib.NoDefault = ...,
+        na_rep: str | lib.NoDefault = ...,  # ty: ignore[invalid-type-form]
         float_format: fmt.FloatFormatType | None = ...,
         header: bool = ...,
         index: bool = ...,
@@ -1736,9 +1736,9 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
     )
     def to_string(
         self,
-        destination: FilePath | WriteBuffer[str] | None = None,
+        destination: FilePath | WriteBuffer[str] | None = None,  # ty: ignore[invalid-type-form]
         /,
-        na_rep: str | lib.NoDefault = lib.no_default,
+        na_rep: str | lib.NoDefault = lib.no_default,  # ty: ignore[invalid-type-form]
         float_format: fmt.FloatFormatType | None = None,
         header: bool = True,
         index: bool = True,
@@ -1747,7 +1747,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         name: bool = False,
         max_rows: int | None = None,
         min_rows: int | None = None,
-    ) -> str | None:
+    ) -> str | None:  # ty: ignore[invalid-type-form]
         """
         Render a string representation of the Series.
 
@@ -1828,7 +1828,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         if destination is None:
             return result
         elif hasattr(destination, "write"):
-            destination.write(result)
+            destination.write(result)  # ty: ignore[not-callable]
         else:
             with open(destination, "w", encoding="utf-8") as f:
                 f.write(result)
@@ -1840,19 +1840,19 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         destination: None = ...,
         /,
         *,
-        mode: str = ...,
+        mode: str = ...,  # ty: ignore[invalid-type-form]
         index: bool = ...,
         storage_options: StorageOptions | None = ...,
         **kwargs,
-    ) -> str: ...
+    ) -> str: ...  # ty: ignore[invalid-type-form]
 
     @overload
     def to_markdown(
         self,
-        destination: IO[str],
+        destination: IO[str],  # ty: ignore[invalid-type-form]
         /,
         *,
-        mode: str = ...,
+        mode: str = ...,  # ty: ignore[invalid-type-form]
         index: bool = ...,
         storage_options: StorageOptions | None = ...,
         **kwargs,
@@ -1861,14 +1861,14 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
     @overload
     def to_markdown(
         self,
-        destination: IO[str] | None,
+        destination: IO[str] | None,  # ty: ignore[invalid-type-form]
         /,
         *,
-        mode: str = ...,
+        mode: str = ...,  # ty: ignore[invalid-type-form]
         index: bool = ...,
         storage_options: StorageOptions | None = ...,
         **kwargs,
-    ) -> str | None: ...
+    ) -> str | None: ...  # ty: ignore[invalid-type-form]
 
     @deprecate_first_arg_keyword(Pandas4Warning, "buf")
     @deprecate_nonkeyword_arguments(
@@ -1876,13 +1876,13 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
     )
     def to_markdown(
         self,
-        destination: IO[str] | None = None,
+        destination: IO[str] | None = None,  # ty: ignore[invalid-type-form]
         /,
-        mode: str = "wt",
+        mode: str = "wt",  # ty: ignore[invalid-type-form]
         index: bool = True,
         storage_options: StorageOptions | None = None,
         **kwargs,
-    ) -> str | None:
+    ) -> str | None:  # ty: ignore[invalid-type-form]
         """
         Print Series in Markdown-friendly format.
 
@@ -2037,7 +2037,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
     def to_dict(
         self,
         *,
-        into: type[MutableMappingT] | MutableMappingT = dict,  # type: ignore[assignment]
+        into: type[MutableMappingT] | MutableMappingT = dict,  # type: ignore[assignment]  # ty: ignore[invalid-parameter-default]
     ) -> MutableMappingT:
         """
         Convert Series to {label -> value} dict or dict-like object.
@@ -2140,7 +2140,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
 
         mgr = self._mgr.to_2d_mgr(columns)
         df = self._constructor_expanddim_from_mgr(mgr, axes=mgr.axes)
-        return df.__finalize__(self, method="to_frame")
+        return df.__finalize__(self, method="to_frame")  # ty: ignore[unsound-return]
 
     @classmethod
     def from_arrow(cls, data: ArrowArrayExportable | ArrowStreamExportable) -> Series:
@@ -2211,7 +2211,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             pass
         ser.name = name
 
-        return ser
+        return ser  # ty: ignore[invalid-explicit-return]
 
     def _set_name(self, name, inplace: bool = False) -> Series:
         """
@@ -2496,7 +2496,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         >>> s.count()
         2
         """
-        return maybe_unbox_numpy_scalar(notna(self._values).sum().astype("int64"))
+        return maybe_unbox_numpy_scalar(notna(self._values).sum().astype("int64"))  # ty: ignore[unsound-return]
 
     def mode(self, dropna: bool = True) -> Series:
         """
@@ -2919,7 +2919,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         """
         axis = self._get_axis_number(axis)
         iloc = self.argmin(axis, skipna, *args, **kwargs)
-        return self.index[iloc]
+        return self.index[iloc]  # ty: ignore[unsound-return]
 
     def idxmax(self, axis: Axis = 0, skipna: bool = True, *args, **kwargs) -> Hashable:
         """
@@ -2981,7 +2981,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         """
         axis = self._get_axis_number(axis)
         iloc = self.argmax(axis, skipna, *args, **kwargs)
-        return self.index[iloc]
+        return self.index[iloc]  # ty: ignore[unsound-return]
 
     def round(self, decimals: int = 0, *args, **kwargs) -> Series:
         """
@@ -3037,14 +3037,14 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
 
         if is_object_dtype(self.dtype):
             values = self._values
-            result = lib.map_infer(values, lambda x: round(x, decimals), convert=False)
+            result = lib.map_infer(values, lambda x: round(x, decimals), convert=False)  # ty: ignore[no-matching-overload]
             return self._constructor(result, index=self.index, copy=False).__finalize__(
                 self, method="round"
             )
         new_mgr = self._mgr.round(decimals=decimals)
         return self._constructor_from_mgr(new_mgr, axes=new_mgr.axes).__finalize__(
             self, method="round"
-        )
+        )  # ty: ignore[unsound-return]
 
     @overload
     def quantile(
@@ -3131,7 +3131,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             return self._constructor(result, index=idx, name=self.name)
         else:
             # scalar
-            return result.iloc[0]
+            return result.iloc[0]  # ty: ignore[unsound-return]
 
     def corr(
         self,
@@ -3222,7 +3222,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
                 this_values, other_values, method=method, min_periods=min_periods
             )
             result = maybe_unbox_numpy_scalar(result, object_with_dtype=self)
-            return result
+            return result  # ty: ignore[unsound-return]
 
         raise ValueError(
             "method must be either 'pearson', "
@@ -3278,7 +3278,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             this_values, other_values, min_periods=min_periods, ddof=ddof
         )
         result = maybe_unbox_numpy_scalar(result, object_with_dtype=self)
-        return result
+        return result  # ty: ignore[unsound-return]
 
     @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def describe(
@@ -3622,7 +3622,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         value: NumpyValueArrayLike | ExtensionArray,
         side: Literal["left", "right"] = "left",
         sorter: NumpySorter | None = None,
-    ) -> npt.NDArray[np.intp] | np.intp:
+    ) -> npt.NDArray[np.intp] | np.intp:  # ty: ignore[incompatible-method-override]
         """
         Find indices where elements should be inserted to maintain order.
 
@@ -3823,7 +3823,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             keep_shape=keep_shape,
             keep_equal=keep_equal,
             result_names=result_names,
-        )
+        )  # ty: ignore[unsound-return]
 
     def combine(
         self,
@@ -3917,7 +3917,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         if fill_value is None:
             fill_value = maybe_unbox_numpy_scalar(
                 na_value_for_dtype(self.dtype, compat=False)
-            )
+            )  # ty: ignore[unsound-assignment]
 
         def values_for_func(obj: Series) -> ArrayLike:
             if using_python_scalars():
@@ -4046,7 +4046,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
 
         combined = concat([this, other])
         combined = combined.reindex(new_index)
-        return combined.__finalize__(self, method="combine_first")
+        return combined.__finalize__(self, method="combine_first")  # ty: ignore[unsound-return]
 
     def update(self, other: Series | Sequence[Any] | Mapping[Any, Any]) -> None:
         """
@@ -5075,7 +5075,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         dtype: object
         """
         if isinstance(self.dtype, ExtensionDtype):
-            values, counts = self._values._explode()
+            values, counts = self._values._explode()  # ty: ignore[missing-union-attribute]
         elif len(self) and is_object_dtype(self.dtype):
             values, counts = reshape.explode(np.asarray(self._values))
         else:
@@ -5085,7 +5085,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         if ignore_index:
             index: Index = default_index(len(values))
         else:
-            index = self.index.repeat(counts)
+            index = self.index.repeat(counts)  # ty: ignore[invalid-argument-type]
 
         return self._constructor(values, index=index, name=self.name, copy=False)
 
@@ -5320,7 +5320,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
                 )
             if not hasattr(engine, "__pandas_udf__"):
                 raise ValueError(f"Not a valid engine: {engine!r}")
-            result = engine.__pandas_udf__.map(  # type: ignore[attr-defined]
+            result = engine.__pandas_udf__.map(  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
                 data=self,
                 func=func,
                 args=(),
@@ -5441,9 +5441,9 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             func = dict(kwargs.items())
             kwargs = {}
 
-        op = SeriesApply(self, func, args=args, kwargs=kwargs)
+        op = SeriesApply(self, func, args=args, kwargs=kwargs)  # ty: ignore[invalid-argument-type]
         result = op.agg()
-        return result
+        return result  # ty: ignore[invalid-explicit-return]
 
     agg = aggregate
 
@@ -5883,7 +5883,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
                 inplace=inplace,
                 level=level,
                 errors=errors,
-            )
+            )  # ty: ignore[no-matching-overload, unsound-return]
         else:
             return self._set_name(index, inplace=inplace)
 
@@ -5958,7 +5958,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         fill_value: Scalar | None = None,
         limit: int | None = None,
         tolerance=None,
-    ) -> Series:
+    ) -> Series:  # ty: ignore[incompatible-method-override]
         """
         Conform Series to new index with optional filling logic.
 
@@ -6233,7 +6233,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         axis: Axis = 0,
         copy: bool | lib.NoDefault = lib.no_default,
         inplace: bool | lib.NoDefault = lib.no_default,
-    ) -> Self | None:
+    ) -> Self | None:  # ty: ignore[incompatible-method-override]
         """
         Set the name of the axis for the index.
 
@@ -6521,9 +6521,9 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
     def info(
         self,
         verbose: bool | None = None,
-        buf: IO[str] | None = None,
+        buf: IO[str] | None = None,  # ty: ignore[invalid-type-form]
         max_cols: int | None = None,
-        memory_usage: bool | str | None = None,
+        memory_usage: bool | str | None = None,  # ty: ignore[invalid-type-form]
         show_counts: bool = True,
     ) -> None:
         """
@@ -6869,7 +6869,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
 
     def case_when(
         self,
-        caselist: list[
+        caselist: list[  # ty: ignore[invalid-type-form]
             tuple[
                 ArrayLike | Callable[[Series], Series | np.ndarray | Sequence[bool]],
                 ArrayLike | Scalar | Callable[[Series], Series | np.ndarray],
@@ -7396,7 +7396,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
 
     def to_period(
         self,
-        freq: str | None = None,
+        freq: str | None = None,  # ty: ignore[invalid-type-form]
         copy: bool | lib.NoDefault = lib.no_default,
     ) -> Series:
         """
@@ -7460,10 +7460,10 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
 
     # ----------------------------------------------------------------------
     # Add index
-    _AXIS_ORDERS: list[Literal["index", "columns"]] = ["index"]
+    _AXIS_ORDERS: list[Literal["index", "columns"]] = ["index"]  # ty: ignore[invalid-type-form]
     _AXIS_LEN = len(_AXIS_ORDERS)
-    _info_axis_number: Literal[0] = 0
-    _info_axis_name: Literal["index"] = "index"
+    _info_axis_number: Literal[0] = 0  # ty: ignore[incompatible-mutable-override]
+    _info_axis_name: Literal["index"] = "index"  # ty: ignore[incompatible-mutable-override]
 
     index = properties.AxisProperty(
         axis=0,
@@ -7555,11 +7555,11 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         rvalues = extract_array(other, extract_numpy=True, extract_range=True)
 
         res_values = ops.logical_op(lvalues, rvalues, op)
-        return self._construct_result(res_values, name=res_name, other=other)
+        return self._construct_result(res_values, name=res_name, other=other)  # ty: ignore[unsound-return]
 
     def _arith_method(self, other, op) -> Series:
         self, other = self._align_for_op(other)
-        return base.IndexOpsMixin._arith_method(self, other, op)
+        return base.IndexOpsMixin._arith_method(self, other, op)  # ty: ignore[unsound-return]
 
     def _align_for_op(self, right, align_asobject: bool = False):
         """align lhs and rhs Series"""
@@ -7623,7 +7623,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         name = ops.get_op_result_name(self, other)
 
         out = this._construct_result(result, name, other)
-        return cast("Series", out)
+        return cast("Series", out)  # ty: ignore[redundant-cast]
 
     @overload
     def _construct_result(
@@ -7687,7 +7687,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
     def _flex_method(
         self, other, op, *, level=None, fill_value=None, axis: Axis = 0
     ) -> Series:
-        if axis is not None:
+        if axis is not None:  # ty: ignore[redundant-condition-strict]
             self._get_axis_number(axis)
 
         res_name = ops.get_op_result_name(self, other)
@@ -7721,10 +7721,10 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         else:
             if fill_value is not None:
                 if isna(other):
-                    return op(self, fill_value)
+                    return op(self, fill_value)  # ty: ignore[unsound-return]
                 self = self.fillna(fill_value)
 
-            return op(self, other)
+            return op(self, other)  # ty: ignore[unsound-return]
 
     @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def eq(
@@ -9219,7 +9219,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         self,
         op,
         # error: Variable "pandas.core.series.Series.str" is not valid as a type
-        name: str,  # type: ignore[valid-type]
+        name: str,  # type: ignore[valid-type]  # ty: ignore[invalid-type-form]
         *,
         axis: Axis = 0,
         skipna: bool = True,
@@ -9235,7 +9235,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         """
         delegate = self._values
 
-        if axis is not None:
+        if axis is not None:  # ty: ignore[redundant-condition-strict]
             self._get_axis_number(axis)
 
         if isinstance(delegate, ExtensionArray):
@@ -9270,7 +9270,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         bool_only: bool = False,
         skipna: bool = True,
         **kwargs,
-    ) -> bool:
+    ) -> bool:  # ty: ignore[incompatible-method-override]
         """
         Return whether any element is True, potentially over an axis.
 
@@ -9394,7 +9394,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             numeric_only=bool_only,
             skipna=skipna,
             filter_type="bool",
-        )
+        )  # ty: ignore[unsound-return]
 
     @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def all(
@@ -9500,7 +9500,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             numeric_only=bool_only,
             skipna=skipna,
             filter_type="bool",
-        )
+        )  # ty: ignore[unsound-return]
 
     @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def min(

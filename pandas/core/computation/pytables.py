@@ -100,7 +100,7 @@ class Term(ops.Term):
 
     # read-only property overwriting read/write property
     @property  # type: ignore[misc]
-    def value(self):
+    def value(self):  # ty: ignore[incompatible-property-override]
         return self._value
 
 
@@ -180,7 +180,7 @@ class BinOp(ops.BinOp):
         elif not (is_term(left) or is_term(right)):
             res = pr(left.prune(klass), right.prune(klass))
 
-        return res
+        return res  # ty: ignore[possibly-unresolved-reference]
 
     def conform(self, rhs):
         """inplace conform rhs"""
@@ -244,7 +244,7 @@ class BinOp(ops.BinOp):
                 return f"(({lhs} <= {val}) | ({lhs} > {val}))"
             op = "<=" if self.op in ("<", "<=") else ">"
             return f"({lhs} {op} {val})"
-        kind = ensure_decoded(self.kind) or ""
+        kind = ensure_decoded(self.kind) or ""  # ty: ignore[invalid-argument-type]
         if self.op in ("<", "<=") and kind.startswith(("datetime", "timedelta")):
             # datetime64/timedelta64 columns are stored as int64 with NaT as
             # iNaT, which sorts below every real value, so an unguarded "less
@@ -263,8 +263,8 @@ class BinOp(ops.BinOp):
                 return pprint_thing_encoded(value, encoding=self.encoding)
             return pprint_thing(value)
 
-        kind = ensure_decoded(self.kind)
-        meta = ensure_decoded(self.meta)
+        kind = ensure_decoded(self.kind)  # ty: ignore[invalid-argument-type]
+        meta = ensure_decoded(self.meta)  # ty: ignore[invalid-argument-type]
         if kind == "datetime" or (kind and kind.startswith("datetime64")):
             if isinstance(conv_val, (int, float)):
                 conv_val = stringify(conv_val)
@@ -302,7 +302,7 @@ class BinOp(ops.BinOp):
                 )
             metadata = extract_array(self.metadata, extract_numpy=True)
             result: npt.NDArray[np.intp] | np.intp | int
-            if conv_val not in metadata:
+            if conv_val not in metadata:  # ty: ignore[unsupported-operator]
                 # GH#22977 value is not a category; use -2 as a code that
                 # matches no row, unlike -1 which is the code for NaN values.
                 result = -2
@@ -380,7 +380,7 @@ class FilterBinOp(BinOp):
         return [self.filter]
 
     # error: Signature of "evaluate" incompatible with supertype "BinOp"
-    def evaluate(self) -> Self | None:  # type: ignore[override]
+    def evaluate(self) -> Self | None:  # type: ignore[override]  # ty: ignore[incompatible-method-override]
         if not self.is_valid:
             raise ValueError(f"query term is not valid [{self}]")
 
@@ -434,7 +434,7 @@ class ConditionBinOp(BinOp):
         return self.condition
 
     # error: Signature of "evaluate" incompatible with supertype "BinOp"
-    def evaluate(self) -> Self | None:  # type: ignore[override]
+    def evaluate(self) -> Self | None:  # type: ignore[override]  # ty: ignore[incompatible-method-override]
         if not self.is_valid:
             raise ValueError(f"query term is not valid [{self}]")
 
@@ -493,7 +493,7 @@ class UnaryOp(ops.UnaryOp):
 
 class PyTablesExprVisitor(BaseExprVisitor):
     const_type: ClassVar[type[ops.Term]] = Constant
-    term_type: ClassVar[type[Term]] = Term
+    term_type: ClassVar[type[Term]] = Term  # ty: ignore[incompatible-mutable-override]
 
     def __init__(self, env, engine, parser, **kwargs) -> None:
         super().__init__(env, engine, parser)
@@ -630,7 +630,7 @@ class PyTablesExpr(expr.Expr):
     """
 
     _visitor: PyTablesExprVisitor | None
-    env: PyTablesScope
+    env: PyTablesScope  # ty: ignore[incompatible-mutable-override]
     expr: str
 
     def __init__(
@@ -689,14 +689,14 @@ class PyTablesExpr(expr.Expr):
     def evaluate(self):
         """create and return the numexpr condition and filter"""
         try:
-            self.condition = self.terms.prune(ConditionBinOp)
+            self.condition = self.terms.prune(ConditionBinOp)  # ty: ignore[missing-union-attribute]
         except AttributeError as err:
             raise ValueError(
                 f"cannot process expression [{self.expr}], [{self}] "
                 "is not a valid condition"
             ) from err
         try:
-            self.filter = self.terms.prune(FilterBinOp)
+            self.filter = self.terms.prune(FilterBinOp)  # ty: ignore[missing-union-attribute]
         except AttributeError as err:
             raise ValueError(
                 f"cannot process expression [{self.expr}], [{self}] "

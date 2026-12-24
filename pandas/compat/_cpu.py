@@ -63,7 +63,7 @@ def _cgroup_cpu_quota() -> float | None:
     # cgroup v1
     quota = _read_sysfs_int("/sys/fs/cgroup/cpu/cpu.cfs_quota_us")
     period = _read_sysfs_int("/sys/fs/cgroup/cpu/cpu.cfs_period_us")
-    if quota and quota > 0 and period and period > 0:
+    if quota and quota > 0 and period and period > 0:  # ty: ignore[truthiness-test-of-none-union]
         return quota / period
     return None
 

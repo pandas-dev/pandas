@@ -214,15 +214,15 @@ def convert_json_field_to_pandas_type(field) -> str | CategoricalDtype:
     """
     typ = field["type"]
     if typ == "string":
-        return field.get("extDtype", None)
+        return field.get("extDtype", None)  # ty: ignore[unsound-return]
     elif typ == "integer":
-        return field.get("extDtype", "int64")
+        return field.get("extDtype", "int64")  # ty: ignore[unsound-return]
     elif typ == "number":
-        return field.get("extDtype", "float64")
+        return field.get("extDtype", "float64")  # ty: ignore[unsound-return]
     elif typ == "boolean":
-        return field.get("extDtype", "bool")
+        return field.get("extDtype", "bool")  # ty: ignore[unsound-return]
     elif typ == "object":
-        return field.get("extDtype", "object")
+        return field.get("extDtype", "object")  # ty: ignore[unsound-return]
     elif typ == "duration":
         return "timedelta64"
     elif typ == "datetime":
@@ -242,7 +242,7 @@ def convert_json_field_to_pandas_type(field) -> str | CategoricalDtype:
                 categories=field["constraints"]["enum"], ordered=field["ordered"]
             )
         elif "extDtype" in field:
-            return registry.find(field["extDtype"])
+            return registry.find(field["extDtype"])  # ty: ignore[unsound-return]
         else:
             return "object"
 
@@ -319,7 +319,7 @@ def build_table_schema(
 'pandas_version': '1.4.0'}
     """
     if index is True:
-        data = set_default_names(data)
+        data = set_default_names(data)  # ty: ignore[unsound-assignment]
 
     schema: dict[str, Any] = {}
     fields = []
@@ -327,7 +327,7 @@ def build_table_schema(
     if index:
         if data.index.nlevels > 1:
             data.index = cast("MultiIndex", data.index)
-            for level, name in zip(data.index.levels, data.index.names, strict=True):
+            for level, name in zip(data.index.levels, data.index.names, strict=True):  # ty: ignore[missing-union-attribute]
                 new_field = convert_pandas_type_to_json_field(level)
                 new_field["name"] = name
                 fields.append(new_field)

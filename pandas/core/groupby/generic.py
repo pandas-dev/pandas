@@ -217,7 +217,7 @@ class SeriesGroupBy(GroupBy[Series]):
     def _wrap_agged_manager(self, mgr: Manager) -> Series:
         out = self.obj._constructor_from_mgr(mgr, axes=mgr.axes)
         out._name = self.obj.name
-        return out
+        return out  # ty: ignore[unsound-return]
 
     def _get_data_to_aggregate(
         self, *, numeric_only: bool = False, name: str | None = None
@@ -231,7 +231,7 @@ class SeriesGroupBy(GroupBy[Series]):
                 f"Cannot use {kwd_name}=True with "
                 f"{type(self).__name__}.{name} and non-numeric dtypes."
             )
-        return single
+        return single  # ty: ignore[unsound-return]
 
     def apply(self, func, *args, **kwargs) -> Series:
         """
@@ -487,7 +487,7 @@ class SeriesGroupBy(GroupBy[Series]):
                 kwargs["engine"] = engine
             if engine_kwargs is not None:
                 kwargs["engine_kwargs"] = engine_kwargs
-            return getattr(self, func)(*args, **kwargs)
+            return getattr(self, func)(*args, **kwargs)  # ty: ignore[unsound-return]
 
         elif isinstance(func, abc.Iterable):
             # Catch instances of lists / tuples
@@ -508,7 +508,7 @@ class SeriesGroupBy(GroupBy[Series]):
             if maybe_use_numba(engine):
                 return self._aggregate_with_numba(
                     func, *args, engine_kwargs=engine_kwargs, **kwargs
-                )
+                )  # ty: ignore[unsound-return]
 
             if self.ngroups == 0:
                 # e.g. test_evaluate_with_empty_groups without any groups to
@@ -523,8 +523,8 @@ class SeriesGroupBy(GroupBy[Series]):
                         index=self._grouper.result_index,
                         dtype=obj.dtype,
                     )
-                )
-            return self._python_agg_general(func, *args, **kwargs)
+                )  # ty: ignore[unsound-return]
+            return self._python_agg_general(func, *args, **kwargs)  # ty: ignore[unsound-return]
 
     agg = aggregate
 
@@ -620,7 +620,7 @@ class SeriesGroupBy(GroupBy[Series]):
             # keep all-NaN rows created while re-indexing
             res_ser = res_df.stack()
             res_ser.name = self.obj.name
-            return res_ser
+            return res_ser  # ty: ignore[unsound-return]
         elif isinstance(values[0], (Series, DataFrame)):
             result = self._concat_objects(
                 values,
@@ -629,7 +629,7 @@ class SeriesGroupBy(GroupBy[Series]):
             )
             if isinstance(result, Series):
                 result.name = self.obj.name
-            return result.__finalize__(self.obj, method="groupby")
+            return result.__finalize__(self.obj, method="groupby")  # ty: ignore[unsound-return]
         else:
             # GH #6265 #24880
             result = self.obj._constructor(
@@ -812,7 +812,7 @@ class SeriesGroupBy(GroupBy[Series]):
         if maybe_use_numba(engine):
             return self._transform_with_numba(
                 func, *args, engine_kwargs=engine_kwargs, **kwargs
-            )
+            )  # ty: ignore[unsound-return]
         assert callable(func)
         klass = self.obj._constructor
 
@@ -897,7 +897,7 @@ class SeriesGroupBy(GroupBy[Series]):
         # Interpret np.nan as False.
         def true_and_notna(x) -> bool:
             b = wrapper(x)
-            return notna(b) and b
+            return notna(b) and b  # ty: ignore[unsound-return]
 
         try:
             indices = [
@@ -1166,7 +1166,7 @@ class SeriesGroupBy(GroupBy[Series]):
 
         # lab holds the positions of each value's bin in lev, -1 for NA
         cat_ser = cut(Series(val, copy=False), bins, include_lowest=True)
-        cat_obj = cast("Categorical", cat_ser._values)
+        cat_obj = cast("Categorical", cat_ser._values)  # ty: ignore[missing-union-attribute]
         lev = cat_obj.categories
         lab = cat_obj.codes
 
@@ -1240,7 +1240,7 @@ class SeriesGroupBy(GroupBy[Series]):
         # "List[ndarray[Any, Any]]"; expected "List[Union[Union[ExtensionArray,
         # ndarray[Any, Any]], Index, Series]]
         _, idx = get_join_indexers(
-            left,  # type: ignore[arg-type]
+            left,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
             right,
             sort=False,
             how="left",
@@ -1446,7 +1446,7 @@ class SeriesGroupBy(GroupBy[Series]):
 
         return self._cython_agg_general(
             "skew", alt=None, skipna=skipna, numeric_only=numeric_only, **kwargs
-        )
+        )  # ty: ignore[invalid-explicit-return]
 
     def kurt(
         self,
@@ -1528,7 +1528,7 @@ class SeriesGroupBy(GroupBy[Series]):
 
         return self._cython_agg_general(
             "kurt", alt=alt, skipna=skipna, numeric_only=numeric_only, **kwargs
-        )
+        )  # ty: ignore[invalid-explicit-return]
 
     @property
     def plot(self) -> GroupByPlot:
@@ -2342,7 +2342,7 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
             # "Optional[List[str]]", variable has type
             # "Union[Union[Union[ExtensionArray, ndarray[Any, Any]],
             # Index, Series], Sequence[Any]]")
-            result.columns = columns  # type: ignore[assignment]
+            result.columns = columns  # type: ignore[assignment]  # ty: ignore[invalid-assignment]
 
         if result is None:
             # Remove the kwargs we inserted
@@ -2355,7 +2355,7 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
             if maybe_use_numba(engine):
                 return self._aggregate_with_numba(
                     func, *args, engine_kwargs=engine_kwargs, **kwargs
-                )
+                )  # ty: ignore[unsound-return]
             result = self._python_agg_general(func, *args, **kwargs)
 
         if not self.as_index:
@@ -2432,7 +2432,7 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
             # GH 18930
             if not is_hashable(self._selection):
                 # error: Need type annotation for "name"
-                name = tuple(self._selection)  # type: ignore[var-annotated, arg-type]
+                name = tuple(self._selection)  # type: ignore[var-annotated, arg-type]  # ty: ignore[invalid-argument-type]
             else:
                 # error: Incompatible types in assignment
                 # (expression has type "Hashable", variable
@@ -2470,7 +2470,7 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
     ) -> DataFrame | Series:
         kwargs = first_not_none._construct_axes_dict()
         backup = Series(**kwargs)
-        values = [x if (x is not None) else backup for x in values]
+        values = [x if (x is not None) else backup for x in values]  # ty: ignore[redundant-condition-strict]
 
         all_indexed_same = all_indexes_same(x.index for x in values)
 
@@ -2480,7 +2480,7 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
                 values,
                 not_indexed_same=True,
                 is_transform=is_transform,
-            )
+            )  # ty: ignore[unsound-return]
 
         # Combine values
         # vstack+constructor is faster than concat and handles MI-columns
@@ -2570,7 +2570,7 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
             if group.size == 0:
                 continue
             group._pin_deprecated_group_name(name)
-            res = path(group)
+            res = path(group)  # ty: ignore[possibly-unresolved-reference]
 
             res = _wrap_transform_general_frame(self.obj, group, res)
             applied.append(res)
@@ -2912,7 +2912,7 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
         data = self._gotitem(column_name, ndim=1)
         return data.transform(
             agg_func, *args, engine=engine, engine_kwargs=engine_kwargs, **kwargs
-        )
+        )  # ty: ignore[invalid-explicit-return]
 
     def _define_paths(self, func, *args, **kwargs):
         if isinstance(func, str):
@@ -3076,7 +3076,7 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
                     "but expected a scalar bool"
                 )
 
-        return self._apply_filter(indices, dropna)
+        return self._apply_filter(indices, dropna)  # ty: ignore[unsound-return]
 
     def __getitem__(self, key) -> DataFrameGroupBy | SeriesGroupBy:
         # per GH 23566
@@ -3087,7 +3087,7 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
                 "Cannot subset columns with a tuple with more than one element. "
                 "Use a list instead."
             )
-        return super().__getitem__(key)
+        return super().__getitem__(key)  # ty: ignore[unsound-return]
 
     def _gotitem(self, key, ndim: int, subset=None):
         """
@@ -3122,7 +3122,7 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
             if subset is None:
                 subset = self.obj[key]
             return SeriesGroupBy(
-                subset,
+                subset,  # ty: ignore[invalid-argument-type]
                 self.keys,
                 level=self.level,
                 grouper=self._grouper,
@@ -3144,7 +3144,7 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
         mgr = obj._mgr
         if numeric_only:
             mgr = mgr.get_numeric_data()
-        return mgr
+        return mgr  # ty: ignore[unsound-return]
 
     def _wrap_agged_manager(self, mgr: BlockManager) -> DataFrame:
         return self.obj._constructor_from_mgr(mgr, axes=mgr.axes)
@@ -3776,7 +3776,7 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
 
         return self._cython_agg_general(
             "skew", alt=alt, skipna=skipna, numeric_only=numeric_only, **kwargs
-        )
+        )  # ty: ignore[invalid-explicit-return]
 
     def kurt(
         self,
@@ -3885,7 +3885,7 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
 
         return self._cython_agg_general(
             "kurt", alt=None, skipna=skipna, numeric_only=numeric_only, **kwargs
-        )
+        )  # ty: ignore[invalid-explicit-return]
 
     @property
     def plot(self) -> GroupByPlot:
@@ -4344,7 +4344,7 @@ def _wrap_transform_general_frame(
             )
         assert isinstance(res_frame, DataFrame)
         return res_frame
-    elif isinstance(res, DataFrame) and not res.index.is_(group.index):
+    elif isinstance(res, DataFrame) and not res.index.is_(group.index):  # ty: ignore[redundant-condition-strict]
         # columns are aligned after concatenating all groups
         return res.reindex(index=group.index)
     else:

@@ -262,7 +262,7 @@ def read_sas(
     else:
         raise ValueError("unknown SAS format")
 
-    if iterator or chunksize:
+    if iterator or chunksize:  # ty: ignore[truthiness-test-of-none-union]
         return reader
 
     with reader:

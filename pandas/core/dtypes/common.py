@@ -703,7 +703,7 @@ def is_string_dtype(arr_or_dtype) -> bool:
         if is_string_or_object_np_dtype(dtype):
             return True
         try:
-            return dtype == "string"
+            return dtype == "string"  # ty: ignore[unsound-return]
         except TypeError:
             return False
 
@@ -1332,7 +1332,7 @@ def is_arrow_temporal_dtype(dtype: DtypeObj | None) -> bool:
     import pyarrow as pa
 
     pa_type = dtype.pyarrow_dtype
-    return pa.types.is_timestamp(pa_type) or pa.types.is_duration(pa_type)
+    return pa.types.is_timestamp(pa_type) or pa.types.is_duration(pa_type)  # ty: ignore[unsound-return]
 
 
 @set_module("pandas.api.types")
@@ -1565,7 +1565,7 @@ def is_bool_dtype(arr_or_dtype) -> bool:
             return True
         return False
     elif isinstance(dtype, ExtensionDtype):
-        return getattr(dtype, "_is_boolean", False)
+        return getattr(dtype, "_is_boolean", False)  # ty: ignore[unsound-return]
 
     return issubclass(dtype.type, np.bool_)
 
@@ -1721,7 +1721,7 @@ def _is_dtype(arr_or_dtype, condition) -> bool:
         dtype = _get_dtype(arr_or_dtype)
     except (TypeError, ValueError):
         return False
-    return condition(dtype)
+    return condition(dtype)  # ty: ignore[unsound-return]
 
 
 def _get_dtype(arr_or_dtype) -> DtypeObj:
@@ -1774,15 +1774,15 @@ def _is_dtype_type(arr_or_dtype, condition) -> bool:
     bool : if the condition is satisfied for the arr_or_dtype
     """
     if arr_or_dtype is None:
-        return condition(type(None))
+        return condition(type(None))  # ty: ignore[unsound-return]
 
     # fastpath
     if isinstance(arr_or_dtype, np.dtype):
-        return condition(arr_or_dtype.type)
+        return condition(arr_or_dtype.type)  # ty: ignore[unsound-return]
     elif isinstance(arr_or_dtype, type):
         if issubclass(arr_or_dtype, ExtensionDtype):
             arr_or_dtype = arr_or_dtype.type
-        return condition(np.dtype(arr_or_dtype).type)
+        return condition(np.dtype(arr_or_dtype).type)  # ty: ignore[unsound-return]
 
     # if we have an array-like
     if hasattr(arr_or_dtype, "dtype"):
@@ -1790,17 +1790,17 @@ def _is_dtype_type(arr_or_dtype, condition) -> bool:
 
     # we are not possibly a dtype
     elif is_list_like(arr_or_dtype):
-        return condition(type(None))
+        return condition(type(None))  # ty: ignore[unsound-return]
 
     try:
         tipo = pandas_dtype(arr_or_dtype).type
     except (TypeError, ValueError):
         if is_scalar(arr_or_dtype):
-            return condition(type(None))
+            return condition(type(None))  # ty: ignore[unsound-return]
 
         return False
 
-    return condition(tipo)
+    return condition(tipo)  # ty: ignore[unsound-return]
 
 
 def validate_all_hashable(*args, error_name: str | None = None) -> None:
@@ -1823,7 +1823,7 @@ def validate_all_hashable(*args, error_name: str | None = None) -> None:
     None
     """
     if not all(is_hashable(arg) for arg in args):
-        if error_name:
+        if error_name:  # ty: ignore[truthiness-test-of-none-union]
             raise TypeError(f"{error_name} must be a hashable type")
         raise TypeError("All elements must be hashable")
 
@@ -1940,7 +1940,7 @@ def is_all_strings(value: ArrayLike) -> bool:
         else:
             return dtype == np.dtype("object") and lib.is_string_array(
                 np.asarray(value), skipna=False
-            )
+            )  # ty: ignore[unsound-return]
     elif isinstance(dtype, CategoricalDtype):
         return dtype.categories.inferred_type == "string"
     elif isinstance(dtype, ArrowDtype):

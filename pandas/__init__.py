@@ -25,7 +25,7 @@ for _dependency in _hard_dependencies:
             "Please see the traceback for details."
         ) from _e
 
-del _hard_dependencies, _dependency
+del _hard_dependencies, _dependency  # ty: ignore[possibly-unresolved-reference]
 
 try:
     # numpy compat

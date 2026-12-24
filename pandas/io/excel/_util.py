@@ -294,7 +294,7 @@ def pop_header_name(
     # Pop out header name and fill w/blank.
     if is_list_like(index_col):
         assert isinstance(index_col, Iterable)
-        i = max(index_col)
+        i = max(index_col)  # ty: ignore[invalid-argument-type]
     else:
         assert not isinstance(index_col, Iterable)
         i = index_col
@@ -302,7 +302,7 @@ def pop_header_name(
     header_name = row[i]
     header_name = None if header_name == "" else header_name
 
-    return header_name, [*row[:i], "", *row[i + 1 :]]
+    return header_name, [*row[:i], "", *row[i + 1 :]]  # ty: ignore[unsound-return]
 
 
 def combine_kwargs(

@@ -78,17 +78,17 @@ def jit_user_function(func: Callable[..., Any]) -> Callable[..., Any]:
     else:
         numba = import_optional_dependency("numba")
 
-    if numba.extending.is_jitted(func):
+    if numba.extending.is_jitted(func):  # ty: ignore[possibly-missing-submodule]
         # Don't jit a user passed jitted function
         numba_func = func
-    elif getattr(np, func.__name__, False) is func or isinstance(
+    elif getattr(np, func.__name__, False) is func or isinstance(  # ty: ignore[missing-attribute]
         func, types.BuiltinFunctionType
     ):
         # Not necessary to jit builtins or np functions
         # This will mess up register_jitable
         numba_func = func  # type: ignore[assignment]
     else:
-        numba_func = numba.extending.register_jitable(func)  # type: ignore[arg-type]
+        numba_func = numba.extending.register_jitable(func)  # type: ignore[arg-type]  # ty: ignore[possibly-missing-submodule]
 
     return numba_func
 

@@ -162,7 +162,7 @@ def select(
         set_column(key, com.apply_if_callable(value, data))
 
     if not chunks:
-        return df.iloc[:, :0]
+        return df.iloc[:, :0]  # ty: ignore[unsound-return]
     result = concat(chunks, axis=1)
     # Index.append, used by concat, infers a new dtype for the combined
     # labels, e.g. float64 for object labels that are all NaN

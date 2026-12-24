@@ -86,7 +86,7 @@ class disallow:
             obj_iter = itertools.chain(args, kwargs.values())
             disallowed = next((obj for obj in obj_iter if self.check(obj)), None)
             if disallowed is not None:
-                f_name = f.__name__.replace("nan", "")
+                f_name = f.__name__.replace("nan", "")  # ty: ignore[missing-attribute]
                 raise TypeError(
                     REDUCTION_MESSAGE.format(dtype=disallowed.dtype, name=f_name)
                 )
@@ -110,7 +110,7 @@ class bottleneck_switch:
         self.kwargs = kwargs
 
     def __call__(self, alt: F) -> F:
-        bn_name = self.name or alt.__name__
+        bn_name = self.name or alt.__name__  # ty: ignore[missing-attribute]
 
         try:
             bn_func = getattr(bn, bn_name)
@@ -142,7 +142,7 @@ class bottleneck_switch:
                     # `mask` is not recognised by bottleneck, would raise
                     #  TypeError if called
                     kwds.pop("mask", None)
-                    result = bn_func(values, axis=axis, **kwds)
+                    result = bn_func(values, axis=axis, **kwds)  # ty: ignore[not-callable]
 
                     # prefer to treat inf/-inf as NA, but must compute the func
                     # twice :(
@@ -193,7 +193,7 @@ def _has_infs(result) -> bool:
             #  result.ndim == 1, so there is no risk of this ravel making a copy.
             return lib.has_infs(result.ravel("K"))
     try:
-        return np.isinf(result).any()
+        return np.isinf(result).any()  # ty: ignore[unsound-return]
     except (TypeError, NotImplementedError):
         # if it doesn't support infs, then it can't have infs
         return False
@@ -332,14 +332,14 @@ def _get_values(
             dtype, fill_value=fill_value, fill_value_typ=fill_value_typ
         )
 
-        if fill_value is not None:
+        if fill_value is not None:  # ty: ignore[redundant-condition-strict]
             if mask.any():
                 if datetimelike or _na_ok_dtype(dtype):
                     values = values.copy()
-                    np.putmask(values, mask, fill_value)
+                    np.putmask(values, mask, fill_value)  # ty: ignore[invalid-argument-type]
                 else:
                     # np.where will promote if needed
-                    values = np.where(~mask, values, fill_value)
+                    values = np.where(~mask, values, fill_value)  # ty: ignore[no-matching-overload]
 
     return values, mask
 
@@ -389,7 +389,7 @@ def _wrap_results(result, dtype: np.dtype, fill_value=None, result_mask=None):
         if not isinstance(result, np.ndarray):
             if result_mask or result == fill_value or np.isnan(result):
                 unit = np.datetime_data(dtype)[0]
-                result = np.timedelta64("NaT", unit)  # type: ignore[call-overload]
+                result = np.timedelta64("NaT", unit)  # type: ignore[call-overload]  # ty: ignore[no-matching-overload]
 
             elif np.fabs(result) > lib.i8max:
                 # GH#43178: raise if the result is too large for the dtype's unit
@@ -709,7 +709,7 @@ def nanany(
         # GH#26032 fastpath
         # error: Incompatible return value type (got "Union[bool_, ndarray]",
         # expected "bool")
-        return values.any(axis)  # type: ignore[return-value]
+        return values.any(axis)  # type: ignore[return-value]  # ty: ignore[invalid-explicit-return]
 
     if values.dtype.kind == "M":
         # GH#34479
@@ -724,7 +724,7 @@ def nanany(
 
     # error: Incompatible return value type (got "Union[bool_, ndarray]", expected
     # "bool")
-    return values.any(axis)  # type: ignore[return-value]
+    return values.any(axis)  # type: ignore[return-value]  # ty: ignore[invalid-explicit-return]
 
 
 def nanall(
@@ -765,7 +765,7 @@ def nanall(
         # GH#26032 fastpath
         # error: Incompatible return value type (got "Union[bool_, ndarray]",
         # expected "bool")
-        return values.all(axis)  # type: ignore[return-value]
+        return values.all(axis)  # type: ignore[return-value]  # ty: ignore[invalid-explicit-return]
 
     if values.dtype.kind == "M":
         # GH#34479
@@ -780,7 +780,7 @@ def nanall(
 
     # error: Incompatible return value type (got "Union[bool_, ndarray]", expected
     # "bool")
-    return values.all(axis)  # type: ignore[return-value]
+    return values.all(axis)  # type: ignore[return-value]  # ty: ignore[invalid-explicit-return]
 
 
 @disallow("M8")
@@ -837,7 +837,7 @@ def nansum(
             if values.ndim == 1 or axis is None:
                 # error: Incompatible return value type (got "Union[Scalar,
                 # ndarray]", expected "Union[ndarray, float, NaTType]")
-                return _na_for_min_count(values, axis)  # type: ignore[return-value]
+                return _na_for_min_count(values, axis)  # type: ignore[return-value]  # ty: ignore[invalid-explicit-return]
             values = _blank_object_na_slices(values, mask, axis, 0)
             min_count = _na_min_count(values, axis, min_count)
     elif dtype == object:
@@ -1035,7 +1035,7 @@ def nanmean(
     else:
         the_mean = the_sum / count if count > 0 else np.nan
 
-    return the_mean
+    return the_mean  # ty: ignore[unsound-return]
 
 
 def warn_complex_unordered() -> None:
@@ -1167,7 +1167,7 @@ def nanmedian(
     else:
         # otherwise return a scalar value
         res = get_median(values, mask) if notempty else np.nan
-    return _wrap_results(res, dtype)
+    return _wrap_results(res, dtype)  # ty: ignore[invalid-explicit-return]
 
 
 def _get_empty_reduction_result(
@@ -1425,7 +1425,7 @@ def nansem(
     count, _ = _get_counts_nanvar(values.shape, mask, axis, ddof, dtype_count)
     var = nanvar(values, axis=axis, skipna=skipna, ddof=ddof, mask=mask)
 
-    return np.sqrt(var) / np.sqrt(count)
+    return np.sqrt(var) / np.sqrt(count)  # ty: ignore[unsound-return]
 
 
 def _blank_object_na_slices(
@@ -1658,7 +1658,7 @@ def nanargmax(
     result = values.argmax(axis)
     # error: Argument 1 to "_maybe_fix_arg_at_na" has incompatible type "Any |
     # signedinteger[Any]"; expected "ndarray[Any, Any]"
-    result = _maybe_fix_arg_at_na(result, mask, axis)  # type: ignore[arg-type]
+    result = _maybe_fix_arg_at_na(result, mask, axis)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
     result = _maybe_arg_null_out(result, axis, mask, skipna)  # type: ignore[assignment]
     return result
 
@@ -1708,7 +1708,7 @@ def nanargmin(
     result = values.argmin(axis)
     # error: Argument 1 to "_maybe_fix_arg_at_na" has incompatible type "Any |
     # signedinteger[Any]"; expected "ndarray[Any, Any]"
-    result = _maybe_fix_arg_at_na(result, mask, axis)  # type: ignore[arg-type]
+    result = _maybe_fix_arg_at_na(result, mask, axis)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
     result = _maybe_arg_null_out(result, axis, mask, skipna)  # type: ignore[assignment]
     return result
 
@@ -1881,18 +1881,18 @@ def nanprod(
             else:
                 return _maybe_null_out(  # type: ignore[return-value]
                     result, axis, mask, values.shape, min_count=min_count
-                )
+                )  # ty: ignore[invalid-explicit-return]
             if values.ndim == 1 or axis is None:
                 # error: Incompatible return value type (got "Union[Scalar,
                 # ndarray]", expected "float")
-                return _na_for_min_count(values, axis)  # type: ignore[return-value]
+                return _na_for_min_count(values, axis)  # type: ignore[return-value]  # ty: ignore[invalid-explicit-return]
             values = _blank_object_na_slices(values, mask, axis, 1)
             min_count = _na_min_count(values, axis, min_count)
     elif values.dtype == object and mask is not None and mask.any():
         result = _reduce_object_skipna(values, mask, axis, np.multiply)
         return _maybe_null_out(  # type: ignore[return-value]
             result, axis, mask, values.shape, min_count=min_count
-        )
+        )  # ty: ignore[invalid-explicit-return]
     elif skipna and mask is not None:
         values = values.copy()
         values[mask] = 1
@@ -1901,7 +1901,7 @@ def nanprod(
     # "float")
     return _maybe_null_out(  # type: ignore[return-value]
         result, axis, mask, values.shape, min_count=min_count
-    )
+    )  # ty: ignore[invalid-explicit-return]
 
 
 def _maybe_fix_arg_at_na(
@@ -1920,7 +1920,7 @@ def _maybe_fix_arg_at_na(
         if mask.ravel()[result] and not mask.all():
             # error: Incompatible return value type (got "signedinteger[_32Bit
             # | _64Bit]", expected "ndarray[tuple[Any, ...], dtype[Any]]")
-            return (~mask).ravel().argmax()  # type: ignore[return-value]
+            return (~mask).ravel().argmax()  # type: ignore[return-value]  # ty: ignore[invalid-explicit-return]
     else:
         indexer = np.expand_dims(result, axis)
         arg_is_na = np.take_along_axis(mask, indexer, axis).squeeze(axis)
@@ -1989,7 +1989,7 @@ def _get_counts(
 
     if is_integer(count):
         return dtype.type(count)
-    return count.astype(dtype, copy=False)
+    return count.astype(dtype, copy=False)  # ty: ignore[missing-union-attribute]
 
 
 def _maybe_null_out(
@@ -2031,13 +2031,13 @@ def _maybe_null_out(
                 result[null_mask] = np.nan
             else:
                 # GH12941, use None to auto cast null
-                result[null_mask] = None
+                result[null_mask] = None  # ty: ignore[invalid-assignment]
     elif result is not NaT:
         if check_below_min_count(shape, mask, min_count):
             result_dtype = getattr(result, "dtype", None)
             if is_float_dtype(result_dtype):
                 # error: Item "None" of "Optional[Any]" has no attribute "type"
-                result = result_dtype.type("nan")  # type: ignore[union-attr]
+                result = result_dtype.type("nan")  # type: ignore[union-attr]  # ty: ignore[missing-union-attribute]
             else:
                 result = np.nan
 
@@ -2141,7 +2141,7 @@ def get_corr_func(
 
 def _pearson_corr(a: np.ndarray, b: np.ndarray) -> float:
     if a.ndim != 1 or b.ndim != 1 or np.iscomplexobj(a) or np.iscomplexobj(b):
-        return np.corrcoef(a, b)[0, 1]
+        return np.corrcoef(a, b)[0, 1]  # ty: ignore[unsound-return]
 
     if len(a) < 2:
         return np.nan
@@ -2204,7 +2204,7 @@ def nancov(
     a = _ensure_numeric(a)
     b = _ensure_numeric(b)
 
-    return np.cov(a, b, ddof=ddof)[0, 1]
+    return np.cov(a, b, ddof=ddof)[0, 1]  # ty: ignore[unsound-return]
 
 
 def na_accum_func(values: ArrayLike, accum_func, *, skipna: bool) -> ArrayLike:

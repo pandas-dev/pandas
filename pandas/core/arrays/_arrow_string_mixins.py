@@ -59,13 +59,15 @@ class ArrowStringArrayMixin:
     def _re_parser() -> ModuleType:
         try:
             # error: Module "re" has no attribute "_parser"
-            from re import _parser  # type: ignore[attr-defined]
+            from re import (  # type: ignore[attr-defined]  # isort: skip
+                _parser,  # ty: ignore[missing-module-member]
+            )
         except Exception as err:
             raise type(err)(
                 "Incompatible version for regex; you will need to upgrade pandas "
                 "or downgrade Python"
             ) from err
-        return _parser
+        return _parser  # ty: ignore[unsound-return]
 
     @staticmethod
     def _regex_nodes(pat: str) -> list[tuple[Any, Any]]:
@@ -174,14 +176,14 @@ class ArrowStringArrayMixin:
             for op_code, argument in nodes
             if op_code == _parser.AT
         ):
-            if pc.any(pc.match_substring(self._pa_array, "\n"), min_count=0).as_py():
+            if pc.any(pc.match_substring(self._pa_array, "\n"), min_count=0).as_py():  # ty: ignore[missing-attribute]
                 return True
 
         return False
 
     def _has_non_ascii(self) -> bool:
         # min_count=0 so that an empty or all-null array reports False
-        return not pc.all(pc.string_is_ascii(self._pa_array), min_count=0).as_py()
+        return not pc.all(pc.string_is_ascii(self._pa_array), min_count=0).as_py()  # ty: ignore[missing-attribute]
 
     @staticmethod
     def _is_re_pattern_with_flags(pat: str | re.Pattern[str]) -> bool:
@@ -216,34 +218,34 @@ class ArrowStringArrayMixin:
         return pattern, case, flags
 
     def _str_len(self):
-        result = pc.utf8_length(self._pa_array)
+        result = pc.utf8_length(self._pa_array)  # ty: ignore[missing-attribute]
         return self._convert_int_result(result)
 
     def _str_lower(self) -> Self:
-        return self._from_pyarrow_array(pc.utf8_lower(self._pa_array))
+        return self._from_pyarrow_array(pc.utf8_lower(self._pa_array))  # ty: ignore[missing-attribute]
 
     def _str_upper(self) -> Self:
-        return self._from_pyarrow_array(pc.utf8_upper(self._pa_array))
+        return self._from_pyarrow_array(pc.utf8_upper(self._pa_array))  # ty: ignore[missing-attribute]
 
     def _str_strip(self, to_strip=None) -> Self:
         if to_strip is None:
-            result = pc.utf8_trim_whitespace(self._pa_array)
+            result = pc.utf8_trim_whitespace(self._pa_array)  # ty: ignore[missing-attribute]
         else:
-            result = pc.utf8_trim(self._pa_array, characters=to_strip)
+            result = pc.utf8_trim(self._pa_array, characters=to_strip)  # ty: ignore[missing-attribute]
         return self._from_pyarrow_array(result)
 
     def _str_lstrip(self, to_strip=None) -> Self:
         if to_strip is None:
-            result = pc.utf8_ltrim_whitespace(self._pa_array)
+            result = pc.utf8_ltrim_whitespace(self._pa_array)  # ty: ignore[missing-attribute]
         else:
-            result = pc.utf8_ltrim(self._pa_array, characters=to_strip)
+            result = pc.utf8_ltrim(self._pa_array, characters=to_strip)  # ty: ignore[missing-attribute]
         return self._from_pyarrow_array(result)
 
     def _str_rstrip(self, to_strip=None) -> Self:
         if to_strip is None:
-            result = pc.utf8_rtrim_whitespace(self._pa_array)
+            result = pc.utf8_rtrim_whitespace(self._pa_array)  # ty: ignore[missing-attribute]
         else:
-            result = pc.utf8_rtrim(self._pa_array, characters=to_strip)
+            result = pc.utf8_rtrim(self._pa_array, characters=to_strip)  # ty: ignore[missing-attribute]
         return self._from_pyarrow_array(result)
 
     def _str_pad(
@@ -255,23 +257,23 @@ class ArrowStringArrayMixin:
         if width < 0:
             width = 0
         if side == "left":
-            pa_pad = pc.utf8_lpad
+            pa_pad = pc.utf8_lpad  # ty: ignore[missing-attribute]
         elif side == "right":
-            pa_pad = pc.utf8_rpad
+            pa_pad = pc.utf8_rpad  # ty: ignore[missing-attribute]
         elif side == "both":
             if pa_version_under17p0:
                 # GH#59624 fall back to object dtype
                 from pandas import array
 
-                obj_arr = self.astype(object, copy=False)  # type: ignore[attr-defined]
+                obj_arr = self.astype(object, copy=False)  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
                 obj = array(obj_arr, dtype=object)
-                result = obj._str_pad(width, side, fillchar)  # type: ignore[attr-defined]
-                return type(self)._from_sequence(result, dtype=self.dtype)  # type: ignore[attr-defined]
+                result = obj._str_pad(width, side, fillchar)  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
+                return type(self)._from_sequence(result, dtype=self.dtype)  # type: ignore[attr-defined]  # ty: ignore[missing-attribute, unsound-return]
             else:
                 # GH#54792
                 # https://github.com/apache/arrow/issues/15053#issuecomment-2317032347
                 lean_left = (width % 2) == 0
-                pa_pad = partial(pc.utf8_center, lean_left_on_odd_padding=lean_left)
+                pa_pad = partial(pc.utf8_center, lean_left_on_odd_padding=lean_left)  # ty: ignore[missing-attribute]
         else:
             raise ValueError(
                 f"Invalid side: {side}. Side must be one of 'left', 'right', 'both'"
@@ -304,26 +306,26 @@ class ArrowStringArrayMixin:
             return self._from_pyarrow_array(
                 pa.chunked_array(result, type=self._pa_array.type)
             )
-        return self._from_pyarrow_array(pc.utf8_normalize(self._pa_array, form=form))
+        return self._from_pyarrow_array(pc.utf8_normalize(self._pa_array, form=form))  # ty: ignore[missing-attribute]
 
     def _str_get(self, i: int) -> Self:
-        lengths = pc.utf8_length(self._pa_array)
+        lengths = pc.utf8_length(self._pa_array)  # ty: ignore[missing-attribute]
         if i >= 0:
-            out_of_bounds = pc.greater_equal(i, lengths)
+            out_of_bounds = pc.greater_equal(i, lengths)  # ty: ignore[missing-attribute]
             start = i
             stop = i + 1
             step = 1
         else:
-            out_of_bounds = pc.greater(-i, lengths)
+            out_of_bounds = pc.greater(-i, lengths)  # ty: ignore[missing-attribute]
             start = i
             stop = i - 1
             step = -1
-        not_out_of_bounds = pc.invert(out_of_bounds.fill_null(True))
-        selected = pc.utf8_slice_codeunits(
+        not_out_of_bounds = pc.invert(out_of_bounds.fill_null(True))  # ty: ignore[missing-attribute]
+        selected = pc.utf8_slice_codeunits(  # ty: ignore[missing-attribute]
             self._pa_array, start=start, stop=stop, step=step
         )
         null_value = pa.scalar(None, type=self._pa_array.type)
-        result = pc.if_else(not_out_of_bounds, selected, null_value)
+        result = pc.if_else(not_out_of_bounds, selected, null_value)  # ty: ignore[missing-attribute]
         return self._from_pyarrow_array(result)
 
     def _str_slice(
@@ -338,7 +340,7 @@ class ArrowStringArrayMixin:
         if step is None:
             step = 1
         return self._from_pyarrow_array(
-            pc.utf8_slice_codeunits(self._pa_array, start=start, stop=stop, step=step)
+            pc.utf8_slice_codeunits(self._pa_array, start=start, stop=stop, step=step)  # ty: ignore[missing-attribute]
         )
 
     def _str_getitem(self, key: slice | int) -> Self:
@@ -357,7 +359,7 @@ class ArrowStringArrayMixin:
         if stop is None:
             stop = np.iinfo(np.int64).max
         return self._from_pyarrow_array(
-            pc.utf8_replace_slice(self._pa_array, start, stop, repl)
+            pc.utf8_replace_slice(self._pa_array, start, stop, repl)  # ty: ignore[missing-attribute]
         )
 
     def _str_replace(
@@ -374,7 +376,7 @@ class ArrowStringArrayMixin:
             or callable(repl)
             or not case
             or flags
-            or (isinstance(repl, str) and r"\g<" in repl)
+            or (isinstance(repl, str) and r"\g<" in repl)  # ty: ignore[redundant-condition-strict]
         ):
             raise NotImplementedError(
                 "replace is not supported with a re.Pattern, callable repl, "
@@ -397,7 +399,7 @@ class ArrowStringArrayMixin:
                 pa.chunked_array(result, type=self._pa_array.type)
             )
 
-        func = pc.replace_substring_regex if regex else pc.replace_substring
+        func = pc.replace_substring_regex if regex else pc.replace_substring  # ty: ignore[missing-attribute]
         # https://github.com/apache/arrow/issues/39149
         # GH 56404, unexpected behavior with negative max_replacements with pyarrow.
         pa_max_replacements = None if n < 0 else n
@@ -410,76 +412,76 @@ class ArrowStringArrayMixin:
         return self._from_pyarrow_array(result)
 
     def _str_capitalize(self) -> Self:
-        return self._from_pyarrow_array(pc.utf8_capitalize(self._pa_array))
+        return self._from_pyarrow_array(pc.utf8_capitalize(self._pa_array))  # ty: ignore[missing-attribute]
 
     def _str_title(self) -> Self:
-        return self._from_pyarrow_array(pc.utf8_title(self._pa_array))
+        return self._from_pyarrow_array(pc.utf8_title(self._pa_array))  # ty: ignore[missing-attribute]
 
     def _str_swapcase(self) -> Self:
-        return self._from_pyarrow_array(pc.utf8_swapcase(self._pa_array))
+        return self._from_pyarrow_array(pc.utf8_swapcase(self._pa_array))  # ty: ignore[missing-attribute]
 
     def _str_removeprefix(self, prefix: str):
         if prefix == "":
             return self._from_pyarrow_array(self._pa_array)
-        starts_with = pc.starts_with(self._pa_array, pattern=prefix)
-        removed = pc.utf8_slice_codeunits(self._pa_array, len(prefix))
-        result = pc.if_else(starts_with, removed, self._pa_array)
+        starts_with = pc.starts_with(self._pa_array, pattern=prefix)  # ty: ignore[missing-attribute]
+        removed = pc.utf8_slice_codeunits(self._pa_array, len(prefix))  # ty: ignore[missing-attribute]
+        result = pc.if_else(starts_with, removed, self._pa_array)  # ty: ignore[missing-attribute]
         return self._from_pyarrow_array(result)
 
     def _str_removesuffix(self, suffix: str):
         if suffix == "":
             return self._from_pyarrow_array(self._pa_array)
-        ends_with = pc.ends_with(self._pa_array, pattern=suffix)
-        removed = pc.utf8_slice_codeunits(self._pa_array, 0, stop=-len(suffix))
-        result = pc.if_else(ends_with, removed, self._pa_array)
+        ends_with = pc.ends_with(self._pa_array, pattern=suffix)  # ty: ignore[missing-attribute]
+        removed = pc.utf8_slice_codeunits(self._pa_array, 0, stop=-len(suffix))  # ty: ignore[missing-attribute]
+        result = pc.if_else(ends_with, removed, self._pa_array)  # ty: ignore[missing-attribute]
         return self._from_pyarrow_array(result)
 
     def _str_startswith(
         self, pat: str | tuple[str, ...], na: Scalar | lib.NoDefault = lib.no_default
     ):
         if isinstance(pat, str):
-            result = pc.starts_with(self._pa_array, pattern=pat)
+            result = pc.starts_with(self._pa_array, pattern=pat)  # ty: ignore[missing-attribute]
         elif len(pat) == 0:
             # For empty tuple we return null for missing values and False
             #  for valid values.
-            result = pc.if_else(pc.is_null(self._pa_array), None, False)
+            result = pc.if_else(pc.is_null(self._pa_array), None, False)  # ty: ignore[missing-attribute]
         else:
-            result = pc.starts_with(self._pa_array, pattern=pat[0])
+            result = pc.starts_with(self._pa_array, pattern=pat[0])  # ty: ignore[missing-attribute]
 
             for p in pat[1:]:
-                result = pc.or_(result, pc.starts_with(self._pa_array, pattern=p))
+                result = pc.or_(result, pc.starts_with(self._pa_array, pattern=p))  # ty: ignore[missing-attribute]
         return self._convert_bool_result(result, na=na, method_name="startswith")
 
     def _str_endswith(
         self, pat: str | tuple[str, ...], na: Scalar | lib.NoDefault = lib.no_default
     ):
         if isinstance(pat, str):
-            result = pc.ends_with(self._pa_array, pattern=pat)
+            result = pc.ends_with(self._pa_array, pattern=pat)  # ty: ignore[missing-attribute]
         elif len(pat) == 0:
             # For empty tuple we return null for missing values and False
             #  for valid values.
-            result = pc.if_else(pc.is_null(self._pa_array), None, False)
+            result = pc.if_else(pc.is_null(self._pa_array), None, False)  # ty: ignore[missing-attribute]
         else:
-            result = pc.ends_with(self._pa_array, pattern=pat[0])
+            result = pc.ends_with(self._pa_array, pattern=pat[0])  # ty: ignore[missing-attribute]
 
             for p in pat[1:]:
-                result = pc.or_(result, pc.ends_with(self._pa_array, pattern=p))
+                result = pc.or_(result, pc.ends_with(self._pa_array, pattern=p))  # ty: ignore[missing-attribute]
         return self._convert_bool_result(result, na=na, method_name="endswith")
 
     def _str_isalnum(self):
-        result = pc.utf8_is_alnum(self._pa_array)
+        result = pc.utf8_is_alnum(self._pa_array)  # ty: ignore[missing-attribute]
         return self._convert_bool_result(result)
 
     def _str_isalpha(self):
-        result = pc.utf8_is_alpha(self._pa_array)
+        result = pc.utf8_is_alpha(self._pa_array)  # ty: ignore[missing-attribute]
         return self._convert_bool_result(result)
 
     def _str_isascii(self):
-        result = pc.string_is_ascii(self._pa_array)
+        result = pc.string_is_ascii(self._pa_array)  # ty: ignore[missing-attribute]
         return self._convert_bool_result(result)
 
     def _str_isdecimal(self):
-        result = pc.utf8_is_decimal(self._pa_array)
+        result = pc.utf8_is_decimal(self._pa_array)  # ty: ignore[missing-attribute]
         return self._convert_bool_result(result)
 
     def _str_isdigit(self):
@@ -489,27 +491,27 @@ class ArrowStringArrayMixin:
             return self._convert_bool_result(
                 pa.chunked_array(res_list, type=pa.bool_())
             )
-        result = pc.utf8_is_digit(self._pa_array)
+        result = pc.utf8_is_digit(self._pa_array)  # ty: ignore[missing-attribute]
         return self._convert_bool_result(result)
 
     def _str_islower(self):
-        result = pc.utf8_is_lower(self._pa_array)
+        result = pc.utf8_is_lower(self._pa_array)  # ty: ignore[missing-attribute]
         return self._convert_bool_result(result)
 
     def _str_isnumeric(self):
-        result = pc.utf8_is_numeric(self._pa_array)
+        result = pc.utf8_is_numeric(self._pa_array)  # ty: ignore[missing-attribute]
         return self._convert_bool_result(result)
 
     def _str_isspace(self):
-        result = pc.utf8_is_space(self._pa_array)
+        result = pc.utf8_is_space(self._pa_array)  # ty: ignore[missing-attribute]
         return self._convert_bool_result(result)
 
     def _str_istitle(self):
-        result = pc.utf8_is_title(self._pa_array)
+        result = pc.utf8_is_title(self._pa_array)  # ty: ignore[missing-attribute]
         return self._convert_bool_result(result)
 
     def _str_isupper(self):
-        result = pc.utf8_is_upper(self._pa_array)
+        result = pc.utf8_is_upper(self._pa_array)  # ty: ignore[missing-attribute]
         return self._convert_bool_result(result)
 
     def _str_contains(
@@ -529,9 +531,9 @@ class ArrowStringArrayMixin:
             raise NotImplementedError(f"contains not implemented with {flags=}")
 
         if regex:
-            pa_contains = pc.match_substring_regex
+            pa_contains = pc.match_substring_regex  # ty: ignore[missing-attribute]
         else:
-            pa_contains = pc.match_substring
+            pa_contains = pc.match_substring  # ty: ignore[missing-attribute]
         result = pa_contains(self._pa_array, pat, ignore_case=not case)
         return self._convert_bool_result(result, na=na, method_name="contains")
 
@@ -578,8 +580,8 @@ class ArrowStringArrayMixin:
             res_list = self._apply_elementwise(lambda val: val.find(sub, start, end))
             return self._convert_int_result(pa.chunked_array(res_list, type=pa.int64()))
 
-        if (start == 0 or start is None) and end is None:
-            result = pc.find_substring(self._pa_array, sub)
+        if (start == 0 or start is None) and end is None:  # ty: ignore[redundant-condition-strict]
+            result = pc.find_substring(self._pa_array, sub)  # ty: ignore[missing-attribute]
         else:
             if sub == "":
                 # GH#56792
@@ -589,19 +591,19 @@ class ArrowStringArrayMixin:
                 return self._convert_int_result(
                     pa.chunked_array(res_list, type=pa.int64())
                 )
-            if start is None:
+            if start is None:  # ty: ignore[redundant-condition-strict]
                 start_offset = 0
                 start = 0
             elif start < 0:
-                start_offset = pc.add(start, pc.utf8_length(self._pa_array))
-                start_offset = pc.if_else(pc.less(start_offset, 0), 0, start_offset)
+                start_offset = pc.add(start, pc.utf8_length(self._pa_array))  # ty: ignore[missing-attribute]
+                start_offset = pc.if_else(pc.less(start_offset, 0), 0, start_offset)  # ty: ignore[missing-attribute]
             else:
                 start_offset = start
-            slices = pc.utf8_slice_codeunits(self._pa_array, start, stop=end)
-            result = pc.find_substring(slices, sub)
-            found = pc.not_equal(result, pa.scalar(-1, type=result.type))
-            offset_result = pc.add(result, start_offset)
-            result = pc.if_else(found, offset_result, -1)
+            slices = pc.utf8_slice_codeunits(self._pa_array, start, stop=end)  # ty: ignore[missing-attribute]
+            result = pc.find_substring(slices, sub)  # ty: ignore[missing-attribute]
+            found = pc.not_equal(result, pa.scalar(-1, type=result.type))  # ty: ignore[missing-attribute]
+            offset_result = pc.add(result, start_offset)  # ty: ignore[missing-attribute]
+            result = pc.if_else(found, offset_result, -1)  # ty: ignore[missing-attribute]
         result = result.cast(pa.int64())
         return self._convert_int_result(result)
 
@@ -640,14 +642,14 @@ class ArrowStringArrayMixin:
         """
         # max_splits=1 gives [before] when sep is absent, else [before, after];
         #  padding to a fixed two elements makes the tail null in the first case
-        split = pc.split_pattern(chunk, sep, max_splits=1)
-        pieces = pc.list_slice(split, 0, 2, return_fixed_size_list=True)
+        split = pc.split_pattern(chunk, sep, max_splits=1)  # ty: ignore[missing-attribute]
+        pieces = pc.list_slice(split, 0, 2, return_fixed_size_list=True)  # ty: ignore[missing-attribute]
 
-        before = pc.list_element(pieces, 0)
-        tail = pc.list_element(pieces, 1)
+        before = pc.list_element(pieces, 0)  # ty: ignore[missing-attribute]
+        tail = pc.list_element(pieces, 1)  # ty: ignore[missing-attribute]
         after = pc.fill_null(tail, pa.scalar("", type=str_type))
-        middle = pc.if_else(
-            pc.is_valid(tail),
+        middle = pc.if_else(  # ty: ignore[missing-attribute]
+            pc.is_valid(tail),  # ty: ignore[missing-attribute]
             pa.scalar(sep, type=str_type),
             pa.scalar("", type=str_type),
         )
@@ -666,5 +668,5 @@ class ArrowStringArrayMixin:
         #  more than 2**31 / 3 rows raises instead of wrapping around
         offsets = pa.array(np.arange(0, 3 * n + 1, 3, dtype=np.int64), type=pa.int32())
         # a null string partitions to a null row, not to a row of nulls
-        mask = pc.is_null(before) if before.null_count else None
+        mask = pc.is_null(before) if before.null_count else None  # ty: ignore[missing-attribute]
         return pa.ListArray.from_arrays(offsets, values, mask=mask)

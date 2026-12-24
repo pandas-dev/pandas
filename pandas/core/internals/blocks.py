@@ -530,7 +530,7 @@ class Block(PandasObject, libinternals.Block):
         res_values = lib.maybe_convert_objects(
             values,  # type: ignore[arg-type]
             convert_non_numeric=True,
-        )
+        )  # ty: ignore[no-matching-overload]
         refs = None
         if res_values is values or (
             isinstance(res_values, NumpyExtensionArray)
@@ -623,7 +623,7 @@ class Block(PandasObject, libinternals.Block):
         if squeeze and values.ndim == 2 and is_1d_only_ea_dtype(dtype):
             if values.shape[0] != 1:
                 raise ValueError("Can not squeeze with more than one column.")
-            values = values[0, :]  # type: ignore[call-overload]
+            values = values[0, :]  # type: ignore[call-overload]  # ty: ignore[invalid-argument-type]
 
         new_values = astype_array_safe(values, dtype, errors=errors)
 
@@ -1021,7 +1021,7 @@ class Block(PandasObject, libinternals.Block):
                     nb = self.astype(np.dtype(object))
                     if not inplace:
                         nb = nb.copy(deep=True)
-                    elif inplace and has_ref and nb.refs.has_reference():
+                    elif inplace and has_ref and nb.refs.has_reference():  # ty: ignore[redundant-condition-strict]
                         # no copy in astype and we had refs before
                         nb = nb.copy(deep=True)
                     putmask_inplace(nb.values, mask, value)
@@ -1054,7 +1054,7 @@ class Block(PandasObject, libinternals.Block):
     #  new .values that can have different shape GH#42631
     @property
     def shape(self) -> Shape:
-        return self.values.shape
+        return self.values.shape  # ty: ignore[unsound-return]
 
     def iget(self, i: int | tuple[int, int] | tuple[slice, int]) -> np.ndarray:
         # In the case where we have a tuple[slice, int], the slice will always
@@ -1063,7 +1063,7 @@ class Block(PandasObject, libinternals.Block):
         # Invalid index type "Union[int, Tuple[int, int], Tuple[slice, int]]"
         # for "Union[ndarray[Any, Any], ExtensionArray]"; expected type
         # "Union[int, integer[Any]]"
-        return self.values[i]  # type: ignore[index]
+        return self.values[i]  # type: ignore[index]  # ty: ignore[invalid-argument-type]
 
     def _slice(
         self, slicer: slice | npt.NDArray[np.bool_] | npt.NDArray[np.intp]
@@ -1299,7 +1299,7 @@ class Block(PandasObject, libinternals.Block):
                     ).putmask(mask, new)
                 else:
                     indexer = mask.nonzero()[0]
-                    nb = self.setitem(indexer, new[indexer])
+                    nb = self.setitem(indexer, new[indexer])  # ty: ignore[not-subscriptable]
                     return [nb]
 
             else:
@@ -1374,7 +1374,7 @@ class Block(PandasObject, libinternals.Block):
                     oth = other
                     if is_array:
                         # we have a different value per-column
-                        oth = other[:, i : i + 1]
+                        oth = other[:, i : i + 1]  # ty: ignore[invalid-argument-type]
 
                     submask = cond[:, i : i + 1]
                     rbs = nb.where(oth, submask)
@@ -1383,7 +1383,7 @@ class Block(PandasObject, libinternals.Block):
 
         else:
             other = casted
-            alt = setitem_datetimelike_compat(values, icond.sum(), other)  # type: ignore[arg-type]
+            alt = setitem_datetimelike_compat(values, icond.sum(), other)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
             if isinstance(other, tuple) and values.dtype == _dtype_obj:
                 # GH#37681 np.where/np.putmask unpack tuples, so wrap in an
                 #  object array to ensure the tuple is treated as a scalar.
@@ -1601,7 +1601,7 @@ class Block(PandasObject, libinternals.Block):
             # error: Argument 1 to "np_can_hold_element" has incompatible type
             # "Union[dtype[Any], ExtensionDtype]"; expected "dtype[Any]"
             casted = np_can_hold_element(
-                self.dtype,  # type: ignore[arg-type]
+                self.dtype,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
                 fill_value,
             )
         except LossySetitemError:
@@ -1730,7 +1730,7 @@ class Block(PandasObject, libinternals.Block):
             else:
                 # No overload variant of "__getitem__" of "ExtensionArray" matches
                 # argument type "Tuple[slice, slice]"
-                values = self.values[previous_loc + 1 : idx, :]  # type: ignore[call-overload]
+                values = self.values[previous_loc + 1 : idx, :]  # type: ignore[call-overload]  # ty: ignore[invalid-argument-type]
                 locs = mgr_locs_arr[previous_loc + 1 : idx]
                 nb = type(self)(
                     values, placement=BlockPlacement(locs), ndim=self.ndim, refs=refs
@@ -1766,7 +1766,7 @@ class EABackedBlock(Block):
     Mixin for Block subclasses backed by ExtensionArray.
     """
 
-    values: ExtensionArray
+    values: ExtensionArray  # ty: ignore[incompatible-mutable-override]
 
     @final
     def shift(self, periods: int, fill_value: Any = None) -> list[Block]:
@@ -1871,7 +1871,7 @@ class EABackedBlock(Block):
         other = self._maybe_squeeze_arg(other)
         cond = self._maybe_squeeze_arg(cond)
 
-        if other is lib.no_default:
+        if other is lib.no_default:  # ty: ignore[redundant-condition-strict]
             other = self.fill_value
         elif (
             arr.ndim == 2
@@ -1901,7 +1901,7 @@ class EABackedBlock(Block):
                     blk = self.coerce_to_target_dtype(orig_other, raise_on_upcast=False)
                     if (
                         self.ndim == 2
-                        and isinstance(orig_cond, np.ndarray)
+                        and isinstance(orig_cond, np.ndarray)  # ty: ignore[redundant-condition-strict]
                         and orig_cond.ndim == 1
                         and not is_1d_only_ea_dtype(blk.dtype)
                     ):
@@ -1947,7 +1947,7 @@ class EABackedBlock(Block):
 
         orig_new = new
         orig_mask = mask
-        new = self._maybe_squeeze_arg(new)
+        new = self._maybe_squeeze_arg(new)  # ty: ignore[invalid-argument-type]
         mask = self._maybe_squeeze_arg(mask)
 
         if not mask.any():
@@ -1970,7 +1970,7 @@ class EABackedBlock(Block):
             #  (mirrors value = value.T in EABackedBlock.setitem); failing to
             #  transpose new fills masked cells from the wrong column.
             mask = mask.T
-            if isinstance(new, (np.ndarray, ExtensionArray)) and new.ndim == 2:
+            if isinstance(new, (np.ndarray, ExtensionArray)) and new.ndim == 2:  # ty: ignore[redundant-condition-strict]
                 new = new.T
 
         try:
@@ -2004,7 +2004,7 @@ class EABackedBlock(Block):
                     n = orig_new
                     if is_array:
                         # we have a different value per-column
-                        n = orig_new[:, i : i + 1]
+                        n = orig_new[:, i : i + 1]  # ty: ignore[invalid-argument-type]
 
                     submask = orig_mask[:, i : i + 1]
                     rbs = nb.putmask(submask, n)
@@ -2334,7 +2334,7 @@ class ExtensionBlock(EABackedBlock):
                 self.values.take(
                     indices, allow_fill=needs_masking[i], fill_value=fill_value
                 ),
-                BlockPlacement(place),
+                BlockPlacement(place),  # ty: ignore[invalid-argument-type]
                 ndim=2,
             )
             for i, (indices, place) in enumerate(
@@ -2345,7 +2345,7 @@ class ExtensionBlock(EABackedBlock):
 
 
 class NumpyBlock(Block):
-    values: np.ndarray
+    values: np.ndarray  # ty: ignore[incompatible-mutable-override]
     __slots__ = ()
 
     @property
@@ -2375,7 +2375,7 @@ class NDArrayBackedExtensionBlock(EABackedBlock):
     Block backed by an NDArrayBackedExtensionArray
     """
 
-    values: NDArrayBackedExtensionArray
+    values: NDArrayBackedExtensionArray  # ty: ignore[incompatible-mutable-override]
 
     @property
     def is_view(self) -> bool:
@@ -2397,7 +2397,7 @@ class DatetimeLikeBlock(NDArrayBackedExtensionBlock):
 
     __slots__ = ()
     is_numeric = False
-    values: DatetimeArray | TimedeltaArray
+    values: DatetimeArray | TimedeltaArray  # ty: ignore[incompatible-mutable-override]
 
 
 def _unbroadcastable_shape(values: ArrayLike, indexer, value) -> bool:
@@ -2571,7 +2571,7 @@ def extract_pandas_array(
     # For now, blocks should be backed by ndarrays when possible.
     if isinstance(values, ABCNumpyExtensionArray):
         values = values.to_numpy()
-        if ndim and ndim > 1:
+        if ndim and ndim > 1:  # ty: ignore[truthiness-test-of-none-union]
             # TODO(EA2D): special case not needed with 2D EAs
             values = np.atleast_2d(values)
 
@@ -2597,7 +2597,7 @@ def extend_blocks(result, blocks=None) -> list[Block]:
     else:
         assert isinstance(result, Block), type(result)
         blocks.append(result)
-    return blocks
+    return blocks  # ty: ignore[unsound-return]
 
 
 def ensure_block_shape(values: ArrayLike, ndim: int = 1) -> ArrayLike:

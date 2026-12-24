@@ -37,7 +37,7 @@ from pandas.compat._constants import (
 DICT_TYPES: tuple[type, ...]
 frozendict_type = getattr(builtins, "frozendict", None)
 if frozendict_type is not None:
-    DICT_TYPES = (dict, frozendict_type)
+    DICT_TYPES = (dict, frozendict_type)  # ty: ignore[unsound-assignment]
 else:
     DICT_TYPES = (dict,)
 
@@ -70,8 +70,8 @@ def set_function_name(f: F, name: str, cls: type) -> F:
     """
     Bind the name/qualname attributes of the function.
     """
-    f.__name__ = name
-    f.__qualname__ = f"{cls.__name__}.{name}"
+    f.__name__ = name  # ty: ignore[missing-attribute]
+    f.__qualname__ = f"{cls.__name__}.{name}"  # ty: ignore[missing-attribute]
     f.__module__ = cls.__module__
     return f
 

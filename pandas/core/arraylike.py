@@ -48,28 +48,28 @@ class OpsMixin:
         return NotImplemented
 
     @unpack_zerodim_and_defer("__eq__")
-    def __eq__(self, other) -> Self:  # type: ignore[override]
-        return self._cmp_method(other, operator.eq)
+    def __eq__(self, other) -> Self:  # type: ignore[override]  # ty: ignore[incompatible-method-override]
+        return self._cmp_method(other, operator.eq)  # ty: ignore[unsound-return]
 
     @unpack_zerodim_and_defer("__ne__")
-    def __ne__(self, other) -> Self:  # type: ignore[override]
-        return self._cmp_method(other, operator.ne)
+    def __ne__(self, other) -> Self:  # type: ignore[override]  # ty: ignore[incompatible-method-override]
+        return self._cmp_method(other, operator.ne)  # ty: ignore[unsound-return]
 
     @unpack_zerodim_and_defer("__lt__")
     def __lt__(self, other) -> Self:
-        return self._cmp_method(other, operator.lt)
+        return self._cmp_method(other, operator.lt)  # ty: ignore[unsound-return]
 
     @unpack_zerodim_and_defer("__le__")
     def __le__(self, other) -> Self:
-        return self._cmp_method(other, operator.le)
+        return self._cmp_method(other, operator.le)  # ty: ignore[unsound-return]
 
     @unpack_zerodim_and_defer("__gt__")
     def __gt__(self, other) -> Self:
-        return self._cmp_method(other, operator.gt)
+        return self._cmp_method(other, operator.gt)  # ty: ignore[unsound-return]
 
     @unpack_zerodim_and_defer("__ge__")
     def __ge__(self, other) -> Self:
-        return self._cmp_method(other, operator.ge)
+        return self._cmp_method(other, operator.ge)  # ty: ignore[unsound-return]
 
     # -------------------------------------------------------------
     # Logical Methods
@@ -84,12 +84,12 @@ class OpsMixin:
 
         Logical AND for boolean operands, bitwise AND for integer operands.
         """
-        return self._logical_method(other, operator.and_)
+        return self._logical_method(other, operator.and_)  # ty: ignore[unsound-return]
 
     @unpack_zerodim_and_defer("__rand__")
     def __rand__(self, other) -> Self:
         """Return elementwise ``other & self``."""
-        return self._logical_method(other, roperator.rand_)
+        return self._logical_method(other, roperator.rand_)  # ty: ignore[unsound-return]
 
     @unpack_zerodim_and_defer("__or__")
     def __or__(self, other) -> Self:
@@ -98,12 +98,12 @@ class OpsMixin:
 
         Logical OR for boolean operands, bitwise OR for integer operands.
         """
-        return self._logical_method(other, operator.or_)
+        return self._logical_method(other, operator.or_)  # ty: ignore[unsound-return]
 
     @unpack_zerodim_and_defer("__ror__")
     def __ror__(self, other) -> Self:
         """Return elementwise ``other | self``."""
-        return self._logical_method(other, roperator.ror_)
+        return self._logical_method(other, roperator.ror_)  # ty: ignore[unsound-return]
 
     @unpack_zerodim_and_defer("__xor__")
     def __xor__(self, other) -> Self:
@@ -112,12 +112,12 @@ class OpsMixin:
 
         Logical XOR for boolean operands, bitwise XOR for integer operands.
         """
-        return self._logical_method(other, operator.xor)
+        return self._logical_method(other, operator.xor)  # ty: ignore[unsound-return]
 
     @unpack_zerodim_and_defer("__rxor__")
     def __rxor__(self, other) -> Self:
         """Return elementwise ``other ^ self``."""
-        return self._logical_method(other, roperator.rxor)
+        return self._logical_method(other, roperator.rxor)  # ty: ignore[unsound-return]
 
     # -------------------------------------------------------------
     # Arithmetic Methods
@@ -215,67 +215,67 @@ class OpsMixin:
         elk       1.7     NaN
         moose     3.0     NaN
         """
-        return self._arith_method(other, operator.add)
+        return self._arith_method(other, operator.add)  # ty: ignore[unsound-return]
 
     @unpack_zerodim_and_defer("__radd__")
     def __radd__(self, other) -> Self:
-        return self._arith_method(other, roperator.radd)
+        return self._arith_method(other, roperator.radd)  # ty: ignore[unsound-return]
 
     @unpack_zerodim_and_defer("__sub__")
     def __sub__(self, other) -> Self:
-        return self._arith_method(other, operator.sub)
+        return self._arith_method(other, operator.sub)  # ty: ignore[unsound-return]
 
     @unpack_zerodim_and_defer("__rsub__")
     def __rsub__(self, other) -> Self:
-        return self._arith_method(other, roperator.rsub)
+        return self._arith_method(other, roperator.rsub)  # ty: ignore[unsound-return]
 
     @unpack_zerodim_and_defer("__mul__")
     def __mul__(self, other) -> Self:
-        return self._arith_method(other, operator.mul)
+        return self._arith_method(other, operator.mul)  # ty: ignore[unsound-return]
 
     @unpack_zerodim_and_defer("__rmul__")
     def __rmul__(self, other) -> Self:
-        return self._arith_method(other, roperator.rmul)
+        return self._arith_method(other, roperator.rmul)  # ty: ignore[unsound-return]
 
     @unpack_zerodim_and_defer("__truediv__")
     def __truediv__(self, other) -> Self:
-        return self._arith_method(other, operator.truediv)
+        return self._arith_method(other, operator.truediv)  # ty: ignore[unsound-return]
 
     @unpack_zerodim_and_defer("__rtruediv__")
     def __rtruediv__(self, other) -> Self:
-        return self._arith_method(other, roperator.rtruediv)
+        return self._arith_method(other, roperator.rtruediv)  # ty: ignore[unsound-return]
 
     @unpack_zerodim_and_defer("__floordiv__")
     def __floordiv__(self, other) -> Self:
-        return self._arith_method(other, operator.floordiv)
+        return self._arith_method(other, operator.floordiv)  # ty: ignore[unsound-return]
 
     @unpack_zerodim_and_defer("__rfloordiv")
     def __rfloordiv__(self, other) -> Self:
-        return self._arith_method(other, roperator.rfloordiv)
+        return self._arith_method(other, roperator.rfloordiv)  # ty: ignore[unsound-return]
 
     @unpack_zerodim_and_defer("__mod__")
     def __mod__(self, other) -> Self:
-        return self._arith_method(other, operator.mod)
+        return self._arith_method(other, operator.mod)  # ty: ignore[unsound-return]
 
     @unpack_zerodim_and_defer("__rmod__")
     def __rmod__(self, other) -> Self:
-        return self._arith_method(other, roperator.rmod)
+        return self._arith_method(other, roperator.rmod)  # ty: ignore[unsound-return]
 
     @unpack_zerodim_and_defer("__divmod__")
     def __divmod__(self, other) -> tuple[Self, Self]:
-        return self._arith_method(other, divmod)
+        return self._arith_method(other, divmod)  # ty: ignore[unsound-return]
 
     @unpack_zerodim_and_defer("__rdivmod__")
     def __rdivmod__(self, other) -> tuple[Self, Self]:
-        return self._arith_method(other, roperator.rdivmod)
+        return self._arith_method(other, roperator.rdivmod)  # ty: ignore[unsound-return]
 
     @unpack_zerodim_and_defer("__pow__")
     def __pow__(self, other) -> Self:
-        return self._arith_method(other, operator.pow)
+        return self._arith_method(other, operator.pow)  # ty: ignore[unsound-return]
 
     @unpack_zerodim_and_defer("__rpow__")
     def __rpow__(self, other) -> Self:
-        return self._arith_method(other, roperator.rpow)
+        return self._arith_method(other, roperator.rpow)  # ty: ignore[unsound-return]
 
 
 # -----------------------------------------------------------------------------

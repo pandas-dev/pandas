@@ -243,7 +243,7 @@ def to_numeric(
                         errors=errors,
                         downcast=downcast,
                         dtype_backend=dtype_backend,
-                    )[0]
+                    )[0]  # ty: ignore[invalid-argument-type, not-subscriptable]
         elif is_decimal(arg):
             return float(arg)
         elif is_number(arg):
@@ -264,8 +264,8 @@ def to_numeric(
 
     values_dtype = getattr(values, "dtype", None)
     if isinstance(values_dtype, ArrowDtype):
-        mask = values.isna()
-        values = values.dropna().to_numpy()
+        mask = values.isna()  # ty: ignore[missing-union-attribute]
+        values = values.dropna().to_numpy()  # ty: ignore[missing-union-attribute]
     new_mask: np.ndarray | None = None
     if is_numeric_dtype(values_dtype):
         if (
@@ -297,7 +297,7 @@ def to_numeric(
         # Remove unnecessary values, is expected later anyway and enables
         # downcasting
         values = values[~new_mask]
-    elif (dtype_backend is not lib.no_default and new_mask is None) or (
+    elif (dtype_backend is not lib.no_default and new_mask is None) or (  # ty: ignore[redundant-condition-strict]
         isinstance(values_dtype, StringDtype) and values_dtype.na_value is libmissing.NA
     ):
         new_mask = np.zeros(values.shape, dtype=np.bool_)

@@ -296,10 +296,10 @@ class WrappedCythonOp:
                 "arity of more than 1 is not supported for the 'how' argument"
             )
         elif kind == "transform":
-            out_shape = values.shape
+            out_shape = values.shape  # ty: ignore[unsound-assignment]
         else:
-            out_shape = (ngroups, *values.shape[1:])
-        return out_shape
+            out_shape = (ngroups, *values.shape[1:])  # ty: ignore[unsound-assignment]
+        return out_shape  # ty: ignore[unsound-return]
 
     def _get_out_dtype(self, dtype: np.dtype) -> np.dtype:
         how = self.how
@@ -565,7 +565,7 @@ class WrappedCythonOp:
             if result.dtype.kind in "iu" and not is_datetimelike:
                 # if the op keeps the int dtypes, we have to use 0
                 cutoff = max(0 if self.how in ["sum", "prod"] else 1, min_count)
-                empty_groups = counts < cutoff
+                empty_groups = counts < cutoff  # ty: ignore[possibly-unresolved-reference]
                 if empty_groups.any():
                     if result_mask is not None:
                         assert result_mask[empty_groups].all()
@@ -692,7 +692,7 @@ class BaseGrouper:
         splitter = self._get_splitter(data)
         # TODO: Would be more efficient to skip unobserved for transforms
         keys = self.result_index
-        yield from zip(keys, splitter, strict=True)
+        yield from zip(keys, splitter, strict=True)  # ty: ignore[invalid-yield]
 
     @final
     def _get_splitter(self, data: NDFrame) -> DataSplitter[Any]:
@@ -708,7 +708,7 @@ class BaseGrouper:
             klass = FrameSplitter
 
         return klass(
-            data,
+            data,  # ty: ignore[invalid-argument-type]
             self.ngroups,
             sorted_ids=self._sorted_ids,
             sort_idx=self.result_ilocs,
@@ -730,7 +730,7 @@ class BaseGrouper:
             )
             result = {
                 # mypy is not aware that group has to be an integer
-                values[group]: axis_ilocs  # type: ignore[call-overload]
+                values[group]: axis_ilocs  # type: ignore[call-overload]  # ty: ignore[invalid-argument-type]
                 for group, axis_ilocs in categories._reverse_indexer().items()
                 if len(axis_ilocs)
             }
@@ -744,11 +744,11 @@ class BaseGrouper:
                 # MultiIndex has no efficient way to tell if there are NAs
                 result = {
                     # error: "Hashable" has no attribute "__iter__" (not iterable)
-                    tuple(np.nan if isna(comp) else comp for comp in key): value  # type: ignore[attr-defined]
+                    tuple(np.nan if isna(comp) else comp for comp in key): value  # type: ignore[attr-defined]  # ty: ignore[not-iterable]
                     for key, value in result.items()
                 }
 
-        return result
+        return result  # ty: ignore[invalid-explicit-return]
 
     @final
     @cache_readonly
@@ -771,7 +771,7 @@ class BaseGrouper:
 
         if self.has_dropped_na:
             # Shift by the number of prior null gaps
-            result += np.take(null_gaps, result)
+            result += np.take(null_gaps, result)  # ty: ignore[possibly-unresolved-reference]
 
         return result
 
@@ -783,7 +783,7 @@ class BaseGrouper:
     def levels(self) -> list[Index]:
         if len(self.groupings) > 1:
             # mypy doesn't know result_index must be a MultiIndex
-            return list(self.result_index.levels)  # type: ignore[attr-defined]
+            return list(self.result_index.levels)  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
         else:
             return [self.result_index]
 
@@ -818,10 +818,10 @@ class BaseGrouper:
         categories = Categorical.from_codes(ids, categories=range(len(result_index)))
         result = {
             # mypy is not aware that group has to be an integer
-            values[group]: self.axis.take(axis_ilocs)  # type: ignore[call-overload]
+            values[group]: self.axis.take(axis_ilocs)  # type: ignore[call-overload]  # ty: ignore[invalid-argument-type]
             for group, axis_ilocs in categories._reverse_indexer().items()
         }
-        return result
+        return result  # ty: ignore[unsound-return]
 
     @final
     @cache_readonly
@@ -895,7 +895,7 @@ class BaseGrouper:
         # When passed a categorical grouping, keep all categories
         for k, (ping, level) in enumerate(zip(self.groupings, levels, strict=True)):
             if ping._passed_categorical:
-                levels[k] = level.set_categories(ping._orig_cats)  # type: ignore[attr-defined]
+                levels[k] = level.set_categories(ping._orig_cats)  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
 
         if len(self.groupings) == 1:
             result_index = levels[0]
@@ -1169,7 +1169,7 @@ class BaseGrouper:
         elif work_dtype.kind == "b":
             result = np.full(out_shape, how == "min", dtype=work_dtype)
         else:
-            iinfo = np.iinfo(work_dtype)
+            iinfo = np.iinfo(work_dtype)  # ty: ignore[no-matching-overload]
             fill = iinfo.max if how == "min" else iinfo.min
             result = np.full(out_shape, fill, dtype=work_dtype)
 
@@ -1347,7 +1347,7 @@ class BinGrouper(BaseGrouper):
         assert len(self.binlabels) == len(self.bins)
 
     @cache_readonly
-    def groups(self):
+    def groups(self):  # ty: ignore[incompatible-property-override]
         """dict {group name -> group labels}"""
         # this is mainly for compat
         # GH 3881
@@ -1387,7 +1387,7 @@ class BinGrouper(BaseGrouper):
         for edge, label in zip(self.bins, self.binlabels, strict=True):
             if label is not NaT:
                 yield label, slicer(start, edge)
-            start = edge
+            start = edge  # ty: ignore[invalid-assignment]
 
         if start < len(data):
             yield self.binlabels[-1], slicer(start, None)
@@ -1401,7 +1401,7 @@ class BinGrouper(BaseGrouper):
             if i < bin:
                 if label is not NaT:
                     indices[label] = list(range(i, bin))
-                i = bin
+                i = bin  # ty: ignore[invalid-assignment]
         return indices
 
     @cache_readonly
@@ -1538,8 +1538,8 @@ class SeriesSplitter(DataSplitter[Series]):
         # Use object.__setattr__ to bypass NDFrame.__setattr__ overhead
         object.__setattr__(ser, "_name", sdata.name)
         if needs_finalize:
-            return ser.__finalize__(sdata, method="groupby")
-        return ser
+            return ser.__finalize__(sdata, method="groupby")  # ty: ignore[unsound-return]
+        return ser  # ty: ignore[unsound-return]
 
 
 class FrameSplitter(DataSplitter[DataFrame]):

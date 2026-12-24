@@ -158,7 +158,7 @@ def generate_daily_offset_range(
 
     i8values = generate_regular_range(start, end, None, Day(), unit=unit)
     dt64 = i8values.view(f"datetime64[{unit}]")
-    i8values = i8values[freq._get_daily_offset_mask(dt64)]  # type: ignore[attr-defined]
+    i8values = i8values[freq._get_daily_offset_mask(dt64)]  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
 
     if abs_n > 1:
         # start is the first on-offset date and end the last, so a forward

@@ -38,10 +38,10 @@ def integer_op_not_supported(obj: object) -> TypeError: ...
 
 class Timestamp(datetime):
     _creso: int
-    min: ClassVar[Timestamp]
-    max: ClassVar[Timestamp]
+    min: ClassVar[Timestamp]  # ty: ignore[incompatible-mutable-override]
+    max: ClassVar[Timestamp]  # ty: ignore[incompatible-mutable-override]
 
-    resolution: ClassVar[Timedelta]
+    resolution: ClassVar[Timedelta]  # ty: ignore[incompatible-mutable-override]
     _value: int  # np.int64
     # null-like input yields NaT; see the Timestamp docstring Notes
     # error: "__new__" must return a class instance (got "NaTType")
@@ -133,7 +133,7 @@ class Timestamp(datetime):
     @property
     def fold(self) -> int: ...
     @classmethod
-    def fromtimestamp(cls, ts: float, tz: _TimeZones = ...) -> Self: ...
+    def fromtimestamp(cls, ts: float, tz: _TimeZones = ...) -> Self: ...  # ty: ignore[lost-keyword-for-regular-parameter]
     @classmethod
     def utcfromtimestamp(cls, ts: float) -> Self: ...
     @classmethod
@@ -152,7 +152,7 @@ class Timestamp(datetime):
     @classmethod
     def combine(  # type: ignore[override]
         cls, date: _date, time: _time
-    ) -> datetime: ...
+    ) -> datetime: ...  # ty: ignore[incompatible-method-override]
     @classmethod
     def fromisoformat(cls, date_string: str) -> Self: ...
     def strftime(self, format: str) -> str: ...
@@ -178,9 +178,9 @@ class Timestamp(datetime):
         nanosecond: int | None = ...,
         tzinfo: _tzinfo | type[object] | None = ...,
         fold: int | None = ...,
-    ) -> Self: ...
+    ) -> Self: ...  # ty: ignore[incompatible-method-override]
     # LSP violation: datetime.datetime.astimezone has a default value for tz
-    def astimezone(self, tz: _TimeZones) -> Self: ...  # type: ignore[override]
+    def astimezone(self, tz: _TimeZones) -> Self: ...  # type: ignore[override]  # ty: ignore[incompatible-method-override]
     def ctime(self) -> str: ...
     def isoformat(self, sep: str = ..., timespec: str = ...) -> str: ...
     @classmethod

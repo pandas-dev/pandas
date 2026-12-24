@@ -75,7 +75,7 @@ def table(ax: Axes, data: DataFrame | Series, **kwargs) -> Table:
             ... )
     """
     plot_backend = _get_plot_backend("matplotlib")
-    return plot_backend.table(ax=ax, data=data, **kwargs)
+    return plot_backend.table(ax=ax, data=data, **kwargs)  # ty: ignore[unsound-return]
 
 
 @set_module("pandas.plotting")
@@ -353,7 +353,7 @@ def radviz(
         color=color,
         colormap=colormap,
         **kwds,
-    )
+    )  # ty: ignore[unsound-return]
 
 
 @set_module("pandas.plotting")
@@ -445,7 +445,7 @@ def andrews_curves(
         color=color,
         colormap=colormap,
         **kwargs,
-    )
+    )  # ty: ignore[unsound-return]
 
 
 @set_module("pandas.plotting")
@@ -506,7 +506,7 @@ def bootstrap_plot(
     plot_backend = _get_plot_backend("matplotlib")
     return plot_backend.bootstrap_plot(
         series=series, fig=fig, size=size, samples=samples, **kwds
-    )
+    )  # ty: ignore[unsound-return]
 
 
 @set_module("pandas.plotting")
@@ -614,7 +614,7 @@ def parallel_coordinates(
         axvlines_kwds=axvlines_kwds,
         sort_labels=sort_labels,
         **kwargs,
-    )
+    )  # ty: ignore[unsound-return]
 
 
 @set_module("pandas.plotting")
@@ -670,7 +670,7 @@ def lag_plot(series: Series, lag: int = 1, ax: Axes | None = None, **kwds) -> Ax
         >>> _ = pd.plotting.lag_plot(s, lag=1)
     """
     plot_backend = _get_plot_backend("matplotlib")
-    return plot_backend.lag_plot(series=series, lag=lag, ax=ax, **kwds)
+    return plot_backend.lag_plot(series=series, lag=lag, ax=ax, **kwds)  # ty: ignore[unsound-return]
 
 
 @set_module("pandas.plotting")
@@ -735,7 +735,7 @@ def autocorrelation_plot(series: Series, ax: Axes | None = None, **kwargs) -> Ax
         >>> pd.plotting.autocorrelation_plot(s)  # doctest: +SKIP
     """
     plot_backend = _get_plot_backend("matplotlib")
-    return plot_backend.autocorrelation_plot(series=series, ax=ax, **kwargs)
+    return plot_backend.autocorrelation_plot(series=series, ax=ax, **kwargs)  # ty: ignore[unsound-return]
 
 
 class _Options(dict[str, Any]):

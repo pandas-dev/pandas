@@ -257,10 +257,10 @@ class Styler(StylerRenderer):
         )
 
         # validate ordered args
-        thousands = thousands or config["styler"]["format"]["thousands"]
-        decimal = decimal or config["styler"]["format"]["decimal"]
-        na_rep = na_rep or config["styler"]["format"]["na_rep"]
-        escape = escape or config["styler"]["format"]["escape"]
+        thousands = thousands or config["styler"]["format"]["thousands"]  # ty: ignore[unsound-assignment]
+        decimal = decimal or config["styler"]["format"]["decimal"]  # ty: ignore[unsound-assignment]
+        na_rep = na_rep or config["styler"]["format"]["na_rep"]  # ty: ignore[unsound-assignment]
+        escape = escape or config["styler"]["format"]["escape"]  # ty: ignore[unsound-assignment]
         formatter = formatter or config["styler"]["format"]["formatter"]
         # precision is handled by superclass as default for performance
 
@@ -531,9 +531,9 @@ class Styler(StylerRenderer):
             self.tooltips = Tooltips()
         self.tooltips.tt_data = ttips
         if not as_title_attribute:
-            if props:
+            if props:  # ty: ignore[truthiness-test-of-none-union]
                 self.tooltips.class_properties = props
-            if css_class:
+            if css_class:  # ty: ignore[truthiness-test-of-none-union]
                 self.tooltips.class_name = css_class
         else:
             self.tooltips.as_title_attribute = as_title_attribute
@@ -1300,13 +1300,13 @@ class Styler(StylerRenderer):
                 overwrite=False,
             )
 
-        if position:
+        if position:  # ty: ignore[truthiness-test-of-none-union]
             obj.set_table_styles(
                 [{"selector": "position", "props": f":{position}"}],
                 overwrite=False,
             )
 
-        if position_float:
+        if position_float:  # ty: ignore[truthiness-test-of-none-union]
             if environment == "longtable":
                 raise ValueError(
                     "`position_float` cannot be used in 'longtable' `environment`"
@@ -1322,7 +1322,7 @@ class Styler(StylerRenderer):
                 overwrite=False,
             )
 
-        hrules = config["styler"]["latex"]["hrules"] if hrules is None else hrules
+        hrules = config["styler"]["latex"]["hrules"] if hrules is None else hrules  # ty: ignore[unsound-assignment]
         if hrules:
             obj.set_table_styles(
                 [
@@ -1333,22 +1333,22 @@ class Styler(StylerRenderer):
                 overwrite=False,
             )
 
-        if label:
+        if label:  # ty: ignore[truthiness-test-of-none-union]
             obj.set_table_styles(
                 [{"selector": "label", "props": f":{{{label.replace(':', '§')}}}"}],
                 overwrite=False,
             )
 
-        if caption:
+        if caption:  # ty: ignore[truthiness-test-of-none-union]
             obj.set_caption(caption)
 
         if sparse_index is None:
-            sparse_index = config["styler"]["sparse"]["index"]
+            sparse_index = config["styler"]["sparse"]["index"]  # ty: ignore[unsound-assignment]
         if sparse_columns is None:
-            sparse_columns = config["styler"]["sparse"]["columns"]
-        environment = environment or config["styler"]["latex"]["environment"]
-        multicol_align = multicol_align or config["styler"]["latex"]["multicol_align"]
-        multirow_align = multirow_align or config["styler"]["latex"]["multirow_align"]
+            sparse_columns = config["styler"]["sparse"]["columns"]  # ty: ignore[unsound-assignment]
+        environment = environment or config["styler"]["latex"]["environment"]  # ty: ignore[unsound-assignment]
+        multicol_align = multicol_align or config["styler"]["latex"]["multicol_align"]  # ty: ignore[unsound-assignment]
+        multirow_align = multirow_align or config["styler"]["latex"]["multirow_align"]  # ty: ignore[unsound-assignment]
         latex = obj._render_latex(
             sparse_index=sparse_index,
             sparse_columns=sparse_columns,
@@ -1364,7 +1364,7 @@ class Styler(StylerRenderer):
             (encoding or config["styler"]["render"]["encoding"])
             if isinstance(destination, str)  # i.e. a filepath
             else encoding
-        )
+        )  # ty: ignore[unsound-assignment]
         return save_to_buffer(latex, buf=destination, encoding=encoding)
 
     @overload
@@ -1470,9 +1470,9 @@ class Styler(StylerRenderer):
         obj = self._copy(deepcopy=True)
 
         if sparse_index is None:
-            sparse_index = config["styler"]["sparse"]["index"]
+            sparse_index = config["styler"]["sparse"]["index"]  # ty: ignore[unsound-assignment]
         if sparse_columns is None:
-            sparse_columns = config["styler"]["sparse"]["columns"]
+            sparse_columns = config["styler"]["sparse"]["columns"]  # ty: ignore[unsound-assignment]
 
         text = obj._render_typst(
             sparse_columns=sparse_columns,
@@ -1638,16 +1638,16 @@ class Styler(StylerRenderer):
         """
         obj = self._copy(deepcopy=True)  # manipulate table_styles on obj, not self
 
-        if table_uuid:
+        if table_uuid:  # ty: ignore[truthiness-test-of-none-union]
             obj.set_uuid(table_uuid)
 
-        if table_attributes:
+        if table_attributes:  # ty: ignore[truthiness-test-of-none-union]
             obj.set_table_attributes(table_attributes)
 
         if sparse_index is None:
-            sparse_index = config["styler"]["sparse"]["index"]
+            sparse_index = config["styler"]["sparse"]["index"]  # ty: ignore[unsound-assignment]
         if sparse_columns is None:
-            sparse_columns = config["styler"]["sparse"]["columns"]
+            sparse_columns = config["styler"]["sparse"]["columns"]  # ty: ignore[unsound-assignment]
 
         if bold_headers:
             obj.set_table_styles(
@@ -1776,9 +1776,9 @@ class Styler(StylerRenderer):
         obj = self._copy(deepcopy=True)
 
         if sparse_index is None:
-            sparse_index = config["styler"]["sparse"]["index"]
+            sparse_index = config["styler"]["sparse"]["index"]  # ty: ignore[unsound-assignment]
         if sparse_columns is None:
-            sparse_columns = config["styler"]["sparse"]["columns"]
+            sparse_columns = config["styler"]["sparse"]["columns"]  # ty: ignore[unsound-assignment]
 
         text = obj._render_string(
             sparse_columns=sparse_columns,
@@ -1911,9 +1911,9 @@ class Styler(StylerRenderer):
             for rn, c in ser.items():
                 if not c or pd.isna(c):
                     continue
-                css_list = maybe_convert_css_to_tuples(c)
+                css_list = maybe_convert_css_to_tuples(c)  # ty: ignore[invalid-argument-type]
                 i = self.index.get_loc(rn)
-                self.ctx[(i, j)].extend(css_list)  # type: ignore[index]
+                self.ctx[(i, j)].extend(css_list)  # type: ignore[index]  # ty: ignore[invalid-argument-type]
 
     def _update_ctx_header(self, attrs: DataFrame, axis: AxisInt) -> None:
         """
@@ -1936,11 +1936,11 @@ class Styler(StylerRenderer):
             for i, c in ser.items():
                 if not c or pd.isna(c):
                     continue
-                css_list = maybe_convert_css_to_tuples(c)
+                css_list = maybe_convert_css_to_tuples(c)  # ty: ignore[invalid-argument-type]
                 if axis == 0:
-                    self.ctx_index[(i, j)].extend(css_list)
+                    self.ctx_index[(i, j)].extend(css_list)  # ty: ignore[invalid-argument-type]
                 else:
-                    self.ctx_columns[(j, i)].extend(css_list)
+                    self.ctx_columns[(j, i)].extend(css_list)  # ty: ignore[invalid-argument-type]
 
     def _copy(self, deepcopy: bool = False) -> Styler:
         """
@@ -2226,7 +2226,7 @@ class Styler(StylerRenderer):
         elif method == "map":
             result = data.map(func, **kwargs)
 
-        self._update_ctx_header(result, axis)
+        self._update_ctx_header(result, axis)  # ty: ignore[possibly-unresolved-reference]
         return self
 
     def apply_index(
@@ -2772,7 +2772,7 @@ class Styler(StylerRenderer):
         """
         axis = self.data._get_axis_number(axis)
         obj = self.data.index if axis == 0 else self.data.columns
-        pixel_size = (75 if axis == 0 else 25) if not pixel_size else pixel_size
+        pixel_size = (75 if axis == 0 else 25) if not pixel_size else pixel_size  # ty: ignore[truthiness-test-of-none-union]
 
         props = "position:sticky; background-color:inherit;"
         if not isinstance(obj, pd.MultiIndex):
@@ -2865,7 +2865,7 @@ class Styler(StylerRenderer):
                         ]
                     )
 
-        return self.set_table_styles(styles, overwrite=False)
+        return self.set_table_styles(styles, overwrite=False)  # ty: ignore[invalid-argument-type]
 
     def set_table_styles(
         self,
@@ -2978,14 +2978,14 @@ class Styler(StylerRenderer):
         more details.
         """
         if css_class_names is not None:
-            self.css = {**self.css, **css_class_names}
+            self.css = {**self.css, **css_class_names}  # ty: ignore[invalid-argument-type]
 
         if table_styles is None:
             return self
         elif isinstance(table_styles, dict):
             axis = self.data._get_axis_number(axis)
             obj = self.data.index if axis == 1 else self.data.columns
-            idf = f".{self.css['row']}" if axis == 1 else f".{self.css['col']}"
+            idf = f".{self.css['row']}" if axis == 1 else f".{self.css['col']}"  # ty: ignore[not-subscriptable]
 
             table_styles = [
                 {
@@ -3365,7 +3365,7 @@ class Styler(StylerRenderer):
         .. figure:: ../../_static/style/bg_axNone_gmap.png
         """
         if subset is None and gmap is None:
-            subset = self._get_numeric_subset_default()
+            subset = self._get_numeric_subset_default()  # ty: ignore[invalid-assignment]
 
         self.apply(
             _background_gradient,
@@ -3514,7 +3514,7 @@ class Styler(StylerRenderer):
         .. figure:: ../../_static/style/tg_axNone_gmap.png
         """
         if subset is None and gmap is None:
-            subset = self._get_numeric_subset_default()
+            subset = self._get_numeric_subset_default()  # ty: ignore[invalid-assignment]
 
         return self.apply(
             _background_gradient,
@@ -3688,7 +3688,7 @@ class Styler(StylerRenderer):
             raise ValueError(f"`height` must be a value in [0, 100], got {height}")
 
         if subset is None:
-            subset = self._get_numeric_subset_default()
+            subset = self._get_numeric_subset_default()  # ty: ignore[invalid-assignment]
 
         self.apply(
             _bar,
@@ -4162,14 +4162,14 @@ class Styler(StylerRenderer):
         # mypy doesn't like dynamically-defined classes
         # error: Variable "cls" is not valid as a type
         # error: Invalid base class "cls"
-        class MyStyler(cls):  # type: ignore[valid-type,misc]
+        class MyStyler(cls):  # type: ignore[valid-type,misc]  # ty: ignore[unsupported-base]
             env = jinja2.Environment(loader=loader)
-            if html_table:
+            if html_table:  # ty: ignore[truthiness-test-of-none-union]
                 template_html_table = env.get_template(html_table)
-            if html_style:
+            if html_style:  # ty: ignore[truthiness-test-of-none-union]
                 template_html_style = env.get_template(html_style)
 
-        return MyStyler
+        return MyStyler  # ty: ignore[unsound-return]
 
     @overload
     def pipe(
@@ -4397,7 +4397,7 @@ def _background_gradient(
     # Normalize maps NaN to 0 when vmin == vmax; keep NaN so it gets the "bad" color
     normed = np.where(np.isnan(gmap), np.nan, norm(gmap))
 
-    if cmap is None:
+    if cmap is None:  # ty: ignore[redundant-condition-strict]
         rgbas = _matplotlib.colormaps[_matplotlib.rcParams["image.cmap"]](normed)
     else:
         rgbas = _matplotlib.colormaps.get_cmap(cmap)(normed)
@@ -4422,7 +4422,7 @@ def _background_gradient(
             x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4
             for x in rgba[:3]
         )
-        return 0.2126 * r + 0.7152 * g + 0.0722 * b
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b  # ty: ignore[unsound-return]
 
     def css(rgba, text_only) -> str:
         if not text_only:
@@ -4456,10 +4456,10 @@ def _highlight_between(
     Return an array of css props based on condition of data values within given range.
     """
     if np.iterable(left) and not isinstance(left, str):
-        left = _validate_apply_axis_arg(left, "left", None, data)
+        left = _validate_apply_axis_arg(left, "left", None, data)  # ty: ignore[invalid-argument-type]
 
     if np.iterable(right) and not isinstance(right, str):
-        right = _validate_apply_axis_arg(right, "right", None, data)
+        right = _validate_apply_axis_arg(right, "right", None, data)  # ty: ignore[invalid-argument-type]
 
     # get ops with correct boundary attribution
     if inclusive == "both":
@@ -4481,7 +4481,7 @@ def _highlight_between(
         # Period, Timedelta, Interval[Any], datetime64, timedelta64, datetime,
         # Sequence[Any], ndarray[Any, Any], NDFrame]"; expected "Union
         # [SupportsDunderLE, SupportsDunderGE, SupportsDunderGT, SupportsDunderLT]"
-        ops[0](data, left)  # type: ignore[arg-type]
+        ops[0](data, left)  # type: ignore[arg-type]  # ty: ignore[no-matching-overload]
         if left is not None
         else np.full(data.shape, True, dtype=bool)
     )
@@ -4492,7 +4492,7 @@ def _highlight_between(
         # Period, Timedelta, Interval[Any], datetime64, timedelta64, datetime,
         # Sequence[Any], ndarray[Any, Any], NDFrame]"; expected "Union
         # [SupportsDunderLE, SupportsDunderGE, SupportsDunderGT, SupportsDunderLT]"
-        ops[1](data, right)  # type: ignore[arg-type]
+        ops[1](data, right)  # type: ignore[arg-type]  # ty: ignore[no-matching-overload]
         if right is not None
         else np.full(data.shape, True, dtype=bool)
     )
@@ -4630,11 +4630,11 @@ def _bar(
 
         if align == "left":
             # all proportions are measured from the left side between left and right
-            end = (x - left) / (right - left)
+            end = (x - left) / (right - left)  # ty: ignore[unsound-assignment]
 
         elif align == "right":
             # all proportions are measured from the right side between left and right
-            start = (x - left) / (right - left)
+            start = (x - left) / (right - left)  # ty: ignore[unsound-assignment]
 
         else:
             z_frac: float = 0.5  # location of zero based on the left-right range
@@ -4650,9 +4650,9 @@ def _bar(
                 )
 
             if x < 0:
-                start, end = (x - left) / (right - left), z_frac
+                start, end = (x - left) / (right - left), z_frac  # ty: ignore[unsound-assignment]
             else:
-                start, end = z_frac, (x - left) / (right - left)
+                start, end = z_frac, (x - left) / (right - left)  # ty: ignore[unsound-assignment]
 
         ret = css_bar(start * width, end * width, color)
         if height < 1 and "background: linear-gradient(" in ret:
@@ -4677,9 +4677,9 @@ def _bar(
         elif right <= 0:  # "mid" is documented to act as "right" if all values negative
             align, right = "right", 0 if vmax is None else vmax
     elif align == "mean":
-        z, align = np.nanmean(values), "zero"
+        z, align = np.nanmean(values), "zero"  # ty: ignore[unsound-assignment]
     elif callable(align):
-        z, align = align(values), "zero"
+        z, align = align(values), "zero"  # ty: ignore[call-to-function-with-unknown-signature, invalid-assignment]
     elif isinstance(align, (float, int)):
         z, align = float(align), "zero"
     elif align not in ("left", "right", "zero"):

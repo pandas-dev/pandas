@@ -212,7 +212,7 @@ class PeriodArray(dtl.DatelikeOps, libperiod.PeriodMixin):
     _datetimelike_ops: list[str] = _field_ops + _object_ops + _bool_ops
     _datetimelike_methods: list[str] = ["strftime", "to_timestamp", "asfreq"]
 
-    _dtype: PeriodDtype
+    _dtype: PeriodDtype  # ty: ignore[incompatible-mutable-override]
 
     # --------------------------------------------------------------------
     # Constructors
@@ -242,7 +242,7 @@ class PeriodArray(dtl.DatelikeOps, libperiod.PeriodMixin):
             values = np.array(values, dtype="int64", copy=copy)
         if dtype is None:
             raise ValueError("dtype is not specified and cannot be inferred")
-        dtype = cast("PeriodDtype", dtype)
+        dtype = cast("PeriodDtype", dtype)  # ty: ignore[redundant-cast]
         NDArrayBacked.__init__(self, values, dtype)
 
     # error: Signature of "_simple_new" incompatible with supertype "NDArrayBacked"
@@ -251,7 +251,7 @@ class PeriodArray(dtl.DatelikeOps, libperiod.PeriodMixin):
         cls,
         values: npt.NDArray[np.int64],
         dtype: PeriodDtype,
-    ) -> Self:
+    ) -> Self:  # ty: ignore[incompatible-method-override]
         # alias for PeriodArray.__init__
         assertion_msg = "Should be numpy array of type i8"
         assert isinstance(values, np.ndarray) and values.dtype == "i8", assertion_msg
@@ -272,13 +272,13 @@ class PeriodArray(dtl.DatelikeOps, libperiod.PeriodMixin):
         #  bc of GH#64241
         data_dtype = getattr(scalars, "dtype", None)
         if lib.is_np_dtype(data_dtype, "M"):
-            freq = dtype._freq if dtype is not None else None  # type: ignore[union-attr]
+            freq = dtype._freq if dtype is not None else None  # type: ignore[union-attr]  # ty: ignore[missing-attribute]
             return cls._from_datetime64(scalars, freq)
 
         scalars = extract_array(scalars, extract_numpy=True)
         if isinstance(scalars, cls):
             if dtype is not None:
-                return scalars.astype(dtype, copy=copy)
+                return scalars.astype(dtype, copy=copy)  # ty: ignore[unsound-return]
             elif copy:
                 return scalars.copy()
             return scalars
@@ -299,7 +299,7 @@ class PeriodArray(dtl.DatelikeOps, libperiod.PeriodMixin):
         if arrdata.dtype.kind == "M":
             # e.g. pyarrow timestamps or a list of np.datetime64; ensure_object
             #  below would turn datetime64[ns] into integers, GH#70139
-            freq = dtype._freq if dtype is not None else None  # type: ignore[union-attr]
+            freq = dtype._freq if dtype is not None else None  # type: ignore[union-attr]  # ty: ignore[missing-attribute]
             return cls._from_datetime64(arrdata, freq)
         if (
             arrdata.dtype.kind == "u"
@@ -330,7 +330,7 @@ class PeriodArray(dtl.DatelikeOps, libperiod.PeriodMixin):
                 stacklevel=find_stack_level(),
             )
             arr = arrdata.astype(np.int64, copy=False)
-            ordinals = libperiod.from_calendar_ordinals(arr, dtype)  # type: ignore[arg-type]
+            ordinals = libperiod.from_calendar_ordinals(arr, dtype)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
             return cls(ordinals, dtype=dtype)
         else:
             periods = ensure_object(arrdata)
@@ -338,7 +338,7 @@ class PeriodArray(dtl.DatelikeOps, libperiod.PeriodMixin):
             if dtype is None:
                 dtype_base = libperiod.extract_period_unit(periods)
                 dtype = PeriodDtype(dtype_base)
-            ordinals = libperiod.extract_ordinals(periods, dtype)  # type: ignore[arg-type]
+            ordinals = libperiod.extract_ordinals(periods, dtype)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
             return cls(ordinals, dtype=dtype)
 
     @classmethod
@@ -397,7 +397,7 @@ class PeriodArray(dtl.DatelikeOps, libperiod.PeriodMixin):
         # "pandas.core.arrays.datetimelike.DatetimeLikeArrayMixin"; supertype
         #  defines the argument type as "Period | Timestamp | Timedelta | NaTType"
         value: Period | NaTType,  # type: ignore[override]
-    ) -> np.int64:
+    ) -> np.int64:  # ty: ignore[incompatible-method-override]
         if value is NaT:
             return np.int64(value._value)
         elif isinstance(value, self._scalar_type):
@@ -416,7 +416,7 @@ class PeriodArray(dtl.DatelikeOps, libperiod.PeriodMixin):
         # supertype defines the argument type as "Period | Timestamp | Timedelta
         # | NaTType"
         other: Period | NaTType | PeriodArray,  # type: ignore[override]
-    ) -> None:
+    ) -> None:  # ty: ignore[incompatible-method-override]
         if other is NaT:
             return
         elif isinstance(other, Period):
@@ -424,7 +424,7 @@ class PeriodArray(dtl.DatelikeOps, libperiod.PeriodMixin):
         else:
             # error: Item "NaTType" of "NaTType | PeriodArray" has no
             # attribute "freq"
-            self._require_matching_unit(other.dtype._freqstr)  # type: ignore[union-attr]
+            self._require_matching_unit(other.dtype._freqstr)  # type: ignore[union-attr]  # ty: ignore[missing-union-attribute]
 
     # --------------------------------------------------------------------
     # Data / Attributes
@@ -450,7 +450,7 @@ class PeriodArray(dtl.DatelikeOps, libperiod.PeriodMixin):
         try:
             return Resolution.get_reso_from_freqstr(freqstr)
         except KeyError:
-            return None  # type: ignore[return-value]
+            return None  # type: ignore[return-value]  # ty: ignore[invalid-explicit-return]
 
     def __array__(
         self, dtype: NpDtype | None = None, copy: bool | None = None
@@ -458,7 +458,7 @@ class PeriodArray(dtl.DatelikeOps, libperiod.PeriodMixin):
         if dtype == "i8":
             # For NumPy 1.x compatibility we cannot use copy=None.  And
             # `copy=False` has the meaning of `copy=None` here:
-            if not copy:
+            if not copy:  # ty: ignore[truthiness-test-of-none-union]
                 result = np.asarray(self.asi8, dtype=dtype)
                 if self._readonly:
                     result = result.view()
@@ -1039,11 +1039,11 @@ class PeriodArray(dtl.DatelikeOps, libperiod.PeriodMixin):
                 stamp = self.to_timestamp(how="start")
                 unit = "ns" if ns_target else stamp.unit
                 adjust = Timedelta(1, unit="D") - Timedelta(1, unit=unit)
-                return stamp + adjust
+                return stamp + adjust  # ty: ignore[unsound-return]
             else:
                 stamp = (self + self.freq).to_timestamp(how="start")
                 unit = "ns" if ns_target else stamp.unit
-                return stamp - Timedelta(1, unit=unit)
+                return stamp - Timedelta(1, unit=unit)  # ty: ignore[unsound-return]
 
         if freq is None:
             freq_code = self._dtype._get_to_timestamp_base()
@@ -1052,7 +1052,7 @@ class PeriodArray(dtl.DatelikeOps, libperiod.PeriodMixin):
             base = freq_code
         else:
             freq = Period._maybe_convert_freq(freq)
-            base = freq._period_dtype_code
+            base = freq._period_dtype_code  # ty: ignore[missing-attribute]
 
         new_parr = self.asfreq(freq, how=how)
 
@@ -1155,7 +1155,7 @@ class PeriodArray(dtl.DatelikeOps, libperiod.PeriodMixin):
         freq = Period._maybe_convert_freq(freq)
 
         base1 = self._dtype._dtype_code
-        base2 = freq._period_dtype_code
+        base2 = freq._period_dtype_code  # ty: ignore[missing-attribute]
 
         asi8 = self.asi8
         # self.freq.n can't be negative or 0
@@ -1214,7 +1214,7 @@ class PeriodArray(dtl.DatelikeOps, libperiod.PeriodMixin):
             unit = dtl.dtype_to_unit(dtype)
             # error: Argument 1 to "as_unit" of "TimelikeOps" has incompatible
             # type "str"; expected "Literal['s', 'ms', 'us', 'ns']"  [arg-type]
-            return self.to_timestamp().tz_localize(tz).as_unit(unit)  # type: ignore[arg-type]
+            return self.to_timestamp().tz_localize(tz).as_unit(unit)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
 
         return super().astype(dtype, copy=copy)
 
@@ -1224,12 +1224,12 @@ class PeriodArray(dtl.DatelikeOps, libperiod.PeriodMixin):
         side: Literal["left", "right"] = "left",
         sorter: NumpySorter | None = None,
     ) -> npt.NDArray[np.intp] | np.intp:
-        npvalue = self._validate_setitem_value(value).view("M8[ns]")
+        npvalue = self._validate_setitem_value(value).view("M8[ns]")  # ty: ignore[missing-union-attribute]
 
         # Cast to M8 to get datetime-like NaT placement,
         #  similar to dtl._period_dispatch
         m8arr = self._ndarray.view("M8[ns]")
-        return m8arr.searchsorted(npvalue, side=side, sorter=sorter)
+        return m8arr.searchsorted(npvalue, side=side, sorter=sorter)  # ty: ignore[no-matching-overload]
 
     def _pad_or_backfill(
         self,
@@ -1274,7 +1274,7 @@ class PeriodArray(dtl.DatelikeOps, libperiod.PeriodMixin):
         res_values = add_overflowsafe(self.asi8, np.asarray(other, dtype="i8"))
         return type(self)(res_values, dtype=self.dtype)
 
-    def _add_offset(self, other: BaseOffset):
+    def _add_offset(self, other: BaseOffset):  # ty: ignore[lost-keyword-for-regular-parameter]
         assert not isinstance(other, Tick)
 
         if isinstance(other, Day):
@@ -1571,7 +1571,7 @@ def dt64arr_to_periodarr(
 
     reso = get_unit_from_dtype(data.dtype)
     freq = Period._maybe_convert_freq(freq)
-    base = freq._period_dtype_code
+    base = freq._period_dtype_code  # ty: ignore[missing-attribute]
     return c_dt64arr_to_periodarr(data.view("i8"), base, tz, reso=reso), freq
 
 
@@ -1584,7 +1584,7 @@ def _get_ordinal_range(start, end, periods, freq, mult: int = 1):
 
     if freq is not None:
         freq = to_offset(freq, is_period=True)
-        mult = freq.n
+        mult = freq.n  # ty: ignore[unsound-assignment]
 
     if start is not None:
         start = Period(start, freq)
@@ -1674,7 +1674,7 @@ def _range_from_fields(
         )
     else:
         freq = to_offset(freq, is_period=True)
-        base = libperiod.freq_to_dtype_code(freq)
+        base = libperiod.freq_to_dtype_code(freq)  # ty: ignore[invalid-argument-type]
         arrays = _make_field_arrays(year, month, day, hour, minute, second)
         ordinals = libperiod.period_ordinals_from_fields(
             _field_to_int64(arrays[0]),
@@ -1686,7 +1686,7 @@ def _range_from_fields(
             base,
         )
 
-    return ordinals, freq
+    return ordinals, freq  # ty: ignore[invalid-explicit-return]
 
 
 def _field_to_int64(values) -> np.ndarray:
@@ -1714,7 +1714,7 @@ def _make_field_arrays(*fields) -> list[np.ndarray]:
         (
             np.asarray(x)
             if isinstance(x, (np.ndarray, list, tuple, ABCSeries))
-            else np.repeat(x, length)  # type: ignore[arg-type]
+            else np.repeat(x, length)  # type: ignore[arg-type]  # ty: ignore[no-matching-overload]
         )
         for x in fields
     ]

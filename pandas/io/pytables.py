@@ -501,7 +501,7 @@ def read_hdf(
     # grab the scope; 2 skips the deprecate_first_arg_keyword wrapper (back to 1
     # once that deprecation is enforced)
     if where is not None:
-        where = _ensure_term(where, scope_level=2)
+        where = _ensure_term(where, scope_level=2)  # ty: ignore[invalid-assignment]
 
     if isinstance(source, HDFStore):
         if not source.is_open:
@@ -553,7 +553,7 @@ def read_hdf(
                     )
             key = candidate_only_group._v_pathname
         result = store.select(
-            key,
+            key,  # ty: ignore[invalid-argument-type]
             where=where,
             start=start,
             stop=stop,
@@ -575,11 +575,11 @@ def read_hdf(
 
 def _is_metadata_of(group: Node, parent_group: Node) -> bool:
     """Check if a given group is a metadata group for a given parent_group."""
-    if group._v_depth <= parent_group._v_depth:
+    if group._v_depth <= parent_group._v_depth:  # ty: ignore[unsupported-operator]
         return False
 
     current = group
-    while current._v_depth > 1:
+    while current._v_depth > 1:  # ty: ignore[unsupported-operator]
         parent = current._v_parent
         if parent == parent_group and current._v_name == "meta":
             return True
@@ -702,18 +702,18 @@ class HDFStore:
             )
 
         self._path = stringify_path(path)
-        if mode is None:
+        if mode is None:  # ty: ignore[redundant-condition-strict]
             mode = "a"
         self._mode = mode
         self._handle = None
-        self._complevel = complevel if complevel else 0
+        self._complevel = complevel if complevel else 0  # ty: ignore[truthiness-test-of-none-union]
         self._complib = complib
         self._fletcher32 = fletcher32
         self._filters = None
         self.open(mode=mode, **kwargs)
 
     def __fspath__(self) -> str:
-        return self._path
+        return self._path  # ty: ignore[unsound-return]
 
     @property
     def root(self):
@@ -724,7 +724,7 @@ class HDFStore:
 
     @property
     def filename(self) -> str:
-        return self._path
+        return self._path  # ty: ignore[unsound-return]
 
     def __getitem__(self, key: str):
         return self.get(key)
@@ -753,7 +753,7 @@ class HDFStore:
         node = self.get_node(key)
         if node is not None:
             name = node._v_pathname
-            if key in (name, name[1:]):
+            if key in (name, name[1:]):  # ty: ignore[not-subscriptable]
                 return True
         return False
 
@@ -816,13 +816,13 @@ class HDFStore:
         >>> store.close()  # doctest: +SKIP
         """
         if include == "pandas":
-            return [n._v_pathname for n in self.groups()]
+            return [n._v_pathname for n in self.groups()]  # ty: ignore[invalid-explicit-return]
 
         elif include == "native":
             assert self._handle is not None  # mypy
             return [
                 n._v_pathname for n in self._handle.walk_nodes("/", classname="Table")
-            ]
+            ]  # ty: ignore[invalid-explicit-return]
         raise ValueError(
             f"`include` should be either 'pandas' or 'native' but is '{include}'"
         )
@@ -835,7 +835,7 @@ class HDFStore:
         iterate on key->group
         """
         for g in self.groups():
-            yield g._v_pathname, g
+            yield g._v_pathname, g  # ty: ignore[invalid-yield]
 
     def open(self, mode: str = "a", **kwargs) -> None:
         """
@@ -1621,13 +1621,13 @@ class HDFStore:
 
         # remove the node
         if com.all_none(where, start, stop):
-            s.group._f_remove(recursive=True)
+            s.group._f_remove(recursive=True)  # ty: ignore[possibly-unresolved-reference]
             return None
 
         # delete from the table
-        if not s.is_table:
+        if not s.is_table:  # ty: ignore[possibly-unresolved-reference]
             raise ValueError("can only remove with where on objects written as tables")
-        return s.delete(where=where, start=start, stop=stop)
+        return s.delete(where=where, start=start, stop=stop)  # ty: ignore[possibly-unresolved-reference]
 
     def append(
         self,
@@ -2007,7 +2007,7 @@ class HDFStore:
         # version requirements
         _tables()
         s = self.get_storer(key)
-        if s is None:
+        if s is None:  # ty: ignore[redundant-condition-strict]
             return
 
         if not isinstance(s, Table):
@@ -2119,7 +2119,7 @@ class HDFStore:
                 else:
                     leaves.append(child._v_name)
 
-            yield (g._v_pathname.rstrip("/"), groups, leaves)
+            yield (g._v_pathname.rstrip("/"), groups, leaves)  # ty: ignore[unsound-yield]
 
     def get_node(self, key: str) -> Node | None:
         """return the node with the key or None if it does not exist"""
@@ -2250,7 +2250,7 @@ class HDFStore:
             keys = [keys]
         for k in keys:
             s = self.get_storer(k)
-            if s is not None:
+            if s is not None:  # ty: ignore[redundant-condition-strict]
                 if k in new_store:
                     if overwrite:
                         new_store.remove(k)
@@ -2262,13 +2262,13 @@ class HDFStore:
                         index = [a.name for a in s.axes if a.is_indexed]
                     new_store.append(
                         k,
-                        data,
+                        data,  # ty: ignore[invalid-argument-type]
                         index=index,
                         data_columns=getattr(s, "data_columns", None),
                         encoding=s.encoding,
                     )
                 else:
-                    new_store.put(k, data, encoding=s.encoding, track_times=False)
+                    new_store.put(k, data, encoding=s.encoding, track_times=False)  # ty: ignore[invalid-argument-type]
 
         return new_store
 
@@ -2315,7 +2315,7 @@ class HDFStore:
                 for k in lkeys:
                     try:
                         s = self.get_storer(k)
-                        if s is not None:
+                        if s is not None:  # ty: ignore[redundant-condition-strict]
                             keys.append(pprint_thing(s.pathname or k))
                             values.append(pprint_thing(s or "invalid_HDFStore node"))
                     except AssertionError:
@@ -2433,7 +2433,7 @@ class HDFStore:
             "worm": WORMTable,
         }
         try:
-            cls = _TABLE_MAP[tt]  # type: ignore[index]
+            cls = _TABLE_MAP[tt]  # type: ignore[index]  # ty: ignore[invalid-argument-type]
         except KeyError as err:
             raise TypeError(
                 f"cannot properly create the storer for: [_TABLE_MAP] [group->"
@@ -2476,11 +2476,11 @@ class HDFStore:
 
         group = self._identify_group(key, append)
 
-        s = self._create_storer(group, format, value, encoding=encoding, errors=errors)
+        s = self._create_storer(group, format, value, encoding=encoding, errors=errors)  # ty: ignore[invalid-argument-type]
         if append:
             # raise if we are trying to append to a Fixed format,
             #       or a table that exists (and we are putting)
-            if not s.is_table or (s.is_table and format == "fixed" and s.is_exists):
+            if not s.is_table or (s.is_table and format == "fixed" and s.is_exists):  # ty: ignore[redundant-condition-strict]
                 raise ValueError(
                     f"Can only append to Tables; the write for key {key!r} "
                     "uses the 'fixed' format. Pass format='table'; if a "
@@ -2531,7 +2531,7 @@ class HDFStore:
         # remove the node if we are not appending
         if group is not None and not append:
             assert _table_mod is not None  # for mypy
-            children = list(group._v_children.values())
+            children = list(group._v_children.values())  # ty: ignore[missing-attribute]
             # a "meta" subgroup of a stored object holds its metadata (e.g.
             # categories for table-format categoricals), not a nested key
             is_stored_object = getattr(group._v_attrs, "pandas_type", None) is not None
@@ -2579,7 +2579,7 @@ class HDFStore:
             if group is None:
                 group = self._handle.create_group(path, p)
             path = new_path
-        return group
+        return group  # ty: ignore[possibly-unresolved-reference]
 
 
 class TableIterator:
@@ -2654,16 +2654,16 @@ class TableIterator:
         else:
             # the coordinates are already limited to rows in [start, stop), so
             # walk them by position rather than by row number (GH#71278)
-            current, end = 0, len(self.coordinates)
-        while current < end:
-            stop = min(current + self.chunksize, end)
+            current, end = 0, len(self.coordinates)  # ty: ignore[invalid-argument-type]
+        while current < end:  # ty: ignore[unsupported-operator]
+            stop = min(current + self.chunksize, end)  # ty: ignore[invalid-argument-type, unsupported-operator]
             if self.coordinates is None:
                 # no `where` filter: iterate by (start, stop) directly so we
                 # don't materialize an np.arange(0, nrows) coordinate array,
                 # which can exhaust memory on very large tables (GH#15937)
                 value = self.func(current, stop, None)
             else:
-                value = self.func(None, None, self.coordinates[current:stop])
+                value = self.func(None, None, self.coordinates[current:stop])  # ty: ignore[not-subscriptable]
             current = stop
             if value is None or not len(value):
                 continue
@@ -2784,7 +2784,7 @@ class IndexCol:
     @property
     def itemsize(self) -> int:
         # Assumes self.typ has already been initialized
-        return self.typ.itemsize
+        return self.typ.itemsize  # ty: ignore[missing-union-attribute, unsound-return]
 
     @property
     def kind_attr(self) -> str:
@@ -2801,7 +2801,7 @@ class IndexCol:
     def set_pos(self, pos: int) -> None:
         """set the position of this column in the Table"""
         self.pos = pos
-        if pos is not None and self.typ is not None:
+        if pos is not None and self.typ is not None:  # ty: ignore[redundant-condition-strict]
             self.typ._v_pos = pos
 
     def __repr__(self) -> str:
@@ -2833,7 +2833,7 @@ class IndexCol:
         if not hasattr(self.table, "cols"):
             # e.g. if infer hasn't been called yet, self.table will be None.
             return False
-        return getattr(self.table.cols, self.cname).is_indexed
+        return getattr(self.table.cols, self.cname).is_indexed  # ty: ignore[unsound-return]
 
     def convert(
         self, values: np.ndarray, nan_rep, encoding: str, errors: str
@@ -2884,7 +2884,7 @@ class IndexCol:
         val_kind = self.kind
         # GH#9604: self.nan_rep (set from the persisted per-index sentinel) lets
         # a string Index restore missing values while leaving a literal "nan".
-        values = _maybe_convert(values, val_kind, encoding, errors, self.nan_rep)
+        values = _maybe_convert(values, val_kind, encoding, errors, self.nan_rep)  # ty: ignore[invalid-argument-type]
         kwargs = {}
         kwargs["name"] = self.index_name
 
@@ -2902,7 +2902,7 @@ class IndexCol:
             values.dtype, DatetimeTZDtype
         ):
             factory = DatetimeIndex
-        elif val_kind.startswith("timedelta64"):
+        elif val_kind.startswith("timedelta64"):  # ty: ignore[missing-union-attribute]
             # GH#21466 timedelta values are stored as i8; restore the original
             #  m8[unit] view so we round-trip to TimedeltaIndex (and not to
             #  PeriodIndex/Index via the i8 branches below).
@@ -2910,7 +2910,7 @@ class IndexCol:
                 # legacy file: written before we stored timedelta64 resolution
                 values = values.view("m8[ns]")
             else:
-                values = values.view(val_kind)
+                values = values.view(val_kind)  # ty: ignore[no-matching-overload]
             factory = TimedeltaIndex
         elif values.dtype == "i8" and "freq" in kwargs:
             # PeriodIndex data is stored as i8
@@ -2919,11 +2919,11 @@ class IndexCol:
             # "Union[Type[Index], Type[DatetimeIndex]]")
             factory = lambda x, **kwds: PeriodIndex.from_ordinals(  # type: ignore[assignment]
                 x, freq=kwds.get("freq", None)
-            )._rename(kwds["name"])
+            )._rename(kwds["name"])  # ty: ignore[invalid-assignment]
 
         # making an Index instance could throw a number of different errors
         try:
-            new_pd_index = factory(values, **kwargs)
+            new_pd_index = factory(values, **kwargs)  # ty: ignore[invalid-argument-type]
         except UnicodeEncodeError as err:
             if (
                 errors == "surrogatepass"
@@ -2932,7 +2932,7 @@ class IndexCol:
                 and HAS_PYARROW
             ):
                 kwargs["dtype"] = StringDtype(storage="python", na_value=np.nan)
-                new_pd_index = factory(values, **kwargs)
+                new_pd_index = factory(values, **kwargs)  # ty: ignore[invalid-argument-type]
             else:
                 raise
         except ValueError:
@@ -2940,7 +2940,7 @@ class IndexCol:
             # it should be None (see also 'doc example part 2')
             if "freq" in kwargs:
                 kwargs["freq"] = None
-            new_pd_index = factory(values, **kwargs)
+            new_pd_index = factory(values, **kwargs)  # ty: ignore[invalid-argument-type]
 
         final_pd_index: Index
         if self.tz is not None and isinstance(new_pd_index, DatetimeIndex):
@@ -2955,11 +2955,11 @@ class IndexCol:
 
     @property
     def attrs(self):
-        return self.table._v_attrs
+        return self.table._v_attrs  # ty: ignore[missing-union-attribute]
 
     @property
     def description(self):
-        return self.table.description
+        return self.table.description  # ty: ignore[missing-union-attribute]
 
     @property
     def col(self):
@@ -2972,7 +2972,7 @@ class IndexCol:
         return self.values
 
     def __iter__(self) -> Iterator[Any]:
-        return iter(self.values)
+        return iter(self.values)  # ty: ignore[no-matching-overload]
 
     def maybe_set_size(self, min_itemsize=None) -> None:
         """
@@ -2984,7 +2984,7 @@ class IndexCol:
             if isinstance(min_itemsize, dict):
                 min_itemsize = min_itemsize.get(self.name)
 
-            if min_itemsize is not None and self.typ.itemsize < min_itemsize:
+            if min_itemsize is not None and self.typ.itemsize < min_itemsize:  # ty: ignore[missing-union-attribute]
                 self.typ = _tables().StringCol(itemsize=min_itemsize, pos=self.pos)
 
     def validate_names(self) -> None:
@@ -3100,7 +3100,7 @@ class IndexCol:
             if (
                 new_metadata is not None
                 and cur_metadata is not None
-                and not array_equivalent(new_metadata, cur_metadata, strict_nan=True)
+                and not array_equivalent(new_metadata, cur_metadata, strict_nan=True)  # ty: ignore[invalid-argument-type]
             ):
                 raise ValueError(
                     "cannot append a categorical with different categories "
@@ -3271,7 +3271,7 @@ class DataCol(IndexCol):
         else:
             atom = cls.get_atom_data(shape, kind=dtype.name)
 
-        return atom
+        return atom  # ty: ignore[unsound-return]
 
     @classmethod
     def get_atom_string(cls, shape, itemsize):
@@ -3290,11 +3290,11 @@ class DataCol(IndexCol):
             kcap = kind.capitalize()
             col_name = f"{kcap}Col"
 
-        return getattr(_tables(), col_name)
+        return getattr(_tables(), col_name)  # ty: ignore[unsound-return]
 
     @classmethod
     def get_atom_data(cls, shape, kind: str) -> Col:
-        return cls.get_atom_coltype(kind=kind)(shape=shape[0])
+        return cls.get_atom_coltype(kind=kind)(shape=shape[0])  # ty: ignore[unsound-return]
 
     @classmethod
     def get_atom_datetime64(cls, shape):
@@ -3317,7 +3317,7 @@ class DataCol(IndexCol):
         """validate that we have the same order as the existing & same dtype"""
         if append:
             existing_fields = getattr(self.attrs, self.kind_attr, None)
-            if existing_fields is not None and existing_fields != list(self.values):
+            if existing_fields is not None and existing_fields != list(self.values):  # ty: ignore[invalid-argument-type]
                 raise ValueError("appended items do not match existing items in table!")
 
             existing_dtype = getattr(self.attrs, self.dtype_attr, None)
@@ -3376,22 +3376,22 @@ class DataCol(IndexCol):
         dtype = dtype_name
 
         # reverse converts
-        if dtype.startswith("datetime64"):
+        if dtype.startswith("datetime64"):  # ty: ignore[missing-union-attribute]
             # recreate with tz if indicated
             if dtype == "datetime64":
                 dtype = "datetime64[ns]"
-            converted = _set_tz(converted, tz, dtype)
+            converted = _set_tz(converted, tz, dtype)  # ty: ignore[invalid-argument-type]
 
-        elif dtype.startswith("timedelta64"):
+        elif dtype.startswith("timedelta64"):  # ty: ignore[missing-union-attribute]
             if dtype == "timedelta64":
                 # from before we started storing timedelta64 unit
                 converted = np.asarray(converted, dtype="m8[ns]")
             else:
-                converted = np.asarray(converted, dtype=dtype)
-        elif dtype.startswith("period"):
+                converted = np.asarray(converted, dtype=dtype)  # ty: ignore[no-matching-overload]
+        elif dtype.startswith("period"):  # ty: ignore[missing-union-attribute]
             # GH#41978 PeriodArray values are stored as i8 ordinals; the
             # PyTables atom has shape (1,) per row, so ravel before wrapping.
-            pdtype = PeriodDtype.construct_from_string(dtype)
+            pdtype = PeriodDtype.construct_from_string(dtype)  # ty: ignore[invalid-argument-type]
             converted = PeriodArray._simple_new(
                 np.asarray(converted, dtype="i8").ravel(), dtype=pdtype
             )
@@ -3436,7 +3436,7 @@ class DataCol(IndexCol):
 
         else:
             try:
-                converted = converted.astype(dtype, copy=False)
+                converted = converted.astype(dtype, copy=False)  # ty: ignore[no-matching-overload]
             except TypeError:
                 converted = converted.astype("O", copy=False)
 
@@ -3450,7 +3450,7 @@ class DataCol(IndexCol):
                 # the table-wide nan_rep, which the writer defaulted to "nan"
                 col_nan_rep = nan_rep if nan_rep is not None else "nan"
             converted = _unconvert_string_array(
-                converted,
+                converted,  # ty: ignore[invalid-argument-type]
                 nan_rep=col_nan_rep,
                 encoding=encoding,
                 errors=errors,
@@ -3485,7 +3485,7 @@ class DataIndexableCol(DataCol):
 
     @classmethod
     def get_atom_data(cls, shape, kind: str) -> Col:
-        return cls.get_atom_coltype(kind=kind)()
+        return cls.get_atom_coltype(kind=kind)()  # ty: ignore[unsound-return]
 
     @classmethod
     def get_atom_datetime64(cls, shape):
@@ -3548,7 +3548,7 @@ class Fixed:
                 jshape = ",".join([pprint_thing(x) for x in s])
                 s = f"[{jshape}]"
             return f"{self.pandas_type:12.12} (shape->{s})"
-        return self.pandas_type
+        return self.pandas_type  # ty: ignore[invalid-explicit-return]
 
     def set_object_info(self) -> None:
         """set my pandas type"""
@@ -3646,7 +3646,7 @@ class Fixed:
         specification must be None
         """
         if com.all_none(where, start, stop):
-            self._handle.remove_node(self.group, recursive=True)
+            self._handle.remove_node(self.group, recursive=True)  # ty: ignore[missing-union-attribute]
             return None
 
         raise TypeError("cannot delete on an abstract storer")
@@ -3846,7 +3846,7 @@ class GenericFixed(Fixed):
             setattr(self.attrs, f"{key}_variety", "regular")
             converted = _convert_index("index", index, self.encoding, self.errors)
 
-            self.write_array(key, converted.values)
+            self.write_array(key, converted.values)  # ty: ignore[invalid-argument-type]
 
             node = getattr(self.group, key)
             node._v_attrs.kind = converted.kind
@@ -3880,7 +3880,7 @@ class GenericFixed(Fixed):
                 )
             level_key = f"{key}_level{i}"
             conv_level = _convert_index(level_key, lev, self.encoding, self.errors)
-            self.write_array(level_key, conv_level.values)
+            self.write_array(level_key, conv_level.values)  # ty: ignore[invalid-argument-type]
             node = getattr(self.group, level_key)
             node._v_attrs.kind = conv_level.kind
             node._v_attrs.name = name
@@ -3924,7 +3924,7 @@ class GenericFixed(Fixed):
     def read_index_node(
         self, node: Node, start: int | None = None, stop: int | None = None
     ) -> Index:
-        data = node[start:stop]
+        data = node[start:stop]  # ty: ignore[not-subscriptable]
         # If the index was an empty array write_array_empty() will
         # have written a sentinel. Here we replace it with the original.
         if "shape" in node._v_attrs and np.prod(node._v_attrs.shape) == 0:
@@ -3962,8 +3962,8 @@ class GenericFixed(Fixed):
                 _unconvert_index(
                     data, kind, encoding=self.encoding, errors=self.errors
                 ),
-                dtype=object,
-                **kwargs,
+                dtype=object,  # ty: ignore[unknown-argument]
+                **kwargs,  # ty: ignore[invalid-argument-type]
             )
         else:
             try:
@@ -3975,7 +3975,7 @@ class GenericFixed(Fixed):
                         errors=self.errors,
                         nan_rep=nan_rep,
                     ),
-                    **kwargs,
+                    **kwargs,  # ty: ignore[invalid-argument-type]
                 )
             except UnicodeEncodeError as err:
                 if (
@@ -3993,20 +3993,20 @@ class GenericFixed(Fixed):
                             errors=self.errors,
                             nan_rep=nan_rep,
                         ),
-                        **kwargs,
+                        **kwargs,  # ty: ignore[invalid-argument-type]
                     )
                 else:
                     raise
 
         index.name = name
 
-        return index
+        return index  # ty: ignore[unsound-return]
 
     def write_array_empty(self, key: str, value: ArrayLike) -> None:
         """write a 0-len array"""
         # ugly hack for length 0 axes
         arr = np.empty((1,) * value.ndim)
-        self._handle.create_array(self.group, key, arr)
+        self._handle.create_array(self.group, key, arr)  # ty: ignore[missing-union-attribute]
         node = getattr(self.group, key)
         node._v_attrs.value_type = str(value.dtype)
         node._v_attrs.shape = value.shape
@@ -4017,7 +4017,7 @@ class GenericFixed(Fixed):
         value = extract_array(obj, extract_numpy=True)
 
         if key in self.group:
-            self._handle.remove_node(self.group, key)
+            self._handle.remove_node(self.group, key)  # ty: ignore[missing-union-attribute]
 
         # Transform needed to interface with pytables row/col notation
         empty_array = value.size == 0
@@ -4037,7 +4037,7 @@ class GenericFixed(Fixed):
         if isinstance(value, BaseStringArray):
             # GH#64180: BaseStringArray must use the VLArray path.
             # Atom.from_dtype does not handle ExtensionDtype.
-            vlarr = self._handle.create_vlarray(
+            vlarr = self._handle.create_vlarray(  # ty: ignore[missing-union-attribute]
                 self.group, key, _tables().ObjectAtom(), filters=self._filters
             )
             vlarr.append(value.to_numpy())
@@ -4057,13 +4057,13 @@ class GenericFixed(Fixed):
 
                 # create an empty chunked array and fill it from value
                 if not empty_array:
-                    ca = self._handle.create_carray(
+                    ca = self._handle.create_carray(  # ty: ignore[missing-union-attribute]
                         self.group, key, atom, value.shape, filters=self._filters
                     )
                     ca[:] = value
 
                 else:
-                    self.write_array_empty(key, value)
+                    self.write_array_empty(key, value)  # ty: ignore[invalid-argument-type]
 
             elif value.dtype.type == np.object_:
                 # infer the type, warn if we have a non-string type here
@@ -4087,44 +4087,44 @@ class GenericFixed(Fixed):
                     ws = performance_doc % (inferred_type, key, items)
                     warnings.warn(ws, PerformanceWarning, stacklevel=find_stack_level())
 
-                vlarr = self._handle.create_vlarray(
+                vlarr = self._handle.create_vlarray(  # ty: ignore[missing-union-attribute]
                     self.group, key, _tables().ObjectAtom(), filters=self._filters
                 )
                 vlarr.append(value)
 
             elif lib.is_np_dtype(value.dtype, "M"):
-                self._handle.create_array(self.group, key, value.view("i8"))
+                self._handle.create_array(self.group, key, value.view("i8"))  # ty: ignore[invalid-argument-type, missing-union-attribute]
                 getattr(self.group, key)._v_attrs.value_type = str(value.dtype)
             elif isinstance(value.dtype, DatetimeTZDtype):
                 # store as UTC
                 # with a zone
 
                 # error: "ExtensionArray" has no attribute "asi8"
-                self._handle.create_array(
+                self._handle.create_array(  # ty: ignore[missing-union-attribute]
                     self.group,
                     key,
-                    value.asi8,  # type: ignore[attr-defined]
+                    value.asi8,  # type: ignore[attr-defined]  # ty: ignore[missing-union-attribute]
                 )
 
                 node = getattr(self.group, key)
                 # error: "ExtensionArray" has no attribute "tz"
-                node._v_attrs.tz = _get_tz(value.tz)  # type: ignore[attr-defined]
+                node._v_attrs.tz = _get_tz(value.tz)  # type: ignore[attr-defined]  # ty: ignore[missing-union-attribute]
                 node._v_attrs.value_type = f"datetime64[{value.dtype.unit}]"
             elif lib.is_np_dtype(value.dtype, "m"):
-                self._handle.create_array(self.group, key, value.view("i8"))
+                self._handle.create_array(self.group, key, value.view("i8"))  # ty: ignore[invalid-argument-type, missing-union-attribute]
                 getattr(self.group, key)._v_attrs.value_type = str(value.dtype)
             elif isinstance(value.dtype, PeriodDtype):
                 # GH#41978 store PeriodArray as i8 ordinals + freq attr
                 # error: "ExtensionArray" has no attribute "asi8"
-                self._handle.create_array(
+                self._handle.create_array(  # ty: ignore[missing-union-attribute]
                     self.group,
                     key,
-                    value.asi8,  # type: ignore[attr-defined]
+                    value.asi8,  # type: ignore[attr-defined]  # ty: ignore[missing-union-attribute]
                 )
                 node = getattr(self.group, key)
                 node._v_attrs.value_type = str(value.dtype)
             elif empty_array:
-                self.write_array_empty(key, value)
+                self.write_array_empty(key, value)  # ty: ignore[invalid-argument-type]
             else:
                 # GH#26144, GH#38305, GH#42070. PeriodDtype intentionally falls
                 # through here; it is handled in a separate effort.
@@ -4137,7 +4137,7 @@ class GenericFixed(Fixed):
                         "NumPy dtypes, datetime64 with timezone, categorical, "
                         "and string extension types."
                     )
-                self._handle.create_array(self.group, key, value)
+                self._handle.create_array(self.group, key, value)  # ty: ignore[invalid-argument-type, missing-union-attribute]
 
         getattr(self.group, key)._v_attrs.transposed = transposed
 
@@ -4155,7 +4155,7 @@ class SeriesFixed(GenericFixed):
             if "shape" in node._v_attrs:
                 # GH#37235 an empty array is stored as a length-1 sentinel
                 # (see write_array_empty); the true shape is in this attr.
-                return tuple(node._v_attrs.shape)
+                return tuple(node._v_attrs.shape)  # ty: ignore[unsound-return]
             return (len(node),)
         except (TypeError, AttributeError):
             return None
@@ -4233,7 +4233,7 @@ class BlockManagerFixed(GenericFixed):
 
             shape.append(items)
 
-            return shape
+            return shape  # ty: ignore[unsound-return]
         except AttributeError:
             return None
 
@@ -4259,7 +4259,7 @@ class BlockManagerFixed(GenericFixed):
 
         for i in range(self.nblocks):
             blk_items = self.read_index(f"block{i}_items")
-            values = self.read_array(f"block{i}_values", start=_start, stop=_stop)
+            values = self.read_array(f"block{i}_values", start=_start, stop=_stop)  # ty: ignore[possibly-unresolved-reference]
 
             columns = items[items.get_indexer(blk_items)]
             arr = values.T
@@ -4405,9 +4405,9 @@ class Table(Fixed):
                 # show the error for the specific axes
                 # Argument 1 to "enumerate" has incompatible type
                 # "Optional[Any]"; expected "Iterable[Any]"  [arg-type]
-                for i, sax in enumerate(sv):  # type: ignore[arg-type]
+                for i, sax in enumerate(sv):  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
                     # Value of type "Optional[Any]" is not indexable  [index]
-                    oax = ov[i]  # type: ignore[index]
+                    oax = ov[i]  # type: ignore[index]  # ty: ignore[not-subscriptable]
                     if sax != oax:
                         if c == "values_axes" and sax.kind != oax.kind:
                             raise ValueError(
@@ -4458,7 +4458,7 @@ class Table(Fixed):
     @property
     def nrows_expected(self) -> int:
         """based on our axes, compute the expected nrows"""
-        return np.prod([i.cvalues.shape[0] for i in self.index_axes])
+        return np.prod([i.cvalues.shape[0] for i in self.index_axes])  # ty: ignore[missing-union-attribute, unsound-return]
 
     @property
     def is_exists(self) -> bool:
@@ -4476,11 +4476,11 @@ class Table(Fixed):
 
     @property
     def dtype(self):
-        return self.table.dtype
+        return self.table.dtype  # ty: ignore[missing-union-attribute]
 
     @property
     def description(self):
-        return self.table.description
+        return self.table.description  # ty: ignore[missing-union-attribute]
 
     @property
     def axes(self) -> itertools.chain[IndexCol]:
@@ -4489,7 +4489,7 @@ class Table(Fixed):
     @property
     def ncols(self) -> int:
         """the number of total columns in the values axes"""
-        return sum(len(a.values) for a in self.values_axes)
+        return sum(len(a.values) for a in self.values_axes)  # ty: ignore[invalid-argument-type]
 
     @property
     def is_transposed(self) -> bool:
@@ -4501,7 +4501,7 @@ class Table(Fixed):
         return tuple(
             itertools.chain(
                 [int(a[0]) for a in self.non_index_axes],
-                [int(a.axis) for a in self.index_axes],
+                [int(a.axis) for a in self.index_axes],  # ty: ignore[invalid-argument-type]
             )
         )
 
@@ -4623,7 +4623,7 @@ class Table(Fixed):
         _indexables = []
 
         desc = self.description
-        table_attrs = self.table.attrs
+        table_attrs = self.table.attrs  # ty: ignore[missing-union-attribute]
         # GH#9604: levels / the MultiIndex-level marker live on the group attrs
         # (self.attrs), not the table-node attrs used for per-column metadata.
         levels_attr = getattr(self.attrs, "levels", None)
@@ -4684,7 +4684,7 @@ class Table(Fixed):
             dtype = getattr(table_attrs, f"{c}_dtype", None)
             # Argument 1 to "_dtype_to_kind" has incompatible type
             # "Optional[Any]"; expected "str"  [arg-type]
-            kind = _dtype_to_kind(dtype)  # type: ignore[arg-type]
+            kind = _dtype_to_kind(dtype)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
 
             md = self.read_metadata(c)
             # TODO: figure out why these two versions of `meta` dont always match.
@@ -4771,7 +4771,7 @@ class Table(Fixed):
 
         table = self.table
         for c in columns:
-            v = getattr(table.cols, c, None)
+            v = getattr(table.cols, c, None)  # ty: ignore[missing-union-attribute]
             if v is not None:
                 # remove the index if the kind/optlevel have changed
                 if v.is_indexed:
@@ -5015,8 +5015,8 @@ class Table(Fixed):
 
         # Now we can construct our new index axis
         idx = axes[0]
-        a = obj.axes[idx]
-        axis_name = obj._get_axis_name(idx)
+        a = obj.axes[idx]  # ty: ignore[invalid-argument-type]
+        axis_name = obj._get_axis_name(idx)  # ty: ignore[invalid-argument-type]
         # GH#9604: reuse the string-Index NaN sentinel persisted by an earlier
         # append so it is stable across chunks; if none has been persisted yet
         # but this chunk introduces a missing value, choose the sentinel against
@@ -5027,15 +5027,16 @@ class Table(Fixed):
             existing_index_col = self.index_axes[0]
             existing_nan_rep = existing_index_col.nan_rep
             if existing_index_col.kind == "string" and not hasattr(
-                self.table.attrs, existing_index_col.nan_rep_attr
+                self.table.attrs,  # ty: ignore[missing-union-attribute]
+                existing_index_col.nan_rep_attr,
             ):
                 # _read_index_nan_rep assumes "nan" is the sentinel of a file
                 # written before one was persisted, which only holds if such a
                 # value is stored. Without one the column has no sentinel to
                 # protect, so a literal "nan" may still be appended to it. Test
                 # the raw bytes rather than decoding a possibly large column.
-                stored = getattr(self.table.cols, existing_index_col.cname)[:]
-                if not (stored == existing_nan_rep.encode(self.encoding)).any():
+                stored = getattr(self.table.cols, existing_index_col.cname)[:]  # ty: ignore[missing-union-attribute]
+                if not (stored == existing_nan_rep.encode(self.encoding)).any():  # ty: ignore[missing-union-attribute]
                     existing_nan_rep = None
             if (
                 existing_nan_rep is None
@@ -5059,7 +5060,7 @@ class Table(Fixed):
         #  we know it will have pos=0
         new_index.set_pos(0)
 
-        if table_exists and new_index.kind == existing_index_col.kind == "integer":
+        if table_exists and new_index.kind == existing_index_col.kind == "integer":  # ty: ignore[possibly-unresolved-reference]
             # A PeriodIndex is stored as its i8 ordinals with kind "integer", so
             # freq is the only thing separating it from a plain integer index.
             # Check it before update_info silently overwrites the stored freq,
@@ -5091,7 +5092,7 @@ class Table(Fixed):
 
         # tz can only differ within a matching kind; a differing one already
         # gets validate_attr's more specific message.
-        if table_exists and new_index.kind == existing_index_col.kind:
+        if table_exists and new_index.kind == existing_index_col.kind:  # ty: ignore[possibly-unresolved-reference]
             _check_tz_conflict(
                 new_index.name,
                 new_info.get(new_index.name, {}).get("tz"),
@@ -5154,7 +5155,7 @@ class Table(Fixed):
 
             if table_exists and validate:
                 try:
-                    existing_col = self.values_axes[i]
+                    existing_col = self.values_axes[i]  # ty: ignore[invalid-assignment]
                 except (IndexError, KeyError) as err:
                     raise ValueError(
                         f"Incompatible appended table [{blocks}]"
@@ -5185,7 +5186,7 @@ class Table(Fixed):
             if uses_col_nan_rep:
                 col_nan_rep = _make_data_col_nan_rep(
                     blk.values,
-                    b_items,
+                    b_items,  # ty: ignore[invalid-argument-type]
                     existing_col,
                     self.table,
                     self.encoding,
@@ -5201,20 +5202,20 @@ class Table(Fixed):
                 nan_rep=block_nan_rep,
                 encoding=self.encoding,
                 errors=self.errors,
-                columns=b_items,
+                columns=b_items,  # ty: ignore[invalid-argument-type]
             )
 
             typ = klass._get_atom(data_converted)
             kind = _dtype_to_kind(data_converted.dtype.name)
             tz = None
             if getattr(data_converted, "tz", None) is not None:
-                tz = _get_tz(data_converted.tz)
+                tz = _get_tz(data_converted.tz)  # ty: ignore[missing-attribute]
 
             meta = metadata = ordered = None
             if isinstance(data_converted.dtype, CategoricalDtype):
-                ordered = data_converted.ordered
+                ordered = data_converted.ordered  # ty: ignore[missing-attribute]
                 meta = "category"
-                metadata = np.asarray(data_converted.categories).ravel()
+                metadata = np.asarray(data_converted.categories).ravel()  # ty: ignore[missing-attribute]
             elif isinstance(blk.dtype, StringDtype):
                 meta = str(blk.dtype)
 
@@ -5285,8 +5286,8 @@ class Table(Fixed):
             return [mgr.items.take(blk.mgr_locs) for blk in mgr.blocks]
 
         mgr = frame._mgr
-        blocks: list[Block] = list(mgr.blocks)
-        blk_items: list[Index] = get_blk_items(mgr)
+        blocks: list[Block] = list(mgr.blocks)  # ty: ignore[invalid-type-form]
+        blk_items: list[Index] = get_blk_items(mgr)  # ty: ignore[unsound-assignment]
 
         if len(data_columns):
             # TODO: prove that we only get here with axis == 1?
@@ -5298,7 +5299,7 @@ class Table(Fixed):
             mgr = frame.reindex(new_labels, axis=axis)._mgr
 
             blocks = list(mgr.blocks)
-            blk_items = get_blk_items(mgr)
+            blk_items = get_blk_items(mgr)  # ty: ignore[unsound-assignment]
             for c in data_columns:
                 # This reindex would raise ValueError if we had a duplicate
                 #  index, so we can infer that (as long as axis==1) we
@@ -5313,7 +5314,7 @@ class Table(Fixed):
                 tuple(b_items.tolist()): (b, b_items)
                 for b, b_items in zip(blocks, blk_items, strict=True)
             }
-            new_blocks: list[Block] = []
+            new_blocks: list[Block] = []  # ty: ignore[invalid-type-form]
             new_blk_items = []
             for ea in values_axes:
                 items = tuple(ea.values)
@@ -5328,7 +5329,7 @@ class Table(Fixed):
                         "on appending data"
                     ) from err
             blocks = new_blocks
-            blk_items = new_blk_items
+            blk_items = new_blk_items  # ty: ignore[unsound-assignment]
 
         return blocks, blk_items
 
@@ -5388,9 +5389,9 @@ class Table(Fixed):
         # apply the selection filters (but keep in the same order)
         if selection.filter is not None:
             for field, op, filt in selection.filter.format():
-                obj = process_filter(field, filt, op)
+                obj = process_filter(field, filt, op)  # ty: ignore[possibly-unresolved-reference]
 
-        return obj
+        return obj  # ty: ignore[unsound-return]
 
     def create_description(
         self,
@@ -5503,7 +5504,7 @@ class Table(Fixed):
                     )
 
                 # column must be an indexable or a data column
-                c = getattr(self.table.cols, column)
+                c = getattr(self.table.cols, column)  # ty: ignore[missing-union-attribute]
                 a.set_info(self.info)
                 col_values = a.convert(
                     c[start:stop],
@@ -5512,7 +5513,7 @@ class Table(Fixed):
                     errors=self.errors,
                 )
                 cvs = col_values[1]
-                dtype = getattr(self.table.attrs, f"{column}_meta", None)
+                dtype = getattr(self.table.attrs, f"{column}_meta", None)  # ty: ignore[missing-union-attribute]
                 return Series(cvs, name=column, copy=False, dtype=dtype)
 
         raise KeyError(f"column [{column}] not found in the table")
@@ -5569,9 +5570,9 @@ class AppendableTable(Table):
         nan_rep=None,
         data_columns=None,
         track_times: bool = True,
-    ) -> None:
+    ) -> None:  # ty: ignore[incompatible-method-override]
         if not append and self.is_exists:
-            self._handle.remove_node(self.group, "table")
+            self._handle.remove_node(self.group, "table")  # ty: ignore[missing-union-attribute]
 
         # create the axes
         table = self._create_axes(
@@ -5591,7 +5592,7 @@ class AppendableTable(Table):
             options = table.create_description(
                 complib=complib,
                 complevel=complevel,
-                fletcher32=fletcher32,
+                fletcher32=fletcher32,  # ty: ignore[invalid-argument-type]
                 expectedrows=expectedrows,
             )
 
@@ -5601,7 +5602,7 @@ class AppendableTable(Table):
             options["track_times"] = track_times
 
             # create the table
-            table._handle.create_table(table.group, **options)
+            table._handle.create_table(table.group, **options)  # ty: ignore[missing-union-attribute]
 
         # update my info
         table.attrs.info = table.info
@@ -5626,7 +5627,7 @@ class AppendableTable(Table):
             for a in self.values_axes:
                 # figure the mask: only do if we can successfully process this
                 # column, otherwise ignore the mask
-                mask = isna(a.data).all(axis=0)
+                mask = isna(a.data).all(axis=0)  # ty: ignore[missing-union-attribute]
                 if isinstance(mask, np.ndarray):
                     masks.append(mask.astype("u1", copy=False))
 
@@ -5647,7 +5648,7 @@ class AppendableTable(Table):
         # transpose the values so first dimension is last
         # reshape the values if needed
         values = [a.take_data() for a in self.values_axes]
-        values = [v.transpose(np.roll(np.arange(v.ndim), v.ndim - 1)) for v in values]
+        values = [v.transpose(np.roll(np.arange(v.ndim), v.ndim - 1)) for v in values]  # ty: ignore[missing-union-attribute]
         bvalues = []
         for i, v in enumerate(values):
             new_shape = (nrows, *self.dtype[names[nindexes + i]].shape)
@@ -5667,7 +5668,7 @@ class AppendableTable(Table):
 
             self.write_data_chunk(
                 rows,
-                indexes=[a[start_i:end_i] for a in indexes],
+                indexes=[a[start_i:end_i] for a in indexes],  # ty: ignore[not-subscriptable]
                 mask=mask[start_i:end_i] if mask is not None else None,
                 values=[v[start_i:end_i] for v in bvalues],
             )
@@ -5713,8 +5714,8 @@ class AppendableTable(Table):
                 rows = rows[m]
 
         if len(rows):
-            self.table.append(rows)
-            self.table.flush()
+            self.table.append(rows)  # ty: ignore[missing-union-attribute]
+            self.table.flush()  # ty: ignore[missing-union-attribute]
 
     def delete(
         self, where=None, start: int | None = None, stop: int | None = None
@@ -5723,14 +5724,14 @@ class AppendableTable(Table):
         if where is None or not len(where):
             if start is None and stop is None:
                 nrows = self.nrows
-                self._handle.remove_node(self.group, recursive=True)
+                self._handle.remove_node(self.group, recursive=True)  # ty: ignore[missing-union-attribute]
             else:
                 # pytables<3.0 would remove a single row with stop=None
                 if stop is None:
-                    stop = self.nrows
-                nrows = self.table.remove_rows(start=start, stop=stop)
-                self.table.flush()
-            return nrows
+                    stop = self.nrows  # ty: ignore[unsound-assignment]
+                nrows = self.table.remove_rows(start=start, stop=stop)  # ty: ignore[missing-union-attribute]
+                self.table.flush()  # ty: ignore[missing-union-attribute]
+            return nrows  # ty: ignore[unsound-return]
 
         # infer the data kind
         if not self.infer_axes():
@@ -5748,7 +5749,7 @@ class AppendableTable(Table):
         if ln:
             # construct groups of consecutive rows
             diff = sorted_series.diff()
-            groups = list(diff[diff > 1].index)
+            groups = list(diff[diff > 1].index)  # ty: ignore[missing-union-attribute]
 
             # 1 group
             if not groups:
@@ -5766,12 +5767,12 @@ class AppendableTable(Table):
             pg = groups.pop()
             for g in reversed(groups):
                 rows = sorted_series.take(range(g, pg))
-                table.remove_rows(
+                table.remove_rows(  # ty: ignore[missing-union-attribute]
                     start=rows[rows.index[0]], stop=rows[rows.index[-1]] + 1
                 )
                 pg = g
 
-            self.table.flush()
+            self.table.flush()  # ty: ignore[missing-union-attribute]
 
         # return the number of rows removed
         return ln
@@ -5787,7 +5788,7 @@ class AppendableFrameTable(AppendableTable):
 
     @property
     def is_transposed(self) -> bool:
-        return self.index_axes[0].axis == 1
+        return self.index_axes[0].axis == 1  # ty: ignore[unsound-return]
 
     @classmethod
     def get_object(cls, obj, transposed: bool):
@@ -5870,7 +5871,7 @@ class AppendableFrameTable(AppendableTable):
                         )
                     else:
                         raise
-            elif isinstance(values, Index):
+            elif isinstance(values, Index):  # ty: ignore[redundant-condition-strict]
                 df = DataFrame(values, columns=cols_, index=index_)
             else:
                 # Categorical
@@ -5880,7 +5881,7 @@ class AppendableFrameTable(AppendableTable):
 
             # If str / string dtype is stored in meta, use that.
             for column in cols_:
-                dtype = getattr(self.table.attrs, f"{column}_meta", None)
+                dtype = getattr(self.table.attrs, f"{column}_meta", None)  # ty: ignore[missing-union-attribute]
                 if dtype in ["str", "string"]:
                     df[column] = df[column].astype(dtype)
             frames.append(df)
@@ -5913,7 +5914,7 @@ class AppendableSeriesTable(AppendableFrameTable):
         return obj
 
     # error: Signature of "write" incompatible with supertype "Fixed"
-    def write(self, obj, data_columns=None, **kwargs) -> None:  # type: ignore[override]
+    def write(self, obj, data_columns=None, **kwargs) -> None:  # type: ignore[override]  # ty: ignore[incompatible-method-override]
         """we are going to write this as a frame table"""
         if not isinstance(obj, DataFrame):
             name = obj.name or "values"
@@ -5942,7 +5943,7 @@ class AppendableSeriesTable(AppendableFrameTable):
         # remove the default name
         if s.name == "values":
             s.name = None
-        return s
+        return s  # ty: ignore[unsound-return]
 
 
 class AppendableMultiSeriesTable(AppendableSeriesTable):
@@ -5952,7 +5953,7 @@ class AppendableMultiSeriesTable(AppendableSeriesTable):
     table_type = "appendable_multiseries"
 
     #  error: Signature of "write" incompatible with supertype "Fixed"
-    def write(self, obj, **kwargs) -> None:  # type: ignore[override]
+    def write(self, obj, **kwargs) -> None:  # type: ignore[override]  # ty: ignore[incompatible-method-override]
         """we are going to write this as a frame table"""
         name = obj.name or "values"
         newobj, self.levels = self.validate_multiindex(obj)
@@ -5970,7 +5971,7 @@ class GenericTable(AppendableFrameTable):
     table_type = "generic_table"
     ndim = 2
     obj_type = DataFrame
-    levels: list[Hashable]
+    levels: list[Hashable]  # ty: ignore[incompatible-mutable-override]
 
     @property
     def pandas_type(self) -> str:
@@ -6026,7 +6027,7 @@ class GenericTable(AppendableFrameTable):
         return _indexables
 
     # error: Signature of "write" incompatible with supertype "AppendableTable"
-    def write(self, **kwargs) -> None:  # type: ignore[override]
+    def write(self, **kwargs) -> None:  # type: ignore[override]  # ty: ignore[incompatible-method-override]
         raise NotImplementedError("cannot write on a generic table")
 
 
@@ -6043,7 +6044,7 @@ class AppendableMultiFrameTable(AppendableFrameTable):
         return "appendable_multi"
 
     # error: Signature of "write" incompatible with supertype "Fixed"
-    def write(self, obj, data_columns=None, **kwargs) -> None:  # type: ignore[override]
+    def write(self, obj, data_columns=None, **kwargs) -> None:  # type: ignore[override]  # ty: ignore[incompatible-method-override]
         if data_columns is None:
             data_columns = []
         elif data_columns is True:
@@ -6070,7 +6071,7 @@ class AppendableMultiFrameTable(AppendableFrameTable):
             [None if self._re_levels.search(name) else name for name in df.index.names]
         )
 
-        return df
+        return df  # ty: ignore[unsound-return]
 
 
 def _reindex_axis(
@@ -6092,8 +6093,8 @@ def _reindex_axis(
     if not labels.equals(ax):
         slicer: list[slice | Index] = [slice(None, None)] * obj.ndim
         slicer[axis] = labels
-        obj = obj.loc[tuple(slicer)]
-    return obj
+        obj = obj.loc[tuple(slicer)]  # ty: ignore[unsound-assignment]
+    return obj  # ty: ignore[unsound-return]
 
 
 # tz to/from coercion
@@ -6140,7 +6141,7 @@ def _set_tz(
     unit = cast("TimeUnit", unit)
     # error: Argument "tz" to "tz_to_dtype" has incompatible type
     #  "str | tzinfo | None"; expected "tzinfo"
-    dtype = tz_to_dtype(tz=tz, unit=unit)  # type: ignore[arg-type]
+    dtype = tz_to_dtype(tz=tz, unit=unit)  # type: ignore[arg-type]  # ty: ignore[no-matching-overload]
     dta = DatetimeArray._from_sequence(values, dtype=dtype)
     return dta
 
@@ -6155,7 +6156,7 @@ def _read_index_nan_rep(attrs, name: str = "nan_rep") -> str | None:
     pandas read it back before the sentinel existed.
     """
     nan_rep = getattr(attrs, name, "nan")
-    return nan_rep or None
+    return nan_rep or None  # ty: ignore[unsound-return]
 
 
 def _make_nan_rep(
@@ -6252,7 +6253,7 @@ def _make_data_col_nan_rep(
             f"Cannot store the string {str(nan_rep)!r} in column [{label}]: it "
             "collides with the sentinel used to encode missing values on disk"
         )
-    return nan_rep
+    return nan_rep  # ty: ignore[unsound-return]
 
 
 def _convert_index(
@@ -6306,7 +6307,7 @@ def _convert_index(
 
     # error: Argument 1 to "_get_data_and_dtype_name" has incompatible type "Index";
     # expected "Union[ExtensionArray, ndarray]"
-    converted, dtype_name = _get_data_and_dtype_name(index)  # type: ignore[arg-type]
+    converted, dtype_name = _get_data_and_dtype_name(index)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
     kind = _dtype_to_kind(dtype_name)
     atom = DataIndexableCol._get_atom(converted)
 
@@ -6437,7 +6438,7 @@ def _maybe_convert_for_string_atom(
     columns: list[str],
 ):
     if isinstance(bvalues.dtype, StringDtype):
-        bvalues = bvalues.to_numpy()
+        bvalues = bvalues.to_numpy()  # ty: ignore[missing-union-attribute]
     if bvalues.dtype != object:
         return bvalues
 
@@ -6746,7 +6747,9 @@ class Selection:
                 # start/stop are None on the read_coordinates paths, which is how
                 #  an out-of-range coordinate used to reach PyTables unchecked
                 start, stop = _resolve_row_window(
-                    self.start, self.stop, self.table.nrows
+                    self.start,
+                    self.stop,
+                    self.table.nrows,  # ty: ignore[invalid-argument-type]
                 )
                 if where.dtype == np.bool_:
                     self.coordinates = np.arange(start, stop)[where]
@@ -6762,7 +6765,7 @@ class Selection:
                     self.coordinates = where
 
         if self.coordinates is None:
-            self.terms = self.generate(where)
+            self.terms = self.generate(where)  # ty: ignore[no-matching-overload]
 
             # create the numexpr & the filter
             if self.terms is not None:
@@ -6834,7 +6837,7 @@ class Selection:
         if self.condition is not None:
             self._warn_if_unreliable_or()
             try:
-                return self.table.table.read_where(
+                return self.table.table.read_where(  # ty: ignore[missing-union-attribute]
                     self.condition.format(), start=self.start, stop=self.stop
                 )
             except ValueError as err:
@@ -6854,18 +6857,18 @@ class Selection:
                     "not use the column index."
                 ) from err
         elif self.coordinates is not None:
-            return self.table.table.read_coordinates(self.coordinates)
-        return self.table.table.read(start=self.start, stop=self.stop)
+            return self.table.table.read_coordinates(self.coordinates)  # ty: ignore[missing-union-attribute]
+        return self.table.table.read(start=self.start, stop=self.stop)  # ty: ignore[missing-union-attribute]
 
     def select_coords(self):
         """
         generate the selection
         """
-        start, stop = _resolve_row_window(self.start, self.stop, self.table.nrows)
+        start, stop = _resolve_row_window(self.start, self.stop, self.table.nrows)  # ty: ignore[invalid-argument-type]
 
         if self.condition is not None:
             self._warn_if_unreliable_or()
-            coords = self.table.table.get_where_list(
+            coords = self.table.table.get_where_list(  # ty: ignore[missing-union-attribute]
                 self.condition.format(), start=start, stop=stop, sort=True
             )
         elif self.coordinates is not None:
@@ -6884,7 +6887,9 @@ class Selection:
             #  (GH#12953).
             for field, op, filt in self.filter.format():
                 data = self.table.read_column(
-                    field, start=coords.min(), stop=coords.max() + 1
+                    field,
+                    start=coords.min(),  # ty: ignore[invalid-argument-type]
+                    stop=coords.max() + 1,  # ty: ignore[invalid-argument-type]
                 )
-                coords = coords[op(data.iloc[coords - coords.min()], filt).values]
+                coords = coords[op(data.iloc[coords - coords.min()], filt).values]  # ty: ignore[missing-union-attribute]
         return coords

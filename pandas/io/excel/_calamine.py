@@ -103,7 +103,7 @@ class CalamineReader(BaseExcelReader["CalamineWorkbook"]):
 
     def get_sheet_data(
         self, sheet: CalamineSheet, file_rows_needed: int | None = None
-    ) -> list[list[Scalar | NaTType | time]]:
+    ) -> list[list[Scalar | NaTType | time]]:  # ty: ignore[lost-keyword-for-regular-parameter]
         def _convert_cell(value: _CellValue) -> Scalar | NaTType | time:
             if isinstance(value, float):
                 # GH#54564 - is_integer() returns False for NaN/Inf,

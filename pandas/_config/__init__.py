@@ -29,11 +29,11 @@ from pandas._config.display import detect_console_encoding
 
 
 def using_string_dtype() -> bool:
-    return _global_config["future"]["infer_string"]
+    return _global_config["future"]["infer_string"]  # ty: ignore[unsound-return]
 
 
 def using_python_scalars() -> bool:
-    return _global_config["future"]["python_scalars"]
+    return _global_config["future"]["python_scalars"]  # ty: ignore[unsound-return]
 
 
 def is_nan_na() -> bool:
@@ -41,4 +41,4 @@ def is_nan_na() -> bool:
 
 
 def using_infer_freq_offset() -> bool | None:
-    return _global_config["future"]["infer_freq_returns_offset"]
+    return _global_config["future"]["infer_freq_returns_offset"]  # ty: ignore[unsound-return]

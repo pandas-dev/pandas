@@ -39,8 +39,8 @@ def should_use_regex(regex: bool, to_replace: Any) -> bool:
     regex = regex and is_re_compilable(to_replace)
 
     # Don't use regex if the pattern is empty.
-    regex = regex and re.compile(to_replace).pattern != ""
-    return regex
+    regex = regex and re.compile(to_replace).pattern != ""  # ty: ignore[unsound-assignment]
+    return regex  # ty: ignore[unsound-return]
 
 
 def compare_or_regex_search(
@@ -96,7 +96,7 @@ def compare_or_regex_search(
         )
 
     # GH#32621 use mask to avoid comparing to NAs
-    if isinstance(a, np.ndarray) and mask is not None:
+    if isinstance(a, np.ndarray) and mask is not None:  # ty: ignore[redundant-condition-strict]
         a = a[mask]
         result = op(a)
 

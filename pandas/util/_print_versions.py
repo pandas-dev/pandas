@@ -29,7 +29,7 @@ def _get_commit_hash() -> str | None:
         __git_version__,
     )
 
-    return __git_version__
+    return __git_version__  # ty: ignore[unsound-return]
 
 
 def _get_sys_info() -> dict[str, JSONSerializable]:

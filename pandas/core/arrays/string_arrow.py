@@ -93,10 +93,10 @@ def _timestamp_to_string(pa_array: pa.ChunkedArray) -> pa.ChunkedArray | None:
         return None
     pa_array = pa_array.cast(pa.timestamp(pa_type.unit))
     if pa_type.unit != "ns":
-        min_max = pc.min_max(pa_array)
+        min_max = pc.min_max(pa_array)  # ty: ignore[missing-attribute]
         if min_max["min"].is_valid and not (
-            pc.year(min_max["min"]).as_py() >= 1
-            and pc.year(min_max["max"]).as_py() <= 9999
+            pc.year(min_max["min"]).as_py() >= 1  # ty: ignore[missing-attribute]
+            and pc.year(min_max["max"]).as_py() <= 9999  # ty: ignore[missing-attribute]
         ):
             # Arrow writes other years differently
             return None
@@ -104,13 +104,13 @@ def _timestamp_to_string(pa_array: pa.ChunkedArray) -> pa.ChunkedArray | None:
     result = pc.cast(pa_array, pa.large_string())
     # str(Timestamp) shows 9 fractional digits, 6, or none
     for zeros in ["000", ".000000"] if pa_type.unit == "ns" else [".000000"]:
-        result = pc.if_else(
-            pc.ends_with(result, zeros),
-            pc.utf8_slice_codeunits(result, 0, -len(zeros)),
+        result = pc.if_else(  # ty: ignore[missing-attribute]
+            pc.ends_with(result, zeros),  # ty: ignore[missing-attribute]
+            pc.utf8_slice_codeunits(result, 0, -len(zeros)),  # ty: ignore[missing-attribute]
             result,
         )
     if pa_type.tz is not None:
-        result = pc.binary_join_element_wise(
+        result = pc.binary_join_element_wise(  # ty: ignore[missing-attribute]
             result,
             pa.scalar("+00:00", pa.large_string()),
             pa.scalar("", pa.large_string()),
@@ -130,7 +130,7 @@ _unescaped_end_anchor = re.compile(r"(?<!\\)((?:\\\\)*)\\Z")
 
 
 @set_module("pandas.arrays")
-class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringArray):
+class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringArray):  # ty: ignore[incompatible-method-override]
     """
     Extension array for string data in a ``pyarrow.ChunkedArray``.
 
@@ -173,7 +173,7 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
 
     # error: Incompatible types in assignment (expression has type "StringDtype",
     # base class "ArrowExtensionArray" defined the type as "ArrowDtype")
-    _dtype: StringDtype  # type: ignore[assignment]
+    _dtype: StringDtype  # type: ignore[assignment]  # ty: ignore[incompatible-attribute-override]
 
     def __init__(self, values, *, dtype: StringDtype | None = None) -> None:
         _check_pyarrow_available()
@@ -223,7 +223,7 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
 
     def _cast_pointwise_result(self, values) -> ArrayLike:
         if len(values) == 0:
-            return self[:0].copy()
+            return self[:0].copy()  # ty: ignore[missing-union-attribute]
 
         try:
             arr = pa.array(values, from_pandas=True)
@@ -277,7 +277,7 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
 
         _check_pyarrow_available()
 
-        if dtype and not (isinstance(dtype, str) and dtype == "string"):
+        if dtype and not (isinstance(dtype, str) and dtype == "string"):  # ty: ignore[truthiness-test-of-none-union]
             dtype = pandas_dtype(dtype)
             assert isinstance(dtype, StringDtype) and dtype.storage == "pyarrow"
 
@@ -292,7 +292,7 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
                 pa_arr = pa.array(result, mask=na_values)
                 pa_arr = pc.cast(pa_arr, pa.large_string())
                 if result.dtype.kind == "b":
-                    pa_arr = pc.utf8_capitalize(pa_arr)
+                    pa_arr = pc.utf8_capitalize(pa_arr)  # ty: ignore[missing-attribute]
             else:
                 result = lib.ensure_string_array(
                     result, copy=copy, convert_na_value=False, skipna=False
@@ -312,7 +312,7 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
             ):
                 pa_arr = pc.cast(scalars._pa_array, pa.large_string())
                 if pa.types.is_boolean(pa_type):
-                    pa_arr = pc.utf8_capitalize(pa_arr)
+                    pa_arr = pc.utf8_capitalize(pa_arr)  # ty: ignore[missing-attribute]
             else:
                 pa_arr = None
                 if pa.types.is_timestamp(pa_type):
@@ -330,13 +330,13 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
             pa_arr = pa.array(scalars, from_pandas=True)
             pa_arr = pc.cast(pa_arr, pa.large_string())
             if scalars.dtype.kind == "b":
-                pa_arr = pc.utf8_capitalize(pa_arr)
+                pa_arr = pc.utf8_capitalize(pa_arr)  # ty: ignore[missing-attribute]
         else:
             # convert non-na-likes to str
             result = lib.ensure_string_array(scalars, copy=copy)
             pa_arr = pa.array(result, type=pa.large_string(), from_pandas=True)
         # error: Argument "dtype" to "ArrowStringArray" has incompatible type
-        return cls(pa_arr, dtype=dtype)  # type: ignore[arg-type]
+        return cls(pa_arr, dtype=dtype)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
 
     @classmethod
     def _from_sequence_of_strings(
@@ -345,7 +345,7 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
         return cls._from_sequence(strings, dtype=dtype, copy=copy)
 
     @property
-    def dtype(self) -> StringDtype:  # type: ignore[override]
+    def dtype(self) -> StringDtype:  # type: ignore[override]  # ty: ignore[incompatible-property-override]
         """
         An instance of 'string[pyarrow]'.
         """
@@ -362,7 +362,7 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
             )
         return super().insert(loc, item)
 
-    def _convert_bool_result(self, values, na=lib.no_default, method_name=None):
+    def _convert_bool_result(self, values, na=lib.no_default, method_name=None):  # ty: ignore[lost-keyword-for-regular-parameter]
         validate_na_arg(na, name="na")
         if self.dtype.na_value is np.nan:
             if na is lib.no_default or isna(na):
@@ -434,7 +434,7 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
         if not value_set:
             return np.zeros(len(self), dtype=bool)
 
-        result = pc.is_in(
+        result = pc.is_in(  # ty: ignore[missing-attribute]
             self._pa_array, value_set=pa.array(value_set, type=self._pa_array.type)
         )
         # pyarrow 2.0.0 returned nulls, so we explicitly specify dtype to convert nulls
@@ -572,7 +572,7 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
             or flags
             or (  # substitution contains a named group pattern
                 # https://docs.python.org/3/library/re.html
-                isinstance(repl, str) and r"\g<" in repl
+                isinstance(repl, str) and r"\g<" in repl  # ty: ignore[redundant-condition-strict]
             )
             or (regex and self._needs_python_regex(pat))
         ):
@@ -600,7 +600,7 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
             return super()._str_count(pat, flags)
 
         pat, case, _ = self._preprocess_re_pattern(pat, True, 0)
-        result = pc.count_substring_regex(self._pa_array, pat, ignore_case=not case)
+        result = pc.count_substring_regex(self._pa_array, pat, ignore_case=not case)  # ty: ignore[missing-attribute]
         return self._convert_int_result(result)
 
     def _str_partition(self, sep: str, expand: bool):
@@ -662,10 +662,10 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
         nv.validate_minmax_axis(axis, self.ndim)
         if self.dtype.na_value is np.nan and name in ["any", "all"]:
             if not skipna:
-                nas = pc.is_null(self._pa_array)
-                arr = pc.or_kleene(nas, pc.not_equal(self._pa_array, ""))
+                nas = pc.is_null(self._pa_array)  # ty: ignore[missing-attribute]
+                arr = pc.or_kleene(nas, pc.not_equal(self._pa_array, ""))  # ty: ignore[missing-attribute]
             else:
-                arr = pc.not_equal(self._pa_array, "")
+                arr = pc.not_equal(self._pa_array, "")  # ty: ignore[missing-attribute]
             result = ArrowExtensionArray(arr)._reduce(
                 name, skipna=skipna, keepdims=keepdims, **kwargs
             )
@@ -689,7 +689,7 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
     def value_counts(self, dropna: bool = True) -> Series:
         result = super().value_counts(dropna=dropna)
         if self.dtype.na_value is np.nan:
-            res_values = result._values.to_numpy()
+            res_values = result._values.to_numpy()  # ty: ignore[missing-union-attribute]
             return result._constructor(
                 res_values, index=result.index, name=result.name, copy=False
             )

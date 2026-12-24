@@ -230,12 +230,12 @@ def _reconstruct_data(
         # error: Incompatible return value type
         # (got "ExtensionArray",
         # expected "ndarray[tuple[Any, ...], dtype[Any]]")
-        return cls._from_sequence(values, dtype=dtype)  # type: ignore[return-value]
+        return cls._from_sequence(values, dtype=dtype)  # type: ignore[return-value]  # ty: ignore[invalid-explicit-return]
 
     # error: Incompatible return value type
     # (got "ndarray[tuple[Any, ...], dtype[Any]]",
     # expected "ExtensionArray")
-    return values.astype(dtype, copy=False)  # type: ignore[return-value]
+    return values.astype(dtype, copy=False)  # type: ignore[return-value]  # ty: ignore[invalid-explicit-return]
 
 
 def _ensure_arraylike(values, func_name: str) -> ArrayLike:
@@ -502,7 +502,7 @@ def nunique_ints(values: ArrayLike) -> int:
     values = _ensure_data(values)
     # bincount requires intp
     result = (np.bincount(values.ravel().astype("intp")) != 0).sum()
-    return result
+    return result  # ty: ignore[unsound-return]
 
 
 def unique_with_mask(values, mask: npt.NDArray[np.bool_] | None = None):
@@ -511,14 +511,14 @@ def unique_with_mask(values, mask: npt.NDArray[np.bool_] | None = None):
 
     if isinstance(values.dtype, ExtensionDtype):
         # Dispatch to extension dtype's unique.
-        return values.unique()
+        return values.unique()  # ty: ignore[missing-union-attribute]
 
     if isinstance(values, ABCIndex):
         # Dispatch to Index's unique.
         return values.unique()
 
     original = values
-    hashtable, values = _get_hashtable_algo(values)
+    hashtable, values = _get_hashtable_algo(values)  # ty: ignore[invalid-argument-type]
 
     table = hashtable(len(values))
     if mask is None:
@@ -628,8 +628,8 @@ def isin(comps: ListLike, values: ListLike) -> npt.NDArray[np.bool_]:
                 comps_arr.dtype.itemsize < 8
                 or comps_arr.size == 0
                 or (
-                    -_FLOAT64_INT_EXACT_MAX < int(comps_arr.min())
-                    and int(comps_arr.max()) < _FLOAT64_INT_EXACT_MAX
+                    -_FLOAT64_INT_EXACT_MAX < int(comps_arr.min())  # ty: ignore[invalid-argument-type, no-matching-overload]
+                    and int(comps_arr.max()) < _FLOAT64_INT_EXACT_MAX  # ty: ignore[invalid-argument-type, no-matching-overload]
                 )
             )
         ):
@@ -701,11 +701,11 @@ def isin(comps: ListLike, values: ListLike) -> npt.NDArray[np.bool_]:
     comps_array = extract_array(comps_array, extract_numpy=True)
     if not isinstance(comps_array, np.ndarray):
         # i.e. Extension Array
-        return comps_array.isin(values)
+        return comps_array.isin(values)  # ty: ignore[invalid-argument-type]
 
     elif needs_i8_conversion(comps_array.dtype):
         # Dispatch to DatetimeLikeArrayMixin.isin
-        return pd_array(comps_array).isin(values)
+        return pd_array(comps_array).isin(values)  # ty: ignore[invalid-argument-type]
     elif needs_i8_conversion(values.dtype) and not is_object_dtype(comps_array.dtype):
         # e.g. comps_array are integers and values are datetime64s
         return np.zeros(comps_array.shape, dtype=bool)
@@ -720,16 +720,16 @@ def isin(comps: ListLike, values: ListLike) -> npt.NDArray[np.bool_]:
     # is lossy above 2**53. Targets outside the other side's range can never
     # match, so dropping them lets the rest be cast losslessly.
     if comps_array.dtype == np.uint64 and values.dtype == np.int64:
-        values = values[values >= 0].astype(np.uint64)
+        values = values[values >= 0].astype(np.uint64)  # ty: ignore[unsupported-operator]
     elif comps_array.dtype == np.int64 and values.dtype == np.uint64:
-        values = values[values <= np.iinfo(np.int64).max].astype(np.int64)
+        values = values[values <= np.iinfo(np.int64).max].astype(np.int64)  # ty: ignore[unsupported-operator]
 
     # GH#46485, GH#59609: whatever remains may still have a float64/complex128
     # common dtype, which cannot represent every 64-bit integer; comparing
     # through it would report a match between distinct values above 2**53.
-    common = np_find_common_type(values.dtype, comps_array.dtype)
+    common = np_find_common_type(values.dtype, comps_array.dtype)  # ty: ignore[invalid-argument-type]
     lossy_common = common.kind in "fc" and (
-        _may_lose_precision_as_float64(values)
+        _may_lose_precision_as_float64(values)  # ty: ignore[invalid-argument-type]
         or _may_lose_precision_as_float64(comps_array)
     )
 
@@ -751,7 +751,7 @@ def isin(comps: ListLike, values: ListLike) -> npt.NDArray[np.bool_]:
     ):
         # If the values include nan we need to check for nan explicitly
         # since np.nan it not equal to np.nan
-        if isna(values).any():
+        if isna(values).any():  # ty: ignore[missing-union-attribute]
 
             def f(c, v):
                 return np.logical_or(np.isin(c, v).ravel(), np.isnan(c))
@@ -767,7 +767,7 @@ def isin(comps: ListLike, values: ListLike) -> npt.NDArray[np.bool_]:
         comps_array = comps_array.astype(common, copy=False)
         f = htable.ismember
 
-    return f(comps_array, values)
+    return f(comps_array, values)  # ty: ignore[invalid-argument-type]
 
 
 def factorize_array(
@@ -1049,7 +1049,7 @@ def factorize(
                 # Don't modify (potentially user-provided) array
                 # error: Argument 2 to "where" has incompatible type "Scalar";
                 # expected "_Buffer | _SupportsArray[dtype[Any]] | ..."
-                values = np.where(null_mask, na_value, values)  # type: ignore[arg-type]
+                values = np.where(null_mask, na_value, values)  # type: ignore[arg-type]  # ty: ignore[no-matching-overload]
 
         codes, uniques = factorize_array(
             values,
@@ -1066,7 +1066,7 @@ def factorize(
             verify=False,
         )
 
-    uniques = _reconstruct_data(uniques, original.dtype, original)
+    uniques = _reconstruct_data(uniques, original.dtype, original)  # ty: ignore[invalid-argument-type]
 
     return codes, uniques
 
@@ -1101,7 +1101,7 @@ def value_counts_internal(
             raise TypeError("bins argument only works with numeric data.") from err
 
         # with dropna=False, the NaN row also counts values outside the bins
-        result = ii.value_counts(dropna=dropna)
+        result = ii.value_counts(dropna=dropna)  # ty: ignore[missing-union-attribute]
         result.name = name
         result.index = result.index.astype("interval")
         result = result.sort_index()
@@ -1117,7 +1117,7 @@ def value_counts_internal(
         normalize_denominator = None
         if is_extension_array_dtype(values):
             # handle Categorical and sparse,
-            result = Series(values, copy=False)._values.value_counts(dropna=dropna)
+            result = Series(values, copy=False)._values.value_counts(dropna=dropna)  # ty: ignore[missing-union-attribute]
             result.name = name
             result.index.name = index_name
 
@@ -1133,7 +1133,7 @@ def value_counts_internal(
 
         else:
             values = _ensure_arraylike(values, func_name="value_counts")
-            keys, counts, _ = value_counts_arraylike(values, dropna)
+            keys, counts, _ = value_counts_arraylike(values, dropna)  # ty: ignore[invalid-argument-type]
             if keys.dtype == np.float16:
                 keys = keys.astype(np.float32)
 
@@ -1148,12 +1148,12 @@ def value_counts_internal(
                 and values._inferred_freq_str is not None
             ):
                 # Preserve freq of original index
-                idx.freq = values._inferred_freq_str  # type: ignore[attr-defined]
+                idx.freq = values._inferred_freq_str  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
 
             result = Series(counts, index=idx, name=name, copy=False)
 
     if sort:
-        result = result.sort_values(ascending=ascending, kind="stable")
+        result = result.sort_values(ascending=ascending, kind="stable")  # ty: ignore[no-matching-overload]
 
     if normalize:
         if normalize_denominator is not None:
@@ -1161,7 +1161,7 @@ def value_counts_internal(
         else:
             result = result / result.sum()
 
-    return result
+    return result  # ty: ignore[invalid-explicit-return]
 
 
 # Called once from SparseArray, otherwise could be private
@@ -1269,7 +1269,7 @@ def mode(
             stacklevel=find_stack_level(),
         )
 
-    result = _reconstruct_data(npresult, original.dtype, original)
+    result = _reconstruct_data(npresult, original.dtype, original)  # ty: ignore[invalid-argument-type]
     return result, res_mask
 
 
@@ -1795,8 +1795,8 @@ def safe_sort(
         and values.dtype.kind in "iu"
         and len(values) >= _MIN_COUNTING_SORT_LEN
     ):
-        vmin = int(values.min())
-        rng_size = int(values.max()) - vmin + 1
+        vmin = int(values.min())  # ty: ignore[invalid-argument-type, no-matching-overload]
+        rng_size = int(values.max()) - vmin + 1  # ty: ignore[invalid-argument-type, no-matching-overload]
         use_counting = rng_size <= 4 * len(values)
 
     if use_counting:
@@ -1815,7 +1815,7 @@ def safe_sort(
                 if len(non_null) and isinstance(non_null[0], tuple):
                     # _sort_mixed would argsort the tuples, misplacing NaN
                     #  elements inside them
-                    ordered = _sort_tuples(values)  # type: ignore[arg-type]
+                    ordered = _sort_tuples(values)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
                 else:
                     ordered = _sort_mixed(values)
             elif (
@@ -1837,7 +1837,7 @@ def safe_sort(
                 # error: Argument 1 to "_sort_tuples" has incompatible type
                 # "Union[Index, ExtensionArray, ndarray[Any, Any]]"; expected
                 # "ndarray[Any, Any]"
-                ordered = _sort_tuples(values)  # type: ignore[arg-type]
+                ordered = _sort_tuples(values)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
             else:
                 ordered = _sort_mixed(values)
 
@@ -1886,12 +1886,12 @@ def safe_sort(
             # error: Argument 1 to "_get_hashtable_algo" has incompatible type
             # "Union[Index, ExtensionArray, ndarray[Any, Any]]"; expected
             # "ndarray[Any, Any]"
-            hash_klass, values = _get_hashtable_algo(values)  # type: ignore[arg-type]
+            hash_klass, values = _get_hashtable_algo(values)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
             t = hash_klass(len(values))
             # error: Argument 1 to "map_locations" of "HashTable" has incompatible
             # type "ExtensionArray | ndarray[Any, Any] | Index | Series";
             # expected "ndarray"
-            t.map_locations(ordered)  # type: ignore[arg-type]
+            t.map_locations(ordered)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
             ranks = ensure_platform_int(t.lookup(values))
 
     if use_na_sentinel:
@@ -1981,7 +1981,7 @@ def union_with_duplicates(
         # error: List item 0 has incompatible type "Union[ExtensionArray,
         # ndarray[Any, Any], Index]"; expected "Union[ExtensionArray,
         # ndarray[Any, Any]]"
-        combined = concat_compat([lvals, rvals])  # type: ignore[list-item]
+        combined = concat_compat([lvals, rvals])  # type: ignore[list-item]  # ty: ignore[invalid-argument-type]
         unique_vals = unique(combined)
         unique_vals = ensure_wrapped_if_datetimelike(unique_vals)
     repeats = final_count.reindex(unique_vals).values
@@ -2078,8 +2078,8 @@ def map_array(
 
         # Since values were input this means we came from either
         # a dict or a series and mapper should be an index
-        indexer = mapper.index.get_indexer(arr)
-        mapper_values = mapper._values
+        indexer = mapper.index.get_indexer(arr)  # ty: ignore[missing-union-attribute]
+        mapper_values = mapper._values  # ty: ignore[missing-union-attribute]
         if not convert and isinstance(mapper_values, np.ndarray):
             new_values = take_nd(mapper_values.astype(object), indexer)
             new_values[indexer == -1] = None
@@ -2092,8 +2092,8 @@ def map_array(
     # we must convert to python types
     values = arr.astype(object, copy=False)
     if na_action is None:
-        return lib.map_infer(values, mapper, convert=convert)
+        return lib.map_infer(values, mapper, convert=convert)  # ty: ignore[no-matching-overload]
     else:
         return lib.map_infer_mask(
             values, mapper, mask=isna(values).view(np.uint8), convert=convert
-        )
+        )  # ty: ignore[no-matching-overload]

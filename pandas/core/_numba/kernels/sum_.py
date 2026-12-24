@@ -132,15 +132,15 @@ def sliding_sum(
                     nobs,
                     sum_x,
                     compensation_add,
-                    num_consecutive_same_value,
-                    prev_value,
+                    num_consecutive_same_value,  # ty: ignore[possibly-unresolved-reference]
+                    prev_value,  # ty: ignore[possibly-unresolved-reference]
                 )
 
         if nobs == 0 == min_periods:
             result: object = 0
         elif nobs >= min_periods:
-            if num_consecutive_same_value >= nobs:
-                result = prev_value * nobs
+            if num_consecutive_same_value >= nobs:  # ty: ignore[possibly-unresolved-reference]
+                result = prev_value * nobs  # ty: ignore[possibly-unresolved-reference]
             else:
                 result = sum_x
         else:

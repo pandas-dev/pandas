@@ -89,7 +89,7 @@ def get_indexer_indexer(
     # error: Incompatible types in assignment (expression has type
     # "Union[ExtensionArray, ndarray[Any, Any], Index, Series]", variable has
     # type "Index")
-    target = ensure_key_mapped(target, key, levels=level)  # type: ignore[assignment]
+    target = ensure_key_mapped(target, key, levels=level)  # type: ignore[assignment]  # ty: ignore[invalid-assignment]
     target = target._sort_levels_monotonic()
 
     if (np.all(ascending) and target.is_monotonic_increasing) or (
@@ -102,7 +102,7 @@ def get_indexer_indexer(
 
     if level is not None:
         _, indexer = target.sortlevel(
-            level,  # type: ignore[arg-type]
+            level,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
             ascending=ascending,
             sort_remaining=sort_remaining,
             na_position=na_position,
@@ -292,15 +292,15 @@ def decons_obs_group_ids(
     if not xnull:
         lift = np.fromiter((lib.has_sentinel(a, -1) for a in labels), dtype=np.intp)
         arr_shape = np.asarray(shape, dtype=np.intp) + lift
-        shape = tuple(arr_shape)
+        shape = tuple(arr_shape)  # ty: ignore[unsound-assignment]
 
     if not is_int64_overflow_possible(shape):
         # obs ids are deconstructable! take the fast route!
         out = _decons_group_index(obs_ids, shape)
         return (
             out
-            if xnull or not lift.any()
-            else [x - y for x, y in zip(out, lift, strict=True)]
+            if xnull or not lift.any()  # ty: ignore[possibly-unresolved-reference]
+            else [x - y for x, y in zip(out, lift, strict=True)]  # ty: ignore[possibly-unresolved-reference]
         )
 
     indexer = unique_label_indices(comp_ids)
@@ -371,7 +371,7 @@ def lexsort_indexer(
                     if not order:
                         # Descending: negate values. NaN stays NaN
                         # and still sorts last.
-                        arr = -arr
+                        arr = -arr  # ty: ignore[unsupported-operator]
                         if na_position == "first" and has_na:
                             arr[mask] = -np.inf
                     elif na_position == "first" and has_na:
@@ -380,7 +380,7 @@ def lexsort_indexer(
                 elif not order:
                     # int/uint/bool: no NaN possible, use bitwise NOT
                     # for descending to avoid overflow with negation.
-                    arr = ~arr
+                    arr = ~arr  # ty: ignore[unsupported-operator]
                 labels.append(arr)
                 continue
 
@@ -459,10 +459,10 @@ def nargsort(
     if not isinstance(items, np.ndarray):
         # i.e. ExtensionArray
         return items.argsort(
-            ascending=ascending,
+            ascending=ascending,  # ty: ignore[unknown-argument]
             kind=kind,
-            na_position=na_position,
-        )
+            na_position=na_position,  # ty: ignore[unknown-argument]
+        )  # ty: ignore[invalid-explicit-return]
 
     idx = np.arange(len(items))
     non_nans = items[~mask]
@@ -517,7 +517,7 @@ def nargminmax(
                 zipped = zip(arr_values, mask, strict=True)
             else:
                 zipped = zip(arr_values.T, mask.T, strict=True)
-            return np.array([_nanargminmax(v, m, func) for v, m in zipped])
+            return np.array([_nanargminmax(v, m, func) for v, m in zipped])  # ty: ignore[invalid-argument-type]
         return func(arr_values, axis=axis)
 
     return _nanargminmax(arr_values, mask, func)
@@ -538,7 +538,7 @@ def _nanargminmax(
     non_nans = values[~mask]
     non_nan_idx = idx[~mask]
 
-    return non_nan_idx[func(non_nans)]
+    return non_nan_idx[func(non_nans)]  # ty: ignore[unsound-return]
 
 
 def _ensure_key_mapped_multiindex(
@@ -638,7 +638,7 @@ def ensure_key_mapped(
             # try to revert to original type otherwise
             type_of_values = type(values)
             #  error: Too many arguments for "ExtensionArray"
-            result = type_of_values(result)  # type: ignore[call-arg]
+            result = type_of_values(result)  # type: ignore[call-arg]  # ty: ignore[too-many-positional-arguments]
     except TypeError as err:
         raise TypeError(
             f"User-provided `key` function returned an invalid type {type(result)} \
@@ -679,15 +679,15 @@ def get_group_index_sorter(
     np.ndarray[np.intp]
     """
     if ngroups is None:
-        ngroups = 1 + group_index.max()  # type: ignore[assignment]
+        ngroups = 1 + group_index.max()  # type: ignore[assignment]  # ty: ignore[invalid-assignment]
     count = len(group_index)
     alpha = 0.0  # taking complexities literally; there may be
     beta = 1.0  # some room for fine-tuning these parameters
-    do_groupsort = count > 0 and ((alpha + beta * ngroups) < (count * np.log(count)))  # type: ignore[operator]
+    do_groupsort = count > 0 and ((alpha + beta * ngroups) < (count * np.log(count)))  # type: ignore[operator]  # ty: ignore[unsupported-operator]
     if do_groupsort:
         sorter, _ = algos.groupsort_indexer(
             ensure_platform_int(group_index),
-            ngroups,  # type: ignore[arg-type]
+            ngroups,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
         )
         # sorter _should_ already be intp, but mypy is not yet able to verify
     else:

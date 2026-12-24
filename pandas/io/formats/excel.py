@@ -102,7 +102,7 @@ class CssExcelCell(ExcelCell):
         css_converter: _StyleConverter | None,
         **kwargs,
     ) -> None:
-        if css_styles and css_converter:
+        if css_styles and css_converter:  # ty: ignore[truthiness-test-of-none-union]
             # Use dict to get only one (case-insensitive) declaration per property
             declaration_dict = {
                 prop.lower(): val for prop, val in css_styles[css_row, css_col]
@@ -256,8 +256,8 @@ class CSSToExcelConverter:
                     if not v:
                         del d[k]
 
-        remove_none(out)
-        return out
+        remove_none(out)  # ty: ignore[invalid-argument-type]
+        return out  # ty: ignore[invalid-explicit-return]
 
     def build_alignment(self, props: Mapping[str, str]) -> dict[str, bool | str | None]:
         # TODO: text-indent, padding-left -> alignment.indent
@@ -269,7 +269,7 @@ class CSSToExcelConverter:
 
     def _get_vertical_alignment(self, props: Mapping[str, str]) -> str | None:
         vertical_align = props.get("vertical-align")
-        if vertical_align:
+        if vertical_align:  # ty: ignore[truthiness-test-of-none-union]
             return self.VERTICAL_MAP.get(vertical_align)
         return None
 
@@ -341,7 +341,7 @@ class CSSToExcelConverter:
             return "mediumDashed"
         elif style in self.BORDER_STYLE_MAP:
             # Excel-specific styles
-            return self.BORDER_STYLE_MAP[style]
+            return self.BORDER_STYLE_MAP[style]  # ty: ignore[invalid-argument-type]
         else:
             warnings.warn(
                 f"Unhandled border style format: {style!r}",
@@ -401,13 +401,13 @@ class CSSToExcelConverter:
 
     def _get_is_bold(self, props: Mapping[str, str]) -> bool | None:
         weight = props.get("font-weight")
-        if weight:
+        if weight:  # ty: ignore[truthiness-test-of-none-union]
             return self.BOLD_MAP.get(weight)
         return None
 
     def _get_is_italic(self, props: Mapping[str, str]) -> bool | None:
         font_style = props.get("font-style")
-        if font_style:
+        if font_style:  # ty: ignore[truthiness-test-of-none-union]
             return self.ITALIC_MAP.get(font_style)
         return None
 
@@ -447,7 +447,7 @@ class CSSToExcelConverter:
                 name = name.strip()
             if name:
                 font_names.append(name)
-        return font_names
+        return font_names  # ty: ignore[unsound-return]
 
     def _get_font_size(self, props: Mapping[str, str]) -> float | None:
         size = props.get("font-size")
@@ -459,7 +459,7 @@ class CSSToExcelConverter:
         family = None
         for name in font_names:
             family = self.FAMILY_MAP.get(name)
-            if family:
+            if family:  # ty: ignore[truthiness-test-of-none-union]
                 break
 
         return family
@@ -616,30 +616,30 @@ class ExcelFormatter:
         Remove the rows, columns, levels and names hidden with ``Styler.hide``.
         """
         styler = self.styler
-        rows = np.setdiff1d(self._css_rows, styler.hidden_rows)
-        col_mask = ~np.isin(self._css_cols, styler.hidden_columns)
+        rows = np.setdiff1d(self._css_rows, styler.hidden_rows)  # ty: ignore[missing-union-attribute]
+        col_mask = ~np.isin(self._css_cols, styler.hidden_columns)  # ty: ignore[missing-union-attribute]
         df = self.df.iloc[rows, col_mask]
         self._css_rows = rows
         self._css_cols = self._css_cols[col_mask]
 
         new_index = df.index
-        if all(styler.hide_index_):
+        if all(styler.hide_index_):  # ty: ignore[missing-union-attribute]
             index = False
-        elif any(styler.hide_index_):
-            new_index = new_index.droplevel(list(np.flatnonzero(styler.hide_index_)))
-            self._css_index_levels = np.flatnonzero(~np.array(styler.hide_index_))
-        if styler.hide_index_names:
+        elif any(styler.hide_index_):  # ty: ignore[missing-union-attribute]
+            new_index = new_index.droplevel(list(np.flatnonzero(styler.hide_index_)))  # ty: ignore[missing-union-attribute]
+            self._css_index_levels = np.flatnonzero(~np.array(styler.hide_index_))  # ty: ignore[missing-union-attribute]
+        if styler.hide_index_names:  # ty: ignore[missing-union-attribute]
             new_index = new_index.set_names([None] * new_index.nlevels)
 
         new_columns = df.columns
-        if all(styler.hide_columns_):
+        if all(styler.hide_columns_):  # ty: ignore[missing-union-attribute]
             header = False
-        elif any(styler.hide_columns_):
+        elif any(styler.hide_columns_):  # ty: ignore[missing-union-attribute]
             new_columns = new_columns.droplevel(
-                list(np.flatnonzero(styler.hide_columns_))
+                list(np.flatnonzero(styler.hide_columns_))  # ty: ignore[missing-union-attribute]
             )
-            self._css_column_levels = np.flatnonzero(~np.array(styler.hide_columns_))
-        if styler.hide_column_names:
+            self._css_column_levels = np.flatnonzero(~np.array(styler.hide_columns_))  # ty: ignore[missing-union-attribute]
+        if styler.hide_column_names:  # ty: ignore[missing-union-attribute]
             new_columns = new_columns.set_names([None] * new_columns.nlevels)
 
         self.df = df.set_axis(new_index, axis=0).set_axis(new_columns, axis=1)

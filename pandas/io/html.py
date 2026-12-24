@@ -550,7 +550,7 @@ class _HtmlFrameParser:
                     next_remainder.append((prev_i, prev_text, prev_rowspan - 1))
 
             all_texts.append(texts)
-            remainder = next_remainder
+            remainder = next_remainder  # ty: ignore[unsound-assignment]
 
         if not overflow:
             # Append rows that only appear because the previous row had non-1
@@ -563,9 +563,9 @@ class _HtmlFrameParser:
                     if prev_rowspan > 1:
                         next_remainder.append((prev_i, prev_text, prev_rowspan - 1))
                 all_texts.append(texts)
-                remainder = next_remainder
+                remainder = next_remainder  # ty: ignore[unsound-assignment]
 
-        return all_texts, remainder
+        return all_texts, remainder  # ty: ignore[unsound-return]
 
     def _handle_hidden_tables(self, tbl_list, attr_name: str):
         """
@@ -654,15 +654,15 @@ class _BeautifulSoupHtml5LibFrameParser(_HtmlFrameParser):
 
     def _href_getter(self, obj) -> str | None:
         a = obj.find("a", href=True)
-        return None if not a else a["href"]
+        return None if not a else a["href"]  # ty: ignore[unsound-return]
 
     def _text_getter(self, obj):
         return obj.text
 
     def _equals_tag(self, obj, tag) -> bool:
-        return obj.name == tag
+        return obj.name == tag  # ty: ignore[unsound-return]
 
-    def _parse_td(self, row):
+    def _parse_td(self, row):  # ty: ignore[lost-keyword-for-regular-parameter]
         return row.find_all(("td", "th"), recursive=False)
 
     def _parse_thead_tr(self, table):
@@ -687,7 +687,7 @@ class _BeautifulSoupHtml5LibFrameParser(_HtmlFrameParser):
         from bs4 import BeautifulSoup
 
         bdoc = self._setup_build_doc()
-        if isinstance(bdoc, bytes) and self.encoding is not None:
+        if isinstance(bdoc, bytes) and self.encoding is not None:  # ty: ignore[redundant-condition-strict]
             udoc = bdoc.decode(self.encoding)
             from_encoding = None
         else:
@@ -749,17 +749,17 @@ class _LxmlFrameParser(_HtmlFrameParser):
 
     def _href_getter(self, obj) -> str | None:
         href = obj.xpath(".//a/@href")
-        return None if not href else href[0]
+        return None if not href else href[0]  # ty: ignore[unsound-return]
 
     def _text_getter(self, obj):
         return obj.text_content()
 
-    def _parse_td(self, row):
+    def _parse_td(self, row):  # ty: ignore[lost-keyword-for-regular-parameter]
         # Look for direct children only: the "row" element here may be a
         # <thead> or <tfoot> (see _parse_thead_tr).
         return row.xpath("./td|./th")
 
-    def _parse_tables(self, document, match, kwargs):
+    def _parse_tables(self, document, match, kwargs):  # ty: ignore[lost-keyword-for-regular-parameter]
         pattern = match.pattern
 
         # 1. check all descendants for the given pattern and only search tables
@@ -789,7 +789,7 @@ class _LxmlFrameParser(_HtmlFrameParser):
         return tables
 
     def _equals_tag(self, obj, tag) -> bool:
-        return obj.tag == tag
+        return obj.tag == tag  # ty: ignore[unsound-return]
 
     def _raise_if_unreadable(self) -> None:
         # lxml does not report an unreadable local file consistently -- some
@@ -887,7 +887,7 @@ def _expand_elements(body) -> None:
     not_max = lens[lens != lens_max]
 
     empty = [""]
-    for ind, length in not_max.items():
+    for ind, length in not_max.items():  # ty: ignore[missing-union-attribute]
         body[ind] += empty * (lens_max - length)
 
 

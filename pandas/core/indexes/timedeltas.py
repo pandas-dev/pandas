@@ -176,7 +176,7 @@ class TimedeltaIndex(DatetimeTimedeltaMixin):
     def _engine_type(self) -> type[libindex.TimedeltaEngine]:
         return libindex.TimedeltaEngine
 
-    _data: TimedeltaArray
+    _data: TimedeltaArray  # ty: ignore[incompatible-mutable-override]
 
     # Use base class method instead of DatetimeTimedeltaMixin._get_string_slice
     _get_string_slice = Index._get_string_slice
@@ -231,7 +231,7 @@ class TimedeltaIndex(DatetimeTimedeltaMixin):
         freq,
         ambiguous: TimeAmbiguous = "raise",
         nonexistent: TimeNonexistent = "raise",
-    ) -> Self:
+    ) -> Self:  # ty: ignore[incompatible-method-override]
         """
         Perform round operation on the data to the specified `freq`.
 
@@ -567,7 +567,7 @@ class TimedeltaIndex(DatetimeTimedeltaMixin):
         initial=None,
         skipna: bool = True,
         min_count: int = 0,
-    ) -> Timedelta | NaTType:
+    ) -> Timedelta | NaTType:  # ty: ignore[incompatible-method-override]
         """
         Return the sum of the values over the requested axis.
 
@@ -612,7 +612,7 @@ class TimedeltaIndex(DatetimeTimedeltaMixin):
             initial=initial,
             skipna=skipna,
             min_count=min_count,
-        )
+        )  # ty: ignore[unsound-return]
 
     def std(  # type: ignore[override]
         self,
@@ -623,7 +623,7 @@ class TimedeltaIndex(DatetimeTimedeltaMixin):
         ddof: int = 1,
         keepdims: bool = False,
         skipna: bool = True,
-    ) -> Timedelta | NaTType:
+    ) -> Timedelta | NaTType:  # ty: ignore[incompatible-method-override]
         """
         Return the standard deviation of the values over the requested axis.
 
@@ -663,7 +663,7 @@ class TimedeltaIndex(DatetimeTimedeltaMixin):
         """
         return self._data.std(
             axis=axis, dtype=dtype, out=out, ddof=ddof, keepdims=keepdims, skipna=skipna
-        )
+        )  # ty: ignore[unsound-return]
 
     def median(
         self,
@@ -704,7 +704,7 @@ class TimedeltaIndex(DatetimeTimedeltaMixin):
         >>> tdelta_idx.median()
         Timedelta('2 days 00:00:00')
         """
-        return self._data.median(axis=axis, skipna=skipna, **kwargs)
+        return self._data.median(axis=axis, skipna=skipna, **kwargs)  # ty: ignore[unsound-return]
 
     # -------------------------------------------------------------------
     # Constructors
@@ -809,7 +809,7 @@ class TimedeltaIndex(DatetimeTimedeltaMixin):
             new_freq = self._get_rsub_datetime_result_freq(other)
 
         if new_freq is not None:
-            result._freq = new_freq
+            result._freq = new_freq  # ty: ignore[missing-attribute]
         return result
 
     def _get_arith_result_freq(
@@ -828,32 +828,32 @@ class TimedeltaIndex(DatetimeTimedeltaMixin):
                 return None
             # error: No overload variant of "__mul__" of "BaseOffset"
             # matches argument type "object"
-            new_freq = freq * other  # type: ignore[operator]
+            new_freq = freq * other  # type: ignore[operator]  # ty: ignore[unsupported-operator]
             if new_freq.n == 0:
                 # GH#51575 Better to have no freq than an incorrect one
                 return None
-            return new_freq
+            return new_freq  # ty: ignore[unsound-return]
 
         if op in (operator.truediv, operator.floordiv):
             # Note: freq gets division, not floor-division, even if op
             #  is floordiv.
             if isinstance(freq, Day):
-                if freq.n % other == 0:  # type: ignore[operator]
-                    new_freq = Day(freq.n // other)  # type: ignore[operator]
+                if freq.n % other == 0:  # type: ignore[operator]  # ty: ignore[unsupported-operator]
+                    new_freq = Day(freq.n // other)  # type: ignore[operator]  # ty: ignore[unsupported-operator]
                 else:
-                    new_freq = to_offset(Timedelta(days=freq.n)) / other  # type: ignore[operator]
+                    new_freq = to_offset(Timedelta(days=freq.n)) / other  # type: ignore[operator]  # ty: ignore[unsupported-operator]
             else:
-                new_freq = freq / other  # type: ignore[operator]
+                new_freq = freq / other  # type: ignore[operator]  # ty: ignore[unsupported-operator]
             if new_freq.nanos == 0 and freq.nanos != 0:
                 # e.g. if self.freq is Nano(1) then dividing by 2
                 #  rounds down to zero
                 return None
-            return new_freq
+            return new_freq  # ty: ignore[unsound-return]
 
         if op is rsub:
             # scalar_timedelta - TDI: the array uses (-self) + other,
             # losing freq in negation. Result freq is -self.freq.
-            return -freq  # type: ignore[return-value]
+            return -freq  # type: ignore[return-value]  # ty: ignore[invalid-explicit-return]
 
         return None
 
@@ -873,9 +873,9 @@ class TimedeltaIndex(DatetimeTimedeltaMixin):
         if isinstance(other, Timestamp):
             tz = other.tz
         else:
-            tz = Timestamp(other).tz  # type: ignore[call-overload]
+            tz = Timestamp(other).tz  # type: ignore[call-overload]  # ty: ignore[no-matching-overload]
         if tz is None or timezones.is_utc(tz):
-            return -freq  # type: ignore[return-value]
+            return -freq  # type: ignore[return-value]  # ty: ignore[invalid-explicit-return]
         return None
 
     # -------------------------------------------------------------------
@@ -902,7 +902,7 @@ class TimedeltaIndex(DatetimeTimedeltaMixin):
     # "_parse_with_reso" incompatible with return type
     # "tuple[datetime, Resolution]" in supertype
     # "pandas.core.indexes.datetimelike.DatetimeIndexOpsMixin"
-    def _parse_with_reso(self, label: str) -> tuple[Timedelta | NaTType, Resolution]:  # type: ignore[override]
+    def _parse_with_reso(self, label: str) -> tuple[Timedelta | NaTType, Resolution]:  # type: ignore[override]  # ty: ignore[incompatible-method-override]
         # Resolution comes from the string text (GH#33603), not the value's
         # components: "720s" resolves to "s", not "min" (even though
         # 720s == 12 minutes). The parser reports both in a single pass.
@@ -1083,24 +1083,24 @@ def timedelta_range(
             start = cast("Timedelta", start)
             end = cast("Timedelta", end)
             if abbrev_to_npy_unit(start.unit) > abbrev_to_npy_unit(end.unit):
-                unit = cast("TimeUnit", start.unit)
+                unit = cast("TimeUnit", start.unit)  # ty: ignore[redundant-cast]
             else:
-                unit = cast("TimeUnit", end.unit)
+                unit = cast("TimeUnit", end.unit)  # ty: ignore[redundant-cast]
         elif start is not None:
             start = Timedelta(start)
             start = cast("Timedelta", start)
-            unit = cast("TimeUnit", start.unit)
+            unit = cast("TimeUnit", start.unit)  # ty: ignore[redundant-cast]
         else:
             end = Timedelta(end)
             end = cast("Timedelta", end)
-            unit = cast("TimeUnit", end.unit)
+            unit = cast("TimeUnit", end.unit)  # ty: ignore[redundant-cast]
 
         # Last we need to watch out for cases where the 'freq' implies a higher
         #  unit than either start or end
         if freq is not None:
             freq = cast("Tick | Day", freq)
             creso = abbrev_to_npy_unit(unit)
-            if freq._creso > creso:
+            if freq._creso > creso:  # ty: ignore[missing-union-attribute]
                 unit = cast("TimeUnit", freq.base.freqstr)
 
     tdarr = TimedeltaArray._generate_range(

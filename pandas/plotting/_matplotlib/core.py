@@ -272,7 +272,7 @@ class MPLPlot(ABC):
         self.label = label
         if is_list_like(style, allow_sets=False) and not isinstance(style, Mapping):
             # e.g. tuple or ndarray, used positionally like a list GH#46289
-            style = list(style)
+            style = list(style)  # ty: ignore[invalid-argument-type]
         self.style = style
         self.mark_right = mark_right
         self.stacked = stacked
@@ -292,7 +292,7 @@ class MPLPlot(ABC):
         self.errors = {"xerr": xerr, "yerr": yerr}
         self.data = data
 
-        if not isinstance(secondary_y, (bool, tuple, list, np.ndarray, ABCIndex)):
+        if not isinstance(secondary_y, (bool, tuple, list, np.ndarray, ABCIndex)):  # ty: ignore[redundant-condition-strict]
             secondary_y = [secondary_y]
         self.secondary_y = secondary_y
 
@@ -449,7 +449,7 @@ class MPLPlot(ABC):
                     "When subplots is an iterable, each entry "
                     "should be a list/tuple of column names."
                 )
-            idx_locs = columns.get_indexer_for(group)  # type: ignore[arg-type]
+            idx_locs = columns.get_indexer_for(group)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
             if (idx_locs == -1).any():
                 bad_labels = np.extract(idx_locs == -1, group)
                 raise ValueError(
@@ -465,11 +465,11 @@ class MPLPlot(ABC):
             seen_columns = seen_columns.union(unique_columns)
             out.append(tuple(idx_locs))
 
-        unseen_columns = columns.difference(seen_columns)  # type: ignore[arg-type]
+        unseen_columns = columns.difference(seen_columns)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
         for column in unseen_columns:
             idx_loc = columns.get_loc(column)
             out.append((idx_loc,))
-        return out
+        return out  # ty: ignore[invalid-explicit-return]
 
     def _validate_color_args(self, color, colormap):
         if color is lib.no_default:
@@ -503,14 +503,14 @@ class MPLPlot(ABC):
 
         if self.style is not None:
             if isinstance(self.style, dict):
-                styles = [self.style[col] for col in self.columns if col in self.style]  # type: ignore[union-attr]
+                styles = [self.style[col] for col in self.columns if col in self.style]  # type: ignore[union-attr]  # ty: ignore[not-iterable]
             elif is_list_like(self.style):
                 styles = self.style
             else:
                 styles = [self.style]
             # need only a single match
             for s in styles:
-                if _color_in_style(s):
+                if _color_in_style(s):  # ty: ignore[invalid-argument-type]
                     raise ValueError(
                         "Cannot pass 'style' string with a color symbol and "
                         "'color' keyword argument. Please use one or the "
@@ -537,7 +537,7 @@ class MPLPlot(ABC):
         elif self.by is not None and self._kind == "hist":
             return len(self._grouped)
         elif self.by is not None and self._kind == "box":
-            return len(self.columns)  # type: ignore[arg-type]
+            return len(self.columns)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
         else:
             return data.shape[1]
 
@@ -576,11 +576,11 @@ class MPLPlot(ABC):
     def _maybe_right_yaxis(self, ax: Axes, axes_num: int) -> Axes:
         if not self.on_right(axes_num):
             # secondary axes may be passed via ax kw
-            return self._get_ax_layer(ax)
+            return self._get_ax_layer(ax)  # ty: ignore[unsound-return]
 
         if hasattr(ax, "right_ax"):
             # if it has right_ax property, ``ax`` must be left axes
-            return ax.right_ax
+            return ax.right_ax  # ty: ignore[invalid-explicit-return]
         elif hasattr(ax, "left_ax"):
             # if it has left_ax property, ``ax`` must be right axes
             return ax
@@ -588,13 +588,13 @@ class MPLPlot(ABC):
             # otherwise, create twin axes
             orig_ax, new_ax = ax, ax.twinx()
             # TODO: use Matplotlib public API when available
-            new_ax._get_lines = orig_ax._get_lines  # type: ignore[attr-defined]
+            new_ax._get_lines = orig_ax._get_lines  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
             # TODO #54485
-            new_ax._get_patches_for_fill = (  # type: ignore[attr-defined]
-                orig_ax._get_patches_for_fill  # type: ignore[attr-defined]
+            new_ax._get_patches_for_fill = (  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
+                orig_ax._get_patches_for_fill  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
             )
             # TODO #54485
-            orig_ax.right_ax, new_ax.left_ax = (  # type: ignore[attr-defined]
+            orig_ax.right_ax, new_ax.left_ax = (  # type: ignore[attr-defined]  # ty: ignore[invalid-assignment, missing-attribute]
                 new_ax,
                 orig_ax,
             )
@@ -659,7 +659,7 @@ class MPLPlot(ABC):
             [a.set_yscale("symlog") for a in axes]
 
         axes_seq = cast("Sequence[Axes]", axes)
-        return axes_seq, fig
+        return axes_seq, fig  # ty: ignore[unsound-return]
 
     @property
     def result(self):
@@ -669,7 +669,7 @@ class MPLPlot(ABC):
         if self.subplots:
             if self.layout is not None and not is_list_like(self.ax):
                 # error: "Sequence[Any]" has no attribute "reshape"
-                return self.axes.reshape(*self.layout)  # type: ignore[attr-defined]
+                return self.axes.reshape(*self.layout)  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
             else:
                 return self.axes
         else:
@@ -677,7 +677,7 @@ class MPLPlot(ABC):
             # error: Argument 1 to "len" has incompatible type "Union[bool,
             # Tuple[Any, ...], List[Any], ndarray[Any, Any]]"; expected "Sized"
             all_sec = (
-                is_list_like(self.secondary_y) and len(self.secondary_y) == self.nseries  # type: ignore[arg-type]
+                is_list_like(self.secondary_y) and len(self.secondary_y) == self.nseries  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
             )
             if sec_true or all_sec:
                 # if all data is plotted on secondary, return right axes
@@ -723,9 +723,9 @@ class MPLPlot(ABC):
             else:
                 data = data.to_frame(name=label)
         elif self._kind in ("hist", "box"):
-            cols = self.columns if self.by is None else self.columns + self.by  # type: ignore[operator]
+            cols = self.columns if self.by is None else self.columns + self.by  # type: ignore[operator]  # ty: ignore[unsupported-operator]
             data = data.loc[:, cols]
-        return data
+        return data  # ty: ignore[unsound-return]
 
     @final
     def _compute_plot_data(self) -> None:
@@ -756,7 +756,7 @@ class MPLPlot(ABC):
 
         # GH 18755, include numpy object and category type for scatter plot
         if self._kind == "scatter":
-            include_type.extend([np.object_, CategoricalDtypeType, str, bytes])
+            include_type.extend([np.object_, CategoricalDtypeType, str, bytes])  # ty: ignore[invalid-argument-type]
 
         # GH 64535 Utilize mgr subset instead of DataFrame select_dtypes
         def dtype_predicate(dtype, types) -> bool:
@@ -765,7 +765,7 @@ class MPLPlot(ABC):
                 np.number in types
                 and getattr(dtype, "_is_numeric", False)
                 and not is_bool_dtype(dtype)
-            )
+            )  # ty: ignore[unsound-return]
 
         def predicate_for_plottability(blk_vals) -> bool:
             dtype = blk_vals.dtype
@@ -781,7 +781,7 @@ class MPLPlot(ABC):
         if is_empty:
             raise TypeError("no numeric data to plot")
 
-        self.data = numeric_data.apply(type(self)._convert_to_ndarray)
+        self.data = numeric_data.apply(type(self)._convert_to_ndarray)  # ty: ignore[invalid-assignment]
         self._validate_secondary_y()
 
     @final
@@ -821,7 +821,7 @@ class MPLPlot(ABC):
     def _add_table(self) -> None:
         if self.table is False:
             return
-        elif self.table is True:
+        elif self.table is True:  # ty: ignore[redundant-condition-strict]
             data = self.data.transpose()
         else:
             data = self.table
@@ -839,7 +839,8 @@ class MPLPlot(ABC):
 
             if hasattr(ax, "right_ax"):
                 type(self)._apply_axis_properties(
-                    ax.right_ax.yaxis, fontsize=self.fontsize
+                    ax.right_ax.yaxis,  # ty: ignore[missing-attribute]
+                    fontsize=self.fontsize,
                 )
 
         elif self.orientation == "horizontal":
@@ -850,7 +851,8 @@ class MPLPlot(ABC):
 
             if hasattr(ax, "right_ax"):
                 type(self)._apply_axis_properties(
-                    ax.right_ax.yaxis, fontsize=self.fontsize
+                    ax.right_ax.yaxis,  # ty: ignore[missing-attribute]
+                    fontsize=self.fontsize,
                 )
         else:  # pragma no cover
             raise ValueError
@@ -1008,16 +1010,16 @@ class MPLPlot(ABC):
             if self.legend:
                 if self.legend == "reverse":
                     handles += reversed(self.legend_handles)
-                    labels += reversed(self.legend_labels)
+                    labels += reversed(self.legend_labels)  # ty: ignore[unsupported-operator]
                 else:
                     handles += self.legend_handles
-                    labels += self.legend_labels
+                    labels += self.legend_labels  # ty: ignore[unsupported-operator]
 
                 if self.legend_title is not None:
                     title = self.legend_title
 
             if len(handles) > 0:
-                ax.legend(handles, labels, loc="best", title=title)
+                ax.legend(handles, labels, loc="best", title=title)  # ty: ignore[invalid-argument-type]
 
         elif self.subplots and self.legend:
             for ax in self.axes:
@@ -1042,7 +1044,7 @@ class MPLPlot(ABC):
             "Axes", getattr(ax, "left_ax", None) or getattr(ax, "right_ax", None)
         )
         other_leg = None
-        if other_ax is not None:
+        if other_ax is not None:  # ty: ignore[redundant-condition-strict]
             other_leg = other_ax.get_legend()
         if leg is None and other_leg is not None:
             leg = other_leg
@@ -1166,7 +1168,7 @@ class MPLPlot(ABC):
             ax = self.axes[i]
             ax = self._maybe_right_yaxis(ax, i)
             # error: Unsupported target for indexed assignment ("Sequence[Any]")
-            self.axes[i] = ax  # type: ignore[index]
+            self.axes[i] = ax  # type: ignore[index]  # ty: ignore[invalid-assignment]
         else:
             ax = self.axes[0]
             ax = self._maybe_right_yaxis(ax, i)
@@ -1179,7 +1181,7 @@ class MPLPlot(ABC):
         if isinstance(self.secondary_y, bool):
             return self.secondary_y
 
-        if isinstance(self.secondary_y, (tuple, list, np.ndarray, ABCIndex)):
+        if isinstance(self.secondary_y, (tuple, list, np.ndarray, ABCIndex)):  # ty: ignore[redundant-condition-strict]
             return self.data.columns[i] in self.secondary_y
 
     @final
@@ -1276,7 +1278,7 @@ class MPLPlot(ABC):
         # errors are a column in the dataframe
         elif isinstance(err, str):
             evalues = data[err]._values
-            data = data[data.columns.drop(err)]
+            data = data[data.columns.drop(err)]  # ty: ignore[unsound-assignment]
             err = np.atleast_2d(evalues)
             err = np.tile(err, (nseries, 1))
 
@@ -1352,7 +1354,7 @@ class MPLPlot(ABC):
         return [
             ax
             for ax in fig.get_axes()
-            if (isinstance(ax, mpl.axes.Axes) and ax.get_subplotspec() is not None)
+            if (isinstance(ax, mpl.axes.Axes) and ax.get_subplotspec() is not None)  # ty: ignore[possibly-missing-submodule]
         ]
 
     @final
@@ -1398,8 +1400,8 @@ class PlanePlot(MPLPlot, ABC):
         ylabel = self.ylabel if self.ylabel is not None else pprint_thing(y)
         # error: Argument 1 to "set_xlabel" of "_AxesBase" has incompatible
         # type "Hashable"; expected "str"
-        ax.set_xlabel(xlabel)  # type: ignore[arg-type]
-        ax.set_ylabel(ylabel)  # type: ignore[arg-type]
+        ax.set_xlabel(xlabel)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
+        ax.set_ylabel(ylabel)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
 
     @final
     def _plot_colorbar(self, ax: Axes, *, fig: Figure, **kwds):
@@ -1491,15 +1493,15 @@ class ScatterPlot(PlanePlot):
 
         # if a list of non-color strings is passed in as c, color points
         # by uniqueness of the strings, such same strings get same color
-        create_colors = not self._are_valid_colors(c_values)
+        create_colors = not self._are_valid_colors(c_values)  # ty: ignore[invalid-argument-type]
         if create_colors:
-            color_mapping = self._get_color_mapping(c_values)
-            c_values = [color_mapping[s] for s in c_values]
+            color_mapping = self._get_color_mapping(c_values)  # ty: ignore[invalid-argument-type]
+            c_values = [color_mapping[s] for s in c_values]  # ty: ignore[not-iterable]
 
             # build legend for labeling custom colors
             ax.legend(
                 handles=[
-                    mpl.patches.Circle((0, 0), facecolor=c, label=s)
+                    mpl.patches.Circle((0, 0), facecolor=c, label=s)  # ty: ignore[possibly-missing-submodule]
                     for s, c in color_mapping.items()
                 ]
             )
@@ -1523,7 +1525,7 @@ class ScatterPlot(PlanePlot):
             cbar = self._plot_colorbar(ax, fig=fig, label=cbar_label)
             if color_by_categorical:
                 n_cats = len(self.data[c].cat.categories)
-                cbar.set_ticks(np.linspace(0.5, n_cats - 0.5, n_cats))
+                cbar.set_ticks(np.linspace(0.5, n_cats - 0.5, n_cats))  # ty: ignore[invalid-argument-type]
                 cbar.ax.set_yticklabels(self.data[c].cat.categories)
 
         if label is not None:
@@ -1531,7 +1533,7 @@ class ScatterPlot(PlanePlot):
                 # error: Argument 2 to "_append_legend_handles_labels" of
                 # "MPLPlot" has incompatible type "Hashable"; expected "str"
                 scatter,
-                label,  # type: ignore[arg-type]
+                label,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
             )
 
         errors_x = self._get_errorbars(label=x, index=0, yerr=False)
@@ -1581,7 +1583,7 @@ class ScatterPlot(PlanePlot):
         n_colors = len(unique)
 
         # passing `None` here will default to :rc:`image.cmap`
-        cmap = mpl.colormaps.get_cmap(self.colormap)
+        cmap = mpl.colormaps.get_cmap(self.colormap)  # ty: ignore[invalid-argument-type]
         colors = cmap(np.linspace(0, 1, n_colors))  # RGB tuples
 
         return dict(zip(unique, colors, strict=True))
@@ -1617,7 +1619,7 @@ class ScatterPlot(PlanePlot):
         plot_colorbar = self.colormap or c_is_column
         cb = self.colorbar
         if cb is lib.no_default:
-            return is_numeric_dtype(c_values) and plot_colorbar
+            return is_numeric_dtype(c_values) and plot_colorbar  # ty: ignore[unsound-return]
         return cb
 
 
@@ -1732,7 +1734,7 @@ class LinePlot(MPLPlot):
                 i,
                 # error: Argument 4 to "_apply_style_colors" of "MPLPlot" has
                 # incompatible type "Hashable"; expected "str"
-                label,  # type: ignore[arg-type]
+                label,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
             )
 
             errors = self._get_errorbars(label=label, index=i)
@@ -1745,7 +1747,7 @@ class LinePlot(MPLPlot):
             newlines = plotf(
                 ax,
                 x,
-                y,
+                y,  # ty: ignore[invalid-argument-type]
                 style=style,
                 column_num=i,
                 stacking_id=stacking_id,
@@ -1763,7 +1765,7 @@ class LinePlot(MPLPlot):
             for ax in ts_axes:
                 index = self._ts_index[id(ax)]
                 # TODO #54485
-                format_dateaxis(ax, ax.freq, index)  # type: ignore[attr-defined]
+                format_dateaxis(ax, ax.freq, index)  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
                 lines = get_all_lines(ax)
                 left, right = get_xlim(lines)
                 # don't cut off data on sharex siblings; siblings at another
@@ -1772,7 +1774,7 @@ class LinePlot(MPLPlot):
                     sibling_freq = getattr(sibling, "freq", None)
                     if (
                         sibling is not ax
-                        and sibling_freq == ax.freq  # type: ignore[attr-defined]
+                        and sibling_freq == ax.freq  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
                         # set by ax.clear(), which leaves a stale dataLim
                         and not sibling.ignore_existing_data_limits
                     ):
@@ -1791,7 +1793,7 @@ class LinePlot(MPLPlot):
         column_num=None,
         stacking_id=None,
         **kwds,
-    ):
+    ):  # ty: ignore[incompatible-method-override]
         # column_num is used to get the target column from plotf in line and
         # area plots
         if column_num == 0:
@@ -1832,7 +1834,7 @@ class LinePlot(MPLPlot):
         )
         # keep the artist so the entry can be dropped once it leaves the axes
         # TODO #54485
-        ax._plot_data.append((cached, self._kind, kwds, lines[0]))  # type: ignore[attr-defined]
+        ax._plot_data.append((cached, self._kind, kwds, lines[0]))  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
         # format_dateaxis and xlim are handled once per axis in _make_plot.
         return lines
 
@@ -1850,14 +1852,14 @@ class LinePlot(MPLPlot):
             return
         if not hasattr(ax, "_stacker_pos_prior"):
             # TODO #54485
-            ax._stacker_pos_prior = {}  # type: ignore[attr-defined]
+            ax._stacker_pos_prior = {}  # type: ignore[attr-defined]  # ty: ignore[invalid-assignment]
         if not hasattr(ax, "_stacker_neg_prior"):
             # TODO #54485
-            ax._stacker_neg_prior = {}  # type: ignore[attr-defined]
+            ax._stacker_neg_prior = {}  # type: ignore[attr-defined]  # ty: ignore[invalid-assignment]
         # TODO #54485
-        ax._stacker_pos_prior[stacking_id] = np.zeros(n)  # type: ignore[attr-defined]
+        ax._stacker_pos_prior[stacking_id] = np.zeros(n)  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
         # TODO #54485
-        ax._stacker_neg_prior[stacking_id] = np.zeros(n)  # type: ignore[attr-defined]
+        ax._stacker_neg_prior[stacking_id] = np.zeros(n)  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
 
     @final
     @classmethod
@@ -1873,13 +1875,13 @@ class LinePlot(MPLPlot):
         if (values >= 0).all():
             # TODO #54485
             return (
-                ax._stacker_pos_prior[stacking_id]  # type: ignore[attr-defined]
+                ax._stacker_pos_prior[stacking_id]  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
                 + values
             )
         elif (values <= 0).all():
             # TODO #54485
             return (
-                ax._stacker_neg_prior[stacking_id]  # type: ignore[attr-defined]
+                ax._stacker_neg_prior[stacking_id]  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
                 + values
             )
 
@@ -1896,10 +1898,10 @@ class LinePlot(MPLPlot):
             return
         if (values >= 0).all():
             # TODO #54485
-            ax._stacker_pos_prior[stacking_id] += values  # type: ignore[attr-defined]
+            ax._stacker_pos_prior[stacking_id] += values  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
         elif (values <= 0).all():
             # TODO #54485
-            ax._stacker_neg_prior[stacking_id] += values  # type: ignore[attr-defined]
+            ax._stacker_neg_prior[stacking_id] += values  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
 
     def _post_plot_logic(self, ax: Axes, data) -> None:
         def get_label(tick):
@@ -1914,7 +1916,7 @@ class LinePlot(MPLPlot):
             xticklabels = [get_label(x) for x in xticks]
             # error: Argument 1 to "FixedLocator" has incompatible type "ndarray[Any,
             # Any]"; expected "Sequence[float]"
-            ax.xaxis.set_major_locator(mpl.ticker.FixedLocator(xticks))  # type: ignore[arg-type]
+            ax.xaxis.set_major_locator(mpl.ticker.FixedLocator(xticks))  # type: ignore[arg-type]  # ty: ignore[possibly-missing-submodule]
             ax.set_xticklabels(xticklabels)
         elif (
             self.use_index
@@ -1970,7 +1972,7 @@ class AreaPlot(LinePlot):
             # use smaller alpha to distinguish overlap
             self.kwds.setdefault("alpha", 0.5)
 
-        if self.logy or self.loglog:
+        if self.logy or self.loglog:  # ty: ignore[truthiness-test-of-none-union]
             raise ValueError("Log-y scales are not supported in area plot")
         if isinstance(self.kwds.get("hatch"), dict):
             raise TypeError("hatch must be a string or a list of strings, not a dict")
@@ -2005,15 +2007,16 @@ class AreaPlot(LinePlot):
             start = np.zeros(len(y))
         elif (y >= 0).all():
             # TODO #54485
-            start = ax._stacker_pos_prior[stacking_id]  # type: ignore[attr-defined]
+            start = ax._stacker_pos_prior[stacking_id]  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
         elif (y <= 0).all():
             # TODO #54485
-            start = ax._stacker_neg_prior[stacking_id]  # type: ignore[attr-defined]
+            start = ax._stacker_neg_prior[stacking_id]  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
         else:
             start = np.zeros(len(y))
 
-        fill_kwds = mpl.cbook.normalize_kwargs(
-            fill_kwds, mpl.collections.PolyCollection
+        fill_kwds = mpl.cbook.normalize_kwargs(  # ty: ignore[possibly-missing-submodule]
+            fill_kwds,
+            mpl.collections.PolyCollection,  # ty: ignore[possibly-missing-submodule]
         )
         # one hatch per column, as in matplotlib's stackplot
         if is_list_like(fill_kwds.get("hatch")):
@@ -2044,8 +2047,8 @@ class AreaPlot(LinePlot):
         line_kwds: dict[str, Any] = {}
         fill_kwds: dict[str, Any] = {}
         for key, value in kwds.items():
-            on_line = hasattr(mpl.lines.Line2D, f"set_{key}")
-            on_fill = hasattr(mpl.collections.PolyCollection, f"set_{key}") or key in {
+            on_line = hasattr(mpl.lines.Line2D, f"set_{key}")  # ty: ignore[possibly-missing-submodule]
+            on_fill = hasattr(mpl.collections.PolyCollection, f"set_{key}") or key in {  # ty: ignore[possibly-missing-submodule]
                 "where",
                 "interpolate",
             }
@@ -2172,7 +2175,7 @@ class BarPlot(MPLPlot):
             # period and mark each one a minor tick, so a multiplied frequency
             # there would label ticks that fall between the bars.
             # error: "BaseOffset" has no attribute "_period_dtype_code"
-            code = freq._period_dtype_code  # type: ignore[attr-defined]
+            code = freq._period_dtype_code  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
             if FreqGroup.from_period_dtype_code(code) in (
                 FreqGroup.FR_MTH,
                 FreqGroup.FR_QTR,
@@ -2220,7 +2223,7 @@ class BarPlot(MPLPlot):
         start: int | npt.NDArray[np.intp] = 0,
         log: bool = False,
         **kwds,
-    ):
+    ):  # ty: ignore[incompatible-method-override]
         return ax.bar(x, y, w, bottom=start, log=log, **kwds)
 
     @property
@@ -2258,7 +2261,7 @@ class BarPlot(MPLPlot):
                         _stacked_subplots_ind[int(plot)] = i
                     _stacked_subplots_offsets[i] = (pos_prior, neg_prior)
 
-        for i, (label, y) in enumerate(self._iter_data(data=data)):
+        for i, (label, y) in enumerate(self._iter_data(data=data)):  # ty: ignore[invalid-argument-type]
             ax = self._get_ax(i)
             kwds = self.kwds.copy()
             if self._is_series:
@@ -2305,7 +2308,7 @@ class BarPlot(MPLPlot):
                 _stacked_subplots_offsets[offset_index] = (pos_new, neg_new)
 
             elif self.subplots:
-                if isinstance(self.subplots, list):
+                if isinstance(self.subplots, list):  # ty: ignore[redundant-condition-strict]
                     subplot_columns = self.subplots[self._col_idx_to_axis_idx(i)]
                     series_idx = subplot_columns.index(i)
                     width = self.bar_width / len(subplot_columns)
@@ -2356,7 +2359,7 @@ class BarPlot(MPLPlot):
                     log=self.log,
                     **kwds,
                 )
-            self._append_legend_handles_labels(rect, label)
+            self._append_legend_handles_labels(rect, label)  # ty: ignore[invalid-argument-type]
 
         if self._use_dynamic_dateaxis:
             for ax in self.axes:
@@ -2383,7 +2386,7 @@ class BarPlot(MPLPlot):
             # it alone keeps date-valued calls resolving at the scale of the
             # data already drawn there
             # TODO #54485
-            xaxis.freq = self._ts_freq  # type: ignore[attr-defined]
+            xaxis.freq = self._ts_freq  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
 
         # Convert DatetimeIndex to PeriodIndex (int64 business-day ordinals
         # for BDay freq, avoiding deprecated Period[B]) to match the
@@ -2491,7 +2494,7 @@ class BarhPlot(BarPlot):
             ax.set_ylabel(name)
         # error: Argument 1 to "set_xlabel" of "_AxesBase" has incompatible type
         # "Hashable | None"; expected "str"
-        ax.set_xlabel(self.xlabel)  # type: ignore[arg-type]
+        ax.set_xlabel(self.xlabel)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
 
 
 class PiePlot(MPLPlot):

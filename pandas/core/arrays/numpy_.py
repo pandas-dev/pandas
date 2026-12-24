@@ -117,7 +117,7 @@ class NumpyExtensionArray(
     _typ = "npy_extension"
     __array_priority__ = 1000
     _ndarray: np.ndarray
-    _dtype: NumpyEADtype
+    _dtype: NumpyEADtype  # ty: ignore[incompatible-mutable-override]
     _internal_fill_value = np.nan
 
     # ------------------------------------------------------------------------
@@ -150,7 +150,7 @@ class NumpyExtensionArray(
         if isinstance(dtype, NumpyEADtype):
             dtype = dtype._dtype
         if dtype is not None:
-            dtype = np.dtype(dtype)  # type: ignore[arg-type]
+            dtype = np.dtype(dtype)  # type: ignore[arg-type]  # ty: ignore[no-matching-overload]
 
         if dtype is not None and dtype.kind in "iu":
             # GH#41724 - validate NaN before casting float -> int
@@ -221,7 +221,7 @@ class NumpyExtensionArray(
             from pandas import array as pd_array
 
             result = pd_array(result, copy=False)
-        if isinstance(result, np.ndarray) and isinstance(self.dtype, NumpyEADtype):
+        if isinstance(result, np.ndarray) and isinstance(self.dtype, NumpyEADtype):  # ty: ignore[redundant-condition-strict]
             # Subclasses like StringArray have their own validation;
             # only wrap for plain NumpyEADtype.
             result = type(self)(result)
@@ -248,7 +248,7 @@ class NumpyExtensionArray(
 
         if (
             self._readonly
-            and not copy
+            and not copy  # ty: ignore[truthiness-test-of-none-union]
             and (dtype is None or astype_is_view(self.dtype, dtype))
         ):
             result = result.view()
@@ -347,7 +347,7 @@ class NumpyExtensionArray(
     def isna(self) -> np.ndarray:
         return isna(self._ndarray)
 
-    def _validate_scalar(self, fill_value):
+    def _validate_scalar(self, fill_value):  # ty: ignore[lost-keyword-for-regular-parameter]
         if fill_value is None:
             # Primarily for subclasses
             fill_value = self.dtype.na_value

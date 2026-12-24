@@ -75,7 +75,7 @@ class ObjectStringArrayMixin:
         if dtype is None:
             dtype = np.dtype("object")
         if na_value is lib.no_default:
-            na_value = self.dtype.na_value  # type: ignore[attr-defined]
+            na_value = self.dtype.na_value  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
 
         if not len(self):
             return np.array([], dtype=dtype)
@@ -115,7 +115,7 @@ class ObjectStringArrayMixin:
         if na_value is not np.nan:
             np.putmask(result, mask, na_value)
             if convert and result.dtype == object:
-                result = lib.maybe_convert_objects(result)
+                result = lib.maybe_convert_objects(result)  # ty: ignore[no-matching-overload]
         return result
 
     def _str_count(self, pat, flags: int = 0):
@@ -294,7 +294,7 @@ class ObjectStringArrayMixin:
                 return x.get(i)
             elif len(x) > i >= -len(x):
                 return x[i]
-            return self.dtype.na_value  # type: ignore[attr-defined]
+            return self.dtype.na_value  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
 
         return self._str_map(f)
 
@@ -497,7 +497,7 @@ class ObjectStringArrayMixin:
         self, pat: str | re.Pattern[str], flags: int = 0, expand: bool = True
     ):
         regex = re.compile(pat, flags=flags)
-        na_value = self.dtype.na_value  # type: ignore[attr-defined]
+        na_value = self.dtype.na_value  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
 
         if not expand:
 

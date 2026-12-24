@@ -86,7 +86,7 @@ def read_iceberg(
     catalog = pyiceberg_catalog.load_catalog(catalog_name, **catalog_properties)
     table = catalog.load_table(table_identifier)
     if row_filter is None:
-        row_filter = pyiceberg_expressions.AlwaysTrue()
+        row_filter = pyiceberg_expressions.AlwaysTrue()  # ty: ignore[unsound-assignment]
     if columns is None:
         selected_fields = ("*",)
     else:

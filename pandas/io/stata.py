@@ -207,13 +207,13 @@ def _stata_elapsed_date_to_datetime_vec(dates: Series, fmt: str) -> Series:
     if fmt.startswith(("%tc", "tc")):
         # Delta ms relative to base
         td = np.timedelta64(stata_epoch - unix_epoch, "ms")
-        res = _stata_ordinals_to_datetime64(dates._values, fmt, "ms", td)
+        res = _stata_ordinals_to_datetime64(dates._values, fmt, "ms", td)  # ty: ignore[invalid-argument-type]
         return Series(res, index=dates.index)
 
     elif fmt.startswith(("%td", "td", "%d", "d")):
         # Delta days relative to base
         td = np.timedelta64(stata_epoch - unix_epoch, "D")
-        res = _stata_ordinals_to_datetime64(dates._values, fmt, "D", td)
+        res = _stata_ordinals_to_datetime64(dates._values, fmt, "D", td)  # ty: ignore[invalid-argument-type]
         return Series(res, index=dates.index)
 
     elif fmt.startswith(("%tm", "tm")):
@@ -279,7 +279,7 @@ def _stata_elapsed_date_to_datetime_vec(dates: Series, fmt: str) -> Series:
     if has_bad_values:  # Restore NaT for bad values
         conv_dates[bad_locs] = NaT
 
-    return conv_dates
+    return conv_dates  # ty: ignore[unsound-return]
 
 
 def _datetime_to_stata_elapsed_vec(dates: Series, fmt: str) -> Series:
@@ -328,7 +328,7 @@ def _datetime_to_stata_elapsed_vec(dates: Series, fmt: str) -> Series:
                 stacklevel=find_stack_level(),
             )
             if delta:
-                delta = dates._values - stata_epoch
+                delta = dates._values - stata_epoch  # ty: ignore[unsound-assignment, unsupported-operator]
 
                 def f(x: timedelta) -> float:
                     return US_PER_DAY * x.days + 1_000_000 * x.seconds + x.microseconds
@@ -505,10 +505,10 @@ def _cast_to_stata_types(data: DataFrame) -> DataFrame:
         if is_nullable_int:
             fv = 0 if data[col].dtype.kind in "iu" else False
             # Replace with NumPy-compatible column
-            data[col] = data[col].fillna(fv).astype(data[col].dtype.numpy_dtype)
+            data[col] = data[col].fillna(fv).astype(data[col].dtype.numpy_dtype)  # ty: ignore[missing-union-attribute]
         elif isinstance(data[col].dtype, ExtensionDtype):
             if getattr(data[col].dtype, "numpy_dtype", None) is not None:
-                data[col] = data[col].astype(data[col].dtype.numpy_dtype)
+                data[col] = data[col].astype(data[col].dtype.numpy_dtype)  # ty: ignore[missing-union-attribute]
             elif is_string_dtype(data[col].dtype):
                 # TODO could avoid converting string dtype to object here,
                 # but handle string dtype in _encode_strings
@@ -617,7 +617,7 @@ class StataValueLabel:
         offsets: list[int] = []
         values: list[float] = []
         for vl in self.value_labels:
-            category: str | bytes = vl[1]
+            category: str | bytes = vl[1]  # ty: ignore[unsound-assignment]
             if not isinstance(category, str):
                 category = str(category)
                 warnings.warn(
@@ -1235,22 +1235,22 @@ class StataReader(StataParser, abc.Iterator[DataFrame]):
         return struct.unpack("B", self._path_or_buf.read(1))[0]
 
     def _read_uint16(self) -> int:
-        return struct.unpack(f"{self._byteorder}H", self._path_or_buf.read(2))[0]
+        return struct.unpack(f"{self._byteorder}H", self._path_or_buf.read(2))[0]  # ty: ignore[unsound-return]
 
     def _read_uint32(self) -> int:
-        return struct.unpack(f"{self._byteorder}I", self._path_or_buf.read(4))[0]
+        return struct.unpack(f"{self._byteorder}I", self._path_or_buf.read(4))[0]  # ty: ignore[unsound-return]
 
     def _read_uint64(self) -> int:
-        return struct.unpack(f"{self._byteorder}Q", self._path_or_buf.read(8))[0]
+        return struct.unpack(f"{self._byteorder}Q", self._path_or_buf.read(8))[0]  # ty: ignore[unsound-return]
 
     def _read_int16(self) -> int:
-        return struct.unpack(f"{self._byteorder}h", self._path_or_buf.read(2))[0]
+        return struct.unpack(f"{self._byteorder}h", self._path_or_buf.read(2))[0]  # ty: ignore[unsound-return]
 
     def _read_int32(self) -> int:
-        return struct.unpack(f"{self._byteorder}i", self._path_or_buf.read(4))[0]
+        return struct.unpack(f"{self._byteorder}i", self._path_or_buf.read(4))[0]  # ty: ignore[unsound-return]
 
     def _read_int64(self) -> int:
-        return struct.unpack(f"{self._byteorder}q", self._path_or_buf.read(8))[0]
+        return struct.unpack(f"{self._byteorder}q", self._path_or_buf.read(8))[0]  # ty: ignore[unsound-return]
 
     def _read_char8(self) -> bytes:
         return struct.unpack("c", self._path_or_buf.read(1))[0]
@@ -1259,7 +1259,7 @@ class StataReader(StataParser, abc.Iterator[DataFrame]):
         return struct.unpack(
             f"{self._byteorder}{'h' * count}",
             self._path_or_buf.read(2 * count),
-        )
+        )  # ty: ignore[unsound-return]
 
     def _read_header(self) -> None:
         first_char = self._read_char8()
@@ -1461,7 +1461,7 @@ class StataReader(StataParser, abc.Iterator[DataFrame]):
             typlist = []
             for tp in typlistb:
                 if tp in self.OLD_TYPE_MAPPING:
-                    typlist.append(self.OLD_TYPE_MAPPING[tp])  # type: ignore[index]
+                    typlist.append(self.OLD_TYPE_MAPPING[tp])  # type: ignore[index]  # ty: ignore[invalid-argument-type]
                 else:
                     typlist.append(tp - 127)  # type: ignore[arg-type]
 
@@ -1471,7 +1471,7 @@ class StataReader(StataParser, abc.Iterator[DataFrame]):
             invalid_types = ",".join([str(x) for x in typlist])
             raise ValueError(f"cannot convert stata types [{invalid_types}]") from err
         try:
-            self._dtyplist = [self.DTYPE_MAP[typ] for typ in typlist]
+            self._dtyplist = [self.DTYPE_MAP[typ] for typ in typlist]  # ty: ignore[invalid-argument-type]
         except ValueError as err:
             invalid_dtypes = ",".join([str(x) for x in typlist])
             raise ValueError(f"cannot convert stata dtypes [{invalid_dtypes}]") from err
@@ -1519,7 +1519,7 @@ class StataReader(StataParser, abc.Iterator[DataFrame]):
         dtypes = []  # Convert struct data types to numpy data type
         for i, typ in enumerate(self._typlist):
             if typ in self.NUMPY_TYPE_MAP:
-                dtypes.append((f"s{i}", f"{self._byteorder}{self.NUMPY_TYPE_MAP[typ]}"))
+                dtypes.append((f"s{i}", f"{self._byteorder}{self.NUMPY_TYPE_MAP[typ]}"))  # ty: ignore[invalid-argument-type]
             else:
                 dtypes.append((f"s{i}", f"S{typ}"))
         self._dtype = np.dtype(dtypes)
@@ -1923,12 +1923,12 @@ the string values returned are correct."""
                 if fmt not in self.OLD_VALID_RANGE:
                     continue
 
-                nmin, nmax = self.OLD_VALID_RANGE[fmt]
+                nmin, nmax = self.OLD_VALID_RANGE[fmt]  # ty: ignore[invalid-argument-type]
             else:
                 if fmt not in self.VALID_RANGE:
                     continue
 
-                nmin, nmax = self.VALID_RANGE[fmt]
+                nmin, nmax = self.VALID_RANGE[fmt]  # ty: ignore[invalid-argument-type]
             series = data.iloc[:, i]
 
             # appreciably faster to do this with ndarray instead of Series
@@ -1945,7 +1945,7 @@ the string values returned are correct."""
                 for j, um in enumerate(umissing):
                     if self._format_version <= 111:
                         missing_value = StataMissingValue(
-                            float(self.MISSING_VALUES[fmt])
+                            float(self.MISSING_VALUES[fmt])  # ty: ignore[invalid-argument-type]
                         )
                     else:
                         missing_value = StataMissingValue(um)
@@ -1997,10 +1997,10 @@ the string values returned are correct."""
             lbllist = []
             for col in columns:
                 i = data.columns.get_loc(col)
-                dtyplist.append(self._dtyplist[i])
-                typlist.append(self._typlist[i])
-                fmtlist.append(self._fmtlist[i])
-                lbllist.append(self._lbllist[i])
+                dtyplist.append(self._dtyplist[i])  # ty: ignore[invalid-argument-type]
+                typlist.append(self._typlist[i])  # ty: ignore[invalid-argument-type]
+                fmtlist.append(self._fmtlist[i])  # ty: ignore[invalid-argument-type]
+                lbllist.append(self._lbllist[i])  # ty: ignore[invalid-argument-type]
 
             self._dtyplist = dtyplist  # type: ignore[assignment]
             self._typlist = typlist  # type: ignore[assignment]
@@ -2008,7 +2008,7 @@ the string values returned are correct."""
             self._lbllist = lbllist  # type: ignore[assignment]
             self._column_selector_set = True
 
-        return data[columns]
+        return data[columns]  # ty: ignore[invalid-explicit-return]
 
     def _do_convert_categoricals(
         self,
@@ -2029,7 +2029,7 @@ the string values returned are correct."""
                 vl = value_label_dict[label]
                 keys = np.array(list(vl.keys()))
                 column = data[col]
-                key_matches = column.isin(keys)
+                key_matches = column.isin(keys)  # ty: ignore[invalid-argument-type]
                 # An empty column has no codes to take the categories from, so use
                 # all the value labels, as when iterating.
                 if (self._using_iterator or column.empty) and key_matches.all():
@@ -2395,7 +2395,7 @@ def read_stata(
         compression=compression,
     )
 
-    if iterator or chunksize:
+    if iterator or chunksize:  # ty: ignore[truthiness-test-of-none-union]
         return reader
 
     with reader:
@@ -2416,8 +2416,8 @@ def _pad_bytes[AnyStr: (bytes, str)](name: AnyStr, length: int) -> AnyStr:
     Take a char string and pads it with null bytes until it's length chars.
     """
     if isinstance(name, bytes):
-        return name + b"\x00" * (length - len(name))
-    return name + "\x00" * (length - len(name))
+        return name + b"\x00" * (length - len(name))  # ty: ignore[invalid-explicit-return]
+    return name + "\x00" * (length - len(name))  # ty: ignore[invalid-explicit-return]
 
 
 def _convert_datetime_to_stata_type(fmt: str) -> np.dtype:
@@ -2747,7 +2747,7 @@ class StataWriter(StataParser):
         data_formatted = []
         for col, col_is_cat in zip(data, is_cat, strict=True):
             if col_is_cat:
-                svl = StataValueLabel(data[col], encoding=self._encoding)
+                svl = StataValueLabel(data[col], encoding=self._encoding)  # ty: ignore[invalid-argument-type]
                 self._value_labels.append(svl)
                 dtype = data[col].cat.codes.dtype
                 if dtype == np.int64:
@@ -2901,8 +2901,8 @@ class StataWriter(StataParser):
         self.fmtlist: list[str] = []
         self.typlist: list[int] = []
         for col, dtype in dtypes.items():
-            self.fmtlist.append(_dtype_to_default_stata_fmt(dtype, self.data[col]))
-            self.typlist.append(_dtype_to_stata_type(dtype, self.data[col]))
+            self.fmtlist.append(_dtype_to_default_stata_fmt(dtype, self.data[col]))  # ty: ignore[invalid-argument-type]
+            self.typlist.append(_dtype_to_stata_type(dtype, self.data[col]))  # ty: ignore[invalid-argument-type]
 
     def _prepare_pandas(self, data: DataFrame) -> None:
         # NOTE: we might need a different API / class for pandas objects so
@@ -2912,7 +2912,7 @@ class StataWriter(StataParser):
 
         if self._write_index:
             temp = data.reset_index()
-            if isinstance(temp, DataFrame):
+            if isinstance(temp, DataFrame):  # ty: ignore[redundant-condition-strict]
                 data = temp
 
         # Ensure column names are strings
@@ -2965,7 +2965,7 @@ class StataWriter(StataParser):
         self._set_formats_and_types(dtypes)
 
         # set the given format for the datetime cols
-        if self._convert_dates is not None:
+        if self._convert_dates is not None:  # ty: ignore[redundant-condition-strict]
             for key in self._convert_dates:
                 if isinstance(key, int):
                     self.fmtlist[key] = self._convert_dates[key]
@@ -3088,10 +3088,10 @@ supported types."""
             except Exception as exc:
                 self.handles.close()
                 if isinstance(self._fname, (str, os.PathLike)) and os.path.isfile(
-                    self._fname
+                    self._fname  # ty: ignore[invalid-argument-type]
                 ):
                     try:
-                        os.unlink(self._fname)
+                        os.unlink(self._fname)  # ty: ignore[invalid-argument-type]
                     except OSError:
                         warnings.warn(
                             f"This save was not successful but {self._fname} could not "
@@ -3256,11 +3256,12 @@ supported types."""
         typlist = self.typlist
         convert_dates = self._convert_dates
         # 1. Convert dates
-        if self._convert_dates is not None:
+        if self._convert_dates is not None:  # ty: ignore[redundant-condition-strict]
             for i, col in enumerate(data):
                 if i in convert_dates:
                     data[col] = _datetime_to_stata_elapsed_vec(
-                        data[col], self.fmtlist[i]
+                        data[col],  # ty: ignore[invalid-argument-type]
+                        self.fmtlist[i],
                     )
         # 2. Convert strls
         data = self._convert_strls(data)
@@ -3279,7 +3280,7 @@ supported types."""
             else:
                 dtype = data[col].dtype
                 if not native_byteorder:
-                    dtype = dtype.newbyteorder(self._byteorder)
+                    dtype = dtype.newbyteorder(self._byteorder)  # ty: ignore[invalid-argument-type, missing-union-attribute]
                 dtypes[col] = dtype
 
         return data.to_records(index=False, column_dtypes=dtypes)
@@ -3527,7 +3528,7 @@ class StataStrLWriter:
             bio.write(gso_type)
 
             # llll
-            if isinstance(strl, str):
+            if isinstance(strl, str):  # ty: ignore[redundant-condition-strict]
                 strl_convert = bytes(strl, "utf-8")
             else:
                 strl_convert = strl
@@ -3912,13 +3913,13 @@ class StataWriter117(StataWriter):
             force_strl = col in self._convert_strl
             fmt = _dtype_to_default_stata_fmt(
                 dtype,
-                self.data[col],
+                self.data[col],  # ty: ignore[invalid-argument-type]
                 dta_version=self._dta_version,
                 force_strl=force_strl,
             )
             self.fmtlist.append(fmt)
             self.typlist.append(
-                _dtype_to_stata_type_117(dtype, self.data[col], force_strl)
+                _dtype_to_stata_type_117(dtype, self.data[col], force_strl)  # ty: ignore[invalid-argument-type]
             )
 
 
@@ -4017,7 +4018,7 @@ class StataWriterUTF8(StataWriter117):
     >>> writer.write_file()
     """
 
-    _encoding: Literal["utf-8"] = "utf-8"
+    _encoding: Literal["utf-8"] = "utf-8"  # ty: ignore[incompatible-mutable-override]
 
     def __init__(
         self,

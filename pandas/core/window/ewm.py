@@ -83,7 +83,7 @@ def get_center_of_mass(
         if halflife <= 0:
             raise ValueError("halflife must satisfy: halflife > 0")
         decay = 1 - np.exp(np.log(0.5) / halflife)
-        comass = 1 / decay - 1
+        comass = 1 / decay - 1  # ty: ignore[unsound-assignment]
     elif alpha is not None:
         if alpha <= 0 or alpha > 1:
             raise ValueError("alpha must satisfy: 0 < alpha <= 1")
@@ -118,7 +118,7 @@ def _calculate_deltas(
     unit = dtype_to_unit(times.dtype)
     unit = cast("TimeUnit", unit)
     if isinstance(times, ABCSeries):
-        times = times._values
+        times = times._values  # ty: ignore[invalid-assignment]
     _times = np.asarray(times.view(np.int64), dtype=np.float64)
     _halflife = float(Timedelta(halflife).as_unit(unit)._value)
     return np.diff(_times) / _halflife
@@ -394,7 +394,7 @@ class ExponentialMovingWindow(BaseWindow):
                 # expected "Optional[float]"
                 self.com,
                 self.span,
-                self.halflife,  # type: ignore[arg-type]
+                self.halflife,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
                 self.alpha,
             )
 
@@ -705,7 +705,7 @@ class ExponentialMovingWindow(BaseWindow):
             if engine_kwargs is not None:
                 raise ValueError("cython engine does not accept engine_kwargs")
 
-            deltas = None if self.times is None else self._deltas
+            deltas = None if self.times is None else self._deltas  # ty: ignore[redundant-condition-strict]
             window_func = partial(
                 window_aggregations.ewm,
                 com=self._com,
@@ -904,7 +904,7 @@ class ExponentialMovingWindow(BaseWindow):
                 end,
                 # error: Argument 4 to "ewmcov" has incompatible type
                 # "Optional[int]"; expected "int"
-                self.min_periods,  # type: ignore[arg-type]
+                self.min_periods,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
                 y_array,
                 self._com,
                 self.adjust,
@@ -914,7 +914,11 @@ class ExponentialMovingWindow(BaseWindow):
             return Series(result, index=x.index, name=x.name, copy=False)
 
         return self._apply_pairwise(
-            self._selected_obj, other, pairwise, cov_func, numeric_only
+            self._selected_obj,  # ty: ignore[invalid-argument-type]
+            other,
+            pairwise,
+            cov_func,
+            numeric_only,
         )
 
     def corr(
@@ -1013,7 +1017,11 @@ class ExponentialMovingWindow(BaseWindow):
             return Series(result, index=x.index, name=x.name, copy=False)
 
         return self._apply_pairwise(
-            self._selected_obj, other, pairwise, cov_func, numeric_only
+            self._selected_obj,  # ty: ignore[invalid-argument-type]
+            other,
+            pairwise,
+            cov_func,
+            numeric_only,
         )
 
 
@@ -1026,7 +1034,7 @@ class ExponentialMovingWindowGroupBy(BaseWindowGroupBy, ExponentialMovingWindow)
     _attributes = ExponentialMovingWindow._attributes + BaseWindowGroupBy._attributes
 
     def __init__(self, obj, *args, _grouper=None, **kwargs) -> None:
-        super().__init__(obj, *args, _grouper=_grouper, **kwargs)
+        super().__init__(obj, *args, _grouper=_grouper, **kwargs)  # ty: ignore[invalid-argument-type]
 
         if not obj.empty and self.times is not None:
             # sort the times and recalculate the deltas according to the groups
@@ -1200,7 +1208,7 @@ class OnlineExponentialMovingWindow(ExponentialMovingWindow):
         result = self._mean.run_ewm(
             np_array if is_frame else np_array[:, np.newaxis],
             update_deltas,
-            self.min_periods,  # type: ignore[arg-type]
+            self.min_periods,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
             ewma_func,
         )
         if not is_frame:

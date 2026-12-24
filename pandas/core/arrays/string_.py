@@ -142,7 +142,7 @@ class StringDtype(StorageExtensionDtype):
     """
 
     @property
-    def name(self) -> str:  # type: ignore[override]
+    def name(self) -> str:  # type: ignore[override]  # ty: ignore[incompatible-property-override]
         if self._na_value is libmissing.NA:
             return "string"
         else:
@@ -151,7 +151,7 @@ class StringDtype(StorageExtensionDtype):
     #: StringDtype().na_value uses pandas.NA except the implementation that
     # follows NumPy semantics, which uses nan.
     @property
-    def na_value(self) -> libmissing.NAType | float:  # type: ignore[override]
+    def na_value(self) -> libmissing.NAType | float:  # type: ignore[override]  # ty: ignore[incompatible-property-override]
         """
         The missing value representation for this dtype.
 
@@ -172,7 +172,7 @@ class StringDtype(StorageExtensionDtype):
         >>> ser.dtype.na_value
         nan
         """
-        return self._na_value
+        return self._na_value  # ty: ignore[unsound-return]
 
     @property
     def storage(self) -> str:
@@ -193,7 +193,7 @@ class StringDtype(StorageExtensionDtype):
         >>> ser.dtype.storage
         'pyarrow'
         """
-        return self._storage
+        return self._storage  # ty: ignore[unsound-return]
 
     _metadata = ("storage", "_na_value")  # type: ignore[assignment]
 
@@ -204,7 +204,7 @@ class StringDtype(StorageExtensionDtype):
     ) -> None:
         # infer defaults
         if storage is None:
-            storage = config["mode"]["string_storage"]
+            storage = config["mode"]["string_storage"]  # ty: ignore[unsound-assignment]
             if storage == "auto":
                 if HAS_PYARROW:
                     storage = "pyarrow"
@@ -266,7 +266,7 @@ class StringDtype(StorageExtensionDtype):
         return StringDtype, (self.storage, self.na_value)
 
     @property
-    def type(self) -> type[str]:
+    def type(self) -> type[str]:  # ty: ignore[invalid-type-form]
         return str
 
     @classmethod
@@ -548,11 +548,11 @@ class BaseStringArray(ExtensionArray):
                     result, mask=mask, type=pa.large_string(), from_pandas=True
                 )
                 # error: "BaseStringArray" has no attribute "_from_pyarrow_array"
-                return self._from_pyarrow_array(result)  # type: ignore[attr-defined]
+                return self._from_pyarrow_array(result)  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
             else:
                 # StringArray
                 # error: Too many arguments for "BaseStringArray"
-                return type(self)(result, dtype=self.dtype)  # type: ignore[call-arg]
+                return type(self)(result, dtype=self.dtype)  # type: ignore[call-arg]  # ty: ignore[too-many-positional-arguments, unknown-argument]
 
         else:
             # This is when the result type is object. We reach this when
@@ -620,7 +620,7 @@ class BaseStringArray(ExtensionArray):
 @set_module("pandas.arrays")
 # error: Definition of "_concat_same_type" in base class "NDArrayBacked" is
 # incompatible with definition in base class "ExtensionArray"
-class StringArray(BaseStringArray, NumpyExtensionArray):  # type: ignore[misc]
+class StringArray(BaseStringArray, NumpyExtensionArray):  # type: ignore[misc]  # ty: ignore[incompatible-property-override]
     """
     Extension array for string data.
 
@@ -755,7 +755,7 @@ class StringArray(BaseStringArray, NumpyExtensionArray):  # type: ignore[misc]
             # isna_string raises on None
             return lib.convert_nulls_to_nan(self._ndarray)
 
-    def _validate_scalar(self, value):
+    def _validate_scalar(self, value):  # ty: ignore[lost-keyword-for-regular-parameter]
         # used by NDArrayBackedExtensionIndex.insert
         if isna(value):
             return self.dtype.na_value
@@ -771,7 +771,7 @@ class StringArray(BaseStringArray, NumpyExtensionArray):  # type: ignore[misc]
     def _from_sequence(
         cls, scalars, *, dtype: Dtype | None = None, copy: bool = False
     ) -> Self:
-        if dtype and not (isinstance(dtype, str) and dtype == "string"):
+        if dtype and not (isinstance(dtype, str) and dtype == "string"):  # ty: ignore[truthiness-test-of-none-union]
             dtype = pandas_dtype(dtype)
             assert isinstance(dtype, StringDtype) and dtype.storage == "python"
         elif using_string_dtype():
@@ -817,14 +817,14 @@ class StringArray(BaseStringArray, NumpyExtensionArray):  # type: ignore[misc]
         result = super()._cast_pointwise_result(values)
         if isinstance(result.dtype, StringDtype):
             # Ensure we retain our same na_value/storage
-            result = result.astype(self.dtype)
+            result = result.astype(self.dtype)  # ty: ignore[no-matching-overload]
         return result
 
     @classmethod
     def _empty(cls, shape, dtype) -> StringArray:
         values = np.empty(shape, dtype=object)
         values[:] = dtype.na_value
-        return cls(values, dtype=dtype).astype(dtype, copy=False)
+        return cls(values, dtype=dtype).astype(dtype, copy=False)  # ty: ignore[invalid-explicit-return]
 
     def __arrow_array__(self, type=None):
         """
@@ -842,7 +842,7 @@ class StringArray(BaseStringArray, NumpyExtensionArray):  # type: ignore[misc]
     def isna(self) -> np.ndarray:
         return libmissing.isna_string(self._ndarray)
 
-    def _values_for_factorize(self) -> tuple[np.ndarray, libmissing.NAType | float]:  # type: ignore[override]
+    def _values_for_factorize(self) -> tuple[np.ndarray, libmissing.NAType | float]:  # type: ignore[override]  # ty: ignore[incompatible-method-override]
         arr = self._ndarray
 
         return arr, self.dtype.na_value
@@ -889,8 +889,8 @@ class StringArray(BaseStringArray, NumpyExtensionArray):  # type: ignore[misc]
             raise ValueError("setting an array element with a sequence.")
 
         if not scalar_value:
-            if value.dtype == self.dtype:
-                value = value._ndarray
+            if value.dtype == self.dtype:  # ty: ignore[missing-union-attribute]
+                value = value._ndarray  # ty: ignore[missing-union-attribute]
             else:
                 value = np.asarray(value)
                 mask = isna(value)
@@ -949,7 +949,7 @@ class StringArray(BaseStringArray, NumpyExtensionArray):  # type: ignore[misc]
             mask = self.isna()
             arr_ea[mask] = "0"
             values = arr_ea.astype(dtype.numpy_dtype)
-            return FloatingArray(values, mask, copy=False)
+            return FloatingArray(values, mask, copy=False)  # ty: ignore[invalid-argument-type]
         elif isinstance(dtype, ExtensionDtype):
             # Skip the NumpyExtensionArray.astype method
             return ExtensionArray.astype(self, dtype, copy)
@@ -1030,7 +1030,7 @@ class StringArray(BaseStringArray, NumpyExtensionArray):  # type: ignore[misc]
         }[name]
 
         if self._hasna:
-            na_mask = cast("npt.NDArray[np.bool_]", isna(ndarray))
+            na_mask = cast("npt.NDArray[np.bool_]", isna(ndarray))  # ty: ignore[redundant-cast]
             if np.all(na_mask):
                 return type(self)(ndarray, dtype=self.dtype)
             if skipna:
@@ -1064,7 +1064,7 @@ class StringArray(BaseStringArray, NumpyExtensionArray):  # type: ignore[misc]
             np_result = np.hstack((np_result, tail))
         elif na_mask is not None:
             # Argument 2 to "where" has incompatible type "NAType | float"
-            np_result = np.where(na_mask, self.dtype.na_value, np_result)  # type: ignore[arg-type]
+            np_result = np.where(na_mask, self.dtype.na_value, np_result)  # type: ignore[arg-type]  # ty: ignore[no-matching-overload]
 
         result = type(self)(np_result, dtype=self.dtype)
         return result
@@ -1079,13 +1079,13 @@ class StringArray(BaseStringArray, NumpyExtensionArray):  # type: ignore[misc]
         self, *, axis: AxisInt | None = None, skipna: bool = True, **kwargs
     ) -> bool:
         nv.validate_any((), kwargs)
-        return self._reduce("any", axis=axis, skipna=skipna, **kwargs)
+        return self._reduce("any", axis=axis, skipna=skipna, **kwargs)  # ty: ignore[invalid-explicit-return]
 
     def all(
         self, *, axis: AxisInt | None = None, skipna: bool = True, **kwargs
     ) -> bool:
         nv.validate_all((), kwargs)
-        return self._reduce("all", axis=axis, skipna=skipna, **kwargs)
+        return self._reduce("all", axis=axis, skipna=skipna, **kwargs)  # ty: ignore[invalid-explicit-return]
 
     def min(
         self, *, axis: AxisInt | None = None, skipna: bool = True, **kwargs
@@ -1126,28 +1126,28 @@ class StringArray(BaseStringArray, NumpyExtensionArray):  # type: ignore[misc]
 
     # Without these, NumpyExtensionArray's methods bypass _reduce's gate, GH#68389
     def prod(self, *, skipna: bool = True, **kwargs) -> Scalar:
-        return self._reduce("prod", skipna=skipna, **kwargs)
+        return self._reduce("prod", skipna=skipna, **kwargs)  # ty: ignore[invalid-explicit-return]
 
     def mean(self, *, skipna: bool = True, **kwargs) -> Scalar:
-        return self._reduce("mean", skipna=skipna, **kwargs)
+        return self._reduce("mean", skipna=skipna, **kwargs)  # ty: ignore[invalid-explicit-return]
 
     def median(self, *, skipna: bool = True, **kwargs) -> Scalar:
-        return self._reduce("median", skipna=skipna, **kwargs)
+        return self._reduce("median", skipna=skipna, **kwargs)  # ty: ignore[invalid-explicit-return]
 
     def std(self, *, skipna: bool = True, **kwargs) -> Scalar:
-        return self._reduce("std", skipna=skipna, **kwargs)
+        return self._reduce("std", skipna=skipna, **kwargs)  # ty: ignore[invalid-explicit-return]
 
     def var(self, *, skipna: bool = True, **kwargs) -> Scalar:
-        return self._reduce("var", skipna=skipna, **kwargs)
+        return self._reduce("var", skipna=skipna, **kwargs)  # ty: ignore[invalid-explicit-return]
 
     def sem(self, *, skipna: bool = True, **kwargs) -> Scalar:
-        return self._reduce("sem", skipna=skipna, **kwargs)
+        return self._reduce("sem", skipna=skipna, **kwargs)  # ty: ignore[invalid-explicit-return]
 
     def skew(self, *, skipna: bool = True, **kwargs) -> Scalar:
-        return self._reduce("skew", skipna=skipna, **kwargs)
+        return self._reduce("skew", skipna=skipna, **kwargs)  # ty: ignore[invalid-explicit-return]
 
     def kurt(self, *, skipna: bool = True, **kwargs) -> Scalar:
-        return self._reduce("kurt", skipna=skipna, **kwargs)
+        return self._reduce("kurt", skipna=skipna, **kwargs)  # ty: ignore[invalid-explicit-return]
 
     def value_counts(self, dropna: bool = True) -> Series:
         result = super().value_counts(dropna=dropna)
@@ -1327,4 +1327,4 @@ class StringArray(BaseStringArray, NumpyExtensionArray):  # type: ignore[misc]
     _arith_method = _cmp_method
 
     def _str_zfill(self, width: int) -> Self:
-        return self._str_map(lambda x: x.zfill(width))
+        return self._str_map(lambda x: x.zfill(width))  # ty: ignore[invalid-explicit-return]

@@ -130,7 +130,7 @@ if TYPE_CHECKING:
     )
 
 
-class MultiIndexUInt64Engine(libindex.BaseMultiIndexCodesEngine, libindex.UInt64Engine):
+class MultiIndexUInt64Engine(libindex.BaseMultiIndexCodesEngine, libindex.UInt64Engine):  # ty: ignore[lost-keyword-for-regular-parameter]
     """Manages a MultiIndex by mapping label combinations to positive integers.
 
     The number of possible label combinations must not overflow the 64 bits integers.
@@ -140,7 +140,7 @@ class MultiIndexUInt64Engine(libindex.BaseMultiIndexCodesEngine, libindex.UInt64
     _codes_dtype = "uint64"
 
 
-class MultiIndexUInt32Engine(libindex.BaseMultiIndexCodesEngine, libindex.UInt32Engine):
+class MultiIndexUInt32Engine(libindex.BaseMultiIndexCodesEngine, libindex.UInt32Engine):  # ty: ignore[lost-keyword-for-regular-parameter]
     """Manages a MultiIndex by mapping label combinations to positive integers.
 
     The number of possible label combinations must not overflow the 32 bits integers.
@@ -150,7 +150,7 @@ class MultiIndexUInt32Engine(libindex.BaseMultiIndexCodesEngine, libindex.UInt32
     _codes_dtype = "uint32"
 
 
-class MultiIndexUInt16Engine(libindex.BaseMultiIndexCodesEngine, libindex.UInt16Engine):
+class MultiIndexUInt16Engine(libindex.BaseMultiIndexCodesEngine, libindex.UInt16Engine):  # ty: ignore[lost-keyword-for-regular-parameter]
     """Manages a MultiIndex by mapping label combinations to positive integers.
 
     The number of possible label combinations must not overflow the 16 bits integers.
@@ -160,7 +160,7 @@ class MultiIndexUInt16Engine(libindex.BaseMultiIndexCodesEngine, libindex.UInt16
     _codes_dtype = "uint16"
 
 
-class MultiIndexUInt8Engine(libindex.BaseMultiIndexCodesEngine, libindex.UInt8Engine):
+class MultiIndexUInt8Engine(libindex.BaseMultiIndexCodesEngine, libindex.UInt8Engine):  # ty: ignore[lost-keyword-for-regular-parameter]
     """Manages a MultiIndex by mapping label combinations to positive integers.
 
     The number of possible label combinations must not overflow the 8 bits integers.
@@ -170,7 +170,7 @@ class MultiIndexUInt8Engine(libindex.BaseMultiIndexCodesEngine, libindex.UInt8En
     _codes_dtype = "uint8"
 
 
-class MultiIndexPyIntEngine(libindex.BaseMultiIndexCodesEngine, libindex.ObjectEngine):
+class MultiIndexPyIntEngine(libindex.BaseMultiIndexCodesEngine, libindex.ObjectEngine):  # ty: ignore[lost-keyword-for-regular-parameter]
     """Manages a MultiIndex by mapping label combinations to positive integers.
 
     This class manages those (extreme) cases in which the number of possible
@@ -301,7 +301,7 @@ class MultiIndex(Index):
     of the mentioned helper methods.
     """
 
-    _hidden_attrs = Index._hidden_attrs | frozenset()
+    _hidden_attrs = Index._hidden_attrs | frozenset()  # ty: ignore[unsound-assignment]
 
     # initialize to zero-length tuples to make everything work
     _typ = "multiindex"
@@ -540,7 +540,7 @@ class MultiIndex(Index):
 
         codes, levels = factorize_from_iterables(arrays)
         if names is lib.no_default:
-            names = [getattr(arr, "name", None) for arr in arrays]
+            names = [getattr(arr, "name", None) for arr in arrays]  # ty: ignore[unsound-assignment]
 
         return cls(
             levels=levels,
@@ -625,14 +625,14 @@ class MultiIndex(Index):
             arrays = [[]] * len(names)
         elif isinstance(tuples, (np.ndarray, Index)):
             if isinstance(tuples, Index):
-                tuples = np.asarray(tuples._values)
+                tuples = np.asarray(tuples._values)  # ty: ignore[unsound-assignment]
 
-            arrays = list(lib.tuples_to_object_array(tuples).T)
+            arrays = list(lib.tuples_to_object_array(tuples).T)  # ty: ignore[invalid-argument-type]
         elif isinstance(tuples, list):
             arrays = list(lib.to_object_array_tuples(tuples).T)
         else:
             arrs = zip_longest(*tuples, fillvalue=np.nan)
-            arrays = cast("list[Sequence[Hashable]]", arrs)
+            arrays = cast("list[Sequence[Hashable]]", arrs)  # ty: ignore[disjoint-cast]
 
         return cls.from_arrays(arrays, sortorder=sortorder, names=names)
 
@@ -701,7 +701,7 @@ class MultiIndex(Index):
 
         codes, levels = factorize_from_iterables(iterables)
         if names is lib.no_default:
-            names = [getattr(it, "name", None) for it in iterables]
+            names = [getattr(it, "name", None) for it in iterables]  # ty: ignore[unsound-assignment]
 
         # codes are all ndarrays, so cartesian_product is lossless
         codes = cartesian_product(codes)
@@ -782,7 +782,7 @@ class MultiIndex(Index):
             raise TypeError("Input must be a DataFrame")
 
         column_names, columns = zip(*df.items(), strict=True)
-        names = column_names if names is None else names
+        names = column_names if names is None else names  # ty: ignore[unsound-assignment]
         return cls.from_arrays(columns, sortorder=sortorder, names=names)
 
     # --------------------------------------------------------------------
@@ -1379,10 +1379,10 @@ class MultiIndex(Index):
     # Return type "Callable[..., MultiIndex]" of "_constructor" incompatible with return
     # type "Type[MultiIndex]" in supertype "Index"
     @property
-    def _constructor(self) -> Callable[..., MultiIndex]:  # type: ignore[override]
+    def _constructor(self) -> Callable[..., MultiIndex]:  # type: ignore[override]  # ty: ignore[incompatible-property-override]
         return type(self).from_tuples
 
-    def _shallow_copy(self, values: np.ndarray, name=lib.no_default) -> MultiIndex:  # type: ignore[override]
+    def _shallow_copy(self, values: np.ndarray, name=lib.no_default) -> MultiIndex:  # type: ignore[override]  # ty: ignore[incompatible-method-override]
         """
         Create a new Index with the same class as the caller, don't copy the
         data, use the same object attributes with passed in attributes taking
@@ -1444,7 +1444,7 @@ class MultiIndex(Index):
         names=None,
         deep: bool = False,
         name=None,
-    ) -> Self:
+    ) -> Self:  # ty: ignore[incompatible-method-override]
         """
         Make a copy of this object. Names, dtype, levels and codes can be passed and \
         will be set on new copy.
@@ -1594,7 +1594,7 @@ class MultiIndex(Index):
         def f(dtype) -> bool:
             return is_object_dtype(dtype) or (
                 is_string_dtype(dtype) and dtype.storage == "python"
-            )
+            )  # ty: ignore[unsound-return]
 
         return any(f(level.dtype) for level in self.levels)
 
@@ -1661,19 +1661,19 @@ class MultiIndex(Index):
         # include our engine hashtable, only if it's already cached
         if "_engine" in self._cache:
             result += self._engine.sizeof(deep=deep)
-        return result
+        return result  # ty: ignore[unsound-return]
 
     # --------------------------------------------------------------------
     # Rendering Methods
 
-    def _formatter_func(self, tup) -> tuple[str, ...]:  # type: ignore[override]
+    def _formatter_func(self, tup) -> tuple[str, ...]:  # type: ignore[override]  # ty: ignore[incompatible-method-override]
         """
         Formats each item in tup according to its level's formatter function.
         """
         return tuple(
             level._formatter_func(val)
             for level, val in zip(self.levels, tup, strict=True)
-        )
+        )  # ty: ignore[unsound-return]
 
     def _get_values_for_csv(
         self, *, na_rep: str = "nan", **kwargs
@@ -1759,7 +1759,7 @@ class MultiIndex(Index):
             result_levels.append(level)
 
         if sparsify is None:
-            sparsify = config["display"]["multi_sparse"]
+            sparsify = config["display"]["multi_sparse"]  # ty: ignore[unsound-assignment]
 
         if sparsify:
             sentinel: Literal[""] | bool | lib.NoDefault = ""
@@ -1780,7 +1780,7 @@ class MultiIndex(Index):
     def _get_names(self) -> FrozenList:
         return FrozenList(self._names)
 
-    def _set_names(self, names, *, level=None) -> None:
+    def _set_names(self, names, *, level=None) -> None:  # ty: ignore[lost-keyword-for-regular-parameter]
         """
         Set new names on index. Each name has to be a hashable type.
 
@@ -1898,7 +1898,7 @@ class MultiIndex(Index):
                     f"Too many levels: Index has only {self.nlevels} levels, "
                     f"not {level + 1}"
                 ) from err
-        return level
+        return level  # ty: ignore[invalid-explicit-return]
 
     @cache_readonly
     def is_monotonic_increasing(self) -> bool:
@@ -1983,7 +1983,7 @@ class MultiIndex(Index):
         False
         """
         # monotonic decreasing if and only if reverse is monotonic increasing
-        return self[::-1].is_monotonic_increasing
+        return self[::-1].is_monotonic_increasing  # ty: ignore[missing-union-attribute, unsound-return]
 
     @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def duplicated(self, keep: DropKeep = "first") -> npt.NDArray[np.bool_]:
@@ -2050,7 +2050,7 @@ class MultiIndex(Index):
 
     # error: Cannot override final attribute "_duplicated"
     # (previously declared in base class "IndexOpsMixin")
-    _duplicated = duplicated  # type: ignore[misc]
+    _duplicated = duplicated  # type: ignore[misc]  # ty: ignore[override-of-final-method]
 
     def fillna(self, value):
         """
@@ -2099,7 +2099,7 @@ class MultiIndex(Index):
         new_codes = [level_codes[~indexer] for level_codes in self.codes]
         return self.set_codes(codes=new_codes)
 
-    def _get_level_values(self, level: int, unique: bool = False) -> Index:  # type: ignore[override]
+    def _get_level_values(self, level: int, unique: bool = False) -> Index:  # type: ignore[override]  # ty: ignore[incompatible-method-override]
         """
         Return vector of label values for requested level,
         equal to the length of the index
@@ -2123,7 +2123,7 @@ class MultiIndex(Index):
             level_codes = algos.unique(level_codes)
         result = lev.take(level_codes, allow_fill=True)
         result._name = name
-        return result
+        return result  # ty: ignore[unsound-return]
 
     def get_level_values(self, level) -> Index:
         """
@@ -2347,7 +2347,7 @@ class MultiIndex(Index):
             copy=False,
         )
         # GH#18484 tuple names are labels, not a passed axis
-        result.columns = ensure_index(idx_names, tupleize_list=False)
+        result.columns = ensure_index(idx_names, tupleize_list=False)  # ty: ignore[invalid-argument-type]
 
         if index:
             result.index = self
@@ -2355,7 +2355,7 @@ class MultiIndex(Index):
 
     # error: Return type "Index" of "to_flat_index" incompatible with return type
     # "MultiIndex" in supertype "Index"
-    def to_flat_index(self) -> Index:  # type: ignore[override]
+    def to_flat_index(self) -> Index:  # type: ignore[override]  # ty: ignore[incompatible-method-override]
         """
         Convert a MultiIndex to an Index of Tuples containing the level values.
 
@@ -2672,7 +2672,7 @@ class MultiIndex(Index):
                 key = np.asarray(key, dtype=bool)
                 sortorder = self.sortorder
             elif isinstance(key, slice):
-                if key.step is None or key.step > 0:
+                if key.step is None or key.step > 0:  # ty: ignore[unsupported-operator]
                     sortorder = self.sortorder
             elif isinstance(key, Index):
                 key = np.asarray(key)
@@ -2954,7 +2954,7 @@ class MultiIndex(Index):
         keys = [lev.codes for lev in target._get_codes_for_sorting()]
         return lexsort_indexer(keys, na_position=na_position, codes_given=True)
 
-    def repeat(self, repeats: int, axis=None) -> MultiIndex:  # type: ignore[override]
+    def repeat(self, repeats: int, axis=None) -> MultiIndex:  # type: ignore[override]  # ty: ignore[incompatible-method-override]
         """
         Repeat elements of a MultiIndex.
 
@@ -3009,7 +3009,7 @@ class MultiIndex(Index):
         nv.validate_repeat((), {"axis": axis})
         # error: Incompatible types in assignment (expression has type "ndarray",
         # variable has type "int")
-        repeats = ensure_platform_int(repeats)  # type: ignore[assignment]
+        repeats = ensure_platform_int(repeats)  # type: ignore[assignment]  # ty: ignore[invalid-assignment]
         return MultiIndex(
             levels=self.levels,
             codes=[
@@ -3027,7 +3027,7 @@ class MultiIndex(Index):
         codes,
         level: Index | np.ndarray | Iterable[Hashable] | None = None,
         errors: IgnoreRaise = "raise",
-    ) -> MultiIndex:
+    ) -> MultiIndex:  # ty: ignore[incompatible-method-override]
         """
         Make a new :class:`pandas.MultiIndex` with the passed list of codes deleted.
 
@@ -3155,7 +3155,7 @@ class MultiIndex(Index):
             raise KeyError(f"labels {not_found} not found in level")
         mask = ~algos.isin(self.codes[i], values)
 
-        return self[mask]
+        return self[mask]  # ty: ignore[invalid-explicit-return]
 
     def swaplevel(self, i=-2, j=-1) -> MultiIndex:
         """
@@ -3336,7 +3336,7 @@ class MultiIndex(Index):
         ascending: bool | list[bool] = True,
         sort_remaining: bool = True,  # type: ignore[override]
         na_position: str = "first",
-    ) -> tuple[MultiIndex, npt.NDArray[np.intp]]:
+    ) -> tuple[MultiIndex, npt.NDArray[np.intp]]:  # ty: ignore[incompatible-method-override]
         """
         Sort MultiIndex at the requested level.
 
@@ -3415,7 +3415,7 @@ class MultiIndex(Index):
         # no attribute "__iter__" (not iterable)
         level = [
             self._get_level_number(lev)
-            for lev in level  # type: ignore[union-attr]
+            for lev in level  # type: ignore[union-attr]  # ty: ignore[not-iterable]
         ]
         sortorder = None
 
@@ -3507,7 +3507,7 @@ class MultiIndex(Index):
             indexer = self._get_indexer_level_0(keyarr)
 
             self._raise_if_missing(key, indexer, axis_name)
-            return self[indexer], indexer
+            return self[indexer], indexer  # ty: ignore[invalid-explicit-return]
 
         if len(keyarr) and 0 < len(keyarr[0]) < self.nlevels:
             nlev = len(keyarr[0])
@@ -3535,7 +3535,7 @@ class MultiIndex(Index):
                 raise KeyError(f"None of [{keys}] are in the [{axis_name}]")
             not_found = list(keys[missing].unique())
             raise KeyError(f"{not_found} not in index")
-        return self[indexer], indexer
+        return self[indexer], indexer  # ty: ignore[invalid-explicit-return]
 
     def _raise_if_missing(self, key, indexer, axis_name: str) -> None:
         keyarr = key
@@ -3622,7 +3622,7 @@ class MultiIndex(Index):
             label = (label,)
         result = self._partial_tup_index(label, side=side)
         result = maybe_unbox_numpy_scalar(result)
-        return result
+        return result  # ty: ignore[unsound-return]
 
     def slice_locs(self, start=None, end=None, step=None) -> tuple[int, int]:
         """
@@ -3700,7 +3700,7 @@ class MultiIndex(Index):
         for k, (lab, lev, level_codes) in enumerate(zipped):
             section = level_codes[start:end]
 
-            loc: npt.NDArray[np.intp] | np.intp | int
+            loc: npt.NDArray[np.intp] | np.intp | int  # ty: ignore[invalid-declaration]
             if lab not in lev and not isna(lab):
                 # short circuit
                 if isinstance(lab, str) and is_numeric_dtype(lev.dtype):
@@ -3771,7 +3771,7 @@ class MultiIndex(Index):
             # TODO: need is_valid_na_for_dtype(key, level_index.dtype)
             return -1
         else:
-            return level_index.get_loc(key)  # type: ignore[return-value]
+            return level_index.get_loc(key)  # type: ignore[return-value]  # ty: ignore[invalid-explicit-return]
 
     def get_loc(self, key):
         """
@@ -4017,7 +4017,7 @@ class MultiIndex(Index):
                     mask = np.zeros(len(self), dtype=bool)
                     mask[loc] = True
                     loc = mask
-                result = loc if result is None else result & loc
+                result = loc if result is None else result & loc  # ty: ignore[unsupported-operator]
 
             try:
                 # FIXME: we should be only dropping levels on which we are
@@ -4531,7 +4531,7 @@ class MultiIndex(Index):
                         # _get_level_indexer.
                         level_codes = self.codes[i]
                         # get_indexer would redo the ensure_index above
-                        k_codes = level_index.get_indexer(target)
+                        k_codes = level_index.get_indexer(target)  # ty: ignore[possibly-unresolved-reference]
                         # NaN labels are stored as code -1 and are absent
                         # from levels, so get_indexer returns -1 for them.
                         # Separate true missing labels from NaN labels.
@@ -4646,7 +4646,7 @@ class MultiIndex(Index):
             if com.is_null_slice(k) or com.is_bool_indexer(k) or is_scalar(k):
                 pass
             elif is_list_like(k):
-                if len(k) <= 1:  # type: ignore[arg-type]
+                if len(k) <= 1:  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
                     pass
                 elif self._is_lexsorted():
                     # If the index is lexsorted and the list_like label
@@ -4697,10 +4697,10 @@ class MultiIndex(Index):
                 key_order_map[level_indexer] = np.arange(len(level_indexer))
 
                 new_order = key_order_map[self.codes[i][indexer]]
-            elif isinstance(k, slice) and k.step is not None and k.step < 0:
+            elif isinstance(k, slice) and k.step is not None and k.step < 0:  # ty: ignore[redundant-condition-strict]
                 # flip order for negative step
                 new_order = np.arange(n - 1, -1, -1)[indexer]
-            elif isinstance(k, slice) and k.start is None and k.stop is None:
+            elif isinstance(k, slice) and k.start is None and k.stop is None:  # ty: ignore[redundant-condition-strict]
                 # slice(None) should not determine order GH#31330
                 new_order = np.ones((n,), dtype=np.intp)[indexer]
             else:
@@ -4775,7 +4775,7 @@ class MultiIndex(Index):
         --------
         equal_levels
         """
-        if self.is_(other):  # type: ignore[arg-type]
+        if self.is_(other):  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
             return True
 
         if not isinstance(other, Index):
@@ -4841,7 +4841,9 @@ class MultiIndex(Index):
             if isinstance(result, MultiIndex):
                 return result
             return MultiIndex.from_arrays(
-                zip(*result, strict=True), sortorder=None, names=result_names
+                zip(*result, strict=True),
+                sortorder=None,
+                names=result_names,  # ty: ignore[invalid-argument-type]
             )
 
         else:
@@ -4863,7 +4865,7 @@ class MultiIndex(Index):
                         RuntimeWarning,
                         stacklevel=find_stack_level(),
                     )
-            return result
+            return result  # ty: ignore[invalid-explicit-return]
 
     def _is_comparable_dtype(self, dtype: DtypeObj) -> bool:
         return is_object_dtype(dtype)
@@ -4897,9 +4899,9 @@ class MultiIndex(Index):
 
     def _wrap_intersection_result(self, other, result) -> MultiIndex:
         _, result_names = self._convert_can_do_setop(other)
-        return result.set_names(result_names)
+        return result.set_names(result_names)  # ty: ignore[unsound-return]
 
-    def _wrap_difference_result(self, other, result: MultiIndex) -> MultiIndex:  # type: ignore[override]
+    def _wrap_difference_result(self, other, result: MultiIndex) -> MultiIndex:  # type: ignore[override]  # ty: ignore[incompatible-method-override]
         _, result_names = self._convert_can_do_setop(other)
 
         if len(result) == 0:
@@ -4993,7 +4995,7 @@ class MultiIndex(Index):
             return self._view()
         return self
 
-    def _validate_fill_value(self, item):
+    def _validate_fill_value(self, item):  # ty: ignore[lost-keyword-for-regular-parameter]
         if isinstance(item, MultiIndex):
             # GH#43212
             if item.nlevels != self.nlevels:
@@ -5007,7 +5009,7 @@ class MultiIndex(Index):
             raise ValueError("Item must have length equal to number of levels.")
         return item
 
-    def putmask(self, mask, value: MultiIndex) -> MultiIndex:  # type: ignore[override]
+    def putmask(self, mask, value: MultiIndex) -> MultiIndex:  # type: ignore[override]  # ty: ignore[incompatible-method-override]
         """
         Return a new MultiIndex of the values set with the mask.
 
@@ -5026,7 +5028,7 @@ class MultiIndex(Index):
             return self.copy()
 
         if len(mask) == len(value):
-            subset = value[mask].remove_unused_levels()
+            subset = value[mask].remove_unused_levels()  # ty: ignore[missing-union-attribute]
         else:
             subset = value.remove_unused_levels()
 
@@ -5065,7 +5067,7 @@ class MultiIndex(Index):
 
         new_levels = []
         new_codes = []
-        for k, level, level_codes in zip(item, self.levels, self.codes, strict=True):
+        for k, level, level_codes in zip(item, self.levels, self.codes, strict=True):  # ty: ignore[invalid-argument-type]
             if k not in level:
                 # have to insert into level
                 # must insert at end otherwise you have to recompute all the
@@ -5180,10 +5182,10 @@ class MultiIndex(Index):
                 # GH#20252, GH#26622 from_tuples silently gives wrong results
                 #  for elements that aren't tuple-likes of length nlevels.
                 for position, value in enumerate(values):
-                    if is_list_like(value) and len(value) == self.nlevels:
+                    if is_list_like(value) and len(value) == self.nlevels:  # ty: ignore[invalid-argument-type]
                         continue
                     if is_list_like(value):
-                        got = f"an element of length {len(value)}"
+                        got = f"an element of length {len(value)}"  # ty: ignore[invalid-argument-type]
                     else:
                         got = f"a scalar ({value!r})"
                     raise ValueError(
@@ -5192,7 +5194,7 @@ class MultiIndex(Index):
                         f"{got} at position {position}. To match on a single "
                         "level, pass the level= argument."
                     )
-                values = MultiIndex.from_tuples(values)
+                values = MultiIndex.from_tuples(values)  # ty: ignore[invalid-argument-type]
             return values.unique().get_indexer_for(self) != -1
         else:
             num = self._get_level_number(level)
@@ -5340,8 +5342,8 @@ def _union_levels(levels: list[Index]) -> Index:
         pairs = [levels[i].union(levels[i + 1]) for i in range(0, len(levels) - 1, 2)]
         if len(levels) % 2:
             pairs.append(levels[-1])
-        levels = pairs
-    return levels[0]
+        levels = pairs  # ty: ignore[unsound-assignment]
+    return levels[0]  # ty: ignore[unsound-return]
 
 
 def _lexsort_depth(codes: list[np.ndarray], nlevels: int) -> int:

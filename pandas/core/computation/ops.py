@@ -104,7 +104,7 @@ class Term:
 
     @property
     def local_name(self) -> str:
-        return self.name.replace(LOCAL_TAG, "")
+        return self.name.replace(LOCAL_TAG, "")  # ty: ignore[unsound-return]
 
     def __repr__(self) -> str:
         return pprint_thing(self.name)
@@ -185,7 +185,7 @@ class Term:
         except AttributeError:
             t = self.type
 
-        return issubclass(t, (datetime, np.datetime64))
+        return issubclass(t, (datetime, np.datetime64))  # ty: ignore[invalid-argument-type]
 
     @property
     def value(self):
@@ -201,7 +201,7 @@ class Term:
 
     @property
     def ndim(self) -> int:
-        return self._value.ndim
+        return self._value.ndim  # ty: ignore[unsound-return]
 
 
 class Constant(Term):
@@ -255,7 +255,7 @@ class Op:
             The "pre-evaluated" expression as an instance of ``term_type``
         """
         # error: "Op" not callable
-        res = self(env)  # type: ignore[operator]
+        res = self(env)  # type: ignore[operator]  # ty: ignore[not-callable]
         name = env.add_tmp(res)
         return term_type(name, env=env)
 
@@ -271,7 +271,7 @@ class Op:
         # object/string operands may only be combined with each other, GH#47734
         return self.return_type == object and not all(
             is_string_dtype(typ) for typ in self.operand_types
-        )
+        )  # ty: ignore[unsound-return]
 
     @property
     def operand_types(self):
@@ -576,7 +576,7 @@ class UnaryOp(Op):
 
     def __call__(self, env) -> MathCall:
         operand = self.operand(env)
-        return self.func(operand)
+        return self.func(operand)  # ty: ignore[unsound-return]
 
     def __repr__(self) -> str:
         if self.op == "not":
@@ -606,7 +606,7 @@ class MathCall(Op):
 
     def __call__(self, env):
         # error: "Op" not callable
-        operands = [op(env) for op in self.operands]  # type: ignore[operator]
+        operands = [op(env) for op in self.operands]  # type: ignore[operator]  # ty: ignore[not-callable]
         return self.func.func(*operands)
 
     def __repr__(self) -> str:

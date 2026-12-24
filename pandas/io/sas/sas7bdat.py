@@ -507,7 +507,7 @@ class SAS7BDATReader(SASReader):
     def _read_uint(self, offset: int, width: int) -> int:
         assert self._cached_page is not None
         if width == 1:
-            return self._read_bytes(offset, 1)[0]
+            return self._read_bytes(offset, 1)[0]  # ty: ignore[unsound-return]
         elif width == 2:
             return read_uint16_with_byteswap(
                 self._cached_page, offset, self.need_byteswap
@@ -713,7 +713,7 @@ class SAS7BDATReader(SASReader):
                 buf = self._read_bytes(offset1, self._lcs)
                 self.creator_proc = buf[0 : self._lcp]
             if hasattr(self, "creator_proc"):
-                self.creator_proc = self._convert_header_text(self.creator_proc)
+                self.creator_proc = self._convert_header_text(self.creator_proc)  # ty: ignore[invalid-argument-type]
 
     def _process_columnname_subheader(self, offset: int, length: int) -> None:
         int_len = self._int_length
@@ -1221,6 +1221,6 @@ class SAS7BDATReader(SASReader):
             if not b.isascii():
                 # latin-1 and the file's own encoding disagree only here
                 self._non_ascii_header_text = True
-            return self._decode_string(b)
+            return self._decode_string(b)  # ty: ignore[unsound-return]
         else:
             return b

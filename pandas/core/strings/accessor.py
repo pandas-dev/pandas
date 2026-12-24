@@ -131,7 +131,7 @@ def forbid_nonstring_types(
     )
 
     def _forbid_nonstring_types(func: F) -> F:
-        func_name = func.__name__ if name is None else name
+        func_name = func.__name__ if name is None else name  # ty: ignore[missing-attribute]
 
         @wraps(func)
         def wrapper(self, *args, **kwargs):
@@ -286,7 +286,7 @@ class StringMethods(NoNewAttributesMixin):
         # Ideally the array method returns the right array type.
         if expand is None:
             # infer from ndim if expand is not specified
-            expand = result.ndim != 1
+            expand = result.ndim != 1  # ty: ignore[unsound-assignment]
         elif expand is True and not isinstance(self._orig, ABCIndex):
             # required when expand=True is explicitly specified
             # not needed when inferred
@@ -295,9 +295,9 @@ class StringMethods(NoNewAttributesMixin):
 
                 from pandas.core.arrays.arrow.array import ArrowExtensionArray
 
-                value_lengths = pa.compute.list_value_length(result._pa_array)
-                max_len = pa.compute.max(value_lengths).as_py()
-                min_len = pa.compute.min(value_lengths).as_py()
+                value_lengths = pa.compute.list_value_length(result._pa_array)  # ty: ignore[possibly-missing-submodule]
+                max_len = pa.compute.max(value_lengths).as_py()  # ty: ignore[possibly-missing-submodule]
+                min_len = pa.compute.min(value_lengths).as_py()  # ty: ignore[possibly-missing-submodule]
                 if max_len is None:
                     # No non-null rows to take a width from. Match the
                     # object-dtype path below, which expands an all-NA result
@@ -313,7 +313,7 @@ class StringMethods(NoNewAttributesMixin):
                 if min_len < max_len:
                     # append nulls to each scalar list element up to max_len
                     result = ArrowExtensionArray(
-                        pa.compute.list_slice(
+                        pa.compute.list_slice(  # ty: ignore[possibly-missing-submodule]
                             result._pa_array,
                             start=0,
                             stop=max_len,
@@ -323,7 +323,7 @@ class StringMethods(NoNewAttributesMixin):
                 if name is None:
                     name = range(max_len)
                 result = (
-                    pa.compute.list_flatten(result._pa_array)
+                    pa.compute.list_flatten(result._pa_array)  # ty: ignore[possibly-missing-submodule]
                     .to_numpy()
                     .reshape(len(result), max_len)
                 )
@@ -388,7 +388,7 @@ class StringMethods(NoNewAttributesMixin):
 
             if expand:
                 result = list(result)
-                out: Index = MultiIndex.from_tuples(result, names=name)
+                out: Index = MultiIndex.from_tuples(result, names=name)  # ty: ignore[invalid-argument-type]
                 if out.nlevels == 1:
                     # We had all tuples of length-one, which are
                     # better represented as a regular Index.
@@ -405,7 +405,7 @@ class StringMethods(NoNewAttributesMixin):
                 pass
             elif self._is_string:
                 if is_bool_dtype(vdtype):
-                    _dtype = result.dtype
+                    _dtype = result.dtype  # ty: ignore[missing-union-attribute]
                 elif returns_string:
                     _dtype = self._orig.dtype
                 else:
@@ -479,7 +479,7 @@ class StringMethods(NoNewAttributesMixin):
                 ):
                     los: list[Series] = []
                     while others:  # iterate through list and append each element
-                        los = los + self._get_series_list(others.pop(0))
+                        los = los + self._get_series_list(others.pop(0))  # ty: ignore[invalid-assignment]
                     return los
                 # ... or just strings
                 elif all(not is_list_like(x) for x in others):
@@ -1542,7 +1542,7 @@ class StringMethods(NoNewAttributesMixin):
         dtype: bool
         """
         validate_bool_kwarg(regex, "regex")
-        if regex is not None:
+        if regex is not None:  # ty: ignore[redundant-condition-strict]
             regex = bool(regex)
         if regex:
             try:
@@ -1825,10 +1825,10 @@ class StringMethods(NoNewAttributesMixin):
             raise TypeError("repl must be a string or callable")
 
         validate_bool_kwarg(regex, "regex")
-        if regex is not None:
+        if regex is not None:  # ty: ignore[redundant-condition-strict]
             regex = bool(regex)
         is_compiled_re = is_re(pat)
-        if regex or regex is None:
+        if regex or regex is None:  # ty: ignore[redundant-condition-strict]
             if is_compiled_re and (case is not None or flags != 0):
                 raise ValueError(
                     "case and flags cannot be set when pat is a compiled regex"
@@ -1852,7 +1852,7 @@ class StringMethods(NoNewAttributesMixin):
             pat_dict = {pat: repl}
 
         for key, value in pat_dict.items():
-            result = res_output.array._str_replace(
+            result = res_output.array._str_replace(  # ty: ignore[missing-union-attribute]
                 key, value, n=n, case=case, flags=flags, regex=regex
             )
             res_output = self._wrap_result(result)
@@ -3214,7 +3214,7 @@ class StringMethods(NoNewAttributesMixin):
             msg = f"expected a string or tuple, not {type(pat).__name__}"
             raise TypeError(msg)
         result = self._data.array._str_startswith(pat, na=na)
-        return self._wrap_result(result, returns_string=False)
+        return self._wrap_result(result, returns_string=False)  # ty: ignore[invalid-explicit-return]
 
     @forbid_nonstring_types(["bytes"])
     def endswith(
@@ -3276,7 +3276,7 @@ class StringMethods(NoNewAttributesMixin):
             msg = f"expected a string or tuple, not {type(pat).__name__}"
             raise TypeError(msg)
         result = self._data.array._str_endswith(pat, na=na)
-        return self._wrap_result(result, returns_string=False)
+        return self._wrap_result(result, returns_string=False)  # ty: ignore[invalid-explicit-return]
 
     @forbid_nonstring_types(["bytes"])
     def findall(self, pat, flags: int = 0):
@@ -3499,7 +3499,7 @@ class StringMethods(NoNewAttributesMixin):
         else:
             name = _get_single_group_name(regex)
             result = self._data.array._str_extract(pat, flags=flags, expand=returns_df)
-        return self._wrap_result(result, name=name, dtype=result_dtype)
+        return self._wrap_result(result, name=name, dtype=result_dtype)  # ty: ignore[invalid-explicit-return]
 
     @forbid_nonstring_types(["bytes"])
     def extractall(self, pat, flags: int = 0) -> DataFrame:
@@ -4817,7 +4817,7 @@ def cat_safe(list_of_columns: list[npt.NDArray[np.object_]], sep: str):
                     "strings (or missing values). Offending values found in "
                     f"column {dtype}"
                 ) from None
-    return result
+    return result  # ty: ignore[possibly-unresolved-reference]
 
 
 def cat_core(list_of_columns: list[npt.NDArray[np.object_]], sep: str):
@@ -4925,7 +4925,7 @@ def str_extractall(arr, pat, flags: int = 0) -> DataFrame:
     result = arr._constructor_expanddim(
         match_list, index=index, columns=columns, dtype=dtype
     )
-    return result
+    return result  # ty: ignore[unsound-return]
 
 
 def _preprocess_regex_pattern(
@@ -4993,4 +4993,4 @@ def _preprocess_regex_pattern(
             #  rejects still reach the pyarrow kernels. GH#63108
             pat = re.compile(pat, flags=flags)
 
-    return pat, cast("bool", case)
+    return pat, cast("bool", case)  # ty: ignore[redundant-cast]

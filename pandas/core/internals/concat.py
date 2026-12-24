@@ -347,7 +347,7 @@ def _concatenate_join_units(
         # error: No overload variant of "__getitem__" of "ExtensionArray" matches
         # argument type "Tuple[int, slice]"
         to_concat = [
-            t if is_1d_only_ea_dtype(t.dtype) else t[0, :]  # type: ignore[call-overload]
+            t if is_1d_only_ea_dtype(t.dtype) else t[0, :]  # type: ignore[call-overload]  # ty: ignore[invalid-argument-type]
             for t in to_concat
         ]
         concat_values = concat_compat(

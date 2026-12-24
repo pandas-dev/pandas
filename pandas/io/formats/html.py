@@ -109,7 +109,7 @@ class HTMLFormatter:
         if self.should_show_dimensions:
             by = chr(215)  # ×  # noqa: RUF003
             self.write(
-                f"<p>{len(self.frame)} rows {by} {len(self.frame.columns)} columns</p>"
+                f"<p>{len(self.frame)} rows {by} {len(self.frame.columns)} columns</p>"  # ty: ignore[missing-union-attribute]
             )
 
     @property
@@ -128,7 +128,7 @@ class HTMLFormatter:
     def row_levels(self) -> int:
         if self.fmt.index:
             # showing (row) index
-            return self.frame.index.nlevels
+            return self.frame.index.nlevels  # ty: ignore[missing-union-attribute, unsound-return]
         elif self.show_col_idx_names:
             # see gh-22579
             # Column misalignment also occurs for
@@ -143,8 +143,8 @@ class HTMLFormatter:
         if needs_i8_conversion(self.columns.dtype):
             # match the row labels, e.g. no all-midnight times (GH#10640); other
             # dtypes stay raw so display.precision does not apply (GH#17280)
-            return self.columns._format_flat(include_name=False)
-        return self.columns
+            return self.columns._format_flat(include_name=False)  # ty: ignore[unsound-return]
+        return self.columns  # ty: ignore[unsound-return]
 
     @property
     def is_truncated(self) -> bool:
@@ -413,7 +413,7 @@ class HTMLFormatter:
 
     def _write_row_header(self, indent: int) -> None:
         is_truncated_horizontally = self.fmt.is_truncated_horizontally
-        row = [format_name(x) for x in self.frame.index.names] + [""] * (
+        row = [format_name(x) for x in self.frame.index.names] + [""] * (  # ty: ignore[missing-union-attribute]
             self.ncols + (1 if is_truncated_horizontally else 0)
         )
         self.write_tr(row, indent, self.indent_delta, header=True)
@@ -439,7 +439,7 @@ class HTMLFormatter:
         fmt_values = self._get_formatted_values()
 
         # write values
-        if self.fmt.index and isinstance(self.frame.index, MultiIndex):
+        if self.fmt.index and isinstance(self.frame.index, MultiIndex):  # ty: ignore[missing-union-attribute]
             self._write_hierarchical_rows(fmt_values, indent + self.indent_delta)
         else:
             self._write_regular_rows(fmt_values, indent + self.indent_delta)
@@ -476,7 +476,7 @@ class HTMLFormatter:
 
             row = []
             if self.fmt.index:
-                row.append(index_values[i])
+                row.append(index_values[i])  # ty: ignore[possibly-unresolved-reference]
             # see gh-22579
             # Column misalignment also occurs for
             # a standard index when the columns index is named.
@@ -633,7 +633,7 @@ class NotebookFormatter(HTMLFormatter):
 
     def _get_columns_formatted_values(self) -> list[str]:
         # only reached with non-Multi Index
-        return self.columns._format_flat(include_name=False)
+        return self.columns._format_flat(include_name=False)  # ty: ignore[unsound-return]
 
     def write_style(self) -> None:
         # We use the "scoped" attribute here so that the desired

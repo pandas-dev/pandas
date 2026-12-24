@@ -39,7 +39,7 @@ class StringFormatter:
         return strcols
 
     def _get_string_representation(self) -> str:
-        if self.fmt.frame.empty:
+        if self.fmt.frame.empty:  # ty: ignore[missing-union-attribute]
             return self._empty_info_line
 
         strcols = self._get_strcols()
@@ -57,8 +57,8 @@ class StringFormatter:
     def _empty_info_line(self) -> str:
         return (
             f"Empty {type(self.frame).__name__}\n"
-            f"Columns: {pprint_thing(self.frame.columns)}\n"
-            f"Index: {pprint_thing(self.frame.index)}"
+            f"Columns: {pprint_thing(self.frame.columns)}\n"  # ty: ignore[missing-union-attribute]
+            f"Index: {pprint_thing(self.frame.index)}"  # ty: ignore[missing-union-attribute]
         )
 
     @property
@@ -139,7 +139,7 @@ class StringFormatter:
         for i, end in enumerate(col_bins):
             row = strcols[start:end]
             if self.fmt.index:
-                row.insert(0, idx)
+                row.insert(0, idx)  # ty: ignore[possibly-unresolved-reference]
             if nbins > 1:
                 nrows = len(row[-1])
                 if end <= len(strcols) and i < nbins - 1:

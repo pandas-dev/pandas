@@ -56,7 +56,7 @@ def kleene_or(
     if right is libmissing.NA:
         result = left.copy()
     else:
-        result = left | right
+        result = left | right  # ty: ignore[unsupported-operator]
 
     if right_mask is not None:
         # output is unknown where (False & NA), (NA & False), (NA & NA)
@@ -70,12 +70,12 @@ def kleene_or(
     elif right is True:
         mask = np.zeros_like(left_mask)
     elif right is libmissing.NA:
-        mask = (~left & ~left_mask) | left_mask
+        mask = (~left & ~left_mask) | left_mask  # ty: ignore[unsupported-operator]
     else:
         # False
         mask = left_mask.copy()
 
-    return result, mask
+    return result, mask  # ty: ignore[invalid-explicit-return]
 
 
 def kleene_xor(
@@ -118,7 +118,7 @@ def kleene_xor(
     if right is libmissing.NA:
         result = np.zeros_like(left)
     else:
-        result = left ^ right
+        result = left ^ right  # ty: ignore[unsupported-operator]
 
     if right_mask is None:
         if right is libmissing.NA:
@@ -128,7 +128,7 @@ def kleene_xor(
     else:
         mask = left_mask | right_mask
 
-    return result, mask
+    return result, mask  # ty: ignore[invalid-explicit-return]
 
 
 def kleene_and(
@@ -168,7 +168,7 @@ def kleene_and(
     if right is libmissing.NA:
         result = np.zeros_like(left)
     else:
-        result = left & right
+        result = left & right  # ty: ignore[unsupported-operator]
 
     if right_mask is None:
         # Scalar `right`
@@ -186,7 +186,7 @@ def kleene_and(
         right_false = ~(right | right_mask)
         mask = (left_mask & ~right_false) | (right_mask & ~left_false)
 
-    return result, mask
+    return result, mask  # ty: ignore[invalid-explicit-return]
 
 
 def raise_for_nan(value: object, method: str) -> None:

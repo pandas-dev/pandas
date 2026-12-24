@@ -63,7 +63,7 @@ def _wrap_result_adbc(
     dtype_backend: DtypeBackend | lib.NoDefault = lib.no_default,
 ) -> DataFrame:
     """Wrap result set of a SQLAlchemy query in a DataFrame."""
-    if dtype:
+    if dtype:  # ty: ignore[truthiness-test-of-none-union]
         df = df.astype(dtype)
 
     df = parse_date_columns(df, parse_dates)
@@ -217,11 +217,11 @@ class ADBCDatabase(PandasSQL):
             raise NotImplementedError(
                 "'coerce_float' is not implemented for ADBC drivers"
             )
-        if chunksize:
+        if chunksize:  # ty: ignore[truthiness-test-of-none-union]
             raise NotImplementedError("'chunksize' is not implemented for ADBC drivers")
 
         if columns:
-            if index_col:
+            if index_col:  # ty: ignore[truthiness-test-of-none-union]
                 index_select = maybe_make_list(index_col)
             else:
                 index_select = []
@@ -230,7 +230,7 @@ class ADBCDatabase(PandasSQL):
         else:
             select_list = "*"
         quoted_table_name = _quote_identifier(table_name)
-        if schema:
+        if schema:  # ty: ignore[truthiness-test-of-none-union]
             quoted_schema = _quote_identifier(schema)
             stmt = f"SELECT {select_list} FROM {quoted_schema}.{quoted_table_name}"
         else:
@@ -301,7 +301,7 @@ class ADBCDatabase(PandasSQL):
             )
         if params:
             raise NotImplementedError("'params' is not implemented for ADBC drivers")
-        if chunksize:
+        if chunksize:  # ty: ignore[truthiness-test-of-none-union]
             raise NotImplementedError("'chunksize' is not implemented for ADBC drivers")
 
         with self.execute(sql) as cur:
@@ -368,9 +368,9 @@ class ADBCDatabase(PandasSQL):
             raise NotImplementedError(
                 "'index_label' is not implemented for ADBC drivers"
             )
-        if chunksize:
+        if chunksize:  # ty: ignore[truthiness-test-of-none-union]
             raise NotImplementedError("'chunksize' is not implemented for ADBC drivers")
-        if dtype:
+        if dtype:  # ty: ignore[truthiness-test-of-none-union]
             raise NotImplementedError("'dtype' is not implemented for ADBC drivers")
         if method:
             raise NotImplementedError("'method' is not implemented for ADBC drivers")
@@ -380,7 +380,7 @@ class ADBCDatabase(PandasSQL):
             )
 
         quoted_name = _quote_identifier(name)
-        if schema:
+        if schema:  # ty: ignore[truthiness-test-of-none-union]
             quoted_schema = _quote_identifier(schema)
             quoted_table_name = f"{quoted_schema}.{quoted_name}"
         else:
@@ -399,7 +399,7 @@ class ADBCDatabase(PandasSQL):
                 self.execute(sql_statement).close()
             elif if_exists == "append":
                 mode = "append"
-            elif if_exists == "delete_rows":
+            elif if_exists == "delete_rows":  # ty: ignore[redundant-condition-strict]
                 mode = "append"
                 self.delete_rows(name, schema)
 
@@ -420,7 +420,7 @@ class ADBCDatabase(PandasSQL):
                 ) from exc
 
         self.con.commit()
-        return total_inserted
+        return total_inserted  # ty: ignore[unsound-return]
 
     def has_table(self, name: str, schema: str | None = None) -> bool:
         meta = self.con.adbc_get_objects(
@@ -443,7 +443,7 @@ class ADBCDatabase(PandasSQL):
 
     def delete_rows(self, name: str, schema: str | None = None) -> None:
         quoted_table_name = _quote_identifier(name)
-        if schema:
+        if schema:  # ty: ignore[truthiness-test-of-none-union]
             quoted_schema = _quote_identifier(schema)
             quoted_table_name = f"{quoted_schema}.{quoted_table_name}"
 

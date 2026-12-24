@@ -192,7 +192,7 @@ def to_timedelta(
         # variable has type "Union[str, int, float, timedelta, List[Any],
         # Tuple[Any, ...], Union[Union[ExtensionArray, ndarray[Any, Any]], Index,
         # Series]]")  [assignment]
-        arg = lib.item_from_zerodim(arg)  # type: ignore[assignment]
+        arg = lib.item_from_zerodim(arg)  # type: ignore[assignment]  # ty: ignore[invalid-assignment]
     elif is_list_like(arg) and getattr(arg, "ndim", 1) == 1:
         return _convert_listlike(arg, unit=unit, errors=errors)
     elif getattr(arg, "ndim", 1) > 1:
@@ -214,14 +214,14 @@ def _coerce_scalar_to_timedelta_type(
     result: Timedelta | NaTType
 
     try:
-        result = Timedelta(r, unit)
+        result = Timedelta(r, unit)  # ty: ignore[unsound-assignment]
     except ValueError:
         if errors == "raise":
             raise
         # coerce
         result = NaT
 
-    return result
+    return result  # ty: ignore[unsound-return]
 
 
 def _convert_listlike(

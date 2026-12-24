@@ -562,7 +562,7 @@ def check_array_indexer(array: AnyArrayLike, indexer: Any) -> Any:
     dtype = indexer.dtype
     if is_bool_dtype(dtype):
         if isinstance(dtype, ExtensionDtype):
-            indexer = indexer.to_numpy(dtype=bool, na_value=False)
+            indexer = indexer.to_numpy(dtype=bool, na_value=False)  # ty: ignore[missing-union-attribute]
         else:
             indexer = np.asarray(indexer, dtype=bool)
 

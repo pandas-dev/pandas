@@ -105,7 +105,7 @@ def consensus_name_attr(objs: list[Series | DataFrame]) -> Hashable | None:
         except ValueError:
             name = None
             break
-    return name
+    return name  # ty: ignore[unsound-return]
 
 
 def is_bool_indexer(key: Any) -> bool:
@@ -263,7 +263,7 @@ def asarray_tuplesafe(values: Iterable[Any], dtype: NpDtype | None = None) -> Ar
         # over each element
         # error: Argument 1 to "construct_1d_object_array_from_listlike"
         # has incompatible type "Iterable[Any]"; expected "Sized"
-        return construct_1d_object_array_from_listlike(values)  # type: ignore[arg-type]
+        return construct_1d_object_array_from_listlike(values)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
 
     if issubclass(result.dtype.type, str):
         result = np.asarray(values, dtype=object)
@@ -321,7 +321,7 @@ def maybe_iterable_to_list(obj: Iterable[T] | T) -> Collection[T] | T:
     If obj is Iterable but not list-like, consume into list.
     """
     if isinstance(obj, abc.Iterable) and not isinstance(obj, abc.Sized):
-        return list(obj)
+        return list(obj)  # ty: ignore[invalid-explicit-return]
     obj = cast("Collection[T] | T", obj)
     return obj
 
@@ -374,7 +374,7 @@ def is_full_slice(obj: object, line: int) -> bool:
 def get_callable_name(obj: object) -> str | None:
     # typical case has name
     if hasattr(obj, "__name__"):
-        return obj.__name__
+        return obj.__name__  # ty: ignore[invalid-explicit-return]
     # some objects don't; could recurse
     if isinstance(obj, partial):
         return get_callable_name(obj.func)
@@ -474,13 +474,13 @@ def random_state(
 
     """
     if is_integer(state) or isinstance(state, (np.ndarray, np.random.BitGenerator)):
-        return np.random.RandomState(state)
+        return np.random.RandomState(state)  # ty: ignore[invalid-argument-type]
     elif isinstance(state, np.random.RandomState):
         return state
     elif isinstance(state, np.random.Generator):
         return state
     elif state is None:
-        return np.random  # type: ignore[return-value]
+        return np.random  # type: ignore[return-value]  # ty: ignore[invalid-explicit-return]
     else:
         raise ValueError(
             "random_state must be an integer, array-like, a BitGenerator, Generator, "
@@ -540,8 +540,8 @@ def pipe[ObjT, **P, T](
         if target in kwargs:
             msg = f"{target} is both the pipe target and a keyword argument"
             raise ValueError(msg)
-        kwargs[target] = obj
-        return func_(*args, **kwargs)
+        kwargs[target] = obj  # ty: ignore[invalid-assignment]
+        return func_(*args, **kwargs)  # ty: ignore[not-callable, unsound-return]
     else:
         return func(obj, *args, **kwargs)
 
@@ -606,7 +606,7 @@ def temp_setattr(
         yield obj
     finally:
         if condition:
-            setattr(obj, attr, old_value)
+            setattr(obj, attr, old_value)  # ty: ignore[possibly-unresolved-reference]
 
 
 def require_length_match(data: Any, index: Index) -> None:

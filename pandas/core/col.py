@@ -229,11 +229,11 @@ class Expression:
         self_repr, other_repr = self._maybe_wrap_parentheses(other)
         return self._with_op("__lt__", other, f"{self_repr} < {other_repr}")
 
-    def __eq__(self, other: object) -> Expression:  # type: ignore[override]
+    def __eq__(self, other: object) -> Expression:  # type: ignore[override]  # ty: ignore[incompatible-method-override]
         self_repr, other_repr = self._maybe_wrap_parentheses(other)
         return self._with_op("__eq__", other, f"{self_repr} == {other_repr}")
 
-    def __ne__(self, other: object) -> Expression:  # type: ignore[override]
+    def __ne__(self, other: object) -> Expression:  # type: ignore[override]  # ty: ignore[incompatible-method-override]
         self_repr, other_repr = self._maybe_wrap_parentheses(other)
         return self._with_op("__ne__", other, f"{self_repr} != {other_repr}")
 
@@ -315,7 +315,7 @@ class Expression:
             return ufunc(*parsed_inputs, **parsed_kwargs)
 
         args_str = _pretty_print_args_kwargs(*inputs, **kwargs)
-        repr_str = f"{ufunc.__name__}({args_str})"
+        repr_str = f"{ufunc.__name__}({args_str})"  # ty: ignore[missing-attribute]
 
         return Expression(func, repr_str)
 
@@ -330,7 +330,7 @@ class Expression:
             return func(**parsed_kwargs)
 
         args_str = _pretty_print_args_kwargs(**kwargs)
-        repr_str = func.__name__ + "(" + args_str + ")"
+        repr_str = func.__name__ + "(" + args_str + ")"  # ty: ignore[missing-attribute]
 
         return Expression(wrapped, repr_str)
 
@@ -454,7 +454,7 @@ def col(col_name: Hashable) -> Expression:
                 f"Hint: did you mean one of {columns_str} instead?"
             )
             raise ValueError(msg)
-        return df[col_name]
+        return df[col_name]  # ty: ignore[invalid-explicit-return]
 
     return Expression(func, f"col({col_name!r})")
 

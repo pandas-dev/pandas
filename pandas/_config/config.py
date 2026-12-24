@@ -749,7 +749,7 @@ def _warn_if_deprecated(key: str, extra_stacklevel: int = 0) -> bool:
     d = _get_deprecated_option(key)
     if d:
         stacklevel = find_stack_level() + extra_stacklevel
-        if d.msg:
+        if d.msg:  # ty: ignore[truthiness-test-of-none-union]
             warnings.warn(
                 d.msg,
                 d.category,
@@ -757,9 +757,9 @@ def _warn_if_deprecated(key: str, extra_stacklevel: int = 0) -> bool:
             )
         else:
             msg = f"'{key}' is deprecated"
-            if d.removal_ver:
+            if d.removal_ver:  # ty: ignore[truthiness-test-of-none-union]
                 msg += f" and will be removed in {d.removal_ver}"
-            if d.rkey:
+            if d.rkey:  # ty: ignore[truthiness-test-of-none-union]
                 msg += f", please use '{d.rkey}' instead."
             else:
                 msg += ", please refrain from using it."
@@ -786,7 +786,7 @@ def _build_option_description(k: str) -> str:
     else:
         s += "No description available."
 
-    if o:
+    if o:  # ty: ignore[redundant-condition]
         with warnings.catch_warnings():
             warnings.simplefilter("ignore", FutureWarning)
             warnings.simplefilter("ignore", DeprecationWarning)
@@ -794,7 +794,7 @@ def _build_option_description(k: str) -> str:
 
     if d:
         s += "\n    (Deprecated"
-        if d.rkey:
+        if d.rkey:  # ty: ignore[truthiness-test-of-none-union]
             s += f", use `{d.rkey}` instead."
         s += ")"
 

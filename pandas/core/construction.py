@@ -355,12 +355,12 @@ def array(
                     # Argument to "filled" of "MaskedArray" has incompatible type...;
                     # expected "complex | str | bytes | generic[Any] | None"
                     data = data.filled(
-                        na_value_for_dtype(data.dtype, compat=False)  # type: ignore[arg-type]
+                        na_value_for_dtype(data.dtype, compat=False)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
                     )
             else:
                 # Argument 2 to "BaseMaskedArray" has incompatible type...;
                 # expected "ndarray[tuple[Any, ...], dtype[numpy.bool[builtins.bool]]]"
-                data = masked_cls(np.asarray(data.data), mask, copy=copy)  # type: ignore[arg-type]
+                data = masked_cls(np.asarray(data.data), mask, copy=copy)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
 
     # this returns None for not-found dtypes.
     if dtype is not None:
@@ -549,16 +549,16 @@ def extract_array(
         if typ == "rangeindex":
             if extract_range:
                 # error: "T" has no attribute "_values"
-                return obj._values  # type: ignore[attr-defined]
+                return obj._values  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
             return obj
 
         # error: "T" has no attribute "_values"
-        return obj._values  # type: ignore[attr-defined]
+        return obj._values  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
 
     elif extract_numpy and typ == "npy_extension":
         # i.e. isinstance(obj, ABCNumpyExtensionArray)
         # error: "T" has no attribute "to_numpy"
-        return obj.to_numpy()  # type: ignore[attr-defined]
+        return obj.to_numpy()  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
 
     return obj
 
@@ -704,7 +704,7 @@ def sanitize_array(
             from pandas.core.arrays.string_ import StringDtype
 
             dtype = StringDtype(na_value=np.nan)
-        data = construct_1d_arraylike_from_scalar(data, len(index), dtype)
+        data = construct_1d_arraylike_from_scalar(data, len(index), dtype)  # ty: ignore[invalid-argument-type]
 
         return data
 
@@ -724,7 +724,7 @@ def sanitize_array(
         _sanitize_non_ordered(data)
         cls = dtype.construct_array_type()
         if not hasattr(data, "__array__"):
-            data = list(data)
+            data = list(data)  # ty: ignore[invalid-argument-type]
         subarr = cls._from_sequence(data, dtype=dtype, copy=copy)
 
     # GH#846
@@ -743,7 +743,7 @@ def sanitize_array(
                     convert_non_numeric=True,
                     convert_to_nullable_dtype=False,
                     dtype_if_all_nat=np.dtype("M8[s]"),
-                )
+                )  # ty: ignore[no-matching-overload]
             elif data.dtype.kind == "U" and using_string_dtype():
                 from pandas.core.arrays.string_ import StringDtype
 
@@ -752,7 +752,7 @@ def sanitize_array(
 
             if (
                 subarr is data
-                or (subarr.dtype == "str" and subarr.dtype.storage == "python")  # type: ignore[union-attr]
+                or (subarr.dtype == "str" and subarr.dtype.storage == "python")  # type: ignore[union-attr]  # ty: ignore[missing-union-attribute]
             ) and copy:
                 subarr = subarr.copy()
 
@@ -777,7 +777,7 @@ def sanitize_array(
     else:
         _sanitize_non_ordered(data)
         # materialize e.g. generators, convert e.g. tuples, abc.ValueView
-        data = list(data)
+        data = list(data)  # ty: ignore[invalid-argument-type]
 
         if len(data) == 0 and dtype is None:
             # We default to float64, matching numpy
@@ -871,7 +871,7 @@ def _sanitize_ndim(
             # error: Argument "dtype" to "asarray_tuplesafe" has incompatible type
             # "Union[dtype[Any], ExtensionDtype, None]"; expected "Union[str,
             # dtype[Any], None]"
-            result = com.asarray_tuplesafe(data, dtype=dtype)  # type: ignore[arg-type]
+            result = com.asarray_tuplesafe(data, dtype=dtype)  # type: ignore[arg-type]  # ty: ignore[no-matching-overload]
     return result
 
 
