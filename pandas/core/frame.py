@@ -4823,6 +4823,9 @@ class DataFrame(NDFrame, OpsMixin):
                 )
 
         key = com.apply_if_callable(key, self)
+        if isinstance(key, abc.MappingView):
+            # GH#40846 e.g. dict.values(); match __getitem__ in treating as list-like
+            key = list(key)
 
         # see if we can slice the rows
         if isinstance(key, slice):
