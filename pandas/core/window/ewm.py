@@ -201,6 +201,9 @@ class ExponentialMovingWindow(BaseWindow):
           [:math:`x_0`, None, :math:`x_2`] are :math:`1-\alpha` and :math:`1` if
           ``adjust=True``, and :math:`1-\alpha` and :math:`\alpha` if ``adjust=False``.
 
+        - When ``times`` is given, weights are based on the time elapsed, so
+          ``ignore_na`` has no effect.
+
     times : np.ndarray, Series, default None
 
         Only applicable to ``mean()``.
@@ -594,6 +597,9 @@ class ExponentialMovingWindow(BaseWindow):
         3    2.775068
         dtype: float64
         """
+        # With times, weights follow the elapsed time, so skipping NaNs must
+        # still decay by the time they span, as ignore_na=False does, GH#54604
+        ignore_na = self.ignore_na and self.times is None
         if maybe_use_numba(engine):
             if self.method == "single":
                 func = generate_numba_ewm_func
@@ -603,7 +609,7 @@ class ExponentialMovingWindow(BaseWindow):
                 **get_jit_arguments(engine_kwargs),
                 com=self._com,
                 adjust=self.adjust,
-                ignore_na=self.ignore_na,
+                ignore_na=ignore_na,
                 deltas=tuple(self._deltas),
                 use_deltas=self.times is not None,
                 normalize=True,
@@ -618,7 +624,7 @@ class ExponentialMovingWindow(BaseWindow):
                 window_aggregations.ewm,
                 com=self._com,
                 adjust=self.adjust,
-                ignore_na=self.ignore_na,
+                ignore_na=ignore_na,
                 deltas=deltas,
                 normalize=True,
             )
