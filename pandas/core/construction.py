@@ -299,10 +299,11 @@ def array(
     [1, 2]
     Length: 2, dtype: int32
 
-    `data` must be 1-dimensional. Passing a scalar raises a ValueError.
-    Multi-dimensional input is not validated consistently: depending on
-    `dtype` it may raise, or, for a NumPy dtype, return a 2-dimensional
-    :class:`arrays.NumpyExtensionArray`. Do not rely on either behavior.
+    `data` should be 1-dimensional; passing a scalar raises a ValueError.
+    Multi-dimensional input is not consistently rejected: with some dtypes
+    (for example NumPy integer or float dtypes), and for some NumPy arrays
+    passed without ``dtype``, the result has the same number of dimensions
+    as the input. Do not rely on this, as it may change in a future version.
 
     >>> pd.array(1)
     Traceback (most recent call last):
