@@ -51,6 +51,7 @@ from pandas._libs.missing import (
     NA,
     checknull,
     is_matching_na,
+    is_pdna,
 )
 from pandas._libs.tslibs import (
     Period,
@@ -7936,19 +7937,20 @@ class Index(IndexOpsMixin, PandasObject):
         ):
             # fastpath; dtypes whose comparisons propagate pd.NA (masked, ArrowDtype,
             # string with pd.NA) take the full comparison below instead (GH#71022)
-            if op in {operator.eq, operator.le, operator.ge}:
-                if op is not operator.eq and self.dtype.kind == "c":
+            if op in {operator.eq, operator.le, operator.ge, operator.ne}:
+                if op in {operator.le, operator.ge} and self.dtype.kind == "c":
                     # GH#43770 this fastpath skips the comparison_op warning
                     nanops.warn_complex_unordered()
-                arr = np.ones(len(self), dtype=bool)
+                is_ne = op is operator.ne
+                arr = np.full(len(self), not is_ne, dtype=bool)
                 if self._can_hold_na and not isinstance(self, ABCMultiIndex):
                     # TODO: should set MultiIndex._can_hold_na = False?
-                    arr[self.isna()] = False
-                return arr
-            elif op is operator.ne:
-                arr = np.zeros(len(self), dtype=bool)
-                if self._can_hold_na and not isinstance(self, ABCMultiIndex):
-                    arr[self.isna()] = True
+                    arr[self.isna()] = is_ne
+                    if self.dtype == object and self.hasnans:
+                        is_pdna_mask = is_pdna(self._values)  # type: ignore[arg-type]
+                        if is_pdna_mask.any():
+                            arr = arr.astype(object)
+                            arr[is_pdna_mask] = NA
                 return arr
 
         if isinstance(other, (np.ndarray, Index, ABCSeries, ExtensionArray)) and len(
