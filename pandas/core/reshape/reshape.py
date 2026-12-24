@@ -25,7 +25,10 @@ from pandas.core.dtypes.cast import (
     find_common_type,
     maybe_promote,
 )
-from pandas.core.dtypes.common import ensure_platform_int
+from pandas.core.dtypes.common import (
+    ensure_platform_int,
+    is_integer,
+)
 from pandas.core.dtypes.concat import concat_compat
 from pandas.core.dtypes.dtypes import ExtensionDtype
 from pandas.core.dtypes.missing import (
@@ -400,12 +403,16 @@ def unstack(
         level_list = list(level)
     else:
         level_list = [level]
-    levels = [
-        lev
-        if isinstance(lev, int) and not isinstance(index, MultiIndex)
-        else index._get_level_number(lev)
-        for lev in level_list
-    ]
+    if (
+        not isinstance(index, MultiIndex)
+        and len(level_list) == 1
+        and is_integer(level_list[0])
+    ):
+        levels = level_list
+    else:
+        levels = [index._get_level_number(lev) for lev in level_list]
+    if len(set(levels)) != len(levels):
+        raise ValueError("Cannot unstack the same level more than once")
 
     if not isinstance(index, MultiIndex):
         if isinstance(obj, DataFrame):

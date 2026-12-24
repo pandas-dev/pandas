@@ -25,6 +25,7 @@ from pandas.core.dtypes.generic import (
     ABCSeries,
 )
 
+import pandas.core.algorithms as algos
 import pandas.core.common as com
 from pandas.core.groupby import Grouper
 from pandas.core.indexes.api import (
@@ -986,7 +987,7 @@ def pivot(
             row_codes = list(row_index.codes)
         else:
             source_index = cast("MultiIndex", indexed.index)
-            row_codes = [source_index.levels[0].get_indexer(row_index)]
+            row_codes = [algos.unique(source_index.codes[0])]
         result = result.take(np.lexsort(row_codes[::-1]))
     else:
         result = cast("DataFrame", indexed.unstack(columns_listlike))  # type: ignore[arg-type]

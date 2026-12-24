@@ -730,6 +730,14 @@ class TestDataFrameReshape:
         with pytest.raises(ValueError, match=msg):
             df.T.stack("c1", future_stack=future_stack)
 
+    @pytest.mark.parametrize("level", [[0, 0], ["a", "a"], ["a", 0], [0, 1, 0]])
+    def test_unstack_duplicate_levels(self, level):
+        # GH#73115
+        mi = pd.MultiIndex.from_tuples([("x", 2), ("x", 1)], names=["a", "b"])
+        df = pd.DataFrame({"v": [1, 2]}, index=mi)
+        with pytest.raises(ValueError, match="same level more than once"):
+            df.unstack(level)
+
     def test_unstack_unused_levels(self):
         # GH 17845: unused codes in index make unstack() cast int to float
         idx = pd.MultiIndex.from_product([["a"], ["A", "B", "C", "D"]])[:-1]
@@ -1910,6 +1918,13 @@ def test_unstack_single_index_series():
     msg = r"index must be a MultiIndex to unstack.*"
     with pytest.raises(ValueError, match=msg):
         pd.Series(dtype=np.int64).unstack()
+
+
+def test_unstack_single_index_multiple_levels():
+    # GH#73115
+    df = pd.DataFrame({"v": [1, 2]})
+    with pytest.raises(IndexError, match="Too many levels"):
+        df.unstack([0, 1])
 
 
 def test_unstacking_multi_index_df():

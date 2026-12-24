@@ -3401,6 +3401,25 @@ def test_pivot_complex_missing_cells(method):
     tm.assert_frame_equal(result, expected)
 
 
+def test_pivot_multiple_columns_overlapping_interval_index():
+    # GH#73115
+    df = pd.DataFrame(
+        {
+            "k": pd.arrays.IntervalArray.from_tuples([(1, 3), (0, 2)]),
+            "a": ["p", "q"],
+            "b": [1, 2],
+            "v": [1, 2],
+        }
+    )
+    result = df.pivot(index="k", columns=["a", "b"], values="v")
+    expected = pd.DataFrame(
+        [[np.nan, 2.0], [1.0, np.nan]],
+        index=pd.IntervalIndex.from_tuples([(0, 2), (1, 3)], name="k"),
+        columns=pd.MultiIndex.from_tuples([("p", 1), ("q", 2)], names=["a", "b"]),
+    )
+    tm.assert_frame_equal(result, expected)
+
+
 def test_pivot_table_sort_false_multiple_index_keys():
     # GH#73115
     df = pd.DataFrame(
