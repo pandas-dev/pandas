@@ -7,20 +7,35 @@ positions or the mask and gather on first access to ``_pa_array``.
 from __future__ import annotations
 
 import copy
+import os
 import pickle
 import threading
+import warnings
 
 import numpy as np
 import pytest
 
 import pandas as pd
 import pandas._testing as tm
+from pandas.core.arrays.arrow import deferred
 
 pa = pytest.importorskip("pyarrow")
 
 # the default ``str`` dtype, spelled out, since ``"str"`` is not backed by
 # Arrow under PANDAS_FUTURE=legacy
 STR = pd.StringDtype("pyarrow", na_value=np.nan)
+
+
+@pytest.fixture(autouse=True)
+def defer_every_selection(request, monkeypatch):
+    # most tests select a few rows, which are normally gathered right away
+    if "default_share" not in request.fixturenames:
+        monkeypatch.setattr(deferred, "_MIN_DEFERRED_SHARE", 0)
+
+
+@pytest.fixture
+def default_share():
+    """Request this for the normal limit on what is deferred."""
 
 
 def _is_pending(arr) -> bool:
@@ -728,7 +743,9 @@ def test_fixed_width_not_deferred():
 
 
 @pytest.mark.parametrize("sort", [True, False], ids=["sorted", "unsorted"])
-def test_gather_across_chunks(data, sort):
+@pytest.mark.parametrize("min_chunk_length", [0, 100])
+def test_gather_across_chunks(data, sort, min_chunk_length, monkeypatch):
+    monkeypatch.setattr(deferred, "_MIN_CHUNK_LENGTH", min_chunk_length)
     rng = np.random.default_rng(2)
     positions = rng.choice(len(data), size=60, replace=False)
     if sort:
@@ -737,9 +754,9 @@ def test_gather_across_chunks(data, sort):
     assert _is_pending(result)
     gathered = result._pa_array
     tm.assert_extension_array_equal(result, _expected(data, positions))
-    if sort:
+    if sort and not min_chunk_length:
         # increasing positions select what a mask does: gathered with
-        # filter, chunk by chunk
+        # filter, chunk by chunk, and combined only if the chunks are small
         assert gathered.num_chunks == data._pa_array.num_chunks
     else:
         assert gathered.num_chunks == 1
@@ -1017,3 +1034,125 @@ def test_series_mask_and_merge():
     assert len(result) == n // 2
     assert (result["label"] == "l" + result["key"].astype(str)).all()
     assert (result["name"].str.slice(4).astype(int) % 50 == result["key"]).all()
+
+
+@pytest.mark.parametrize("how", ["take", "mask"])
+def test_few_rows_are_gathered_right_away(data, how, default_share):
+    # deferring would keep all of the parent in memory for them
+    for n_kept, pending in [(49, False), (50, True)]:
+        mask = np.zeros(100, dtype=bool)
+        mask[:n_kept] = True
+        result = data[mask] if how == "mask" else data.take(np.flatnonzero(mask))
+        assert _is_pending(result) is pending
+        tm.assert_extension_array_equal(result, _expected(data, np.arange(n_kept)))
+
+
+def test_few_rows_of_the_original_are_gathered(data, default_share):
+    # the share is of the rows kept in memory, not of the deferred take
+    result = data.take(np.arange(60))
+    assert _is_pending(result)
+    composed = result.take(np.arange(40))
+    assert not _is_pending(composed)
+    assert _is_pending(result)
+    tm.assert_extension_array_equal(composed, _expected(data, np.arange(40)))
+
+
+def test_short_slice_stays_deferred(data, default_share):
+    result = data.take(np.arange(60))[:3]
+    assert _is_pending(result)
+    tm.assert_extension_array_equal(result, _expected(data, np.arange(3)))
+
+
+def test_filtered_chunks_release_their_parents(default_share):
+    # filtering a file chunk by chunk must not keep the whole file
+    before = pa.total_allocated_bytes()
+    parts = []
+    for i in range(5):
+        chunk = pd.DataFrame(
+            {"x": np.arange(10_000), "s": pd.array(["a" * 100] * 10_000, dtype=STR)}
+        )
+        size = chunk["s"].array.nbytes
+        parts.append(chunk[chunk["x"] < 100])
+        del chunk
+    assert pa.total_allocated_bytes() - before < size
+    assert len(pd.concat(parts)) == 500
+
+
+class _TaggedArray(pd.arrays.ArrowExtensionArray):
+    """A subclass that keeps an attribute of its own."""
+
+    tag = None
+
+    def _from_pyarrow_array(self, pa_array):
+        result = super()._from_pyarrow_array(pa_array)
+        result.tag = self.tag
+        return result
+
+
+@pytest.mark.parametrize(
+    "select",
+    [
+        lambda arr: arr.take(np.array([2, 1])),
+        lambda arr: arr[np.array([True, False, True])],
+        lambda arr: arr[:2],
+        lambda arr: arr.copy(),
+    ],
+    ids=["take", "mask", "slice", "copy"],
+)
+def test_subclass_keeps_its_attributes(select):
+    arr = _TaggedArray(pa.array(["a", "b", "c"]))
+    arr.tag = "tag"
+    result = select(arr)
+    assert not _is_pending(result)
+    assert type(result) is _TaggedArray
+    assert result.tag == "tag"
+
+
+def test_frame_mask_combines_small_chunks(data):
+    ser = pd.concat([pd.Series(data)] * 20, ignore_index=True)
+    assert ser.array._pa_array.num_chunks > 1
+    df = pd.DataFrame({"i": np.arange(len(ser)), "s": ser})
+    result = df[df["i"] % 3 == 0]
+    assert result["s"].array._pa_array.num_chunks == 1
+    expected = ser.astype(object)[::3]
+    tm.assert_series_equal(result["s"].astype(object), expected, check_names=False)
+
+
+@pytest.mark.skipif(not hasattr(os, "fork"), reason="needs os.fork")
+@pytest.mark.parametrize("sliced", [False, True])
+def test_fork_while_another_thread_gathers(data, sliced):
+    # the child gets a copy of a lock whose holder does not exist there
+    result = data.take(np.arange(99, 9, -1))
+    read = result[:80] if sliced else result
+    locked = threading.Event()
+    release = threading.Event()
+
+    def hold():
+        with result._pending_take.lock:
+            locked.set()
+            release.wait()
+
+    thread = threading.Thread(target=hold)
+    thread.start()
+    locked.wait()
+    try:
+        with warnings.catch_warnings():
+            # Python 3.12+ warns about a fork with several threads
+            warnings.simplefilter("ignore", DeprecationWarning)
+            pid = os.fork()
+        if pid == 0:
+            # a deadlock ends the child with SIGALRM
+            import signal
+
+            signal.signal(signal.SIGALRM, signal.SIG_DFL)
+            signal.alarm(20)
+            code = 1
+            try:
+                code = 0 if len(read._pa_array) == len(read) else 1
+            finally:
+                os._exit(code)
+        _, status = os.waitpid(pid, 0)
+    finally:
+        release.set()
+        thread.join()
+    assert status == 0

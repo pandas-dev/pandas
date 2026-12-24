@@ -176,8 +176,8 @@ or ``large_binary`` type: the default ``str`` dtype, ``"string[pyarrow]"``, and
 NumPy-backed, ``object`` and ``StringDtype("python")`` columns and other PyArrow
 types, is copied right away.
 
-**What is deferred.** Any selection of existing rows by position or by boolean
-mask. This includes:
+**What is deferred.** A selection of existing rows, by position or by boolean
+mask, that has at least half as many rows as the original array. This includes:
 
 * :func:`merge` and :meth:`DataFrame.join`, for the rows that have a match
 * boolean indexing, such as ``df[mask]``, ``ser[mask]``, ``df.loc[mask]`` and
@@ -201,7 +201,10 @@ return a copy, so they copy their rows right away.
 
 A selection that introduces missing values, such as the unmatched rows of a
 ``"left"``, ``"right"`` or ``"outer"`` merge or :meth:`DataFrame.reindex` to new
-labels, copies right away. So does a selection of no rows.
+labels, copies right away. So does a selection with fewer than half as many rows
+as the original array: there is little to copy, and deferring would keep the
+whole original in memory for a few of its rows. Subclasses of the array types
+above always copy right away.
 
 **When the values are gathered.** The first time an operation reads them. For
 example:
@@ -226,9 +229,10 @@ between them and share the result. :meth:`DataFrame.copy` gathers the values
 into new memory and leaves the original object deferred.
 
 **Memory.** Until its values are gathered, a deferred result keeps the original
-array in memory, as a slice does. If you select a few rows of a large frame
-and delete the frame, its string data stays in memory until the selected
-values are gathered. Call :meth:`DataFrame.copy` on the selection to release it.
+array in memory, as a slice does. Selections that keep fewer than half of the
+rows are never deferred, so filtering a large file chunk by chunk to a few rows
+does not keep the whole file. A selection that keeps more can hold up to twice
+the rows it selects. Call :meth:`DataFrame.copy` on it to release the original.
 
 **Errors.** An error raised by the gather, such as a ``MemoryError``, is raised
 by the operation that first reads the values, not by the selection.

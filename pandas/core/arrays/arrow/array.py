@@ -611,6 +611,15 @@ class ArrowExtensionArray(
     # (see pandas.core.arrays.arrow.deferred); the class default keeps
     # lookups on other arrays from reaching __getattr__
     _pending_take: PendingTake | None = None
+    # A deferred array is not built by _from_pyarrow_array, which a subclass
+    # may override to keep attributes of its own: subclasses always gather
+    # right away (see __init_subclass__).
+    _defers_takes: bool = True
+
+    def __init_subclass__(cls, **kwargs) -> None:
+        super().__init_subclass__(**kwargs)
+        if "_defers_takes" not in cls.__dict__:
+            cls._defers_takes = False
 
     def __init__(self, values: pa.Array | pa.ChunkedArray) -> None:
         if not HAS_PYARROW:
@@ -834,7 +843,7 @@ class ArrowExtensionArray(
     def _can_defer_take(self) -> bool:
         if self._pending_take is not None:
             return True
-        return _is_varbinary_type(self._pa_array.type)
+        return self._defers_takes and _is_varbinary_type(self._pa_array.type)
 
     def _take_deferred(
         self,
@@ -857,7 +866,7 @@ class ArrowExtensionArray(
             if result is not None:
                 return self._from_selection(result)
             # another thread has gathered it since: defer from its result
-        if not _is_varbinary_type(self._pa_array.type):
+        if not self._can_defer_take():
             return None
         return self._from_selection(defer(self._pa_array, positions, copy=copy))
 

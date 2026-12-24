@@ -174,6 +174,7 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
     # error: Incompatible types in assignment (expression has type "StringDtype",
     # base class "ArrowExtensionArray" defined the type as "ArrowDtype")
     _dtype: StringDtype  # type: ignore[assignment]
+    _defers_takes = True
 
     def __init__(self, values, *, dtype: StringDtype | None = None) -> None:
         _check_pyarrow_available()

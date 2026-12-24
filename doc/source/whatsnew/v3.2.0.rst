@@ -30,20 +30,21 @@ This applies to :func:`merge` and :meth:`DataFrame.join`, boolean indexing,
 ``iloc`` and ``loc`` with lists, :meth:`DataFrame.take`, :meth:`DataFrame.reindex`,
 and methods that reorder or drop rows such as :meth:`DataFrame.sort_values`.
 These often copy many string columns that are then dropped or never used: in
-the PDS-H (TPC-H) benchmark queries with the default dtypes, the change more
-than halves both the total run time and the peak memory use.
+the PDS-H (TPC-H) benchmark queries, the change cuts the total run time by about
+40% and the peak memory use by more than half.
 
 .. code-block:: python
 
     >>> result = orders.merge(customers, on="customer_id")  # no strings copied
-    >>> result = result[result["amount"] > 100]  # still none
+    >>> result = result[result["amount"] > 10]  # still none, if most rows are kept
     >>> result["name"].str.upper()  # copies the selected rows of "name" only
 
 Results are the same as before; only the time at which values are copied
 changes. Until then, a deferred result keeps the original data in memory, as
 a slice does; :meth:`DataFrame.copy` gathers the values and releases it.
 Selections that introduce missing values, such as the unmatched rows of an
-outer merge, still copy right away. See :ref:`pyarrow.deferred_take` for which
+outer merge, and selections that keep fewer than half of the rows still copy
+right away. See :ref:`pyarrow.deferred_take` for which
 operations defer and which ones gather.
 
 .. _whatsnew_320.enhancements.enhancement1:
