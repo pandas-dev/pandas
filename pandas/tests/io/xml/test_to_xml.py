@@ -415,6 +415,98 @@ def test_na_rep_none_and_na(parser, values, dtype):
     assert output.count("<a>foo</a>") == 1
 
 
+@pytest.mark.parametrize(
+    "dtype",
+    [
+        bool,
+        "boolean",
+        pytest.param("bool[pyarrow]", marks=td.skip_if_no("pyarrow")),
+    ],
+)
+def test_bool_dtype(parser, dtype):
+    # GH#68026
+    df = pd.DataFrame(
+        {
+            "flag": pd.array([True, False], dtype=dtype),
+            "text": ["True", "False"],
+            "number": [1, 0],
+        }
+    )
+    output = df.to_xml(index=False, engine=parser)
+    expected = """\
+<?xml version='1.0' encoding='utf-8'?>
+<data>
+  <row>
+    <flag>true</flag>
+    <text>True</text>
+    <number>1</number>
+  </row>
+  <row>
+    <flag>false</flag>
+    <text>False</text>
+    <number>0</number>
+  </row>
+</data>"""
+    assert equalize_decl(output) == expected
+
+
+@pytest.mark.parametrize("na_rep", [None, "foo", "True", "False"])
+def test_bool_dtype_with_na(parser, na_rep):
+    # GH#68026
+    df = pd.DataFrame({"a": pd.array([True, None, False], dtype="boolean")})
+    output = df.to_xml(
+        index=False, attr_cols=["a"], elem_cols=["a"], na_rep=na_rep, engine=parser
+    )
+    missing_attr = "" if na_rep is None else f' a="{na_rep}"'
+    missing_elem = "<a/>" if na_rep is None else f"<a>{na_rep}</a>"
+    expected = f"""\
+<?xml version='1.0' encoding='utf-8'?>
+<data>
+  <row a="true">
+    <a>true</a>
+  </row>
+  <row{missing_attr}>
+    {missing_elem}
+  </row>
+  <row a="false">
+    <a>false</a>
+  </row>
+</data>"""
+    assert equalize_decl(output) == expected
+
+
+def test_bool_nan_column_label(parser):
+    # GH#68026
+    df = pd.DataFrame({np.nan: [True, False]})
+    output = df.to_xml(index=False, engine=parser)
+    assert "<nan>true</nan>" in output
+    assert "<nan>false</nan>" in output
+
+
+def test_bool_duplicate_column_label(parser):
+    # GH#68026
+    df = pd.DataFrame([[1, False]], columns=["flag", "flag"])
+    with tm.assert_produces_warning(UserWarning, match="columns are not unique"):
+        output = df.to_xml(index=False, engine=parser)
+    assert "<flag>false</flag>" in output
+
+
+@pytest.mark.parametrize("label", [int, frozenset({"foo"}), ()])
+def test_bool_unselected_column_label(parser, label):
+    # GH#68026
+    df = pd.DataFrame([[1, True]], columns=[label, "flag"])
+    output = df.to_xml(index=False, elem_cols=["flag"], engine=parser)
+    assert "<flag>true</flag>" in output
+
+
+def test_bool_index(parser):
+    # GH#68026
+    df = pd.DataFrame({"a": [1, 2]}, index=pd.Index([True, False], name="flag"))
+    output = df.to_xml(attr_cols=["a"], engine=parser)
+    assert 'flag="true"' in output
+    assert 'flag="false"' in output
+
+
 # ATTR_COLS
 
 
