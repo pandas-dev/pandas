@@ -91,6 +91,32 @@ class TestSeriesFlexArithmetic:
         result = op(m, 1)
         assert result.x == 42
 
+    @pytest.mark.parametrize("method", ["add", "radd"])
+    @pytest.mark.parametrize("fill_value", [0, -2])
+    def test_add_integer_fill_alignment(self, method, fill_value):
+        # GH#56096
+        left = pd.Series([1, 2], index=["a", "b"], name="x")
+        right = pd.Series([2**53 + 1, 5], index=["b", "c"], name="x")
+
+        result = getattr(left, method)(right, fill_value=fill_value)
+
+        expected = pd.Series(
+            [1 + fill_value, 2**53 + 3, 5 + fill_value],
+            index=["a", "b", "c"],
+            name="x",
+        )
+        tm.assert_series_equal(result, expected)
+
+    def test_add_fill_outside_int64(self):
+        # GH#56096
+        left = pd.Series([0], index=["a"])
+        right = pd.Series([0], index=["b"])
+
+        result = left.add(right, fill_value=2**63)
+
+        expected = pd.Series([float(2**63)] * 2, index=["a", "b"])
+        tm.assert_series_equal(result, expected)
+
     def test_flex_add_scalar_fill_value(self):
         # GH12723
         ser = pd.Series([0, 1, np.nan, 3, 4, 5])
