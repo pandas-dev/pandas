@@ -2812,14 +2812,15 @@ class TestPandasContainer:
         expected = pd.DataFrame({"a": pd.Series([1.0, 2.0], dtype=dtype)})
         tm.assert_frame_equal(result, expected)
 
+    @pytest.mark.parametrize("value", [2**30, 2**53])
     def test_read_json_dtype_false_float_backend_nullable_int(
-        self, dtype_backend, orient
+        self, dtype_backend, orient, value
     ):
         # GH#58866: an integer column promoted to float by missing values
         # must retain the existing nullable-integer inference.
         df = pd.DataFrame(
             {
-                "integer": pd.Series([2**53, 1, None], dtype="Int64"),
+                "integer": pd.Series([value, 1, None], dtype="Int64"),
                 "floating": [1.0, 2.0, 3.0],
             }
         )
@@ -2834,26 +2835,40 @@ class TestPandasContainer:
             if dtype_backend == "pyarrow"
             else ("Int64", "Float64")
         )
-        expected = df.astype({"integer": int_dtype, "floating": float_dtype})
+        # convert_dtypes only converts floats to integers when they fit int.
+        fits_int = value <= np.iinfo(int).max
+        expected = df.astype(
+            {"integer": int_dtype if fits_int else float_dtype, "floating": float_dtype}
+        )
         if orient == "values":
             expected.columns = range(2)
         tm.assert_frame_equal(result, expected)
-        assert result.iloc[:, 0].sum() == 2**53 + 1
+        if fits_int:
+            assert result.iloc[:, 0].sum() == value + 1
 
+    @pytest.mark.parametrize("value", [2**30, 2**53])
     def test_read_json_dtype_false_float_backend_nullable_int_series(
-        self, dtype_backend
+        self, dtype_backend, value
     ):
         # GH#58866
         result = pd.read_json(
-            StringIO("[9007199254740992,1,null]"),
+            StringIO(f"[{value},1,null]"),
             typ="series",
             dtype=False,
             dtype_backend=dtype_backend,
         )
-        dtype = "int64[pyarrow]" if dtype_backend == "pyarrow" else "Int64"
-        expected = pd.Series([2**53, 1, None], dtype=dtype)
+        int_dtype, float_dtype = (
+            ("int64[pyarrow]", "double[pyarrow]")
+            if dtype_backend == "pyarrow"
+            else ("Int64", "Float64")
+        )
+        fits_int = value <= np.iinfo(int).max
+        expected = pd.Series(
+            [value, 1, None], dtype=int_dtype if fits_int else float_dtype
+        )
         tm.assert_series_equal(result, expected)
-        assert result.sum() == 2**53 + 1
+        if fits_int:
+            assert result.sum() == value + 1
 
     @pytest.mark.parametrize("large_int", [2**53 + 1, -(2**53 + 1)])
     @pytest.mark.parametrize("first_value", ["1", "1.0"])
