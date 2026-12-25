@@ -11,14 +11,20 @@ from typing import (
     TYPE_CHECKING,
     Any,
 )
+import warnings
 
 from pandas._libs import lib
 from pandas.compat._optional import import_optional_dependency
 from pandas.errors import (
     AbstractMethodError,
+    Pandas4Warning,
     ParserError,
 )
-from pandas.util._decorators import set_module
+from pandas.util._decorators import (
+    deprecate_first_arg_keyword,
+    set_module,
+)
+from pandas.util._exceptions import find_stack_level
 from pandas.util._validators import check_dtype_backend
 
 from pandas.core.dtypes.common import is_list_like
@@ -33,10 +39,7 @@ from pandas.io.common import (
 from pandas.io.parsers import TextParser
 
 if TYPE_CHECKING:
-    from collections.abc import (
-        Callable,
-        Sequence,
-    )
+    from collections.abc import Callable
     from typing import IO
     from xml.etree.ElementTree import Element
 
@@ -50,8 +53,9 @@ if TYPE_CHECKING:
         FilePath,
         ParseDatesArg,
         ReadBuffer,
+        SequenceNotStr,
         StorageOptions,
-        XMLParsers,
+        XMLEngine,
     )
 
     from pandas import DataFrame
@@ -130,7 +134,8 @@ class _XMLFrameParser:
         options. For other URLs (e.g. starting with "s3://", and "gcs://")
         the key-value pairs are forwarded to ``fsspec.open``. Please see
         ``fsspec`` and ``urllib`` for more details, and for more examples on
-        storage options refer `here <https://pandas.pydata.org/docs/
+        storage options refer to the
+        `remote file storage options guide <https://pandas.pydata.org/docs/
         user_guide/io.html?highlight=storage_options#reading-writing-remote-
         files>`_.
 
@@ -161,7 +166,7 @@ class _XMLFrameParser:
         namespaces: dict[str, str] | None,
         elems_only: bool,
         attrs_only: bool,
-        names: Sequence[str] | None,
+        names: SequenceNotStr[str] | None,
         dtype: DtypeArg | None,
         converters: ConvertersArg | None,
         parse_dates: ParseDatesArg | None,
@@ -463,7 +468,7 @@ class _EtreeFrameParser(_XMLFrameParser):
 
         if self.stylesheet is not None:
             raise ValueError(
-                "To use stylesheet, you need lxml installed and selected as parser."
+                "To use stylesheet, you need lxml installed and selected as engine."
             )
 
         elems: list[Any] = []
@@ -782,12 +787,12 @@ def _parse(
     namespaces: dict[str, str] | None,
     elems_only: bool,
     attrs_only: bool,
-    names: Sequence[str] | None,
+    names: SequenceNotStr[str] | None,
     dtype: DtypeArg | None,
     converters: ConvertersArg | None,
     parse_dates: ParseDatesArg | None,
     encoding: str | None,
-    parser: XMLParsers,
+    parser: XMLEngine,
     stylesheet: FilePath | ReadBuffer[bytes] | ReadBuffer[str] | None,
     iterparse: dict[str, list[str]] | None,
     compression: CompressionOptions,
@@ -833,7 +838,7 @@ def _parse(
                 storage_options,
             )
         else:
-            raise ImportError("lxml not found, please install or use the etree parser.")
+            raise ImportError("lxml not found, please install or use the etree engine.")
 
     elif parser == "etree":
         p = _EtreeFrameParser(
@@ -853,7 +858,7 @@ def _parse(
             storage_options,
         )
     else:
-        raise ValueError("Values for parser can only be lxml or etree.")
+        raise ValueError("Values for engine can only be lxml or etree.")
 
     data_dicts = p.parse_data()
 
@@ -867,21 +872,42 @@ def _parse(
     )
 
 
+def validate_xml_engine(
+    engine: XMLEngine | lib.NoDefault,
+    parser: XMLEngine | lib.NoDefault,
+    method: str,
+) -> XMLEngine:
+    if parser is lib.no_default:
+        return "lxml" if engine is lib.no_default else engine
+    if engine is not lib.no_default:
+        raise TypeError("Cannot specify both 'engine' and 'parser'.")
+    warnings.warn(
+        f"The 'parser' keyword in {method} is deprecated and will be removed "
+        "in a future version. Use 'engine' instead.",
+        Pandas4Warning,
+        stacklevel=find_stack_level(),
+    )
+    return parser
+
+
 @set_module("pandas")
+@deprecate_first_arg_keyword(Pandas4Warning, "path_or_buffer")
 def read_xml(
-    path_or_buffer: FilePath | ReadBuffer[bytes] | ReadBuffer[str],
+    source: FilePath | ReadBuffer[bytes] | ReadBuffer[str],
+    /,
     *,
     xpath: str = "./*",
     namespaces: dict[str, str] | None = None,
     elems_only: bool = False,
     attrs_only: bool = False,
-    names: Sequence[str] | None = None,
+    names: SequenceNotStr[str] | None = None,
     dtype: DtypeArg | None = None,
     converters: ConvertersArg | None = None,
     parse_dates: ParseDatesArg | None = None,
     # encoding can not be None for lxml and StringIO input
     encoding: str | None = "utf-8",
-    parser: XMLParsers = "lxml",
+    engine: XMLEngine | lib.NoDefault = lib.no_default,
+    parser: XMLEngine | lib.NoDefault = lib.no_default,
     stylesheet: FilePath | ReadBuffer[bytes] | ReadBuffer[str] | None = None,
     iterparse: dict[str, list[str]] | None = None,
     compression: CompressionOptions = "infer",
@@ -903,7 +929,7 @@ def read_xml(
 
     Parameters
     ----------
-    path_or_buffer : str, path object, or file-like object
+    source : str, path object, or file-like object
         String path, path object (implementing ``os.PathLike[str]``), or file-like
         object implementing a ``read()`` function. The string can be a path.
         The string can further be a URL. Valid URL schemes
@@ -912,6 +938,10 @@ def read_xml(
         Certain URL schemes may require additional packages. For example, S3
         URLs require the ``s3fs`` library. See
         :ref:`install.optional_dependencies` for a full list.
+
+        .. versionchanged:: 3.2.0
+
+            Renamed from ``path_or_buffer``. Passing it by keyword is deprecated.
 
     xpath : str, optional, default './\*'
         The ``XPath`` to parse required set of nodes for migration to
@@ -967,16 +997,24 @@ def read_xml(
     encoding : str, optional, default 'utf-8'
         Encoding of XML document.
 
-    parser : {'lxml','etree'}, default 'lxml'
+    engine : {'lxml','etree'}, default 'lxml'
         Parser module to use for retrieval of data. Only 'lxml' and
         'etree' are supported. With 'lxml' more complex ``XPath`` searches
         and ability to use XSLT stylesheet are supported.
+
+        .. versionadded:: 3.2.0
+
+    parser : {'lxml','etree'}, optional
+        Alias of ``engine``.
+
+        .. deprecated:: 3.2.0
+            Use ``engine`` instead.
 
     stylesheet : str, path object or file-like object
         A URL, file-like object, or a string path containing an XSLT script.
         This stylesheet should flatten complex, deeply nested XML documents
         for easier parsing. To use this feature you must have ``lxml`` module
-        installed and specify 'lxml' as ``parser``. The ``xpath`` must
+        installed and specify 'lxml' as ``engine``. The ``xpath`` must
         reference nodes of transformed XML document generated after XSLT
         transformation and not the original XML document. Only XSLT 1.0
         scripts and not later versions is currently supported. This option
@@ -996,7 +1034,7 @@ def read_xml(
 
     compression : str or dict, default 'infer'
         For on-the-fly decompression of on-disk data. If 'infer' and
-        'path_or_buffer' is path-like, then detect compression from the
+        'source' is path-like, then detect compression from the
         following extensions: '.gz', '.bz2', '.zip', '.xz', '.zst', '.tar',
         '.tar.gz', '.tar.xz' or '.tar.bz2' (otherwise no compression).
         If using 'zip' or 'tar', the ZIP file must contain only one data
@@ -1017,7 +1055,8 @@ def read_xml(
         options. For other URLs (e.g. starting with "s3://", and "gcs://")
         the key-value pairs are forwarded to ``fsspec.open``. Please see
         ``fsspec`` and ``urllib`` for more details, and for more examples on
-        storage options refer `here <https://pandas.pydata.org/docs/
+        storage options refer to the
+        `remote file storage options guide <https://pandas.pydata.org/docs/
         user_guide/io.html?highlight=storage_options#reading-writing-remote-
         files>`_.
 
@@ -1211,9 +1250,10 @@ def read_xml(
     1      1  <NA>  4.5  False  b 2019-12-31
     """
     check_dtype_backend(dtype_backend)
+    engine = validate_xml_engine(engine, parser, "read_xml")
 
     return _parse(
-        path_or_buffer=path_or_buffer,
+        path_or_buffer=source,
         xpath=xpath,
         namespaces=namespaces,
         elems_only=elems_only,
@@ -1223,7 +1263,7 @@ def read_xml(
         converters=converters,
         parse_dates=parse_dates,
         encoding=encoding,
-        parser=parser,
+        parser=engine,
         stylesheet=stylesheet,
         iterparse=iterparse,
         compression=compression,

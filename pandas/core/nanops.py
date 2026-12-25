@@ -24,6 +24,7 @@ import pandas._libs.algos as libalgos
 from pandas._libs.tslibs import OutOfBoundsTimedelta
 from pandas.compat._optional import import_optional_dependency
 from pandas.errors import Pandas4Warning
+from pandas.errors.messages import REDUCTION_MESSAGE
 from pandas.util._exceptions import find_stack_level
 
 from pandas.core.dtypes.common import (
@@ -83,10 +84,11 @@ class disallow:
         @functools.wraps(f)
         def _f(*args, **kwargs):
             obj_iter = itertools.chain(args, kwargs.values())
-            if any(self.check(obj) for obj in obj_iter):
+            disallowed = next((obj for obj in obj_iter if self.check(obj)), None)
+            if disallowed is not None:
                 f_name = f.__name__.replace("nan", "")
                 raise TypeError(
-                    f"reduction operation '{f_name}' not allowed for this dtype"
+                    REDUCTION_MESSAGE.format(dtype=disallowed.dtype, name=f_name)
                 )
             try:
                 return f(*args, **kwargs)
@@ -128,8 +130,8 @@ class bottleneck_switch:
                     if k not in kwds:
                         kwds[k] = v
 
-            # GH#18976 bottleneck's nanmin/nanmax raise on empty input; skip it
-            #  and let each nanops function return the NA for its own dtype.
+            # GH#70950 bottleneck would return different dtype on empty input
+            # than no-bottleneck, so skip if size == 0.
             if (
                 _USE_BOTTLENECK
                 and skipna
@@ -141,11 +143,6 @@ class bottleneck_switch:
                     #  TypeError if called
                     kwds.pop("mask", None)
                     result = bn_func(values, axis=axis, **kwds)  # pyright: ignore[reportOptionalCall]
-
-                    # prefer to treat inf/-inf as NA, but must compute the func
-                    # twice :(
-                    if _has_infs(result):
-                        result = alt(values, axis=axis, skipna=skipna, **kwds)
                 else:
                     result = alt(values, axis=axis, skipna=skipna, **kwds)
             else:
@@ -182,19 +179,6 @@ def _bn_ok_dtype(dtype: DtypeObj, name: str) -> bool:
         # crossref: https://github.com/pydata/bottleneck/issues/462
         return not (name in ["nanvar", "nanstd"] and dtype == np.float32)
     return False
-
-
-def _has_infs(result) -> bool:
-    if isinstance(result, np.ndarray):
-        if result.dtype in ("f8", "f4"):
-            # Note: outside of a nanops-specific test, we always have
-            #  result.ndim == 1, so there is no risk of this ravel making a copy.
-            return lib.has_infs(result.ravel("K"))
-    try:
-        return np.isinf(result).any()
-    except (TypeError, NotImplementedError):
-        # if it doesn't support infs, then it can't have infs
-        return False
 
 
 def _get_fill_value(
@@ -838,6 +822,14 @@ def nansum(
                 return _na_for_min_count(values, axis)  # type: ignore[return-value]
             values = _blank_object_na_slices(values, mask, axis, 0)
             min_count = _na_min_count(values, axis, min_count)
+    elif dtype == object:
+        if mask is None:
+            mask = isna(values)
+        if mask.any():
+            the_sum = _reduce_object_skipna(values, mask, axis, np.add)
+            return _maybe_null_out(
+                the_sum, axis, mask, values.shape, min_count=min_count
+            )
     else:
         values, mask = _get_values(values, skipna, fill_value=0, mask=mask)
     dtype_sum = _get_dtype_max(dtype)
@@ -1440,6 +1432,40 @@ def _blank_object_na_slices(
     return np.where(any_na, fill_value, values)
 
 
+def _reduce_object_skipna(
+    values: np.ndarray,
+    mask: npt.NDArray[np.bool_],
+    axis: AxisInt | None,
+    ufunc: np.ufunc,
+) -> Any:
+    """
+    Reduce the non-NA entries of each slice of an object-dtype array with
+    ``np.add`` or ``np.multiply``; an entirely-NA slice gives the ufunc identity.
+
+    Filling the NAs with 0 or 1 instead, as for other dtypes, raises for
+    elements that do not combine with an int, e.g. str or timedelta (GH#59764).
+    """
+    if values.ndim == 1 or axis is None:
+        # memory order, like values.sum(axis=None); this matters for str
+        order: Literal["C", "F"] = (
+            "F"
+            if values.ndim == 2 and abs(values.strides[0]) < abs(values.strides[1])
+            else "C"
+        )
+        return ufunc.reduce(values.ravel(order)[~mask.ravel(order)])
+    # with the reduction axis last, each slice's valid entries are contiguous
+    # in values[valid], so one reduceat call handles every slice
+    values = np.moveaxis(values, axis, -1)
+    valid = ~np.moveaxis(mask, axis, -1)
+    counts = valid.sum(axis=-1)
+    result = np.full(counts.shape, ufunc.identity, dtype=object)
+    nonempty = counts > 0
+    if nonempty.any():
+        starts = np.cumsum(counts) - counts
+        result[nonempty] = ufunc.reduceat(values[valid], starts[nonempty])
+    return result
+
+
 def _na_min_count(values: np.ndarray, axis: AxisInt, min_count: int) -> int:
     """
     ``min_count`` that nulls out any slice holding an NA, without weakening an
@@ -1515,8 +1541,9 @@ def _get_arg_values(
 
 
 def _nanminmax(meth, fill_value_typ):
+    nan_ufunc = np.fmin if meth == "min" else np.fmax
+
     @_deprecate_complex
-    @bottleneck_switch(name=f"nan{meth}")
     @_datetimelike_compat
     def reduction(
         values: np.ndarray,
@@ -1529,6 +1556,29 @@ def _nanminmax(meth, fill_value_typ):
             return _na_for_min_count(values, axis)
 
         dtype = values.dtype
+        if (
+            _USE_BOTTLENECK
+            and skipna
+            and mask is None
+            and values.ndim == 2
+            and axis is not None
+            and dtype in (np.float64, np.float32, np.int64, np.int32)
+            and (values.flags.c_contiguous or values.flags.f_contiguous)
+        ):
+            contiguous_axis = 1 if values.flags.c_contiguous else 0
+            cutoff = 64 if axis == contiguous_axis else 16
+            if values.shape[contiguous_axis] < cutoff:
+                # GH#70950 numpy has a per-row overhead that dominates when
+                # the contiguous axis is short; bottleneck does not
+                return getattr(bn, f"nan{meth}")(values, axis=axis)
+
+        if mask is None and dtype.kind in "fiub":
+            if dtype.kind == "f" and skipna:
+                # fmin/fmax ignore NaN and return NaN only for an all-NaN
+                #  slice, so no mask or filled copy of values is needed
+                return nan_ufunc.reduce(values, axis=axis)
+            return getattr(values, meth)(axis)
+
         min_count = 1
         if dtype == object:
             # GH#65500: _get_values' +/-inf fill isn't comparable with arbitrary
@@ -1844,6 +1894,11 @@ def nanprod(
                 return _na_for_min_count(values, axis)  # type: ignore[return-value]
             values = _blank_object_na_slices(values, mask, axis, 1)
             min_count = _na_min_count(values, axis, min_count)
+    elif values.dtype == object and mask is not None and mask.any():
+        result = _reduce_object_skipna(values, mask, axis, np.multiply)
+        return _maybe_null_out(  # type: ignore[return-value]
+            result, axis, mask, values.shape, min_count=min_count
+        )
     elif skipna and mask is not None:
         values = values.copy()
         values[mask] = 1
@@ -2189,7 +2244,29 @@ def na_accum_func(values: ArrayLike, accum_func, *, skipna: bool) -> ArrayLike:
         warn_complex_unordered()
 
     # We will be applying this function to block values
-    if skipna and not issubclass(values.dtype.type, (np.integer, np.bool_)):
+    if skipna and isinstance(values, np.ndarray) and values.dtype == object:
+        # GH#59764: accumulate over the non-NA entries only; mask_a need not
+        # combine with arbitrary objects, e.g. str or Decimal
+        mask = isna(values)
+        if not mask.any():
+            return accum_func(values, axis=0)
+        if values.ndim == 1:
+            result = np.full(values.shape, mask_b, dtype=object)
+            result[~mask] = accum_func(values[~mask])
+        elif accum_func in (np.maximum.accumulate, np.minimum.accumulate):
+            # filling with the column's first valid value cannot change a
+            # running max or min
+            result = accum_func(_fill_object_na(values, mask, 0, mask_a), axis=0)
+            result[mask] = mask_b
+        else:
+            result = np.full(values.shape, mask_b, dtype=object)
+            has_na = mask.any(axis=0)
+            result[:, ~has_na] = accum_func(values[:, ~has_na], axis=0)
+            # entirely-NA columns are already filled with mask_b
+            for i in np.flatnonzero(has_na & ~mask.all(axis=0)):
+                valid = ~mask[:, i]
+                result[valid, i] = accum_func(values[valid, i])
+    elif skipna and not issubclass(values.dtype.type, (np.integer, np.bool_)):
         vals = values.copy()
         mask = isna(vals)
         vals[mask] = mask_a

@@ -449,7 +449,7 @@ def test_timedelta_pyarrow():
     [
         pd.Timedelta(1, "D"),
         pd.Timestamp("2017-01-01T12"),
-        pd.Timestamp("2017-01-01T12", tz="US/Pacific"),
+        pd.Timestamp("2017-01-01T12", tz="America/Los_Angeles"),
         datetime(2017, 1, 1, 12),
         datetime(2017, 1, 1, 12, tzinfo=UTC),
         np.datetime64("2017-01-01"),
@@ -1006,12 +1006,25 @@ def test_invalid_dtype_backend():
         pd.to_numeric(ser, dtype_backend="numpy")
 
 
-def test_coerce_pyarrow_backend():
-    # GH 52588
+@pytest.mark.parametrize(
+    "data, expected, kwargs, dtype",
+    [
+        (list("12x"), [1, 2, None], {"dtype_backend": "pyarrow"}, "int64"),
+        (["1", "x"], [1, None], {}, "int64"),
+        (["1", "NaN"], [1, None], {}, "int64"),
+        (["1", None, "x"], [1, None, None], {}, "int64"),
+        (["1", None, "x"], [1, None, None], {"dtype_backend": "pyarrow"}, "int64"),
+        (["1.5", None, "x"], [1.5, None, None], {}, "float64"),
+    ],
+)
+def test_coerce_pyarrow_string(data, expected, kwargs, dtype):
+    # GH#52588, GH#67949: unparsable strings (including the "NaN" literal)
+    #  must become a real pd.NA that isna() sees, and a parse failure after
+    #  an existing missing value must not duplicate the last parsed value
     pa = pytest.importorskip("pyarrow")
-    ser = pd.Series(list("12x"), dtype=pd.ArrowDtype(pa.string()))
-    result = pd.to_numeric(ser, errors="coerce", dtype_backend="pyarrow")
-    expected = pd.Series([1, 2, None], dtype=pd.ArrowDtype(pa.int64()))
+    ser = pd.Series(data, dtype=pd.ArrowDtype(pa.string()))
+    result = pd.to_numeric(ser, errors="coerce", **kwargs)
+    expected = pd.Series(expected, dtype=pd.ArrowDtype(getattr(pa, dtype)()))
     tm.assert_series_equal(result, expected)
 
 
@@ -1092,3 +1105,41 @@ def test_long_mantissa_correctly_rounded(value, sign):
     # GH#44145 a leading "+" bypassed the correctly rounded parser
     result = pd.to_numeric(pd.Series([sign + value]))
     tm.assert_series_equal(result, pd.Series([float(sign + value)]), check_exact=True)
+
+
+@pytest.mark.parametrize("distinguish_nan_and_na", [False, True])
+def test_to_numeric_nan_mask_sync(dtype_backend, distinguish_nan_and_na):
+    # GH 63732
+    with pd.option_context("future.distinguish_nan_and_na", distinguish_nan_and_na):
+        ser = pd.Series([1.0, np.nan], dtype=np.float64)
+        result = pd.to_numeric(ser, dtype_backend=dtype_backend)
+
+        expected_dtype = (
+            "Float64" if dtype_backend == "numpy_nullable" else "double[pyarrow]"
+        )
+        na_val = np.nan if distinguish_nan_and_na else pd.NA
+        expected = pd.Series([1.0, na_val], dtype=expected_dtype)
+        tm.assert_series_equal(result, expected)
+
+
+def test_to_numeric_masked_float_nan_sync(dtype_backend):
+    # GH 63732
+    data = np.array([np.nan, 2.0, np.nan, 4.0, np.nan], dtype=np.float64)
+    mask = np.array([True, False, False, False, False], dtype=np.bool_)
+    ser = pd.Series(pd.arrays.FloatingArray(data, mask))
+    result = pd.to_numeric(ser, dtype_backend=dtype_backend)
+
+    expected_dtype = (
+        "Float64" if dtype_backend == "numpy_nullable" else "double[pyarrow]"
+    )
+    expected = pd.Series([pd.NA, 2.0, pd.NA, 4.0, pd.NA], dtype=expected_dtype)
+    tm.assert_series_equal(result, expected)
+
+
+def test_to_numeric_downcast_with_nan(dtype_backend):
+    # GH 63732
+    ser = pd.Series([1.0, np.nan])
+    result = pd.to_numeric(ser, dtype_backend=dtype_backend, downcast="integer")
+    expected_dtype = "Int8" if dtype_backend == "numpy_nullable" else "int8[pyarrow]"
+    expected = pd.Series([1, pd.NA], dtype=expected_dtype)
+    tm.assert_series_equal(result, expected)

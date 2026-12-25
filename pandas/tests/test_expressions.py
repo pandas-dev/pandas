@@ -4,13 +4,10 @@ import re
 import numpy as np
 import pytest
 
-from pandas.compat._optional import import_optional_dependency
-
 import pandas as pd
 import pandas._testing as tm
 from pandas.core.api import DataFrame
 from pandas.core.computation import expressions as expr
-from pandas.util.version import Version
 
 
 @pytest.fixture
@@ -320,10 +317,8 @@ class TestExpressions:
         with pytest.raises(NotImplementedError, match=err_msg):
             f(df, True)
 
-    @pytest.mark.parametrize(
-        "op_str,opname", [("+", "add"), ("*", "mul"), ("-", "sub")]
-    )
-    def test_bool_ops_warn_on_arithmetic(self, op_str, opname, monkeypatch):
+    @pytest.mark.parametrize("opname, logical", [("add", "or_"), ("mul", "and_")])
+    def test_bool_arithmetic_matches_logical_ops(self, opname, logical, monkeypatch):
         n = 10
         df = DataFrame(
             {
@@ -332,54 +327,38 @@ class TestExpressions:
             }
         )
 
-        subs = {"+": "|", "*": "&", "-": "^"}
-        sub_funcs = {"|": "or_", "&": "and_", "^": "xor"}
-
         f = getattr(operator, opname)
-        fe = getattr(operator, sub_funcs[subs[op_str]])
+        fe = getattr(operator, logical)
 
-        if op_str == "-":
-            # raises TypeError
-            return
-
-        msg = "operator is not supported by numexpr"
-        ne = import_optional_dependency("numexpr", errors="ignore")
-        warning = (
-            UserWarning
-            if ne
-            and op_str in {"+", "*"}
-            and Version(ne.__version__) < Version("2.13.1")
-            else None
-        )
         with monkeypatch.context() as m:
             m.setattr(expr, "_MIN_ELEMENTS", 5)
             with pd.option_context("compute.use_numexpr", True):
-                with tm.assert_produces_warning(warning, match=msg):
+                with tm.assert_produces_warning(None):
                     r = f(df, df)
                     e = fe(df, df)
                     tm.assert_frame_equal(r, e)
 
-                with tm.assert_produces_warning(warning, match=msg):
+                with tm.assert_produces_warning(None):
                     r = f(df.a, df.b)
                     e = fe(df.a, df.b)
                     tm.assert_series_equal(r, e)
 
-                with tm.assert_produces_warning(warning, match=msg):
+                with tm.assert_produces_warning(None):
                     r = f(df.a, True)
                     e = fe(df.a, True)
                     tm.assert_series_equal(r, e)
 
-                with tm.assert_produces_warning(warning, match=msg):
+                with tm.assert_produces_warning(None):
                     r = f(False, df.a)
                     e = fe(False, df.a)
                     tm.assert_series_equal(r, e)
 
-                with tm.assert_produces_warning(warning, match=msg):
+                with tm.assert_produces_warning(None):
                     r = f(False, df)
                     e = fe(False, df)
                     tm.assert_frame_equal(r, e)
 
-                with tm.assert_produces_warning(warning, match=msg):
+                with tm.assert_produces_warning(None):
                     r = f(df, True)
                     e = fe(df, True)
                     tm.assert_frame_equal(r, e)
@@ -531,4 +510,56 @@ class TestExpressions:
             m.setattr(expr, "_MIN_ELEMENTS", 0)
             arr = np.arange(3, dtype=dtype)
             result = expr._can_use_numexpr(operator.pow, "**", arr, other, "evaluate")
+        assert result is expected
+
+    @pytest.mark.parametrize("int_dtype", ["int64", "int32"])
+    @pytest.mark.parametrize("reverse", [False, True])
+    @pytest.mark.parametrize(
+        "op",
+        [
+            operator.add,
+            operator.sub,
+            operator.mul,
+            operator.truediv,
+            operator.eq,
+            operator.gt,
+        ],
+    )
+    @pytest.mark.parametrize("box", [pd.Index, pd.Series, DataFrame])
+    def test_int_with_float32_matches_numpy(
+        self, int_dtype, reverse, op, box, monkeypatch
+    ):
+        # GH#71272 numexpr computes int with float32 in float32, losing precision
+        with monkeypatch.context() as m:
+            m.setattr(expr, "_MIN_ELEMENTS", 0)
+            left = tm.box_expected(np.array([16777217, 3], dtype=int_dtype), box)
+            right = tm.box_expected(np.array([16777216, 2], dtype="float32"), box)
+            if reverse:
+                left, right = right, left
+            result = op(left, right)
+
+            with pd.option_context("compute.use_numexpr", False):
+                expected = op(left, right)
+
+        tm.assert_equal(result, expected)
+
+    @pytest.mark.parametrize(
+        "left_dtype,right_dtype,expected",
+        [
+            ("int32", "float32", False),
+            ("float32", "int64", False),
+            ("float32", "float32", True),
+            ("int32", "float64", True),
+            ("bool", "float32", True),
+        ],
+    )
+    def test_can_use_numexpr_int_with_float32(
+        self, left_dtype, right_dtype, expected, monkeypatch
+    ):
+        # GH#71272 only int mixed with float32 is kept away from numexpr
+        with monkeypatch.context() as m:
+            m.setattr(expr, "_MIN_ELEMENTS", 0)
+            left = np.ones(3, dtype=left_dtype)
+            right = np.ones(3, dtype=right_dtype)
+            result = expr._can_use_numexpr(operator.add, "+", left, right, "evaluate")
         assert result is expected

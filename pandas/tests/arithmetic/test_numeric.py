@@ -67,7 +67,16 @@ def compare_op(series, other, op):
     right = np.abs(other) if op in (ops.rpow, operator.pow) else other
 
     cython_or_numpy = op(left, right)
-    python = left.combine(right, op)
+
+    name = ops.get_op_result_name(left, right)
+    if isinstance(right, pd.Series):
+        left, right = left.align(right)
+        rvalues = right._values
+    else:
+        rvalues = [right] * len(left)
+    with np.errstate(all="ignore"):
+        values = [op(a, b) for a, b in zip(left._values, rvalues, strict=True)]
+    python = pd.Series(values, index=left.index, name=name)
     if isinstance(other, pd.Series) and not other.index.equals(series.index):
         python.index = python.index._with_freq(None)
     tm.assert_series_equal(cython_or_numpy, python)
@@ -341,7 +350,9 @@ class TestNumericArraylikeArithmeticWithDatetimeLike:
             with pytest.raises(TypeError, match=msg):
                 three_days / index
         else:
-            result = three_days / index
+            warn = Pandas4Warning if isinstance(three_days, pd.offsets.Tick) else None
+            with tm.assert_produces_warning(warn, match="Dividing"):
+                result = three_days / index
             tm.assert_equal(result, expected)
             msg = "cannot use operands with types dtype"
 
@@ -470,7 +481,6 @@ class TestDivisionByZero:
     @pytest.mark.parametrize("dtype1", [np.int64, np.float64, np.uint64])
     def test_ser_div_ser(
         self,
-        switch_numexpr_min_elements,
         dtype1,
         any_real_numpy_dtype,
     ):
@@ -487,11 +497,6 @@ class TestDivisionByZero:
                 name=None,
             )
         expected.iloc[0:3] = np.inf
-        if first.dtype == "int64" and second.dtype == "float32":
-            # when using numexpr, the casting rules are slightly different
-            # and int64/float32 combo results in float32 instead of float64
-            if expr.USE_NUMEXPR and switch_numexpr_min_elements == 0:
-                expected = expected.astype("float32")
 
         result = first / second
         tm.assert_series_equal(result, expected)

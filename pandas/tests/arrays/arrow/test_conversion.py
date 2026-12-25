@@ -242,8 +242,8 @@ def test_from_sequence_of_strings_duration_sliced(chunked, pa_type):
 def test_from_sequence_of_strings_duration_non_varbinary(pa_type):
     # GH#64320: only the four affected layouts may route through
     # replace_with_mask. Diverting the rest is at best pointless and at worst
-    # wrong: it aborts on the null type, and its numpy fallback drops nulls for
-    # dictionary. int64 is unharmed, and is here to pin that it stays that way.
+    # wrong: it aborts on the null type. dictionary and int64 are unharmed, and
+    # are here to pin that it stays that way.
     if pa.types.is_null(pa_type):
         values, expected_seconds = [None, None, None], [None, None, None]
     elif pa.types.is_integer(pa_type):
@@ -344,6 +344,39 @@ def test_from_numpy_str_array_to_int_invalid():
     # GH#71827 pyarrow could also return garbage, e.g. [8]
     with pytest.raises(pa.ArrowInvalid, match="abc"):
         pd.array(np.array(["abc"]), dtype="int64[pyarrow]")
+
+
+@pytest.mark.parametrize("pa_type", [pa.string(), pa.large_string(), pa.binary()])
+@pytest.mark.parametrize("box", [list, tuple])
+def test_from_sequence_str_with_nan(pa_type, box, using_nan_is_na):
+    # GH#64578
+    dtype = ArrowDtype(pa_type)
+    values = box(["a", "nan", np.nan])
+    if not using_nan_is_na:
+        with pytest.raises(pa.ArrowTypeError, match="got a 'float' object"):
+            pd.array(values, dtype=dtype)
+        return
+    result = pd.array(values, dtype=dtype)
+    expected = pd.array(["a", "nan", None], dtype=dtype)
+    tm.assert_extension_array_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "values, pa_type, expected",
+    [
+        ([b"a", b"nan", np.nan], pa.binary(), [b"a", b"nan", None]),
+        (["1", np.nan], pa.int64(), [1, None]),
+    ],
+)
+def test_from_sequence_with_nan_other_types(values, pa_type, expected, using_nan_is_na):
+    # GH#64578
+    dtype = ArrowDtype(pa_type)
+    if not using_nan_is_na:
+        with pytest.raises(pa.ArrowTypeError, match="got a 'float' object"):
+            pd.array(values, dtype=dtype)
+        return
+    result = pd.array(values, dtype=dtype)
+    tm.assert_extension_array_equal(result, pd.array(expected, dtype=dtype))
 
 
 def test_astype_from_non_pyarrow(data):

@@ -6,11 +6,10 @@
 Cookbook
 ********
 
-This is a repository for *short and sweet* examples and links for useful pandas recipes.
+This cookbook collects short examples and links to useful pandas recipes.
 
-Simplified, condensed, new-user friendly, in-line examples have been inserted where possible to
-augment the Stack-Overflow and GitHub links.  Many of the links contain expanded information,
-above what the in-line examples offer.
+Where possible, each Stack Overflow or GitHub link has a shorter, beginner-friendly
+example alongside it. The linked pages often provide more detail.
 
 pandas (pd) and NumPy (np) are the only two abbreviated imported modules. The rest are kept
 explicitly imported for newer users.
@@ -1186,7 +1185,7 @@ The :ref:`Plotting <visualization>` docs.
        df["stratifying_var"], 4, labels=["0-25%", "25-50%", "50-75%", "75-100%"]
    )
 
-   @savefig quartile_boxplot.png
+   @savefig quartile_boxplot.svg
    df.boxplot(column="price", by="quartiles")
 
 Data in/out
@@ -1453,6 +1452,7 @@ csv file and creating a store by chunks, with date parsing as well.
 Storing Attributes to a group node
 
 .. ipython:: python
+   :okwarning:
 
    df = pd.DataFrame(np.random.randn(8, 3))
    store = pd.HDFStore("test.h5")
@@ -1473,6 +1473,7 @@ parameter to PyTables. Changes are only written to disk when the HDFStore
 is closed.
 
 .. ipython:: python
+   :okwarning:
 
    store = pd.HDFStore("test.h5", "w", driver="H5FD_CORE")
 
