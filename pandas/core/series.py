@@ -4219,7 +4219,10 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             Choice of sorting algorithm. See also :func:`numpy.sort` for more
             information. The sort order is deterministic for a given input.
             `mergesort` and `stable` are the only stable algorithms, which preserve
-            the relative order of equal keys.
+            the relative order of equal keys. With an unstable algorithm
+            (`quicksort` or `heapsort`), entries whose keys compare equal may
+            appear in any order, which can differ across platforms. The index
+            is never used to break ties.
         na_position : {'first' or 'last'}, default 'last'
             Argument 'first' puts NaNs at the beginning, 'last' puts NaNs at
             the end.

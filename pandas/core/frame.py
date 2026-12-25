@@ -9435,8 +9435,14 @@ class DataFrame(NDFrame, OpsMixin):
              Choice of sorting algorithm. See also :func:`numpy.sort` for more
              information. The sort order is deterministic for a given input.
              `mergesort` and `stable` are the only stable algorithms, which preserve
-             the relative order of equal keys. For DataFrames, this option is only
-             applied when sorting on a single column or label.
+             the relative order of equal keys. With an unstable algorithm
+             (`quicksort` or `heapsort`), rows whose keys compare equal may
+             appear in any order, which can differ across platforms. The index
+             is never used to break ties unless it is included in `by`. For
+             DataFrames, this option is only applied when sorting on a single
+             column or label; when sorting by multiple columns or labels,
+             `kind` is ignored and rows that are equal on all keys keep their
+             original relative order.
         na_position : {'first', 'last'}, default 'last'
              Puts NaNs at the beginning if `first`; `last` puts NaNs at the
              end.
@@ -9594,6 +9600,26 @@ class DataFrame(NDFrame, OpsMixin):
         3   64hr  40mins     40
         5  128hr  10mins     60
         1  128hr  40mins     20
+
+        **Preserving the order of equal keys**
+
+        When sorting by a single column, a stable sort such as
+        ``kind='stable'`` preserves the original order of rows whose keys
+        compare equal. The index is not used to break ties:
+
+        >>> df = pd.DataFrame({"key": [3, 1, 3, 2], "value": ["a", "b", "c", "d"]})
+        >>> df
+           key value
+        0    3     a
+        1    1     b
+        2    3     c
+        3    2     d
+        >>> df.sort_values(by="key", kind="stable")
+           key value
+        1    1     b
+        3    2     d
+        0    3     a
+        2    3     c
         """
         inplace = self._check_inplace_deprecation(inplace, "sort_values")
         inplace = validate_bool_kwarg(inplace, "inplace")
