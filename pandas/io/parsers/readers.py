@@ -1524,12 +1524,11 @@ def read_csv(
         * ``'infer'`` (default): equivalent to ``header=0`` when no
           ``names`` are passed, otherwise equivalent to ``header=None``.
 
-        When inferred from the file contents, headers are kept distinct from
-        each other by renaming duplicate names with a numeric suffix of the form
-        ``".{count}"`` starting from 1, e.g. ``"foo"`` and ``"foo.1"``.
-        Empty headers are named ``"Unnamed: {i}"`` or ``
-        "Unnamed: {i}_level_{level}"``
-        in the case of MultiIndex columns.
+        When column labels are inferred from a single header row, duplicate names
+        get a numeric suffix starting at 1, e.g. ``"foo"`` and ``"foo.1"``, and
+        empty headers are named ``"Unnamed: {i}"``. With multiple header rows,
+        the C and Python engines keep empty fields as empty strings when the
+        full column label is unique. Duplicate full labels are kept distinct.
     names : Sequence of Hashable, optional
         Sequence of column labels to apply. If the file contains a header row,
         then you should explicitly pass ``header=0`` to override the column names.
@@ -2154,12 +2153,11 @@ def read_table(
         * ``'infer'`` (default): equivalent to ``header=0`` when no
           ``names`` are passed, otherwise equivalent to ``header=None``.
 
-        When inferred from the file contents, headers are kept distinct from
-        each other by renaming duplicate names with a numeric suffix of the form
-        ``".{count}"`` starting from 1, e.g. ``"foo"`` and ``"foo.1"``.
-        Empty headers are named
-        ``"Unnamed: {i}"`` or ``"Unnamed: {i}_level_{level}"``
-        in the case of MultiIndex columns.
+        When column labels are inferred from a single header row, duplicate names
+        get a numeric suffix starting at 1, e.g. ``"foo"`` and ``"foo.1"``, and
+        empty headers are named ``"Unnamed: {i}"``. With multiple header rows,
+        the C and Python engines keep empty fields as empty strings when the
+        full column label is unique. Duplicate full labels are kept distinct.
     names : Sequence of Hashable, optional
         Sequence of column labels to apply. If the file contains a header row,
         then you should explicitly pass ``header=0`` to override the column names.
