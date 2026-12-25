@@ -4628,7 +4628,9 @@ class MultiIndex(Index):
     ) -> npt.NDArray[np.intp]:
         """
         Reorder an indexer of a MultiIndex (self) so that the labels are in the
-        same order as given in seq
+        same order as given in seq. Ahead of a list-like, slice(None) keeps its
+        runs of equal labels in order of appearance and the list orders the
+        rows within each run.
 
         Parameters
         ----------
@@ -4701,8 +4703,27 @@ class MultiIndex(Index):
                 # flip order for negative step
                 new_order = np.arange(n - 1, -1, -1)[indexer]
             elif isinstance(k, slice) and k.start is None and k.stop is None:
-                # slice(None) should not determine order GH#31330
-                new_order = np.ones((n,), dtype=np.intp)[indexer]
+                later = seq[i + 1 :]
+                if (
+                    later
+                    and not com.is_null_slice(later[0])
+                    and any(
+                        is_list_like(x) and not com.is_bool_indexer(x) for x in later
+                    )
+                ):
+                    # GH#63187 ahead of a list-like key, the last slice(None)
+                    #  splits the rows into runs that share the labels up to this
+                    #  level. The runs keep their order of appearance (runs with
+                    #  the same labels are not merged) and the list orders the
+                    #  rows within each run.
+                    new_run = np.zeros(len(indexer), dtype=bool)
+                    for codes in self.codes[: i + 1]:
+                        level_codes = codes[indexer]
+                        new_run[1:] |= level_codes[1:] != level_codes[:-1]
+                    new_order = np.cumsum(new_run, dtype=np.intp)
+                else:
+                    # slice(None) should not determine order GH#31330
+                    new_order = np.ones((n,), dtype=np.intp)[indexer]
             else:
                 # For all other case, use the same order as the level
                 new_order = np.arange(n)[indexer]
