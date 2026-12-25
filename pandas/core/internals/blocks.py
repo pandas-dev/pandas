@@ -147,6 +147,8 @@ _dtype_obj = np.dtype("object")
 # Above this many (src, dest) pairs, Block.replace_list switches from one
 # full-length mask per pair to a single pass over the values (GH#6697).
 _BULK_REPLACE_MIN_PAIRS = 8
+# Chunk size for searchsorted/masking so temporary index/mask buffers stay small.
+_BULK_REPLACE_CHUNK_SIZE = 65_536
 
 
 def _replace_many_values(
@@ -195,13 +197,23 @@ def _replace_many_values(
         order = np.argsort(keys, kind="stable")
         keys = keys[order]
         dests = dests[order]
-        idx = np.searchsorted(keys, flat)
-        np.clip(idx, 0, len(keys) - 1, out=idx)
-        matched = keys[idx] == flat
-        if not matched.any():
-            return flat.copy(), False
-        out = flat.copy()
-        out[matched] = dests[idx[matched]]
+        n = len(flat)
+        if n == 0:
+            return flat, False
+        out: np.ndarray | None = None
+        last_key = len(keys) - 1
+        for start in range(0, n, _BULK_REPLACE_CHUNK_SIZE):
+            stop = min(start + _BULK_REPLACE_CHUNK_SIZE, n)
+            chunk = flat[start:stop]
+            idx = np.searchsorted(keys, chunk)
+            np.clip(idx, 0, last_key, out=idx)
+            matched = keys[idx] == chunk
+            if matched.any():
+                if out is None:
+                    out = flat.copy()
+                out[start:stop][matched] = dests[idx[matched]]
+        if out is None:
+            return flat, False
         return out, True
 
     return None
@@ -984,9 +996,11 @@ class Block(PandasObject, libinternals.Block):
 
         if values.ndim == 2:
             out = out.reshape(values.shape)
-        blk = self._maybe_copy(inplace)
-        blk.values[...] = out
-        return [blk]
+        if inplace:
+            blk = self._maybe_copy(inplace=True)
+            blk.values[...] = out
+            return [blk]
+        return [self.make_block_same_class(out)]
 
     @final
     def replace_list(

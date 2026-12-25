@@ -92,5 +92,8 @@ class ReplaceManyKeys:
     def time_replace_many_keys(self):
         self.ser.replace(self.mapping)
 
+    def peakmem_replace_many_keys(self):
+        self.ser.replace(self.mapping)
+
 
 from .pandas_vb_common import setup  # noqa: F401 isort:skip
