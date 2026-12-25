@@ -194,6 +194,7 @@ def format_array_from_datetime(
     str format=None,
     na_rep: str | float = "NaT",
     NPY_DATETIMEUNIT reso=NPY_FR_ns,
+    object resolution=None,
 ) -> np.ndarray:
     """
     return an np object array of the string formatted values
@@ -207,6 +208,11 @@ def format_array_from_datetime(
     na_rep : optional, default is None
           a nat format
     reso : NPY_DATETIMEUNIT, default NPY_FR_ns
+    resolution : Resolution or None, default None
+        Only used when ``format`` is None. The resolution that decides how many
+        fractional-second digits are shown. If None, it is computed from
+        ``values``. Passing the resolution of a larger array formats a slice of
+        it the same way as the whole array (GH#55481).
 
     Returns
     -------
@@ -246,7 +252,10 @@ def format_array_from_datetime(
         # if we don't have a format, then choose one based on precision
         # (GH#62111: tz-aware data does the same)
         basic_format = True
-        reso_obj = get_resolution(values, tz=tz, reso=reso)
+        if resolution is None:
+            reso_obj = get_resolution(values, tz=tz, reso=reso)
+        else:
+            reso_obj = resolution
         show_ns = reso_obj == Resolution.RESO_NS
         show_us = reso_obj == Resolution.RESO_US
         show_ms = reso_obj == Resolution.RESO_MS
