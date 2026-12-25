@@ -1920,11 +1920,23 @@ def test_unstack_single_index_series():
         pd.Series(dtype=np.int64).unstack()
 
 
-def test_unstack_single_index_multiple_levels():
-    # GH#73115
+@pytest.mark.parametrize("level", [1, 5, -2, [5]])
+def test_unstack_flat_index_invalid_integer_level_raises(level):
+    # GH#73217
     df = pd.DataFrame({"v": [1, 2]})
-    with pytest.raises(IndexError, match="Too many levels"):
-        df.unstack([0, 1])
+    with pytest.raises(IndexError, match="Too many levels: Index has only 1 level"):
+        df.unstack(level)
+
+
+@pytest.mark.parametrize("level", [0, -1, 5])
+def test_unstack_flat_index_valid_integer_level(level):
+    # GH#73217 - 5 is the name of the level, not its position
+    df = pd.DataFrame({"v": [1, 2]}, index=pd.Index([0, 1], name=5))
+    result = df.unstack(level)
+    expected = pd.Series(
+        [1, 2], index=pd.MultiIndex.from_product([["v"], [0, 1]], names=[None, 5])
+    )
+    tm.assert_series_equal(result, expected)
 
 
 def test_unstacking_multi_index_df():
