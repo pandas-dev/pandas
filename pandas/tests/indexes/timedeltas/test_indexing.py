@@ -109,16 +109,20 @@ class TestGetIndexer:
 
         target = pd.to_timedelta(["-1 hour", "12 hours", "1 day 1 hour"])
         tm.assert_numpy_array_equal(
-            idx.get_indexer(target, "pad"), np.array([-1, 0, 1], dtype=np.intp)
+            idx.get_indexer(target, method="pad"), np.array([-1, 0, 1], dtype=np.intp)
         )
         tm.assert_numpy_array_equal(
-            idx.get_indexer(target, "backfill"), np.array([0, 1, 2], dtype=np.intp)
+            idx.get_indexer(target, method="backfill"),
+            np.array([0, 1, 2], dtype=np.intp),
         )
         tm.assert_numpy_array_equal(
-            idx.get_indexer(target, "nearest"), np.array([0, 1, 1], dtype=np.intp)
+            idx.get_indexer(target, method="nearest"),
+            np.array([0, 1, 1], dtype=np.intp),
         )
 
-        res = idx.get_indexer(target, "nearest", tolerance=pd.Timedelta("1 hour"))
+        res = idx.get_indexer(
+            target, method="nearest", tolerance=pd.Timedelta("1 hour")
+        )
         tm.assert_numpy_array_equal(res, np.array([0, -1, 1], dtype=np.intp))
 
     @pytest.mark.parametrize("method", ["pad", "backfill", "nearest"])
