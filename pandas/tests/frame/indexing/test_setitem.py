@@ -1084,6 +1084,15 @@ class TestDataFrameSetItemWithExpansion:
         expected = pd.DataFrame({(0, 0): [1, 2, 3]}, columns=cols)
         tm.assert_frame_equal(df, expected)
 
+    def test_setitem_after_dropping_integer_column(self):
+        # GH#73152
+        df = pd.DataFrame([[10, 20, 30]]).drop(columns=1)
+
+        df[1] = 20
+
+        expected = pd.DataFrame([[10, 30, 20]], columns=[0, 2, 1])
+        tm.assert_frame_equal(df, expected)
+
 
 class TestDataFrameSetItemSlicing:
     def test_setitem_slice_position(self):
