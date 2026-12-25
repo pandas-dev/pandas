@@ -532,6 +532,27 @@ class TestJSONNormalize:
         with pytest.raises(TypeError, match=msg):
             pd.json_normalize([1.0, {"id": 12}], max_level=max_level)
 
+    @pytest.mark.parametrize(
+        "data, kwargs, expected",
+        [
+            ([{"top": {1: "x"}}], {"max_level": 1}, {"top.1": ["x"]}),
+            ({"recs": [{"top": {1: "x"}}]}, {"record_path": "recs"}, {"top.1": ["x"]}),
+            ([{1: {"a": "z"}, "b": 2}], {"max_level": 1}, {"b": [2], "1.a": ["z"]}),
+        ],
+    )
+    def test_non_str_keys(self, data, kwargs, expected):
+        # GH 71755
+        result = pd.json_normalize(data, **kwargs)
+        tm.assert_frame_equal(result, pd.DataFrame(expected))
+
+    def test_max_level_name_collision(self):
+        # GH 71755 a generated name equal to a pending key must not drop values
+        data = [{"top": {"a": 1, "top.a": 2}}]
+        result = pd.json_normalize(data, max_level=1)
+        expected = pd.DataFrame({"top.a": [1], "top.top.a": [2]})
+        tm.assert_frame_equal(result, expected)
+        tm.assert_frame_equal(pd.json_normalize(data), expected)
+
     def test_nested_flattening_consistent(self):
         # see gh-21537
         df1 = pd.json_normalize([{"A": {"B": 1}}])
@@ -1136,3 +1157,34 @@ class TestNestedToRecord:
 
         with pytest.raises(TypeError, match="must be strings"):
             pd.json_normalize(data, record_path=["nested"], meta=[12])
+
+    @pytest.mark.parametrize(
+        "data, max_level, expected",
+        [
+            ({"top": {1.5: "x"}}, 1, {"top.1.5": "x"}),
+            ({"top": {(1, 2): "x"}}, 1, {"top.(1, 2)": "x"}),
+            ({"top": {1: {"a": "y"}}}, 1, {"top.1": {"a": "y"}}),
+            ({"top": {1: {"a": "y"}}}, 2, {"top.1.a": "y"}),
+        ],
+    )
+    def test_non_str_key_names(self, data, max_level, expected):
+        # GH 71755
+        assert nested_to_record(data, max_level=max_level) == expected
+
+    def test_top_level_key_type_kept(self):
+        # GH 71755
+        result = nested_to_record({1: "x", "b": {"c": 1}})
+        assert result == {1: "x", "b.c": 1}
+        assert list(result) == [1, "b.c"]
+
+    @pytest.mark.parametrize(
+        "data, expected",
+        [
+            ({"a": {"b": 1}, "a.b": {"c": 2}}, {"a.b": 1, "a.b.c": 2}),
+            ({"1": [], 1: {"a": 2}}, {"1": [], "1.a": 2}),
+            ({"a": {"b": []}, "a.b": {}}, {"a.b": []}),
+        ],
+    )
+    def test_name_collisions_keep_all_values(self, data, expected):
+        # GH 71755
+        assert nested_to_record(data) == expected

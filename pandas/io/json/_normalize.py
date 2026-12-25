@@ -126,29 +126,27 @@ def nested_to_record(
     new_ds = []
     for d in ds:
         new_d = copy.deepcopy(d)
-        for k, v in d.items():
-            # each key gets renamed with prefix
-            if not isinstance(k, str):
-                k = str(k)
-            if level == 0:
-                newkey = k
-            else:
-                newkey = prefix + sep + k
-
+        # Pop every entry to rename before writing any new name, so a new name can
+        # never overwrite or be looked up as a key that is still to be processed.
+        renamed: list[tuple[str, Any, bool]] = []
+        for k, v in list(new_d.items()):
             # flatten if type is dict and
             # current dict level  < maximum level provided and
             # only dicts gets recurse-flattened
             # only at level>1 do we rename the rest of the keys
-            if not isinstance(v, dict) or (
-                max_level is not None and level >= max_level
-            ):
-                if level != 0:  # so we skip copying for top level, common case
-                    v = new_d.pop(k)
-                    new_d[newkey] = v
-                continue
+            flatten = isinstance(v, dict) and (max_level is None or level < max_level)
+            if level == 0 and not flatten:
+                continue  # so we skip copying for top level, common case
 
-            v = new_d.pop(k)
-            new_d.update(nested_to_record(v, newkey, sep, level + 1, max_level))
+            # each key gets renamed with prefix
+            key = k if isinstance(k, str) else str(k)
+            newkey = key if level == 0 else prefix + sep + key
+            renamed.append((newkey, new_d.pop(k), flatten))
+        for newkey, v, flatten in renamed:
+            if flatten:
+                new_d.update(nested_to_record(v, newkey, sep, level + 1, max_level))
+            else:
+                new_d[newkey] = v
         new_ds.append(new_d)
 
     if singleton:
