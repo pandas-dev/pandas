@@ -381,6 +381,7 @@ Strings
 - Bug in :meth:`Series.str.get_dummies` returning incorrect columns and indicator values for separators containing regular expression metacharacters with ``object``, Python-backed string, or categorical data (:issue:`70811`)
 - Bug in :meth:`Series.str.get_dummies` where using an extension ``dtype`` such as ``"Int8"`` dropped the original index (:issue:`72087`)
 -
+- Bug in :meth:`Series.str.repeat` with a negative count raising ``pyarrow.lib.ArrowInvalid`` for pyarrow-backed string dtypes instead of returning empty strings (:issue:`71482`)
 
 Interval
 ^^^^^^^^
