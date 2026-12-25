@@ -8,6 +8,8 @@ import json
 
 import pytest
 
+import pandas.util._test_decorators as td
+
 import pandas as pd
 import pandas._testing as tm
 from pandas.core.arrays.integer import Int64Dtype
@@ -288,3 +290,57 @@ class TestTableOrient:
         result = pd.read_json(StringIO(data_json), orient="table")
         expected = pd.DataFrame({"a": Series([2, pd.NA], dtype="Int64")})
         tm.assert_frame_equal(result, expected)
+
+    @pytest.mark.parametrize(
+        "dtype, values",
+        [
+            ("Int64", [2**53 + 1, None, 2**63 - 1]),
+            ("UInt64", [2**63 + 1, None, 2**64 - 1]),
+            pytest.param(
+                "int64[pyarrow]",
+                [2**53 + 1, None, 2**63 - 1],
+                marks=td.skip_if_no("pyarrow"),
+            ),
+            pytest.param(
+                "uint64[pyarrow]",
+                [2**63 + 1, None, 2**64 - 1],
+                marks=td.skip_if_no("pyarrow"),
+            ),
+        ],
+    )
+    def test_json_ext_dtype_large_integers_roundtrip(self, dtype, values):
+        df = pd.DataFrame({"id": Series(values, dtype=object).astype(dtype)})
+        data_json = df.to_json(orient="table")
+        result = pd.read_json(StringIO(data_json), orient="table")
+        tm.assert_frame_equal(result, df)
+
+    def test_json_ext_dtype_large_integers_positional_and_missing_key(self):
+        schema = {"fields": [{"name": "id", "type": "integer", "extDtype": "Int64"}]}
+        expected = pd.DataFrame(
+            {"id": Series([2**53 + 1, pd.NA, 2**53 + 3], dtype="Int64")}
+        )
+
+        positional = {"schema": schema, "data": [[2**53 + 1], [None], [2**53 + 3]]}
+        result = pd.read_json(StringIO(json.dumps(positional)), orient="table")
+        tm.assert_frame_equal(result, expected)
+
+        missing_key = {
+            "schema": schema,
+            "data": [{"id": 2**53 + 1}, {}, {"id": 2**53 + 3}],
+        }
+        result = pd.read_json(StringIO(json.dumps(missing_key)), orient="table")
+        tm.assert_frame_equal(result, expected)
+
+        scalar_1d = {"schema": schema, "data": [2**53 + 1, None, 2**53 + 3]}
+        result = pd.read_json(StringIO(json.dumps(scalar_1d)), orient="table")
+        tm.assert_frame_equal(result, expected)
+
+    def test_json_sparse_int_ext_dtype_float_values(self):
+        data_json = (
+            '{"schema":{"fields":[{"name":"a","type":"integer",'
+            '"extDtype":"Sparse[int64, 0]"}]},"data":[{"a":0.0},{"a":1.0}]}'
+        )
+        result = pd.read_json(StringIO(data_json), orient="table")
+        expected = pd.DataFrame({"a": pd.arrays.SparseArray([0, 1], dtype="int64")})
+        tm.assert_frame_equal(result, expected)
+        assert result["a"].array.npoints == 1
