@@ -3079,14 +3079,19 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
         return self._apply_filter(indices, dropna)
 
     def __getitem__(self, key) -> DataFrameGroupBy | SeriesGroupBy:
-        # per GH 23566
+        # GH#58282: A tuple that is a (partial) column key selects like
+        # DataFrame.__getitem__
         if isinstance(key, tuple) and len(key) > 1:
-            # if len == 1, then it becomes a SeriesGroupBy and this is actually
-            # valid syntax, so don't raise
-            raise ValueError(
-                "Cannot subset columns with a tuple with more than one element. "
-                "Use a list instead."
-            )
+            if not is_hashable(key):
+                raise ValueError(
+                    "Cannot subset columns with a tuple with more than one element. "
+                    "Use a list instead."
+                )
+            if key not in self.obj.columns:
+                raise KeyError(
+                    f"Column not found: {key}. To select multiple columns, use a "
+                    "list instead of a tuple."
+                )
         return super().__getitem__(key)
 
     def _gotitem(self, key, ndim: int, subset=None):
