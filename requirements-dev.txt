@@ -81,7 +81,6 @@ ipykernel
 myst-parser
 feedparser
 pyyaml
-requests
 jupyterlite-core
 jupyterlite-pyodide-kernel
 tzdata>=2023.3

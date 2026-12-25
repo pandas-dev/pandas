@@ -291,10 +291,15 @@ The required steps for adding a maintainer are:
    * ``pandas-core`` is for core team members
    * ``pandas-triage`` is for pandas triage members
 
-If adding to ``pandas-core``, there are two additional steps:
+If adding to ``pandas-core``, there is one additional step:
 
 3. Add the contributor to the pandas Google group.
-4. Create a pull request to add the contributor's GitHub handle to ``pandas_website_data`` in ``pandas-dev/pandas/doc/source/conf.py``.
+
+The team page lists the members of ``pandas-core`` as active maintainers, and those of ``pandas-stubs-team`` as
+``pandas-stubs`` maintainers. The weekly "Update website data" workflow refreshes them, so nothing needs to
+change in the repository. Those who leave ``pandas-core`` are listed as inactive maintainers in ``doc/github_data.json``, which can also be edited by hand. A login added by hand also needs a profile under ``github_info``, which running ``scripts/update_website_data.py`` adds.
+
+Listing team members needs more access than the ``GITHUB_TOKEN`` that GitHub Actions provides, so the workflow uses the ``WEBSITE_DATA_TOKEN`` repository secret, a token with the "Members" organization read permission. If the secret is missing or the token has expired, the workflow fails without refreshing anything, including releases and PDEPs, so create a new token and update the secret.
 
 The current list of core-team members is on the :doc:`team page </about/team>`.
 
@@ -477,25 +482,30 @@ Post-Release
    there should be a commit "Update site for pandas X.X"), and that the stable documentation
    points to the correct version.
 
-2. If releasing a major or minor release, open a PR in our source code to update
+2. For releases from 3.2 onwards, add the release to the website (earlier branches don't include the website pages). The docs built from the tag don't list it yet, since they were built before the GitHub release was published.
+
+   - Run the "Update website data" workflow, and merge the pull request it opens.
+   - Re-run the tag's doc build, which takes ``doc/github_data.json`` from ``main``.
+
+3. If releasing a major or minor release, open a PR in our source code to update
    ``doc/root/versions.json``, to have the desired versions in the documentation
    dropdown menu.
 
-3. Close the milestone and the issue for the released version.
+4. Close the milestone and the issue for the released version.
 
-4. Create a new issue for the next release, with the estimated date of release.
+5. Create a new issue for the next release, with the estimated date of release.
 
-5. Open a PR with the placeholder for the release notes of the next version. See
+6. Open a PR with the placeholder for the release notes of the next version. See
    for example `the PR for 1.5.3 <https://github.com/pandas-dev/pandas/pull/49843/files>`_.
    Note that the template to use depends on whether it is a major, minor or patch release.
 
-6. Announce the new release in the official channels (use previous announcements
+7. Announce the new release in the official channels (use previous announcements
    for reference):
 
    - The pandas-dev and pydata mailing lists
    - X, Mastodon, Telegram and LinkedIn
 
-7. Update this release instructions to fix anything incorrect and to update about any
+8. Update this release instructions to fix anything incorrect and to update about any
    change since the last release.
 
 .. _list of permissions: https://docs.github.com/en/organizations/managing-access-to-your-organizations-repositories/repository-roles-for-an-organization

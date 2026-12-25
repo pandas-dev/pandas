@@ -201,7 +201,7 @@ if pattern is None:
     rediraffe_redirects = "../redirects.txt"
 single_doc = pattern is not None and pattern not in ("-api", "whatsnew")
 include_api = pattern is None or pattern == "whatsnew"
-# The website pages fetch data from GitHub and blog feeds, so they are only built
+# The website pages fetch blog feeds, so they are only built
 # when building the whole documentation (with or without the API reference). The
 # other patterns exclude them below.
 pandas_website_context = pattern in (None, "-api")
@@ -680,10 +680,6 @@ html_context = {
 
 # Data for the website pages, added to their context by the pandas_website extension
 pandas_website_data = {
-    "main": {
-        "production_url": "https://pandas.pydata.org/",
-        "github_repo_url": "pandas-dev/pandas",
-    },
     "blog": {
         "num_posts": 50,
         "posts_path": "community/blog",
@@ -697,48 +693,6 @@ pandas_website_data = {
             "https://numfocus.org/tag/pandas/feed/",
             "https://phofl.github.io/feeds/pandas.atom.xml",
         ],
-    },
-    "maintainers": {
-        "active": [
-            "jorisvandenbossche",
-            "TomAugspurger",
-            "jreback",
-            "WillAyd",
-            "mroeschke",
-            "jbrockmendel",
-            "datapythonista",
-            "simonjayhawkins",
-            "topper-123",
-            "alimcmaster1",
-            "Dr-Irv",
-            "rhshadrach",
-            "phofl",
-            "attack68",
-            "fangchenli",
-        ],
-        "inactive": [
-            "lodagro",
-            "jseabold",
-            "jtratner",
-            "shoyer",
-            "chris-b1",
-            "sinhrks",
-            "cpcloud",
-            "toobaz",
-            "jschendel",
-            "charlesdong1991",
-            "dsaxton",
-            "wesm",
-            "gfyoung",
-            "mzeitlin11",
-            "twoertwein",
-            "MarcoGorelli",
-            "bashtage",
-            "noatamir",
-            "lithomas1",
-            "lukemanley",
-        ],
-        "pandasstubs": ["Dr-Irv", "loicdiridollou", "cmp0xff"],
     },
     "workgroups": {
         "coc": {
