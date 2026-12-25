@@ -13,7 +13,10 @@ from pandas.errors import Pandas4Warning
 
 import pandas as pd
 import pandas._testing as tm
-from pandas.api.indexers import BaseIndexer
+from pandas.api.indexers import (
+    BaseIndexer,
+    FixedForwardWindowIndexer,
+)
 from pandas.core.indexers.objects import VariableOffsetWindowIndexer
 
 from pandas.tseries.offsets import BusinessDay
@@ -1168,6 +1171,129 @@ def test_rolling_var_correctness(func, values, window, ddof, expected_values):
     tm.assert_series_equal(result, expected, atol=1e-55)
     # GH 42064
     tm.assert_series_equal(result == 0, expected == 0)
+
+
+@pytest.mark.parametrize("func", ["var", "std", "sem"])
+@pytest.mark.parametrize(
+    "values",
+    [
+        [1.5e7, -1e7, 2e7, -1.5e7, 5e6]
+        + [1000000.5, 999999.25, 1000001.0, 999998.75, 1000000.0] * 3,
+        [0.0, 1.5e6, -1e6, 2e6, -1.5e6, 5e5] + [0.5, -0.75, 1.0, -1.25, 0.0] * 3,
+    ],
+)
+def test_rolling_var_gradual_outlier_removal(func, values):
+    # GH#72910
+    ser = pd.Series(values)
+    result = getattr(ser.rolling(5), func)()
+
+    arr = ser.to_numpy()
+    expected = pd.Series(
+        [np.nan] * 4
+        + [
+            getattr(pd.Series(arr[i - 4 : i + 1] - arr[i - 4]), func)()
+            for i in range(4, len(arr))
+        ]
+    )
+    tm.assert_series_equal(result, expected, rtol=1e-12, atol=0)
+
+
+def test_window_var_shared_offset():
+    # GH#72910
+    ulp = np.spacing(1e8)
+    codes = [0, 1, 0, 2, 1, 0, 3, 1, 2, 0, 1, 4, 0, 2, 1, 0]
+    ser = pd.Series([1e8 + ulp * code for code in codes])
+    base = pd.Series(codes, dtype="float64") * ulp
+
+    tm.assert_series_equal(
+        ser.rolling(4).var(), base.rolling(4).var(), rtol=1e-12, atol=0
+    )
+    tm.assert_series_equal(
+        ser.expanding().var(), base.expanding().var(), rtol=1e-12, atol=0
+    )
+
+    rng = np.random.default_rng(0)
+    vals = 1.7e9 + np.arange(500) * 0.01 + rng.normal(size=500) * 0.001
+    result = pd.Series(vals).rolling(20).var()
+    expected = pd.Series(
+        [np.nan] * 19
+        + [
+            pd.Series(vals[i - 19 : i + 1] - vals[i - 19]).var()
+            for i in range(19, len(vals))
+        ]
+    )
+    tm.assert_series_equal(result, expected, rtol=1e-11, atol=0)
+
+
+@pytest.mark.parametrize(
+    "values, expected_values",
+    [
+        ([1e200, 1.0, 2.0, 3.0, 4.0, 5.0], [np.nan, np.nan, np.inf, 1.0, 1.0, 1.0]),
+        ([1.0, 1e200, 2.0, 3.0, 4.0, 5.0], [np.nan, np.nan, np.inf, np.inf, 1.0, 1.0]),
+        (
+            [1.0, 1.0, 1e200, 1.0, 1.0, 1.0],
+            [np.nan, np.nan, np.inf, np.inf, np.inf, 0.0],
+        ),
+        (
+            [2e154, 0.0, 0.0, 0.0],
+            [np.nan, np.nan, (2e154 / 3.0) * 2e154, 0.0],
+        ),
+    ],
+)
+def test_rolling_var_recovers_after_overflow(values, expected_values):
+    # GH#72910
+    ser = pd.Series(values)
+    result = ser.rolling(3).var()
+    expected = pd.Series(expected_values)
+    tm.assert_series_equal(result, expected, rtol=1e-13, atol=0)
+
+    forward = ser.rolling(FixedForwardWindowIndexer(window_size=3)).var().iloc[:-2]
+    tm.assert_series_equal(
+        forward, expected.iloc[2:].reset_index(drop=True), rtol=1e-13, atol=0
+    )
+
+
+def test_rolling_var_near_overflow_anchor():
+    # GH#72910
+    x = 2.6294874718954377e153
+    ser = pd.Series([-4 * x, -2 * x, 3 * x, 1.0, 2.0, 3.0, 4.0])
+    result = ser.rolling(3).var()
+    expected = pd.Series(
+        [
+            np.nan,
+            np.nan,
+            8.988465674311578e307,
+            4.3789960977415377e307,
+            2.0742613094565172e307,
+            1.0,
+            1.0,
+        ]
+    )
+    tm.assert_series_equal(result, expected, rtol=1e-13, atol=0)
+
+    a = 1e155
+    ulp_a = np.spacing(a)
+    ser_a = pd.Series([a, a + ulp_a, a, a, a, a])
+    exp_a = pd.Series(
+        [np.nan, np.nan, (ulp_a / 3.0) * ulp_a, (ulp_a / 3.0) * ulp_a, 0.0, 0.0]
+    )
+    tm.assert_series_equal(ser_a.rolling(3).var(), exp_a, rtol=1e-13, atol=0)
+
+    big = np.nextafter(float(2**564), np.inf)
+    ulp_big = np.spacing(big)
+    ser_big = pd.Series([1e200, big, big, big + ulp_big])
+    indexer = FixedForwardWindowIndexer(window_size=4)
+    res_big = ser_big.rolling(indexer, min_periods=3).var()
+    exp_big = pd.Series([np.inf, (ulp_big / 3.0) * ulp_big, np.nan, np.nan])
+    tm.assert_series_equal(res_big, exp_big, rtol=1e-13, atol=0)
+
+
+def test_rolling_var_transient_zero_no_drift():
+    # GH#72910
+    ser = pd.Series([0.1, 1.0, 0.2, 0.3] * 200)
+    result = ser.rolling(2).var()
+    expected = ser.diff().pow(2) / 2
+    tm.assert_series_equal(result, expected, rtol=1e-13, atol=0)
 
 
 def test_timeoffset_as_window_parameter_for_corr(unit):
