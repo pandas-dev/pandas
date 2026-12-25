@@ -338,7 +338,7 @@ class _BaseXMLFormatter:
             elem_name = self._get_flat_col_name(col)
             try:
                 val = None if isna(d[col]) or d[col] == "" else str(d[col])
-                sub_element_cls(elem_row, elem_name).text = val
+                sub_element_cls(elem_row, elem_name).text = val  # pyrefly: ignore[attribute-assign-on-never]
             except KeyError as err:
                 raise KeyError(f"no valid column, {col}") from err
 
@@ -375,7 +375,7 @@ class EtreeXMLFormatter(_BaseXMLFormatter):
             tostring,
         )
 
-        self.root = Element(
+        self.root = Element(  # pyrefly: ignore[implicitly-defined-attribute]
             f"{self.prefix_uri}{self.root_name}", attrib=self._other_namespaces()
         )
 
@@ -390,7 +390,7 @@ class EtreeXMLFormatter(_BaseXMLFormatter):
                 elem_row = self._build_attribs(d, elem_row)
                 self._build_elems(d, elem_row)
 
-        self.out_xml = tostring(
+        self.out_xml = tostring(  # pyrefly: ignore[implicitly-defined-attribute]
             self.root,
             method="xml",
             encoding=self.encoding,
@@ -405,7 +405,7 @@ class EtreeXMLFormatter(_BaseXMLFormatter):
                 "To use stylesheet, you need lxml installed and selected as engine."
             )
 
-        return self.out_xml
+        return self.out_xml  # pyrefly: ignore[no-any-return-explicit]
 
     def _get_prefix_uri(self) -> str:
         from xml.etree.ElementTree import register_namespace
@@ -430,7 +430,7 @@ class EtreeXMLFormatter(_BaseXMLFormatter):
         return uri
 
     @cache_readonly
-    def _sub_element_cls(self):
+    def _sub_element_cls(self):  # pyrefly: ignore[bad-override]
         from xml.etree.ElementTree import SubElement
 
         return SubElement
@@ -472,7 +472,7 @@ class LxmlXMLFormatter(_BaseXMLFormatter):
             tostring,
         )
 
-        self.root = Element(f"{self.prefix_uri}{self.root_name}", nsmap=self.namespaces)
+        self.root = Element(f"{self.prefix_uri}{self.root_name}", nsmap=self.namespaces)  # pyrefly: ignore[implicitly-defined-attribute]
 
         for d in self.frame_dicts.values():
             elem_row = SubElement(self.root, f"{self.prefix_uri}{self.row_name}")
@@ -485,7 +485,7 @@ class LxmlXMLFormatter(_BaseXMLFormatter):
                 elem_row = self._build_attribs(d, elem_row)
                 self._build_elems(d, elem_row)
 
-        self.out_xml = tostring(
+        self.out_xml = tostring(  # pyrefly: ignore[implicitly-defined-attribute]
             self.root,
             pretty_print=self.pretty_print,
             method="xml",

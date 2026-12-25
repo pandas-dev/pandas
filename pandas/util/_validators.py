@@ -352,7 +352,7 @@ def validate_min_count(min_count: int) -> int:
             stacklevel=find_stack_level(),
         )
         return 0
-    return min_count  # pyright: ignore[reportReturnType]
+    return min_count
 
 
 def validate_percentile(q: float | Iterable[float]) -> np.ndarray:
@@ -475,7 +475,7 @@ def validate_insert_loc(loc: int, length: int) -> int:
         loc += length
     if not 0 <= loc <= length:
         raise IndexError(f"loc must be an integer between -{length} and {length}")
-    return loc  # pyright: ignore[reportReturnType]
+    return loc  # pyrefly: ignore[bad-return]
 
 
 def check_dtype_backend(dtype_backend: DtypeBackend | lib.NoDefault) -> None:

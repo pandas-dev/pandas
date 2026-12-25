@@ -39,7 +39,7 @@ def quantile_compat(
         return quantile_with_mask(
             values,
             mask,
-            fill_value,  # pyright: ignore[reportArgumentType]
+            fill_value,
             qs,
             interpolation,
         )
@@ -88,7 +88,7 @@ def quantile_with_mask(
         values = np.atleast_2d(values)
         mask = np.atleast_2d(mask)
         res_values = quantile_with_mask(values, mask, fill_value, qs, interpolation)
-        return res_values[0]
+        return res_values[0]  # pyrefly: ignore[no-any-return-explicit]
 
     assert values.ndim == 2
 
@@ -148,7 +148,7 @@ def _nanquantile_1d(
         # equiv: 'np.array([na_value] * len(qs))' but much faster
         return np.full(len(qs), na_value)
 
-    return np.quantile(
+    return np.quantile(  # pyrefly: ignore[no-matching-overload]
         values,
         qs,
         # error: No overload variant of "percentile" matches argument
@@ -195,7 +195,7 @@ def _nanquantile(
         result = _nanquantile(
             values.view("i8"),
             qs=qs,
-            na_value=na_value.view("i8"),  # type: ignore[union-attr, arg-type]
+            na_value=na_value.view("i8"),  # type: ignore[union-attr, arg-type]  # pyrefly: ignore[missing-attribute]
             mask=mask,
             interpolation=interpolation,
         )
@@ -227,7 +227,7 @@ def _nanquantile(
                 result = result.astype(values.dtype, copy=False)
         return result
     else:
-        return np.quantile(
+        return np.quantile(  # pyrefly: ignore[no-matching-overload]
             values,
             qs,
             axis=1,

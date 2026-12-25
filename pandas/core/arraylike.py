@@ -48,11 +48,11 @@ class OpsMixin:
         return NotImplemented
 
     @unpack_zerodim_and_defer("__eq__")
-    def __eq__(self, other) -> Self:  # type: ignore[override]
+    def __eq__(self, other) -> Self:  # type: ignore[override]  # pyrefly: ignore[bad-override]
         return self._cmp_method(other, operator.eq)
 
     @unpack_zerodim_and_defer("__ne__")
-    def __ne__(self, other) -> Self:  # type: ignore[override]
+    def __ne__(self, other) -> Self:  # type: ignore[override]  # pyrefly: ignore[bad-override]
         return self._cmp_method(other, operator.ne)
 
     @unpack_zerodim_and_defer("__lt__")
@@ -465,7 +465,7 @@ def array_ufunc(self, ufunc: np.ufunc, method: str, *inputs: Any, **kwargs: Any)
         # for np.<ufunc>(..) calls
         # kwargs cannot necessarily be handled block-by-block, so only
         # take this path if there are no kwargs
-        mgr = inputs[0]._mgr  # pyright: ignore[reportGeneralTypeIssues]
+        mgr = inputs[0]._mgr
         result = mgr.apply(getattr(ufunc, method))
     else:
         # otherwise specific ufunc methods (eg np.<ufunc>.accumulate(..))
@@ -521,7 +521,7 @@ def _where_to_ndarray(where) -> np.ndarray:
     if not all(is_bool_dtype(dtype) for dtype in dtypes):
         # left for numpy to validate; np.putmask, used with `out=`, is laxer
         return np.asarray(where)
-    return where.to_numpy(dtype=bool)
+    return where.to_numpy(dtype=bool)  # pyrefly: ignore[no-any-return-implicit]
 
 
 def dispatch_where_only_ufunc(self, ufunc: np.ufunc, method: str, *inputs, **kwargs):

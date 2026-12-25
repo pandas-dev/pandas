@@ -230,12 +230,12 @@ def _reconstruct_data(
         # error: Incompatible return value type
         # (got "ExtensionArray",
         # expected "ndarray[tuple[Any, ...], dtype[Any]]")
-        return cls._from_sequence(values, dtype=dtype)  # type: ignore[return-value]
+        return cls._from_sequence(values, dtype=dtype)  # type: ignore[return-value]  # pyrefly: ignore[bad-return]
 
     # error: Incompatible return value type
     # (got "ndarray[tuple[Any, ...], dtype[Any]]",
     # expected "ExtensionArray")
-    return values.astype(dtype, copy=False)  # type: ignore[return-value]
+    return values.astype(dtype, copy=False)  # type: ignore[return-value]  # pyrefly: ignore[bad-return]
 
 
 def _ensure_arraylike(values, func_name: str) -> ArrayLike:
@@ -267,7 +267,7 @@ def _ensure_arraylike(values, func_name: str) -> ArrayLike:
             values = construct_1d_object_array_from_listlike(values)
         else:
             values = arr
-    return values
+    return values  # pyrefly: ignore[bad-return]
 
 
 def _asarray_is_lossy(arr: np.ndarray, values) -> bool:
@@ -502,7 +502,7 @@ def nunique_ints(values: ArrayLike) -> int:
     values = _ensure_data(values)
     # bincount requires intp
     result = (np.bincount(values.ravel().astype("intp")) != 0).sum()
-    return result
+    return result  # pyrefly: ignore[no-any-return-explicit]
 
 
 def unique_with_mask(values, mask: npt.NDArray[np.bool_] | None = None):
@@ -701,11 +701,11 @@ def isin(comps: ListLike, values: ListLike) -> npt.NDArray[np.bool_]:
     comps_array = extract_array(comps_array, extract_numpy=True)
     if not isinstance(comps_array, np.ndarray):
         # i.e. Extension Array
-        return comps_array.isin(values)
+        return comps_array.isin(values)  # pyrefly: ignore[bad-argument-type]
 
     elif needs_i8_conversion(comps_array.dtype):
         # Dispatch to DatetimeLikeArrayMixin.isin
-        return pd_array(comps_array).isin(values)
+        return pd_array(comps_array).isin(values)  # pyrefly: ignore[bad-argument-type]
     elif needs_i8_conversion(values.dtype) and not is_object_dtype(comps_array.dtype):
         # e.g. comps_array are integers and values are datetime64s
         return np.zeros(comps_array.shape, dtype=bool)
@@ -720,16 +720,16 @@ def isin(comps: ListLike, values: ListLike) -> npt.NDArray[np.bool_]:
     # is lossy above 2**53. Targets outside the other side's range can never
     # match, so dropping them lets the rest be cast losslessly.
     if comps_array.dtype == np.uint64 and values.dtype == np.int64:
-        values = values[values >= 0].astype(np.uint64)
+        values = values[values >= 0].astype(np.uint64)  # pyrefly: ignore[bad-index]
     elif comps_array.dtype == np.int64 and values.dtype == np.uint64:
-        values = values[values <= np.iinfo(np.int64).max].astype(np.int64)
+        values = values[values <= np.iinfo(np.int64).max].astype(np.int64)  # pyrefly: ignore[bad-index]
 
     # GH#46485, GH#59609: whatever remains may still have a float64/complex128
     # common dtype, which cannot represent every 64-bit integer; comparing
     # through it would report a match between distinct values above 2**53.
-    common = np_find_common_type(values.dtype, comps_array.dtype)
+    common = np_find_common_type(values.dtype, comps_array.dtype)  # pyrefly: ignore[bad-argument-type]
     lossy_common = common.kind in "fc" and (
-        _may_lose_precision_as_float64(values)
+        _may_lose_precision_as_float64(values)  # pyrefly: ignore[bad-argument-type]
         or _may_lose_precision_as_float64(comps_array)
     )
 
@@ -767,7 +767,7 @@ def isin(comps: ListLike, values: ListLike) -> npt.NDArray[np.bool_]:
         comps_array = comps_array.astype(common, copy=False)
         f = htable.ismember
 
-    return f(comps_array, values)
+    return f(comps_array, values)  # pyrefly: ignore[bad-argument-type]
 
 
 def factorize_array(
@@ -1049,7 +1049,7 @@ def factorize(
                 # Don't modify (potentially user-provided) array
                 # error: Argument 2 to "where" has incompatible type "Scalar";
                 # expected "_Buffer | _SupportsArray[dtype[Any]] | ..."
-                values = np.where(null_mask, na_value, values)  # type: ignore[arg-type]
+                values = np.where(null_mask, na_value, values)  # type: ignore[arg-type]  # pyrefly: ignore[no-matching-overload]
 
         codes, uniques = factorize_array(
             values,
@@ -1066,9 +1066,9 @@ def factorize(
             verify=False,
         )
 
-    uniques = _reconstruct_data(uniques, original.dtype, original)
+    uniques = _reconstruct_data(uniques, original.dtype, original)  # pyrefly: ignore[bad-specialization]
 
-    return codes, uniques
+    return codes, uniques  # pyrefly: ignore[bad-return]
 
 
 def value_counts_internal(
@@ -1101,7 +1101,7 @@ def value_counts_internal(
             raise TypeError("bins argument only works with numeric data.") from err
 
         # with dropna=False, the NaN row also counts values outside the bins
-        result = ii.value_counts(dropna=dropna)
+        result = ii.value_counts(dropna=dropna)  # pyrefly: ignore[missing-attribute]
         result.name = name
         result.index = result.index.astype("interval")
         result = result.sort_index()
@@ -1117,7 +1117,7 @@ def value_counts_internal(
         normalize_denominator = None
         if is_extension_array_dtype(values):
             # handle Categorical and sparse,
-            result = Series(values, copy=False)._values.value_counts(dropna=dropna)
+            result = Series(values, copy=False)._values.value_counts(dropna=dropna)  # pyrefly: ignore[missing-attribute]
             result.name = name
             result.index.name = index_name
 
@@ -1133,7 +1133,7 @@ def value_counts_internal(
 
         else:
             values = _ensure_arraylike(values, func_name="value_counts")
-            keys, counts, _ = value_counts_arraylike(values, dropna)
+            keys, counts, _ = value_counts_arraylike(values, dropna)  # pyrefly: ignore[bad-argument-type]
             if keys.dtype == np.float16:
                 keys = keys.astype(np.float32)
 
@@ -1148,12 +1148,12 @@ def value_counts_internal(
                 and values._inferred_freq_str is not None
             ):
                 # Preserve freq of original index
-                idx.freq = values._inferred_freq_str  # type: ignore[attr-defined]
+                idx.freq = values._inferred_freq_str  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
 
             result = Series(counts, index=idx, name=name, copy=False)
 
     if sort:
-        result = result.sort_values(ascending=ascending, kind="stable")
+        result = result.sort_values(ascending=ascending, kind="stable")  # pyrefly: ignore[no-matching-overload]
 
     if normalize:
         if normalize_denominator is not None:
@@ -1161,7 +1161,7 @@ def value_counts_internal(
         else:
             result = result / result.sum()
 
-    return result
+    return result  # pyrefly: ignore[bad-return]
 
 
 # Called once from SparseArray, otherwise could be private
@@ -1362,7 +1362,7 @@ def is_monotonic(values: ArrayLike) -> tuple[bool, bool, bool]:
     timelike = needs_i8_conversion(values.dtype)
     values = _ensure_data(values)
     inc, dec, strict = algos.is_monotonic(values, timelike=timelike)
-    return bool(inc), bool(dec), bool(strict)
+    return bool(inc), bool(dec), bool(strict)  # pyrefly: ignore[unnecessary-type-conversion]
 
 
 # ---- #
@@ -1498,7 +1498,7 @@ def take(
         # error: Argument 1 to "take_nd" has incompatible type
         # "ndarray[Any, Any] | ExtensionArray | Index | Series"; expected
         # "ndarray[Any, Any]"
-        result = take_nd(
+        result = take_nd(  # pyrefly: ignore[no-matching-overload]
             arr,  # type: ignore[arg-type]
             indices,
             axis=axis,
@@ -1508,7 +1508,7 @@ def take(
     else:
         # NumPy style
         # error: Unexpected keyword argument "axis" for "take" of "ExtensionArray"
-        result = arr.take(indices, axis=axis)  # type: ignore[call-arg,assignment]
+        result = arr.take(indices, axis=axis)  # type: ignore[call-arg,assignment]  # pyrefly: ignore[unexpected-keyword]
     return result
 
 
@@ -1815,7 +1815,7 @@ def safe_sort(
                 if len(non_null) and isinstance(non_null[0], tuple):
                     # _sort_mixed would argsort the tuples, misplacing NaN
                     #  elements inside them
-                    ordered = _sort_tuples(values)  # type: ignore[arg-type]
+                    ordered = _sort_tuples(values)  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
                 else:
                     ordered = _sort_mixed(values)
             elif (
@@ -1837,7 +1837,7 @@ def safe_sort(
                 # error: Argument 1 to "_sort_tuples" has incompatible type
                 # "Union[Index, ExtensionArray, ndarray[Any, Any]]"; expected
                 # "ndarray[Any, Any]"
-                ordered = _sort_tuples(values)  # type: ignore[arg-type]
+                ordered = _sort_tuples(values)  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
             else:
                 ordered = _sort_mixed(values)
 
@@ -1886,12 +1886,12 @@ def safe_sort(
             # error: Argument 1 to "_get_hashtable_algo" has incompatible type
             # "Union[Index, ExtensionArray, ndarray[Any, Any]]"; expected
             # "ndarray[Any, Any]"
-            hash_klass, values = _get_hashtable_algo(values)  # type: ignore[arg-type]
+            hash_klass, values = _get_hashtable_algo(values)  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
             t = hash_klass(len(values))
             # error: Argument 1 to "map_locations" of "HashTable" has incompatible
             # type "ExtensionArray | ndarray[Any, Any] | Index | Series";
             # expected "ndarray"
-            t.map_locations(ordered)  # type: ignore[arg-type]
+            t.map_locations(ordered)  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
             ranks = ensure_platform_int(t.lookup(values))
 
     if use_na_sentinel:
@@ -1920,7 +1920,7 @@ def _sort_mixed(values) -> AnyArrayLike:
     num_locs = num_pos.nonzero()[0].take(num_argsort)
     null_locs = null_pos.nonzero()[0]
     locs = np.concatenate([num_locs, str_locs, null_locs])
-    return values.take(locs)
+    return values.take(locs)  # pyrefly: ignore[no-any-return-implicit]
 
 
 def _sort_tuples(values: np.ndarray) -> np.ndarray:
@@ -1981,7 +1981,7 @@ def union_with_duplicates(
         # error: List item 0 has incompatible type "Union[ExtensionArray,
         # ndarray[Any, Any], Index]"; expected "Union[ExtensionArray,
         # ndarray[Any, Any]]"
-        combined = concat_compat([lvals, rvals])  # type: ignore[list-item]
+        combined = concat_compat([lvals, rvals])  # type: ignore[list-item]  # pyrefly: ignore[bad-argument-type]
         unique_vals = unique(combined)
         unique_vals = ensure_wrapped_if_datetimelike(unique_vals)
     repeats = final_count.reindex(unique_vals).values

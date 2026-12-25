@@ -56,7 +56,7 @@ def format_date_labels(ax: Axes, rot) -> None:
     fig = ax.get_figure()
     if fig is not None:
         # should always be a Figure but can technically be None
-        maybe_adjust_figure(fig, bottom=0.2)  # type: ignore[arg-type]
+        maybe_adjust_figure(fig, bottom=0.2)  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
 
 
 def table(
@@ -79,11 +79,11 @@ def table(
 
     # error: Argument "cellText" to "table" has incompatible type "ndarray[Any,
     # Any]"; expected "Sequence[Sequence[str]] | None"
-    return mpl.table.table(
+    return mpl.table.table(  # pyrefly: ignore[implicit-import]
         ax,
-        cellText=cellText,  # type: ignore[arg-type]
-        rowLabels=rowLabels,
-        colLabels=colLabels,
+        cellText=cellText,  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
+        rowLabels=rowLabels,  # pyrefly: ignore[bad-argument-type]
+        colLabels=colLabels,  # pyrefly: ignore[bad-argument-type]
         **kwargs,
     )
 
@@ -329,10 +329,10 @@ def _remove_labels_from_axis(axis: Axis) -> None:
 
     # set_visible will not be effective if
     # minor axis has NullLocator and NullFormatter (default)
-    if isinstance(axis.get_minor_locator(), mpl.ticker.NullLocator):
-        axis.set_minor_locator(mpl.ticker.AutoLocator())
-    if isinstance(axis.get_minor_formatter(), mpl.ticker.NullFormatter):
-        axis.set_minor_formatter(mpl.ticker.FormatStrFormatter(""))
+    if isinstance(axis.get_minor_locator(), mpl.ticker.NullLocator):  # pyrefly: ignore[implicit-import]
+        axis.set_minor_locator(mpl.ticker.AutoLocator())  # pyrefly: ignore[implicit-import]
+    if isinstance(axis.get_minor_formatter(), mpl.ticker.NullFormatter):  # pyrefly: ignore[implicit-import]
+        axis.set_minor_formatter(mpl.ticker.FormatStrFormatter(""))  # pyrefly: ignore[implicit-import]
     for t in axis.get_minorticklabels():
         t.set_visible(False)
 
@@ -452,11 +452,11 @@ def handle_shared_axes(
 
 def flatten_axes(axes: Axes | Iterable[Axes]) -> Generator[Axes]:
     if not is_list_like(axes):
-        yield axes  # type: ignore[misc]
+        yield axes  # type: ignore[misc]  # pyrefly: ignore[invalid-yield]
     elif isinstance(axes, (np.ndarray, ABCIndex)):
         yield from np.asarray(axes).reshape(-1)
     else:
-        yield from axes  # type: ignore[misc]
+        yield from axes  # type: ignore[misc]  # pyrefly: ignore[invalid-yield]
 
 
 def set_ticks_props(
@@ -468,13 +468,13 @@ def set_ticks_props(
 ):
     for ax in flatten_axes(axes):
         if xlabelsize is not None:
-            mpl.artist.setp(ax.get_xticklabels(), fontsize=xlabelsize)  # type: ignore[arg-type]
+            mpl.artist.setp(ax.get_xticklabels(), fontsize=xlabelsize)  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type, implicit-import]
         if xrot is not None:
-            mpl.artist.setp(ax.get_xticklabels(), rotation=xrot)  # type: ignore[arg-type]
+            mpl.artist.setp(ax.get_xticklabels(), rotation=xrot)  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type, implicit-import]
         if ylabelsize is not None:
-            mpl.artist.setp(ax.get_yticklabels(), fontsize=ylabelsize)  # type: ignore[arg-type]
+            mpl.artist.setp(ax.get_yticklabels(), fontsize=ylabelsize)  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type, implicit-import]
         if yrot is not None:
-            mpl.artist.setp(ax.get_yticklabels(), rotation=yrot)  # type: ignore[arg-type]
+            mpl.artist.setp(ax.get_yticklabels(), rotation=yrot)  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type, implicit-import]
     return axes
 
 
@@ -504,6 +504,6 @@ def get_xlim(lines: Iterable[Line2D]) -> tuple[float, float]:
             # e.g. axhline, whose x is in axes coordinates
             continue
         x = line.get_xdata(orig=False)
-        left = min(np.nanmin(x), left)  # type: ignore[arg-type]
-        right = max(np.nanmax(x), right)  # type: ignore[arg-type]
+        left = min(np.nanmin(x), left)  # type: ignore[arg-type]  # pyrefly: ignore[no-matching-overload]
+        right = max(np.nanmax(x), right)  # type: ignore[arg-type]  # pyrefly: ignore[no-matching-overload]
     return left, right

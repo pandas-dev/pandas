@@ -79,7 +79,7 @@ class SASReader(Iterator["DataFrame"], ABC):
             )
         if index is not None and index not in columns:
             raise ValueError(f"columns must include the index column {index!r}")
-        return [positions[col] for col in columns]
+        return [positions[col] for col in columns]  # pyrefly: ignore[bad-index]
 
     def __enter__(self) -> Self:
         return self
@@ -94,7 +94,7 @@ class SASReader(Iterator["DataFrame"], ABC):
 
 
 @overload
-def read_sas(
+def read_sas(  # pyrefly: ignore[inconsistent-overload-default]
     source: FilePath | ReadBuffer[bytes],
     /,
     *,

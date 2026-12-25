@@ -98,7 +98,7 @@ class TablePlotter:
                 self._make_table(ax, _left, title=_label, height=1.0 / max_left_rows)
             # right
             ax = plt.subplot(gs[:, max_left_cols:])
-            self._make_table(ax, right_df, title="Result", height=1.05 / vcells)
+            self._make_table(ax, right_df, title="Result", height=1.05 / vcells)  # pyrefly: ignore[bad-argument-type]
             fig.subplots_adjust(top=0.9, bottom=0.05, left=0.05, right=0.95)
         else:
             max_rows = max(self._shape(df)[0] for df in [*left_dfs, right_df])
@@ -113,7 +113,7 @@ class TablePlotter:
                 i += sp[1]
             # right
             ax = plt.subplot(gs[0, i:])
-            self._make_table(ax, right_df, title="Result", height=height)
+            self._make_table(ax, right_df, title="Result", height=height)  # pyrefly: ignore[bad-argument-type]
             fig.subplots_adjust(top=0.85, bottom=0.05, left=0.05, right=0.95)
 
         return fig

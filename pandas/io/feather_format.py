@@ -174,7 +174,7 @@ def read_feather(
     from pyarrow import feather
 
     # import utils to register the pyarrow extension types
-    import pandas.core.arrays.arrow.extension_types  # pyright: ignore[reportUnusedImport] # noqa: F401
+    import pandas.core.arrays.arrow.extension_types  # noqa: F401
 
     check_dtype_backend(dtype_backend)
 
@@ -190,6 +190,8 @@ def read_feather(
                 FutureWarning,
             )
             pa_table = feather.read_table(
-                handles.handle, columns=columns, use_threads=bool(use_threads)
+                handles.handle,
+                columns=columns,
+                use_threads=bool(use_threads),  # pyrefly: ignore[unnecessary-type-conversion]
             )
         return arrow_table_to_pandas(pa_table, dtype_backend=dtype_backend)

@@ -89,7 +89,7 @@ def get_indexer_indexer(
     # error: Incompatible types in assignment (expression has type
     # "Union[ExtensionArray, ndarray[Any, Any], Index, Series]", variable has
     # type "Index")
-    target = ensure_key_mapped(target, key, levels=level)  # type: ignore[assignment]
+    target = ensure_key_mapped(target, key, levels=level)  # type: ignore[assignment]  # pyrefly: ignore[bad-assignment]
     target = target._sort_levels_monotonic()
 
     if (np.all(ascending) and target.is_monotonic_increasing) or (
@@ -102,7 +102,7 @@ def get_indexer_indexer(
 
     if level is not None:
         _, indexer = target.sortlevel(
-            level,  # type: ignore[arg-type]
+            level,  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
             ascending=ascending,
             sort_remaining=sort_remaining,
             na_position=na_position,
@@ -164,7 +164,7 @@ def get_group_index(
     def _int64_cut_off(shape: list[int]) -> int:
         acc = 1
         for i, mul in enumerate(shape):
-            acc *= int(mul)
+            acc *= int(mul)  # pyrefly: ignore[unnecessary-type-conversion]
             if not acc < lib.i8max:
                 return i
         return len(shape)
@@ -213,7 +213,7 @@ def get_group_index(
         labels = [comp_ids, *labels[nlev:]]
         lshape = [len(obs_ids), *lshape[nlev:]]
 
-    return out
+    return out  # pyrefly: ignore[no-any-return-explicit]
 
 
 def get_compressed_ids(
@@ -243,7 +243,7 @@ def get_compressed_ids(
 def is_int64_overflow_possible(shape: Shape) -> bool:
     the_prod = 1
     for x in shape:
-        the_prod *= int(x)
+        the_prod *= int(x)  # pyrefly: ignore[unnecessary-type-conversion]
 
     return the_prod >= lib.i8max
 
@@ -299,8 +299,8 @@ def decons_obs_group_ids(
         out = _decons_group_index(obs_ids, shape)
         return (
             out
-            if xnull or not lift.any()
-            else [x - y for x, y in zip(out, lift, strict=True)]
+            if xnull or not lift.any()  # pyrefly: ignore[unbound-name]
+            else [x - y for x, y in zip(out, lift, strict=True)]  # pyrefly: ignore[unbound-name]
         )
 
     indexer = unique_label_indices(comp_ids)
@@ -458,10 +458,10 @@ def nargsort(
 
     if not isinstance(items, np.ndarray):
         # i.e. ExtensionArray
-        return items.argsort(
-            ascending=ascending,
+        return items.argsort(  # pyrefly: ignore[bad-return]
+            ascending=ascending,  # pyrefly: ignore[unexpected-keyword]
             kind=kind,
-            na_position=na_position,
+            na_position=na_position,  # pyrefly: ignore[unexpected-keyword]
         )
 
     idx = np.arange(len(items))
@@ -538,7 +538,7 @@ def _nanargminmax(
     non_nans = values[~mask]
     non_nan_idx = idx[~mask]
 
-    return non_nan_idx[func(non_nans)]
+    return non_nan_idx[func(non_nans)]  # pyrefly: ignore[no-any-return-explicit]
 
 
 def _ensure_key_mapped_multiindex(
@@ -638,7 +638,7 @@ def ensure_key_mapped(
             # try to revert to original type otherwise
             type_of_values = type(values)
             #  error: Too many arguments for "ExtensionArray"
-            result = type_of_values(result)  # type: ignore[call-arg]
+            result = type_of_values(result)  # type: ignore[call-arg]  # pyrefly: ignore[bad-argument-count]
     except TypeError as err:
         raise TypeError(
             f"User-provided `key` function returned an invalid type {type(result)} \
@@ -679,15 +679,15 @@ def get_group_index_sorter(
     np.ndarray[np.intp]
     """
     if ngroups is None:
-        ngroups = 1 + group_index.max()  # type: ignore[assignment]
+        ngroups = 1 + group_index.max()  # type: ignore[assignment]  # pyrefly: ignore[bad-assignment]
     count = len(group_index)
     alpha = 0.0  # taking complexities literally; there may be
     beta = 1.0  # some room for fine-tuning these parameters
-    do_groupsort = count > 0 and ((alpha + beta * ngroups) < (count * np.log(count)))  # type: ignore[operator]
+    do_groupsort = count > 0 and ((alpha + beta * ngroups) < (count * np.log(count)))  # type: ignore[operator]  # pyrefly: ignore[unsupported-operation]
     if do_groupsort:
         sorter, _ = algos.groupsort_indexer(
             ensure_platform_int(group_index),
-            ngroups,  # type: ignore[arg-type]
+            ngroups,  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
         )
         # sorter _should_ already be intp, but mypy is not yet able to verify
     else:

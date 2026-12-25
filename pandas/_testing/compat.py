@@ -17,7 +17,7 @@ if TYPE_CHECKING:
 def get_dtype(obj: DataFrame | Series) -> DtypeObj:
     if isinstance(obj, DataFrame):
         # Note: we are assuming only one column
-        return obj.dtypes.iat[0]
+        return obj.dtypes.iat[0]  # pyrefly: ignore[no-any-return-explicit]
     else:
         return obj.dtype
 

@@ -247,10 +247,10 @@ class BaseGroupBy(PandasObject, SelectionMixin[NDFrameT], GroupByIndexingMixin):
         "sort",
     }
 
-    _grouper: ops.BaseGrouper
+    _grouper: ops.BaseGrouper  # pyrefly: ignore[uninitialized-instance-variable]
     keys: _KeysArgType | None = None
     level: IndexLabel | None = None
-    group_keys: bool
+    group_keys: bool  # pyrefly: ignore[uninitialized-instance-variable]
 
     @final
     def __len__(self) -> int:
@@ -667,8 +667,8 @@ class BaseGroupBy(PandasObject, SelectionMixin[NDFrameT], GroupByIndexingMixin):
         keys = self.keys
         level = self.level
         # mypy doesn't recognize level/keys as being sized when passed to len
-        if (is_list_like(level) and len(level) == 1) or (  # type: ignore[arg-type]
-            is_list_like(keys) and len(keys) == 1  # type: ignore[arg-type]
+        if (is_list_like(level) and len(level) == 1) or (  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
+            is_list_like(keys) and len(keys) == 1  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
         ):
             # GH#25971
             if isinstance(name, tuple) and len(name) == 1:
@@ -679,7 +679,7 @@ class BaseGroupBy(PandasObject, SelectionMixin[NDFrameT], GroupByIndexingMixin):
         inds = self._get_index(name)
         if not len(inds):
             raise KeyError(name)
-        return self._selected_obj.iloc[inds]
+        return self._selected_obj.iloc[inds]  # pyrefly: ignore[no-any-return-explicit]
 
     @final
     def __iter__(self) -> Iterator[tuple[Hashable, NDFrameT]]:
@@ -775,7 +775,7 @@ class BaseGroupBy(PandasObject, SelectionMixin[NDFrameT], GroupByIndexingMixin):
         level = self.level
         result = self._grouper.get_iterator(self._selected_obj)
         # mypy: Argument 1 to "len" has incompatible type "Hashable"; expected "Sized"
-        if (is_list_like(level) and len(level) == 1) or (  # type: ignore[arg-type]
+        if (is_list_like(level) and len(level) == 1) or (  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
             isinstance(keys, list) and len(keys) == 1
         ):
             # GH#42795 - when keys is a list, return tuples even when length is 1
@@ -928,7 +928,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         is_transform = name in base.transformation_kernels
         result = self._python_apply_general(
             curried,
-            self._obj_with_exclusions,
+            self._obj_with_exclusions,  # pyrefly: ignore[bad-argument-type]
             is_transform=is_transform,
             not_indexed_same=not is_transform,
         )
@@ -1228,7 +1228,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         index_sorting = self._grouper.result_ilocs
         df = data if data.ndim == 2 else data.to_frame()
 
-        starts, ends, sorted_index, sorted_data = self._numba_prep(df)
+        starts, ends, sorted_index, sorted_data = self._numba_prep(df)  # pyrefly: ignore[bad-argument-type]
         numba_.validate_udf(func)
         args, kwargs = prepare_function_arguments(
             func, args, kwargs, num_required_args=2
@@ -1267,7 +1267,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         data = self._obj_with_exclusions
         df = data if data.ndim == 2 else data.to_frame()
 
-        starts, ends, sorted_index, sorted_data = self._numba_prep(df)
+        starts, ends, sorted_index, sorted_data = self._numba_prep(df)  # pyrefly: ignore[bad-argument-type]
         numba_.validate_udf(func)
         args, kwargs = prepare_function_arguments(
             func, args, kwargs, num_required_args=2
@@ -1291,7 +1291,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
             result_kwargs = {"columns": data.columns}
         res = data._constructor(result, index=index, **result_kwargs)
         if not self.as_index:
-            res = self._insert_inaxis_grouper(res)
+            res = self._insert_inaxis_grouper(res)  # pyrefly: ignore[bad-argument-type]
             res.index = default_index(len(res))
         return res
 
@@ -1441,10 +1441,10 @@ class GroupBy(BaseGroupBy[NDFrameT]):
             if hasattr(self, func):
                 res = getattr(self, func)
                 if callable(res):
-                    return res(*args, **kwargs)
+                    return res(*args, **kwargs)  # pyrefly: ignore[no-any-return-implicit]
                 elif args or kwargs:
                     raise ValueError(f"Cannot pass arguments to property {func}")
-                return res
+                return res  # pyrefly: ignore[no-any-return-explicit]
 
             else:
                 raise TypeError(f"apply func should be callable, not '{func}'")
@@ -1463,7 +1463,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         else:
             f = func
 
-        return self._python_apply_general(f, self._obj_with_exclusions)
+        return self._python_apply_general(f, self._obj_with_exclusions)  # pyrefly: ignore[bad-argument-type]
 
     @final
     def _python_apply_general(
@@ -1575,7 +1575,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
             res_values = res_values.astype(object, copy=False)
         elif is_string_dtype(dtype):
             # mypy doesn't infer dtype is an ExtensionDtype
-            string_array_cls = dtype.construct_array_type()  # type: ignore[union-attr]
+            string_array_cls = dtype.construct_array_type()  # type: ignore[union-attr]  # pyrefly: ignore[missing-attribute]
             res_values = string_array_cls._from_sequence(res_values, dtype=dtype)
 
         # If we are DataFrameGroupBy and went through a SeriesGroupByPath
@@ -1615,7 +1615,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
             ) from err
         # rows in a dropped NA group are absent from results and become NA
         res = concat(results) if results else ser.iloc[:0]
-        return res.reindex(range(len(ser)))._values
+        return res.reindex(range(len(ser)))._values  # pyrefly: ignore[no-any-return-implicit]
 
     @final
     def _cython_agg_general(
@@ -1822,7 +1822,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
 
         rev = np.empty(count, dtype=np.intp)
         rev[sorter] = np.arange(count, dtype=np.intp)
-        return out[rev]
+        return out[rev]  # pyrefly: ignore[no-any-return-explicit]
 
     # -----------------------------------------------------------------
 
@@ -1892,7 +1892,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         1  False   True
         7   True   True
         """
-        return self._cython_agg_general(
+        return self._cython_agg_general(  # pyrefly: ignore[bad-return]
             "any",
             alt=lambda x: Series(x, copy=False).any(skipna=skipna),
             skipna=skipna,
@@ -1956,7 +1956,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         1  False   True
         7   True   True
         """
-        return self._cython_agg_general(
+        return self._cython_agg_general(  # pyrefly: ignore[bad-return]
             "all",
             alt=lambda x: Series(x, copy=False).all(skipna=skipna),
             skipna=skipna,
@@ -2059,14 +2059,14 @@ class GroupBy(BaseGroupBy[NDFrameT]):
             if is_series:
                 assert counted.ndim == 2
                 assert counted.shape[0] == 1
-                return counted[0]
+                return counted[0]  # pyrefly: ignore[no-any-return-explicit]
             return counted
 
         new_mgr = data.grouped_reduce(hfunc)
         new_obj = self._wrap_agged_manager(new_mgr)
         result = self._wrap_aggregated_output(new_obj)
 
-        return result
+        return result  # pyrefly: ignore[bad-return]
 
     @final
     def mean(
@@ -2264,7 +2264,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         2023-02-01    4.0
         Freq: MS, dtype: float64
         """
-        return self._cython_agg_general(
+        return self._cython_agg_general(  # pyrefly: ignore[bad-return]
             "median",
             alt=lambda x: Series(x, copy=False).median(
                 numeric_only=numeric_only, skipna=skipna
@@ -2736,7 +2736,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
                 f"{type(self).__name__}.sem called with "
                 f"numeric_only={numeric_only} and dtype {self.obj.dtype}"
             )
-        return self._cython_agg_general(
+        return self._cython_agg_general(  # pyrefly: ignore[bad-return]
             "sem",
             alt=lambda x: Series(x, copy=False).sem(ddof=ddof, skipna=skipna),
             numeric_only=numeric_only,
@@ -2837,7 +2837,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
 
         if not self.as_index:
             result = result.rename("size").reset_index()
-        return result
+        return result  # pyrefly: ignore[no-any-return-explicit]
 
     @final
     def sum(
@@ -3040,7 +3040,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
             # GH#18588: see min_compat below
             return obj.prod(skipna=skipna)
 
-        return self._cython_agg_general(
+        return self._cython_agg_general(  # pyrefly: ignore[bad-return]
             "prod",
             alt=prod_compat,
             numeric_only=numeric_only,
@@ -3374,7 +3374,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
             else:  # pragma: no cover
                 raise TypeError(type(obj))
 
-        return self._cython_agg_general(
+        return self._cython_agg_general(  # pyrefly: ignore[bad-return]
             "first",
             alt=first_compat,
             numeric_only=numeric_only,
@@ -3445,7 +3445,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
             else:  # pragma: no cover
                 raise TypeError(type(obj))
 
-        return self._cython_agg_general(
+        return self._cython_agg_general(  # pyrefly: ignore[bad-return]
             "last",
             alt=last_compat,
             numeric_only=numeric_only,
@@ -3579,12 +3579,12 @@ class GroupBy(BaseGroupBy[NDFrameT]):
                 result = result.astype(obj.dtype)
             if not self.as_index:
                 result = result.reset_index()
-            return result
+            return result  # pyrefly: ignore[no-any-return-explicit]
 
         result = self._apply_to_column_groupbys(
             lambda sgb: sgb.ohlc(), numeric_only=numeric_only
         )
-        return result
+        return result  # pyrefly: ignore[no-any-return-explicit]
 
     def describe(
         self,
@@ -3602,14 +3602,14 @@ class GroupBy(BaseGroupBy[NDFrameT]):
                 result = described
             else:
                 result = described.unstack()
-            return result.to_frame().T.iloc[:0]
+            return result.to_frame().T.iloc[:0]  # pyrefly: ignore[no-any-return-explicit]
 
         with com.temp_setattr(self, "as_index", True):
             result = self._python_apply_general(
                 lambda x: x.describe(
                     percentiles=percentiles, include=include, exclude=exclude
                 ),
-                obj,
+                obj,  # pyrefly: ignore[bad-argument-type]
                 not_indexed_same=True,
             )
 
@@ -3619,7 +3619,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
             result = self._insert_inaxis_grouper(result)
             result.index = default_index(len(result))
 
-        return result
+        return result  # pyrefly: ignore[no-any-return-explicit]
 
     @final
     def resample(
@@ -3955,7 +3955,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         from pandas.core.window import RollingGroupBy
 
         return RollingGroupBy(
-            self._selected_obj,
+            self._selected_obj,  # pyrefly: ignore[bad-argument-type]
             window=window,
             min_periods=min_periods,
             center=center,
@@ -4034,7 +4034,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         from pandas.core.window import ExpandingGroupBy
 
         return ExpandingGroupBy(
-            self._selected_obj,
+            self._selected_obj,  # pyrefly: ignore[bad-argument-type]
             min_periods=min_periods,
             method=method,
             _grouper=self._grouper,
@@ -4192,7 +4192,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
             mask = isna(values)
             if values.ndim == 1:
                 indexer = np.empty(values.shape, dtype=np.intp)
-                col_func(out=indexer, mask=mask)  # type: ignore[arg-type]
+                col_func(out=indexer, mask=mask)  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
                 return algorithms.take_nd(values, indexer)
 
             else:
@@ -4529,11 +4529,11 @@ class GroupBy(BaseGroupBy[NDFrameT]):
                 nulls = grouper == -1
                 # error: No overload variant of "where" matches argument types
                 #        "Any", "NAType", "Any"
-                values = np.where(nulls, NA, grouper)  # type: ignore[call-overload]
+                values = np.where(nulls, NA, grouper)  # type: ignore[call-overload]  # pyrefly: ignore[no-matching-overload]
                 grouper = Index(values, dtype="Int64", copy=False)
 
         grb = dropped.groupby(grouper, as_index=self.as_index, sort=self.sort)
-        return grb.nth(n)
+        return grb.nth(n)  # pyrefly: ignore[no-any-return-explicit]
 
     @final
     def quantile(
@@ -5406,7 +5406,9 @@ class GroupBy(BaseGroupBy[NDFrameT]):
             if freq is not None:
                 f = lambda x: x.shift(period, freq=freq, axis=0, fill_value=fill_value)
                 shifted = self._python_apply_general(
-                    f, self._obj_with_exclusions, is_transform=True
+                    f,
+                    self._obj_with_exclusions,  # pyrefly: ignore[bad-argument-type]
+                    is_transform=True,
                 )
             else:
                 if fill_value is lib.no_default:
@@ -5415,7 +5417,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
                 ngroups = self._grouper.ngroups
                 res_indexer = np.zeros(len(ids), dtype=np.int64)
 
-                libgroupby.group_shift_indexer(res_indexer, ids, ngroups, period)
+                libgroupby.group_shift_indexer(res_indexer, ids, ngroups, period)  # pyrefly: ignore[bad-argument-type]
 
                 obj = self._obj_with_exclusions
 
@@ -5436,7 +5438,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         return (
             shifted_dataframes[0]
             if len(shifted_dataframes) == 1
-            else concat(shifted_dataframes, axis=1, sort=False)
+            else concat(shifted_dataframes, axis=1, sort=False)  # pyrefly: ignore[unbound-name]
         )
 
     @final
@@ -5527,7 +5529,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
             if to_coerce:
                 shifted = shifted.astype(dict.fromkeys(to_coerce, "float32"))
 
-        return obj - shifted
+        return obj - shifted  # pyrefly: ignore[bad-return]
 
     @final
     def pct_change(
@@ -5622,7 +5624,9 @@ class GroupBy(BaseGroupBy[NDFrameT]):
                 axis=0,
             )
             return self._python_apply_general(
-                f, self._obj_with_exclusions, is_transform=True
+                f,
+                self._obj_with_exclusions,  # pyrefly: ignore[bad-argument-type]
+                is_transform=True,
             )
 
         shifted = self.shift(periods=periods)
@@ -5851,7 +5855,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
                 group_size,
                 size=sample_size,
                 replace=replace,
-                weights=None if weights is None else weights_arr[grp_indices],
+                weights=None if weights is None else weights_arr[grp_indices],  # pyrefly: ignore[unbound-name]
                 random_state=random_state,
             )
             sampled_indices.append(grp_indices[grp_sample])
@@ -5910,7 +5914,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
                     f"Can't get {how} of an empty group due to unobserved categories. "
                     "Specify observed=True in groupby instead."
                 )
-        elif not skipna and self._obj_with_exclusions.isna().any(axis=None):
+        elif not skipna and self._obj_with_exclusions.isna().any(axis=None):  # pyrefly: ignore[invalid-argument]
             raise ValueError(f"{how} with skipna=False encountered an NA value.")
 
         result = self._cython_agg_general(
@@ -5919,7 +5923,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
             min_count=1,
             skipna=skipna,
         )
-        return result
+        return result  # pyrefly: ignore[bad-return]
 
     def _wrap_idxmax_idxmin(
         self, res: NDFrameT, how: Literal["idxmax", "idxmin"], skipna: bool
@@ -5952,7 +5956,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
                     )
                 result = self.obj._constructor(data, index=res.index)
                 result.columns = res.columns
-        return result
+        return result  # pyrefly: ignore[bad-return]
 
 
 def get_groupby(

@@ -127,7 +127,7 @@ def pytest_sessionstart(session):
     # When we modify the __module__ of a class, the __module__ on the methods
     # of that class do not change. When these two disagree, doctests would not
     # typically run. We hack `DocTestFinder` to avoid this.
-    orig = doctest.DocTestFinder._from_module  # type: ignore[attr-defined]
+    orig = doctest.DocTestFinder._from_module  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
 
     def _from_module(self, module, object):
         # When . is in __qualname__, object is a method of a class.
@@ -517,7 +517,7 @@ box_with_array2 = box_with_array
 
 
 class TestSubDict(dict[Any, Any]):
-    def __init__(self, *args, **kwargs) -> None:
+    def __init__(self, *args, **kwargs) -> None:  # pyrefly: ignore[missing-super-call]
         dict.__init__(self, *args, **kwargs)
 
 
@@ -543,10 +543,10 @@ def non_dict_mapping_subclass() -> type[abc.Mapping[Any, Any]]:
             return self._data.__getitem__(key)
 
         def __iter__(self) -> Iterator[Any]:
-            return self._data.__iter__()
+            return self._data.__iter__()  # pyrefly: ignore[no-any-return-implicit]
 
         def __len__(self) -> int:
-            return self._data.__len__()
+            return self._data.__len__()  # pyrefly: ignore[no-any-return-implicit]
 
     return TestNonDictMapping
 
@@ -567,7 +567,7 @@ def multiindex_year_month_day_dataframe_random_data():
     )
     ymd = tdf.groupby([lambda x: x.year, lambda x: x.month, lambda x: x.day]).sum()
     # use int64 Index, to make sure things work
-    ymd.index = ymd.index.set_levels([lev.astype("i8") for lev in ymd.index.levels])
+    ymd.index = ymd.index.set_levels([lev.astype("i8") for lev in ymd.index.levels])  # pyrefly: ignore[missing-attribute]
     ymd.index.set_names(["year", "month", "day"], inplace=True)
     return ymd
 
@@ -760,14 +760,14 @@ def index_with_missing(request):
     if request.param in ["tuples", "mi-with-dt64tz-level", "multi"]:
         # For setting missing values in the top level of MultiIndex
         vals = ind.tolist()
-        vals[0] = (None, *vals[0][1:])
-        vals[-1] = (None, *vals[-1][1:])
-        return MultiIndex.from_tuples(vals)
+        vals[0] = (None, *vals[0][1:])  # pyrefly: ignore[bad-index, unsupported-operation]
+        vals[-1] = (None, *vals[-1][1:])  # pyrefly: ignore[bad-index, unsupported-operation]
+        return MultiIndex.from_tuples(vals)  # pyrefly: ignore[bad-argument-type]
     else:
         vals = ind._values.copy()
         vals[0] = None
         vals[-1] = None
-        return type(ind)(vals, copy=False)
+        return type(ind)(vals, copy=False)  # pyrefly: ignore[bad-argument-type]
 
 
 @pytest.fixture(
@@ -789,7 +789,7 @@ def index_with_missing_sortable(request):
     vals = ind._values.copy()
     vals[0] = None
     vals[-1] = None
-    return type(ind)(vals, copy=False)
+    return type(ind)(vals, copy=False)  # pyrefly: ignore[bad-argument-type]
 
 
 # ----------------------------------------------------------------
@@ -1477,7 +1477,7 @@ def fixed_now_ts() -> pd.Timestamp:
     """
     Fixture emits fixed Timestamp.now()
     """
-    return pd.Timestamp(  # pyright: ignore[reportReturnType]
+    return pd.Timestamp(
         year=2021, month=1, day=1, hour=12, minute=4, second=13, microsecond=22
     )
 
@@ -2036,7 +2036,7 @@ def names(request) -> tuple[Hashable, Hashable, Hashable]:
     """
     A 3-tuple of names, the first two for operands, the last for a result.
     """
-    return request.param
+    return request.param  # pyrefly: ignore[no-any-return-implicit]
 
 
 @pytest.fixture(params=[tm.setitem, tm.loc, tm.iloc])
@@ -2120,7 +2120,7 @@ def warsaw(request) -> str:
     """
     tzinfo for Europe/Warsaw using pytz, dateutil, or zoneinfo.
     """
-    return request.param
+    return request.param  # pyrefly: ignore[no-any-return-implicit]
 
 
 @pytest.fixture

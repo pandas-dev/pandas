@@ -114,13 +114,13 @@ def mask_missing(arr: ArrayLike, value) -> npt.NDArray[np.bool_]:
             # GH#55127
             if isinstance(arr.dtype, BaseMaskedDtype):
                 # error: "ExtensionArray" has no attribute "_data"  [attr-defined]
-                mask = np.isnan(arr._data) & ~arr.isna()  # type: ignore[attr-defined]
-                return mask
+                mask = np.isnan(arr._data) & ~arr.isna()  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
+                return mask  # pyrefly: ignore[no-any-return-explicit]
             else:
                 # error: "ExtensionArray" has no attribute "_pa_array"  [attr-defined]
                 import pyarrow.compute as pc
 
-                mask = pc.is_nan(arr._pa_array).fill_null(False).to_numpy()  # type: ignore[attr-defined]
+                mask = pc.is_nan(arr._pa_array).fill_null(False).to_numpy()  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
                 return mask
 
         elif arr.dtype.kind in "iu":
@@ -188,7 +188,7 @@ def clean_fill_method(
     if isinstance(method, str):
         # error: Incompatible types in assignment (expression has type "str", variable
         # has type "Literal['ffill', 'pad', 'bfill', 'backfill', 'nearest']")
-        method = method.lower()  # type: ignore[assignment]
+        method = method.lower()  # type: ignore[assignment]  # pyrefly: ignore[bad-assignment]
         if method == "ffill":
             method = "pad"
         elif method == "bfill":
@@ -283,7 +283,7 @@ def find_valid_index(how: str, is_valid: npt.NDArray[np.bool_]) -> int | None:
         return None
     # Incompatible return value type (got "signedinteger[Any]",
     # expected "Optional[int]")
-    return idxpos  # type: ignore[return-value]
+    return idxpos  # type: ignore[return-value]  # pyrefly: ignore[bad-return]
 
 
 def validate_limit_direction(
@@ -298,7 +298,7 @@ def validate_limit_direction(
         )
     # error: Incompatible return value type (got "str", expected
     # "Literal['forward', 'backward', 'both']")
-    return limit_direction  # type: ignore[return-value]
+    return limit_direction  # type: ignore[return-value]  # pyrefly: ignore[bad-return]
 
 
 def validate_limit_area(limit_area: str | None) -> Literal["inside", "outside"] | None:
@@ -313,7 +313,7 @@ def validate_limit_area(limit_area: str | None) -> Literal["inside", "outside"] 
             )
     # error: Incompatible return value type (got "Optional[str]", expected
     # "Optional[Literal['inside', 'outside']]")
-    return limit_area  # type: ignore[return-value]
+    return limit_area  # type: ignore[return-value]  # pyrefly: ignore[bad-return]
 
 
 def infer_limit_direction(
@@ -458,9 +458,9 @@ def _arrow_temporal_to_i8(arr: ArrayLike) -> np.ndarray:
         int64 view of the underlying values, with ``iNaT`` for missing values.
     """
     pa = import_optional_dependency("pyarrow")
-    if pa.types.is_timestamp(arr.dtype.pyarrow_dtype):  # type: ignore[union-attr]
-        return arr._to_datetimearray().asi8  # type: ignore[union-attr]
-    return arr._to_timedeltaarray().asi8  # type: ignore[union-attr]
+    if pa.types.is_timestamp(arr.dtype.pyarrow_dtype):  # type: ignore[union-attr]  # pyrefly: ignore[missing-attribute]
+        return arr._to_datetimearray().asi8  # type: ignore[union-attr]  # pyrefly: ignore[missing-attribute]
+    return arr._to_timedeltaarray().asi8  # type: ignore[union-attr]  # pyrefly: ignore[missing-attribute]
 
 
 def _index_to_interp_indices(
@@ -491,14 +491,14 @@ def _index_to_interp_indices(
             #  float64, so shift them toward zero first, GH#34601. That makes
             #  them exact only if max - min <= 2**53. Values that span zero are
             #  left alone, as any shift moves some of them outward.
-            low, high = int(inds.min()), int(inds.max())
+            low, high = int(inds.min()), int(inds.max())  # pyrefly: ignore[no-matching-overload]
             offset = 0
             if low > 0 and high > 2**53:
                 offset = low
             elif high < 0 and low < -(2**53):
                 offset = high
             if offset:
-                inds = (inds - offset).astype(np.float64)
+                inds = (inds - offset).astype(np.float64)  # pyrefly: ignore[unsupported-operation]
 
     return inds
 
@@ -722,18 +722,18 @@ def _interpolate_scipy_wrapper(
             kind = order
         else:
             kind = method
-        terp = interpolate.interp1d(
+        terp = interpolate.interp1d(  # pyrefly: ignore[no-matching-overload]
             x, y, kind=kind, fill_value=fill_value, bounds_error=bounds_error
         )
-        new_y = terp(new_x)  # pyright: ignore[reportOptionalCall]
+        new_y = terp(new_x)
     elif method == "spline":
         # GH #10633, #24014
-        if isna(order) or (order <= 0):  # pyright: ignore[reportOptionalOperand]
+        if isna(order) or (order <= 0):  # pyrefly: ignore[unsupported-operation]
             raise ValueError(
                 f"order needs to be specified and greater than 0; got order: {order}"
             )
-        terp = interpolate.UnivariateSpline(x, y, k=order, **kwargs)
-        new_y = terp(new_x)  # pyright: ignore[reportOptionalCall]
+        terp = interpolate.UnivariateSpline(x, y, k=order, **kwargs)  # pyrefly: ignore[bad-argument-type]
+        new_y = terp(new_x)
     else:
         # GH 7295: need to be able to write for some reason
         # in some circumstances: check all three

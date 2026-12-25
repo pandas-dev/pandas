@@ -67,9 +67,9 @@ class GroupByIndexingMixin:
 
     def _make_mask_from_int(self, arg: int) -> np.ndarray:
         if arg >= 0:
-            return self._ascending_count == arg
+            return self._ascending_count == arg  # pyrefly: ignore[no-any-return-explicit]
         else:
-            return self._descending_count == (-arg - 1)
+            return self._descending_count == (-arg - 1)  # pyrefly: ignore[no-any-return-explicit]
 
     def _make_mask_from_list(self, args: Iterable[int]) -> bool | np.ndarray:
         positive = [arg for arg in args if arg >= 0]
@@ -174,7 +174,7 @@ class GroupByNthSelector:
         n: PositionalIndexer | tuple[int | slice, ...],
         dropna: Literal["any", "all"] | None = None,
     ) -> DataFrame | Series:
-        return self.groupby_object._nth(n, dropna)
+        return self.groupby_object._nth(n, dropna)  # pyrefly: ignore[no-any-return-explicit]
 
     def __getitem__(
         self, n: PositionalIndexer | tuple[int | slice, ...]
@@ -185,4 +185,4 @@ class GroupByNthSelector:
             Pandas4Warning,
             stacklevel=find_stack_level(),
         )
-        return self.groupby_object._nth(n)
+        return self.groupby_object._nth(n)  # pyrefly: ignore[no-any-return-explicit]

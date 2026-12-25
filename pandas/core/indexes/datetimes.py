@@ -259,8 +259,8 @@ class DatetimeIndex(DatetimeTimedeltaMixin):
     def _engine_type(self) -> type[libindex.DatetimeEngine]:
         return libindex.DatetimeEngine
 
-    _data: DatetimeArray
-    _values: DatetimeArray
+    _data: DatetimeArray  # pyrefly: ignore[bad-override-mutable-attribute, uninitialized-instance-variable]
+    _values: DatetimeArray  # pyrefly: ignore[uninitialized-instance-variable]
 
     # --------------------------------------------------------------------
     # properties dispatching to DatetimeArray without wrapping the result
@@ -858,7 +858,7 @@ class DatetimeIndex(DatetimeTimedeltaMixin):
         >>> idx.is_leap_year
         array([ True, False, False])
         """
-        return self._data.is_leap_year
+        return self._data.is_leap_year  # pyrefly: ignore[bad-return]
 
     # --------------------------------------------------------------------
     # properties and methods dispatching to DatetimeArray, result not wrapped
@@ -1007,7 +1007,7 @@ class DatetimeIndex(DatetimeTimedeltaMixin):
         """
         return self._data.to_pydatetime()
 
-    def std(  # type: ignore[override]
+    def std(  # type: ignore[override]  # pyrefly: ignore[bad-override]
         self,
         axis=None,
         dtype=None,
@@ -1211,7 +1211,7 @@ class DatetimeIndex(DatetimeTimedeltaMixin):
 
     # error: Signature of "round" incompatible with supertype "Index"
     # freq-based, unlike Index.round(decimals)
-    def round(  # type: ignore[override]
+    def round(  # type: ignore[override]  # pyrefly: ignore[bad-override]
         self,
         freq,
         ambiguous: TimeAmbiguous = "raise",
@@ -1924,7 +1924,7 @@ class DatetimeIndex(DatetimeTimedeltaMixin):
     # --------------------------------------------------------------------
     # Constructors
 
-    def __new__(
+    def __new__(  # pyrefly: ignore[missing-super-call]
         cls,
         data,
         freq: Frequency | lib.NoDefault = lib.no_default,
@@ -2354,7 +2354,7 @@ class DatetimeIndex(DatetimeTimedeltaMixin):
         self._data._assert_tzawareness_compat(label)
         return Timestamp(label)
 
-    def slice_indexer(self, start=None, end=None, step=None):
+    def slice_indexer(self, start=None, end=None, step=None):  # pyrefly: ignore[bad-override]
         """
         Return indexer for specified label slice.
         Index.slice_indexer, customized to handle time slicing.
@@ -2397,19 +2397,19 @@ class DatetimeIndex(DatetimeTimedeltaMixin):
         if start is not None:
             start_casted = self._maybe_cast_slice_bound(start, "left")
             mask = start_casted <= self
-            in_index &= (start_casted == self).any()
+            in_index &= (start_casted == self).any()  # pyrefly: ignore[missing-attribute]
 
         if end is not None:
             end_casted = self._maybe_cast_slice_bound(end, "right")
             mask = (self <= end_casted) & mask
-            in_index &= (end_casted == self).any()
+            in_index &= (end_casted == self).any()  # pyrefly: ignore[missing-attribute]
 
         if not in_index:
             raise KeyError(
                 "Value based partial slicing on non-monotonic DatetimeIndexes "
                 "with non-existing keys is not allowed.",
             )
-        indexer = mask.nonzero()[0][::step]
+        indexer = mask.nonzero()[0][::step]  # pyrefly: ignore[missing-attribute]
         if len(indexer) == len(self):
             return slice(None)
         else:
@@ -2503,7 +2503,7 @@ class DatetimeIndex(DatetimeTimedeltaMixin):
         else:
             time_micros = self._get_time_micros()
         micros = _time_to_micros(time)
-        return (time_micros == micros).nonzero()[0]
+        return (time_micros == micros).nonzero()[0]  # pyrefly: ignore[no-any-return-explicit]
 
     def indexer_between_time(
         self,
@@ -2567,8 +2567,8 @@ class DatetimeIndex(DatetimeTimedeltaMixin):
                     "Cannot pass 'inclusive' together with 'include_start' or "
                     "'include_end'."
                 )
-            left_inclusive = include_start is lib.no_default or bool(include_start)
-            right_inclusive = include_end is lib.no_default or bool(include_end)
+            left_inclusive = include_start is lib.no_default or bool(include_start)  # pyrefly: ignore[unnecessary-type-conversion]
+            right_inclusive = include_end is lib.no_default or bool(include_end)  # pyrefly: ignore[unnecessary-type-conversion]
             replacement = {
                 (True, True): "both",
                 (True, False): "left",
@@ -2603,7 +2603,7 @@ class DatetimeIndex(DatetimeTimedeltaMixin):
 
         mask = join_op(lop(start_micros, time_micros), rop(time_micros, end_micros))
 
-        return mask.nonzero()[0]
+        return mask.nonzero()[0]  # pyrefly: ignore[no-any-return-implicit]
 
 
 @set_module("pandas")
@@ -2868,7 +2868,7 @@ def date_range(
             creso = abbrev_to_npy_unit(unit)
             if isinstance(freq, Tick):
                 if freq._creso > creso:
-                    unit = freq.base.freqstr  # type: ignore[assignment]
+                    unit = freq.base.freqstr  # type: ignore[assignment]  # pyrefly: ignore[bad-assignment]
             elif hasattr(freq, "offset") and freq.offset is not None:
                 # e.g. BDay with an offset
                 td = Timedelta(freq.offset)
@@ -2893,7 +2893,7 @@ def date_range(
         ambiguous=ambiguous,
         nonexistent=nonexistent,
         inclusive=inclusive,
-        unit=unit,
+        unit=unit,  # pyrefly: ignore[bad-argument-type]
         **kwargs,
     )
     result = DatetimeIndex._simple_new(dtarr, name=name)

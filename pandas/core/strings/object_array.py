@@ -75,7 +75,7 @@ class ObjectStringArrayMixin:
         if dtype is None:
             dtype = np.dtype("object")
         if na_value is lib.no_default:
-            na_value = self.dtype.na_value  # type: ignore[attr-defined]
+            na_value = self.dtype.na_value  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
 
         if not len(self):
             return np.array([], dtype=dtype)
@@ -228,7 +228,7 @@ class ObjectStringArrayMixin:
             if not isinstance(self, BaseStringArray):
                 return result
             # Not going through map, so we have to do this here.
-            return type(self)._from_sequence(result, dtype=self.dtype)
+            return type(self)._from_sequence(result, dtype=self.dtype)  # pyrefly: ignore[missing-attribute]
 
     def _str_match(
         self,
@@ -294,7 +294,7 @@ class ObjectStringArrayMixin:
                 return x.get(i)
             elif len(x) > i >= -len(x):
                 return x[i]
-            return self.dtype.na_value  # type: ignore[attr-defined]
+            return self.dtype.na_value  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
 
         return self._str_map(f)
 
@@ -497,7 +497,7 @@ class ObjectStringArrayMixin:
         self, pat: str | re.Pattern[str], flags: int = 0, expand: bool = True
     ):
         regex = re.compile(pat, flags=flags)
-        na_value = self.dtype.na_value  # type: ignore[attr-defined]
+        na_value = self.dtype.na_value  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
 
         if not expand:
 

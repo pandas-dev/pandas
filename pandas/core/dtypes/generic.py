@@ -42,11 +42,11 @@ def create_pandas_abc_type(
 
     # https://github.com/python/mypy/issues/1006
     # error: 'classmethod' used with a non-method
-    @classmethod  # type: ignore[misc]
+    @classmethod  # type: ignore[misc]  # pyrefly: ignore[invalid-decorator]
     def _instancecheck(cls: type, inst: Any) -> bool:
         return _check(inst) and not isinstance(inst, type)
 
-    @classmethod  # type: ignore[misc]
+    @classmethod  # type: ignore[misc]  # pyrefly: ignore[invalid-decorator]
     def _subclasscheck(cls: type, inst: Any) -> bool:
         # Raise instead of returning False
         # This is consistent with default __subclasscheck__ behavior
@@ -57,7 +57,7 @@ def create_pandas_abc_type(
 
     dct = {"__instancecheck__": _instancecheck, "__subclasscheck__": _subclasscheck}
     meta = type("ABCBase", (type,), dct)
-    return meta(name, (), dct)
+    return meta(name, (), dct)  # pyrefly: ignore[no-any-return-explicit]
 
 
 ABCRangeIndex = cast(

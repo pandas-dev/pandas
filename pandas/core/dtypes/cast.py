@@ -133,7 +133,7 @@ def is_nested_object(obj: object) -> bool:
     This may not be necessarily be performant.
 
     """
-    return bool(
+    return bool(  # pyrefly: ignore[unnecessary-type-conversion]
         isinstance(obj, ABCSeries)
         and is_object_dtype(obj.dtype)
         and any(isinstance(v, ABCSeries) for v in obj._values)
@@ -159,11 +159,11 @@ def maybe_box_datetimelike(value: Scalar, dtype: Dtype | None = None) -> Scalar:
     elif isinstance(value, (np.datetime64, dt.datetime)):
         # error: Incompatible types in assignment (expression has type
         # "Timestamp | NaTType", variable has type "Scalar")
-        value = Timestamp(value)  # type: ignore[assignment]
+        value = Timestamp(value)  # type: ignore[assignment]  # pyrefly: ignore[bad-assignment]
     elif isinstance(value, (np.timedelta64, dt.timedelta)):
         # error: Incompatible types in assignment (expression has type
         # "Timedelta | NaTType", variable has type "Scalar")
-        value = Timedelta(value)  # type: ignore[assignment]
+        value = Timedelta(value)  # type: ignore[assignment]  # pyrefly: ignore[bad-assignment]
 
     return value
 
@@ -300,7 +300,7 @@ def floats_fit_integer_dtype(values: np.ndarray, dtype: np.dtype) -> bool:
     # 2**63 - 1), so compare against the exactly-representable power of two
     # one past it, with a strict inequality.
     lower = np.float64(iinfo.min)
-    upper = np.float64(int(iinfo.max) + 1)
+    upper = np.float64(int(iinfo.max) + 1)  # pyrefly: ignore[unnecessary-type-conversion]
     # np.float64 scalars, unlike Python floats, promote a narrower `values`
     # (e.g. float16) instead of downcasting the bounds and overflowing.
     # NaN and +/-inf both fail these comparisons.
@@ -433,11 +433,11 @@ def maybe_upcast_numeric_to_64bit(arr: NumpyIndexT) -> NumpyIndexT:
     """
     dtype = arr.dtype
     if dtype.kind == "i" and dtype != np.int64:
-        return arr.astype(np.int64)
+        return arr.astype(np.int64)  # pyrefly: ignore[bad-return]
     elif dtype.kind == "u" and dtype != np.uint64:
-        return arr.astype(np.uint64)
+        return arr.astype(np.uint64)  # pyrefly: ignore[bad-return]
     elif dtype.kind == "f" and dtype != np.float64:
-        return arr.astype(np.float64)
+        return arr.astype(np.float64)  # pyrefly: ignore[bad-return]
     else:
         return arr
 
@@ -567,7 +567,7 @@ def _maybe_promote(dtype: np.dtype, fill_value: Any = np.nan) -> tuple[np.dtype,
         if fill_value in dtype.categories or isna(fill_value):
             return dtype, fill_value
         else:
-            return object, ensure_object(fill_value)
+            return object, ensure_object(fill_value)  # pyrefly: ignore[bad-return]
 
     elif isna(fill_value):
         dtype = _dtype_obj
@@ -1078,7 +1078,7 @@ def convert_dtypes(
             else:
                 base_dtype = inferred_dtype
             if (
-                base_dtype.kind == "O"  # type: ignore[union-attr]
+                base_dtype.kind == "O"  # type: ignore[union-attr]  # pyrefly: ignore[missing-attribute]
                 and input_array.size > 0
                 and isna(input_array).all()
             ):
@@ -1332,11 +1332,11 @@ def np_find_common_type(*dtypes: np.dtype) -> np.dtype:
 
 
 @overload
-def find_common_type(types: list[np.dtype]) -> np.dtype: ...
+def find_common_type(types: list[np.dtype]) -> np.dtype: ...  # pyrefly: ignore[inconsistent-overload]
 
 
 @overload
-def find_common_type(types: list[ExtensionDtype]) -> DtypeObj: ...
+def find_common_type(types: list[ExtensionDtype]) -> DtypeObj: ...  # pyrefly: ignore[inconsistent-overload]
 
 
 @overload
@@ -1722,7 +1722,7 @@ def can_hold_element(arr: ArrayLike, element: Any) -> bool:
 
         if dtype == "string":
             try:
-                arr._validate_setitem_value(element)  # type: ignore[union-attr]
+                arr._validate_setitem_value(element)  # type: ignore[union-attr]  # pyrefly: ignore[missing-attribute]
                 return True
             except (ValueError, TypeError):
                 return False
@@ -1827,7 +1827,7 @@ def np_can_hold_element(dtype: np.dtype, element: Any) -> Any:
             if isinstance(tipo, SparseDtype):
                 tipo_itemsize = tipo.subtype.itemsize
             else:
-                tipo_itemsize = tipo.itemsize  # type: ignore[union-attr]
+                tipo_itemsize = tipo.itemsize  # type: ignore[union-attr]  # pyrefly: ignore[missing-attribute]
             if dtype.itemsize < tipo_itemsize:
                 raise LossySetitemError
             if not isinstance(tipo, np.dtype):
@@ -1839,7 +1839,7 @@ def np_can_hold_element(dtype: np.dtype, element: Any) -> Any:
                     if isinstance(element, (ABCIndex, ABCSeries))
                     else element
                 )
-                if arr._hasna:  # type: ignore[union-attr]
+                if arr._hasna:  # type: ignore[union-attr]  # pyrefly: ignore[missing-attribute]
                     raise LossySetitemError
                 # GH#47776 re-run the ndarray guards on the NA-free values, e.g.
                 #  to reject a negative value going into an unsigned dtype.
@@ -1849,7 +1849,7 @@ def np_can_hold_element(dtype: np.dtype, element: Any) -> Any:
                     #  reject a set that fits; _densify keeps the subtype's dtype
                     #  instead, and the values are already NA-free per the guard
                     #  above.
-                    values = arr._densify()  # type: ignore[union-attr]
+                    values = arr._densify()  # type: ignore[union-attr]  # pyrefly: ignore[missing-attribute]
                 else:
                     values = np.asarray(arr)
                 np_can_hold_element(dtype, values)
@@ -1892,7 +1892,7 @@ def np_can_hold_element(dtype: np.dtype, element: Any) -> Any:
                     if isinstance(element, (ABCIndex, ABCSeries))
                     else element
                 )
-                if arr._hasna:  # type: ignore[union-attr]
+                if arr._hasna:  # type: ignore[union-attr]  # pyrefly: ignore[missing-attribute]
                     raise LossySetitemError
                 # GH#47776 re-run the ndarray guards on the NA-free values, e.g.
                 #  to reject a value that overflows the target float dtype.
@@ -1943,7 +1943,7 @@ def np_can_hold_element(dtype: np.dtype, element: Any) -> Any:
                         if isinstance(element, (ABCIndex, ABCSeries))
                         else element
                     )
-                    if arr._hasna:  # type: ignore[union-attr]
+                    if arr._hasna:  # type: ignore[union-attr]  # pyrefly: ignore[missing-attribute]
                         # i.e. there are pd.NA elements
                         raise LossySetitemError
                 return element
@@ -1960,7 +1960,7 @@ def np_can_hold_element(dtype: np.dtype, element: Any) -> Any:
         # TODO: test tests.frame.methods.test_replace tests get here,
         #  need more targeted tests.  xref phofl has a PR about this
         if tipo is not None:
-            if tipo.kind == "S" and tipo.itemsize <= dtype.itemsize:  # type: ignore[union-attr]
+            if tipo.kind == "S" and tipo.itemsize <= dtype.itemsize:  # type: ignore[union-attr]  # pyrefly: ignore[missing-attribute]
                 return element
             raise LossySetitemError
         if isinstance(element, bytes) and len(element) <= dtype.itemsize:

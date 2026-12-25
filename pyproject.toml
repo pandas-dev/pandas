@@ -644,34 +644,49 @@ force_sort_within_sections = true
 skip_glob = "env"
 skip = "pandas/__init__.py"
 
-[tool.pyright]
-pythonVersion = "3.12"
-typeCheckingMode = "basic"
-useLibraryCodeForTypes = false
-include = ["pandas"]
-exclude = ["pandas/tests", "pandas/io/clipboard", "pandas/util/version", "pandas/core/_numba/extensions.py"]
-# enable subset of "strict"
-reportDuplicateImport = true
-reportInconsistentConstructor = true
-reportInvalidStubStatement = true
-reportOverlappingOverload = true
-reportPropertyTypeMismatch = true
-reportUntypedClassDecorator = true
-reportUntypedFunctionDecorator = true
-reportUntypedNamedTuple = true
-reportUnusedImport = true
-disableBytesTypePromotions = true
-# disable subset of "basic"
-reportArgumentType = false
-reportAssignmentType = false
-reportAttributeAccessIssue = false
-reportCallIssue = false
-reportGeneralTypeIssues = false
-reportIndexIssue = false
-reportMissingModuleSource = false
-reportOperatorIssue = false
-reportOptionalMemberAccess = false
-reportReturnType = false
+[tool.pyrefly]
+project-includes = ["pandas"]
+project-excludes = ["pandas/tests", "pandas/io/clipboard", "pandas/util/version"]
+python-version = "3.13"
+python-platform = "all"
+preset = "all"
+treat-all-caps-as-final = true
+enabled-ignores = ["pyrefly"]
+ignore-missing-imports = ["pandas._version_meson", "lxml.etree"]
+# pyarrow generates most of the functions in pyarrow.compute at runtime and has no
+# type stubs. Remove this if pyarrow adds them.
+replace-imports-with-any = ["pyarrow.compute"]
+
+[tool.pyrefly.errors]
+# PyTorch GPU lints do not apply to pandas.
+pytorch-efficiency-lints = "ignore"
+# Mypy owns `# type: ignore[...]` comments; Pyrefly only inspects `# pyrefly: ignore[...]`.
+unused-type-ignore = "ignore"
+# pandas does not require `@override` on every overridden method.
+missing-override-decorator = "ignore"
+# pandas intentionally uses explicit `Any` in public and internal APIs.
+explicit-any = "ignore"
+explicit-any-use = "ignore"
+# pandas accesses internal `_`-prefixed attributes across submodules.
+protected-access = "ignore"
+# pandas relies on Python truthiness checks throughout the codebase.
+implicit-bool = "ignore"
+# Discarding informative return values (e.g. mutating methods) is idiomatic in pandas.
+unused-call-result = "ignore"
+# Several pandas modules remain partially unannotated (mirroring `[tool.mypy.overrides]`).
+implicit-any = "ignore"
+implicit-any-attribute = "ignore"
+implicit-any-parameter = "ignore"
+unannotated-return = "ignore"
+partially-unknown-type = "ignore"
+unknown-argument-type = "ignore"
+unknown-attribute-access = "ignore"
+unknown-attribute-type = "ignore"
+unknown-from-error = "ignore"
+unknown-return-type = "ignore"
+unknown-variable-type = "ignore"
+# Matches `[tool.mypy]` `implicit_reexport = true`.
+implicit-reexport = "ignore"
 
 [tool.coverage.run]
 # Reported coverage will be less than expected due to

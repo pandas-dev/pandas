@@ -106,7 +106,7 @@ class PandasObject(DirNamesMixin):
     """
 
     # results from calls to methods decorated with cache_readonly get added to _cache
-    _cache: dict[str, Any]
+    _cache: dict[str, Any]  # pyrefly: ignore[uninitialized-instance-variable]
 
     @property
     def _constructor(self) -> type[Self]:
@@ -187,9 +187,9 @@ class SelectionMixin(Generic[NDFrameT]):
     object sub-classes need to define: obj, exclusions
     """
 
-    obj: NDFrameT
+    obj: NDFrameT  # pyrefly: ignore[uninitialized-instance-variable]
     _selection: IndexLabel | None = None
-    exclusions: frozenset[Hashable]
+    exclusions: frozenset[Hashable]  # pyrefly: ignore[uninitialized-instance-variable]
     _internal_names = ["_cache", "__setstate__"]
     _internal_names_set = set(_internal_names)
 
@@ -883,7 +883,7 @@ class IndexOpsMixin(OpsMixin):
             result = nanops.nanargmax(  # type: ignore[assignment]
                 delegate, skipna=skipna
             )
-        return maybe_unbox_numpy_scalar(result)
+        return maybe_unbox_numpy_scalar(result)  # pyrefly: ignore[no-any-return-explicit]
 
     def argmin(
         self, axis: AxisInt | None = None, skipna: bool = True, *args, **kwargs
@@ -958,7 +958,7 @@ class IndexOpsMixin(OpsMixin):
             result = nanops.nanargmin(  # type: ignore[assignment]
                 delegate, skipna=skipna
             )
-        return maybe_unbox_numpy_scalar(result)
+        return maybe_unbox_numpy_scalar(result)  # pyrefly: ignore[no-any-return-explicit]
 
     def tolist(self) -> list[Any]:
         """
@@ -999,9 +999,9 @@ class IndexOpsMixin(OpsMixin):
         if using_python_scalars():
             dtype = values.dtype
             if dtype.type is np.longdouble:
-                return values.astype(np.float64).tolist()
+                return values.astype(np.float64).tolist()  # pyrefly: ignore[no-any-return-explicit]
             if dtype.type is np.clongdouble:
-                return values.astype(np.complex128).tolist()
+                return values.astype(np.complex128).tolist()  # pyrefly: ignore[no-any-return-explicit]
             if isinstance(dtype, SparseDtype):
                 return list(self)
         return values.tolist()
@@ -1086,7 +1086,7 @@ class IndexOpsMixin(OpsMixin):
         """
         # error: Item "bool" of "Union[bool, ndarray[Any, dtype[bool_]], NDFrame]"
         # has no attribute "any"
-        return bool(isna(self).any())  # type: ignore[union-attr]
+        return bool(isna(self).any())  # type: ignore[union-attr]  # pyrefly: ignore[missing-attribute]
 
     @final
     def _map_values(self, mapper, na_action=None):
@@ -1293,7 +1293,7 @@ class IndexOpsMixin(OpsMixin):
         """
         uniqs = self.unique()
         if dropna:
-            uniqs = remove_na_arraylike(uniqs)
+            uniqs = remove_na_arraylike(uniqs)  # pyrefly: ignore[bad-specialization]
         return len(uniqs)
 
     @property
@@ -1423,7 +1423,7 @@ class IndexOpsMixin(OpsMixin):
         24
         """
         if hasattr(self.array, "memory_usage"):
-            return self.array.memory_usage(  # pyright: ignore[reportAttributeAccessIssue]
+            return self.array.memory_usage(  # pyrefly: ignore[no-any-return-implicit]
                 deep=deep,
             )
 
@@ -1580,7 +1580,7 @@ class IndexOpsMixin(OpsMixin):
                 # not all dtypes are supported in Index that are allowed for Series
                 # e.g. float16 or bytes
                 uniques = Index(uniques, copy=False)
-        return codes, uniques
+        return codes, uniques  # pyrefly: ignore[bad-return]
 
     # This overload is needed so that the call to searchsorted in
     # pandas.core.resample.TimeGrouper._get_period_bins picks the correct result
@@ -1724,12 +1724,12 @@ class IndexOpsMixin(OpsMixin):
                 side=side,
                 sorter=sorter,
             )
-        return maybe_unbox_numpy_scalar(result)
+        return maybe_unbox_numpy_scalar(result)  # pyrefly: ignore[no-any-return-explicit]
 
     def drop_duplicates(self, *, keep: DropKeep = "first") -> Self:
         duplicated = self._duplicated(keep=keep)
         # error: Value of type "IndexOpsMixin" is not indexable
-        return self[~duplicated]  # type: ignore[index]
+        return self[~duplicated]  # type: ignore[index]  # pyrefly: ignore[bad-index]
 
     @final
     def _duplicated(self, keep: DropKeep = "first") -> npt.NDArray[np.bool_]:

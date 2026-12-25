@@ -63,7 +63,7 @@ class StringFormatter:
 
     @property
     def _need_to_wrap_around(self) -> bool:
-        return bool(self.fmt.max_cols is None or self.fmt.max_cols > 0)
+        return bool(self.fmt.max_cols is None or self.fmt.max_cols > 0)  # pyrefly: ignore[unnecessary-type-conversion]
 
     def _insert_dot_separators(self, strcols: list[list[str]]) -> list[list[str]]:
         index_length = len(strcols[0])
@@ -139,7 +139,7 @@ class StringFormatter:
         for i, end in enumerate(col_bins):
             row = strcols[start:end]
             if self.fmt.index:
-                row.insert(0, idx)
+                row.insert(0, idx)  # pyrefly: ignore[unbound-name]
             if nbins > 1:
                 nrows = len(row[-1])
                 if end <= len(strcols) and i < nbins - 1:

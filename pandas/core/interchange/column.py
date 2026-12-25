@@ -122,7 +122,7 @@ class PandasColumn(Column):
         dtype = self._col.dtype
 
         if isinstance(dtype, pd.CategoricalDtype):
-            codes = self._col.values.codes
+            codes = self._col.values.codes  # pyrefly: ignore[missing-attribute]
             (
                 _,
                 bitwidth,
@@ -162,7 +162,7 @@ class PandasColumn(Column):
         if isinstance(dtype, ArrowDtype):
             byteorder = dtype.numpy_dtype.byteorder
         elif isinstance(dtype, DatetimeTZDtype):
-            byteorder = dtype.base.byteorder  # type: ignore[union-attr]
+            byteorder = dtype.base.byteorder  # type: ignore[union-attr]  # pyrefly: ignore[missing-attribute]
         elif isinstance(dtype, BaseMaskedDtype):
             byteorder = dtype.numpy_dtype.byteorder
         else:
@@ -173,7 +173,7 @@ class PandasColumn(Column):
             # rather than a bytemask
             return (
                 kind,
-                dtype.itemsize,  # pyright: ignore[reportAttributeAccessIssue]
+                dtype.itemsize,  # pyrefly: ignore[missing-attribute]
                 ArrowCTypes.BOOL,
                 byteorder,
             )
@@ -218,7 +218,7 @@ class PandasColumn(Column):
         if isinstance(self._col.dtype, ArrowDtype):
             # We already rechunk (if necessary / allowed) upon initialization, so this
             # is already single-chunk by the time we get here.
-            if self._col.array._pa_array.chunks[0].buffers()[0] is None:  # type: ignore[attr-defined]
+            if self._col.array._pa_array.chunks[0].buffers()[0] is None:  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
                 return ColumnNullType.NON_NULLABLE, None
             return ColumnNullType.USE_BITMASK, 0
         kind = self.dtype[0]
@@ -237,7 +237,7 @@ class PandasColumn(Column):
         result = self._col.isna().sum()
         if not using_python_scalars():
             result = result.item()
-        return result
+        return result  # pyrefly: ignore[no-any-return-explicit]
 
     @property
     def metadata(self) -> dict[str, pd.Index]:
@@ -338,19 +338,19 @@ class PandasColumn(Column):
             if isinstance(self._col.dtype, ArrowDtype):
                 # We already rechunk (if necessary / allowed) upon initialization, so
                 # this is already single-chunk by the time we get here.
-                arr = arr._pa_array.chunks[0]  # type: ignore[attr-defined]
+                arr = arr._pa_array.chunks[0]  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
                 buffer = PandasBufferPyarrow(
                     arr.buffers()[1],
                     length=len(arr),
                 )
                 return buffer, dtype
             if isinstance(self._col.dtype, BaseMaskedDtype):
-                np_arr = arr._data  # type: ignore[attr-defined]
+                np_arr = arr._data  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
             else:
-                np_arr = arr._ndarray  # type: ignore[attr-defined]
+                np_arr = arr._ndarray  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
             buffer = PandasBuffer(np_arr, allow_copy=self._allow_copy)
         elif self.dtype[0] == DtypeKind.CATEGORICAL:
-            codes = self._col.values._codes
+            codes = self._col.values._codes  # pyrefly: ignore[missing-attribute]
             buffer = PandasBuffer(codes, allow_copy=self._allow_copy)
             dtype = self._dtype_from_pandasdtype(codes.dtype)
         elif self.dtype[0] == DtypeKind.STRING:
@@ -388,7 +388,7 @@ class PandasColumn(Column):
         if isinstance(self._col.dtype, ArrowDtype):
             # We already rechunk (if necessary / allowed) upon initialization, so this
             # is already single-chunk by the time we get here.
-            arr = self._col.array._pa_array.chunks[0]  # type: ignore[attr-defined]
+            arr = self._col.array._pa_array.chunks[0]  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
             dtype = (DtypeKind.BOOL, 1, ArrowCTypes.BOOL, Endianness.NATIVE)
             if arr.buffers()[0] is None:
                 return None
@@ -399,7 +399,7 @@ class PandasColumn(Column):
             return buffer, dtype
 
         if isinstance(self._col.dtype, BaseMaskedDtype):
-            mask = self._col.array._mask  # type: ignore[attr-defined]
+            mask = self._col.array._mask  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
             buffer = PandasBuffer(mask)
             dtype = (DtypeKind.BOOL, 8, ArrowCTypes.BOOL, Endianness.NATIVE)
             return buffer, dtype

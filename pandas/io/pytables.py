@@ -168,7 +168,7 @@ def _ensure_str(name):
     https://github.com/pandas-dev/pandas/issues/13492
     """
     if isinstance(name, str):
-        name = str(name)
+        name = str(name)  # pyrefly: ignore[unnecessary-type-conversion]
     return name
 
 
@@ -553,7 +553,7 @@ def read_hdf(
                     )
             key = candidate_only_group._v_pathname
         result = store.select(
-            key,
+            key,  # pyrefly: ignore[bad-argument-type]
             where=where,
             start=start,
             stop=stop,
@@ -575,11 +575,11 @@ def read_hdf(
 
 def _is_metadata_of(group: Node, parent_group: Node) -> bool:
     """Check if a given group is a metadata group for a given parent_group."""
-    if group._v_depth <= parent_group._v_depth:
+    if group._v_depth <= parent_group._v_depth:  # pyrefly: ignore[unsupported-operation]
         return False
 
     current = group
-    while current._v_depth > 1:
+    while current._v_depth > 1:  # pyrefly: ignore[unsupported-operation]
         parent = current._v_parent
         if parent == parent_group and current._v_name == "meta":
             return True
@@ -713,7 +713,7 @@ class HDFStore:
         self.open(mode=mode, **kwargs)
 
     def __fspath__(self) -> str:
-        return self._path
+        return self._path  # pyrefly: ignore[no-any-return-implicit]
 
     @property
     def root(self):
@@ -724,7 +724,7 @@ class HDFStore:
 
     @property
     def filename(self) -> str:
-        return self._path
+        return self._path  # pyrefly: ignore[no-any-return-implicit]
 
     def __getitem__(self, key: str):
         return self.get(key)
@@ -753,7 +753,7 @@ class HDFStore:
         node = self.get_node(key)
         if node is not None:
             name = node._v_pathname
-            if key in (name, name[1:]):
+            if key in (name, name[1:]):  # pyrefly: ignore[unsupported-operation]
                 return True
         return False
 
@@ -816,11 +816,11 @@ class HDFStore:
         >>> store.close()  # doctest: +SKIP
         """
         if include == "pandas":
-            return [n._v_pathname for n in self.groups()]
+            return [n._v_pathname for n in self.groups()]  # pyrefly: ignore[bad-return]
 
         elif include == "native":
             assert self._handle is not None  # mypy
-            return [
+            return [  # pyrefly: ignore[bad-return]
                 n._v_pathname for n in self._handle.walk_nodes("/", classname="Table")
             ]
         raise ValueError(
@@ -835,7 +835,7 @@ class HDFStore:
         iterate on key->group
         """
         for g in self.groups():
-            yield g._v_pathname, g
+            yield g._v_pathname, g  # pyrefly: ignore[invalid-yield]
 
     def open(self, mode: str = "a", **kwargs) -> None:
         """
@@ -870,7 +870,9 @@ class HDFStore:
 
         if self._complevel and self._complevel > 0:
             self._filters = _tables().Filters(
-                self._complevel, self._complib, fletcher32=self._fletcher32
+                self._complevel,
+                self._complib,  # pyrefly: ignore[bad-argument-type]
+                fletcher32=self._fletcher32,
             )
 
         if _table_file_open_policy_is_strict and self.is_open:
@@ -880,7 +882,7 @@ class HDFStore:
             )
             raise ValueError(msg)
 
-        self._handle = tables.open_file(self._path, self._mode, **kwargs)
+        self._handle = tables.open_file(self._path, self._mode, **kwargs)  # pyrefly: ignore[bad-argument-type]
 
     def close(self) -> None:
         """
@@ -1621,11 +1623,11 @@ class HDFStore:
 
         # remove the node
         if com.all_none(where, start, stop):
-            s.group._f_remove(recursive=True)
+            s.group._f_remove(recursive=True)  # pyrefly: ignore[unbound-name]
             return None
 
         # delete from the table
-        if not s.is_table:
+        if not s.is_table:  # pyrefly: ignore[unbound-name]
             raise ValueError("can only remove with where on objects written as tables")
         return s.delete(where=where, start=start, stop=stop)
 
@@ -1789,7 +1791,7 @@ class HDFStore:
                 Pandas4Warning,
                 stacklevel=find_stack_level(),
             )
-            dropna = bool(dropna) if dropna is not None else False
+            dropna = bool(dropna) if dropna is not None else False  # pyrefly: ignore[unnecessary-type-conversion]
         else:
             dropna = False
         if format is None:
@@ -2119,7 +2121,7 @@ class HDFStore:
                 else:
                     leaves.append(child._v_name)
 
-            yield (g._v_pathname.rstrip("/"), groups, leaves)
+            yield (g._v_pathname.rstrip("/"), groups, leaves)  # pyrefly: ignore[missing-attribute]
 
     def get_node(self, key: str) -> Node | None:
         """return the node with the key or None if it does not exist"""
@@ -2135,7 +2137,7 @@ class HDFStore:
             return None
 
         assert isinstance(node, _table_mod.Node), type(node)
-        return node
+        return node  # pyrefly: ignore[no-any-return-explicit]
 
     def get_storer(self, key: str) -> GenericFixed | Table:
         """
@@ -2262,13 +2264,13 @@ class HDFStore:
                         index = [a.name for a in s.axes if a.is_indexed]
                     new_store.append(
                         k,
-                        data,
+                        data,  # pyrefly: ignore[bad-argument-type]
                         index=index,
                         data_columns=getattr(s, "data_columns", None),
                         encoding=s.encoding,
                     )
                 else:
-                    new_store.put(k, data, encoding=s.encoding, track_times=False)
+                    new_store.put(k, data, encoding=s.encoding, track_times=False)  # pyrefly: ignore[bad-argument-type]
 
         return new_store
 
@@ -2433,7 +2435,7 @@ class HDFStore:
             "worm": WORMTable,
         }
         try:
-            cls = _TABLE_MAP[tt]  # type: ignore[index]
+            cls = _TABLE_MAP[tt]  # type: ignore[index]  # pyrefly: ignore[bad-index]
         except KeyError as err:
             raise TypeError(
                 f"cannot properly create the storer for: [_TABLE_MAP] [group->"
@@ -2476,7 +2478,7 @@ class HDFStore:
 
         group = self._identify_group(key, append)
 
-        s = self._create_storer(group, format, value, encoding=encoding, errors=errors)
+        s = self._create_storer(group, format, value, encoding=encoding, errors=errors)  # pyrefly: ignore[bad-argument-type]
         if append:
             # raise if we are trying to append to a Fixed format,
             #       or a table that exists (and we are putting)
@@ -2531,7 +2533,7 @@ class HDFStore:
         # remove the node if we are not appending
         if group is not None and not append:
             assert _table_mod is not None  # for mypy
-            children = list(group._v_children.values())
+            children = list(group._v_children.values())  # pyrefly: ignore[missing-attribute]
             # a "meta" subgroup of a stored object holds its metadata (e.g.
             # categories for table-format categoricals), not a nested key
             is_stored_object = getattr(group._v_attrs, "pandas_type", None) is not None
@@ -2579,7 +2581,7 @@ class HDFStore:
             if group is None:
                 group = self._handle.create_group(path, p)
             path = new_path
-        return group
+        return group  # pyrefly: ignore[unbound-name]
 
 
 class TableIterator:
@@ -2639,7 +2641,7 @@ class TableIterator:
         if iterator or chunksize is not None:
             if chunksize is None:
                 chunksize = 100000
-            self.chunksize = int(chunksize)
+            self.chunksize = int(chunksize)  # pyrefly: ignore[unnecessary-type-conversion]
         else:
             self.chunksize = None
 
@@ -2655,8 +2657,8 @@ class TableIterator:
             # the coordinates are already limited to rows in [start, stop), so
             # walk them by position rather than by row number (GH#71278)
             current, end = 0, len(self.coordinates)
-        while current < end:
-            stop = min(current + self.chunksize, end)
+        while current < end:  # pyrefly: ignore[unsupported-operation]
+            stop = min(current + self.chunksize, end)  # pyrefly: ignore[bad-specialization, unsupported-operation]
             if self.coordinates is None:
                 # no `where` filter: iterate by (start, stop) directly so we
                 # don't materialize an np.arange(0, nrows) coordinate array,
@@ -2784,7 +2786,7 @@ class IndexCol:
     @property
     def itemsize(self) -> int:
         # Assumes self.typ has already been initialized
-        return self.typ.itemsize
+        return self.typ.itemsize  # pyrefly: ignore[missing-attribute]
 
     @property
     def kind_attr(self) -> str:
@@ -2833,7 +2835,7 @@ class IndexCol:
         if not hasattr(self.table, "cols"):
             # e.g. if infer hasn't been called yet, self.table will be None.
             return False
-        return getattr(self.table.cols, self.cname).is_indexed
+        return getattr(self.table.cols, self.cname).is_indexed  # pyrefly: ignore[no-any-return-explicit]
 
     def convert(
         self, values: np.ndarray, nan_rep, encoding: str, errors: str
@@ -2884,7 +2886,7 @@ class IndexCol:
         val_kind = self.kind
         # GH#9604: self.nan_rep (set from the persisted per-index sentinel) lets
         # a string Index restore missing values while leaving a literal "nan".
-        values = _maybe_convert(values, val_kind, encoding, errors, self.nan_rep)
+        values = _maybe_convert(values, val_kind, encoding, errors, self.nan_rep)  # pyrefly: ignore[bad-argument-type]
         kwargs = {}
         kwargs["name"] = self.index_name
 
@@ -2902,7 +2904,7 @@ class IndexCol:
             values.dtype, DatetimeTZDtype
         ):
             factory = DatetimeIndex
-        elif val_kind.startswith("timedelta64"):
+        elif val_kind.startswith("timedelta64"):  # pyrefly: ignore[missing-attribute]
             # GH#21466 timedelta values are stored as i8; restore the original
             #  m8[unit] view so we round-trip to TimedeltaIndex (and not to
             #  PeriodIndex/Index via the i8 branches below).
@@ -2910,20 +2912,20 @@ class IndexCol:
                 # legacy file: written before we stored timedelta64 resolution
                 values = values.view("m8[ns]")
             else:
-                values = values.view(val_kind)
+                values = values.view(val_kind)  # pyrefly: ignore[no-matching-overload]
             factory = TimedeltaIndex
         elif values.dtype == "i8" and "freq" in kwargs:
             # PeriodIndex data is stored as i8
             # error: Incompatible types in assignment (expression has type
             # "Callable[[Any, KwArg(Any)], PeriodIndex]", variable has type
             # "Union[Type[Index], Type[DatetimeIndex]]")
-            factory = lambda x, **kwds: PeriodIndex.from_ordinals(  # type: ignore[assignment]
+            factory = lambda x, **kwds: PeriodIndex.from_ordinals(  # type: ignore[assignment]  # pyrefly: ignore[bad-assignment]
                 x, freq=kwds.get("freq", None)
             )._rename(kwds["name"])
 
         # making an Index instance could throw a number of different errors
         try:
-            new_pd_index = factory(values, **kwargs)
+            new_pd_index = factory(values, **kwargs)  # pyrefly: ignore[bad-argument-type]
         except UnicodeEncodeError as err:
             if (
                 errors == "surrogatepass"
@@ -2932,7 +2934,7 @@ class IndexCol:
                 and HAS_PYARROW
             ):
                 kwargs["dtype"] = StringDtype(storage="python", na_value=np.nan)
-                new_pd_index = factory(values, **kwargs)
+                new_pd_index = factory(values, **kwargs)  # pyrefly: ignore[bad-argument-type]
             else:
                 raise
         except ValueError:
@@ -2940,7 +2942,7 @@ class IndexCol:
             # it should be None (see also 'doc example part 2')
             if "freq" in kwargs:
                 kwargs["freq"] = None
-            new_pd_index = factory(values, **kwargs)
+            new_pd_index = factory(values, **kwargs)  # pyrefly: ignore[bad-argument-type]
 
         final_pd_index: Index
         if self.tz is not None and isinstance(new_pd_index, DatetimeIndex):
@@ -2955,11 +2957,11 @@ class IndexCol:
 
     @property
     def attrs(self):
-        return self.table._v_attrs
+        return self.table._v_attrs  # pyrefly: ignore[missing-attribute]
 
     @property
     def description(self):
-        return self.table.description
+        return self.table.description  # pyrefly: ignore[missing-attribute]
 
     @property
     def col(self):
@@ -2972,7 +2974,7 @@ class IndexCol:
         return self.values
 
     def __iter__(self) -> Iterator[Any]:
-        return iter(self.values)
+        return iter(self.values)  # pyrefly: ignore[no-matching-overload]
 
     def maybe_set_size(self, min_itemsize=None) -> None:
         """
@@ -2984,7 +2986,7 @@ class IndexCol:
             if isinstance(min_itemsize, dict):
                 min_itemsize = min_itemsize.get(self.name)
 
-            if min_itemsize is not None and self.typ.itemsize < min_itemsize:
+            if min_itemsize is not None and self.typ.itemsize < min_itemsize:  # pyrefly: ignore[missing-attribute]
                 self.typ = _tables().StringCol(itemsize=min_itemsize, pos=self.pos)
 
     def validate_names(self) -> None:
@@ -3100,7 +3102,7 @@ class IndexCol:
             if (
                 new_metadata is not None
                 and cur_metadata is not None
-                and not array_equivalent(new_metadata, cur_metadata, strict_nan=True)
+                and not array_equivalent(new_metadata, cur_metadata, strict_nan=True)  # pyrefly: ignore[bad-argument-type]
             ):
                 raise ValueError(
                     "cannot append a categorical with different categories "
@@ -3290,7 +3292,7 @@ class DataCol(IndexCol):
             kcap = kind.capitalize()
             col_name = f"{kcap}Col"
 
-        return getattr(_tables(), col_name)
+        return getattr(_tables(), col_name)  # pyrefly: ignore[no-any-return-explicit]
 
     @classmethod
     def get_atom_data(cls, shape, kind: str) -> Col:
@@ -3317,7 +3319,7 @@ class DataCol(IndexCol):
         """validate that we have the same order as the existing & same dtype"""
         if append:
             existing_fields = getattr(self.attrs, self.kind_attr, None)
-            if existing_fields is not None and existing_fields != list(self.values):
+            if existing_fields is not None and existing_fields != list(self.values):  # pyrefly: ignore[bad-argument-type]
                 raise ValueError("appended items do not match existing items in table!")
 
             existing_dtype = getattr(self.attrs, self.dtype_attr, None)
@@ -3326,7 +3328,7 @@ class DataCol(IndexCol):
                     "appended items dtype do not match existing items dtype in table!"
                 )
 
-    def convert(self, values: np.ndarray, nan_rep, encoding: str, errors: str):
+    def convert(self, values: np.ndarray, nan_rep, encoding: str, errors: str):  # pyrefly: ignore[bad-override]
         """
         Convert the data from this selection to the appropriate pandas type.
 
@@ -3376,22 +3378,22 @@ class DataCol(IndexCol):
         dtype = dtype_name
 
         # reverse converts
-        if dtype.startswith("datetime64"):
+        if dtype.startswith("datetime64"):  # pyrefly: ignore[missing-attribute]
             # recreate with tz if indicated
             if dtype == "datetime64":
                 dtype = "datetime64[ns]"
-            converted = _set_tz(converted, tz, dtype)
+            converted = _set_tz(converted, tz, dtype)  # pyrefly: ignore[bad-argument-type]
 
-        elif dtype.startswith("timedelta64"):
+        elif dtype.startswith("timedelta64"):  # pyrefly: ignore[missing-attribute]
             if dtype == "timedelta64":
                 # from before we started storing timedelta64 unit
                 converted = np.asarray(converted, dtype="m8[ns]")
             else:
-                converted = np.asarray(converted, dtype=dtype)
-        elif dtype.startswith("period"):
+                converted = np.asarray(converted, dtype=dtype)  # pyrefly: ignore[no-matching-overload]
+        elif dtype.startswith("period"):  # pyrefly: ignore[missing-attribute]
             # GH#41978 PeriodArray values are stored as i8 ordinals; the
             # PyTables atom has shape (1,) per row, so ravel before wrapping.
-            pdtype = PeriodDtype.construct_from_string(dtype)
+            pdtype = PeriodDtype.construct_from_string(dtype)  # pyrefly: ignore[bad-argument-type]
             converted = PeriodArray._simple_new(
                 np.asarray(converted, dtype="i8").ravel(), dtype=pdtype
             )
@@ -3436,7 +3438,7 @@ class DataCol(IndexCol):
 
         else:
             try:
-                converted = converted.astype(dtype, copy=False)
+                converted = converted.astype(dtype, copy=False)  # pyrefly: ignore[no-matching-overload]
             except TypeError:
                 converted = converted.astype("O", copy=False)
 
@@ -3450,7 +3452,7 @@ class DataCol(IndexCol):
                 # the table-wide nan_rep, which the writer defaulted to "nan"
                 col_nan_rep = nan_rep if nan_rep is not None else "nan"
             converted = _unconvert_string_array(
-                converted,
+                converted,  # pyrefly: ignore[bad-argument-type]
                 nan_rep=col_nan_rep,
                 encoding=encoding,
                 errors=errors,
@@ -3513,10 +3515,10 @@ class Fixed:
         The group node where the table resides.
     """
 
-    pandas_kind: str
+    pandas_kind: str  # pyrefly: ignore[uninitialized-instance-variable]
     format_type: str = "fixed"  # GH#30962 needed by dask
-    obj_type: type[DataFrame | Series]
-    ndim: int
+    obj_type: type[DataFrame | Series]  # pyrefly: ignore[uninitialized-instance-variable]
+    ndim: int  # pyrefly: ignore[uninitialized-instance-variable]
     parent: HDFStore
     is_table: bool = False
 
@@ -3547,12 +3549,12 @@ class Fixed:
             if isinstance(s, (list, tuple)):
                 jshape = ",".join([pprint_thing(x) for x in s])
                 s = f"[{jshape}]"
-            return f"{self.pandas_type:12.12} (shape->{s})"
-        return self.pandas_type
+            return f"{self.pandas_type:12.12} (shape->{s})"  # pyrefly: ignore[invalid-format-spec]
+        return self.pandas_type  # pyrefly: ignore[bad-return]
 
     def set_object_info(self) -> None:
         """set my pandas type"""
-        self.attrs.pandas_type = str(self.pandas_kind)
+        self.attrs.pandas_type = str(self.pandas_kind)  # pyrefly: ignore[unnecessary-type-conversion]
 
     def copy(self) -> Fixed:
         new_self = copy.copy(self)
@@ -3646,7 +3648,7 @@ class Fixed:
         specification must be None
         """
         if com.all_none(where, start, stop):
-            self._handle.remove_node(self.group, recursive=True)
+            self._handle.remove_node(self.group, recursive=True)  # pyrefly: ignore[missing-attribute]
             return None
 
         raise TypeError("cannot delete on an abstract storer")
@@ -3677,7 +3679,7 @@ class GenericFixed(Fixed):
         kwargs = {}
         if index_class == DatetimeIndex:
 
-            def f(values, freq=None, tz=None):  # pyright: ignore[reportRedeclaration]
+            def f(values, freq=None, tz=None):
                 # data are already in UTC, localize and convert if tz present
                 dta = DatetimeArray._simple_new(values.values, dtype=values.dtype)
                 result = DatetimeIndex._simple_new(dta, name=None)
@@ -3807,7 +3809,7 @@ class GenericFixed(Fixed):
                 ret = PeriodArray._simple_new(np.asarray(ret, dtype="i8"), dtype=pdtype)
 
         if transposed:
-            return ret.T
+            return ret.T  # pyrefly: ignore[missing-attribute]
         else:
             return ret
 
@@ -3846,7 +3848,7 @@ class GenericFixed(Fixed):
             setattr(self.attrs, f"{key}_variety", "regular")
             converted = _convert_index("index", index, self.encoding, self.errors)
 
-            self.write_array(key, converted.values)
+            self.write_array(key, converted.values)  # pyrefly: ignore[bad-argument-type]
 
             node = getattr(self.group, key)
             node._v_attrs.kind = converted.kind
@@ -3880,7 +3882,7 @@ class GenericFixed(Fixed):
                 )
             level_key = f"{key}_level{i}"
             conv_level = _convert_index(level_key, lev, self.encoding, self.errors)
-            self.write_array(level_key, conv_level.values)
+            self.write_array(level_key, conv_level.values)  # pyrefly: ignore[bad-argument-type]
             node = getattr(self.group, level_key)
             node._v_attrs.kind = conv_level.kind
             node._v_attrs.name = name
@@ -3924,7 +3926,7 @@ class GenericFixed(Fixed):
     def read_index_node(
         self, node: Node, start: int | None = None, stop: int | None = None
     ) -> Index:
-        data = node[start:stop]
+        data = node[start:stop]  # pyrefly: ignore[bad-index]
         # If the index was an empty array write_array_empty() will
         # have written a sentinel. Here we replace it with the original.
         if "shape" in node._v_attrs and np.prod(node._v_attrs.shape) == 0:
@@ -3955,7 +3957,7 @@ class GenericFixed(Fixed):
             #  inference can only recover str if some non-missing string
             #  survives, so an all-missing index would silently degrade to
             #  object. Pin the dtype the values were written with instead.
-            kwargs["dtype"] = "str"
+            kwargs["dtype"] = "str"  # pyrefly: ignore[unsupported-operation]
 
         if kind in ("date", "object"):
             index = factory(
@@ -3984,7 +3986,7 @@ class GenericFixed(Fixed):
                     and str(err).endswith("surrogates not allowed")
                     and HAS_PYARROW
                 ):
-                    kwargs["dtype"] = StringDtype(storage="python", na_value=np.nan)
+                    kwargs["dtype"] = StringDtype(storage="python", na_value=np.nan)  # pyrefly: ignore[unsupported-operation]
                     index = factory(
                         _unconvert_index(
                             data,
@@ -4000,13 +4002,13 @@ class GenericFixed(Fixed):
 
         index.name = name
 
-        return index
+        return index  # pyrefly: ignore[no-any-return-implicit]
 
     def write_array_empty(self, key: str, value: ArrayLike) -> None:
         """write a 0-len array"""
         # ugly hack for length 0 axes
         arr = np.empty((1,) * value.ndim)
-        self._handle.create_array(self.group, key, arr)
+        self._handle.create_array(self.group, key, arr)  # pyrefly: ignore[missing-attribute]
         node = getattr(self.group, key)
         node._v_attrs.value_type = str(value.dtype)
         node._v_attrs.shape = value.shape
@@ -4017,7 +4019,7 @@ class GenericFixed(Fixed):
         value = extract_array(obj, extract_numpy=True)
 
         if key in self.group:
-            self._handle.remove_node(self.group, key)
+            self._handle.remove_node(self.group, key)  # pyrefly: ignore[missing-attribute]
 
         # Transform needed to interface with pytables row/col notation
         empty_array = value.size == 0
@@ -4037,7 +4039,7 @@ class GenericFixed(Fixed):
         if isinstance(value, BaseStringArray):
             # GH#64180: BaseStringArray must use the VLArray path.
             # Atom.from_dtype does not handle ExtensionDtype.
-            vlarr = self._handle.create_vlarray(
+            vlarr = self._handle.create_vlarray(  # pyrefly: ignore[missing-attribute]
                 self.group, key, _tables().ObjectAtom(), filters=self._filters
             )
             vlarr.append(value.to_numpy())
@@ -4049,7 +4051,7 @@ class GenericFixed(Fixed):
             if self._filters is not None:
                 with suppress(ValueError):
                     # get the atom for this datatype
-                    atom = _tables().Atom.from_dtype(value.dtype)
+                    atom = _tables().Atom.from_dtype(value.dtype)  # pyrefly: ignore[bad-argument-type]
 
             if atom is not None:
                 # We only get here if self._filters is non-None and
@@ -4057,13 +4059,13 @@ class GenericFixed(Fixed):
 
                 # create an empty chunked array and fill it from value
                 if not empty_array:
-                    ca = self._handle.create_carray(
+                    ca = self._handle.create_carray(  # pyrefly: ignore[missing-attribute]
                         self.group, key, atom, value.shape, filters=self._filters
                     )
                     ca[:] = value
 
                 else:
-                    self.write_array_empty(key, value)
+                    self.write_array_empty(key, value)  # pyrefly: ignore[bad-argument-type]
 
             elif value.dtype.type == np.object_:
                 # infer the type, warn if we have a non-string type here
@@ -4087,44 +4089,44 @@ class GenericFixed(Fixed):
                     ws = performance_doc % (inferred_type, key, items)
                     warnings.warn(ws, PerformanceWarning, stacklevel=find_stack_level())
 
-                vlarr = self._handle.create_vlarray(
+                vlarr = self._handle.create_vlarray(  # pyrefly: ignore[missing-attribute]
                     self.group, key, _tables().ObjectAtom(), filters=self._filters
                 )
                 vlarr.append(value)
 
             elif lib.is_np_dtype(value.dtype, "M"):
-                self._handle.create_array(self.group, key, value.view("i8"))
+                self._handle.create_array(self.group, key, value.view("i8"))  # pyrefly: ignore[missing-attribute]
                 getattr(self.group, key)._v_attrs.value_type = str(value.dtype)
             elif isinstance(value.dtype, DatetimeTZDtype):
                 # store as UTC
                 # with a zone
 
                 # error: "ExtensionArray" has no attribute "asi8"
-                self._handle.create_array(
+                self._handle.create_array(  # pyrefly: ignore[missing-attribute]
                     self.group,
                     key,
-                    value.asi8,  # type: ignore[attr-defined]
+                    value.asi8,  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
                 )
 
                 node = getattr(self.group, key)
                 # error: "ExtensionArray" has no attribute "tz"
-                node._v_attrs.tz = _get_tz(value.tz)  # type: ignore[attr-defined]
+                node._v_attrs.tz = _get_tz(value.tz)  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
                 node._v_attrs.value_type = f"datetime64[{value.dtype.unit}]"
             elif lib.is_np_dtype(value.dtype, "m"):
-                self._handle.create_array(self.group, key, value.view("i8"))
+                self._handle.create_array(self.group, key, value.view("i8"))  # pyrefly: ignore[missing-attribute]
                 getattr(self.group, key)._v_attrs.value_type = str(value.dtype)
             elif isinstance(value.dtype, PeriodDtype):
                 # GH#41978 store PeriodArray as i8 ordinals + freq attr
                 # error: "ExtensionArray" has no attribute "asi8"
-                self._handle.create_array(
+                self._handle.create_array(  # pyrefly: ignore[missing-attribute]
                     self.group,
                     key,
-                    value.asi8,  # type: ignore[attr-defined]
+                    value.asi8,  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
                 )
                 node = getattr(self.group, key)
                 node._v_attrs.value_type = str(value.dtype)
             elif empty_array:
-                self.write_array_empty(key, value)
+                self.write_array_empty(key, value)  # pyrefly: ignore[bad-argument-type]
             else:
                 # GH#26144, GH#38305, GH#42070. PeriodDtype intentionally falls
                 # through here; it is handled in a separate effort.
@@ -4137,7 +4139,7 @@ class GenericFixed(Fixed):
                         "NumPy dtypes, datetime64 with timezone, categorical, "
                         "and string extension types."
                     )
-                self._handle.create_array(self.group, key, value)
+                self._handle.create_array(self.group, key, value)  # pyrefly: ignore[missing-attribute]
 
         getattr(self.group, key)._v_attrs.transposed = transposed
 
@@ -4146,7 +4148,7 @@ class SeriesFixed(GenericFixed):
     pandas_kind = "series"
     attributes = ["name"]
 
-    name: Hashable
+    name: Hashable  # pyrefly: ignore[uninitialized-instance-variable]
 
     @property
     def shape(self) -> tuple[int] | None:
@@ -4200,7 +4202,7 @@ class SeriesFixed(GenericFixed):
 class BlockManagerFixed(GenericFixed):
     attributes = ["ndim", "nblocks"]
 
-    nblocks: int
+    nblocks: int  # pyrefly: ignore[uninitialized-instance-variable]
 
     @property
     def shape(self) -> list[int] | None:
@@ -4259,7 +4261,7 @@ class BlockManagerFixed(GenericFixed):
 
         for i in range(self.nblocks):
             blk_items = self.read_index(f"block{i}_items")
-            values = self.read_array(f"block{i}_values", start=_start, stop=_stop)
+            values = self.read_array(f"block{i}_values", start=_start, stop=_stop)  # pyrefly: ignore[unbound-name]
 
             columns = items[items.get_indexer(blk_items)]
             arr = values.T
@@ -4336,11 +4338,11 @@ class Table(Fixed):
 
     pandas_kind = "wide_table"
     format_type: str = "table"  # GH#30962 needed by dask
-    table_type: str
-    levels: int | list[Hashable] = 1  # pyright: ignore[reportRedeclaration]
+    table_type: str  # pyrefly: ignore[uninitialized-instance-variable]
+    levels: int | list[Hashable] = 1
     is_table = True
 
-    metadata: list[Any]
+    metadata: list[Any]  # pyrefly: ignore[uninitialized-instance-variable]
 
     def __init__(
         self,
@@ -4375,6 +4377,7 @@ class Table(Fixed):
 
         jindex_axes = ",".join([a.name for a in self.index_axes])
         return (
+            # pyrefly: ignore[invalid-format-spec]
             f"{self.pandas_type:12.12} "
             f"(typ->{self.table_type_short},nrows->{self.nrows},"
             f"ncols->{self.ncols},indexers->[{jindex_axes}]{dc})"
@@ -4405,9 +4408,9 @@ class Table(Fixed):
                 # show the error for the specific axes
                 # Argument 1 to "enumerate" has incompatible type
                 # "Optional[Any]"; expected "Iterable[Any]"  [arg-type]
-                for i, sax in enumerate(sv):  # type: ignore[arg-type]
+                for i, sax in enumerate(sv):  # type: ignore[arg-type]  # pyrefly: ignore[not-iterable]
                     # Value of type "Optional[Any]" is not indexable  [index]
-                    oax = ov[i]  # type: ignore[index]
+                    oax = ov[i]  # type: ignore[index]  # pyrefly: ignore[unsupported-operation]
                     if sax != oax:
                         if c == "values_axes" and sax.kind != oax.kind:
                             raise ValueError(
@@ -4458,7 +4461,7 @@ class Table(Fixed):
     @property
     def nrows_expected(self) -> int:
         """based on our axes, compute the expected nrows"""
-        return np.prod([i.cvalues.shape[0] for i in self.index_axes])
+        return np.prod([i.cvalues.shape[0] for i in self.index_axes])  # pyrefly: ignore[missing-attribute]
 
     @property
     def is_exists(self) -> bool:
@@ -4476,11 +4479,11 @@ class Table(Fixed):
 
     @property
     def dtype(self):
-        return self.table.dtype
+        return self.table.dtype  # pyrefly: ignore[missing-attribute]
 
     @property
     def description(self):
-        return self.table.description
+        return self.table.description  # pyrefly: ignore[missing-attribute]
 
     @property
     def axes(self) -> itertools.chain[IndexCol]:
@@ -4489,7 +4492,7 @@ class Table(Fixed):
     @property
     def ncols(self) -> int:
         """the number of total columns in the values axes"""
-        return sum(len(a.values) for a in self.values_axes)
+        return sum(len(a.values) for a in self.values_axes)  # pyrefly: ignore[bad-argument-type]
 
     @property
     def is_transposed(self) -> bool:
@@ -4500,8 +4503,8 @@ class Table(Fixed):
         """return a tuple of my permutated axes, non_indexable at the front"""
         return tuple(
             itertools.chain(
-                [int(a[0]) for a in self.non_index_axes],
-                [int(a.axis) for a in self.index_axes],
+                [int(a[0]) for a in self.non_index_axes],  # pyrefly: ignore[unnecessary-type-conversion]
+                [int(a.axis) for a in self.index_axes],  # pyrefly: ignore[bad-argument-type]
             )
         )
 
@@ -4565,7 +4568,7 @@ class Table(Fixed):
 
     def set_attrs(self) -> None:
         """set our table type & indexables"""
-        self.attrs.table_type = str(self.table_type)
+        self.attrs.table_type = str(self.table_type)  # pyrefly: ignore[unnecessary-type-conversion]
         self.attrs.index_cols = self.index_cols()
         self.attrs.values_cols = self.values_cols()
         self.attrs.non_index_axes = self.non_index_axes
@@ -4592,9 +4595,9 @@ class Table(Fixed):
         self.nan_rep = getattr(self.attrs, "nan_rep", None)
         self.encoding = _ensure_encoding(getattr(self.attrs, "encoding", None))
         self.errors = getattr(self.attrs, "errors", "strict")
-        self.levels: list[Hashable] = getattr(self.attrs, "levels", None) or []  # pyright: ignore[reportRedeclaration]
+        self.levels: list[Hashable] = getattr(self.attrs, "levels", None) or []
         self.index_axes = [a for a in self.indexables if a.is_an_indexable]
-        self.values_axes = [a for a in self.indexables if not a.is_an_indexable]
+        self.values_axes = [a for a in self.indexables if not a.is_an_indexable]  # pyrefly: ignore[bad-assignment]
 
     def validate_min_itemsize(self, min_itemsize) -> None:
         """
@@ -4623,7 +4626,7 @@ class Table(Fixed):
         _indexables = []
 
         desc = self.description
-        table_attrs = self.table.attrs
+        table_attrs = self.table.attrs  # pyrefly: ignore[missing-attribute]
         # GH#9604: levels / the MultiIndex-level marker live on the group attrs
         # (self.attrs), not the table-node attrs used for per-column metadata.
         levels_attr = getattr(self.attrs, "levels", None)
@@ -4684,7 +4687,7 @@ class Table(Fixed):
             dtype = getattr(table_attrs, f"{c}_dtype", None)
             # Argument 1 to "_dtype_to_kind" has incompatible type
             # "Optional[Any]"; expected "str"  [arg-type]
-            kind = _dtype_to_kind(dtype)  # type: ignore[arg-type]
+            kind = _dtype_to_kind(dtype)  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
 
             md = self.read_metadata(c)
             # TODO: figure out why these two versions of `meta` dont always match.
@@ -4771,7 +4774,7 @@ class Table(Fixed):
 
         table = self.table
         for c in columns:
-            v = getattr(table.cols, c, None)
+            v = getattr(table.cols, c, None)  # pyrefly: ignore[missing-attribute]
             if v is not None:
                 # remove the index if the kind/optlevel have changed
                 if v.is_indexed:
@@ -5015,8 +5018,8 @@ class Table(Fixed):
 
         # Now we can construct our new index axis
         idx = axes[0]
-        a = obj.axes[idx]
-        axis_name = obj._get_axis_name(idx)
+        a = obj.axes[idx]  # pyrefly: ignore[bad-index]
+        axis_name = obj._get_axis_name(idx)  # pyrefly: ignore[bad-argument-type]
         # GH#9604: reuse the string-Index NaN sentinel persisted by an earlier
         # append so it is stable across chunks; if none has been persisted yet
         # but this chunk introduces a missing value, choose the sentinel against
@@ -5027,15 +5030,16 @@ class Table(Fixed):
             existing_index_col = self.index_axes[0]
             existing_nan_rep = existing_index_col.nan_rep
             if existing_index_col.kind == "string" and not hasattr(
-                self.table.attrs, existing_index_col.nan_rep_attr
+                self.table.attrs,  # pyrefly: ignore[missing-attribute]
+                existing_index_col.nan_rep_attr,
             ):
                 # _read_index_nan_rep assumes "nan" is the sentinel of a file
                 # written before one was persisted, which only holds if such a
                 # value is stored. Without one the column has no sentinel to
                 # protect, so a literal "nan" may still be appended to it. Test
                 # the raw bytes rather than decoding a possibly large column.
-                stored = getattr(self.table.cols, existing_index_col.cname)[:]
-                if not (stored == existing_nan_rep.encode(self.encoding)).any():
+                stored = getattr(self.table.cols, existing_index_col.cname)[:]  # pyrefly: ignore[missing-attribute]
+                if not (stored == existing_nan_rep.encode(self.encoding)).any():  # pyrefly: ignore[missing-attribute]
                     existing_nan_rep = None
             if (
                 existing_nan_rep is None
@@ -5059,7 +5063,7 @@ class Table(Fixed):
         #  we know it will have pos=0
         new_index.set_pos(0)
 
-        if table_exists and new_index.kind == existing_index_col.kind == "integer":
+        if table_exists and new_index.kind == existing_index_col.kind == "integer":  # pyrefly: ignore[unbound-name]
             # A PeriodIndex is stored as its i8 ordinals with kind "integer", so
             # freq is the only thing separating it from a plain integer index.
             # Check it before update_info silently overwrites the stored freq,
@@ -5091,7 +5095,7 @@ class Table(Fixed):
 
         # tz can only differ within a matching kind; a differing one already
         # gets validate_attr's more specific message.
-        if table_exists and new_index.kind == existing_index_col.kind:
+        if table_exists and new_index.kind == existing_index_col.kind:  # pyrefly: ignore[unbound-name]
             _check_tz_conflict(
                 new_index.name,
                 new_info.get(new_index.name, {}).get("tz"),
@@ -5185,7 +5189,7 @@ class Table(Fixed):
             if uses_col_nan_rep:
                 col_nan_rep = _make_data_col_nan_rep(
                     blk.values,
-                    b_items,
+                    b_items,  # pyrefly: ignore[bad-argument-type]
                     existing_col,
                     self.table,
                     self.encoding,
@@ -5201,7 +5205,7 @@ class Table(Fixed):
                 nan_rep=block_nan_rep,
                 encoding=self.encoding,
                 errors=self.errors,
-                columns=b_items,
+                columns=b_items,  # pyrefly: ignore[bad-argument-type]
             )
 
             typ = klass._get_atom(data_converted)
@@ -5212,9 +5216,9 @@ class Table(Fixed):
 
             meta = metadata = ordered = None
             if isinstance(data_converted.dtype, CategoricalDtype):
-                ordered = data_converted.ordered
+                ordered = data_converted.ordered  # pyrefly: ignore[missing-attribute]
                 meta = "category"
-                metadata = np.asarray(data_converted.categories).ravel()
+                metadata = np.asarray(data_converted.categories).ravel()  # pyrefly: ignore[missing-attribute]
             elif isinstance(blk.dtype, StringDtype):
                 meta = str(blk.dtype)
 
@@ -5388,7 +5392,7 @@ class Table(Fixed):
         # apply the selection filters (but keep in the same order)
         if selection.filter is not None:
             for field, op, filt in selection.filter.format():
-                obj = process_filter(field, filt, op)
+                obj = process_filter(field, filt, op)  # pyrefly: ignore[unbound-name]
 
         return obj
 
@@ -5407,7 +5411,7 @@ class Table(Fixed):
         d = {"name": "table", "expectedrows": expectedrows}
 
         # description from the axes & values
-        d["description"] = {a.cname: a.typ for a in self.axes}
+        d["description"] = {a.cname: a.typ for a in self.axes}  # pyrefly: ignore[bad-assignment]
 
         if complib:
             if complevel is None:
@@ -5417,7 +5421,7 @@ class Table(Fixed):
                 complib=complib,
                 fletcher32=fletcher32 or self._fletcher32,
             )
-            d["filters"] = filters
+            d["filters"] = filters  # pyrefly: ignore[bad-assignment]
         elif self._filters is not None:
             d["filters"] = self._filters
 
@@ -5503,7 +5507,7 @@ class Table(Fixed):
                     )
 
                 # column must be an indexable or a data column
-                c = getattr(self.table.cols, column)
+                c = getattr(self.table.cols, column)  # pyrefly: ignore[missing-attribute]
                 a.set_info(self.info)
                 col_values = a.convert(
                     c[start:stop],
@@ -5512,7 +5516,7 @@ class Table(Fixed):
                     errors=self.errors,
                 )
                 cvs = col_values[1]
-                dtype = getattr(self.table.attrs, f"{column}_meta", None)
+                dtype = getattr(self.table.attrs, f"{column}_meta", None)  # pyrefly: ignore[missing-attribute]
                 return Series(cvs, name=column, copy=False, dtype=dtype)
 
         raise KeyError(f"column [{column}] not found in the table")
@@ -5554,7 +5558,7 @@ class AppendableTable(Table):
     table_type = "appendable"
 
     # error: Signature of "write" incompatible with supertype "Fixed"
-    def write(  # type: ignore[override]
+    def write(  # type: ignore[override]  # pyrefly: ignore[bad-override]
         self,
         obj,
         axes=None,
@@ -5571,7 +5575,7 @@ class AppendableTable(Table):
         track_times: bool = True,
     ) -> None:
         if not append and self.is_exists:
-            self._handle.remove_node(self.group, "table")
+            self._handle.remove_node(self.group, "table")  # pyrefly: ignore[missing-attribute]
 
         # create the axes
         table = self._create_axes(
@@ -5591,7 +5595,7 @@ class AppendableTable(Table):
             options = table.create_description(
                 complib=complib,
                 complevel=complevel,
-                fletcher32=fletcher32,
+                fletcher32=fletcher32,  # pyrefly: ignore[bad-argument-type]
                 expectedrows=expectedrows,
             )
 
@@ -5601,7 +5605,7 @@ class AppendableTable(Table):
             options["track_times"] = track_times
 
             # create the table
-            table._handle.create_table(table.group, **options)
+            table._handle.create_table(table.group, **options)  # pyrefly: ignore[missing-attribute]
 
         # update my info
         table.attrs.info = table.info
@@ -5626,7 +5630,7 @@ class AppendableTable(Table):
             for a in self.values_axes:
                 # figure the mask: only do if we can successfully process this
                 # column, otherwise ignore the mask
-                mask = isna(a.data).all(axis=0)
+                mask = isna(a.data).all(axis=0)  # pyrefly: ignore[missing-attribute]
                 if isinstance(mask, np.ndarray):
                     masks.append(mask.astype("u1", copy=False))
 
@@ -5647,7 +5651,7 @@ class AppendableTable(Table):
         # transpose the values so first dimension is last
         # reshape the values if needed
         values = [a.take_data() for a in self.values_axes]
-        values = [v.transpose(np.roll(np.arange(v.ndim), v.ndim - 1)) for v in values]
+        values = [v.transpose(np.roll(np.arange(v.ndim), v.ndim - 1)) for v in values]  # pyrefly: ignore[missing-attribute]
         bvalues = []
         for i, v in enumerate(values):
             new_shape = (nrows, *self.dtype[names[nindexes + i]].shape)
@@ -5667,7 +5671,7 @@ class AppendableTable(Table):
 
             self.write_data_chunk(
                 rows,
-                indexes=[a[start_i:end_i] for a in indexes],  # pyright: ignore[reportOptionalSubscript]
+                indexes=[a[start_i:end_i] for a in indexes],  # pyrefly: ignore[unsupported-operation]
                 mask=mask[start_i:end_i] if mask is not None else None,
                 values=[v[start_i:end_i] for v in bvalues],
             )
@@ -5713,8 +5717,8 @@ class AppendableTable(Table):
                 rows = rows[m]
 
         if len(rows):
-            self.table.append(rows)
-            self.table.flush()
+            self.table.append(rows)  # pyrefly: ignore[missing-attribute]
+            self.table.flush()  # pyrefly: ignore[missing-attribute]
 
     def delete(
         self, where=None, start: int | None = None, stop: int | None = None
@@ -5723,13 +5727,13 @@ class AppendableTable(Table):
         if where is None or not len(where):
             if start is None and stop is None:
                 nrows = self.nrows
-                self._handle.remove_node(self.group, recursive=True)
+                self._handle.remove_node(self.group, recursive=True)  # pyrefly: ignore[missing-attribute]
             else:
                 # pytables<3.0 would remove a single row with stop=None
                 if stop is None:
                     stop = self.nrows
-                nrows = self.table.remove_rows(start=start, stop=stop)
-                self.table.flush()
+                nrows = self.table.remove_rows(start=start, stop=stop)  # pyrefly: ignore[missing-attribute]
+                self.table.flush()  # pyrefly: ignore[missing-attribute]
             return nrows
 
         # infer the data kind
@@ -5766,12 +5770,12 @@ class AppendableTable(Table):
             pg = groups.pop()
             for g in reversed(groups):
                 rows = sorted_series.take(range(g, pg))
-                table.remove_rows(
+                table.remove_rows(  # pyrefly: ignore[missing-attribute]
                     start=rows[rows.index[0]], stop=rows[rows.index[-1]] + 1
                 )
                 pg = g
 
-            self.table.flush()
+            self.table.flush()  # pyrefly: ignore[missing-attribute]
 
         # return the number of rows removed
         return ln
@@ -5796,7 +5800,7 @@ class AppendableFrameTable(AppendableTable):
             obj = obj.T
         return obj
 
-    def read(
+    def read(  # pyrefly: ignore[bad-override]
         self,
         where=None,
         columns=None,
@@ -5880,7 +5884,7 @@ class AppendableFrameTable(AppendableTable):
 
             # If str / string dtype is stored in meta, use that.
             for column in cols_:
-                dtype = getattr(self.table.attrs, f"{column}_meta", None)
+                dtype = getattr(self.table.attrs, f"{column}_meta", None)  # pyrefly: ignore[missing-attribute]
                 if dtype in ["str", "string"]:
                     df[column] = df[column].astype(dtype)
             frames.append(df)
@@ -5913,14 +5917,14 @@ class AppendableSeriesTable(AppendableFrameTable):
         return obj
 
     # error: Signature of "write" incompatible with supertype "Fixed"
-    def write(self, obj, data_columns=None, **kwargs) -> None:  # type: ignore[override]
+    def write(self, obj, data_columns=None, **kwargs) -> None:  # type: ignore[override]  # pyrefly: ignore[bad-override]
         """we are going to write this as a frame table"""
         if not isinstance(obj, DataFrame):
             name = obj.name or "values"
             obj = obj.to_frame(name)
         super().write(obj=obj, data_columns=obj.columns.tolist(), **kwargs)
 
-    def read(
+    def read(  # pyrefly: ignore[bad-override]
         self,
         where=None,
         columns=None,
@@ -5935,9 +5939,9 @@ class AppendableSeriesTable(AppendableFrameTable):
                     columns.insert(0, n)
         s = super().read(where=where, columns=columns, start=start, stop=stop)
         if is_multi_index:
-            s = s.set_index(self.levels)
+            s = s.set_index(self.levels)  # pyrefly: ignore[missing-attribute]
 
-        s = s.iloc[:, 0]
+        s = s.iloc[:, 0]  # pyrefly: ignore[missing-attribute]
 
         # remove the default name
         if s.name == "values":
@@ -5952,7 +5956,7 @@ class AppendableMultiSeriesTable(AppendableSeriesTable):
     table_type = "appendable_multiseries"
 
     #  error: Signature of "write" incompatible with supertype "Fixed"
-    def write(self, obj, **kwargs) -> None:  # type: ignore[override]
+    def write(self, obj, **kwargs) -> None:  # type: ignore[override]  # pyrefly: ignore[bad-override]
         """we are going to write this as a frame table"""
         name = obj.name or "values"
         newobj, self.levels = self.validate_multiindex(obj)
@@ -5970,7 +5974,7 @@ class GenericTable(AppendableFrameTable):
     table_type = "generic_table"
     ndim = 2
     obj_type = DataFrame
-    levels: list[Hashable]
+    levels: list[Hashable]  # pyrefly: ignore[bad-override-mutable-attribute, uninitialized-instance-variable]
 
     @property
     def pandas_type(self) -> str:
@@ -5987,11 +5991,11 @@ class GenericTable(AppendableFrameTable):
         self.levels = []
 
         self.index_axes = [a for a in self.indexables if a.is_an_indexable]
-        self.values_axes = [a for a in self.indexables if not a.is_an_indexable]
+        self.values_axes = [a for a in self.indexables if not a.is_an_indexable]  # pyrefly: ignore[bad-assignment]
         self.data_columns = [a.name for a in self.values_axes]
 
     @cache_readonly
-    def indexables(self):
+    def indexables(self):  # pyrefly: ignore[bad-override]
         """create the indexables from the table description"""
         d = self.description
 
@@ -6026,7 +6030,7 @@ class GenericTable(AppendableFrameTable):
         return _indexables
 
     # error: Signature of "write" incompatible with supertype "AppendableTable"
-    def write(self, **kwargs) -> None:  # type: ignore[override]
+    def write(self, **kwargs) -> None:  # type: ignore[override]  # pyrefly: ignore[bad-override]
         raise NotImplementedError("cannot write on a generic table")
 
 
@@ -6043,7 +6047,7 @@ class AppendableMultiFrameTable(AppendableFrameTable):
         return "appendable_multi"
 
     # error: Signature of "write" incompatible with supertype "Fixed"
-    def write(self, obj, data_columns=None, **kwargs) -> None:  # type: ignore[override]
+    def write(self, obj, data_columns=None, **kwargs) -> None:  # type: ignore[override]  # pyrefly: ignore[bad-override]
         if data_columns is None:
             data_columns = []
         elif data_columns is True:
@@ -6063,7 +6067,7 @@ class AppendableMultiFrameTable(AppendableFrameTable):
         stop: int | None = None,
     ) -> DataFrame:
         df = super().read(where=where, columns=columns, start=start, stop=stop)
-        df = df.set_index(self.levels)
+        df = df.set_index(self.levels)  # pyrefly: ignore[missing-attribute]
 
         # remove names for 'level_%d'
         df.index = df.index.set_names(
@@ -6140,7 +6144,7 @@ def _set_tz(
     unit = cast("TimeUnit", unit)
     # error: Argument "tz" to "tz_to_dtype" has incompatible type
     #  "str | tzinfo | None"; expected "tzinfo"
-    dtype = tz_to_dtype(tz=tz, unit=unit)  # type: ignore[arg-type]
+    dtype = tz_to_dtype(tz=tz, unit=unit)  # type: ignore[arg-type]  # pyrefly: ignore[no-matching-overload]
     dta = DatetimeArray._from_sequence(values, dtype=dtype)
     return dta
 
@@ -6306,7 +6310,7 @@ def _convert_index(
 
     # error: Argument 1 to "_get_data_and_dtype_name" has incompatible type "Index";
     # expected "Union[ExtensionArray, ndarray]"
-    converted, dtype_name = _get_data_and_dtype_name(index)  # type: ignore[arg-type]
+    converted, dtype_name = _get_data_and_dtype_name(index)  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
     kind = _dtype_to_kind(dtype_name)
     atom = DataIndexableCol._get_atom(converted)
 
@@ -6362,6 +6366,7 @@ def _convert_index(
                 # A real value equal to the sentinel is indistinguishable from a
                 # missing value on read; refuse rather than silently corrupt it.
                 raise ValueError(
+                    # pyrefly: ignore[unnecessary-type-conversion]
                     f"Cannot store the string {str(nan_rep)!r} in Index column "
                     f"[{name}]: it collides with the sentinel used to encode "
                     "missing values in this column"
@@ -6746,7 +6751,9 @@ class Selection:
                 # start/stop are None on the read_coordinates paths, which is how
                 #  an out-of-range coordinate used to reach PyTables unchecked
                 start, stop = _resolve_row_window(
-                    self.start, self.stop, self.table.nrows
+                    self.start,
+                    self.stop,
+                    self.table.nrows,  # pyrefly: ignore[bad-argument-type]
                 )
                 if where.dtype == np.bool_:
                     self.coordinates = np.arange(start, stop)[where]
@@ -6762,7 +6769,7 @@ class Selection:
                     self.coordinates = where
 
         if self.coordinates is None:
-            self.terms = self.generate(where)
+            self.terms = self.generate(where)  # pyrefly: ignore[no-matching-overload]
 
             # create the numexpr & the filter
             if self.terms is not None:
@@ -6834,7 +6841,7 @@ class Selection:
         if self.condition is not None:
             self._warn_if_unreliable_or()
             try:
-                return self.table.table.read_where(
+                return self.table.table.read_where(  # pyrefly: ignore[missing-attribute]
                     self.condition.format(), start=self.start, stop=self.stop
                 )
             except ValueError as err:
@@ -6854,18 +6861,18 @@ class Selection:
                     "not use the column index."
                 ) from err
         elif self.coordinates is not None:
-            return self.table.table.read_coordinates(self.coordinates)
-        return self.table.table.read(start=self.start, stop=self.stop)
+            return self.table.table.read_coordinates(self.coordinates)  # pyrefly: ignore[missing-attribute]
+        return self.table.table.read(start=self.start, stop=self.stop)  # pyrefly: ignore[missing-attribute]
 
     def select_coords(self):
         """
         generate the selection
         """
-        start, stop = _resolve_row_window(self.start, self.stop, self.table.nrows)
+        start, stop = _resolve_row_window(self.start, self.stop, self.table.nrows)  # pyrefly: ignore[bad-argument-type]
 
         if self.condition is not None:
             self._warn_if_unreliable_or()
-            coords = self.table.table.get_where_list(
+            coords = self.table.table.get_where_list(  # pyrefly: ignore[missing-attribute]
                 self.condition.format(), start=start, stop=stop, sort=True
             )
         elif self.coordinates is not None:
@@ -6884,7 +6891,9 @@ class Selection:
             #  (GH#12953).
             for field, op, filt in self.filter.format():
                 data = self.table.read_column(
-                    field, start=coords.min(), stop=coords.max() + 1
+                    field,
+                    start=coords.min(),  # pyrefly: ignore[bad-argument-type]
+                    stop=coords.max() + 1,  # pyrefly: ignore[bad-argument-type]
                 )
-                coords = coords[op(data.iloc[coords - coords.min()], filt).values]
+                coords = coords[op(data.iloc[coords - coords.min()], filt).values]  # pyrefly: ignore[missing-attribute]
         return coords

@@ -241,7 +241,7 @@ def _gen_list_of_colors_from_iterable(color: Collection[Color]) -> Iterator[Colo
 
 def _is_floats_color(color: Color | Collection[Color]) -> bool:
     """Check if color comprises a sequence of floats representing color."""
-    return bool(
+    return bool(  # pyrefly: ignore[unnecessary-type-conversion]
         is_list_like(color)
         and (len(color) == 3 or len(color) == 4)
         and all(isinstance(x, (int, float)) for x in color)
@@ -257,7 +257,7 @@ def _get_colors_from_color_type(color_type: str, num_colors: int) -> list[Color]
             for c in itertools.islice(prop_cycle, min(num_colors, len(prop_cycle)))
         ]
     elif color_type == "random":
-        return np.random.default_rng(num_colors).random((num_colors, 3)).tolist()
+        return np.random.default_rng(num_colors).random((num_colors, 3)).tolist()  # pyrefly: ignore[no-any-return-explicit]
     else:
         raise ValueError("color_type must be either 'default' or 'random'")
 
@@ -288,7 +288,7 @@ def _is_single_string_color(color: Color) -> bool:
     try:
         # error: Argument 1 to "to_rgba" of "ColorConverter" has incompatible type
         # "str | Sequence[float]"; expected "tuple[float, float, float] | ..."
-        conv.to_rgba(color)  # type: ignore[arg-type]
+        conv.to_rgba(color)  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
     except ValueError:
         return False
     else:

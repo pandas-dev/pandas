@@ -90,7 +90,7 @@ class BooleanDtype(BaseMaskedDtype):
     Length: 3, dtype: boolean
     """
 
-    name: ClassVar[str] = "boolean"
+    name: ClassVar[str] = "boolean"  # pyrefly: ignore[bad-override]
 
     # The value used to fill '_data' to avoid upcasting
     _internal_fill_value = False
@@ -98,7 +98,7 @@ class BooleanDtype(BaseMaskedDtype):
     # https://github.com/python/mypy/issues/4125
     # error: Signature of "type" incompatible with supertype "BaseMaskedDtype"
     @property
-    def type(self) -> type:  # type: ignore[override]
+    def type(self) -> type:  # type: ignore[override]  # pyrefly: ignore[bad-override, not-a-type]
         return np.bool_
 
     @property
@@ -224,9 +224,9 @@ def coerce_to_array(
         values[mask_values] = False
     elif isinstance(getattr(values, "dtype", None), CategoricalDtype):
         # convert each category once; Categorical.astype(bool) can warn here
-        cat_values, _ = coerce_to_array(values.categories._values)
-        mask_values = values.codes == -1
-        values = take_nd(cat_values, values.codes, fill_value=False)
+        cat_values, _ = coerce_to_array(values.categories._values)  # pyrefly: ignore[missing-attribute]
+        mask_values = values.codes == -1  # pyrefly: ignore[missing-attribute]
+        values = take_nd(cat_values, values.codes, fill_value=False)  # pyrefly: ignore[missing-attribute]
     elif isinstance(values, ExtensionArray):
         mask_values = np.asarray(values.isna(), dtype=bool)
         values_bool = np.zeros(len(values), dtype=bool)
@@ -385,7 +385,7 @@ class BooleanArray(BaseMaskedArray):
     _HANDLED_TYPES = (np.ndarray, numbers.Number, bool, np.bool_)
 
     @classmethod
-    def _coerce_to_array(
+    def _coerce_to_array(  # pyrefly: ignore[bad-override-param-name]
         cls, value, *, dtype: DtypeObj, copy: bool = False
     ) -> tuple[np.ndarray, np.ndarray]:
         if dtype:

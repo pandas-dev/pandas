@@ -215,7 +215,7 @@ class PyArrowImpl(BaseImpl):
         import pyarrow.parquet
 
         # import utils to register the pyarrow extension types
-        import pandas.core.arrays.arrow.extension_types  # pyright: ignore[reportUnusedImport] # noqa: F401
+        import pandas.core.arrays.arrow.extension_types  # noqa: F401
 
         self.api = pyarrow
 
@@ -454,7 +454,7 @@ class FastParquetImpl(BaseImpl):
                     "make_block is deprecated",
                     Pandas4Warning,
                 )
-                return parquet_file.to_pandas(
+                return parquet_file.to_pandas(  # pyrefly: ignore[no-any-return-explicit]
                     columns=columns, filters=filters, **kwargs
                 )
         finally:

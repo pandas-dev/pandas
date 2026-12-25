@@ -197,19 +197,19 @@ class BaseBlockManager(PandasObject):
 
     __slots__ = ()
 
-    _blknos: npt.NDArray[np.intp]
-    _blklocs: npt.NDArray[np.intp]
+    _blknos: npt.NDArray[np.intp]  # pyrefly: ignore[uninitialized-instance-variable]
+    _blklocs: npt.NDArray[np.intp]  # pyrefly: ignore[uninitialized-instance-variable]
     # (blocks, value): an entry is valid only while its blocks are self.blocks
-    _dtypes_cache: tuple[tuple[Block, ...], npt.NDArray[np.object_]] | None
-    blocks: tuple[Block, ...]
-    axes: list[Index]
+    _dtypes_cache: tuple[tuple[Block, ...], npt.NDArray[np.object_]] | None  # pyrefly: ignore[uninitialized-instance-variable]
+    blocks: tuple[Block, ...]  # pyrefly: ignore[uninitialized-instance-variable]
+    axes: list[Index]  # pyrefly: ignore[uninitialized-instance-variable]
 
     @property
     def ndim(self) -> int:
         raise NotImplementedError
 
-    _known_consolidated: bool
-    _is_consolidated: bool
+    _known_consolidated: bool  # pyrefly: ignore[uninitialized-instance-variable]
+    _is_consolidated: bool  # pyrefly: ignore[uninitialized-instance-variable]
 
     def __init__(self, blocks, axes, verify_integrity: bool = True) -> None:
         raise NotImplementedError
@@ -602,7 +602,7 @@ class BaseBlockManager(PandasObject):
                     blk_loc, inverse = np.unique(blk_loc, return_inverse=True)
                     values = values[blk_loc]
                     # "T" has no attribute "_iset_split_block"
-                    self._iset_split_block(  # type: ignore[attr-defined]
+                    self._iset_split_block(  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
                         0, blk_loc, values
                     )
 
@@ -894,7 +894,7 @@ class BaseBlockManager(PandasObject):
                     new_blocks.append(NumpyBlock(vals, blk.mgr_locs, ndim=2))
                 else:
                     new_blocks.append(
-                        blk.take_nd(
+                        blk.take_nd(  # pyrefly: ignore[bad-argument-type]
                             indexer,
                             axis=1,
                             fill_value=(
@@ -908,7 +908,7 @@ class BaseBlockManager(PandasObject):
         if self.ndim == 2:
             new_axes[1 - axis] = self.axes[1 - axis].view()
 
-        new_mgr = type(self).from_blocks(new_blocks, new_axes)
+        new_mgr = type(self).from_blocks(new_blocks, new_axes)  # pyrefly: ignore[bad-argument-type]
         if axis == 1:
             # We can avoid the need to rebuild these
             new_mgr._blknos = self.blknos.copy()
@@ -960,7 +960,7 @@ class BaseBlockManager(PandasObject):
                 if sllen == 0:
                     return
                 bp = BlockPlacement(slice(0, sllen))
-                yield blk.getitem_block_columns(slobj, new_mgr_locs=bp)
+                yield blk.getitem_block_columns(slobj, new_mgr_locs=bp)  # pyrefly: ignore[bad-argument-type]
                 return
             elif not allow_fill or self.ndim == 1:
                 if allow_fill and fill_value is None:
@@ -969,7 +969,7 @@ class BaseBlockManager(PandasObject):
                 if not allow_fill and only_slice:
                     # GH#33597 slice instead of take, so we get
                     #  views instead of copies
-                    for i, ml in enumerate(slobj):
+                    for i, ml in enumerate(slobj):  # pyrefly: ignore[not-iterable]
                         yield blk.getitem_block_columns(
                             slice(ml, ml + 1),
                             new_mgr_locs=BlockPlacement(i),
@@ -978,7 +978,7 @@ class BaseBlockManager(PandasObject):
                 else:
                     bp = BlockPlacement(slice(0, sllen))
                     yield blk.take_nd(
-                        slobj,
+                        slobj,  # pyrefly: ignore[bad-argument-type]
                         axis=0,
                         new_mgr_locs=bp,
                         fill_value=fill_value,
@@ -1037,7 +1037,7 @@ class BaseBlockManager(PandasObject):
                     #  we may try to only slice
                     taker = blklocs[mgr_locs.indexer]
                     max_len = max(len(mgr_locs), taker.max() + 1)
-                    taker = lib.maybe_indices_to_slice(taker, max_len)
+                    taker = lib.maybe_indices_to_slice(taker, max_len)  # pyrefly: ignore[bad-argument-type]
 
                     if isinstance(taker, slice):
                         nb = blk.getitem_block_columns(taker, new_mgr_locs=mgr_locs)
@@ -1123,7 +1123,7 @@ class BlockManager(libinternals.BlockManager, BaseBlockManager):
     # ----------------------------------------------------------------
     # Constructors
 
-    def __init__(
+    def __init__(  # pyrefly: ignore[missing-super-call]
         self,
         blocks: Sequence[Block],
         axes: Sequence[Index],
@@ -1281,7 +1281,7 @@ class BlockManager(libinternals.BlockManager, BaseBlockManager):
         # TODO(CoW) making the arrays read-only might make this safer to use?
         block = self.blocks[self.blknos[i]]
         values = block.iget(self.blklocs[i])
-        return values
+        return values  # pyrefly: ignore[no-any-return-implicit]
 
     @property
     def column_arrays(self) -> list[np.ndarray]:
@@ -1309,7 +1309,7 @@ class BlockManager(libinternals.BlockManager, BaseBlockManager):
 
         # error: Incompatible return value type (got "List[None]",
         # expected "List[ndarray[Any, Any]]")
-        return result  # type: ignore[return-value]
+        return result  # type: ignore[return-value]  # pyrefly: ignore[bad-return]
 
     def iset(
         self,
@@ -1373,12 +1373,12 @@ class BlockManager(libinternals.BlockManager, BaseBlockManager):
             # error: Incompatible types in assignment (expression has type
             # "List[Union[int, slice, ndarray]]", variable has type "Union[int,
             # slice, ndarray]")
-            loc = [loc]  # type: ignore[assignment]
+            loc = [loc]  # type: ignore[assignment]  # pyrefly: ignore[bad-assignment]
 
         # categorical/sparse/datetimetz
         if value_is_extension_type:
 
-            def value_getitem(placement):  # pyright: ignore[reportRedeclaration]
+            def value_getitem(placement):
                 return value
 
         else:
@@ -1969,7 +1969,7 @@ class BlockManager(libinternals.BlockManager, BaseBlockManager):
 
                 # error: Item "ndarray" of "Union[ndarray, ExtensionArray]" has no
                 # attribute "to_numpy"
-                arr = blk.values.to_numpy(  # type: ignore[union-attr]
+                arr = blk.values.to_numpy(  # type: ignore[union-attr]  # pyrefly: ignore[missing-attribute]
                     dtype=dtype,
                     na_value=na_value,
                     copy=copy,
@@ -2015,16 +2015,16 @@ class BlockManager(libinternals.BlockManager, BaseBlockManager):
             # "Optional[Union[dtype[Any], ExtensionDtype]]", variable has
             # type "Optional[dtype[Any]]")
             # GH#62263 use cached interleaved_dtype
-            dtype = self._get_interleaved_dtype()  # type: ignore[assignment]
+            dtype = self._get_interleaved_dtype()  # type: ignore[assignment]  # pyrefly: ignore[bad-assignment]
             # not cached since it depends on the values, GH#38240
-            dtype = common_dtype_categorical_compat(  # type: ignore[assignment]
+            dtype = common_dtype_categorical_compat(  # type: ignore[assignment]  # pyrefly: ignore[bad-assignment]
                 [blk.values for blk in self.blocks],
-                dtype,  # type: ignore[arg-type]
+                dtype,  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
             )
 
         # error: Argument 1 to "ensure_np_dtype" has incompatible type
         # "Optional[dtype[Any]]"; expected "Union[dtype[Any], ExtensionDtype]"
-        dtype = ensure_np_dtype(dtype)  # type: ignore[arg-type]
+        dtype = ensure_np_dtype(dtype)  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
         result = np.empty(self.shape, dtype=dtype)
 
         itemmask = np.zeros(self.shape[0])
@@ -2045,7 +2045,7 @@ class BlockManager(libinternals.BlockManager, BaseBlockManager):
 
                 # error: Item "ndarray" of "Union[ndarray, ExtensionArray]" has no
                 # attribute "to_numpy"
-                arr = blk.values.to_numpy(  # type: ignore[union-attr]
+                arr = blk.values.to_numpy(  # type: ignore[union-attr]  # pyrefly: ignore[missing-attribute]
                     dtype=dtype,
                     na_value=na_value,
                 )
@@ -2143,7 +2143,7 @@ class SingleBlockManager(BaseBlockManager):
     __slots__ = ()
     is_single_block = True
 
-    def __init__(
+    def __init__(  # pyrefly: ignore[missing-super-call]
         self,
         block: Block,
         axis: Index,
@@ -2260,13 +2260,13 @@ class SingleBlockManager(BaseBlockManager):
 
     # error: Cannot override writeable attribute with read-only property
     @property
-    def _blknos(self) -> None:  # type: ignore[override]
+    def _blknos(self) -> None:  # type: ignore[override]  # pyrefly: ignore[bad-override]
         """compat with BlockManager"""
         return None
 
     # error: Cannot override writeable attribute with read-only property
     @property
-    def _blklocs(self) -> None:  # type: ignore[override]
+    def _blklocs(self) -> None:  # type: ignore[override]  # pyrefly: ignore[bad-override]
         """compat with BlockManager"""
         return None
 
@@ -2543,7 +2543,7 @@ def _form_blocks(
                 values = ensure_wrapped_if_datetimelike(values)
             else:
                 warn_non_native_byteorder(values)
-            blk = block_type(values, placement=BlockPlacement(placement), ndim=2)
+            blk = block_type(values, placement=BlockPlacement(placement), ndim=2)  # pyrefly: ignore[bad-argument-type]
             nbs.append(blk)
 
         elif is_1d_only_ea_dtype(dtype):

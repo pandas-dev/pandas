@@ -469,7 +469,7 @@ def _default_n_workers() -> int:
         # WASM cannot spawn threads, regardless of mode.max_threads.
         return 1
     if max_threads is not None:
-        return max_threads
+        return max_threads  # pyrefly: ignore[no-any-return-explicit]
     n_workers = min(os.cpu_count() or 1, _MAX_DEFAULT_WORKERS)
     # os.cpu_count() counts the machine's CPUs, not the ones this process may
     # use, so it alone would put _MAX_DEFAULT_WORKERS parse threads on a
@@ -696,9 +696,9 @@ def _find_data_start_offset(
     if header is None:
         header_lines = 0
     else:
-        header_lines = int(header) + 1  # header=0 → 1 header line
+        header_lines = int(header) + 1  # header=0 → 1 header line  # pyrefly: ignore[unnecessary-type-conversion]
 
-    preamble_lines = int(skiprows) + header_lines
+    preamble_lines = int(skiprows) + header_lines  # pyrefly: ignore[unnecessary-type-conversion]
     with open(filepath, "rb") as fd:
         for _ in range(preamble_lines):
             if not fd.readline():
@@ -917,7 +917,7 @@ def _read_csv_chunks(
         "usecols": None,
     }
     try:
-        name_reader = TextFileReader(name_buf, **name_kwds)
+        name_reader = TextFileReader(name_buf, **name_kwds)  # pyrefly: ignore[bad-argument-type]
     except EmptyDataError:
         # The one data line we sliced off is blank (e.g. header=None on a file
         # whose first physical line is empty), so the name-inference read sees
@@ -994,7 +994,7 @@ def _read_csv_chunks(
         header_line = preamble.splitlines(keepends=True)[-1]
         raw_reader = TextFileReader(
             io.BytesIO(header_line),
-            **{
+            **{  # pyrefly: ignore[bad-argument-type]
                 **base_kwds,
                 "header": None,
                 "names": None,
@@ -1356,7 +1356,7 @@ def _read_csv_chunks(
 
 
 @overload
-def read_csv(
+def read_csv(  # pyrefly: ignore[inconsistent-overload]
     source: FilePath | ReadCsvBuffer[bytes] | ReadCsvBuffer[str],
     /,
     *,
@@ -1367,7 +1367,7 @@ def read_csv(
 
 
 @overload
-def read_csv(
+def read_csv(  # pyrefly: ignore[inconsistent-overload]
     source: FilePath | ReadCsvBuffer[bytes] | ReadCsvBuffer[str],
     /,
     *,
@@ -1378,7 +1378,7 @@ def read_csv(
 
 
 @overload
-def read_csv(
+def read_csv(  # pyrefly: ignore[inconsistent-overload]
     source: FilePath | ReadCsvBuffer[bytes] | ReadCsvBuffer[str],
     /,
     *,
@@ -1389,7 +1389,7 @@ def read_csv(
 
 
 @overload
-def read_csv(
+def read_csv(  # pyrefly: ignore[inconsistent-overload]
     source: FilePath | ReadCsvBuffer[bytes] | ReadCsvBuffer[str],
     /,
     *,
@@ -1986,7 +1986,7 @@ def read_csv(
 
 
 @overload
-def read_table(
+def read_table(  # pyrefly: ignore[inconsistent-overload]
     source: FilePath | ReadCsvBuffer[bytes] | ReadCsvBuffer[str],
     /,
     *,
@@ -1997,7 +1997,7 @@ def read_table(
 
 
 @overload
-def read_table(
+def read_table(  # pyrefly: ignore[inconsistent-overload]
     source: FilePath | ReadCsvBuffer[bytes] | ReadCsvBuffer[str],
     /,
     *,
@@ -2008,7 +2008,7 @@ def read_table(
 
 
 @overload
-def read_table(
+def read_table(  # pyrefly: ignore[inconsistent-overload]
     source: FilePath | ReadCsvBuffer[bytes] | ReadCsvBuffer[str],
     /,
     *,
@@ -2019,7 +2019,7 @@ def read_table(
 
 
 @overload
-def read_table(
+def read_table(  # pyrefly: ignore[inconsistent-overload]
     source: FilePath | ReadCsvBuffer[bytes] | ReadCsvBuffer[str],
     /,
     *,

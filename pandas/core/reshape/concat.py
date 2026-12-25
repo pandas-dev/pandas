@@ -75,7 +75,7 @@ if TYPE_CHECKING:
 
 
 @overload
-def concat(
+def concat(  # pyrefly: ignore[inconsistent-overload-default]
     objs: Iterable[DataFrame] | Mapping[HashableT, DataFrame],
     *,
     axis: Literal[0, "index"] = ...,
@@ -756,7 +756,7 @@ def _get_concat_axis_series(
         else:
             concat_axis = _make_concat_multiindex(indexes, keys, levels, names)
         if verify_integrity and not concat_axis.is_unique:
-            overlap = concat_axis[concat_axis.duplicated()].unique()
+            overlap = concat_axis[concat_axis.duplicated()].unique()  # pyrefly: ignore[missing-attribute]
             raise ValueError(f"Indexes have overlapping values: {overlap}")
         return concat_axis
     elif keys is None:
@@ -780,7 +780,7 @@ def _get_concat_axis_series(
         else:
             return default_index(len(objs))
     else:
-        return ensure_index(keys).set_names(names)  # type: ignore[arg-type]
+        return ensure_index(keys).set_names(names)  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
 
 
 def _get_concat_axis_dataframe(
@@ -808,7 +808,7 @@ def _get_concat_axis_dataframe(
         concat_axis = _make_concat_multiindex(indexes, keys, levels, names)
 
     if verify_integrity and not concat_axis.is_unique:
-        overlap = concat_axis[concat_axis.duplicated()].unique()
+        overlap = concat_axis[concat_axis.duplicated()].unique()  # pyrefly: ignore[missing-attribute]
         raise ValueError(f"Indexes have overlapping values: {overlap}")
 
     return concat_axis
@@ -921,7 +921,7 @@ def _get_sample_object(
 
 
 def _concat_indexes(indexes) -> Index:
-    return indexes[0].append(indexes[1:])
+    return indexes[0].append(indexes[1:])  # pyrefly: ignore[no-any-return-implicit]
 
 
 def validate_unique_levels(levels: list[Index]) -> None:

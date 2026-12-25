@@ -609,7 +609,7 @@ class _BeautifulSoupHtml5LibFrameParser(_HtmlFrameParser):
     :class:`pandas.io.html._HtmlFrameParser`.
     """
 
-    def parse_tables(
+    def parse_tables(  # pyrefly: ignore[bad-override]
         self,
     ) -> Iterator[tuple[list[list[Any]], list[list[Any]], list[list[Any]]]]:
         soup = self._build_doc()
@@ -629,7 +629,7 @@ class _BeautifulSoupHtml5LibFrameParser(_HtmlFrameParser):
         finally:
             soup.decompose()
 
-    def _parse_tables(self, document, match, attrs):
+    def _parse_tables(self, document, match, attrs):  # pyrefly: ignore[bad-override]
         element_name = "table"
         tables = document.find_all(element_name, attrs=attrs)
         if not tables:
@@ -660,9 +660,9 @@ class _BeautifulSoupHtml5LibFrameParser(_HtmlFrameParser):
         return obj.text
 
     def _equals_tag(self, obj, tag) -> bool:
-        return obj.name == tag
+        return obj.name == tag  # pyrefly: ignore[no-any-return-implicit]
 
-    def _parse_td(self, row):
+    def _parse_td(self, row):  # pyrefly: ignore[bad-override-param-name]
         return row.find_all(("td", "th"), recursive=False)
 
     def _parse_thead_tr(self, table):
@@ -683,7 +683,7 @@ class _BeautifulSoupHtml5LibFrameParser(_HtmlFrameParser):
             raise ValueError(f"No text parsed from document: {self.io}")
         return raw_text
 
-    def _build_doc(self):
+    def _build_doc(self):  # pyrefly: ignore[bad-override]
         from bs4 import BeautifulSoup
 
         bdoc = self._setup_build_doc()
@@ -754,12 +754,12 @@ class _LxmlFrameParser(_HtmlFrameParser):
     def _text_getter(self, obj):
         return obj.text_content()
 
-    def _parse_td(self, row):
+    def _parse_td(self, row):  # pyrefly: ignore[bad-override-param-name]
         # Look for direct children only: the "row" element here may be a
         # <thead> or <tfoot> (see _parse_thead_tr).
         return row.xpath("./td|./th")
 
-    def _parse_tables(self, document, match, kwargs):
+    def _parse_tables(self, document, match, kwargs):  # pyrefly: ignore[bad-override-param-name]
         pattern = match.pattern
 
         # 1. check all descendants for the given pattern and only search tables
@@ -789,7 +789,7 @@ class _LxmlFrameParser(_HtmlFrameParser):
         return tables
 
     def _equals_tag(self, obj, tag) -> bool:
-        return obj.tag == tag
+        return obj.tag == tag  # pyrefly: ignore[no-any-return-implicit]
 
     def _raise_if_unreadable(self) -> None:
         # lxml does not report an unreadable local file consistently -- some
@@ -852,7 +852,7 @@ class _LxmlFrameParser(_HtmlFrameParser):
 
         return r
 
-    def _parse_thead_tr(self, table):
+    def _parse_thead_tr(self, table):  # pyrefly: ignore[bad-override]
         rows = []
 
         for thead in table.xpath(".//thead"):
@@ -1039,7 +1039,7 @@ def _parse(
     retained: Exception | None = None
     for flav in flavor:
         try:
-            parser = _parser_dispatch(flav)
+            parser = _parser_dispatch(flav)  # pyrefly: ignore[bad-argument-type]
         except ImportError as caught:
             # GH#30281
             if retained is None:

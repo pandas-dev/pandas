@@ -25,7 +25,7 @@ except ImportError:
 NUMEXPR_BLOCKED_VERSION: str | None = None
 
 if ne is not None and Version(get_version(ne)) < Version(NUMEXPR_MIN_VERSION):
-    NUMEXPR_BLOCKED_VERSION = get_version(ne)
+    NUMEXPR_BLOCKED_VERSION = get_version(ne)  # pyrefly: ignore[bad-assignment]
     ne = None
 
 NUMEXPR_INSTALLED = ne is not None

@@ -15,7 +15,7 @@ __all__ = [
     "reset_option",
     "set_option",
 ]
-from pandas._config import dates  # pyright: ignore[reportUnusedImport]  # noqa: F401
+from pandas._config import dates  # noqa: F401
 from pandas._config.config import (
     _global_config,
     describe_option,
@@ -29,11 +29,11 @@ from pandas._config.display import detect_console_encoding
 
 
 def using_string_dtype() -> bool:
-    return _global_config["future"]["infer_string"]
+    return _global_config["future"]["infer_string"]  # pyrefly: ignore[no-any-return-explicit]
 
 
 def using_python_scalars() -> bool:
-    return _global_config["future"]["python_scalars"]
+    return _global_config["future"]["python_scalars"]  # pyrefly: ignore[no-any-return-explicit]
 
 
 def is_nan_na() -> bool:
@@ -41,4 +41,4 @@ def is_nan_na() -> bool:
 
 
 def using_infer_freq_offset() -> bool | None:
-    return _global_config["future"]["infer_freq_returns_offset"]
+    return _global_config["future"]["infer_freq_returns_offset"]  # pyrefly: ignore[no-any-return-explicit]

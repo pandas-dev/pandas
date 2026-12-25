@@ -282,7 +282,7 @@ def maybe_convert_indices(indices, n: int, verify: bool = True) -> np.ndarray:
         mask = (indices >= n) | (indices < 0)
         if mask.any():
             raise IndexError("indices are out-of-bounds")
-    return indices
+    return indices  # pyrefly: ignore[no-any-return-implicit]
 
 
 # -----------------------------------------------------------

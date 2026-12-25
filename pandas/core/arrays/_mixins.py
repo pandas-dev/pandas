@@ -95,13 +95,13 @@ class NDArrayBackedExtensionArray(NDArrayBacked, ExtensionArray):
     ExtensionArray that is backed by a single NumPy ndarray.
     """
 
-    _ndarray: np.ndarray
+    _ndarray: np.ndarray  # pyrefly: ignore[uninitialized-instance-variable]
 
     # scalar used to denote NA value inside our self._ndarray, e.g. -1
     #  for Categorical, iNaT for Period. Outside of object dtype,
     #  self.isna() should be exactly locations in self._ndarray with
     #  _internal_fill_value.
-    _internal_fill_value: Any
+    _internal_fill_value: Any  # pyrefly: ignore[uninitialized-instance-variable]
 
     def _box_func(self, x):
         """
@@ -162,7 +162,7 @@ class NDArrayBackedExtensionArray(NDArrayBacked, ExtensionArray):
             return TimedeltaArray._simple_new(td64_values, dtype=dtype)
         # error: Argument "dtype" to "view" of "ndarray" has incompatible type
         # "ExtensionDtype | dtype[Any]"; expected "dtype[Any] | _HasDType[dtype[Any]]"
-        return arr.view(dtype=dtype)  # type: ignore[arg-type]
+        return arr.view(dtype=dtype)  # type: ignore[arg-type]  # pyrefly: ignore[no-matching-overload]
 
     def take(
         self,
@@ -191,7 +191,7 @@ class NDArrayBackedExtensionArray(NDArrayBacked, ExtensionArray):
             return False
         if self.dtype != other.dtype:
             return False
-        return bool(array_equivalent(self._ndarray, other._ndarray, dtype_equal=True))
+        return bool(array_equivalent(self._ndarray, other._ndarray, dtype_equal=True))  # pyrefly: ignore[unnecessary-type-conversion]
 
     @classmethod
     def _from_factorized(cls, values, original):
@@ -216,11 +216,11 @@ class NDArrayBackedExtensionArray(NDArrayBacked, ExtensionArray):
 
     def _cast_pointwise_result(self, values: ArrayLike) -> ArrayLike:
         if not (isinstance(values, np.ndarray) and values.dtype == object):
-            values = construct_1d_object_array_from_listlike(values)  # type: ignore[arg-type]
+            values = construct_1d_object_array_from_listlike(values)  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
         return lib.maybe_convert_objects(values, convert_non_numeric=True)
 
     # Signature of "argmin" incompatible with supertype "ExtensionArray"
-    def argmin(self, axis: AxisInt = 0, skipna: bool = True):  # type: ignore[override]
+    def argmin(self, axis: AxisInt = 0, skipna: bool = True):  # type: ignore[override]  # pyrefly: ignore[bad-override]
         # override base class by adding axis keyword
         validate_bool_kwarg(skipna, "skipna")
         if not skipna and self._hasna:
@@ -228,7 +228,7 @@ class NDArrayBackedExtensionArray(NDArrayBacked, ExtensionArray):
         return nargminmax(self, "argmin", axis=axis)
 
     # Signature of "argmax" incompatible with supertype "ExtensionArray"
-    def argmax(self, axis: AxisInt = 0, skipna: bool = True):  # type: ignore[override]
+    def argmax(self, axis: AxisInt = 0, skipna: bool = True):  # type: ignore[override]  # pyrefly: ignore[bad-override]
         # override base class by adding axis keyword
         validate_bool_kwarg(skipna, "skipna")
         if not skipna and self._hasna:
@@ -321,7 +321,7 @@ class NDArrayBackedExtensionArray(NDArrayBacked, ExtensionArray):
         numpy.searchsorted : Similar method from NumPy.
         """
         npvalue = self._validate_setitem_value(value)
-        return self._ndarray.searchsorted(npvalue, side=side, sorter=sorter)
+        return self._ndarray.searchsorted(npvalue, side=side, sorter=sorter)  # pyrefly: ignore[no-any-return-implicit]
 
     def shift(self, periods: int = 1, fill_value=None) -> Self:
         """
@@ -381,7 +381,7 @@ class NDArrayBackedExtensionArray(NDArrayBacked, ExtensionArray):
         return value
 
     @overload
-    def __getitem__(self, key: ScalarIndexer) -> Any: ...
+    def __getitem__(self, key: ScalarIndexer) -> Any: ...  # pyrefly: ignore[bad-override]
 
     @overload
     def __getitem__(
@@ -405,7 +405,7 @@ class NDArrayBackedExtensionArray(NDArrayBacked, ExtensionArray):
 
         # error: Incompatible types in assignment (expression has type "ExtensionArray",
         # variable has type "Union[int, slice, ndarray]")
-        key = extract_array(key, extract_numpy=True)  # type: ignore[assignment]
+        key = extract_array(key, extract_numpy=True)  # type: ignore[assignment]  # pyrefly: ignore[bad-assignment]
         key = check_array_indexer(self, key)
         result = self._ndarray[key]
         if lib.is_scalar(result):
@@ -470,7 +470,7 @@ class NDArrayBackedExtensionArray(NDArrayBacked, ExtensionArray):
         mask = self.isna()
         if limit is not None and limit < len(self):
             # mypy doesn't like that mask can be an EA which need not have `cumsum`
-            modify = mask.cumsum() > limit  # type: ignore[union-attr]
+            modify = mask.cumsum() > limit  # type: ignore[union-attr]  # pyrefly: ignore[missing-attribute]
             if modify.any():
                 # Only copy mask if necessary
                 mask = mask.copy()
@@ -479,7 +479,7 @@ class NDArrayBackedExtensionArray(NDArrayBacked, ExtensionArray):
         # "ExtensionArray"; expected "ndarray"
         value = missing.check_value_size(
             value,
-            mask,  # type: ignore[arg-type]
+            mask,  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
             len(self),
         )
 
@@ -614,7 +614,7 @@ class NDArrayBackedExtensionArray(NDArrayBacked, ExtensionArray):
 
         if dropna:
             # error: Invalid index type
-            values = self[~self.isna()]._ndarray  # type: ignore[index]
+            values = self[~self.isna()]._ndarray  # type: ignore[index]  # pyrefly: ignore[bad-index]
         else:
             values = self._ndarray
 
@@ -643,7 +643,7 @@ class NDArrayBackedExtensionArray(NDArrayBacked, ExtensionArray):
             #  has floating dtype
             # TODO: technically __init__ isn't defined here.
             #  Should we raise NotImplementedError and handle this on NumpyEA?
-            return type(self)(res_values)  # type: ignore[call-arg]
+            return type(self)(res_values)  # type: ignore[call-arg]  # pyrefly: ignore[missing-argument]
 
     # ------------------------------------------------------------------------
     # numpy-like methods

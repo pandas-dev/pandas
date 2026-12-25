@@ -1,4 +1,3 @@
-# pyright: reportPropertyTypeMismatch=false
 from __future__ import annotations
 
 __lazy_modules__ = (
@@ -283,7 +282,7 @@ def _fill_bool_ea_na(cond):
 
 def _attrs_equal(left: dict[Hashable, Any], right: dict[Hashable, Any]) -> bool:
     try:
-        return bool(left == right)
+        return bool(left == right)  # pyrefly: ignore[unnecessary-type-conversion]
     except (TypeError, ValueError):
         # array-like values, GH#45824
         return False
@@ -317,7 +316,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
     _groupby_pinned_name: Hashable | lib.NoDefault = lib.no_default
     _mgr: Manager
     _attrs: dict[Hashable, Any]
-    _typ: str
+    _typ: str  # pyrefly: ignore[uninitialized-instance-variable]
 
     # ----------------------------------------------------------------------
     # Constructors
@@ -569,7 +568,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
     # error: Signature of "_constructor" incompatible with supertype "PandasObject"
     @property
-    def _constructor(self) -> Callable[..., Self]:  # type: ignore[override]
+    def _constructor(self) -> Callable[..., Self]:  # type: ignore[override]  # pyrefly: ignore[bad-override]
         """
         Used when a manipulation result has the same dimensions as the
         original.
@@ -578,11 +577,11 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
     # ----------------------------------------------------------------------
     # Axis
-    _AXIS_ORDERS: list[Literal["index", "columns"]]
+    _AXIS_ORDERS: list[Literal["index", "columns"]]  # pyrefly: ignore[uninitialized-instance-variable]
     _AXIS_TO_AXIS_NUMBER: dict[Axis, AxisInt] = {0: 0, "index": 0, "rows": 0}
-    _info_axis_number: int
-    _info_axis_name: Literal["index", "columns"]
-    _AXIS_LEN: int
+    _info_axis_number: int  # pyrefly: ignore[uninitialized-instance-variable]
+    _info_axis_name: Literal["index", "columns"]  # pyrefly: ignore[uninitialized-instance-variable]
+    _AXIS_LEN: int  # pyrefly: ignore[uninitialized-instance-variable]
 
     @final
     def _construct_axes_dict(
@@ -592,7 +591,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         d = {a: self._get_axis(a) for a in (axes or self._AXIS_ORDERS)}
         # error: Argument 1 to "update" of "MutableMapping" has incompatible type
         # "Dict[str, Any]"; expected "SupportsKeysAndGetItem[Union[int, str], Any]"
-        d.update(kwargs)  # type: ignore[arg-type]
+        d.update(kwargs)  # type: ignore[arg-type]  # pyrefly: ignore[no-matching-overload]
         return d
 
     @final
@@ -615,7 +614,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
     def _get_axis(self, axis: Axis) -> Index:
         axis_number = self._get_axis_number(axis)
         assert axis_number in {0, 1}
-        return self.index if axis_number == 0 else self.columns
+        return self.index if axis_number == 0 else self.columns  # pyrefly: ignore[no-any-return-explicit]
 
     @final
     @classmethod
@@ -691,7 +690,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
     @final
     @property
     def _info_axis(self) -> Index:
-        return getattr(self, self._info_axis_name)
+        return getattr(self, self._info_axis_name)  # pyrefly: ignore[no-any-return-explicit]
 
     @property
     def shape(self) -> tuple[int, ...]:
@@ -1027,7 +1026,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         ]
         if isinstance(result, NDFrame):
             result = result.__finalize__(self, method="squeeze")
-        return result
+        return result  # pyrefly: ignore[no-any-return-explicit]
 
     # ----------------------------------------------------------------------
     # Rename
@@ -1123,9 +1122,9 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             # GH 13473
             if not callable(replacements):
                 if ax._is_multi and level is not None:
-                    indexer = ax.get_level_values(level).get_indexer_for(replacements)  # type: ignore[arg-type]
+                    indexer = ax.get_level_values(level).get_indexer_for(replacements)  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
                 else:
-                    indexer = ax.get_indexer_for(replacements)  # type: ignore[arg-type]
+                    indexer = ax.get_indexer_for(replacements)  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
 
                 if errors == "raise" and len(indexer[indexer == -1]):
                     missing_labels = [
@@ -1222,7 +1221,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                 else:
                     f = common.get_rename_function(v)
                     curnames = self._get_axis(axis).names
-                    newnames = [f(name) for name in curnames]  # pyright: ignore[reportOptionalCall]
+                    newnames = [f(name) for name in curnames]
                 result._set_axis_name(newnames, axis=axis, inplace=True)
             if not inplace:
                 return result
@@ -1427,13 +1426,13 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                 # error: Argument 1 to "inv" has incompatible type "Union
                 # [ExtensionArray, ndarray[Any, Any]]"; expected
                 # "_SupportsInversion[ndarray[Any, dtype[bool_]]]"
-                return operator.inv(values)  # type: ignore[arg-type]
+                return operator.inv(values)  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
             else:
                 return ops.unary_op(values, operator.neg)
 
         new_data = self._mgr.apply(blk_func)
         res = self._constructor_from_mgr(new_data, axes=new_data.axes)
-        return res.__finalize__(self, method="__neg__")
+        return res.__finalize__(self, method="__neg__")  # pyrefly: ignore[no-any-return-explicit]
 
     @final
     def __pos__(self) -> Self:
@@ -1445,7 +1444,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
         new_data = self._mgr.apply(blk_func)
         res = self._constructor_from_mgr(new_data, axes=new_data.axes)
-        return res.__finalize__(self, method="__pos__")
+        return res.__finalize__(self, method="__pos__")  # pyrefly: ignore[no-any-return-explicit]
 
     @final
     def __invert__(self) -> Self:
@@ -1500,7 +1499,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
         new_data = self._mgr.apply(operator.invert)
         res = self._constructor_from_mgr(new_data, axes=new_data.axes)
-        return res.__finalize__(self, method="__invert__")
+        return res.__finalize__(self, method="__invert__")  # pyrefly: ignore[no-any-return-explicit]
 
     @final
     def __bool__(self) -> NoReturn:
@@ -1583,7 +1582,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         3    7   40  -50
         """
         res_mgr = self._mgr.apply(ops.unary_op, op=np.abs)
-        return self._constructor_from_mgr(res_mgr, axes=res_mgr.axes).__finalize__(
+        return self._constructor_from_mgr(res_mgr, axes=res_mgr.axes).__finalize__(  # pyrefly: ignore[no-any-return-explicit]
             self, name="abs"
         )
 
@@ -1593,7 +1592,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
     @final
     def __round__(self, decimals: int = 0) -> Self:
-        return self.round(decimals).__finalize__(self, method="__round__")
+        return self.round(decimals).__finalize__(self, method="__round__")  # pyrefly: ignore[no-any-return-explicit]
 
     # -------------------------------------------------------------------------
     # Label or Level Combination Helpers
@@ -1829,7 +1828,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         keys = common.maybe_make_list(keys)
         invalid_keys = [
             k
-            for k in keys  # pyright: ignore[reportOptionalIterable]
+            for k in keys  # pyrefly: ignore[not-iterable]
             if not self._is_label_or_level_reference(k, axis=axis)
         ]
 
@@ -1842,13 +1841,13 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         # Compute levels and labels to drop
         levels_to_drop = [
             k
-            for k in keys  # pyright: ignore[reportOptionalIterable]
+            for k in keys  # pyrefly: ignore[not-iterable]
             if self._is_level_reference(k, axis=axis)
         ]
 
         labels_to_drop = [
             k
-            for k in keys  # pyright: ignore[reportOptionalIterable]
+            for k in keys  # pyrefly: ignore[not-iterable]
             if not self._is_level_reference(k, axis=axis)
         ]
 
@@ -2947,7 +2946,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         pytables.to_hdf(
             destination,
             key,
-            self,  # type: ignore[arg-type]
+            self,  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
             mode=mode,
             complevel=complevel,
             complib=complib,
@@ -3779,7 +3778,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
         def _wrap(x, alt_format_):
             if isinstance(x, (float, complex)) and float_format_ is not None:
-                return float_format_(x)
+                return float_format_(x)  # pyrefly: ignore[bad-argument-type]
             else:
                 return alt_format_(x)
 
@@ -4336,7 +4335,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             axis=self._get_block_manager_axis(axis),
             verify=True,
         )
-        return self._constructor_from_mgr(new_data, axes=new_data.axes).__finalize__(
+        return self._constructor_from_mgr(new_data, axes=new_data.axes).__finalize__(  # pyrefly: ignore[no-any-return-explicit]
             self, method="take"
         )
 
@@ -4465,7 +4464,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
             result = self.iloc[indexer]
             setattr(result, result._get_axis_name(axis), new_ax)
-            return result
+            return result  # pyrefly: ignore[no-any-return-explicit]
 
         if axis == 1:
             if drop_level:
@@ -4501,13 +4500,13 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                 # if we encounter an array-like and we only have 1 dim
                 # that means that their are list/ndarrays inside the Series!
                 # so just return them (GH 6394)
-                return self._ixs(loc, axis=0)
+                return self._ixs(loc, axis=0)  # pyrefly: ignore[no-any-return-explicit]
 
             if not drop_level and isinstance(index, MultiIndex):
                 # GH#6507 - honor drop_level=False for fully specified keys
                 result = self.iloc[loc : loc + 1]
-                result.index = new_index
-                return result
+                result.index = new_index  # pyrefly: ignore[unbound-name]
+                return result  # pyrefly: ignore[no-any-return-explicit]
 
             result = self._ixs(loc, axis=0)
         elif is_scalar(loc):
@@ -4518,10 +4517,10 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             # GH#38650: bypass iloc dispatch and pass new_index
             # directly to avoid redundantly slicing the index
             # in the manager path.
-            result = self._slice(loc, new_index=new_index)
+            result = self._slice(loc, new_index=new_index)  # pyrefly: ignore[unbound-name]
         else:
             result = self.iloc[loc]
-            result.index = new_index
+            result.index = new_index  # pyrefly: ignore[unbound-name]
 
         return result
 
@@ -4558,7 +4557,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         new_mgr = self._mgr.get_slice(slobj, axis=axis, new_index=new_index)
         result = self._constructor_from_mgr(new_mgr, axes=new_mgr.axes)
         result = result.__finalize__(self)
-        return result
+        return result  # pyrefly: ignore[no-any-return-explicit]
 
     @final
     def __delitem__(self, key) -> None:
@@ -4911,7 +4910,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
         obj = self
 
-        for axis, labels in axes.items():
+        for axis, labels in axes.items():  # pyrefly: ignore[bad-assignment]
             if labels is not None:
                 obj = obj._drop_axis(labels, axis, level=level, errors=errors)
 
@@ -4985,7 +4984,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
             if isinstance(mask.dtype, ExtensionDtype):
                 # GH#45860
-                mask = mask.to_numpy(dtype=bool)
+                mask = mask.to_numpy(dtype=bool)  # pyrefly: ignore[missing-attribute]
 
             indexer = mask.nonzero()[0]
             new_axis = axis.take(indexer)
@@ -5002,7 +5001,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         if self.ndim == 1:
             result._name = self.name
 
-        return result.__finalize__(self)
+        return result.__finalize__(self)  # pyrefly: ignore[no-any-return-explicit]
 
     @final
     def _update_inplace(self, result) -> None:
@@ -5087,7 +5086,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         # error: Keywords must be strings
         # error: No overload variant of "_rename" of "NDFrame" matches
         # argument type "dict[Literal['index', 'columns'], Callable[[Any], str]]"
-        return self._rename(**mapper)  # type: ignore[call-overload]
+        return self._rename(**mapper)  # type: ignore[call-overload]  # pyrefly: ignore[no-matching-overload]
 
     @final
     def add_suffix(self, suffix: str, axis: Axis | None = None) -> Self:
@@ -5158,7 +5157,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         # error: Keywords must be strings
         # error: No overload variant of "_rename" of "NDFrame" matches argument
         # type "dict[Literal['index', 'columns'], Callable[[Any], str]]"
-        return self._rename(**mapper)  # type: ignore[call-overload]
+        return self._rename(**mapper)  # type: ignore[call-overload]  # pyrefly: ignore[no-matching-overload]
 
     @overload
     def sort_values(
@@ -5465,7 +5464,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         if inplace:
             return self._update_inplace(result)
         else:
-            return result.__finalize__(self, method="sort_index")
+            return result.__finalize__(self, method="sort_index")  # pyrefly: ignore[no-any-return-explicit]
 
     def reindex(
         self,
@@ -5818,7 +5817,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         if new_data is self._mgr:
             new_data = new_data.copy(deep=False)
 
-        return self._constructor_from_mgr(new_data, axes=new_data.axes).__finalize__(
+        return self._constructor_from_mgr(new_data, axes=new_data.axes).__finalize__(  # pyrefly: ignore[no-any-return-explicit]
             self
         )
 
@@ -6067,7 +6066,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             if len(items) == 0:
                 # Keep the dtype of labels when we are empty
                 items = items.astype(labels.dtype)
-            return self.reindex(**{name: items})
+            return self.reindex(**{name: items})  # pyrefly: ignore[bad-argument-type]
         elif like:
 
             def f(x) -> bool:
@@ -6075,7 +6074,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                 return like in ensure_str(x)
 
             values = labels.map(f)
-            return self.loc(axis=axis)[values]
+            return self.loc(axis=axis)[values]  # pyrefly: ignore[no-any-return-explicit]
         elif regex:
 
             def f(x) -> bool:
@@ -6083,7 +6082,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
             matcher = re.compile(regex)
             values = labels.map(f)
-            return self.loc(axis=axis)[values]
+            return self.loc(axis=axis)[values]  # pyrefly: ignore[no-any-return-explicit]
         else:
             raise TypeError(
                 "Must pass a positional argument or one of `items`, `cond`, "
@@ -6177,7 +6176,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         4     monkey
         5     parrot
         """
-        return self.iloc[:n].copy()
+        return self.iloc[:n].copy()  # pyrefly: ignore[no-any-return-explicit]
 
     @final
     def tail(self, n: int = 5) -> Self:
@@ -6266,8 +6265,8 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         8   zebra
         """
         if n == 0:
-            return self.iloc[0:0].copy()
-        return self.iloc[-n:].copy()
+            return self.iloc[0:0].copy()  # pyrefly: ignore[no-any-return-explicit]
+        return self.iloc[-n:].copy()  # pyrefly: ignore[no-any-return-explicit]
 
     @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "n"])
     @final
@@ -6632,7 +6631,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             # Goes through the Series.name property setter; for DataFrame
             #  the key is instead served by __getattr__ so that access can
             #  be intercepted.
-            object.__setattr__(self, "name", key)
+            object.__setattr__(self, "name", key)  # pyrefly: ignore[implicitly-defined-attribute]
         else:
             # A subclass with "name" in _metadata has one put in the instance
             #  __dict__ by __finalize__, which would shadow __getattr__ and
@@ -6790,12 +6789,12 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             #  so we pretend this is "mixed'"
             return True
 
-        return self.dtypes.nunique() > 1
+        return self.dtypes.nunique() > 1  # pyrefly: ignore[no-any-return-explicit]
 
     @final
     def _get_numeric_data(self) -> Self:
         new_mgr = self._mgr.get_numeric_data()
-        return self._constructor_from_mgr(new_mgr, axes=new_mgr.axes).__finalize__(self)
+        return self._constructor_from_mgr(new_mgr, axes=new_mgr.axes).__finalize__(self)  # pyrefly: ignore[no-any-return-explicit]
 
     @final
     def _get_bool_data(self):
@@ -7103,9 +7102,9 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                 #  (or ignored) for the first failing column in column order.
                 pieces = [(locs, cast_by_column(locs, column_dtypes))]
 
-            new_mgr = mgr.replace_columns(pieces)
+            new_mgr = mgr.replace_columns(pieces)  # pyrefly: ignore[bad-argument-type]
             new = self._constructor_from_mgr(new_mgr, axes=new_mgr.axes)
-            return new.__finalize__(self, method="astype")
+            return new.__finalize__(self, method="astype")  # pyrefly: ignore[no-any-return-explicit]
 
         elif is_extension_array_dtype(dtype) and self.ndim > 1:
             # TODO(EA2D): special case not needed with 2D EAs
@@ -7122,7 +7121,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             # else, only a single dtype is given
             new_data = self._mgr.astype(dtype=dtype, errors=errors)
             res = self._constructor_from_mgr(new_data, axes=new_data.axes)
-            return res.__finalize__(self, method="astype")
+            return res.__finalize__(self, method="astype")  # pyrefly: ignore[no-any-return-explicit]
 
         # GH 33113: handle empty frame or series
         if not results:
@@ -7137,7 +7136,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         result.columns = self.columns
         result = result.__finalize__(self, method="astype")
         # https://github.com/python/mypy/issues/8354
-        return cast("Self", result)
+        return cast("Self", result)  # pyrefly: ignore[redundant-cast]
 
     @final
     def copy(self, deep: bool = True) -> Self:
@@ -7242,7 +7241,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         dtype: object
         """
         data = self._mgr.copy(deep=deep)
-        return self._constructor_from_mgr(data, axes=data.axes).__finalize__(
+        return self._constructor_from_mgr(data, axes=data.axes).__finalize__(  # pyrefly: ignore[no-any-return-explicit]
             self, method="copy"
         )
 
@@ -7318,7 +7317,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         self._check_copy_deprecation(copy)
         new_mgr = self._mgr.convert()
         res = self._constructor_from_mgr(new_mgr, axes=new_mgr.axes)
-        return res.__finalize__(self, method="infer_objects")
+        return res.__finalize__(self, method="infer_objects")  # pyrefly: ignore[no-any-return-explicit]
 
     @final
     def convert_dtypes(
@@ -7524,7 +7523,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             dtype_backend=dtype_backend,
         )
         res = self._constructor_from_mgr(new_mgr, axes=new_mgr.axes)
-        return res.__finalize__(self, method="convert_dtypes")
+        return res.__finalize__(self, method="convert_dtypes")  # pyrefly: ignore[no-any-return-explicit]
 
     # ----------------------------------------------------------------------
     # Filling NA's
@@ -7716,7 +7715,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
                 value = Series(value)
                 value = value.reindex(self.index)
-                value = value._values
+                value = value._values  # pyrefly: ignore[bad-assignment]
             elif not is_list_like(value):
                 pass
             else:
@@ -7813,7 +7812,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             self._update_inplace(result)
             return self
         else:
-            return result.__finalize__(self, method="fillna")
+            return result.__finalize__(self, method="fillna")  # pyrefly: ignore[no-any-return-explicit]
 
     @final
     def ffill(
@@ -8382,7 +8381,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                 to_replace = regex
                 regex = True
 
-            items = list(to_replace.items())
+            items = list(to_replace.items())  # pyrefly: ignore[missing-attribute]
             if items:
                 keys, values = zip(*items, strict=True)
             else:
@@ -8431,13 +8430,13 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                     #  `in foo` is needed for when we have a Series and not dict
                     mapping = {
                         col: (
-                            to_replace[col],  # pyright: ignore[reportOptionalSubscript]
+                            to_replace[col],  # pyrefly: ignore[unsupported-operation]
                             value[col],
                         )
-                        for col in to_replace.keys()
+                        for col in to_replace.keys()  # pyrefly: ignore[missing-attribute]
                         if col in value.keys() and col in self
                     }
-                    return self._replace_columnwise(mapping, inplace, regex)
+                    return self._replace_columnwise(mapping, inplace, regex)  # pyrefly: ignore[no-any-return-explicit]
 
                 # {'A': NA} -> 0
                 elif not is_list_like(value):
@@ -8448,9 +8447,10 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                             "'to_replace' and a 'value'"
                         )
                     mapping = {
-                        col: (to_rep, value) for col, to_rep in to_replace.items()
+                        col: (to_rep, value)
+                        for col, to_rep in to_replace.items()  # pyrefly: ignore[missing-attribute]
                     }
-                    return self._replace_columnwise(mapping, inplace, regex)
+                    return self._replace_columnwise(mapping, inplace, regex)  # pyrefly: ignore[no-any-return-explicit]
                 else:
                     raise TypeError("value argument must be scalar, dict, or Series")
 
@@ -8458,16 +8458,17 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                 if not is_list_like(value):
                     # e.g. to_replace = [NA, ''] and value is 0,
                     #  so we replace NA with 0 and then replace '' with 0
-                    value = [value] * len(to_replace)
+                    value = [value] * len(to_replace)  # pyrefly: ignore[bad-argument-type]
 
                 # e.g. we have to_replace = [NA, ''] and value = [0, 'missing']
-                if len(to_replace) != len(value):
+                if len(to_replace) != len(value):  # pyrefly: ignore[bad-argument-type]
                     raise ValueError(
+                        # pyrefly: ignore[bad-argument-type]
                         f"Replacement lists must match in length. "
                         f"Expecting {len(to_replace)} got {len(value)} "
                     )
                 new_data = self._mgr.replace_list(
-                    src_list=to_replace,
+                    src_list=to_replace,  # pyrefly: ignore[bad-argument-type]
                     dest_list=value,
                     inplace=inplace,
                     regex=regex,
@@ -8493,7 +8494,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                         "Series.replace cannot use dict-value and non-None to_replace"
                     )
                 mapping = {col: (to_replace, val) for col, val in value.items()}
-                return self._replace_columnwise(mapping, inplace, regex)
+                return self._replace_columnwise(mapping, inplace, regex)  # pyrefly: ignore[no-any-return-explicit]
 
             elif not is_list_like(value):  # NA -> 0
                 regex = should_use_regex(regex, to_replace)
@@ -8517,7 +8518,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             self._update_inplace(result)
             return self
         else:
-            return result.__finalize__(self, method="replace")
+            return result.__finalize__(self, method="replace")  # pyrefly: ignore[no-any-return-explicit]
 
     @final
     def interpolate(
@@ -8749,7 +8750,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             self._update_inplace(result)
             return self
         else:
-            return result.__finalize__(self, method="interpolate")
+            return result.__finalize__(self, method="interpolate")  # pyrefly: ignore[no-any-return-explicit]
 
     # ----------------------------------------------------------------------
     # Timeseries methods Methods
@@ -8921,7 +8922,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
         # error: Unsupported operand type for
         # ~ ("ExtensionArray | ndarray[Any, Any] | Any")
-        locs = self.index.asof_locs(where, ~nulls._values)  # type: ignore[operator]
+        locs = self.index.asof_locs(where, ~nulls._values)  # type: ignore[operator]  # pyrefly: ignore[unsupported-operation]
 
         # mask the missing
         mask = locs == -1
@@ -9447,7 +9448,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                 if pos.min() >= 0 and pos[0] > pos[1]:
                     lower, upper = upper, lower
             else:
-                lower, upper = min(lower, upper), max(lower, upper)
+                lower, upper = min(lower, upper), max(lower, upper)  # pyrefly: ignore[bad-specialization]
 
         # fast-path for scalars
         if (lower is None or is_number(lower)) and (upper is None or is_number(upper)):
@@ -10326,7 +10327,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             )
 
         # error: Unsupported left operand type for & ("Self")
-        mask = ~((self == other) | (self.isna() & other.isna()))  # type: ignore[operator]
+        mask = ~((self == other) | (self.isna() & other.isna()))  # type: ignore[operator]  # pyrefly: ignore[unsupported-operation]
         mask.fillna(True, inplace=True)
 
         # drop rows/columns before masking so that values in dropped
@@ -10360,7 +10361,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
         # error: List item 0 has incompatible type "NDFrame"; expected
         #  "Union[Series, DataFrame]"
-        diff = concat(
+        diff = concat(  # pyrefly: ignore[no-matching-overload]
             [self, other],  # type: ignore[list-item]
             axis=axis,
             keys=result_names,
@@ -10385,7 +10386,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             diff = diff.reorder_levels(order)
 
         # restore the index names in order
-        diff._get_axis(axis=axis).names = ax_names[order]
+        diff._get_axis(axis=axis).names = ax_names[order]  # pyrefly: ignore[bad-argument-type]
 
         # reorder axis to keep things organized
         indices = (
@@ -10682,11 +10683,11 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
         # fill
         fill_na = notna(fill_value)
-        if fill_na:
+        if fill_na:  # pyrefly: ignore[invalid-argument]
             left = left.fillna(fill_value)
             right = right.fillna(fill_value)
 
-        return left, right, join_index
+        return left, right, join_index  # pyrefly: ignore[bad-return]
 
     @final
     def _where(
@@ -10826,7 +10827,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                                 )
                                 for i in range(self.shape[1])
                             ]
-                        res = self._constructor(dict(enumerate(res_cols)))
+                        res = self._constructor(dict(enumerate(res_cols)))  # pyrefly: ignore[unbound-name]
                         res.index = self.index
                         res.columns = self.columns
                         if inplace:
@@ -10858,7 +10859,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                 )
             ):
                 # GH#63842 line up a list against the mask like an ndarray
-                other = common.asarray_tuplesafe(other)
+                other = common.asarray_tuplesafe(other)  # pyrefly: ignore[no-matching-overload]
 
         if isinstance(other, (np.ndarray, ExtensionArray)):
             if self.ndim == 1 and other.ndim == 1 and len(other) == 1:
@@ -10910,7 +10911,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                 align=align,
             )
             result = self._constructor_from_mgr(new_data, axes=new_data.axes)
-            return result.__finalize__(self)
+            return result.__finalize__(self)  # pyrefly: ignore[no-any-return-explicit]
 
     @final
     def where(
@@ -11422,7 +11423,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             axis = self._get_axis_number(axis)
             assert axis == 0  # axis == 1 cases handled in DataFrame.shift
             new_data = self._mgr.shift(periods=periods, fill_value=fill_value)
-            return self._constructor_from_mgr(
+            return self._constructor_from_mgr(  # pyrefly: ignore[no-any-return-explicit]
                 new_data, axes=new_data.axes
             ).__finalize__(self, method="shift")
 
@@ -11644,7 +11645,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
         result = result.copy(deep=False)
 
-        return result
+        return result  # pyrefly: ignore[no-any-return-explicit]
 
     @final
     def tz_convert(
@@ -12117,13 +12118,13 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         axis = self._get_axis_number(kwargs.pop("axis", "index"))
         shifted = self.shift(periods=periods, freq=freq, axis=axis, **kwargs)
         # Unsupported left operand type for / ("Self")
-        rs = self / shifted - 1  # type: ignore[operator]
+        rs = self / shifted - 1  # type: ignore[operator]  # pyrefly: ignore[unsupported-operation]
         if freq is not None:
             # Shift method is implemented differently when freq is not None
             # We want to restore the original index
             rs = rs.loc[~rs.index.duplicated()]
             rs = rs.reindex_like(self)
-        return rs.__finalize__(self, method="pct_change")  # type: ignore[return-value]
+        return rs.__finalize__(self, method="pct_change")  # type: ignore[return-value]  # pyrefly: ignore[bad-return]
 
     @final
     def _logical_func(
@@ -12144,7 +12145,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                 name, func, axis=0, bool_only=bool_only, skipna=skipna, **kwargs
             )
             # error: Item "bool" of "Series | bool" has no attribute "_logical_func"
-            return res._logical_func(  # type: ignore[union-attr]
+            return res._logical_func(  # type: ignore[union-attr]  # pyrefly: ignore[missing-attribute]
                 name, func, skipna=skipna, **kwargs
             )
         elif axis is None:
@@ -12162,9 +12163,9 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             obj = self
             if bool_only:
                 obj = self._get_bool_data()
-            return obj._reduce_axis1(name, func, skipna=skipna)
+            return obj._reduce_axis1(name, func, skipna=skipna)  # pyrefly: ignore[no-any-return-explicit]
 
-        return self._reduce(
+        return self._reduce(  # pyrefly: ignore[no-any-return-explicit]
             func,
             name=name,
             axis=axis,
@@ -12242,20 +12243,20 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         )
 
     def cummax(self, axis: Axis = 0, skipna: bool = True, *args, **kwargs) -> Self:
-        return self._accum_func(
+        return self._accum_func(  # pyrefly: ignore[no-any-return-explicit]
             "cummax", np.maximum.accumulate, axis, skipna, *args, **kwargs
         )
 
     def cummin(self, axis: Axis = 0, skipna: bool = True, *args, **kwargs) -> Self:
-        return self._accum_func(
+        return self._accum_func(  # pyrefly: ignore[no-any-return-explicit]
             "cummin", np.minimum.accumulate, axis, skipna, *args, **kwargs
         )
 
     def cumsum(self, axis: Axis = 0, skipna: bool = True, *args, **kwargs) -> Self:
-        return self._accum_func("cumsum", np.cumsum, axis, skipna, *args, **kwargs)
+        return self._accum_func("cumsum", np.cumsum, axis, skipna, *args, **kwargs)  # pyrefly: ignore[no-any-return-explicit]
 
     def cumprod(self, axis: Axis = 0, skipna: bool = True, *args, **kwargs) -> Self:
-        return self._accum_func("cumprod", np.cumprod, axis, skipna, *args, **kwargs)
+        return self._accum_func("cumprod", np.cumprod, axis, skipna, *args, **kwargs)  # pyrefly: ignore[no-any-return-explicit]
 
     @final
     def _stat_function_ddof(
@@ -12278,7 +12279,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                 stacklevel=find_stack_level(),
             )
 
-        return self._reduce(
+        return self._reduce(  # pyrefly: ignore[no-any-return-explicit]
             func, name, axis=axis, numeric_only=numeric_only, skipna=skipna, ddof=ddof
         )
 
@@ -12389,7 +12390,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         numeric_only: bool = False,
         **kwargs,
     ) -> Series | float:
-        return self._stat_function(
+        return self._stat_function(  # pyrefly: ignore[no-any-return-explicit]
             "mean", nanops.nanmean, axis, skipna, numeric_only, **kwargs
         )
 
@@ -12401,7 +12402,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         numeric_only: bool = False,
         **kwargs,
     ) -> Series | float:
-        return self._stat_function(
+        return self._stat_function(  # pyrefly: ignore[no-any-return-explicit]
             "median", nanops.nanmedian, axis, skipna, numeric_only, **kwargs
         )
 
@@ -12413,7 +12414,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         numeric_only: bool = False,
         **kwargs,
     ) -> Series | float:
-        return self._stat_function(
+        return self._stat_function(  # pyrefly: ignore[no-any-return-explicit]
             "skew", nanops.nanskew, axis, skipna, numeric_only, **kwargs
         )
 
@@ -12425,7 +12426,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         numeric_only: bool = False,
         **kwargs,
     ) -> Series | float:
-        return self._stat_function(
+        return self._stat_function(  # pyrefly: ignore[no-any-return-explicit]
             "kurt", nanops.nankurt, axis, skipna, numeric_only, **kwargs
         )
 
@@ -13131,24 +13132,24 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
     @final
     def __iadd__(self, other) -> Self:
         # error: Unsupported left operand type for + ("Type[NDFrame]")
-        return self._inplace_method(other, type(self).__add__)  # type: ignore[operator]
+        return self._inplace_method(other, type(self).__add__)  # type: ignore[operator]  # pyrefly: ignore[missing-attribute]
 
     @final
     def __isub__(self, other) -> Self:
         # error: Unsupported left operand type for - ("Type[NDFrame]")
-        return self._inplace_method(other, type(self).__sub__)  # type: ignore[operator]
+        return self._inplace_method(other, type(self).__sub__)  # type: ignore[operator]  # pyrefly: ignore[missing-attribute]
 
     @final
     def __imul__(self, other) -> Self:
         # error: Unsupported left operand type for * ("Type[NDFrame]")
-        return self._inplace_method(other, type(self).__mul__)  # type: ignore[operator]
+        return self._inplace_method(other, type(self).__mul__)  # type: ignore[operator]  # pyrefly: ignore[missing-attribute]
 
     @final
     def __itruediv__(self, other) -> Self:
         # error: Unsupported left operand type for / ("Type[NDFrame]")
         return self._inplace_method(
             other,
-            type(self).__truediv__,  # type: ignore[operator]
+            type(self).__truediv__,  # type: ignore[operator]  # pyrefly: ignore[missing-attribute]
         )
 
     @final
@@ -13156,23 +13157,23 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         # error: Unsupported left operand type for // ("Type[NDFrame]")
         return self._inplace_method(
             other,
-            type(self).__floordiv__,  # type: ignore[operator]
+            type(self).__floordiv__,  # type: ignore[operator]  # pyrefly: ignore[missing-attribute]
         )
 
     @final
     def __imod__(self, other) -> Self:
         # error: Unsupported left operand type for % ("Type[NDFrame]")
-        return self._inplace_method(other, type(self).__mod__)  # type: ignore[operator]
+        return self._inplace_method(other, type(self).__mod__)  # type: ignore[operator]  # pyrefly: ignore[missing-attribute]
 
     @final
     def __ipow__(self, other) -> Self:
         # error: Unsupported left operand type for ** ("Type[NDFrame]")
-        return self._inplace_method(other, type(self).__pow__)  # type: ignore[operator]
+        return self._inplace_method(other, type(self).__pow__)  # type: ignore[operator]  # pyrefly: ignore[missing-attribute]
 
     @final
     def __iand__(self, other) -> Self:
         # error: Unsupported left operand type for & ("Type[NDFrame]")
-        return self._inplace_method(other, type(self).__and__)  # type: ignore[operator]
+        return self._inplace_method(other, type(self).__and__)  # type: ignore[operator]  # pyrefly: ignore[missing-attribute]
 
     @final
     def __ior__(self, other) -> Self:
@@ -13181,7 +13182,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
     @final
     def __ixor__(self, other) -> Self:
         # error: Unsupported left operand type for ^ ("Type[NDFrame]")
-        return self._inplace_method(other, type(self).__xor__)  # type: ignore[operator]
+        return self._inplace_method(other, type(self).__xor__)  # type: ignore[operator]  # pyrefly: ignore[missing-attribute]
 
     # ----------------------------------------------------------------------
     # Misc methods
@@ -13204,7 +13205,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         idxpos = find_valid_index(how=how, is_valid=is_valid)
         if idxpos is None:
             return None
-        return self.index[idxpos]
+        return self.index[idxpos]  # pyrefly: ignore[no-any-return-explicit]
 
     @final
     def first_valid_index(self) -> Hashable:

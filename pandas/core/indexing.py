@@ -825,11 +825,11 @@ class IndexingMixin:
 
 
 class _LocationIndexer(_NDFrameIndexerBase):
-    _valid_types: str
+    _valid_types: str  # pyrefly: ignore[uninitialized-instance-variable]
     axis: AxisInt | None = None
 
     # sub-classes need to set _takeable
-    _takeable: bool
+    _takeable: bool  # pyrefly: ignore[uninitialized-instance-variable]
 
     @final
     def __call__(self, axis: Axis | None = None) -> Self:
@@ -983,9 +983,9 @@ class _LocationIndexer(_NDFrameIndexerBase):
             ):
                 continue
             target = ax[idx]
-            if not len(target) or not target.is_unique or not value_ax.is_unique:
+            if not len(target) or not target.is_unique or not value_ax.is_unique:  # pyrefly: ignore[missing-attribute]
                 continue
-            dropped = target._drop_level_numbers(list(range(ndropped))[::-1])
+            dropped = target._drop_level_numbers(list(range(ndropped))[::-1])  # pyrefly: ignore[missing-attribute]
             # dropped repeats labels if the key matched several, see
             #  test_loc_setitem_partial_key_matching_several_labels
             positions = value_ax.get_indexer(dropped)
@@ -1961,7 +1961,7 @@ class _LocIndexer(_LocationIndexer):
             {axis: [keyarr, indexer]}, allow_dups=True
         )
 
-    def _getitem_tuple(self, tup: tuple[Any, ...]):
+    def _getitem_tuple(self, tup: tuple[Any, ...]):  # pyrefly: ignore[bad-override]
         if (
             self.axis is None
             and len(tup) > self.ndim
@@ -2003,7 +2003,7 @@ class _LocIndexer(_LocationIndexer):
     def _getitem_axis(self, key, axis: AxisInt):
         key = item_from_zerodim(key)
         if is_iterator(key):
-            key = list(key)
+            key = list(key)  # pyrefly: ignore[bad-argument-type]
         if key is Ellipsis:
             key = slice(None)
 
@@ -2474,7 +2474,7 @@ class _iLocIndexer(_LocationIndexer):
 
     # -------------------------------------------------------------------
 
-    def _getitem_tuple(self, tup: tuple[Any, ...]):
+    def _getitem_tuple(self, tup: tuple[Any, ...]):  # pyrefly: ignore[bad-override]
         tup = self._validate_tuple_indexer(tup)
         with suppress(IndexingError):
             return self._getitem_lowerdim(tup)
@@ -2849,7 +2849,7 @@ class _iLocIndexer(_LocationIndexer):
                 if len(value) == 1 and not is_integer(info_axis):
                     # This is a case like df.iloc[:3, [1]] = [0]
                     #  where we treat as df.iloc[:3, 1] = 0
-                    return self._setitem_with_indexer((pi, info_axis[0]), value[0])
+                    return self._setitem_with_indexer((pi, info_axis[0]), value[0])  # pyrefly: ignore[bad-index]
 
                 raise ValueError(
                     "Must have equal len keys and value when setting with an iterable"
@@ -2978,7 +2978,7 @@ class _iLocIndexer(_LocationIndexer):
                     ser = value[item]
                     val = self._align_series(
                         tuple(sub_indexer),
-                        ser,
+                        ser,  # pyrefly: ignore[bad-argument-type]
                         multiindex_indexer,
                     )
                     # If _align_series did not need to reindex, pass the
@@ -3427,7 +3427,7 @@ class _iLocIndexer(_LocationIndexer):
             if ser.index.equals(ax):
                 return ser._values.copy()
 
-            return ser.reindex(ax)._values[indexer]
+            return ser.reindex(ax)._values[indexer]  # pyrefly: ignore[no-any-return-explicit]
 
         elif is_integer(indexer):
             ax = self.obj._get_axis(1)
@@ -3495,7 +3495,7 @@ class _ScalarAccessIndexer(_NDFrameIndexerBase):
     """
 
     # sub-classes need to set _takeable
-    _takeable: bool
+    _takeable: bool  # pyrefly: ignore[uninitialized-instance-variable]
 
     def _convert_key(self, key):
         raise AbstractMethodError(self)
@@ -3650,7 +3650,7 @@ class _AtIndexer(_ScalarAccessIndexer):
     def _axes_are_unique(self) -> bool:
         # Only relevant for self.ndim == 2
         assert self.ndim == 2
-        return self.obj.index.is_unique and self.obj.columns.is_unique
+        return self.obj.index.is_unique and self.obj.columns.is_unique  # pyrefly: ignore[no-any-return-explicit]
 
     def __getitem__(self, key):
         if self.ndim == 2 and not self._axes_are_unique:
@@ -3929,7 +3929,7 @@ def check_bool_indexer(index: Index, key) -> np.ndarray:
 
         # fall through for boolean
         if not isinstance(result.dtype, ExtensionDtype):
-            return result.astype(bool)._values
+            return result.astype(bool)._values  # pyrefly: ignore[no-any-return-implicit]
 
     if is_object_dtype(key):
         # key might be object-dtype bool, check_array_indexer needs bool array
@@ -3938,7 +3938,7 @@ def check_bool_indexer(index: Index, key) -> np.ndarray:
         # GH 33924
         # key may contain nan elements, check_array_indexer needs bool array
         result = pd_array(result, dtype=bool)
-    return check_array_indexer(index, result)
+    return check_array_indexer(index, result)  # pyrefly: ignore[no-any-return-explicit]
 
 
 def _holds_bool_label(index: Index, key: bool) -> bool:
@@ -3961,7 +3961,7 @@ def _holds_bool_label(index: Index, key: bool) -> bool:
         return False
     values = index._values[loc]
     if isinstance(values, np.ndarray):
-        return is_bool_array(values)
+        return is_bool_array(values)  # pyrefly: ignore[no-any-return-implicit]
     return is_bool(values)
 
 
@@ -4196,7 +4196,7 @@ def infer_and_maybe_downcast(
     arr_type = None
     if isinstance(new_arr.dtype, NumpyEADtype):
         arr_type = type(new_arr)
-        new_arr = new_arr._ndarray
+        new_arr = new_arr._ndarray  # pyrefly: ignore[missing-attribute]
 
     if is_np_dtype(new_arr.dtype, "f") and is_np_dtype(dtype, "iu"):
         new_arr = maybe_downcast_to_dtype(new_arr, dtype)
@@ -4220,7 +4220,7 @@ def infer_and_maybe_downcast(
             if np_dtype is None or floats_fit_integer_dtype(
                 floats[~np.isnan(floats)], np_dtype
             ):
-                converted = new_arr.astype(orig.dtype)
+                converted = new_arr.astype(orig.dtype)  # pyrefly: ignore[no-matching-overload]
                 # Only accept the conversion if no values were truncated.  The
                 #  comparison is done in numpy float space because pyarrow
                 #  refuses its own int64->double cast above 2**53, even for
@@ -4235,7 +4235,7 @@ def infer_and_maybe_downcast(
         #  resolution when every value still fits in it.
         wrapped = ensure_wrapped_if_datetimelike(new_arr)
         try:
-            converted = wrapped.as_unit(orig.unit, round_ok=False)  # type: ignore[attr-defined]
+            converted = wrapped.as_unit(orig.unit, round_ok=False)  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
         except (AttributeError, ValueError, TypeError):
             pass
         else:
@@ -4269,5 +4269,5 @@ def infer_and_maybe_downcast(
             )
 
     if arr_type is not None:
-        new_arr = arr_type(new_arr)
+        new_arr = arr_type(new_arr)  # pyrefly: ignore[bad-argument-count]
     return new_arr

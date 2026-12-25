@@ -420,7 +420,7 @@ class ADBCDatabase(PandasSQL):
                 ) from exc
 
         self.con.commit()
-        return total_inserted
+        return total_inserted  # pyrefly: ignore[no-any-return-implicit]
 
     def has_table(self, name: str, schema: str | None = None) -> bool:
         meta = self.con.adbc_get_objects(

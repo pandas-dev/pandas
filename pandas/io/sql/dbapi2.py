@@ -75,15 +75,15 @@ class DBAPI2Table(SQLTable):
     """
 
     def sql_schema(self) -> str:
-        return str(";\n".join(self.table))
+        return str(";\n".join(self.table))  # pyrefly: ignore[no-matching-overload]
 
     def _execute_create(self) -> None:
         with self.pd_sql.run_transaction() as cur:
-            for stmt in self.table:
+            for stmt in self.table:  # pyrefly: ignore[not-iterable]
                 cur.execute(stmt)
 
     def insert_statement(self, *, num_rows: int) -> str:
-        names = list(map(str, self.frame.columns))
+        names = list(map(str, self.frame.columns))  # pyrefly: ignore[missing-attribute]
         escape = self.pd_sql._escape_identifier
 
         if self.index is not None:
@@ -112,15 +112,15 @@ class DBAPI2Table(SQLTable):
             conn.executemany(self.insert_statement(num_rows=1), data_list)
         except driver_error as exc:
             raise DatabaseError("Execution failed") from exc
-        return conn.rowcount
+        return conn.rowcount  # pyrefly: ignore[no-any-return-implicit]
 
     def _execute_insert_multi(self, conn, keys, data_iter) -> int:
         data_list = list(data_iter)
         flattened_data = [x for row in data_list for x in row]
         conn.execute(self.insert_statement(num_rows=len(data_list)), flattened_data)
-        return conn.rowcount
+        return conn.rowcount  # pyrefly: ignore[no-any-return-implicit]
 
-    def _create_table_setup(self):
+    def _create_table_setup(self):  # pyrefly: ignore[bad-override]
         """
         Return a list of SQL statements that creates a table reflecting the
         structure of a DataFrame.  The first entry will be a CREATE TABLE
@@ -206,7 +206,7 @@ class DBAPI2Table(SQLTable):
         return sql_types[col_type]
 
 
-class DBAPI2Database(PandasSQL):
+class DBAPI2Database(PandasSQL):  # pyrefly: ignore[implicit-abstract-class]
     """
     PandasSQL for DB-API 2.0 connections, without SQLAlchemy.
 
@@ -439,11 +439,11 @@ class DBAPI2Database(PandasSQL):
                 # Type[str], Type[float], Type[int], Type[complex], Type[bool],
                 # Type[object]]]]"; expected type "Union[ExtensionDtype, str,
                 # dtype[Any], Type[object]]"
-                dtype = dict.fromkeys(frame, dtype)  # type: ignore[arg-type]
+                dtype = dict.fromkeys(frame, dtype)  # type: ignore[arg-type]  # pyrefly: ignore[bad-assignment]
             else:
                 dtype = cast("Mapping[Hashable, Any]", dtype)
 
-            for col, my_type in dtype.items():
+            for col, my_type in dtype.items():  # pyrefly: ignore[missing-attribute]
                 if not isinstance(my_type, str):
                     raise ValueError(
                         f"Invalid type '{my_type}' for dtype of column '{col}': "
@@ -493,4 +493,4 @@ class DBAPI2Database(PandasSQL):
             dtype=dtype,
             schema=schema,
         )
-        return str(table.sql_schema())
+        return str(table.sql_schema())  # pyrefly: ignore[unnecessary-type-conversion]

@@ -90,13 +90,13 @@ def _asfreq_plotting(index: Index, freq: str | BaseOffset) -> Index:
             # already business-day ordinals
             return index
         # PeriodIndex -> timestamps -> business-day ordinals
-        dti = index.to_timestamp()  # type: ignore[attr-defined]
+        dti = index.to_timestamp()  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
         return Index(bday_count_array(dti.values), dtype=np.int64)
     if is_integer_dtype(index):
         # business-day ordinals -> timestamps -> PeriodIndex at freq
         dt64 = bday_offset_array(np.asarray(index, dtype=np.int64))
         return DatetimeIndex(dt64).to_period(freq)
-    return index.asfreq(freq, how="S")  # type: ignore[attr-defined]
+    return index.asfreq(freq, how="S")  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
 
 
 def _roll_to_bday(index: DatetimeIndex, source_freq: BaseOffset | None) -> np.ndarray:
@@ -164,9 +164,9 @@ def maybe_resample(
             if timestamps is not None:
                 # put each weekly bin on its last day, where the timestamps of
                 # weekly data fall
-                timestamps = series.index.asfreq("D", how="E").to_timestamp()  # type: ignore[attr-defined]
+                timestamps = series.index.asfreq("D", how="E").to_timestamp()  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
         elif is_subperiod(freq, ax_freq) or _is_sub(freq, ax_freq):
-            _upsample_others(ax, freq, kwargs)
+            _upsample_others(ax, freq, kwargs)  # pyrefly: ignore[bad-argument-type]
         else:  # pragma: no cover
             raise ValueError("Incompatible frequency conversion")
     return freq, series, timestamps
@@ -213,7 +213,7 @@ def _replot_ax(ax: Axes, freq: BaseOffset):
 
     # clear current axes and data
     # TODO #54485
-    ax._plot_data = []  # type: ignore[attr-defined]
+    ax._plot_data = []  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
     ax.clear()
 
     decorate_axes(ax, freq)
@@ -237,7 +237,7 @@ def _replot_ax(ax: Axes, freq: BaseOffset):
                 if stacking_id not in stacks:
                     stacks.add(stacking_id)
                     # only the line/area plot classes define _initialize_stacker
-                    plot_cls._initialize_stacker(  # type: ignore[attr-defined]
+                    plot_cls._initialize_stacker(  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
                         ax, stacking_id, len(series)
                     )
 
@@ -246,7 +246,7 @@ def _replot_ax(ax: Axes, freq: BaseOffset):
             # keep the cached index as-is so a later replot also converts from
             # the original timestamps
             # TODO #54485
-            ax._plot_data.append((series, kind, kwds, line))  # type: ignore[attr-defined]
+            ax._plot_data.append((series, kind, kwds, line))  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
             lines.append(line)
             labels.append(pprint_thing(series.name))
 
@@ -266,25 +266,25 @@ def _drop_removed_lines(ax: Axes) -> None:
     # errorbar(fmt="none") draws no data line; such entries are never dropped
     live = [entry for entry in data if entry[-1] is None or entry[-1].axes is ax]
     # TODO #54485
-    ax._plot_data = live  # type: ignore[attr-defined]
+    ax._plot_data = live  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
     # True after clear() (or relim() with nothing left); after line.remove()
     # other artists may still be drawn in this freq's units
     if not live and ax.ignore_existing_data_limits:
-        ax.freq = None  # type: ignore[attr-defined]
-        ax.xaxis.freq = None  # type: ignore[attr-defined]
+        ax.freq = None  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
+        ax.xaxis.freq = None  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
 
 
 def decorate_axes(ax: Axes, freq: BaseOffset) -> None:
     """Initialize axes for time-series plotting"""
     if not hasattr(ax, "_plot_data"):
         # TODO #54485
-        ax._plot_data = []  # type: ignore[attr-defined]
+        ax._plot_data = []  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
 
     # TODO #54485
-    ax.freq = freq  # type: ignore[attr-defined]
+    ax.freq = freq  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
     xaxis = ax.get_xaxis()
     # TODO #54485
-    xaxis.freq = freq  # type: ignore[attr-defined]
+    xaxis.freq = freq  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
 
 
 def _get_ax_freq(ax: Axes):
@@ -401,16 +401,16 @@ def use_dynamic_x(ax: Axes, index: Index) -> bool:
     if isinstance(index, ABCDatetimeIndex):
         # error: "BaseOffset" has no attribute "_period_dtype_code"
         freq_str = OFFSET_TO_PERIOD_FREQSTR.get(freq_str, freq_str)
-        base = to_offset(freq_str, is_period=True)._period_dtype_code  # type: ignore[attr-defined]
+        base = to_offset(freq_str, is_period=True)._period_dtype_code  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
         if base <= FreqGroup.FR_DAY.value:
             # Daily-or-coarser: any midnight timestamp is valid (e.g. month-end
             # dates plotted monthly). Avoids tz_localize() on DST gaps.
-            return index[:1].is_normalized
+            return index[:1].is_normalized  # pyrefly: ignore[no-any-return-explicit]
         period = Period(index[0].tz_localize(None), freq_str)
         assert isinstance(period, Period)
         # GH#62936: compare wall-clock times. Localizing the period's timestamp
         # back to index.tz raises when it is ambiguous or nonexistent (DST).
-        return period.to_timestamp() == index[0].tz_localize(None)
+        return period.to_timestamp() == index[0].tz_localize(None)  # pyrefly: ignore[no-any-return-explicit]
     return True
 
 
@@ -544,7 +544,7 @@ def adopt_period_converter(ax: Axes) -> None:
             other_xaxis.get_converter(), PeriodConverter
         ):
             # TODO #54485
-            xaxis.freq = freq  # type: ignore[attr-defined]
+            xaxis.freq = freq  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
             set_period_converter(ax)
             return
 
@@ -633,11 +633,11 @@ def prepare_ts_data(
     freq, data, timestamps = maybe_resample(series, ax, kwargs, index_freq, timestamps)
 
     # Set ax with freq info
-    decorate_axes(ax, freq)
+    decorate_axes(ax, freq)  # pyrefly: ignore[bad-argument-type]
     # digging deeper
     if hasattr(ax, "left_ax"):
-        decorate_axes(ax.left_ax, freq)
+        decorate_axes(ax.left_ax, freq)  # pyrefly: ignore[bad-argument-type]
     if hasattr(ax, "right_ax"):
-        decorate_axes(ax.right_ax, freq)
+        decorate_axes(ax.right_ax, freq)  # pyrefly: ignore[bad-argument-type]
 
     return freq, data, timestamps

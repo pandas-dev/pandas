@@ -126,7 +126,7 @@ class PythonParser(ParserBase):
 
         self.quotechar = kwds["quotechar"]
         if isinstance(self.quotechar, str):
-            self.quotechar = str(self.quotechar)
+            self.quotechar = str(self.quotechar)  # pyrefly: ignore[unnecessary-type-conversion]
 
         self.escapechar = kwds["escapechar"]
         self.doublequote = kwds["doublequote"]
@@ -176,7 +176,7 @@ class PythonParser(ParserBase):
         )
 
         # get popped off for index
-        self.orig_names: list[Hashable] = list(self.columns)
+        self.orig_names: list[Hashable] = list(self.columns)  # pyrefly: ignore[bad-override-mutable-attribute]
 
         index_names, self.orig_names, self.columns = self._get_index_name()
         if self.index_names is None:
@@ -304,7 +304,7 @@ class PythonParser(ParserBase):
                 self.orig_names,
                 is_potential_multi_index(
                     self.orig_names,
-                    self.index_col,
+                    self.index_col,  # pyrefly: ignore[bad-argument-type]
                 ),
             )
             index, columns, col_dict = self._get_empty_meta(
@@ -341,7 +341,7 @@ class PythonParser(ParserBase):
             self.orig_names,
             is_potential_multi_index(
                 self.orig_names,
-                self.index_col,
+                self.index_col,  # pyrefly: ignore[bad-argument-type]
             ),
         )
 
@@ -422,7 +422,7 @@ class PythonParser(ParserBase):
                 # but replace nans to ensure to_datetime works
                 mask = algorithms.isin(
                     values,
-                    set(col_na_values) | col_na_fvalues,  # pyright: ignore[reportArgumentType]
+                    set(col_na_values) | col_na_fvalues,  # pyrefly: ignore[bad-argument-type]
                 )
                 np.putmask(values, mask, np.nan)
                 result[c] = values
@@ -536,9 +536,9 @@ class PythonParser(ParserBase):
                     return array_type._from_sequence_of_strings(  # type: ignore[call-arg]
                         values_str,
                         dtype=cast_type,
-                        true_values=self.true_values,  # pyright: ignore[reportCallIssue]
-                        false_values=self.false_values,  # pyright: ignore[reportCallIssue]
-                        none_values=self.na_values,  # pyright: ignore[reportCallIssue]
+                        true_values=self.true_values,  # pyrefly: ignore[unexpected-keyword]
+                        false_values=self.false_values,  # pyrefly: ignore[unexpected-keyword]
+                        none_values=self.na_values,  # pyrefly: ignore[unexpected-keyword]
                     )
                 elif cast_type._is_boolean and (self.true_values or self.false_values):
                     # GH#47534 these dtypes do not take true_values/false_values,
@@ -754,7 +754,7 @@ class PythonParser(ParserBase):
                     columns, columns[0], num_original_columns
                 )
         else:
-            ncols = len(self._header_line)
+            ncols = len(self._header_line)  # pyrefly: ignore[bad-argument-type]
             num_original_columns = ncols
 
             if not names:
@@ -817,7 +817,7 @@ class PythonParser(ParserBase):
                         try:
                             col_indices.append(usecols_key.index(col))
                         except ValueError:
-                            self._validate_usecols_names(self.usecols, usecols_key)
+                            self._validate_usecols_names(self.usecols, usecols_key)  # pyrefly: ignore[bad-specialization]
                     else:
                         col_indices.append(col)
             else:
@@ -1018,7 +1018,7 @@ class PythonParser(ParserBase):
             assert not isinstance(self.data, list)
             line = next(self.data)
             # lie about list[str] vs list[Scalar] to minimize ignores
-            return line  # type: ignore[return-value]
+            return line  # type: ignore[return-value]  # pyrefly: ignore[bad-return]
         except csv.Error as e:
             if self.on_bad_lines in (
                 self.BadLineHandleMethod.BLHM_ERROR,
@@ -1352,7 +1352,7 @@ class PythonParser(ParserBase):
                             new_rows.append(new_row)
 
                         len_new_rows = len(new_rows)
-                        new_rows = self._remove_skipped_rows(new_rows)
+                        new_rows = self._remove_skipped_rows(new_rows)  # pyrefly: ignore[bad-argument-type]
                         lines.extend(new_rows)
                     else:
                         rows = 0
@@ -1362,11 +1362,11 @@ class PythonParser(ParserBase):
                             rows += 1
 
                             if next_row is not None:
-                                new_rows.append(next_row)
+                                new_rows.append(next_row)  # pyrefly: ignore[bad-argument-type]
 
                 except StopIteration:
                     len_new_rows = len(new_rows)
-                    new_rows = self._remove_skipped_rows(new_rows)
+                    new_rows = self._remove_skipped_rows(new_rows)  # pyrefly: ignore[bad-argument-type]
                     lines.extend(new_rows)
                     if len(lines) == 0:
                         raise
@@ -1553,9 +1553,9 @@ class FixedWidthReader(abc.Iterator[list[str]]):
                 line = next(self.buffer)
             except StopIteration:
                 self.buffer = None
-                line = next(self.f)  # type: ignore[arg-type]
+                line = next(self.f)  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
         else:
-            line = next(self.f)  # type: ignore[arg-type]
+            line = next(self.f)  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
         if self.comment is not None and self.comment in line:
             # GH#53922 a comment inside a column is handled by _check_comments;
             #  text after one outside every column would otherwise be read as data.
@@ -1594,7 +1594,7 @@ class FixedWidthFieldParser(PythonParser):
     See PythonParser for details.
     """
 
-    def __init__(self, f: ReadCsvBuffer[str], **kwds) -> None:
+    def __init__(self, f: ReadCsvBuffer[str], **kwds) -> None:  # pyrefly: ignore[missing-super-call]
         # Support iterators, convert to a list.
         self.colspecs = kwds.pop("colspecs")
         self.infer_nrows = kwds.pop("infer_nrows")
@@ -1651,7 +1651,7 @@ def _validate_skipfooter_arg(skipfooter: int) -> int:
     if skipfooter < 0:
         raise ValueError("skipfooter cannot be negative")
 
-    return skipfooter  # pyright: ignore[reportReturnType]
+    return skipfooter  # pyrefly: ignore[bad-return]
 
 
 def _validate_integer_cast(
