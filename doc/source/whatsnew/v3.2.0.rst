@@ -505,6 +505,7 @@ I/O
 - Bug in :func:`read_html` with ``engine="lxml"`` raising ``LookupError`` for some encoding names Python accepts, such as ``"latin-1"`` (:issue:`72551`)
 - Bug in :func:`read_html` with ``index_col`` reading the index-names row written by :meth:`DataFrame.to_html` as an extra column level instead of as the index names (:issue:`8897`)
 - Bug in :func:`read_html` with the ``bs4`` or ``html5lib`` parser dropping tables that have identical content, so only the first was returned (:issue:`49934`)
+- Bug in :func:`read_json` converting whole-valued floating-point columns without missing values in unchunked reads to nullable integer dtypes even when ``dtype=False`` and ``dtype_backend`` were specified (:issue:`58866`)
 - Bug in :func:`read_json` raising ``ValueError`` on numbers whose integer part does not fit in ``int64`` or ``uint64`` (e.g. ``100000000000000000000.5``), and silently returning a wrong value for some of them (:issue:`20599`)
 - Bug in :func:`read_json` reading a number with no digits before the exponent, such as ``-.``, ``-e5`` or ``-e999``, as ``-0.0`` or ``NaN``; these now raise a ``ValueError`` (:issue:`62464`)
 - Bug in :func:`read_json` with ``precise_float=True`` raising ``ValueError`` for values that overflow or underflow, such as ``1e400`` or ``1e-400``, and for subnormal values such as ``1e-320``; these are now read as ``inf``, ``0.0`` and the closest subnormal value (:issue:`62464`)

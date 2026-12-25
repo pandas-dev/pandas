@@ -2780,6 +2780,158 @@ class TestPandasContainer:
         # string_storage setting -> ignore that for checking the result
         tm.assert_frame_equal(result, expected, check_column_type=False)
 
+    def test_read_json_dtype_false_float_backend(self, dtype_backend, orient):
+        # GH#58866
+        df = pd.DataFrame({"integer": [1, 2], "floating": [1.0, 2.0]})
+        result = pd.read_json(
+            StringIO(df.to_json(orient=orient)),
+            orient=orient,
+            dtype=False,
+            dtype_backend=dtype_backend,
+        )
+        int_dtype, float_dtype = (
+            ("int64[pyarrow]", "double[pyarrow]")
+            if dtype_backend == "pyarrow"
+            else ("Int64", "Float64")
+        )
+        expected = df.astype({"integer": int_dtype, "floating": float_dtype})
+        if orient == "values":
+            expected.columns = range(2)
+        tm.assert_frame_equal(result, expected)
+
+    def test_read_json_dtype_false_float_backend_lines(self, dtype_backend):
+        # GH#58866
+        data = '{"a": 1.0}\n{"a": 2.0}\n'
+        result = pd.read_json(
+            StringIO(data),
+            lines=True,
+            dtype=False,
+            dtype_backend=dtype_backend,
+        )
+        dtype = "double[pyarrow]" if dtype_backend == "pyarrow" else "Float64"
+        expected = pd.DataFrame({"a": pd.Series([1.0, 2.0], dtype=dtype)})
+        tm.assert_frame_equal(result, expected)
+
+    def test_read_json_dtype_false_float_backend_nullable_int(
+        self, dtype_backend, orient
+    ):
+        # GH#58866: an integer column promoted to float by missing values
+        # must retain the existing nullable-integer inference.
+        df = pd.DataFrame(
+            {
+                "integer": pd.Series([2**53, 1, None], dtype="Int64"),
+                "floating": [1.0, 2.0, 3.0],
+            }
+        )
+        result = pd.read_json(
+            StringIO(df.to_json(orient=orient)),
+            orient=orient,
+            dtype=False,
+            dtype_backend=dtype_backend,
+        )
+        int_dtype, float_dtype = (
+            ("int64[pyarrow]", "double[pyarrow]")
+            if dtype_backend == "pyarrow"
+            else ("Int64", "Float64")
+        )
+        expected = df.astype({"integer": int_dtype, "floating": float_dtype})
+        if orient == "values":
+            expected.columns = range(2)
+        tm.assert_frame_equal(result, expected)
+        assert result.iloc[:, 0].sum() == 2**53 + 1
+
+    def test_read_json_dtype_false_float_backend_nullable_int_series(
+        self, dtype_backend
+    ):
+        # GH#58866
+        result = pd.read_json(
+            StringIO("[9007199254740992,1,null]"),
+            typ="series",
+            dtype=False,
+            dtype_backend=dtype_backend,
+        )
+        dtype = "int64[pyarrow]" if dtype_backend == "pyarrow" else "Int64"
+        expected = pd.Series([2**53, 1, None], dtype=dtype)
+        tm.assert_series_equal(result, expected)
+        assert result.sum() == 2**53 + 1
+
+    @pytest.mark.parametrize("large_int", [2**53 + 1, -(2**53 + 1)])
+    @pytest.mark.parametrize("first_value", ["1", "1.0"])
+    @pytest.mark.parametrize("read_method", ["read", "concat"])
+    def test_read_json_dtype_false_float_backend_large_int(
+        self, dtype_backend, large_int, first_value, read_method
+    ):
+        # GH#58866: a later integer-valued chunk must not lose precision
+        data = (
+            f'{{"a": {first_value}, "b": 1.0}}\n'
+            '{"a": null, "b": 2.0}\n'
+            f'{{"a": {large_int}, "b": 3.0}}\n'
+        )
+        with pd.read_json(
+            StringIO(data),
+            lines=True,
+            chunksize=2,
+            dtype=False,
+            dtype_backend=dtype_backend,
+        ) as reader:
+            result = reader.read() if read_method == "read" else pd.concat(reader)
+        int_dtype = "int64[pyarrow]" if dtype_backend == "pyarrow" else "Int64"
+        expected = pd.DataFrame(
+            {
+                "a": pd.Series([1, None, large_int], dtype=int_dtype),
+                "b": pd.Series([1, 2, 3], dtype=int_dtype),
+            }
+        )
+        tm.assert_frame_equal(result, expected)
+
+    @pytest.mark.parametrize("chunksize", [None, 1])
+    def test_read_json_dtype_false_float_backend_duplicate_labels(
+        self, dtype_backend, chunksize
+    ):
+        # GH#58866: axis conversion may create duplicate column labels.
+        result = pd.read_json(
+            StringIO('{"1":1.5,"01":2.5}\n{"1":3.5,"01":4.5}\n'),
+            lines=True,
+            chunksize=chunksize,
+            dtype=False,
+            dtype_backend=dtype_backend,
+        )
+        if chunksize is not None:
+            with result as reader:
+                result = reader.read()
+        dtype = "double[pyarrow]" if dtype_backend == "pyarrow" else "Float64"
+        expected = pd.DataFrame([[1.5, 2.5], [3.5, 4.5]], columns=[1, 1], dtype=dtype)
+        tm.assert_frame_equal(result, expected)
+
+    def test_read_json_dtype_false_float_backend_large_int_series(self, dtype_backend):
+        # GH#58866
+        with pd.read_json(
+            StringIO("1.0\nnull\n9007199254740993\n"),
+            lines=True,
+            chunksize=2,
+            typ="series",
+            dtype=False,
+            dtype_backend=dtype_backend,
+        ) as reader:
+            result = reader.read()
+        dtype = "int64[pyarrow]" if dtype_backend == "pyarrow" else "Int64"
+        expected = pd.Series([1, None, 9007199254740993], dtype=dtype)
+        tm.assert_series_equal(result, expected)
+
+    @pytest.mark.parametrize("orient", ["split", "records", "index"])
+    def test_read_json_dtype_false_float_backend_series(self, dtype_backend, orient):
+        # GH#58866
+        ser = pd.Series([1.0, 2.0])
+        result = pd.read_json(
+            StringIO(ser.to_json(orient=orient)),
+            typ="series",
+            orient=orient,
+            dtype=False,
+            dtype_backend=dtype_backend,
+        )
+        dtype = "double[pyarrow]" if dtype_backend == "pyarrow" else "Float64"
+        tm.assert_series_equal(result, ser.astype(dtype))
+
     @td.skip_if_no("pyarrow")
     def test_read_json_pyarrow_with_dtype(self):
         dtype = {"a": "int32[pyarrow]", "b": "int64[pyarrow]"}
