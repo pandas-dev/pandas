@@ -5720,6 +5720,8 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         self,
         new_index: Index | None,
         indexer: npt.NDArray[np.intp] | None,
+        *,
+        fill_value: Scalar | None = None,
     ) -> Series:
         # Note: new_index is None iff indexer is None
         # if not None, indexer is np.intp
@@ -5729,7 +5731,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             return self.copy(deep=False)
 
         new_values = algorithms.take_nd(
-            self._values, indexer, allow_fill=True, fill_value=None
+            self._values, indexer, allow_fill=True, fill_value=fill_value
         )
         return self._constructor(new_values, index=new_index, copy=False)
 
@@ -7601,7 +7603,25 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         this = self
 
         if not self.index.equals(other.index):
-            this, other = self.align(other, level=level, join="outer")
+            if (
+                func in (operator.add, roperator.radd)
+                and is_integer(fill_value)
+                and -(2**63) <= int(fill_value) < 2**63
+                and self.dtype == np.dtype("int64")
+                and other.dtype == np.dtype("int64")
+            ):
+                # GH#56096: inserting NaN before filling can round large integers.
+                index, left, right = self.index.join(
+                    other.index, how="outer", level=level, return_indexers=True
+                )
+                this = self._reindex_indexer(
+                    index, left, fill_value=fill_value
+                ).__finalize__(self)
+                other = other._reindex_indexer(
+                    index, right, fill_value=fill_value
+                ).__finalize__(other)
+            else:
+                this, other = self.align(other, level=level, join="outer")
 
         this_vals, other_vals = ops.fill_binop(this._values, other._values, fill_value)
 
