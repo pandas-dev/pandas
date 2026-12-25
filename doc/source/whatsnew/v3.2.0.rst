@@ -324,6 +324,7 @@ Timezones
 - Bug in :meth:`DataFrame.query` and :meth:`DataFrame.eval` comparing a timezone-aware datetime column to a string without a UTC offset raising ``TypeError`` or returning incorrect results; the string is now localized to the column's timezone, as in ``df["col"] < "2000-01-02"`` (:issue:`26236`)
 - Bug in label slicing with ``.loc``, :meth:`DataFrame.truncate` and :meth:`Series.truncate` raising ``ValueError`` when both bounds were timezone-aware with different timezones (:issue:`29856`)
 - Bug in timezone-aware datetimes outside the range of :class:`datetime.datetime` with a ``zoneinfo`` time zone, where localizing, converting or displaying them and :meth:`Timestamp.utcoffset` raised ``NotImplementedError``, for example after adding a large :class:`Timedelta`; they now follow the time zone's rules (:issue:`68009`)
+- Bug in :class:`Timestamp` and :class:`DatetimeIndex` construction (and non-tick :class:`DateOffset` addition) with ``zoneinfo`` or ``dateutil`` time zones silently accepting nonexistent DST wall times for component integer (e.g. ``Timestamp(2023, 3, 26, 2, 0, tz="Europe/Amsterdam")``), ``datetime.datetime``, ``datetime.date``, :class:`Timestamp`, and non-ISO string inputs instead of raising ``ValueError`` (:issue:`54702`, :issue:`41072`)
 -
 
 Numeric
