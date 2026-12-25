@@ -726,6 +726,13 @@ class TestTableOrient:
 
 
 class TestTableOrientReader:
+    def test_roundtrip_none_column(self):
+        # GH#73219
+        df = pd.DataFrame([[1.0]], columns=[None])
+        out = StringIO(df.to_json(orient="table"))
+        result = pd.read_json(out, orient="table")
+        tm.assert_frame_equal(result, df)
+
     @pytest.mark.parametrize(
         "index_nm",
         [None, "idx", pytest.param("index", marks=pytest.mark.xfail), "level_0"],
