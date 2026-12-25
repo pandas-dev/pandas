@@ -227,3 +227,69 @@ class TestDataFrameIsIn:
         result = df.isin([val])
         expected = pd.DataFrame({"a": [True], "b": [False]})
         tm.assert_frame_equal(result, expected)
+
+    @pytest.mark.parametrize(
+        "df, other, expected",
+        [
+            # different index: membership is checked per column, ignoring labels
+            (
+                pd.DataFrame({"A": [1, 2, 3], "B": ["a", "b", "c"]}),
+                pd.DataFrame({"A": [3, 1], "B": ["z", "b"]}, index=[10, 11]),
+                pd.DataFrame({"A": [True, False, True], "B": [False, True, False]}),
+            ),
+            # column missing from other is all False, extra column is ignored
+            (
+                pd.DataFrame({"A": [1, 2], "B": [3, 4]}),
+                pd.DataFrame({"A": [2], "C": [3]}),
+                pd.DataFrame({"A": [False, True], "B": [False, False]}),
+            ),
+            # NaN matches NaN, consistent with Series.isin
+            (
+                pd.DataFrame({"A": [1.0, np.nan, 3.0]}),
+                pd.DataFrame({"A": [np.nan, 3.0]}, index=[5, 6]),
+                pd.DataFrame({"A": [False, True, True]}),
+            ),
+            # duplicate row labels in other are allowed
+            (
+                pd.DataFrame({"A": [1, 2]}),
+                pd.DataFrame({"A": [2, 5]}, index=[0, 0]),
+                pd.DataFrame({"A": [False, True]}),
+            ),
+            # nullable column missing from other is all False with boolean dtype
+            (
+                pd.DataFrame({"A": pd.array([1, 2], dtype="Int64")}),
+                pd.DataFrame({"B": [2]}),
+                pd.DataFrame({"A": pd.array([False, False], dtype="boolean")}),
+            ),
+        ],
+    )
+    def test_isin_ignore_index(self, df, other, expected):
+        # GH#7258
+        result = df.isin(other, ignore_index=True)
+        tm.assert_frame_equal(result, expected)
+
+    @pytest.mark.parametrize(
+        "values, msg",
+        [
+            # values that are not a DataFrame
+            ([1], "ignore_index=True is only supported when values is a DataFrame"),
+            (
+                {"A": [1]},
+                "ignore_index=True is only supported when values is a DataFrame",
+            ),
+            (
+                pd.Series([1]),
+                "ignore_index=True is only supported when values is a DataFrame",
+            ),
+            # duplicate column names in values
+            (
+                pd.DataFrame([[1, 2]], columns=["A", "A"]),
+                "cannot compute isin with a duplicate axis.",
+            ),
+        ],
+    )
+    def test_isin_ignore_index_raises(self, values, msg):
+        # GH#7258
+        df = pd.DataFrame({"A": [1, 2]})
+        with pytest.raises(ValueError, match=msg):
+            df.isin(values, ignore_index=True)
