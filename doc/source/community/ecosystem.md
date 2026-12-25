@@ -146,6 +146,13 @@ native import to and export from pandas DataFrames:
 - [`Table.from_pandas`](https://hail.is/docs/latest/hail.Table.html#hail.Table.from_pandas)
 - [`Table.to_pandas`](https://hail.is/docs/latest/hail.Table.html#hail.Table.to_pandas)
 
+#### [paymos-pandas](https://github.com/Paymos-labs/pandas-paymos)
+
+[paymos-pandas](https://pypi.org/project/paymos-pandas/) provides exact-`Decimal`
+settlement reconciliation, DataFrame loaders, and constant-time HMAC-SHA256 batch
+webhook verification for [Paymos](https://paymos.io/) crypto payment invoices,
+payment channels, and withdrawals across 13 networks.
+
 #### [staircase](https://github.com/staircase-dev/staircase)
 
 staircase is a data analysis package, built upon pandas and numpy, for modelling and
