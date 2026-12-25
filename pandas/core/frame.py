@@ -20425,7 +20425,10 @@ class DataFrame(NDFrame, OpsMixin):
         return new_obj
 
     def isin(
-        self, values: Series | DataFrame | Sequence[Any] | Mapping[Any, Any]
+        self,
+        values: Series | DataFrame | Sequence[Any] | Mapping[Any, Any],
+        *,
+        ignore_index: bool = False,
     ) -> DataFrame:
         """
         Whether each element in the DataFrame is contained in values.
@@ -20442,13 +20445,26 @@ class DataFrame(NDFrame, OpsMixin):
             labels match. If `values` is a Series, that's the index. If
             `values` is a dict, the keys must be the column names,
             which must match. If `values` is a DataFrame,
-            then both the index and column labels must match.
+            then both the index and column labels must match, unless
+            ``ignore_index=True``.
+        ignore_index : bool, default False
+            Only valid when `values` is a DataFrame. If True, ignore the row
+            labels and check whether each element is contained anywhere in the
+            column of `values` with the same name. Columns not in `values` are
+            all False.
+
+            .. versionadded:: 3.2.0
 
         Returns
         -------
         DataFrame
             DataFrame of booleans showing whether each element in the DataFrame
             is contained in values.
+
+        Raises
+        ------
+        ValueError
+            If ``ignore_index=True`` and `values` is not a DataFrame.
 
         See Also
         --------
@@ -20506,7 +20522,21 @@ class DataFrame(NDFrame, OpsMixin):
                 num_legs  num_wings
         falcon     False       True
         dog        False      False
+
+        With ``ignore_index=True``, the row labels are ignored and each value is
+        looked up in the column of ``other`` with the same name. Now 'dog' matches
+        on the number of wings of 'spider'.
+
+        >>> df.isin(other, ignore_index=True)
+                num_legs  num_wings
+        falcon     False       True
+        dog        False       True
         """
+        if ignore_index and not isinstance(values, DataFrame):
+            raise ValueError(
+                "ignore_index=True is only supported when values is a DataFrame"
+            )
+
         if isinstance(values, dict):
             from pandas.core.reshape.concat import concat
 
@@ -20523,9 +20553,30 @@ class DataFrame(NDFrame, OpsMixin):
                 raise ValueError("cannot compute isin with a duplicate axis.")
             result = self.eq(values.reindex_like(self), axis="index")
         elif isinstance(values, DataFrame):
-            if not (values.columns.is_unique and values.index.is_unique):
+            # with ignore_index, row labels of values are not used
+            if not (
+                values.columns.is_unique and (ignore_index or values.index.is_unique)
+            ):
                 raise ValueError("cannot compute isin with a duplicate axis.")
-            result = self.eq(values.reindex_like(self))
+            if ignore_index:
+                indexer = values.columns.get_indexer(self.columns)
+                # a column missing from values is checked against an empty
+                # list, so the result dtype matches the other isin paths
+                arrays = [
+                    algorithms.isin(
+                        self._get_column_array(i),
+                        values._get_column_array(loc) if loc != -1 else [],
+                    )
+                    for i, loc in enumerate(indexer)
+                ]
+                result = self._from_arrays(
+                    arrays,
+                    columns=self.columns,
+                    index=self.index,
+                    verify_integrity=False,
+                )
+            else:
+                result = self.eq(values.reindex_like(self))
         else:
             if not is_list_like(values):
                 raise TypeError(
