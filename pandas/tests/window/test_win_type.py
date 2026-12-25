@@ -1,6 +1,8 @@
 import numpy as np
 import pytest
 
+import pandas._libs.window.aggregations as window_aggregations
+
 import pandas as pd
 import pandas._testing as tm
 from pandas.api.indexers import BaseIndexer
@@ -722,3 +724,26 @@ def test_weighted_var_zero_weight_window_is_nan():
     expected = pd.Series([np.nan, 0.0, 0.0, np.nan, 0.0])
     tm.assert_series_equal(result, expected)
     tm.assert_series_equal(result.isna(), roll.mean().isna())
+
+
+def test_weighted_var_skips_nan_weights():
+    # GH#54333 a NaN weight drops its position from the window, as in the
+    # weighted mean
+    values = np.array([np.nan, 4.0, np.nan, 2.0, 8.0])
+    weights = np.array([1.0, np.nan, 2.0])
+    result = np.asarray(window_aggregations.roll_weighted_var(values, weights, 1, 0))
+    # the window at 2 only holds 4.0, under the NaN weight; the window at 3
+    # holds 4.0 and 2.0 under weights 1.0 and 2.0
+    expected = np.array([np.nan, 0.0, np.nan, 8 / 9, 0.0])
+    tm.assert_numpy_array_equal(result, expected)
+    mean = np.asarray(window_aggregations.roll_weighted_mean(values, weights, 1))
+    tm.assert_numpy_array_equal(np.isnan(result), np.isnan(mean))
+
+
+def test_weighted_var_constant_window_is_zero():
+    # GH#54333 equal values give exactly zero, as the unweighted var does
+    pytest.importorskip("scipy")
+    ser = pd.Series([1e9 + 0.1] * 20)
+    result = ser.rolling(5, win_type="hamming").std()
+    expected = pd.Series([np.nan] * 4 + [0.0] * 16)
+    tm.assert_series_equal(result, expected, check_exact=True)

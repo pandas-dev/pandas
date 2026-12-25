@@ -2099,8 +2099,9 @@ def roll_weighted_var(const float64_t[:] values, const float64_t[:] weights,
     """
 
     cdef:
-        float64_t t, sum_w, mean, nobs, val, w
+        float64_t t, sum_w, mean, nobs, val, w, first_val = 0
         Py_ssize_t i, j, j0, n, win_n
+        bint all_equal
         float64_t[:] output
 
     n = len(values)
@@ -2112,23 +2113,34 @@ def roll_weighted_var(const float64_t[:] values, const float64_t[:] weights,
             # values[i - win_n + 1 + j] takes weights[j]
             j0 = max(win_n - 1 - i, 0)
 
+            # NaN values and NaN weights are skipped, as in
+            # _roll_weighted_sum_mean
             sum_w = 0
             mean = 0
             nobs = 0
+            all_equal = True
             for j in range(j0, win_n):
                 val = values[i - win_n + 1 + j]
-                if val == val:
-                    w = weights[j]
+                w = weights[j]
+                if val == val and w == w:
+                    if nobs == 0:
+                        first_val = val
+                    elif val != first_val:
+                        all_equal = False
                     sum_w += w
                     mean += w * val
                     nobs += 1
             mean /= sum_w
 
+            # Equal values have zero variance, without the rounding error
+            # the weighted mean would leave
             t = 0
-            for j in range(j0, win_n):
-                val = values[i - win_n + 1 + j]
-                if val == val:
-                    t += weights[j] * (val - mean) * (val - mean)
+            if not all_equal:
+                for j in range(j0, win_n):
+                    val = values[i - win_n + 1 + j]
+                    w = weights[j]
+                    if val == val and w == w:
+                        t += w * (val - mean) * (val - mean)
 
             output[i] = calc_weighted_var(t, sum_w, ddof, nobs, minp)
 
