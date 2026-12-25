@@ -2245,6 +2245,9 @@ class DataFrame(NDFrame, OpsMixin):
                 Pandas4Warning,
                 stacklevel=find_stack_level(),
             )
+        elif isinstance(data, Series):
+            # GH#40429 take the records by position, not by index label
+            data = data.reset_index(drop=True)
 
         result_index = None
 
