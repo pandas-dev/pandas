@@ -142,7 +142,7 @@ class Resampler(BaseGroupBy[Any], PandasObject):
     _timegrouper: TimeGrouper
     binner: DatetimeIndex | TimedeltaIndex | PeriodIndex  # depends on subclass
     exclusions: frozenset[Hashable] = frozenset()  # for SelectionMixin compat
-    _internal_names_set = set({"obj", "ax", "_indexer"})
+    _internal_names_set = {"obj", "ax", "_indexer"} | SelectionMixin._internal_names_set
 
     # to the groupby descriptor
     _attributes = [

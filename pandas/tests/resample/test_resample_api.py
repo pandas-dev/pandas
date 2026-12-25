@@ -216,6 +216,23 @@ def test_select_bad_cols(key, test_frame):
         g[key]
 
 
+@pytest.mark.parametrize("by", [None, "g"])
+def test_resample_column_named_cache(by):
+    # GH#73222 a column with this name used to cause a segfault
+    df = pd.DataFrame(
+        {"_cache": [1, 2, 3, 4], "g": [1, 1, 1, 1]},
+        index=date_range("2020-01-01", periods=4, freq="12h"),
+    )
+    obj = df if by is None else df.groupby(by)
+    result = obj.resample("D").sum()
+    index = date_range("2020-01-01", periods=2, freq="D")
+    expected = pd.DataFrame({"_cache": [3, 7], "g": [2, 2]}, index=index)
+    if by is not None:
+        expected = expected[["_cache"]]
+        expected.index = pd.MultiIndex.from_arrays([[1, 1], index], names=["g", None])
+    tm.assert_frame_equal(result, expected)
+
+
 def test_attribute_access(test_frame):
     r = test_frame.resample("h")
     tm.assert_series_equal(r.A.sum(), r["A"].sum())
