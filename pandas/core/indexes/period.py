@@ -269,10 +269,11 @@ class PeriodIndex(DatetimeIndexOpsMixin):
         DatetimeIndex(['2023-01-31', '2023-02-28', '2023-03-31'],
         dtype='datetime64[us]', freq='ME')
 
-        The frequency will not be inferred if the index contains less than
-        three elements, or if the values of index are not strictly monotonic:
+        The frequency will not be inferred if the values of index are not
+        strictly monotonic, or if there are only two and they are too far apart
+        to determine it unambiguously:
 
-        >>> idx = pd.PeriodIndex(["2023-01", "2023-02"], freq="M")
+        >>> idx = pd.PeriodIndex(["2023-01-01", "2023-02-01"], freq="D")
         >>> idx.to_timestamp()
         DatetimeIndex(['2023-01-01', '2023-02-01'], dtype='datetime64[us]', freq=None)
 
