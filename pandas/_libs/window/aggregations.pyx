@@ -2053,7 +2053,9 @@ cdef float64_t calc_weighted_var(float64_t t,
     cdef:
         float64_t result
 
-    if (nobs >= minp) and (nobs > ddof):
+    # A window whose weights sum to zero has no weighted mean, as in
+    # _roll_weighted_sum_mean
+    if (nobs >= minp) and (nobs > ddof) and (sum_w != 0):
 
         # pathological case
         if nobs == 1:

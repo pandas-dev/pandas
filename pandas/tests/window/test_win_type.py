@@ -710,3 +710,15 @@ def test_weighted_var_boxcar_matches_var(center, ddof, min_periods):
     result = ser.rolling(win_type="boxcar", **roll_kwargs).var(ddof=ddof)
     expected = ser.rolling(**roll_kwargs).var(ddof=ddof)
     tm.assert_series_equal(result, expected)
+
+
+def test_weighted_var_zero_weight_window_is_nan():
+    # GH#54333 a window whose only observation has weight zero has no weighted
+    # mean, so var is NaN as mean is
+    pytest.importorskip("scipy")
+    ser = pd.Series([5.0, np.nan, np.nan, 7.0, 1.0])
+    roll = ser.rolling(4, win_type="hann", min_periods=1)
+    result = roll.var(ddof=0)
+    expected = pd.Series([np.nan, 0.0, 0.0, np.nan, 0.0])
+    tm.assert_series_equal(result, expected)
+    tm.assert_series_equal(result.isna(), roll.mean().isna())
