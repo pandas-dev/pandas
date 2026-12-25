@@ -977,6 +977,12 @@ class StringArray(BaseStringArray, NumpyExtensionArray):  # type: ignore[misc]
                 return nanops.nanany(self._ndarray, skipna=skipna)
             else:
                 return nanops.nanall(self._ndarray, skipna=skipna)
+        elif name in ["any", "all"]:
+            # empty strings are falsy, other strings truthy; pd.NA is handled
+            #  with Kleene logic like in the masked boolean array
+            return (self != "")._reduce(
+                name, skipna=skipna, keepdims=keepdims, axis=axis, **kwargs
+            )
         elif name == "count":
             return super().count()
         elif name in ["min", "max", "argmin", "argmax", "sum"]:
