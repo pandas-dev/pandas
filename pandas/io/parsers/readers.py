@@ -422,6 +422,31 @@ def _read(
             stacklevel=find_stack_level(),
         )
 
+    names = kwds.get("names")
+    if names is not None and names is not lib.no_default:
+        # GH#72210
+        header = kwds.get("header", "infer")
+        header_inferred = isinstance(header, str) and header == "infer"
+        keys = "by column position"
+        if header_inferred:
+            # without names, header="infer" reads the first row as the header
+            recipe = "Pass header=None and set the labels on the result instead"
+        else:
+            recipe = "Set the labels on the result instead"
+            if header is not None:
+                keys += " or by the file's own header labels"
+        msg = (
+            "The 'names' argument is deprecated and will be removed in a future "
+            f"version. {recipe}, e.g. `df.columns = names`, keying options such "
+            f"as dtype or usecols {keys}."
+        )
+        if kwds.get("engine") != "python-fwf":
+            msg += (
+                " To read rows with more fields than the first row, see "
+                "'Handling \"bad\" lines' in the IO user guide."
+            )
+        warnings.warn(msg, Pandas4Warning, stacklevel=find_stack_level())
+
     # For large local uncompressed files with the C engine, attempt parallel reading.
     # Each worker gets its own view of the mmapped file and its own TextReader so
     # the GIL-free tokenisation and type-conversion code in parsers.pyx runs truly
@@ -1534,6 +1559,15 @@ def read_csv(
         Sequence of column labels to apply. If the file contains a header row,
         then you should explicitly pass ``header=0`` to override the column names.
         Duplicates in this list are not allowed.
+
+        .. deprecated:: 3.2.0
+            Set the labels on the result instead, e.g. ``df.columns = names``,
+            passing ``header=None`` if the data has no header row and keying
+            options such as ``dtype`` or ``usecols`` by column position or by
+            the file's own header labels. Labels for index columns go on
+            ``df.index.names``. To read rows with more fields than the first
+            row, see :ref:`io.bad_lines`.
+
     index_col : Hashable, Sequence of Hashable or False, optional
         Column(s) to use as row label(s), denoted either by column labels or column
         indices.  If a sequence of labels or indices is given,
@@ -1878,8 +1912,7 @@ def read_csv(
     Notes
     -----
     Column labels read from a header row are always strings. To use column
-    labels of another type, pass them explicitly with ``names`` and set
-    ``header=0`` when the file contains a header row.
+    labels of another type, set them on the result, e.g. ``df.columns = [1, 2]``.
 
     Sufficiently large local uncompressed files read with the C engine may be
     parsed by multiple threads in parallel.  Use the ``mode.max_threads``
@@ -2164,6 +2197,15 @@ def read_table(
         Sequence of column labels to apply. If the file contains a header row,
         then you should explicitly pass ``header=0`` to override the column names.
         Duplicates in this list are not allowed.
+
+        .. deprecated:: 3.2.0
+            Set the labels on the result instead, e.g. ``df.columns = names``,
+            passing ``header=None`` if the data has no header row and keying
+            options such as ``dtype`` or ``usecols`` by column position or by
+            the file's own header labels. Labels for index columns go on
+            ``df.index.names``. To read rows with more fields than the first
+            row, see :ref:`io.bad_lines`.
+
     index_col : Hashable, Sequence of Hashable or False, optional
         Column(s) to use as row label(s), denoted either by column labels or column
         indices.  If a sequence of labels or indices is given,
@@ -2504,8 +2546,7 @@ def read_table(
     Notes
     -----
     Column labels read from a header row are always strings. To use column
-    labels of another type, pass them explicitly with ``names`` and set
-    ``header=0`` when the file contains a header row.
+    labels of another type, set them on the result, e.g. ``df.columns = [1, 2]``.
 
     Examples
     --------
