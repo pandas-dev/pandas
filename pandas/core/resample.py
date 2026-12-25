@@ -2823,6 +2823,16 @@ class TimeGrouper(Grouper):
                 binner = binner[:-1]
         else:
             bin_edges = binner.asi8
+            # GH#55284: The last observation belongs to the preceding bin
+            # if it is exactly on a closed month-start edge.
+            if (
+                rule == "MS"
+                and self.closed == "right"
+                and len(bin_edges) > 2
+                and bin_edges[-2] == ax_values.max()
+            ):
+                binner = binner[:-1]
+                bin_edges = bin_edges[:-1]
         return binner, bin_edges
 
     def _get_time_delta_bins(self, ax: TimedeltaIndex):

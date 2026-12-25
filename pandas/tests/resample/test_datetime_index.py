@@ -2171,6 +2171,24 @@ def test_resample_ms_closed_right(unit):
     tm.assert_frame_equal(result, expected)
 
 
+@pytest.mark.parametrize("tz", [None, "Asia/Kolkata"])
+@pytest.mark.parametrize("on_boundary", [True, False])
+def test_resample_ms_closed_right_no_extra_bin(tz, on_boundary):
+    # GH#55284
+    index = date_range("2023-10-01", periods=6, freq="MS", tz=tz)
+    values = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]
+    if not on_boundary:
+        index = index.insert(len(index), index[-1] + pd.Timedelta(hours=1))
+        values.append(7.0)
+    ser = pd.Series(values, index=index)
+
+    result = ser.resample("MS", closed="right", label="right").mean()
+
+    expected_index = date_range("2023-10-01", periods=len(values), freq="MS", tz=tz)
+    expected = pd.Series(values, index=expected_index)
+    tm.assert_series_equal(result, expected)
+
+
 @pytest.mark.parametrize("freq", ["B", "C"])
 def test_resample_c_b_closed_right(freq: str, unit):
     # https://github.com/pandas-dev/pandas/issues/55281
