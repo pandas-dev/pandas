@@ -441,8 +441,16 @@ class DatetimeArray(dtl.TimelikeOps, dtl.DatelikeOps):
             end = end.as_unit(unit, round_ok=False)
 
         left_inclusive, right_inclusive = validate_inclusive(inclusive)
-        start, end = _maybe_normalize_endpoints(start, end, normalize)
         tz = _infer_tz_from_endpoints(start, end, tz)
+
+        # Normalize in local time first to prevent a nonexistent midnight from shifting subsequent dates.
+        if freq is not None and not isinstance(freq, Tick):
+            if start is not None and start.tz is not None:
+                start = start.tz_localize(None)
+            if end is not None and end.tz is not None:
+                end = end.tz_localize(None)
+
+        start, end = _maybe_normalize_endpoints(start, end, normalize)
 
         if tz is not None:
             # Localize the start and end arguments
@@ -450,16 +458,6 @@ class DatetimeArray(dtl.TimelikeOps, dtl.DatelikeOps):
             end = _maybe_localize_point(end, freq, tz, ambiguous, nonexistent)
 
         if freq is not None:
-            # Offset handling:
-            # Ticks (fixed-duration like hours/minutes): keep tz; do absolute-time math.
-            # Other calendar offsets: drop tz; do naive wall time; localize once later
-            # so `ambiguous`/`nonexistent` are applied correctly.
-            if not isinstance(freq, Tick):
-                if start is not None and start.tz is not None:
-                    start = start.tz_localize(None)
-                if end is not None and end.tz is not None:
-                    end = end.tz_localize(None)
-
             if isinstance(freq, (Tick, Day)):
                 i8values = generate_regular_range(start, end, periods, freq, unit=unit)
             elif freq.n >= 1 and freq._supports_daily_offset_mask:
