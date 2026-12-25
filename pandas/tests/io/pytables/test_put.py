@@ -262,7 +262,9 @@ def test_put_mixed_type(temp_hdfstore, performance_warning, using_infer_string):
     tm.assert_frame_equal(expected, df)
 
 
-def test_put_mixed_object_block_warns_only_non_string_columns(temp_hdfstore):
+def test_put_mixed_object_block_warns_only_non_string_columns(
+    temp_hdfstore, performance_warning
+):
     # GH#28460 when several object columns are consolidated into one block,
     #  the PerformanceWarning must name only the columns that are not plain
     #  strings; a string-only column would not warn on its own.
@@ -271,9 +273,8 @@ def test_put_mixed_object_block_warns_only_non_string_columns(temp_hdfstore):
     ).astype({"string": object, "mix": object})
 
     with tm.assert_produces_warning(
-        pd.errors.PerformanceWarning,
+        performance_warning,
         match=r"items->Index\(\['mix'\]",
-        raise_on_extra_warnings=False,
     ):
         temp_hdfstore.put("df", df, track_times=False)
 
