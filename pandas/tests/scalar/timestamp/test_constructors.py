@@ -1638,3 +1638,98 @@ def test_constructor_quarterly_string_deprecated(date_str):
     with tm.assert_produces_warning(None):
         expected = pd.Period(date_str).to_timestamp()
     assert result == expected
+
+
+@pytest.mark.parametrize(
+    "tz",
+    [
+        "Europe/Amsterdam",
+        zoneinfo.ZoneInfo("Europe/Amsterdam"),
+        gettz("Europe/Amsterdam"),
+    ],
+)
+@pytest.mark.parametrize(
+    "make_ts",
+    [
+        lambda tz: pd.Timestamp(2023, 3, 26, 2, 0, 0, tz=tz),
+        lambda tz: pd.Timestamp(year=2023, month=3, day=26, hour=2, tz=tz),
+        lambda tz: pd.Timestamp(datetime(2023, 3, 26, 2, 0, fold=1), tz=tz),
+        lambda tz: pd.Timestamp(pd.Timestamp("2023-03-26 02:00:00"), tz=tz),
+        lambda tz: pd.Timestamp("2023/03/26 02:00:00", tz=tz),
+    ],
+)
+def test_constructor_nonexistent_dst_raises(tz, make_ts):
+    # GH#54702, GH#41072
+    msg = "2023-03-26 02:00:00 is a nonexistent time due to daylight savings time"
+    with pytest.raises(ValueError, match=msg):
+        make_ts(tz)
+
+
+def test_constructor_nonexistent_dst_edge_cases():
+    # GH#54702, GH#41072
+    from datetime import tzinfo as _tzinfo
+
+    zi_ams = zoneinfo.ZoneInfo("Europe/Amsterdam")
+    du_ams = gettz("Europe/Amsterdam")
+    msg_ns = "2023-03-26 02:00:00.000000456 is a nonexistent time"
+
+    for tz in [zi_ams, du_ams]:
+        with pytest.raises(ValueError, match="2023-03-26 02:00:00 is a nonexistent"):
+            pd.Timestamp(2023, 3, 26, 2, 0, 0, tzinfo=tz)
+        with pytest.raises(ValueError, match=msg_ns):
+            pd.Timestamp(2023, 3, 26, 2, 0, 0, tz=tz, nanosecond=456)
+        with pytest.raises(ValueError, match=msg_ns):
+            pd.Timestamp(
+                pd.Timestamp("2023-03-26 02:00:00.000000123"), tz=tz, nanosecond=456
+            )
+        assert pd.Timestamp(2023, 10, 29, 2, 30, tz=tz, fold=0).utcoffset() == (
+            timedelta(hours=2)
+        )
+        assert pd.Timestamp(2023, 10, 29, 2, 30, tz=tz, fold=1).utcoffset() == (
+            timedelta(hours=1)
+        )
+        with pytest.raises(ValueError, match="2023-03-26 02:30:00 is a nonexistent"):
+            _ = pd.Timestamp("2023-03-25 02:30:00", tz=tz) + pd.DateOffset(days=1)
+
+    # Gap boundaries, 30-min jump, midnight date jump, 8th-positional attach
+    assert pd.Timestamp(2023, 3, 26, 1, 59, 59, 999999, tz=zi_ams).utcoffset() == (
+        timedelta(hours=1)
+    )
+    assert pd.Timestamp(2023, 3, 26, 3, 0, tz=zi_ams).utcoffset() == timedelta(hours=2)
+    with pytest.raises(ValueError, match="2023-10-01 02:15:00"):
+        pd.Timestamp(2023, 10, 1, 2, 15, tz="Australia/Lord_Howe")
+    with pytest.raises(ValueError, match="2023-03-12 00:00:00"):
+        pd.Timestamp(date(2023, 3, 12), tz="America/Havana")
+    assert pd.Timestamp(2023, 3, 26, 2, 0, 0, 0, zi_ams).hour == 2
+
+    # Custom tzinfo with dst() returning None, datetime subclass override, and bounds
+    class MyTzNoDst(_tzinfo):
+        def utcoffset(self, dt):
+            return timedelta(hours=3)
+
+        def dst(self, dt):
+            return None
+
+        def tzname(self, dt):
+            return "MY3"
+
+    class SubCustomAstz(datetime):
+        def astimezone(self, tz=None):
+            raise RuntimeError("custom astimezone called")
+
+    tz_custom = MyTzNoDst()
+    assert pd.Timestamp(datetime(2023, 3, 26, 2, 0), tz=tz_custom).utcoffset() == (
+        timedelta(hours=3)
+    )
+    assert (
+        pd.Timestamp(SubCustomAstz(2023, 3, 26, 4, 0), tz="America/New_York").hour == 4
+    )
+    assert pd.Timestamp(datetime(1, 1, 1), tz="Asia/Tokyo").year == 1
+    assert (
+        pd.Timestamp(datetime(9999, 12, 31, 23, 59, 59), tz="America/New_York").year
+        == 9999
+    )
+    assert (
+        pd.Timestamp(datetime(9999, 12, 31, 23, 59, 59), tz=dateutil.tz.tzlocal()).year
+        == 9999
+    )
