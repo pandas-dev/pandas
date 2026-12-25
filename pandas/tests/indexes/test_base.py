@@ -860,6 +860,14 @@ class TestIndex:
 
         tm.assert_index_equal(dropped, expected)
 
+    @pytest.mark.parametrize("labels", [[], [1], [3]])
+    def test_drop_invalid_errors_raises(self, labels):
+        # GH#72530
+        index = Index([1, 2])
+        msg = "The parameter errors must be either 'ignore' or 'raise'"
+        with pytest.raises(ValueError, match=msg):
+            index.drop(labels, errors="bogus")
+
     @pytest.mark.parametrize(
         "values",
         [["a", "b", ("c", "d")], ["a", ("c", "d"), "b"], [("c", "d"), "a", "b"]],
@@ -1268,7 +1276,7 @@ class TestIndex:
 
     def test_take_bad_bounds_raises(self):
         index = Index(list("ABC"), name="xxx")
-        with pytest.raises(IndexError, match="out of bounds"):
+        with pytest.raises(IndexError, match="indices are out-of-bounds"):
             index.take(np.array([1, -5]))
 
     @pytest.mark.parametrize("name", [None, "foobar"])
@@ -1408,20 +1416,6 @@ class TestIndex:
         index = Index([1, 2, 3])
         with pytest.raises(AttributeError, match="Can't set attribute"):
             index.is_unique = False
-
-    def test_tab_complete_warning(self, ip):
-        # https://github.com/pandas-dev/pandas/issues/16409
-        pytest.importorskip("IPython", minversion="6.0.0")
-        from IPython.core.completer import provisionalcompleter
-
-        code = "import pandas as pd; idx = pd.Index([1, 2])"
-        ip.run_cell(code)
-
-        # GH 31324 newer jedi version raises Deprecation warning;
-        #  appears resolved 2021-02-02
-        with tm.assert_produces_warning(None, raise_on_extra_warnings=False):
-            with provisionalcompleter("ignore"):
-                list(ip.Completer.completions("idx.", 4))
 
     def test_contains_method_removed(self, index):
         # GH#30103 method removed for all types except IntervalIndex

@@ -12,7 +12,12 @@ import pytest
 
 from pandas._config import using_string_dtype
 
-from pandas.compat import HAS_PYARROW
+from pandas._libs.sas import Parser
+from pandas.compat import (
+    HAS_PYARROW,
+    IS64,
+    is_platform_windows,
+)
 from pandas.errors import (
     EmptyDataError,
     OutOfBoundsDatetime,
@@ -309,6 +314,29 @@ def test_airline(datapath):
     df0 = pd.read_csv(fname)
     df0 = df0.astype(np.float64)
     tm.assert_frame_equal(df, df0)
+
+
+@pytest.mark.skipif(not IS64, reason="needs a 64-bit address space")
+@pytest.mark.skipif(
+    is_platform_windows(), reason="np.zeros commits the whole buffer on Windows"
+)
+def test_read_numeric_cell_past_int32_byte_offset(datapath):
+    fname = datapath("io", "sas", "data", "airline.sas7bdat")
+    with SAS7BDATReader(fname, columns=["YEAR"], encoding=None) as rdr:
+        expected = rdr.read(nrows=1)["YEAR"].to_numpy()
+
+    row = (np.iinfo(np.int32).max + 1) // 8
+    with SAS7BDATReader(fname, columns=["YEAR"], encoding=None) as rdr:
+        try:
+            rdr._byte_chunk = np.zeros((1, 8 * (row + 1)), dtype=np.uint8)
+        except MemoryError:
+            pytest.skip("cannot reserve a 2 GiB buffer")
+        rdr._setup_string_buffers(0, row + 1)
+        rdr._current_row_in_chunk_index = row
+        Parser(rdr).read(1)
+        result = rdr._byte_chunk[0, 8 * row :].view(rdr.byte_order + "d")
+
+    tm.assert_numpy_array_equal(result, expected)
 
 
 def test_date_time(datapath):

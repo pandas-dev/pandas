@@ -48,7 +48,10 @@ from pandas._libs import (
 from pandas._libs.hashtable import duplicated
 from pandas._libs.lib import is_range_indexer
 from pandas._libs.tslibs import is_supported_dtype
-from pandas.compat import CHAINED_WARNING_DISABLED
+from pandas.compat import (
+    CHAINED_WARNING_DISABLED,
+    is_dict_or_frozendict,
+)
 from pandas.compat._constants import (
     REF_COUNT,
     REF_COUNT_METHOD,
@@ -180,12 +183,14 @@ from pandas.core.indexing import (
 from pandas.core.internals import BlockManager
 from pandas.core.internals.construction import (
     arrays_to_mgr,
+    astype_columns,
     dataclasses_to_dicts,
     dict_to_mgr,
     ndarray_to_mgr,
     nested_data_to_arrays,
     rec_array_to_mgr,
     reorder_arrays,
+    scalar_to_mgr,
     to_arrays,
     treat_as_nested,
 )
@@ -237,6 +242,7 @@ if TYPE_CHECKING:
         CorrelationMethod,
         DropKeep,
         Dtype,
+        DtypeArg,
         DtypeObj,
         FilePath,
         FloatFormatType,
@@ -273,7 +279,7 @@ if TYPE_CHECKING:
         UpdateJoin,
         ValueKeyFunc,
         WriteBuffer,
-        XMLParsers,
+        XMLEngine,
         npt,
     )
 
@@ -316,9 +322,11 @@ class DataFrame(NDFrame, OpsMixin):
         Column labels to use for resulting frame when data does not have them,
         defaulting to RangeIndex(0, 1, 2, ..., n). If data contains column labels,
         will perform column selection instead.
-    dtype : dtype, default None
-        Data type to force. Only a single dtype is allowed. If None, infer.
-        If ``data`` is DataFrame then is ignored. Missing values in ``data``
+    dtype : dtype or dict of {Hashable: dtype}, default None
+        Data type to force. If None, infer. A dict maps column labels to
+        dtypes; keys that do not match a column are ignored, and a
+        ``defaultdict``'s default applies to unlisted columns, which are
+        otherwise inferred. Missing values in ``data``
         are not cast: for example, with ``dtype=str`` a ``NaN`` entry stays
         missing rather than becoming the string ``"nan"``.
     copy : bool or None, default None
@@ -473,16 +481,36 @@ class DataFrame(NDFrame, OpsMixin):
     # ----------------------------------------------------------------------
     # Constructors
 
+    @classmethod
+    def _validate_dtype_mapping(
+        cls, dtype: Mapping[Hashable, Dtype]
+    ) -> dict[Hashable, DtypeObj]:
+        """validate each dtype in a dict of column labels to dtypes"""
+        validated = {
+            key: validated_val
+            for key, val in dtype.items()
+            if (validated_val := cls._validate_dtype(val)) is not None
+        }
+        if (
+            isinstance(dtype, collections.defaultdict)
+            and dtype.default_factory
+            and (default := cls._validate_dtype(dtype.default_factory())) is not None
+        ):
+            return collections.defaultdict(lambda: default, validated)
+        return validated
+
     def __init__(
         self,
         data=None,
         index: Axes | None = None,
         columns: Axes | None = None,
-        dtype: Dtype | None = None,
+        dtype: DtypeArg | None = None,
         copy: bool | None = None,
     ) -> None:
         allow_mgr = False
-        if dtype is not None:
+        if isinstance(dtype, abc.Mapping):
+            dtype = self._validate_dtype_mapping(dtype)
+        elif dtype is not None:
             dtype = self._validate_dtype(dtype)
 
         if isinstance(data, DataFrame):
@@ -519,7 +547,7 @@ class DataFrame(NDFrame, OpsMixin):
             raise ValueError("columns cannot be a set")
 
         if copy is None:
-            if isinstance(data, dict):
+            if is_dict_or_frozendict(data):
                 # retain pre-GH#38939 default behavior
                 copy = True
             elif not isinstance(data, (Index, DataFrame, Series)):
@@ -534,11 +562,20 @@ class DataFrame(NDFrame, OpsMixin):
             data = []
 
         if isinstance(data, BlockManager):
-            mgr = self._init_mgr(
-                data, axes={"index": index, "columns": columns}, dtype=dtype, copy=copy
-            )
+            if isinstance(dtype, dict):
+                mgr = self._init_mgr(
+                    data, axes={"index": index, "columns": columns}, copy=copy
+                )
+                mgr = astype_columns(cast("BlockManager", mgr), dtype)
+            else:
+                mgr = self._init_mgr(
+                    data,
+                    axes={"index": index, "columns": columns},
+                    dtype=dtype,
+                    copy=copy,
+                )
 
-        elif isinstance(data, dict):
+        elif is_dict_or_frozendict(data):
             # GH#38939 de facto copy defaults to False only in non-dict cases
             mgr = dict_to_mgr(data, index, columns, dtype=dtype, copy=copy)
         elif isinstance(data, ma.MaskedArray):
@@ -646,6 +683,11 @@ class DataFrame(NDFrame, OpsMixin):
 
             index = ensure_index(index)
             columns = ensure_index(columns)
+
+            if isinstance(dtype, dict):
+                mgr = scalar_to_mgr(data, index, columns, dtype, copy)
+                NDFrame.__init__(self, mgr)
+                return
 
             if not dtype:
                 dtype, _ = infer_dtype_from_scalar(data)
@@ -1703,7 +1745,7 @@ class DataFrame(NDFrame, OpsMixin):
         cls,
         data: dict[Any, Any],
         orient: FromDictOrient = "columns",
-        dtype: Dtype | None = None,
+        dtype: DtypeArg | None = None,
         columns: Axes | None = None,
     ) -> DataFrame:
         """
@@ -1727,8 +1769,9 @@ class DataFrame(NDFrame, OpsMixin):
             If 'tight', assume a dict with keys ['index', 'columns', 'data',
             'index_names', 'column_names'].
 
-        dtype : dtype, default None
-            Data type to force after DataFrame construction, otherwise infer.
+        dtype : dtype or dict of {Hashable: dtype}, default None
+            Data type to force, otherwise infer. A dict maps column labels to
+            dtypes, as in the :class:`DataFrame` constructor.
         columns : list, default None
             Column labels to use when ``orient='index'``. Raises a ValueError
             if used with ``orient='columns'`` or ``orient='tight'``.
@@ -1871,6 +1914,7 @@ class DataFrame(NDFrame, OpsMixin):
             columns = create_index(data["columns"], data["column_names"])
             return cls(realdata, index=index, columns=columns, dtype=dtype)
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "dtype"])
     def to_numpy(
         self,
         dtype: npt.DTypeLike | None = None,
@@ -3544,7 +3588,8 @@ class DataFrame(NDFrame, OpsMixin):
         encoding: str = ...,
         xml_declaration: bool | None = ...,
         pretty_print: bool | None = ...,
-        parser: XMLParsers | None = ...,
+        engine: XMLEngine | lib.NoDefault = ...,
+        parser: XMLEngine | lib.NoDefault = ...,
         stylesheet: FilePath | ReadBuffer[str] | ReadBuffer[bytes] | None = ...,
         compression: CompressionOptions = ...,
         storage_options: StorageOptions | None = ...,
@@ -3567,7 +3612,8 @@ class DataFrame(NDFrame, OpsMixin):
         encoding: str = ...,
         xml_declaration: bool | None = ...,
         pretty_print: bool | None = ...,
-        parser: XMLParsers | None = ...,
+        engine: XMLEngine | lib.NoDefault = ...,
+        parser: XMLEngine | lib.NoDefault = ...,
         stylesheet: FilePath | ReadBuffer[str] | ReadBuffer[bytes] | None = ...,
         compression: CompressionOptions = ...,
         storage_options: StorageOptions | None = ...,
@@ -3590,7 +3636,8 @@ class DataFrame(NDFrame, OpsMixin):
         encoding: str = "utf-8",
         xml_declaration: bool | None = True,
         pretty_print: bool | None = True,
-        parser: XMLParsers | None = "lxml",
+        engine: XMLEngine | lib.NoDefault = lib.no_default,
+        parser: XMLEngine | lib.NoDefault = lib.no_default,
         stylesheet: FilePath | ReadBuffer[str] | ReadBuffer[bytes] | None = None,
         compression: CompressionOptions = "infer",
         storage_options: StorageOptions | None = None,
@@ -3655,10 +3702,18 @@ class DataFrame(NDFrame, OpsMixin):
         pretty_print : bool, default True
             Whether output should be pretty printed with indentation and
             line breaks.
-        parser : {'lxml','etree'}, default 'lxml'
+        engine : {'lxml','etree'}, default 'lxml'
             Parser module to use for building of tree. Only 'lxml' and
             'etree' are supported. With 'lxml', the ability to use XSLT
             stylesheet is supported.
+
+            .. versionadded:: 3.2.0
+
+        parser : {'lxml','etree'}, optional
+            Alias of ``engine``.
+
+            .. deprecated:: 3.2.0
+                Use ``engine`` instead.
         stylesheet : str, path object or file-like object, optional
             A URL, file-like object, or a raw string containing an XSLT
             script used to transform the raw XML output. Script should use
@@ -3773,24 +3828,26 @@ class DataFrame(NDFrame, OpsMixin):
             EtreeXMLFormatter,
             LxmlXMLFormatter,
         )
+        from pandas.io.xml import validate_xml_engine
 
+        engine = validate_xml_engine(engine, parser, "DataFrame.to_xml")
         lxml = import_optional_dependency("lxml.etree", errors="ignore")
 
         TreeBuilder: type[EtreeXMLFormatter | LxmlXMLFormatter]
 
-        if parser == "lxml":
+        if engine == "lxml":
             if lxml is not None:
                 TreeBuilder = LxmlXMLFormatter
             else:
                 raise ImportError(
-                    "lxml not found, please install or use the etree parser."
+                    "lxml not found, please install or use the etree engine."
                 )
 
-        elif parser == "etree":
+        elif engine == "etree":
             TreeBuilder = EtreeXMLFormatter
 
         else:
-            raise ValueError("Values for parser can only be lxml or etree.")
+            raise ValueError("Values for engine can only be lxml or etree.")
 
         xml_formatter = TreeBuilder(
             self,
@@ -5638,7 +5695,11 @@ class DataFrame(NDFrame, OpsMixin):
 
         Notes
         -----
-        * To select all *numeric* types, use ``np.number`` or ``'number'``
+        * To select all *numeric* types, use ``'number'``, which selects the
+          columns that ``numeric_only=True`` keeps, minus bools. ``np.number``
+          follows the numpy hierarchy, so it also selects timedelta64 columns.
+          ``'number'``, ``'integer'`` and ``'signedinteger'`` currently select
+          timedelta64 columns too; this is deprecated
         * To select strings, use the builtin ``str``, which selects
           :class:`pandas.StringDtype` columns and :class:`pandas.ArrowDtype`
           ``string``/``large_string`` columns; the string spec ``'str'``
@@ -5760,11 +5821,27 @@ class DataFrame(NDFrame, OpsMixin):
                     or (isinstance(dtype_obj, ExtensionDtype) and dtype_obj._is_numeric)
                 )
 
+            def matches_number_str(dtype_obj: DtypeObj) -> bool:
+                # GH#27881: sees ArrowDtype unconverted, so decimal matches.
+                # timedelta64 is matched only by the deprecated path below.
+                return dtype_obj.kind != "m" and matches_number(dtype_obj)
+
             def matches_type(
                 dtype_type: type | tuple[type, ...],
             ) -> Callable[[DtypeObj], bool]:
                 def func(dtype_obj: DtypeObj) -> bool:
                     return issubclass(dtype_obj.type, dtype_type)
+
+                return func
+
+            def matches_integer_str(
+                dtype_type: type,
+            ) -> Callable[[DtypeObj], bool]:
+                # numpy makes timedelta64 a signedinteger; see matches_number_str
+                def func(dtype_obj: DtypeObj) -> bool:
+                    return dtype_obj.kind != "m" and issubclass(
+                        dtype_obj.type, dtype_type
+                    )
 
                 return func
 
@@ -5923,11 +6000,13 @@ class DataFrame(NDFrame, OpsMixin):
                     resolved.add(dtype)
                     instances.append(dtype)
 
-                elif dtype is np.number or (
-                    isinstance(dtype, str) and dtype == "number"
-                ):
+                elif dtype is np.number:
                     resolved.add(np.number)
                     funcs.append(matches_number)
+
+                elif isinstance(dtype, str) and dtype == "number":
+                    resolved.add(np.number)
+                    ea_funcs.append(matches_number_str)
 
                 elif (isinstance(dtype, str) and dtype == "int") or (dtype is int):
                     # Numpy maps int to different types (int32, int64)
@@ -6048,6 +6127,11 @@ class DataFrame(NDFrame, OpsMixin):
                     resolved.add(dtype_type)
                     if dtype_type is np.object_:
                         funcs.append(matches_object)
+                    elif isinstance(dtype, str) and dtype_type in (
+                        np.integer,
+                        np.signedinteger,
+                    ):
+                        funcs.append(matches_integer_str(dtype_type))
                     else:
                         funcs.append(matches_type(dtype_type))
 
@@ -6105,19 +6189,66 @@ class DataFrame(NDFrame, OpsMixin):
                 f"include and exclude overlap on {(include_set & exclude_set)}"
             )
 
-        def predicate(arr: ArrayLike) -> bool:
-            dtype = arr.dtype
+        # GH#27881: numpy makes timedelta64 a np.signedinteger, so these string
+        # specs match timedelta64 columns, which is deprecated. The matchers
+        # above exclude them, and ``legacy`` adds them back. The numpy classes
+        # keep following the numpy hierarchy.
+        td64_specs = {"number", "integer", "signedinteger"}
+
+        def names_td64_spec(specs: tuple[Any, ...]) -> bool:
+            return any(isinstance(spec, str) and spec in td64_specs for spec in specs)
+
+        include_td64 = names_td64_spec(include)
+        exclude_td64 = names_td64_spec(exclude)
+
+        def selects(dtype: DtypeObj, legacy: bool) -> bool:
+            is_legacy_td64 = legacy and dtype.kind == "m"
             if include:
-                if not include_func(dtype):
+                if not (include_func(dtype) or (is_legacy_td64 and include_td64)):
                     return False
 
             if exclude:
-                if exclude_func(dtype):
+                if exclude_func(dtype) or (is_legacy_td64 and exclude_td64):
                     return False
 
             return True
 
+        def predicate(arr: ArrayLike) -> bool:
+            return selects(arr.dtype, legacy=True)
+
         blk_dtypes = self._blk_dtypes
+
+        if include_td64 or exclude_td64:
+            for dtype in blk_dtypes:
+                if dtype.kind != "m":
+                    continue
+                legacy_result = selects(dtype, legacy=True)
+                if legacy_result != selects(dtype, legacy=False):
+                    if legacy_result:
+                        msg = (
+                            "select_dtypes currently selects timedelta64 "
+                            "columns for the 'number', 'integer' and "
+                            "'signedinteger' string specs. This is deprecated; "
+                            "in a future version they will not. Pass "
+                            "'timedelta' to `include` to keep selecting them, "
+                            "or to `exclude` to drop them and silence this "
+                            "warning."
+                        )
+                    else:
+                        msg = (
+                            "select_dtypes currently drops timedelta64 "
+                            "columns for the 'number', 'integer' and "
+                            "'signedinteger' string specs in `exclude`. This "
+                            "is deprecated; in a future version it will not."
+                        )
+                        if np.timedelta64 not in include_set:
+                            # otherwise this advice raises the overlap error
+                            msg += (
+                                " Pass 'timedelta' to `exclude` to keep "
+                                "dropping them and silence this warning."
+                            )
+                    warnings.warn(msg, Pandas4Warning, stacklevel=find_stack_level())
+                    break
 
         def is_handled(dtype: StringDtype) -> bool:
             # A spec other than ``object`` that matches this column decides
@@ -7610,6 +7741,7 @@ class DataFrame(NDFrame, OpsMixin):
 
         return res if inplace else res.__finalize__(self)
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "periods"])
     def shift(
         self,
         periods: int | Sequence[int] = 1,
@@ -7737,7 +7869,7 @@ class DataFrame(NDFrame, OpsMixin):
                 "Passing a 'freq' together with a 'fill_value' is not allowed."
             )
 
-        if self.empty and freq is None:
+        if self.empty and freq is None and not is_list_like(periods):
             return self.copy()
 
         axis = self._get_axis_number(axis)
@@ -9084,6 +9216,7 @@ class DataFrame(NDFrame, OpsMixin):
         else:
             return result
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "subset"])
     def duplicated(
         self,
         subset: Hashable | Iterable[Hashable] | None = None,
@@ -9214,7 +9347,7 @@ class DataFrame(NDFrame, OpsMixin):
             result = self._constructor_sliced(False, dtype=bool, index=self.index)
         elif len(subset) == 1 and self.columns.is_unique:
             # GH#45236 This is faster than get_group_index below
-            result = self[next(iter(subset))].duplicated(keep)
+            result = self[next(iter(subset))].duplicated(keep=keep)
             result.name = None
         else:
             vals = (col._values for name, col in self.items() if name in subset)
@@ -9709,6 +9842,7 @@ class DataFrame(NDFrame, OpsMixin):
             key=key,
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "subset"])
     def value_counts(
         self,
         subset: IndexLabel | None = None,
@@ -15094,7 +15228,18 @@ class DataFrame(NDFrame, OpsMixin):
                 # in the periods == 0 case, this is equivalent diff of 0 periods
                 #  along axis=0, and the Manager method may be somewhat more
                 #  performant, so we dispatch in that case.
-                return self - self.shift(periods, axis=axis)
+                shifted = self.shift(periods, axis=axis)
+
+                def array_op(left: ArrayLike, right: ArrayLike) -> ArrayLike:
+                    # GH#52579 bool has no subtraction; use xor like axis=0
+                    if is_bool_dtype(left.dtype) and is_bool_dtype(right.dtype):
+                        return ops.logical_op(left, right, operator.xor)
+                    return ops.arithmetic_op(left, right, operator.sub)
+
+                with np.errstate(all="ignore"):
+                    bm = self._mgr.operate_blockwise(shifted._mgr, array_op)
+                res_df = self._constructor_from_mgr(bm, axes=bm.axes)
+                return res_df.__finalize__(self, "diff")
             # With periods=0 this is equivalent to a diff with axis=0
             axis = 0
 
@@ -16604,6 +16749,7 @@ class DataFrame(NDFrame, OpsMixin):
     # ----------------------------------------------------------------------
     # Statistical methods, etc.
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def describe(
         self,
         percentiles=None,
@@ -17499,7 +17645,7 @@ class DataFrame(NDFrame, OpsMixin):
             if acc_dtype is not None and vals.dtype != acc_dtype:
                 vals = vals.astype(acc_dtype)
             if name in ("min", "max"):
-                middle = ufunc.reduce(vals, axis=0)  # type: ignore[arg-type]
+                middle = ufunc.reduce(vals, axis=0)
             elif name == "mean":
                 middle = nanops.nansum(vals, axis=0, skipna=skipna, min_count=0)  # type: ignore[arg-type]
             elif name in ("sum", "prod"):
