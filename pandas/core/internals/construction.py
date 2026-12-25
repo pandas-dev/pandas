@@ -292,6 +292,9 @@ def ndarray_to_mgr(
         else:
             columns = ensure_index(columns)
 
+        if len(values) == 1 and len(columns) == 0:
+            raise ValueError("data has 1 column, but 'columns' is empty")
+
         return arrays_to_mgr(
             values,
             columns,
@@ -578,6 +581,8 @@ def _check_values_indices_shape_match(
         #  helpful exception message this way.
         if values.shape[0] == 0 < len(index):
             raise ValueError("Empty data passed with indices specified.")
+        if values.shape[1] == 1 and len(columns) == 0:
+            raise ValueError("data has 1 column, but 'columns' is empty")
 
         passed = values.shape
         implied = (len(index), len(columns))
