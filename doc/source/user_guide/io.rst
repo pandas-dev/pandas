@@ -5278,8 +5278,9 @@ Performance
 * Duplicate rows can be written to tables, but are filtered out in
   selection (with the last items being selected; thus a table is
   unique on major, minor pairs)
-* A ``PerformanceWarning`` is raised when PyTables pickles a type instead of
-  storing it natively. `Read more about improving HDFStore performance
+* If ``mode.performance_warnings`` is enabled, pandas raises a ``PerformanceWarning``
+  when PyTables pickles a type instead of storing it natively.
+  `Read more about improving HDFStore performance
   <https://stackoverflow.com/questions/14355151/how-to-make-pandas-hdfstore-put-operation-faster/14370190#14370190>`__.
 
 

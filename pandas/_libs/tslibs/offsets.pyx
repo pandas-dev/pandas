@@ -444,7 +444,8 @@ cdef class BaseOffset:
     ``+`` and ``-`` honor ``normalize=True`` only if ``_add_datetime`` checks
     ``self.normalize``. Adding a custom offset to a :class:`Series` or
     :class:`DatetimeIndex` applies it one element at a time and emits a
-    :class:`~pandas.errors.PerformanceWarning`.
+    :class:`~pandas.errors.PerformanceWarning` if ``mode.performance_warnings``
+    is enabled.
 
     Examples
     --------

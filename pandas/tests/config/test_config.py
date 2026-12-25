@@ -494,6 +494,11 @@ class TestConfig:
         assert not hasattr(options, "bananas")
 
 
+def test_performance_warnings_disabled_by_default():
+    # GH#55385
+    assert pd.get_option("mode.performance_warnings") is False
+
+
 def test_no_silent_downcasting_deprecated():
     # GH#59502
     with tm.assert_produces_warning(Pandas4Warning, match="is deprecated"):
