@@ -1119,7 +1119,6 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         return out.__finalize__(self)
 
     def __getitem__(self, key):
-        def __getitem__(self, key):
         """
         Retrieve value(s) from the Series using a label, position, or mask.
 
