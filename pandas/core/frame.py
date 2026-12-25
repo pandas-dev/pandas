@@ -4455,6 +4455,40 @@ class DataFrame(NDFrame, OpsMixin):
             yield self._get_column_array(i)
 
     def __getitem__(self, key):
+        """
+        Retrieve column(s), slice of rows, or boolean-filtered rows.
+
+        Parameters
+        ----------
+        key : hashable, list-like, slice, or boolean Series/DataFrame
+            The key used to select data from the DataFrame.
+
+        Returns
+        -------
+        Series, DataFrame, or scalar
+            The selected column(s) or rows corresponding to ``key``.
+
+        See Also
+        --------
+        DataFrame.loc : Access a group of rows and columns by label(s).
+        DataFrame.iloc : Purely integer-location based indexing.
+        DataFrame.at : Access a single value for a row/column label pair.
+        DataFrame.iat : Access a single value by integer position.
+
+        Examples
+        --------
+        >>> df = pd.DataFrame({"a": [1, 2, 3], "b": [4, 5, 6]})
+        >>> df["a"]
+        0    1
+        1    2
+        2    3
+        Name: a, dtype: int64
+        >>> df[["a", "b"]]
+           a  b
+        0  1  4
+        1  2  5
+        2  3  6
+        """
         check_dict_or_set_indexers(key)
         key = lib.item_from_zerodim(key)
         key = com.apply_if_callable(key, self)
