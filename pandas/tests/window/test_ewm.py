@@ -118,6 +118,34 @@ def test_ewma_with_times_variable_spacing(tz_aware_fixture, unit, adjust):
     tm.assert_frame_equal(result, expected)
 
 
+def test_ewma_times_ignore_na_matches_dropna(adjust):
+    # GH#54604
+    ser = pd.Series([np.nan, 1.0, np.nan, 4.0, np.nan, np.nan, 2.0])
+    times = pd.DatetimeIndex(
+        [
+            "2020-01-01",
+            "2020-01-02",
+            "2020-01-04",
+            "2020-01-05",
+            "2020-01-09",
+            "2020-01-10",
+            "2020-01-12",
+        ]
+    )
+    result = ser.ewm(
+        halflife="2 days", times=times, adjust=adjust, ignore_na=True
+    ).mean()
+    mask = ser.notna().to_numpy()
+    expected = (
+        ser[mask]
+        .ewm(halflife="2 days", times=times[mask], adjust=adjust)
+        .mean()
+        .reindex(ser.index)
+        .ffill()
+    )
+    tm.assert_series_equal(result, expected)
+
+
 def test_ewm_with_nat_raises(halflife_with_times):
     # GH#38535
     ser = pd.Series(range(1))
