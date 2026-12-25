@@ -2474,9 +2474,9 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             suitable format for JSON. Should receive a single argument which is
             the object to convert and return a serialisable object.
         lines : bool, default False
-            If 'orient' is 'records' write out line-delimited json format. Will
-            throw ValueError if incorrect 'orient' since others are not
-            list-like.
+            If 'orient' is 'records' or 'values' write out line-delimited json
+            format. Will throw ValueError if incorrect 'orient' since others
+            are not list-like.
 
         compression : str or dict, default 'infer'
             For on-the-fly compression of the output data. If 'infer' and
