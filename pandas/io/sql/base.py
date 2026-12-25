@@ -12,6 +12,7 @@ from abc import (
 from datetime import (
     date,
     datetime,
+    time,
 )
 from functools import partial
 from typing import (
@@ -124,6 +125,11 @@ def _warn_and_stringify_numeric_column(col):
 def _handle_date_column(
     col, utc: bool = False, format: str | dict[str, Any] | None = None
 ):
+    if isinstance(col.dtype, ArrowDtype) and col.dtype.type in (date, time):
+        # GH#56551 date/time columns read with dtype_backend="pyarrow" are
+        # date32/time64. Parse them from their string form, as was done before
+        # they were inferred, so that ``format`` and ``errors`` keep applying.
+        col = col.astype(StringDtype())
     if isinstance(format, dict):
         # GH35185 Allow custom error values in parse_dates argument of
         # read_sql like functions.
@@ -173,6 +179,45 @@ def parse_date_columns(data_frame: DataFrame, parse_dates) -> DataFrame:
     return data_frame
 
 
+def _to_arrow_date_time(values: np.ndarray):
+    """
+    Convert an object array of ``datetime.date`` or ``datetime.time`` to pyarrow.
+
+    ``date`` and ``time`` have no NumPy equivalent, so the object-array
+    conversion leaves them as strings. Returns None if ``values`` is not a column
+    of dates or of naive times, in which case the strings are kept.
+    """
+    inferred = lib.infer_dtype(values, skipna=True)
+    if inferred == "mixed":
+        # NaT is a datetime subclass, so it makes "date" and "time" columns mixed
+        inferred = lib.infer_dtype(values[~isna(values)], skipna=True)
+    if inferred not in ("date", "time"):
+        return None
+    valid = values[~isna(values)]
+    if inferred == "date":
+        # a mix of date and datetime infers as "date", but would lose the time
+        if any(isinstance(value, datetime) for value in valid):
+            return None
+    elif any(value.utcoffset() is not None for value in valid):
+        # arrow time types have no timezone
+        return None
+    pa = import_optional_dependency("pyarrow")
+    values = values.copy()
+    values[isna(values)] = None
+    return pa.array(values)
+
+
+def _datetime_to_arrow(col: Series, as_date: bool) -> Series:
+    """
+    Convert a datetime64 column to a pyarrow timestamp, or date32 if ``as_date``.
+    """
+    pa = import_optional_dependency("pyarrow")
+    pa_array = pa.array(col, from_pandas=True)
+    if as_date:
+        pa_array = pa_array.cast(pa.date32())
+    return Series(ArrowExtensionArray(pa_array), index=col.index, name=col.name)
+
+
 def _convert_arrays_to_dataframe(
     data,
     columns,
@@ -197,7 +242,14 @@ def _convert_arrays_to_dataframe(
         pa = import_optional_dependency("pyarrow")
 
         result_arrays = []
-        for arr in arrays:
+        for arr, original in zip(arrays, content.T, strict=True):
+            pa_array = None
+            if arr.dtype == "string":
+                # GH#56551
+                pa_array = _to_arrow_date_time(original)
+            if pa_array is not None:
+                result_arrays.append(ArrowExtensionArray(pa_array))
+                continue
             pa_array = pa.array(arr, from_pandas=True)
             if arr.dtype == "string":
                 # TODO: Arrow still infers strings arrays as regular strings instead
@@ -694,9 +746,22 @@ class SQLTable(PandasObject):
                     or col_type is date
                     or col_type is DatetimeTZDtype
                 ):
+                    if (
+                        dtype_backend == "pyarrow"
+                        and col_type is date
+                        and isinstance(df_col.dtype, ArrowDtype)
+                        and df_col.dtype.type is date
+                    ):
+                        # GH#56551 already inferred as date32
+                        continue
                     # Convert tz-aware Datetime SQL columns to UTC
                     utc = col_type is DatetimeTZDtype
-                    self.frame[col_name] = _handle_date_column(df_col, utc=utc)
+                    result = _handle_date_column(df_col, utc=utc)
+                    if dtype_backend == "pyarrow":
+                        # GH#56551 keep the pyarrow backend for SQL date and
+                        # datetime columns instead of returning datetime64
+                        result = _datetime_to_arrow(result, as_date=col_type is date)
+                    self.frame[col_name] = result
                 elif dtype_backend is lib.no_default and col_type is float:
                     # floats support NA, can always convert!
                     self.frame[col_name] = df_col.astype(col_type)
