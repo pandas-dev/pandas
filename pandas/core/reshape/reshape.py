@@ -580,6 +580,7 @@ def unstack(
         if isinstance(obj.index, MultiIndex):
             return _unstack_frame(obj, level, fill_value=fill_value, sort=sort)
         else:
+            obj.index._validate_index_level(level)
             return obj.T.stack()
     elif not isinstance(obj.index, MultiIndex):
         # GH 36113
