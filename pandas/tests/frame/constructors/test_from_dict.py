@@ -378,3 +378,40 @@ class TestFromDict:
             index=["x", "y"],
         )
         tm.assert_frame_equal(result, expected)
+
+    @pytest.mark.parametrize(
+        "data, columns, expected_index, expected_values",
+        [
+            (
+                {("first", "second"): 1, ("third", "fourth"): 2},
+                ["count"],
+                pd.MultiIndex.from_tuples([("first", "second"), ("third", "fourth")]),
+                [[1], [2]],
+            ),
+            (
+                {("first", "second"): [1, 2], ("third", "fourth"): [3, 4]},
+                ["a", "b"],
+                pd.MultiIndex.from_tuples([("first", "second"), ("third", "fourth")]),
+                [[1, 2], [3, 4]],
+            ),
+            (
+                {("a",): 1, ("b",): 2},
+                ["count"],
+                pd.MultiIndex.from_tuples([("a",), ("b",)]),
+                [[1], [2]],
+            ),
+            (
+                {("a", "b"): 1, "c": 2},
+                ["count"],
+                pd.Index([("a", "b"), "c"]),
+                [[1], [2]],
+            ),
+        ],
+    )
+    def test_from_dict_orient_index_tuple_keys_non_dict(
+        self, data, columns, expected_index, expected_values
+    ):
+        # GH#29541
+        result = pd.DataFrame.from_dict(data, orient="index", columns=columns)
+        expected = pd.DataFrame(expected_values, index=expected_index, columns=columns)
+        tm.assert_frame_equal(result, expected)
