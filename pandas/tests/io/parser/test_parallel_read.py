@@ -1607,6 +1607,9 @@ def test_parallel_invalid_index_col_raises_like_serial(
         _read_forced_parallel(path, monkeypatch, index_col=index_col)
 
 
+@pytest.mark.filterwarnings(
+    "ignore:The 'dialect' argument is deprecated:pandas.errors.Pandas4Warning"
+)
 def test_parallel_dialect_escapechar_matches_serial(tmp_path, monkeypatch):
     # dialect is merged into the kwds only inside TextFileReader, after the
     # eligibility check runs; a dialect-specified escapechar must still force
