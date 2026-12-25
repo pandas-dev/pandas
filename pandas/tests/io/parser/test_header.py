@@ -219,7 +219,17 @@ R_l0_g4,R_l1_g4,R4C0,R4C1,R4C2
         ),
         (
             {"index_col": [0, 1], "usecols": ["foo", "bar"]},
-            ("cannot specify usecols when specifying a multi-index header"),
+            (
+                "usecols must only contain integers of column positions "
+                "when specifying a multi-index header"
+            ),
+        ),
+        (
+            {"index_col": [0, 1], "usecols": lambda x: True},
+            (
+                "usecols must only contain integers of column positions "
+                "when specifying a multi-index header"
+            ),
         ),
     ],
 )
@@ -241,6 +251,79 @@ R_l0_g4,R_l1_g4,R4C0,R4C1,R4C2
 
     with pytest.raises(ValueError, match=msg):
         parser.read_csv(StringIO(data), header=[0, 1, 2, 3], **kwargs)
+
+
+@skip_pyarrow  # pyarrow engine does not support a list header
+@pytest.mark.parametrize("usecols", [[1, 3], [3, 1], np.array([1, 3])])
+def test_header_multi_index_usecols(all_parsers, usecols):
+    # GH#25449
+    parser = all_parsers
+    data = "a,a,b,b\nx,y,x,y\n1,2,3,4\n5,6,7,8\n"
+
+    result = parser.read_csv(StringIO(data), header=[0, 1], usecols=usecols)
+    expected = pd.DataFrame(
+        [[2, 4], [6, 8]],
+        columns=pd.MultiIndex.from_tuples([("a", "y"), ("b", "y")]),
+    )
+    tm.assert_frame_equal(result, expected)
+
+
+@skip_pyarrow  # pyarrow engine does not support a list header
+def test_header_multi_index_usecols_index_col(all_parsers):
+    # GH#25449
+    parser = all_parsers
+    data = ",a,a,b,b\n,x,y,x,y\nidx,,,,\nr0,0,1,2,3\nr1,4,5,6,7\n"
+
+    result = parser.read_csv(
+        StringIO(data), header=[0, 1], index_col=0, usecols=[0, 2, 4]
+    )
+    expected = pd.DataFrame(
+        [[1, 3], [5, 7]],
+        index=pd.Index(["r0", "r1"], name="idx"),
+        columns=pd.MultiIndex.from_tuples([("a", "y"), ("b", "y")]),
+    )
+    tm.assert_frame_equal(result, expected)
+
+
+@skip_pyarrow  # pyarrow engine does not support a list header
+def test_header_multi_index_usecols_index_col_not_first(all_parsers):
+    # GH#25449
+    parser = all_parsers
+    data = "i,a,a,b,b\nj,x,y,x,y\nr0,1,2,3,4\nr1,5,6,7,8\n"
+
+    result = parser.read_csv(
+        StringIO(data), header=[0, 1], index_col=0, usecols=[1, 2, 4]
+    )
+    expected = pd.DataFrame(
+        [[2, 4], [6, 8]],
+        index=pd.Index([1, 5]),
+        columns=pd.MultiIndex.from_tuples([("a", "y"), ("b", "y")], names=["a", "x"]),
+    )
+    tm.assert_frame_equal(result, expected)
+
+
+@skip_pyarrow  # pyarrow engine does not support a list header
+@pytest.mark.parametrize("parse_dates", [[1], [("b", "y")]])
+def test_header_multi_index_usecols_dtype_parse_dates(all_parsers, parse_dates):
+    # GH#25449
+    parser = all_parsers
+    data = "a,a,b,b\nx,y,x,y\n1,20200101,3,20210101\n5,20200102,7,20210102\n"
+
+    result = parser.read_csv(
+        StringIO(data),
+        header=[0, 1],
+        usecols=[1, 3],
+        dtype={("a", "y"): str},
+        parse_dates=parse_dates,
+        date_format="%Y%m%d",
+    )
+    expected = pd.DataFrame(
+        {
+            ("a", "y"): pd.Series(["20200101", "20200102"], dtype=str),
+            ("b", "y"): pd.to_datetime(["2021-01-01", "2021-01-02"]).as_unit("us"),
+        }
+    )
+    tm.assert_frame_equal(result, expected)
 
 
 _TestTuple = namedtuple("_TestTuple", ["first", "second"])
