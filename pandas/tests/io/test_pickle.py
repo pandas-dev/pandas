@@ -274,6 +274,15 @@ def test_to_pickle_deprecated(temp_file):
     tm.assert_series_equal(result, ser)
 
 
+def test_read_pickle_positional_args_deprecated(temp_file):
+    ser = pd.Series([1, 2, 3])
+    ser.to_pickle(temp_file, compression="gzip")
+    msg = "all arguments of read_pickle except for the argument 'source'"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        result = pd.read_pickle(temp_file, "gzip")
+    tm.assert_series_equal(result, ser)
+
+
 def test_pickle_path_pathlib(temp_file):
     df = pd.DataFrame(
         1.1 * np.arange(120).reshape((30, 4)),
