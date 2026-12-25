@@ -12,7 +12,11 @@ import numpy as np
 
 from pandas._libs import missing as libmissing
 from pandas._libs.sparse import IntIndex
-from pandas.util._decorators import set_module
+from pandas.errors import Pandas4Warning
+from pandas.util._decorators import (
+    deprecate_nonkeyword_arguments,
+    set_module,
+)
 
 from pandas.core.dtypes.common import (
     is_integer_dtype,
@@ -41,6 +45,7 @@ if TYPE_CHECKING:
 
 
 @set_module("pandas")
+@deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["data"])
 def get_dummies(
     data,
     prefix=None,
@@ -411,6 +416,7 @@ def _get_dummies_1d(
 
 
 @set_module("pandas")
+@deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["data"])
 def from_dummies(
     data: DataFrame,
     sep: str | None = None,
