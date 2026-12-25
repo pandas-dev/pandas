@@ -9263,15 +9263,15 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
                     #  `where` below needs that spelled out (GH#68929)
                     axis = 1
 
-        # GH 40420
+        # GH 40420, GH 44785
         # Treat missing thresholds as no bounds, not clipping the values
+        subset = method(threshold, axis=axis) | isna(self)
         if is_list_like(threshold):
-            fill_value = np.inf if method.__name__ == "le" else -np.inf
-            threshold_inf = threshold.fillna(fill_value)
-        else:
-            threshold_inf = threshold
-
-        subset = method(threshold_inf, axis=axis) | isna(self)
+            na_thresh = isna(threshold)
+            if isinstance(self, ABCDataFrame):
+                _, na_thresh = subset._align_for_op(na_thresh, axis=axis, flex=True)
+                na_thresh = na_thresh.fillna(False).astype(bool)
+            subset = subset | na_thresh
 
         # GH 40420
         return self.where(subset, threshold, axis=axis, inplace=inplace)
