@@ -1,6 +1,8 @@
 import numpy as np
 import pytest
 
+import pandas._libs.window.aggregations as window_aggregations
+
 import pandas as pd
 import pandas._testing as tm
 from pandas.api.indexers import BaseIndexer
@@ -666,3 +668,82 @@ def test_weighted_var_big_window_no_segfault(win_types, center):
     expected = pd.Series(np.nan)
 
     tm.assert_series_equal(result, expected)
+
+
+@pytest.mark.parametrize("ddof", [0, 1])
+def test_weighted_var_matches_reference(win_types, center, ddof):
+    # GH#54333 each weight must stay at its position in the window, and the
+    # ddof correction must use the number of observations
+    signal = pytest.importorskip("scipy.signal")
+    ser = pd.Series([3.0, np.nan, 1.0, 4.0, 1.0, 5.0, np.nan, 9.0, 2.0, 6.0])
+    win_n, min_periods = 4, 2
+    weights = signal.get_window(win_types, win_n, False)
+
+    values = ser.to_numpy()
+    n = len(values)
+    offset = (win_n - 1) // 2 if center else 0
+    expected = np.full(n, np.nan)
+    for i in range(n):
+        # the window ending at i + offset, weights[j] on its j-th position
+        pos = np.arange(i + offset - win_n + 1, i + offset + 1)
+        inside = (pos >= 0) & (pos < n)
+        x, w = values[pos[inside]], weights[inside]
+        x, w = x[~np.isnan(x)], w[~np.isnan(x)]
+        nobs = len(x)
+        if nobs < min_periods or nobs <= ddof:
+            continue
+        mean = (w * x).sum() / w.sum()
+        expected[i] = (w * (x - mean) ** 2).sum() * nobs / ((nobs - ddof) * w.sum())
+
+    result = ser.rolling(
+        win_n, win_type=win_types, min_periods=min_periods, center=center
+    ).var(ddof=ddof)
+    tm.assert_series_equal(result, pd.Series(expected))
+
+
+@pytest.mark.parametrize("ddof", [0, 1])
+@pytest.mark.parametrize("min_periods", [1, 2, 3])
+def test_weighted_var_boxcar_matches_var(center, ddof, min_periods):
+    # GH#54333 with equal weights, windows with missing values must match the
+    # unweighted variance
+    pytest.importorskip("scipy")
+    ser = pd.Series([2.0, np.nan, 5.0, 1.0, np.nan, np.nan, 7.0, 3.0])
+    roll_kwargs = {"window": 3, "min_periods": min_periods, "center": center}
+    result = ser.rolling(win_type="boxcar", **roll_kwargs).var(ddof=ddof)
+    expected = ser.rolling(**roll_kwargs).var(ddof=ddof)
+    tm.assert_series_equal(result, expected)
+
+
+def test_weighted_var_zero_weight_window_is_nan():
+    # GH#54333 a window whose only observation has weight zero has no weighted
+    # mean, so var is NaN as mean is
+    pytest.importorskip("scipy")
+    ser = pd.Series([5.0, np.nan, np.nan, 7.0, 1.0])
+    roll = ser.rolling(4, win_type="hann", min_periods=1)
+    result = roll.var(ddof=0)
+    expected = pd.Series([np.nan, 0.0, 0.0, np.nan, 0.0])
+    tm.assert_series_equal(result, expected)
+    tm.assert_series_equal(result.isna(), roll.mean().isna())
+
+
+def test_weighted_var_skips_nan_weights():
+    # GH#54333 a NaN weight drops its position from the window, as in the
+    # weighted mean
+    values = np.array([np.nan, 4.0, np.nan, 2.0, 8.0])
+    weights = np.array([1.0, np.nan, 2.0])
+    result = np.asarray(window_aggregations.roll_weighted_var(values, weights, 1, 0))
+    # the window at 2 only holds 4.0, under the NaN weight; the window at 3
+    # holds 4.0 and 2.0 under weights 1.0 and 2.0
+    expected = np.array([np.nan, 0.0, np.nan, 8 / 9, 0.0])
+    tm.assert_numpy_array_equal(result, expected)
+    mean = np.asarray(window_aggregations.roll_weighted_mean(values, weights, 1))
+    tm.assert_numpy_array_equal(np.isnan(result), np.isnan(mean))
+
+
+def test_weighted_var_constant_window_is_zero():
+    # GH#54333 equal values give exactly zero, as the unweighted var does
+    pytest.importorskip("scipy")
+    ser = pd.Series([1e9 + 0.1] * 20)
+    result = ser.rolling(5, win_type="hamming").std()
+    expected = pd.Series([np.nan] * 4 + [0.0] * 16)
+    tm.assert_series_equal(result, expected, check_exact=True)
