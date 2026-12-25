@@ -1,4 +1,5 @@
 import re
+import warnings
 
 import numpy as np
 import pytest
@@ -276,6 +277,11 @@ def test_put_mixed_object_block_warns_only_non_string_columns(
         performance_warning,
         match=r"items->Index\(\['mix'\]",
     ):
+        warnings.filterwarnings(
+            "ignore",
+            message="serializing objects with pickle creates data",
+            module=r"tables\.",
+        )
         temp_hdfstore.put("df", df, track_times=False)
 
 
