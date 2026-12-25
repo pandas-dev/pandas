@@ -218,15 +218,51 @@ def test_ewm_sum_adjust_false_notimplemented():
 
 
 def test_ewm_aggregate_callable_gh41700(frame_or_series):
-    # GH#41700
+    # GH#41700, GH#63855
     obj = frame_or_series(range(5)).ewm(alpha=0.1)
     msg = "aggregate does not support arbitrary callables"
     with pytest.raises(NotImplementedError, match=msg):
         obj.agg(lambda x: x)
     with pytest.raises(NotImplementedError, match=msg):
-        obj.agg(np.sum)
+        obj.agg(np.max)
+    # callables equivalent to a supported aggregation now work
+    tm.assert_equal(obj.agg(np.sum), obj.sum())
     # supported string aggregations still work
     tm.assert_equal(obj.agg("mean"), obj.mean())
+
+
+@pytest.mark.parametrize(
+    "func, name",
+    [
+        (sum, "sum"),
+        (np.sum, "sum"),
+        (np.nansum, "sum"),
+        (np.mean, "mean"),
+        (np.nanmean, "mean"),
+        (np.std, "std"),
+        (np.nanstd, "std"),
+        (np.var, "var"),
+        (np.nanvar, "var"),
+    ],
+)
+def test_ewm_agg_callable(frame_or_series, func, name):
+    # GH#63855
+    obj = frame_or_series(range(5)).ewm(alpha=0.5)
+    result = obj.agg(func)
+    expected = obj.agg(name)
+    tm.assert_equal(result, expected)
+
+
+def test_ewm_agg_callable_dict_list():
+    # GH#63855
+    df = pd.DataFrame({"A": range(4), "B": range(4, 8)})
+    result = df.ewm(alpha=0.5).agg({"A": np.sum, "B": [sum, "mean"]})
+    expected = df.ewm(alpha=0.5).agg({"A": "sum", "B": ["sum", "mean"]})
+    tm.assert_frame_equal(result, expected)
+
+    msg = "aggregate does not support arbitrary callables"
+    with pytest.raises(NotImplementedError, match=msg):
+        df.ewm(alpha=0.5).agg([np.sum, np.max])
 
 
 @pytest.mark.parametrize("method", ["sum", "std", "var", "cov", "corr"])

@@ -1221,6 +1221,13 @@ class TestEWM:
         )
         tm.assert_frame_equal(result, expected)
 
+    def test_groupby_ewm_agg_callable(self):
+        # GH#63855
+        df = pd.DataFrame({"A": ["a"] * 4, "B": range(4)})
+        result = df.groupby("A").ewm(com=1.0).agg(np.sum)
+        expected = df.groupby("A").ewm(com=1.0).sum()
+        tm.assert_frame_equal(result, expected)
+
     def test_groupby_ewm_agg_namedagg(self):
         # GH#28333
         df = pd.DataFrame({"A": ["a"] * 4, "B": range(4)})
