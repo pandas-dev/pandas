@@ -298,6 +298,19 @@ class TestUltraJSONTests:
         assert enc == json.dumps(four_bytes_input)
         assert dec == json.loads(enc)
 
+    @pytest.mark.parametrize(
+        "value",
+        [
+            b"\xc2",
+            b"\xe1\x80",
+            b"\xf1\x80\x80",
+        ],
+    )
+    def test_encode_truncated_utf8_raises(self, value):
+        msg = "Unterminated UTF-8 sequence when encoding string"
+        with pytest.raises(OverflowError, match=msg):
+            ujson.ujson_dumps(value)
+
     def test_encode_unicode_error(self):
         string = "'\udac0'"
         msg = (
