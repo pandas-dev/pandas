@@ -128,8 +128,9 @@ def read_sql_table(
         If specified, returns an iterator where `chunksize` is the number of
         rows to include in each chunk. By itself this typically does not
         reduce peak memory usage, as most drivers buffer the full result set
-        unless a server-side cursor is used; see the :ref:`user guide
-        <io.sql.chunksize>` on streaming results.
+        unless a server-side cursor is used; see the `user guide
+        <https://pandas.pydata.org/docs/user_guide/io.html#io-sql-chunksize>`__ on
+        streaming results.
     dtype_backend : {'numpy_nullable', 'pyarrow'}
         Back-end data type applied to the resultant :class:`DataFrame`
         (still experimental). If not specified, the default behavior
@@ -273,8 +274,9 @@ def read_sql_query(
         If specified, return an iterator where `chunksize` is the number of
         rows to include in each chunk. By itself this typically does not
         reduce peak memory usage, as most drivers buffer the full result set
-        unless a server-side cursor is used; see the :ref:`user guide
-        <io.sql.chunksize>` on streaming results.
+        unless a server-side cursor is used; see the `user guide
+        <https://pandas.pydata.org/docs/user_guide/io.html#io-sql-chunksize>`__ on
+        streaming results.
     dtype : Type name or dict of columns
         Data type for data or columns. E.g. np.float64 or
         {'a': np.float64, 'b': np.int32, 'c': 'Int64'}.
@@ -434,7 +436,9 @@ def read_sql(
         number of rows to include in each chunk. By itself this typically
         does not reduce peak memory usage, as most drivers buffer the full
         result set unless a server-side cursor is used; see the
-        :ref:`user guide <io.sql.chunksize>` on streaming results.
+        `user guide
+        <https://pandas.pydata.org/docs/user_guide/io.html#io-sql-chunksize>`__ on
+        streaming results.
     dtype_backend : {'numpy_nullable', 'pyarrow'}
         Back-end data type applied to the resultant :class:`DataFrame`
         (still experimental). If not specified, the default behavior
@@ -642,7 +646,8 @@ def to_sql(
         - callable with signature ``(pd_table, conn, keys, data_iter) -> int | None``.
 
         Details and a sample callable implementation can be found in the
-        section :ref:`insert method <io.sql.method>`.
+        section `insert method
+        <https://pandas.pydata.org/docs/user_guide/io.html#io-sql-method>`__.
     engine : {'auto', 'sqlalchemy'}, default 'auto'
         SQL engine library to use. If 'auto', then the option
         ``io.sql.engine`` is used. The default ``io.sql.engine``

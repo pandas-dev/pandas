@@ -1287,8 +1287,8 @@ def read_html(
 
     Notes
     -----
-    Before using this function you should read the :ref:`gotchas about the
-    HTML parsing libraries <io.html.gotchas>`.
+    Before using this function you should read the `gotchas about the HTML parsing
+    libraries <https://pandas.pydata.org/docs/user_guide/io.html#io-html-gotchas>`__.
 
     Expect to do some cleanup after you call this function. For example, you
     might need to manually assign column names if the column names are
@@ -1315,8 +1315,9 @@ def read_html(
 
     Examples
     --------
-    See the :ref:`read_html documentation in the IO section of the docs
-    <io.read_html>` for some examples of reading in HTML tables.
+    See the `read_html documentation in the IO section of the docs
+    <https://pandas.pydata.org/docs/user_guide/io.html#io-read-html>`__ for some
+    examples of reading in HTML tables.
     """
     # Type check here. We don't want to parse only to fail because of an
     # invalid value of an integer skiprows.

@@ -29,7 +29,7 @@ pandas 3.0 introduces several major enhancements:
 
 Further, pandas 3.0 includes a lot of other improvements and bug fixes. You can
 find the complete list of changes in the
-[release notes](https://pandas.pydata.org/docs/dev/whatsnew/v3.0.0.html).
+[release notes](https://pandas.pydata.org/docs/whatsnew/v3.0.0.html).
 
 ## Upgrading to pandas 3.0
 
@@ -73,7 +73,7 @@ especially for library code that currently looks for "object" dtype when
 expecting string data.
 
 For more details, see the
-[migration guide for the new string data type](https://pandas.pydata.org/docs/dev/user_guide/migration.html#the-new-string-data-type).
+[migration guide for the new string data type](https://pandas.pydata.org/docs/user_guide/migration.html#the-new-string-data-type).
 
 This new data type will use the `pyarrow` library under the hood, if installed,
 to provide the performance improvements. Therefore we strongly recommend to
@@ -106,7 +106,7 @@ DataFrame.
 
 For more details, see the
 
-[Copy-on-Write migration guide](https://pandas.pydata.org/docs/dev/user_guide/migration.html#copy-on-write-cow).
+[Copy-on-Write migration guide](https://pandas.pydata.org/docs/user_guide/migration.html#copy-on-write-cow).
 
 ## Obtaining pandas 3.0
 

@@ -2028,7 +2028,8 @@ class BaseMaskedArray(OpsMixin, ExtensionArray):
 
         Returns False unless there is at least one element that is truthy.
         By default, NAs are skipped. If ``skipna=False`` is specified and
-        missing values are present, similar :ref:`Kleene logic <boolean.kleene>`
+        missing values are present, similar `Kleene logic
+        <https://pandas.pydata.org/docs/user_guide/boolean.html#boolean-kleene>`__
         is used as for logical operations.
 
         Parameters
@@ -2042,7 +2043,9 @@ class BaseMaskedArray(OpsMixin, ExtensionArray):
         axis : int, optional, default 0
         **kwargs : any, default None
             Additional keywords have no effect but might be accepted for
-            compatibility with NumPy. See :ref:`gotchas.numpy_kwargs` for more.
+            compatibility with NumPy. See `NumPy compatibility kwargs
+            <https://pandas.pydata.org/docs/user_guide/gotchas.html#gotchas-numpy-kwargs>`__
+            for more.
 
         Returns
         -------
@@ -2122,7 +2125,8 @@ class BaseMaskedArray(OpsMixin, ExtensionArray):
 
         Returns True unless there is at least one element that is falsey.
         By default, NAs are skipped. If ``skipna=False`` is specified and
-        missing values are present, similar :ref:`Kleene logic <boolean.kleene>`
+        missing values are present, similar `Kleene logic
+        <https://pandas.pydata.org/docs/user_guide/boolean.html#boolean-kleene>`__
         is used as for logical operations.
 
         Parameters
@@ -2136,7 +2140,9 @@ class BaseMaskedArray(OpsMixin, ExtensionArray):
         axis : int, optional, default 0
         **kwargs : any, default None
             Additional keywords have no effect but might be accepted for
-            compatibility with NumPy. See :ref:`gotchas.numpy_kwargs` for more.
+            compatibility with NumPy. See `NumPy compatibility kwargs
+            <https://pandas.pydata.org/docs/user_guide/gotchas.html#gotchas-numpy-kwargs>`__
+            for more.
 
         Returns
         -------

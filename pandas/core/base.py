@@ -1478,7 +1478,9 @@ class IndexOpsMixin(OpsMixin):
 
         Notes
         -----
-        Reference :ref:`the user guide <reshaping.factorize>` for more examples.
+        Reference `the user guide
+        <https://pandas.pydata.org/docs/user_guide/reshaping.html#reshaping-factorize>`__
+        for more examples.
 
         Examples
         --------

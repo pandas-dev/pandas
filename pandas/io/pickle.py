@@ -59,7 +59,9 @@ def to_pickle(
 
         Certain URL schemes may require additional packages. For example, S3
         URLs require the ``s3fs`` library. See
-        :ref:`install.optional_dependencies` for a full list.
+        `Optional dependencies
+        <https://pandas.pydata.org/docs/getting_started/install.html#install-optional-dependencies>`__
+        for a full list.
     compression : str or dict, default 'infer'
         For on-the-fly compression of the output data. If 'infer' and
         'filepath_or_buffer' is path-like, then detect compression from the
@@ -186,7 +188,9 @@ def read_pickle(
 
         Certain URL schemes may require additional packages. For example, S3
         URLs require the ``s3fs`` library. See
-        :ref:`install.optional_dependencies` for a full list.
+        `Optional dependencies
+        <https://pandas.pydata.org/docs/getting_started/install.html#install-optional-dependencies>`__
+        for a full list.
 
         .. versionchanged:: 3.2.0
 

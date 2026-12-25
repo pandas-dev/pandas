@@ -197,7 +197,9 @@ class SeriesGroupBy(GroupBy[Series]):
     a single column of a :class:`~pandas.api.typing.DataFrameGroupBy`. This is
     not meant to be instantiated directly.
 
-    See :ref:`api.groupby` for the available methods and :ref:`groupby` for
+    See `GroupBy <https://pandas.pydata.org/docs/reference/groupby.html#api-groupby>`__
+    for the available methods and `Group by: split-apply-combine
+    <https://pandas.pydata.org/docs/user_guide/groupby.html#groupby>`__ for
     the user guide.
 
     See Also
@@ -278,13 +280,17 @@ class SeriesGroupBy(GroupBy[Series]):
 
         Notes
         -----
-        See :ref:`groupby.apply` in the User Guide for more details and examples.
+        See `Flexible apply
+        <https://pandas.pydata.org/docs/user_guide/groupby.html#groupby-apply>`__ in the
+        User Guide for more details and examples.
 
         The resulting dtype will reflect the return value of the passed ``func``,
         see the examples below.
 
         Functions that mutate the passed object can produce unexpected
-        behavior or errors and are not supported. See :ref:`gotchas.udf-mutation`
+        behavior or errors and are not supported. See `Mutating with User Defined
+        Function (UDF) methods
+        <https://pandas.pydata.org/docs/user_guide/gotchas.html#gotchas-udf-mutation>`__
         for more details.
 
         Examples
@@ -330,7 +336,9 @@ class SeriesGroupBy(GroupBy[Series]):
         dtype: int64
 
         The ``group_keys`` argument has no effect here because the result is not
-        like-indexed (i.e. :ref:`a transform <groupby.transform>`) when compared
+        like-indexed (i.e. `a transform
+        <https://pandas.pydata.org/docs/user_guide/groupby.html#groupby-transform>`__)
+        when compared
         to the input.
 
         >>> g2.apply(lambda x: x.max() - x.min())
@@ -413,7 +421,9 @@ class SeriesGroupBy(GroupBy[Series]):
 
         Notes
         -----
-        See :ref:`groupby.aggregate` in the User Guide for more details
+        See `Aggregation
+        <https://pandas.pydata.org/docs/user_guide/groupby.html#groupby-aggregate>`__ in
+        the User Guide for more details
         and examples.
 
         When using ``engine='numba'``, there will be no "fall back" behavior internally.
@@ -421,7 +431,9 @@ class SeriesGroupBy(GroupBy[Series]):
         user defined function, and no alternative execution attempts will be tried.
 
         Functions that mutate the passed object can produce unexpected
-        behavior or errors and are not supported. See :ref:`gotchas.udf-mutation`
+        behavior or errors and are not supported. See `Mutating with User Defined
+        Function (UDF) methods
+        <https://pandas.pydata.org/docs/user_guide/gotchas.html#gotchas-udf-mutation>`__
         for more details.
 
         The resulting dtype will reflect the return value of the passed ``func``,
@@ -703,7 +715,9 @@ class SeriesGroupBy(GroupBy[Series]):
 
         Notes
         -----
-        See :ref:`groupby.transform` in the User Guide for more details and examples.
+        See `Transformation
+        <https://pandas.pydata.org/docs/user_guide/groupby.html#groupby-transform>`__ in
+        the User Guide for more details and examples.
 
         ``func`` is passed each group as a whole :class:`Series`. The current
         implementation imposes two requirements on ``func``:
@@ -713,7 +727,10 @@ class SeriesGroupBy(GroupBy[Series]):
           For example, if ``func`` returns a scalar it will be broadcast to have
           the same shape as the input group.
         * ``func`` must not mutate groups. Mutation is not supported and may
-          produce unexpected results. See :ref:`gotchas.udf-mutation` for more details.
+          produce unexpected results. See `Mutating with User Defined Function (UDF)
+          methods
+          <https://pandas.pydata.org/docs/user_guide/gotchas.html#gotchas-udf-mutation>`__
+          for more details.
 
         When using ``engine='numba'``, there will be no "fall back" behavior internally.
         The group data and group index will be passed as numpy arrays to the JITed
@@ -870,7 +887,9 @@ class SeriesGroupBy(GroupBy[Series]):
         Notes
         -----
         Functions that mutate the passed object can produce unexpected
-        behavior or errors and are not supported. See :ref:`gotchas.udf-mutation`
+        behavior or errors and are not supported. See `Mutating with User Defined
+        Function (UDF) methods
+        <https://pandas.pydata.org/docs/user_guide/gotchas.html#gotchas-udf-mutation>`__
         for more details.
 
         Examples
@@ -2102,7 +2121,9 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
     a single column returns a :class:`~pandas.api.typing.SeriesGroupBy`. This
     is not meant to be instantiated directly.
 
-    See :ref:`api.groupby` for the available methods and :ref:`groupby` for
+    See `GroupBy <https://pandas.pydata.org/docs/reference/groupby.html#api-groupby>`__
+    for the available methods and `Group by: split-apply-combine
+    <https://pandas.pydata.org/docs/user_guide/groupby.html#groupby>`__ for
     the user guide.
 
     See Also
@@ -2196,7 +2217,9 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
 
         Notes
         -----
-        See :ref:`groupby.aggregate` in the User Guide for more details
+        See `Aggregation
+        <https://pandas.pydata.org/docs/user_guide/groupby.html#groupby-aggregate>`__ in
+        the User Guide for more details
         and examples.
 
         When using ``engine='numba'``, there will be no "fall back" behavior internally.
@@ -2204,7 +2227,9 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
         user defined function, and no alternative execution attempts will be tried.
 
         Functions that mutate the passed object can produce unexpected
-        behavior or errors and are not supported. See :ref:`gotchas.udf-mutation`
+        behavior or errors and are not supported. See `Mutating with User Defined
+        Function (UDF) methods
+        <https://pandas.pydata.org/docs/user_guide/gotchas.html#gotchas-udf-mutation>`__
         for more details.
 
         The resulting dtype will reflect the return value of the passed ``func``,
@@ -2286,7 +2311,9 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
           ``column`` and ``aggfunc`` to make it clearer what the arguments are.
           As usual, the aggregation can be a callable or a string alias.
 
-        See :ref:`groupby.aggregate.named` for more.
+        See `Named aggregation
+        <https://pandas.pydata.org/docs/user_guide/groupby.html#groupby-aggregate-named>`__
+        for more.
 
         The resulting dtype will reflect the return value of the aggregating
         function.
@@ -2659,7 +2686,9 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
 
         Notes
         -----
-        See :ref:`groupby.transform` in the User Guide for more details and examples.
+        See `Transformation
+        <https://pandas.pydata.org/docs/user_guide/groupby.html#groupby-transform>`__ in
+        the User Guide for more details and examples.
 
         The current implementation imposes three requirements on ``func``:
 
@@ -2672,7 +2701,10 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
           the entire group :class:`DataFrame` and returns the same result, a faster
           path operating on the whole group is used starting from the second group.
         * ``func`` must not mutate groups. Mutation is not supported and may
-          produce unexpected results. See :ref:`gotchas.udf-mutation` for more details.
+          produce unexpected results. See `Mutating with User Defined Function (UDF)
+          methods
+          <https://pandas.pydata.org/docs/user_guide/gotchas.html#gotchas-udf-mutation>`__
+          for more details.
 
         When using ``engine='numba'``, there will be no "fall back" behavior internally.
         The group data and group index will be passed as numpy arrays to the JITed
@@ -3031,7 +3063,9 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
         Notes
         -----
         Functions that mutate the passed object can produce unexpected
-        behavior or errors and are not supported. See :ref:`gotchas.udf-mutation`
+        behavior or errors and are not supported. See `Mutating with User Defined
+        Function (UDF) methods
+        <https://pandas.pydata.org/docs/user_guide/gotchas.html#gotchas-udf-mutation>`__
         for more details.
 
         Examples

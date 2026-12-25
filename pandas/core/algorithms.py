@@ -932,7 +932,9 @@ def factorize(
 
     Notes
     -----
-    Reference :ref:`the user guide <reshaping.factorize>` for more examples.
+    Reference `the user guide
+    <https://pandas.pydata.org/docs/user_guide/reshaping.html#reshaping-factorize>`__
+    for more examples.
 
     When working with object-dtype arrays, boolean and integer values may not
     be distinguished since ``True == 1`` and ``False == 0`` in Python.

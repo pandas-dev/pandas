@@ -226,7 +226,8 @@ class Styler(StylerRenderer):
     ... )  # doctest: +SKIP
 
     Please see:
-    `Table Visualization <../../user_guide/style.ipynb>`_ for more examples.
+    `Table Visualization
+    <https://pandas.pydata.org/docs/user_guide/style.html>`__ for more examples.
     """
 
     def __init__(
@@ -661,7 +662,8 @@ class Styler(StylerRenderer):
         Styles from :meth:`Styler.set_table_styles` and
         :meth:`Styler.set_td_classes` are not exported, and only a subset of CSS
         properties is supported; see
-        `Table Visualization <../../user_guide/style.ipynb>`_.
+        `Table Visualization
+        <https://pandas.pydata.org/docs/user_guide/style.html>`__.
         Display formatting from :meth:`Styler.format` is ignored. To control how
         values are displayed in Excel, set an Excel format code with the
         ``number-format`` property, writing ``§`` in place of Excel's ``;`` section
@@ -956,7 +958,8 @@ class Styler(StylerRenderer):
         LaTeX styling can only be rendered if the accompanying styling functions have
         been constructed with appropriate LaTeX commands. All styling
         functionality is built around the concept of a CSS ``(<attribute>, <value>)``
-        pair (see `Table Visualization <../../user_guide/style.ipynb>`_), and this
+        pair (see `Table Visualization
+        <https://pandas.pydata.org/docs/user_guide/style.html>`__), and this
         should be replaced by a LaTeX
         ``(<command>, <options>)`` approach. Each cell will be styled individually
         using nested LaTeX commands with their accompanied options.
@@ -2046,7 +2049,8 @@ class Styler(StylerRenderer):
         >>> df.style.clear()  # doctest: +SKIP
 
         Please see:
-        `Table Visualization <../../user_guide/style.ipynb>`_ for more examples.
+        `Table Visualization
+        <https://pandas.pydata.org/docs/user_guide/style.html>`__ for more examples.
         """
         # create default GH 40675
         clean_copy = Styler(self.data, uuid=self.uuid)
@@ -2199,7 +2203,8 @@ class Styler(StylerRenderer):
         >>> total_style = pd.Series("font-weight: bold;", index=["Total"])
         >>> df.style.apply(lambda s: total_style)  # doctest: +SKIP
 
-        See `Table Visualization <../../user_guide/style.ipynb>`_ user guide for
+        See `Table Visualization
+        <https://pandas.pydata.org/docs/user_guide/style.html>`__ user guide for
         more details.
         """
         self._todo.append(
@@ -2451,7 +2456,8 @@ class Styler(StylerRenderer):
         >>> df.style.map(color_negative, color="red", subset=(slice(0, 5, 2), "A"))
         ... # doctest: +SKIP
 
-        See `Table Visualization <../../user_guide/style.ipynb>`_ user guide for
+        See `Table Visualization
+        <https://pandas.pydata.org/docs/user_guide/style.html>`__ user guide for
         more details.
         """
         self._todo.append((lambda instance: instance._map, (func, subset), kwargs))
@@ -2661,7 +2667,8 @@ class Styler(StylerRenderer):
         ... # doctest: +SKIP
 
         Please see:
-        `Table visualization <../../user_guide/style.ipynb>`_ for more examples.
+        `Table visualization
+        <https://pandas.pydata.org/docs/user_guide/style.html>`__ for more examples.
         """
         self.uuid = uuid
         return self
@@ -2700,7 +2707,8 @@ class Styler(StylerRenderer):
         >>> df.style.set_caption("test")  # doctest: +SKIP
 
         Please see:
-        `Table Visualization <../../user_guide/style.ipynb>`_ for more examples.
+        `Table Visualization
+        <https://pandas.pydata.org/docs/user_guide/style.html>`__ for more examples.
         """
         msg = "`caption` must be either a string or 2-tuple of strings."
         if isinstance(caption, (list, tuple)):
@@ -2768,7 +2776,8 @@ class Styler(StylerRenderer):
         >>> df.style.set_sticky(axis="index")  # doctest: +SKIP
 
         Please see:
-        `Table Visualization <../../user_guide/style.ipynb>`_ for more examples.
+        `Table Visualization
+        <https://pandas.pydata.org/docs/user_guide/style.html>`__ for more examples.
         """
         axis = self.data._get_axis_number(axis)
         obj = self.data.index if axis == 0 else self.data.columns
@@ -2974,7 +2983,8 @@ class Styler(StylerRenderer):
         ...     overwrite=False,
         ... )  # doctest: +SKIP
 
-        See `Table Visualization <../../user_guide/style.ipynb>`_ user guide for
+        See `Table Visualization
+        <https://pandas.pydata.org/docs/user_guide/style.html>`__ user guide for
         more details.
         """
         if css_class_names is not None:
@@ -3573,7 +3583,8 @@ class Styler(StylerRenderer):
         >>> df.style.set_properties(color="white", align="right")  # doctest: +SKIP
         >>> df.style.set_properties(**{"background-color": "yellow"})  # doctest: +SKIP
 
-        See `Table Visualization <../../user_guide/style.ipynb>`_ user guide for
+        See `Table Visualization
+        <https://pandas.pydata.org/docs/user_guide/style.html>`__ user guide for
         more details.
         """
         values = "".join([f"{p}: {v};" for p, v in kwargs.items()])
@@ -3665,7 +3676,8 @@ class Styler(StylerRenderer):
         Notes
         -----
         This section of the user guide:
-        `Table Visualization <../../user_guide/style.ipynb>`_ gives
+        `Table Visualization
+        <https://pandas.pydata.org/docs/user_guide/style.html>`__ gives
         a number of examples for different settings and color coordination.
 
         Examples
@@ -3752,7 +3764,8 @@ class Styler(StylerRenderer):
         >>> df.style.highlight_null(color="yellow")  # doctest: +SKIP
 
         Please see:
-        `Table Visualization <../../user_guide/style.ipynb>`_ for more examples.
+        `Table Visualization
+        <https://pandas.pydata.org/docs/user_guide/style.html>`__ for more examples.
         """
 
         def f(data: DataFrame, props: str) -> np.ndarray:
@@ -3809,7 +3822,8 @@ class Styler(StylerRenderer):
         >>> df.style.highlight_max(color="yellow")  # doctest: +SKIP
 
         Please see:
-        `Table Visualization <../../user_guide/style.ipynb>`_ for more examples.
+        `Table Visualization
+        <https://pandas.pydata.org/docs/user_guide/style.html>`__ for more examples.
         """
 
         if props is None:
@@ -3868,7 +3882,8 @@ class Styler(StylerRenderer):
         >>> df.style.highlight_min(color="yellow")  # doctest: +SKIP
 
         Please see:
-        `Table Visualization <../../user_guide/style.ipynb>`_ for more examples.
+        `Table Visualization
+        <https://pandas.pydata.org/docs/user_guide/style.html>`__ for more examples.
         """
 
         if props is None:
@@ -4159,7 +4174,8 @@ class Styler(StylerRenderer):
         >>> EasyStyler(df)  # doctest: +SKIP
 
         Please see:
-        `Table Visualization <../../user_guide/style.ipynb>`_ for more examples.
+        `Table Visualization
+        <https://pandas.pydata.org/docs/user_guide/style.html>`__ for more examples.
         """
         loader = jinja2.ChoiceLoader([jinja2.FileSystemLoader(searchpath), cls.loader])
 
