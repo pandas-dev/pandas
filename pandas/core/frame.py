@@ -4455,7 +4455,6 @@ class DataFrame(NDFrame, OpsMixin):
             yield self._get_column_array(i)
 
     def __getitem__(self, key):
-        def __getitem__(self, key):
         """
         Retrieve column(s), slice of rows, or boolean-filtered rows.
 
