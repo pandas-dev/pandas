@@ -1,27 +1,26 @@
 # Ecosystem
 
-This is a community-maintained list of projects that build on pandas in order to provide tools
-in the PyData space. The pandas core development team does not necessarily endorse any particular
-project on this list or have any knowledge of the maintenance status of any particular library.
+This is a community-maintained list of projects that build on pandas to provide tools
+in the PyData space. The pandas core development team does not necessarily endorse any
+project on this list or know the maintenance status of any library.
 
 See [Adding a project](#adding-a-project) for the requirements a project must satisfy to be listed.
 
 ## Extensions
 
-pandas has different ways to allow third-party packages to enhance its
-functionality. This section contains a list of known projects that
-extend pandas functionality.
+pandas offers several ways for third-party packages to add features.
+This section lists known projects that extend pandas.
 
-Developers who want to extend pandas can find more information in the
+If you want to extend pandas, see the
 [Extending pandas](https://pandas.pydata.org/docs/dev/development/extending.html)
 page in our documentation.
 
 ### Accessors
 
-A directory of projects providing
+A directory of projects that provide
 [extension accessors](https://pandas.pydata.org/docs/development/extending.html#registering-custom-accessors).
-This is for users to discover new accessors and for library
-authors to coordinate on the namespace.
+It helps users find new accessors and helps library
+authors coordinate accessor names.
 
   | Library                                                              | Accessor   | Classes               |
   | -------------------------------------------------------------------- | ---------- | --------------------- |
@@ -36,9 +35,9 @@ authors to coordinate on the namespace.
 
 ### Data types
 
-Pandas provides an interface for defining
-[extension types](https://pandas.pydata.org/docs/development/extending.html#extension-types) to extend NumPy's type system.
-The following libraries implement that interface to provide types not found in NumPy or pandas,
+pandas provides an interface for defining
+[extension types](https://pandas.pydata.org/docs/development/extending.html#extension-types) that extend NumPy's type system.
+The following libraries use that interface to provide types not found in NumPy or pandas,
 which work well with pandas' data containers.
 
 #### [akimbo](https://github.com/intake/akimbo)
@@ -50,9 +49,9 @@ on Series that are of awkward type.
 
 #### [db-dtypes](https://github.com/googleapis/google-cloud-python/tree/main/packages/db-dtypes)
 
-db-dtypes provides an extension types for working with types like
-DATE, TIME, and JSON from database systems. This package is used
-by pandas-gbq to provide natural dtypes for BigQuery data types without
+db-dtypes provides extension types for working with types like
+DATE, TIME, and JSON from database systems. pandas-gbq uses this
+package to provide natural dtypes for BigQuery data types without
 a natural numpy type.
 
 #### [Pandas-Genomics](https://pandas-genomics.readthedocs.io/en/latest/)
@@ -76,14 +75,14 @@ that convert the outputs of popular natural language processing libraries into p
 
 ### Plotting backends
 
-pandas uses [Matplotlib](https://matplotlib.org/) by default for plotting. This can be
-changed with the `plotting.backend` option:
+pandas uses [Matplotlib](https://matplotlib.org/) by default for plotting. You can
+change this with the `plotting.backend` option:
 
 ```python
 pd.set_option("plotting.backend", "<plotting-backend-name>")
 ```
 
-This is the list of known plotting backends:
+Here are the known plotting backends:
 
 #### [hvplot](https://hvplot.holoviz.org/index.html)
 

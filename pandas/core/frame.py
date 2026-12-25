@@ -299,10 +299,9 @@ class DataFrame(NDFrame, OpsMixin):
     """
     Two-dimensional, size-mutable, potentially heterogeneous tabular data.
 
-    Data structure also contains labeled axes (rows and columns).
-    Arithmetic operations align on both row and column labels. Can be
-    thought of as a dict-like container for Series objects. The primary
-    pandas data structure.
+    This is the main pandas data structure. Its rows and columns have labels.
+    Arithmetic operations align on both row and column labels. You can think
+    of it as a dict-like container for Series objects.
 
     Parameters
     ----------
@@ -350,7 +349,7 @@ class DataFrame(NDFrame, OpsMixin):
 
     Examples
     --------
-    Constructing DataFrame from a dictionary.
+    Create a DataFrame from a dictionary.
 
     >>> d = {"col1": [1, 2], "col2": [3, 4]}
     >>> df = pd.DataFrame(data=d)
@@ -359,14 +358,14 @@ class DataFrame(NDFrame, OpsMixin):
     0     1     3
     1     2     4
 
-    Notice that the inferred dtype is int64.
+    pandas infers the dtype as int64.
 
     >>> df.dtypes
     col1    int64
     col2    int64
     dtype: object
 
-    To enforce a single dtype:
+    To set one dtype for all columns:
 
     >>> df = pd.DataFrame(data=d, dtype=np.int8)
     >>> df.dtypes
@@ -374,7 +373,7 @@ class DataFrame(NDFrame, OpsMixin):
     col2    int8
     dtype: object
 
-    Constructing DataFrame from a dictionary including Series:
+    Create a DataFrame from a dictionary that includes a Series:
 
     >>> d = {"col1": [0, 1, 2, 3], "col2": pd.Series([2, 3], index=[2, 3])}
     >>> pd.DataFrame(data=d, index=[0, 1, 2, 3])
@@ -384,7 +383,7 @@ class DataFrame(NDFrame, OpsMixin):
     2     2   2.0
     3     3   3.0
 
-    Constructing DataFrame from numpy ndarray:
+    Create a DataFrame from a NumPy ndarray:
 
     >>> df2 = pd.DataFrame(
     ...     np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]), columns=["a", "b", "c"]
@@ -395,7 +394,7 @@ class DataFrame(NDFrame, OpsMixin):
     1  4  5  6
     2  7  8  9
 
-    Constructing DataFrame from a numpy ndarray that has labeled columns:
+    Create a DataFrame from a NumPy ndarray that has labeled columns:
 
     >>> data = np.array(
     ...     [(1, 2, 3), (4, 5, 6), (7, 8, 9)],
@@ -408,7 +407,7 @@ class DataFrame(NDFrame, OpsMixin):
     1  6  4
     2  9  7
 
-    Constructing DataFrame from dataclass:
+    Create a DataFrame from a dataclass:
 
     >>> from dataclasses import make_dataclass
     >>> Point = make_dataclass("Point", [("x", int), ("y", int)])
@@ -418,7 +417,7 @@ class DataFrame(NDFrame, OpsMixin):
     1  0  3
     2  2  3
 
-    Constructing DataFrame from Series/DataFrame:
+    Create a DataFrame from a Series or DataFrame:
 
     >>> ser = pd.Series([1, 2, 3], index=["a", "b", "c"])
     >>> df = pd.DataFrame(data=ser, index=["a", "c"])
@@ -15567,19 +15566,19 @@ class DataFrame(NDFrame, OpsMixin):
         """
         Apply a function along an axis of the DataFrame.
 
-        Objects passed to the function are Series objects whose index is
-        either the DataFrame's index (``axis=0``) or the DataFrame's columns
-        (``axis=1``); the ``name`` attribute of each passed Series is the label
-        of the column (``axis=0``) or row (``axis=1``) currently being
-        processed. However, by default (``by_row="compat"``), if ``func``
-        is a list-like or dict-like of functions, each function is first
-        applied to the individual values of the Series rather than the Series
-        itself; if this fails, pandas retries by passing the entire Series.
-        By default (``result_type=None``), the final return type is inferred
-        from the return type of the applied function. Otherwise, it depends
-        on the `result_type` argument. The return type of the applied function
-        is inferred based on the first computed result obtained after applying
-        the function to a Series object.
+        The function receives each column (``axis=0``) or row (``axis=1``) as
+        a Series. The Series' index is the DataFrame's index (``axis=0``) or
+        columns (``axis=1``), and its ``name`` is the label of that column or
+        row.
+
+        If ``func`` is a list-like or dict-like of functions, then by default
+        (``by_row="compat"``) pandas first calls each function on the
+        individual values of the Series. If that fails, it calls the function
+        on the whole Series instead.
+
+        By default (``result_type=None``), pandas infers the final return type
+        from the first result of applying the function to a Series. Otherwise,
+        it depends on ``result_type``.
 
         Parameters
         ----------
@@ -16374,13 +16373,12 @@ class DataFrame(NDFrame, OpsMixin):
         """
         Merge DataFrame or named Series objects with a database-style join.
 
-        A named Series object is treated as a DataFrame with a single named column.
+        pandas treats a named Series as a DataFrame with a single named column.
 
-        The join is done on columns or indexes. If joining columns on
-        columns, the DataFrame indexes *will be ignored*. Otherwise if joining indexes
-        on indexes or indexes on a column or columns, the index will be passed on.
-        When performing a cross merge, no column specifications to merge on are
-        allowed.
+        The join can use columns or indexes. When joining columns on columns,
+        pandas *ignores* the DataFrame indexes. When joining on indexes, or an
+        index on one or more columns, pandas keeps the index. A cross merge
+        can't specify columns to merge on.
 
         .. warning::
 
@@ -16760,10 +16758,9 @@ class DataFrame(NDFrame, OpsMixin):
         Generate descriptive statistics.
 
         Summarize the central tendency, dispersion, and shape of each
-        analyzed column's distribution, excluding ``NaN`` values. By
-        default only numeric columns are analyzed; pass ``include`` to
-        also analyze non-numeric columns (or ``exclude`` to omit columns
-        by dtype).
+        analyzed column's distribution, excluding ``NaN`` values. By default,
+        pandas analyzes only numeric columns. Pass ``include`` to also analyze
+        non-numeric columns, or ``exclude`` to omit columns by dtype.
 
         Parameters
         ----------
