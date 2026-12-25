@@ -41,6 +41,11 @@ fast_float = subproject('fast_float')
 fast_float_dep = fast_float.get_variable('fast_float_dep')
 dragonbox = subproject('dragonbox')
 dragonbox_dep = dragonbox.get_variable('dragonbox_dep')
+simdjson = subproject(
+    'simdjson',
+    default_options: ['default_library=static', 'werror=false'],
+)
+simdjson_dep = simdjson.get_variable('simdjson_dep')
 
 subdir('simd')
 
@@ -96,6 +101,15 @@ libs_sources = {
     'interval': {
         'sources': ['interval.pyx', pxi['intervaltree']],
         'deps': _khash_primitive_helper_dep,
+    },
+    'json_writer': {
+        'sources': ['json_writer.pyx', 'src/dragonbox_wrappers.cpp'],
+        'deps': [dragonbox_dep],
+    },
+    'json_reader': {
+        'sources': ['json_reader.pyx'],
+        'deps': [simdjson_dep],
+        'override_options': ['cython_language=cpp'],
     },
     'join': {
         'sources': ['join.pyx'],
@@ -167,6 +181,7 @@ foreach ext_name, ext_dict : libs_sources
         c_args: ext_dict.get('c_args', []),
         include_directories: [inc_pd],
         dependencies: ext_dict.get('deps', []),
+        override_options: ext_dict.get('override_options', []),
         subdir: 'pandas/_libs',
         install: true,
     )
@@ -186,6 +201,8 @@ sources_to_install = [
     'internals.pyi',
     'interval.pyi',
     'join.pyi',
+    'json_reader.pyi',
+    'json_writer.pyi',
     '_ujson.pyi',
     'lib.pyi',
     'missing.pyi',

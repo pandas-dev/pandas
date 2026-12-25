@@ -414,7 +414,7 @@ RankNaOption: TypeAlias = Literal["keep", "top", "bottom"]
 CSVEngine: TypeAlias = Literal["c", "python", "pyarrow", "python-fwf"]
 
 # read_json engines
-JSONEngine: TypeAlias = Literal["ujson", "pyarrow"]
+JSONEngine: TypeAlias = Literal["ujson", "pyarrow", "c"]
 
 # read_xml / to_xml engines
 XMLEngine: TypeAlias = Literal["lxml", "etree"]

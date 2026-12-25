@@ -19,7 +19,6 @@ import numpy as np
 from pandas._config import option_context
 
 from pandas._libs import lib
-from pandas._libs._ujson import ujson_loads
 from pandas._libs.tslibs import timezones
 from pandas.util._exceptions import find_stack_level
 
@@ -354,17 +353,17 @@ def build_table_schema(
     return schema
 
 
-def parse_table_schema(json, precise_float: bool) -> DataFrame:
+def parse_table_schema(table: dict[str, Any], precise_float: bool) -> DataFrame:
     """
     Builds a DataFrame from a given schema
 
     Parameters
     ----------
-    json :
-        A JSON table schema
+    table : dict
+        The parsed JSON, with the keys "schema" and "data".
     precise_float : bool
-        Flag controlling precision when decoding string to double values, as
-        dictated by ``read_json``
+        The ``precise_float`` argument of ``read_json`` that ``table`` was parsed
+        with, used in an error message.
 
     Returns
     -------
@@ -393,12 +392,17 @@ def parse_table_schema(json, precise_float: bool) -> DataFrame:
     build_table_schema : Inverse function.
     pandas.read_json
     """
-    table = ujson_loads(json, precise_float=precise_float)
     schema = table["schema"]
     names = [field["name"] for field in schema["fields"]]
     keys = [str(name) for name in names]
     data = table["data"]
     dict_records = bool(data) and isinstance(data[0], dict)
+    if dict_records:
+        # the "c" engine of to_json writes a missing label as "null"
+        keys = [
+            "null" if name is None and key not in data[0] else key
+            for name, key in zip(names, keys, strict=True)
+        ]
     if dict_records:
         # "data" keys a label by its string form (GH#19129), so distinct
         #  labels sharing one (5 and "5") cannot be told apart
