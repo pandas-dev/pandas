@@ -85,6 +85,15 @@ def get_indexer_indexer(
     Optional[ndarray[intp]]
         The indexer for the new index.
     """
+    # GH#72530: validate before the fast path below, which ignores both options
+    valid_kinds = ("quicksort", "mergesort", "heapsort", "stable")
+    if kind not in valid_kinds:
+        raise ValueError(f"kind must be one of {valid_kinds}, got {kind!r}")
+    valid_na_positions = ("first", "last")
+    if na_position not in valid_na_positions:
+        raise ValueError(
+            f"na_position must be one of {valid_na_positions}, got {na_position!r}"
+        )
 
     # error: Incompatible types in assignment (expression has type
     # "Union[ExtensionArray, ndarray[Any, Any], Index, Series]", variable has
