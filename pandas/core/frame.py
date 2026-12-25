@@ -4831,7 +4831,7 @@ class DataFrame(NDFrame, OpsMixin):
 
         if isinstance(key, DataFrame) or getattr(key, "ndim", None) == 2:
             self._setitem_frame(key, value)
-        elif isinstance(key, (Series, np.ndarray, list, Index)):
+        elif isinstance(key, (Series, np.ndarray, list, Index, abc.MappingView)):
             self._setitem_array(key, value)
         elif isinstance(value, DataFrame):
             self._set_item_frame_value(key, value)
