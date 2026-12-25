@@ -1057,7 +1057,7 @@ class StataReader(StataParser, abc.Iterator[DataFrame]):
     preserve_dtypes : bool, default True
         Preserve Stata datatypes. If False, numeric data are upcast to pandas
         default types for foreign data (float64 or int64).
-    columns : list or None
+    columns : sequence of str or None
         Columns to retain.  Columns will be returned in the given order.  None
         returns all columns.
     order_categoricals : bool, default True
@@ -1739,7 +1739,7 @@ the string values returned are correct."""
         preserve_dtypes : bool, optional
             Preserve Stata datatypes. If False, numeric data are upcast to pandas
             default types for foreign data (float64 or int64).
-        columns : list, optional
+        columns : sequence of str, optional
             Columns to retain.  Columns will be returned in the given order.
         order_categoricals : bool, optional
             Flag indicating whether converted categorical data are ordered.
@@ -1979,6 +1979,8 @@ the string values returned are correct."""
     def _do_select_columns(
         self, data: DataFrame, columns: SequenceNotStr[str]
     ) -> DataFrame:
+        if isinstance(columns, str):
+            raise TypeError("columns must be a sequence of column names, not a string")
         if not self._column_selector_set:
             column_set = set(columns)
             if len(column_set) != len(columns):
@@ -2008,7 +2010,7 @@ the string values returned are correct."""
             self._lbllist = lbllist  # type: ignore[assignment]
             self._column_selector_set = True
 
-        return data[columns]
+        return data[list(columns) if isinstance(columns, tuple) else columns]
 
     def _do_convert_categoricals(
         self,
@@ -2297,7 +2299,7 @@ def read_stata(
     preserve_dtypes : bool, default True
         Preserve Stata datatypes. If False, numeric data are upcast to pandas
         default types for foreign data (float64 or int64).
-    columns : list or None
+    columns : sequence of str or None
         Columns to retain.  Columns will be returned in the given order.  None
         returns all columns.
     order_categoricals : bool, default True

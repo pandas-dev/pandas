@@ -1074,7 +1074,8 @@ class TestStata:
 
         tm.assert_frame_equal(expected2, conversion)
 
-    def test_drop_column(self, datapath):
+    @pytest.mark.parametrize("box", [list, tuple])
+    def test_drop_column(self, datapath, box):
         expected = self.read_csv(datapath("io", "data", "stata", "stata6.csv"))
         expected["byte_"] = expected["byte_"].astype(np.int8)
         expected["int_"] = expected["int_"].astype(np.int16)
@@ -1090,7 +1091,7 @@ class TestStata:
         dropped = read_stata(
             datapath("io", "data", "stata", "stata6_117.dta"),
             convert_dates=True,
-            columns=columns,
+            columns=box(columns),
         )
 
         tm.assert_frame_equal(expected, dropped)
@@ -1101,7 +1102,7 @@ class TestStata:
         reordered = read_stata(
             datapath("io", "data", "stata", "stata6_117.dta"),
             convert_dates=True,
-            columns=columns,
+            columns=box(columns),
         )
         tm.assert_frame_equal(expected, reordered)
 
@@ -1110,7 +1111,7 @@ class TestStata:
             read_stata(
                 datapath("io", "data", "stata", "stata6_117.dta"),
                 convert_dates=True,
-                columns=["byte_", "byte_"],
+                columns=box(["byte_", "byte_"]),
             )
 
         msg = "The following columns were not found in the Stata data set: not_found"
@@ -1118,8 +1119,20 @@ class TestStata:
             read_stata(
                 datapath("io", "data", "stata", "stata6_117.dta"),
                 convert_dates=True,
-                columns=["byte_", "int_", "long_", "not_found"],
+                columns=box(["byte_", "int_", "long_", "not_found"]),
             )
+
+    @pytest.mark.parametrize("columns", ["", "a", "ab"])
+    def test_read_stata_columns_string(self, mixed_frame, columns):
+        # GH#72549
+        buf = io.BytesIO()
+        mixed_frame.to_stata(buf, write_index=False)
+        buf.seek(0)
+
+        with pytest.raises(
+            TypeError, match="columns must be a sequence of column names"
+        ):
+            read_stata(buf, columns=columns)
 
     @pytest.mark.parametrize("version", [114, 117, 118, 119, None])
     @pytest.mark.filterwarnings(
@@ -1424,9 +1437,10 @@ class TestStata:
                 )
                 pos += chunksize
 
-    def test_read_chunks_columns(self, datapath):
+    @pytest.mark.parametrize("box", [list, tuple])
+    def test_read_chunks_columns(self, datapath, box):
         fname = datapath("io", "data", "stata", "stata3_117.dta")
-        columns = ["quarter", "cpi", "m1"]
+        columns = box(["quarter", "cpi", "m1"])
         chunksize = 2
 
         parsed = read_stata(fname, columns=columns)
