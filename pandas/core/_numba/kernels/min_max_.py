@@ -144,6 +144,9 @@ def grouped_min_max(
     na_pos = []
     output = np.empty(ngroups, dtype=result_dtype)
 
+    # Track groups that have NaNs and groups that fail min_periods.
+    has_na = np.zeros(ngroups, dtype=np.bool_)
+
     for i in range(N):
         lab = labels[i]
         val = values[i]
@@ -156,7 +159,7 @@ def grouped_min_max(
             if not skipna:
                 # If skipna is False and we encounter a NaN,
                 # both min and max of the group will be NaN
-                output[lab] = np.nan
+                has_na[lab] = True
             continue
 
         if nobs[lab] == 1:
@@ -170,9 +173,8 @@ def grouped_min_max(
         elif val < output[lab]:
             output[lab] = val
 
-    # Set labels that don't satisfy min_periods as np.nan
     for lab, count in enumerate(nobs):
-        if count < min_periods:
+        if count == 0 or count < min_periods or has_na[lab]:
             na_pos.append(lab)
 
     return output, na_pos
