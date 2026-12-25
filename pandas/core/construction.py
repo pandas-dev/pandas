@@ -156,7 +156,9 @@ def array(
     Raises
     ------
     ValueError
-        When `data` is not 1-dimensional.
+        When `data` is a scalar.
+    TypeError
+        When `data` is a DataFrame.
 
     See Also
     --------
@@ -297,8 +299,11 @@ def array(
     [1, 2]
     Length: 2, dtype: int32
 
-    `data` must be 1-dimensional. A ValueError is raised when the input
-    has the wrong dimensionality.
+    `data` should be 1-dimensional; passing a scalar raises a ValueError.
+    Multi-dimensional input is not consistently rejected: with some dtypes
+    (for example NumPy integer or float dtypes), and for some NumPy arrays
+    passed without ``dtype``, the result has the same number of dimensions
+    as the input. Do not rely on this, as it may change in a future version.
 
     >>> pd.array(1)
     Traceback (most recent call last):
