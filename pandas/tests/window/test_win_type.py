@@ -666,3 +666,47 @@ def test_weighted_var_big_window_no_segfault(win_types, center):
     expected = pd.Series(np.nan)
 
     tm.assert_series_equal(result, expected)
+
+
+@pytest.mark.parametrize("ddof", [0, 1])
+def test_weighted_var_matches_reference(win_types, center, ddof):
+    # GH#54333 each weight must stay at its position in the window, and the
+    # ddof correction must use the number of observations
+    signal = pytest.importorskip("scipy.signal")
+    ser = pd.Series([3.0, np.nan, 1.0, 4.0, 1.0, 5.0, np.nan, 9.0, 2.0, 6.0])
+    win_n, min_periods = 4, 2
+    weights = signal.get_window(win_types, win_n, False)
+
+    values = ser.to_numpy()
+    n = len(values)
+    offset = (win_n - 1) // 2 if center else 0
+    expected = np.full(n, np.nan)
+    for i in range(n):
+        # the window ending at i + offset, weights[j] on its j-th position
+        pos = np.arange(i + offset - win_n + 1, i + offset + 1)
+        inside = (pos >= 0) & (pos < n)
+        x, w = values[pos[inside]], weights[inside]
+        x, w = x[~np.isnan(x)], w[~np.isnan(x)]
+        nobs = len(x)
+        if nobs < min_periods or nobs <= ddof:
+            continue
+        mean = (w * x).sum() / w.sum()
+        expected[i] = (w * (x - mean) ** 2).sum() * nobs / ((nobs - ddof) * w.sum())
+
+    result = ser.rolling(
+        win_n, win_type=win_types, min_periods=min_periods, center=center
+    ).var(ddof=ddof)
+    tm.assert_series_equal(result, pd.Series(expected))
+
+
+@pytest.mark.parametrize("ddof", [0, 1])
+@pytest.mark.parametrize("min_periods", [1, 2, 3])
+def test_weighted_var_boxcar_matches_var(center, ddof, min_periods):
+    # GH#54333 with equal weights, windows with missing values must match the
+    # unweighted variance
+    pytest.importorskip("scipy")
+    ser = pd.Series([2.0, np.nan, 5.0, 1.0, np.nan, np.nan, 7.0, 3.0])
+    roll_kwargs = {"window": 3, "min_periods": min_periods, "center": center}
+    result = ser.rolling(win_type="boxcar", **roll_kwargs).var(ddof=ddof)
+    expected = ser.rolling(**roll_kwargs).var(ddof=ddof)
+    tm.assert_series_equal(result, expected)
