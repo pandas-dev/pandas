@@ -1001,6 +1001,30 @@ adbc_connectable_types = [
 ]
 
 
+@pytest.mark.db
+def test_adbc_has_table_schema_with_no_tables(postgresql_adbc_conn):
+    # GH 59841
+    conn = postgresql_adbc_conn
+    schema = f"pandas_empty_schema_{uuid.uuid4().hex}"
+    table_name = "test_table"
+
+    with conn.cursor() as cur:
+        cur.execute(f"CREATE SCHEMA {schema}")
+    conn.commit()
+
+    try:
+        pandas_sql = sql.ADBCDatabase(conn)
+        assert not pandas_sql.has_table(table_name, schema=schema)
+
+        df = pd.DataFrame({"a": [1]})
+        assert df.to_sql(table_name, conn, schema=schema, index=False) == 1
+        assert pandas_sql.has_table(table_name, schema=schema)
+    finally:
+        with conn.cursor() as cur:
+            cur.execute(f"DROP SCHEMA IF EXISTS {schema} CASCADE")
+        conn.commit()
+
+
 all_connectable = [*sqlalchemy_connectable, "sqlite_buildin", *adbc_connectable]
 
 all_connectable_iris = [
@@ -2304,9 +2328,13 @@ def test_api_get_schema_with_schema(conn, request, test_frame1):
                 strict=True,
             )
         )
+    conn_name = conn
     conn = request.getfixturevalue(conn)
     create_sql = sql.get_schema(test_frame1, "test", con=conn, schema="pypi")
-    assert "CREATE TABLE pypi." in create_sql
+    if conn_name == "sqlite_buildin":
+        assert 'CREATE TABLE "pypi"."test"' in create_sql
+    else:
+        assert "CREATE TABLE pypi." in create_sql
 
 
 @pytest.mark.parametrize("conn", all_connectable)
@@ -2349,6 +2377,8 @@ def test_api_get_schema_keys(conn, request, test_frame1):
 
     if "mysql" in conn_name:
         constraint_sentence = "CONSTRAINT test_pk PRIMARY KEY (`Col1`)"
+    elif conn_name == "sqlite_buildin":
+        constraint_sentence = 'CONSTRAINT "test_pk" PRIMARY KEY ("Col1")'
     else:
         constraint_sentence = 'CONSTRAINT test_pk PRIMARY KEY ("Col1")'
     assert constraint_sentence in create_sql
@@ -2357,6 +2387,8 @@ def test_api_get_schema_keys(conn, request, test_frame1):
     create_sql = sql.get_schema(test_frame1, "test", con=conn, keys=["A", "B"])
     if "mysql" in conn_name:
         constraint_sentence = "CONSTRAINT test_pk PRIMARY KEY (`A`, `B`)"
+    elif conn_name == "sqlite_buildin":
+        constraint_sentence = 'CONSTRAINT "test_pk" PRIMARY KEY ("A", "B")'
     else:
         constraint_sentence = 'CONSTRAINT test_pk PRIMARY KEY ("A", "B")'
     assert constraint_sentence in create_sql
@@ -4823,6 +4855,29 @@ def test_xsqlite_schema(sqlite_buildin):
     assert 'PRIMARY KEY ("A", "B")' in create_sql
     cur = sqlite_buildin.cursor()
     cur.execute(create_sql)
+
+
+@pytest.mark.parametrize(
+    "name, expected",
+    [
+        ("my table", 'CONSTRAINT "my table_pk" PRIMARY KEY ("A")'),
+        ('my "table', 'CONSTRAINT "my ""table_pk" PRIMARY KEY ("A")'),
+        ("a-b", 'CONSTRAINT "a-b_pk" PRIMARY KEY ("A")'),
+    ],
+)
+def test_xsqlite_get_schema_keys_quotes_constraint_name(sqlite_buildin, name, expected):
+    frame = pd.DataFrame({"A": [1]})
+    create_sql = sql.get_schema(frame, name, con=sqlite_buildin, keys="A")
+    assert expected in create_sql
+    sqlite_buildin.execute(create_sql)
+
+
+def test_xsqlite_get_schema_quotes_schema_name(sqlite_buildin):
+    frame = pd.DataFrame({"A": [1]})
+    create_sql = sql.get_schema(frame, "t", con=sqlite_buildin, schema='my "db')
+    assert 'CREATE TABLE "my ""db"."t"' in create_sql
+    sqlite_buildin.execute('ATTACH DATABASE \':memory:\' AS "my ""db"')
+    sqlite_buildin.execute(create_sql)
 
 
 def test_xsqlite_execute_fail(sqlite_buildin):
