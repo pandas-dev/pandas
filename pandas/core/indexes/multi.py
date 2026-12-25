@@ -4423,6 +4423,7 @@ class MultiIndex(Index):
 
         # a bool indexer for the positions we want to take
         indexer: npt.NDArray[np.bool_] | None = None
+        has_empty_key = False
 
         for i, k in enumerate(seq):
             lvl_indexer: npt.NDArray[np.bool_] | slice | None = None
@@ -4578,17 +4579,16 @@ class MultiIndex(Index):
                         if na_count:
                             vec_indexer = vec_indexer | (level_codes == -1)
                         lvl_indexer = vec_indexer
-                    # else: an empty key matches nothing; leaving lvl_indexer
-                    #  as None short-circuits to an empty indexer below
 
                 if lvl_indexer is None:
-                    # no matches we are done
-                    # test_loc_getitem_duplicates_multiindex_empty_indexer
-                    return np.array([], dtype=np.intp)
+                    # GH 54009: an empty key matches nothing, but later
+                    # levels still need to raise for missing labels.
+                    has_empty_key = True
+                    continue
 
             elif com.is_null_slice(k):
                 # empty slice
-                if indexer is None and i == len(seq) - 1:
+                if not has_empty_key and indexer is None and i == len(seq) - 1:
                     return np.arange(n, dtype=np.intp)
                 continue
 
@@ -4596,12 +4596,16 @@ class MultiIndex(Index):
                 # a slice or a single label
                 lvl_indexer = self._get_level_indexer(k, level=i, indexer=indexer)
                 if (
-                    indexer is None
+                    not has_empty_key
+                    and indexer is None
                     and isinstance(lvl_indexer, slice)
                     and all(com.is_null_slice(x) for x in seq[i + 1 :])
                 ):
                     # GH#52714 no later level narrows this, so skip the mask
                     return lvl_indexer
+
+            if has_empty_key:
+                continue
 
             # update indexer
             lvl_indexer = _to_bool_indexer(lvl_indexer)
@@ -4613,7 +4617,7 @@ class MultiIndex(Index):
                     raise KeyError(seq)
 
         # empty indexer
-        if indexer is None:
+        if has_empty_key or indexer is None:
             return np.array([], dtype=np.intp)
 
         pos_indexer = indexer.nonzero()[0]
