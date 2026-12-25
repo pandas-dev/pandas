@@ -336,7 +336,10 @@ def build_table_schema(
 
     if data.ndim > 1:
         for column, s in data.items():
-            fields.append(convert_pandas_type_to_json_field(s))
+            new_field = convert_pandas_type_to_json_field(s)
+            if column is None:
+                new_field["name"] = None
+            fields.append(new_field)
     else:
         fields.append(convert_pandas_type_to_json_field(data))
 
