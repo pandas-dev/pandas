@@ -438,6 +438,12 @@ def _nbins_to_bins(x_idx: Index, nbins: int, right: bool) -> Index:
             "cannot specify integer `bins` when input data contains infinity"
         )
 
+    if is_integer_dtype(x_idx.dtype):
+        # Convert NumPy integer scalars to Python integers to avoid overflow
+        # in the endpoint adjustments below.
+        mn = int(cast("Any", mn))
+        mx = int(cast("Any", mx))
+
     if mn == mx:  # adjust end points before binning
         if _is_dt_or_td(x_idx.dtype):
             # using seconds=1 is pretty arbitrary here
