@@ -713,7 +713,7 @@ class OpenpyxlReader(BaseExcelReader["Workbook"]):
         self.raise_if_bad_sheet_by_index(index)
         return self.book.worksheets[index]
 
-    def _convert_cell(self, cell) -> Scalar:
+    def _convert_cell(self, cell, preserve_errors: bool = False) -> Scalar:
         from openpyxl.cell.cell import (
             TYPE_ERROR,
             TYPE_NUMERIC,
@@ -722,7 +722,7 @@ class OpenpyxlReader(BaseExcelReader["Workbook"]):
         if cell.value is None:
             return ""  # compat with xlrd
         elif cell.data_type == TYPE_ERROR:
-            return np.nan
+            return cell.value if preserve_errors else np.nan
         elif cell.data_type == TYPE_NUMERIC:
             val = int(cell.value)
             if val == cell.value:
@@ -731,8 +731,19 @@ class OpenpyxlReader(BaseExcelReader["Workbook"]):
 
         return cell.value
 
+    def _get_sheet_data(self, sheet, file_rows_needed, *, keep_default_na, na_filter):
+        return self.get_sheet_data(
+            sheet,
+            file_rows_needed,
+            preserve_errors=not keep_default_na or not na_filter,
+        )
+
     def get_sheet_data(
-        self, sheet, file_rows_needed: int | None = None
+        self,
+        sheet,
+        file_rows_needed: int | None = None,
+        *,
+        preserve_errors: bool = False,
     ) -> list[list[Scalar]]:
         saved_dimensions: tuple[int | None, int | None] | None = None
         if self.book.read_only:
@@ -746,7 +757,9 @@ class OpenpyxlReader(BaseExcelReader["Workbook"]):
         last_row_with_data = -1
         try:
             for row_number, row in enumerate(sheet.rows):
-                converted_row = [self._convert_cell(cell) for cell in row]
+                converted_row = [
+                    self._convert_cell(cell, preserve_errors) for cell in row
+                ]
                 while converted_row and converted_row[-1] == "":
                     # trim trailing empty elements
                     converted_row.pop()
