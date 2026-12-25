@@ -469,3 +469,16 @@ def test_styler_to_excel_hidden_column_names():
     # row 2 is left blank for the index names
     expected = _expected_cells([[None, "X"], [None, "u"], [], ["x", 1]])
     assert result == {**expected, (0, 0): ("", None), (1, 0): ("", None)}
+
+
+@pytest.mark.parametrize("merge_cells", [True, False, "columns"])
+def test_styler_to_excel_multiindex_empty_string_labels(merge_cells):
+    # GH#45865 empty string labels keep their cell and CSS style
+    columns = pd.MultiIndex.from_tuples([("A", 1), ("", 1)])
+    index = pd.MultiIndex.from_tuples([("X", 1), ("", 1)])
+    df = pd.DataFrame([[10, 20], [30, 40]], index=index, columns=columns)
+    result = _styled_cells(df.style, merge_cells=merge_cells)
+    assert result[0, 2] == ("A", {"color": "A"})
+    assert result[0, 3] == ("", {"color": ""})
+    assert result[3, 0] == ("X", {"color": "X"})
+    assert result[4, 0] == ("", {"color": ""})
