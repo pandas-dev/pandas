@@ -29,7 +29,10 @@ import re
 import numpy as np
 import pytest
 
-from pandas.compat import pa_version_under21p0
+from pandas.compat import (
+    pa_version_under21p0,
+    pa_version_under26p0,
+)
 
 from pandas.core.dtypes.common import pandas_dtype
 from pandas.core.dtypes.dtypes import (
@@ -645,6 +648,9 @@ class TestArrowArray(base.ExtensionTests):
             return rtruediv
         elif short_opname == "rfloordiv":
             return lambda x, y: np.floor_divide(y, x)
+        elif short_opname == "rmod":
+            # use the numpy version that won't raise on division by zero
+            return lambda x, y: np.mod(y, x)
 
         return tm.get_op_from_name(op_name)
 
@@ -777,7 +783,14 @@ class TestArrowArray(base.ExtensionTests):
             "__mod__",
             "__rmod__",
         }:
-            exc = (NotImplementedError, TypeError)
+            if not pa_version_under26p0 and (
+                pa.types.is_integer(pa_dtype) or pa.types.is_floating(pa_dtype)
+            ):
+                exc = None
+            else:
+                # decimal: pyarrow's modulo kernel uses floor semantics, which
+                #  does not match Python Decimal's truncated semantics
+                exc = (NotImplementedError, TypeError)
         elif arrow_temporal_supported:
             exc = None
         elif pa.types.is_boolean(pa_dtype):
@@ -834,6 +847,15 @@ class TestArrowArray(base.ExtensionTests):
             )
         elif opname == "__rfloordiv__" and (
             pa.types.is_integer(pa_dtype) or pa.types.is_decimal(pa_dtype)
+        ):
+            mark = pytest.mark.xfail(
+                raises=pa.ArrowInvalid,
+                reason="divide by 0",
+            )
+        elif (
+            opname == "__rmod__"
+            and not pa_version_under26p0
+            and pa.types.is_integer(pa_dtype)
         ):
             mark = pytest.mark.xfail(
                 raises=pa.ArrowInvalid,

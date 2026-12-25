@@ -39,6 +39,7 @@ from pandas.compat import (
     pa_version_under18p0,
     pa_version_under21p0,
     pa_version_under25p0,
+    pa_version_under26p0,
 )
 from pandas.compat.numpy import function as nv
 from pandas.errors import (
@@ -204,6 +205,19 @@ if HAS_PYARROW:
             result = pc.floor(divided)
         return result
 
+    def mod_compat(
+        left: pa.ChunkedArray | pa.Array | pa.Scalar,
+        right: pa.ChunkedArray | pa.Array | pa.Scalar,
+    ) -> pa.ChunkedArray:
+        # pyarrow<26 has no modulo kernel.
+        if pa_version_under26p0:
+            raise NotImplementedError("mod not implemented.")
+        if pa.types.is_decimal(left.type) or pa.types.is_decimal(right.type):
+            # pc.modulo uses floor semantics while Python's Decimal % truncates
+            # toward zero, so the kernel would not match Decimal behavior.
+            raise NotImplementedError("mod not implemented for decimal dtypes.")
+        return pc.modulo(left, right)
+
     # Conversion factors for duration units to various time components.
     # Maps component -> {unit: divisor} to extract that component from the unit.
     # Units coarser than a component are absent (e.g. "s" is missing from
@@ -272,8 +286,8 @@ if HAS_PYARROW:
         "rtruediv": lambda x, y: pc.divide(*cast_for_truediv(y, x)),
         "floordiv": lambda x, y: floordiv_compat(x, y),
         "rfloordiv": lambda x, y: floordiv_compat(y, x),
-        "mod": NotImplemented,
-        "rmod": NotImplemented,
+        "mod": lambda x, y: mod_compat(x, y),
+        "rmod": lambda x, y: mod_compat(y, x),
         "divmod": NotImplemented,
         "rdivmod": NotImplemented,
         "pow": pc.power_checked,
