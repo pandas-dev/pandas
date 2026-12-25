@@ -29,8 +29,14 @@ from pandas._libs.tslibs import (
 )
 import pandas._libs.window.aggregations as window_aggregations
 from pandas.compat._optional import import_optional_dependency
-from pandas.errors import DataError
-from pandas.util._decorators import set_module
+from pandas.errors import (
+    DataError,
+    Pandas4Warning,
+)
+from pandas.util._decorators import (
+    deprecate_nonkeyword_arguments,
+    set_module,
+)
 
 from pandas.core.dtypes.common import (
     ensure_float64,
@@ -1311,6 +1317,7 @@ class Window(BaseWindow):
 
     agg = aggregate
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def sum(self, numeric_only: bool = False, **kwargs):
         """
         Calculate the rolling weighted window sum.
@@ -1373,6 +1380,7 @@ class Window(BaseWindow):
             **kwargs,
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def mean(self, numeric_only: bool = False, **kwargs):
         """
         Calculate the rolling weighted window mean.
@@ -1434,6 +1442,7 @@ class Window(BaseWindow):
             **kwargs,
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def var(self, ddof: int = 1, numeric_only: bool = False, **kwargs):
         """
         Calculate the rolling weighted window variance.
@@ -1491,6 +1500,7 @@ class Window(BaseWindow):
         kwargs.pop("name", None)
         return self._apply(window_func, name="var", numeric_only=numeric_only, **kwargs)
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def std(self, ddof: int = 1, numeric_only: bool = False, **kwargs):
         """
         Calculate the rolling weighted window standard deviation.
@@ -2156,6 +2166,7 @@ class Rolling(RollingAndExpandingMixin):
 
     agg = aggregate
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def count(self, numeric_only: bool = False):
         """
         Calculate the rolling count of non NaN observations.
@@ -2204,6 +2215,7 @@ class Rolling(RollingAndExpandingMixin):
         """
         return super().count(numeric_only)
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "func"])
     def apply(
         self,
         func: Callable[..., Any],
@@ -2423,6 +2435,7 @@ class Rolling(RollingAndExpandingMixin):
         """
         return super().pipe(func, *args, **kwargs)
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def sum(
         self,
         numeric_only: bool = False,
@@ -2523,6 +2536,7 @@ class Rolling(RollingAndExpandingMixin):
             engine_kwargs=engine_kwargs,
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def max(
         self,
         numeric_only: bool = False,
@@ -2588,6 +2602,7 @@ class Rolling(RollingAndExpandingMixin):
             engine_kwargs=engine_kwargs,
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def min(
         self,
         numeric_only: bool = False,
@@ -2656,6 +2671,7 @@ class Rolling(RollingAndExpandingMixin):
             engine_kwargs=engine_kwargs,
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def mean(
         self,
         numeric_only: bool = False,
@@ -2731,6 +2747,7 @@ class Rolling(RollingAndExpandingMixin):
             engine_kwargs=engine_kwargs,
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def median(
         self,
         numeric_only: bool = False,
@@ -2800,6 +2817,7 @@ class Rolling(RollingAndExpandingMixin):
             engine_kwargs=engine_kwargs,
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def std(
         self,
         ddof: int = 1,
@@ -2878,6 +2896,7 @@ class Rolling(RollingAndExpandingMixin):
             engine_kwargs=engine_kwargs,
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def var(
         self,
         ddof: int = 1,
@@ -2956,6 +2975,7 @@ class Rolling(RollingAndExpandingMixin):
             engine_kwargs=engine_kwargs,
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def skew(self, numeric_only: bool = False):
         """
         Calculate the rolling unbiased skewness.
@@ -3000,6 +3020,7 @@ class Rolling(RollingAndExpandingMixin):
         """
         return super().skew(numeric_only=numeric_only)
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def sem(self, ddof: int = 1, numeric_only: bool = False):
         """
         Calculate the rolling standard error of mean.
@@ -3046,9 +3067,10 @@ class Rolling(RollingAndExpandingMixin):
         # Raise here so error message says sem instead of std
         self._validate_numeric_only("sem", numeric_only)
         return self.std(numeric_only=numeric_only, ddof=ddof) / (
-            self.count(numeric_only)
+            self.count(numeric_only=numeric_only)
         ).pow(0.5)
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def kurt(self, numeric_only: bool = False):
         """
         Calculate the rolling Fisher's definition of kurtosis without bias.
@@ -3101,6 +3123,7 @@ class Rolling(RollingAndExpandingMixin):
         """
         return super().kurt(numeric_only=numeric_only)
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def first(self, numeric_only: bool = False):
         """
         Calculate the rolling First (left-most) element of the window.
@@ -3139,6 +3162,7 @@ class Rolling(RollingAndExpandingMixin):
         """
         return super().first(numeric_only=numeric_only)
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def last(self, numeric_only: bool = False):
         """
         Calculate the rolling Last (right-most) element of the window.
@@ -3177,6 +3201,7 @@ class Rolling(RollingAndExpandingMixin):
         """
         return super().last(numeric_only=numeric_only)
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "q"])
     def quantile(
         self,
         q: float,
@@ -3244,6 +3269,7 @@ class Rolling(RollingAndExpandingMixin):
             numeric_only=numeric_only,
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def rank(
         self,
         method: WindowingRankType = "average",
@@ -3325,6 +3351,7 @@ class Rolling(RollingAndExpandingMixin):
             numeric_only=numeric_only,
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def nunique(
         self,
         numeric_only: bool = False,
@@ -3369,6 +3396,7 @@ class Rolling(RollingAndExpandingMixin):
             numeric_only=numeric_only,
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def cov(
         self,
         other: DataFrame | Series | None = None,
@@ -3434,6 +3462,7 @@ class Rolling(RollingAndExpandingMixin):
             numeric_only=numeric_only,
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def corr(
         self,
         other: DataFrame | Series | None = None,

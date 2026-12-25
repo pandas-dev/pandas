@@ -472,3 +472,75 @@ def test_rolling_min_max_unexpected_keyword_raises(method):
     roll_obj = pd.Series([1, 2, 3]).rolling(2)
     with pytest.raises(TypeError, match="unexpected keyword argument 'foo'"):
         getattr(roll_obj, method)(foo=1)
+
+
+@pytest.mark.parametrize("kind", ["rolling", "expanding", "groupby_rolling"])
+@pytest.mark.parametrize(
+    "method, args",
+    [
+        # GH#72993 min(1, 2) silently bound numeric_only=1, engine=2
+        ("min", (1, 2)),
+        ("count", (False,)),
+        ("sum", (False,)),
+        ("max", (False,)),
+        ("mean", (False,)),
+        ("median", (False,)),
+        ("std", (1,)),
+        ("var", (1,)),
+        ("sem", (1,)),
+        ("skew", (False,)),
+        ("kurt", (False,)),
+        ("first", (False,)),
+        ("last", (False,)),
+        ("rank", ("average",)),
+        ("nunique", (False,)),
+        ("apply", (np.sum, True)),
+        ("quantile", (0.5, "linear")),
+        ("cov", (None, None)),
+        ("corr", (None, None)),
+    ],
+)
+def test_positional_args_deprecated(kind, method, args):
+    ser = pd.Series([0.0, 1, 2, 3, 4])
+    if kind == "rolling":
+        obj = ser.rolling(2)
+    elif kind == "expanding":
+        obj = ser.expanding()
+    else:
+        obj = ser.groupby([0, 0, 0, 1, 1]).rolling(2)
+    msg = f"all arguments of {type(obj).__name__}.{method} "
+    with tm.assert_produces_warning(Pandas4Warning, match=msg) as record:
+        getattr(obj, method)(*args)
+    assert len(record) == 1
+
+
+@pytest.mark.parametrize(
+    "method, args",
+    [
+        ("mean", (False,)),
+        ("sum", (False,)),
+        ("std", (False,)),
+        ("var", (False,)),
+        ("cov", (None, None)),
+        ("corr", (None, None)),
+    ],
+)
+def test_positional_args_deprecated_ewm(method, args):
+    obj = pd.Series([0.0, 1, 2, 3, 4]).ewm(com=1)
+    msg = f"all arguments of ExponentialMovingWindow.{method} "
+    with tm.assert_produces_warning(Pandas4Warning, match=msg) as record:
+        getattr(obj, method)(*args)
+    assert len(record) == 1
+
+
+@pytest.mark.parametrize(
+    "method, args",
+    [("sum", (False,)), ("mean", (False,)), ("var", (1,)), ("std", (1,))],
+)
+def test_positional_args_deprecated_win_type(method, args):
+    pytest.importorskip("scipy")
+    obj = pd.Series([0.0, 1, 2, 3, 4]).rolling(2, win_type="boxcar")
+    msg = f"all arguments of Window.{method} "
+    with tm.assert_produces_warning(Pandas4Warning, match=msg) as record:
+        getattr(obj, method)(*args)
+    assert len(record) == 1
