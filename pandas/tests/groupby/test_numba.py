@@ -1,3 +1,4 @@
+import numpy as np
 import pytest
 
 from pandas.compat import is_platform_arm
@@ -76,3 +77,48 @@ class TestEngine:
             res = gb.agg({"b": "first"})
         expected = gb.agg({"b": "first"})
         tm.assert_frame_equal(res, expected)
+
+
+@pytest.mark.parametrize("op", ["min", "max"])
+def test_min_max_unobserved_categories_numba(op):
+    size = pd.Categorical(["S", "S", "L"], categories=["S", "M", "L"])
+    s = pd.Series([10, 20, 30])
+    grouped = s.groupby(size, observed=False)
+
+    result = getattr(grouped, op)(engine="numba")
+    expected = getattr(grouped, op)()
+    tm.assert_series_equal(result, expected)
+
+    df = pd.DataFrame(
+        {
+            "size": size,
+            "a": [10, 20, 30],
+            "b": [np.nan, np.nan, np.nan],
+        }
+    )
+    grouped = df.groupby("size", observed=False)
+
+    result = getattr(grouped, op)(engine="numba")
+    expected = getattr(grouped, op)()
+    tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize("op", ["min", "max"])
+def test_min_max_skipna_false_numba(op):
+    s = pd.Series([10.0, np.nan, 30.0])
+    grouped = s.groupby(pd.Series(["x", "x", "y"]))
+
+    result = getattr(grouped, op)(skipna=False, engine="numba")
+    expected = getattr(grouped, op)(skipna=False)
+    tm.assert_series_equal(result, expected)
+
+
+@pytest.mark.parametrize("op", ["min", "max"])
+@pytest.mark.parametrize("min_count", [1, 2, 5])
+def test_min_max_min_count_numba(op, min_count):
+    size = pd.Categorical(["S", "S", "L"], categories=["S", "M", "L"])
+    grouped = pd.Series([10, 20, 30]).groupby(size, observed=False)
+
+    result = getattr(grouped, op)(min_count=min_count, engine="numba")
+    expected = getattr(grouped, op)(min_count=min_count)
+    tm.assert_series_equal(result, expected)
