@@ -4,6 +4,7 @@
 # This runs pull request code, so it belongs on the benchmark machine. It works in
 # the current folder, where "tools" is a clone of pandas with these scripts, and
 # writes results.json.
+PS4='+ $(date +%T) '  # Show when each step starts
 set -eux
 
 scripts=tools/scripts/pr_benchmarks
