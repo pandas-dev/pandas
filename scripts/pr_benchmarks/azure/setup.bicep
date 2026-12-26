@@ -19,13 +19,13 @@ param location string = resourceGroup().location
 
 // Who the workflow signs in as. It has no password: Azure trusts tokens that
 // GitHub issues to jobs in the azure-benchmarks environment of these repositories.
-resource starter 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = {
+resource starter 'Microsoft.ManagedIdentity/userAssignedIdentities@2024-11-30' = {
   name: 'benchmark-starter'
   location: location
 }
 
 @batchSize(1)
-resource trust 'Microsoft.ManagedIdentity/userAssignedIdentities/federatedIdentityCredentials@2023-01-31' = [
+resource trust 'Microsoft.ManagedIdentity/userAssignedIdentities/federatedIdentityCredentials@2024-11-30' = [
   for repository in repositories: {
     parent: starter
     name: replace(repository, '/', '-')
@@ -39,7 +39,7 @@ resource trust 'Microsoft.ManagedIdentity/userAssignedIdentities/federatedIdenti
 
 // The benchmark machine can reach the internet to download packages, and
 // nothing can connect to it.
-resource closed 'Microsoft.Network/networkSecurityGroups@2024-05-01' = {
+resource closed 'Microsoft.Network/networkSecurityGroups@2026-05-01' = {
   name: 'benchmark-closed'
   location: location
   properties: {
@@ -61,7 +61,7 @@ resource closed 'Microsoft.Network/networkSecurityGroups@2024-05-01' = {
   }
 }
 
-resource network 'Microsoft.Network/virtualNetworks@2024-05-01' = {
+resource network 'Microsoft.Network/virtualNetworks@2026-05-01' = {
   name: 'benchmark-network'
   location: location
   properties: {
@@ -78,7 +78,7 @@ resource network 'Microsoft.Network/virtualNetworks@2024-05-01' = {
   }
 }
 
-resource storage 'Microsoft.Storage/storageAccounts@2023-05-01' = {
+resource storage 'Microsoft.Storage/storageAccounts@2026-09-01' = {
   name: 'bench${uniqueString(resourceGroup().id)}'
   location: location
   kind: 'StorageV2'
@@ -136,7 +136,7 @@ resource access 'Microsoft.Authorization/roleAssignments@2022-04-01' = [
 ]
 
 // A budget sends mail. It does not stop anything.
-resource budget 'Microsoft.Consumption/budgets@2023-11-01' = {
+resource budget 'Microsoft.Consumption/budgets@2026-06-01' = {
   name: 'pull-request-benchmarks'
   properties: {
     category: 'Cost'

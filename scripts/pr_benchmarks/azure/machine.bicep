@@ -15,11 +15,11 @@ param publicKey string
 
 param location string = resourceGroup().location
 
-resource subnet 'Microsoft.Network/virtualNetworks/subnets@2024-05-01' existing = {
+resource subnet 'Microsoft.Network/virtualNetworks/subnets@2026-05-01' existing = {
   name: 'benchmark-network/machines'
 }
 
-resource machine 'Microsoft.Compute/virtualMachines@2024-07-01' = {
+resource machine 'Microsoft.Compute/virtualMachines@2026-04-01' = {
   name: name
   location: location
   tags: { purpose: 'pull-request-benchmark' }
