@@ -118,12 +118,14 @@ resource storage 'Microsoft.Storage/storageAccounts@2026-09-01' = {
   }
 }
 
-// What the workflow may do, and only in this resource group. These are names of Azure
-// roles: "Contributor" has nothing to do with people who contribute to pandas. It can
-// create and delete machines, but cannot give anyone access. The other role lets the
-// workflow read the results.
+// What the workflow may do, and only in this resource group: create and delete machines
+// with their network cards and addresses, and read the results. The names are Azure's:
+// a "contributor" here is not a person who contributes to pandas.
+//
+// Not the plain Contributor role, which could also let other repositories sign in.
 var roles = {
-  contributor: 'b24988ac-6180-42a0-ab88-20f7382dd24c'
+  virtualMachineContributor: '9980e02c-c2be-4d73-94e8-173b1dc7cf3c'
+  networkContributor: '4d97b98b-1d4f-4787-a291-c67834d212e7'
   storageBlobDataContributor: 'ba92f5b4-2d11-453d-a403-e96b0029c9fe'
 }
 
