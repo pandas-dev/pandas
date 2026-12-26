@@ -8,11 +8,15 @@ is trusted: names are cleaned, and anything that is not a number is dropped.
 from __future__ import annotations
 
 import argparse
+from dataclasses import (
+    dataclass,
+    field,
+)
 import json
 from pathlib import Path
 import re
 from statistics import median
-from typing import Any
+from typing import NamedTuple
 
 MAX_BYTES = 20_000_000
 MAX_ROWS = 30
@@ -24,6 +28,30 @@ SCALES = {
     "seconds": ((1, "s"), (1e-3, "ms"), (1e-6, "μs"), (1e-9, "ns")),
     "bytes": ((2**30, "GiB"), (2**20, "MiB"), (2**10, "KiB"), (1, "B")),
 }
+
+
+class Row(NamedTuple):
+    ratio: float
+    name: str
+    before: float
+    after: float
+    unit: object
+
+
+class Failure(NamedTuple):
+    name: str
+    worked_before: bool
+    worked_after: bool
+
+
+@dataclass
+class Groups:
+    slower: list[Row] = field(default_factory=list)
+    faster: list[Row] = field(default_factory=list)
+    small: list[Row] = field(default_factory=list)
+    same: list[Row] = field(default_factory=list)
+    failed: list[Failure] = field(default_factory=list)
+    unsure: list[str] = field(default_factory=list)
 
 
 def numbers(value: object) -> list[float]:
@@ -54,7 +82,7 @@ def show(value: float, unit: object) -> str:
     return f"{value:.3g}"
 
 
-def compare(timings: object) -> dict[str, list[Any]]:
+def compare(timings: object) -> Groups:
     """
     Sort the timings into slower, faster, small, same, failed and unsure.
 
@@ -63,9 +91,7 @@ def compare(timings: object) -> dict[str, list[Any]]:
     against itself, that removed all the false alarms. A difference of 5 to 10% that
     is as clear is small: it may be real, but noise can look like that too.
     """
-    groups: dict[str, list[Any]] = {
-        name: [] for name in ("slower", "faster", "small", "same", "failed", "unsure")
-    }
+    groups = Groups()
     for timing in timings if isinstance(timings, list) else ():
         if not isinstance(timing, dict):
             continue
@@ -73,30 +99,30 @@ def compare(timings: object) -> dict[str, list[Any]]:
         name = clean(timing.get("name"))
         if not base or not head:
             # A benchmark that is new or that the old version cannot run.
-            groups["failed"].append((name, bool(base), bool(head)))
+            groups.failed.append(Failure(name, bool(base), bool(head)))
             continue
         if min(len(base), len(head)) < MIN_RUNS:
-            groups["unsure"].append(name)
+            groups.unsure.append(name)
             continue
         ratio = median(head) / median(base)
-        row = (ratio, name, median(base), median(head), timing.get("unit"))
+        row = Row(ratio, name, median(base), median(head), timing.get("unit"))
         if ratio > FACTOR and min(head) > max(base):
-            groups["slower"].append(row)
+            groups.slower.append(row)
         elif ratio < 1 / FACTOR and max(head) < min(base):
-            groups["faster"].append(row)
+            groups.faster.append(row)
         elif (ratio > SMALL_FACTOR and min(head) > max(base)) or (
             ratio < 1 / SMALL_FACTOR and max(head) < min(base)
         ):
-            groups["small"].append(row)
+            groups.small.append(row)
         else:
-            groups["same"].append(row)
-    groups["slower"].sort(key=lambda row: -row[0])
-    groups["faster"].sort(key=lambda row: row[0])
-    groups["small"].sort(key=lambda row: -row[0])
+            groups.same.append(row)
+    groups.slower.sort(key=lambda row: -row.ratio)
+    groups.faster.sort(key=lambda row: row.ratio)
+    groups.small.sort(key=lambda row: -row.ratio)
     return groups
 
 
-def table(title: str, rows: list[Any]) -> list[str]:
+def table(title: str, rows: list[Row]) -> list[str]:
     if not rows:
         return []
     lines = [f"### {title}", "", "| Before | After | Ratio | Benchmark |"]
@@ -110,11 +136,20 @@ def table(title: str, rows: list[Any]) -> list[str]:
     return [*lines, ""]
 
 
+def split_memory(rows: list[Row]) -> tuple[list[Row], list[Row]]:
+    """The rows about time, and those about memory."""
+    memory = [row for row in rows if row.unit == "bytes"]
+    return [row for row in rows if row.unit != "bytes"], memory
+
+
 def write_comment(
-    results: dict[str, Any], base: str, head: str, url: str, pattern: str
+    results: dict[str, object], base: str, head: str, url: str, pattern: str
 ) -> str:
     groups = compare(results.get("timings"))
-    total = sum(len(rows) for rows in groups.values())
+    small = len(groups.small)
+    differ = len(groups.slower) + len(groups.faster)
+    compared = differ + small + len(groups.same)
+    total = compared + len(groups.failed) + len(groups.unsure)
     link = f"[Full results and log]({url})"
     commits = f"`{head[:9]}` against `{base[:9]}`"
     rounds = count(results.get("rounds"))
@@ -151,28 +186,19 @@ def write_comment(
         lines = [f"No benchmarks {what} in {commits}. {link}", "", *missing]
         return "\n".join(lines).rstrip() + "\n"
 
-    # Rows end with the unit.
-    memory = {
-        name: [row for row in groups[name] if row[-1] == "bytes"]
-        for name in ("slower", "faster")
-    }
-    speed = {
-        name: [row for row in groups[name] if row[-1] != "bytes"] for name in memory
-    }
-    slower, faster = len(speed["slower"]), len(speed["faster"])
-    larger, smaller = len(memory["slower"]), len(memory["faster"])
-    differ = slower + faster + larger + smaller
-    small = len(groups["small"])
-    compared = differ + small + len(groups["same"])
+    slower, larger = split_memory(groups.slower)
+    faster, smaller = split_memory(groups.faster)
+    parts = []
+    if slower or faster:
+        parts.append(f"{len(slower)} slower, {len(faster)} faster")
+    if larger or smaller:
+        parts.append(f"{len(larger)} with more memory, {len(smaller)} with less")
     if not compared:
         summary = "**Nothing could be compared**"
     elif differ:
-        parts = [f"{slower} slower, {faster} faster"] if slower or faster else []
-        if larger or smaller:
-            parts.append(f"{larger} with more memory, {smaller} with less")
         if small:
             parts.append(f"{small} possibly changed a little")
-        summary = f"**{', '.join(parts)}**, {len(groups['same'])} same"
+        summary = f"**{', '.join(parts)}**, {len(groups.same)} same"
     elif small:
         summary = f"**No clear change**, but {small} possibly changed a little,"
     else:
@@ -188,33 +214,35 @@ def write_comment(
     elif not pattern:
         chosen += f" that {runs}"
     lines = [f"{summary} in {chosen}: {commits}.", ""]
-    lines += table("Slower", speed["slower"])
-    lines += table("Faster", speed["faster"])
-    lines += table("More memory", memory["slower"])
-    lines += table("Less memory", memory["faster"])
+    lines += table("Slower", slower)
+    lines += table("Faster", faster)
+    lines += table("More memory", larger)
+    lines += table("Less memory", smaller)
     if small:
-        lines += table("Possible small changes", groups["small"])
+        lines += table("Possible small changes", groups.small)
         lines += [
             "These differ by 5 to 10%. Noise can look like that too, so run them again "
             "before you rely on them.",
             "",
         ]
-    if groups["failed"] or groups["unsure"]:
-        only_head = sum(head and not base for _, base, head in groups["failed"])
-        only_base = sum(base and not head for _, base, head in groups["failed"])
-        neither = len(groups["failed"]) - only_head - only_base
+    if groups.failed or groups.unsure:
+        only_head = sum(f.worked_after and not f.worked_before for f in groups.failed)
+        only_base = sum(f.worked_before and not f.worked_after for f in groups.failed)
+        neither = len(groups.failed) - only_head - only_base
         parts = [
             f"{n} {text}"
             for n, text in (
                 (only_base, "worked only before the change"),
                 (only_head, "worked only after the change"),
                 (neither, "did not work in either version"),
-                (len(groups["unsure"]), "ran too few times"),
+                (len(groups.unsure), "ran too few times"),
             )
             if n
         ]
         lines += [f"Not compared: {', '.join(parts)}.", ""]
-        broken = [name for name, base, head in groups["failed"] if base and not head]
+        broken = [
+            f.name for f in groups.failed if f.worked_before and not f.worked_after
+        ]
         if broken:
             lines += ["### Failed after the change", ""]
             lines += [f"- `{name}`" for name in broken[:MAX_ROWS]]

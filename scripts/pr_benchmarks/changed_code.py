@@ -24,7 +24,7 @@ import re
 import subprocess
 from typing import (
     TYPE_CHECKING,
-    Any,
+    TypedDict,
     TypeVar,
 )
 
@@ -42,6 +42,22 @@ CYTHON_HEADER = re.compile(
     r"(?:\s+(?:inline\s+)?\([^)]*\))?"  # A tuple as the return type
     r"|(?:async\s+)?def\b)(?:\[[^\]]*\]|[^(=#\[])*?(?P<name>(?:\w|\{\{[^}]*\}\})+)\s*\("
 )
+
+
+class ChangedCode(TypedDict):
+    """What ``changed_code`` finds."""
+
+    # Qualified names of functions, by file
+    python: dict[str, list[str]]
+    benchmarks: dict[str, list[str]]
+    # The methods that classes now get from somewhere else, by file and class
+    inherited: dict[str, dict[str, list[str]]]
+    # Patterns of function names, by module
+    cython: dict[str, list[str]]
+    # Modules with changed functions that Python can run without calling them
+    unseen: list[str]
+    # Functions that Cython code calls too, which is not followed
+    stopped: list[str]
 
 
 def git(repo: str, *args: str) -> str:
@@ -87,7 +103,7 @@ def read_all(repo: str, commit: str, folder: str) -> dict[str, str]:
 class _Strip(ast.NodeTransformer):
     """Drop what has no effect on speed: docstrings and annotations."""
 
-    def _function(self, node: Any) -> ast.AST:
+    def _function(self, node: ast.FunctionDef | ast.AsyncFunctionDef) -> ast.AST:
         self.generic_visit(node)
         node.returns = None
         args = node.args
@@ -118,7 +134,8 @@ class PythonParts:
     """What a Python file defines, by qualified name."""
 
     def __init__(self, source: str) -> None:
-        self.functions: dict[str, ast.AST] = {}
+        # Overloads and property setters share a name, so there can be several.
+        self.functions: dict[str, ast.Module] = {}
         # Constants, imported names and class decorators
         self.values: dict[str, str] = defaultdict(str)
         # What the value of each constant mentions
@@ -129,13 +146,8 @@ class PythonParts:
     def _walk(self, body: list[ast.stmt], prefix: str) -> None:
         for node in body:
             if isinstance(node, FUNCTION_NODES):
-                # Overloads and property setters share a name: keep them all.
-                name = prefix + node.name
-                if name in self.functions:
-                    both: list[Any] = [self.functions[name], node]
-                    self.functions[name] = ast.Module(body=both, type_ignores=[])
-                else:
-                    self.functions[name] = node
+                empty = ast.Module(body=[], type_ignores=[])
+                self.functions.setdefault(prefix + node.name, empty).body.append(node)
             elif isinstance(node, ast.ClassDef):
                 name = prefix + node.name
                 self.bases[name] = ast.dump(
@@ -635,20 +647,8 @@ class CythonSources:
         return result
 
 
-def changed_code(repo: str, base: str, head: str) -> dict[str, Any]:
-    """
-    The functions changed between two commits.
-
-    Returns
-    -------
-    dict
-        ``python`` and ``benchmarks`` map files to qualified function names, and
-        ``cython`` maps modules to patterns of function names. ``inherited`` maps
-        files to classes and the methods that they now get from somewhere else.
-        ``unseen`` lists the modules with changed functions that Python can run
-        without calling them. ``stopped`` lists functions that Cython code calls too,
-        which is not followed.
-    """
+def changed_code(repo: str, base: str, head: str) -> ChangedCode:
+    """The functions changed between two commits."""
     python, benchmarks, inherited = {}, {}, {}
     start: set[tuple[str, str]] = set()
     whole: set[str] = set()

@@ -21,7 +21,6 @@ import re
 import shutil
 import subprocess
 from time import monotonic
-from typing import Any
 
 # Each version goes first equally often.
 ROUNDS = (("base", "head"), ("head", "base")) * 2
@@ -79,8 +78,12 @@ def run_once(
         # PyArrow and numexpr, which users run with several threads.
         "OPENBLAS_NUM_THREADS": "1",
     }
-    options: dict[str, Any] = {"cwd": bench_dir, "env": environment}
-    subprocess.run([*asv, "machine", "--yes", "--machine=here"], check=True, **options)
+    subprocess.run(
+        [*asv, "machine", "--yes", "--machine=here"],
+        check=True,
+        cwd=bench_dir,
+        env=environment,
+    )
     command = [
         *asv,
         "run",
@@ -91,7 +94,9 @@ def run_once(
     ]
     command += [f"--bench=^{re.escape(name)}$" for name in names]
     # asv exits with an error when any benchmark fails, so the file decides.
-    subprocess.run(command, timeout=seconds, check=False, **options)
+    subprocess.run(
+        command, timeout=seconds, check=False, cwd=bench_dir, env=environment
+    )
     path = next((results / "here").glob(f"{commit[:8]}-*.json"), None)
     if path is None:
         print("asv wrote no results")

@@ -32,7 +32,7 @@ import tempfile
 from time import perf_counter
 from typing import (
     TYPE_CHECKING,
-    Any,
+    Protocol,
 )
 
 if TYPE_CHECKING:
@@ -45,16 +45,34 @@ if TYPE_CHECKING:
     from multiprocessing.connection import Connection
     from types import CodeType
 
+    from scripts.pr_benchmarks.changed_code import ChangedCode
+
 TOOL = 3  # An id that sys.monitoring leaves free
 CHUNK = 40  # Sets of parameters that one child process runs
 MANY = 200  # Above this many sets of parameters, try some of them first
 TIMEOUT = 300  # Seconds for one child process
 
 
+class Benchmark(Protocol):
+    """The parts of asv's benchmarks that are used here."""
+
+    name: str
+    params: list[list[str]]
+    func: Callable[..., object]
+    _setup_cache: object
+
+    def set_param_idx(self, param_idx: int) -> None: ...
+    def do_setup(self) -> bool: ...  # Whether it skips these parameters
+    def do_teardown(self) -> None: ...
+    def do_setup_cache(self) -> object: ...
+    def set_cache(self, cache: object) -> None: ...
+    def _build_params(self) -> Sequence[object]: ...
+
+
 class Watch:
     """Measure the time spent in the changed functions."""
 
-    def __init__(self, changed: dict[str, Any], benchmark_dir: str) -> None:
+    def __init__(self, changed: ChangedCode, benchmark_dir: str) -> None:
         self.files = {
             **changed["python"],
             **{f"benchmarks/{k}": v for k, v in changed["benchmarks"].items()},
@@ -134,7 +152,7 @@ class Watch:
             known = self.known[code] = outer in names
         return known
 
-    def is_changed_cython(self, function: Any) -> bool:
+    def is_changed_cython(self, function: object) -> bool:
         while isinstance(function, functools.partial):
             function = function.func
         if isinstance(function, type):
@@ -251,7 +269,7 @@ class Watch:
             monitoring.free_tool_id(TOOL)
 
 
-def find_benchmarks(root: str) -> list[Any]:
+def find_benchmarks(root: str) -> list[Benchmark]:
     from asv_runner.discovery import disc_benchmarks
 
     return list(disc_benchmarks(root, ignore_import_errors=True))
@@ -266,7 +284,7 @@ def failed_modules(root: str) -> list[str]:
     return [name for name in names if name not in sys.modules]
 
 
-def full_names(benchmark: Any) -> list[str]:
+def full_names(benchmark: Benchmark) -> list[str]:
     """The name with each set of parameters, as asv matches it with --bench."""
     if not benchmark.params:
         return [benchmark.name]
@@ -274,7 +292,7 @@ def full_names(benchmark: Any) -> list[str]:
     return [f"{benchmark.name}({', '.join(names)})" for names in combinations]
 
 
-def spread(benchmark: Any) -> list[int]:
+def spread(benchmark: Benchmark) -> list[int]:
     """
     A few sets of parameters that use every value of every parameter.
 
@@ -291,7 +309,7 @@ def spread(benchmark: Any) -> list[int]:
     return sorted(chosen)
 
 
-def run_all_values(benchmark: Any, run: Callable[[int], bool]) -> list[int]:
+def run_all_values(benchmark: Benchmark, run: Callable[[int], bool]) -> list[int]:
     """
     Run until every value of every parameter was used, and return what was tried.
 
@@ -314,7 +332,7 @@ def run_all_values(benchmark: Any, run: Callable[[int], bool]) -> list[int]:
     return sorted(tried)
 
 
-def prepare(benchmark: Any, folder: str) -> None:
+def prepare(benchmark: Benchmark, folder: str) -> None:
     """Get ready to run a benchmark in a child process."""
     # Some benchmarks write files with the same name.
     os.chdir(folder)
@@ -331,9 +349,7 @@ def prepare(benchmark: Any, folder: str) -> None:
         benchmark.set_cache(benchmark.do_setup_cache())
 
 
-def find_skipped(
-    benchmark: Any, which: list[int], connection: Connection, folder: str
-) -> None:
+def find_skipped(benchmark: Benchmark, which: Sequence[int], folder: str) -> list[int]:
     """Find the parameters that a benchmark skips, in a child process."""
     prepare(benchmark, folder)
     skipped = []
@@ -346,17 +362,15 @@ def find_skipped(
                 skipped.append(i)
             else:
                 benchmark.do_teardown()
-    connection.send(skipped)
-    connection.close()
+    return skipped
 
 
 def run_benchmark(
-    benchmark: Any,
+    benchmark: Benchmark,
     which: Sequence[int] | None,
     watch: Watch,
-    connection: Connection,
     folder: str,
-) -> None:
+) -> tuple[list[tuple[str, float]], Sequence[int]]:
     """
     Run one benchmark with some of its parameters, in a child process.
 
@@ -406,21 +420,31 @@ def run_benchmark(
             tried = which
             for i in which:
                 run(i)
-    connection.send((found, tried))
+    return found, tried
+
+
+def send_result(
+    function: Callable[..., object],
+    args: tuple[object, ...],
+    connection: Connection,
+) -> None:
+    connection.send(function(*args))
     connection.close()
 
 
-def in_children(
-    target: Callable[..., None], parts: Sequence[tuple[Any, ...]], jobs: int
-) -> list[Any]:
+def in_children[T](
+    function: Callable[..., T], parts: Sequence[tuple[object, ...]], jobs: int
+) -> list[T | None]:
     """Run each part in a child process. The result is None if it broke."""
     context = multiprocessing.get_context("fork")
 
-    def one(part: tuple[Any, ...]) -> Any:
+    def one(part: tuple[object, ...]) -> T | None:
         receiver, sender = context.Pipe(duplex=False)
         with tempfile.TemporaryDirectory() as folder:
             process = context.Process(
-                target=target, args=(*part, sender, folder), daemon=True
+                target=send_result,
+                args=(function, (*part, folder), sender),
+                daemon=True,
             )
             process.start()
             sender.close()
@@ -436,16 +460,20 @@ def in_children(
         return list(pool.map(one, parts))
 
 
+# What run_benchmark gets
+type Part = tuple[Benchmark, Sequence[int] | None, Watch]
+
+
 def watch_all(
-    benchmarks: list[Any], watch: Watch, jobs: int
+    benchmarks: list[Benchmark], watch: Watch, jobs: int
 ) -> tuple[int, list[tuple[str, float]], list[str]]:
     """Run all parameters, but of the largest benchmarks only if some of them match."""
 
-    def split(benchmark: Any, which: Sequence[int]) -> list[tuple[Any, ...]]:
+    def split(benchmark: Benchmark, which: Sequence[int]) -> list[Part]:
         starts = range(0, len(which), CHUNK)
         return [(benchmark, which[i : i + CHUNK], watch) for i in starts]
 
-    first = []
+    first: list[Part] = []
     for benchmark in benchmarks:
         size = len(full_names(benchmark))
         if size > MANY:
@@ -453,7 +481,7 @@ def watch_all(
         else:
             first += split(benchmark, range(size))
     results = in_children(run_benchmark, first, jobs)
-    second = []
+    second: list[Part] = []
     for (benchmark, which, _), result in zip(first, results, strict=True):
         if which is None and result and result[0]:
             rest = set(range(len(full_names(benchmark)))) - set(result[1])
@@ -487,7 +515,7 @@ def choose(found: list[tuple[str, float]], limit: int) -> list[str]:
 
 
 def choose_matching(
-    benchmarks: list[Any], pattern: str, limit: int, jobs: int
+    benchmarks: list[Benchmark], pattern: str, limit: int, jobs: int
 ) -> tuple[int, list[str]]:
     """Count the timings that match, and take some that the benchmarks do not skip."""
     places = {
@@ -500,7 +528,7 @@ def choose_matching(
     chosen: list[str] = []
     for start in range(0, len(names), limit):
         some = names[start : start + limit]
-        parts: dict[str, tuple[Any, list[int]]] = {}
+        parts: dict[str, tuple[Benchmark, list[int]]] = {}
         for name in some:
             benchmark, i = places[name]
             parts.setdefault(benchmark.name, (benchmark, []))[1].append(i)
@@ -529,9 +557,11 @@ def main() -> None:
 
     root = str(Path(args.repo).resolve() / "asv_bench" / "benchmarks")
     sys.path.insert(0, os.path.dirname(root))
-    report: dict[str, Any] = {"watched": 0, "related": 0, "lost": [], "chosen": []}
+    report: dict[str, object] = {"watched": 0, "related": 0, "lost": [], "chosen": []}
     report["changed"] = {}
-    changed = json.loads(Path(args.changed).read_text()) if args.changed else {}
+    changed: ChangedCode | None = None
+    if args.changed:
+        changed = json.loads(Path(args.changed).read_text())
     if args.pattern:
         benchmarks = find_benchmarks(root)
         related, chosen = choose_matching(
@@ -540,7 +570,7 @@ def main() -> None:
         watched = sum(len(full_names(b)) for b in benchmarks)
         report.update(watched=watched, related=related, chosen=chosen)
         report.update(lost=failed_modules(root))
-    elif any(changed.values()):
+    elif changed and any(changed.values()):
         benchmarks = find_benchmarks(root)
         watch = Watch(changed, root)
         total, found, lost = watch_all(benchmarks, watch, args.jobs)

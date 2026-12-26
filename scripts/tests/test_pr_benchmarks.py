@@ -1,6 +1,5 @@
 from functools import partial
 import json
-import multiprocessing
 import subprocess
 import sys
 from textwrap import dedent
@@ -29,6 +28,7 @@ from scripts.pr_benchmarks.related import (
     choose,
     choose_matching,
     failed_modules,
+    in_children,
     run_all_values,
     run_benchmark,
 )
@@ -626,7 +626,7 @@ def test_every_value_is_used_when_combinations_are_skipped():
 
 
 @pytest.mark.parametrize("changed, found", [(True, [("a", 1.0)]), (False, [])])
-def test_benchmark_that_fails_in_changed_code_is_kept(watch, changed, found, tmp_path):
+def test_benchmark_that_fails_in_changed_code_is_kept(watch, changed, found):
     def fails():
         raise TypeError
 
@@ -645,14 +645,8 @@ def test_benchmark_that_fails_in_changed_code_is_kept(watch, changed, found, tmp
     watched = watch()
     watched.known[fails.__code__] = changed
     # In a child process, because run_benchmark closes the output
-    context = multiprocessing.get_context("fork")
-    receiver, sender = context.Pipe(duplex=False)
-    args = (Benchmark(), [0], watched, sender, str(tmp_path))
-    process = context.Process(target=run_benchmark, args=args)
-    process.start()
-    sender.close()
-    assert receiver.recv() == (found, [0])
-    process.join()
+    results = in_children(run_benchmark, [(Benchmark(), [0], watched)], jobs=1)
+    assert results == [(found, [0])]
 
 
 def test_pattern_leaves_out_skipped_parameters():
@@ -794,7 +788,7 @@ def test_pack(tmp_path, monkeypatch, results):
 )
 def test_compare(head, group):
     groups = compare([{"name": "a", "base": [0.99, 1.0, 1.01], "head": head}])
-    assert [name for name, rows in groups.items() if rows] == [group]
+    assert [name for name, rows in vars(groups).items() if rows] == [group]
 
 
 def test_comment_is_safe():
@@ -925,17 +919,17 @@ class FakeGitHub:
         path = path.removeprefix("repos/o/r/")
         if method != "GET":
             self.changes.append((path, *fields.values()))
-            return None
+            return ""
         if path.startswith("collaborators/"):
             if self.permission is None:
                 raise subprocess.CalledProcessError(1, "gh", stderr="gh: (HTTP 404)")
-            return {"permission": self.permission}
+            return json.dumps({"permission": self.permission})
         if path.startswith("actions/"):
-            return {"workflow_runs": self.runs if "=queued" in path else []}
+            return json.dumps({"workflow_runs": self.runs if "=queued" in path else []})
         if path == "pulls/7":
-            return {"head": {"sha": "abc"}, "base": {"ref": "3.0.x", "sha": "old"}}
+            return '{"head": {"sha": "abc"}, "base": {"ref": "3.0.x", "sha": "old"}}'
         assert path == "compare/3.0.x...abc?per_page=1"
-        return {"merge_base_commit": {"sha": "def"}}
+        return '{"merge_base_commit": {"sha": "def"}}'
 
 
 def request_benchmarks(monkeypatch, body, state="open", **kwargs):

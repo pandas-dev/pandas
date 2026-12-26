@@ -14,24 +14,46 @@ import json
 import os
 import re
 import subprocess
-from typing import Any
+from typing import TypedDict
 from urllib.parse import quote
 
 COMMAND = "/benchmark"
 WORKFLOW = "pr-benchmarks.yml"
 
 
-def api(path: str, method: str = "GET", **fields: str) -> Any:
+class User(TypedDict):
+    login: str
+
+
+class Comment(TypedDict):
+    id: int
+    body: str
+    user: User
+
+
+class Issue(TypedDict):
+    number: int
+    state: str
+
+
+class Event(TypedDict):
+    """The parts of an ``issue_comment`` event that are used here."""
+
+    comment: Comment
+    issue: Issue
+
+
+def api(path: str, method: str = "GET", **fields: str) -> str:
+    """Call the GitHub API, and return the JSON that it answers."""
     args = ["gh", "api", "--method", method, path]
     for name, value in fields.items():
         args += ["--raw-field", f"{name}={value}"]
     try:
-        out = subprocess.run(args, check=True, capture_output=True, text=True).stdout
+        return subprocess.run(args, check=True, capture_output=True, text=True).stdout
     except subprocess.CalledProcessError as err:
         # The message of the error leaves out what GitHub answered.
         err.add_note(f"gh stderr: {err.stderr}")
         raise
-    return json.loads(out) if out.strip() else None
 
 
 def read_command(body: str) -> str | None:
@@ -59,27 +81,27 @@ def may_benchmark(repo: str, user: str) -> bool:
     GitHub reports the role "maintain" as "write" here, and "triage" as "read".
     """
     try:
-        access = api(f"repos/{repo}/collaborators/{quote(user, safe='')}/permission")
+        answer = api(f"repos/{repo}/collaborators/{quote(user, safe='')}/permission")
     except subprocess.CalledProcessError as err:
         # Some bots are not users.
         if "HTTP 404" in err.stderr:
             return False
         raise
-    return access["permission"] in {"admin", "write"}
+    return json.loads(answer)["permission"] in {"admin", "write"}
 
 
 def cancel_runs(repo: str, number: int, own_run: int) -> int:
     """Cancel the other runs of a pull request, and count them."""
     found = set()
     for status in ("in_progress", "queued", "pending", "waiting"):
-        listed = api(
+        answer = api(
             f"repos/{repo}/actions/workflows/{WORKFLOW}/runs"
             f"?event=issue_comment&status={status}&per_page=100"
         )
         # The workflow gives its runs this name.
         found |= {
             run["id"]
-            for run in listed["workflow_runs"]
+            for run in json.loads(answer)["workflow_runs"]
             if run["display_title"] == f"Benchmarks for #{number}"
         }
     stopped = 0
@@ -94,7 +116,7 @@ def cancel_runs(repo: str, number: int, own_run: int) -> int:
     return stopped
 
 
-def check(repo: str, event: dict[str, Any], own_run: int) -> dict[str, str]:
+def check(repo: str, event: Event, own_run: int) -> dict[str, str]:
     """The commits and pattern to benchmark, or nothing if no run should start."""
     comment, issue = event["comment"], event["issue"]
     pattern = read_command(comment["body"])
@@ -123,13 +145,13 @@ def check(repo: str, event: dict[str, Any], own_run: int) -> dict[str, str]:
         )
         return {}
 
-    pull = api(f"repos/{repo}/pulls/{number}")
+    pull = json.loads(api(f"repos/{repo}/pulls/{number}"))
     head = pull["head"]["sha"]
     # Compare with the last commit of the target branch that the pull request has,
     # so that other changes on that branch do not count. The "base" that GitHub
     # gives for a pull request can be older than that.
     target = quote(pull["base"]["ref"], safe="")
-    compared = api(f"repos/{repo}/compare/{target}...{head}?per_page=1")
+    compared = json.loads(api(f"repos/{repo}/compare/{target}...{head}?per_page=1"))
     api(
         f"repos/{repo}/issues/comments/{comment['id']}/reactions",
         "POST",
