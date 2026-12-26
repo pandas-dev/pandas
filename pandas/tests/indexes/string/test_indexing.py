@@ -53,6 +53,17 @@ class TestGetLoc:
 
 
 class TestGetIndexer:
+    @pytest.mark.parametrize("null", [pd.NA, None, pd.NaT])
+    @pytest.mark.parametrize("box", [list, np.array, pd.Index])
+    def test_get_indexer_missing_target(self, null, box, using_infer_string):
+        # GH#65419
+        index = pd.Index([np.nan, "b"], dtype="str")
+        target = [null] if box is list else box([null], dtype=object)
+        result = index.get_indexer(target)
+
+        expected = np.array([0 if using_infer_string else -1], dtype=np.intp)
+        tm.assert_numpy_array_equal(result, expected)
+
     @pytest.mark.parametrize(
         "method,expected",
         [
