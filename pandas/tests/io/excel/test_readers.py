@@ -485,6 +485,18 @@ class TestReaders:
         )
         tm.assert_frame_equal(result, expected)
 
+    def test_index_col_scalar_dtype(self, tmp_excel, read_ext):
+        # GH#35816
+        if read_ext in (".xlsb", ".xls"):
+            pytest.skip(f"No engine for filetype: '{read_ext}'")
+        df = pd.DataFrame({"a": ["x", 42], "b": [1, 2]})
+        df.to_excel(tmp_excel, index=False)
+        result = pd.read_excel(tmp_excel, index_col="a", dtype="string")
+        expected = pd.DataFrame(
+            {"a": ["x", "42"], "b": ["1", "2"]}, dtype="string"
+        ).set_index("a")
+        tm.assert_frame_equal(result, expected)
+
     def test_index_col_empty(self, read_ext):
         # see gh-9208
         result = pd.read_excel(

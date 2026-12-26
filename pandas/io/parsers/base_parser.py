@@ -433,6 +433,19 @@ class ParserBase:
                 if isinstance(converters, dict):
                     index_converter = converters.get(self.index_names[i]) is not None
 
+            if (
+                clean_dtypes is not None
+                and not isinstance(clean_dtypes, dict)
+                and not index_converter
+                and arr.dtype == object
+            ):
+                # GH#35816 the c engine has already applied a scalar dtype. Like
+                #  there, the index is inferred if the dtype is stored as object.
+                #  Also for bool, which would turn any label into True
+                dtype = pandas_dtype(clean_dtypes)
+                if isinstance(dtype, ExtensionDtype) or dtype.kind not in "OSUb":
+                    cast_type = dtype
+
             try_num_bool = not (
                 (
                     cast_type
