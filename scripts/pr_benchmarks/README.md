@@ -70,7 +70,7 @@ cannot use the machine in every region. This lists the regions where yours can:
 ```sh
 az login
 az account set --subscription "<subscription>"
-az vm list-skus --size Standard_D8as_v5 --output table
+az vm list-skus --size Standard_F8as_v7 --output table
 ```
 
 Create everything in one of them:
@@ -94,7 +94,7 @@ Then on GitHub, under Settings:
    still deleted, which would end if you removed the variable.
 
 The variable `MACHINE_SIZE` in the environment changes the machine from the default
-`Standard_D8as_v5`. A new subscription may need a quota increase for its size.
+`Standard_F8as_v7`. A new subscription may need a quota increase for its size.
 
 A pull request that started long ago can fail to build, because its base is built with
 the settings of that time. Merge `main` into it first.
@@ -104,10 +104,12 @@ these files are on it.
 
 ## Cost
 
-A run costs about as much as the machine does for its length: $0.34 an hour in December
-2026. The first run timed 24 benchmarks and took 14 minutes, or about $0.08. The longest
-possible run costs about $1.20. The budget in `setup.bicep` sends mail and does not
-stop anything. A machine that is left behind is deleted within about seven hours.
+A run costs about as much as the machine does for its length: $0.55 an hour in December
+2026. Timing 49 benchmarks takes about 17 minutes, or $0.15. The longest possible run
+costs about $1.90. The machine has a whole processor core for each of its CPUs, so that
+nothing else shares the core that is timed. The budget in `setup.bicep` sends mail and
+does not stop anything. A machine that is left behind is deleted within about seven
+hours.
 
 To remove everything, delete the resource group:
 `az group delete --name pandas-benchmarks`.

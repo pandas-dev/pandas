@@ -7,7 +7,7 @@ set -euo pipefail
 
 : "${REPOSITORY:?}" "${BASE:?}" "${HEAD:?}" "${TOOLS:?}"
 : "${AZURE_RESOURCE_GROUP:?}" "${AZURE_STORAGE_ACCOUNT:?}" "${RUN_NAME:?}"
-size=${MACHINE_SIZE:-Standard_D8as_v5}
+size=${MACHINE_SIZE:-Standard_F8as_v7}
 # The machine stops by itself after this long, with whatever it has.
 minutes=${MINUTES:-150}
 here=$(dirname "$(readlink -f "$0")")
