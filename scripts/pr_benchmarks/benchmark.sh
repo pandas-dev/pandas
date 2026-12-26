@@ -21,11 +21,11 @@ build() {
     )
 }
 
-git clone --quiet "https://github.com/$REPOSITORY" clone
+git clone --quiet tools clone
 # The version number comes from the tags, which a fork may not have.
 git -C clone fetch --quiet --tags https://github.com/pandas-dev/pandas
 # The commit itself, because the author may have pushed again since.
-git -C clone fetch --quiet origin "$HEAD"
+git -C clone fetch --quiet "https://github.com/$REPOSITORY" "$HEAD"
 git -C clone checkout --quiet --detach "$HEAD"
 # asv refuses to start without this branch
 git -C clone branch --force main "$BASE"
