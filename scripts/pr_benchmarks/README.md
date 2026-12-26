@@ -21,7 +21,8 @@ requests on one pull request run one after another.
 2. `azure/run.sh` starts an Azure machine and waits for one results file.
 3. On the machine, `azure/machine.sh` runs `benchmark.sh` and uploads what it wrote.
    `benchmark.sh` builds both versions, `changed_code.py` and `related.py` pick the
-   benchmarks, and `measure.py` times them.
+   benchmarks, and `measure.py` times them. `pack.py` puts the results and the log into
+   the one file that the machine can upload.
 4. `azure/delete.sh` deletes the machine, and `report.py` turns the results into a
    comment.
 

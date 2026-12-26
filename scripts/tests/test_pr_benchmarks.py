@@ -14,6 +14,7 @@ import pytest
 from scripts.pr_benchmarks import (
     check,
     measure,
+    pack,
     related,
     report,
 )
@@ -754,6 +755,23 @@ def test_measure_keeps_what_it_has_when_time_runs_out(tmp_path, monkeypatch):
 def test_choose_takes_turns_between_benchmarks():
     found = [("a(1)", 0.9), ("a(2)", 0.8), ("b", 0.1), ("a(3)", 0.7)]
     assert choose(found, 3) == ["a(1)", "b", "a(2)"]
+
+
+@pytest.mark.parametrize("results", [None, {"rounds": 4}])
+def test_pack(tmp_path, monkeypatch, results):
+    paths = [tmp_path / name for name in ("results.json", "log.txt", "upload.json")]
+    if results:
+        paths[0].write_text(json.dumps(results))
+    paths[1].write_bytes(b"start \xff" + b"a" * 300_000 + b"end")
+    options = zip(("--results", "--log", "--out"), map(str, paths), strict=True)
+    monkeypatch.setattr(sys, "argv", ["pack.py", *(x for o in options for x in o)])
+    pack.main()
+
+    packed = json.loads(paths[2].read_text())
+    log = packed.pop("log")
+    assert packed == (results or {})
+    assert log.startswith("start ") and log.endswith("aend")
+    assert len(log) == 250_005
 
 
 @pytest.mark.parametrize(

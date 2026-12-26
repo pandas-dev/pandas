@@ -24,15 +24,9 @@ export GIT_HTTP_LOW_SPEED_LIMIT=1000 GIT_HTTP_LOW_SPEED_TIME=60
     echo "Ended with status $? (124 means that it ran out of time)"
 ) >log.txt 2>&1
 
-python3 - <<'PYTHON'
-import json
-from pathlib import Path
-
-path = Path("results.json")
-results = json.loads(path.read_text()) if path.exists() else {}
-log = Path("log.txt").read_text(errors="replace")
-results["log"] = log if len(log) < 250_000 else f"{log[:50_000]}\n...\n{log[-200_000:]}"
-Path("upload.json").write_text(json.dumps(results))
-PYTHON
+# If this fails, for example because the clone did, send the end of the log alone.
+python3 tools/scripts/pr_benchmarks/pack.py \
+    --results results.json --log log.txt --out upload.json ||
+    tail --bytes=250000 log.txt >upload.json
 curl --fail --silent --show-error --retry 5 --header "x-ms-blob-type: BlockBlob" \
     --upload-file upload.json "$UPLOAD_URL"
