@@ -49,11 +49,13 @@ Some changes cannot be traced to single functions. A changed C file counts for a
 functions that its header declares, and a changed Cython template for all functions
 in it, so these pick more benchmarks than needed.
 
-**Comparing.** The two versions take turns, three times each. A benchmark is reported
-only if all three runs worked in both, the middle values are more than 10% apart and
+**Comparing.** The two versions take turns after every ten benchmarks, and this is done
+four times for all benchmarks. A cloud machine can get several percent faster or slower
+within minutes, and this keeps that out of the comparison. A benchmark is reported only
+if at least three runs worked in both, the middle values are more than 10% apart and
 every run of one version is slower than every run of the other. Small changes are
-therefore missed. The full timings, and why each benchmark was chosen, are in the artifact of the
-workflow run.
+therefore missed. The full timings, and why each benchmark was chosen, are in the
+artifact of the workflow run.
 
 ## Security
 

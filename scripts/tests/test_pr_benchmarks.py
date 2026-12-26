@@ -1,4 +1,5 @@
 from functools import partial
+import json
 import multiprocessing
 import subprocess
 import sys
@@ -700,6 +701,54 @@ def test_asv_without_results(tmp_path, monkeypatch):
     monkeypatch.setattr(measure.subprocess, "run", lambda *args, **kwargs: None)
     assert measure.run_once(sys.executable, "a" * 40, tmp_path, ["a"], 1) == {}
     assert measure.units(tmp_path) == {}
+
+
+def run_measure(tmp_path, monkeypatch, run_once):
+    related = {"watched": 9, "related": 3, "lost": [], "changed": {}}
+    related["chosen"] = ["c", "a", "b"]
+    (tmp_path / "related.json").write_text(json.dumps(related))
+    monkeypatch.setattr(measure, "GROUP", 2)
+    monkeypatch.setattr(measure, "copy_benchmarks", lambda python, bench, side: bench)
+    monkeypatch.setattr(measure, "run_once", run_once)
+    args = ["--related", str(tmp_path / "related.json"), "--bench-dir", str(tmp_path)]
+    args += ["--base", "base", "--head", "head", "--out", str(tmp_path / "out.json")]
+    args += ["--base-python", "x", "--head-python", "x"]
+    monkeypatch.setattr(sys, "argv", ["measure.py", *args])
+    measure.main()
+    return json.loads((tmp_path / "out.json").read_text())
+
+
+def test_measure_is_not_misled_by_a_machine_that_gets_faster(tmp_path, monkeypatch):
+    order = []
+
+    def run_once(python, commit, bench_dir, names, seconds):
+        order.append((commit, "".join(names)))
+        return dict.fromkeys(names, 100 - len(order))
+
+    result = run_measure(tmp_path, monkeypatch, run_once)
+    assert order[:4] == [("base", "ab"), ("head", "ab"), ("base", "c"), ("head", "c")]
+    assert order[4:6] == [("head", "ab"), ("base", "ab")]
+    assert result["rounds"] == 4
+    for timing in result["timings"]:
+        assert len(timing["base"]) == 4
+        assert sum(timing["base"]) == sum(timing["head"])
+
+
+def test_measure_keeps_what_it_has_when_time_runs_out(tmp_path, monkeypatch):
+    calls = []
+
+    def run_once(python, commit, bench_dir, names, seconds):
+        calls.append(names)
+        if len(calls) == 15:
+            raise subprocess.TimeoutExpired("asv", seconds)
+        return dict.fromkeys(names, 1.0)
+
+    result = run_measure(tmp_path, monkeypatch, run_once)
+    assert (result["rounds"], result["out_of_time"]) == (3, True)
+    runs = {
+        row["name"]: (len(row["base"]), len(row["head"])) for row in result["timings"]
+    }
+    assert runs == {"a": (4, 4), "b": (4, 4), "c": (3, 3)}
 
 
 def test_choose_takes_turns_between_benchmarks():

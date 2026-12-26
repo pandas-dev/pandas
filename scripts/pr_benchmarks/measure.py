@@ -1,8 +1,9 @@
 """
 Time the chosen benchmarks on both versions of pandas, taking turns.
 
-A machine gets faster and slower over time. Taking turns spreads that over both
-versions, so that it is not mistaken for a difference between them.
+A machine gets faster and slower over time, by several percent within minutes. So the
+versions take turns after every few benchmarks, and each benchmark runs again later.
+Otherwise such a change is mistaken for a difference between the versions.
 
 This runs pull request code, so it belongs on the benchmark machine.
 """
@@ -22,8 +23,9 @@ import subprocess
 from time import monotonic
 from typing import Any
 
-# Neither version always goes first.
-ROUNDS = (("base", "head"), ("head", "base"), ("base", "head"))
+# Each version goes first equally often.
+ROUNDS = (("base", "head"), ("head", "base")) * 2
+GROUP = 10  # Benchmarks to run before the other version takes its turn
 
 # Print the benchmark files that this version of pandas cannot import.
 FIND_BROKEN = """
@@ -146,23 +148,26 @@ def main() -> None:
     rounds = 0
     out_of_time = False
     deadline = monotonic() + args.minutes * 60
-    for order in ROUNDS if names else ():
-        this_round = {}
-        try:
-            for side in order:
-                left = max(deadline - monotonic(), 1)
-                this_round[side] = run_once(
-                    pythons[side], commits[side], dirs[side], names, left
-                )
-        except subprocess.TimeoutExpired:
-            print("Out of time")
-            out_of_time = True
-            break
-        unit |= units(dirs["base"]) | units(dirs["head"])
-        for side, found in this_round.items():
-            for name, value in found.items():
-                values[side][name].append(value)
-        rounds += 1
+    # Neighbors by name often share the data that they prepare.
+    ordered = sorted(names)
+    groups = [ordered[i : i + GROUP] for i in range(0, len(ordered), GROUP)]
+    try:
+        for order in ROUNDS if names else ():
+            for group in groups:
+                found = {}
+                for side in order:
+                    left = max(deadline - monotonic(), 1)
+                    found[side] = run_once(
+                        pythons[side], commits[side], dirs[side], group, left
+                    )
+                    unit |= units(dirs[side])
+                for side, results in found.items():
+                    for name, value in results.items():
+                        values[side][name].append(value)
+            rounds += 1
+    except subprocess.TimeoutExpired:
+        print("Out of time")
+        out_of_time = True
 
     result = {
         "base": args.base,
