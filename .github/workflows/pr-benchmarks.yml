@@ -44,84 +44,17 @@ jobs:
       head: ${{ steps.check.outputs.head }}
       pattern: ${{ steps.check.outputs.pattern }}
     steps:
-      - id: check
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+      # The default branch, not the pull request
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          script: |
-            const { comment, issue } = context.payload;
-            // The command is the first line. More text may follow it.
-            const command = comment.body.split('\n')[0].trim();
-            if (!/^\/benchmark(\s|$)/.test(command)) {
-              return;
-            }
-            const repo = { owner: context.repo.owner, repo: context.repo.repo };
-            const { data: access } = await github.rest.repos.getCollaboratorPermissionLevel({
-              ...repo, username: comment.user.login,
-            });
-            // "maintain" is reported as "write" here.
-            if (!['admin', 'write'].includes(access.permission)) {
-              core.notice(`${comment.user.login} may not start benchmarks`);
-              return;
-            }
-            const answer = (body) => github.rest.issues.createComment({
-              ...repo, issue_number: issue.number, body,
-            });
-            const pattern = command.slice('/benchmark'.length).trim();
-            if (pattern === 'cancel') {
-              const found = new Set();
-              for (const status of ['in_progress', 'queued', 'pending', 'waiting']) {
-                const { data } = await github.rest.actions.listWorkflowRuns({
-                  ...repo, workflow_id: 'pr-benchmarks.yml', event: 'issue_comment',
-                  status, per_page: 100,
-                });
-                for (const run of data.workflow_runs) {
-                  if (run.display_title === `Benchmarks for #${issue.number}` &&
-                      run.id !== context.runId) {
-                    found.add(run.id);
-                  }
-                }
-              }
-              let stopped = 0;
-              for (const run_id of found) {
-                try {
-                  await github.rest.actions.cancelWorkflowRun({ ...repo, run_id });
-                  stopped += 1;
-                } catch (error) {
-                  // It may have ended in the meantime.
-                  core.warning(`Could not cancel run ${run_id}: ${error.message}`);
-                }
-              }
-              await answer(`Benchmark runs cancelled: ${stopped}.`);
-              return;
-            }
-            if (issue.state !== 'open') {
-              await answer('Benchmarks only run on open pull requests.');
-              return;
-            }
-            // The benchmark machine uses Python, so let Python judge the pattern.
-            const { status } = require('child_process').spawnSync(
-              'python3', ['-c', 'import re, sys; re.compile(sys.argv[1])', pattern],
-            );
-            if (!/^[\w.*|^$()\[\]{}<>:=,'" +?-]{0,300}$/.test(pattern) || status !== 0) {
-              await answer('That is not a benchmark name or pattern. Example: `/benchmark rolling.Methods`');
-              return;
-            }
-            const { data: pull } = await github.rest.pulls.get({
-              ...repo, pull_number: issue.number,
-            });
-            // Compare with the last commit of the target branch that the pull
-            // request has, so that other changes on that branch do not count.
-            // pull.base.sha can be older than that.
-            const { data: comparison } = await github.rest.repos.compareCommitsWithBasehead({
-              ...repo, basehead: `${pull.base.ref}...${pull.head.sha}`, per_page: 1,
-            });
-            await github.rest.reactions.createForIssueComment({
-              ...repo, comment_id: comment.id, content: 'eyes',
-            });
-            core.setOutput('allowed', 'yes');
-            core.setOutput('base', comparison.merge_base_commit.sha);
-            core.setOutput('head', pull.head.sha);
-            core.setOutput('pattern', pattern);
+          sparse-checkout: scripts
+          persist-credentials: false
+      # Only people with write access to the repository get past this
+      - name: Check who asks, and for what
+        id: check
+        run: python3 scripts/pr_benchmarks/check.py
+        env:
+          GH_TOKEN: ${{ github.token }}
 
   run:
     name: Run on Azure

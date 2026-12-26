@@ -11,6 +11,7 @@ from time import (
 import pytest
 
 from scripts.pr_benchmarks import (
+    check,
     measure,
     related,
     report,
@@ -828,3 +829,112 @@ def test_report_command(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(sys, "argv", [*args, "--pattern=-rolling|expanding$"])
     report.main()
     assert "did not finish" in capsys.readouterr().out
+
+
+class FakeGitHub:
+    """Answers like the API, and keeps what would have been changed."""
+
+    def __init__(self, permission="write", runs=()):
+        self.permission = permission
+        self.runs = runs
+        self.changes = []
+
+    def __call__(self, path, method="GET", **fields):
+        path = path.removeprefix("repos/o/r/")
+        if method != "GET":
+            self.changes.append((path, *fields.values()))
+            return None
+        if path.startswith("collaborators/"):
+            if self.permission is None:
+                raise subprocess.CalledProcessError(1, "gh", stderr="gh: (HTTP 404)")
+            return {"permission": self.permission}
+        if path.startswith("actions/"):
+            return {"workflow_runs": self.runs if "=queued" in path else []}
+        if path == "pulls/7":
+            return {"head": {"sha": "abc"}, "base": {"ref": "3.0.x", "sha": "old"}}
+        assert path == "compare/3.0.x...abc?per_page=1"
+        return {"merge_base_commit": {"sha": "def"}}
+
+
+def request_benchmarks(monkeypatch, body, state="open", **kwargs):
+    github = FakeGitHub(**kwargs)
+    monkeypatch.setattr(check, "api", github)
+    event = {
+        # What GitHub says here about the author must not matter.
+        "comment": {
+            "id": 5,
+            "body": body,
+            "user": {"login": "someone"},
+            "author_association": "MEMBER",
+        },
+        "issue": {"number": 7, "state": state},
+    }
+    return check.check("o/r", event, own_run=1), github.changes
+
+
+@pytest.mark.parametrize("permission", ["admin", "write"])
+def test_check_lets_maintainers_start(monkeypatch, permission):
+    outputs, changes = request_benchmarks(
+        monkeypatch, "/benchmark rolling.Methods\r\nThanks", permission=permission
+    )
+    assert outputs == {
+        "allowed": "yes",
+        "base": "def",
+        "head": "abc",
+        "pattern": "rolling.Methods",
+    }
+    assert changes == [("issues/comments/5/reactions", "eyes")]
+
+
+@pytest.mark.parametrize("permission", ["read", "none", "triage", "", None])
+@pytest.mark.parametrize("body", ["/benchmark", "/benchmark cancel", "/benchmark ("])
+def test_check_ignores_everyone_else(monkeypatch, permission, body):
+    runs = [{"id": 2, "display_title": "Benchmarks for #7"}]
+    result = request_benchmarks(monkeypatch, body, permission=permission, runs=runs)
+    assert result == ({}, [])
+
+
+def test_check_stops_if_the_permission_is_unknown(monkeypatch):
+    def fail(path, method="GET", **fields):
+        raise subprocess.CalledProcessError(1, "gh", stderr="gh: (HTTP 502)")
+
+    monkeypatch.setattr(check, "api", fail)
+    with pytest.raises(subprocess.CalledProcessError):
+        check.may_benchmark("o/r", "someone")
+
+
+@pytest.mark.parametrize("body", ["", "/benchmarks", "Try\n/benchmark", "`/benchmark`"])
+def test_check_needs_the_command_first(monkeypatch, body):
+    assert request_benchmarks(monkeypatch, body) == ({}, [])
+
+
+@pytest.mark.parametrize("pattern", ["(", "a;b", "$(id) `id`", "é", "a" * 301, "a\rb"])
+def test_check_refuses_bad_patterns(monkeypatch, pattern):
+    outputs, changes = request_benchmarks(monkeypatch, f"/benchmark {pattern}")
+    assert outputs == {}
+    assert len(changes) == 1
+    assert "not a benchmark name" in changes[0][1]
+
+
+def test_check_cancels_only_this_pull_request(monkeypatch):
+    runs = [
+        {"id": 1, "display_title": "Benchmarks for #7"},  # The run that cancels
+        {"id": 2, "display_title": "Benchmarks for #7"},
+        {"id": 3, "display_title": "Benchmarks for #71"},
+    ]
+    outputs, changes = request_benchmarks(
+        monkeypatch, "/benchmark cancel", state="closed", runs=runs
+    )
+    assert outputs == {}
+    assert changes == [
+        ("actions/runs/2/cancel",),
+        ("issues/7/comments", "Benchmark runs cancelled: 1."),
+    ]
+
+
+def test_check_refuses_closed_pull_requests(monkeypatch):
+    outputs, changes = request_benchmarks(monkeypatch, "/benchmark", state="closed")
+    assert outputs == {}
+    assert changes == [
+        ("issues/7/comments", "Benchmarks only run on open pull requests.")
+    ]

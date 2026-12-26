@@ -16,7 +16,8 @@ requests on one pull request run one after another.
 
 ## How it works
 
-1. `.github/workflows/pr-benchmarks.yml` checks who commented and fixes the two commits.
+1. `.github/workflows/pr-benchmarks.yml` runs `check.py`, which checks who commented and
+   fixes the two commits.
 2. `azure/run.sh` starts an Azure machine and waits for one results file.
 3. On the machine, `azure/machine.sh` builds both versions, `changed_code.py` and
    `related.py` pick the benchmarks, and `measure.py` times them.
