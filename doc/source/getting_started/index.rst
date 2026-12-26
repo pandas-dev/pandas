@@ -673,7 +673,7 @@ The community has written many tutorials. Some are listed in
 :ref:`communitytutorials`.
 
 .. If you update this toctree, also update the manual toctree in the
-   main index.rst.template
+   main index.rst
 
 .. toctree::
     :maxdepth: 2
