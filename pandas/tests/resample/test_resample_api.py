@@ -1052,6 +1052,33 @@ def test_end_and_end_day_origin(
 
 
 @pytest.mark.parametrize(
+    "closed, first", [("right", "1969-05-31 23:01"), ("left", "1969-06-01 00:01")]
+)
+def test_resample_end_day_offset_on_bin_edge(closed, first):
+    # GH#44957
+    df = pd.DataFrame({"a": [1]}, index=pd.DatetimeIndex(["1969-06-01 00:01"]))
+    result = df.resample(
+        "1h", origin="end_day", offset="1min", closed=closed, label="left"
+    ).sum()
+    expected = pd.DataFrame({"a": [1]}, index=date_range(first, periods=1, freq="1h"))
+    tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize("origin", ["end", "end_day"])
+def test_resample_end_offset_first_bin_not_merged(origin):
+    # GH#62154
+    idx = pd.DatetimeIndex(["1969-06-01 00:01", "1969-06-01 01:00"])
+    ser = pd.Series([1, 2], index=idx)
+    result = ser.resample(
+        "1h", origin=origin, offset="1min", closed="right", label="left"
+    ).sum()
+    expected = pd.Series(
+        [1, 2], index=date_range("1969-05-31 23:01", periods=2, freq="1h")
+    )
+    tm.assert_series_equal(result, expected)
+
+
+@pytest.mark.parametrize(
     # expected_data is a string when op raises a ValueError
     "method, numeric_only, expected_data",
     [
