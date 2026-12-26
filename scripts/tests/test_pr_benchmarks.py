@@ -37,6 +37,10 @@ from scripts.pr_benchmarks.report import (
     write_comment,
 )
 
+# Python warns that a child of a process with threads could hang. related.py gives up
+# on a child that does.
+FORKS = pytest.mark.filterwarnings("ignore:.*use of fork:DeprecationWarning")
+
 
 def test_changed_python_ignores_what_does_not_run():
     old = """
@@ -590,6 +594,7 @@ def test_watch_knows_functions_with_a_public_module(watch):
     assert watched.is_changed_cython(function)
 
 
+@FORKS
 @pytest.mark.parametrize("many", [200, 3])
 def test_combinations_of_parameters(watch, monkeypatch, many):
     # Only a combination that is not on the diagonal gets to the changed code.
@@ -640,6 +645,7 @@ def test_every_value_is_used_when_combinations_are_skipped():
     assert len(ran) == len(set(ran))
 
 
+@FORKS
 @pytest.mark.parametrize("changed, found", [(True, [("a", 1.0)]), (False, [])])
 def test_benchmark_that_fails_in_changed_code_is_kept(watch, changed, found):
     def fails():
@@ -664,6 +670,7 @@ def test_benchmark_that_fails_in_changed_code_is_kept(watch, changed, found):
     assert results == [(found, [0])]
 
 
+@FORKS
 def test_pattern_leaves_out_skipped_parameters():
     class Benchmark:
         name = "time_a"
