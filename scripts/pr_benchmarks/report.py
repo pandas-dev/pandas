@@ -182,8 +182,17 @@ def write_comment(
             lines = [f"**Found no benchmarks to run**, but the search for {commits}"]
             lines += [f"was incomplete. {link}", "", *missing]
             return "\n".join(lines)
-        what = f"match `{pattern}`" if pattern else "run the code that changed"
-        lines = [f"No benchmarks {what} in {commits}. {link}", "", *missing]
+        if pattern:
+            lines = [f"No benchmarks match `{pattern}` in {commits}. {link}"]
+        else:
+            lines = [
+                "Found no benchmarks that run the code that changed in "
+                f"{commits}. {link}",
+                "",
+                "Some changes cannot be traced. If you know benchmarks that this could "
+                "affect, name them: `/benchmark <pattern>`.",
+            ]
+        lines += ["", *missing]
         return "\n".join(lines).rstrip() + "\n"
 
     slower, larger = split_memory(groups.slower)

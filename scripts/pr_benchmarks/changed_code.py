@@ -162,9 +162,8 @@ class PythonParts:
                 for alias in node.names:
                     name = alias.asname or alias.name.split(".")[0]
                     self.values[prefix + name] += f"{origin} {alias.name};"
-            elif isinstance(node, (ast.Assign, ast.AugAssign, ast.AnnAssign)):
-                if node.value is None:
-                    continue
+            elif isinstance(node, (ast.Assign, ast.AugAssign)):
+                # _Strip turned annotated assignments into plain ones.
                 targets = (
                     node.targets if isinstance(node, ast.Assign) else [node.target]
                 )
@@ -581,7 +580,7 @@ class CythonSources:
             for path, functions in self.functions.items()
             if module in self.modules(path)
             for other, body in functions.items()
-            if re.fullmatch(name, other)
+            if name_pattern(other) == name or re.fullmatch(name, other)
         )
 
     def unseen(self, reached: dict[str, set[str]]) -> list[str]:

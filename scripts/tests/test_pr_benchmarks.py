@@ -395,6 +395,21 @@ def test_method_of_an_imported_class(tmp_path, commit, imported):
     }
 
 
+def test_templated_def_that_python_calls(tmp_path, commit):
+    helper = "def take_{{name}}(x):\n    return x\n"
+    files = {
+        "pandas/_libs/helper.pxi.in": helper,
+        "pandas/_libs/a.pyx": 'include "helper.pxi"\n\ndef median(x):\n'
+        "    return take_int8(x)\n",
+        "pandas/core/take.py": "def take(x):\n    return take_int8(x)\n",
+    }
+    base = commit(files)
+    head = commit({"pandas/_libs/helper.pxi.in": helper.replace("return x", "pass")})
+    result = changed_code(str(tmp_path), base, head)
+    assert result["cython"] == {"pandas._libs.a": [r"take_\w*"]}
+    assert result["stopped"] == [r"take_\w*"]
+
+
 def test_operator_that_a_function_makes(tmp_path, commit):
     source = """
     def _make_operator(name):
@@ -848,7 +863,7 @@ def test_comment_after_an_incomplete_search():
 
 def test_comment_names_functions_that_were_not_followed():
     text = comment(changed={"stopped": ["is_monotonic@"]})
-    assert "No benchmarks run the code that changed" in text
+    assert "Found no benchmarks that run the code that changed" in text
     assert "Cython code also calls `is_monotonic" in text
     assert "@" not in text
 
