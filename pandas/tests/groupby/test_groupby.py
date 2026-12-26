@@ -1227,7 +1227,9 @@ def test_convert_objects_leave_decimal_alone():
 
 def test_groupby_dtype_inference_empty():
     # GH 6733
-    df = pd.DataFrame({"x": [], "range": np.arange(0, dtype="int64")})
+    msg = "constructing a DataFrame from a dict containing empty lists"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        df = pd.DataFrame({"x": [], "range": np.arange(0, dtype="int64")})
     assert df["x"].dtype == np.float64
 
     result = df.groupby("x").first()
