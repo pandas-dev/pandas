@@ -15,6 +15,10 @@ on:
       - ".github/workflows/codeql.yml"
       - ".github/workflows/scorecard.yml"
       - ".github/workflows/security.yml"
+      # pull request benchmarks; tested in code-checks.yml
+      - ".github/workflows/pr-benchmarks.yml"
+      - "scripts/pr_benchmarks/**"
+      - "scripts/tests/test_pr_benchmarks.py"
 
 permissions: {}
 
