@@ -318,9 +318,29 @@ class IndexOpsMixin(OpsMixin):
         """
         Return the transpose, which is by definition self.
 
+        For 1D objects (:class:`Series`, :class:`Index`) transposition has no
+        effect; the object is returned unchanged. Provided for API
+        compatibility with :class:`DataFrame` and NumPy.
+
         Returns
         -------
-        %(klass)s
+        Series or Index
+            The original object, unchanged.
+
+        See Also
+        --------
+        Series.T : Alias for :meth:`Series.transpose`.
+        Index.T : Alias for :meth:`Index.transpose`.
+        DataFrame.transpose : Transpose index and columns.
+
+        Examples
+        --------
+        >>> s = pd.Series(["Ant", "Bear", "Cow"])
+        >>> s.transpose()
+        0     Ant
+        1    Bear
+        2     Cow
+        dtype: str
         """
         nv.validate_transpose(args, kwargs)
         return self
