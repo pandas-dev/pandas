@@ -1095,6 +1095,40 @@ class TestDataFramePlots:
         ax = df.plot.scatter(x="a", y="b", s="c")
         tm.assert_numpy_array_equal(df["c"].values, right=ax.collections[0].get_sizes())
 
+    def test_scatter_default_size_deprecated(self):
+        # GH#54204
+        df = pd.DataFrame(
+            {
+                "x": [1, 2, 3],
+                "y": [2, 4, 6],
+            }
+        )
+
+        with mpl.rc_context({"lines.markersize": 10}):
+            with tm.assert_produces_warning(
+                Pandas4Warning,
+                match="default marker size",
+            ):
+                ax = df.plot.scatter(x="x", y="y")
+
+        assert ax.collections[0].get_sizes().tolist() == [20]
+
+    @pytest.mark.parametrize("size", [0, 20, 50])
+    def test_scatter_explicit_marker_size(self, size):
+        # GH#54204
+        df = pd.DataFrame(
+            {
+                "x": [1, 2, 3],
+                "y": [2, 4, 6],
+            }
+        )
+
+        with mpl.rc_context({"lines.markersize": 10}):
+            with tm.assert_produces_warning(None):
+                ax = df.plot.scatter(x="x", y="y", s=size)
+
+        assert ax.collections[0].get_sizes().tolist() == [size]
+
     def test_plot_scatter_with_norm(self):
         # added while fixing GH 45809
         df = pd.DataFrame(
