@@ -73,6 +73,9 @@ def run_once(
         **os.environ,
         "PATH": f"{Path(python).parent}{os.pathsep}{os.environ['PATH']}",
         "PYTHONSAFEPATH": "1",
+        # asv suggests this for steady timings. OMP_NUM_THREADS would also limit
+        # PyArrow and numexpr, which users run with several threads.
+        "OPENBLAS_NUM_THREADS": "1",
     }
     options: dict[str, Any] = {"cwd": bench_dir, "env": environment}
     subprocess.run([*asv, "machine", "--yes", "--machine=here"], check=True, **options)
