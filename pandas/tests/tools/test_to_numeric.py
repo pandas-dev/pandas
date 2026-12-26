@@ -1123,3 +1123,39 @@ def test_to_numeric_datetime_list_tuple(container, dates):
     expected = pd.to_numeric(pd.Series(dates)).to_numpy()
 
     tm.assert_numpy_array_equal(result, expected)
+@pytest.mark.parametrize("distinguish_nan_and_na", [False, True])
+def test_to_numeric_nan_mask_sync(dtype_backend, distinguish_nan_and_na):
+    # GH 63732
+    with pd.option_context("future.distinguish_nan_and_na", distinguish_nan_and_na):
+        ser = pd.Series([1.0, np.nan], dtype=np.float64)
+        result = pd.to_numeric(ser, dtype_backend=dtype_backend)
+
+        expected_dtype = (
+            "Float64" if dtype_backend == "numpy_nullable" else "double[pyarrow]"
+        )
+        na_val = np.nan if distinguish_nan_and_na else pd.NA
+        expected = pd.Series([1.0, na_val], dtype=expected_dtype)
+        tm.assert_series_equal(result, expected)
+
+
+def test_to_numeric_masked_float_nan_sync(dtype_backend):
+    # GH 63732
+    data = np.array([np.nan, 2.0, np.nan, 4.0, np.nan], dtype=np.float64)
+    mask = np.array([True, False, False, False, False], dtype=np.bool_)
+    ser = pd.Series(pd.arrays.FloatingArray(data, mask))
+    result = pd.to_numeric(ser, dtype_backend=dtype_backend)
+
+    expected_dtype = (
+        "Float64" if dtype_backend == "numpy_nullable" else "double[pyarrow]"
+    )
+    expected = pd.Series([pd.NA, 2.0, pd.NA, 4.0, pd.NA], dtype=expected_dtype)
+    tm.assert_series_equal(result, expected)
+
+
+def test_to_numeric_downcast_with_nan(dtype_backend):
+    # GH 63732
+    ser = pd.Series([1.0, np.nan])
+    result = pd.to_numeric(ser, dtype_backend=dtype_backend, downcast="integer")
+    expected_dtype = "Int8" if dtype_backend == "numpy_nullable" else "int8[pyarrow]"
+    expected = pd.Series([1, pd.NA], dtype=expected_dtype)
+    tm.assert_series_equal(result, expected)

@@ -1872,7 +1872,7 @@ The ``resample`` function is very flexible and allows you to specify many
 different parameters to control the frequency conversion and resampling
 operation.
 
-Any built-in method available via :ref:`GroupBy <api.groupby>` is available as
+Any built-in method available via :ref:`api.groupby` is available as
 a method of the returned object, including ``sum``, ``mean``, ``std``, ``sem``,
 ``max``, ``min``, ``median``, ``first``, ``last``, ``ohlc``:
 
@@ -2361,7 +2361,7 @@ objects:
    idx
    idx + pd.offsets.MonthEnd(3)
 
-``PeriodIndex`` has its own dtype named ``period``, refer to :ref:`Period Dtypes <timeseries.period_dtype>`.
+``PeriodIndex`` has its own dtype named ``period``, refer to :ref:`timeseries.period_dtype`.
 
 .. _timeseries.period_dtype:
 
@@ -2551,7 +2551,7 @@ the quarter end:
 Representing out-of-bounds spans
 --------------------------------
 
-If you have data that is outside of the ``Timestamp`` bounds, see :ref:`Timestamp limitations <timeseries.timestamp-limits>`,
+If you have data that is outside of the ``Timestamp`` bounds, see :ref:`timeseries.timestamp-limits`,
 then you can use a ``PeriodIndex`` and/or ``Series`` of ``Periods`` to do computations.
 
 .. ipython:: python

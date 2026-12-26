@@ -7,7 +7,7 @@
 ==============================
 
 This section covers common operations on pandas data structures. First, create
-the example objects from :ref:`10 minutes to pandas <10min>`:
+the example objects from :ref:`10min`:
 
 .. ipython:: python
 
@@ -1290,7 +1290,7 @@ where you specify a single ``labels`` argument and the ``axis`` it applies to.
 
 .. seealso::
 
-   :ref:`MultiIndex / Advanced Indexing <advanced>` is an even more concise way of
+   :ref:`advanced` is an even more concise way of
    doing reindexing.
 
 .. note::
@@ -2303,7 +2303,7 @@ gotchas
 
 Performing selection operations on ``integer`` type data can easily upcast the data to ``floating``.
 The dtype of the input data will be preserved in cases where ``nans`` are not introduced.
-See also :ref:`Support for integer NA <gotchas.intna>`.
+See also :ref:`gotchas.intna`.
 
 .. ipython:: python
 
@@ -2385,11 +2385,11 @@ You can also pass the name of a dtype in the `NumPy dtype hierarchy
 :meth:`~pandas.DataFrame.select_dtypes` also works with generic dtypes.
 
 For example, to select all numeric and boolean columns while excluding unsigned
-integers:
+integers (``"number"`` currently also matches timedelta64 columns, which is deprecated):
 
 .. ipython:: python
 
-   df.select_dtypes(include=["number", "bool"], exclude=["unsignedinteger"])
+   df.select_dtypes(include=["number", "bool"], exclude=["unsignedinteger", "timedelta"])
 
 To select string columns include ``str``:
 

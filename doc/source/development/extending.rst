@@ -59,8 +59,8 @@ Now users can access your methods using the ``geo`` namespace:
       # plots data on a map
 
 This can be a convenient way to extend pandas objects without subclassing them.
-If you write a custom accessor, make a pull request adding it to our
-:doc:`ecosystem </community/ecosystem>` page.
+If you write a custom accessor that meets the requirements on our
+:doc:`ecosystem </community/ecosystem>` page, make a pull request adding it there.
 
 We highly recommend validating the data in your accessor's ``__init__``.
 In our ``GeoAccessor``, we validate that the data contains the expected columns,
@@ -167,8 +167,12 @@ limited to 1 dimension. An ExtensionArray is linked to an ExtensionDtype via the
 
 pandas makes no restrictions on how an extension array is created via its
 ``__new__`` or ``__init__``, and puts no restrictions on how you store your
-data. We do require that your array be convertible to a NumPy array, even if
-this is relatively expensive (as it is for ``Categorical``).
+data. We do require that your array be convertible to a NumPy array by
+implementing ``__array__``, even if this is relatively expensive (as it is for
+``Categorical``). ``np.asarray(arr)`` should match ``arr.to_numpy()``.
+``__array__`` should accept ``dtype`` and ``copy`` keywords. With ``copy=False``,
+raise ``ValueError`` if a copy cannot be avoided; an implementation that always
+builds a new array can raise for every ``copy=False``.
 
 They may be backed by none, one, or many NumPy arrays. For example,
 :class:`pandas.Categorical` is an extension array backed by two arrays,
@@ -334,6 +338,21 @@ See more in the `Arrow documentation <https://arrow.apache.org/docs/python/exten
 
 Those methods have been implemented for the nullable integer and string extension
 dtypes included in pandas, and ensure roundtrip to pyarrow and the Parquet file format.
+
+.. _extending.extension.sql:
+
+Writing to SQL databases
+^^^^^^^^^^^^^^^^^^^^^^^^
+
+For an ``ExtensionArray`` column whose ``dtype.kind`` is not ``"M"`` or
+``"m"``, :meth:`DataFrame.to_sql` writes the objects returned by
+``ExtensionArray.astype(object)`` and infers the SQL column type from them.
+The database driver must be able to store these objects:
+if it cannot, convert the column before writing, or register an adapter with
+the driver (for example :func:`sqlite3.register_adapter`). Pass ``dtype`` to
+:meth:`DataFrame.to_sql` to override the inferred column type. ADBC
+connections instead convert the column to Arrow, see
+:ref:`extending.extension.arrow`.
 
 .. _extension dtype dtypes: https://github.com/pandas-dev/pandas/blob/main/pandas/core/dtypes/dtypes.py
 .. _extension dtype source: https://github.com/pandas-dev/pandas/blob/main/pandas/core/dtypes/base.py

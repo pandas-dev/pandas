@@ -66,13 +66,17 @@ from pandas.errors import (
 )
 from pandas.util._decorators import (
     cache_readonly,
+    deprecate_nonkeyword_arguments,
     set_module,
 )
 from pandas.util._exceptions import (
     find_stack_level,
     rewrite_exception,
 )
-from pandas.util._validators import validate_min_count
+from pandas.util._validators import (
+    validate_min_count,
+    validate_scalar_ascending,
+)
 
 from pandas.core.dtypes.astype import (
     astype_array,
@@ -237,6 +241,14 @@ __all__ = ["Index"]
 str_t = str
 
 _dtype_obj = np.dtype("object")
+
+
+def validate_keep(keep: DropKeep) -> None:
+    if not (lib.is_bool(keep) and not keep) and (
+        not isinstance(keep, str) or keep not in ("first", "last")
+    ):
+        raise ValueError('keep must be either "first", "last" or False')
+
 
 _masked_engines = {
     "Complex128": libindex.MaskedComplex128Engine,
@@ -3112,11 +3124,13 @@ class Index(IndexOpsMixin, PandasObject):
         >>> idx.drop_duplicates(keep=False)
         Index(['cow', 'beetle', 'hippo'], dtype='str')
         """
+        validate_keep(keep)
         if self.is_unique:
             return self._view()
 
         return super().drop_duplicates(keep=keep)
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def duplicated(self, keep: DropKeep = "first") -> npt.NDArray[np.bool_]:
         """
         Indicate duplicate index values.
@@ -3172,6 +3186,7 @@ class Index(IndexOpsMixin, PandasObject):
         >>> idx.duplicated(keep=False)
         array([ True, False,  True, False,  True])
         """
+        validate_keep(keep)
         if self.is_unique:
             # fastpath available bc we are immutable
             return np.zeros(len(self), dtype=bool)
@@ -6244,12 +6259,10 @@ class Index(IndexOpsMixin, PandasObject):
         >>> idx.asof_locs(where, mask)
         array([-1,  0,  0])
         """
-        # error: No overload variant of "searchsorted" of "ndarray" matches argument
-        # types "Union[ExtensionArray, ndarray[Any, Any]]", "str"
         # TODO: will be fixed when ExtensionArray.searchsorted() is fixed
         locs = self._values[mask].searchsorted(
             where._values,  # pyright: ignore[reportArgumentType]
-            side="right",  # type: ignore[call-overload]
+            side="right",
         )
         locs = np.where(locs > 0, locs - 1, 0)
 
@@ -6349,6 +6362,8 @@ class Index(IndexOpsMixin, PandasObject):
         >>> idx.sort_values(ascending=False, return_indexer=True)
         (Index([1000, 100, 10, 1], dtype='int64'), array([3, 1, 0, 2]))
         """
+        ascending = validate_scalar_ascending(ascending, "Index")
+
         if key is None and (
             (ascending and self.is_monotonic_increasing)
             or (not ascending and self.is_monotonic_decreasing)
@@ -7780,6 +7795,9 @@ class Index(IndexOpsMixin, PandasObject):
         >>> idx.drop(["a"])
         Index(['b', 'c'], dtype='str')
         """
+        if errors not in ("ignore", "raise"):
+            raise ValueError("The parameter errors must be either 'ignore' or 'raise'")
+
         if not isinstance(labels, Index):
             # avoid materializing e.g. RangeIndex
             arr_dtype = "object" if self.dtype == "object" else None
@@ -8472,12 +8490,7 @@ class Index(IndexOpsMixin, PandasObject):
                     "dtype": None,
                     **changed,
                 }
-                # error: Argument 1 to "reduce" of "_UFunc_Nin2_Nout1" has
-                # incompatible type "ExtensionArray | ndarray[...]"
-                result = ufunc.reduce(
-                    self._values,  # type: ignore[arg-type]
-                    **reduce_kwargs,
-                )
+                result = ufunc.reduce(self._values, **reduce_kwargs)
                 result = maybe_unbox_numpy_scalar(
                     lib.item_from_zerodim(result), object_with_dtype=self
                 )
