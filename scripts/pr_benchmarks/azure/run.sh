@@ -8,10 +8,8 @@ set -euo pipefail
 : "${REPOSITORY:?}" "${BASE:?}" "${HEAD:?}" "${TOOLS:?}"
 : "${AZURE_RESOURCE_GROUP:?}" "${AZURE_STORAGE_ACCOUNT:?}" "${RUN_NAME:?}"
 size=${MACHINE_SIZE:-Standard_D8as_v5}
-minutes=${MINUTES:-120}
-# The machine stops by itself after this long, with whatever it has. Building and
-# finding the benchmarks come out of the 50 minutes on top of the timings.
-limit=$((minutes + 50))
+# The machine stops by itself after this long, with whatever it has.
+minutes=${MINUTES:-150}
 here=$(dirname "$(readlink -f "$0")")
 # shellcheck source=login.sh
 source "$here/login.sh"
@@ -24,7 +22,7 @@ blob="$RUN_NAME.json"
 azure_login
 
 # The machine may create this one file, and nothing else.
-expiry=$(date --utc --date "+$((limit + 40)) minutes" +%Y-%m-%dT%H:%MZ)
+expiry=$(date --utc --date "+$((minutes + 40)) minutes" +%Y-%m-%dT%H:%MZ)
 upload_url=$(az storage blob generate-sas --account-name "$AZURE_STORAGE_ACCOUNT" \
     --container-name results --name "$blob" --permissions c --expiry "$expiry" \
     --auth-mode login --as-user --https-only --full-uri --output tsv)
@@ -35,8 +33,8 @@ echo "::add-mask::$upload_url"
     for variable in REPOSITORY BASE HEAD TOOLS PATTERN; do
         printf 'export %s=%q\n' "$variable" "${!variable-}"
     done
-    printf 'export UPLOAD_URL=%q MINUTES=%q LIMIT=%q MACHINE=%q\n' \
-        "$upload_url" "$minutes" "$limit" "$size"
+    printf 'export UPLOAD_URL=%q MINUTES=%q MACHINE=%q\n' \
+        "$upload_url" "$minutes" "$size"
     tail -n +2 "$here/machine.sh"
 } >"$work/script"
 ssh-keygen -q -t ed25519 -N '' -f "$work/key"
@@ -47,7 +45,7 @@ az deployment group create --resource-group "$AZURE_RESOURCE_GROUP" --name "$nam
     script="$(base64 --wrap 0 "$work/script")"
 echo "Started $name ($size)"
 
-deadline=$((SECONDS + (limit + 10) * 60))
+deadline=$((SECONDS + (minutes + 10) * 60))
 signed_in=$SECONDS
 until [ "$(az storage blob exists --account-name "$AZURE_STORAGE_ACCOUNT" \
     --container-name results --name "$blob" --auth-mode login \

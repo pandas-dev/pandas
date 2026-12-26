@@ -11,7 +11,7 @@ with the commit it started from:
 
 The command has to be the first line of the comment. Only maintainers, meaning people
 with write access, can start or cancel a run. A run times at most 200 benchmarks,
-counting each set of parameters as one, and stops timing after two hours. Several
+counting each set of parameters as one, and stops after two and a half hours. Several
 requests on one pull request run one after another.
 
 ## How it works
@@ -19,8 +19,9 @@ requests on one pull request run one after another.
 1. `.github/workflows/pr-benchmarks.yml` runs `check.py`, which checks who commented and
    fixes the two commits.
 2. `azure/run.sh` starts an Azure machine and waits for one results file.
-3. On the machine, `azure/machine.sh` builds both versions, `changed_code.py` and
-   `related.py` pick the benchmarks, and `measure.py` times them.
+3. On the machine, `azure/machine.sh` runs `benchmark.sh` and uploads what it wrote.
+   `benchmark.sh` builds both versions, `changed_code.py` and `related.py` pick the
+   benchmarks, and `measure.py` times them.
 4. `azure/delete.sh` deletes the machine, and `report.py` turns the results into a
    comment.
 
