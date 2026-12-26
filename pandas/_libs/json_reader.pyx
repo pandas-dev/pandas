@@ -1,24 +1,29 @@
 """
-Read JSON text into DataFrame columns with simdjson, see pandas/json_reader.h.
+Read JSON text into arrays with simdjson, see pandas/json_reader.h.
 """
+import json
+
 import numpy as np
 
 cimport numpy as cnp
 from cpython.object cimport PyObject
-from cpython.pycapsule cimport (
-    PyCapsule_GetPointer,
-    PyCapsule_New,
-)
 from cpython.unicode cimport PyUnicode_DecodeUTF8
 from libc.stdint cimport (
     int64_t,
     uint8_t,
+    uint64_t,
 )
-from libc.stdlib cimport free
 from libc.string cimport memcpy
+from libcpp cimport bool as cbool
 from libcpp.string cimport string
 from libcpp.vector cimport vector
 from numpy cimport ndarray
+
+from pandas._libs import lib
+
+from pandas.core.arrays import IntegerArray
+from pandas.core.arrays.string_ import StringDtype
+from pandas.core.arrays.string_arrow import ArrowStringArray
 
 cnp.import_array()
 
@@ -28,229 +33,200 @@ cdef extern from "Python.h":
 
 
 cdef extern from "pandas/json_reader.h" namespace "pandas_json":
-    cdef enum Kind:
-        KIND_EMPTY
-        KIND_BOOL
-        KIND_INT64
-        KIND_UINT64
-        KIND_DOUBLE
-        KIND_STRING
+    cdef enum Tag:
+        TAG_NULL
+        TAG_ABSENT
+        TAG_BOOL
+        TAG_INT64
+        TAG_UINT64
+        TAG_DOUBLE
+        TAG_STRING
+        TAG_OBJECT
 
-    cdef cppclass Buffer[T]:
-        T* data()
-        size_t size()
-        T& operator[](size_t)
-        T* release() except +
+    object c_loads "pandas_json::loads"(const char* data, size_t size) except +
+
+    cdef cppclass Ref:
+        PyObject* get()
 
     cdef cppclass Column:
-        Kind kind
-        Buffer[int64_t] data
-        Buffer[char] chars
-        Py_ssize_t size()
-        bint has_missing()
-        bint has_absent()
-        bint is_valid(Py_ssize_t i)
-        object object_at(Py_ssize_t i)
-        void convert_to_double()
+        vector[int64_t] data
+        vector[uint8_t] tags
+        string chars
+        Ref objects
+        uint8_t seen
+        size_t size()
+        void to_doubles(double* out)
 
     cdef cppclass Table:
         vector[Column] columns
         vector[string] names
-        Py_ssize_t nrows
-
-    cdef cppclass Reader:
-        Table table
-        vector[string] labels
-        Column index
-        PyObject* names
-        bint has_index
-        int open(const char* data, size_t size) except -1
-        int is_array() except -1
-        object to_python()
-        int read_records() except -1
-        int read_split() except -1
-        int read_columns() except -1
+        size_t nrows
+        Column labels
+        cbool has_labels
+        Ref header
+        cbool read(
+            const char* data, size_t size, const string& orient, cbool is_series
+        ) except +
 
 
-class Unsupported(Exception):
-    """
-    The document has a shape the ``parse_*`` functions do not handle; use
-    ``Document.to_python``.
-    """
+cdef object _get_object(const Ref& ref):
+    return <object>ref.get() if ref.get() != NULL else None
 
 
-cdef class Document:
-    """
-    JSON text to be read.
-    """
-    cdef Reader* reader
-
-    def __cinit__(self, str text):
-        cdef:
-            Py_ssize_t size
-            const char* data = PyUnicode_AsUTF8AndSize(text, &size)
-        self.reader = new Reader()
-        self.reader.open(data, size)
-
-    def __dealloc__(self):
-        del self.reader
-
-    @property
-    def is_array(self) -> bool:
-        return self.reader.is_array() == 1
-
-    def to_python(self):
-        """
-        The document as Python objects.
-        """
-        return self.reader.to_python()
-
-
-cdef void _free_capsule(object capsule) noexcept:
-    free(PyCapsule_GetPointer(capsule, NULL))
-
-
-cdef ndarray _take(void* data, Py_ssize_t n, int typenum):
-    """
-    An array which owns ``data``, memory from malloc.
-    """
-    cdef cnp.npy_intp size = n
-    try:
-        capsule = PyCapsule_New(data, NULL, _free_capsule)
-    except:  # noqa: E722
-        free(data)
-        raise
-    out = cnp.PyArray_SimpleNewFromData(1, &size, typenum, data)
-    cnp.set_array_base(out, capsule)
+cdef ndarray _copy(const void* data, Py_ssize_t n, int typenum):
+    """An array with a copy of ``n`` values at ``data``."""
+    cdef:
+        cnp.npy_intp size = n
+        ndarray out = cnp.PyArray_SimpleNew(1, &size, typenum)
+    memcpy(out.data, data, out.nbytes)
     return out
 
 
-cdef object _to_array(Column& col, bint arrow_strings):
-    """
-    ``col`` typed the way pandas infers a column from the equivalent Python objects.
-    The data is moved out of ``col`` if possible.
+cdef ndarray _to_objects(Column& col):
+    """The values of ``col`` as Python objects."""
+    cdef:
+        Py_ssize_t i, n = col.size()
+        int64_t value, begin = 0
+        uint8_t tag
+        double number
+        ndarray[object] out = np.empty(n, dtype=object)
+    objects = iter(_get_object(col.objects) or [])
+    for i in range(n):
+        tag = col.tags[i]
+        value = col.data[i]
+        if tag == TAG_NULL:
+            out[i] = None
+        elif tag == TAG_ABSENT:
+            out[i] = np.nan
+        elif tag == TAG_BOOL:
+            out[i] = value != 0
+        elif tag == TAG_INT64:
+            out[i] = value
+        elif tag == TAG_UINT64:
+            out[i] = <uint64_t>value
+        elif tag == TAG_DOUBLE:
+            memcpy(&number, &value, sizeof(number))
+            out[i] = number
+        elif tag == TAG_STRING:
+            out[i] = PyUnicode_DecodeUTF8(
+                col.chars.data() + begin, value - begin, NULL
+            )
+            begin = value
+        else:
+            out[i] = next(objects)
+    return out
 
-    Returns an ndarray, or for strings with ``arrow_strings`` a tuple
-    ``(data, offsets, validity, null_count)`` of Arrow large_string buffers.
+
+cdef object _to_strings(Column& col):
+    """A column of strings and missing values as an ``ArrowStringArray``."""
+    import pyarrow as pa
+
+    n = col.size()
+    offsets = np.zeros(n + 1, dtype=np.int64)
+    offsets[1:] = _copy(col.data.data(), n, cnp.NPY_INT64)
+    is_valid = _copy(col.tags.data(), n, cnp.NPY_UINT8) == TAG_STRING
+    arr = pa.LargeStringArray.from_buffers(
+        n,
+        pa.py_buffer(offsets),
+        pa.py_buffer(<bytes>col.chars),
+        pa.py_buffer(np.packbits(is_valid, bitorder="little")),
+    )
+    dtype = StringDtype(storage="pyarrow", na_value=np.nan)
+    return ArrowStringArray(pa.chunked_array([arr]), dtype=dtype)
+
+
+cdef object _to_array(Column& col, bint arrow_strings, bint masked_ints):
+    """
+    The values of ``col``, typed the way pandas infers it from Python objects.
+
+    With ``masked_ints``, integers with missing values are ``Int64`` or ``UInt64``
+    instead of ``float64``.
     """
     cdef:
-        Py_ssize_t i, n = col.size(), n_chars, nulls = 0
-        bint has_missing = col.has_missing()
+        Py_ssize_t n = col.size()
+        int missing = col.seen & (TAG_NULL | TAG_ABSENT)
+        int types = col.seen ^ missing
         ndarray out
-        uint8_t* bools
-        uint8_t* validity
-        object[:] objects
+    if types == TAG_STRING and arrow_strings:
+        return _to_strings(col)
 
+    values = _copy(col.data.data(), n, cnp.NPY_INT64)
+    if types == TAG_BOOL and not missing:
+        return values.astype(np.bool_)
+
+    tags = _copy(col.tags.data(), n, cnp.NPY_UINT8)
     if (
-        (col.kind == KIND_INT64 and has_missing)
-        # NaN for an absent key next to only null gives a float column
-        or (col.kind == KIND_EMPTY and col.has_absent())
+        types & ~(TAG_INT64 | TAG_UINT64 | TAG_DOUBLE)
+        or col.seen == TAG_NULL
+        # negative integers and ones larger than an int64
+        or (types & TAG_UINT64 and (values[tags == TAG_INT64] < 0).any())
     ):
-        col.convert_to_double()
-
-    if col.kind == KIND_INT64:
-        return _take(col.data.release(), n, cnp.NPY_INT64)
-    if col.kind == KIND_UINT64:
-        return _take(col.data.release(), n, cnp.NPY_UINT64)
-    if col.kind == KIND_DOUBLE:
-        return _take(col.data.release(), n, cnp.NPY_FLOAT64)
-
-    if col.kind == KIND_BOOL and not has_missing:
-        out = np.empty(n, dtype=np.bool_)
-        bools = <uint8_t*>out.data
-        for i in range(n):
-            bools[i] = col.data[i]
-        return out
-
-    if col.kind == KIND_STRING and arrow_strings:
-        offsets_arr = np.zeros(n + 1, dtype=np.int64)
-        memcpy(
-            (<ndarray>offsets_arr).data + sizeof(int64_t),
-            col.data.data(),
-            n * sizeof(int64_t),
+        return lib.maybe_convert_objects(
+            _to_objects(col), convert_numeric=False, convert_non_numeric=True
         )
-        validity_arr = None
-        if has_missing:
-            validity_arr = np.zeros((n + 7) // 8, dtype=np.uint8)
-            validity = <uint8_t*>(<ndarray>validity_arr).data
-            for i in range(n):
-                if col.is_valid(i):
-                    validity[i >> 3] |= <uint8_t>(1 << (i & 7))
-                else:
-                    nulls += 1
-        n_chars = col.chars.size()
-        chars_arr = _take(col.chars.release(), n_chars, cnp.NPY_UINT8)
-        return (chars_arr, offsets_arr, validity_arr, nulls)
-
-    out = np.empty(n, dtype=object)
-    objects = out
-    for i in range(n):
-        objects[i] = col.object_at(i)
-    return out
+    if not types or types & TAG_DOUBLE or (missing and not masked_ints):
+        out = np.empty(n, dtype=np.float64)
+        col.to_doubles(<double*>out.data)
+        return out
+    if types & TAG_UINT64:
+        values = values.view(np.uint64)
+    if missing:
+        return IntegerArray(values, tags <= TAG_ABSENT)
+    return values
 
 
-cdef list _to_arrays(Table& table, bint arrow_strings):
-    cdef size_t j
-    return [
-        _to_array(table.columns[j], arrow_strings) for j in range(table.columns.size())
+def read_table(
+    str text, str orient, bint arrow_strings, bint masked_ints, bint is_series=False
+):
+    """
+    Parse ``text`` into ``(header, names, labels, arrays, nrows)``.
+
+    ``header`` is the value of "schema" for orient "table", and of "columns", or for
+    a Series "name", for "split". ``names`` and ``labels`` are None if the JSON has
+    none.
+
+    Returns None if ``text`` is not valid JSON, has no rows or no columns, or is not a
+    regular table, see ``Table.read`` in pandas/json_reader.h. ``loads`` reads such
+    text.
+    """
+    cdef:
+        Table table
+        Py_ssize_t size
+        size_t i
+        const char* data = PyUnicode_AsUTF8AndSize(text, &size)
+    if not table.read(data, size, orient.encode(), is_series):
+        return None
+    if table.nrows == 0 or table.columns.empty():
+        return None
+    names = labels = None
+    if table.names.size():
+        # the names are as written in the JSON, with escapes
+        try:
+            names = json.loads(b'["' + b'","'.join(table.names) + b'"]')
+        except json.JSONDecodeError:
+            return None
+    if table.has_labels:
+        labels = _to_array(table.labels, arrow_strings, masked_ints)
+    arrays = [
+        _to_array(table.columns[i], arrow_strings, masked_ints)
+        for i in range(table.columns.size())
     ]
-
-
-cdef list _to_strs(const vector[string]& strings):
-    cdef size_t i
-    return [
-        PyUnicode_DecodeUTF8(strings[i].data(), strings[i].size(), NULL)
-        for i in range(strings.size())
-    ]
-
-
-cdef int _check_unique(list keys) except -1:
-    # the last value of a duplicate key is used
-    if len(set(keys)) != len(keys):
-        raise Unsupported
-    return 0
+    return _get_object(table.header), names, labels, arrays, table.nrows
 
 
 def loads(str text):
     """
-    Parse ``text`` into Python objects.
+    Parse ``text`` like ``json.loads``, but faster for an array or an object.
     """
-    return Document(text).to_python()
-
-
-def parse_records(Document doc not None, bint arrow_strings):
-    """
-    ``[{key: value, ...}, ...]`` -> (keys, columns). Rows can miss keys and have
-    them in any order.
-    """
-    cdef Reader* reader = doc.reader
-    if not reader.read_records() or reader.table.columns.empty():
-        raise Unsupported
-    return _to_strs(reader.table.names), _to_arrays(reader.table, arrow_strings)
-
-
-def parse_split(Document doc not None, bint arrow_strings):
-    """
-    ``{"columns": [...], "index": [...], "data": [[...], ...]}`` ->
-    (column labels, index column or None, columns).
-    """
-    cdef Reader* reader = doc.reader
-    if not reader.read_split():
-        raise Unsupported
-    index = _to_array(reader.index, False) if reader.has_index else None
-    return <object>reader.names, index, _to_arrays(reader.table, arrow_strings)
-
-
-def parse_columns(Document doc not None, bint arrow_strings):
-    """
-    ``{key: {label: value, ...}, ...}`` -> (keys, labels, columns). Every
-    inner object must have the labels of the first, in the same order.
-    """
-    cdef Reader* reader = doc.reader
-    if not reader.read_columns() or reader.table.nrows == 0:
-        raise Unsupported
-    keys = _to_strs(reader.table.names)
-    labels = _to_strs(reader.labels)
-    _check_unique(keys)
-    _check_unique(labels)
-    return keys, labels, _to_arrays(reader.table, arrow_strings)
+    cdef:
+        Py_ssize_t size
+        const char* data = PyUnicode_AsUTF8AndSize(text, &size)
+    try:
+        return c_loads(data, size)
+    except RuntimeError:
+        # json.loads has the position of an error, and also reads what simdjson
+        # does not support, such as a lone surrogate
+        try:
+            return json.loads(text)
+        except json.JSONDecodeError as err:
+            raise ValueError(f"Invalid JSON: {err}") from None

@@ -5,18 +5,16 @@ cimport cython
 from cython cimport Py_ssize_t
 
 from decimal import Decimal
-import operator
 
 import numpy as np
 
+cimport numpy as cnp
 from cpython.bytes cimport PyBytes_FromStringAndSize
 from cpython.datetime cimport (
     PyDate_Check,
     PyDateTime_Check,
     PyDelta_Check,
     PyTime_Check,
-    date,
-    datetime,
     import_datetime,
     timedelta,
 )
@@ -27,10 +25,7 @@ from cpython.mem cimport (
 )
 from cpython.object cimport PyObject
 from cpython.unicode cimport PyUnicode_DecodeUTF8
-from libc.math cimport (
-    isfinite,
-    signbit,
-)
+from libc.math cimport isfinite
 from libc.stdint cimport (
     INT64_MAX,
     int64_t,
@@ -59,19 +54,28 @@ from pandas._libs.tslibs.np_datetime cimport (
     NPY_FR_us,
     import_pandas_datetime,
     npy_datetimestruct,
-    npy_datetimestruct_to_datetime,
     pandas_datetime_to_datetimestruct,
     pandas_timedelta_to_timedeltastruct,
     pandas_timedeltastruct,
     pydate_to_dt64,
     pydatetime_to_dt64,
 )
+from pandas._libs.tslibs.timedeltas cimport _Timedelta
+from pandas._libs.tslibs.timestamps cimport _Timestamp
+from pandas._libs.tslibs.util cimport (
+    is_array,
+    is_bool_object,
+    is_complex_object,
+    is_float_object,
+    is_integer_object,
+)
 
 from pandas._libs.interval import Interval
-from pandas._libs.tslibs.np_datetime import (
+from pandas._libs.tslibs import (
     OutOfBoundsDatetime,
     OutOfBoundsTimedelta,
-    astype_overflowsafe,
+    Timedelta,
+    Timestamp,
 )
 
 from pandas.core.dtypes.generic import (
@@ -80,28 +84,20 @@ from pandas.core.dtypes.generic import (
     ABCSeries,
 )
 
-from pandas._libs.tslibs.timedeltas cimport _Timedelta
-from pandas._libs.tslibs.timestamps cimport _Timestamp
-
+cnp.import_array()
 import_datetime()
 import_pandas_datetime()
 
 
-cdef extern from *:
-    """
-    void dragonbox_to_decimal(double value, uint64_t *significand, int *exponent);
-    void dragonbox_to_decimal_float(float value, uint64_t *significand,
-                                    int *exponent);
-    """
-    void dragonbox_to_decimal(
-        double value, uint64_t* significand, int* exponent
-    ) noexcept nogil
-    void dragonbox_to_decimal_float(
-        float value, uint64_t* significand, int* exponent
+cdef extern from "pandas/json_number.h" namespace "pandas_json":
+    char* write_uint64(uint64_t value, char* out) noexcept nogil
+    char* write_double_shortest(
+        double value, bint is_float32, char* out
     ) noexcept nogil
 
 
 cdef extern from "Python.h":
+    PyObject* PyList_GET_ITEM(object, Py_ssize_t)
     int PyUnicode_KIND(object)
     void* PyUnicode_DATA(object)
     Py_ssize_t PyUnicode_GET_LENGTH(object)
@@ -121,41 +117,7 @@ cdef enum:
     K_OBJECT = 7
     K_UTF8 = 8
 
-cdef const char* DIGIT_PAIRS = (
-    b"00010203040506070809"
-    b"10111213141516171819"
-    b"20212223242526272829"
-    b"30313233343536373839"
-    b"40414243444546474849"
-    b"50515253545556575859"
-    b"60616263646566676869"
-    b"70717273747576777879"
-    b"80818283848586878889"
-    b"90919293949596979899"
-)
 cdef const char* HEX_DIGITS = b"0123456789abcdef"
-
-# For each ASCII character: 0 if it is copied as is, otherwise the character
-# written after a backslash ("u" for the \u00XX form).
-cdef char ESCAPE_TABLE[128]
-
-
-cdef void _init_escape_table():
-    cdef int c
-    for c in range(128):
-        ESCAPE_TABLE[c] = 0
-    for c in range(32):
-        ESCAPE_TABLE[c] = b"u"
-    ESCAPE_TABLE[ord('"')] = b'"'
-    ESCAPE_TABLE[ord("\\")] = b"\\"
-    ESCAPE_TABLE[ord("\b")] = b"b"
-    ESCAPE_TABLE[ord("\f")] = b"f"
-    ESCAPE_TABLE[ord("\n")] = b"n"
-    ESCAPE_TABLE[ord("\r")] = b"r"
-    ESCAPE_TABLE[ord("\t")] = b"t"
-
-
-_init_escape_table()
 
 
 cdef NPY_DATETIMEUNIT _parse_unit(str unit) except? NPY_FR_ns:
@@ -185,26 +147,7 @@ cdef inline int64_t _per_second(NPY_DATETIMEUNIT unit) noexcept nogil:
 # Each function returns the number of bytes written.
 
 cdef inline Py_ssize_t _write_uint64(char* out, uint64_t value) noexcept nogil:
-    cdef:
-        char tmp[20]
-        int pos = 20
-        uint64_t q, r
-    while value >= 100:
-        q = value // 100
-        r = (value - q * 100) * 2
-        pos -= 2
-        tmp[pos] = DIGIT_PAIRS[r]
-        tmp[pos + 1] = DIGIT_PAIRS[r + 1]
-        value = q
-    if value >= 10:
-        pos -= 2
-        tmp[pos] = DIGIT_PAIRS[value * 2]
-        tmp[pos + 1] = DIGIT_PAIRS[value * 2 + 1]
-    else:
-        pos -= 1
-        tmp[pos] = <char>(48 + value)
-    memcpy(out, tmp + pos, 20 - pos)
-    return 20 - pos
+    return write_uint64(value, out) - out
 
 
 cdef inline Py_ssize_t _write_int64(char* out, int64_t value) noexcept nogil:
@@ -212,78 +155,6 @@ cdef inline Py_ssize_t _write_int64(char* out, int64_t value) noexcept nogil:
         out[0] = b"-"
         return 1 + _write_uint64(out + 1, <uint64_t>0 - <uint64_t>value)
     return _write_uint64(out, <uint64_t>value)
-
-
-cdef Py_ssize_t _write_float(char* out, double value, bint is_float32) noexcept nogil:
-    """
-    Shortest round-trip representation of a finite value, laid out like main's
-    ujson encoder (and orjson): positional notation when the decimal exponent
-    is in [-5, 16) ([-6, 13) for float32), scientific notation otherwise.
-    """
-    cdef:
-        char* w = out
-        double limit
-        uint64_t whole, significand
-        int exponent, ndigits, whole_digits, min_exp, max_exp
-        char digits[20]
-
-    if signbit(value):
-        w[0] = b"-"
-        w += 1
-        value = -value
-
-    limit = 16777216.0 if is_float32 else 9007199254740992.0
-    if value < limit and value == <double>(<uint64_t>value):
-        whole = <uint64_t>value
-        w += _write_uint64(w, whole)
-        w[0] = b"."
-        w[1] = b"0"
-        return (w + 2) - out
-
-    if is_float32:
-        dragonbox_to_decimal_float(<float>value, &significand, &exponent)
-    else:
-        dragonbox_to_decimal(value, &significand, &exponent)
-
-    ndigits = <int>_write_uint64(digits, significand)
-    exponent = exponent + ndigits - 1
-
-    min_exp = -6 if is_float32 else -5
-    max_exp = 12 if is_float32 else 15
-    if 0 <= exponent <= max_exp:
-        whole_digits = exponent + 1
-        if ndigits > whole_digits:
-            memcpy(w, digits, whole_digits)
-            w[whole_digits] = b"."
-            memcpy(
-                w + whole_digits + 1, digits + whole_digits, ndigits - whole_digits
-            )
-            w += ndigits + 1
-        else:
-            memcpy(w, digits, ndigits)
-            memset(w + ndigits, b"0", whole_digits - ndigits)
-            memcpy(w + whole_digits, b".0", 2)
-            w += whole_digits + 2
-    elif min_exp <= exponent < 0:
-        memset(w, b"0", 1 - exponent)
-        w[1] = b"."
-        w += 1 - exponent
-        memcpy(w, digits, ndigits)
-        w += ndigits
-    else:
-        w[0] = digits[0]
-        w += 1
-        if ndigits > 1:
-            w[0] = b"."
-            memcpy(w + 1, digits + 1, ndigits - 1)
-            w += ndigits
-        w[0] = b"e"
-        w += 1
-        if exponent > 0:
-            w[0] = b"+"
-            w += 1
-        w += _write_int64(w, exponent)
-    return w - out
 
 
 cdef inline void _write_padded(char* out, int64_t value, int width) noexcept nogil:
@@ -380,51 +251,6 @@ cdef Py_ssize_t _write_iso_duration(
     return n + 2
 
 
-cdef inline Py_ssize_t _write_epoch(
-    char* out, int64_t value, NPY_DATETIMEUNIT value_unit,
-    NPY_DATETIMEUNIT out_unit
-) noexcept nogil:
-    """Epoch value in ``out_unit``; -1 if it does not fit in int64."""
-    cdef int64_t a = _per_second(value_unit), b = _per_second(out_unit), factor
-    if a > b:
-        value = value // (a // b)
-    elif a < b:
-        factor = b // a
-        if value > INT64_MAX // factor or value < -(INT64_MAX // factor):
-            return -1
-        value = value * factor
-    return _write_int64(out, value)
-
-
-cdef int64_t _value_as_ns(object obj) except? -1:
-    """The ``_value`` of ``obj`` in nanoseconds, according to its ``_creso``."""
-    cdef int64_t value = obj._value
-    creso = obj._creso
-    if not isinstance(creso, int):
-        raise TypeError("_creso must be an integer")
-    return value * _per_second(NPY_FR_ns) // _per_second(<NPY_DATETIMEUNIT>creso)
-
-
-cdef int64_t _subclass_to_us(object obj) except? -1:
-    """
-    Microseconds since the epoch of a ``datetime.date`` subclass, read from its
-    attributes.
-    """
-    cdef npy_datetimestruct dts
-    memset(&dts, 0, sizeof(dts))
-    dts.year = operator.index(obj.year)
-    dts.month = operator.index(obj.month)
-    dts.day = operator.index(obj.day)
-    if all(
-        hasattr(obj, name) for name in ("hour", "minute", "second", "microsecond")
-    ):
-        dts.hour = operator.index(obj.hour)
-        dts.min = operator.index(obj.minute)
-        dts.sec = operator.index(obj.second)
-        dts.us = operator.index(obj.microsecond)
-    return npy_datetimestruct_to_datetime(NPY_FR_us, &dts)
-
-
 cdef int64_t _timedelta_to_us(timedelta td) except? -1:
     # int64 microseconds hold 106_751_991 days
     if not -106_751_991 < td.days < 106_751_991:
@@ -432,23 +258,6 @@ cdef int64_t _timedelta_to_us(timedelta td) except? -1:
             f"{td!r} does not fit in int64 with unit='us'"
         )
     return (td.days * 86_400 + <int64_t>td.seconds) * 1_000_000 + td.microseconds
-
-
-def to_supported_unit(values):
-    """
-    Convert a datetime64 or timedelta64 array to one of the units s, ms, us and ns.
-    """
-    kind = values.dtype.kind
-    unit, count = np.datetime_data(values.dtype)
-    if unit == "generic" or (kind == "m" and unit in ("Y", "M")):
-        raise TypeError(f"{values.dtype} is not JSON serializable, use another unit")
-    if count != 1:
-        # e.g. datetime64[10s]
-        values = values.astype(f"{kind}8[{unit}]")
-    if unit in ("s", "ms", "us", "ns"):
-        return values
-    unit = "ns" if unit in ("ps", "fs", "as") else "s"
-    return astype_overflowsafe(values, np.dtype(f"{kind}8[{unit}]"), round_ok=True)
 
 
 # ----------------------------------------------------------------------
@@ -545,21 +354,21 @@ cdef class JSONWriter:
         Py_ssize_t pos
         Py_ssize_t cap
         bint force_ascii
-        bint escape_slash
-        # For each byte of UTF-8 input: 0 to copy it, otherwise how to
-        # escape it (see ESCAPE_TABLE; b"x" starts a multi-byte character
-        # that is written as \u escapes).
+        # For each byte of UTF-8 input: 0 to copy it, b"x" if it starts a
+        # multi-byte character that is written as \u escapes, otherwise the
+        # character written after a backslash (b"u" for the \u00XX form).
         char escapes[256]
         bint iso_dates
         NPY_DATETIMEUNIT date_unit
         object default_handler
-        # Function returning the JSON text of a pandas object or an array
-        # stored inside an object column
+        # Called with this writer and a pandas object or an array stored inside an
+        # object column, to write the latter
         object nested
         Py_ssize_t indent
+        int depth
 
     def __cinit__(
-        self, bint force_ascii=True, bint escape_slash=True, bint iso_dates=True,
+        self, bint force_ascii=True, bint iso_dates=True,
         str date_unit="ms", object default_handler=None, object nested=None,
         Py_ssize_t indent=0,
     ):
@@ -569,11 +378,11 @@ cdef class JSONWriter:
             raise MemoryError
         self.pos = 0
         self.force_ascii = force_ascii
-        self.escape_slash = escape_slash
-        memcpy(self.escapes, ESCAPE_TABLE, 128)
+        memset(self.escapes, b"u", 32)
+        memset(self.escapes + 32, 0, 96)
         memset(self.escapes + 128, b"x" if force_ascii else 0, 128)
-        if escape_slash:
-            self.escapes[ord("/")] = b"/"
+        for c, escape in zip(b'\b\f\n\r\t"\\/', b'bfnrt"\\/'):
+            self.escapes[<int>c] = escape
         self.iso_dates = iso_dates
         self.date_unit = _parse_unit(date_unit)
         self.default_handler = default_handler
@@ -614,7 +423,7 @@ cdef class JSONWriter:
     cdef inline int append_bytes(self, bytes data) except -1:
         return self.append(<const char*>data, len(data))
 
-    cdef str getvalue(self):
+    def getvalue(self) -> str:
         if self.indent > 0:
             self._indent_document()
         return PyUnicode_DecodeUTF8(self.buf, self.pos, NULL)
@@ -794,92 +603,90 @@ cdef class JSONWriter:
     cdef inline int write_null(self) except -1:
         return self.append(b"null", 4)
 
+    cdef inline int write_bool(self, bint value) except -1:
+        self.reserve(5)
+        if value:
+            memcpy(self.buf + self.pos, b"true", 4)
+            self.pos += 4
+        else:
+            memcpy(self.buf + self.pos, b"false", 5)
+            self.pos += 5
+        return 0
+
+    cdef inline int write_float(self, double value, bint is_float32) except -1:
+        if not isfinite(value):
+            return self.write_null()
+        self.reserve(48)
+        self.pos = (
+            write_double_shortest(value, is_float32, self.buf + self.pos) - self.buf
+        )
+        return 0
+
     cdef int write_datetime(
         self, int64_t value, NPY_DATETIMEUNIT unit, bint utc
     ) except -1:
-        self.reserve(64)
         if value == NPY_DATETIME_NAT:
-            memcpy(self.buf + self.pos, b"null", 4)
-            self.pos += 4
-        elif self.iso_dates:
-            self.pos += _write_iso_datetime(
-                self.buf + self.pos, value, unit, self.date_unit, utc
-            )
-        else:
-            self.write_epoch(value, unit, False)
+            return self.write_null()
+        if not self.iso_dates:
+            return self.write_epoch(value, unit, False)
+        self.reserve(64)
+        self.pos += _write_iso_datetime(
+            self.buf + self.pos, value, unit, self.date_unit, utc
+        )
+        return 0
+
+    cdef int write_timedelta(self, int64_t value, NPY_DATETIMEUNIT unit) except -1:
+        if value == NPY_DATETIME_NAT:
+            return self.write_null()
+        if not self.iso_dates:
+            return self.write_epoch(value, unit, True)
+        self.reserve(64)
+        self.pos += _write_iso_duration(self.buf + self.pos, value, unit)
         return 0
 
     cdef int write_epoch(
         self, int64_t value, NPY_DATETIMEUNIT unit, bint is_timedelta
     ) except -1:
-        cdef Py_ssize_t n = _write_epoch(
-            self.buf + self.pos, value, unit, self.date_unit
-        )
-        if n < 0:
-            if is_timedelta:
-                raise OutOfBoundsTimedelta(
-                    "Timedelta value is out of bounds for the requested date_unit"
-                )
-            raise OutOfBoundsDatetime(
-                "Datetime value is out of bounds for the requested date_unit"
-            )
-        self.pos += n
-        return 0
-
-    cdef int write_timedelta(self, int64_t value, NPY_DATETIMEUNIT unit) except -1:
-        self.reserve(64)
-        if value == NPY_DATETIME_NAT:
-            memcpy(self.buf + self.pos, b"null", 4)
-            self.pos += 4
-        elif self.iso_dates:
-            self.pos += _write_iso_duration(self.buf + self.pos, value, unit)
+        cdef int64_t a = _per_second(unit), b = _per_second(self.date_unit)
+        if a > b:
+            value //= a // b
+        elif -(INT64_MAX // (b // a)) <= value <= INT64_MAX // (b // a):
+            value *= b // a
         else:
-            self.write_epoch(value, unit, True)
+            error = OutOfBoundsTimedelta if is_timedelta else OutOfBoundsDatetime
+            raise error("Value is out of bounds for the requested date_unit")
+        self.reserve(20)
+        self.pos += _write_int64(self.buf + self.pos, value)
         return 0
 
     cdef int write_cell(self, Column col, Py_ssize_t i) except -1:
-        cdef double fval
         if col.mask != NULL and col.mask[i]:
             return self.write_null()
-        if col.kind == K_UTF8:
-            return self.write_utf8(
-                <const unsigned char*>col.data + col.offsets[i],
-                col.offsets[i + 1] - col.offsets[i],
-            )
-        if col.kind == K_OBJECT:
-            return self.write_object(<object>col.objs[i], 0)
-        if col.kind == K_DATETIME:
-            return self.write_datetime((<const int64_t*>col.data)[i], col.unit, col.utc)
-        if col.kind == K_TIMEDELTA:
-            return self.write_timedelta((<const int64_t*>col.data)[i], col.unit)
-        self.reserve(32)
         if col.kind == K_INT64:
+            self.reserve(20)
             self.pos += _write_int64(self.buf + self.pos, (<const int64_t*>col.data)[i])
-        elif col.kind == K_FLOAT64:
-            fval = (<const double*>col.data)[i]
-            if isfinite(fval):
-                self.pos += _write_float(self.buf + self.pos, fval, False)
-            else:
-                memcpy(self.buf + self.pos, b"null", 4)
-                self.pos += 4
-        elif col.kind == K_BOOL:
-            if col.data[i]:
-                memcpy(self.buf + self.pos, b"true", 4)
-                self.pos += 4
-            else:
-                memcpy(self.buf + self.pos, b"false", 5)
-                self.pos += 5
         elif col.kind == K_UINT64:
+            self.reserve(20)
             self.pos += _write_uint64(
                 self.buf + self.pos, (<const uint64_t*>col.data)[i]
             )
+        elif col.kind == K_FLOAT64:
+            self.write_float((<const double*>col.data)[i], False)
         elif col.kind == K_FLOAT32:
-            fval = (<const float*>col.data)[i]
-            if isfinite(fval):
-                self.pos += _write_float(self.buf + self.pos, fval, True)
-            else:
-                memcpy(self.buf + self.pos, b"null", 4)
-                self.pos += 4
+            self.write_float((<const float*>col.data)[i], True)
+        elif col.kind == K_BOOL:
+            self.write_bool(col.data[i])
+        elif col.kind == K_DATETIME:
+            self.write_datetime((<const int64_t*>col.data)[i], col.unit, col.utc)
+        elif col.kind == K_TIMEDELTA:
+            self.write_timedelta((<const int64_t*>col.data)[i], col.unit)
+        elif col.kind == K_UTF8:
+            self.write_utf8(
+                <const unsigned char*>col.data + col.offsets[i],
+                col.offsets[i + 1] - col.offsets[i],
+            )
+        else:
+            self.write_object(<object>col.objs[i])
         return 0
 
     cdef int write_pydatetime(self, object obj) except -1:
@@ -887,67 +694,34 @@ cdef class JSONWriter:
         cdef:
             npy_datetimestruct dts
             int64_t value
-            object offset = None
-        if type(obj) is datetime:
-            value = pydatetime_to_dt64(obj, &dts, NPY_FR_us)
-        elif type(obj) is date:
+            object offset
+        if not PyDateTime_Check(obj):
             return self.write_datetime(
                 pydate_to_dt64(obj, &dts, NPY_FR_s), NPY_FR_s, False
             )
-        else:
-            value = _subclass_to_us(obj)
-        if PyDateTime_Check(obj):
-            offset = obj.utcoffset()
+        value = pydatetime_to_dt64(obj, &dts, NPY_FR_us)
+        offset = obj.utcoffset()
         if offset is not None:
             value -= _timedelta_to_us(offset)
         return self.write_datetime(value, NPY_FR_us, offset is not None)
 
-    cdef int write_datetime64(self, object obj) except -1:
-        """Write a ``np.datetime64`` or ``np.timedelta64``."""
-        if np.isnat(obj):
-            return self.write_null()
-        values = to_supported_unit(np.array([obj]))
-        value = int(values.view("i8")[0])
-        unit = _parse_unit(np.datetime_data(values.dtype)[0])
-        if values.dtype.kind == "M":
-            return self.write_datetime(value, unit, False)
-        return self.write_timedelta(value, unit)
-
-    cdef int write_object(self, object obj, int depth) except -1:
-        cdef double fval
-        if depth > 1024:
-            raise ValueError(
-                "Unable to serialize object to JSON: encountered an "
-                "unsupported object type; convert the column to a supported "
-                "type (e.g. str) before calling to_json."
-            )
+    cdef int write_object(self, object obj) except -1:
         if isinstance(obj, str):
             return self.write_str(<str>obj)
         if obj is None or obj is C_NA or obj is c_NaT:
             return self.write_null()
         if isinstance(obj, bool):
-            if obj:
-                return self.append(b"true", 4)
-            return self.append(b"false", 5)
+            return self.write_bool(obj)
         if isinstance(obj, float):
-            fval = obj
-            self.reserve(32)
-            if isfinite(fval):
-                self.pos += _write_float(self.buf + self.pos, fval, False)
-            else:
-                memcpy(self.buf + self.pos, b"null", 4)
-                self.pos += 4
-            return 0
+            return self.write_float(obj, False)
         if isinstance(obj, int):
             if -INT64_MAX <= obj <= INT64_MAX:
                 self.reserve(24)
                 self.pos += _write_int64(self.buf + self.pos, obj)
                 return 0
             return self.append_bytes(str(int(obj)).encode("ascii"))
-        if isinstance(obj, dict):
-            return self.write_dict(<dict>obj, depth)
-        if isinstance(obj, (list, tuple)):
-            return self.write_sequence(obj, depth)
+        if isinstance(obj, (dict, list, tuple)):
+            return self.write_container(obj)
         if isinstance(obj, _Timestamp):
             return self.write_datetime(
                 (<_Timestamp>obj)._value, (<_Timestamp>obj)._creso,
@@ -960,42 +734,51 @@ cdef class JSONWriter:
         if PyDate_Check(obj):
             return self.write_pydatetime(obj)
         if PyDelta_Check(obj):
-            if hasattr(obj, "_value"):
-                return self.write_timedelta(_value_as_ns(obj), NPY_FR_ns)
             return self.write_timedelta(_timedelta_to_us(obj), NPY_FR_us)
         if PyTime_Check(obj):
             return self.write_str(obj.isoformat())
         if isinstance(obj, bytes):
             return self.write_str(obj.decode("utf-8"))
-        if isinstance(obj, np.generic):
-            if isinstance(obj, (np.datetime64, np.timedelta64)):
-                return self.write_datetime64(obj)
-            if isinstance(obj, (np.float32, np.float16)):
-                fval = obj
-                if not isfinite(fval):
-                    return self.write_null()
-                self.reserve(32)
-                self.pos += _write_float(self.buf + self.pos, fval, True)
-                return 0
-            if isinstance(obj, (np.integer, np.bool_)):
-                return self.write_object(obj.item(), depth)
-            if isinstance(obj, np.floating):
-                return self.write_object(float(obj), depth)
-            if isinstance(obj, np.complexfloating):
-                return self.write_unknown(complex(obj), depth)
+        # NumPy scalars. np.float64 is a float, and is written above.
+        if is_float_object(obj):
+            return self.write_float(obj, obj.itemsize < 8)
+        if is_integer_object(obj) or is_bool_object(obj):
+            return self.write_object(obj.item())
+        if cnp.is_datetime64_object(obj):
+            return self.write_object(Timestamp(obj))
+        if cnp.is_timedelta64_object(obj):
+            return self.write_object(Timedelta(obj))
         if isinstance(obj, Decimal):
             if obj != obj:
                 return self.write_null()
             return self.write_str(format(obj, "f"))
-        if isinstance(obj, (set, frozenset)):
-            return self.write_sequence(obj, depth)
-        if isinstance(obj, np.ndarray) and obj.ndim and obj.dtype.kind in "biuO":
-            return self.write_sequence(obj.tolist(), depth)
-        if isinstance(obj, (np.ndarray, ABCSeries, ABCIndex, ABCDataFrame)):
-            return self.append_bytes(self.nested(obj).encode("utf-8"))
-        return self.write_unknown(obj, depth)
+        return self.write_container(obj)
 
-    cdef int write_unknown(self, object obj, int depth) except -1:
+    cdef int write_container(self, object obj) except -1:
+        # not decreased when an exception is raised, the writer is not used after it
+        self.depth += 1
+        if self.depth > 1024:
+            raise ValueError(
+                "Unable to serialize object to JSON: encountered an "
+                "unsupported object type; convert the column to a supported "
+                "type (e.g. str) before calling to_json."
+            )
+        if isinstance(obj, dict):
+            self.write_dict(<dict>obj)
+        elif isinstance(obj, (list, tuple, set, frozenset)):
+            self.write_sequence(obj)
+        elif is_array(obj) and obj.ndim and (
+            obj.dtype.kind in "biuO" or obj.dtype == np.float64
+        ):
+            self.write_sequence(obj.tolist())
+        elif isinstance(obj, (np.ndarray, ABCSeries, ABCIndex, ABCDataFrame)):
+            self.nested(self, obj)
+        else:
+            self.write_unknown(obj)
+        self.depth -= 1
+        return 0
+
+    cdef int write_unknown(self, object obj) except -1:
         """
         Write an object of a type without a JSON representation, using its
         ``toDict`` method or ``default_handler``. Without them, only complex
@@ -1008,18 +791,18 @@ cdef class JSONWriter:
                     f"{type(obj).__name__}.toDict() must return a dict, got "
                     f"{type(result).__name__}"
                 )
-            return self.write_dict(result, depth)
+            return self.write_dict(result)
         if self.default_handler is not None:
-            return self.write_object(self.default_handler(obj), depth + 1)
-        if isinstance(obj, complex):
-            return self.write_dict({"imag": obj.imag, "real": obj.real}, depth)
+            return self.write_object(self.default_handler(obj))
+        if is_complex_object(obj):
+            return self.write_dict({"imag": obj.imag, "real": obj.real})
         if isinstance(obj, Interval):
             return self.write_dict(
-                {"left": obj.left, "right": obj.right, "closed": obj.closed}, depth
+                {"left": obj.left, "right": obj.right, "closed": obj.closed}
             )
         raise TypeError(f"{type(obj).__name__} is not JSON serializable")
 
-    cdef int write_dict(self, dict obj, int depth) except -1:
+    cdef int write_dict(self, dict obj) except -1:
         cdef bint first = True
         self.append(b"{", 1)
         for key, value in obj.items():
@@ -1032,260 +815,142 @@ cdef class JSONWriter:
                 key = str(key)
             self.write_str(<str>key)
             self.append(b":", 1)
-            self.write_object(value, depth + 1)
+            self.write_object(value)
         return self.append(b"}", 1)
 
-    cdef int write_sequence(self, object obj, int depth) except -1:
+    cdef int write_sequence(self, object obj) except -1:
         cdef bint first = True
         self.append(b"[", 1)
         for value in obj:
             if not first:
                 self.append(b",", 1)
             first = False
-            self.write_object(value, depth + 1)
+            self.write_object(value)
         return self.append(b"]", 1)
 
     # -- keys ----------------------------------------------------------
 
-    def keys(self, Column col, bint nan_is_missing=True):
+    def keys(self, Column col, str missing="nan"):
         """
         Each value of ``col`` as an object key followed by ``:``, as bytes.
 
-        Datetimes and timedeltas are written as they are as values, missing values
-        as ``"null"``, and everything else as ``str(value)``. ``nan_is_missing`` is
-        whether NaN is a missing value in a float column, otherwise it is ``"NaN"``.
+        Datetimes and timedeltas are written as they are as values, and everything
+        else as ``str(value)``. ``missing`` is the key for a masked value, and for
+        NaT in a datetime or timedelta column.
         """
         cdef:
-            Py_ssize_t i, start
+            Py_ssize_t i, start, end = self.pos
             list out = []
         for i in range(col.length):
-            start = self.pos
-            self.write_label(col, i, nan_is_missing)
-            self.reserve(3)
-            if self.buf[start] == b'"':
-                self.put(b":")
-                out.append(PyBytes_FromStringAndSize(
-                    self.buf + start, self.pos - start
-                ))
+            # write the key at the end of the document, copy it, and remove it
+            start = end
+            self.append(b'"', 1)
+            self.write_label(col, i, missing)
+            if self.buf[end + 1] == b'"':
+                start += 1
             else:
-                self.put(b'"')
-                self.put(b":")
-                out.append(
-                    b'"' + PyBytes_FromStringAndSize(
-                        self.buf + start, self.pos - start
-                    )
-                )
-            self.pos = start
+                # a number
+                self.append(b'"', 1)
+            self.append(b":", 1)
+            out.append(
+                PyBytes_FromStringAndSize(self.buf + start, self.pos - start)
+            )
+            self.pos = end
         return out
 
-    cdef int write_label(
-        self, Column col, Py_ssize_t i, bint nan_is_missing
-    ) except -1:
+    cdef int write_label(self, Column col, Py_ssize_t i, str missing) except -1:
         cdef object obj
-        if col.mask != NULL and col.mask[i]:
-            return self.write_null()
+        if (col.mask != NULL and col.mask[i]) or (
+            col.kind in (K_DATETIME, K_TIMEDELTA)
+            and (<const int64_t*>col.data)[i] == NPY_DATETIME_NAT
+        ):
+            return self.write_str(missing)
         if col.kind == K_OBJECT:
             obj = <object>col.objs[i]
-            if checknull(obj):
-                return self.write_null()
-            if isinstance(obj, (np.datetime64, np.timedelta64)):
-                return self.write_datetime64(obj)
-            if (
-                (PyDate_Check(obj) or PyDelta_Check(obj))
-                and not isinstance(obj, (_Timestamp, _Timedelta))
-                and hasattr(obj, "_value")
+            if not checknull(obj) and (
+                PyDate_Check(obj)
+                or PyDelta_Check(obj)
+                or cnp.is_datetime64_object(obj)
+                or cnp.is_timedelta64_object(obj)
             ):
-                return self.write_value_label(obj)
-            if PyDate_Check(obj) or PyDelta_Check(obj):
-                return self.write_object(obj, 0)
-        elif col.kind == K_BOOL:
-            obj = col.data[i] != 0
+                return self.write_object(obj)
         elif col.kind == K_FLOAT64:
             obj = (<const double*>col.data)[i]
-            if obj != obj:
-                return self.write_null() if nan_is_missing else self.write_str("NaN")
-        elif col.kind == K_FLOAT32:
-            obj = np.float32((<const float*>col.data)[i])
-            if obj != obj:
-                return self.write_null() if nan_is_missing else self.write_str("NaN")
+        elif col.kind in (K_BOOL, K_FLOAT32):
+            obj = col.values[i]
         else:
             return self.write_cell(col, i)
         return self.write_str(str(obj))
 
-    cdef int write_value_label(self, object obj) except -1:
-        """
-        A label of a ``datetime.date`` or ``datetime.timedelta`` subclass with a
-        ``_value`` attribute, which is used like the one of a Timestamp.
-        """
-        cdef int64_t value = _value_as_ns(obj)
-        if value == NPY_DATETIME_NAT:
-            return self.write_null()
-        if not self.iso_dates:
-            self.reserve(32)
-            return self.write_epoch(value, NPY_FR_ns, PyDelta_Check(obj))
-        if PyDelta_Check(obj):
-            return self.write_timedelta(value, NPY_FR_ns)
-        return self.write_pydatetime(obj)
+    # -- documents, see pandas/io/json/_writer.py ----------------------
 
-    # -- documents -----------------------------------------------------
+    def raw(self, bytes text):
+        self.append_bytes(text)
+
+    def value(self, object obj):
+        self.write_object(obj)
 
     @cython.boundscheck(False)
     @cython.wraparound(False)
-    cdef int _records(
-        self, list columns, list keys, list labels, Py_ssize_t nrows, bint lines
-    ) except -1:
-        cdef:
-            Py_ssize_t i, j, ncols = len(columns)
-            Column col
-        _check_lengths(columns, labels, nrows)
+    def column(self, Column col, list labels=None, bint lines=False):
+        """
+        ``[value,...]``, or ``{label:value,...}`` with ``labels``. With ``lines``,
+        one value per line.
+        """
+        cdef Py_ssize_t i
+        if labels is not None and len(labels) != col.length:
+            raise ValueError("labels must have one entry per value")
         if not lines:
-            self.append(b"{" if labels is not None else b"[", 1)
-        for i in range(nrows):
+            self.append(b"[" if labels is None else b"{", 1)
+        for i in range(col.length):
             if i:
                 self.append(b"\n" if lines else b",", 1)
             if labels is not None:
                 self.append_bytes(<bytes>labels[i])
-            self.append(b"{", 1)
-            for j in range(ncols):
-                if j:
-                    self.append(b",", 1)
-                self.append_bytes(<bytes>keys[j])
-                col = <Column>columns[j]
-                self.write_cell(col, i)
-            self.append(b"}", 1)
-        if lines:
-            return self.append(b"\n", 1)
-        return self.append(b"}" if labels is not None else b"]", 1)
-
-    def records(
-        self, list columns, list keys, Py_ssize_t nrows, list labels=None,
-        bint lines=False,
-    ):
-        """
-        ``[{key: value, ...}, ...]``, or ``{label: {key: value, ...}, ...}``
-        when ``labels`` is given (``orient="index"``).
-
-        With ``lines``, which excludes ``labels`` and ``indent``, one
-        ``{key: value, ...}`` per line.
-        """
-        self.pos = 0
-        self._records(columns, keys, labels, nrows, lines)
-        return self.getvalue()
-
-    def table(self, dict schema, list columns, list keys, Py_ssize_t nrows):
-        """``{"schema": {...}, "data": [{key: value, ...}, ...]}``"""
-        self.pos = 0
-        self.append(b'{"schema":', 10)
-        self.write_object(schema, 0)
-        self.append(b',"data":', 8)
-        self._records(columns, keys, None, nrows, False)
-        self.append(b"}", 1)
-        return self.getvalue()
+            self.write_cell(col, i)
+        self.append(b"\n" if lines else b"]" if labels is None else b"}", 1)
 
     @cython.boundscheck(False)
     @cython.wraparound(False)
-    def columns(self, list columns, list keys, list labels):
-        """``{key: {label: value, ...}, ...}``"""
-        cdef:
-            Py_ssize_t i, j, ncols = len(columns), nrows = len(labels)
-            Column col
-        _check_lengths(columns, labels, nrows)
-        self.pos = 0
-        self.append(b"{", 1)
-        for j in range(ncols):
-            if j:
-                self.append(b",", 1)
-            self.append_bytes(<bytes>keys[j])
-            self.append(b"{", 1)
-            col = <Column>columns[j]
-            for i in range(nrows):
-                if i:
-                    self.append(b",", 1)
-                self.append_bytes(<bytes>labels[i])
-                self.write_cell(col, i)
-            self.append(b"}", 1)
-        self.append(b"}", 1)
-        return self.getvalue()
-
-    cdef int _rows(self, list columns, Py_ssize_t nrows) except -1:
+    def rows(
+        self, list columns, Py_ssize_t nrows, list keys=None, list labels=None,
+        bint lines=False,
+    ):
+        """
+        ``[value,...],...``, or ``{key:value,...},...`` with ``keys``. With
+        ``labels``, ``label:`` is before each row. With ``lines``, the rows are
+        separated by newlines.
+        """
         cdef:
             Py_ssize_t i, j, ncols = len(columns)
             Column col
-        _check_lengths(columns, None, nrows)
-        self.append(b"[", 1)
+            bint has_keys = keys is not None
+            char separator = b"\n" if lines else b","
+            char opening = b"{" if has_keys else b"["
+            char closing = b"}" if has_keys else b"]"
+        for col in columns:
+            if col.length != nrows:
+                raise ValueError("all columns must have one entry per row")
+        if has_keys and len(keys) != ncols:
+            raise ValueError("keys must have one entry per column")
+        if labels is not None and len(labels) != nrows:
+            raise ValueError("labels must have one entry per row")
         for i in range(nrows):
+            self.reserve(2)
             if i:
-                self.append(b",", 1)
-            self.append(b"[", 1)
+                self.put(separator)
+            if labels is not None:
+                self.append_bytes(<bytes>labels[i])
+                self.reserve(1)
+            self.put(opening)
             for j in range(ncols):
                 if j:
                     self.append(b",", 1)
-                col = <Column>columns[j]
-                self.write_cell(col, i)
-            self.append(b"]", 1)
-        return self.append(b"]", 1)
-
-    cdef int _array(self, Column col) except -1:
-        cdef Py_ssize_t i
-        self.append(b"[", 1)
-        for i in range(col.length):
-            if i:
-                self.append(b",", 1)
-            self.write_cell(col, i)
-        return self.append(b"]", 1)
-
-    def values(self, list columns, Py_ssize_t nrows):
-        """``[[value, ...], ...]``"""
-        self.pos = 0
-        self._rows(columns, nrows)
-        return self.getvalue()
-
-    def split(self, Column names, Column index, list columns, Py_ssize_t nrows):
-        """``{"columns": [...], "index": [...], "data": [[...], ...]}``"""
-        self.pos = 0
-        self.append(b'{"columns":', 11)
-        self._array(names)
-        if index is not None:
-            self.append(b',"index":', 9)
-            self._array(index)
-        self.append(b',"data":', 8)
-        self._rows(columns, nrows)
-        self.append(b"}", 1)
-        return self.getvalue()
-
-    def array(self, Column col):
-        """``[value, ...]``"""
-        self.pos = 0
-        self._array(col)
-        return self.getvalue()
-
-    def mapping(self, list labels, Column col):
-        """``{label: value, ...}``"""
-        cdef Py_ssize_t i
-        if len(labels) != col.length:
-            raise ValueError("labels must have one entry per value")
-        self.pos = 0
-        self.append(b"{", 1)
-        for i in range(col.length):
-            if i:
-                self.append(b",", 1)
-            self.append_bytes(<bytes>labels[i])
-            self.write_cell(col, i)
-        self.append(b"}", 1)
-        return self.getvalue()
-
-    def series_split(self, object name, Column index, Column values):
-        """``{"name": name, "index": [...], "data": [...]}``"""
-        self.pos = 0
-        self.append(b'{"name":', 8)
-        self.write_object(name, 0)
-        if index is not None:
-            self.append(b',"index":', 9)
-            self._array(index)
-        self.append(b',"data":', 8)
-        self._array(values)
-        self.append(b"}", 1)
-        return self.getvalue()
+                if has_keys:
+                    self.append_bytes(<bytes>keys[j])
+                self.write_cell(<Column>PyList_GET_ITEM(columns, j), i)
+            self.reserve(1)
+            self.put(closing)
 
 
 cdef inline char* _write_u_escape(char* w, uint32_t c) noexcept:
@@ -1296,13 +961,3 @@ cdef inline char* _write_u_escape(char* w, uint32_t c) noexcept:
     w[4] = HEX_DIGITS[(c >> 4) & 0xF]
     w[5] = HEX_DIGITS[c & 0xF]
     return w + 6
-
-
-cdef int _check_lengths(list columns, list labels, Py_ssize_t nrows) except -1:
-    cdef Column col
-    for col in columns:
-        if col.length != nrows:
-            raise ValueError("all columns must have one entry per row")
-    if labels is not None and len(labels) != nrows:
-        raise ValueError("labels must have one entry per row")
-    return 0

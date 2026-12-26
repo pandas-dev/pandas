@@ -2527,9 +2527,9 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
             with the shortest representation that round-trips exactly, and
             raises ``ValueError`` for an integer ``double_precision``. Objects
             without a JSON representation raise ``TypeError`` unless
-            ``default_handler`` is given. The key for a missing label is
-            ``"null"``. Labels with the same key, such as 1 and "1", raise
-            ``ValueError``.
+            ``default_handler`` is given. Labels with the same key, such as 1
+            and "1", raise ``ValueError``. See :ref:`json_engine_migration_guide`
+            for all differences from ``"ujson"``.
 
             .. versionadded:: 3.2.0
 

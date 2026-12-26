@@ -103,8 +103,9 @@ libs_sources = {
         'deps': _khash_primitive_helper_dep,
     },
     'json_writer': {
-        'sources': ['json_writer.pyx', 'src/dragonbox_wrappers.cpp'],
+        'sources': ['json_writer.pyx'],
         'deps': [dragonbox_dep],
+        'override_options': ['cython_language=cpp'],
     },
     'json_reader': {
         'sources': ['json_reader.pyx'],

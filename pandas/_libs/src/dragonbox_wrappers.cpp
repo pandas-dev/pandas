@@ -1,30 +1,9 @@
 /*
-Thin C++ wrapper exposing jkj::dragonbox::to_decimal with C linkage.
-Dragonbox finds the shortest decimal representation of a double that
-round-trips exactly.
+Thin C++ wrapper exposing pandas/json_number.h with C linkage.
 */
-#include "dragonbox/dragonbox.h"
+#include "pandas/json_number.h"
 
-#include <cstdint>
-
-extern "C" {
-
-// value must be finite and nonzero; its sign is ignored. Sets value to
-// significand * 10**exponent, where significand has no trailing zeros.
-void dragonbox_to_decimal(double value, uint64_t *significand, int *exponent) {
-  auto result =
-      jkj::dragonbox::to_decimal(value, jkj::dragonbox::policy::sign::ignore);
-  *significand = result.significand;
-  *exponent = result.exponent;
+extern "C" char *pandas_write_double_shortest(double value, int is_float32,
+                                              char *out) {
+  return pandas_json::write_double_shortest(value, is_float32 != 0, out);
 }
-
-// Same as dragonbox_to_decimal, for float32 values.
-void dragonbox_to_decimal_float(float value, uint64_t *significand,
-                                int *exponent) {
-  auto result =
-      jkj::dragonbox::to_decimal(value, jkj::dragonbox::policy::sign::ignore);
-  *significand = result.significand;
-  *exponent = result.exponent;
-}
-
-} // extern "C"

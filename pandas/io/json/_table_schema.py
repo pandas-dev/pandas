@@ -40,6 +40,7 @@ from pandas.core.dtypes.dtypes import (
 from pandas import (
     DataFrame,
     Index,
+    RangeIndex,
 )
 import pandas.core.common as com
 
@@ -353,16 +354,20 @@ def build_table_schema(
     return schema
 
 
-def parse_table_schema(table: dict[str, Any], precise_float: bool) -> DataFrame:
+def parse_table_schema(
+    schema: dict[str, Any], data: DataFrame, precise_float: bool
+) -> DataFrame:
     """
     Builds a DataFrame from a given schema
 
     Parameters
     ----------
-    table : dict
-        The parsed JSON, with the keys "schema" and "data".
+    schema : dict
+        The value of "schema" in the JSON.
+    data : DataFrame
+        The value of "data" in the JSON.
     precise_float : bool
-        The ``precise_float`` argument of ``read_json`` that ``table`` was parsed
+        The ``precise_float`` argument of ``read_json`` that ``data`` was parsed
         with, used in an error message.
 
     Returns
@@ -392,15 +397,18 @@ def parse_table_schema(table: dict[str, Any], precise_float: bool) -> DataFrame:
     build_table_schema : Inverse function.
     pandas.read_json
     """
-    schema = table["schema"]
     names = [field["name"] for field in schema["fields"]]
     keys = [str(name) for name in names]
-    data = table["data"]
-    dict_records = bool(data) and isinstance(data[0], dict)
+    # the rows are arrays if the columns have no names
+    dict_records = len(data) > 0 and not isinstance(data.columns, RangeIndex)
     if dict_records:
-        # the "c" engine of to_json writes a missing label as "null"
+        # the schema names any missing label null, which reads as None, but "data"
+        # keys it by its string form
+        missing = (
+            key for key in data if key in ("nan", "<NA>", "NaT") and key not in keys
+        )
         keys = [
-            "null" if name is None and key not in data[0] else key
+            next(missing, key) if name is None and key not in data else key
             for name, key in zip(names, keys, strict=True)
         ]
     if dict_records:
@@ -415,8 +423,11 @@ def parse_table_schema(table: dict[str, Any], precise_float: bool) -> DataFrame:
                     f'keyed as "{key}" in "data"'
                 )
     # address the frame by position until the labels are restored at the end
-    df = DataFrame(data, columns=keys)
-    df.columns = range(len(names))
+    if dict_records:
+        df = data.reindex(columns=keys)
+    else:
+        df = data if len(data) else DataFrame(columns=keys)
+    df = df.set_axis(range(len(names)), axis=1)
 
     if dict_records:
         # a float name can miss its "data" key if precise_float=False perturbed it
@@ -428,8 +439,7 @@ def parse_table_schema(table: dict[str, Any], precise_float: bool) -> DataFrame:
             if isinstance(name, float) and df[pos].isna().all()
         ]
         if unmatched:
-            present = set().union(*data)
-            missing = [key for key in unmatched if key not in present]
+            missing = [key for key in unmatched if key not in data]
             if missing:
                 hint = (
                     "they may have been rounded by to_json's double_precision"

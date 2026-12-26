@@ -8,6 +8,8 @@ latter. Where the engines differ on purpose, the expected result is written out.
 import datetime
 import decimal
 from io import StringIO
+import json
+import re
 
 import numpy as np
 import pytest
@@ -358,12 +360,11 @@ def test_to_json_categorical_all_missing():
     [
         (np.timedelta64(5, "D"), '"P5DT0H0M0S"', "432000000"),
         (np.timedelta64(5, "ms"), '"P0DT0H0M0.005S"', "5"),
-        (np.datetime64(5, "10s"), '"1970-01-01T00:00:50.000"', "50000"),
         (np.datetime64("2020", "Y"), '"2020-01-01T00:00:00.000"', "1577836800000"),
     ],
 )
 def test_to_json_numpy_datetime_scalar_units(obj, iso, epoch):
-    # the "ujson" engine ignores the unit of timedelta64 and the multiplier of 10s
+    # the "ujson" engine ignores the unit of timedelta64
     ser = pd.Series([obj, np.array([obj])], dtype=object)
     for date_format, value in [("iso", iso), ("epoch", epoch)]:
         warn = pd.errors.Pandas4Warning if date_format == "epoch" else None
@@ -376,10 +377,32 @@ def test_to_json_numpy_datetime_scalar_units(obj, iso, epoch):
     assert result == f"{{{iso}:1}}"
 
 
-def test_to_json_numpy_timedelta_without_fixed_unit_raises():
-    ser = pd.Series([np.timedelta64(5, "M")], dtype=object)
-    with pytest.raises(TypeError, match="is not JSON serializable, use another unit"):
-        ser.to_json(engine="c")
+@pytest.mark.filterwarnings("ignore:The 'generic' unit:DeprecationWarning")
+def test_to_json_numpy_timedelta_without_unit():
+    # nanoseconds, like Timedelta. The "ujson" engine writes the number.
+    arr = np.array([5, "NaT"], dtype="m8")
+    ser = _object_series([arr[0], arr[1], arr])
+    result = ser.to_json(orient="records", date_format="iso", engine="c")
+    assert result == ('["P0DT0H0M0.000000005S",null,["P0DT0H0M0.000000005S",null]]')
+
+
+@pytest.mark.parametrize(
+    "obj, msg",
+    [
+        (np.datetime64(5, "10s"), "units containing a multiplier"),
+        (np.timedelta64(5, "10s"), "units containing a multiplier"),
+        (np.timedelta64(5, "M"), "Unit M is not supported"),
+    ],
+)
+def test_to_json_numpy_datetime_unsupported_unit_raises(obj, msg):
+    # like Timestamp and Timedelta. The "ujson" engine writes the number.
+    for ser in [
+        pd.Series([obj], dtype=object),
+        pd.Series([np.array([obj]), 1], dtype=object),
+        pd.Series([1], index=pd.Index([obj], dtype=object)),
+    ]:
+        with pytest.raises(ValueError, match=msg):
+            ser.to_json(date_format="iso", engine="c", default_handler=str)
 
 
 @pytest.mark.parametrize(
@@ -393,27 +416,57 @@ def test_to_json_numpy_timedelta_without_fixed_unit_raises():
     ids=lambda obj: type(obj).__name__,
 )
 def test_to_json_scalars_differ_from_ujson(obj, expected):
-    # the "ujson" engine raises for the NumPy scalars, and writes nine attributes
+    # the "ujson" engine raises for the NumPy scalars, and writes ten attributes
     # of an Interval
     result = _object_series([obj]).to_json(orient="records", engine="c")
     assert result == f"[{expected}]"
 
 
 @pytest.mark.parametrize(
-    "index",
+    "index, key",
     [
-        pd.Index([1.5, np.nan]),
-        pd.Index([1.5, None], dtype="Float64"),
-        pd.Index([1.5, None], dtype=object),
-        pd.Index(["1.5", None], dtype="str"),
-        pd.CategoricalIndex(["1.5", None]),
+        (pd.Index([np.nan]), "nan"),
+        (pd.Index([None], dtype="str"), "nan"),
+        (pd.Index([np.nan], dtype=object), "nan"),
+        (pd.CategoricalIndex([None]), "nan"),
+        (pd.CategoricalIndex(["a", None])[1:], "nan"),
+        (pd.Index([None], dtype=object), "None"),
+        (pd.Index([pd.NA], dtype=object), "<NA>"),
+        (pd.Index([None], dtype="Int64"), "<NA>"),
+        (pd.Index([None], dtype="string"), "<NA>"),
+        # the "ujson" engine writes "nan"
+        (pd.Index([None], dtype="Float64"), "<NA>"),
+        # the "ujson" engine writes "null"
+        (pd.Index([pd.NaT], dtype=object), "NaT"),
+        (pd.DatetimeIndex([None]), "NaT"),
+        (pd.TimedeltaIndex([None]), "NaT"),
+        (pd.PeriodIndex([None], freq="D"), "NaT"),
+        (pd.CategoricalIndex(pd.DatetimeIndex(["2020", None]))[1:], "NaT"),
     ],
-    ids=lambda index: str(index.dtype),
+    ids=lambda val: str(val.dtype) if isinstance(val, pd.Index) else val,
 )
-def test_to_json_missing_label(index):
-    # the key written by the "ujson" engine depends on the dtype
-    ser = pd.Series([1, 2], index=index)
-    assert ser.to_json(engine="c") == '{"1.5":1,"null":2}'
+@pytest.mark.parametrize("date_format", ["iso", "epoch"])
+@pytest.mark.filterwarnings("ignore:'epoch' date format is deprecated")
+def test_to_json_missing_label(index, key, date_format):
+    ser = pd.Series([1], index=index)
+    assert ser.to_json(engine="c", date_format=date_format) == f'{{"{key}":1}}'
+
+
+@pytest.mark.parametrize(
+    "dtype", ["int64[pyarrow]", "double[pyarrow]", "timestamp[ns][pyarrow]"]
+)
+def test_to_json_missing_label_pyarrow(dtype):
+    pytest.importorskip("pyarrow")
+    ser = pd.Series([1], index=pd.Index(pd.array([None], dtype=dtype)))
+    assert ser.to_json(engine="c", date_format="iso") == '{"<NA>":1}'
+
+
+def test_missing_datetime_label_roundtrip():
+    # with the "ujson" engine the labels are read back as strings
+    ser = pd.Series([1, 2], index=pd.DatetimeIndex(["2020-01-01", None]))
+    text = ser.to_json(engine="c", date_format="iso")
+    result = pd.read_json(StringIO(text), typ="series", engine="c")
+    tm.assert_series_equal(result, ser)
 
 
 @pytest.mark.parametrize("dtype", ["Float64", "double[pyarrow]"])
@@ -423,15 +476,15 @@ def test_to_json_nan_label_distinct_from_na(dtype):
     with pd.option_context("future.distinguish_nan_and_na", True):
         index = pd.Index(pd.array([1.5, np.nan, pd.NA], dtype=dtype))
         ser = pd.Series([1, 2, 3], index=index)
-        assert ser.to_json(engine="c") == '{"1.5":1,"NaN":2,"null":3}'
+        assert ser.to_json(engine="c") == '{"1.5":1,"nan":2,"<NA>":3}'
 
 
 @pytest.mark.parametrize(
     "labels, key",
     [
         ([1, "1"], '"1"'),
-        ([None, np.nan], '"null"'),
-        ([None, "null"], '"null"'),
+        ([None, "None"], '"None"'),
+        ([np.nan, "nan"], '"nan"'),
         (
             [pd.Timestamp("2020-01-01"), pd.Timestamp("2020-01-01 00:00:00.000001")],
             '"2020-01-01T00:00:00.000"',
@@ -455,9 +508,49 @@ def test_to_json_labels_with_same_key_raises(labels, key):
 
 
 @pytest.mark.parametrize("engine", ["ujson", "c"])
-def test_table_missing_column_label_roundtrip(engine):
+@pytest.mark.parametrize(
+    "keys, expected",
+    [
+        (["1.5", "<NA>"], pd.Index([1.5, pd.NA], dtype=object)),
+        (["1.5", "nan", "<NA>"], pd.Index([1.5, np.nan, pd.NA], dtype=object)),
+        (["1.5", "nan"], pd.Index([1.5, np.nan])),
+        # the integers would be equal as float64
+        (
+            [str(2**53), str(2**53 + 1), "<NA>"],
+            pd.Index([2**53, 2**53 + 1, pd.NA], dtype=object),
+        ),
+        # not dates
+        (["2020", "<NA>"], pd.Index([2020, pd.NA], dtype=object)),
+        (["2020-01-01", "<NA>"], pd.DatetimeIndex(["2020-01-01", None])),
+        (["x", "<NA>"], pd.Index(["x", "<NA>"])),
+        (["<NA>"], pd.Index(["<NA>"])),
+    ],
+)
+def test_read_json_na_label(engine, keys, expected):
+    data = ",".join(f'"{key}":{i}' for i, key in enumerate(keys))
+    values = list(range(len(keys)))
+
+    result = pd.read_json(StringIO(f"{{{data}}}"), typ="series", engine=engine)
+    tm.assert_series_equal(result, pd.Series(values, index=expected))
+
+    result = pd.read_json(StringIO(f"[{{{data}}}]"), orient="records", engine=engine)
+    tm.assert_frame_equal(result, pd.DataFrame([values], columns=expected))
+
+
+@pytest.mark.parametrize("engine", ["ujson", "c"])
+def test_read_json_na_string_label_split(engine):
+    # labels are values in this orient, where a missing one is null
+    df = pd.DataFrame({"a": [1, 2]}, index=["2020-01-01", "<NA>"])
+    text = df.to_json(orient="split")
+    result = pd.read_json(StringIO(text), orient="split", engine=engine)
+    tm.assert_frame_equal(result, df)
+
+
+@pytest.mark.parametrize("engine", ["ujson", "c"])
+@pytest.mark.parametrize("writer_engine", ["ujson", "c"])
+def test_table_missing_column_label_roundtrip(engine, writer_engine):
     df = pd.DataFrame({None: [1, 2], "b": [3, 4]})
-    text = df.to_json(orient="table", engine="c")
+    text = df.to_json(orient="table", engine=writer_engine)
     result = pd.read_json(StringIO(text), orient="table", engine=engine)
     tm.assert_frame_equal(result, df)
 
@@ -569,6 +662,26 @@ READER_TEXTS = {
     "split": '{"columns":["a","b"],"index":["x","y"],"data":[[1,"p"],[2,"q"]]}',
     "split_ragged": '{"columns":["a","b"],"index":[0,1],"data":[[1,2],[3]]}',
     "split_unknown_key": '{"columns":["a"],"data":[[1]],"other":1}',
+    "columns_different_labels": '{"a":{"z":1,"y":2,"x":3},"b":{"z":4,"x":5}}',
+    "columns_reordered_labels": '{"a":{"x":1,"y":2},"b":{"y":3,"x":4}}',
+    "columns_duplicate_labels": '{"a":{"x":1,"x":2},"b":{"x":3,"x":4}}',
+    "columns_scalar": '{"page":1,"results":[{"a":1},{"a":2}]}',
+    "columns_object_and_array": '{"a":{"x":1},"b":[1]}',
+    "columns_array_and_object": '{"a":[1],"b":{"x":1}}',
+    "columns_arrays_ragged": '{"a":[1,2],"b":[1]}',
+    "duplicate_columns": '{"a":[1,2],"b":[3,4],"a":[5,6]}',
+    "index_duplicate_labels": '{"x":{"a":1},"x":{"a":2}}',
+    "index_scalar_and_array": '{"r":1,"s":[2]}',
+    "rows_of_values": '[1,[2],{"b":3},null]',
+    "rows_ragged": "[[1,2],[3]]",
+    "rows_mixed": '[{"a":1},null]',
+    "rows_without_columns": "[{},{}]",
+    "split_duplicate_columns": '{"columns":["a","a"],"data":[[1,2]]}',
+    "split_missing_index": '{"columns":["a"],"index":[0,1],"data":[[1]]}',
+    "split_without_columns": '{"data":[[1]]}',
+    "split_without_rows": '{"columns":["a","b"],"index":[],"data":[]}',
+    "split_series": '{"name":"n","index":["x","x"],"data":[1,2]}',
+    "scalar": "1",
     "series": '{"a":1,"b":2.5}',
     "empty_array": "[]",
     "empty_object": "{}",
@@ -610,9 +723,208 @@ def test_read_json_matches_ujson(name, orient, kwargs):
         lambda: pd.read_json(StringIO(text), orient=orient, engine="c", **kwargs)
     )
     if isinstance(expected, type):
+        # an exception, or the warning about rows of different lengths
         assert result is expected
     else:
+        if "dtype_backend" in kwargs:
+            # differs, tested below
+            result.index = expected.index
         tm.assert_equal(result, expected, check_exact=True)
+
+
+@pytest.mark.parametrize("dtype_backend", ["numpy_nullable", "pyarrow"])
+@pytest.mark.parametrize(
+    "keys, labels",
+    [
+        (["1", "2"], pd.array([1, 2], dtype="Int64")),
+        # not exact as float64
+        ([str(2**53 + 1), "<NA>"], pd.array([2**53 + 1, None], dtype="Int64")),
+        ([str(2**64 - 1), "<NA>"], pd.array([2**64 - 1, None], dtype="UInt64")),
+        (["1.5", "<NA>"], pd.array([1.5, None], dtype="Float64")),
+        (["1.0", "2.0"], pd.array([1, 2], dtype="Float64")),
+        (["1.0", "<NA>"], pd.array([1, None], dtype="Float64")),
+        (["x", "y"], pd.array(["x", "y"], dtype="string")),
+        (["2020-01-01", "NaT"], pd.to_datetime(["2020-01-01", None])),
+    ],
+)
+def test_read_json_dtype_backend_index(dtype_backend, keys, labels):
+    # the "ujson" engine does not apply dtype_backend to the index
+    if dtype_backend == "pyarrow":
+        pytest.importorskip("pyarrow")
+    if dtype_backend == "pyarrow":
+        if labels.dtype == "Float64":
+            # convert_dtypes gives integers for whole numbers
+            labels = labels.astype("double[pyarrow]")
+        else:
+            labels = pd.Series(labels).convert_dtypes(dtype_backend="pyarrow")
+    expected = pd.DataFrame({"a": [0, 1]}).convert_dtypes(dtype_backend=dtype_backend)
+    expected.index = pd.Index(labels)
+
+    text = f'{{"{keys[0]}":0,"{keys[1]}":1}}'
+    kwargs = {"dtype_backend": dtype_backend, "engine": "c"}
+    result = pd.read_json(StringIO(f'{{"a":{text}}}'), **kwargs)
+    tm.assert_frame_equal(result, expected)
+    result = pd.read_json(StringIO(text), typ="series", **kwargs)
+    tm.assert_series_equal(result, expected["a"].rename(None))
+
+
+@pytest.mark.parametrize("distinguish", [True, False])
+@pytest.mark.parametrize(
+    "dtype_backend, dtype",
+    [("numpy_nullable", "Float64"), ("pyarrow", "double[pyarrow]")],
+)
+@pytest.mark.parametrize("labels", [[1.5, np.nan], [1.5, pd.NA], [1.5, np.nan, pd.NA]])
+def test_read_json_dtype_backend_index_nan_and_na(
+    distinguish, dtype_backend, dtype, labels
+):
+    # the labels are what the constructor gives for the option
+    if dtype_backend == "pyarrow":
+        pytest.importorskip("pyarrow")
+    keys = ",".join(f'"{label}":{i}' for i, label in enumerate(labels))
+    with pd.option_context("future.distinguish_nan_and_na", distinguish):
+        expected = pd.Index(pd.array(labels, dtype=dtype))
+        result = pd.read_json(
+            StringIO(f"{{{keys}}}"),
+            typ="series",
+            dtype_backend=dtype_backend,
+            engine="c",
+        ).index
+        # assert_index_equal does not support NaN in a pyarrow index
+        tm.assert_extension_array_equal(result.array, expected.array)
+        assert [str(label) for label in result] == [str(label) for label in expected]
+        if expected.is_unique:
+            ser = pd.Series(range(len(labels)), index=expected)
+            assert ser.to_json(engine="c") == (
+                f"{{{keys}}}" if distinguish else f"{{{keys}}}".replace("nan", "<NA>")
+            )
+
+        # a missing label is null
+        result = pd.read_json(
+            StringIO('{"columns":["a"],"index":[1.5,null],"data":[[1],[2]]}'),
+            orient="split",
+            dtype_backend=dtype_backend,
+            engine="c",
+        ).index
+        assert result[1] is pd.NA
+
+
+@pytest.mark.parametrize(
+    "text, kwargs, expected",
+    [
+        ('[{"a":1}]', {}, pd.RangeIndex(1)),
+        ('{"a":{"1":1}}', {"convert_axes": False}, pd.Index(["1"])),
+    ],
+)
+def test_read_json_dtype_backend_index_orients(text, kwargs, expected):
+    result = pd.read_json(
+        StringIO(text), dtype_backend="numpy_nullable", engine="c", **kwargs
+    )
+    tm.assert_index_equal(result.index, expected, exact=True)
+    # like the other readers
+    tm.assert_index_equal(result.columns, pd.Index(["a"]))
+
+
+@pytest.mark.parametrize(
+    "labels, dtype",
+    [
+        ("[1,null]", "Int64"),
+        # not exact as float64, and negative since large labels are read as dates
+        (f"[{-(2**53) - 1},null]", "Int64"),
+        ("[1.0,null]", "Float64"),
+        ("[1.0,2.0]", "Float64"),
+        (f"[{2**64 - 1},null]", "UInt64"),
+    ],
+)
+@pytest.mark.parametrize("data", ["[[1],[2]]", "[[18446744073709551615],[null]]"])
+def test_read_json_dtype_backend_index_split(labels, dtype, data):
+    kwargs = {"orient": "split", "dtype_backend": "numpy_nullable", "engine": "c"}
+    expected = pd.Index(pd.array(json.loads(labels), dtype=dtype))
+    text = f'{{"columns":["a"],"index":{labels},"data":{data}}}'
+    result = pd.read_json(StringIO(text), **kwargs)
+    tm.assert_index_equal(result.index, expected)
+    text = f'{{"index":{labels},"data":[1,2]}}'
+    result = pd.read_json(StringIO(text), typ="series", **kwargs)
+    tm.assert_index_equal(result.index, expected)
+
+
+@pytest.mark.parametrize("dtype_backend", ["numpy_nullable", "pyarrow"])
+@pytest.mark.parametrize(
+    "orient, text",
+    [
+        ("records", '[{"a":BIG},{"a":null}]'),
+        ("columns", '{"a":{"0":BIG,"1":null}}'),
+        ("split", '{"columns":["a"],"data":[[BIG],[null]]}'),
+        ("columns", '{"a":[BIG,null]}'),
+        ("index", '{"0":{"a":BIG},"1":{"a":null}}'),
+        ("index", '{"0":[BIG],"1":[null]}'),
+        ("values", "[[BIG],[null]]"),
+    ],
+)
+@pytest.mark.parametrize(
+    "value, dtype", [(2**53 + 1, "Int64"), (2**64 - 1, "UInt64"), (1, "Int64")]
+)
+def test_read_json_dtype_backend_integers_with_missing(
+    dtype_backend, orient, text, value, dtype
+):
+    # the "ujson" engine reads them as floats, which are not exact
+    if dtype_backend == "pyarrow":
+        pytest.importorskip("pyarrow")
+    expected = pd.Series([value, None], dtype=dtype)
+    expected = expected.convert_dtypes(dtype_backend=dtype_backend)
+    result = pd.read_json(
+        StringIO(text.replace("BIG", str(value))),
+        orient=orient,
+        dtype_backend=dtype_backend,
+        engine="c",
+    )
+    # the dtype of the index is tested above
+    expected.index = result.index
+    tm.assert_series_equal(result.iloc[:, 0], expected, check_names=False)
+
+
+def test_read_json_dtype_backend_integers_with_nan():
+    # NaN is a missing value, the integer is not converted to float64
+    result = pd.read_json(
+        StringIO(f'[{{"a":{2**53 + 1}}},{{"a":NaN}}]'),
+        dtype_backend="numpy_nullable",
+        engine="c",
+    )
+    expected = pd.DataFrame({"a": pd.array([2**53 + 1, None], dtype="Int64")})
+    tm.assert_frame_equal(result, expected)
+
+
+# large positive values are read as dates
+@pytest.mark.parametrize("value, dtype", [(-(2**53) - 1, "Int64"), (1, "Int64")])
+@pytest.mark.parametrize(
+    "orient, text",
+    [
+        ("index", '{"0":BIG,"1":null}'),
+        ("values", "[BIG,null]"),
+        ("split", '{"data":[BIG,null]}'),
+    ],
+)
+def test_read_json_series_dtype_backend_integers_with_missing(
+    orient, text, value, dtype
+):
+    result = pd.read_json(
+        StringIO(text.replace("BIG", str(value))),
+        orient=orient,
+        typ="series",
+        dtype_backend="numpy_nullable",
+        engine="c",
+    )
+    expected = pd.Series([value, None], dtype=dtype)
+    expected.index = result.index
+    tm.assert_series_equal(result, expected)
+
+
+@pytest.mark.parametrize("value, dtype", [(2**53 + 1, "Int64"), (2**64 - 1, "UInt64")])
+def test_read_json_table_large_integers_with_missing(value, dtype):
+    # exact without dtype_backend, since the schema has the dtype
+    df = pd.DataFrame({"a": pd.array([value, None], dtype=dtype)})
+    text = df.to_json(orient="table", engine="c")
+    result = pd.read_json(StringIO(text), orient="table", engine="c")
+    tm.assert_frame_equal(result, df)
 
 
 @pytest.mark.parametrize("dtype_backend", [None, "numpy_nullable"])
@@ -662,8 +974,10 @@ def test_read_json_special_numbers(text, expected):
         "[-]",
         '{"a":1,}',
         '["x\ty"]',
-        '["\\ud800x"]',
-        '["\\udc00"]',
+        f"[{2**64}_0]",
+        f"[{10**30}_0]",
+        f"[{10**30}x]",
+        f"[0{10**30}]",
     ],
 )
 @pytest.mark.parametrize("nested", [False, True])
@@ -672,6 +986,13 @@ def test_read_json_invalid_raises(text, nested):
         text = f'[{{"a":{text}}}]'
     with pytest.raises(ValueError, match="Invalid JSON"):
         pd.read_json(StringIO(text), engine="c")
+
+
+def test_read_json_lone_surrogate():
+    # the "ujson" engine drops a lone high surrogate
+    text = '[{"a":["\\ud800x"]},{"a":1}]'
+    result = pd.read_json(StringIO(text), engine="c")
+    tm.assert_frame_equal(result, pd.DataFrame({"a": [["\ud800x"], 1]}))
 
 
 def test_read_json_precise_float_raises():
@@ -710,18 +1031,19 @@ def test_read_json_strings_without_pyarrow():
 @pytest.mark.parametrize(
     "text, msg",
     [
-        ('{"key":b}', "unexpected value at position 7"),
-        ('[{"é":"日本","a":tru}]', "unexpected value at position 15"),
-        ('[{"a":1 "b":2}]', "missing or unexpected punctuation at position 8"),
-        ('[{"a":1}', "unclosed array or object, or text after the end"),
-        ('[{"a":1}] x', "unclosed array or object, or text after the end"),
-        ('["\\q"]', "invalid escape sequence in a string"),
-        ('["x', "unclosed string"),
-        ("", "no value found"),
+        ('{"key":b}', "Expecting value: line 1 column 8 (char 7)"),
+        ('[{"é":"日本","a":tru}]', "Expecting value: line 1 column 16 (char 15)"),
+        ('[{"a":1 "b":2}]', "Expecting ',' delimiter: line 1 column 9 (char 8)"),
+        ('[{"a":1}', "Expecting ',' delimiter: line 1 column 9 (char 8)"),
+        ('[{"a":1}] x', "Extra data: line 1 column 11 (char 10)"),
+        ('["\\q"]', "Invalid \\escape: line 1 column 3 (char 2)"),
+        ('["x', "Unterminated string starting at: line 1 column 2 (char 1)"),
+        ("", "Expecting value: line 1 column 1 (char 0)"),
+        ('[{"\\q":1}]', "Invalid \\escape: line 1 column 4 (char 3)"),
     ],
 )
 def test_read_json_parse_error_message(text, msg):
-    with pytest.raises(ValueError, match=f"^Invalid JSON: {msg}$"):
+    with pytest.raises(ValueError, match=re.escape(f"Invalid JSON: {msg}")):
         pd.read_json(StringIO(text), engine="c")
 
 

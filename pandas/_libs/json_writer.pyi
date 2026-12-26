@@ -3,8 +3,6 @@ from typing import Any
 
 import numpy as np
 
-def to_supported_unit(values: np.ndarray) -> np.ndarray: ...
-
 class Column:
     def __init__(
         self,
@@ -19,42 +17,24 @@ class JSONWriter:
     def __init__(
         self,
         force_ascii: bool = ...,
-        escape_slash: bool = ...,
         iso_dates: bool = ...,
         date_unit: str = ...,
         default_handler: Callable[[Any], Any] | None = ...,
-        nested: Callable[[Any], str] | None = ...,
+        nested: Callable[[JSONWriter, Any], None] | None = ...,
         indent: int = ...,
     ) -> None: ...
-    def keys(self, col: Column, nan_is_missing: bool = ...) -> list[bytes]: ...
-    def records(
+    def keys(self, col: Column, missing: str = ...) -> list[bytes]: ...
+    def raw(self, text: bytes) -> None: ...
+    def value(self, obj: object) -> None: ...
+    def column(
+        self, col: Column, labels: list[bytes] | None = ..., lines: bool = ...
+    ) -> None: ...
+    def rows(
         self,
         columns: list[Column],
-        keys: list[bytes],
         nrows: int,
+        keys: list[bytes] | None = ...,
         labels: list[bytes] | None = ...,
         lines: bool = ...,
-    ) -> str: ...
-    def table(
-        self,
-        schema: dict[str, Any] | None,
-        columns: list[Column],
-        keys: list[bytes],
-        nrows: int,
-    ) -> str: ...
-    def columns(
-        self, columns: list[Column], keys: list[bytes], labels: list[bytes]
-    ) -> str: ...
-    def values(self, columns: list[Column], nrows: int) -> str: ...
-    def split(
-        self,
-        names: Column,
-        index: Column | None,
-        columns: list[Column],
-        nrows: int,
-    ) -> str: ...
-    def array(self, col: Column) -> str: ...
-    def mapping(self, labels: list[bytes], col: Column) -> str: ...
-    def series_split(
-        self, name: object, index: Column | None, values: Column
-    ) -> str: ...
+    ) -> None: ...
+    def getvalue(self) -> str: ...
