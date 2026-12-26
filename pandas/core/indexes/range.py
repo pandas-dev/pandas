@@ -1095,14 +1095,15 @@ class RangeIndex(Index):
                         and (start_o - end_s) <= step_s
                     ):
                         return type(self)(start_r, end_r + step_s, step_s)
-                    if (
-                        (step_s % 2 == 0)
-                        and (abs(start_s - start_o) == step_s / 2)
-                        and (abs(end_s - end_o) == step_s / 2)
-                    ):
-                        # e.g. range(0, 10, 2) and range(1, 11, 2)
-                        #  but not range(0, 20, 4) and range(1, 21, 4) GH#44019
-                        return type(self)(start_r, end_r + step_s / 2, step_s / 2)  # type: ignore[arg-type]
+                    if step_s % 2 == 0:
+                        half_step = step_s // 2
+                        if (
+                            abs(start_s - start_o) == half_step
+                            and abs(end_s - end_o) == half_step
+                        ):
+                            # e.g. range(0, 10, 2) and range(1, 11, 2)
+                            #  but not range(0, 20, 4) and range(1, 21, 4) GH#44019
+                            return type(self)(start_r, end_r + half_step, half_step)
 
                 elif step_o % step_s == 0:
                     if (
