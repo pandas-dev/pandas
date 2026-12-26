@@ -146,8 +146,10 @@ def arrays_to_mgr(
         else:
             index = ensure_index(index)
 
-        # don't force copy because getting jammed in an ndarray anyway
-        arrays, refs = _homogenize(arrays, index, _resolve_dtypes(dtype, columns))
+        # when consolidating, also copy inputs it won't, see _homogenize
+        arrays, refs = _homogenize(
+            arrays, index, _resolve_dtypes(dtype, columns), copy=consolidate
+        )
         # _homogenize ensures
         #  - all(len(x) == len(index) for x in arrays)
         #  - all(x.ndim == 1 for x in arrays)
@@ -780,7 +782,7 @@ def _ensure_2d(values: np.ndarray) -> np.ndarray:
 
 
 def _homogenize(
-    data, index: Index, dtypes: list[DtypeObj | None]
+    data, index: Index, dtypes: list[DtypeObj | None], copy: bool
 ) -> tuple[list[ArrayLike], list[Any]]:
     oindex = None
     homogenized = []
@@ -822,7 +824,18 @@ def _homogenize(
                     # Fast path: use lib.fast_multiget for dicts without missing keys
                     val = lib.fast_multiget(val, oindex._values, default=np.nan)  # type: ignore[arg-type]
 
-            val = sanitize_array(val, index, dtype=val_dtype, copy=False)
+            arr = sanitize_array(val, index, dtype=val_dtype, copy=False)
+            if (
+                copy
+                and val_dtype is None
+                and isinstance(val, np.ndarray)
+                and isinstance(arr, NDArrayBackedExtensionArray)
+                and np.may_share_memory(arr._ndarray, val)
+            ):
+                # consolidating copies the input if it stays a numpy array, but
+                #  inference can wrap it, e.g. object strings as python-storage str
+                arr = arr.copy()
+            val = arr
             com.require_length_match(val, index)
             refs.append(None)
 
