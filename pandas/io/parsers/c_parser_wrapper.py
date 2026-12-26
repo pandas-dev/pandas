@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
+import csv
 from typing import (
     TYPE_CHECKING,
     Any,
@@ -81,6 +82,8 @@ class CParserWrapper(ParserBase):
         super().__init__(kwds)
         self.kwds = kwds
         kwds = kwds.copy()
+
+        self._str_is_text = kwds.get("quoting") == csv.QUOTE_NONNUMERIC
 
         self.low_memory = kwds.pop("low_memory", False)
         self._exhausted = False

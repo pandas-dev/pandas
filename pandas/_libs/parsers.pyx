@@ -232,6 +232,9 @@ cdef extern from "pandas/parser/tokenizer.h":
         uint64_t words_cap
         uint64_t max_words_needed  # most word slots any reservation needed
 
+        # Whether each word was quoted; NULL unless quoting=QUOTE_NONNUMERIC
+        uint8_t *word_quoted
+
         int64_t word_start       # position start of current field
 
         int64_t *line_start      # position in words for start of line
@@ -475,6 +478,8 @@ cdef class TextReader:
         object _buffer_ref  # keeps pre-loaded bytes alive during parse
         bint low_memory_chunking
         dict deferred_cat_cols  # dict[int, CategoricalDtype]
+        # the deferred_cat_cols whose categories stay text; see _has_quoted_value
+        set deferred_text_cat_cols  # set[int]
         str _pa_target  # cached _string_convert target; None = unresolved
         # Let the pyarrow string fast path return raw _PendingStringColumn
         # handles instead of ExtensionArrays; the c_parser_wrapper layer
@@ -1048,6 +1053,7 @@ cdef class TextReader:
         self._check_not_closed()
         self.low_memory_chunking = True
         self.deferred_cat_cols = {}
+        self.deferred_text_cat_cols = set()
 
         if self.datetime_cols:
             # Per-chunk fastpath state keyed by column; see _DatetimeChunkState.
@@ -1115,6 +1121,9 @@ cdef class TextReader:
                     )
                 chunks[chunk_idx][col] = strs
 
+    cdef bint _has_user_bools(self):
+        return bool(self.user_true_set or self.user_false_set)
+
     cdef tuple _categorical_convert_options(self):
         """
         Parser options feeding category inference, shared by the deferred
@@ -1145,10 +1154,13 @@ cdef class TextReader:
         for i, dtype in self.deferred_cat_cols.items():
             cat = data[i]
             array_type = dtype.construct_array_type()
+            is_text = i in self.deferred_text_cat_cols
             converted = array_type._maybe_convert_categories(
                 cat.categories, true_values=true_values,
-                false_values=false_values, convert_numeric=convert_numeric,
-                convert_bool=True, float_only=float_only,
+                false_values=false_values,
+                convert_numeric=convert_numeric and not is_text,
+                convert_bool=not is_text or self._has_user_bools(),
+                float_only=float_only,
                 bool_case_insensitive=True)
             if converted is None:
                 # no conversion applies, but union_categoricals still left the
@@ -1158,6 +1170,7 @@ cdef class TextReader:
             data[i] = array_type._from_converted_categories(
                 converted, cat._codes, ordered=dtype.ordered)
         self.deferred_cat_cols = {}
+        self.deferred_text_cat_cols = set()
 
     cdef _tokenize_rows(self, uint64_t nrows):
         cdef:
@@ -1304,6 +1317,7 @@ cdef class TextReader:
             object name, col_dtype = None
             set na_fset
             bint na_filter = 0
+            bint is_text
 
         for i in range(self.table_width):
             if i < self.leading_cols:
@@ -1353,7 +1367,17 @@ cdef class TextReader:
             else:
                 na_filter = 0
 
-            if numeric_ok and col_dtype is None and i not in self.noconvert:
+            # GH#35713 quoted values are text, so only true_values and
+            #  false_values can convert the column
+            is_text = (
+                col_dtype is None
+                and i not in self.noconvert
+                and _has_quoted_value(self.parser, i, start, end,
+                                      na_filter, na_hashset)
+            )
+
+            if (numeric_ok and col_dtype is None and not is_text
+                    and i not in self.noconvert):
                 # The cascade's own first verdict; a later token that breaks
                 # it sends the column back through the whole cascade.
                 kind = self._first_token_kind(i, start, end, na_filter,
@@ -1368,9 +1392,19 @@ cdef class TextReader:
             # Attempt to parse tokens and infer dtype of the column.
             # Should return as the desired dtype (inferred or specified).
             nqueued = len(batch)
-            col_res, na_count, na_mask = self._convert_tokens(
-                i, start, end, name, na_filter, na_hashset,
-                na_fset, col_dtype)
+            if is_text:
+                col_res = na_mask = None
+                if self._has_user_bools():
+                    col_res, na_count = _try_bool_flex(
+                        self.parser, i, start, end, na_filter, na_hashset,
+                        self.true_set, self.false_set)
+                if col_res is None:
+                    col_res, na_count = self._string_convert(
+                        i, start, end, na_filter, na_hashset, allow_pyarrow=True)
+            else:
+                col_res, na_count, na_mask = self._convert_tokens(
+                    i, start, end, name, na_filter, na_hashset,
+                    na_fset, col_dtype)
 
             if len(batch) != nqueued:
                 results[i] = _BATCHED_COLUMN
@@ -1728,6 +1762,8 @@ cdef class TextReader:
                 self.encoding_errors)
 
             array_type = dtype.construct_array_type()
+            is_text = dtype.categories is None and _has_quoted_value(
+                self.parser, i, start, end, na_filter, na_hashset)
             if self.low_memory_chunking and dtype.categories is None:
                 # GH#56044 chunks could each infer a different category dtype,
                 #  breaking union_categoricals; defer inference to
@@ -1738,6 +1774,8 @@ cdef class TextReader:
                 #  categories arrive in the observation order the non-chunked
                 #  path sees, rather than a per-chunk sorted one.
                 self.deferred_cat_cols[i] = dtype
+                if is_text:
+                    self.deferred_text_cat_cols.add(i)
                 cat = array_type._from_inferred_categories(
                     cats, codes, None, sort_categories=False)
                 return cat, na_count, None
@@ -1751,7 +1789,8 @@ cdef class TextReader:
                 cats = Index(cats, copy=False)
                 converted = array_type._maybe_convert_categories(
                     cats, true_values=true_values, false_values=false_values,
-                    convert_numeric=convert_numeric, convert_bool=True,
+                    convert_numeric=convert_numeric and not is_text,
+                    convert_bool=not is_text or self._has_user_bools(),
                     float_only=float_only, bool_case_insensitive=True)
                 cat = array_type._from_converted_categories(
                     cats if converted is None else converted, codes,
@@ -3768,6 +3807,37 @@ cdef ndarray _wrap_malloc_array(void *data, Py_ssize_t lines, int typenum):
     Py_INCREF(capsule)
     cnp.PyArray_SetBaseObject(arr, capsule)
     return arr
+
+
+cdef bint _has_quoted_value(parser_t *parser, int64_t col,
+                            int64_t line_start, int64_t line_end,
+                            bint na_filter,
+                            const kh_str_starts_t *na_hashset):
+    """
+    Whether quoting=QUOTE_NONNUMERIC makes this column text (GH#35713).
+
+    A quoted NA value does not count: to_csv writes a missing number as "".
+    """
+    cdef:
+        Py_ssize_t lines = line_end - line_start
+        coliter_t it
+        const char *word = NULL
+        c_int64_t token_idx = 0
+
+    if parser.word_quoted == NULL:
+        return False
+
+    with nogil:
+        coliter_setup(&it, parser, col, line_start)
+        for _ in range(lines):
+            word = coliter_next_with_idx(&it, &token_idx)
+            if token_idx < 0 or not parser.word_quoted[token_idx]:
+                continue
+            if na_filter and kh_get_str_starts_item(
+                    na_hashset, word, <size_t>_token_len(parser, token_idx)):
+                continue
+            return True
+    return False
 
 
 # The _probe_* helpers parse only the first non-NA token of a column, nogil,

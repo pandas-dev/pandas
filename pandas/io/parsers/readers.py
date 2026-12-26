@@ -1751,6 +1751,9 @@ def read_csv(
         characters are quoted (e.g., characters defined
         in ``quotechar``, ``delimiter``,
         or ``lineterminator``.
+        With ``csv.QUOTE_NONNUMERIC``, quoted values are read as text unless
+        ``dtype``, ``converters``, ``true_values`` or ``false_values`` says
+        otherwise.
     doublequote : bool, default True
         When ``quotechar`` is specified and ``quoting`` is not ``QUOTE_NONE``, indicate
         whether or not to interpret two consecutive ``quotechar`` elements INSIDE a
@@ -2377,6 +2380,9 @@ def read_table(
         characters are quoted (e.g., characters defined
         in ``quotechar``, ``delimiter``,
         or ``lineterminator``.
+        With ``csv.QUOTE_NONNUMERIC``, quoted values are read as text unless
+        ``dtype``, ``converters``, ``true_values`` or ``false_values`` says
+        otherwise.
     doublequote : bool, default True
        When ``quotechar`` is specified and ``quoting`` is not ``QUOTE_NONE``, indicate
        whether or not to interpret two consecutive ``quotechar`` elements INSIDE a

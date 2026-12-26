@@ -170,6 +170,10 @@ class ParserBase:
 
         self._first_chunk = True
 
+        # Set by the engines when a str they produced was quoted in the file and
+        # so is text whatever it looks like (quoting=csv.QUOTE_NONNUMERIC).
+        self._str_is_text = False
+
         self.usecols, self.usecols_dtype = _validate_usecols_arg(kwds["usecols"])
 
         # Fallback to error to pass a sketchy test(test_override_set_noconvert_columns)
@@ -449,8 +453,26 @@ class ParserBase:
                 or index_converter
             )
 
+            index_dtype = cast_type
+            if cast_type is None and not isinstance(self.dtype, dict):
+                index_dtype = self.dtype
+            # date_converter returns str for unquoted values that are not dates
+            is_text = (
+                index_dtype is None
+                and not index_converter
+                and not self._should_parse_dates(i)
+                and is_object_dtype(arr.dtype)
+                and self._has_text(arr, col_na_values | col_na_fvalues)
+            )
+            if not self._should_parse_dates(i):
+                arr = self._replace_quoted_separators(arr, index_dtype, index_converter)
+
             arr, _ = self._infer_types(
-                arr, col_na_values | col_na_fvalues, cast_type is None, try_num_bool
+                arr,
+                col_na_values | col_na_fvalues,
+                cast_type is None,
+                try_num_bool,
+                is_text,
             )
             if cast_type is not None:
                 # Don't perform RangeIndex inference
@@ -522,9 +544,33 @@ class ParserBase:
 
         return noconvert_columns
 
+    def _replace_quoted_separators(self, values, dtype, has_converter: bool = False):
+        """
+        Hook for the python engine, which does not replace them while parsing.
+        """
+        return values
+
+    @final
+    def _has_text(self, values, na_values) -> bool:
+        """
+        Whether quoting=csv.QUOTE_NONNUMERIC makes this column text (GH#35713).
+
+        A quoted NA value does not count: to_csv writes a missing number as "".
+        Neither does "", which csv.reader also returns for an unquoted empty field.
+        """
+        return self._str_is_text and any(
+            isinstance(val, str) and val != "" and val not in na_values
+            for val in values
+        )
+
     @final
     def _infer_types(
-        self, values, na_values, no_dtype_specified, try_num_bool: bool = True
+        self,
+        values,
+        na_values,
+        no_dtype_specified,
+        try_num_bool: bool = True,
+        is_text: bool = False,
     ) -> tuple[ArrayLike, int]:
         """
         Infer types of values, possibly casting
@@ -536,6 +582,9 @@ class ParserBase:
         no_dtype_specified: Specifies if we want to cast explicitly
         try_num_bool : bool, default try
            try to cast values to numeric (first preference) or boolean
+        is_text : bool, default False
+           the column is text; see _has_text. Only true_values and false_values
+           can convert it.
 
         Returns
         -------
@@ -560,7 +609,10 @@ class ParserBase:
         )
         result: ArrayLike
 
-        if try_num_bool and is_object_dtype(values.dtype):
+        if is_text:
+            na_count = parsers.sanitize_objects(values, na_values)
+            result = values
+        elif try_num_bool and is_object_dtype(values.dtype):
             # exclude e.g DatetimeIndex here
             try:
                 result, result_mask = lib.maybe_convert_numeric(
@@ -603,17 +655,18 @@ class ParserBase:
             and try_num_bool
             and (len(result) == 0 or not isinstance(result[0], int))
         ):
-            result, bool_mask = libops.maybe_convert_bool(
-                np.asarray(values),
-                true_values=self.true_values,
-                false_values=self.false_values,
-                convert_to_masked_nullable=non_default_dtype_backend,  # type: ignore[arg-type]
-            )
-            if result.dtype == np.bool_ and non_default_dtype_backend:
-                if bool_mask is None:
-                    bool_mask = np.zeros(result.shape, dtype=np.bool_)
-                result = BooleanArray(result, bool_mask)
-            elif result.dtype == np.object_ and non_default_dtype_backend:
+            if not is_text or self.true_values or self.false_values:
+                result, bool_mask = libops.maybe_convert_bool(
+                    np.asarray(values),
+                    true_values=self.true_values,
+                    false_values=self.false_values,
+                    convert_to_masked_nullable=non_default_dtype_backend,  # type: ignore[arg-type]
+                )
+                if result.dtype == np.bool_ and non_default_dtype_backend:
+                    if bool_mask is None:
+                        bool_mask = np.zeros(result.shape, dtype=np.bool_)
+                    result = BooleanArray(result, bool_mask)
+            if result.dtype == np.object_ and non_default_dtype_backend:
                 # read_excel sends array of datetime objects
                 if lib.is_string_array(values, skipna=True):
                     dtype = StringDtype()

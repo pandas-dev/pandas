@@ -209,6 +209,7 @@ parser_t *parser_new(void) { return (parser_t *)calloc(1, sizeof(parser_t)); }
 static void parser_clear_data_buffers(parser_t *self) {
   free_if_not_null((void **)&self->stream);
   free_if_not_null((void **)&self->word_ends);
+  free_if_not_null((void **)&self->word_quoted);
   free_if_not_null((void **)&self->line_start);
   free_if_not_null((void **)&self->line_fields);
 }
@@ -243,6 +244,8 @@ int parser_init(parser_t *self) {
 
   self->stream = NULL;
   self->word_ends = NULL;
+  self->word_quoted = NULL;
+  self->word_quoted_cap = 0;
   self->line_start = NULL;
   self->line_fields = NULL;
   self->error_msg = NULL;
@@ -347,6 +350,19 @@ static int make_stream_space(parser_t *self, size_t nbytes) {
 
   if (status != 0) {
     return PARSER_OUT_OF_MEMORY;
+  }
+
+  // Unset flags must read as 0, since only quoted words write theirs.
+  if (self->quoting == QUOTE_NONNUMERIC &&
+      self->word_quoted_cap < self->words_cap) {
+    uint8_t *newptr = (uint8_t *)realloc(self->word_quoted, self->words_cap);
+    if (newptr == NULL) {
+      return PARSER_OUT_OF_MEMORY;
+    }
+    memset(newptr + self->word_quoted_cap, 0,
+           self->words_cap - self->word_quoted_cap);
+    self->word_quoted = newptr;
+    self->word_quoted_cap = self->words_cap;
   }
 
   /*
@@ -1526,6 +1542,9 @@ static int tokenize_bytes(parser_t *self, uint64_t line_limit,
       } else if (IS_QUOTE(c)) {
         // start quoted field
         self->state = IN_QUOTED_FIELD;
+        if (self->word_quoted != NULL) {
+          self->word_quoted[self->words_len] = 1;
+        }
       } else if (IS_ESCAPE_CHAR(c)) {
         // possible escaped character
         self->state = ESCAPED_CHAR;
@@ -1872,6 +1891,11 @@ int parser_consume_rows(parser_t *self, uint64_t nrows) {
 
     self->word_ends[i] = self->word_ends[offset] - char_count;
   }
+  if (self->word_quoted != NULL) {
+    const uint64_t words_left = self->words_len - word_deletions;
+    memmove(self->word_quoted, self->word_quoted + word_deletions, words_left);
+    memset(self->word_quoted + words_left, 0, word_deletions);
+  }
   self->words_len -= word_deletions;
 
   /* move current word start position */
@@ -1913,6 +1937,14 @@ int parser_trim_buffers(parser_t *self) {
     }
     self->word_ends = (int64_t *)newptr;
     self->words_cap = new_cap;
+  }
+  if (self->word_quoted != NULL && self->words_cap < self->word_quoted_cap) {
+    void *newptr = realloc(self->word_quoted, self->words_cap);
+    if (newptr == NULL) {
+      return PARSER_OUT_OF_MEMORY;
+    }
+    self->word_quoted = (uint8_t *)newptr;
+    self->word_quoted_cap = self->words_cap;
   }
 
   /* trim stream; words are stream offsets, so nothing needs rebasing */
