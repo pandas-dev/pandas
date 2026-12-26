@@ -53,8 +53,9 @@ in it, so these pick more benchmarks than needed.
 four times for all benchmarks. A cloud machine can get several percent faster or slower
 within minutes, and this keeps that out of the comparison. A benchmark is reported only
 if at least three runs worked in both, the middle values are more than 10% apart and
-every run of one version is slower than every run of the other. Small changes are
-therefore missed. The full timings, and why each benchmark was chosen, are in the
+every run of one version is slower than every run of the other. If they are 5 to 10%
+apart, it is listed as a possible small change, because noise can look like that too:
+in a run of 200 unrelated timings, 2 did. Smaller changes are missed. The full timings, and why each benchmark was chosen, are in the
 artifact of the workflow run.
 
 ## Security
@@ -107,7 +108,7 @@ these files are on it.
 ## Cost
 
 A run costs about as much as the machine does for its length: $0.55 an hour in December
-2026. Timing 49 benchmarks takes about 17 minutes, or $0.15. The longest possible run
+2026. Timing 49 benchmarks takes about 16 minutes, or $0.15. The longest possible run
 costs about $1.90. The machine has a whole processor core for each of its CPUs, so that
 nothing else shares the core that is timed. The budget in `setup.bicep` sends mail and
 does not stop anything. A machine that is left behind is deleted within about seven

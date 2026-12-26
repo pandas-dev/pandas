@@ -18,6 +18,7 @@ MAX_BYTES = 20_000_000
 MAX_ROWS = 30
 MAX_NAMES = 10
 FACTOR = 1.1
+SMALL_FACTOR = 1.05
 MIN_RUNS = 3  # With fewer, noise often looks like a change
 SCALES = {
     "seconds": ((1, "s"), (1e-3, "ms"), (1e-6, "μs"), (1e-9, "ns")),
@@ -55,14 +56,15 @@ def show(value: float, unit: object) -> str:
 
 def compare(timings: object) -> dict[str, list[Any]]:
     """
-    Sort the timings into slower, faster, same, failed and unsure.
+    Sort the timings into slower, faster, small, same, failed and unsure.
 
     A difference counts only if the middle values are 10% apart and every run of
     one version was slower than every run of the other. In a test of one build
-    against itself, that removed all the false alarms.
+    against itself, that removed all the false alarms. A difference of 5 to 10% that
+    is as clear is small: it may be real, but noise can look like that too.
     """
     groups: dict[str, list[Any]] = {
-        name: [] for name in ("slower", "faster", "same", "failed", "unsure")
+        name: [] for name in ("slower", "faster", "small", "same", "failed", "unsure")
     }
     for timing in timings if isinstance(timings, list) else ():
         if not isinstance(timing, dict):
@@ -82,10 +84,15 @@ def compare(timings: object) -> dict[str, list[Any]]:
             groups["slower"].append(row)
         elif ratio < 1 / FACTOR and max(head) < min(base):
             groups["faster"].append(row)
+        elif (ratio > SMALL_FACTOR and min(head) > max(base)) or (
+            ratio < 1 / SMALL_FACTOR and max(head) < min(base)
+        ):
+            groups["small"].append(row)
         else:
             groups["same"].append(row)
     groups["slower"].sort(key=lambda row: -row[0])
     groups["faster"].sort(key=lambda row: row[0])
+    groups["small"].sort(key=lambda row: -row[0])
     return groups
 
 
@@ -155,14 +162,19 @@ def write_comment(
     slower, faster = len(speed["slower"]), len(speed["faster"])
     larger, smaller = len(memory["slower"]), len(memory["faster"])
     differ = slower + faster + larger + smaller
-    compared = differ + len(groups["same"])
+    small = len(groups["small"])
+    compared = differ + small + len(groups["same"])
     if not compared:
         summary = "**Nothing could be compared**"
     elif differ:
         parts = [f"{slower} slower, {faster} faster"] if slower or faster else []
         if larger or smaller:
             parts.append(f"{larger} with more memory, {smaller} with less")
+        if small:
+            parts.append(f"{small} possibly changed a little")
         summary = f"**{', '.join(parts)}**, {len(groups['same'])} same"
+    elif small:
+        summary = f"**No clear change**, but {small} possibly changed a little,"
     else:
         summary = "**No change**"
     chosen = f"{compared or total} timings"
@@ -180,6 +192,13 @@ def write_comment(
     lines += table("Faster", speed["faster"])
     lines += table("More memory", memory["slower"])
     lines += table("Less memory", memory["faster"])
+    if small:
+        lines += table("Possible small changes", groups["small"])
+        lines += [
+            "These differ by 5 to 10%. Noise can look like that too, so run them again "
+            "before you rely on them.",
+            "",
+        ]
     if groups["failed"] or groups["unsure"]:
         only_head = sum(head and not base for _, base, head in groups["failed"])
         only_base = sum(base and not head for _, base, head in groups["failed"])
@@ -203,7 +222,7 @@ def write_comment(
                 lines.append(f"- {len(broken) - MAX_ROWS} more")
             lines.append("")
     shares = results.get("shares")
-    if isinstance(shares, dict) and isinstance(changed, dict) and not differ:
+    if isinstance(shares, dict) and isinstance(changed, dict) and not differ + small:
         most = max((v for x in shares.values() for v in numbers([x])), default=0)
         # The share is not known if Python can run the changed code without a call.
         if 0 < most < FACTOR - 1 and not changed.get("unseen"):
@@ -217,7 +236,7 @@ def write_comment(
     machine = clean(results.get("machine") or "unknown machine")
     lines.append(
         f"<sub>Both versions took turns on one `{machine}`, {rounds} runs each. "
-        f"Changes under 10%, or within the noise, count as the same. {link}</sub>"
+        f"Changes under 5%, or within the noise, count as the same. {link}</sub>"
     )
     return "\n".join(lines) + "\n"
 

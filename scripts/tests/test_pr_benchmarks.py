@@ -761,7 +761,11 @@ def test_choose_takes_turns_between_benchmarks():
     [
         ([1.5, 1.6, 1.7], "slower"),
         ([0.5, 0.6, 0.7], "faster"),
-        ([1.05, 1.05, 1.05], "same"),
+        ([1.08, 1.09, 1.12], "small"),
+        ([0.90, 0.93, 0.94], "small"),
+        # 8% apart, but the runs overlap
+        ([1.0, 1.08, 1.09], "same"),
+        ([1.04, 1.04, 1.04], "same"),
         # The middle value is far off, but the runs overlap
         ([1.0, 1.5, 1.6], "same"),
         ([], "failed"),
@@ -810,6 +814,17 @@ def test_comment_counts_only_what_was_compared():
     text = comment(("a", [1.0] * 3, [1.0] * 3), ("b", [1.0], [2.0]))
     assert "**No change** in 1 timings" in text
     assert "1 ran too few times" in text
+
+
+def test_comment_with_small_changes():
+    small = ("a", [1.0] * 3, [1.08] * 3)
+    text = comment(small, ("b", [1.0] * 3, [1.0] * 3))
+    assert "**No clear change**, but 1 possibly changed a little, in 2 timings" in text
+    assert "### Possible small changes" in text
+    assert "| 1.08 | `a` |" in text
+
+    text = comment(small, ("b", [1.0] * 3, [2.0] * 3))
+    assert "**1 slower, 0 faster, 1 possibly changed a little**, 0 same" in text
 
 
 def test_comment_after_an_incomplete_search():
