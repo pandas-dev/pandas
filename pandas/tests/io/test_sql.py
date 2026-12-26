@@ -35,6 +35,7 @@ import pandas.util._test_decorators as td
 
 import pandas as pd
 import pandas._testing as tm
+from pandas.tests.extension.array_with_attr import FloatAttrArray
 from pandas.util.version import Version
 
 from pandas.io import sql
@@ -998,6 +999,30 @@ adbc_connectable_types = [
     pytest.param("postgresql_adbc_types", marks=pytest.mark.db),
     "sqlite_adbc_types",
 ]
+
+
+@pytest.mark.db
+def test_adbc_has_table_schema_with_no_tables(postgresql_adbc_conn):
+    # GH 59841
+    conn = postgresql_adbc_conn
+    schema = f"pandas_empty_schema_{uuid.uuid4().hex}"
+    table_name = "test_table"
+
+    with conn.cursor() as cur:
+        cur.execute(f"CREATE SCHEMA {schema}")
+    conn.commit()
+
+    try:
+        pandas_sql = sql.ADBCDatabase(conn)
+        assert not pandas_sql.has_table(table_name, schema=schema)
+
+        df = pd.DataFrame({"a": [1]})
+        assert df.to_sql(table_name, conn, schema=schema, index=False) == 1
+        assert pandas_sql.has_table(table_name, schema=schema)
+    finally:
+        with conn.cursor() as cur:
+            cur.execute(f"DROP SCHEMA IF EXISTS {schema} CASCADE")
+        conn.commit()
 
 
 all_connectable = [*sqlalchemy_connectable, "sqlite_buildin", *adbc_connectable]
@@ -2303,9 +2328,13 @@ def test_api_get_schema_with_schema(conn, request, test_frame1):
                 strict=True,
             )
         )
+    conn_name = conn
     conn = request.getfixturevalue(conn)
     create_sql = sql.get_schema(test_frame1, "test", con=conn, schema="pypi")
-    assert "CREATE TABLE pypi." in create_sql
+    if conn_name == "sqlite_buildin":
+        assert 'CREATE TABLE "pypi"."test"' in create_sql
+    else:
+        assert "CREATE TABLE pypi." in create_sql
 
 
 @pytest.mark.parametrize("conn", all_connectable)
@@ -2348,6 +2377,8 @@ def test_api_get_schema_keys(conn, request, test_frame1):
 
     if "mysql" in conn_name:
         constraint_sentence = "CONSTRAINT test_pk PRIMARY KEY (`Col1`)"
+    elif conn_name == "sqlite_buildin":
+        constraint_sentence = 'CONSTRAINT "test_pk" PRIMARY KEY ("Col1")'
     else:
         constraint_sentence = 'CONSTRAINT test_pk PRIMARY KEY ("Col1")'
     assert constraint_sentence in create_sql
@@ -2356,6 +2387,8 @@ def test_api_get_schema_keys(conn, request, test_frame1):
     create_sql = sql.get_schema(test_frame1, "test", con=conn, keys=["A", "B"])
     if "mysql" in conn_name:
         constraint_sentence = "CONSTRAINT test_pk PRIMARY KEY (`A`, `B`)"
+    elif conn_name == "sqlite_buildin":
+        constraint_sentence = 'CONSTRAINT "test_pk" PRIMARY KEY ("A", "B")'
     else:
         constraint_sentence = 'CONSTRAINT test_pk PRIMARY KEY ("A", "B")'
     assert constraint_sentence in create_sql
@@ -2433,6 +2466,31 @@ def test_api_categorical(conn, request):
     res = sql.read_sql_query("SELECT * FROM test_categorical", conn)
 
     tm.assert_frame_equal(res, df)
+
+
+@pytest.mark.parametrize("conn", [*sqlalchemy_connectable, "sqlite_buildin"])
+@pytest.mark.parametrize(
+    "values, expected",
+    [
+        (pd.Categorical([1, 2, 1]), [1, 2, 1]),
+        (FloatAttrArray(np.array([1.5, np.nan])), [1.5, np.nan]),
+    ],
+    ids=["categorical", "third-party-ea"],
+)
+def test_api_column_type_from_values(conn, request, values, expected):
+    # GH#43783 the SQL column type is inferred from the values, not TEXT
+    if isinstance(values, FloatAttrArray) and "psycopg2" in conn:
+        # psycopg2 writes numpy 2 scalars by their repr, e.g. np.float64(1.5)
+        pytest.skip("psycopg2 cannot store the np.float64 scalars this EA yields")
+    conn = request.getfixturevalue(conn)
+    if sql.has_table("test_column_type", conn):
+        with sql.SQLDatabase(conn, need_transaction=True) as pandasSQL:
+            pandasSQL.drop_table("test_column_type")
+
+    pd.DataFrame({"a": values}).to_sql(name="test_column_type", con=conn, index=False)
+    result = sql.read_sql_query("SELECT * FROM test_column_type", conn)
+
+    tm.assert_frame_equal(result, pd.DataFrame({"a": expected}))
 
 
 @pytest.mark.parametrize("conn", all_connectable)
@@ -2728,11 +2786,38 @@ def test_sqlalchemy_integer_mapping(conn, request, integer, expected):
 
 
 @pytest.mark.parametrize("conn", sqlalchemy_connectable)
+@pytest.mark.parametrize(
+    "values, expected",
+    [
+        (np.array([0, 1], dtype="int8"), "SMALLINT"),
+        (np.array([0, 1], dtype="int32"), "INTEGER"),
+        (pd.to_datetime(["2020-01-01", "2020-01-02"]), "DATETIME"),
+        (pd.to_datetime(["2020-01-01", "2020-01-02"]).tz_localize("UTC"), "TIMESTAMP"),
+        # written as Timedelta objects, not the integers a timedelta64 column gets
+        (pd.to_timedelta(["1s", "2s"]), "TEXT"),
+    ],
+)
+def test_sqlalchemy_categorical_mapping(conn, request, values, expected):
+    # GH#43783 a categorical is mapped like its categories
+    conn = request.getfixturevalue(conn)
+    df = pd.DataFrame({"a": pd.Categorical(values)})
+    with sql.SQLDatabase(conn) as db:
+        table = sql.SQLTable("test_type", db, frame=df)
+
+        result = str(table.table.c.a.type)
+    assert result == expected
+
+
+@pytest.mark.parametrize("conn", sqlalchemy_connectable)
 @pytest.mark.parametrize("integer", ["uint64", "UInt64"])
-def test_sqlalchemy_integer_overload_mapping(conn, request, integer):
+@pytest.mark.parametrize("categorical", [False, True])
+def test_sqlalchemy_integer_overload_mapping(conn, request, integer, categorical):
     conn = request.getfixturevalue(conn)
     # GH35076 Map pandas integer to optimal SQLAlchemy integer type
     df = pd.DataFrame([0, 1], columns=["a"], dtype=integer)
+    if categorical:
+        # GH#43783 a categorical is mapped like its categories
+        df = df.astype("category")
     with sql.SQLDatabase(conn) as db:
         with pytest.raises(
             ValueError, match="Unsigned 64 bit integer datatype is not supported"
@@ -4772,6 +4857,29 @@ def test_xsqlite_schema(sqlite_buildin):
     cur.execute(create_sql)
 
 
+@pytest.mark.parametrize(
+    "name, expected",
+    [
+        ("my table", 'CONSTRAINT "my table_pk" PRIMARY KEY ("A")'),
+        ('my "table', 'CONSTRAINT "my ""table_pk" PRIMARY KEY ("A")'),
+        ("a-b", 'CONSTRAINT "a-b_pk" PRIMARY KEY ("A")'),
+    ],
+)
+def test_xsqlite_get_schema_keys_quotes_constraint_name(sqlite_buildin, name, expected):
+    frame = pd.DataFrame({"A": [1]})
+    create_sql = sql.get_schema(frame, name, con=sqlite_buildin, keys="A")
+    assert expected in create_sql
+    sqlite_buildin.execute(create_sql)
+
+
+def test_xsqlite_get_schema_quotes_schema_name(sqlite_buildin):
+    frame = pd.DataFrame({"A": [1]})
+    create_sql = sql.get_schema(frame, "t", con=sqlite_buildin, schema='my "db')
+    assert 'CREATE TABLE "my ""db"."t"' in create_sql
+    sqlite_buildin.execute('ATTACH DATABASE \':memory:\' AS "my ""db"')
+    sqlite_buildin.execute(create_sql)
+
+
 def test_xsqlite_execute_fail(sqlite_buildin):
     create_sql = """
     CREATE TABLE test
@@ -4813,6 +4921,28 @@ def test_xsqlite_execute_closed_connection():
     msg = "Cannot operate on a closed database."
     with pytest.raises(sqlite3.ProgrammingError, match=msg):
         tquery("select * from test", con=conn)
+
+
+@pytest.mark.parametrize("func", ["read_sql", "read_sql_query"])
+def test_read_sql_positional_args_deprecated(sqlite_buildin, func):
+    df = pd.DataFrame({"a": [1, 2], "b": [3, 4]})
+    df.to_sql(name="test_frame", con=sqlite_buildin, index=False)
+    msg = f"all arguments of {func} except for the arguments 'sql' and 'con'"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        result = getattr(pd, func)("SELECT * FROM test_frame", sqlite_buildin, "a")
+    tm.assert_frame_equal(result, df.set_index("a"))
+
+
+def test_read_sql_table_positional_args_deprecated(sqlite_engine):
+    df = pd.DataFrame({"a": [1, 2], "b": [3, 4]})
+    df.to_sql(name="test_frame", con=sqlite_engine, index=False)
+    msg = (
+        "all arguments of read_sql_table except for the arguments "
+        "'table_name' and 'con'"
+    )
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        result = read_sql_table("test_frame", sqlite_engine, None, "a")
+    tm.assert_frame_equal(result, df.set_index("a"))
 
 
 def test_xsqlite_keyword_as_column_names(sqlite_buildin):

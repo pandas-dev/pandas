@@ -13,6 +13,7 @@ from pandas.compat import pickle_compat
 from pandas.errors import Pandas4Warning
 from pandas.util._decorators import (
     deprecate_first_arg_keyword,
+    deprecate_nonkeyword_arguments,
     set_module,
 )
 from pandas.util._exceptions import find_stack_level
@@ -162,6 +163,7 @@ def to_pickle_internal(
 
 @set_module("pandas")
 @deprecate_first_arg_keyword(Pandas4Warning, "filepath_or_buffer")
+@deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["source"])
 def read_pickle(
     source: FilePath | ReadPickleBuffer,
     /,
