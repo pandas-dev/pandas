@@ -12,6 +12,7 @@ import json
 from pathlib import Path
 import re
 from statistics import median
+from typing import Any
 
 MAX_BYTES = 20_000_000
 MAX_ROWS = 30
@@ -52,7 +53,7 @@ def show(value: float, unit: object) -> str:
     return f"{value:.3g}"
 
 
-def compare(timings: object) -> dict[str, list]:
+def compare(timings: object) -> dict[str, list[Any]]:
     """
     Sort the timings into slower, faster, same, failed and unsure.
 
@@ -60,7 +61,7 @@ def compare(timings: object) -> dict[str, list]:
     one version was slower than every run of the other. In a test of one build
     against itself, that removed all the false alarms.
     """
-    groups: dict[str, list] = {
+    groups: dict[str, list[Any]] = {
         name: [] for name in ("slower", "faster", "same", "failed", "unsure")
     }
     for timing in timings if isinstance(timings, list) else ():
@@ -88,7 +89,7 @@ def compare(timings: object) -> dict[str, list]:
     return groups
 
 
-def table(title: str, rows: list) -> list[str]:
+def table(title: str, rows: list[Any]) -> list[str]:
     if not rows:
         return []
     lines = [f"### {title}", "", "| Before | After | Ratio | Benchmark |"]
@@ -102,7 +103,9 @@ def table(title: str, rows: list) -> list[str]:
     return [*lines, ""]
 
 
-def write_comment(results: dict, base: str, head: str, url: str, pattern: str) -> str:
+def write_comment(
+    results: dict[str, Any], base: str, head: str, url: str, pattern: str
+) -> str:
     groups = compare(results.get("timings"))
     total = sum(len(rows) for rows in groups.values())
     link = f"[Full results and log]({url})"
@@ -150,15 +153,15 @@ def write_comment(results: dict, base: str, head: str, url: str, pattern: str) -
         name: [row for row in groups[name] if row[-1] != "bytes"] for name in memory
     }
     slower, faster = len(speed["slower"]), len(speed["faster"])
-    more, less = len(memory["slower"]), len(memory["faster"])
-    differ = slower + faster + more + less
+    larger, smaller = len(memory["slower"]), len(memory["faster"])
+    differ = slower + faster + larger + smaller
     compared = differ + len(groups["same"])
     if not compared:
         summary = "**Nothing could be compared**"
     elif differ:
         parts = [f"{slower} slower, {faster} faster"] if slower or faster else []
-        if more or less:
-            parts.append(f"{more} with more memory, {less} with less")
+        if larger or smaller:
+            parts.append(f"{larger} with more memory, {smaller} with less")
         summary = f"**{', '.join(parts)}**, {len(groups['same'])} same"
     else:
         summary = "**No change**"
@@ -200,8 +203,7 @@ def write_comment(results: dict, base: str, head: str, url: str, pattern: str) -
                 lines.append(f"- {len(broken) - MAX_ROWS} more")
             lines.append("")
     shares = results.get("shares")
-    known = isinstance(shares, dict) and isinstance(changed, dict)
-    if known and not differ:
+    if isinstance(shares, dict) and isinstance(changed, dict) and not differ:
         most = max((v for x in shares.values() for v in numbers([x])), default=0)
         # The share is not known if Python can run the changed code without a call.
         if 0 < most < FACTOR - 1 and not changed.get("unseen"):

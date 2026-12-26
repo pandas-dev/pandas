@@ -20,6 +20,7 @@ import re
 import shutil
 import subprocess
 from time import monotonic
+from typing import Any
 
 # Neither version always goes first.
 ROUNDS = (("base", "head"), ("head", "base"), ("base", "head"))
@@ -73,7 +74,7 @@ def run_once(
         "PATH": f"{Path(python).parent}{os.pathsep}{os.environ['PATH']}",
         "PYTHONSAFEPATH": "1",
     }
-    options = {"cwd": bench_dir, "env": environment}
+    options: dict[str, Any] = {"cwd": bench_dir, "env": environment}
     subprocess.run([*asv, "machine", "--yes", "--machine=here"], check=True, **options)
     command = [
         *asv,
@@ -134,7 +135,10 @@ def main() -> None:
     if names:
         dirs = {s: copy_benchmarks(p, bench_dir, s) for s, p in pythons.items()}
     commits = {"base": args.base, "head": args.head}
-    values: dict = {"base": defaultdict(list), "head": defaultdict(list)}
+    values: dict[str, dict[str, list[float]]] = {
+        "base": defaultdict(list),
+        "head": defaultdict(list),
+    }
     unit: dict[str, str] = {}
     rounds = 0
     out_of_time = False

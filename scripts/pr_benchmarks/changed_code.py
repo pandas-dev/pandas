@@ -22,7 +22,16 @@ from pathlib import (
 )
 import re
 import subprocess
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    TypeVar,
+)
 
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+T = TypeVar("T")
 LIBS = "pandas/_libs/"
 CYTHON_SUFFIXES = (".pyx", ".pxd", ".pxi", ".pxi.in")
 C_SUFFIXES = (".c", ".h", ".cpp", ".hpp")
@@ -78,7 +87,7 @@ def read_all(repo: str, commit: str, folder: str) -> dict[str, str]:
 class _Strip(ast.NodeTransformer):
     """Drop what has no effect on speed: docstrings and annotations."""
 
-    def _function(self, node):
+    def _function(self, node: Any) -> ast.AST:
         self.generic_visit(node)
         node.returns = None
         args = node.args
@@ -95,7 +104,7 @@ class _Strip(ast.NodeTransformer):
             node.body = node.body[1:] or [ast.Pass()]
         return node
 
-    def visit_AnnAssign(self, node):
+    def visit_AnnAssign(self, node: ast.AnnAssign) -> ast.Assign | None:
         self.generic_visit(node)
         if node.value is None:
             return None
@@ -123,9 +132,10 @@ class PythonParts:
                 # Overloads and property setters share a name: keep them all.
                 name = prefix + node.name
                 if name in self.functions:
-                    both = [self.functions[name], node]
-                    node = ast.Module(body=both, type_ignores=[])
-                self.functions[name] = node
+                    both: list[Any] = [self.functions[name], node]
+                    self.functions[name] = ast.Module(body=both, type_ignores=[])
+                else:
+                    self.functions[name] = node
             elif isinstance(node, ast.ClassDef):
                 name = prefix + node.name
                 self.bases[name] = ast.dump(
@@ -134,14 +144,19 @@ class PythonParts:
                 self.values[name] += ast.dump(ast.Tuple(node.decorator_list))
                 self._walk(node.body, f"{name}.")
             elif isinstance(node, (ast.Import, ast.ImportFrom)):
-                origin = f"{node.level}{node.module}" if hasattr(node, "level") else ""
+                origin = ""
+                if isinstance(node, ast.ImportFrom):
+                    origin = f"{node.level}{node.module}"
                 for alias in node.names:
                     name = alias.asname or alias.name.split(".")[0]
                     self.values[prefix + name] += f"{origin} {alias.name};"
             elif isinstance(node, (ast.Assign, ast.AugAssign, ast.AnnAssign)):
                 if node.value is None:
                     continue
-                for target in getattr(node, "targets", None) or [node.target]:
+                targets = (
+                    node.targets if isinstance(node, ast.Assign) else [node.target]
+                )
+                for target in targets:
                     for leaf in ast.walk(target):
                         if isinstance(leaf, ast.Name):
                             self.values[prefix + leaf.id] += ast.dump(node.value)
@@ -620,7 +635,7 @@ class CythonSources:
         return result
 
 
-def changed_code(repo: str, base: str, head: str) -> dict:
+def changed_code(repo: str, base: str, head: str) -> dict[str, Any]:
     """
     The functions changed between two commits.
 
@@ -639,7 +654,7 @@ def changed_code(repo: str, base: str, head: str) -> dict:
     whole: set[str] = set()
     sources = None
 
-    def compare(path: str, function):
+    def compare(path: str, function: Callable[[str, str], T]) -> T:
         return function(read(repo, base, path), read(repo, head, path))
 
     diff = git(repo, "diff", "--name-only", "--no-renames", base, head)
@@ -659,8 +674,8 @@ def changed_code(repo: str, base: str, head: str) -> dict:
         elif path.startswith(LIBS) and path.endswith(CYTHON_SUFFIXES + C_SUFFIXES):
             sources = sources or CythonSources(repo, head)
             if path.endswith(C_SUFFIXES):
-                names, built = sources.c_users(path)
-                start |= names
+                users, built = sources.c_users(path)
+                start |= users
                 whole |= built
             else:
                 for name in compare(path, changed_cython):

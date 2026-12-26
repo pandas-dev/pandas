@@ -30,10 +30,20 @@ import re
 import sys
 import tempfile
 from time import perf_counter
-from typing import TYPE_CHECKING
+from typing import (
+    TYPE_CHECKING,
+    Any,
+)
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import (
+        Callable,
+        Iterable,
+        Iterator,
+        Sequence,
+    )
+    from multiprocessing.connection import Connection
+    from types import CodeType
 
 TOOL = 3  # An id that sys.monitoring leaves free
 CHUNK = 40  # Sets of parameters that one child process runs
@@ -44,7 +54,7 @@ TIMEOUT = 300  # Seconds for one child process
 class Watch:
     """Measure the time spent in the changed functions."""
 
-    def __init__(self, changed: dict, benchmark_dir: str) -> None:
+    def __init__(self, changed: dict[str, Any], benchmark_dir: str) -> None:
         self.files = {
             **changed["python"],
             **{f"benchmarks/{k}": v for k, v in changed["benchmarks"].items()},
@@ -55,8 +65,8 @@ class Watch:
         }
         self.benchmark_dir = os.path.dirname(benchmark_dir) + os.sep
         self.unseen = set(changed["unseen"])
-        self.known: dict = {}
-        self.types: dict = {}
+        self.known: dict[CodeType, bool] = {}
+        self.types: dict[tuple[type, str], tuple[bool, bool]] = {}
         for path, classes in changed["inherited"].items():
             self._mark_inherited(path, classes)
         self.reset()
@@ -112,7 +122,7 @@ class Watch:
             self.depth = 1
             self.leave()
 
-    def is_changed_python(self, code) -> bool:
+    def is_changed_python(self, code: CodeType) -> bool:
         if (known := self.known.get(code)) is None:
             path = code.co_filename
             if path.startswith(self.benchmark_dir):
@@ -124,7 +134,7 @@ class Watch:
             known = self.known[code] = outer in names
         return known
 
-    def is_changed_cython(self, function) -> bool:
+    def is_changed_cython(self, function: Any) -> bool:
         while isinstance(function, functools.partial):
             function = function.func
         if isinstance(function, type):
@@ -149,8 +159,8 @@ class Watch:
     def is_changed_member(self, owner: type, name: str) -> bool:
         """Whether a class, or one that it inherits from, has a changed method."""
         if (known := self.types.get((owner, name))) is None:
-            names = ("__cinit__", "__init__", "__new__")
-            names = names if name == "__init__" else (name,)
+            constructors = ("__cinit__", "__init__", "__new__")
+            names = constructors if name == "__init__" else (name,)
             modules = {cls.__module__ for cls in type.mro(owner)}
             patterns = [self.cython[m] for m in modules if m in self.cython]
             known = self.types[owner, name] = (
@@ -160,11 +170,11 @@ class Watch:
         self.near |= known[1]
         return known[0]
 
-    def uses_unseen(self, values) -> bool:
+    def uses_unseen(self, values: Iterable[object]) -> bool:
         """Whether any of these objects has a changed operator or property."""
         if not self.unseen:
             return False
-        inside = []
+        inside: list[object] = []
         for value in values:
             if isinstance(value, dict):
                 inside += value.values()
@@ -177,38 +187,42 @@ class Watch:
         )
 
     @contextlib.contextmanager
-    def on(self):
+    def on(self) -> Iterator[None]:
         monitoring = sys.monitoring
         events = monitoring.events
 
-        def start(code, offset):
+        def start(code: CodeType, offset: int) -> object:
             if not self.is_changed_python(code):
                 return monitoring.DISABLE
             self.enter()
+            return None
 
-        def stop(code, offset, value):
+        def stop(code: CodeType, offset: int, value: object) -> object:
             if not self.is_changed_python(code):
                 return monitoring.DISABLE
             self.leave()
+            return None
 
-        def unwind(code, offset, error):
+        def unwind(code: CodeType, offset: int, error: BaseException) -> None:
             if self.is_changed_python(code):
                 self.leave()
 
-        def throw(code, offset, error):
+        def throw(code: CodeType, offset: int, error: BaseException) -> None:
             # Closing a generator early resumes it with an error, and unwinds it.
             if self.is_changed_python(code):
                 self.enter()
 
-        def call(code, offset, function, first):
+        def call(code: CodeType, offset: int, function: object, first: object) -> None:
             if self.is_changed_cython(function):
                 self.enter()
 
-        def returned(code, offset, function, first):
+        def returned(
+            code: CodeType, offset: int, function: object, first: object
+        ) -> None:
             if self.is_changed_cython(function):
                 self.leave()
 
-        callbacks = {
+        callbacks: dict[int, Callable[..., object]] = {
             events.PY_START: start,
             events.PY_RESUME: start,
             events.PY_RETURN: stop,
@@ -237,7 +251,7 @@ class Watch:
             monitoring.free_tool_id(TOOL)
 
 
-def find_benchmarks(root: str) -> list:
+def find_benchmarks(root: str) -> list[Any]:
     from asv_runner.discovery import disc_benchmarks
 
     return list(disc_benchmarks(root, ignore_import_errors=True))
@@ -252,7 +266,7 @@ def failed_modules(root: str) -> list[str]:
     return [name for name in names if name not in sys.modules]
 
 
-def full_names(benchmark) -> list[str]:
+def full_names(benchmark: Any) -> list[str]:
     """The name with each set of parameters, as asv matches it with --bench."""
     if not benchmark.params:
         return [benchmark.name]
@@ -260,7 +274,7 @@ def full_names(benchmark) -> list[str]:
     return [f"{benchmark.name}({', '.join(names)})" for names in combinations]
 
 
-def spread(benchmark) -> list[int]:
+def spread(benchmark: Any) -> list[int]:
     """
     A few sets of parameters that use every value of every parameter.
 
@@ -277,14 +291,15 @@ def spread(benchmark) -> list[int]:
     return sorted(chosen)
 
 
-def run_all_values(benchmark, run) -> list[int]:
+def run_all_values(benchmark: Any, run: Callable[[int], bool]) -> list[int]:
     """
     Run until every value of every parameter was used, and return what was tried.
 
     A benchmark can skip some combinations, so a value may need several attempts.
     """
     sets = list(itertools.product(*(range(len(v)) for v in benchmark.params)))
-    tried, used = set(), set()
+    tried: set[int] = set()
+    used: set[tuple[int, int]] = set()
 
     def attempt(i: int) -> None:
         tried.add(i)
@@ -299,7 +314,7 @@ def run_all_values(benchmark, run) -> list[int]:
     return sorted(tried)
 
 
-def prepare(benchmark, folder: str) -> None:
+def prepare(benchmark: Any, folder: str) -> None:
     """Get ready to run a benchmark in a child process."""
     # Some benchmarks write files with the same name.
     os.chdir(folder)
@@ -316,7 +331,9 @@ def prepare(benchmark, folder: str) -> None:
         benchmark.set_cache(benchmark.do_setup_cache())
 
 
-def find_skipped(benchmark, which: list[int], connection, folder: str) -> None:
+def find_skipped(
+    benchmark: Any, which: list[int], connection: Connection, folder: str
+) -> None:
     """Find the parameters that a benchmark skips, in a child process."""
     prepare(benchmark, folder)
     skipped = []
@@ -334,7 +351,11 @@ def find_skipped(benchmark, which: list[int], connection, folder: str) -> None:
 
 
 def run_benchmark(
-    benchmark, which: Sequence[int] | None, watch: Watch, connection, folder: str
+    benchmark: Any,
+    which: Sequence[int] | None,
+    watch: Watch,
+    connection: Connection,
+    folder: str,
 ) -> None:
     """
     Run one benchmark with some of its parameters, in a child process.
@@ -378,6 +399,7 @@ def run_benchmark(
 
     # Once for all of them, because switching it on and off takes a while
     with watch.on():
+        tried: Sequence[int]
         if which is None:
             tried = run_all_values(benchmark, run)
         else:
@@ -388,11 +410,13 @@ def run_benchmark(
     connection.close()
 
 
-def in_children(target, parts: list, jobs: int) -> list:
+def in_children(
+    target: Callable[..., None], parts: Sequence[tuple[Any, ...]], jobs: int
+) -> list[Any]:
     """Run each part in a child process. The result is None if it broke."""
     context = multiprocessing.get_context("fork")
 
-    def one(part):
+    def one(part: tuple[Any, ...]) -> Any:
         receiver, sender = context.Pipe(duplex=False)
         with tempfile.TemporaryDirectory() as folder:
             process = context.Process(
@@ -412,10 +436,12 @@ def in_children(target, parts: list, jobs: int) -> list:
         return list(pool.map(one, parts))
 
 
-def watch_all(benchmarks: list, watch: Watch, jobs: int) -> tuple[int, list, list]:
+def watch_all(
+    benchmarks: list[Any], watch: Watch, jobs: int
+) -> tuple[int, list[tuple[str, float]], list[str]]:
     """Run all parameters, but of the largest benchmarks only if some of them match."""
 
-    def split(benchmark, which) -> list:
+    def split(benchmark: Any, which: Sequence[int]) -> list[tuple[Any, ...]]:
         starts = range(0, len(which), CHUNK)
         return [(benchmark, which[i : i + CHUNK], watch) for i in starts]
 
@@ -460,7 +486,9 @@ def choose(found: list[tuple[str, float]], limit: int) -> list[str]:
     return [name for _, _, name in order[:limit]]
 
 
-def choose_matching(benchmarks: list, pattern: str, limit: int, jobs: int):
+def choose_matching(
+    benchmarks: list[Any], pattern: str, limit: int, jobs: int
+) -> tuple[int, list[str]]:
     """Count the timings that match, and take some that the benchmarks do not skip."""
     places = {
         name: (benchmark, i)
@@ -472,7 +500,7 @@ def choose_matching(benchmarks: list, pattern: str, limit: int, jobs: int):
     chosen: list[str] = []
     for start in range(0, len(names), limit):
         some = names[start : start + limit]
-        parts: dict = {}
+        parts: dict[str, tuple[Any, list[int]]] = {}
         for name in some:
             benchmark, i = places[name]
             parts.setdefault(benchmark.name, (benchmark, []))[1].append(i)
@@ -501,7 +529,7 @@ def main() -> None:
 
     root = str(Path(args.repo).resolve() / "asv_bench" / "benchmarks")
     sys.path.insert(0, os.path.dirname(root))
-    report = {"watched": 0, "related": 0, "lost": [], "chosen": []}
+    report: dict[str, Any] = {"watched": 0, "related": 0, "lost": [], "chosen": []}
     report["changed"] = {}
     changed = json.loads(Path(args.changed).read_text()) if args.changed else {}
     if args.pattern:
