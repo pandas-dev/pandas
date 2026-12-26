@@ -2929,6 +2929,9 @@ class _iLocIndexer(_LocationIndexer):
                     value_col = value_col.tolist()
             self._setitem_single_column(loc, value_col, pi)
 
+        if _is_single_row_key(indexer):
+            _warn_2d_value_for_row()
+
     def _setitem_with_indexer_frame_value(
         self, indexer, value: DataFrame, name: str
     ) -> None:
@@ -2987,6 +2990,9 @@ class _iLocIndexer(_LocationIndexer):
                     val = np.nan
 
                 self._setitem_single_column(loc, val, pi)
+
+        if _is_single_row_key(indexer):
+            _warn_2d_value_for_row()
 
     def _setitem_single_column(self, loc: int, value, plane_indexer) -> None:
         """
@@ -3077,6 +3083,18 @@ class _iLocIndexer(_LocationIndexer):
         info_axis = self.obj._info_axis_number
         item_labels = self.obj._get_axis(info_axis)
         if isinstance(indexer, tuple):
+            # GH#71378 convert to ndarray so e.g. an EA key takes the cross
+            #  product below like a list key does
+            indexer = tuple(
+                np.asarray(key)
+                if is_list_like(key)
+                and not isinstance(
+                    key, (tuple, list, range, np.ndarray, ABCSeries, Index)
+                )
+                else key
+                for key in indexer
+            )
+
             # if we are setting on the info axis ONLY
             # set using those methods to avoid block-splitting
             # logic here
@@ -3117,8 +3135,8 @@ class _iLocIndexer(_LocationIndexer):
                 and is_list_like_indexer(value)
                 and getattr(value, "ndim", 1) == 1
                 # length_of_indexer below measures only these, and only in
-                #  one dimension; every other row key (masked/Categorical/tuple,
-                #  0-d or 2-D ndarray) has to keep taking the whole-block path,
+                #  one dimension; every other row key (tuple, 0-d or 2-D
+                #  ndarray) has to keep taking the whole-block path,
                 #  which reports its own, clearer errors.  GH#68021
                 and isinstance(
                     indexer[0], (slice, range, list, np.ndarray, ABCSeries, ABCIndex)
@@ -3148,6 +3166,15 @@ class _iLocIndexer(_LocationIndexer):
 
         # actually do the set
         self.obj._mgr = self.obj._mgr.setitem(indexer=indexer, value=value)
+
+        if self.ndim == 2 and _is_single_row_key(indexer):
+            if getattr(value, "ndim", None) == 2 or (
+                isinstance(value, (list, tuple))
+                # an object block already stores a nested value's elements per cell
+                and not is_object_dtype(self.obj._mgr.blocks[0].dtype)
+                and _is_2d_value(list(value))
+            ):
+                _warn_2d_value_for_row()
 
     def _setitem_with_indexer_missing(self, indexer, value):
         """
@@ -3760,6 +3787,27 @@ def _is_2d_value_for_columns(value, ncols: int) -> bool:
     )
 
 
+def _is_single_row_key(indexer) -> bool:
+    """Whether a positional indexer selects one row and not a single cell."""
+    key = indexer if isinstance(indexer, tuple) else (indexer,)
+    return is_integer(item_from_zerodim(key[0])) and not (
+        len(key) == 2 and is_integer(key[1])
+    )
+
+
+def _warn_2d_value_for_row() -> None:
+    # GH#70257 called only after a successful set, so spellings that already
+    #  raise do not also warn
+    warnings.warn(
+        "Setting a 2-D value into a single row is deprecated. In a future "
+        "version, a value set with a scalar row key will be treated as 1-D, "
+        "one element per selected column. Pass a 1-D value instead, e.g. "
+        "arr[0] or df.iloc[0] for a one-row value.",
+        Pandas4Warning,
+        stacklevel=find_stack_level(),
+    )
+
+
 def _is_view_of_new_data(obj: DataFrame | Series, section: DataFrame | Series) -> bool:
     """
     Check if ``obj`` views data first allocated by ``section``, i.e. a temporary
@@ -3951,7 +3999,7 @@ def maybe_convert_ix(*args):
     We likely want to take the cross-product.
     """
     for arg in args:
-        if not isinstance(arg, (np.ndarray, list, ABCSeries, Index)):
+        if not isinstance(arg, (np.ndarray, list, range, ABCSeries, Index)):
             return args
     return np.ix_(*args)
 

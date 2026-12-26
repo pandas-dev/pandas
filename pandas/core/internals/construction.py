@@ -146,8 +146,10 @@ def arrays_to_mgr(
         else:
             index = ensure_index(index)
 
-        # don't force copy because getting jammed in an ndarray anyway
-        arrays, refs = _homogenize(arrays, index, _resolve_dtypes(dtype, columns))
+        # when consolidating, also copy inputs it won't, see _homogenize
+        arrays, refs = _homogenize(
+            arrays, index, _resolve_dtypes(dtype, columns), copy=consolidate
+        )
         # _homogenize ensures
         #  - all(len(x) == len(index) for x in arrays)
         #  - all(x.ndim == 1 for x in arrays)
@@ -334,7 +336,7 @@ def ndarray_to_mgr(
     else:
         # by definition an array here
         # the dtypes will be coerced to a single dtype
-        values = _prep_ndarraylike(values, copy=copy)
+        values = _prep_ndarraylike(values, copy=copy, dtype=dtype)
 
     if dtype is not None and values.dtype != dtype:
         # GH#40110 see similar check inside sanitize_array
@@ -718,7 +720,9 @@ def treat_as_nested(data) -> bool:
 # ---------------------------------------------------------------------
 
 
-def _prep_ndarraylike(values, copy: bool = True) -> np.ndarray:
+def _prep_ndarraylike(
+    values, copy: bool = True, dtype: DtypeObj | None = None
+) -> np.ndarray:
     # values is specifically _not_ ndarray, EA, Index, or Series
     # We only get here with `not treat_as_nested(values)`
 
@@ -737,7 +741,14 @@ def _prep_ndarraylike(values, copy: bool = True) -> np.ndarray:
         v = extract_array(v, extract_numpy=True)
         if isinstance(v, (list, tuple, range)):
             v = construct_1d_object_array_from_listlike(v)
-        if isinstance(v, np.ndarray) and v.dtype == object:
+        if (
+            isinstance(v, np.ndarray)
+            and v.dtype == object
+            # GH#59380: when the caller explicitly asked for object dtype,
+            # skip maybe_convert_objects so e.g. IntEnum members (or the
+            # original Python scalars in a mixed list) are not cast.
+            and dtype != np.dtype("object")
+        ):
             v = lib.maybe_convert_objects(v)
         # We don't do maybe_infer_objects here bc we will end up doing
         #  it column-by-column in ndarray_to_mgr
@@ -771,7 +782,7 @@ def _ensure_2d(values: np.ndarray) -> np.ndarray:
 
 
 def _homogenize(
-    data, index: Index, dtypes: list[DtypeObj | None]
+    data, index: Index, dtypes: list[DtypeObj | None], copy: bool
 ) -> tuple[list[ArrayLike], list[Any]]:
     oindex = None
     homogenized = []
@@ -813,7 +824,18 @@ def _homogenize(
                     # Fast path: use lib.fast_multiget for dicts without missing keys
                     val = lib.fast_multiget(val, oindex._values, default=np.nan)  # type: ignore[arg-type]
 
-            val = sanitize_array(val, index, dtype=val_dtype, copy=False)
+            arr = sanitize_array(val, index, dtype=val_dtype, copy=False)
+            if (
+                copy
+                and val_dtype is None
+                and isinstance(val, np.ndarray)
+                and isinstance(arr, NDArrayBackedExtensionArray)
+                and np.may_share_memory(arr._ndarray, val)
+            ):
+                # consolidating copies the input if it stays a numpy array, but
+                #  inference can wrap it, e.g. object strings as python-storage str
+                arr = arr.copy()
+            val = arr
             com.require_length_match(val, index)
             refs.append(None)
 

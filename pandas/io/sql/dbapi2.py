@@ -140,10 +140,10 @@ class DBAPI2Table(SQLTable):
                 keys = self.keys
             cnames_br = ", ".join([escape(c) for c in keys])
             create_tbl_stmts.append(
-                f"CONSTRAINT {self.name}_pk PRIMARY KEY ({cnames_br})"
+                f"CONSTRAINT {escape(self.name + '_pk')} PRIMARY KEY ({cnames_br})"
             )
         if self.schema:
-            schema_name = self.schema + "."
+            schema_name = escape(self.schema) + "."
         else:
             schema_name = ""
         create_stmts = [

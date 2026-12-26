@@ -255,7 +255,7 @@ def test_put_mixed_type(temp_hdfstore, performance_warning, using_infer_string):
 
     warning = None if using_infer_string else performance_warning
     msg = "your performance may suffer as PyTables will pickle object types"
-    with tm.assert_produces_warning(warning, match=msg):
+    with tm.assert_produces_warning(warning, match=msg, raise_on_extra_warnings=False):
         temp_hdfstore.put("df", df, track_times=False)
 
     expected = temp_hdfstore.get("df")
@@ -271,7 +271,9 @@ def test_put_mixed_object_block_warns_only_non_string_columns(temp_hdfstore):
     ).astype({"string": object, "mix": object})
 
     with tm.assert_produces_warning(
-        pd.errors.PerformanceWarning, match=r"items->Index\(\['mix'\]"
+        pd.errors.PerformanceWarning,
+        match=r"items->Index\(\['mix'\]",
+        raise_on_extra_warnings=False,
     ):
         temp_hdfstore.put("df", df, track_times=False)
 

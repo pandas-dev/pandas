@@ -26,6 +26,7 @@ from pandas.errors import (
 )
 from pandas.util._decorators import (
     deprecate_first_arg_keyword,
+    deprecate_nonkeyword_arguments,
     set_module,
 )
 from pandas.util._exceptions import find_stack_level
@@ -589,6 +590,7 @@ def to_parquet(
 
 @set_module("pandas")
 @deprecate_first_arg_keyword(Pandas4Warning, "path")
+@deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["source"])
 def read_parquet(
     source: FilePath | ReadBuffer[bytes],
     /,
