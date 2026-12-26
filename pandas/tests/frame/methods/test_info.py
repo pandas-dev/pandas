@@ -309,6 +309,26 @@ def test_info_max_cols():
             assert len(res.strip().split("\n")) == len_
 
 
+@pytest.mark.parametrize(
+    "series",
+    [
+        # strings would be inferred as the default str dtype; use objects that
+        # cannot be converted to keep a literal object dtype
+        pd.Series(np.array([{"a": 1}, {"b": 2}, {"c": 3}], dtype=object)),
+        pd.Series(pd.array(["a", "b", "c"], dtype=pd.StringDtype("python"))),
+        pd.Series(
+            pd.arrays.SparseArray(
+                np.array(["a", "b", "c"], dtype=object), fill_value="a"
+            )
+        ),
+    ],
+)
+def test_info_memory_usage_qualified_for_object_backed_dtypes(series):
+    buf = StringIO()
+    series.to_frame("a").info(buf=buf)
+    assert re.match(r"memory usage: [^+]+\+", buf.getvalue().splitlines()[-1])
+
+
 def test_info_memory_usage():
     # Ensure memory usage is displayed, when asserted, on the last line
     dtypes = [
