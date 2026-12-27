@@ -1,9 +1,10 @@
+from collections.abc import Iterable
 from typing import Any
 
 from pandas._typing import ArrayLike
 
 def read_table(
-    text: str,
+    texts: Iterable[str],
     orient: str,
     arrow_strings: bool,
     masked_ints: bool,

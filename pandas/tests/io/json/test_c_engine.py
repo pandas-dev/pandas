@@ -1006,6 +1006,21 @@ def test_read_json_depth_limit(engine):
         pd.read_json(StringIO("[" * 1100 + "]" * 1100), engine=engine)
 
 
+@pytest.mark.parametrize("prefix", ["", '[{"a":'])
+def test_read_json_depth_limit_invalid(prefix):
+    # json.loads, which has the position of an error, can overflow the stack
+    text = prefix + "[" * 1100 + '"'
+    with pytest.raises(ValueError, match="depth limit"):
+        pd.read_json(StringIO(text), engine="c")
+
+
+def test_read_json_invalid_with_brackets_in_string():
+    # brackets in a string are not nested
+    text = '["\\"' + "[" * 1100 + '" 1]'
+    with pytest.raises(ValueError, match="Expecting ',' delimiter"):
+        pd.read_json(StringIO(text), engine="c")
+
+
 def test_read_json_lines_chunks_and_files(tmp_path):
     df = pd.DataFrame({"a": [1, 2, 3], "b": ["x", None, "z"]})
     text = df.to_json(orient="records", lines=True)
@@ -1019,6 +1034,41 @@ def test_read_json_lines_chunks_and_files(tmp_path):
     path = tmp_path / "frame.json.gz"
     df.to_json(path, orient="split")
     tm.assert_frame_equal(pd.read_json(path, orient="split", engine="c"), df)
+
+
+@pytest.mark.parametrize("batch_size", [1, 30])
+@pytest.mark.parametrize(
+    "lines",
+    [
+        ['{"a":1,"b":"x"}', '{"a":2.5,"b":null}', "", '{"b":"é","a":null}'],
+        # a new key, a missing key, and a value of another type in a later batch
+        ['{"a":1}', '{"a":2,"a_much_longer_key":[1]}', '{"a_much_longer_key":3}'],
+        ['{"é":1}', '{"\\u00e9":2}'],
+        ["[1,2]", '[3,"x"]'],
+        ["1", "2", "null"],
+        # not a regular table
+        ['{"a":1}', "null", '{"a":2}'],
+        ['{"a":1}', '{"a":2,"a":3}'],
+        ["1", "[2]"],
+        # invalid
+        ['{"a":1}', '{"a":}'],
+        [""],
+    ],
+)
+@pytest.mark.parametrize(
+    "kwargs", [{}, {"typ": "series"}, {"nrows": 2}, {"dtype_backend": "numpy_nullable"}]
+)
+def test_read_json_lines_batches(monkeypatch, batch_size, lines, kwargs):
+    # the lines are parsed in batches, since simdjson is limited to 4 GB
+    text = "\n".join(lines)
+    kwargs = {"lines": True, "engine": "c", **kwargs}
+    expected = _result(lambda: pd.read_json(StringIO(text), **kwargs))
+    monkeypatch.setattr("pandas.io.json._reader.LINES_BATCH_SIZE", batch_size)
+    result = _result(lambda: pd.read_json(StringIO(text), **kwargs))
+    if isinstance(expected, type):
+        assert result is expected
+    else:
+        tm.assert_equal(result, expected, check_exact=True)
 
 
 @td.skip_if_installed("pyarrow")

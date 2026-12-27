@@ -284,6 +284,9 @@ public:
   // objects with the same keys.
   //
   // A Series is read as the values of a single column.
+  //
+  // For text that is an array, more rows can be added by calling this again
+  // with another array, unless it returned false.
   bool read(const char *data, size_t size, const std::string &orient,
             bool is_series) {
     try {
@@ -296,7 +299,15 @@ public:
       } else if (orient == "table") {
         read_with_header(doc.get_object(), "schema", false);
       } else if (is_series) {
-        read_column(doc);
+        if (doc.type() == ondemand::json_type::array) {
+          if (columns.empty()) {
+            columns.emplace_back();
+          }
+          append_values(columns[0], doc.get_array());
+          nrows = columns[0].size();
+        } else {
+          read_column(doc);
+        }
       } else if (orient == "index") {
         has_labels = true;
         for (auto field : doc.get_object()) {
@@ -321,10 +332,10 @@ public:
 private:
   // The first character of the first row
   char row_type = '\0';
-  // Views of the text, which only exists in read: the position of each name,
-  // the names, and the labels of the first column
-  std::unordered_map<std::string_view, size_t> positions;
-  std::vector<std::string_view> raw_names;
+  // The position of each name in names
+  std::unordered_map<std::string, size_t> positions;
+  // The labels of the first column as written in the JSON. They are views of
+  // the text, which only exists in read.
   std::vector<std::string_view> raw_labels;
 
   [[noreturn]] static void not_a_table() {
@@ -433,7 +444,7 @@ private:
     for (auto field : row) {
       const std::string_view raw = field.escaped_key();
       size_t j = expected;
-      if (j >= columns.size() || raw != raw_names[j]) {
+      if (j >= columns.size() || raw != names[j]) {
         j = find(raw);
       }
       if (columns[j].size() > nrows) {
@@ -452,11 +463,11 @@ private:
   }
 
   simdjson_never_inline size_t find(std::string_view raw) {
-    const auto [it, is_new] = positions.try_emplace(raw, columns.size());
+    const auto [it, is_new] =
+        positions.try_emplace(std::string(raw), columns.size());
     if (is_new) {
       columns.emplace_back().pad(nrows);
       names.emplace_back(raw);
-      raw_names.push_back(raw);
     }
     return it->second;
   }

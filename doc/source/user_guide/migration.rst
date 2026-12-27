@@ -967,6 +967,13 @@ and ``"closed"``. The ``"ujson"`` engine writes ten of its attributes.
 
 Related differences:
 
+- For some objects, such as :class:`Period`, ``pathlib.Path``, and
+  ``fractions.Fraction``, the ``"ujson"`` engine raises ``ValueError`` instead of
+  ``TypeError``. Code that catches ``ValueError`` needs to catch ``TypeError`` for the
+  ``"c"`` engine.
+- A ``default_handler`` that returns an object which is not supported either, such as
+  its argument, raises ``ValueError``. The ``"ujson"`` engine can crash the Python
+  process.
 - An object whose ``toDict`` method returns something other than a dict raises
   ``TypeError``. The ``"ujson"`` engine writes ``null``.
 - NumPy ``float16``, ``longdouble``, and ``complex64`` scalars are written. The
@@ -1058,6 +1065,9 @@ Other differences in dates and times:
   down. The ``"ujson"`` engine rounds them towards zero.
 - ``datetime.date`` labels outside the range of ``datetime64[ns]`` are written
   with ``date_format="iso"``. The ``"ujson"`` engine raises.
+- With ``date_format="epoch"``, a ``datetime.date`` or ``datetime.datetime`` object that
+  does not fit in ``date_unit`` raises :class:`~pandas.errors.OutOfBoundsDatetime`. The
+  ``"ujson"`` engine raises ``OverflowError``.
 - With ``date_format="epoch"``, the ``"ujson"`` engine converts every datetime
   column, index, and column labels to ``date_unit`` before writing, including an
   index that ``orient`` does not write, such as with ``orient="records"``. It
@@ -1100,7 +1110,8 @@ The ``"c"`` engine raises ``ValueError`` for text that is not valid JSON. The
 - control characters in strings, such as an unescaped tab
 
 Both engines read the non-standard values ``NaN``, ``Infinity``, and
-``-Infinity``.
+``-Infinity``. The ``"c"`` engine skips a byte order mark at the start of the text, for
+which the ``"ujson"`` engine raises.
 
 The error message says what is wrong with the text, and where:
 
@@ -1108,6 +1119,14 @@ The error message says what is wrong with the text, and where:
    :okexcept:
 
    pd.read_json(StringIO('[{"a":1 "b":2}]'), engine="c")
+
+JSON larger than 4 GB
+~~~~~~~~~~~~~~~~~~~~~
+
+The ``"c"`` engine reads a single JSON document larger than 4 GB with Python's
+:mod:`json` module, which is slower and needs much more memory. This does not apply to
+files in the JSON Lines format read with ``lines=True``, unless a single line is larger
+than 4 GB.
 
 Lone surrogates
 ~~~~~~~~~~~~~~~

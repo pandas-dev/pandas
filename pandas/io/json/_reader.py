@@ -8,6 +8,8 @@ reads such text.
 
 from __future__ import annotations
 
+from bisect import bisect_right
+from itertools import accumulate
 from typing import (
     TYPE_CHECKING,
     Any,
@@ -32,7 +34,45 @@ from pandas.io.common import (
 )
 
 if TYPE_CHECKING:
+    from collections.abc import (
+        Iterable,
+        Iterator,
+    )
+
     from pandas._typing import ArrayLike
+
+# The number of characters of JSON Lines to parse at once. simdjson can parse at most
+# 4 GB, and a character has at most 4 bytes.
+LINES_BATCH_SIZE = 2**24
+
+
+class LineBatches:
+    """
+    Iterable of the lines of a JSON Lines file, combined into JSON arrays.
+
+    Each array has about ``LINES_BATCH_SIZE`` characters, more if a single line is
+    longer.
+    """
+
+    def __init__(self, lines: Iterable[str]) -> None:
+        self.lines = [line for line in (line.strip() for line in lines) if line]
+
+    def __iter__(self) -> Iterator[str]:
+        if not self.lines:
+            yield "[]"
+        ends = list(accumulate(map(len, self.lines)))
+        start = 0
+        while start < len(ends):
+            limit = LINES_BATCH_SIZE + (ends[start - 1] if start else 0)
+            stop = max(bisect_right(ends, limit, lo=start), start + 1)
+            yield f"[{','.join(self.lines[start:stop])}]"
+            start = stop
+
+    def loads(self) -> list[Any]:
+        """
+        The values of all lines as Python objects.
+        """
+        return [value for text in self for value in json_reader.loads(text)]
 
 
 def _arrow_strings() -> bool:
@@ -62,14 +102,18 @@ def split_columns(names: list[Any]) -> Index:
     )
 
 
-def read_frame(text: str, orient: str, masked_ints: bool = False) -> DataFrame | None:
+def read_frame(
+    texts: Iterable[str], orient: str, masked_ints: bool = False
+) -> DataFrame | None:
     """
-    The DataFrame in ``text``, before any dtype or date conversion.
+    The DataFrame in ``texts``, before any dtype or date conversion.
+
+    If there is more than one text, each is an array with some of the rows.
 
     With ``masked_ints``, integers with missing values are ``Int64`` or ``UInt64``
     instead of ``float64``.
     """
-    result = json_reader.read_table(text, orient, _arrow_strings(), masked_ints)
+    result = json_reader.read_table(texts, orient, _arrow_strings(), masked_ints)
     if result is None:
         return None
     header, names, labels, arrays, nrows = result
@@ -85,12 +129,14 @@ def read_frame(text: str, orient: str, masked_ints: bool = False) -> DataFrame |
     return DataFrame._from_arrays(arrays, columns, index)
 
 
-def read_series(text: str, orient: str, masked_ints: bool = False) -> Series | None:
+def read_series(
+    texts: Iterable[str], orient: str, masked_ints: bool = False
+) -> Series | None:
     """
     ``read_frame`` for a Series.
     """
     result = json_reader.read_table(
-        text, orient, _arrow_strings(), masked_ints, is_series=True
+        texts, orient, _arrow_strings(), masked_ints, is_series=True
     )
     if result is None:
         return None
@@ -102,11 +148,11 @@ def read_series(text: str, orient: str, masked_ints: bool = False) -> Series | N
     return Series(values, index=index, name=name, copy=False)
 
 
-def read_table(text: str) -> tuple[dict[str, Any], DataFrame] | None:
+def read_table(texts: Iterable[str]) -> tuple[dict[str, Any], DataFrame] | None:
     """
     The "schema" and "data" of a JSON Table Schema document.
     """
-    result = json_reader.read_table(text, "table", _arrow_strings(), masked_ints=True)
+    result = json_reader.read_table(texts, "table", _arrow_strings(), masked_ints=True)
     if result is None:
         return None
     schema, names, _, arrays, nrows = result

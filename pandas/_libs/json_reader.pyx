@@ -43,6 +43,8 @@ cdef extern from "pandas/json_reader.h" namespace "pandas_json":
         TAG_STRING
         TAG_OBJECT
 
+    const int MAX_DEPTH
+
     object c_loads "pandas_json::loads"(const char* data, size_t size) except +
 
     cdef cppclass Ref:
@@ -176,26 +178,32 @@ cdef object _to_array(Column& col, bint arrow_strings, bint masked_ints):
 
 
 def read_table(
-    str text, str orient, bint arrow_strings, bint masked_ints, bint is_series=False
+    texts, str orient, bint arrow_strings, bint masked_ints, bint is_series=False
 ):
     """
-    Parse ``text`` into ``(header, names, labels, arrays, nrows)``.
+    Parse JSON into ``(header, names, labels, arrays, nrows)``.
+
+    ``texts`` is an iterable of str. If there is more than one, each has to be an
+    array with some of the rows.
 
     ``header`` is the value of "schema" for orient "table", and of "columns", or for
     a Series "name", for "split". ``names`` and ``labels`` are None if the JSON has
     none.
 
-    Returns None if ``text`` is not valid JSON, has no rows or no columns, or is not a
-    regular table, see ``Table.read`` in pandas/json_reader.h. ``loads`` reads such
+    Returns None for text that is not valid JSON, has no rows or no columns, or is not
+    a regular table, see ``Table.read`` in pandas/json_reader.h. ``loads`` reads such
     text.
     """
     cdef:
         Table table
         Py_ssize_t size
         size_t i
-        const char* data = PyUnicode_AsUTF8AndSize(text, &size)
-    if not table.read(data, size, orient.encode(), is_series):
-        return None
+        const char* data
+        string c_orient = orient.encode()
+    for text in texts:
+        data = PyUnicode_AsUTF8AndSize(text, &size)
+        if not table.read(data, size, c_orient, is_series):
+            return None
     if table.nrows == 0 or table.columns.empty():
         return None
     names = labels = None
@@ -214,6 +222,31 @@ def read_table(
     return _get_object(table.header), names, labels, arrays, table.nrows
 
 
+cdef bint _exceeds_max_depth(const char* data, Py_ssize_t size) noexcept:
+    """Whether arrays and objects are nested deeper than ``MAX_DEPTH``."""
+    cdef:
+        Py_ssize_t i = 0
+        int depth = 0
+        bint in_string = False
+        char c
+    while i < size:
+        c = data[i]
+        if c == b'"':
+            in_string = not in_string
+        elif in_string:
+            if c == b"\\":
+                # skip the escaped character
+                i += 1
+        elif c == b"[" or c == b"{":
+            depth += 1
+            if depth > MAX_DEPTH:
+                return True
+        elif c == b"]" or c == b"}":
+            depth -= 1
+        i += 1
+    return False
+
+
 def loads(str text):
     """
     Parse ``text`` like ``json.loads``, but faster for an array or an object.
@@ -224,6 +257,9 @@ def loads(str text):
     try:
         return c_loads(data, size)
     except RuntimeError:
+        if _exceeds_max_depth(data, size):
+            # json.loads can overflow the stack of a thread
+            raise ValueError("Reached object decoding depth limit") from None
         # json.loads has the position of an error, and also reads what simdjson
         # does not support, such as a lone surrogate
         try:

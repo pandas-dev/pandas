@@ -86,6 +86,7 @@ from pandas.io.common import (
 )
 from pandas.io.json._normalize import convert_to_line_delimits
 from pandas.io.json._reader import (
+    LineBatches,
     read_frame,
     read_series,
     read_table,
@@ -103,6 +104,7 @@ if TYPE_CHECKING:
     from collections.abc import (
         Callable,
         Hashable,
+        Iterable,
         Mapping,
     )
     from types import TracebackType
@@ -1308,10 +1310,15 @@ class JsonReader(abc.Iterator[DataFrame | Series], Generic[FrameSeriesStrT]):
         filepath_or_buffer = self.handles.handle
         return filepath_or_buffer
 
-    def _combine_lines(self, lines) -> str:
+    def _combine_lines(self, lines) -> str | LineBatches:
         """
         Combines a list of JSON objects into one JSON object.
+
+        With the "c" engine, the result is split into several JSON arrays, since the
+        size of one is limited.
         """
+        if self.engine == "c":
+            return LineBatches(lines)
         return (
             f"[{','.join([line for line in (line.strip() for line in lines) if line])}]"
         )
@@ -1419,7 +1426,7 @@ class JsonReader(abc.Iterator[DataFrame | Series], Generic[FrameSeriesStrT]):
         else:
             return obj
 
-    def _get_object_parser(self, json: str) -> DataFrame | Series:
+    def _get_object_parser(self, json: str | LineBatches) -> DataFrame | Series:
         """
         Parses a json document into a pandas object.
         """
@@ -1544,11 +1551,11 @@ class Parser:
         "us": 31536000000000,
         "ns": 31536000000000000,
     }
-    json: str
+    json: str | LineBatches
 
     def __init__(
         self,
-        json: str,
+        json: str | LineBatches,
         orient,
         dtype: DtypeArg | None = None,
         convert_axes: bool = True,
@@ -1649,6 +1656,23 @@ class Parser:
                 new_axis = Index(new_ser, dtype=new_ser.dtype, copy=False)
                 setattr(obj, axis_name, new_axis)
         return obj
+
+    @property
+    def _texts(self) -> Iterable[str]:
+        """
+        The JSON for the ``"c"`` engine, more than one text for JSON Lines.
+        """
+        if isinstance(self.json, LineBatches):
+            return self.json
+        return [ensure_str(self.json)]
+
+    def _loads(self) -> Any:
+        """
+        Parse the JSON into Python objects with the ``"c"`` engine.
+        """
+        if isinstance(self.json, LineBatches):
+            return self.json.loads()
+        return json_reader.loads(ensure_str(self.json))
 
     @property
     def _use_c_backend(self) -> bool:
@@ -1945,11 +1969,10 @@ class SeriesParser(Parser):
 
     def _parse(self) -> Series:
         if self.engine == "c":
-            text = ensure_str(self.json)
-            ser = read_series(text, self.orient, self._use_c_backend)
+            ser = read_series(self._texts, self.orient, self._use_c_backend)
             if ser is not None:
                 return ser
-            data = json_reader.loads(text)
+            data = self._loads()
         else:
             data = ujson_loads(self.json, precise_float=self.precise_float)
 
@@ -1975,16 +1998,15 @@ class FrameParser(Parser):
         orient = self.orient
 
         if self.engine == "c":
-            text = ensure_str(self.json)
             if orient == "table":
-                table = read_table(text)
+                table = read_table(self._texts)
                 if table is not None:
                     return parse_table_schema(*table, self.precise_float)
             else:
-                df = read_frame(text, orient, self._use_c_backend)
+                df = read_frame(self._texts, orient, self._use_c_backend)
                 if df is not None:
                     return df
-            data = json_reader.loads(text)
+            data = self._loads()
         else:
             data = ujson_loads(self.json, precise_float=self.precise_float)
 
