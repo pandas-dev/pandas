@@ -775,7 +775,25 @@ class BaseWindowGroupBy(BaseWindow):
         if target.ndim == 2:
             # Manually drop the grouping column first
             target = target.drop(columns=self._grouper.names, errors="ignore")
+        groupby_order = None
+        if (
+            isinstance(other, (ABCDataFrame, ABCSeries))
+            and not (pairwise and other.ndim == 2)
+            and not other.empty
+            and other.index.equals(self.obj.index)
+        ):
+            # GH#73279: _create_data sorts target by group. Sort other the same
+            # way, or aligning the two would restore the original row order
+            # and the windows would span rows of other groups.
+            order = np.concatenate(list(self._grouper.indices.values()))
+            # Rows with a missing group key are not in any group
+            if len(order) == len(other):
+                groupby_order = order
+                other = other.take(groupby_order)
         result = super()._apply_pairwise(target, other, pairwise, func, numeric_only)
+        if groupby_order is not None:
+            # Put the rows back in the original order, as the code below expects
+            result = result.take(np.argsort(groupby_order))
         # 1) Determine the levels + codes of the groupby levels
         if other is not None and not all(
             len(group) == len(other) for group in self._grouper.indices.values()

@@ -171,6 +171,26 @@ class TestRolling:
         expected["A"] = np.nan
         tm.assert_frame_equal(result, expected)
 
+    @pytest.mark.parametrize(
+        "f, a3, b2, b4", [["corr", -1.0, 1.0, 1.0], ["cov", -24.5, 8.0, 3.0]]
+    )
+    def test_rolling_corr_cov_other_groups_not_contiguous(self, f, a3, b2, b4):
+        # GH#73279
+        df = pd.DataFrame(
+            {
+                "g": ["b", "a", "b", "a", "b"],
+                "x": [1.0, 9.0, 5.0, 2.0, 3.0],
+                "y": [1.0, 0.0, 5.0, 7.0, 2.0],
+            }
+        )
+        result = getattr(df.groupby("g")["x"].rolling(2), f)(df["y"])
+        nan = np.nan
+        expected = pd.Series(
+            [nan, nan, nan, a3, nan, nan, nan, b2, nan, b4],
+            index=pd.MultiIndex.from_product([["a", "b"], range(5)], names=["g", None]),
+        )
+        tm.assert_series_equal(result, expected)
+
     @pytest.mark.parametrize("f", ["corr", "cov"])
     def test_rolling_corr_cov_pairwise(self, f, roll_frame):
         g = roll_frame.groupby("A")
@@ -1193,6 +1213,23 @@ class TestExpanding:
         )
         tm.assert_frame_equal(result, expected)
 
+    def test_expanding_cov_other_groups_not_contiguous(self):
+        # GH#73279
+        df = pd.DataFrame(
+            {
+                "g": ["b", "a", "b", "a", "b"],
+                "x": [1.0, 9.0, 5.0, 2.0, 3.0],
+                "y": [1.0, 0.0, 5.0, 7.0, 2.0],
+            }
+        )
+        result = df.groupby("g")["x"].expanding().cov(df["y"])
+        nan = np.nan
+        expected = pd.Series(
+            [nan, nan, nan, -24.5, nan, nan, nan, 8.0, nan, 4.0],
+            index=pd.MultiIndex.from_product([["a", "b"], range(5)], names=["g", None]),
+        )
+        tm.assert_series_equal(result, expected)
+
 
 class TestEWM:
     @pytest.mark.parametrize(
@@ -1220,6 +1257,23 @@ class TestEWM:
             ),
         )
         tm.assert_frame_equal(result, expected)
+
+    def test_cov_other_groups_not_contiguous(self):
+        # GH#73279
+        df = pd.DataFrame(
+            {
+                "g": ["b", "a", "b", "a", "b"],
+                "x": [1.0, 9.0, 5.0, 2.0, 3.0],
+                "y": [1.0, 0.0, 5.0, 7.0, 2.0],
+            }
+        )
+        result = df.groupby("g")["x"].ewm(com=1).cov(df["y"])
+        nan = np.nan
+        expected = pd.Series(
+            [nan, nan, nan, -24.5, nan, nan, nan, 8.0, nan, 22 / 7],
+            index=pd.MultiIndex.from_product([["a", "b"], range(5)], names=["g", None]),
+        )
+        tm.assert_series_equal(result, expected)
 
     def test_groupby_ewm_agg_namedagg(self):
         # GH#28333
