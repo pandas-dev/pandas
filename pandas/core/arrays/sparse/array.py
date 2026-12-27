@@ -2667,7 +2667,7 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
         """
         nv.validate_stat_ddof_func((), kwargs, fname="skew")
         skipna = validate_bool_kwarg(skipna, "skipna")
-        bias = validate_bool_kwarg(bias, "bias")
+        bias = validate_bool_kwarg(bias, "bias", none_allowed=False)
         return self._dense_reduce("skew", skipna=skipna, bias=bias)
 
     def kurt(
@@ -2708,7 +2708,7 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
         """
         nv.validate_stat_ddof_func((), kwargs, fname="kurt")
         skipna = validate_bool_kwarg(skipna, "skipna")
-        bias = validate_bool_kwarg(bias, "bias")
+        bias = validate_bool_kwarg(bias, "bias", none_allowed=False)
         return self._dense_reduce("kurt", skipna=skipna, bias=bias)
 
     def max(self, *, axis: AxisInt | None = None, skipna: bool = True):

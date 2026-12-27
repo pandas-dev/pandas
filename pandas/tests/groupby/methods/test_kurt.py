@@ -172,3 +172,34 @@ def test_groupby_kurt_bias_not_bool_raises(bias, frame):
     msg = 'For argument "bias" expected type bool'
     with pytest.raises(ValueError, match=msg):
         obj.groupby(level=0).kurt(bias=bias)
+
+
+@pytest.mark.parametrize("dtype", ["Float64", "Int64"])
+@pytest.mark.parametrize("bias", [True, False])
+def test_groupby_kurt_bias_masked_near_threshold(bias, dtype):
+    # GH#54556: for nullable dtypes a group below the nobs threshold is NA,
+    #  and bias=True lowers that threshold from 4 to 2
+    sp_stats = pytest.importorskip("scipy.stats")
+    df = pd.DataFrame(
+        {
+            "g": ["two"] * 4 + ["three"] * 4 + ["four"] * 4,
+            "v": pd.array(
+                [1, 2, pd.NA, pd.NA, 1, 2, 4, pd.NA, 1, 2, 4, 7], dtype=dtype
+            ),
+        }
+    )
+
+    result = df.groupby("g")["v"].kurt(bias=bias)
+
+    if bias:
+        two = sp_stats.kurtosis([1, 2], bias=True)
+        three = sp_stats.kurtosis([1, 2, 4], bias=True)
+    else:
+        two = three = pd.NA
+    four = sp_stats.kurtosis([1, 2, 4, 7], bias=bias)
+    expected = pd.Series(
+        pd.array([four, three, two], dtype="Float64"),
+        index=pd.Index(["four", "three", "two"], name="g"),
+        name="v",
+    )
+    tm.assert_series_equal(result, expected)

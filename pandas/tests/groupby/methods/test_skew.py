@@ -128,3 +128,27 @@ def test_groupby_skew_bias_not_bool_raises(bias, frame):
     msg = 'For argument "bias" expected type bool'
     with pytest.raises(ValueError, match=msg):
         obj.groupby(level=0).skew(bias=bias)
+
+
+@pytest.mark.parametrize("dtype", ["Float64", "Int64"])
+@pytest.mark.parametrize("bias", [True, False])
+def test_groupby_skew_bias_masked_near_threshold(bias, dtype):
+    # GH#54556: for nullable dtypes a group below the nobs threshold is NA,
+    #  and bias=True lowers that threshold from 3 to 2
+    sp_stats = pytest.importorskip("scipy.stats")
+    df = pd.DataFrame(
+        {
+            "g": ["two"] * 3 + ["three"] * 3,
+            "v": pd.array([1, 2, pd.NA, 1, 2, 4], dtype=dtype),
+        }
+    )
+
+    result = df.groupby("g")["v"].skew(bias=bias)
+
+    two = sp_stats.skew([1, 2], bias=True) if bias else pd.NA
+    expected = pd.Series(
+        pd.array([sp_stats.skew([1, 2, 4], bias=bias), two], dtype="Float64"),
+        index=pd.Index(["three", "two"], name="g"),
+        name="v",
+    )
+    tm.assert_series_equal(result, expected)
