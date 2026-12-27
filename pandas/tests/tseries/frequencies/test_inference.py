@@ -215,8 +215,8 @@ def test_non_datetime_index():
 def test_fifth_week_of_month_infer():
     # see gh-9425
     #
-    # Only attempt to infer up to WOM-4.
-    index = pd.DatetimeIndex(["2014-03-31", "2014-06-30", "2015-03-30"])
+    # Fifth Mondays 16 months apart, with unequal day gaps.
+    index = pd.DatetimeIndex(["2022-01-31", "2023-05-29", "2024-09-30"])
     assert frequencies.infer_freq(index) is None
 
 
@@ -225,6 +225,44 @@ def test_week_of_month_fake():
     # of week and are 4 or 5 weeks apart.
     index = pd.DatetimeIndex(["2013-08-27", "2013-10-01", "2013-10-29", "2013-11-26"])
     assert frequencies.infer_freq(index) != "WOM-4TUE"
+
+
+@pytest.mark.parametrize(
+    "dates",
+    [
+        # Fourth and fifth Fridays
+        ["2024-01-26", "2024-02-23", "2024-03-29"],
+        # Third Fridays with March missing
+        ["2024-01-19", "2024-02-16", "2024-04-19"],
+        # Only the shorter gap is a whole number of days
+        ["2024-03-15 10:00", "2024-06-21 09:00", "2024-09-20 09:00"],
+        # The first gap rounds to 189 days in floating point
+        [
+            "2024-03-15 00:00:00.000000000",
+            "2024-09-20 00:00:00.000000001",
+            "2025-03-21 00:00:00.000000001",
+        ],
+    ],
+)
+def test_infer_freq_week_of_month_irregular(dates):
+    # GH#73177
+    assert frequencies.infer_freq(pd.DatetimeIndex(dates)) is None
+
+
+@pytest.mark.parametrize("freq", ["2WOM-1MON", "-1WOM-3FRI", "-3WOM-3FRI"])
+def test_infer_freq_week_of_month_multiple(freq):
+    # GH#73177
+    index = pd.date_range("2024-12-20", periods=5, freq=freq)
+    assert frequencies.infer_freq(pd.DatetimeIndex(index.values)) == freq
+
+
+@pytest.mark.parametrize("tz", [None, "America/New_York"])
+def test_infer_freq_week_of_month_shift(tz):
+    # GH#73177 A monthly frequency expanded four dates to ten
+    dates = ["2024-03-15", "2024-06-21", "2024-09-20", "2024-12-20"]
+    index = pd.DatetimeIndex(dates, freq="infer", tz=tz)
+    expected = pd.date_range("2024-06-21", periods=4, freq="3WOM-3FRI", tz=tz)
+    tm.assert_index_equal(index.shift(1), expected, check_freq=True)
 
 
 def test_fifth_week_of_month():
