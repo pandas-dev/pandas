@@ -10,6 +10,11 @@ calls the API with ``gh``, which reads ``GH_TOKEN`` from the environment.
 
 from __future__ import annotations
 
+from datetime import (
+    UTC,
+    date,
+    datetime,
+)
 import json
 import os
 import re
@@ -19,6 +24,8 @@ from urllib.parse import quote
 
 COMMAND = "/benchmark"
 WORKFLOW = "pr-benchmarks.yml"
+# The Azure credit of pandas ends on October 2, 2027. After that, runs would be billed.
+LAST_DAY = date(2027, 9, 30)
 
 
 class User(TypedDict):
@@ -134,6 +141,12 @@ def check(repo: str, event: Event, own_run: int) -> dict[str, str]:
 
     if pattern == "cancel":
         answer(f"Benchmark runs cancelled: {cancel_runs(repo, number, own_run)}.")
+        return {}
+    if datetime.now(UTC).date() > LAST_DAY:  # noqa: TID251
+        answer(
+            f"Benchmarks stopped after {LAST_DAY}, because the Azure credit that pays "
+            "for them ends. See `scripts/pr_benchmarks/README.md`."
+        )
         return {}
     if issue["state"] != "open":
         answer("Benchmarks only run on open pull requests.")

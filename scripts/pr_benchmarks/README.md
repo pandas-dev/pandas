@@ -115,5 +115,10 @@ nothing else shares the core that is timed. The budget in `setup.bicep` sends ma
 does not stop anything. A machine that is left behind is deleted within about seven
 hours.
 
+The Azure credit of pandas pays for this. It ends on October 2, 2027, and Azure bills
+everything after that, or after the credit is used up. `/benchmark` therefore refuses to
+start a run after `LAST_DAY` in `check.py`. Change that date if there is new credit. To
+stop earlier, set the repository variable `PR_BENCHMARKS` to `off`.
+
 To remove everything, delete the resource group:
 `az group delete --name pandas-benchmarks`.

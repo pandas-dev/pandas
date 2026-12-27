@@ -1,3 +1,4 @@
+from datetime import date
 from functools import partial
 import json
 import subprocess
@@ -954,8 +955,9 @@ class FakeGitHub:
         return '{"merge_base_commit": {"sha": "def"}}'
 
 
-def request_benchmarks(monkeypatch, body, state="open", **kwargs):
+def request_benchmarks(monkeypatch, body, state="open", last_day=date.max, **kwargs):
     github = FakeGitHub(**kwargs)
+    monkeypatch.setattr(check, "LAST_DAY", last_day)
     monkeypatch.setattr(check, "api", github)
     event = {
         # What GitHub says here about the author must not matter.
@@ -1028,6 +1030,21 @@ def test_check_cancels_only_this_pull_request(monkeypatch):
         ("actions/runs/2/cancel",),
         ("issues/7/comments", "Benchmark runs cancelled: 1."),
     ]
+
+
+def test_check_refuses_after_the_last_day(monkeypatch):
+    outputs, changes = request_benchmarks(
+        monkeypatch, "/benchmark", last_day=date(2020, 1, 31)
+    )
+    assert outputs == {}
+    assert len(changes) == 1
+    assert "stopped after 2020-01-31" in changes[0][1]
+
+    # Cancelling still works
+    outputs, changes = request_benchmarks(
+        monkeypatch, "/benchmark cancel", last_day=date(2020, 1, 31)
+    )
+    assert changes == [("issues/7/comments", "Benchmark runs cancelled: 0.")]
 
 
 def test_check_refuses_closed_pull_requests(monkeypatch):
