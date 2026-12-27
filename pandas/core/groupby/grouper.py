@@ -361,6 +361,10 @@ class Grouper:
             # TODO: What are we assuming about subsequent calls?
             self._grouper = gpr_index
             self._indexer = self._indexer_deprecated
+            if gpr_index is not None:
+                # Store the original index so subset labels can be mapped
+                # to their corresponding positions.
+                self._grouper_obj_index = obj.index
 
         # the key must be a valid info item
         if self.key is not None:
@@ -368,16 +372,20 @@ class Grouper:
             # The 'on' is already defined
             if getattr(gpr_index, "name", None) == key and isinstance(obj, Series):
                 # Sometimes self._grouper will have been resorted while
-                # obj has not. In this case there is a mismatch when we
-                # call self._grouper.take(obj.index) so we need to undo the sorting
-                # before we call _grouper.take.
+                # obj has not. In this case, map the object's index labels
+                # to their original positions before taking the corresponding
+                # grouper values.
                 assert self._grouper is not None
+                if self._grouper_obj_index.equals(obj.index):
+                    positions = range(len(obj))
+                else:
+                    positions = self._grouper_obj_index.get_indexer_for(obj.index)
                 if self._indexer is not None:
                     reverse_indexer = self._indexer.argsort()
                     unsorted_ax = self._grouper.take(reverse_indexer)
-                    ax = unsorted_ax.take(obj.index)  # type: ignore[arg-type]
+                    ax = unsorted_ax.take(positions)  # type: ignore[arg-type]
                 else:
-                    ax = self._grouper.take(obj.index)  # type: ignore[arg-type]
+                    ax = self._grouper.take(positions)  # type: ignore[arg-type]
             else:
                 if key not in obj._info_axis:
                     raise KeyError(f"The grouper name {key} is not found")
