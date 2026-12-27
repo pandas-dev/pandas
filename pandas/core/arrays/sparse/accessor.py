@@ -156,7 +156,7 @@ class SparseAccessor(BaseAccessor, PandasDelegate):
         return result
 
     def to_coo(
-        self, row_levels=(0,), column_levels=(1,), sort_labels: bool = False
+        self, row_levels=(0,), column_levels=(1,), sort_labels: bool = False, sparse_array: bool = False
     ) -> tuple[coo_matrix, list[IndexLabel], list[IndexLabel]]:
         """
         Create a scipy.sparse.coo_matrix from a Series with MultiIndex.
@@ -245,7 +245,11 @@ class SparseAccessor(BaseAccessor, PandasDelegate):
         from pandas.core.arrays.sparse.scipy_sparse import sparse_series_to_coo
 
         A, rows, columns = sparse_series_to_coo(
-            self._parent, row_levels, column_levels, sort_labels=sort_labels
+            self._parent,
+            row_levels,
+            column_levels,
+            sort_labels=sort_labels,
+            sparse_array=sparse_array,
         )
         return A, rows, columns
 
@@ -409,7 +413,7 @@ class SparseFrameAccessor(BaseAccessor, PandasDelegate):
             data, index=self._parent.index, columns=self._parent.columns
         )
 
-    def to_coo(self) -> spmatrix:
+    def to_coo(self, sparse_array: bool = False) -> spmatrix:
         """
         Return the contents of the frame as a sparse SciPy COO matrix.
 
@@ -449,7 +453,7 @@ class SparseFrameAccessor(BaseAccessor, PandasDelegate):
             with 2 stored elements and shape (4, 1)>
         """
         import_optional_dependency("scipy")
-        from scipy.sparse import coo_matrix
+        from scipy.sparse import coo_array, coo_matrix
 
         dtype = find_common_type(self._parent.dtypes.to_list())
         if isinstance(dtype, SparseDtype):
@@ -470,8 +474,8 @@ class SparseFrameAccessor(BaseAccessor, PandasDelegate):
         cols_arr = np.concatenate(cols)
         rows_arr = np.concatenate(rows)
         data_arr = np.concatenate(data)
-        return coo_matrix((data_arr, (rows_arr, cols_arr)), shape=self._parent.shape)
-
+        coo_type = coo_array if sparse_array else coo_matrix
+        return coo_type((data_arr, (rows_arr, cols_arr)), shape=self._parent.shape)
     @property
     def density(self) -> float:
         """

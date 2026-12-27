@@ -148,6 +148,7 @@ def sparse_series_to_coo(
     row_levels: Iterable[int] = (0,),
     column_levels: Iterable[int] = (1,),
     sort_labels: bool = False,
+    sparse_array: bool = False,
 ) -> tuple[scipy.sparse.coo_matrix, list[IndexLabel], list[IndexLabel]]:
     """
     Convert a sparse Series to a scipy.sparse.coo_matrix using index
@@ -170,9 +171,14 @@ def sparse_series_to_coo(
     v, i, j, rows, columns = _to_ijv(
         ss, row_levels=row_levels, column_levels=column_levels, sort_labels=sort_labels
     )
-    sparse_matrix = scipy.sparse.coo_matrix(
-        (v, (i, j)), shape=(len(rows), len(columns))
-    )
+    if sparse_array:
+        sparse_matrix = scipy.sparse.coo_array(
+            (v, (i, j)), shape=(len(rows), len(columns))
+        )
+    else:
+        sparse_matrix = scipy.sparse.coo_matrix(
+            (v, (i, j)), shape=(len(rows), len(columns))
+        )
     return sparse_matrix, rows, columns
 
 
