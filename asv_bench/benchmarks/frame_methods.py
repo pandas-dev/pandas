@@ -708,6 +708,47 @@ class SortValues:
         self.df.sort_values(by="A", ascending=ascending)
 
 
+class SortValuesSingleKey:
+    params = [
+        "int64",
+        "datetime64[ns]",
+        "str",
+        "object",
+        "mixed",
+        "mixed_na",
+        "mixed_date",
+        "mixed_float",
+        "all_missing",
+    ]
+    param_names = ["case"]
+
+    def setup(self, case):
+        n_values = 10_000
+        values = np.random.default_rng(2).integers(0, n_values, size=100_000)
+        if case in ("int64", "datetime64[ns]"):
+            data = Series(values, dtype=case)
+        elif case == "all_missing":
+            data = Series(np.full(len(values), None, dtype=object))
+        else:
+            data = Series(values.astype(str), dtype="str" if case == "str" else object)
+            if case in ("mixed", "mixed_na"):
+                data.iloc[::2] = values[::2]
+                if case == "mixed_na":
+                    data.iloc[::5] = None
+            elif case == "mixed_float":
+                data.iloc[::2] = values[::2] + 0.5
+            elif case == "mixed_date":
+                dates = date_range("2000-01-01", periods=n_values).date
+                data.iloc[::2] = dates[values[::2]]
+        self.df = DataFrame({"key": data})
+
+    def time_sort_values(self, case):
+        self.df.sort_values("key")
+
+    def peakmem_sort_values(self, case):
+        self.df.sort_values("key")
+
+
 class SortMultiKey:
     params = [True, False]
     param_names = ["monotonic"]

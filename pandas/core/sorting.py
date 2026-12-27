@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import date
 import itertools
 from typing import (
     TYPE_CHECKING,
@@ -53,7 +54,10 @@ if TYPE_CHECKING:
         MultiIndex,
         Series,
     )
-    from pandas.core.arrays import ExtensionArray
+    from pandas.core.arrays import (
+        Categorical,
+        ExtensionArray,
+    )
     from pandas.core.indexes.base import Index
 
 
@@ -307,6 +311,57 @@ def decons_obs_group_ids(
     return [lab[indexer].astype(np.intp, subok=False, copy=True) for lab in labels]
 
 
+_NUMPY_REAL_TYPES = frozenset(
+    np.dtype(c).type for c in np.typecodes["AllInteger"] + np.typecodes["Float"]
+)
+
+
+def _is_mixed_string_key(values: np.ndarray) -> bool:
+    """Check non-missing keys for strings mixed with numbers or dates (GH#57312)."""
+    if lib.infer_dtype(values, skipna=False) not in ("mixed", "mixed-integer"):
+        return False
+
+    numpy_str = np.str_
+    has_string = has_number = has_date = False
+    for value in values:
+        value_type = type(value)
+        if value_type is str or value_type is numpy_str:
+            has_string = True
+            continue
+        if value_type is date:
+            has_date = True
+        elif (
+            value_type is int
+            or value_type is float
+            or (
+                # Avoid invoking a custom metaclass's hash or equality methods.
+                type(value_type) is type and value_type in _NUMPY_REAL_TYPES
+            )
+        ):
+            has_number = True
+        else:
+            return False
+
+        if has_number and has_date:
+            return False
+    return has_string and (has_number or has_date)
+
+
+def _prepare_sort_key(
+    values: ArrayLike | Index | Series, *, multiple: bool
+) -> np.ndarray | Categorical:
+    """Choose the representation after key mapping and, for a single key, NA removal."""
+    from pandas.core.arrays import Categorical
+
+    if multiple:
+        arr = extract_array(values, extract_numpy=True)
+        if isinstance(arr, np.ndarray) and arr.dtype.kind in "fiub":
+            return arr
+    elif isinstance(values, np.ndarray) and not _is_mixed_string_key(values):
+        return values
+    return Categorical(values, ordered=True)
+
+
 def lexsort_indexer(
     keys: Sequence[ArrayLike | Index | Series],
     orders: bool | Sequence[bool] | None = None,
@@ -360,10 +415,8 @@ def lexsort_indexer(
             codes = cast("np.ndarray", k)
             n = codes.max() + 1 if len(codes) else 0
         else:
-            # Fast path for numeric numpy arrays: skip Categorical
-            # conversion and pass values directly to np.lexsort.
-            arr = extract_array(k, extract_numpy=True)
-            if isinstance(arr, np.ndarray) and arr.dtype.kind in "fiub":
+            arr = _prepare_sort_key(k, multiple=True)
+            if isinstance(arr, np.ndarray):
                 if arr.dtype.kind == "f":
                     # For float dtypes, np.lexsort sorts NaN to the end.
                     mask = np.isnan(arr)
@@ -384,9 +437,9 @@ def lexsort_indexer(
                 labels.append(arr)
                 continue
 
-            cat = Categorical(k, ordered=True)
-            codes = cat.codes
-            n = len(cat.categories)
+            assert isinstance(arr, Categorical)
+            codes = arr.codes
+            n = len(arr.categories)
 
         mask = codes == -1
 
@@ -409,6 +462,8 @@ def nargsort(
     na_position: str = "last",
     key: Callable[..., Any] | None = None,
     mask: npt.NDArray[np.bool_] | None = None,
+    *,
+    sort_mixed: bool = False,
 ) -> npt.NDArray[np.intp]:
     """
     Intended to be a drop-in replacement for np.argsort which handles NaNs.
@@ -426,6 +481,8 @@ def nargsort(
     key : Optional[Callable], default None
     mask : Optional[np.ndarray[bool]], default None
         Passed when called by ExtensionArray.argsort.
+    sort_mixed : bool, default False
+        Use the multi-key ordering for supported mixed DataFrame sort keys.
 
     Returns
     -------
@@ -442,6 +499,7 @@ def nargsort(
             na_position=na_position,
             key=None,
             mask=mask,
+            sort_mixed=sort_mixed,
         )
 
     if isinstance(items, ABCRangeIndex):
@@ -467,6 +525,12 @@ def nargsort(
     idx = np.arange(len(items))
     non_nans = items[~mask]
     non_nan_idx = idx[~mask]
+
+    if sort_mixed and non_nans.dtype == object and len(non_nans):
+        # Reuse the filtered values so missing floats cannot affect type inference.
+        arr = _prepare_sort_key(non_nans, multiple=False)
+        if not isinstance(arr, np.ndarray):
+            non_nans = arr.codes
 
     nan_idx = np.nonzero(mask)[0]
     if not ascending:
