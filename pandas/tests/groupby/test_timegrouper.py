@@ -419,17 +419,13 @@ class TestGroupBy:
         df_reordered = df_original.sort_values(by="Quantity")
 
         # single grouping
-        expected_list = [
-            df_original.iloc[[0, 1, 5]],
-            df_original.iloc[[2, 3]],
-            df_original.iloc[[4]],
-        ]
         dt_list = ["2013-09-30", "2013-10-31", "2013-12-31"]
 
         for df in [df_original, df_reordered]:
             grouped = df.groupby(Grouper(freq="ME", key="Date"))
-            for t, expected in zip(dt_list, expected_list, strict=True):
+            for t in dt_list:
                 dt = pd.Timestamp(t)
+                expected = df[df["Date"].dt.month == dt.month]
                 result = grouped.get_group(dt)
                 tm.assert_frame_equal(result, expected)
 
@@ -452,16 +448,11 @@ class TestGroupBy:
         df_original = df_original.set_index("Date")
         df_reordered = df_original.sort_values(by="Quantity")
 
-        expected_list = [
-            df_original.iloc[[0, 1, 5]],
-            df_original.iloc[[2, 3]],
-            df_original.iloc[[4]],
-        ]
-
         for df in [df_original, df_reordered]:
             grouped = df.groupby(Grouper(freq="ME"))
-            for t, expected in zip(dt_list, expected_list, strict=True):
+            for t in dt_list:
                 dt = pd.Timestamp(t)
+                expected = df[df.index.month == dt.month]
                 result = grouped.get_group(dt)
                 tm.assert_frame_equal(result, expected)
 
@@ -944,9 +935,9 @@ class TestGroupBy:
             [pd.Timestamp("2013-12-31")], dtype=df["Date"].dtype, name="Date"
         )
         expected = pd.DataFrame(
-            [[36, 6, 6, 10, 2]],
+            [[36, 6, 10, 2, 6]],
             index=dti,
-            columns=pd.Index([0, 1, 5, 2, 3], name="Quantity"),
+            columns=pd.Index([0, 1, 2, 3, 5], name="Quantity"),
         )
         tm.assert_frame_equal(res, expected)
 

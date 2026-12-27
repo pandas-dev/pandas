@@ -2695,11 +2695,18 @@ class TimeGrouper(Grouper):
 
         Returns
         -------
-        A tuple of grouper, obj (possibly sorted)
+        A tuple of grouper and the original object
         """
         # create the resampler and return our binner
         r = self._get_resampler(obj)
-        return r._grouper, cast("NDFrameT", r.obj)
+        grouper = r._grouper
+        if r._indexer is not None:
+            # GH#39610 Sorting is needed to find bin edges, but GroupBy
+            # operates on the original rows, unlike chronological resampling.
+            grouper = BinGrouper(
+                grouper.bins, grouper.binlabels, groupby_indexer=r._indexer
+            )
+        return grouper, obj
 
     def _get_time_bins(self, ax: DatetimeIndex):
         if not isinstance(ax, DatetimeIndex):
