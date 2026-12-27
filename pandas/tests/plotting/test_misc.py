@@ -91,6 +91,8 @@ def test_savefig(kind, data, index):
         if isinstance(data, pd.Series):
             pytest.skip(f"{kind} not supported with Series")
         kwargs = {"x": 0, "y": 1}
+        if kind == "scatter":
+            kwargs["s"] = 20
     data.plot(kind=kind, ax=ax, **kwargs)
     fig.savefig(os.devnull)
 

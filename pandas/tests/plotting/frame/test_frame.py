@@ -261,7 +261,7 @@ class TestDataFramePlots:
             ["bar", {}],
             ["hist", {}],
             ["pie", {"y": "y"}],
-            ["scatter", {"x": "x", "y": "y"}],
+            ["scatter", {"x": "x", "y": "y", "s": 20}],
             ["hexbin", {"x": "x", "y": "y"}],
         ],
     )
@@ -893,7 +893,7 @@ class TestDataFramePlots:
             columns=["x", "y", "z", "four"],
         )
 
-        _check_plot_works(df.plot.scatter, x=x, y=y)
+        _check_plot_works(df.plot.scatter, x=x, y=y, s=20)
 
     def test_plot_scatter_error(self):
         df = pd.DataFrame(
@@ -915,7 +915,7 @@ class TestDataFramePlots:
             columns=["x", "y", "z", "four"],
         )
         # GH 6951
-        axes = df.plot(x="x", y="y", kind="scatter", subplots=True)
+        axes = df.plot(x="x", y="y", kind="scatter", subplots=True, s=20)
         _check_axes_shape(axes, axes_num=1, layout=(1, 1))
 
     def test_scatter_on_datetime_time_data(self):
@@ -923,7 +923,7 @@ class TestDataFramePlots:
         # is implemented in ScatterPlot
         df = pd.DataFrame(np.random.default_rng(2).standard_normal(10), columns=["a"])
         df["dtime"] = pd.date_range(start="2014-01-01", freq="h", periods=10).time
-        df.plot(kind="scatter", x="dtime", y="a")
+        df.plot(kind="scatter", x="dtime", y="a", s=20)
 
     def test_scatter_line_xticks(self):
         # GH#61005
@@ -932,7 +932,7 @@ class TestDataFramePlots:
             columns=["datetime", "y"],
         )
         fig, ax = plt.subplots(2, sharex=True)
-        df.plot.scatter(x="datetime", y="y", ax=ax[0])
+        df.plot.scatter(x="datetime", y="y", ax=ax[0], s=20)
         scatter_xticks = ax[0].get_xticks()
         df.plot(x="datetime", y="y", ax=ax[1])
         line_xticks = ax[1].get_xticks()
@@ -946,7 +946,7 @@ class TestDataFramePlots:
         vals = np.random.default_rng(2).normal(0, 1, len(dates))
         df = pd.DataFrame({"dates": dates, "vals": vals})
 
-        _check_plot_works(df.plot.scatter, x=x, y=y)
+        _check_plot_works(df.plot.scatter, x=x, y=y, s=20)
 
     @pytest.mark.parametrize("tz", [None, "America/Los_Angeles"])
     def test_scatterplot_datetime_y_data(self, tz):
@@ -957,7 +957,7 @@ class TestDataFramePlots:
         df = pd.DataFrame({"vals": vals, "dates": dates})
 
         _, ax = plt.subplots(2)
-        df.plot.scatter(x="vals", y="dates", ax=ax[0])
+        df.plot.scatter(x="vals", y="dates", ax=ax[0], s=20)
         df.plot(x="vals", y="dates", ax=ax[1])
         assert ax[0].get_yticks() == pytest.approx(ax[1].get_yticks())
 
@@ -974,7 +974,7 @@ class TestDataFramePlots:
         with pd.option_context("future.infer_string", infer_string):
             df = pd.DataFrame({"a": ["A", "B", "C"], "b": b_col})
 
-            _check_plot_works(df.plot.scatter, x=x, y=y)
+            _check_plot_works(df.plot.scatter, x=x, y=y, s=20)
 
     def test_scatterplot_arrow_binary(self):
         # GH#64535
@@ -985,7 +985,7 @@ class TestDataFramePlots:
                 "b": pd.Series([b"x", b"y", b"z"], dtype=pd.ArrowDtype(pa.binary())),
             }
         )
-        _check_plot_works(df.plot.scatter, x="a", y="b")
+        _check_plot_works(df.plot.scatter, x="a", y="b", s=20)
 
     @pytest.mark.parametrize("ordered", [True, False])
     @pytest.mark.parametrize(
@@ -1002,7 +1002,7 @@ class TestDataFramePlots:
             ordered=ordered,
             categories=categories,
         )
-        ax = df.plot.scatter(x=0, y=1, c="species")
+        ax = df.plot.scatter(x=0, y=1, c="species", s=20)
         (colorbar_collection,) = ax.collections
         colorbar = colorbar_collection.colorbar
 
@@ -1028,7 +1028,7 @@ class TestDataFramePlots:
             {"x": [1, 2, 3, 4], "y": pd.Categorical(["a", "b", "a", "c"])}
         )
 
-        _check_plot_works(df.plot.scatter, x=x, y=y)
+        _check_plot_works(df.plot.scatter, x=x, y=y, s=20)
 
     @pytest.mark.parametrize("x, y, c", [("x", "y", "z"), (0, 1, 2)])
     def test_plot_scatter_with_c(self, x, y, c):
@@ -1038,7 +1038,7 @@ class TestDataFramePlots:
             columns=["x", "y", "z", "four"],
         )
 
-        ax = df.plot.scatter(x=x, y=y, c=c)
+        ax = df.plot.scatter(x=x, y=y, c=c, s=20)
         # default to Greys
         assert ax.collections[0].cmap.name == "Greys"
 
@@ -1051,15 +1051,15 @@ class TestDataFramePlots:
             columns=["x", "y", "z", "four"],
         )
         cm = "cubehelix"
-        ax = df.plot.scatter(x="x", y="y", c="z", colormap=cm)
+        ax = df.plot.scatter(x="x", y="y", c="z", colormap=cm, s=20)
         assert ax.collections[0].cmap.name == cm
 
         # verify turning off colorbar works
-        ax = df.plot.scatter(x="x", y="y", c="z", colorbar=False)
+        ax = df.plot.scatter(x="x", y="y", c="z", colorbar=False, s=20)
         assert ax.collections[0].colorbar is None
 
         # verify that we can still plot a solid color
-        ax = df.plot.scatter(x=0, y=1, c="red")
+        ax = df.plot.scatter(x=0, y=1, c="red", s=20)
         assert ax.collections[0].colorbar is None
         _check_colors(ax.collections, facecolors=["r"])
 
@@ -1074,7 +1074,7 @@ class TestDataFramePlots:
         red_rgba = [1.0, 0.0, 0.0, 1.0]
         green_rgba = [0.0, 1.0, 0.0, 1.0]
         rgba_array = np.array([red_rgba, green_rgba])
-        ax = df.plot.scatter(x="A", y="B", c=rgba_array)
+        ax = df.plot.scatter(x="A", y="B", c=rgba_array, s=20)
         # expect the face colors of the points in the non-colormap path to be
         # identical to the values we supplied, normally we'd be on shaky ground
         # comparing floats for equality but here we expect them to be
@@ -1084,7 +1084,7 @@ class TestDataFramePlots:
         # are dependent on the spring colormap, which may change its colors
         # later.
         float_array = np.array([0.0, 1.0])
-        df.plot.scatter(x="A", y="B", c=float_array, cmap="spring")
+        df.plot.scatter(x="A", y="B", c=float_array, cmap="spring", s=20)
 
     def test_plot_scatter_with_s(self):
         # this refers to GH 32904
@@ -1135,7 +1135,7 @@ class TestDataFramePlots:
             np.random.default_rng(2).random((10, 3)) * 100, columns=["a", "b", "c"]
         )
         norm = mpl.colors.LogNorm()
-        ax = df.plot.scatter(x="a", y="b", c="c", norm=norm)
+        ax = df.plot.scatter(x="a", y="b", c="c", norm=norm, s=20)
         assert ax.collections[0].norm is norm
 
     def test_plot_scatter_without_norm(self):
@@ -1143,7 +1143,7 @@ class TestDataFramePlots:
         df = pd.DataFrame(
             np.random.default_rng(2).random((10, 3)) * 100, columns=["a", "b", "c"]
         )
-        ax = df.plot.scatter(x="a", y="b", c="c")
+        ax = df.plot.scatter(x="a", y="b", c="c", s=20)
         plot_norm = ax.collections[0].norm
         color_min_max = (df.c.min(), df.c.max())
         default_norm = mpl.colors.Normalize(*color_min_max)
@@ -1739,8 +1739,9 @@ class TestDataFramePlots:
     def test_kind_both_ways_x_y(self, kind):
         pytest.importorskip("scipy")
         df = pd.DataFrame({"x": [1, 2, 3]})
-        df.plot("x", "x", kind=kind)
-        getattr(df.plot, kind)("x", "x")
+        kwargs = {"s": 20} if kind == "scatter" else {}
+        df.plot("x", "x", kind=kind, **kwargs)
+        getattr(df.plot, kind)("x", "x", **kwargs)
 
     @pytest.mark.parametrize("kind", pd.plotting.PlotAccessor._common_kinds)
     def test_all_invalid_plot_data(self, kind):
@@ -2325,14 +2326,16 @@ class TestDataFramePlots:
             columns=["x", "y"],
         )
 
-        ax = _check_plot_works(df.plot.scatter, x="x", y="y")
+        ax = _check_plot_works(df.plot.scatter, x="x", y="y", s=20)
         _check_has_errorbars(ax, xerr=0, yerr=0)
-        ax = _check_plot_works(df.plot.scatter, x="x", y="y", xerr=df_err)
+        ax = _check_plot_works(df.plot.scatter, x="x", y="y", xerr=df_err, s=20)
         _check_has_errorbars(ax, xerr=1, yerr=0)
 
-        ax = _check_plot_works(df.plot.scatter, x="x", y="y", yerr=df_err)
+        ax = _check_plot_works(df.plot.scatter, x="x", y="y", yerr=df_err, s=20)
         _check_has_errorbars(ax, xerr=0, yerr=1)
-        ax = _check_plot_works(df.plot.scatter, x="x", y="y", xerr=df_err, yerr=df_err)
+        ax = _check_plot_works(
+            df.plot.scatter, x="x", y="y", xerr=df_err, yerr=df_err, s=20
+        )
         _check_has_errorbars(ax, xerr=1, yerr=1)
 
     def test_errorbar_scatter_color(self):
@@ -2352,12 +2355,12 @@ class TestDataFramePlots:
             np.abs(np.random.default_rng(2).standard_normal((10, 5))),
             columns=["a", "b", "c", "d", "e"],
         )
-        ax = df.plot.scatter(x="a", y="b", xerr="d", yerr="e", c="red")
+        ax = df.plot.scatter(x="a", y="b", xerr="d", yerr="e", c="red", s=20)
         _check_has_errorbars(ax, xerr=1, yerr=1)
         _check_errorbar_color(ax.containers, "red", has_err="has_xerr")
         _check_errorbar_color(ax.containers, "red", has_err="has_yerr")
 
-        ax = df.plot.scatter(x="a", y="b", yerr="e", color="green")
+        ax = df.plot.scatter(x="a", y="b", yerr="e", color="green", s=20)
         _check_has_errorbars(ax, xerr=0, yerr=1)
         _check_errorbar_color(ax.containers, "green", has_err="has_yerr")
 
@@ -2365,7 +2368,7 @@ class TestDataFramePlots:
         # GH#48726
         df = pd.DataFrame({"a": [1, 2, 3], "b": 4})
         with pytest.raises((ValueError, KeyError), match="'unknown' is not a"):
-            df.plot(x="a", y="b", colormap="unknown", kind="scatter")
+            df.plot(x="a", y="b", colormap="unknown", kind="scatter", s=20)
 
     def test_sharex_and_ax(self):
         # https://github.com/pandas-dev/pandas/issues/9737 using gridspec,
@@ -2502,6 +2505,8 @@ class TestDataFramePlots:
                 }
             )
             args = {"x": "A", "y": "B"}
+            if kind == "scatter":
+                args["s"] = 20
         elif kind == "area":
             df = pd.DataFrame(
                 np.random.default_rng(2).standard_normal((10, 4)),
@@ -2701,7 +2706,7 @@ class TestDataFramePlots:
         )
         fig = mpl.pyplot.figure()
         ax = fig.add_axes((0, 0, 1, 1))
-        df.plot(kind="scatter", ax=ax, x="a", y="b", c="a", cmap="hsv")
+        df.plot(kind="scatter", ax=ax, x="a", y="b", c="a", cmap="hsv", s=20)
 
     def test_plain_axes_make_axes_locatable(self):
         # other examples
@@ -2911,10 +2916,11 @@ class TestDataFramePlots:
     def test_group_subplot_invalid_kind(self, kind):
         d = {"a": np.arange(10), "b": np.arange(10)}
         df = pd.DataFrame(d)
+        kwargs = {"s": 20} if kind == "scatter" else {}
         with pytest.raises(
             ValueError, match="When subplots is an iterable, kind must be one of"
         ):
-            df.plot(subplots=[("a", "b")], kind=kind)
+            df.plot(subplots=[("a", "b")], kind=kind, **kwargs)
 
     @pytest.mark.parametrize(
         "index_name, old_label, new_label",
@@ -2961,7 +2967,8 @@ class TestDataFramePlots:
         df = pd.DataFrame([[1, 2], [2, 5]], columns=[xcol, ycol])
 
         # default is the labels are column names
-        ax = df.plot(kind=kind, x=xcol, y=ycol, xlabel=xlabel, ylabel=ylabel)
+        kwargs = {"s": 20} if kind == "scatter" else {}
+        ax = df.plot(kind=kind, x=xcol, y=ycol, xlabel=xlabel, ylabel=ylabel, **kwargs)
         assert ax.get_xlabel() == (xcol if xlabel is None else xlabel)
         assert ax.get_ylabel() == (ycol if ylabel is None else ylabel)
 
@@ -3063,7 +3070,7 @@ def test_secondary_y_scatter_no_warning():
     # GH#13041 scatter ignores secondary_y entirely, so "plotted columns" would mislead
     df = pd.DataFrame({"a": [1, 2], "b": [3, 4]})
     with tm.assert_produces_warning(None):
-        df.plot.scatter(x="a", y="b", secondary_y=["zzz"])
+        df.plot.scatter(x="a", y="b", secondary_y=["zzz"], s=20)
 
 
 @pytest.mark.parametrize("x", [None, "c"])

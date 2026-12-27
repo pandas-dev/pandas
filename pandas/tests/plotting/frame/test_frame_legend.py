@@ -140,11 +140,11 @@ class TestFrameLegend:
             index=ind,
         )
         # scatter
-        ax = df.plot.scatter(x="a", y="b", label="data1")
+        ax = df.plot.scatter(x="a", y="b", label="data1", s=20)
         _check_legend_labels(ax, labels=["data1"])
-        ax = df2.plot.scatter(x="d", y="e", legend=False, label="data2", ax=ax)
+        ax = df2.plot.scatter(x="d", y="e", legend=False, label="data2", ax=ax, s=20)
         _check_legend_labels(ax, labels=["data1"])
-        ax = df3.plot.scatter(x="g", y="h", label="data3", ax=ax)
+        ax = df3.plot.scatter(x="g", y="h", label="data3", ax=ax, s=20)
         _check_legend_labels(ax, labels=["data1", "data3"])
 
     def test_df_legend_labels_time_series_no_mutate(self):

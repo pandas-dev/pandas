@@ -155,7 +155,7 @@ class TestDataFrameColor:
         # GH#18449 an invalid RGB tuple is still one color, not per-point values
         df = pd.DataFrame({"a": [1, 2, 3], "b": [4, 5, 6]})
         with pytest.raises(ValueError, match="RGBA values should be within 0-1 range"):
-            df.plot.scatter(x="a", y="b", color=color)
+            df.plot.scatter(x="a", y="b", color=color, s=20)
 
     @pytest.mark.parametrize(
         "color, expected",
@@ -168,7 +168,7 @@ class TestDataFrameColor:
     def test_scatter_tuple_color(self, color, expected):
         # GH#18449 an RGB tuple is one color, a tuple of colors is one per point
         df = pd.DataFrame({"a": [1, 2, 3], "b": [4, 5, 6]})
-        ax = df.plot.scatter(x="a", y="b", color=color)
+        ax = df.plot.scatter(x="a", y="b", color=color, s=20)
         result = ax.collections[0].get_facecolors()
         tm.assert_numpy_array_equal(result, mpl.colors.to_rgba_array(expected))
 
@@ -209,8 +209,8 @@ class TestDataFrameColor:
         random_array = np.random.default_rng(2).random((10, 3))
         df = pd.DataFrame(random_array, columns=["A label", "B label", "C label"])
 
-        ax1 = df.plot.scatter(x="A label", y="B label")
-        ax2 = df.plot.scatter(x="A label", y="B label", c="C label")
+        ax1 = df.plot.scatter(x="A label", y="B label", s=20)
+        ax2 = df.plot.scatter(x="A label", y="B label", c="C label", s=20)
 
         vis1 = [vis.get_visible() for vis in ax1.xaxis.get_minorticklabels()]
         vis2 = [vis.get_visible() for vis in ax2.xaxis.get_minorticklabels()]
@@ -241,8 +241,8 @@ class TestDataFrameColor:
         df = pd.DataFrame(random_array, columns=["A label", "B label", "C label"])
 
         fig, axes = plt.subplots(1, 2)
-        df.plot.scatter("A label", "B label", c="C label", ax=axes[0])
-        df.plot.scatter("A label", "B label", c="C label", ax=axes[1])
+        df.plot.scatter("A label", "B label", c="C label", ax=axes[0], s=20)
+        df.plot.scatter("A label", "B label", c="C label", ax=axes[1], s=20)
         plt.tight_layout()
 
         points = np.array([ax.get_position().get_points() for ax in fig.axes])
@@ -265,9 +265,9 @@ class TestDataFrameColor:
             with tm.assert_produces_warning(
                 UserWarning, check_stacklevel=False, match=msg
             ):
-                ax = df.plot.scatter(x=0, y=1, cmap=cmap, c="species")
+                ax = df.plot.scatter(x=0, y=1, cmap=cmap, c="species", s=20)
         else:
-            ax = df.plot.scatter(x=0, y=1, c="species", cmap=cmap)
+            ax = df.plot.scatter(x=0, y=1, c="species", cmap=cmap, s=20)
 
         assert len(np.unique(ax.collections[0].get_facecolor(), axis=0)) == 3  # r/g/b
         assert (
@@ -293,7 +293,7 @@ class TestDataFrameColor:
         )
 
         # Then
-        ax = df.plot.scatter("dataX", "dataY", c="color")
+        ax = df.plot.scatter("dataX", "dataY", c="color", s=20)
         assert len(np.unique(ax.collections[0].get_facecolor(), axis=0)) == color_count
 
         # Given
@@ -312,20 +312,20 @@ class TestDataFrameColor:
         )
 
         # Then
-        ax = df.plot.scatter("dataX", "dataY", c="color")
+        ax = df.plot.scatter("dataX", "dataY", c="color", s=20)
         assert len(np.unique(ax.collections[0].get_facecolor(), axis=0)) == color_count
 
     def test_scatter_colors(self):
         df = pd.DataFrame({"a": [1, 2, 3], "b": [1, 2, 3], "c": [1, 2, 3]})
         with pytest.raises(TypeError, match="Specify exactly one of `c` and `color`"):
-            df.plot.scatter(x="a", y="b", c="c", color="green")
+            df.plot.scatter(x="a", y="b", c="c", color="green", s=20)
 
     def test_scatter_colors_not_raising_warnings(self):
         # GH-53908. Do not raise UserWarning: No data for colormapping
         # provided via 'c'. Parameters 'cmap' will be ignored
         df = pd.DataFrame({"x": [1, 2, 3], "y": [1, 2, 3]})
         with tm.assert_produces_warning(None):
-            ax = df.plot.scatter(x="x", y="y", c="b")
+            ax = df.plot.scatter(x="x", y="y", c="b", s=20)
             assert (
                 len(np.unique(ax.collections[0].get_facecolor(), axis=0)) == 1
             )  # blue
@@ -338,7 +338,7 @@ class TestDataFrameColor:
         df = pd.DataFrame({"a": [1, 2, 3], "b": [1, 2, 3], "c": [1, 2, 3]})
         default_colors = _unpack_cycler(mpl.pyplot.rcParams)
 
-        ax = df.plot.scatter(x="a", y="b", c="c")
+        ax = df.plot.scatter(x="a", y="b", c="c", s=20)
         tm.assert_numpy_array_equal(
             ax.collections[0].get_facecolor()[0],
             np.array(mpl.colors.ColorConverter.to_rgba(default_colors[0])),
@@ -346,7 +346,7 @@ class TestDataFrameColor:
 
     def test_scatter_colors_white(self):
         df = pd.DataFrame({"a": [1, 2, 3], "b": [1, 2, 3], "c": [1, 2, 3]})
-        ax = df.plot.scatter(x="a", y="b", color="white")
+        ax = df.plot.scatter(x="a", y="b", color="white", s=20)
         tm.assert_numpy_array_equal(
             ax.collections[0].get_facecolor()[0],
             np.array([1, 1, 1, 1], dtype=np.float64),
@@ -358,8 +358,8 @@ class TestDataFrameColor:
         df["x2"] = df["x"] + 1
 
         _, ax = plt.subplots()
-        df.plot("x", "y", c="c", kind="scatter", cmap="cividis", ax=ax)
-        df.plot("x2", "y", c="c", kind="scatter", cmap="magma", ax=ax)
+        df.plot("x", "y", c="c", kind="scatter", cmap="cividis", ax=ax, s=20)
+        df.plot("x2", "y", c="c", kind="scatter", cmap="magma", ax=ax, s=20)
 
         assert ax.collections[0].cmap.name == "cividis"
         assert ax.collections[1].cmap.name == "magma"

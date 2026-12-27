@@ -448,17 +448,18 @@ def _check_grid_settings(obj, kinds, kws=None):
         kws = {}
     spndx = 1
     for kind in kinds:
+        plot_kws = {"s": 20, **kws} if kind == "scatter" else kws
         mpl.pyplot.subplot(1, 4 * len(kinds), spndx)
         spndx += 1
         mpl.rc("axes", grid=False)
-        obj.plot(kind=kind, **kws)
+        obj.plot(kind=kind, **plot_kws)
         assert not is_grid_on()
         mpl.pyplot.clf()
 
         mpl.pyplot.subplot(1, 4 * len(kinds), spndx)
         spndx += 1
         mpl.rc("axes", grid=True)
-        obj.plot(kind=kind, grid=False, **kws)
+        obj.plot(kind=kind, grid=False, **plot_kws)
         assert not is_grid_on()
         mpl.pyplot.clf()
 
@@ -466,14 +467,14 @@ def _check_grid_settings(obj, kinds, kws=None):
             mpl.pyplot.subplot(1, 4 * len(kinds), spndx)
             spndx += 1
             mpl.rc("axes", grid=True)
-            obj.plot(kind=kind, **kws)
+            obj.plot(kind=kind, **plot_kws)
             assert is_grid_on()
             mpl.pyplot.clf()
 
             mpl.pyplot.subplot(1, 4 * len(kinds), spndx)
             spndx += 1
             mpl.rc("axes", grid=False)
-            obj.plot(kind=kind, grid=True, **kws)
+            obj.plot(kind=kind, grid=True, **plot_kws)
             assert is_grid_on()
             mpl.pyplot.clf()
 

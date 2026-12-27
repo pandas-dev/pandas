@@ -1443,7 +1443,7 @@ class ScatterPlot(PlanePlot):
             warnings.warn(
                 "The default marker size of 20 is deprecated. "
                 "In pandas 4.0, the default will be determined by "
-                "matplotlib's 'lines.markersize' setting. "
+                "matplotlib's 'lines.markersize' setting squared. "
                 "Pass s=20 to retain the current behavior.",
                 Pandas4Warning,
                 stacklevel=find_stack_level(),
