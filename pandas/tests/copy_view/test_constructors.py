@@ -394,6 +394,17 @@ def test_dataframe_from_object_array_python_string_dtype():
     assert arr.tolist() == ["a", "b"]
 
 
+@pytest.mark.parametrize("copy", [False, None, True])
+def test_dataframe_from_dict_of_object_array_inferred_python_string(copy):
+    # GH#73107 inferring python-storage str from arr can wrap it
+    arr = np.array(["a", "b"], dtype=object)
+    with pd.option_context("mode.string_storage", "python"):
+        df = pd.DataFrame({"a": arr, "b": arr}, copy=copy)
+
+    df.iloc[0, 0] = "z"
+    assert (arr[0] == "z") is (copy is False)
+
+
 @pytest.mark.parametrize(
     "data, dtype",
     [
