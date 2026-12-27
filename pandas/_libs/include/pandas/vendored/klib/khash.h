@@ -253,6 +253,7 @@ static const double __ac_HASH_UPPER = 0.77;
   extern void kh_destroy_##name(kh_##name##_t *h);                             \
   extern void kh_clear_##name(kh_##name##_t *h);                               \
   extern khuint_t kh_get_##name(const kh_##name##_t *h, khkey_t key);          \
+  extern void kh_prefetch_##name(const kh_##name##_t *h, khkey_t key);         \
   extern int kh_resize_##name(kh_##name##_t *h, khuint_t new_n_buckets);       \
   extern khuint_t kh_put_##name(kh_##name##_t *h, khkey_t key, int *ret);      \
   extern void kh_del_##name(kh_##name##_t *h, khuint_t x);
@@ -265,6 +266,12 @@ static const double __ac_HASH_UPPER = 0.77;
 #  define KH_NOINLINE __attribute__((noinline))
 #else
 #  define KH_NOINLINE
+#endif
+
+#if defined(__GNUC__) || defined(__clang__)
+#  define KH_PREFETCH(addr) __builtin_prefetch((addr), 0, 1)
+#else
+#  define KH_PREFETCH(addr) ((void)0)
 #endif
 
 #define KHASH_INIT2(name, SCOPE, khkey_t, khval_t, kh_is_map, __hash_func,     \
@@ -309,6 +316,13 @@ static const double __ac_HASH_UPPER = 0.77;
       return __ac_iseither(h->flags, i) ? h->n_buckets : i;                    \
     } else                                                                     \
       return 0;                                                                \
+  }                                                                            \
+  SCOPE void kh_prefetch_##name(const kh_##name##_t *h, khkey_t key) {         \
+    if (h->n_buckets) {                                                        \
+      khuint_t i = __hash_func(key) & (h->n_buckets - 1);                      \
+      KH_PREFETCH(&h->flags[i >> 4]);                                          \
+      KH_PREFETCH(&h->keys[i]);                                                \
+    }                                                                          \
   }                                                                            \
   SCOPE int kh_resize_##name(                                                  \
       kh_##name##_t *h,                                                        \
