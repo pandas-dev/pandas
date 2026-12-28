@@ -180,7 +180,7 @@ def _coerce_to_data_and_mask(values, dtype, copy: bool, dtype_cls: type[NumericD
         and arr._hasna
     ):
         # np.asarray would go through float64, which loses large integers
-        mask = arr.isna()
+        mask = np.asarray(arr.isna())
         values = arr.to_numpy(dtype=arr.dtype.numpy_dtype, na_value=1)
     elif not copy:
         values = np.asarray(values)
