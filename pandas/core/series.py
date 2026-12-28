@@ -37,6 +37,7 @@ from pandas._config import (
 
 from pandas._libs import (
     lib,
+    missing as libmissing,
     properties,
     reshape,
 )
@@ -1176,7 +1177,23 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         elif isinstance(key, tuple):
             return self._get_values_tuple(key)
 
-        return self.loc[key]
+        try:
+            return self.loc[key]
+        except KeyError:
+            self._check_na_in_integer_key(key)
+            raise
+
+    def _check_na_in_integer_key(self, key) -> None:
+        # GH#31948 give the same error as arrays do, unless NA is a real label
+        if (
+            is_list_like(key)
+            and any(k is libmissing.NA for k in key)
+            and libmissing.NA not in self.index
+            and lib.infer_dtype(key, skipna=True) == "integer"
+        ):
+            raise ValueError(
+                "Cannot index with an integer indexer containing NA values"
+            )
 
     def _get_values_tuple(self, key: tuple[Any, ...]):
         # mpl hackaround
@@ -1355,6 +1372,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         indexer: np.ndarray = self.index.get_indexer(key)
         mask = indexer == -1
         if mask.any():
+            self._check_na_in_integer_key(key)
             raise KeyError(f"{key[mask]} not in index")
         self._set_values(indexer, value)
 
