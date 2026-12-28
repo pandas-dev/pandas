@@ -193,13 +193,13 @@ Use :meth:`DataFrame.sparse.from_spmatrix` to create a :class:`DataFrame` with s
    sdf.dtypes
 
 All sparse formats are supported, but matrices that are not in Compressed Sparse Column (CSC) matrix format will be converted, copying data as needed.
-To convert a :class:`DataFrame` back to a sparse SciPy matrix in COO format, you can use the :meth:`DataFrame.sparse.to_coo` method:
+To convert a :class:`DataFrame` back to a sparse SciPy array in COO format, you can use the :meth:`DataFrame.sparse.to_coo` method:
 
 .. ipython:: python
 
    sdf.sparse.to_coo()
 
-:meth:`Series.sparse.to_coo` is implemented for transforming a :class:`Series` with sparse values indexed by a :class:`MultiIndex` to a :class:`scipy.sparse.coo_matrix`.
+:meth:`Series.sparse.to_coo` is implemented for transforming a :class:`Series` with sparse values indexed by a :class:`MultiIndex` to a :class:`scipy.sparse.coo_array`.
 
 The method requires a :class:`MultiIndex` with two or more levels.
 
@@ -233,7 +233,7 @@ In the example below, we transform the :class:`Series` to a sparse representatio
    rows
    columns
 
-Specifying different row and column labels (and not sorting them) yields a different sparse matrix:
+Specifying different row and column labels (and not sorting them) yields a different sparse array:
 
 .. ipython:: python
 

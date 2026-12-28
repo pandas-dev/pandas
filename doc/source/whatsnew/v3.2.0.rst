@@ -145,6 +145,24 @@ Optional libraries below the lowest tested version may still work, but are not c
 
 See :ref:`install.dependencies` and :ref:`install.optional_dependencies` for more.
 
+.. _whatsnew_320.api_breaking.sparse_to_coo:
+
+``sparse.to_coo`` returns a SciPy sparse array
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+:meth:`DataFrame.sparse.to_coo` and :meth:`Series.sparse.to_coo` now return a
+:class:`scipy.sparse.coo_array` instead of a :class:`scipy.sparse.coo_matrix`,
+which SciPy 2.0 deprecates (:issue:`73229`).
+
+Most notably, ``*`` is now elementwise multiplication; use ``@`` for matrix
+multiplication. See SciPy's `migration guide
+<https://docs.scipy.org/doc/scipy/reference/sparse.migration_to_sparray.html>`__
+for the other differences. To get the previous type, pass the returned
+array to :class:`scipy.sparse.coo_matrix`.
+
+This also affects libraries that call ``to_coo`` internally, such as scikit-learn
+when passed a sparse :class:`DataFrame`.
+
 .. _whatsnew_320.api_breaking.other:
 
 Other API changes

@@ -148,11 +148,11 @@ def sparse_series_to_coo(
     row_levels: Iterable[int] = (0,),
     column_levels: Iterable[int] = (1,),
     sort_labels: bool = False,
-) -> tuple[scipy.sparse.coo_matrix, list[IndexLabel], list[IndexLabel]]:
+) -> tuple[scipy.sparse.coo_array, list[IndexLabel], list[IndexLabel]]:
     """
-    Convert a sparse Series to a scipy.sparse.coo_matrix using index
+    Convert a sparse Series to a scipy.sparse.coo_array using index
     levels row_levels, column_levels as the row and column
-    labels respectively. Returns the sparse_matrix, row and column labels.
+    labels respectively. Returns the sparse array, row and column labels.
     """
     import scipy.sparse
 
@@ -170,10 +170,10 @@ def sparse_series_to_coo(
     v, i, j, rows, columns = _to_ijv(
         ss, row_levels=row_levels, column_levels=column_levels, sort_labels=sort_labels
     )
-    sparse_matrix = scipy.sparse.coo_matrix(
-        (v, (i, j)), shape=(len(rows), len(columns))
-    )
-    return sparse_matrix, rows, columns
+    # coo_array does not downcast int64 indices, which many consumers don't support
+    coords = (i.astype("int32"), j.astype("int32"))
+    result = scipy.sparse.coo_array((v, coords), shape=(len(rows), len(columns)))
+    return result, rows, columns
 
 
 def coo_to_sparse_series(
