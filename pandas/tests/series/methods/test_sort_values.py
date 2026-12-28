@@ -202,7 +202,7 @@ class TestSeriesSortValues:
         expected = pd.Series([3, 2, 1, 1], ["c", "b", "first", "second"])
         tm.assert_series_equal(result, expected)
 
-    @pytest.mark.parametrize("dtype", ["float64", "Float64", "category"])
+    @pytest.mark.parametrize("dtype", ["float64", "Float64", "longdouble", "category"])
     @pytest.mark.parametrize("kind", ["quicksort", "heapsort"])
     @pytest.mark.parametrize("na_position", ["first", "last"])
     def test_sort_values_already_sorted_keeps_ties_in_order(
