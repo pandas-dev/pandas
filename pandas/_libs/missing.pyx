@@ -251,13 +251,16 @@ def isna_string(ndarray[object] arr) -> np.ndarray:
         #  equivalents to `val = values[i]`
         val = cnp.PyArray_GETITEM(arr, cnp.PyArray_ITER_DATA(it))
         cnp.PyArray_ITER_NEXT(it)
-        if val is C_NA:
+        if isinstance(val, str):
+            # common case -> check first to avoid more costly nan check
+            pass
+        elif val is C_NA:
             # Dereference pointer (set value)
             (<uint8_t *>(cnp.PyArray_ITER_DATA(it2)))[0] = 1
         elif util.is_nan(val):
             # 'str' dtype with NaN as its sentinel
             (<uint8_t *>(cnp.PyArray_ITER_DATA(it2)))[0] = 1
-        elif not isinstance(val, str):
+        else:
             # this should never be reached, but for safety
             # (and doesn't give much overhead)
             raise ValueError(

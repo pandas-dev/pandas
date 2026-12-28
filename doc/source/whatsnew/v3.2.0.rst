@@ -37,6 +37,7 @@ Other enhancements
 - :func:`read_csv` with the ``"c"`` and ``"python"`` engines now accepts a :class:`DatetimeTZDtype` in ``dtype`` (:issue:`24542`)
 - :func:`read_sas` now accepts ``columns`` to read only some of a file's columns, skipping the others during parsing (:issue:`37088`)
 - :meth:`.DataFrameGroupBy.cumsum`, :meth:`.DataFrameGroupBy.cumprod`, :meth:`.DataFrameGroupBy.cummin`, and :meth:`.DataFrameGroupBy.cummax` (and the :class:`.SeriesGroupBy` methods) now work on string, object, and pyarrow date and time data where the corresponding :class:`Series` method does, instead of raising ``TypeError`` (:issue:`49758`)
+- :meth:`.DataFrameGroupBy.diff`, :meth:`.SeriesGroupBy.diff`, :meth:`.DataFrameGroupBy.pct_change` and :meth:`.SeriesGroupBy.pct_change` now accept a ``numeric_only`` argument (:issue:`56946`)
 - :meth:`.DataFrameGroupBy.ohlc`, :meth:`.SeriesGroupBy.ohlc` and :meth:`.Resampler.ohlc` now accept a ``numeric_only`` argument (:issue:`56946`)
 - :meth:`.DataFrameGroupBy.plot` now titles each group's figure with its group key, unless ``title`` or ``ax`` is passed (:issue:`12452`)
 - :func:`read_html` now accepts a ``dtype`` argument, matching :func:`read_csv` (:issue:`10534`, :issue:`39804`)
@@ -194,6 +195,7 @@ Other deprecations
 - Deprecated :meth:`DataFrame.iterrows`. Use :meth:`DataFrame.itertuples` instead (:issue:`43874`)
 - Deprecated :meth:`DataFrame.select_dtypes` selecting (or with ``exclude``, dropping) timedelta64 columns for the strings ``"number"``, ``"integer"`` and ``"signedinteger"``; in a future version these will not match timedelta64 columns. Pass ``"timedelta"`` explicitly to keep the current behavior. The numpy classes such as ``np.number`` follow the numpy hierarchy and keep matching them (:issue:`27881`)
 - Deprecated ``pandas.to_pickle``, use the :meth:`DataFrame.to_pickle` or :meth:`Series.to_pickle` method instead (:issue:`48402`)
+- Deprecated allowing non-keyword arguments in :func:`read_sql` and :func:`read_sql_query` except ``sql`` and ``con``, in :func:`read_sql_table` except ``table_name`` and ``con``, and in :func:`read_parquet` and :func:`read_pickle` except ``source`` (:issue:`72994`)
 - Deprecated constructing :class:`DataFrame`, :class:`Index` and :class:`Series` (including via ``astype``) from numeric data with non-native byte order (e.g. ``">f4"`` on a little-endian machine); this will raise in a future version. Convert with ``arr.astype(arr.dtype.newbyteorder("="))`` first (:issue:`53234`)
 - Deprecated passing ``None`` entries in ``objs`` to :func:`concat`; filter them out before calling :func:`concat` instead (:issue:`57846`)
 - Deprecated passing ``secondary_y`` labels to :meth:`DataFrame.plot` that match no plotted column, e.g. ``df.plot(y=["a"], secondary_y=["b"])``; these were silently ignored and will raise in a future version (:issue:`13041`)
@@ -374,6 +376,7 @@ Conversion
 Strings
 ^^^^^^^
 - :meth:`Series.str.get_dummies` now raises a ``ValueError`` for an empty separator with ``object``, Python-backed string, or categorical data, matching Python's :meth:`str.split` behavior (:issue:`70811`)
+- Bug in :class:`DataFrame` constructor with a dict of object-dtype NumPy arrays of strings and the ``"python"`` string storage not copying the arrays, so that writes to the :class:`DataFrame` changed the input (:issue:`73107`)
 - Bug in :class:`StringDtype` with PyArrow storage rejecting a PyArrow string scalar in item assignment and :meth:`Series.fillna`, and :meth:`Series.where` with one storing a character code (:issue:`71075`)
 - Bug in :meth:`DataFrame.replace` and :meth:`Series.replace` silently ignoring a compiled ``re.Pattern`` for :class:`ArrowDtype` ``string`` and ``large_string`` dtypes, including a :class:`Categorical` of them (:issue:`69026`)
 - Bug in :meth:`DataFrame.replace` and :meth:`Series.replace` with ``regex=True`` on :class:`ArrowDtype` ``string`` and ``large_string`` dtypes raising or silently coercing a replacement the column cannot hold instead of casting to ``object`` (:issue:`70458`)
@@ -620,6 +623,7 @@ Groupby/resample/rolling
 - Bug in :meth:`.DataFrameGroupBy.apply` and :meth:`.SeriesGroupBy.apply` with ``group_keys=False`` not preserving the order of the rows of the input when the index has duplicates (:issue:`57906`)
 - Bug in :meth:`.DataFrameGroupBy.cumsum`, :meth:`.DataFrameGroupBy.cummin`, :meth:`.DataFrameGroupBy.cummax`, and :meth:`.DataFrameGroupBy.rank` (and Series variants) on ``datetime64``, ``timedelta64``, and :class:`PeriodDtype` data treating ``NaT`` as a regular value and losing precision when the group key contains ``NA`` (:issue:`69923`)
 - Bug in :meth:`.DataFrameGroupBy.cumsum`, :meth:`.DataFrameGroupBy.cumprod`, :meth:`.DataFrameGroupBy.cummin`, :meth:`.DataFrameGroupBy.cummax`, and :meth:`.DataFrameGroupBy.rank` raising ``NotImplementedError``, often with no message, instead of ``TypeError`` on columns that do not support them, e.g. ``object`` columns and :class:`ArrowDtype` date, time and binary columns (:issue:`69791`)
+- Bug in :meth:`.DataFrameGroupBy.diff`, :meth:`.SeriesGroupBy.diff`, :meth:`.DataFrameGroupBy.pct_change` and :meth:`.SeriesGroupBy.pct_change` returning all-``NaN`` results instead of raising a ``TypeError`` when ``periods`` is a list (:issue:`72093`)
 - Bug in :meth:`.DataFrameGroupBy.max`, :meth:`.DataFrameGroupBy.min`, :meth:`.DataFrameGroupBy.cummax`, and :meth:`.DataFrameGroupBy.cummin` (and Series variants) on nullable float data with the ``future.distinguish_nan_and_na`` option enabled returning ``inf`` or ``-inf`` for all-``NaN`` groups and ignoring ``NaN`` in other groups; ``NaN`` now propagates as in :meth:`.DataFrameGroupBy.sum`; under the default option, :class:`ArrowDtype` float data containing ``NaN`` now gives ``NA`` instead of ignoring the ``NaN`` (:issue:`59106`)
 - Bug in :meth:`.DataFrameGroupBy.ohlc`, :meth:`.SeriesGroupBy.ohlc` and :meth:`.Resampler.ohlc` raising ``ValueError`` for :class:`ArrowDtype` integer and float data; the result now keeps the input's :class:`ArrowDtype` (:issue:`71940`)
 - Bug in :meth:`.DataFrameGroupBy.resample` followed by :meth:`.Resampler.aggregate` with a list of functions aggregating the grouping and ``on`` columns, raising ``TypeError`` or returning them as extra result columns (:issue:`32162`)
@@ -669,6 +673,7 @@ Reshaping
 - Bug in :meth:`DataFrame.unstack` and :meth:`Series.unstack` returning incorrect values for missing cells when the data is ``datetime64`` and ``fill_value`` has a different resolution (:issue:`72941`)
 - Bug in :meth:`DataFrame.unstack` and :meth:`Series.unstack` with ``sort=True`` not ordering the result rows and columns by the order of the levels when the levels have values that no row uses (:issue:`61245`)
 - Bug in :meth:`DataFrame.unstack` and :meth:`Series.unstack` with a level given by a tuple name ignoring ``sort=True`` (:issue:`73114`)
+- Bug in :meth:`DataFrame.unstack` on a :class:`DataFrame` whose index is not a :class:`MultiIndex` ignoring an out-of-range integer ``level`` instead of raising ``IndexError`` (:issue:`73217`)
 - Bug in :meth:`Series.unstack` with a level given by a tuple name returning columns as a :class:`MultiIndex` with a single level instead of an :class:`Index` (:issue:`73114`)
 
 Sparse
