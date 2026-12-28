@@ -228,6 +228,14 @@ class TestDataFrameSortValues:
         sorted_df = df.sort_values(["A", "B"], ascending=[0, 1], na_position="last")
         tm.assert_frame_equal(sorted_df, expected)
 
+    @pytest.mark.parametrize("ascending, inf", [(True, -np.inf), (False, np.inf)])
+    def test_sort_values_multicolumn_nan_first_with_inf(self, ascending, inf):
+        # GH#73334
+        df = pd.DataFrame({"a": [inf, np.nan, inf], "b": [1, 1, 1]})
+        result = df.sort_values(["a", "b"], ascending=ascending, na_position="first")
+        expected = df.take([1, 0, 2])
+        tm.assert_frame_equal(result, expected)
+
     def test_sort_values_stable_descending_sort(self):
         # GH#6399
         df = pd.DataFrame(

@@ -364,24 +364,28 @@ def lexsort_indexer(
             # conversion and pass values directly to np.lexsort.
             arr = extract_array(k, extract_numpy=True)
             if isinstance(arr, np.ndarray) and arr.dtype.kind in "fiub":
+                na_key = None
                 if arr.dtype.kind == "f":
                     # For float dtypes, np.lexsort sorts NaN to the end.
-                    mask = np.isnan(arr)
-                    has_na = mask.any()
                     if not order:
                         # Descending: negate values. NaN stays NaN
                         # and still sorts last.
                         arr = -arr
-                        if na_position == "first" and has_na:
-                            arr[mask] = -np.inf
-                    elif na_position == "first" and has_na:
-                        arr = arr.copy()
-                        arr[mask] = -np.inf
+                    if na_position == "first":
+                        mask = np.isnan(arr)
+                        if mask.any():
+                            # Don't replace NaN with -inf, which would tie
+                            # with real (or negated) infinities. Instead sort
+                            # on the mask first, giving it higher priority
+                            # than the values of this key.
+                            na_key = ~mask
                 elif not order:
                     # int/uint/bool: no NaN possible, use bitwise NOT
                     # for descending to avoid overflow with negation.
                     arr = ~arr
                 labels.append(arr)
+                if na_key is not None:
+                    labels.append(na_key)
                 continue
 
             cat = Categorical(k, ordered=True)
