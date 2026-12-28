@@ -239,6 +239,18 @@ class TestSeriesSortValues:
         expected = pd.Series(np.array([1, 2, 3], dtype=dtype), index=[1, 2, 0])
         tm.assert_series_equal(result, expected)
 
+    def test_sort_values_single_object_comparison_raises(self):
+        # GH#59092 argsort never compares a single element
+        class Incomparable:
+            def __eq__(self, other):
+                raise RuntimeError
+
+            __ne__ = __eq__
+
+        ser = pd.Series([Incomparable()])
+        result = ser.sort_values()
+        assert result.iloc[0] is ser.iloc[0]
+
     @pytest.mark.skipif(
         bool(np.finfo(np.longdouble).eps >= np.finfo(np.float64).eps),
         reason="longdouble is no wider than float64",

@@ -472,8 +472,9 @@ def nargsort(
     nan_idx = np.nonzero(mask)[0]
     try:
         inc, dec, _ = is_monotonic(non_nans)
-    except (TypeError, ValueError):
-        # e.g. complex, mixed-type object or non-native byte order
+    except Exception:
+        # e.g. complex, non-native byte order, or objects whose comparisons
+        #  raise; let argsort decide whether these can be sorted
         inc = dec = False
     if (ascending and inc) or (not ascending and dec):
         # Already sorted: keep ties in order for every kind, as
