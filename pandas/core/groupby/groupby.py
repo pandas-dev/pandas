@@ -1772,13 +1772,10 @@ class GroupBy(BaseGroupBy[NDFrameT]):
     def _apply_filter(self, group_positions: list[int], dropna: bool):
         # GH#44517 select rows by group position rather than looking up each
         # group by its label, which can miss groups whose key is NA
-        indices = np.flatnonzero(np.isin(self._grouper.ids, group_positions))
+        mask = np.isin(self._grouper.ids, group_positions)
         if dropna:
-            filtered = self._selected_obj.take(indices, axis=0)
+            filtered = self._selected_obj.take(np.flatnonzero(mask), axis=0)
         else:
-            mask = np.empty(len(self._selected_obj.index), dtype=bool)
-            mask.fill(False)
-            mask[indices.astype(int)] = True
             # mask fails to broadcast when passed to where; broadcast manually.
             mask = np.tile(mask, [*self._selected_obj.shape[1:], 1]).T
             filtered = self._selected_obj.where(mask)  # Fill with NaNs.
