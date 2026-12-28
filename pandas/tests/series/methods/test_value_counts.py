@@ -261,3 +261,52 @@ class TestSeriesValueCounts:
             [2, 2], index=pd.Index([None, 1], dtype=dtype), dtype="Int64", name="count"
         )
         tm.assert_series_equal(result, expected)
+
+    def test_value_counts_categorical_observed(self):
+        ser = pd.Series(
+            pd.Categorical(
+                ["Red", "Blue", "Red"],
+                categories=["Red", "Blue", "Green"],
+            )
+        )
+
+        result = ser.value_counts(sort=False, observed=False)
+        expected = pd.Series(
+            [2, 1, 0],
+            index=pd.CategoricalIndex(
+                ["Red", "Blue", "Green"],
+                categories=["Red", "Blue", "Green"],
+            ),
+            name="count",
+        )
+        tm.assert_series_equal(result, expected)
+
+        result = ser.value_counts(sort=False, observed=True)
+        expected = pd.Series(
+            [2, 1],
+            index=pd.CategoricalIndex(
+                ["Red", "Blue"],
+                categories=["Red", "Blue", "Green"],
+            ),
+            name="count",
+        )
+        tm.assert_series_equal(result, expected)
+
+    def test_value_counts_categorical_observed_normalize(self):
+        ser = pd.Series(
+            pd.Categorical(
+                ["Red", "Blue", "Red"],
+                categories=["Red", "Blue", "Green"],
+            )
+        )
+
+        result = ser.value_counts(sort=False, normalize=True, observed=True)
+        expected = pd.Series(
+            [2 / 3, 1 / 3],
+            index=pd.CategoricalIndex(
+                ["Red", "Blue"],
+                categories=["Red", "Blue", "Green"],
+            ),
+            name="proportion",
+        )
+        tm.assert_series_equal(result, expected)
