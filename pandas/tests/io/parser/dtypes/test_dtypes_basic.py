@@ -851,7 +851,9 @@ def test_dtype_backend_pyarrow(all_parsers, request):
                 [pd.NA, "a"],
                 dtype=pd.ArrowDtype(pa.string()),
             ),
-            "i": pd.Series([pd.Timestamp("2019-12-31")] * 2),
+            "i": pd.Series(
+                [pd.Timestamp("2019-12-31")] * 2, dtype="timestamp[us][pyarrow]"
+            ),
             "j": pd.Series([pd.NA, pd.NA], dtype="null[pyarrow]"),
         }
     )

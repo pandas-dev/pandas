@@ -214,6 +214,11 @@ class CParserWrapper(ParserBase):
         except ValueError:
             pass
 
+    @property
+    def _engine_dtype(self) -> DtypeArg | None:
+        # the reader adds keys for duplicate names and defaultdict defaults to this
+        return self._reader_kwds["dtype"]
+
     def _set_noconvert_columns(self) -> None:
         """
         Set the columns that should not undergo dtype conversions.
@@ -435,7 +440,8 @@ class CParserWrapper(ParserBase):
                 else:
                     values = data.pop(self.index_col[i])
 
-                if self._should_parse_dates(i):
+                # only an explicit dtype gives datetimes here, so keep those as is
+                if self._should_parse_dates(i) and values.dtype.kind != "M":
                     values = date_converter(
                         values,
                         col=(
@@ -447,6 +453,7 @@ class CParserWrapper(ParserBase):
                         cache_dates=self.cache_dates,
                         date_format=self.date_format,
                     )
+                    values = self._maybe_box_dates(values)
                 arrays.append(values)
 
             index = ensure_index_from_sequences(arrays)
@@ -459,7 +466,9 @@ class CParserWrapper(ParserBase):
             data_tups = sorted(data.items())
             data = {k: v for k, (i, v) in zip(names, data_tups, strict=True)}
 
-            date_data = self._do_date_conversions(names, data)
+            date_data = self._do_date_conversions(
+                names, data, positions=[i for i, _ in data_tups]
+            )
 
             # maybe create a mi on the columns
             column_names = self._maybe_make_multi_index_columns(names, self.col_names)
@@ -484,7 +493,9 @@ class CParserWrapper(ParserBase):
 
             data = {k: v for k, (i, v) in zip(names, data_tups, strict=False)}
 
-            date_data = self._do_date_conversions(names, data)
+            date_data = self._do_date_conversions(
+                names, data, positions=[i for i, _ in data_tups]
+            )
             index, column_names = self._make_index(alldata, names)
 
         return index, column_names, date_data

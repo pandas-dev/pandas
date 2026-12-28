@@ -456,6 +456,7 @@ class ArrowParserWrapper(ParserBase):
                         cache_dates=self.cache_dates,
                         date_format=self.date_format,
                     )
+                    parsed = self._maybe_box_dates(parsed)
                     # on failure keep pyarrow's dtype like the other engines,
                     #  except date/time objects, which they leave as text
                     if parsed.dtype.kind == "M" or lib.infer_dtype(
