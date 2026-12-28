@@ -567,30 +567,32 @@ class Categorical(NDArrayBackedExtensionArray, PandasObject, ObjectStringArrayMi
         qs: npt.NDArray[np.float64],
         interpolation: str,
     ) -> Self:
-        # The quantile is computed on the codes. A non-integer result points
-        #  between two categories, which do not have a value in between.
         self.check_for_ordered("quantile")
-        codes = self._ndarray
         mask = np.asarray(self.isna())
-        res_codes = quantile_with_mask(
-            codes, mask, self._internal_fill_value, qs, interpolation
-        )
-        if res_codes.dtype != codes.dtype:
-            res_mask = np.isnan(res_codes)
-            rounded = np.round(res_codes)
-            # allow for float noise, e.g. q=13/99 with 100 categories gives
-            #  13.000000000000002 instead of 13
-            if not np.allclose(
-                res_codes[~res_mask], rounded[~res_mask], rtol=1e-12, atol=1e-12
-            ):
+
+        def quantile_codes(method: str) -> np.ndarray:
+            return quantile_with_mask(
+                self._ndarray, mask, self._internal_fill_value, qs, method
+            )
+
+        if interpolation in ["linear", "midpoint"]:
+            # Codes cannot be interpolated: halfway between codes 0 and 2 is not
+            #  category 1. Only allow quantiles that fall on a data point or
+            #  between two equal values.
+            count = (~mask).sum(axis=-1)
+            # same index as np.quantile
+            index = np.asarray(qs) * (count[..., np.newaxis] - 1)
+            # allow for float noise, e.g. 13 / 99 * 99 gives 13.000000000000002
+            on_point = np.isclose(index, np.round(index), rtol=1e-12, atol=1e-12)
+            between = quantile_codes("lower") != quantile_codes("higher")
+            if (between & ~on_point).any():
                 raise TypeError(
                     "Cannot interpolate between categories with "
                     f"interpolation='{interpolation}'. Use 'lower', 'higher' "
                     "or 'nearest' instead."
                 )
-            rounded[res_mask] = -1
-            res_codes = rounded.astype(codes.dtype, copy=False)
-        return self._from_backing_data(res_codes)
+            interpolation = "nearest"
+        return self._from_backing_data(quantile_codes(interpolation))
 
     @classmethod
     def _from_sequence(

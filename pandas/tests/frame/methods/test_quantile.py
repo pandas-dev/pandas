@@ -988,7 +988,7 @@ def test_quantile_categorical():
     df = pd.DataFrame(
         {
             "A": pd.Categorical(list("abcdd"), dtype=dtype),
-            "B": pd.Categorical([np.nan, "a", "b", "d", "d"], dtype=dtype),
+            "B": pd.Categorical([np.nan, np.nan, "a", "c", "d"], dtype=dtype),
         }
     )
     result = df.quantile([0, 0.5, 1], numeric_only=False)

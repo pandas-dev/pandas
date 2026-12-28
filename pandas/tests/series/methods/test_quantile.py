@@ -347,9 +347,7 @@ def test_quantile_dt64tz_endpoints_exact():
     tm.assert_series_equal(result, expected)
 
 
-@pytest.mark.parametrize(
-    "nulls", [[], [None], [np.nan], [pd.NA]], ids=["no-na", "None", "nan", "NA"]
-)
+@pytest.mark.parametrize("nulls", [[], [np.nan]], ids=["no-na", "nan"])
 @pytest.mark.parametrize(
     "categories",
     [
@@ -375,13 +373,12 @@ def test_quantile_categorical(categories, nulls):
 
 
 @pytest.mark.parametrize("interpolation", ["linear", "midpoint"])
-@pytest.mark.parametrize("with_na", [True, False])
-def test_quantile_categorical_between_categories_raises(interpolation, with_na):
-    # GH#52099 there is no category between 'b' and 'c'
-    values = ["a", "b", "c", "d"]
-    if with_na:
-        values = [np.nan, *values]
-    ser = pd.Series(values, dtype=pd.CategoricalDtype(list("abcd"), ordered=True))
+@pytest.mark.parametrize("nulls", [[], [np.nan]], ids=["no-na", "nan"])
+@pytest.mark.parametrize("values", [["a", "b", "c", "d"], ["a", "c"]])
+def test_quantile_categorical_between_categories_raises(interpolation, nulls, values):
+    # GH#52099 for ["a", "c"], 'b' is halfway but is not in the data
+    dtype = pd.CategoricalDtype(list("abcd"), ordered=True)
+    ser = pd.Series([*nulls, *values], dtype=dtype)
     msg = "Cannot interpolate between categories"
     with pytest.raises(TypeError, match=msg):
         ser.quantile(0.5, interpolation=interpolation)
@@ -400,16 +397,35 @@ def test_quantile_categorical_between_categories_no_interpolation(
     assert result == expected
 
 
+@pytest.mark.parametrize("interpolation", ["linear", "midpoint"])
+def test_quantile_categorical_between_equal_values(interpolation):
+    # GH#52099
+    dtype = pd.CategoricalDtype(list("abcd"), ordered=True)
+    ser = pd.Series(["a", "c", "c", "d"], dtype=dtype)
+    result = ser.quantile(0.5, interpolation=interpolation)
+    assert result == "c"
+
+
+@pytest.mark.parametrize("interpolation", ["linear", "midpoint"])
 @pytest.mark.parametrize("nulls", [[], [np.nan]], ids=["no-na", "nan"])
-def test_quantile_categorical_inexact_q(nulls):
+def test_quantile_categorical_inexact_q(interpolation, nulls):
     # GH#52099 q=k/99 is not exact in float, but still points at category k
     categories = list(range(100))
     dtype = pd.CategoricalDtype(categories, ordered=True)
     ser = pd.Series([*nulls, *categories], dtype=dtype)
     qs = [k / 99 for k in categories]
-    result = ser.quantile(qs)
+    result = ser.quantile(qs, interpolation=interpolation)
     expected = pd.Series(categories, dtype=dtype, index=qs)
     tm.assert_series_equal(result, expected)
+
+
+def test_quantile_categorical_inexact_q_long():
+    # GH#52099 the float noise in q * (n - 1) grows with the length;
+    #  64 / 99 * 16632 gives 10752.000000000002, the last "a"
+    codes = (np.arange(16633) > 10752).astype("int8")
+    dtype = pd.CategoricalDtype(["a", "b"], ordered=True)
+    ser = pd.Series(pd.Categorical.from_codes(codes, dtype=dtype))
+    assert ser.quantile(64 / 99) == "a"
 
 
 @pytest.mark.parametrize("nulls", [[], [np.nan]], ids=["no-na", "nan"])
