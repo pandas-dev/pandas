@@ -22,7 +22,10 @@ from typing import (
 
 import numpy as np
 
-from pandas._libs.tslibs import BaseOffset, to_offset
+from pandas._libs.tslibs import (
+    BaseOffset,
+    to_offset,
+)
 import pandas._libs.window.aggregations as window_aggregations
 from pandas.compat._optional import import_optional_dependency
 from pandas.errors import DataError
@@ -50,6 +53,7 @@ from pandas.core.apply import (
     reconstruct_func,
 )
 from pandas.core.arrays import ExtensionArray
+from pandas.core.arrays.datetimelike import dtype_to_unit
 from pandas.core.base import SelectionMixin
 import pandas.core.common as com
 from pandas.core.indexers.objects import (
@@ -106,8 +110,6 @@ if TYPE_CHECKING:
     )
     from pandas.core.generic import NDFrame
     from pandas.core.groupby.ops import BaseGrouper
-
-from pandas.core.arrays.datetimelike import dtype_to_unit
 
 
 _NANOS_PER_TIME_UNIT: dict[str, int] = {
