@@ -303,17 +303,27 @@ class TestToPeriod:
             (
                 pd.offsets.YearBegin(),
                 "<YearBegin: month=1> is not supported as period frequency, "
-                "please use 'Y' instead",
+                "please use 'Y-DEC' instead",
             ),
             (
                 pd.offsets.QuarterBegin(),
                 "<QuarterBegin: startingMonth=3> is not supported as period "
-                "frequency, please use 'Q' instead",
+                "frequency, please use 'Q-FEB' instead",
             ),
             (
                 pd.offsets.BYearBegin(),
                 "<BYearBegin: month=1> is not supported as period frequency, "
-                "please use 'Y' instead",
+                "please use 'Y-DEC' instead",
+            ),
+            (
+                pd.offsets.QuarterBegin(startingMonth=1),
+                "<QuarterBegin: startingMonth=1> is not supported as period "
+                "frequency, please use 'Q-DEC' instead",
+            ),
+            (
+                pd.offsets.YearBegin(month=4),
+                "<YearBegin: month=4> is not supported as period frequency, "
+                "please use 'Y-MAR' instead",
             ),
             (
                 pd.offsets.SemiMonthEnd(),

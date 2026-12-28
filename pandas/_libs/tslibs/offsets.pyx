@@ -8231,23 +8231,17 @@ def _unsupported_period_offset_message(freq, BaseOffset offset) -> str:
     """
     Error message for a DateOffset that cannot be used as a Period frequency.
 
-    When OFFSET_TO_PERIOD_FREQSTR maps the offset to a period alias, include
-    that alias in the message (MonthBegin -> 'M', YearBegin -> 'Y').
-    Semi-month offsets are excluded: they are not period frequencies.
+    When OFFSET_TO_PERIOD_FREQSTR maps the offset's rule_code to a period
+    alias, include that alias in the message (MonthBegin -> 'M').
     """
     msg = f"{freq} is not supported as period frequency"
     try:
-        prefix = offset._prefix
+        rule_code = offset.rule_code
     except (AttributeError, NotImplementedError):
         return msg
 
-    # SME/SMS appear in OFFSET_TO_PERIOD_FREQSTR for inference, but they are
-    #  not period frequencies, so do not suggest 'M'.
-    if prefix in ("SME", "SMS"):
-        return msg
-
-    alias = c_OFFSET_TO_PERIOD_FREQSTR.get(prefix)
-    if alias is not None and alias != prefix:
+    alias = c_OFFSET_TO_PERIOD_FREQSTR.get(rule_code)
+    if alias is not None and alias != rule_code:
         return f"{msg}, please use '{alias}' instead"
     return msg
 
