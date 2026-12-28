@@ -673,10 +673,15 @@ class PythonParser(ParserBase):
 
                 for i, c in enumerate(line):
                     if c == "":
-                        if have_mi_columns:
+                        if not have_mi_columns:
+                            col_name = f"Unnamed: {i}"
+                        elif isinstance(self.data, list):
+                            # Excel/HTML pass nested lists and still use
+                            # per-level Unnamed placeholders.
                             col_name = f"Unnamed: {i}_level_{level}"
                         else:
-                            col_name = f"Unnamed: {i}"
+                            # GH#59560: keep empty MultiIndex level values.
+                            col_name = ""
 
                         this_unnamed_cols.append(i)
                         this_columns.append(col_name)
