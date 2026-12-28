@@ -2037,7 +2037,18 @@ class Rolling(RollingAndExpandingMixin):
                     # if not a datetime dtype, eg for empty dataframes
                     unit = "ns"
                 unit = cast("TimeUnit", unit)
-                self._win_freq_i8 = Timedelta(freq.nanos).as_unit(unit)._value
+                nanos_per_unit = Timedelta(1, unit=unit).as_unit("ns")._value
+                window, remainder = divmod(Timedelta(freq.nanos)._value, nanos_per_unit)
+                if remainder:
+                    # GH#73323 the window ends between two representable values, so
+                    # pick the whole number of units that selects the same rows
+                    if self.center:
+                        # odd sizes include both ends, see GH#43997
+                        window |= 1
+                    elif self.closed not in ("left", "both"):
+                        # the left end is excluded, so round up
+                        window += 1
+                self._win_freq_i8 = window
 
             # min_periods must be an integer
             if self.min_periods is None:

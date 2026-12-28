@@ -118,6 +118,20 @@ def test_ewma_with_times_variable_spacing(tz_aware_fixture, unit, adjust):
     tm.assert_frame_equal(result, expected)
 
 
+@pytest.mark.parametrize("halflife", ["500ms", "1500ms"])
+def test_ewma_halflife_finer_than_times_unit(halflife, unit, adjust):
+    # GH#73323 halflife was truncated to the resolution of times
+    ser = pd.Series([1.0, 2.0, 3.0])
+    times = pd.DatetimeIndex(
+        ["2024-01-01 00:00:00", "2024-01-01 00:00:01", "2024-01-01 00:00:03"]
+    )
+    result = ser.ewm(halflife=halflife, times=times.as_unit(unit), adjust=adjust).mean()
+    expected = ser.ewm(
+        halflife=halflife, times=times.as_unit("ns"), adjust=adjust
+    ).mean()
+    tm.assert_series_equal(result, expected)
+
+
 def test_ewm_with_nat_raises(halflife_with_times):
     # GH#38535
     ser = pd.Series(range(1))
