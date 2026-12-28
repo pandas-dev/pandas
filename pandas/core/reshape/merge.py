@@ -213,17 +213,15 @@ def merge(
         DataFrames. If `on` is None and not merging on indexes then this defaults
         to the intersection of the columns in both DataFrames.
     left_on : Hashable or a sequence of the previous, or array-like
-        Column or index level names to join on in the left DataFrame. Can also
-        be an array or list of arrays of the length of the left DataFrame.
-        These arrays, including :class:`Series` and :class:`Index` objects, are
-        used as join key values, not column names. To use an :class:`Index` of
-        column names, convert it to a list first.
+        Column or index level names to join on in the left DataFrame.
+        You can also pass an array or list of arrays. Each array, including
+        a :class:`Series` or :class:`Index`, supplies one join key value per
+        row. To use an :class:`Index` of column names, convert it to a list
+        first.
     right_on : Hashable or a sequence of the previous, or array-like
-        Column or index level names to join on in the right DataFrame. Can also
-        be an array or list of arrays of the length of the right DataFrame.
-        These arrays, including :class:`Series` and :class:`Index` objects, are
-        used as join key values, not column names. To use an :class:`Index` of
-        column names, convert it to a list first.
+        Column or index level names to join on in the right DataFrame.
+        As with `left_on`, you can pass an array or list of arrays, each
+        with one join key value per row of the right DataFrame.
     left_index : bool, default False
         Use the index from the left DataFrame as the join key(s). If it is a
         MultiIndex, the number of keys in the other DataFrame (either the index
@@ -700,15 +698,13 @@ def merge_asof(
         a numeric column, such as datetimelike, integer, or float. ``on``
         or ``left_on`` / ``right_on`` must be given.
     left_on : label or array-like
-        Field name to join on in left DataFrame. Can also be an array of the
-        length of the left DataFrame, whose elements are used as join key values,
-        not column names.
+        Field name to join on in the left DataFrame, or an array with one
+        join key value per row of the left DataFrame.
         If specified, sort the left DataFrame by this key in ascending order
         before merging.
     right_on : label or array-like
-        Field name to join on in right DataFrame. Can also be an array of the
-        length of the right DataFrame, whose elements are used as join key values,
-        not column names.
+        Field name to join on in the right DataFrame, or an array with one
+        join key value per row of the right DataFrame.
         If specified, sort the right DataFrame by this key in ascending order
         before merging.
     left_index : bool
