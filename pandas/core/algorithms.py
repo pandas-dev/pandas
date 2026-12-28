@@ -1571,7 +1571,11 @@ def searchsorted(
     if (
         isinstance(arr, np.ndarray)
         and arr.dtype.kind in "iu"
-        and (is_integer(value) or is_integer_dtype(value))
+        and (
+            is_integer(value)
+            or is_integer_dtype(value)
+            or (is_list_like(value) and all(is_integer(v) for v in value))
+        )
     ):
         # if `arr` and `value` have different dtypes, `arr` would be
         # recast by numpy, causing a slow search.

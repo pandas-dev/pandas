@@ -346,6 +346,7 @@ Numeric
 - Bug in unary ``-``, ``+``, and ``abs`` on ``object``-dtype :class:`Series`, :class:`DataFrame`, and :class:`Index` containing ``None`` raising ``TypeError``; missing entries now become ``NaN``, as in ``obj * -1`` (:issue:`42862`)
 - Fixed bug in :meth:`Series.corr` with ``method="pearson"`` returning an inaccurate result for nearly-constant data, and ``0.0`` instead of ``NaN`` for some constant data (:issue:`59652`)
 - Fixed bug in :meth:`Series.isin`, :meth:`DataFrame.isin`, and :meth:`Index.isin` reporting false matches when ``values`` was a list of integers above ``2**53`` mixed with floats, ``NaN``, or integers outside the ``int64`` range, or a list of ``bytes`` ending in a null byte (:issue:`70217`)
+- Fixed bug in :meth:`Series.searchsorted` on ``uint64`` or nullable ``UInt64`` data returning wrong insertion points for scalar or list-like values above ``2**53``, as the values were promoted to ``float64`` for the comparison (:issue:`73214`)
 - Fixed bug in :meth:`Series.var`, :meth:`Series.std`, and :meth:`Series.sem` (and their :class:`DataFrame` counterparts) returning ``inf`` or incorrect results for ``float16`` dtypes when the variance or the number of values exceeded the ``float16`` range; these now return ``float64`` like :meth:`Series.mean` (:issue:`41277`)
 
 Conversion

@@ -1534,8 +1534,11 @@ class BaseMaskedArray(OpsMixin, ExtensionArray):
             )
         if isinstance(value, ExtensionArray):
             value = value.astype(object)
-        # Base class searchsorted would cast to object, which is *much* slower.
-        return self._data.searchsorted(value, side=side, sorter=sorter)
+        # Delegate to algos.searchsorted, which casts integer values to the
+        # dtype of the array instead of letting numpy promote them to float64,
+        # which loses precision above 2**53 (GH#73214). Base class
+        # searchsorted would cast to object, which is *much* slower.
+        return algos.searchsorted(self._data, value, side=side, sorter=sorter)
 
     def factorize(
         self,
