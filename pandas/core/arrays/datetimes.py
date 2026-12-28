@@ -8,7 +8,6 @@ from datetime import (
 from typing import (
     TYPE_CHECKING,
     Self,
-    TypeVar,
     cast,
     overload,
 )
@@ -56,7 +55,6 @@ from pandas._libs.tslibs.offsets import (
     validate_floor_ceil_offset,
 )
 from pandas._libs.tslibs.vectorized import get_fold
-from pandas.compat.pyarrow import HAS_PYARROW
 from pandas.errors import (
     Pandas4Warning,
     PerformanceWarning,
@@ -87,6 +85,7 @@ from pandas.core.arrays._ranges import (
     trim_range_endpoints,
 )
 from pandas.core.arrays._utils import warn_unitless_to_numpy_dtype
+from pandas.core.arrays.string_ import StringDtype
 import pandas.core.common as com
 
 from pandas.tseries.frequencies import get_period_alias
@@ -117,9 +116,6 @@ if TYPE_CHECKING:
     from pandas import DataFrame
     from pandas.core.arrays import PeriodArray
     from pandas.core.arrays.string_arrow import ArrowStringArray
-
-    _TimestampNoneT1 = TypeVar("_TimestampNoneT1", Timestamp, None)
-    _TimestampNoneT2 = TypeVar("_TimestampNoneT2", Timestamp, None)
 
 
 @overload
@@ -919,11 +915,11 @@ class DatetimeArray(dtl.TimelikeOps, dtl.DatelikeOps):
         2   2014-08-01 11:00:00+02:00
         dtype: datetime64[us, Europe/Berlin]
 
-        >>> ser.dt.tz_convert("US/Central")
+        >>> ser.dt.tz_convert("America/Chicago")
         0   2014-08-01 02:00:00-05:00
         1   2014-08-01 03:00:00-05:00
         2   2014-08-01 04:00:00-05:00
-        dtype: datetime64[us, US/Central]
+        dtype: datetime64[us, America/Chicago]
 
         With ``tz=None``, we can remove the timezone after converting to UTC:
 
@@ -1024,14 +1020,14 @@ default 'raise'
         2   2018-03-03 09:00:00
         dtype: datetime64[us]
 
-        Localize in US/Eastern time zone:
+        Localize in America/New_York time zone:
 
-        >>> tz_aware = tz_naive.dt.tz_localize(tz='US/Eastern')
+        >>> tz_aware = tz_naive.dt.tz_localize(tz='America/New_York')
         >>> tz_aware
         0   2018-03-01 09:00:00-05:00
         1   2018-03-02 09:00:00-05:00
         2   2018-03-03 09:00:00-05:00
-        dtype: datetime64[us, US/Eastern]
+        dtype: datetime64[us, America/New_York]
 
         With ``tz=None`` we can remove the time zone information while
         preserving the wall time (no conversion to UTC):
@@ -1380,7 +1376,7 @@ default 'raise'
         >>> idx.month_name(locale="pt_BR.utf8")  # doctest: +SKIP
         Index(['Janeiro', 'Fevereiro', 'Março'], dtype='str')
         """
-        if locale is None and HAS_PYARROW and using_string_dtype():
+        if self._use_arrow_names(locale):
             return self._month_name_arrow()  # type: ignore[return-value]
 
         values = self._local_timestamps()
@@ -1464,7 +1460,7 @@ default 'raise'
         >>> idx.day_name(locale="pt_BR.utf8")  # doctest: +SKIP
         Index(['Segunda', 'Terça', 'Quarta'], dtype='str')
         """
-        if locale is None and HAS_PYARROW and using_string_dtype():
+        if self._use_arrow_names(locale):
             return self._day_name_arrow()  # type: ignore[return-value]
 
         values = self._local_timestamps()
@@ -1500,10 +1496,16 @@ default 'raise'
         return pa.array(values, mask=mask, type=pa.timestamp(self.unit))
 
     @staticmethod
+    def _use_arrow_names(locale) -> bool:
+        """Whether month_name/day_name can build their result with pyarrow."""
+        if locale is not None or not using_string_dtype():
+            return False
+        # the result must honor mode.string_storage="python"
+        return StringDtype(na_value=np.nan).storage == "pyarrow"
+
+    @staticmethod
     def _wrap_pa_str_result(pa_arr: pa.Array) -> ArrowStringArray:
         """Wrap a pyarrow StringArray in an ArrowStringArray with StringDtype."""
-        from pandas.core.arrays.string_ import StringDtype
-
         dtype = StringDtype(na_value=np.nan)
         cls = dtype.construct_array_type()
         return cls(pa_arr, dtype=dtype)  # type: ignore[call-arg, return-value]
@@ -3158,9 +3160,12 @@ def _infer_tz_from_endpoints(
     return tz
 
 
-def _maybe_normalize_endpoints(
-    start: _TimestampNoneT1, end: _TimestampNoneT2, normalize: bool
-) -> tuple[_TimestampNoneT1, _TimestampNoneT2]:
+def _maybe_normalize_endpoints[
+    TimestampNoneT1: (Timestamp, None),
+    TimestampNoneT2: (Timestamp, None),
+](
+    start: TimestampNoneT1, end: TimestampNoneT2, normalize: bool
+) -> tuple[TimestampNoneT1, TimestampNoneT2]:
     if normalize:
         if start is not None:
             start = start.normalize()

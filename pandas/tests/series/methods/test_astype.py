@@ -106,7 +106,7 @@ class TestAstypeAPI:
 
 
 class TestAstype:
-    @pytest.mark.parametrize("tz", [None, "UTC", "US/Pacific"])
+    @pytest.mark.parametrize("tz", [None, "UTC", "America/Los_Angeles"])
     def test_astype_object_to_dt64_non_nano(self, tz):
         # GH#55756, GH#54620
         ts = pd.Timestamp("2999-01-01")
@@ -135,7 +135,7 @@ class TestAstype:
     def test_astype_mixed_object_to_dt64tz(self):
         # pre-2.0 this raised ValueError bc of tz mismatch
         # xref GH#32581
-        ts = pd.Timestamp("2016-01-04 05:06:07", tz="US/Pacific")
+        ts = pd.Timestamp("2016-01-04 05:06:07", tz="America/Los_Angeles")
         ts2 = ts.tz_convert("Asia/Tokyo")
 
         ser = pd.Series([ts, ts2], dtype=object)
@@ -220,7 +220,7 @@ class TestAstype:
 
     def test_astype_dt64tz_to_str(self):
         # GH#10442 : testing astype(str) is correct for Series/DatetimeIndex
-        dti_tz = pd.date_range("2012-01-01", periods=3, tz="US/Eastern")
+        dti_tz = pd.date_range("2012-01-01", periods=3, tz="America/New_York")
         result = pd.Series(dti_tz).astype(str)
         expected = pd.Series(
             [
@@ -255,7 +255,7 @@ class TestAstype:
 
     def test_astype_datetime64tz(self):
         ser = pd.Series(
-            pd.date_range("20130101", periods=3, tz="US/Eastern", unit="ns")
+            pd.date_range("20130101", periods=3, tz="America/New_York", unit="ns")
         )
 
         # astype
@@ -272,7 +272,7 @@ class TestAstype:
         msg = "Cannot use .astype to convert from timezone-naive"
         with pytest.raises(TypeError, match=msg):
             # dt64->dt64tz astype deprecated
-            pd.Series(ser.array._ndarray).astype("datetime64[ns, US/Eastern]")
+            pd.Series(ser.array._ndarray).astype("datetime64[ns, America/New_York]")
 
         with pytest.raises(TypeError, match=msg):
             # dt64->dt64tz astype deprecated
@@ -292,7 +292,7 @@ class TestAstype:
         expected = pd.Series(["2010-01-04"], dtype="str")
         tm.assert_series_equal(res, expected)
 
-        ts = pd.Series([pd.Timestamp("2010-01-04 00:00:00", tz="US/Eastern")])
+        ts = pd.Series([pd.Timestamp("2010-01-04 00:00:00", tz="America/New_York")])
         res = ts.astype(str)
 
         expected = pd.Series(["2010-01-04 00:00:00-05:00"], dtype="str")
@@ -468,13 +468,19 @@ class TestAstype:
     def test_astype_ea_to_datetimetzdtype(self, any_numeric_ea_dtype):
         # GH37553
         ser = pd.Series([4, 0, 9], dtype=any_numeric_ea_dtype)
-        result = ser.astype(pd.DatetimeTZDtype(tz="US/Pacific"))
+        result = ser.astype(pd.DatetimeTZDtype(tz="America/Los_Angeles"))
 
         expected = pd.Series(
             {
-                0: pd.Timestamp("1969-12-31 16:00:00.000000004-08:00", tz="US/Pacific"),
-                1: pd.Timestamp("1969-12-31 16:00:00.000000000-08:00", tz="US/Pacific"),
-                2: pd.Timestamp("1969-12-31 16:00:00.000000009-08:00", tz="US/Pacific"),
+                0: pd.Timestamp(
+                    "1969-12-31 16:00:00.000000004-08:00", tz="America/Los_Angeles"
+                ),
+                1: pd.Timestamp(
+                    "1969-12-31 16:00:00.000000000-08:00", tz="America/Los_Angeles"
+                ),
+                2: pd.Timestamp(
+                    "1969-12-31 16:00:00.000000009-08:00", tz="America/Los_Angeles"
+                ),
             }
         )
 
@@ -501,7 +507,7 @@ class TestAstypeString:
             (["2020-10-10", "2020-10-10", pd.NaT], "datetime64[ns]"),
             (
                 ["2012-01-01 00:00:00-05:00", pd.NaT],
-                "datetime64[ns, US/Eastern]",
+                "datetime64[ns, America/New_York]",
             ),
             ([1, None], "UInt16"),
             (["1/1/2021", "2/1/2021"], "period[M]"),

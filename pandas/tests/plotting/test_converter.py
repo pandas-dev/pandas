@@ -177,7 +177,9 @@ class TestDateTimeConverter:
 
         # we have a tz-aware date (constructed to that when we turn to utc it
         # is the same as our sample)
-        ts = pd.Timestamp("2012-01-01").tz_localize("UTC").tz_convert("US/Eastern")
+        ts = (
+            pd.Timestamp("2012-01-01").tz_localize("UTC").tz_convert("America/New_York")
+        )
         rs = dtc.convert(ts, None, None)
         assert rs == xp
 
@@ -288,7 +290,7 @@ class TestPeriodConverter:
             "2012-01-01 12:00",
             "2012-01-01 12:00+0500",
             datetime(2012, 1, 1, 12),
-            pd.Timestamp("2012-01-01 12:00", tz="US/Eastern"),
+            pd.Timestamp("2012-01-01 12:00", tz="America/New_York"),
             np.datetime64("2012-01-01T12:00", "s"),
         ],
     )
@@ -302,7 +304,7 @@ class TestPeriodConverter:
 
     @pytest.mark.parametrize("freq", ["D", "2h", "15min", "ms"])
     @pytest.mark.parametrize("unit", ["s", "ms", "us", "ns"])
-    @pytest.mark.parametrize("tz", [None, "US/Eastern"])
+    @pytest.mark.parametrize("tz", [None, "America/New_York"])
     def test_convert_datetimeindex_matches_scalar(self, pc, axis, freq, unit, tz):
         # GH#18467 the vectorized DatetimeIndex path matches the scalar path
         dti = pd.DatetimeIndex(

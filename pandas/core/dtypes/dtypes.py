@@ -1586,6 +1586,11 @@ class NumpyEADtype(ExtensionDtype):
     def _is_boolean(self) -> bool:
         return self.kind == "b"
 
+    @property
+    def _can_hold_na(self) -> bool:
+        # same kinds ensure_dtype_can_hold_na replaces for a plain np.dtype
+        return self.kind not in "biuSUV"
+
     @classmethod
     def construct_from_string(cls, string: str) -> NumpyEADtype:
         try:
@@ -2574,7 +2579,7 @@ class ArrowDtype(StorageExtensionDtype):
 
     def __from_arrow__(self, array: pa.Array | pa.ChunkedArray) -> ArrowExtensionArray:
         """
-        Construct IntegerArray/FloatingArray from pyarrow Array/ChunkedArray.
+        Construct ArrowExtensionArray from pyarrow Array/ChunkedArray.
         """
         array_class = self.construct_array_type()
         # check_metadata=True also compares list field names, so those still

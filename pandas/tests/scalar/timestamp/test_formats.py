@@ -164,7 +164,7 @@ def test_isoformat_wide_year_no_date_splice(dt64, expected, sep):
     "tz, expected",
     [
         ("Asia/Tokyo", "1800-01-01T09:18:59.000000001+09:18:59"),
-        ("US/Pacific", "1799-12-31T16:07:02.000000001-07:52:58"),
+        ("America/Los_Angeles", "1799-12-31T16:07:02.000000001-07:52:58"),
     ],
 )
 def test_isoformat_pre_standardization_offset(tz, expected):
@@ -182,7 +182,7 @@ def test_isoformat_pre_standardization_offset(tz, expected):
 
 class TestTimestampRendering:
     @pytest.mark.parametrize(
-        "tz", ["UTC", "Asia/Tokyo", "US/Eastern", "dateutil/America/Los_Angeles"]
+        "tz", ["UTC", "Asia/Tokyo", "America/New_York", "dateutil/America/Los_Angeles"]
     )
     @pytest.mark.parametrize("freq", ["D", "M", "S", "N"])
     @pytest.mark.parametrize(
@@ -220,11 +220,11 @@ class TestTimestampRendering:
 
     def test_timestamp_repr_pre1900(self):
         # pre-1900
-        stamp = pd.Timestamp("1850-01-01", tz="US/Eastern")
+        stamp = pd.Timestamp("1850-01-01", tz="America/New_York")
         repr(stamp)
 
         iso8601 = "1850-01-01 01:23:45.012345"
-        stamp = pd.Timestamp(iso8601, tz="US/Eastern")
+        stamp = pd.Timestamp(iso8601, tz="America/New_York")
         result = repr(stamp)
         assert iso8601 in result
 

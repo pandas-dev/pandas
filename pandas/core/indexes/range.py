@@ -31,9 +31,11 @@ from pandas.compat.numpy import function as nv
 from pandas.errors import Pandas4Warning
 from pandas.util._decorators import (
     cache_readonly,
+    deprecate_nonkeyword_arguments,
     set_module,
 )
 from pandas.util._exceptions import find_stack_level
+from pandas.util._validators import validate_scalar_ascending
 
 from pandas.core.dtypes.base import ExtensionDtype
 from pandas.core.dtypes.cast import maybe_unbox_numpy_scalar
@@ -56,7 +58,10 @@ from pandas.core.dtypes.generic import (
 from pandas.core import ops
 import pandas.core.common as com
 from pandas.core.construction import extract_array
-from pandas.core.indexers import check_array_indexer
+from pandas.core.indexers import (
+    check_array_indexer,
+    maybe_convert_indices,
+)
 import pandas.core.indexes.base as ibase
 from pandas.core.indexes.base import (
     Index,
@@ -940,6 +945,7 @@ class RangeIndex(Index):
         na_position: NaPosition = "last",
         key: Callable[..., Any] | None = None,
     ) -> Self | tuple[Self, np.ndarray]:
+        ascending = validate_scalar_ascending(ascending, "Index")
         if key is not None:
             return super().sort_values(
                 return_indexer=return_indexer,
@@ -970,7 +976,7 @@ class RangeIndex(Index):
     # --------------------------------------------------------------------
     # Set Operations
 
-    def _intersection(self, other: Index, sort: bool = False) -> Index:
+    def _intersection(self, other: Index, sort: bool | None = False) -> Index:
         # caller is responsible for checking self and other are both non-empty
 
         if not isinstance(other, RangeIndex):
@@ -1672,19 +1678,8 @@ class RangeIndex(Index):
         if len(indices) == 0:
             return type(self)(_empty_range, name=self.name)
         else:
-            ind_max = indices.max()
-            if ind_max >= len(self):
-                raise IndexError(
-                    f"index {ind_max} is out of bounds for axis 0 with size {len(self)}"
-                )
-            ind_min = indices.min()
-            if ind_min < -len(self):
-                raise IndexError(
-                    f"index {ind_min} is out of bounds for axis 0 with size {len(self)}"
-                )
+            indices = maybe_convert_indices(indices, len(self))
             taken = indices.astype(self.dtype, casting="safe")
-            if ind_min < 0:
-                taken %= len(self)
             if self.step != 1:
                 taken *= self.step
             if self.start != 0:
@@ -1692,6 +1687,7 @@ class RangeIndex(Index):
 
         return self._shallow_copy(taken, name=self.name)
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def value_counts(
         self,
         normalize: bool = False,

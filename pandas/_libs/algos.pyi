@@ -784,4 +784,25 @@ def take_2d_multi_int64_int64(
     fill_value: int = ...,
     allow_fill: bool = ...,
 ) -> None: ...
+def take_2d_multi_uint16_uint16(
+    values: np.ndarray,
+    indexer: tuple[npt.NDArray[np.intp], npt.NDArray[np.intp]],
+    out: np.ndarray,
+    fill_value: int = ...,
+    allow_fill: bool = ...,
+) -> None: ...
+def take_2d_multi_uint32_uint32(
+    values: np.ndarray,
+    indexer: tuple[npt.NDArray[np.intp], npt.NDArray[np.intp]],
+    out: np.ndarray,
+    fill_value: int = ...,
+    allow_fill: bool = ...,
+) -> None: ...
+def take_2d_multi_uint64_uint64(
+    values: np.ndarray,
+    indexer: tuple[npt.NDArray[np.intp], npt.NDArray[np.intp]],
+    out: np.ndarray,
+    fill_value: int = ...,
+    allow_fill: bool = ...,
+) -> None: ...
 def _set_khash_alloc_fail_countdown(countdown: int) -> int: ...

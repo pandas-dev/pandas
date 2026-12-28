@@ -74,35 +74,37 @@ class TestTimestampEquivDateRange:
     # pertinent cases.
 
     def test_date_range_timestamp_equiv(self):
-        rng = pd.date_range("20090415", "20090519", tz="US/Eastern")
+        rng = pd.date_range("20090415", "20090519", tz="America/New_York")
         stamp = rng[0]
 
-        ts = pd.Timestamp("20090415", tz="US/Eastern")
+        ts = pd.Timestamp("20090415", tz="America/New_York")
         assert ts == stamp
 
     def test_date_range_timestamp_equiv_dateutil(self):
-        rng = pd.date_range("20090415", "20090519", tz="dateutil/US/Eastern")
+        rng = pd.date_range("20090415", "20090519", tz="dateutil/America/New_York")
         stamp = rng[0]
 
-        ts = pd.Timestamp("20090415", tz="dateutil/US/Eastern")
+        ts = pd.Timestamp("20090415", tz="dateutil/America/New_York")
         assert ts == stamp
 
     def test_date_range_timestamp_equiv_explicit_pytz(self):
         pytz = pytest.importorskip("pytz")
-        rng = pd.date_range("20090415", "20090519", tz=pytz.timezone("US/Eastern"))
+        rng = pd.date_range(
+            "20090415", "20090519", tz=pytz.timezone("America/New_York")
+        )
         stamp = rng[0]
 
-        ts = pd.Timestamp("20090415", tz=pytz.timezone("US/Eastern"))
+        ts = pd.Timestamp("20090415", tz=pytz.timezone("America/New_York"))
         assert ts == stamp
 
     @td.skip_if_windows
     def test_date_range_timestamp_equiv_explicit_dateutil(self):
         from pandas._libs.tslibs.timezones import dateutil_gettz as gettz
 
-        rng = pd.date_range("20090415", "20090519", tz=gettz("US/Eastern"))
+        rng = pd.date_range("20090415", "20090519", tz=gettz("America/New_York"))
         stamp = rng[0]
 
-        ts = pd.Timestamp("20090415", tz=gettz("US/Eastern"))
+        ts = pd.Timestamp("20090415", tz=gettz("America/New_York"))
         assert ts == stamp
 
     def test_date_range_timestamp_equiv_from_datetime_instance(self):
@@ -329,7 +331,7 @@ class TestDateRanges:
         tm.assert_index_equal(result, expected)
 
     def test_date_range_index_comparison(self):
-        rng = pd.date_range("2011-01-01", periods=3, tz="US/Eastern")
+        rng = pd.date_range("2011-01-01", periods=3, tz="America/New_York")
         df = pd.Series(rng).to_frame()
         arr = np.array([rng.to_list()]).T
         arr2 = np.array([rng]).T
@@ -359,17 +361,17 @@ class TestDateRanges:
     @pytest.mark.parametrize(
         "start,end,result_tz",
         [
-            ["20180101", "20180103", "US/Eastern"],
-            [datetime(2018, 1, 1), datetime(2018, 1, 3), "US/Eastern"],
-            [pd.Timestamp("20180101"), pd.Timestamp("20180103"), "US/Eastern"],
+            ["20180101", "20180103", "America/New_York"],
+            [datetime(2018, 1, 1), datetime(2018, 1, 3), "America/New_York"],
+            [pd.Timestamp("20180101"), pd.Timestamp("20180103"), "America/New_York"],
             [
-                pd.Timestamp("20180101", tz="US/Eastern"),
-                pd.Timestamp("20180103", tz="US/Eastern"),
-                "US/Eastern",
+                pd.Timestamp("20180101", tz="America/New_York"),
+                pd.Timestamp("20180103", tz="America/New_York"),
+                "America/New_York",
             ],
             [
-                pd.Timestamp("20180101", tz="US/Eastern"),
-                pd.Timestamp("20180103", tz="US/Eastern"),
+                pd.Timestamp("20180101", tz="America/New_York"),
+                pd.Timestamp("20180103", tz="America/New_York"),
                 None,
             ],
         ],
@@ -377,7 +379,7 @@ class TestDateRanges:
     def test_date_range_linspacing_tz(self, start, end, result_tz):
         # GH 20983
         result = pd.date_range(start, end, periods=3, tz=result_tz)
-        expected = pd.date_range("20180101", periods=3, freq="D", tz="US/Eastern")
+        expected = pd.date_range("20180101", periods=3, freq="D", tz="America/New_York")
         tm.assert_index_equal(result, expected, check_freq=False)
 
     def test_date_range_timedelta(self):
@@ -433,19 +435,19 @@ class TestDateRanges:
     def test_construct_over_dst(self, unit):
         # GH 20854
         pre_dst = pd.Timestamp("2010-11-07 01:00:00").tz_localize(
-            "US/Pacific", ambiguous=True
+            "America/Los_Angeles", ambiguous=True
         )
         pst_dst = pd.Timestamp("2010-11-07 01:00:00").tz_localize(
-            "US/Pacific", ambiguous=False
+            "America/Los_Angeles", ambiguous=False
         )
         expect_data = [
-            pd.Timestamp("2010-11-07 00:00:00", tz="US/Pacific"),
+            pd.Timestamp("2010-11-07 00:00:00", tz="America/Los_Angeles"),
             pre_dst,
             pst_dst,
         ]
         expected = pd.DatetimeIndex(expect_data, freq="h").as_unit(unit)
         result = pd.date_range(
-            start="2010-11-7", periods=3, freq="h", tz="US/Pacific", unit=unit
+            start="2010-11-7", periods=3, freq="h", tz="America/Los_Angeles", unit=unit
         )
         tm.assert_index_equal(result, expected)
 
@@ -503,7 +505,7 @@ class TestDateRanges:
     def test_range_tz_pytz(self):
         # see gh-2906
         pytz = pytest.importorskip("pytz")
-        tz = pytz.timezone("US/Eastern")
+        tz = pytz.timezone("America/New_York")
         start = tz.localize(datetime(2011, 1, 1))
         end = tz.localize(datetime(2011, 1, 3))
 
@@ -531,7 +533,7 @@ class TestDateRanges:
     )
     def test_range_tz_dst_straddle_pytz(self, start, end):
         pytz = pytest.importorskip("pytz")
-        tz = pytz.timezone("US/Eastern")
+        tz = pytz.timezone("America/New_York")
         start = pd.Timestamp(start, tz=tz)
         end = pd.Timestamp(end, tz=tz)
         dr = pd.date_range(start, end, freq="D")
@@ -562,26 +564,26 @@ class TestDateRanges:
 
         tz = lambda x: maybe_get_tz("dateutil/" + x)
 
-        start = datetime(2011, 1, 1, tzinfo=tz("US/Eastern"))
-        end = datetime(2011, 1, 3, tzinfo=tz("US/Eastern"))
+        start = datetime(2011, 1, 1, tzinfo=tz("America/New_York"))
+        end = datetime(2011, 1, 3, tzinfo=tz("America/New_York"))
 
         dr = pd.date_range(start=start, periods=3)
-        assert dr.tz == tz("US/Eastern")
+        assert dr.tz == tz("America/New_York")
         assert dr[0] == start
         assert dr[2] == end
 
         dr = pd.date_range(end=end, periods=3)
-        assert dr.tz == tz("US/Eastern")
+        assert dr.tz == tz("America/New_York")
         assert dr[0] == start
         assert dr[2] == end
 
         dr = pd.date_range(start=start, end=end)
-        assert dr.tz == tz("US/Eastern")
+        assert dr.tz == tz("America/New_York")
         assert dr[0] == start
         assert dr[2] == end
 
     @pytest.mark.parametrize("freq", ["1D", "3D", "2ME", "7W", "3h", "YE"])
-    @pytest.mark.parametrize("tz", [None, "US/Eastern"])
+    @pytest.mark.parametrize("tz", [None, "America/New_York"])
     def test_range_closed(self, freq, tz, inclusive_endpoints_fixture):
         # GH#12409, GH#12684
 
@@ -604,18 +606,18 @@ class TestDateRanges:
     ):
         begin = pd.Timestamp("2011/1/1")
         end = pd.Timestamp("2014/1/1")
-        begintz = pd.Timestamp("2011/1/1", tz="US/Eastern")
-        endtz = pd.Timestamp("2014/1/1", tz="US/Eastern")
+        begintz = pd.Timestamp("2011/1/1", tz="America/New_York")
+        endtz = pd.Timestamp("2014/1/1", tz="America/New_York")
 
         result_range = pd.date_range(
             begin,
             end,
             inclusive=inclusive_endpoints_fixture,
             freq=freq,
-            tz="US/Eastern",
+            tz="America/New_York",
         )
         both_range = pd.date_range(
-            begin, end, inclusive="both", freq=freq, tz="US/Eastern"
+            begin, end, inclusive="both", freq=freq, tz="America/New_York"
         )
         expected_range = _get_expected_range(
             begintz,
@@ -717,12 +719,12 @@ class TestDateRanges:
 
     def test_timezone_comparison_bug(self):
         # smoke test
-        start = pd.Timestamp("20130220 10:00", tz="US/Eastern")
-        result = pd.date_range(start, periods=2, tz="US/Eastern")
+        start = pd.Timestamp("20130220 10:00", tz="America/New_York")
+        result = pd.date_range(start, periods=2, tz="America/New_York")
         assert len(result) == 2
 
     def test_timezone_comparison_assert(self):
-        start = pd.Timestamp("20130220 10:00", tz="US/Eastern")
+        start = pd.Timestamp("20130220 10:00", tz="America/New_York")
         msg = "Inferred time zone not equal to passed time zone"
         with pytest.raises(AssertionError, match=msg):
             pd.date_range(start, periods=2, tz="Europe/Berlin")
@@ -904,13 +906,13 @@ class TestDateRangeTZ:
         # it works!
         dr.hour
 
-    @pytest.mark.parametrize("tzstr", ["US/Eastern", "dateutil/US/Eastern"])
+    @pytest.mark.parametrize("tzstr", ["America/New_York", "dateutil/America/New_York"])
     def test_date_range_span_dst_transition(self, tzstr):
         # GH#1778
 
         # Standard -> Daylight Savings Time
         dr = pd.date_range(
-            "03/06/2012 00:00", periods=200, freq="W-FRI", tz="US/Eastern"
+            "03/06/2012 00:00", periods=200, freq="W-FRI", tz="America/New_York"
         )
 
         assert (dr.hour == 0).all()
@@ -920,7 +922,7 @@ class TestDateRangeTZ:
         expected = pd.Index([0] * 10, dtype="int32")
         tm.assert_index_equal(result, expected)
 
-    @pytest.mark.parametrize("tzstr", ["US/Eastern", "dateutil/US/Eastern"])
+    @pytest.mark.parametrize("tzstr", ["America/New_York", "dateutil/America/New_York"])
     def test_date_range_timezone_str_argument(self, tzstr):
         tz = timezones.maybe_get_tz(tzstr)
         result = pd.date_range("1/1/2000", periods=10, tz=tzstr)
@@ -951,7 +953,7 @@ class TestDateRangeTZ:
         idx = pd.Index([start, end])
         assert off == idx.tz
 
-    @pytest.mark.parametrize("tzstr", ["US/Eastern", "dateutil/US/Eastern"])
+    @pytest.mark.parametrize("tzstr", ["America/New_York", "dateutil/America/New_York"])
     def test_date_range_with_tz(self, tzstr):
         stamp = pd.Timestamp("3/11/2012 05:00", tz=tzstr)
         assert stamp.hour == 5
@@ -979,11 +981,11 @@ class TestDateRangeTZ:
     @pytest.mark.parametrize(
         "tz, option, expected",
         [
-            ["US/Pacific", "shift_forward", "2019-03-10 03:00"],
-            ["dateutil/US/Pacific", "shift_forward", "2019-03-10 03:00"],
-            ["US/Pacific", "shift_backward", "2019-03-10 01:00"],
-            ["dateutil/US/Pacific", "shift_backward", "2019-03-10 01:00"],
-            ["US/Pacific", timedelta(hours=1), "2019-03-10 03:00"],
+            ["America/Los_Angeles", "shift_forward", "2019-03-10 03:00"],
+            ["dateutil/America/Los_Angeles", "shift_forward", "2019-03-10 03:00"],
+            ["America/Los_Angeles", "shift_backward", "2019-03-10 01:00"],
+            ["dateutil/America/Los_Angeles", "shift_backward", "2019-03-10 01:00"],
+            ["America/Los_Angeles", timedelta(hours=1), "2019-03-10 03:00"],
         ],
     )
     def test_date_range_nonexistent_endpoint(self, tz, option, expected):
@@ -991,7 +993,10 @@ class TestDateRangeTZ:
 
         with pytest.raises(ValueError, match="2019-03-10 02:00:00"):
             pd.date_range(
-                "2019-03-10 00:00", "2019-03-10 02:00", tz="US/Pacific", freq="h"
+                "2019-03-10 00:00",
+                "2019-03-10 02:00",
+                tz="America/Los_Angeles",
+                freq="h",
             )
 
         times = pd.date_range(
@@ -1002,7 +1007,7 @@ class TestDateRangeTZ:
     def test_date_range_nat_endpoints_inclusive(self, inclusive_endpoints_fixture):
         # GH#40245 both endpoints are nonexistent and become NaT, so neither is
         #  generated and nothing is excluded
-        kwargs = {"freq": "MS", "tz": "US/Eastern", "nonexistent": "NaT"}
+        kwargs = {"freq": "MS", "tz": "America/New_York", "nonexistent": "NaT"}
         result = pd.date_range(
             "2020-03-08 02:30",
             "2021-03-14 02:30",
@@ -1139,7 +1144,7 @@ class TestGenRangeGeneration:
         tm.assert_index_equal(pd.DatetimeIndex(list(result), freq=freq), result)
 
     dt1, dt2 = "2017-01-01", "2017-01-01"
-    tz1, tz2 = "US/Eastern", "Europe/London"
+    tz1, tz2 = "America/New_York", "Europe/London"
 
     @pytest.mark.parametrize(
         "start,end",

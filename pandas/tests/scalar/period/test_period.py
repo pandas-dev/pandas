@@ -544,7 +544,7 @@ class TestPeriodConstruction:
         "value",
         [
             "2022-01-01 06:00+02:00",
-            pd.Timestamp("2022-01-01 06:00", tz="US/Pacific"),
+            pd.Timestamp("2022-01-01 06:00", tz="America/Los_Angeles"),
             datetime(2022, 1, 1, 6, tzinfo=UTC),
         ],
     )
@@ -1466,6 +1466,21 @@ def test_strftime_all_nat_skips_format_validation():
     assert result.isna().all()
     with pytest.raises(ValueError, match="Invalid format string"):
         pd.PeriodIndex(["2020-01-01"], freq="D").strftime("%Q")
+
+
+def test_strftime_fmt_keyword_deprecated():
+    # GH#72542
+    per = pd.Period("2020-01-01", freq="D")
+    msg = "The 'fmt' keyword in Period.strftime is deprecated"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        assert per.strftime(fmt="%Y") == "2020"
+    assert per.strftime(format="%Y") == "2020"
+    assert per.strftime(format=None) == "2020-01-01"
+
+    with pytest.raises(TypeError, match="Cannot pass both 'format' and 'fmt'"):
+        per.strftime("%Y", fmt="%Y")
+    with pytest.raises(TypeError, match="missing required argument: 'format'"):
+        per.strftime()
 
 
 def test_negone_ordinals():

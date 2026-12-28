@@ -71,11 +71,11 @@ def test_rank_apply():
             pd.Timestamp("2018-01-06"),
         ],
         [
-            pd.Timestamp("2018-01-02", tz="US/Pacific"),
-            pd.Timestamp("2018-01-02", tz="US/Pacific"),
-            pd.Timestamp("2018-01-08", tz="US/Pacific"),
-            pd.Timestamp("2018-01-02", tz="US/Pacific"),
-            pd.Timestamp("2018-01-06", tz="US/Pacific"),
+            pd.Timestamp("2018-01-02", tz="America/Los_Angeles"),
+            pd.Timestamp("2018-01-02", tz="America/Los_Angeles"),
+            pd.Timestamp("2018-01-08", tz="America/Los_Angeles"),
+            pd.Timestamp("2018-01-02", tz="America/Los_Angeles"),
+            pd.Timestamp("2018-01-06", tz="America/Los_Angeles"),
         ],
         [
             pd.Timestamp("2018-01-02") - pd.Timestamp(0),
@@ -204,12 +204,12 @@ def test_infs_n_nans(grps, vals, ties_method, ascending, na_option, exp):
             np.nan,
         ],
         [
-            pd.Timestamp("2018-01-02", tz="US/Pacific"),
-            pd.Timestamp("2018-01-02", tz="US/Pacific"),
+            pd.Timestamp("2018-01-02", tz="America/Los_Angeles"),
+            pd.Timestamp("2018-01-02", tz="America/Los_Angeles"),
             np.nan,
-            pd.Timestamp("2018-01-08", tz="US/Pacific"),
-            pd.Timestamp("2018-01-02", tz="US/Pacific"),
-            pd.Timestamp("2018-01-06", tz="US/Pacific"),
+            pd.Timestamp("2018-01-08", tz="America/Los_Angeles"),
+            pd.Timestamp("2018-01-02", tz="America/Los_Angeles"),
+            pd.Timestamp("2018-01-06", tz="America/Los_Angeles"),
             np.nan,
             np.nan,
         ],
@@ -603,12 +603,12 @@ def test_non_unique_index():
     # GH 16577
     df = pd.DataFrame(
         {"A": [1.0, 2.0, 3.0, np.nan], "value": 1.0},
-        index=[pd.Timestamp("20170101", tz="US/Eastern")] * 4,
+        index=[pd.Timestamp("20170101", tz="America/New_York")] * 4,
     )
     result = df.groupby([df.index, "A"]).value.rank(ascending=True, pct=True)
     expected = pd.Series(
         [1.0, 1.0, 1.0, np.nan],
-        index=[pd.Timestamp("20170101", tz="US/Eastern")] * 4,
+        index=[pd.Timestamp("20170101", tz="America/New_York")] * 4,
         name="value",
     )
     tm.assert_series_equal(result, expected)

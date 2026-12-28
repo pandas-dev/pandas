@@ -29,6 +29,7 @@ How do I read and write tabular data?
 =====================================
 
 .. image:: ../../_static/schemas/02_io_readwrite.svg
+   :alt: Diagram showing pandas reading and writing tabular data
    :align: center
 
 .. raw:: html
@@ -42,19 +43,17 @@ I want to analyze the Titanic passenger data, available as a CSV file.
 
     titanic = pd.read_csv("data/titanic.csv")
 
-pandas provides the :func:`read_csv` function to read data stored as a csv
-file into a pandas ``DataFrame``. pandas supports many different file
-formats or data sources out of the box (csv, excel, sql, json, parquet,
-…), each of them with the prefix ``read_*``.
+pandas' :func:`read_csv` function reads a CSV file into a ``DataFrame``.
+pandas can also read Excel, SQL, JSON, Parquet, and many other formats. Reader functions
+start with ``read_``.
 
 .. raw:: html
 
         </li>
     </ul>
 
-Make sure to always have a check on the data after reading in the
-data. When displaying a ``DataFrame``, the first and last 5 rows will be
-shown by default:
+After reading data, inspect it. By default, displaying a ``DataFrame`` shows
+the first and last five rows:
 
 .. ipython:: python
 
@@ -71,8 +70,8 @@ I want to see the first 8 rows of a pandas DataFrame.
 
     titanic.head(8)
 
-To see the first N rows of a ``DataFrame``, use the :meth:`~DataFrame.head` method with
-the required number of rows (in this case 8) as argument.
+Use :meth:`~DataFrame.head` to display the first rows of a ``DataFrame``.
+Pass the number of rows you want (8 in this example).
 
 .. raw:: html
 
@@ -81,28 +80,23 @@ the required number of rows (in this case 8) as argument.
 
 .. note::
 
-    Interested in the last N rows instead? pandas also provides a
-    :meth:`~DataFrame.tail` method. For example, ``titanic.tail(10)`` will return the last
-    10 rows of the DataFrame.
+    To see the last rows instead, use :meth:`~DataFrame.tail`. For example,
+    ``titanic.tail(10)`` returns the last 10 rows.
 
-A check on how pandas interpreted each of the column data types can be
-done by requesting the pandas ``dtypes`` attribute:
+To see the data type pandas assigned to each column, check the ``dtypes``
+attribute:
 
 .. ipython:: python
 
     titanic.dtypes
 
-For each of the columns, the used data type is enlisted. The data types
-in this ``DataFrame`` are integers (``int64``), floats (``float64``) and
-strings (``object``).
+The ``dtypes`` attribute lists each column's data type. This ``DataFrame``
+contains integers (``int64``), floats (``float64``), and strings (``str``).
 
 .. note::
-    When asking for the ``dtypes``, no parentheses ``()`` are used!
-    ``dtypes`` is an attribute of a ``DataFrame`` and ``Series``. Attributes
-    of a ``DataFrame`` or ``Series`` do not need ``()``. Attributes
-    represent a characteristic of a ``DataFrame``/``Series``, whereas
-    methods (which require parentheses ``()``) *do* something with the
-    ``DataFrame``/``Series`` as introduced in the :ref:`first tutorial <10min_tut_01_tableoriented>`.
+    ``dtypes`` is an attribute, so it has no parentheses. Attributes describe
+    a ``DataFrame`` or ``Series``; methods do something with it and use
+    parentheses. See the :ref:`first tutorial <10min_tut_01_tableoriented>`.
 
 .. raw:: html
 
@@ -112,28 +106,26 @@ strings (``object``).
 My colleague requested the Titanic data as a spreadsheet.
 
 .. note::
-    If you want to use :func:`~pandas.to_excel` and :func:`~pandas.read_excel`,
-    you need to install an Excel reader as outlined in the
-    :ref:`Excel files <install.excel_dependencies>` section of the
-    installation documentation.
+    To use :func:`~pandas.to_excel` and :func:`~pandas.read_excel`, install
+    an Excel library as described in the
+    :ref:`install.excel_dependencies` installation section.
 
 .. ipython:: python
 
     titanic.to_excel("titanic.xlsx", sheet_name="passengers", index=False)
 
-Whereas ``read_*`` functions are used to read data to pandas, the
-``to_*`` methods are used to store data. The :meth:`~DataFrame.to_excel` method stores
-the data as an excel file. In the example here, the ``sheet_name`` is
-named *passengers* instead of the default *Sheet1*. By setting
-``index=False`` the row index labels are not saved in the spreadsheet.
+``read_*`` functions load data into pandas, and ``to_*`` methods save it.
+The :meth:`~DataFrame.to_excel` method saves the data as an Excel file. Here,
+the sheet is named *passengers* instead of the default *Sheet1*, and
+``index=False`` leaves the row labels out of the spreadsheet.
 
 .. raw:: html
 
         </li>
     </ul>
 
-The equivalent read function :meth:`~DataFrame.read_excel` will reload the data to a
-``DataFrame``:
+The matching function, :func:`~pandas.read_excel`, loads the data back
+into a ``DataFrame``:
 
 .. ipython:: python
 
@@ -162,24 +154,20 @@ I’m interested in a technical summary of a ``DataFrame``
     titanic.info()
 
 
-The method :meth:`~DataFrame.info` provides technical information about a
-``DataFrame``, so let’s explain the output in more detail:
+The :meth:`~DataFrame.info` method gives a technical summary of a
+``DataFrame``. The output shows that:
 
--  It is indeed a :class:`DataFrame`.
--  There are 891 entries, i.e. 891 rows.
--  Each row has a row label (aka the ``index``) with values ranging from
-   0 to 890.
--  The table has 12 columns. Most columns have a value for each of the
-   rows (all 891 values are ``non-null``). Some columns do have missing
-   values and less than 891 ``non-null`` values.
--  The columns ``Name``, ``Sex``, ``Ticket``, ``Cabin`` and ``Embarked`` consist of
-   textual data (strings, aka ``object``). The other columns are
-   numerical data, some of them are whole numbers (``integer``) and
-   others are real numbers (``float``).
--  The kind of data (characters, integers, …) in the different columns
-   are summarized by listing the ``dtypes``.
--  The approximate amount of RAM used to hold the DataFrame is provided
-   as well.
+-  It is a :class:`DataFrame`.
+-  There are 891 entries, or rows.
+-  Each row has a label (the ``index``) from 0 to 890.
+-  The table has 12 columns. Most columns have a value in all 891 rows
+   (``non-null``). Some columns have missing values, so they have fewer
+   than 891 ``non-null`` values.
+-  The columns ``Name``, ``Sex``, ``Ticket``, ``Cabin``, and ``Embarked``
+   contain text (``str``). The other columns contain numbers: whole
+   numbers (``int64``) or decimals (``float64``).
+-  The ``dtypes`` line counts how many columns have each data type.
+-  The last line shows about how much memory the ``DataFrame`` uses.
 
 .. raw:: html
 
@@ -191,12 +179,11 @@ The method :meth:`~DataFrame.info` provides technical information about a
     <div class="shadow gs-callout gs-callout-remember">
         <h4>REMEMBER</h4>
 
--  Getting data in to pandas from many different file formats or data
-   sources is supported by ``read_*`` functions.
--  Exporting data out of pandas is provided by different
-   ``to_*`` methods.
--  The ``head``/``tail``/``info`` methods and the ``dtypes`` attribute
-   are convenient for a first check.
+-  ``read_*`` functions load data into pandas from many file formats and
+   data sources.
+-  ``to_*`` methods save data from pandas.
+-  The ``head``, ``tail``, and ``info`` methods and the ``dtypes``
+   attribute are useful for a first look at the data.
 
 .. raw:: html
 
@@ -207,7 +194,7 @@ The method :meth:`~DataFrame.info` provides technical information about a
     <div class="d-flex flex-row gs-torefguide">
         <span class="badge badge-info">To user guide</span>
 
-For a complete overview of the input and output possibilities from and to pandas, see the user guide section about :ref:`reader and writer functions <io>`.
+For all the ways to read and write data, see :ref:`reader and writer functions <io>`.
 
 .. raw:: html
 

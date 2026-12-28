@@ -119,6 +119,7 @@ class OptionError(AttributeError, KeyError):
     """
 
     __module__ = "pandas.errors"
+    _module_source = "pandas._config.config"
 
 
 #

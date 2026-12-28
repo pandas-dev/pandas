@@ -394,7 +394,7 @@ def test_binary_logical_ufunc_categorical_column_raises(func):
         func(df, True)
 
 
-@pytest.mark.parametrize("dtype", ["datetime64[ns, US/Pacific]", "period[D]"])
+@pytest.mark.parametrize("dtype", ["datetime64[ns, America/Los_Angeles]", "period[D]"])
 def test_logical_not_ufunc_datetimelike_raises(dtype):
     # GH#68524 one input takes the BlockManager.apply path instead, and these two
     #  dtypes returned a frame of False

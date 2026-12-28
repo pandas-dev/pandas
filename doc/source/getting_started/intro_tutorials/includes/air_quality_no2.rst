@@ -7,12 +7,12 @@
         <div class="card-body">
             <p class="card-text">
 
-For this tutorial, air quality data about :math:`NO_2` is used, made
-available by `OpenAQ <https://openaq.org>`__ and using the
+This tutorial uses air quality data about :math:`NO_2` from
+`OpenAQ <https://openaq.org>`__, downloaded with the
 `py-openaq <http://dhhagan.github.io/py-openaq/index.html>`__ package.
-The ``air_quality_no2.csv`` data set provides :math:`NO_2` values for
-the measurement stations *FR04014*, *BETR801* and *London Westminster*
-in respectively Paris, Antwerp and London.
+The ``air_quality_no2.csv`` file contains :math:`NO_2` measurements from
+stations *FR04014* (Paris), *BETR801* (Antwerp), and *London Westminster*
+(London).
 
 .. raw:: html
 

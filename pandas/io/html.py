@@ -17,14 +17,20 @@ from typing import (
     Literal,
     cast,
 )
+import warnings
 
 from pandas._libs import lib
 from pandas.compat._optional import import_optional_dependency
 from pandas.errors import (
     AbstractMethodError,
     EmptyDataError,
+    Pandas4Warning,
 )
-from pandas.util._decorators import set_module
+from pandas.util._decorators import (
+    deprecate_first_arg_keyword,
+    set_module,
+)
+from pandas.util._exceptions import find_stack_level
 from pandas.util._validators import check_dtype_backend
 
 from pandas.core.dtypes.common import is_list_like
@@ -48,8 +54,14 @@ if TYPE_CHECKING:
         Callable,
         Hashable,
         Iterable,
+        Iterator,
         Mapping,
         Sequence,
+    )
+
+    from bs4 import (
+        BeautifulSoup,
+        Tag,
     )
 
     from pandas._typing import (
@@ -57,7 +69,7 @@ if TYPE_CHECKING:
         DtypeArg,
         DtypeBackend,
         FilePath,
-        HTMLFlavors,
+        HTMLEngine,
         ReadBuffer,
         StorageOptions,
     )
@@ -597,6 +609,26 @@ class _BeautifulSoupHtml5LibFrameParser(_HtmlFrameParser):
     :class:`pandas.io.html._HtmlFrameParser`.
     """
 
+    def parse_tables(
+        self,
+    ) -> Iterator[tuple[list[list[Any]], list[list[Any]], list[list[Any]]]]:
+        soup = self._build_doc()
+        try:
+            tables = self._parse_tables(soup, self.match, self.attrs)
+        except Exception:
+            soup.decompose()
+            raise
+        return self._iter_parsed_tables(soup, tables)
+
+    def _iter_parsed_tables(
+        self, soup: BeautifulSoup, tables: list[Tag]
+    ) -> Iterator[tuple[list[list[Any]], list[list[Any]], list[list[Any]]]]:
+        try:
+            for table in tables:
+                yield self._parse_thead_tbody_tfoot(table)
+        finally:
+            soup.decompose()
+
     def _parse_tables(self, document, match, attrs):
         element_name = "table"
         tables = document.find_all(element_name, attrs=attrs)
@@ -922,7 +954,7 @@ _valid_parsers = {
 }
 
 
-def _parser_dispatch(flavor: HTMLFlavors | None) -> type[_HtmlFrameParser]:
+def _parser_dispatch(flavor: HTMLEngine | None) -> type[_HtmlFrameParser]:
     """
     Choose the parser based on the input flavor.
 
@@ -946,7 +978,7 @@ def _parser_dispatch(flavor: HTMLFlavors | None) -> type[_HtmlFrameParser]:
     valid_parsers = list(_valid_parsers.keys())
     if flavor not in valid_parsers:
         raise ValueError(
-            f"{flavor!r} is not a valid flavor, valid flavors are {valid_parsers}"
+            f"{flavor!r} is not a valid engine, valid engines are {valid_parsers}"
         )
 
     if flavor in ("bs4", "html5lib"):
@@ -975,7 +1007,7 @@ def _validate_flavor(flavor):
             )
     else:
         msg = repr(flavor) if isinstance(flavor, str) else str(flavor)
-        msg += " is not a valid flavor"
+        msg += " is not a valid engine"
         raise ValueError(msg)
 
     flavor = tuple(flavor)
@@ -984,8 +1016,8 @@ def _validate_flavor(flavor):
 
     if not flavor_set & valid_flavors:
         raise ValueError(
-            f"{_print_as_set(flavor_set)} is not a valid set of flavors, valid "
-            f"flavors are {_print_as_set(valid_flavors)}"
+            f"{_print_as_set(flavor_set)} is not a valid set of engines, valid "
+            f"engines are {_print_as_set(valid_flavors)}"
         )
     return flavor
 
@@ -1033,10 +1065,10 @@ def _parse(
             elif hasattr(io, "seekable") and not io.seekable():
                 # if we couldn't rewind it, let the user know
                 raise ValueError(
-                    f"The flavor {flav} failed to parse your input. "
+                    f"The engine {flav} failed to parse your input. "
                     "Since you passed a non-rewindable file "
                     "object, we can't rewind it to try "
-                    "another parser. Try read_html() with a different flavor."
+                    "another parser. Try read_html() with a different engine."
                 ) from caught
 
             retained = caught
@@ -1068,11 +1100,14 @@ def _parse(
 
 
 @set_module("pandas")
+@deprecate_first_arg_keyword(Pandas4Warning, "io")
 def read_html(
-    io: FilePath | ReadBuffer[str],
+    source: FilePath | ReadBuffer[str],
+    /,
     *,
     match: str | Pattern[str] = ".+",
-    flavor: HTMLFlavors | Sequence[HTMLFlavors] | None = None,
+    engine: HTMLEngine | Sequence[HTMLEngine] | None = None,
+    flavor: HTMLEngine | Sequence[HTMLEngine] | lib.NoDefault | None = lib.no_default,
     header: int | Sequence[int] | None = None,
     index_col: int | Sequence[int] | None = None,
     skiprows: int | Sequence[int] | slice | None = None,
@@ -1104,12 +1139,16 @@ def read_html(
 
     Parameters
     ----------
-    io : str, path object, or file-like object
+    source : str, path object, or file-like object
         String path, path object (implementing ``os.PathLike[str]``), or file-like
         object implementing a string ``read()`` function.
         The string can represent a URL. Note that
         lxml only accepts the http, ftp and file url protocols. If you have a
         URL that starts with ``'https'`` you might try removing the ``'s'``.
+
+        .. versionchanged:: 3.2.0
+
+            Renamed from ``io``. Passing it by keyword is deprecated.
 
     match : str or compiled regular expression, optional
         The set of tables containing text matching this regex or string will be
@@ -1119,11 +1158,19 @@ def read_html(
         This value is converted to a regular expression so that there is
         consistent behavior between Beautiful Soup and lxml.
 
-    flavor : {"lxml", "html5lib", "bs4"} or list-like, optional
+    engine : {"lxml", "html5lib", "bs4"} or list-like, optional
         The parsing engine (or list of parsing engines) to use. 'bs4' and
         'html5lib' are synonymous with each other, they are both there for
         backwards compatibility. The default of ``None`` tries to use ``lxml``
         to parse and if that fails it falls back on ``bs4`` + ``html5lib``.
+
+        .. versionadded:: 3.2.0
+
+    flavor : {"lxml", "html5lib", "bs4"} or list-like, optional
+        Alias of ``engine``.
+
+        .. deprecated:: 3.2.0
+            Use ``engine`` instead.
 
     header : int or list-like, optional
         The row (or list of rows for a :class:`~pandas.MultiIndex`) to use to
@@ -1154,9 +1201,9 @@ def read_html(
 
         is *not* a valid attribute dictionary because 'asdf' is not a valid
         HTML attribute even if it is a valid XML attribute.  Valid HTML 4.01
-        table attributes can be found `here
+        table attributes are listed in the `HTML 4.01 table specification
         <http://www.w3.org/TR/REC-html40/struct/tables.html#h-11.2>`__. A
-        working draft of the HTML 5 spec can be found `here
+        working draft of the HTML 5 spec is available in the `HTML Living Standard
         <https://html.spec.whatwg.org/multipage/tables.html>`__. It contains the
         latest information on table attributes for the modern web.
 
@@ -1222,7 +1269,8 @@ def read_html(
         are forwarded to ``urllib.request.Request`` as header options. For other
         URLs (e.g. starting with "s3://", and "gcs://") the key-value pairs are
         forwarded to ``fsspec.open``. Please see ``fsspec`` and ``urllib`` for more
-        details, and for more examples on storage options refer `here
+        details, and for more examples on storage options refer to the
+        `remote file storage options guide
         <https://pandas.pydata.org/docs/user_guide/io.html?
         highlight=storage_options#reading-writing-remote-files>`_.
 
@@ -1287,11 +1335,22 @@ def read_html(
     validate_header_arg(header)
     check_dtype_backend(dtype_backend)
 
-    io = stringify_path(io)
+    if flavor is not lib.no_default:
+        if engine is not None:
+            raise TypeError("Cannot specify both 'engine' and 'flavor'.")
+        warnings.warn(
+            "The 'flavor' keyword in read_html is deprecated and will be removed "
+            "in a future version. Use 'engine' instead.",
+            Pandas4Warning,
+            stacklevel=find_stack_level(),
+        )
+        engine = flavor
+
+    source = stringify_path(source)
 
     return _parse(
-        flavor=flavor,
-        io=io,
+        flavor=engine,
+        io=source,
         match=match,
         header=header,
         index_col=index_col,

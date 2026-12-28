@@ -210,41 +210,6 @@ class Properties(PandasDelegate, PandasObject, NoNewAttributesMixin):
         ).__finalize__(self._parent)
 
 
-@delegate_names(
-    delegate=ArrowExtensionArray,
-    accessors=TimedeltaArray._datetimelike_ops,
-    typ="property",
-    accessor_mapping=lambda x: f"_dt_{x}",
-    raise_on_missing=False,
-)
-@delegate_names(
-    delegate=ArrowExtensionArray,
-    accessors=TimedeltaArray._datetimelike_methods,
-    typ="method",
-    accessor_mapping=lambda x: f"_dt_{x}",
-    raise_on_missing=False,
-)
-@delegate_names(
-    delegate=ArrowExtensionArray,
-    accessors=[
-        *DatetimeArray._datetimelike_ops,
-        # deprecated, but should still work
-        "dayofweek",
-        "dayofyear",
-        "daysinmonth",
-        "weekday",
-    ],
-    typ="property",
-    accessor_mapping=lambda x: f"_dt_{x}",
-    raise_on_missing=False,
-)
-@delegate_names(
-    delegate=ArrowExtensionArray,
-    accessors=DatetimeArray._datetimelike_methods,
-    typ="method",
-    accessor_mapping=lambda x: f"_dt_{x}",
-    raise_on_missing=False,
-)
 class ArrowTemporalProperties(PandasDelegate, PandasObject, NoNewAttributesMixin):
     def __init__(self, data: Series, orig) -> None:
         if not isinstance(data, ABCSeries):
@@ -257,11 +222,12 @@ class ArrowTemporalProperties(PandasDelegate, PandasObject, NoNewAttributesMixin
         self._freeze()
 
     def _delegate_property_get(self, name: str):
-        if not hasattr(self._parent.array, f"_dt_{name}"):
+        try:
+            result = getattr(self._parent.array, f"_dt_{name}")
+        except AttributeError as err:
             raise NotImplementedError(
                 f"dt.{name} is not supported for {self._parent.dtype}"
-            )
-        result = getattr(self._parent.array, f"_dt_{name}")
+            ) from err
 
         if not is_list_like(result):
             return result
@@ -296,18 +262,29 @@ class ArrowTemporalProperties(PandasDelegate, PandasObject, NoNewAttributesMixin
 
         return result
 
-    def to_pytimedelta(self):
-        # GH 57463
-        warnings.warn(
-            f"The behavior of {type(self).__name__}.to_pytimedelta is deprecated, "
-            "in a future version this will return a Series containing python "
-            "datetime.timedelta objects instead of an ndarray. To retain the "
-            "old behavior, call `np.array` on the result",
-            Pandas4Warning,
-            stacklevel=find_stack_level(),
-        )
-        return cast("ArrowExtensionArray", self._parent.array)._dt_to_pytimedelta()
 
+@delegate_names(
+    delegate=ArrowExtensionArray,
+    accessors=[
+        *DatetimeArray._datetimelike_ops,
+        # deprecated, but should still work
+        "dayofweek",
+        "dayofyear",
+        "daysinmonth",
+        "weekday",
+    ],
+    typ="property",
+    accessor_mapping=lambda x: f"_dt_{x}",
+    raise_on_missing=False,
+)
+@delegate_names(
+    delegate=ArrowExtensionArray,
+    accessors=DatetimeArray._datetimelike_methods,
+    typ="method",
+    accessor_mapping=lambda x: f"_dt_{x}",
+    raise_on_missing=False,
+)
+class ArrowDatetimeProperties(ArrowTemporalProperties):
     def to_pydatetime(self) -> Series:
         # GH#20306
         result = cast("ArrowExtensionArray", self._parent.array)._dt_to_pydatetime()
@@ -333,6 +310,38 @@ class ArrowTemporalProperties(PandasDelegate, PandasObject, NoNewAttributesMixin
             index=self._parent.index,
         )
         return iso_calendar_df
+
+
+@delegate_names(
+    delegate=ArrowExtensionArray,
+    accessors=TimedeltaArray._datetimelike_ops,
+    typ="property",
+    accessor_mapping=lambda x: f"_dt_{x}",
+    raise_on_missing=False,
+)
+@delegate_names(
+    delegate=ArrowExtensionArray,
+    accessors=[
+        *TimedeltaArray._datetimelike_methods,
+        # not on TimedeltaArray, but kept since removing it needs a deprecation
+        "normalize",
+    ],
+    typ="method",
+    accessor_mapping=lambda x: f"_dt_{x}",
+    raise_on_missing=False,
+)
+class ArrowTimedeltaProperties(ArrowTemporalProperties):
+    def to_pytimedelta(self):
+        # GH 57463
+        warnings.warn(
+            f"The behavior of {type(self).__name__}.to_pytimedelta is deprecated, "
+            "in a future version this will return a Series containing python "
+            "datetime.timedelta objects instead of an ndarray. To retain the "
+            "old behavior, call `np.array` on the result",
+            Pandas4Warning,
+            stacklevel=find_stack_level(),
+        )
+        return cast("ArrowExtensionArray", self._parent.array)._dt_to_pytimedelta()
 
     @property
     def components(self) -> DataFrame:
@@ -956,9 +965,11 @@ class CombinedDatetimelikeProperties(
                 index=orig.index,
             )
 
-        if isinstance(data.dtype, ArrowDtype) and data.dtype.kind in "Mm":
-            return ArrowTemporalProperties(data, orig)
-        if lib.is_np_dtype(data.dtype, "M"):
+        if isinstance(data.dtype, ArrowDtype) and data.dtype.kind == "M":
+            return ArrowDatetimeProperties(data, orig)
+        elif isinstance(data.dtype, ArrowDtype) and data.dtype.kind == "m":
+            return ArrowTimedeltaProperties(data, orig)
+        elif lib.is_np_dtype(data.dtype, "M"):
             return DatetimeProperties(data, orig)
         elif isinstance(data.dtype, DatetimeTZDtype):
             return DatetimeProperties(data, orig)

@@ -51,7 +51,7 @@ class TestDatetimeIndexFactorize:
         tm.assert_index_equal(idx, exp_idx)
         assert idx.freq == exp_idx.freq
 
-    @pytest.mark.parametrize("tz", [None, "US/Pacific"])
+    @pytest.mark.parametrize("tz", [None, "America/Los_Angeles"])
     def test_factorize_monotonic_decreasing_no_freq(self, tz):
         # GH#66046 fastpath for a monotonic decreasing index without a freq
         idx = pd.DatetimeIndex(["2014-03", "2014-03", "2014-02", "2014-01"], tz=tz)
@@ -102,7 +102,7 @@ class TestDatetimeIndexFactorize:
 
     def test_factorize_dst(self, index_or_series):
         # GH#13750
-        idx = pd.date_range("2016-11-06", freq="h", periods=12, tz="US/Eastern")
+        idx = pd.date_range("2016-11-06", freq="h", periods=12, tz="America/New_York")
         obj = index_or_series(idx)
 
         arr, res = obj.factorize()
@@ -111,7 +111,7 @@ class TestDatetimeIndexFactorize:
         if index_or_series is pd.Index:
             assert res.freq == idx.freq
 
-        idx = pd.date_range("2016-06-13", freq="h", periods=12, tz="US/Eastern")
+        idx = pd.date_range("2016-06-13", freq="h", periods=12, tz="America/New_York")
         obj = index_or_series(idx)
 
         arr, res = obj.factorize()

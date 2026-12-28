@@ -71,6 +71,7 @@ from pandas._testing.compat import (
 from pandas._testing.contexts import (
     decompress_file,
     raises_chained_assignment_error,
+    raises_http_error,
     set_timezone,
     with_csv_dialect,
 )
@@ -220,7 +221,7 @@ if HAS_PYARROW:
     DATETIME_PYARROW_DTYPES = [
         pa.timestamp(unit=unit, tz=tz)
         for unit in ["s", "ms", "us", "ns"]
-        for tz in [None, "UTC", "US/Pacific", "US/Eastern"]
+        for tz in [None, "UTC", "America/Los_Angeles", "America/New_York"]
     ]
     TIMEDELTA_PYARROW_DTYPES = [pa.duration(unit) for unit in ["s", "ms", "us", "ns"]]
 
@@ -672,6 +673,7 @@ __all__ = [
     "maybe_produces_warning",
     "raise_assert_detail",
     "raises_chained_assignment_error",
+    "raises_http_error",
     "round_trip_pathlib",
     "round_trip_pickle",
     "run_multithreaded",
