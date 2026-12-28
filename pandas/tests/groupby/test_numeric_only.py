@@ -486,3 +486,14 @@ def test_diff_pct_change_numeric_only(kernel, kwargs):
     result = getattr(gb, kernel)(numeric_only=True, **kwargs)
     expected = getattr(df.iloc[:, [1, 3]].groupby(key), kernel)(**kwargs)
     tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize("kernel", ["diff", "pct_change"])
+@pytest.mark.parametrize("selection", ["num", ["num", "str"]])
+def test_diff_pct_change_numeric_only_preserves_attrs(kernel, selection):
+    # GH#56946
+    df = pd.DataFrame({"num": [1.0, 3.0, 2.0, 5.0], "str": list("abcd")})
+    obj = df[selection]
+    obj.attrs = {"a": 1}
+    result = getattr(obj.groupby([1, 1, 2, 2]), kernel)(numeric_only=True)
+    assert result.attrs == {"a": 1}

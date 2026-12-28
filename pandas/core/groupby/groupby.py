@@ -5477,7 +5477,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         obj = self._obj_with_exclusions
         if numeric_only:
             mgr = self._get_data_to_aggregate(numeric_only=True, name="diff")
-            obj = self._wrap_agged_manager(mgr)
+            obj = self._wrap_agged_manager(mgr).__finalize__(self.obj)
         shifted = self._shift_obj(obj, periods)
 
         # GH45562 - to retain existing behavior and match behavior of Series.diff(),
@@ -5590,7 +5590,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         obj = self._obj_with_exclusions
         if numeric_only:
             mgr = self._get_data_to_aggregate(numeric_only=True, name="pct_change")
-            obj = self._wrap_agged_manager(mgr)
+            obj = self._wrap_agged_manager(mgr).__finalize__(self.obj)
 
         # with freq, dividing by self.shift(freq=freq) would align labels
         #  across groups, so compute per group
