@@ -78,10 +78,10 @@ xml_dates = """<?xml version='1.0' encoding='utf-8'?>
 
 
 def test_dtype_single_str(parser, temp_file):
-    df_result = read_xml(StringIO(xml_types), dtype={"degrees": "str"}, parser=parser)
+    df_result = read_xml(StringIO(xml_types), dtype={"degrees": "str"}, engine=parser)
     df_iter = read_xml_iterparse(
         xml_types,
-        parser=parser,
+        engine=parser,
         dtype={"degrees": "str"},
         iterparse={"row": ["shape", "degrees", "sides"]},
         temp_file=temp_file,
@@ -100,10 +100,10 @@ def test_dtype_single_str(parser, temp_file):
 
 
 def test_dtypes_all_str(parser, temp_file):
-    df_result = read_xml(StringIO(xml_dates), dtype="string", parser=parser)
+    df_result = read_xml(StringIO(xml_dates), dtype="string", engine=parser)
     df_iter = read_xml_iterparse(
         xml_dates,
-        parser=parser,
+        engine=parser,
         dtype="string",
         iterparse={"row": ["shape", "degrees", "sides", "date"]},
         temp_file=temp_file,
@@ -128,11 +128,11 @@ def test_dtypes_with_names(parser, temp_file):
         StringIO(xml_dates),
         names=["Col1", "Col2", "Col3", "Col4"],
         dtype={"Col2": "string", "Col3": "Int64", "Col4": "datetime64[ns]"},
-        parser=parser,
+        engine=parser,
     )
     df_iter = read_xml_iterparse(
         xml_dates,
-        parser=parser,
+        engine=parser,
         names=["Col1", "Col2", "Col3", "Col4"],
         dtype={"Col2": "string", "Col3": "Int64", "Col4": "datetime64[ns]"},
         iterparse={"row": ["shape", "degrees", "sides", "date"]},
@@ -155,10 +155,10 @@ def test_dtypes_with_names(parser, temp_file):
 
 
 def test_dtype_nullable_int(parser, temp_file):
-    df_result = read_xml(StringIO(xml_types), dtype={"sides": "Int64"}, parser=parser)
+    df_result = read_xml(StringIO(xml_types), dtype={"sides": "Int64"}, engine=parser)
     df_iter = read_xml_iterparse(
         xml_types,
-        parser=parser,
+        engine=parser,
         dtype={"sides": "Int64"},
         iterparse={"row": ["shape", "degrees", "sides"]},
         temp_file=temp_file,
@@ -177,10 +177,10 @@ def test_dtype_nullable_int(parser, temp_file):
 
 
 def test_dtype_float(parser, temp_file):
-    df_result = read_xml(StringIO(xml_types), dtype={"degrees": "float"}, parser=parser)
+    df_result = read_xml(StringIO(xml_types), dtype={"degrees": "float"}, engine=parser)
     df_iter = read_xml_iterparse(
         xml_types,
-        parser=parser,
+        engine=parser,
         dtype={"degrees": "float"},
         iterparse={"row": ["shape", "degrees", "sides"]},
         temp_file=temp_file,
@@ -203,7 +203,7 @@ def test_wrong_dtype(xml_books, parser, iterparse):
         ValueError, match=("Unable to parse string 'Everyday Italian' at position 0")
     ):
         read_xml(
-            xml_books, dtype={"title": "Int64"}, parser=parser, iterparse=iterparse
+            xml_books, dtype={"title": "Int64"}, engine=parser, iterparse=iterparse
         )
 
 
@@ -221,13 +221,13 @@ def test_both_dtype_converters(parser, temp_file):
             StringIO(xml_types),
             dtype={"degrees": "str"},
             converters={"degrees": str},
-            parser=parser,
+            engine=parser,
         )
         df_iter = read_xml_iterparse(
             xml_types,
             dtype={"degrees": "str"},
             converters={"degrees": str},
-            parser=parser,
+            engine=parser,
             iterparse={"row": ["shape", "degrees", "sides"]},
             temp_file=temp_file,
         )
@@ -241,11 +241,11 @@ def test_both_dtype_converters(parser, temp_file):
 
 def test_converters_str(parser, temp_file):
     df_result = read_xml(
-        StringIO(xml_types), converters={"degrees": str}, parser=parser
+        StringIO(xml_types), converters={"degrees": str}, engine=parser
     )
     df_iter = read_xml_iterparse(
         xml_types,
-        parser=parser,
+        engine=parser,
         converters={"degrees": str},
         iterparse={"row": ["shape", "degrees", "sides"]},
         temp_file=temp_file,
@@ -266,11 +266,11 @@ def test_converters_str(parser, temp_file):
 def test_converters_date(parser, temp_file):
     convert_to_datetime = lambda x: pd.to_datetime(x)
     df_result = read_xml(
-        StringIO(xml_dates), converters={"date": convert_to_datetime}, parser=parser
+        StringIO(xml_dates), converters={"date": convert_to_datetime}, engine=parser
     )
     df_iter = read_xml_iterparse(
         xml_dates,
-        parser=parser,
+        engine=parser,
         converters={"date": convert_to_datetime},
         iterparse={"row": ["shape", "degrees", "sides", "date"]},
         temp_file=temp_file,
@@ -292,21 +292,21 @@ def test_converters_date(parser, temp_file):
 def test_wrong_converters_type(xml_books, parser, iterparse):
     with pytest.raises(TypeError, match=("Type converters must be a dict or subclass")):
         read_xml(
-            xml_books, converters={"year", str}, parser=parser, iterparse=iterparse
+            xml_books, converters={"year", str}, engine=parser, iterparse=iterparse
         )
 
 
 def test_callable_func_converters(xml_books, parser, iterparse):
     with pytest.raises(TypeError, match=("'float' object is not callable")):
         read_xml(
-            xml_books, converters={"year": 0.0}, parser=parser, iterparse=iterparse
+            xml_books, converters={"year": 0.0}, engine=parser, iterparse=iterparse
         )
 
 
 def test_callable_str_converters(xml_books, parser, iterparse):
     with pytest.raises(TypeError, match=("'str' object is not callable")):
         read_xml(
-            xml_books, converters={"year": "float"}, parser=parser, iterparse=iterparse
+            xml_books, converters={"year": "float"}, engine=parser, iterparse=iterparse
         )
 
 
@@ -314,10 +314,10 @@ def test_callable_str_converters(xml_books, parser, iterparse):
 
 
 def test_parse_dates_column_name(parser, temp_file):
-    df_result = read_xml(StringIO(xml_dates), parse_dates=["date"], parser=parser)
+    df_result = read_xml(StringIO(xml_dates), parse_dates=["date"], engine=parser)
     df_iter = read_xml_iterparse(
         xml_dates,
-        parser=parser,
+        engine=parser,
         parse_dates=["date"],
         iterparse={"row": ["shape", "degrees", "sides", "date"]},
         temp_file=temp_file,
@@ -337,10 +337,10 @@ def test_parse_dates_column_name(parser, temp_file):
 
 
 def test_parse_dates_column_index(parser, temp_file):
-    df_result = read_xml(StringIO(xml_dates), parse_dates=[3], parser=parser)
+    df_result = read_xml(StringIO(xml_dates), parse_dates=[3], engine=parser)
     df_iter = read_xml_iterparse(
         xml_dates,
-        parser=parser,
+        engine=parser,
         parse_dates=[3],
         iterparse={"row": ["shape", "degrees", "sides", "date"]},
         temp_file=temp_file,
@@ -360,11 +360,11 @@ def test_parse_dates_column_index(parser, temp_file):
 
 
 def test_parse_dates_true(parser, temp_file):
-    df_result = read_xml(StringIO(xml_dates), parse_dates=True, parser=parser)
+    df_result = read_xml(StringIO(xml_dates), parse_dates=True, engine=parser)
 
     df_iter = read_xml_iterparse(
         xml_dates,
-        parser=parser,
+        engine=parser,
         parse_dates=True,
         iterparse={"row": ["shape", "degrees", "sides", "date"]},
         temp_file=temp_file,
@@ -419,11 +419,11 @@ def test_day_first_parse_dates(parser, temp_file):
     with tm.assert_produces_warning(
         UserWarning, match="Parsing dates in %d/%m/%Y format"
     ):
-        df_result = read_xml(StringIO(xml), parse_dates=["date"], parser=parser)
+        df_result = read_xml(StringIO(xml), parse_dates=["date"], engine=parser)
         df_iter = read_xml_iterparse(
             xml,
             parse_dates=["date"],
-            parser=parser,
+            engine=parser,
             iterparse={"row": ["shape", "degrees", "sides", "date"]},
             temp_file=temp_file,
         )
@@ -434,4 +434,4 @@ def test_day_first_parse_dates(parser, temp_file):
 
 def test_wrong_parse_dates_type(xml_books, parser, iterparse):
     with pytest.raises(TypeError, match="Only booleans and lists are accepted"):
-        read_xml(xml_books, parse_dates={"date"}, parser=parser, iterparse=iterparse)
+        read_xml(xml_books, parse_dates={"date"}, engine=parser, iterparse=iterparse)

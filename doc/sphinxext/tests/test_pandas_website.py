@@ -1,16 +1,24 @@
 import datetime
 import pathlib
 import sys
+import time
+from types import SimpleNamespace
 from unittest.mock import (  # noqa: TID251
     mock_open,
     patch,
 )
 
+import feedparser
 import pytest
 import requests
 
 sys.path.insert(0, str(pathlib.Path(__file__).parents[1]))
-from pandas_website import Preprocessors
+sys.path.insert(0, str(pathlib.Path(__file__).parents[2]))
+import make
+from pandas_website import (
+    Preprocessors,
+    copy_static,
+)
 
 
 class MockResponse:
@@ -89,7 +97,13 @@ def test_web_preprocessor_creates_releases(mock_response, context) -> None:
     with patch("builtins.open", m):
         context = Preprocessors.home_add_releases(context)
         release_versions = [release["name"] for release in context["releases"]]
-        assert release_versions == ["10.0.1", "2.1.3", "2.0.0", "1.5.6"]
+        assert release_versions == [
+            "10.0.1",
+            "2.1.3",
+            "2.1.0",
+            "2.0.0",
+            "1.5.6",
+        ]
 
 
 def test_web_preprocessor_blog_posts_from_front_matter(tmp_path: pathlib.Path) -> None:
@@ -122,6 +136,89 @@ def test_web_preprocessor_blog_posts_from_front_matter(tmp_path: pathlib.Path) -
     assert post["published"] == datetime.datetime(2026, 1, 21)
     assert post["link"] == "community/blog/my-post.html"
     assert post["summary"].strip() == "Some text in the post."
+
+
+def test_website_root_copies_static_images(tmp_path: pathlib.Path, monkeypatch) -> None:
+    source = tmp_path / "source"
+    root = tmp_path / "root"
+    build = tmp_path / "build"
+    (source / "_static" / "img").mkdir(parents=True)
+    (source / "_static" / "img" / "pandas.svg").write_bytes(b"logo")
+    root.mkdir()
+    (root / "versions.json").write_text("{}", encoding="utf-8")
+    (build / "html").mkdir(parents=True)
+    for name in ("maintainers.json", "releases.json", "pdeps.json"):
+        (build / "html" / name).touch()
+    monkeypatch.setattr(make, "SOURCE_PATH", str(source))
+    monkeypatch.setattr(make, "ROOT_PATH", str(root))
+    monkeypatch.setattr(make, "BUILD_PATH", str(build))
+
+    make.DocBuilder._build_site_root()
+
+    assert (build / "root" / "static" / "img" / "pandas.svg").read_bytes() == b"logo"
+
+
+def test_copy_static(tmp_path: pathlib.Path) -> None:
+    source = tmp_path / "source"
+    output = tmp_path / "output"
+    (source / "_static" / "img" / "books").mkdir(parents=True)
+    (source / "_static" / "img" / "books" / "book.gif").write_bytes(b"book")
+    app = SimpleNamespace(
+        srcdir=source, outdir=output, builder=SimpleNamespace(format="html")
+    )
+
+    copy_static(app, None)
+
+    assert (output / "static" / "img" / "books" / "book.gif").read_bytes() == b"book"
+
+
+@pytest.mark.skipif(not hasattr(time, "tzset"), reason="requires time.tzset")
+@pytest.mark.parametrize("timezone", ["UTC", "EST5EDT"])
+def test_web_preprocessor_blog_feed_dates_are_utc(
+    tmp_path: pathlib.Path, monkeypatch, timezone: str
+) -> None:
+    posts_path = tmp_path / "blog"
+    posts_path.mkdir()
+    (posts_path / "local.md").write_text(
+        "---\ntitle: Local post\ndate: 2024-07-20\n---\n# Local post\n",
+        encoding="utf-8",
+    )
+    feed = feedparser.parse(
+        """\
+<rss version="2.0"><channel><title>Feed</title>
+<item><title>Summer</title><link>https://example.com/summer</link>
+<description>Summer post</description>
+<pubDate>Fri, 19 Jul 2024 20:30:00 -0400</pubDate></item>
+<item><title>Winter</title><link>https://example.com/winter</link>
+<description>Winter post</description>
+<pubDate>Sat, 20 Jan 2024 00:30:00 GMT</pubDate></item>
+</channel></rss>
+"""
+    )
+    context = {
+        "source_path": tmp_path,
+        "blog": {
+            "posts_path": "blog",
+            "author": "pandas team",
+            "feed_name": "pandas blog",
+            "feed": ["https://example.com/feed"],
+            "num_posts": 10,
+        },
+    }
+    try:
+        with monkeypatch.context() as m:
+            m.setenv("TZ", timezone)
+            time.tzset()
+            m.setattr(feedparser, "parse", lambda url: feed)
+            posts = Preprocessors.blog_add_posts(context)["blog"]["posts"]
+    finally:
+        time.tzset()
+
+    assert [(post["title"], post["published"]) for post in posts] == [
+        ("Summer", datetime.datetime(2024, 7, 20, 0, 30)),
+        ("Local post", datetime.datetime(2024, 7, 20)),
+        ("Winter", datetime.datetime(2024, 1, 20, 0, 30)),
+    ]
 
 
 def test_legacy_heading_ids() -> None:

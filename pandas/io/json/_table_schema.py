@@ -208,9 +208,9 @@ def convert_json_field_to_pandas_type(field) -> str | CategoricalDtype:
     'datetime64[ns]'
 
     >>> convert_json_field_to_pandas_type(
-    ...     {"name": "a_datetime_with_tz", "type": "datetime", "tz": "US/Central"}
+    ...     {"name": "a_datetime_with_tz", "type": "datetime", "tz": "America/Chicago"}
     ... )
-    'datetime64[ns, US/Central]'
+    'datetime64[ns, America/Chicago]'
     """
     typ = field["type"]
     if typ == "string":

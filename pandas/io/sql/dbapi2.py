@@ -39,6 +39,7 @@ from pandas.core.api import (
 from pandas.io.sql.base import (
     PandasSQL,
     SQLTable,
+    infer_column_type,
     timedelta_write_unit,
     wrap_result,
 )
@@ -139,10 +140,10 @@ class DBAPI2Table(SQLTable):
                 keys = self.keys
             cnames_br = ", ".join([escape(c) for c in keys])
             create_tbl_stmts.append(
-                f"CONSTRAINT {self.name}_pk PRIMARY KEY ({cnames_br})"
+                f"CONSTRAINT {escape(self.name + '_pk')} PRIMARY KEY ({cnames_br})"
             )
         if self.schema:
-            schema_name = self.schema + "."
+            schema_name = escape(self.schema) + "."
         else:
             schema_name = ""
         create_stmts = [
@@ -177,9 +178,7 @@ class DBAPI2Table(SQLTable):
             if col.name in dtype:
                 return dtype[col.name]
 
-        # Infer type of column, while ignoring missing values.
-        # Needed for inserting typed data containing NULLs, GH 8778.
-        col_type = lib.infer_dtype(col, skipna=True)
+        _, col_type = infer_column_type(col)
 
         if col_type == "timedelta64":
             warnings.warn(

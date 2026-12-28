@@ -278,7 +278,9 @@ def test_orc_roundtrip_bytesio():
 def test_orc_roundtrip_tz_aware():
     # GH#68426 pyarrow reading .values should not surface a deprecation warning
     pytest.importorskip("pyarrow")
-    df = pd.DataFrame({"a": pd.date_range("2025-01-01", periods=3, tz="US/Eastern")})
+    df = pd.DataFrame(
+        {"a": pd.date_range("2025-01-01", periods=3, tz="America/New_York")}
+    )
 
     with tm.assert_produces_warning(None):
         result = pd.read_orc(BytesIO(df.to_orc()))

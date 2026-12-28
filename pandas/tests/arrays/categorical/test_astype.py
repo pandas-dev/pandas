@@ -167,7 +167,7 @@ class TestAstype:
         pd.Index([1, 2]),
         pd.Index([True, False]),
         pd.Index([1, 2], dtype="Int64"),
-        pd.date_range("2012", periods=2, tz="US/Eastern"),
+        pd.date_range("2012", periods=2, tz="America/New_York"),
         pd.period_range("2012", periods=2, freq="D"),
         pd.interval_range(0, 2),
     ],

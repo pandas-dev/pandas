@@ -19,7 +19,6 @@ from __future__ import annotations
 import collections
 import copy
 import datetime
-import itertools
 import json
 import operator
 import os
@@ -27,7 +26,6 @@ import pathlib
 import re
 import shutil
 import sys
-import time
 from typing import (
     TYPE_CHECKING,
     Any,
@@ -109,9 +107,8 @@ class Preprocessors:
         for feed_url in context["blog"]["feed"]:
             feed_data = feedparser.parse(feed_url)
             for entry in feed_data.entries:
-                published = datetime.datetime.fromtimestamp(
-                    time.mktime(entry.published_parsed)
-                )
+                # feedparser normalizes dates to UTC; keep them naive like local posts.
+                published = datetime.datetime(*entry.published_parsed[:6])
                 summary = re.sub(tag_expr, "", entry.summary)
                 posts.append(
                     {
@@ -236,31 +233,20 @@ class Preprocessors:
             if release["prerelease"]:
                 continue
             name = release["tag_name"].lstrip("v")
-            parsed_version = version.parse(name)
             published = datetime.datetime.strptime(
                 release["published_at"], "%Y-%m-%dT%H:%M:%SZ"
             )
             context["releases"].append(
                 {
                     "name": name,
-                    "parsed_version": parsed_version,
-                    "short_name": f"{parsed_version.major}.{parsed_version.minor}",
-                    "tag": release["tag_name"],
                     "published": published,
                     "url": release["browser_download_url"],
                 }
             )
-        # sorting out obsolete versions
-        grouped_releases = itertools.groupby(
-            context["releases"],
-            key=lambda r: (r["parsed_version"].major, r["parsed_version"].minor),
+        context["releases"].sort(
+            key=lambda r: version.parse(r["name"]),
+            reverse=True,
         )
-        context["releases"] = [
-            max(release_group, key=lambda r: r["parsed_version"].minor)
-            for _, release_group in grouped_releases
-        ]
-        # sorting releases by version number
-        context["releases"].sort(key=lambda r: r["parsed_version"], reverse=True)
         return context
 
     @staticmethod
@@ -435,13 +421,12 @@ def add_legacy_heading_ids(app: Sphinx, doctree: nodes.document) -> None:
 
 def copy_static(app: Sphinx, exception: Exception | None) -> None:
     """
-    Copy ``static/`` to the output keeping its path, since the website pages
-    link to its files relative to the root of the site.
+    Preserve the website's ``static/img/`` URLs in the documentation output.
     """
     if exception is None and app.builder.format == "html":
         shutil.copytree(
-            pathlib.Path(app.srcdir) / "static",
-            pathlib.Path(app.outdir) / "static",
+            pathlib.Path(app.srcdir) / "_static" / "img",
+            pathlib.Path(app.outdir) / "static" / "img",
             dirs_exist_ok=True,
         )
 

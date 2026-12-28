@@ -13,6 +13,7 @@ import pytest
 
 from pandas.compat.numpy import np_version_gt2_6
 from pandas.errors import Pandas4Warning
+from pandas.errors.messages import REDUCTION_MESSAGE
 import pandas.util._test_decorators as td
 
 import pandas as pd
@@ -451,7 +452,7 @@ class TestNumpyReductions:
         else:
             msg = "|".join(
                 [
-                    "does not support operation",
+                    REDUCTION_MESSAGE.format(dtype=".*", name=".*"),
                     "unsupported operand type",
                     "ufunc 'multiply' cannot use operands",
                 ]
@@ -481,7 +482,7 @@ class TestNumpyReductions:
         else:
             msg = "|".join(
                 [
-                    "does not support operation",
+                    REDUCTION_MESSAGE.format(dtype=".*", name=".*"),
                     "unsupported operand type",
                     "ufunc 'add' cannot use operands",
                 ]
@@ -780,7 +781,7 @@ def test_np_trunc():
     [
         "datetime64[ns]",
         "timedelta64[ns]",
-        "datetime64[ns, US/Pacific]",
+        "datetime64[ns, America/Los_Angeles]",
         "period[D]",
         "Sparse[datetime64[ns]]",
         pytest.param("timestamp[ns][pyarrow]", marks=td.skip_if_no("pyarrow")),
@@ -803,7 +804,7 @@ def test_binary_logical_ufunc_datetimelike_raises(func, box, dtype):
 
 @pytest.mark.parametrize("box", [pd.Series, pd.Index, pd.array])
 @pytest.mark.parametrize(
-    "dtype", ["datetime64[ns]", "datetime64[ns, US/Pacific]", "period[D]"]
+    "dtype", ["datetime64[ns]", "datetime64[ns, America/Los_Angeles]", "period[D]"]
 )
 def test_logical_not_ufunc_datetimelike_raises(box, dtype):
     # GH#68524 the unary one.  numpy already raised for datetime64; the dtypes it
@@ -819,7 +820,7 @@ def test_logical_not_ufunc_datetimelike_raises(box, dtype):
     "scalar",
     [
         pd.Timestamp("2016-01-01"),
-        pd.Timestamp("2016-01-01", tz="US/Pacific"),
+        pd.Timestamp("2016-01-01", tz="America/Los_Angeles"),
         pd.Timedelta(days=1),
         pd.Period("2016-01-01", "D"),
         pd.NaT,
@@ -931,7 +932,12 @@ def test_binary_logical_ufunc_nat_scalar_arrow_backed(func):
 @pytest.mark.parametrize("method", ["reduce", "accumulate"])
 @pytest.mark.parametrize(
     "dtype",
-    ["datetime64[ns]", "timedelta64[ns]", "datetime64[ns, US/Pacific]", "period[D]"],
+    [
+        "datetime64[ns]",
+        "timedelta64[ns]",
+        "datetime64[ns, America/Los_Angeles]",
+        "period[D]",
+    ],
 )
 def test_logical_ufunc_methods_datetimelike_raise(func, method, dtype):
     # GH#68524 reduce and accumulate take the same fallback as __call__

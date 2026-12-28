@@ -312,7 +312,9 @@ class TestCategoricalConstructors:
         "dtl",
         [
             pd.date_range("1995-01-01 00:00:00", periods=5, freq="s"),
-            pd.date_range("1995-01-01 00:00:00", periods=5, freq="s", tz="US/Eastern"),
+            pd.date_range(
+                "1995-01-01 00:00:00", periods=5, freq="s", tz="America/New_York"
+            ),
             pd.timedelta_range("1 day", periods=5, freq="s"),
         ],
     )
@@ -344,7 +346,9 @@ class TestCategoricalConstructors:
         assert "NaT" in result
 
     def test_constructor_from_index_series_datetimetz(self):
-        idx = pd.date_range("2015-01-01 10:00", freq="D", periods=3, tz="US/Eastern")
+        idx = pd.date_range(
+            "2015-01-01 10:00", freq="D", periods=3, tz="America/New_York"
+        )
         idx = idx._with_freq(None)  # freq not preserved in result.categories
         result = pd.Categorical(idx)
         tm.assert_index_equal(result.categories, idx)
@@ -386,8 +390,8 @@ class TestCategoricalConstructors:
             [pd.Period("2014-01"), pd.Period("2014-02"), pd.NaT],
             [pd.Timestamp("2014-01-01"), pd.Timestamp("2014-01-02"), pd.NaT],
             [
-                pd.Timestamp("2014-01-01", tz="US/Eastern"),
-                pd.Timestamp("2014-01-02", tz="US/Eastern"),
+                pd.Timestamp("2014-01-01", tz="America/New_York"),
+                pd.Timestamp("2014-01-02", tz="America/New_York"),
                 pd.NaT,
             ],
         ],

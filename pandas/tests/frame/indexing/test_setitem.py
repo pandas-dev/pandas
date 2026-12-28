@@ -9,7 +9,6 @@ import pytest
 
 from pandas.errors import Pandas4Warning
 
-from pandas.core.dtypes.base import _registry as ea_registry
 from pandas.core.dtypes.common import is_object_dtype
 from pandas.core.dtypes.dtypes import (
     CategoricalDtype,
@@ -249,8 +248,8 @@ class TestDataFrameSetItem:
             (pd.Period("2020-01"), PeriodDtype("M")),
             (pd.Interval(left=0, right=5), IntervalDtype("int64", "right")),
             (
-                pd.Timestamp("2011-01-01", tz="US/Eastern").as_unit("s"),
-                DatetimeTZDtype(unit="s", tz="US/Eastern"),
+                pd.Timestamp("2011-01-01", tz="America/New_York").as_unit("s"),
+                DatetimeTZDtype(unit="s", tz="America/New_York"),
             ),
         ],
     )
@@ -268,12 +267,22 @@ class TestDataFrameSetItem:
     @pytest.mark.parametrize(
         "ea_name",
         [
-            dtype.name
-            for dtype in ea_registry.dtypes
-            # property would require instantiation
-            if not isinstance(dtype.name, property)
-        ]
-        + ["datetime64[ns, UTC]", "period[D]"],
+            "category",
+            "interval",
+            "boolean",
+            "Int8",
+            "Int16",
+            "Int32",
+            "Int64",
+            "UInt8",
+            "UInt16",
+            "UInt32",
+            "UInt64",
+            "Float32",
+            "Float64",
+            "datetime64[ns, UTC]",
+            "period[D]",
+        ],
     )
     def test_setitem_with_ea_name(self, ea_name):
         # GH 38386
@@ -879,7 +888,7 @@ class TestSetitemTZAwareValues:
     @pytest.fixture
     def idx(self):
         naive = pd.DatetimeIndex(["2013-1-1 13:00", "2013-1-2 14:00"], name="B")
-        idx = naive.tz_localize("US/Pacific")
+        idx = naive.tz_localize("America/Los_Angeles")
         return idx
 
     @pytest.fixture

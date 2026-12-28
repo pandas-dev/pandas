@@ -594,7 +594,7 @@ class TestDatetimeIndexComparisons:
         box = box_with_array
 
         dr = pd.date_range("2016-01-01", periods=6, unit="ns")
-        dz = dr.tz_localize("US/Pacific")
+        dz = dr.tz_localize("America/Los_Angeles")
 
         dr = tm.box_expected(dr, box)
         dz = tm.box_expected(dz, box)
@@ -639,7 +639,7 @@ class TestDatetimeIndexComparisons:
         op = comparison_op
 
         dr = pd.date_range("2016-01-01", periods=6, unit="ns")
-        dz = dr.tz_localize("US/Pacific")
+        dz = dr.tz_localize("America/Los_Angeles")
 
         dr = tm.box_expected(dr, box_with_array)
         dz = tm.box_expected(dz, box_with_array)
@@ -689,7 +689,7 @@ class TestDatetimeIndexComparisons:
         result = op(dti, pd.NaT)
         tm.assert_numpy_array_equal(result, expected)
 
-        result = op(dti.tz_localize("US/Pacific"), pd.NaT)
+        result = op(dti.tz_localize("America/Los_Angeles"), pd.NaT)
         tm.assert_numpy_array_equal(result, expected)
 
     def test_dti_cmp_str(self, tz_naive_fixture):
@@ -828,7 +828,7 @@ class TestDatetime64Arithmetic:
         tm.assert_equal(rng, expected)
 
     def test_dt64_array_sub_dt_with_different_timezone(self, box_with_array):
-        t1 = pd.date_range("20130101", periods=3).tz_localize("US/Eastern")
+        t1 = pd.date_range("20130101", periods=3).tz_localize("America/New_York")
         t1 = tm.box_expected(t1, box_with_array)
         t2 = pd.Timestamp("20130101").tz_localize("CET")
         tnaive = pd.Timestamp(20130101)
@@ -855,7 +855,7 @@ class TestDatetime64Arithmetic:
             tnaive - t1
 
     def test_dt64_array_sub_dt64_array_with_different_timezone(self, box_with_array):
-        t1 = pd.date_range("20130101", periods=3).tz_localize("US/Eastern")
+        t1 = pd.date_range("20130101", periods=3).tz_localize("America/New_York")
         t1 = tm.box_expected(t1, box_with_array)
         t2 = pd.date_range("20130101", periods=3).tz_localize("CET")
         t2 = tm.box_expected(t2, box_with_array)
@@ -965,7 +965,7 @@ class TestDatetime64Arithmetic:
 
     def test_dt64arr_sub_timestamp_tzaware(self, box_with_array):
         ser = pd.date_range(
-            "2014-03-17", periods=2, freq="D", tz="US/Eastern", unit="ns"
+            "2014-03-17", periods=2, freq="D", tz="America/New_York", unit="ns"
         )
         ser = ser._with_freq(None)
         ts = ser[0]
@@ -1051,7 +1051,7 @@ class TestDatetime64Arithmetic:
 
         dti = pd.date_range("2016-01-01", periods=3, tz=tz)
         if tz is None:
-            dti2 = dti.tz_localize("US/Eastern")
+            dti2 = dti.tz_localize("America/New_York")
         else:
             dti2 = dti.tz_localize(None)
         dtarr = tm.box_expected(dti, box_with_array)
@@ -1278,7 +1278,7 @@ class TestDatetime64DateOffsetArithmetic:
     def test_dti_add_tick_tzaware(self, tz_aware_fixture, box_with_array):
         # GH#21610, GH#22163 ensure DataFrame doesn't return object-dtype
         tz = tz_aware_fixture
-        if tz == "US/Pacific":
+        if tz == "America/Los_Angeles":
             dates = pd.date_range("2012-11-01", periods=3, tz=tz, unit="ns")
             offset = dates + pd.offsets.Hour(5)
             assert dates[0] + pd.offsets.Hour(5) == offset[0]
@@ -1421,7 +1421,7 @@ class TestDatetime64DateOffsetArithmetic:
     )
     @pytest.mark.parametrize("normalize", [True, False])
     @pytest.mark.parametrize("n", [0, 5])
-    @pytest.mark.parametrize("tz", [None, "US/Central"])
+    @pytest.mark.parametrize("tz", [None, "America/Chicago"])
     def test_dt64arr_add_sub_DateOffsets(
         self, box_with_array, n, normalize, cls_and_kwargs, unit, tz
     ):
@@ -1657,13 +1657,15 @@ class TestDatetime64DateOffsetArithmetic:
         # tz-aware DatetimeIndex must promote the result unit like the tz-naive
         # path instead of raising AssertionError, and must match the scalar
         # Timestamp + DateOffset result (value and unit).
-        dti = pd.DatetimeIndex(["2020-01-01 00:00:00"], tz="US/Eastern").as_unit("s")
+        dti = pd.DatetimeIndex(["2020-01-01 00:00:00"], tz="America/New_York").as_unit(
+            "s"
+        )
         offset = pd.DateOffset(milliseconds=5)
 
         result = dti + offset
         expected = pd.DatetimeIndex(
             ["2020-01-01 00:00:00.005000-05:00"],
-            dtype="datetime64[ms, US/Eastern]",
+            dtype="datetime64[ms, America/New_York]",
         )
         tm.assert_index_equal(result, expected)
         # the tz-aware fast path matches the tz-naive path's unit promotion
@@ -1674,11 +1676,13 @@ class TestDatetime64DateOffsetArithmetic:
         tm.assert_index_equal(result, pointwise)
 
         # promotion still holds when the addition crosses a DST transition
-        dti2 = pd.DatetimeIndex(["2018-03-11 01:59:59"], tz="US/Eastern").as_unit("s")
+        dti2 = pd.DatetimeIndex(["2018-03-11 01:59:59"], tz="America/New_York").as_unit(
+            "s"
+        )
         result2 = dti2 + pd.DateOffset(milliseconds=1500)
         expected2 = pd.DatetimeIndex(
             ["2018-03-11 03:00:00.500000-04:00"],
-            dtype="datetime64[ms, US/Eastern]",
+            dtype="datetime64[ms, America/New_York]",
         )
         tm.assert_index_equal(result2, expected2)
         pointwise2 = pd.DatetimeIndex(
@@ -2023,8 +2027,8 @@ class TestTimestampSeriesArithmetic:
             ],
             [
                 [
-                    pd.Timestamp("20111230", tz="US/Eastern"),
-                    pd.Timestamp("20111230", tz="US/Eastern"),
+                    pd.Timestamp("20111230", tz="America/New_York"),
+                    pd.Timestamp("20111230", tz="America/New_York"),
                     pd.NaT,
                 ],
                 [
@@ -2077,7 +2081,7 @@ class TestTimestampSeriesArithmetic:
     def test_dt64tz_series_sub_dtitz(self):
         # GH#19071 subtracting tzaware DatetimeIndex from tzaware Series
         # (with same tz) raises, fixed by #19024
-        dti = pd.date_range("1999-09-30", periods=10, tz="US/Pacific")
+        dti = pd.date_range("1999-09-30", periods=10, tz="America/Los_Angeles")
         ser = pd.Series(dti)
         expected = pd.Series(pd.TimedeltaIndex(["0days"] * 10))
 
@@ -2158,7 +2162,7 @@ class TestTimestampSeriesArithmetic:
     # Timezone-Centric Tests
 
     def test_operators_datetimelike_with_timezones(self):
-        tz = "US/Eastern"
+        tz = "America/New_York"
         dt1 = pd.Series(
             pd.date_range("2000-01-01 09:00:00", periods=5, tz=tz), name="foo"
         )
@@ -2368,7 +2372,7 @@ class TestDatetimeIndexArithmetic:
 
         dti = pd.date_range("20130101", periods=3, unit=unit)
         dti_tz = pd.date_range("20130101", periods=3, unit=unit).tz_localize(
-            "US/Eastern"
+            "America/New_York"
         )
         expected = pd.TimedeltaIndex([0, 0, 0]).as_unit(unit)
 

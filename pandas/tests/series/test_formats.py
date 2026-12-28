@@ -300,6 +300,9 @@ class TestSeriesRepr:
             def __getitem__(self, ix):
                 return [ix == 1, ix == 0]
 
+            def __array__(self, dtype=None, copy=None):
+                return np.array([self[0], self[1]], dtype=dtype)
+
             @property
             def dtype(self):
                 return DtypeStub()
@@ -454,7 +457,7 @@ Categories (5, datetime64[ns]): [2011-01-01 09:00:00, 2011-01-01 10:00:00,
         assert repr(s) == exp
 
         idx = pd.date_range(
-            "2011-01-01 09:00", freq="h", periods=5, tz="US/Eastern", unit="ns"
+            "2011-01-01 09:00", freq="h", periods=5, tz="America/New_York", unit="ns"
         )
         s = pd.Series(pd.Categorical(idx))
         exp = """0   2011-01-01 09:00:00-05:00
@@ -463,11 +466,11 @@ Categories (5, datetime64[ns]): [2011-01-01 09:00:00, 2011-01-01 10:00:00,
 3   2011-01-01 12:00:00-05:00
 4   2011-01-01 13:00:00-05:00
 dtype: category
-Categories (5, datetime64[ns, US/Eastern]): [2011-01-01 09:00:00-05:00,
-                                             2011-01-01 10:00:00-05:00,
-                                             2011-01-01 11:00:00-05:00,
-                                             2011-01-01 12:00:00-05:00,
-                                             2011-01-01 13:00:00-05:00]"""
+Categories (5, datetime64[ns, America/New_York]): [2011-01-01 09:00:00-05:00,
+                                                   2011-01-01 10:00:00-05:00,
+                                                   2011-01-01 11:00:00-05:00,
+                                                   2011-01-01 12:00:00-05:00,
+                                                   2011-01-01 13:00:00-05:00]"""
 
         assert repr(s) == exp
 
@@ -487,7 +490,7 @@ Categories (5, datetime64[ns]): [2011-01-01 09:00:00 < 2011-01-01 10:00:00 <
         assert repr(s) == exp
 
         idx = pd.date_range(
-            "2011-01-01 09:00", freq="h", periods=5, tz="US/Eastern", unit="ns"
+            "2011-01-01 09:00", freq="h", periods=5, tz="America/New_York", unit="ns"
         )
         s = pd.Series(pd.Categorical(idx, ordered=True))
         exp = """0   2011-01-01 09:00:00-05:00
@@ -496,11 +499,11 @@ Categories (5, datetime64[ns]): [2011-01-01 09:00:00 < 2011-01-01 10:00:00 <
 3   2011-01-01 12:00:00-05:00
 4   2011-01-01 13:00:00-05:00
 dtype: category
-Categories (5, datetime64[ns, US/Eastern]): [2011-01-01 09:00:00-05:00 <
-                                             2011-01-01 10:00:00-05:00 <
-                                             2011-01-01 11:00:00-05:00 <
-                                             2011-01-01 12:00:00-05:00 <
-                                             2011-01-01 13:00:00-05:00]"""
+Categories (5, datetime64[ns, America/New_York]): [2011-01-01 09:00:00-05:00 <
+                                                   2011-01-01 10:00:00-05:00 <
+                                                   2011-01-01 11:00:00-05:00 <
+                                                   2011-01-01 12:00:00-05:00 <
+                                                   2011-01-01 13:00:00-05:00]"""
 
         assert repr(s) == exp
 

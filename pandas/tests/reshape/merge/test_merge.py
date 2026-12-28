@@ -528,7 +528,7 @@ class TestMerge:
             pd.Series(["foo"]),
             pd.Series([True]),
             pd.Series([pd.Timestamp("2018-01-01")]),
-            pd.Series([pd.Timestamp("2018-01-01", tz="US/Eastern")]),
+            pd.Series([pd.Timestamp("2018-01-01", tz="America/New_York")]),
         ],
     )
     @pytest.mark.parametrize(
@@ -540,7 +540,7 @@ class TestMerge:
             pd.Series(["foo"]),
             pd.Series([True]),
             pd.Series([pd.Timestamp("2018-01-01")]),
-            pd.Series([pd.Timestamp("2018-01-01", tz="US/Eastern")]),
+            pd.Series([pd.Timestamp("2018-01-01", tz="America/New_York")]),
         ],
     )
     def test_merge_empty_frame(self, series_of_dtype, series_of_dtype2):
@@ -570,7 +570,7 @@ class TestMerge:
             pd.Series(["foo"]),
             pd.Series([True]),
             pd.Series([pd.Timestamp("2018-01-01")]),
-            pd.Series([pd.Timestamp("2018-01-01", tz="US/Eastern")]),
+            pd.Series([pd.Timestamp("2018-01-01", tz="America/New_York")]),
         ],
     )
     @pytest.mark.parametrize(
@@ -812,20 +812,20 @@ class TestMerge:
         # GH11405
         left = pd.DataFrame(
             {
-                "key": pd.date_range("20151010", periods=2, tz="US/Eastern"),
+                "key": pd.date_range("20151010", periods=2, tz="America/New_York"),
                 "value": [1, 2],
             }
         )
         right = pd.DataFrame(
             {
-                "key": pd.date_range("20151011", periods=3, tz="US/Eastern"),
+                "key": pd.date_range("20151011", periods=3, tz="America/New_York"),
                 "value": [1, 2, 3],
             }
         )
 
         expected = pd.DataFrame(
             {
-                "key": pd.date_range("20151010", periods=4, tz="US/Eastern"),
+                "key": pd.date_range("20151010", periods=4, tz="America/New_York"),
                 "value_x": [1, 2, np.nan, np.nan],
                 "value_y": [np.nan, 1, 2, 3],
             }
@@ -838,7 +838,7 @@ class TestMerge:
             {
                 "key": [1, 2],
                 "value": pd.date_range(
-                    "20151010", periods=2, tz="US/Eastern", unit="ns"
+                    "20151010", periods=2, tz="America/New_York", unit="ns"
                 ),
             }
         )
@@ -846,7 +846,7 @@ class TestMerge:
             {
                 "key": [2, 3],
                 "value": pd.date_range(
-                    "20151011", periods=2, tz="US/Eastern", unit="ns"
+                    "20151011", periods=2, tz="America/New_York", unit="ns"
                 ),
             }
         )
@@ -855,22 +855,26 @@ class TestMerge:
                 "key": [1, 2, 3],
                 "value_x": [
                     *list(
-                        pd.date_range("20151010", periods=2, tz="US/Eastern", unit="ns")
+                        pd.date_range(
+                            "20151010", periods=2, tz="America/New_York", unit="ns"
+                        )
                     ),
                     pd.NaT,
                 ],
                 "value_y": [
                     pd.NaT,
                     *list(
-                        pd.date_range("20151011", periods=2, tz="US/Eastern", unit="ns")
+                        pd.date_range(
+                            "20151011", periods=2, tz="America/New_York", unit="ns"
+                        )
                     ),
                 ],
             }
         )
         result = merge(left, right, on="key", how="outer")
         tm.assert_frame_equal(result, expected)
-        assert result["value_x"].dtype == "datetime64[ns, US/Eastern]"
-        assert result["value_y"].dtype == "datetime64[ns, US/Eastern]"
+        assert result["value_x"].dtype == "datetime64[ns, America/New_York]"
+        assert result["value_y"].dtype == "datetime64[ns, America/New_York]"
 
     def test_merge_on_datetime64tz_empty(self):
         # https://github.com/pandas-dev/pandas/issues/25014
@@ -1767,7 +1771,7 @@ class TestMergeDtypes:
             (pd.date_range("1/1/2011", periods=2, freq="D"), [0.0, 1.0]),
             (
                 pd.date_range("20130101", periods=3),
-                pd.date_range("20130101", periods=3, tz="US/Eastern"),
+                pd.date_range("20130101", periods=3, tz="America/New_York"),
             ),
         ],
     )
@@ -3115,9 +3119,9 @@ def test_merge_datetime_different_tz_preserves_dtype(join_type):
     i2 = pd.Timestamp("2023-05-12 14:00", tz="UTC")
 
     left = pd.DataFrame({"t": [i0, i1], "a": [1.0, 2.0]})
-    left["t"] = left["t"].dt.tz_convert("US/Eastern")
+    left["t"] = left["t"].dt.tz_convert("America/New_York")
     right = pd.DataFrame({"t": [i0, i2], "b": [3.0, 4.0]})
-    right["t"] = right["t"].dt.tz_convert("US/Pacific")
+    right["t"] = right["t"].dt.tz_convert("America/Los_Angeles")
 
     result = left.merge(right, on="t", how=join_type)
 
@@ -3137,7 +3141,7 @@ def test_merge_datetime_different_tz_preserves_dtype(join_type):
     expected = pd.DataFrame(
         {
             "t": pd.DatetimeIndex(keys[join_type])
-            .tz_convert("US/Eastern")
+            .tz_convert("America/New_York")
             .as_unit("us"),
             "a": avals[join_type],
             "b": bvals[join_type],

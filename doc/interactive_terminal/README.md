@@ -2,7 +2,7 @@
 
 An interactive REPL to easily try `pandas` in the browser, powered by JupyterLite.
 
-![image](https://user-images.githubusercontent.com/591645/175000291-e8c69f6f-5f2c-48d7-817c-cff05ab2cde9.png)
+![Screenshot of the interactive pandas REPL running in a browser](https://user-images.githubusercontent.com/591645/175000291-e8c69f6f-5f2c-48d7-817c-cff05ab2cde9.png)
 
 ## Build
 

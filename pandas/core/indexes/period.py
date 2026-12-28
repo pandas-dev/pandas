@@ -12,7 +12,10 @@ import warnings
 
 import numpy as np
 
-from pandas._libs import index as libindex
+from pandas._libs import (
+    index as libindex,
+    lib,
+)
 from pandas._libs.tslibs import (
     BaseOffset,
     Day,
@@ -287,11 +290,16 @@ class PeriodIndex(DatetimeIndexOpsMixin):
         result._freq = parr._to_timestamp_freq(arr, target_freq=freq, how=how)
         return result
 
-    def strftime(self, date_format: str) -> Index:
+    def strftime(
+        self,
+        format: str | lib.NoDefault | None = lib.no_default,
+        *,
+        date_format: str | lib.NoDefault | None = lib.no_default,
+    ) -> Index:
         """
-        Convert to Index using specified date_format.
+        Convert to Index using specified format.
 
-        Return an Index of formatted strings specified by date_format, which
+        Return an Index of formatted strings specified by format, which
         supports the same string format as the python standard library. Details
         of the string format can be found in `python string format
         doc <https://docs.python.org/3/library/datetime.html#strftime-and-strptime-behavior>`__.
@@ -300,8 +308,14 @@ class PeriodIndex(DatetimeIndexOpsMixin):
 
         Parameters
         ----------
-        date_format : str
+        format : str or None
+            Date format string (e.g. "%Y-%m-%d"). If ``None``, use the default
+            format.
+        date_format : str or None
             Date format string (e.g. "%Y-%m-%d").
+
+            .. deprecated:: 3.2.0
+               Use ``format`` instead.
 
         Returns
         -------
@@ -319,7 +333,7 @@ class PeriodIndex(DatetimeIndexOpsMixin):
         >>> idx.strftime("%B %d, %Y")
         Index(['January 31, 2023', 'February 28, 2023', 'March 31, 2023'], dtype='str')
         """
-        arr = self._data.strftime(date_format)
+        arr = self._data.strftime(format, date_format=date_format)
         return Index(arr, name=self.name, dtype=arr.dtype, copy=False)
 
     def _wrap_field(self, name: str) -> Index:

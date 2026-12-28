@@ -173,6 +173,17 @@ skip_nested = pytest.mark.usefixtures("skip_numpy_object")
 
 
 class TestNumpyExtensionArray(base.ExtensionTests):
+    def test_combine_le(self, data_repeated, dtype, using_python_scalars):
+        if using_python_scalars and dtype.kind == "c":
+            # Series.combine passes Python complex values, which are not ordered
+            orig_data1, orig_data2 = data_repeated(2)
+            s1 = pd.Series(orig_data1)
+            s2 = pd.Series(orig_data2)
+            with pytest.raises(TypeError, match="'<=' not supported"):
+                s1.combine(s2, lambda x1, x2: x1 <= x2)
+        else:
+            super().test_combine_le(data_repeated)
+
     @pytest.mark.skip(reason="We don't register our dtype")
     # We don't want to register. This test should probably be split in two.
     def test_from_dtype(self, data):

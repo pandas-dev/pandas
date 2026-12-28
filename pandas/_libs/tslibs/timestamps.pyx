@@ -2141,8 +2141,8 @@ class Timestamp(_Timestamp):
     This converts an int representing a Unix-epoch in units of seconds
     and for a particular timezone
 
-    >>> pd.Timestamp(1513393355, unit='s', tz='US/Pacific')
-    Timestamp('2017-12-15 19:02:35-0800', tz='US/Pacific')
+    >>> pd.Timestamp(1513393355, unit='s', tz='America/Los_Angeles')
+    Timestamp('2017-12-15 19:02:35-0800', tz='America/Los_Angeles')
 
     Using the other two forms that mimic the API for ``datetime.datetime``:
 
@@ -3894,12 +3894,12 @@ default 'raise'
         Replace timezone (not a conversion):
 
         >>> import zoneinfo
-        >>> ts.replace(tzinfo=zoneinfo.ZoneInfo('US/Pacific'))
-        Timestamp('2020-03-14 15:32:52.192548651-0700', tz='US/Pacific')
+        >>> ts.replace(tzinfo=zoneinfo.ZoneInfo('America/Los_Angeles'))
+        Timestamp('2020-03-14 15:32:52.192548651-0700', tz='America/Los_Angeles')
 
         Analogous for ``pd.NaT``:
 
-        >>> pd.NaT.replace(tzinfo=zoneinfo.ZoneInfo('US/Pacific'))
+        >>> pd.NaT.replace(tzinfo=zoneinfo.ZoneInfo('America/Los_Angeles'))
         NaT
         """
 
