@@ -132,9 +132,7 @@ def test_ewm_fractional_halflife(unit, freq, halflife):
     times = pd.date_range("2024-01-01", periods=3, freq=freq).as_unit(unit)
     ser = pd.Series([1.0, 2.0, 3.0], index=times)
     result = ser.ewm(halflife=halflife, times=times).mean()
-    expected = pd.Series(
-        [1.0, 1.6135117904356906, 2.297585616080685], index=times
-    )
+    expected = pd.Series([1.0, 1.6135117904356906, 2.297585616080685], index=times)
     tm.assert_series_equal(result, expected)
 
 
