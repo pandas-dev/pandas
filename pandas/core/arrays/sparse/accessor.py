@@ -62,7 +62,7 @@ class SparseAccessor(BaseAccessor, PandasDelegate):
     Series.sparse.to_coo : Create a scipy.sparse.coo_array from a Series with
         MultiIndex.
     Series.sparse.from_coo : Create a Series with sparse values from a
-        scipy.sparse.coo_matrix.
+        scipy.sparse.coo_array.
 
     Examples
     --------
@@ -91,24 +91,24 @@ class SparseAccessor(BaseAccessor, PandasDelegate):
     @classmethod
     def from_coo(cls, A, dense_index: bool = False) -> Series:
         """
-        Create a Series with sparse values from a scipy.sparse.coo_matrix.
+        Create a Series with sparse values from a scipy.sparse.coo_array.
 
-        This method takes a ``scipy.sparse.coo_matrix`` (coordinate format) as input and
+        This method takes a ``scipy.sparse.coo_array`` (coordinate format) as input and
         returns a pandas ``Series`` where the non-zero elements are represented as
         sparse values. The index of the Series can either include only the coordinates
         of non-zero elements (default behavior) or the full sorted set of coordinates
-        from the matrix if ``dense_index`` is set to `True`.
+        from the array if ``dense_index`` is set to `True`.
 
         Parameters
         ----------
-        A : scipy.sparse.coo_matrix
-            The sparse matrix in coordinate format from which the sparse Series
+        A : scipy.sparse.coo_array or scipy.sparse.coo_matrix
+            The sparse array or matrix in coordinate format from which the sparse Series
             will be created.
         dense_index : bool, default False
             If False (default), the index consists of only the
-            coords of the non-null entries of the original coo_matrix.
+            coords of the non-null entries of ``A``.
             If True, the index consists of the full sorted
-            (row, col) coordinates of the coo_matrix.
+            (row, col) coordinates of ``A``.
 
         Returns
         -------
@@ -119,23 +119,23 @@ class SparseAccessor(BaseAccessor, PandasDelegate):
         --------
         DataFrame.sparse.from_spmatrix : Create a new DataFrame from a scipy sparse
             matrix.
-        scipy.sparse.coo_matrix : A sparse matrix in COOrdinate format.
+        scipy.sparse.coo_array : A sparse array in COOrdinate format.
 
         Examples
         --------
         >>> from scipy import sparse
 
-        >>> A = sparse.coo_matrix(
+        >>> A = sparse.coo_array(
         ...     ([3.0, 1.0, 2.0], ([1, 0, 0], [0, 2, 3])), shape=(3, 4)
         ... )
         >>> A
-        <COOrdinate sparse matrix of dtype 'float64'
+        <COOrdinate sparse array of dtype 'float64'
             with 3 stored elements and shape (3, 4)>
 
         >>> A.todense()
-        matrix([[0., 0., 1., 2.],
-        [3., 0., 0., 0.],
-        [0., 0., 0., 0.]])
+        array([[0., 0., 1., 2.],
+               [3., 0., 0., 0.],
+               [0., 0., 0., 0.]])
 
         >>> ss = pd.Series.sparse.from_coo(A)
         >>> ss
@@ -190,7 +190,7 @@ class SparseAccessor(BaseAccessor, PandasDelegate):
         See Also
         --------
         Series.sparse.from_coo : Create a Series with sparse values from a
-            scipy.sparse.coo_matrix.
+            scipy.sparse.coo_array.
 
         Examples
         --------

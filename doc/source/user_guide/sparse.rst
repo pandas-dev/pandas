@@ -246,12 +246,12 @@ Specifying different row and column labels (and not sorting them) yields a diffe
    rows
    columns
 
-A convenience method :meth:`Series.sparse.from_coo` is implemented for creating a :class:`Series` with sparse values from a ``scipy.sparse.coo_matrix``.
+A convenience method :meth:`Series.sparse.from_coo` is implemented for creating a :class:`Series` with sparse values from a :class:`scipy.sparse.coo_array`.
 
 .. ipython:: python
 
    from scipy import sparse
-   A = sparse.coo_matrix(([3.0, 1.0, 2.0], ([1, 0, 0], [0, 2, 3])), shape=(3, 4))
+   A = sparse.coo_array(([3.0, 1.0, 2.0], ([1, 0, 0], [0, 2, 3])), shape=(3, 4))
    A
    A.todense()
 
@@ -264,8 +264,8 @@ only the non-null entries.
    ss
 
 Specifying ``dense_index=True`` will result in an index that is the Cartesian product of the
-row and columns coordinates of the matrix. Note that this will consume a significant amount of memory
-(relative to ``dense_index=False``) if the sparse matrix is large (and sparse) enough.
+row and columns coordinates of the array. Note that this will consume a significant amount of memory
+(relative to ``dense_index=False``) if the sparse array is large (and sparse) enough.
 
 .. ipython:: python
 
