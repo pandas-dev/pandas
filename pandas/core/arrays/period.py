@@ -363,6 +363,9 @@ class PeriodArray(dtl.DatelikeOps, libperiod.PeriodMixin):
         PeriodArray[freq]
         """
         if isinstance(freq, BaseOffset):
+            # GH#60671: reject offsets that are not valid Period frequencies
+            #  with the same ValueError as Timestamp.to_period.
+            freq = to_offset(freq, is_period=True)
             freq = PeriodDtype(freq)._freqstr
         data, freq = dt64arr_to_periodarr(data, freq, tz)
         dtype = PeriodDtype(freq)

@@ -522,7 +522,9 @@ class TestTimestampConversion:
         msg = "for Period, please use 'M' instead of 'MS'"
         with pytest.raises(ValueError, match=msg):
             ts.to_period("MS")
-        msg = "<MonthBegin> is not supported as period frequency"
+        msg = (
+            "<MonthBegin> is not supported as period frequency, please use 'M' instead"
+        )
         with pytest.raises(ValueError, match=msg):
             ts.to_period(offsets.MonthBegin())
 
