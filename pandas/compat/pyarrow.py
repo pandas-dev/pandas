@@ -7,7 +7,7 @@ from typing import Any
 
 from pandas.util.version import Version
 
-PYARROW_MIN_VERSION = "16.0.0"
+PYARROW_MIN_VERSION = "20.0.0"
 try:
     import pyarrow as pa
 
