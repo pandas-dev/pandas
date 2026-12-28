@@ -14,8 +14,10 @@ from collections import (
 import contextlib
 import dis
 from functools import partial
+import gc
 import inspect
 import sys
+from types import MethodType
 from typing import (
     TYPE_CHECKING,
     Any,
@@ -27,6 +29,7 @@ from typing import (
 import numpy as np
 
 from pandas._libs import lib
+from pandas.compat._constants import REF_COUNT_METHOD
 
 from pandas.core.dtypes.cast import construct_1d_object_array_from_listlike
 from pandas.core.dtypes.common import (
@@ -684,6 +687,11 @@ _SETITEM_OPCODES = frozenset(
 )
 
 
+# opcode for calls using ``*args`` or ``**kwargs``, which keep the bound method,
+# and so one more reference to the object, alive during the call, see GH#56456
+_UNPACKED_CALL_OPCODE = dis.opmap["CALL_FUNCTION_EX"]
+
+
 def is_setitem_syntax_in_caller_frame() -> bool:
     """
     Helper function used in detecting chained assignment.
@@ -731,3 +739,40 @@ def is_local_in_caller_frame(obj: NDFrame) -> bool:
         if v is obj:
             return True
     return False
+
+
+def is_chained_method_call(refcount: int, obj: NDFrame) -> bool:
+    """
+    Helper function used in detecting chained inplace method calls.
+
+    Must be called directly from the method being checked.
+
+    Parameters
+    ----------
+    refcount : int
+        ``sys.getrefcount(self)``, evaluated in the method itself.
+    obj : DataFrame or Series
+        The object the method was called on.
+
+    Returns
+    -------
+    bool
+    """
+    if refcount > REF_COUNT_METHOD + 1:
+        return False
+    try:
+        frame = sys._getframe(2)
+    except ValueError:
+        return False
+    unpacked = refcount > REF_COUNT_METHOD
+    if unpacked and frame.f_code.co_code[frame.f_lasti] != _UNPACKED_CALL_OPCODE:
+        return False
+    if any(value is obj for value in frame.f_locals.values()):
+        return False
+    # In an unbound call, e.g. Series.fillna(ser, **kwargs), there is no bound
+    # method and the extra reference is the caller's own. Searching for it is
+    # slow, so this check is deliberately last.
+    return not unpacked or any(
+        isinstance(referrer, MethodType) and referrer.__self__ is obj
+        for referrer in gc.get_referrers(obj)
+    )
