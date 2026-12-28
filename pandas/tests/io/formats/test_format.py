@@ -2502,3 +2502,85 @@ def test_filepath_or_buffer_bad_arg_raises(float_frame, method):
     msg = "buf is not a file name and it has no write method"
     with pytest.raises(TypeError, match=msg):
         getattr(float_frame, method)(object())
+
+
+@pytest.mark.parametrize(
+    "values, dtype, expected",
+    [
+        (
+            [datetime(2020, 1, 1, 1, 1, 1, 1), datetime(1999, 1, 1), None],
+            "timestamp[us][pyarrow]",
+            [
+                "0   2020-01-01 01:01:01.000001",
+                "1   1999-01-01 00:00:00.000000",
+                "2                         <NA>",
+            ],
+        ),
+        (
+            [1, 3_600_000_000, None],
+            "timestamp[us, tz=UTC][pyarrow]",
+            [
+                "0   1970-01-01 00:00:00.000001+00:00",
+                "1   1970-01-01 01:00:00.000000+00:00",
+                "2                               <NA>",
+            ],
+        ),
+        (
+            [datetime(2020, 1, 1), None],
+            "timestamp[us][pyarrow]",
+            ["0   2020-01-01", "1         <NA>"],
+        ),
+        (
+            [pd.Timedelta(1, "us"), pd.Timedelta(1, "D"), None],
+            "duration[us][pyarrow]",
+            [
+                "0   0 days 00:00:00.000001",
+                "1   1 days 00:00:00.000000",
+                "2                     <NA>",
+            ],
+        ),
+    ],
+)
+def test_pyarrow_datetimelike_consistent_format(values, dtype, expected):
+    # GH#49767
+    pytest.importorskip("pyarrow")
+    ser = pd.Series(values, dtype=dtype)
+    assert ser.to_string() == "\n".join(expected)
+    assert repr(ser) == "\n".join([*expected, f"dtype: {dtype}"])
+
+
+@pytest.mark.parametrize(
+    "dtype", ["timestamp[us][pyarrow]", "timestamp[us, tz=UTC][pyarrow]"]
+)
+@pytest.mark.parametrize("as_category", [True, False])
+def test_pyarrow_timestamp_custom_formatter_skips_na(dtype, as_category):
+    # GH#49767 unlike with datetime64, the formatter is not called on missing values
+    pytest.importorskip("pyarrow")
+    df = pd.DataFrame({"a": pd.Series([0, None], dtype=dtype)})
+    if as_category:
+        df = df.astype("category")
+    result = df.to_string(formatters={"a": lambda val: val.strftime("%Y")}, na_rep="-")
+    assert result.split() == ["a", "0", "1970", "1", "-"]
+
+
+@pytest.mark.parametrize(
+    "dtype",
+    [
+        "timestamp[us][pyarrow]",
+        "timestamp[us, tz=UTC][pyarrow]",
+        "duration[us][pyarrow]",
+    ],
+)
+def test_pyarrow_datetimelike_categorical_format(dtype):
+    # GH#49767
+    pytest.importorskip("pyarrow")
+    ser = pd.Series([1, 3_600_000_000, None], dtype=dtype)
+    df = ser.to_frame()
+    result = df.astype("category")
+    # missing values are shown as with datetime64 and timedelta64 categories
+    assert result.to_string() == df.to_string().replace("<NA>", " NaT")
+    assert result.to_string(na_rep="-") == df.to_string(na_rep="-")
+
+    body = repr(result[0].array[:2]).split("\n", maxsplit=1)[0]
+    expected = [row.split(maxsplit=1)[1] for row in ser[:2].to_string().splitlines()]
+    assert body == f"[{', '.join(expected)}]"

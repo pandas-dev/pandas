@@ -568,13 +568,6 @@ class TestArrowArray(base.ExtensionTests):
                     reason=f"Parameterized types {pa_dtype} not supported.",
                 )
             )
-        elif pa.types.is_timestamp(pa_dtype) and pa_dtype.unit in ("us", "ns"):
-            request.applymarker(
-                pytest.mark.xfail(
-                    raises=ValueError,
-                    reason="https://github.com/pandas-dev/pandas/issues/49767",
-                )
-            )
         elif pa.types.is_binary(pa_dtype):
             request.applymarker(
                 pytest.mark.xfail(reason="CSV parsers don't correctly handle binary")

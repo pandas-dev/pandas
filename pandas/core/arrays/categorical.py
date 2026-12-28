@@ -83,6 +83,7 @@ from pandas.core.arrays._mixins import (
     NDArrayBackedExtensionArray,
     ravel_compat,
 )
+from pandas.core.arrays.arrow.array import ArrowExtensionArray
 from pandas.core.base import (
     ExtensionArray,
     NoNewAttributesMixin,
@@ -2188,13 +2189,18 @@ class Categorical(NDArrayBackedExtensionArray, PandasObject, ObjectStringArrayMi
         -------
         np.ndarray or ExtensionArray
             A numpy array or ExtensionArray of the same dtype as
-            categorical.categories.dtype.
+            categorical.categories.dtype, or the numpy-backed equivalent for
+            pyarrow timestamps and durations.
         """
-        # if we are a datetime and period index, return Index to keep metadata
-        if needs_i8_conversion(self.categories.dtype):
-            return self.categories.take(
-                self._codes, allow_fill=True, fill_value=NaT
-            )._values
+        values = self.categories._values
+        if isinstance(values, ArrowExtensionArray):
+            # GH#49767 handle like datetime64/timedelta64 categories
+            values = values._maybe_convert_datelike_array()
+
+        if needs_i8_conversion(values.dtype):
+            # keep metadata, e.g. tz or freq
+            values = cast("ExtensionArray", values)
+            return values.take(self._codes, allow_fill=True, fill_value=NaT)
         elif is_integer_dtype(self.categories.dtype) and -1 in self._codes:
             return (
                 self.categories.astype("object")

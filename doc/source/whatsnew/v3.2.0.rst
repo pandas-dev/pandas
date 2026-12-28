@@ -285,6 +285,7 @@ Bug fixes
 Categorical
 ^^^^^^^^^^^
 - Bug in :attr:`DataFrame.values`, :meth:`DataFrame.to_numpy` and :meth:`DataFrame.transpose` silently converting missing values in a :class:`Categorical` column with integer or boolean categories to arbitrary integers or ``True`` (:issue:`38240`)
+- Bug in :class:`Categorical` with pyarrow timestamp or duration categories where the repr could raise ``AttributeError`` and iterating could return integers instead of :class:`Timestamp` or :class:`Timedelta` objects (:issue:`49767`)
 - Bug in :meth:`Series.clip` and :meth:`DataFrame.clip` with ordered categorical data ordering ``lower`` and ``upper`` by value instead of by category position (:issue:`49217`)
 - Bug in :meth:`Categorical.map`, :meth:`CategoricalIndex.map` and :meth:`Series.map` raising ``TypeError`` or returning incorrect results when the mapper returned unhashable values such as lists or dicts; these now give an object-dtype result (:issue:`40892`, :issue:`54359`)
 - Bug in comparing a :class:`Categorical` with an iterator raising ``TypeError`` instead of treating it as a scalar, as with a tuple (:issue:`31646`)
@@ -519,9 +520,11 @@ I/O
 - Bug in :func:`read_sql_table` with ``dtype_backend`` returning ``object`` columns for an empty table and string columns for all-NA integer, float and boolean columns, instead of the dtypes a table with values gives (:issue:`72296`)
 - Bug in :func:`read_xml` with ``names`` and an ``iterparse`` list repeating a name, where values were shifted into the wrong column or dropped in large files or when repeated values were equal or empty (:issue:`71275`)
 - Bug in :meth:`DataFrame.to_csv` and :meth:`Series.to_csv` with ``path_or_buf=None`` and a binary ``mode`` such as ``"wb"`` raising an unclear ``TypeError``; this now raises a ``ValueError`` (:issue:`44409`)
+- Bug in :meth:`DataFrame.to_csv` ignoring ``date_format`` for pyarrow timestamps (:issue:`49767`)
 - Bug in :meth:`DataFrame.to_csv` raising ``KeyError`` or writing the wrong columns when ``columns`` is an :class:`Index` whose formatted labels differ from its labels, such as a float :class:`Index`, one containing ``NaN``, or a :class:`DatetimeIndex` with ``date_format`` (:issue:`72199`)
 - Bug in :meth:`DataFrame.to_csv` with :class:`MultiIndex` columns and an unnamed index or ``index_label=False`` where a first row of missing values was read back by :func:`read_csv` as the index names and dropped; an empty index-names line is now written in this case (:issue:`21995`)
 - Bug in :meth:`DataFrame.to_csv`, :meth:`DataFrame.to_json`, :meth:`DataFrame.to_pickle` and similar writers where writing to a ``file://`` URL raised for a new file and silently left an existing file unchanged; writing to other URLs such as ``http://`` now raises instead of silently discarding the data (:issue:`55828`)
+- Bug in :meth:`DataFrame.to_csv`, :meth:`DataFrame.to_string` and the :class:`Series` and :class:`DataFrame` repr showing fractional seconds for only some values of a pyarrow timestamp or duration column; these are now formatted like ``datetime64`` and ``timedelta64`` columns, except that ``to_csv`` still writes the time for timestamps that are all midnight (:issue:`49767`)
 - Bug in :meth:`DataFrame.to_excel` where a ``NaN`` label in :class:`MultiIndex` columns was written as the last value of that level instead of an empty cell (:issue:`62340`)
 - Bug in :meth:`DataFrame.to_excel` with ``engine="odf"`` where merged :class:`MultiIndex` cells were written with incorrect row and column spans (:issue:`49779`)
 - Bug in :meth:`DataFrame.to_html` where datetime and timedelta column labels were not formatted like the row labels, e.g. showing ``00:00:00`` times, and where ``notebook=True`` ignored ``col_space`` for non-string column labels (:issue:`10640`)
