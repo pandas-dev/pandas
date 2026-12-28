@@ -776,19 +776,16 @@ class BaseWindowGroupBy(BaseWindow):
             # Manually drop the grouping column first
             target = target.drop(columns=self._grouper.names, errors="ignore")
 
+        align_other = False
         if other is not None and len(other) == len(target):
             has_group_column = (
                 target.ndim == 2
                 and hasattr(other, "columns")
                 and any(name in other.columns for name in self._grouper.names)
             )
-        else:
-            has_group_column = False
-
-        align_other = other is not None and len(other) == len(target)
-        align_other = align_other and not has_group_column
-        if align_other:
-            other = self._create_data(other, numeric_only)
+            align_other = not has_group_column
+            if align_other:
+                other = self._create_data(other, numeric_only)
         result = super()._apply_pairwise(target, other, pairwise, func, numeric_only)
         # 1) Determine the levels + codes of the groupby levels
         if align_other:
