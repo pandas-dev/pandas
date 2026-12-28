@@ -1574,7 +1574,10 @@ def searchsorted(
         and (
             is_integer(value)
             or is_integer_dtype(value)
-            or (is_list_like(value) and all(is_integer(v) for v in value))
+            or (
+                is_list_like(value)
+                and all(is_integer(v) for v in cast("ListLike", value))
+            )
         )
     ):
         # if `arr` and `value` have different dtypes, `arr` would be
