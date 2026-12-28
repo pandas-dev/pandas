@@ -154,14 +154,12 @@ See :ref:`install.dependencies` and :ref:`install.optional_dependencies` for mor
 :class:`scipy.sparse.coo_array` instead of a :class:`scipy.sparse.coo_matrix`,
 which SciPy 2.0 deprecates (:issue:`73229`).
 
-Most notably, ``*`` is now elementwise multiplication; use ``@`` for matrix
-multiplication. See SciPy's `migration guide
+SciPy's sparse arrays behave differently from its sparse matrices. Most notably,
+``*`` is elementwise multiplication for arrays, but matrix multiplication for
+matrices; use ``@`` for matrix multiplication with either. See SciPy's
+`migration guide
 <https://docs.scipy.org/doc/scipy/reference/sparse.migration_to_sparray.html>`__
-for the other differences. To get the previous type, pass the returned
-array to :class:`scipy.sparse.coo_matrix`.
-
-This also affects libraries that call ``to_coo`` internally, such as scikit-learn
-when passed a sparse :class:`DataFrame`.
+for the other differences.
 
 .. _whatsnew_320.api_breaking.other:
 
