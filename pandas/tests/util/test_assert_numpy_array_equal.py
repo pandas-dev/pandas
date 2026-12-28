@@ -267,3 +267,93 @@ def test_numpy_array_equal_different_dtype_and_shape():
     msg = "numpy array shapes are different"
     with pytest.raises(AssertionError, match=msg):
         tm.assert_numpy_array_equal(np.array([1, 2, 3]), np.array([1.0, 2.0]))
+
+
+@pytest.mark.parametrize(
+    "left, right",
+    [
+        pytest.param(
+            np.array([1, 2, 3, 4], dtype="int64"),
+            np.array([1, 9, 3, 8], dtype="int64"),
+            id="int64",
+        ),
+        pytest.param(
+            np.array([1.0, 2.0, 3.0, 4.0], dtype="float64"),
+            np.array([1.0, 9.0, 3.0, 8.0], dtype="float64"),
+            id="float64",
+        ),
+        pytest.param(
+            np.array([True, False, True, False], dtype="bool"),
+            np.array([True, True, True, True], dtype="bool"),
+            id="bool",
+        ),
+        pytest.param(
+            np.array(["a", "b", "c", "d"], dtype=object),
+            np.array(["a", "x", "c", "y"], dtype=object),
+            id="object",
+        ),
+        pytest.param(
+            np.array([1 + 0j, 2 + 0j, 3 + 0j, 4 + 0j], dtype="complex128"),
+            np.array([1 + 0j, 9 + 0j, 3 + 0j, 8 + 0j], dtype="complex128"),
+            id="complex128",
+        ),
+    ],
+)
+@pytest.mark.parametrize(
+    "index",
+    [
+        pytest.param(pd.Index(["a", "b", "c", "d"]), id="Index"),
+        pytest.param(np.array(["a", "b", "c", "d"]), id="ndarray"),
+    ],
+)
+def test_numpy_array_equal_diff_index(left, right, index):
+    # GH#39967 include differing index labels when index_values is provided
+    msg = r"\[diff index\]: \[b, d\]"
+    with pytest.raises(AssertionError, match=msg):
+        tm.assert_numpy_array_equal(left, right, index_values=index)
+
+
+@pytest.mark.parametrize(
+    "index_values",
+    [
+        pytest.param(np.array(0), id="0d-ndarray"),
+        pytest.param("abcd", id="str"),
+        pytest.param(np.array([["a", "b"], ["c", "d"]]), id="2d-ndarray"),
+        pytest.param(["a", "b", "c", "d"], id="list"),
+        pytest.param(pd.Index(["a", "b"]), id="wrong-length"),
+    ],
+)
+def test_numpy_array_equal_diff_index_invalid_or_non_1d(index_values):
+    # GH#39967 ignore invalid, non-1D, or mismatched-length index_values
+    left = np.array([1, 2, 3, 4])
+    right = np.array([1, 9, 3, 8])
+    with pytest.raises(AssertionError) as exc_info:
+        tm.assert_numpy_array_equal(left, right, index_values=index_values)
+    assert "[diff index]" not in str(exc_info.value)
+
+
+def test_numpy_array_equal_diff_index_2d_omitted():
+    # GH#39967 do not emit misleading flat diff index labels for 2D arrays
+    left = np.array([[1, 2], [3, 4]])
+    right = np.array([[1, 9], [3, 4]])
+    index = pd.Index(["a", "b", "c", "d"])
+    with pytest.raises(AssertionError) as exc_info:
+        tm.assert_numpy_array_equal(left, right, index_values=index)
+    assert "[diff index]" not in str(exc_info.value)
+
+
+@pytest.mark.parametrize(
+    "n_diff, expected",
+    [
+        (10, r"\[diff index\]: \[r0, r1, r2, r3, r4, r5, r6, r7, r8, r9\]"),
+        (11, r"\[diff index\]: \[r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, \.\.\.\]"),
+    ],
+)
+def test_numpy_array_equal_diff_index_truncation_boundary(n_diff, expected):
+    # GH#39967 truncate diff index only when more than 10 elements differ
+    left = np.arange(12)
+    right = left.copy()
+    right[:n_diff] = 99
+    index = pd.Index([f"r{i}" for i in range(12)])
+    with pytest.raises(AssertionError, match=expected):
+        tm.assert_numpy_array_equal(left, right, index_values=index)

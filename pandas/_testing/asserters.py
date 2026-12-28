@@ -746,6 +746,7 @@ def raise_assert_detail(
     diff: Any = None,
     first_diff: Any = None,
     index_values: Index | np.ndarray | None = None,
+    diff_index: Index | np.ndarray | None = None,
 ) -> NoReturn:
     __tracebackhide__ = True
 
@@ -780,6 +781,15 @@ def raise_assert_detail(
 
     if first_diff is not None:
         msg += f"\n{first_diff}"
+
+    if isinstance(diff_index, Index):
+        diff_index = np.asarray(diff_index)
+
+    if diff_index is not None:
+        msg += (
+            f"\n[diff index]: "
+            f"{pprint_thing(diff_index, max_seq_items=10, use_display_precision=False)}"
+        )
 
     raise AssertionError(msg)
 
@@ -853,15 +863,31 @@ def assert_numpy_array_equal(
                 assert_attr_equal("dtype", left, right, obj=obj)
 
             diff = 0.0
+            diff_pos: list[int] = []
             # ravel so the count is over values, matching the `left.size` total
-            for left_val, right_val in zip(left.ravel(), right.ravel(), strict=True):
+            for i, (left_val, right_val) in enumerate(
+                zip(left.ravel(), right.ravel(), strict=True)
+            ):
                 # count up differences
                 if not array_equivalent(left_val, right_val, strict_nan=strict_nan):
                     diff += 1
+                    if index_values is not None and len(diff_pos) <= 10:
+                        diff_pos.append(i)
 
             diff = diff * 100.0 / left.size
             msg = f"{obj} values are different ({np.round(diff, 5)} %)"
-            raise_assert_detail(obj, msg, left, right, index_values=index_values)
+            diff_index = None
+            if (
+                isinstance(index_values, (Index, np.ndarray))
+                and index_values.ndim == 1
+                and left.ndim == 1
+                and len(index_values) == len(left)
+                and diff_pos
+            ):
+                diff_index = np.asarray(index_values)[diff_pos]
+            raise_assert_detail(
+                obj, msg, left, right, index_values=index_values, diff_index=diff_index
+            )
 
         raise AssertionError(err_msg)
 
@@ -1017,9 +1043,18 @@ def assert_extension_array_equal(
 
     left_valid = left[~left_na].to_numpy(dtype=object)
     right_valid = right[~right_na].to_numpy(dtype=object)
+    valid_index_values: Index | np.ndarray | None = index_values
+    if (
+        isinstance(index_values, (Index, np.ndarray))
+        and index_values.ndim == 1
+        and left_na.any()
+        and left_na.ndim == 1
+        and len(index_values) == len(left)
+    ):
+        valid_index_values = index_values[~left_na]
     if check_exact:
         assert_numpy_array_equal(
-            left_valid, right_valid, obj=obj, index_values=index_values
+            left_valid, right_valid, obj=obj, index_values=valid_index_values
         )
     else:
         _testing.assert_almost_equal(
@@ -1029,7 +1064,7 @@ def assert_extension_array_equal(
             rtol=rtol,
             atol=atol,
             obj=obj,
-            index_values=index_values,
+            index_values=valid_index_values,
         )
 
 

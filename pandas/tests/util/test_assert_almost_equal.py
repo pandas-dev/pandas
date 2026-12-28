@@ -950,3 +950,64 @@ def _check(a, b, expected, **kwargs):
 def test_assert_almost_equal_zero_dim(a, b, kwargs, expected):
     # GH#68927
     _check(a, b, expected, **kwargs)
+
+
+@pytest.mark.parametrize(
+    "index_values",
+    [
+        pytest.param(np.array(0), id="0d-ndarray"),
+        pytest.param("abcd", id="str"),
+        pytest.param(np.array([["a", "b"], ["c", "d"]]), id="2d-ndarray"),
+        pytest.param(["a", "b", "c", "d"], id="list"),
+        pytest.param(pd.Index(["a", "b"]), id="wrong-length"),
+    ],
+)
+def test_assert_almost_equal_diff_index_invalid_or_non_1d(index_values):
+    # GH#39967 ignore invalid, non-1D, or mismatched-length index_values
+    left = np.array([1.0, 2.0, 3.0, 4.0])
+    right = np.array([1.0, 9.0, 3.0, 8.0])
+    with pytest.raises(AssertionError) as exc_info:
+        tm.assert_almost_equal(left, right, index_values=index_values)
+    assert "[diff index]" not in str(exc_info.value)
+
+
+def test_assert_almost_equal_diff_index_2d_array_with_list_lobj():
+    # GH#39967 use original array ndim even when lobj is overridden with a list
+    left = np.array([[1.0, 2.0], [3.0, 4.0]])
+    right = np.array([[1.0, 9.0], [3.0, 4.0]])
+    with pytest.raises(AssertionError) as exc_info:
+        tm.assert_almost_equal(
+            left,
+            right,
+            lobj=[[1.0, 2.0], [3.0, 4.0]],
+            index_values=pd.Index(["a", "b", "c", "d"]),
+        )
+    assert "[diff index]" not in str(exc_info.value)
+
+
+def test_assert_almost_equal_diff_index_0d_object_array_omitted():
+    # GH#39967 do not emit diff index for 0D arrays unwrapped to iterables
+    left = np.empty((), dtype=object)
+    right = np.empty((), dtype=object)
+    left[()] = [1, 2]
+    right[()] = [1, 9]
+    with pytest.raises(AssertionError) as exc_info:
+        tm.assert_almost_equal(left, right, index_values=pd.Index(["r0", "r1"]))
+    assert "[diff index]" not in str(exc_info.value)
+
+
+@pytest.mark.parametrize(
+    "n_diff, expected",
+    [
+        (10, r"\[diff index\]: \[r0, r1, r2, r3, r4, r5, r6, r7, r8, r9\]"),
+        (11, r"\[diff index\]: \[r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, \.\.\.\]"),
+    ],
+)
+def test_assert_almost_equal_diff_index_truncation_boundary(n_diff, expected):
+    # GH#39967 truncate diff index only when more than 10 elements differ
+    left = np.arange(12, dtype=float)
+    right = left.copy()
+    right[:n_diff] = 99.0
+    index = pd.Index([f"r{i}" for i in range(12)])
+    with pytest.raises(AssertionError, match=expected):
+        tm.assert_almost_equal(left, right, index_values=index)
