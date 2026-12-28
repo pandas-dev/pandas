@@ -120,7 +120,9 @@ def _calculate_deltas(
     if isinstance(times, ABCSeries):
         times = times._values
     _times = np.asarray(times.view(np.int64), dtype=np.float64)
-    _halflife = float(Timedelta(halflife).as_unit(unit)._value)
+    # Divide instead of casting to the times unit so a fractional half-life
+    # is preserved when the times have a coarser unit (e.g. datetime64[s]).
+    _halflife = float(Timedelta(halflife) / Timedelta(1, unit=unit))
     return np.diff(_times) / _halflife
 
 
