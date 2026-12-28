@@ -117,7 +117,7 @@ def to_timedelta(
         * 'm' / 'minute' / 'min' / 'minutes'
         * 's' / 'seconds' / 'sec' / 'second'
         * 'ms' / 'milliseconds' / 'millisecond' / 'milli' / 'millis'
-        * 'us' / 'microseconds' / 'microsecond' / 'micro' / 'micros'
+        * 'us' / 'µs' / 'μs' / 'microseconds' / 'microsecond' / 'micro' / 'micros'
         * 'ns' / 'nanoseconds' / 'nano' / 'nanos' / 'nanosecond'
 
         Must not be specified when `arg` contains strings and ``errors="raise"``.

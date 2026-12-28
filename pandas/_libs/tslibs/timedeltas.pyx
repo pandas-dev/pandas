@@ -159,6 +159,7 @@ cdef dict timedelta_abbrevs = {
     "microseconds": "us",
     "microsecond": "us",
     "µs": "us",
+    "μs": "us",
     "micro": "us",
     "micros": "us",
     "ns": "ns",
@@ -2522,7 +2523,7 @@ class Timedelta(_Timedelta):
         * 'minutes', 'minute', 'min', or 'm'
         * 'seconds', 'second', 'sec', or 's'
         * 'milliseconds', 'millisecond', 'millis', 'milli', or 'ms'
-        * 'microseconds', 'microsecond', 'micros', 'micro', or 'us'
+        * 'microseconds', 'microsecond', 'micros', 'micro', 'us', 'µs', or 'μs'
         * 'nanoseconds', 'nanosecond', 'nanos', 'nano', or 'ns'.
 
         .. deprecated:: 3.0.0

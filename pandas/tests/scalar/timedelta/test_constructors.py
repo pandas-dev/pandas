@@ -129,6 +129,8 @@ class TestTimedeltaConstructorUnitKeyword:
             (value, "us")
             for value in [
                 "us",
+                "µs",  # U+00B5 MICRO SIGN
+                "μs",  # U+03BC GREEK SMALL LETTER MU
                 "microseconds",
                 "microsecond",
                 "micro",
@@ -156,7 +158,7 @@ class TestTimedeltaConstructorUnitKeyword:
     )
     @pytest.mark.parametrize("wrapper", [np.array, list, pd.Index])
     def test_unit_parser(self, unit, np_unit, wrapper):
-        # validate all units, GH 6855, GH 21762
+        # validate all units, GH 6855, GH 21762, GH 58472
         # array-likes
         exp_unit = "us" if np_unit != "ns" else "ns"
         expected = pd.TimedeltaIndex(
