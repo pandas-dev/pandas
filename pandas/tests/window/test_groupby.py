@@ -130,6 +130,27 @@ class TestRolling:
         expected.index = expected_index
         tm.assert_frame_equal(result, expected)
 
+    @pytest.mark.parametrize(
+        "method, expected",
+        [("corr", 1.0), ("cov", 8.0)],
+    )
+    def test_rolling_corr_cov_mixed_groups(self, method, expected):
+        # GH 73279
+        df = pd.DataFrame(
+            {
+                "g": ["b", "a", "b"],
+                "x": [1.0, 9.0, 5.0],
+                "y": [1.0, 0.0, 5.0],
+            }
+        )
+
+        result = getattr(df.groupby("g")["x"].rolling(2), method)(df["y"])
+
+        assert result.loc[("b", 2)] == expected
+
+        frame_result = getattr(df.groupby("g").rolling(2), method)(df[["y"]])
+        assert frame_result.loc[("b", 2), "y"] == expected
+
     @pytest.mark.parametrize("f, expected_val", [["corr", 1], ["cov", 0.5]])
     def test_rolling_corr_cov_other_same_size_as_groups(self, f, expected_val):
         # GH 42915

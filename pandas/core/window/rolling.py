@@ -775,11 +775,29 @@ class BaseWindowGroupBy(BaseWindow):
         if target.ndim == 2:
             # Manually drop the grouping column first
             target = target.drop(columns=self._grouper.names, errors="ignore")
+
+        if other is not None and len(other) == len(target):
+            has_group_column = (
+                target.ndim == 2
+                and hasattr(other, "columns")
+                and any(name in other.columns for name in self._grouper.names)
+            )
+        else:
+            has_group_column = False
+
+        align_other = other is not None and len(other) == len(target)
+        align_other = align_other and not has_group_column
+        if align_other:
+            other = self._create_data(other, numeric_only)
         result = super()._apply_pairwise(target, other, pairwise, func, numeric_only)
         # 1) Determine the levels + codes of the groupby levels
-        if other is not None and not all(
-            len(group) == len(other) for group in self._grouper.indices.values()
-        ):
+        if align_other:
+            first_branch = False
+        else:
+            first_branch = other is not None and not all(
+                len(group) == len(other) for group in self._grouper.indices.values()
+            )
+        if first_branch:
             # GH 42915
             # len(other) != len(any group), so must reindex (expand) the result
             # from flex_binary_moment to a "transform"-like result
@@ -818,6 +836,8 @@ class BaseWindowGroupBy(BaseWindow):
                 indexer = np.array([], dtype=np.intp)
 
             if target.ndim == 1:
+                repeat_by = 1
+            elif align_other:
                 repeat_by = 1
             else:
                 repeat_by = len(target.columns)
