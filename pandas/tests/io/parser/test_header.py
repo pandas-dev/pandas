@@ -668,7 +668,7 @@ def test_multi_index_empty_levels_roundtrip(all_parsers, temp_file):
     # GH#59560
     parser = all_parsers
     df = pd.DataFrame(
-        np.arange(6).reshape((2, 3)),
+        np.arange(6, dtype="int64").reshape((2, 3)),
         columns=pd.MultiIndex.from_tuples((("a", ""), ("b", ""), ("b", "b2"))),
         index=pd.MultiIndex.from_tuples((("i1", ""), ("i2", ""))),
     )
