@@ -818,28 +818,32 @@ def _daily_finder(
             info_fmt[day_start] = "%H:%M:%S\n%d-%b"
             info_fmt[year_start] = "%H:%M:%S\n%d-%b\n%Y"
 
-        if span < periodsperday / 12000:
-            _second_finder(1)
-        elif span < periodsperday / 6000:
-            _second_finder(2)
-        elif span < periodsperday / 2400:
-            _second_finder(5)
-        elif span < periodsperday / 1200:
-            _second_finder(10)
-        elif span < periodsperday / 800:
-            _second_finder(15)
-        elif span < periodsperday / 400:
-            _second_finder(30)
-        elif span < periodsperday / 150:
-            _minute_finder(1)
-        elif span < periodsperday / 70:
-            _minute_finder(2)
-        elif span < periodsperday / 24:
-            _minute_finder(5)
-        elif span < periodsperday / 12:
-            _minute_finder(15)
-        elif span < periodsperday / 6:
-            _minute_finder(30)
+        # skip second/minute levels with no break in view (e.g. minutes for
+        #  hourly data): no tick would get a label, GH#31548
+        if span < periodsperday / 400 and _period_break_mask(dates_, "second").any():
+            if span < periodsperday / 12000:
+                _second_finder(1)
+            elif span < periodsperday / 6000:
+                _second_finder(2)
+            elif span < periodsperday / 2400:
+                _second_finder(5)
+            elif span < periodsperday / 1200:
+                _second_finder(10)
+            elif span < periodsperday / 800:
+                _second_finder(15)
+            else:
+                _second_finder(30)
+        elif span < periodsperday / 6 and _period_break_mask(dates_, "minute").any():
+            if span < periodsperday / 150:
+                _minute_finder(1)
+            elif span < periodsperday / 70:
+                _minute_finder(2)
+            elif span < periodsperday / 24:
+                _minute_finder(5)
+            elif span < periodsperday / 12:
+                _minute_finder(15)
+            else:
+                _minute_finder(30)
         elif span < periodsperday / 2.5:
             _hour_finder(1, False)
         elif span < periodsperday / 1.5:

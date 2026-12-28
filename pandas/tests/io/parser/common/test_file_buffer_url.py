@@ -3,6 +3,7 @@ Tests that work on both the Python and C engines but do not have a
 specific classification into the other test modules.
 """
 
+import errno
 from io import (
     BytesIO,
     StringIO,
@@ -15,7 +16,6 @@ import uuid
 import numpy as np
 import pytest
 
-from pandas.compat import WASM
 from pandas.errors import (
     EmptyDataError,
     ParserError,
@@ -75,7 +75,6 @@ def test_path_path_lib(all_parsers, temp_file):
     tm.assert_frame_equal(df, result)
 
 
-@pytest.mark.skipif(WASM, reason="limited file system access on WASM")
 def test_nonexistent_path(all_parsers):
     # gh-2428: pls no segfault
     # gh-14086: raise more helpful FileNotFoundError
@@ -83,19 +82,18 @@ def test_nonexistent_path(all_parsers):
     parser = all_parsers
     path = f"{uuid.uuid4()}.csv"
 
-    msg = r"\[Errno 2\]"
+    msg = rf"\[Errno {errno.ENOENT}\]"
     with pytest.raises(FileNotFoundError, match=msg) as e:
         parser.read_csv(path)
     assert path == e.value.filename
 
 
-@pytest.mark.skipif(WASM, reason="limited file system access on WASM")
 @td.skip_if_windows  # os.chmod does not work in windows
 def test_no_permission(all_parsers, temp_file):
     # GH 23784
     parser = all_parsers
 
-    msg = r"\[Errno 13\]"
+    msg = rf"\[Errno {errno.EACCES}\]"
     path = temp_file
     os.chmod(path, 0)  # make file unreadable
 

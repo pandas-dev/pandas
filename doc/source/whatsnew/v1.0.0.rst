@@ -27,7 +27,7 @@ version releases. Briefly,
 
 See :ref:`policies.version` for more.
 
-.. _2019 Pandas User Survey: https://pandas.pydata.org/community/blog/2019-user-survey.html
+.. _2019 Pandas User Survey: /community/blog/2019-user-survey.html
 .. _SemVer: https://semver.org
 
 {{ header }}
@@ -751,7 +751,7 @@ scalar values in the result are instances of the extension dtype's scalar type.
 
 .. code-block:: ipython
 
-   In [1]> df.resample("2D").agg(lambda x: 'a').A.dtype
+   In [1]: df.resample("2D").agg(lambda x: 'a').A.dtype
    Out[1]:
    CategoricalDtype(categories=['a', 'b'], ordered=False)
 
@@ -816,7 +816,7 @@ If installed, we now require:
 | pytest (dev)    | 4.0.2           |          |         |
 +-----------------+-----------------+----------+---------+
 
-For `optional libraries <https://pandas.pydata.org/docs/getting_started/install.html>`_ the general recommendation is to use the latest version.
+For :doc:`optional libraries </getting_started/install>` the general recommendation is to use the latest version.
 The following table lists the lowest version per library that is currently being tested throughout the development of pandas.
 Optional libraries below the lowest tested version may still work, but are not considered supported.
 

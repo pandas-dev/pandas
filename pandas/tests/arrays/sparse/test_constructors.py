@@ -89,7 +89,7 @@ class TestConstructors:
 
     def test_constructor_warns_when_losing_timezone(self):
         # GH#32501 warn when losing timezone information
-        dti = pd.date_range("2016-01-01", periods=3, tz="US/Pacific")
+        dti = pd.date_range("2016-01-01", periods=3, tz="America/Los_Angeles")
 
         expected = SparseArray(np.asarray(dti, dtype="datetime64[ns]"))
         msg = "loses timezone information"

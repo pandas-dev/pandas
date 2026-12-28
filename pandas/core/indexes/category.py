@@ -722,7 +722,7 @@ class CategoricalIndex(NDArrayBackedExtensionIndex):
 
     def __new__(
         cls,
-        data: Axes | None = None,
+        data: Axes,
         categories: Axes | None = None,
         ordered: bool | None = None,
         dtype: Dtype | None = None,
@@ -1006,7 +1006,7 @@ class CategoricalIndex(NDArrayBackedExtensionIndex):
         return self.categories._is_comparable_dtype(dtype)
 
     def _intersection(
-        self, other: Index, sort: bool = False
+        self, other: Index, sort: bool | None = False
     ) -> Index | ArrayLike | MultiIndex:
         # Reached only via Index.intersection after dtype reconciliation, so
         # other is necessarily a CategoricalIndex with matching dtype.
@@ -1050,7 +1050,7 @@ class CategoricalIndex(NDArrayBackedExtensionIndex):
         ----------
         mapper : function, dict, or Series
             Mapping correspondence.
-        na_action : {None, 'ignore'}, default 'ignore'
+        na_action : {None, 'ignore'}, default None
             If 'ignore', propagate NaN values, without passing them to
             the mapping correspondence.
 

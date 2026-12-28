@@ -1,5 +1,5 @@
-name: Run tests and report results
-description: Run pytest and upload the results to Codecov
+name: Run tests
+description: Run pytest, optionally collecting code coverage
 inputs:
   environment:
     description: Virtual environment in pixi.toml to run tests.
@@ -15,33 +15,32 @@ inputs:
     required: true
   pandas_future:
     description: >-
-      Value for the PANDAS_FUTURE environment variable. "default" uses the
-      default value of every future config, "legacy" sets configs whose
-      default has changed back to their old values, and "upcoming" enables
-      configs whose default has not yet changed. Configs whose non-default
-      values do not yet pass the test suite are exempt; see
-      _register_future_option in pandas/core/config_init.py.
+      Value for the pandas_future argument of the ci-test-pandas task in
+      pixi.toml: "default", "legacy" or "upcoming".
     default: 'default'
+  coverage:
+    description: >-
+      Value for the coverage argument of the ci-test-pandas task in
+      pixi.toml: "coverage" or "no-coverage".
+    default: 'no-coverage'
 runs:
   using: composite
   steps:
     - name: Test
       env:
-        PANDAS_FUTURE: ${{ inputs.pandas_future }}
-        MESONPY_EDITABLE_VERBOSE: 1
-        PYTHONDEVMODE: 1
-        PYTHONWARNDEFAULTENCODING: 1
-        # Clipboard tests
-        QT_QPA_PLATFORM: offscreen
         INPUTS_ENVIRONMENT: ${{ inputs.environment }}
         INPUTS_PYTEST_MARKER_EXPRESSION: ${{ inputs.pytest_marker_expression }}
         INPUTS_NUMPROCESSES: ${{ inputs.numprocesses }}
         INPUTS_PYTEST_TARGET: ${{ inputs.pytest_target }}
+        INPUTS_PANDAS_FUTURE: ${{ inputs.pandas_future }}
+        INPUTS_COVERAGE: ${{ inputs.coverage }}
       run: |
         pixi run \
           --environment "${INPUTS_ENVIRONMENT}" \
           ci-test-pandas \
-          "-m ${INPUTS_PYTEST_MARKER_EXPRESSION}" \
+          "${INPUTS_PYTEST_MARKER_EXPRESSION}" \
           "${INPUTS_NUMPROCESSES}" \
-          "${INPUTS_PYTEST_TARGET}"
+          "${INPUTS_PYTEST_TARGET}" \
+          "${INPUTS_PANDAS_FUTURE}" \
+          "${INPUTS_COVERAGE}"
       shell: bash -euox pipefail {0}

@@ -42,6 +42,7 @@ PYPROJECT_PATH = (BASE_PATH / "pyproject.toml").resolve()
 ENV_PATH = BASE_PATH / "environment.yml"
 EXCLUDE_DEPS = {"blosc", "tzdata", "pyqt", "pyqt5"}
 ADDITIONAL_PIXI_OPTIONAL_DEPENDENCIES = {
+    ("feature", "optional-dependencies-no-py315", "dependencies"): None,
     ("feature", "pyarrow", "dependencies"): None,
     ("feature", "test-base", "dependencies"): {"pytest"},
     ("feature", "test-clipboard", "dependencies"): {"qtpy"},
@@ -94,7 +95,8 @@ def _expand_extra(
 ) -> frozenset[str]:
     dependencies: set[str] = set()
     for dependency in optional_dependencies[extra]:
-        dependency = dependency.strip()
+        # drop the environment marker, if any
+        dependency = dependency.split(";", maxsplit=1)[0].strip()
         if dependency.startswith("pandas["):
             nested_extras = dependency.removeprefix("pandas[").removesuffix("]")
             for nested_extra in nested_extras.split(","):

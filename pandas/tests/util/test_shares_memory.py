@@ -60,7 +60,7 @@ def test_shares_memory_index_and_series():
     [
         pd.Categorical(["a", "b", "a"]),
         pd.array(["a", "b"], dtype=pd.StringDtype("python")),
-        pd.date_range("2016-01-01", periods=3, tz="US/Pacific")._data,
+        pd.date_range("2016-01-01", periods=3, tz="America/Los_Angeles")._data,
         pd.period_range("2016-01-01", periods=3, freq="D")._data,
         pd.timedelta_range("1 Day", periods=3)._data,
     ],

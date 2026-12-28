@@ -365,7 +365,7 @@ _ops = {
         (datetime(2014, 1, 1), "timestamp"),
         (pd.Timestamp("2014-01-01"), "timestamp"),
         (pd.Timestamp("2014-01-01", tz="UTC"), "timestamp"),
-        (pd.Timestamp("2014-01-01", tz="US/Eastern"), "timestamp"),
+        (pd.Timestamp("2014-01-01", tz="America/New_York"), "timestamp"),
         (datetime(2014, 1, 1).astimezone(zoneinfo.ZoneInfo("Asia/Tokyo")), "timestamp"),
     ],
 )
@@ -447,11 +447,12 @@ def test_nat_rfloordiv_timedelta(val, expected):
     [
         pd.DatetimeIndex(["2011-01-01", "2011-01-02"], dtype="M8[ns]", name="x"),
         pd.DatetimeIndex(
-            ["2011-01-01", "2011-01-02"], dtype="M8[ns, US/Eastern]", name="x"
+            ["2011-01-01", "2011-01-02"], dtype="M8[ns, America/New_York]", name="x"
         ),
         DatetimeArray._from_sequence(["2011-01-01", "2011-01-02"], dtype="M8[ns]"),
         DatetimeArray._from_sequence(
-            ["2011-01-01", "2011-01-02"], dtype=pd.DatetimeTZDtype(tz="US/Pacific")
+            ["2011-01-01", "2011-01-02"],
+            dtype=pd.DatetimeTZDtype(tz="America/Los_Angeles"),
         ),
         pd.TimedeltaIndex(["1 day", "2 day"], name="x"),
     ],

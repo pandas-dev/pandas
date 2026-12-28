@@ -40,7 +40,9 @@ def test_append_with_timezones(temp_hdfstore, gettz):
     df_est = pd.DataFrame(
         {
             "A": [
-                pd.Timestamp("20130102 2:00:00", tz=gettz("US/Eastern")).as_unit("ns")
+                pd.Timestamp("20130102 2:00:00", tz=gettz("America/New_York")).as_unit(
+                    "ns"
+                )
                 + timedelta(hours=1) * i
                 for i in range(5)
             ]
@@ -51,15 +53,15 @@ def test_append_with_timezones(temp_hdfstore, gettz):
     #  of DST transition
     df_crosses_dst = pd.DataFrame(
         {
-            "A": pd.Timestamp("20130102", tz=gettz("US/Eastern")).as_unit("ns"),
-            "B": pd.Timestamp("20130603", tz=gettz("US/Eastern")).as_unit("ns"),
+            "A": pd.Timestamp("20130102", tz=gettz("America/New_York")).as_unit("ns"),
+            "B": pd.Timestamp("20130603", tz=gettz("America/New_York")).as_unit("ns"),
         },
         index=range(5),
     )
 
     df_mixed_tz = pd.DataFrame(
         {
-            "A": pd.Timestamp("20130102", tz=gettz("US/Eastern")).as_unit("ns"),
+            "A": pd.Timestamp("20130102", tz=gettz("America/New_York")).as_unit("ns"),
             "B": pd.Timestamp("20130102", tz=gettz("EET")).as_unit("ns"),
         },
         index=range(5),
@@ -67,7 +69,7 @@ def test_append_with_timezones(temp_hdfstore, gettz):
 
     df_different_tz = pd.DataFrame(
         {
-            "A": pd.Timestamp("20130102", tz=gettz("US/Eastern")).as_unit("ns"),
+            "A": pd.Timestamp("20130102", tz=gettz("America/New_York")).as_unit("ns"),
             "B": pd.Timestamp("20130102", tz=gettz("CET")).as_unit("ns"),
         },
         index=range(5),
@@ -92,7 +94,7 @@ def test_append_with_timezones(temp_hdfstore, gettz):
 
     msg = (
         r"invalid info for \[values_block_1\] for \[tz\], "
-        r"existing_value \[(dateutil/.*)?(US/Eastern|America/New_York)\] "
+        r"existing_value \[(dateutil/.*)?America/New_York\] "
         r"conflicts with new value \[(dateutil/.*)?EET\]"
     )
     with pytest.raises(ValueError, match=msg):
@@ -119,7 +121,7 @@ def test_append_with_timezones(temp_hdfstore, gettz):
 def test_append_with_timezones_as_index(temp_hdfstore, gettz):
     # GH#4098 example
 
-    dti = pd.date_range("2000-1-1", periods=3, freq="h", tz=gettz("US/Eastern"))
+    dti = pd.date_range("2000-1-1", periods=3, freq="h", tz=gettz("America/New_York"))
     dti = dti._with_freq(None)  # freq doesn't round-trip
 
     df = pd.DataFrame({"A": pd.Series(range(3), index=dti)})
@@ -136,7 +138,8 @@ def test_append_with_timezones_as_index(temp_hdfstore, gettz):
 
 @pytest.mark.parametrize("as_index", [True, False])
 @pytest.mark.parametrize(
-    "stored_tz, appended_tz", [("US/Pacific", None), (None, "US/Pacific")]
+    "stored_tz, appended_tz",
+    [("America/Los_Angeles", None), (None, "America/Los_Angeles")],
 )
 def test_append_tz_naive_aware_mismatch_raises(
     temp_hdfstore, as_index, stored_tz, appended_tz
@@ -165,7 +168,7 @@ def test_append_tz_naive_aware_mismatch_raises(
 
 def test_roundtrip_tz_aware_index(temp_hdfstore, unit):
     # GH 17618
-    ts = pd.Timestamp("2000-01-01 01:00:00", tz="US/Eastern")
+    ts = pd.Timestamp("2000-01-01 01:00:00", tz="America/New_York")
     dti = pd.DatetimeIndex([ts]).as_unit(unit)
     df = pd.DataFrame(data=[0], index=dti)
 
@@ -217,7 +220,7 @@ def test_tseries_select_index_column(temp_hdfstore):
     assert rng.tz == result.dt.tz
 
     # double check non-utc
-    rng = pd.date_range("1/1/2000", "1/30/2000", tz="US/Eastern")
+    rng = pd.date_range("1/1/2000", "1/30/2000", tz="America/New_York")
     frame = pd.DataFrame(
         np.random.default_rng(2).standard_normal((len(rng), 4)), index=rng
     )
@@ -230,7 +233,7 @@ def test_tseries_select_index_column(temp_hdfstore):
 
 def test_timezones_fixed_format_frame_non_empty(temp_hdfstore):
     # index
-    rng = pd.date_range("1/1/2000", "1/30/2000", tz="US/Eastern")
+    rng = pd.date_range("1/1/2000", "1/30/2000", tz="America/New_York")
     rng = rng._with_freq(None)  # freq doesn't round-trip
     df = pd.DataFrame(
         np.random.default_rng(2).standard_normal((len(rng), 4)), index=rng
@@ -242,7 +245,7 @@ def test_timezones_fixed_format_frame_non_empty(temp_hdfstore):
 
 def test_timezones_fixed_format_frame_non_empty_as_data(temp_hdfstore):
     # GH11411
-    rng = pd.date_range("1/1/2000", "1/30/2000", tz="US/Eastern")
+    rng = pd.date_range("1/1/2000", "1/30/2000", tz="America/New_York")
     rng = rng._with_freq(None)  # freq doesn't round-trip
     df = pd.DataFrame(
         {

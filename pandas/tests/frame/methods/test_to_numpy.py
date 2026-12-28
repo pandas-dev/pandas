@@ -1,6 +1,8 @@
 import numpy as np
 import pytest
 
+from pandas.errors import Pandas4Warning
+
 import pandas as pd
 import pandas._testing as tm
 
@@ -89,3 +91,14 @@ class TestToNumpy:
         )
         result = df.to_numpy(float, na_value=np.nan)
         tm.assert_numpy_array_equal(result, expected)
+
+
+def test_to_numpy_non_keyword_deprecated():
+    df = pd.DataFrame({"a": [1, 2]})
+    msg = (
+        r"all arguments of DataFrame\.to_numpy except for the argument 'dtype' "
+        "will be keyword-only"
+    )
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        result = df.to_numpy("float64", True)
+    tm.assert_numpy_array_equal(result, np.array([[1.0], [2.0]]))

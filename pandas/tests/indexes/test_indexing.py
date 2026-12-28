@@ -15,6 +15,8 @@ The corresponding tests.indexes.[index_type].test_indexing files
 contain tests for the corresponding methods specific to those Index subclasses.
 """
 
+from enum import Enum
+
 import numpy as np
 import pytest
 
@@ -28,6 +30,10 @@ from pandas.core.dtypes.common import (
 
 import pandas as pd
 import pandas._testing as tm
+
+
+class E(Enum):
+    X1 = "x1"
 
 
 class TestTake:
@@ -79,6 +85,31 @@ class TestTake:
 
         expected = index.take([0, 0, len(index) - 1])
         tm.assert_index_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "index",
+    [
+        pd.Index([1, 2, 3]),
+        pd.RangeIndex(3),
+        pd.date_range("2020-01-01", periods=3),
+        pd.Index([1, 2, 3], dtype="Int64"),
+        pd.Index(["a", "b", "c"], dtype=object),
+        pd.Index(["a", "b", "c"], dtype="str"),
+        pd.MultiIndex.from_arrays([[1, 2, 3], [4, 5, 6]]),
+    ],
+    ids=lambda idx: f"{type(idx).__name__}-{idx.dtype}",
+)
+@pytest.mark.parametrize(
+    "indices, allow_fill", [([5], False), ([-5], False), ([5], True)]
+)
+def test_take_out_of_bounds_matches_series(index, indices, allow_fill):
+    # Index.take raises the same IndexError message as Series.take
+    msg = "indices are out-of-bounds"
+    with pytest.raises(IndexError, match=msg):
+        pd.Series(range(3), index=index).take(indices)
+    with pytest.raises(IndexError, match=msg):
+        index.take(indices, allow_fill=allow_fill)
 
 
 class TestContains:
@@ -178,11 +209,6 @@ class TestGetLoc:
 
     def test_get_loc_non_scalar_hashable(self, index):
         # GH52877
-        from enum import Enum
-
-        class E(Enum):
-            X1 = "x1"
-
         assert not is_scalar(E.X1)
 
         exc = KeyError

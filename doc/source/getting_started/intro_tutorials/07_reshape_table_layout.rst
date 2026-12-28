@@ -35,33 +35,28 @@
                 <div class="card-body">
                     <p class="card-text">
 
-This tutorial uses air quality data about :math:`NO_2` and Particulate matter less than 2.5
-micrometers, made available by
-`OpenAQ <https://openaq.org>`__ and using the
-`py-openaq <http://dhhagan.github.io/py-openaq/index.html>`__ package.
-The ``air_quality_long.csv`` data set provides :math:`NO_2` and
-:math:`PM_{25}` values for the measurement stations *FR04014*, *BETR801*
-and *London Westminster* in respectively Paris, Antwerp and London.
+This tutorial uses air quality data from `OpenAQ <https://openaq.org>`__,
+downloaded with the `py-openaq <http://dhhagan.github.io/py-openaq/index.html>`__
+package. The ``air_quality_long.csv`` file contains :math:`NO_2` and
+:math:`PM_{25}` measurements from stations in Paris, Antwerp, and London.
 
-The air-quality data set has the following columns:
+The data set has these columns:
 
 -  city: city where the sensor is used, either Paris, Antwerp or London
 -  country: country where the sensor is used, either FR, BE or GB
 -  location: the id of the sensor, either *FR04014*, *BETR801* or
    *London Westminster*
--  parameter: the parameter measured by the sensor, either :math:`NO_2`
-   or Particulate matter
+-  parameter: what the sensor measures, either :math:`NO_2` or
+   :math:`PM_{25}` (particulate matter smaller than 2.5 micrometers)
 -  value: the measured value
--  unit: the unit of the measured parameter, in this case ‘µg/m³’
+-  unit: the unit of the measured value, in this case ‘µg/m³’
 
-and the index of the ``DataFrame`` is ``datetime``, the datetime of the
-measurement.
+The ``date.utc`` column, the time of each measurement, is the index of the
+``DataFrame``.
 
 .. note::
-    The air-quality data is provided in a so-called *long format*
-    data representation with each observation on a separate row and each
-    variable a separate column of the data table. The long/narrow format is
-    also known as the `tidy data
+    The data uses *long format*: each observation has its own row, and each
+    variable has its own column. This is also known as the `tidy data
     format <https://www.jstatsoft.org/article/view/v059i10>`__.
 
 .. raw:: html
@@ -95,7 +90,7 @@ Sort table rows
     <ul class="task-bullet">
         <li>
 
-I want to sort the Titanic data according to the age of the passengers.
+I want to sort the Titanic data by passenger age.
 
 .. ipython:: python
 
@@ -111,14 +106,14 @@ I want to sort the Titanic data according to the age of the passengers.
     <ul class="task-bullet">
         <li>
 
-I want to sort the Titanic data according to the cabin class and age in descending order.
+I want to sort the Titanic data by cabin class and age, in descending order.
 
 .. ipython:: python
 
     titanic.sort_values(by=['Pclass', 'Age'], ascending=False).head()
 
-With :meth:`DataFrame.sort_values`, the rows in the table are sorted according to the
-defined column(s). The index will follow the row order.
+:meth:`DataFrame.sort_values` sorts the rows by the given columns. The index
+labels stay with their rows.
 
 .. raw:: html
 
@@ -130,7 +125,7 @@ defined column(s). The index will follow the row order.
     <div class="d-flex flex-row gs-torefguide">
         <span class="badge badge-info">To user guide</span>
 
-More details about sorting of tables is provided in the user guide section on :ref:`sorting data <basics.sorting>`.
+For more about sorting tables, see :ref:`sorting data <basics.sorting>`.
 
 .. raw:: html
 
@@ -139,10 +134,9 @@ More details about sorting of tables is provided in the user guide section on :r
 Long to wide table format
 ~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Let’s use a small subset of the air quality data set. We focus on
-:math:`NO_2` data and only use the first two measurements of each
-location (i.e. the head of each group). The subset of data will be
-called ``no2_subset``.
+This example uses a small part of the air quality data: the first two
+:math:`NO_2` measurements from each location. This subset is called
+``no2_subset``.
 
 .. ipython:: python
 
@@ -156,6 +150,7 @@ called ``no2_subset``.
     no2_subset
 
 .. image:: ../../_static/schemas/07_pivot.svg
+   :alt: Diagram showing values pivoted from rows into columns
    :align: center
 
 .. raw:: html
@@ -169,17 +164,17 @@ I want the values for the three stations as separate columns next to each other.
 
     no2_subset.pivot(columns="location", values="value")
 
-The :meth:`~pandas.pivot` function is purely reshaping of the data: a single value
-for each index/column combination is required.
+The :meth:`~pandas.pivot` function only rearranges the data. Each
+combination of index and column can have at most one value.
 
 .. raw:: html
 
         </li>
     </ul>
 
-As pandas supports plotting of multiple columns (see :ref:`plotting tutorial <10min_tut_04_plotting>`) out of the box, the conversion from
-*long* to *wide* table format enables the plotting of the different time
-series at the same time:
+pandas plots each column as a separate line (see the :ref:`plotting tutorial <10min_tut_04_plotting>`).
+So, converting from *long* to *wide* format lets you plot each station's
+time series together:
 
 .. ipython:: python
 
@@ -187,19 +182,19 @@ series at the same time:
 
 .. ipython:: python
 
-    @savefig 7_reshape_columns.png
+    @savefig 7_reshape_columns.svg
     no2.pivot(columns="location", values="value").plot()
 
 .. note::
-    When the ``index`` parameter is not defined, the existing
-    index (row labels) is used.
+    If you don't pass the ``index`` parameter, pandas uses the existing
+    index (row labels).
 
 .. raw:: html
 
     <div class="d-flex flex-row gs-torefguide">
         <span class="badge badge-info">To user guide</span>
 
-For more information about :meth:`~DataFrame.pivot`, see the user guide section on :ref:`pivoting DataFrame objects <reshaping.reshaping>`.
+For more about :meth:`~DataFrame.pivot`, see :ref:`pivoting DataFrame objects <reshaping.reshaping>`.
 
 .. raw:: html
 
@@ -209,6 +204,7 @@ Pivot table
 ~~~~~~~~~~~
 
 .. image:: ../../_static/schemas/07_pivot_table.svg
+   :alt: Diagram showing a pivot table with grouped rows and columns
    :align: center
 
 .. raw:: html
@@ -224,19 +220,18 @@ I want the mean concentrations for :math:`NO_2` and :math:`PM_{2.5}` in each of 
         values="value", index="location", columns="parameter", aggfunc="mean"
     )
 
-In the case of :meth:`~DataFrame.pivot`, the data is only rearranged. When multiple
-values need to be aggregated (in this specific case, the values on
-different time steps), :meth:`~DataFrame.pivot_table` can be used, providing an
-aggregation function (e.g. mean) on how to combine these values.
+:meth:`~DataFrame.pivot` only rearranges the data. When several values
+need to be combined (here, the values from different times), use
+:meth:`~DataFrame.pivot_table` with an aggregation function, such as
+``mean``.
 
 .. raw:: html
 
         </li>
     </ul>
 
-Pivot table is a well known concept in spreadsheet software. When
-interested in the row/column margins (subtotals) for each variable, set
-the ``margins`` parameter to ``True``:
+Pivot tables are common in spreadsheet software. To add row and column
+totals, set the ``margins`` parameter to ``True``:
 
 .. ipython:: python
 
@@ -253,15 +248,15 @@ the ``margins`` parameter to ``True``:
     <div class="d-flex flex-row gs-torefguide">
         <span class="badge badge-info">To user guide</span>
 
-For more information about :meth:`~DataFrame.pivot_table`, see the user guide section on :ref:`pivot tables <reshaping.pivot>`.
+For more about :meth:`~DataFrame.pivot_table`, see :ref:`pivot tables <reshaping.pivot>`.
 
 .. raw:: html
 
    </div>
 
 .. note::
-    In case you are wondering, :meth:`~DataFrame.pivot_table` is indeed directly linked
-    to :meth:`~DataFrame.groupby`. The same result can be derived by grouping on both
+    :meth:`~DataFrame.pivot_table` is closely related to
+    :meth:`~DataFrame.groupby`. You can get the same result by grouping by
     ``parameter`` and ``location``:
 
     ::
@@ -280,8 +275,9 @@ For more information about :meth:`~DataFrame.pivot_table`, see the user guide se
 Wide to long format
 ~~~~~~~~~~~~~~~~~~~
 
-Starting again from the wide format table created in the previous
-section, we add a new index to the ``DataFrame`` with :meth:`~DataFrame.reset_index`.
+Start from the wide table created in the previous section. Use
+:meth:`~DataFrame.reset_index` to turn the dates back into a column and
+add a default index.
 
 .. ipython:: python
 
@@ -289,6 +285,7 @@ section, we add a new index to the ``DataFrame`` with :meth:`~DataFrame.reset_in
     no2_pivoted.head()
 
 .. image:: ../../_static/schemas/07_melt.svg
+   :alt: Diagram showing a wide table reshaped into long format
    :align: center
 
 .. raw:: html
@@ -303,21 +300,20 @@ I want to collect all air quality :math:`NO_2` measurements in a single column (
     no_2 = no2_pivoted.melt(id_vars="date.utc")
     no_2.head()
 
-The :func:`pandas.melt` method on a ``DataFrame`` converts the data table from wide
-format to long format. The column headers become the variable names in a
-newly created column.
+The :func:`pandas.melt` method converts a table from wide to long format.
+The column names become values in a new column.
 
 .. raw:: html
 
         </li>
     </ul>
 
-The solution is the short version on how to apply :func:`pandas.melt`. The method
-will *melt* all columns NOT mentioned in ``id_vars`` together into two
-columns: A column with the column header names and a column with the
-values itself. The latter column gets by default the name ``value``.
+This is the shortest way to use :func:`pandas.melt`. It *melts* every
+column not listed in ``id_vars`` into two columns: one with the original
+column names and one with their values. By default, the values column is
+named ``value``.
 
-The parameters passed to :func:`pandas.melt` can be defined in more detail:
+You can also pass more parameters to :func:`pandas.melt`:
 
 .. ipython:: python
 
@@ -329,25 +325,23 @@ The parameters passed to :func:`pandas.melt` can be defined in more detail:
     )
     no_2.head()
 
-The additional parameters have the following effects:
+These parameters do the following:
 
--  ``value_vars`` defines which columns to *melt* together
--  ``value_name`` provides a custom column name for the values column
-   instead of the default column name ``value``
--  ``var_name`` provides a custom column name for the column collecting
-   the column header names. Otherwise it takes the index name or a
-   default ``variable``
+-  ``value_vars`` chooses which columns to *melt* together.
+-  ``value_name`` names the values column, instead of the default
+   ``value``.
+-  ``var_name`` names the column that holds the original column names.
+   Otherwise, pandas uses the index name or ``variable``.
 
-Hence, the arguments ``value_name`` and ``var_name`` are just
-user-defined names for the two generated columns. The columns to melt
-are defined by ``id_vars`` and ``value_vars``.
+``value_name`` and ``var_name`` only name the two new columns.
+``id_vars`` and ``value_vars`` choose which columns to melt.
 
 .. raw:: html
 
     <div class="d-flex flex-row gs-torefguide">
         <span class="badge badge-info">To user guide</span>
 
-Conversion from wide to long format with :func:`pandas.melt` is explained in the user guide section on :ref:`reshaping by melt <reshaping.melt>`.
+For more about :func:`pandas.melt`, see :ref:`reshaping by melt <reshaping.melt>`.
 
 .. raw:: html
 
@@ -358,9 +352,8 @@ Conversion from wide to long format with :func:`pandas.melt` is explained in the
     <div class="shadow gs-callout gs-callout-remember">
         <h4>REMEMBER</h4>
 
--  Sorting by one or more columns is supported by ``sort_values``.
--  The ``pivot`` function is purely restructuring of the data,
-   ``pivot_table`` supports aggregations.
+-  ``sort_values`` sorts by one or more columns.
+-  ``pivot`` only rearranges data; ``pivot_table`` also aggregates it.
 -  The reverse of ``pivot`` (long to wide format) is ``melt`` (wide to
    long format).
 
@@ -373,7 +366,7 @@ Conversion from wide to long format with :func:`pandas.melt` is explained in the
     <div class="d-flex flex-row gs-torefguide">
         <span class="badge badge-info">To user guide</span>
 
-A full overview is available in the user guide on the pages about :ref:`reshaping and pivoting <reshaping>`.
+For a full overview, see :ref:`reshaping and pivoting <reshaping>`.
 
 .. raw:: html
 

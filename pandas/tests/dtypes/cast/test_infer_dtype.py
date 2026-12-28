@@ -97,12 +97,12 @@ def test_infer_dtype_misc():
     dtype, val = infer_dtype_from_scalar(dt)
     assert dtype == np.object_
 
-    ts = pd.Timestamp(1, tz="US/Eastern")
+    ts = pd.Timestamp(1, tz="America/New_York")
     dtype, val = infer_dtype_from_scalar(ts)
-    assert dtype == "datetime64[ns, US/Eastern]"
+    assert dtype == "datetime64[ns, America/New_York]"
 
 
-@pytest.mark.parametrize("tz", ["UTC", "US/Eastern", "Asia/Tokyo"])
+@pytest.mark.parametrize("tz", ["UTC", "America/New_York", "Asia/Tokyo"])
 def test_infer_from_scalar_tz(tz):
     dt = pd.Timestamp(1, tz=tz)
     dtype, val = infer_dtype_from_scalar(dt)
@@ -172,14 +172,16 @@ def test_infer_dtype_from_scalar(value, expected, using_infer_string):
         (pd.Categorical([1, 2, 3]), "category"),
         (pd.date_range("20160101", periods=3, unit="ns"), np.dtype("=M8[ns]")),
         (
-            pd.date_range("20160101", periods=3, tz="US/Eastern", unit="ns"),
-            "datetime64[ns, US/Eastern]",
+            pd.date_range("20160101", periods=3, tz="America/New_York", unit="ns"),
+            "datetime64[ns, America/New_York]",
         ),
         (pd.Series([1.0, 2, 3]), np.float64),
         (pd.Series(list("abc")), np.object_),
         (
-            pd.Series(pd.date_range("20160101", periods=3, tz="US/Eastern", unit="ns")),
-            "datetime64[ns, US/Eastern]",
+            pd.Series(
+                pd.date_range("20160101", periods=3, tz="America/New_York", unit="ns")
+            ),
+            "datetime64[ns, America/New_York]",
         ),
     ],
 )

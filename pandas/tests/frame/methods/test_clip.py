@@ -187,6 +187,25 @@ class TestDataFrameClip:
         expected = pd.DataFrame({"a": [1.5, 2.0, 3.0]})
         tm.assert_frame_equal(result, expected)
 
+    @pytest.mark.parametrize(
+        "kwargs",
+        [
+            {"lower": 15},
+            {"upper": 25},
+            {"lower": 15, "upper": 25},
+            # GH 2747 reversed bounds are swapped as for scalars
+            {"lower": 25, "upper": 15},
+            # a missing bound means no bound, as for scalars
+            {"lower": np.nan, "upper": 25},
+        ],
+    )
+    def test_clip_with_0d_array_bound(self, kwargs):
+        # GH#72489
+        df = pd.DataFrame([[10, 20], [30, 40]])
+        result = df.clip(**{key: np.array(val) for key, val in kwargs.items()})
+        expected = df.clip(**kwargs)
+        tm.assert_frame_equal(result, expected)
+
     @pytest.mark.parametrize("bound", [1e-8, 1e-15])
     def test_clip_int_data_with_tiny_float_bound(self, bound):
         # GH#25066 clipping int data with a tiny float bound (1e-8 lands exactly

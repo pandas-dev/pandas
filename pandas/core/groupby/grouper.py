@@ -100,7 +100,8 @@ class Grouper:
     freq : str / frequency object, defaults to None
         This will groupby the specified frequency if the target selection
         (via key or level) is a datetime-like object. For full specification
-        of available frequencies, please see :ref:`here<timeseries.offset_aliases>`.
+        of available frequencies, please see :ref:`frequency aliases
+        <timeseries.offset_aliases>`.
     sort : bool, default False
         Whether to sort the resulting labels.
     closed : {'left' or 'right'}
@@ -122,6 +123,12 @@ class Grouper:
 
         - 'end': `origin` is the last value of the timeseries
         - 'end_day': `origin` is the ceiling midnight of the last day
+
+        .. note::
+
+            Only takes effect for Tick-frequencies (i.e. fixed frequencies
+            like hours and minutes) and, on a timezone-naive DatetimeIndex, for
+            day frequencies; not for months or quarters.
 
     offset : Timedelta or str, default None
         An offset timedelta added to the origin.

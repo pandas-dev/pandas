@@ -241,18 +241,20 @@ class TestDatetimeConcat:
                 "20151124 08:00",
                 "20151124 09:00",
                 freq="1h",
-                tz="US/Eastern",
+                tz="America/New_York",
                 unit="ns",
             )
         )
-        y = pd.Series(pd.NaT, index=[0, 1], dtype="datetime64[ns, US/Eastern]")
+        y = pd.Series(pd.NaT, index=[0, 1], dtype="datetime64[ns, America/New_York]")
         expected = pd.Series([x[0], x[1], pd.NaT, pd.NaT])
 
         result = pd.concat([x, y], ignore_index=True)
         tm.assert_series_equal(result, expected)
 
         # all NaT with tz
-        expected = pd.Series(pd.NaT, index=range(4), dtype="datetime64[ns, US/Eastern]")
+        expected = pd.Series(
+            pd.NaT, index=range(4), dtype="datetime64[ns, America/New_York]"
+        )
         result = pd.concat([y, y], ignore_index=True)
         tm.assert_series_equal(result, expected)
 
@@ -465,8 +467,8 @@ class TestTimezoneConcat:
     def test_concat_tz_series_with_datetimelike(self):
         # see gh-12620: tz and timedelta
         x = [
-            pd.Timestamp("2011-01-01", tz="US/Eastern"),
-            pd.Timestamp("2011-02-01", tz="US/Eastern"),
+            pd.Timestamp("2011-01-01", tz="America/New_York"),
+            pd.Timestamp("2011-02-01", tz="America/New_York"),
         ]
         y = [pd.Timedelta("1 day"), pd.Timedelta("2 day")]
         result = pd.concat([pd.Series(x), pd.Series(y)], ignore_index=True)
@@ -480,7 +482,7 @@ class TestTimezoneConcat:
     def test_concat_tz_frame(self):
         df2 = pd.DataFrame(
             {
-                "A": pd.Timestamp("20130102", tz="US/Eastern"),
+                "A": pd.Timestamp("20130102", tz="America/New_York"),
                 "B": pd.Timestamp("20130603", tz="CET"),
             },
             index=range(5),
@@ -523,7 +525,7 @@ class TestTimezoneConcat:
                         datetime(2014, 1, 2),
                         datetime(2014, 1, 3),
                     ],
-                    dtype="M8[ns, US/Pacific]",
+                    dtype="M8[ns, America/Los_Angeles]",
                 ),
                 "b": ["A", "B", "C"],
                 "c": [1, 2, 3],
@@ -534,7 +536,7 @@ class TestTimezoneConcat:
 
         exp_idx1 = pd.DatetimeIndex(
             ["2014-01-01", "2014-01-02", "2014-01-03"] * 2,
-            dtype="M8[ns, US/Pacific]",
+            dtype="M8[ns, America/Los_Angeles]",
             name="dt",
         )
         exp_idx2 = pd.Index(["A", "B", "C"] * 2, name="b")

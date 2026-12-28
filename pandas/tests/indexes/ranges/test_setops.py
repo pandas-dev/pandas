@@ -85,7 +85,11 @@ class TestRangeIndexSetOps:
         # GH 17296: intersect two decreasing RangeIndexes
         first = pd.RangeIndex(10, -2, -2)
         other = pd.RangeIndex(5, -4, -1)
-        expected = pd.RangeIndex(start=4, stop=-2, step=-2)
+        if sort is None:
+            # GH#72511 sort=None sorts the result
+            expected = pd.RangeIndex(start=0, stop=6, step=2)
+        else:
+            expected = pd.RangeIndex(start=4, stop=-2, step=-2)
         result = first.intersection(other, sort=sort)
         tm.assert_index_equal(result, expected)
 
@@ -114,6 +118,29 @@ class TestRangeIndexSetOps:
 
         result = other.intersection(index, sort=sort)
         tm.assert_index_equal(result, expected)
+
+    @pytest.mark.parametrize(
+        "sort, expected",
+        [
+            (None, pd.RangeIndex(3, 9)),
+            (True, pd.RangeIndex(3, 9)),
+            (False, pd.RangeIndex(8, 2, -1)),
+        ],
+    )
+    def test_intersection_both_decreasing_respects_sort(self, sort, expected):
+        # GH#72511 sort was ignored when both RangeIndexes have a negative step
+        left = pd.RangeIndex(10, 2, -1)
+        right = pd.RangeIndex(8, 0, -1)
+
+        result = left.intersection(right, sort=sort)
+        tm.assert_index_equal(result, expected, exact=True)
+
+        result = right.intersection(left, sort=sort)
+        tm.assert_index_equal(result, expected, exact=True)
+
+        # matches the result for the equivalent Index with int64 dtype
+        alt = pd.Index(list(left)).intersection(pd.Index(list(right)), sort=sort)
+        tm.assert_index_equal(result, alt, exact="equiv")
 
     def test_intersection_non_overlapping_gcd(self, sort, names):
         # intersection of non-overlapping values based on start value and gcd
