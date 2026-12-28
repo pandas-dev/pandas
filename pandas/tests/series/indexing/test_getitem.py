@@ -764,10 +764,11 @@ class TestGetitemDeprecatedIndexers:
 
 
 @pytest.mark.parametrize("assign", [False, True])
-def test_na_in_list_key_missing_from_index(assign):
+@pytest.mark.parametrize("box", [list, pd.array])
+def test_na_in_list_key_missing_from_index(assign, box):
     # GH#31948
     ser = pd.Series(pd.array([1, 2, 3]))
-    key = [0, 1, pd.NA]
+    key = box([0, 1, pd.NA])
     msg = "Cannot index with an integer indexer containing NA values"
     with pytest.raises(ValueError, match=msg):
         if assign:

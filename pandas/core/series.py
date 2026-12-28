@@ -1193,7 +1193,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         ):
             raise ValueError(
                 "Cannot index with an integer indexer containing NA values"
-            )
+            ) from None
 
     def _get_values_tuple(self, key: tuple[Any, ...]):
         # mpl hackaround
@@ -1368,12 +1368,12 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         self._set_labels(key, value)
 
     def _set_labels(self, key, value) -> None:
-        key = com.asarray_tuplesafe(key)
-        indexer: np.ndarray = self.index.get_indexer(key)
+        labels = com.asarray_tuplesafe(key)
+        indexer: np.ndarray = self.index.get_indexer(labels)
         mask = indexer == -1
         if mask.any():
             self._check_na_in_integer_key(key)
-            raise KeyError(f"{key[mask]} not in index")
+            raise KeyError(f"{labels[mask]} not in index")
         self._set_values(indexer, value)
 
     def _set_values(self, key, value) -> None:
