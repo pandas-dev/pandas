@@ -50,7 +50,7 @@ class TestGetitem:
     def test_getitem_hashable_dict_column(self):
         # GH#55308
         class HashableDict(dict):
-            def __hash__(self) -> int:
+            def __hash__(self) -> int:  # type: ignore[override]
                 return hash(frozenset(self.items()))
 
         key = HashableDict(x=3)
