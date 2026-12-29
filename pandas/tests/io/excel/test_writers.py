@@ -1579,7 +1579,7 @@ class TestExcelWriter:
     def test_autofilter_with_startrow_startcol(
         self, engine, tmp_excel, startcol, expected
     ):
-        # GH 61194
+        # GH 61194, 73381
         if engine == "odf":
             pytest.skip("ODF does not support autofilter")
 
