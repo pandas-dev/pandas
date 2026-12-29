@@ -5,9 +5,12 @@ import pytest
 
 from pandas._config import using_string_dtype
 
+from pandas.compat import HAS_PYARROW
+
 import pandas as pd
 import pandas._testing as tm
 from pandas.util import _test_decorators as td
+from pandas.util.version import Version
 
 
 @pytest.fixture
@@ -190,9 +193,18 @@ def test_excel_options(fsspectest):
 @pytest.mark.filterwarnings(
     "ignore:The 'fastparquet' engine is deprecated:DeprecationWarning"
 )
-def test_to_parquet_new_file(cleared_fs, df1):
+def test_to_parquet_new_file(cleared_fs, df1, request):
     """Regression test for writing to a not-yet-existent GCS Parquet file."""
-    pytest.importorskip("fastparquet")
+    fp = pytest.importorskip("fastparquet")
+
+    request.applymarker(
+        pytest.mark.xfail(
+            using_string_dtype()
+            and HAS_PYARROW
+            and Version(fp.__version__) < Version("2026.5.0"),
+            reason="TODO(infer_string) fastparquet",
+        )
+    )
 
     df1.to_parquet(
         "memory://test/test.csv", index=True, engine="fastparquet", compression=None

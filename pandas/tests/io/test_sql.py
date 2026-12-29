@@ -25,6 +25,8 @@ import uuid
 import numpy as np
 import pytest
 
+from pandas._config import using_string_dtype
+
 from pandas._libs import lib
 from pandas.compat import pa_version_under26p0
 from pandas.compat._optional import import_optional_dependency
@@ -34,6 +36,7 @@ import pandas.util._test_decorators as td
 import pandas as pd
 import pandas._testing as tm
 from pandas.tests.extension.array_with_attr import FloatAttrArray
+from pandas.util.version import Version
 
 from pandas.io import sql
 from pandas.io.sql import (
@@ -1046,6 +1049,17 @@ def test_dataframe_to_sql(conn, test_frame1, request):
 
 @pytest.mark.parametrize("conn", all_connectable)
 def test_dataframe_to_sql_empty(conn, test_frame1, request):
+    if conn == "postgresql_adbc_conn" and not using_string_dtype():
+        adbc_pg = pytest.importorskip("adbc_driver_postgresql")
+        if Version(adbc_pg.__version__) < Version("1.11"):
+            request.node.add_marker(
+                pytest.mark.xfail(
+                    reason=(
+                        "postgres ADBC driver < 1.11 cannot insert index with null type"
+                    ),
+                )
+            )
+
     # GH 51086 if conn is sqlite_engine
     conn = request.getfixturevalue(conn)
     empty_df = test_frame1.iloc[:0]
