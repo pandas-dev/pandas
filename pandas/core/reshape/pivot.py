@@ -435,6 +435,7 @@ def __internal_pivot_table(
             if isinstance(table.columns, MultiIndex):
                 labels = table.columns._get_level_values(0)
                 expanded, _ = value_columns.reindex(labels)
+                assert isinstance(expanded, MultiIndex)
                 table.columns = MultiIndex(
                     levels=[*expanded.levels, *table.columns.levels[1:]],
                     codes=[*expanded.codes, *table.columns.codes[1:]],
