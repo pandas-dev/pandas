@@ -955,9 +955,10 @@ class ExcelFormatter:
         if index < 0:
             raise ValueError(f"Index cannot be negative: {index}")
         column_name = ""
-        # while loop in case column name needs to be longer than 1 character
-        while index > 0 or not column_name:
-            index, remainder = divmod(index, 26)
+        # Excel column names use digits A=1 through Z=26.
+        index += 1
+        while index:
+            index, remainder = divmod(index - 1, 26)
             column_name = chr(65 + remainder) + column_name
         return column_name
 
