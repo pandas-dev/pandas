@@ -425,11 +425,7 @@ class ArrowParserWrapper(ParserBase):
                     "header fields in the file"
                 )
             if len(self.names) > num_cols:
-                # GH#71034 pyarrow measured the width on the first row it read,
-                # so a wider row was skipped by 'on_bad_lines' rather than
-                # padded as the other engines do for shorter rows; explain the
-                # limitation instead of the confusing "Length mismatch" error
-                # that assigning the names afterwards would produce.
+                # GH#71034
                 raise ParserError(
                     f"Expected {len(self.names)} columns, but only "
                     f"{num_cols} were read. {_NAMES_COLUMN_COUNT_NOTE}"

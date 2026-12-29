@@ -1548,15 +1548,9 @@ reads -- the header row when ``header`` is an integer -- and not from
 expected width (taken from ``names`` if wider than the first row) with
 missing values and offer wider rows to ``on_bad_lines``,
 but pyarrow treats every row whose number of fields differs from that first
-row as a bad line, so rows cannot be padded. Reading a file with ragged rows
--- for example a file whose first row is a short preamble while the data rows
-are wider -- therefore raises a ``ParserError`` when ``on_bad_lines='error'``,
-and a ``ParserError`` about the number of columns after skipping every
-mismatching row when ``on_bad_lines='skip'`` or ``on_bad_lines='warn'``. Unless
-``names`` is at least as wide as the widest row, such rows cannot be read with
-the ``c`` or ``python`` engines either, because they also reject rows wider
-than the expected width (`GH#71034
-<https://github.com/pandas-dev/pandas/issues/71034>`__).
+row as a bad line, so rows cannot be padded. If ``names`` is wider than the
+first row, a ``ParserError`` is raised regardless of ``on_bad_lines``
+(:issue:`71034`).
 
 .. _io.csv.parallel:
 
