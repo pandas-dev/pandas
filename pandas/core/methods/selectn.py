@@ -28,9 +28,9 @@ from pandas.core.dtypes.dtypes import (
     BaseMaskedDtype,
     CategoricalDtype,
 )
+from pandas.core.dtypes.missing import isna
 
 from pandas.core import algorithms
-from pandas.core.dtypes.missing import isna
 from pandas.core.indexes.api import default_index
 
 if TYPE_CHECKING:
