@@ -861,7 +861,7 @@ def test_pyarrow_read_csv_datetime_dtype():
     )
 
     expect_data = pd.to_datetime(["20/12/2025", pd.NaT, "31/12/2020"], dayfirst=True)
-    expect = pd.DataFrame({"date": expect_data})
+    expect = pd.DataFrame({"date": expect_data}, dtype="timestamp[us][pyarrow]")
 
     tm.assert_frame_equal(expect, result)
 

@@ -655,7 +655,7 @@ class ParserBase:
             and values.dtype.kind == "M"
             and not isinstance(values.dtype, ArrowDtype)
         ):
-            return ArrowExtensionArray._from_sequence(values)
+            return ArrowExtensionArray._from_sequence(values, dtype=values.dtype)
         return values
 
     @property
