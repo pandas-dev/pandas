@@ -1308,3 +1308,18 @@ def test_to_csv_pyarrow_timestamp_midnight_chunk():
     result = ser.to_csv(index=False, chunksize=1)
     expected_rows = ["a", "2020-01-01 01:00:00", "2020-01-02 00:00:00"]
     assert result == tm.convert_rows_list_to_csv_str(expected_rows)
+
+
+@pytest.mark.parametrize("unit", ["s", "ms"])
+@pytest.mark.parametrize(
+    "as_pyarrow", [pytest.param(True, marks=td.skip_if_no("pyarrow")), False]
+)
+def test_to_csv_timedelta_beyond_pytimedelta(unit, as_pyarrow):
+    # GH#49767 values too large for datetime.timedelta
+    days = 2_000_000_000
+    values = np.array([days, "NaT"], dtype="m8[D]").astype(f"m8[{unit}]")
+    ser = pd.Series(values, name="a")
+    if as_pyarrow:
+        ser = ser.astype(f"duration[{unit}][pyarrow]")
+    result = ser.to_csv(index=False, na_rep="NULL")
+    assert result == tm.convert_rows_list_to_csv_str(["a", f"{days} days", "NULL"])
