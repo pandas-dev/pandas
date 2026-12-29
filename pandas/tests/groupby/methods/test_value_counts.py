@@ -64,6 +64,50 @@ def test_value_counts_with_bins(bins):
     tm.assert_series_equal(result, expected)
 
 
+@pytest.mark.parametrize("observed", [False, True])
+def test_value_counts_scalar_bins_observed(observed):
+    ser = pd.Series([1, 1, 3])
+
+    result = ser.groupby([0, 0, 0]).value_counts(
+        bins=3,
+        sort=False,
+        observed=observed,
+    )
+
+    intervals = pd.IntervalIndex.from_breaks([0.997, 1.667, 2.333, 3.0])
+
+    expected = pd.Series(
+        [2, 0, 1],
+        index=pd.MultiIndex.from_product([[0], intervals]),
+        name="count",
+    )
+
+    if observed:
+        expected = expected[expected != 0]
+
+    tm.assert_series_equal(result, expected)
+
+
+@pytest.mark.parametrize("observed", [False, True])
+def test_value_counts_explicit_bins_observed(observed):
+    ser = pd.Series([1, 1, 3])
+    bins = pd.IntervalIndex.from_breaks([0, 2, 4])
+
+    result = ser.groupby([0, 0, 1]).value_counts(
+        bins=bins, sort=False, observed=observed
+    )
+
+    expected = pd.Series(
+        [2, 0, 0, 1],
+        index=pd.MultiIndex.from_product([[0, 1], bins]),
+        name="count",
+    )
+    if observed:
+        expected = expected.iloc[[0, 3]]
+
+    tm.assert_series_equal(result, expected)
+
+
 def seed_df(seed_nans, n, m):
     days = pd.date_range("2015-08-24", periods=10)
 

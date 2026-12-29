@@ -1169,6 +1169,7 @@ class SeriesGroupBy(GroupBy[Series]):
                 sort=sort,
                 ascending=ascending,
                 bins=bins,
+                observed=observed,
             )
             ser.name = name
             ser.index.names = index_names
@@ -1266,6 +1267,10 @@ class SeriesGroupBy(GroupBy[Series]):
 
         codes = [build_codes(lev_codes) for lev_codes in codes[:-1]]
         codes.append(left[-1])
+
+        if observed:
+            mask = out != 0
+            out, codes = out[mask], [level_codes[mask] for level_codes in codes]
 
         mi = MultiIndex(
             levels=levels, codes=codes, names=index_names, verify_integrity=False

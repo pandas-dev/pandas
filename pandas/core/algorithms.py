@@ -1082,8 +1082,10 @@ def value_counts_internal(
         except TypeError as err:
             raise TypeError("bins argument only works with numeric data.") from err
 
-        # count, remove nulls (from the index), and but the bins
+        # Remove missing values and optionally exclude empty bins.
         result = ii.value_counts(dropna=dropna)
+        if observed:
+            result = result[result != 0]
         result.name = name
         result = result[result.index.notna()]
         result.index = result.index.astype("interval")
@@ -1112,7 +1114,7 @@ def value_counts_internal(
             levels = list(range(values.nlevels))
             result = (
                 Series(index=values, name=name)
-                .groupby(level=levels, dropna=dropna)
+                .groupby(level=levels, dropna=dropna, observed=observed)
                 .size()
             )
             result.index.names = values.names

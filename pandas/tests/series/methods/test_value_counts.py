@@ -6,6 +6,19 @@ import pandas._testing as tm
 
 
 class TestSeriesValueCounts:
+    @pytest.mark.parametrize("observed", [False, True])
+    def test_value_counts_bins_observed(self, observed):
+        ser = pd.Series([1, 1, 3])
+        bins = pd.IntervalIndex.from_breaks([0, 1, 2, 3])
+
+        result = ser.value_counts(bins=bins, sort=False, observed=observed)
+
+        expected = pd.Series([2, 0, 1], index=bins, name="count")
+        if observed:
+            expected = expected.iloc[[0, 2]]
+
+        tm.assert_series_equal(result, expected)
+
     def test_value_counts_datetime(self, unit):
         # most dtypes are tested in tests/base
         values = [
