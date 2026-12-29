@@ -948,6 +948,18 @@ cdef int _localize_tso(_TSObject obj, tzinfo tz, NPY_DATETIMEUNIT reso) except -
     return 1
 
 
+cdef inline bint _same_wall_time(datetime a, datetime b) noexcept:
+    return (
+        a.year == b.year
+        and a.month == b.month
+        and a.day == b.day
+        and a.hour == b.hour
+        and a.minute == b.minute
+        and a.second == b.second
+        and a.microsecond == b.microsecond
+    )
+
+
 cdef datetime _localize_pydatetime(datetime dt, tzinfo tz, int32_t nanos=0):
     """
     Take a datetime/Timestamp in UTC and localizes to timezone tz.
@@ -989,27 +1001,28 @@ cdef datetime _localize_pydatetime(datetime dt, tzinfo tz, int32_t nanos=0):
             except OverflowError:
                 pass
             else:
-                if (
-                    roundtrip.year != dt.year
-                    or roundtrip.month != dt.month
-                    or roundtrip.day != dt.day
-                    or roundtrip.hour != dt.hour
-                    or roundtrip.minute != dt.minute
-                    or roundtrip.second != dt.second
-                    or roundtrip.microsecond != dt.microsecond
-                ):
-                    if nanos:
-                        stamp = (
-                            f"{dt.year:04d}-{dt.month:02d}-{dt.day:02d} "
-                            f"{dt.hour:02d}:{dt.minute:02d}:{dt.second:02d}."
-                            f"{dt.microsecond:06d}{nanos:03d}"
+                if not _same_wall_time(roundtrip, dt):
+                    # Check the other fold too: e.g. dateutil 2.9 negative DST
+                    # (Europe/Dublin) can fail the round-trip on fold=0 only.
+                    try:
+                        roundtrip = probe.replace(fold=1 - dt.fold).astimezone(
+                            utc_stdlib
+                        ).astimezone(tz)
+                    except OverflowError:
+                        pass
+                    if not _same_wall_time(roundtrip, dt):
+                        if nanos:
+                            stamp = (
+                                f"{dt.year:04d}-{dt.month:02d}-{dt.day:02d} "
+                                f"{dt.hour:02d}:{dt.minute:02d}:{dt.second:02d}."
+                                f"{dt.microsecond:06d}{nanos:03d}"
+                            )
+                        else:
+                            stamp = str(dt)
+                        raise ValueError(
+                            f"{stamp} is a nonexistent time due to daylight savings "
+                            "time. Try using the 'nonexistent' argument."
                         )
-                    else:
-                        stamp = str(dt)
-                    raise ValueError(
-                        f"{stamp} is a nonexistent time due to daylight savings time. "
-                        "Try using the 'nonexistent' argument."
-                    )
         return result
 
 

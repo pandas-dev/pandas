@@ -1690,6 +1690,27 @@ def test_constructor_nonexistent_dst_edge_cases():
         )
         with pytest.raises(ValueError, match="2023-03-26 02:30:00 is a nonexistent"):
             _ = pd.Timestamp("2023-03-25 02:30:00", tz=tz) + pd.DateOffset(days=1)
+        ts_norm = pd.Timestamp("2023-03-25 02:30:00", tz=tz) + pd.DateOffset(
+            days=1, normalize=True
+        )
+        assert ts_norm == pd.Timestamp("2023-03-26 00:00:00", tz=tz)
+        assert (
+            pd.DatetimeIndex([pd.Timestamp("2023-03-25 02:30:00", tz=tz)])
+            + pd.DateOffset(days=1, normalize=True)
+        )[0] == ts_norm
+
+    # Negative DST (Europe/Dublin): existing wall time must pass if either fold matches
+    for tz in [zoneinfo.ZoneInfo("Europe/Dublin"), gettz("Europe/Dublin")]:
+        assert pd.Timestamp(datetime(2023, 10, 29, 2, 30, fold=0), tz=tz).hour == 2
+        for fold in (0, 1):
+            with pytest.raises(ValueError, match="2023-03-26 01:30:00"):
+                pd.Timestamp(datetime(2023, 3, 26, 1, 30, fold=fold), tz=tz)
+
+    # normalize=True still raises when midnight itself is nonexistent
+    with pytest.raises(ValueError, match="2023-03-12 00:00:00"):
+        _ = pd.Timestamp("2023-03-11 02:30:00", tz="America/Havana") + pd.DateOffset(
+            days=1, normalize=True
+        )
 
     # Gap boundaries, 30-min jump, midnight date jump, 8th-positional attach
     assert pd.Timestamp(2023, 3, 26, 1, 59, 59, 999999, tz=zi_ams).utcoffset() == (
@@ -1733,3 +1754,13 @@ def test_constructor_nonexistent_dst_edge_cases():
         pd.Timestamp(datetime(9999, 12, 31, 23, 59, 59), tz=dateutil.tz.tzlocal()).year
         == 9999
     )
+
+
+def test_dateoffset_normalize_nonexistent_dst_pytz():
+    # GH#54702, GH#41072
+    pytz = pytest.importorskip("pytz")
+    tz = pytz.timezone("Europe/Amsterdam")
+    ts = pd.Timestamp("2023-03-25 02:30:00", tz=tz)
+    res = ts + pd.DateOffset(days=1, normalize=True)
+    assert res == pd.Timestamp("2023-03-26 00:00:00", tz=tz)
+    assert (pd.DatetimeIndex([ts]) + pd.DateOffset(days=1, normalize=True))[0] == res

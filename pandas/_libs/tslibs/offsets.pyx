@@ -2202,6 +2202,12 @@ cdef class RelativeDeltaOffset(BaseOffset):
             other = Timedelta(nanoseconds=other_nanos) + other
 
         if tzinfo is not None and self._use_relativedelta:
+            if self._normalize:
+                other = (
+                    other.normalize()
+                    if isinstance(other, _Timestamp)
+                    else other.replace(hour=0, minute=0, second=0, microsecond=0)
+                )
             # bring tz back from UTC calculation
             other = localize_pydatetime(other, tzinfo)
 
