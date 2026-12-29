@@ -1037,7 +1037,7 @@ def test_cut_int_bins_datetime_max_in_last_bin(right, tz):
             tz=tz,
         ).as_unit("ns")
     )
-    expected = pd.Series([0, 1, 2])
+    expected = pd.Series([0, 1, 2], dtype=np.intp)
     result = pd.cut(ser, 3, labels=False, right=right)
     tm.assert_series_equal(result, expected)
 
