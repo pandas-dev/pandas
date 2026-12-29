@@ -1527,6 +1527,7 @@ def test_to_json_datetime64_scalar_frees_dtype():
         b"\\xf1\\x80\\x80",
     ],
 )
+
 def test_to_json_truncated_utf8_raises(value):
     # GH#73129
     series = pd.Series([value])
