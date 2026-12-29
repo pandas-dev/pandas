@@ -1021,8 +1021,9 @@ class PlotAccessor(PandasObject):
     _kind_aliases = {"density": "kde"}
     _all_kinds = _common_kinds + _series_kinds + _dataframe_kinds
 
-    def __init__(self, data: Series | DataFrame) -> None:
+    def __init__(self, data: Series | DataFrame, *, reuse_plot: bool = True) -> None:
         self._parent = data
+        self._reuse_plot = reuse_plot
 
     @staticmethod
     def _get_call_args(backend_name: str, data: Series | DataFrame, args, kwargs):
@@ -1378,7 +1379,7 @@ class PlotAccessor(PandasObject):
         data = self._parent
 
         if isinstance(data, ABCSeries):
-            kwargs["reuse_plot"] = True
+            kwargs["reuse_plot"] = self._reuse_plot
 
         if kind in self._dataframe_kinds:
             if isinstance(data, ABCDataFrame):
