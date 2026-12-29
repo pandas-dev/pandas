@@ -595,6 +595,47 @@ def test_na_values_dict_col_index(all_parsers):
     tm.assert_frame_equal(result, expected)
 
 
+@skip_pyarrow  # doesn't support passing a dict for na_values
+@pytest.mark.parametrize(
+    "header, kwargs, index, values",
+    [
+        # inferred index
+        ("a,b", {}, [1.0, np.nan], [1.0, np.nan]),
+        ("a,b", {"keep_default_na": False}, ["1", "NA"], [1.0, np.nan]),
+        ("a,b", {"na_filter": False}, ["1", "NA"], ["1", "-"]),
+        # unnamed index
+        (",a,b", {"index_col": 0}, [1.0, np.nan], [1.0, np.nan]),
+        # named index; the converter makes the C engine hit the bug too
+        (
+            "i,a,b",
+            {"index_col": 0, "na_filter": False, "converters": {"i": str}},
+            pd.Index(["1", "NA"], name="i"),
+            ["1", "-"],
+        ),
+    ],
+)
+def test_na_values_dict_index_not_in_dict(all_parsers, header, kwargs, index, values):
+    # GH#73365
+    parser = all_parsers
+    data = f"{header}\n1,1,2\nNA,-,4\n"
+    result = parser.read_csv(StringIO(data), na_values={"a": ["-"]}, **kwargs)
+    expected = pd.DataFrame({"a": values, "b": [2, 4]}, index=index)
+    tm.assert_frame_equal(result, expected)
+
+
+@skip_pyarrow  # doesn't support passing a dict for na_values
+def test_na_values_dict_inferred_multi_index(all_parsers):
+    # GH#73365
+    parser = all_parsers
+    data = "a,b\nx,p,1,2\nNA,q,-,4\n"
+    result = parser.read_csv(StringIO(data), na_values={"a": ["-"]})
+    expected = pd.DataFrame(
+        {"a": [1.0, np.nan], "b": [2, 4]},
+        index=pd.MultiIndex.from_arrays([["x", np.nan], ["p", "q"]]),
+    )
+    tm.assert_frame_equal(result, expected)
+
+
 @pytest.mark.parametrize(
     "data,kwargs,expected",
     [

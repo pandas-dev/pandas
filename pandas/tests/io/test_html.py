@@ -1366,6 +1366,17 @@ class TestReadHtml:
         )
         tm.assert_frame_equal(result, expected)
 
+    def test_na_values_dict_unnamed_index(self, flavor_read_html):
+        # GH#73365
+        data = """<table>
+            <tr><th></th><th>a</th></tr>
+            <tr><td>1</td><td>1</td></tr>
+            <tr><td>NA</td><td>-</td></tr>
+        </table>"""
+        dfs = flavor_read_html(StringIO(data), index_col=0, na_values={"a": ["-"]})
+        expected = pd.DataFrame({"a": [1.0, np.nan]}, index=[1.0, np.nan])
+        tm.assert_frame_equal(dfs[0], expected)
+
     def test_na_values(self, flavor_read_html):
         # GH 13461
         result = flavor_read_html(

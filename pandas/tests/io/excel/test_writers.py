@@ -304,6 +304,16 @@ class TestRoundTrip:
         expected["date_strings"] = expected["date_strings"].astype("M8[us]")
         tm.assert_frame_equal(expected, res)
 
+    def test_read_excel_dict_na_values_inferred_index(self, tmp_excel):
+        # GH#73365
+        df = pd.DataFrame([["x", 1, 2], ["y", "-", 4]])
+        df.to_excel(tmp_excel, header=False, index=False)
+        result = pd.read_excel(
+            tmp_excel, header=None, names=["a", "b"], na_values={"a": ["-"]}
+        )
+        expected = pd.DataFrame({"a": [1.0, np.nan], "b": [2, 4]}, index=["x", "y"])
+        tm.assert_frame_equal(result, expected)
+
     def test_multiindex_interval_datetimes(self, tmp_excel):
         # GH 30986
         midx = pd.MultiIndex.from_arrays(
