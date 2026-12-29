@@ -253,7 +253,8 @@ static const double __ac_HASH_UPPER = 0.77;
   extern void kh_destroy_##name(kh_##name##_t *h);                             \
   extern void kh_clear_##name(kh_##name##_t *h);                               \
   extern khuint_t kh_get_##name(const kh_##name##_t *h, khkey_t key);          \
-  extern void kh_prefetch_##name(const kh_##name##_t *h, khkey_t key);         \
+  extern khuint_t kh_hash_prefetch_##name(const kh_##name##_t *h, khkey_t key); \
+  extern khuint_t kh_get_slot_##name(const kh_##name##_t *h, khkey_t key, khuint_t i); \
   extern int kh_resize_##name(kh_##name##_t *h, khuint_t new_n_buckets);       \
   extern khuint_t kh_put_##name(kh_##name##_t *h, khkey_t key, int *ret);      \
   extern void kh_del_##name(kh_##name##_t *h, khuint_t x);
@@ -317,12 +318,24 @@ static const double __ac_HASH_UPPER = 0.77;
     } else                                                                     \
       return 0;                                                                \
   }                                                                            \
-  SCOPE void kh_prefetch_##name(const kh_##name##_t *h, khkey_t key) {         \
-    if (h->n_buckets) {                                                        \
-      khuint_t i = __hash_func(key) & (h->n_buckets - 1);                      \
-      KH_PREFETCH(&h->flags[i >> 4]);                                          \
-      KH_PREFETCH(&h->keys[i]);                                                \
+  SCOPE khuint_t kh_hash_prefetch_##name(const kh_##name##_t *h, khkey_t key) { \
+    khuint_t i = __hash_func(key) & (h->n_buckets - 1);                        \
+    KH_PREFETCH(&h->flags[i >> 4]);                                            \
+    KH_PREFETCH(&h->keys[i]);                                                  \
+    return i;                                                                  \
+  }                                                                            \
+  SCOPE khuint_t kh_get_slot_##name(const kh_##name##_t *h, khkey_t key,       \
+                                    khuint_t i) {                              \
+    khuint_t mask = h->n_buckets - 1;                                          \
+    khuint_t inc = 0;                                                          \
+    khuint_t last = i;                                                         \
+    while (!__ac_isempty(h->flags, i) &&                                       \
+           (__ac_isdel(h->flags, i) || !__hash_equal(h->keys[i], key))) {      \
+      i = (i + (++inc)) & mask;                                                \
+      if (i == last)                                                           \
+        return h->n_buckets;                                                   \
     }                                                                          \
+    return __ac_iseither(h->flags, i) ? h->n_buckets : i;                      \
   }                                                                            \
   SCOPE int kh_resize_##name(                                                  \
       kh_##name##_t *h,                                                        \
