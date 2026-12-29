@@ -389,7 +389,7 @@ def test_qcut_edge_on_observation(ser, q):
     # GH#16585 99 * (3 / 11) rounds to just below 27
     result, bins = pd.qcut(ser, q, labels=False, retbins=True)
 
-    expected = pd.Series([0] + [i for i in range(11) for _ in range(9)])
+    expected = pd.Series([0] + [i for i in range(11) for _ in range(9)], dtype=np.intp)
     tm.assert_series_equal(result, expected)
     assert (bins == ser[::9].to_numpy()).all()
 
