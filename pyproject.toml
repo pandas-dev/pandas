@@ -142,8 +142,13 @@ environment = {CFLAGS="-g0"}
 
 [tool.cibuildwheel.pyodide]
 test-extras = "all"
-# pyarrow imports it on Pyodide, but its wheel does not declare it
-test-requires = "pyodide-unix-timezones"
+test-requires = [
+  # pyarrow imports it on Pyodide, but its wheel does not declare it
+  "pyodide-unix-timezones",
+  # Remove when Pyodide has matplotlib >= 3.11 (matplotlib/matplotlib#31554)
+  # and the WASM timedelta tests account for numpy/numpy#32036.
+  "numpy>=2.3.3,<2.5",
+]
 # pytest-xdist cannot be used on Pyodide
 # OSError: [Errno 138] emscripten does not support processes
 #
