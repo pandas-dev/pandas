@@ -759,6 +759,30 @@ class TestReadHtml:
 
         tm.assert_frame_equal(result, expected)
 
+    def test_nested_table_rows_not_in_outer_table(self, flavor_read_html):
+        # GH#58461
+        nested = (
+            "<table><thead><tr><th>x</th></tr></thead>"
+            "<tbody><tr><td>y</td></tr></tbody>"
+            "<tfoot><tr><td>z</td></tr></tfoot></table>"
+        )
+        result = flavor_read_html(
+            StringIO(f"""
+                <table>
+                    <thead><tr><th>A</th><th>B</th></tr></thead>
+                    <tbody>
+                        <tr><td rowspan="2">1</td><td>{nested}</td></tr>
+                        <tr><td>2</td></tr>
+                    </tbody>
+                    <tfoot><tr><td>3</td><td>4</td></tr></tfoot>
+                </table>
+            """)
+        )[0]
+
+        expected = pd.DataFrame({"A": [1, 1, 3], "B": ["xyz", "2", "4"]})
+
+        tm.assert_frame_equal(result, expected)
+
     def test_header_and_one_column(self, flavor_read_html):
         """
         Don't fail with bs4 when there is a header and only one column
