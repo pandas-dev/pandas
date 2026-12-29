@@ -3466,3 +3466,36 @@ def test_pivot_table_sort_false_unobserved_categories(dropna):
     if dropna:
         expected = expected.iloc[:2]
     tm.assert_frame_equal(result, expected)
+
+
+def test_pivot_multiple_columns_then_unstack_sorts():
+    # GH#73115
+    df = pd.DataFrame(
+        {
+            "k": [1, 1, 2, 2],
+            "a": ["y", "x", "y", "x"],
+            "b": ["q", "p", "q", "p"],
+            "v": [1, 2, 3, 4],
+        }
+    )
+    pivoted = df.pivot(index="k", columns=["a", "b"], values="v")
+    result = pivoted.T.unstack("b")
+    expected = pd.DataFrame(
+        [[2.0, np.nan, 4.0, np.nan], [np.nan, 1.0, np.nan, 3.0]],
+        index=pd.Index(["x", "y"], name="a"),
+        columns=pd.MultiIndex.from_product([[1, 2], ["p", "q"]], names=["k", "b"]),
+    )
+    tm.assert_frame_equal(result, expected)
+
+
+def test_pivot_empty_index_multiple_columns():
+    # GH#73115
+    df = pd.DataFrame({"a": ["y", "x", "x"], "b": [2, 1, 2], "v": [1, 2, 3]})
+    result = df.pivot(index=[], columns=["a", "b"], values=["v"])
+    expected = pd.Series(
+        [1, 2, 3],
+        index=pd.MultiIndex.from_tuples(
+            [("v", "y", 2), ("v", "x", 1), ("v", "x", 2)], names=[None, "a", "b"]
+        ),
+    )
+    tm.assert_series_equal(result, expected)

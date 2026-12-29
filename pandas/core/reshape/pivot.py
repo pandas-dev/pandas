@@ -982,13 +982,16 @@ def pivot(
             "DataFrame",
             indexed.unstack(columns_listlike, sort=False),  # type: ignore[arg-type]
         )
-        row_index = result.index
-        if isinstance(row_index, MultiIndex):
-            row_codes = list(row_index.codes)
-        else:
-            source_index = cast("MultiIndex", indexed.index)
-            row_codes = [algos.unique(source_index.codes[0])]
-        result = result.take(np.lexsort(row_codes[::-1]))
+        if len(columns_listlike) < indexed.index.nlevels:
+            # Without row levels (index=[]), the result is instead a Series
+            # labelled by the column levels, which must not be sorted.
+            row_index = result.index
+            if isinstance(row_index, MultiIndex):
+                row_codes = list(row_index.codes)
+            else:
+                source_index = cast("MultiIndex", indexed.index)
+                row_codes = [algos.unique(source_index.codes[0])]
+            result = result.take(np.lexsort(row_codes[::-1]))
     else:
         result = cast("DataFrame", indexed.unstack(columns_listlike))  # type: ignore[arg-type]
     result.index.names = [

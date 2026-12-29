@@ -171,9 +171,9 @@ class _Unstacker:
         self._col_levels = [index.levels[i] for i in self.clocs]
         # For each column of the result, the codes in _col_levels of its labels.
         self._col_label_codes = [index.codes[i][col_representative] for i in self.clocs]
-        if not sort:
-            # Order each level by first appearance, with unused values last, so
-            # that the columns are lexsorted when unstacking a single level.
+        if not sort and len(self.clocs) == 1:
+            # Order the level by first appearance, with unused values last, so
+            # that the columns are lexsorted.
             for i, (level, codes) in enumerate(
                 zip(self._col_levels, self._col_label_codes, strict=True)
             ):
@@ -394,7 +394,9 @@ def unstack(
     index = obj.index
     # GH 19966 Make sure if MultiIndexed index has tuple name, they will be
     # recognised as a whole
-    if isinstance(level, (tuple, list)) and level not in index.names:
+    if isinstance(level, list) or (
+        isinstance(level, tuple) and level not in index.names
+    ):
         if len(level) == 0:
             return obj
         level_list = list(level)

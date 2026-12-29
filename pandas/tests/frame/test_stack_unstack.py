@@ -3478,3 +3478,17 @@ def test_unstack_overlapping_intervals_unused(sort):
         columns=pd.MultiIndex.from_arrays([["v", "v"], intervals[[0, 2]]]),
     )
     tm.assert_frame_equal(result, expected)
+
+
+def test_unstack_list_of_levels_numpy_integer_names():
+    # GH#73115
+    mi = pd.MultiIndex.from_tuples(
+        [("x", 2, "b"), ("x", 1, "a"), ("y", 2, "b")], names=np.arange(3)
+    )
+    result = pd.Series([1, 2, 3], index=mi).unstack([1, 2])
+    expected = pd.DataFrame(
+        [[2.0, 1.0], [np.nan, 3.0]],
+        index=pd.Index(["x", "y"], name=0),
+        columns=pd.MultiIndex.from_tuples([(1, "a"), (2, "b")], names=[1, 2]),
+    )
+    tm.assert_frame_equal(result, expected)
