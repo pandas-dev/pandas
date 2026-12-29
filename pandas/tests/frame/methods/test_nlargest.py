@@ -210,3 +210,16 @@ class TestNLargestNSmallest:
             index=range(5),
         ).astype({"a": "float"})
         tm.assert_frame_equal(result, expected)
+
+    @pytest.mark.parametrize("dtype", ["float64", "Float64", "Int64", "datetime64[ns]"])
+    @pytest.mark.parametrize(
+        "method, expected_index", [("nlargest", [0, 2]), ("nsmallest", [0, 1])]
+    )
+    def test_nselect_missing_border_value(self, dtype, method, expected_index):
+        # GH#73366
+        df = pd.DataFrame(
+            {"a": pd.Series([1, None, None]).astype(dtype), "b": [0, 1, 2]}
+        )
+        result = getattr(df, method)(2, ["a", "b"])
+        expected = df.loc[expected_index]
+        tm.assert_frame_equal(result, expected)
