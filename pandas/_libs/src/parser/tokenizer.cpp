@@ -514,8 +514,15 @@ static int end_line(parser_t *self, int64_t remaining_input) {
       }
     }
   } else {
+    // header_end is the last header row, or with a multi-row header the row
+    // after it, which holds either index names or data
+    const bool multi_row_header =
+        self->header_end != static_cast<uint64_t>(self->header_start);
+    const uint64_t first_body_row =
+        self->header_end + (multi_row_header ? 0 : 1);
+
     // missing trailing delimiters
-    if ((self->header_done || self->lines >= self->header_end + 1) &&
+    if ((self->header_done || self->lines >= first_body_row) &&
         fields < ex_fields) {
       // The synthetic terminators take stream and word space but consume no
       // input, so reserving only for them would eat into tokenize_bytes'
