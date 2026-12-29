@@ -6,30 +6,29 @@
 Intro to data structures
 ************************
 
-We'll start with a quick, non-comprehensive overview of the fundamental data
-structures in pandas to get you started. The fundamental behavior about data
-types, indexing, axis labeling, and alignment apply across all of the
-objects. To get started, import NumPy and load pandas into your namespace:
+This section introduces pandas' main data structures. The same rules for data
+types, indexing, labels, and alignment apply to all of them. First, import
+NumPy and pandas:
 
 .. ipython:: python
 
    import numpy as np
    import pandas as pd
 
-Fundamentally, **data alignment is intrinsic**. The link
-between labels and data will not be broken unless done so explicitly by you.
+In pandas, **data is aligned by its labels**. Labels stay attached to their
+values unless you explicitly remove them.
 
-We'll give a brief intro to the data structures, then consider all of the broad
-categories of functionality and methods in separate sections.
+We'll introduce the data structures first, then cover their features in
+separate sections.
 
 .. _basics.series:
 
 Series
 ------
 
-:class:`Series` is a one-dimensional labeled array capable of holding any data
-type (integers, strings, floating point numbers, Python objects, etc.). The axis
-labels are collectively referred to as the **index**. The basic method to create a :class:`Series` is to call:
+A :class:`Series` is a one-dimensional array with labels. It can hold values of
+any type, such as integers, strings, or Python objects. Its labels are called
+the **index**. Create a :class:`Series` like this:
 
 .. code-block:: python
 
@@ -114,8 +113,8 @@ However, operations such as slicing will also slice the index.
 
 .. note::
 
-   We will address array-based indexing like ``s.iloc[[4, 3, 1]]``
-   in the :ref:`section on indexing <indexing>`.
+   For array-based indexing like ``s.iloc[[4, 3, 1]]``, see the
+   :ref:`section on indexing <indexing>`.
 
 Like a NumPy array, a pandas :class:`Series` has a single :attr:`~Series.dtype`.
 
@@ -199,9 +198,8 @@ not necessary. The same is true when working with :class:`Series` in pandas.
     np.exp(s)
 
 A key difference between :class:`Series` and ndarray is that operations between :class:`Series`
-automatically align the data based on label. Thus, you can write computations
-without giving consideration to whether the :class:`Series` involved have the same
-labels.
+automatically align the data based on label. So, you can write computations
+without checking whether the :class:`Series` involved have the same labels.
 
 .. ipython:: python
 
@@ -218,7 +216,7 @@ tools for working with labeled data.
 .. note::
 
     In general, we chose to make the default result of operations between
-    differently indexed objects yield the **union** of the indexes in order to
+    differently indexed objects yield the **union** of the indexes to
     avoid loss of information. Having an index label, though the data is
     missing, is typically important information as part of a computation. You
     of course have the option of dropping labels with missing data via the
@@ -270,8 +268,8 @@ pandas object. Like Series, DataFrame accepts many different kinds of input:
 Along with the data, you can optionally pass **index** (row labels) and
 **columns** (column labels) arguments. If you pass an index and / or columns,
 you are guaranteeing the index and / or columns of the resulting
-DataFrame. Thus, a dict of Series plus a specific index will discard all data
-not matching up to the passed index.
+DataFrame. For example, if you pass a dict of Series and an index, pandas
+drops any data that doesn't match the index.
 
 If axis labels are not passed, they will be constructed from the input data
 based on common sense rules.
@@ -446,7 +444,7 @@ Alternate constructors
 :meth:`DataFrame.from_dict` takes a dict of dicts or a dict of array-like sequences
 and returns a DataFrame. It operates like the :class:`DataFrame` constructor except
 for the ``orient`` parameter which is ``'columns'`` by default, but which can be
-set to ``'index'`` in order to use the dict keys as row labels.
+set to ``'index'`` to use the dict keys as row labels.
 
 
 .. ipython:: python
@@ -570,7 +568,7 @@ greater than 5, calculate the ratio, and plot:
 
 .. ipython:: python
 
-   @savefig basics_assign.png
+   @savefig basics_assign.svg
    (
        iris.query("SepalLength > 5")
        .assign(
@@ -659,10 +657,9 @@ Row selection, for example, returns a :class:`Series` whose index is the columns
    df.loc["b"]
    df.iloc[2]
 
-For a more exhaustive treatment of sophisticated label-based indexing and
-slicing, see the :ref:`section on indexing <indexing>`. We will address the
-fundamentals of reindexing / conforming to new sets of labels in the
-:ref:`section on reindexing <basics.reindexing>`.
+For more about label-based indexing and slicing, see the
+:ref:`section on indexing <indexing>`. For reindexing to a new set of labels,
+see the :ref:`section on reindexing <basics.reindexing>`.
 
 .. _dsintro.alignment:
 
@@ -688,8 +685,8 @@ row-wise. For example:
 
    df - df.iloc[0]
 
-For explicit control over the matching and broadcasting behavior, see the
-section on :ref:`flexible binary operations <basics.binop>`.
+For explicit control over the matching and broadcasting behavior, see
+:ref:`flexible binary operations <basics.binop>`.
 
 Arithmetic operations with scalars operate element-wise:
 

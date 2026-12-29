@@ -583,6 +583,39 @@ def test_buffer_rd_bytes_bad_unicode(c_parser_only):
         c_parser_only.read_csv(t, encoding="UTF-8")
 
 
+def test_buffer_rd_bytes_read_lookup_raises(c_parser_only):
+    # GH#49756 a failing lookup of .read inside the C reader segfaulted
+    class FlakyRead:
+        def __init__(self, ok):
+            self.buf = StringIO("a,b\n1,2\n")
+            self.ok = ok
+            self.lookups = 0
+
+        def __iter__(self):
+            return iter(self.buf)
+
+        @property
+        def read(self):
+            self.lookups += 1
+            if self.lookups > self.ok:
+                raise RuntimeError("read lookup failed")
+            return self.buf.read
+
+    expected = pd.DataFrame({"a": [1], "b": [2]})
+    # fail at each lookup in turn until one call succeeds, so the C reader's
+    # lookups are among those that failed
+    for ok in range(20):
+        try:
+            result = c_parser_only.read_csv(FlakyRead(ok))
+        except RuntimeError as err:
+            assert str(err) == "read lookup failed"
+        else:
+            tm.assert_frame_equal(result, expected)
+            break
+    else:
+        pytest.fail("read_csv never succeeded")
+
+
 @pytest.mark.parametrize("tar_suffix", [".tar", ".tar.gz"])
 def test_read_tarfile(c_parser_only, datapath, tar_suffix):
     # see gh-16530
@@ -667,7 +700,6 @@ def test_skipped_line_leading_blanks_not_kept(c_parser_only, data, kwargs):
     tm.assert_frame_equal(result, pd.DataFrame({"x": ["c"]}))
 
 
-@pytest.mark.skipif(WASM, reason="limited file system access on WASM")
 def test_file_handles_mmap(c_parser_only, csv1):
     # gh-14418
     #
@@ -2096,9 +2128,9 @@ def test_low_memory_reread_iterating_read_resumes(monkeypatch):
     # handle where the reader left it.  The non-ASCII text, over the reader's
     # read size, makes the bytes wrapper around StringIO hold decoded bytes
     # that its position does not count.
-    nrows = 20_000
+    nrows = 1_000
     col_b = ["x" if i in (3, 4) else str(i) for i in range(nrows)]
-    text = "\u00e9" * 7
+    text = "\u00e9" * 300
     rows = [f"{i},{col_b[i]},{text}" for i in range(nrows)]
     data = "a,b,c\n" + "\n".join(rows) + "\n"
     with monkeypatch.context() as m:
@@ -2131,9 +2163,9 @@ def test_low_memory_reread_compressed_path(
 def test_low_memory_codecs_reader_not_reread(monkeypatch):
     # GH#68706: seeking a codecs reader drops the text it has decoded ahead, so
     # a re-read would lose rows from the next chunk of an iterating read
-    nrows = 20_000
+    nrows = 1_000
     col_b = ["x" if i in (3, 4) else str(i) for i in range(nrows)]
-    text = "é" * 7
+    text = "é" * 300
     data = "a,b,c\n" + "".join(f"{i},{col_b[i]},{text}\n" for i in range(nrows))
     handle = codecs.getreader("utf-8")(BytesIO(data.encode()))
     with monkeypatch.context() as m:

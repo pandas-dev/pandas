@@ -1,5 +1,6 @@
 import re
 
+import numpy as np
 import pytest
 
 from pandas._libs import lib
@@ -7,6 +8,7 @@ from pandas.errors import (
     DataError,
     Pandas4Warning,
 )
+from pandas.errors.messages import REDUCTION_MESSAGE
 
 import pandas as pd
 import pandas._testing as tm
@@ -30,7 +32,9 @@ class TestNumericOnly:
                 "category_string": pd.Series(list("abc")).astype("category"),
                 "category_int": [7, 8, 9],
                 "datetime": pd.date_range("20130101", periods=3),
-                "datetimetz": pd.date_range("20130101", periods=3, tz="US/Eastern"),
+                "datetimetz": pd.date_range(
+                    "20130101", periods=3, tz="America/New_York"
+                ),
                 "timedelta": pd.timedelta_range("1 s", periods=3, freq="s"),
             },
             columns=[
@@ -65,8 +69,8 @@ class TestNumericOnly:
                     pd.Timestamp("2013-01-03 00:00:00"),
                 ],
                 "datetimetz": [
-                    pd.Timestamp("2013-01-01 12:00:00", tz="US/Eastern"),
-                    pd.Timestamp("2013-01-03 00:00:00", tz="US/Eastern"),
+                    pd.Timestamp("2013-01-01 12:00:00", tz="America/New_York"),
+                    pd.Timestamp("2013-01-03 00:00:00", tz="America/New_York"),
                 ],
             },
             index=pd.Index([1, 2], name="group"),
@@ -160,11 +164,10 @@ class TestNumericOnly:
                 [
                     "Categorical is not ordered",
                     f"Cannot perform {method} with non-ordered Categorical",
-                    f"category type does not support {method} operations",
                     re.escape(f"agg function failed [how->{method},dtype->object]"),
-                    # cumprod
-                    f"{method} is not supported for (str|object) dtype",
-                    f"dtype 'str' does not support operation '{method}'",
+                    REDUCTION_MESSAGE.format(
+                        dtype="(category|str|object)", name=method
+                    ),
                 ]
             )
             with pytest.raises(TypeError, match=msg):
@@ -172,10 +175,9 @@ class TestNumericOnly:
         elif method in ("sum", "mean", "median", "prod"):
             msg = "|".join(
                 [
-                    "category type does not support sum operations",
                     re.escape(f"agg function failed [how->{method},dtype->object]"),
                     re.escape(f"agg function failed [how->{method},dtype->string]"),
-                    f"dtype 'str' does not support operation '{method}'",
+                    REDUCTION_MESSAGE.format(dtype="(category|str)", name=method),
                 ]
             )
             with pytest.raises(TypeError, match=msg):
@@ -188,12 +190,12 @@ class TestNumericOnly:
             msg = "|".join(
                 [
                     "Categorical is not ordered",
-                    "category type does not support",
-                    f"{method} is not supported for (str|object) dtype",
+                    REDUCTION_MESSAGE.format(
+                        dtype="(category|str|object)", name=method
+                    ),
                     f"Cannot perform {method} with non-ordered Categorical",
                     re.escape(f"agg function failed [how->{method},dtype->object]"),
                     re.escape(f"agg function failed [how->{method},dtype->string]"),
-                    f"dtype 'str' does not support operation '{method}'",
                 ]
             )
             with pytest.raises(TypeError, match=msg):
@@ -216,7 +218,7 @@ class TestNumericOnly:
         ("cummin", True),
         ("cumprod", True),
         ("cumsum", True),
-        ("diff", False),
+        ("diff", True),
         ("ffill", False),
         ("first", True),
         ("idxmax", True),
@@ -228,7 +230,7 @@ class TestNumericOnly:
         ("min", True),
         ("nth", False),
         ("nunique", False),
-        ("pct_change", False),
+        ("pct_change", True),
         ("prod", True),
         ("quantile", True),
         ("rank", True),
@@ -281,16 +283,15 @@ def test_numeric_only(kernel, has_arg, numeric_only, keys):
 
         msg = "|".join(
             [
-                "not allowed for this dtype",
                 "cannot be performed against 'object' dtypes",
                 "must be a string or a real number",
                 "unsupported operand type",
-                f"{kernel} is not supported for object dtype",
+                REDUCTION_MESSAGE.format(dtype="object", name=kernel),
                 re.escape(f"agg function failed [how->{kernel},dtype->object]"),
             ]
         )
         if kernel == "quantile":
-            msg = "dtype 'object' does not support operation 'quantile'"
+            msg = REDUCTION_MESSAGE.format(dtype="object", name="quantile")
         elif kernel == "idxmin":
             msg = "'<' not supported between instances of 'type' and 'type'"
         elif kernel == "idxmax":
@@ -310,12 +311,6 @@ def test_numeric_only(kernel, has_arg, numeric_only, keys):
         with pytest.raises(
             TypeError, match="got an unexpected keyword argument 'numeric_only'"
         ):
-            method(*args, **kwargs)
-    else:
-        assert kernel in ("diff", "pct_change")
-        assert numeric_only is lib.no_default
-        # Doesn't have numeric_only argument and fails on nuisance columns
-        with pytest.raises(TypeError, match=r"unsupported operand type"):
             method(*args, **kwargs)
 
 
@@ -374,9 +369,9 @@ def test_deprecate_numeric_only_series(dtype, groupby_func, request):
     # that succeed should not be allowed to fail (without deprecation, at least)
     if groupby_func in fails_on_numeric_object and dtype is object:
         if groupby_func == "quantile":
-            msg = "dtype 'object' does not support operation 'quantile'"
+            msg = REDUCTION_MESSAGE.format(dtype="object", name="quantile")
         else:
-            msg = "is not supported for object dtype"
+            msg = REDUCTION_MESSAGE.format(dtype="object", name=groupby_func)
         with pytest.raises(TypeError, match=msg):
             method(*args)
     elif dtype is object:
@@ -406,6 +401,8 @@ def test_deprecate_numeric_only_series(dtype, groupby_func, request):
         "cummin",
         "cumprod",
         "cumsum",
+        "diff",
+        "pct_change",
     )
     if groupby_func not in has_numeric_only:
         msg = "got an unexpected keyword argument 'numeric_only'"
@@ -421,7 +418,7 @@ def test_deprecate_numeric_only_series(dtype, groupby_func, request):
         with pytest.raises(TypeError, match=msg):
             method(*args, numeric_only=True)
     elif dtype == bool and groupby_func == "quantile":
-        msg = "Cannot use quantile with bool dtype"
+        msg = REDUCTION_MESSAGE.format(dtype="bool", name="quantile")
         with pytest.raises(TypeError, match=msg):
             # GH#51424
             method(*args, numeric_only=False)
@@ -460,3 +457,43 @@ def test_ohlc_numeric_only_series_raises():
     msg = "Cannot use numeric_only=True with SeriesGroupBy.ohlc and non-numeric dtypes"
     with pytest.raises(TypeError, match=msg):
         gb.ohlc(numeric_only=True)
+
+
+@pytest.mark.parametrize(
+    "kernel, kwargs",
+    [("diff", {}), ("pct_change", {}), ("pct_change", {"freq": "D"})],
+)
+def test_diff_pct_change_numeric_only(kernel, kwargs):
+    # GH#56946
+    df = pd.DataFrame(
+        {
+            "str": list("abcd"),
+            "num": [1.0, 3.0, 2.0, 5.0],
+            "dt": pd.date_range("2020", periods=4),
+            "small": np.array([1, 2, 4, 8], dtype="int8"),
+        },
+        index=pd.date_range("2021", periods=4),
+    )
+    # a label shared by a numeric and a non-numeric column
+    df.columns = ["x", "x", "dt", "small"]
+    key = [1, 1, 2, 2]
+    gb = df.groupby(key)
+
+    msg = "|".join(["unsupported operand type", "not supported for dtype"])
+    with pytest.raises(TypeError, match=msg):
+        getattr(gb, kernel)(**kwargs)
+
+    result = getattr(gb, kernel)(numeric_only=True, **kwargs)
+    expected = getattr(df.iloc[:, [1, 3]].groupby(key), kernel)(**kwargs)
+    tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize("kernel", ["diff", "pct_change"])
+@pytest.mark.parametrize("selection", ["num", ["num", "str"]])
+def test_diff_pct_change_numeric_only_preserves_attrs(kernel, selection):
+    # GH#56946
+    df = pd.DataFrame({"num": [1.0, 3.0, 2.0, 5.0], "str": list("abcd")})
+    obj = df[selection]
+    obj.attrs = {"a": 1}
+    result = getattr(obj.groupby([1, 1, 2, 2]), kernel)(numeric_only=True)
+    assert result.attrs == {"a": 1}

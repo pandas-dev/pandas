@@ -415,7 +415,7 @@ class BaseExprVisitor(ast.NodeVisitor):
             self._source = node
             clean = self.preparser(node)
             try:
-                node = ast.fix_missing_locations(ast.parse(clean))
+                node = ast.parse(clean)
             except SyntaxError as e:
                 if any(iskeyword(x) for x in clean.split()):
                     e.msg = "Python keyword not valid identifier in numexpr query"

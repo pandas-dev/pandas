@@ -208,9 +208,9 @@ def convert_json_field_to_pandas_type(field) -> str | CategoricalDtype:
     'datetime64[ns]'
 
     >>> convert_json_field_to_pandas_type(
-    ...     {"name": "a_datetime_with_tz", "type": "datetime", "tz": "US/Central"}
+    ...     {"name": "a_datetime_with_tz", "type": "datetime", "tz": "America/Chicago"}
     ... )
-    'datetime64[ns, US/Central]'
+    'datetime64[ns, America/Chicago]'
     """
     typ = field["type"]
     if typ == "string":
@@ -415,7 +415,7 @@ def parse_table_schema(json, precise_float: bool) -> DataFrame:
     df.columns = range(len(names))
 
     if dict_records:
-        # a float name can miss its "data" key if the default parser perturbed it
+        # a float name can miss its "data" key if precise_float=False perturbed it
         #  (0.3 -> 0.30000000000000004) or to_json rounded it to double_precision;
         #  raise rather than return NaN
         unmatched = [

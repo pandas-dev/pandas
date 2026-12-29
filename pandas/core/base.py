@@ -35,7 +35,10 @@ from pandas.errors import (
     AbstractMethodError,
     Pandas4Warning,
 )
-from pandas.util._decorators import cache_readonly
+from pandas.util._decorators import (
+    cache_readonly,
+    deprecate_nonkeyword_arguments,
+)
 from pandas.util._exceptions import find_stack_level
 
 from pandas.core.dtypes.cast import (
@@ -71,6 +74,7 @@ from pandas.core import (
 from pandas.core.accessor import DirNamesMixin
 from pandas.core.arraylike import OpsMixin
 from pandas.core.arrays import ExtensionArray
+from pandas.core.arrays._utils import warn_unitless_to_numpy_dtype
 from pandas.core.construction import (
     ensure_wrapped_if_datetimelike,
     extract_array,
@@ -608,6 +612,7 @@ class IndexOpsMixin(OpsMixin):
         """
         raise AbstractMethodError(self)
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "dtype"])
     def to_numpy(
         self,
         dtype: npt.DTypeLike | None = None,
@@ -726,6 +731,7 @@ class IndexOpsMixin(OpsMixin):
             raise TypeError(
                 f"to_numpy() got an unexpected keyword argument '{bad_keys}'"
             )
+        warn_unitless_to_numpy_dtype(dtype)
 
         fillna = (
             na_value is not lib.no_default
@@ -1110,6 +1116,7 @@ class IndexOpsMixin(OpsMixin):
 
         return algorithms.map_array(arr, mapper, na_action=na_action)
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def value_counts(
         self,
         normalize: bool = False,

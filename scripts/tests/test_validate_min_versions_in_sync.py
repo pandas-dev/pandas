@@ -81,6 +81,22 @@ def test_get_toml_map_from_expands_nested_extras() -> None:
     }
 
 
+def test_get_toml_map_from_ignores_environment_markers() -> None:
+    toml_dic = {
+        "project": {
+            "optional-dependencies": {
+                "performance": [
+                    "bottleneck>=1.5.0",
+                    "numexpr>=2.11.0,!=2.14.1; sys_platform != 'emscripten'",
+                ],
+                "all": ["pandas[performance]"],
+            }
+        }
+    }
+    result = get_toml_map_from(toml_dic)
+    assert result == {"bottleneck": "1.5.0", "numexpr": "2.11.0"}
+
+
 def test_get_toml_map_from_conflicting_versions_raises() -> None:
     toml_dic = {
         "project": {

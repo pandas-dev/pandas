@@ -36,17 +36,17 @@ class TestSeriesValueCounts:
 
     def test_value_counts_datetime_tz(self, unit):
         values = [
-            pd.Timestamp("2011-01-01 09:00", tz="US/Eastern"),
-            pd.Timestamp("2011-01-01 10:00", tz="US/Eastern"),
-            pd.Timestamp("2011-01-01 11:00", tz="US/Eastern"),
-            pd.Timestamp("2011-01-01 09:00", tz="US/Eastern"),
-            pd.Timestamp("2011-01-01 09:00", tz="US/Eastern"),
-            pd.Timestamp("2011-01-01 11:00", tz="US/Eastern"),
+            pd.Timestamp("2011-01-01 09:00", tz="America/New_York"),
+            pd.Timestamp("2011-01-01 10:00", tz="America/New_York"),
+            pd.Timestamp("2011-01-01 11:00", tz="America/New_York"),
+            pd.Timestamp("2011-01-01 09:00", tz="America/New_York"),
+            pd.Timestamp("2011-01-01 09:00", tz="America/New_York"),
+            pd.Timestamp("2011-01-01 11:00", tz="America/New_York"),
         ]
 
         exp_idx = pd.DatetimeIndex(
             ["2011-01-01 09:00", "2011-01-01 11:00", "2011-01-01 10:00"],
-            tz="US/Eastern",
+            tz="America/New_York",
             name="xxx",
         ).as_unit(unit)
         exp = pd.Series([3, 2, 1], index=exp_idx, name="count")

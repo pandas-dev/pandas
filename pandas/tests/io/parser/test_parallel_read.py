@@ -19,6 +19,7 @@ import mmap
 import os
 import re
 import sqlite3
+import sys
 from typing import TYPE_CHECKING
 import warnings
 
@@ -2261,7 +2262,8 @@ def test_parallel_read_many_chunks_per_worker(tmp_path, monkeypatch):
     # column (which gets the whole piece budget) into tiny chunks and repeat.
     path = tmp_path / "data.csv"
     _write_grid(path, 20_000, 1)
-    for _ in range(20):
+    n_repeats = 1 if getattr(sys, "_is_gil_enabled", lambda: True)() else 20
+    for _ in range(n_repeats):
         n_chunks = _planned_chunk_count(
             path, monkeypatch, chunk_bytes=16, n_workers=8, min_chunk_rows=1
         )

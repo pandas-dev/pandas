@@ -5,7 +5,12 @@ from datetime import (
 )
 import pickle
 import zoneinfo
-from zoneinfo._zoneinfo import ZoneInfo as _ZoneInfo
+
+try:
+    from zoneinfo._zoneinfo import ZoneInfo as _ZoneInfo
+except ImportError:
+    # Pyodide 314 leaves the pure-python implementation out of its stdlib
+    _ZoneInfo = None
 
 from pandas.compat._optional import import_optional_dependency
 
@@ -126,7 +131,7 @@ cpdef inline object get_timezone(tzinfo tz):  # no-cython-lint
     """
     We need to do several things here:
     1) Distinguish between pytz and dateutil timezones
-    2) Not be over-specific (e.g. US/Eastern with/without DST is same *zone*
+    2) Not be over-specific (e.g. America/New_York with/without DST is same *zone*
        but a different tz object)
     3) Provide something to serialize when we're storing a datetime object
        in pytables.
@@ -362,6 +367,9 @@ cdef tzinfo get_zoneinfo_twin(tzinfo tz):
     -------
     zoneinfo._zoneinfo.ZoneInfo or None
     """
+    if _ZoneInfo is None:
+        return None
+
     if not is_zoneinfo(tz):
         # dateutil tzfile timezone
         key = get_dateutil_key(tz)
@@ -662,19 +670,19 @@ def tz_standardize(tz: tzinfo) -> tzinfo:
     --------
     >>> from datetime import datetime
     >>> from pytz import timezone
-    >>> tz = timezone('US/Pacific').normalize(
+    >>> tz = timezone('America/Los_Angeles').normalize(
     ...     datetime(2014, 1, 1, tzinfo=pytz.utc)
     ... ).tzinfo
     >>> tz
-    <DstTzInfo 'US/Pacific' PST-1 day, 16:00:00 STD>
+    <DstTzInfo 'America/Los_Angeles' PST-1 day, 16:00:00 STD>
     >>> tz_standardize(tz)
-    <DstTzInfo 'US/Pacific' LMT-1 day, 16:07:00 STD>
+    <DstTzInfo 'America/Los_Angeles' LMT-1 day, 16:07:00 STD>
 
-    >>> tz = timezone('US/Pacific')
+    >>> tz = timezone('America/Los_Angeles')
     >>> tz
-    <DstTzInfo 'US/Pacific' LMT-1 day, 16:07:00 STD>
+    <DstTzInfo 'America/Los_Angeles' LMT-1 day, 16:07:00 STD>
     >>> tz_standardize(tz)
-    <DstTzInfo 'US/Pacific' LMT-1 day, 16:07:00 STD>
+    <DstTzInfo 'America/Los_Angeles' LMT-1 day, 16:07:00 STD>
     """
     if treat_tz_as_pytz(tz) and pytz is not None:
         return pytz.timezone(str(tz))

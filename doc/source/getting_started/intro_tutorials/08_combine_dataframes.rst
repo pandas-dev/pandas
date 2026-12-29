@@ -23,13 +23,13 @@
                     <div class="card-body">
                         <p class="card-text">
 
-For this tutorial, air quality data about :math:`NO_2` is used, made available by
-`OpenAQ <https://openaq.org>`__ and downloaded using the
-`py-openaq <http://dhhagan.github.io/py-openaq/index.html>`__ package.
+This tutorial uses air quality data from `OpenAQ <https://openaq.org>`__,
+downloaded with the `py-openaq <http://dhhagan.github.io/py-openaq/index.html>`__
+package.
 
-The ``air_quality_no2_long.csv`` data set provides :math:`NO_2`
-values for the measurement stations *FR04014*, *BETR801* and *London
-Westminster* in respectively Paris, Antwerp and London.
+The ``air_quality_no2_long.csv`` file contains :math:`NO_2` measurements from
+stations *FR04014* (Paris), *BETR801* (Antwerp), and *London Westminster*
+(London).
 
 .. raw:: html
 
@@ -57,14 +57,14 @@ Westminster* in respectively Paris, Antwerp and London.
                 <div class="card-body">
                     <p class="card-text">
 
-For this tutorial, air quality data about Particulate
-matter less than 2.5 micrometers is used, made available by
-`OpenAQ <https://openaq.org>`__ and downloaded using the
-`py-openaq <http://dhhagan.github.io/py-openaq/index.html>`__ package.
+This tutorial also uses air quality data about particulate matter smaller
+than 2.5 micrometers (:math:`PM_{25}`) from `OpenAQ <https://openaq.org>`__,
+downloaded with the `py-openaq <http://dhhagan.github.io/py-openaq/index.html>`__
+package.
 
-The ``air_quality_pm25_long.csv`` data set provides :math:`PM_{25}`
-values for the measurement stations *FR04014*, *BETR801* and *London
-Westminster* in respectively Paris, Antwerp and London.
+The ``air_quality_pm25_long.csv`` file contains :math:`PM_{25}`
+measurements from stations *FR04014* (Paris), *BETR801* (Antwerp), and
+*London Westminster* (London).
 
 .. raw:: html
 
@@ -95,6 +95,7 @@ Concatenating objects
 ~~~~~~~~~~~~~~~~~~~~~
 
 .. image:: ../../_static/schemas/08_concat_row.svg
+   :alt: Diagram showing two tables concatenated by rows
    :align: center
 
 .. raw:: html
@@ -102,24 +103,23 @@ Concatenating objects
     <ul class="task-bullet">
         <li>
 
-I want to combine the measurements of :math:`NO_2` and :math:`PM_{25}`, two tables with a similar structure, in a single table.
+I want to combine the :math:`NO_2` and :math:`PM_{25}` measurements, two tables with the same structure, into one table.
 
 .. ipython:: python
 
     air_quality = pd.concat([air_quality_pm25, air_quality_no2], axis=0)
     air_quality.head()
 
-The :func:`~pandas.concat` function performs concatenation operations of multiple
-tables along one of the axes (row-wise or column-wise).
+Use :func:`~pandas.concat` to combine tables by rows or columns.
 
 .. raw:: html
 
         </li>
     </ul>
 
-By default concatenation is along axis 0, so the resulting table combines the rows
-of the input tables. Let’s check the shape of the original and the
-concatenated tables to verify the operation:
+By default, ``concat`` works along axis 0, so it stacks the rows of the
+input tables. Compare the shapes of the original and combined tables to
+check:
 
 .. ipython:: python
 
@@ -127,31 +127,26 @@ concatenated tables to verify the operation:
     print('Shape of the ``air_quality_no2`` table: ', air_quality_no2.shape)
     print('Shape of the resulting ``air_quality`` table: ', air_quality.shape)
 
-Hence, the resulting table has 3178 = 1110 + 2068 rows.
+The combined table has 3178 = 1110 + 2068 rows.
 
 .. note::
-    The **axis** argument will return in a number of pandas
-    methods that can be applied **along an axis**. A ``DataFrame`` has two
-    corresponding axes: the first running vertically downwards across rows
-    (axis 0), and the second running horizontally across columns (axis 1).
-    Most operations like concatenation or summary statistics are by default
-    across rows (axis 0), but can be applied across columns as well.
+    Many pandas methods use the **axis** argument to choose whether to work
+    across rows or columns. In a ``DataFrame``, axis 0 runs down the rows and
+    axis 1 runs across the columns. By default, concatenation and summary
+    statistics work along axis 0, but you can choose axis 1 instead.
 
-Sorting the table on the datetime information also illustrates the
-combination of both tables, with the ``parameter`` column defining the
-origin of the table (either ``no2`` from table ``air_quality_no2`` or
-``pm25`` from table ``air_quality_pm25``):
+Sorting by date shows rows from both tables mixed together. The
+``parameter`` column shows where each row came from: ``no2`` from
+``air_quality_no2`` or ``pm25`` from ``air_quality_pm25``:
 
 .. ipython:: python
 
     air_quality = air_quality.sort_values("date.utc")
     air_quality.head()
 
-In this specific example, the ``parameter`` column provided by the data
-ensures that each of the original tables can be identified. This is not
-always the case. The ``concat`` function provides a convenient solution
-with the ``keys`` argument, adding an additional (hierarchical) row
-index. For example:
+Here, the ``parameter`` column identifies the original table, but data
+won't always have a column like that. Instead, you can pass the ``keys``
+argument to ``concat``, which adds another level to the row index:
 
 .. ipython:: python
 
@@ -159,22 +154,18 @@ index. For example:
     air_quality_.head()
 
 .. note::
-    The existence of multiple row/column indices at the same time
-    has not been mentioned within these tutorials. *Hierarchical indexing*
-    or *MultiIndex* is an advanced and powerful pandas feature to analyze
-    higher dimensional data.
-
-    Multi-indexing is out of scope for this pandas introduction. For the
-    moment, remember that the function ``reset_index`` can be used to
-    convert any level of an index to a column, e.g.
-    ``air_quality.reset_index(level=0)``
+    An index with more than one level is called a *hierarchical index*
+    or *MultiIndex*. It is an advanced feature for working with data that
+    has more than two dimensions, and these tutorials don't cover it. For
+    now, know that ``reset_index`` turns any level of an index into a
+    column, for example ``air_quality.reset_index(level=0)``.
 
     .. raw:: html
 
         <div class="d-flex flex-row  gs-torefguide">
             <span class="badge badge-info">To user guide</span>
 
-    Feel free to dive into the world of multi-indexing at the user guide section on :ref:`advanced indexing <advanced>`.
+    To learn more, see :ref:`advanced indexing <advanced>`.
 
     .. raw:: html
 
@@ -185,9 +176,8 @@ index. For example:
     <div class="d-flex flex-row gs-torefguide">
         <span class="badge badge-info">To user guide</span>
 
-More options on table concatenation (row and column
-wise) and how ``concat`` can be used to define the logic (union or
-intersection) of the indexes on the other axes is provided at the section on
+For more ways to concatenate tables by rows or columns, including how
+``concat`` combines the other axis (union or intersection), see
 :ref:`object concatenation <merging.concat>`.
 
 .. raw:: html
@@ -198,6 +188,7 @@ Join tables using a common identifier
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 .. image:: ../../_static/schemas/08_merge_left.svg
+   :alt: Diagram showing a left merge of two tables
    :align: center
 
 .. raw:: html
@@ -205,11 +196,11 @@ Join tables using a common identifier
     <ul class="task-bullet">
         <li>
 
-Add the station coordinates, provided by the stations metadata table, to the corresponding rows in the measurements table.
+Add the station coordinates from the stations table to the matching rows of the measurements table.
 
 .. warning::
-    The air quality measurement station coordinates are stored in a data
-    file ``air_quality_stations.csv``, downloaded using the
+    The station coordinates are in ``air_quality_stations.csv``,
+    downloaded with the
     `py-openaq <http://dhhagan.github.io/py-openaq/index.html>`__ package.
 
 .. ipython:: python
@@ -218,10 +209,10 @@ Add the station coordinates, provided by the stations metadata table, to the cor
     stations_coord.head()
 
 .. note::
-    The stations used in this example (FR04014, BETR801 and London
-    Westminster) are just three entries enlisted in the metadata table. We
-    only want to add the coordinates of these three to the measurements
-    table, each on the corresponding rows of the ``air_quality`` table.
+    The stations table lists more stations than the three in this
+    example (FR04014, BETR801, and London Westminster). We only want to
+    add coordinates for these three, each to its matching rows in
+    ``air_quality``.
 
 .. ipython:: python
 
@@ -232,14 +223,12 @@ Add the station coordinates, provided by the stations metadata table, to the cor
     air_quality = pd.merge(air_quality, stations_coord, how="left", on="location")
     air_quality.head()
 
-Using the :meth:`~pandas.merge` function, for each of the rows in the
-``air_quality`` table, the corresponding coordinates are added from the
-``air_quality_stations_coord`` table. Both tables have the column
-``location`` in common which is used as a key to combine the
-information. By choosing the ``left`` join, only the locations available
-in the ``air_quality`` (left) table, i.e. FR04014, BETR801 and London
-Westminster, end up in the resulting table. The ``merge`` function
-supports multiple join options similar to database-style operations.
+The :meth:`~pandas.merge` function adds the matching coordinates from
+``stations_coord`` to each row of ``air_quality``. Both tables have a
+``location`` column, which is used as the key to match rows. With a
+``left`` join, only locations in the ``air_quality`` (left) table end up
+in the result: FR04014, BETR801, and London Westminster. ``merge``
+supports other join types, like those in databases.
 
 .. raw:: html
 
@@ -251,11 +240,11 @@ supports multiple join options similar to database-style operations.
     <ul class="task-bullet">
         <li>
 
-Add the parameters' full description and name, provided by the parameters metadata table, to the measurements table.
+Add each parameter's full name and description from the parameters table to the measurements table.
 
 .. warning::
-    The air quality parameters metadata are stored in a data file
-    ``air_quality_parameters.csv``, downloaded using the
+    The parameter descriptions are in ``air_quality_parameters.csv``,
+    downloaded with the
     `py-openaq <http://dhhagan.github.io/py-openaq/index.html>`__ package.
 
 .. ipython:: python
@@ -269,12 +258,10 @@ Add the parameters' full description and name, provided by the parameters metada
                            how='left', left_on='parameter', right_on='id')
     air_quality.head()
 
-Compared to the previous example, there is no common column name.
-However, the ``parameter`` column in the ``air_quality`` table and the
-``id`` column in the ``air_quality_parameters`` table both provide the
-measured variable in a common format. The ``left_on`` and ``right_on``
-arguments are used here (instead of just ``on``) to make the link
-between the two tables.
+Unlike the previous example, the tables don't share a column name.
+Instead, the ``parameter`` column in ``air_quality`` and the ``id``
+column in ``air_quality_parameters`` hold the same values. Use
+``left_on`` and ``right_on``, instead of ``on``, to match them.
 
 .. raw:: html
 
@@ -287,8 +274,8 @@ between the two tables.
         <span class="badge badge-info">To user guide</span>
 
 pandas also supports inner, outer, and right joins.
-More information on join/merge of tables is provided in the user guide section on
-:ref:`database style merging of tables <merging.join>`. Or have a look at the
+For more about joining tables, see
+:ref:`database style merging of tables <merging.join>` or the
 :ref:`comparison with SQL<compare_with_sql.join>` page.
 
 .. raw:: html
@@ -300,10 +287,8 @@ More information on join/merge of tables is provided in the user guide section o
     <div class="shadow gs-callout gs-callout-remember">
         <h4>REMEMBER</h4>
 
--  Multiple tables can be concatenated column-wise or row-wise using
-   the ``concat`` function.
--  For database-like merging/joining of tables, use the ``merge``
-   function.
+-  Use ``concat`` to combine tables by rows or columns.
+-  Use ``merge`` to join tables, as in a database.
 
 .. raw:: html
 
@@ -314,7 +299,7 @@ More information on join/merge of tables is provided in the user guide section o
     <div class="d-flex flex-row gs-torefguide">
         <span class="badge badge-info">To user guide</span>
 
-See the user guide for a full description of the various :ref:`facilities to combine data tables <merging>`.
+For a full description, see :ref:`facilities to combine data tables <merging>`.
 
 .. raw:: html
 

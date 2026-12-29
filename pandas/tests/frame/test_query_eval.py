@@ -95,15 +95,11 @@ class TestCompat:
 
         if NUMEXPR_BLOCKED_VERSION is not None:
             msg = (
-                rf"numexpr {NUMEXPR_BLOCKED_VERSION} is installed, but can "
-                r"silently return incorrect results"
+                rf"numexpr {NUMEXPR_BLOCKED_VERSION} is installed, but is older "
+                r"than the minimum supported version"
             )
         else:
-            msg = (
-                r"'numexpr' is not installed or an unsupported version. "
-                r"Cannot use engine='numexpr' for query/eval if 'numexpr' is "
-                r"not installed"
-            )
+            msg = r"'numexpr' is not installed. Cannot use engine='numexpr'."
         with pytest.raises(ImportError, match=msg):
             df.query("A>0", engine="numexpr")
         with pytest.raises(ImportError, match=msg):
@@ -2170,7 +2166,7 @@ def test_query_not_scalar_keeps_bool_mask(expr, expected_rows, engine):
 )
 def test_query_tz_aware_compared_to_naive_string(op, func, engine, parser):
     # GH#26236 the string is localized to the column's tz, as in a plain comparison
-    dti = pd.date_range("2000-01-01", periods=3, tz="US/Eastern", name="idx")
+    dti = pd.date_range("2000-01-01", periods=3, tz="America/New_York", name="idx")
     df = pd.DataFrame({"dt": dti}, index=dti)
     expected = df[func(df["dt"], "2000-01-02")]
 

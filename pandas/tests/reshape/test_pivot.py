@@ -11,6 +11,8 @@ import pytest
 
 from pandas._config import using_string_dtype
 
+from pandas.errors.messages import REDUCTION_MESSAGE
+
 import pandas as pd
 import pandas._testing as tm
 from pandas.api.types import CategoricalDtype
@@ -640,7 +642,7 @@ class TestPivotTable:
                         datetime(2013, 1, 1, 9, 0),
                         datetime(2013, 1, 2, 9, 0),
                     ],
-                    dtype=f"M8[{unit}, US/Pacific]",
+                    dtype=f"M8[{unit}, America/Los_Angeles]",
                 ),
                 "dt2": pd.DatetimeIndex(
                     [
@@ -666,7 +668,7 @@ class TestPivotTable:
         exp_idx = pd.DatetimeIndex(
             ["2013/01/01 09:00", "2013/01/02 09:00"],
             name="dt1",
-            dtype=f"M8[{unit}, US/Pacific]",
+            dtype=f"M8[{unit}, America/Los_Angeles]",
         )
         expected = pd.DataFrame(
             [[0, 2, 0, 2], [1, 3, 1, 3]],
@@ -698,23 +700,33 @@ class TestPivotTable:
             [
                 {
                     "uid": "aa",
-                    "ts": pd.Timestamp("2016-08-12 13:00:00-0700", tz="US/Pacific"),
+                    "ts": pd.Timestamp(
+                        "2016-08-12 13:00:00-0700", tz="America/Los_Angeles"
+                    ),
                 },
                 {
                     "uid": "aa",
-                    "ts": pd.Timestamp("2016-08-12 08:00:00-0700", tz="US/Pacific"),
+                    "ts": pd.Timestamp(
+                        "2016-08-12 08:00:00-0700", tz="America/Los_Angeles"
+                    ),
                 },
                 {
                     "uid": "aa",
-                    "ts": pd.Timestamp("2016-08-12 14:00:00-0700", tz="US/Pacific"),
+                    "ts": pd.Timestamp(
+                        "2016-08-12 14:00:00-0700", tz="America/Los_Angeles"
+                    ),
                 },
                 {
                     "uid": "aa",
-                    "ts": pd.Timestamp("2016-08-25 11:00:00-0700", tz="US/Pacific"),
+                    "ts": pd.Timestamp(
+                        "2016-08-25 11:00:00-0700", tz="America/Los_Angeles"
+                    ),
                 },
                 {
                     "uid": "aa",
-                    "ts": pd.Timestamp("2016-08-25 13:00:00-0700", tz="US/Pacific"),
+                    "ts": pd.Timestamp(
+                        "2016-08-25 13:00:00-0700", tz="America/Los_Angeles"
+                    ),
                 },
             ]
         )
@@ -732,15 +744,15 @@ class TestPivotTable:
         expected = pd.DataFrame(
             [
                 [
-                    pd.Timestamp("2016-08-12 08:00:00-0700", tz="US/Pacific"),
-                    pd.Timestamp("2016-08-25 11:00:00-0700", tz="US/Pacific"),
+                    pd.Timestamp("2016-08-12 08:00:00-0700", tz="America/Los_Angeles"),
+                    pd.Timestamp("2016-08-25 11:00:00-0700", tz="America/Los_Angeles"),
                 ]
             ],
             index=pd.Index(["aa"], name="uid"),
             columns=pd.DatetimeIndex(
                 [
-                    pd.Timestamp("2016-08-12 00:00:00", tz="US/Pacific"),
-                    pd.Timestamp("2016-08-25 00:00:00", tz="US/Pacific"),
+                    pd.Timestamp("2016-08-12 00:00:00", tz="America/Los_Angeles"),
+                    pd.Timestamp("2016-08-25 00:00:00", tz="America/Los_Angeles"),
                 ],
                 name="ts",
             ),
@@ -1020,7 +1032,7 @@ class TestPivotTable:
     def test_margins_raises_on_nuisance(self, data, kwargs, using_infer_string):
         msg = re.escape("agg function failed [how->mean,dtype->")
         if using_infer_string:
-            msg = "dtype 'str' does not support operation 'mean'"
+            msg = REDUCTION_MESSAGE.format(dtype="str", name="mean")
         with pytest.raises(TypeError, match=msg):
             data.pivot_table(margins=True, aggfunc="mean", **kwargs)
 
@@ -1745,7 +1757,7 @@ class TestPivotTable:
                 "2011-07-19 08:00:00",
                 "2011-07-19 09:00:00",
             ],
-            dtype="M8[ns, US/Pacific]",
+            dtype="M8[ns, America/Los_Angeles]",
             name="dt1",
         )
         dates2 = pd.DatetimeIndex(

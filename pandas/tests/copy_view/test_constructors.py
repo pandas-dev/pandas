@@ -286,6 +286,15 @@ def test_dataframe_from_series_or_index_different_dtype(index_or_series):
     assert df._mgr._has_no_reference(0)
 
 
+@pytest.mark.parametrize("dtype", ["int32", "Float64", "Int64", "M8[ns]"])
+def test_dataframe_from_series_or_index_dtype_dict(index_or_series, dtype):
+    # GH#71142 keep the input's refs only if the cast result views it
+    obj = index_or_series([1, 2], dtype="int64")
+    df = pd.DataFrame(obj, dtype={0: dtype})
+    shares = np.shares_memory(get_array(obj), get_array(df, 0))
+    assert df._mgr._has_no_reference(0) is not shares
+
+
 def test_dataframe_from_series_dont_infer_datetime():
     ser = pd.Series(
         [pd.Timestamp("2019-12-31"), pd.Timestamp("2020-12-31")], dtype=object
@@ -340,12 +349,15 @@ def test_dataframe_from_numpy_array_ea_dtype(copy, shape):
         assert result.flags.c_contiguous
 
 
+@pytest.mark.parametrize("as_mapping", [False, True])
 @pytest.mark.parametrize("dtype", ["Int64", "datetime64[ns, UTC]"])
 @pytest.mark.parametrize("copy", [False, None, True])
-def test_dataframe_from_dict_of_numpy_array_ea_dtype(copy, dtype):
-    # GH#52338
+def test_dataframe_from_dict_of_numpy_array_ea_dtype(copy, dtype, as_mapping):
+    # GH#52338, GH#71142
     arr = np.ones(4, dtype="int64")
-    df = pd.DataFrame({"a": arr}, dtype=dtype, copy=copy)
+    df = pd.DataFrame(
+        {"a": arr}, dtype={"a": dtype} if as_mapping else dtype, copy=copy
+    )
 
     assert np.shares_memory(get_array(df, "a"), arr) is (copy is False)
 
@@ -380,6 +392,17 @@ def test_dataframe_from_object_array_python_string_dtype():
 
     df.iloc[0, 0] = "z"
     assert arr.tolist() == ["a", "b"]
+
+
+@pytest.mark.parametrize("copy", [False, None, True])
+def test_dataframe_from_dict_of_object_array_inferred_python_string(copy):
+    # GH#73107 inferring python-storage str from arr can wrap it
+    arr = np.array(["a", "b"], dtype=object)
+    with pd.option_context("mode.string_storage", "python"):
+        df = pd.DataFrame({"a": arr, "b": arr}, copy=copy)
+
+    df.iloc[0, 0] = "z"
+    assert (arr[0] == "z") is (copy is False)
 
 
 @pytest.mark.parametrize(

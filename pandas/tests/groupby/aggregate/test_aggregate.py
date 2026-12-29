@@ -13,6 +13,7 @@ from pandas.errors import (
     Pandas4Warning,
     SpecificationError,
 )
+from pandas.errors.messages import REDUCTION_MESSAGE
 import pandas.util._test_decorators as td
 
 from pandas.core.dtypes.common import is_integer_dtype
@@ -639,19 +640,19 @@ def test_order_aggregate_multiple_funcs():
     tm.assert_index_equal(result, expected)
 
 
-def test_ohlc_ea_dtypes(any_numeric_ea_dtype):
-    # GH#37493
+def test_ohlc_ea_dtypes(any_numeric_ea_and_arrow_dtype):
+    # GH#37493, GH#71940
     df = pd.DataFrame(
         {"a": [1, 1, 2, 3, 4, 4], "b": [22, 11, pd.NA, 10, 20, pd.NA]},
-        dtype=any_numeric_ea_dtype,
+        dtype=any_numeric_ea_and_arrow_dtype,
     )
     gb = df.groupby("a")
     result = gb.ohlc()
     expected = pd.DataFrame(
         [[22, 22, 11, 11], [pd.NA] * 4, [10] * 4, [20] * 4],
         columns=pd.MultiIndex.from_product([["b"], ["open", "high", "low", "close"]]),
-        index=pd.Index([1, 2, 3, 4], dtype=any_numeric_ea_dtype, name="a"),
-        dtype=any_numeric_ea_dtype,
+        index=pd.Index([1, 2, 3, 4], dtype=any_numeric_ea_and_arrow_dtype, name="a"),
+        dtype=any_numeric_ea_and_arrow_dtype,
     )
     tm.assert_frame_equal(result, expected)
 
@@ -1844,7 +1845,7 @@ def test_groupby_complex_raises(func):
     # GH#43701, GH#43770 median/skew/kurt must raise, not discard the
     #  imaginary part
     data = pd.Series(np.arange(20).reshape(10, 2).dot([1, 2j]))
-    msg = f"dtype 'complex128' does not support operation '{func}'"
+    msg = REDUCTION_MESSAGE.format(dtype="complex128", name=func)
     with pytest.raises(TypeError, match=msg):
         data.groupby(data.index % 2).agg(func)
 

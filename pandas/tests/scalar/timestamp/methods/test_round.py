@@ -43,12 +43,12 @@ class TestTimestampRound:
         assert result == expected
 
     def test_round_tzaware(self):
-        dt = Timestamp("20130101 09:10:11", tz="US/Eastern")
+        dt = Timestamp("20130101 09:10:11", tz="America/New_York")
         result = dt.round("D")
-        expected = Timestamp("20130101", tz="US/Eastern")
+        expected = Timestamp("20130101", tz="America/New_York")
         assert result == expected
 
-        dt = Timestamp("20130101 09:10:11", tz="US/Eastern")
+        dt = Timestamp("20130101 09:10:11", tz="America/New_York")
         result = dt.round("s")
         assert result == dt
 

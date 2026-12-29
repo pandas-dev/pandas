@@ -20,6 +20,7 @@ from pandas.core.dtypes.generic import (
 )
 
 from pandas.core.base import PandasObject
+from pandas.core.indexes.api import Index
 
 if TYPE_CHECKING:
     from collections.abc import (
@@ -36,7 +37,6 @@ if TYPE_CHECKING:
 
     from pandas import (
         DataFrame,
-        Index,
         Series,
     )
     from pandas.core.groupby.generic import DataFrameGroupBy
@@ -200,10 +200,9 @@ def hist_frame(
         y labels rotated 90 degrees clockwise.
     ax : Matplotlib axes object, default None
         The axes to plot the histogram on.
-    sharex : bool, default True if ax is None else False
+    sharex : bool, default False
         In case subplots=True, share x axis and set some x axis labels to
-        invisible; defaults to True if ax is None otherwise False if an ax
-        is passed in.
+        invisible.
         Note that passing in both an ax and sharex=True will alter all x axis
         labels for all subplots in a figure.
     sharey : bool, default False
@@ -815,6 +814,9 @@ class PlotAccessor(PandasObject):
         - 'pie' : pie plot
         - 'scatter' : scatter plot (DataFrame only)
         - 'hexbin' : hexbin plot (DataFrame only)
+
+        Each kind is also available as a method, e.g. ``plot.bar()`` is
+        equivalent to ``plot(kind="bar")``.
     by : str or sequence of str, optional
         Column label(s) in the DataFrame to group by. Only used if
         ``kind="hist"`` or ``kind="box"``; ignored for other kinds.
@@ -1163,6 +1165,9 @@ class PlotAccessor(PandasObject):
             - 'pie' : pie plot
             - 'scatter' : scatter plot (DataFrame only)
             - 'hexbin' : hexbin plot (DataFrame only)
+
+            Each kind is also available as a method, e.g. ``plot.bar()`` is
+            equivalent to ``plot(kind="bar")``.
         by : str or sequence of str, optional
             Column label(s) in the DataFrame to group by. Only used if
             ``kind="hist"`` or ``kind="box"``; ignored for other kinds.
@@ -1431,8 +1436,9 @@ class PlotAccessor(PandasObject):
                         raise ValueError(
                             "label should be list-like and same length as y"
                         )
-                    label_name = label_kw or data.columns
-                    data.columns = label_name
+                    if label_kw:
+                        # GH#18484 legend labels, not a new axis to tupleize
+                        data.columns = Index(label_kw, tupleize_cols=False)
 
         return plot_backend.plot(data, kind=kind, **kwargs)
 
@@ -1445,6 +1451,8 @@ class PlotAccessor(PandasObject):
     ) -> PlotAccessor:
         """
         Make a line plot of a Series or DataFrame.
+
+        Equivalent to ``plot(kind="line")``.
 
         This function is useful to plot lines using DataFrame's values
         as coordinates.
@@ -1560,6 +1568,8 @@ class PlotAccessor(PandasObject):
     ) -> PlotAccessor:
         """
         Make a vertical bar plot.
+
+        Equivalent to ``plot(kind="bar")``.
 
         A bar plot is a plot that presents categorical data with
         rectangular bars with lengths proportional to the values that they
@@ -1707,6 +1717,8 @@ class PlotAccessor(PandasObject):
         """
         Make a horizontal bar plot.
 
+        Equivalent to ``plot(kind="barh")``.
+
         A horizontal bar plot is a plot that presents quantitative data with
         rectangular bars with lengths proportional to the values that they
         represent. A bar plot shows comparisons among discrete categories. One
@@ -1845,6 +1857,8 @@ class PlotAccessor(PandasObject):
         r"""
         Make a box plot of the DataFrame columns.
 
+        Equivalent to ``plot(kind="box")``.
+
         A box plot is a method for graphically depicting groups of numerical
         data through their quartiles.
         The box extends from the Q1 to Q3 quartile values of the data,
@@ -1907,10 +1921,15 @@ class PlotAccessor(PandasObject):
         return self(kind="box", by=by, **kwargs)
 
     def hist(
-        self, by: IndexLabel | None = None, bins: int = 10, **kwargs
+        self,
+        by: IndexLabel | None = None,
+        bins: int | str | Sequence[float] = 10,
+        **kwargs,
     ) -> PlotAccessor:
         """
         Make one histogram of the DataFrame's columns.
+
+        Equivalent to ``plot(kind="hist")``.
 
         A histogram is a representation of the distribution of data.
         This function groups the values of all given Series in the DataFrame
@@ -1921,8 +1940,9 @@ class PlotAccessor(PandasObject):
         ----------
         by : str or sequence, optional
             Column in the DataFrame to group by.
-        bins : int, default 10
-            Number of histogram bins to be used.
+        bins : int, str or sequence, default 10
+            Number of histogram bins to be used, a binning strategy accepted by
+            :func:`numpy.histogram_bin_edges` such as ``"auto"``, or the bin edges.
         **kwargs
             Additional keyword arguments, such as ``ax``, ``figsize``,
             ``title`` and ``legend``, are documented in
@@ -1980,6 +2000,8 @@ class PlotAccessor(PandasObject):
         """
         Make a Kernel Density Estimate plot using Gaussian kernels.
 
+        Equivalent to ``plot(kind="kde")``.
+
         In statistics, `kernel density estimation`_ (KDE) is a non-parametric
         way to estimate the probability density function (PDF) of a random
         variable. This function uses Gaussian kernels and includes automatic
@@ -2001,8 +2023,18 @@ class PlotAccessor(PandasObject):
             KDE is evaluated at the points passed. If `ind` is an integer,
             `ind` number of equally spaced points are used.
         weights : NumPy array, optional
-            Weights of datapoints. This must be the same shape as datapoints.
-            If None (default), the samples are assumed to be equally weighted.
+            Weights of datapoints. If None (default), the samples are assumed
+            to be equally weighted. For a Series, this must be a one-dimensional
+            array with the same length as the Series. For a DataFrame, a
+            one-dimensional array with the same number of rows as the DataFrame
+            is applied to each column. For a DataFrame with multiple columns, a
+            two-dimensional array with the same number of rows as the DataFrame
+            can specify weights for each column; its columns correspond to the
+            plotted columns in plotting order, as non-plottable columns are
+            dropped before plotting. Missing values in the data are dropped
+            together with their corresponding weights. See
+            ``scipy.stats.gaussian_kde`` for details on weight requirements
+            and normalization.
         **kwargs
             Additional keyword arguments, such as ``ax``, ``figsize``,
             ``title`` and ``legend``, are documented in
@@ -2056,6 +2088,14 @@ class PlotAccessor(PandasObject):
 
             >>> ax = s.plot.kde(ind=[1, 2, 3, 4, 5])
 
+        Weights can be specified to adjust the contribution of each datapoint:
+
+        .. plot::
+            :context: close-figs
+
+            >>> weights = np.array([1, 2, 1, 2, 1, 1, 4])
+            >>> ax = s.plot.kde(weights=weights)
+
         For DataFrame, it works in the same way:
 
         .. plot::
@@ -2090,6 +2130,17 @@ class PlotAccessor(PandasObject):
             :context: close-figs
 
             >>> ax = df.plot.kde(ind=[1, 2, 3, 4, 5, 6])
+
+        For a DataFrame with multiple columns, weights can be specified
+        separately for each column with a two-dimensional array:
+
+        .. plot::
+            :context: close-figs
+
+            >>> weights = np.array(
+            ...     [[1, 2], [2, 1], [1, 3], [2, 1], [1, 2], [1, 1], [4, 1]]
+            ... )
+            >>> ax = df.plot.kde(weights=weights)
         """
         return self(kind="kde", bw_method=bw_method, ind=ind, weights=weights, **kwargs)
 
@@ -2104,6 +2155,8 @@ class PlotAccessor(PandasObject):
     ) -> PlotAccessor:
         """
         Make a stacked area plot.
+
+        Equivalent to ``plot(kind="area")``.
 
         An area plot displays quantitative data visually.
         This function wraps the matplotlib area function.
@@ -2188,6 +2241,8 @@ class PlotAccessor(PandasObject):
         """
         Make a pie plot.
 
+        Equivalent to ``plot(kind="pie")``.
+
         A pie plot is a proportional representation of the numerical data in a
         column. This function wraps :meth:`matplotlib.pyplot.pie` for the
         specified column. If no column reference is passed and
@@ -2255,6 +2310,8 @@ class PlotAccessor(PandasObject):
     ) -> PlotAccessor:
         """
         Make a scatter plot with varying marker point size and color.
+
+        Equivalent to ``plot(kind="scatter")``.
 
         The coordinates of each point are defined by two dataframe columns and
         filled circles are used to represent each point. This kind of plot is
@@ -2354,6 +2411,8 @@ class PlotAccessor(PandasObject):
     ) -> PlotAccessor:
         """
         Make a hexagonal binning plot.
+
+        Equivalent to ``plot(kind="hexbin")``.
 
         Generate a hexagonal binning plot of `x` versus `y`. If `C` is `None`
         (the default), this is a histogram of the number of occurrences

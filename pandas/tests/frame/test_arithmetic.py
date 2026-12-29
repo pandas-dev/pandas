@@ -11,7 +11,6 @@ import re
 import numpy as np
 import pytest
 
-from pandas.compat._optional import import_optional_dependency
 from pandas.errors import Pandas4Warning
 
 import pandas as pd
@@ -21,7 +20,6 @@ from pandas.tests.frame.common import (
     _check_mixed_float,
     _check_mixed_int,
 )
-from pandas.util.version import Version
 
 
 @pytest.fixture
@@ -1160,8 +1158,6 @@ class TestFrameArithmetic:
             (operator.mod, "complex128"),
         }
 
-        ne = import_optional_dependency("numexpr", errors="ignore")
-        ne_warns_on_op = ne is not None and Version(ne.__version__) < Version("2.13.1")
         if (op, dtype) in invalid:
             warn = None
             if (dtype == "<M8[ns]" and op == operator.add) or (
@@ -1190,15 +1186,7 @@ class TestFrameArithmetic:
 
         elif (op, dtype) in skip:
             if op in [operator.add, operator.mul]:
-                if (
-                    expr.USE_NUMEXPR
-                    and switch_numexpr_min_elements == 0
-                    and ne_warns_on_op
-                ):
-                    warn = UserWarning
-                else:
-                    warn = None
-                with tm.assert_produces_warning(warn, match="evaluating in Python"):
+                with tm.assert_produces_warning(None):
                     op(df, elem.value)
 
             else:
@@ -1303,7 +1291,7 @@ def test_frame_single_columns_object_sum_axis_1():
 
 class TestFrameArithmeticUnsorted:
     def test_frame_add_tz_mismatch_converts_to_utc(self):
-        rng = pd.date_range("1/1/2011", periods=10, freq="h", tz="US/Eastern")
+        rng = pd.date_range("1/1/2011", periods=10, freq="h", tz="America/New_York")
         df = pd.DataFrame(
             np.random.default_rng(2).standard_normal(len(rng)), index=rng, columns=["a"]
         )
@@ -1438,7 +1426,7 @@ class TestFrameArithmeticUnsorted:
     def test_add_with_dti_mismatched_tzs(self):
         base = pd.DatetimeIndex(["2011-01-01", "2011-01-02", "2011-01-03"], tz="UTC")
         idx1 = base.tz_convert("Asia/Tokyo")[:2]
-        idx2 = base.tz_convert("US/Eastern")[1:]
+        idx2 = base.tz_convert("America/New_York")[1:]
 
         df1 = pd.DataFrame({"A": [1, 2]}, index=idx1)
         df2 = pd.DataFrame({"A": [1, 1]}, index=idx2)
@@ -2528,3 +2516,48 @@ def test_arithmetic_mismatched_datetime_units(axis):
     result2 = df2 + df
     expected2 = (values * 2).set_axis(right, axis=axis)
     tm.assert_frame_equal(result2, expected2)
+
+
+@pytest.mark.parametrize(
+    "opname",
+    [
+        "eq",
+        "ne",
+        "lt",
+        "le",
+        "gt",
+        "ge",
+        "add",
+        "radd",
+        "sub",
+        "subtract",
+        "rsub",
+        "mul",
+        "multiply",
+        "rmul",
+        "truediv",
+        "div",
+        "divide",
+        "rtruediv",
+        "rdiv",
+        "floordiv",
+        "rfloordiv",
+        "mod",
+        "rmod",
+        "pow",
+        "rpow",
+        "divmod",
+        "rdivmod",
+    ],
+)
+def test_flex_method_positional_args_deprecated(frame_or_series, opname):
+    # the second positional argument is level for Series but axis for DataFrame
+    obj = frame_or_series([1, 2])
+    if not hasattr(obj, opname):
+        pytest.skip(f"{frame_or_series.__name__} has no {opname}")
+    method = getattr(obj, opname)
+    second = None if frame_or_series is pd.Series else "columns"
+
+    msg = "except for the argument 'other' will be keyword-only"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        method(obj, second)

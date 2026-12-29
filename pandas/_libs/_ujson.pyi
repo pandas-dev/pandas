@@ -6,7 +6,7 @@ from typing import (
 def ujson_dumps(
     obj: Any,
     ensure_ascii: bool = ...,
-    double_precision: int = ...,
+    double_precision: int | None = ...,
     indent: int = ...,
     orient: str = ...,
     date_unit: str = ...,

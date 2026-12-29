@@ -59,7 +59,7 @@ class SimpleReshape:
 
 
 class ReshapeExtensionDtype:
-    params = ["datetime64[ns, US/Pacific]", "Period[s]"]
+    params = ["datetime64[ns, America/Los_Angeles]", "Period[s]"]
     param_names = ["dtype"]
 
     def setup(self, dtype):
@@ -67,7 +67,9 @@ class ReshapeExtensionDtype:
         ri = pd.Index(range(1000))
         mi = MultiIndex.from_product([lev, ri], names=["foo", "bar"])
 
-        index = date_range("2016-01-01", periods=10000, freq="s", tz="US/Pacific")
+        index = date_range(
+            "2016-01-01", periods=10000, freq="s", tz="America/Los_Angeles"
+        )
         if dtype == "Period[s]":
             index = index.tz_localize(None).to_period("s")
 

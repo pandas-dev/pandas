@@ -6,8 +6,8 @@
 10 minutes to pandas
 ********************
 
-This is a short introduction to pandas, geared mainly for new users.
-You can see more complex recipes in the :ref:`Cookbook<cookbook>`.
+This short introduction is for people new to pandas. For more complex
+examples, see the :ref:`cookbook`.
 
 Customarily, we import as follows:
 
@@ -31,16 +31,16 @@ Object creation
 
 See the :ref:`Intro to data structures section <dsintro>`.
 
-Creating a :class:`Series` by passing a list of values, letting pandas create
-a default :class:`RangeIndex`.
+Create a :class:`Series` from a list of values. pandas assigns a default
+:class:`RangeIndex`.
 
 .. ipython:: python
 
    s = pd.Series([1, 3, 5, np.nan, 6, 8])
    s
 
-Creating a :class:`DataFrame` by passing a NumPy array with a datetime index using :func:`date_range`
-and labeled columns:
+Create a :class:`DataFrame` from a NumPy array, with a datetime index from
+:func:`date_range` and labeled columns:
 
 .. ipython:: python
 
@@ -49,8 +49,8 @@ and labeled columns:
    df = pd.DataFrame(np.random.randn(6, 4), index=dates, columns=list("ABCD"))
    df
 
-Creating a :class:`DataFrame` by passing a dictionary of objects where the keys are the column
-labels and the values are the column values.
+Create a :class:`DataFrame` from a dictionary. The keys become column labels,
+and the values provide the column data.
 
 .. ipython:: python
 
@@ -67,7 +67,7 @@ labels and the values are the column values.
    df2
 
 The columns of the resulting :class:`DataFrame` have different
-:ref:`dtypes <basics.dtypes>`:
+:ref:`basics.dtypes`:
 
 .. ipython:: python
 
@@ -93,9 +93,8 @@ will be completed:
    df2.B                  df2.describe
    df2.diff               df2.duplicated
 
-As you can see, the columns ``A``, ``B``, ``C``, and ``D`` are automatically
-tab completed. ``E`` and ``F`` are there as well; the rest of the attributes have been
-truncated for brevity.
+The columns ``A`` through ``D`` are completed. ``E`` and ``F`` are
+completed too, but the list above is shortened.
 
 Viewing data
 ------------
@@ -171,7 +170,7 @@ Selection
    recommend the optimized pandas data access methods, :attr:`DataFrame.at`, :attr:`DataFrame.iat`,
    :meth:`DataFrame.loc` and :meth:`DataFrame.iloc`.
 
-See the indexing documentation :ref:`Indexing and Selecting Data <indexing>` and :ref:`MultiIndex / Advanced Indexing <advanced>`.
+See the indexing documentation :ref:`indexing` and :ref:`advanced`.
 
 Getitem (``[]``)
 ~~~~~~~~~~~~~~~~
@@ -207,7 +206,7 @@ For a :class:`DataFrame`, passing a slice ``:`` selects matching rows:
 Selection by label
 ~~~~~~~~~~~~~~~~~~
 
-See more in :ref:`Selection by Label <indexing.label>` using :meth:`DataFrame.loc` or :attr:`DataFrame.at`.
+See more in :ref:`indexing.label` using :meth:`DataFrame.loc` or :attr:`DataFrame.at`.
 
 Selecting a row matching a label:
 
@@ -242,7 +241,7 @@ For getting fast access to a scalar (equivalent to the prior method):
 Selection by position
 ~~~~~~~~~~~~~~~~~~~~~
 
-See more in :ref:`Selection by Position <indexing.integer>` using :meth:`DataFrame.iloc` or :attr:`DataFrame.iat`.
+See more in :ref:`indexing.integer` using :meth:`DataFrame.iloc` or :attr:`DataFrame.iat`.
 
 Select via the position of the passed integers:
 
@@ -558,7 +557,7 @@ Grouping by multiple columns label forms :class:`MultiIndex`.
 Reshaping
 ---------
 
-See the sections on :ref:`Hierarchical Indexing <advanced.hierarchical>` and
+See :ref:`Hierarchical Indexing <advanced.hierarchical>` and
 :ref:`Reshaping <reshaping.stacking>`.
 
 Stack
@@ -595,7 +594,7 @@ With a "stacked" DataFrame or Series (having a :class:`MultiIndex` as the
 
 Pivot tables
 ~~~~~~~~~~~~
-See the section on :ref:`Pivot Tables <reshaping.pivot>`.
+See :ref:`Pivot Tables <reshaping.pivot>`.
 
 .. ipython:: python
 
@@ -645,7 +644,7 @@ financial applications. See the :ref:`Time Series section <timeseries>`.
 
 .. ipython:: python
 
-   ts_utc.tz_convert("US/Eastern")
+   ts_utc.tz_convert("America/New_York")
 
 Adding a non-fixed duration (:class:`~pandas.tseries.offsets.BusinessDay`) to a time series:
 
@@ -722,7 +721,7 @@ The ``plt.close`` method is used to `close <https://matplotlib.org/stable/api/_a
    ts = pd.Series(np.random.randn(1000), index=pd.date_range("1/1/2000", periods=1000))
    ts = ts.cumsum()
 
-   @savefig series_plot.png
+   @savefig series_plot.svg
    ts.plot();
 
 .. note::
@@ -743,7 +742,7 @@ The ``plt.close`` method is used to `close <https://matplotlib.org/stable/api/_a
 
    plt.figure();
    df.plot();
-   @savefig frame_plot.png
+   @savefig frame_plot.svg
    plt.legend(loc='best');
 
 Importing and exporting data
@@ -759,20 +758,20 @@ CSV
 .. ipython:: python
 
    df = pd.DataFrame(np.random.randint(0, 5, (10, 5)))
-   df.to_csv("foo.csv")
+   df.to_csv("example10min.csv")
 
 :ref:`Reading from a csv file: <io.read_csv_table>` using :func:`read_csv`
 
 .. ipython:: python
 
-   pd.read_csv("foo.csv")
+   pd.read_csv("example10min.csv")
 
 .. ipython:: python
    :suppress:
 
    import os
 
-   os.remove("foo.csv")
+   os.remove("example10min.csv")
 
 Parquet
 ~~~~~~~

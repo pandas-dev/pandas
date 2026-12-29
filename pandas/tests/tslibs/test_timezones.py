@@ -26,6 +26,7 @@ from pandas.compat import (
     is_platform_windows,
 )
 from pandas.errors import OutOfBoundsDatetime
+import pandas.util._test_decorators as td
 
 import pandas as pd
 import pandas._testing as tm
@@ -111,8 +112,8 @@ def test_tz_compare_utc(utc_fixture, utc_fixture2):
 
 @pytest.fixture(
     params=[
-        ("pytz/US/Eastern", lambda tz, x: tz.localize(x)),
-        (dateutil.tz.gettz("US/Eastern"), lambda tz, x: x.replace(tzinfo=tz)),
+        ("pytz/America/New_York", lambda tz, x: tz.localize(x)),
+        (dateutil.tz.gettz("America/New_York"), lambda tz, x: x.replace(tzinfo=tz)),
     ]
 )
 def infer_setup(request):
@@ -184,6 +185,7 @@ def test_maybe_get_tz_invalid_types():
         timezones.maybe_get_tz(pd.Timestamp("2021-01-01", tz="UTC"))
 
 
+@td.skip_if_no_zoneinfo_twin
 @pytest.mark.parametrize("tz_name", ["UTC", "GMT", "Etc/GMT+1", "Etc/GMT-5"])
 def test_zoneinfo_fixed_offset(tz_name):
     # GH#64363
@@ -224,7 +226,7 @@ def test_maybe_get_tz_offset_only():
 def test_zoneinfo_utc_to_local_post_2037():
     # GH#64363 - verify that ZoneInfo DST transitions after 2037
     # (generated from POSIX TZ string rules) produce correct local times.
-    tz = zoneinfo.ZoneInfo("US/Pacific")
+    tz = zoneinfo.ZoneInfo("America/Los_Angeles")
     utc_times = pd.date_range("2040-07-01", periods=24, freq="h", tz="UTC")
     local = utc_times.tz_convert(tz)
 
@@ -375,6 +377,7 @@ def test_zoneinfo_boundary_at_last_cached_transition(tz_name):
     tm.assert_equal(result.to_pydatetime(), np.array(expected_tz, dtype="O"))
 
 
+@td.skip_if_no_zoneinfo_twin
 @pytest.mark.parametrize(
     "tz_name",
     ["America/New_York", "America/Santiago", "Australia/Melbourne", "Europe/Brussels"],
@@ -426,7 +429,7 @@ def test_zoneinfo_nonexistent_at_last_cached_transition(tz_name):
         assert result_dst.to_pydatetime() == expected_dst
 
 
-@pytest.mark.parametrize("key", ["US/Eastern", "Africa/Lusaka", "Asia/Qyzylorda"])
+@pytest.mark.parametrize("key", ["America/New_York", "Africa/Lusaka", "Asia/Qyzylorda"])
 def test_zoneinfo_utc_to_local_pre_first_transition(key):
     # GH#64363 - verify that ZoneInfo offsets before the first historical
     # transition (LMT era) match what ZoneInfo itself returns. The "before"
@@ -558,14 +561,14 @@ def _zoneinfo_from_file(key, new_key=None):
     "data_key, new_key",
     [
         ("Europe/Amsterdam", None),
-        ("US/Eastern", None),
+        ("America/New_York", None),
         ("UTC", None),
-        ("US/Eastern", "my/custom"),
-        ("US/Eastern", 5),
+        ("America/New_York", "my/custom"),
+        ("America/New_York", 5),
         # a key naming an installed zone with different data, e.g. when pinning
         #  a tzdb release; the installed rules must not be used
-        ("Asia/Tokyo", "US/Eastern"),
-        ("US/Eastern", "Etc/GMT+5"),
+        ("Asia/Tokyo", "America/New_York"),
+        ("America/New_York", "Etc/GMT+5"),
     ],
 )
 def test_zoneinfo_from_file(data_key, new_key):
@@ -620,8 +623,8 @@ def test_zoneinfo_from_file_without_key_dst_transition(
 ):
     # GH#64379 the keyless fallback must handle ambiguous/nonexistent wall
     #  times the same way the keyed fast path does.
-    keyed = zoneinfo.ZoneInfo("US/Eastern")
-    keyless = _zoneinfo_from_file("US/Eastern")
+    keyed = zoneinfo.ZoneInfo("America/New_York")
+    keyless = _zoneinfo_from_file("America/New_York")
 
     naive = pd.date_range(start, periods=48, freq="h").as_unit(unit)
     expected = naive.tz_localize(keyed, ambiguous=ambiguous, nonexistent=nonexistent)
@@ -634,8 +637,8 @@ def test_zoneinfo_from_file_without_key_dst_transition(
 def test_zoneinfo_from_file_without_key_ambiguous_infer():
     # GH#64379 ambiguous="infer" needs the repeated-hour detection, which runs
     #  off the same code path as the keyed fast path.
-    keyed = zoneinfo.ZoneInfo("US/Eastern")
-    keyless = _zoneinfo_from_file("US/Eastern")
+    keyed = zoneinfo.ZoneInfo("America/New_York")
+    keyless = _zoneinfo_from_file("America/New_York")
 
     times = pd.to_datetime(
         [
@@ -657,8 +660,8 @@ def test_zoneinfo_from_file_without_key_outside_range_stdlib():
     # GH#64379, GH#68009 the keyless fallback takes the tzinfo API for every
     #  value, so also before the year 1, where the keyed fast path uses the
     #  cached offset from before the first transition
-    keyed = zoneinfo.ZoneInfo("US/Eastern")
-    keyless = _zoneinfo_from_file("US/Eastern")
+    keyed = zoneinfo.ZoneInfo("America/New_York")
+    keyless = _zoneinfo_from_file("America/New_York")
 
     wall = pd.DatetimeIndex(
         np.array(
@@ -683,10 +686,10 @@ _skip_if_dateutil_lt_3 = pytest.mark.skipif(
 @pytest.mark.parametrize(
     "make_tz",
     [
-        lambda: dateutil.tz.gettz("US/Eastern"),
+        lambda: dateutil.tz.gettz("America/New_York"),
         # no key, so no zoneinfo twin
         pytest.param(
-            lambda: dateutil.tz.tzfile(io.BytesIO(_tzdata_bytes("US/Eastern"))),
+            lambda: dateutil.tz.tzfile(io.BytesIO(_tzdata_bytes("America/New_York"))),
             marks=pytest.mark.skipif(
                 _dateutil_lt_3,
                 reason="dateutil<3 reads only the TZif v1 block, which is empty "
@@ -704,7 +707,7 @@ _skip_if_dateutil_lt_3 = pytest.mark.skipif(
         # a key naming a different zone than the data
         pytest.param(
             lambda: dateutil.tz.tzfile(
-                io.BytesIO(_tzdata_bytes("US/Eastern")),
+                io.BytesIO(_tzdata_bytes("America/New_York")),
                 key="Europe/Paris",  # type: ignore[call-arg]
             ),
             marks=_skip_if_dateutil_lt_3,
@@ -716,7 +719,7 @@ def test_dateutil_tzfile_matches_zoneinfo(make_tz, unit):
     # GH#71459 dateutil>=3 tzfile no longer has the attributes the dateutil
     #  path reads, so every DST zone raised AttributeError
     tz = make_tz()
-    expected_tz = zoneinfo.ZoneInfo("US/Eastern")
+    expected_tz = zoneinfo.ZoneInfo("America/New_York")
 
     naive = pd.DatetimeIndex(
         ["2025-03-09 02:30", "2025-11-02 01:30", "2025-07-01"]
@@ -738,10 +741,11 @@ def test_dateutil_tzfile_matches_zoneinfo(make_tz, unit):
 
 
 @_skip_if_dateutil_lt_3
+@td.skip_if_no_zoneinfo_twin
 def test_dateutil_tzfile_fast_path_detection():
     # GH#71459 is_fixed_offset needs the zoneinfo twin, which dateutil>=3
     #  zones get only from a key that matches their data
-    data = io.BytesIO(_tzdata_bytes("US/Eastern"))
+    data = io.BytesIO(_tzdata_bytes("America/New_York"))
     assert timezones.is_fixed_offset(dateutil.tz.gettz("Etc/GMT+5"))
     assert not timezones.is_fixed_offset(dateutil.tz.tzfile(data, key="Etc/GMT+5"))
 
@@ -750,21 +754,22 @@ def test_dateutil_tzfile_fast_path_detection():
 def test_dateutil_tzfile_get_timezone_uses_key():
     # GH#71459 _filename is a machine-specific path, so Timestamp repr and
     #  serialized zones use the key instead, when it matches the data
-    tz = dateutil.tz.gettz("US/Eastern")
-    assert timezones.get_timezone(tz) == "dateutil/US/Eastern"
+    tz = dateutil.tz.gettz("America/New_York")
+    assert timezones.get_timezone(tz) == "dateutil/America/New_York"
     ts = pd.Timestamp("2025-01-01", tz=tz)
-    assert "tz='dateutil/US/Eastern'" in repr(ts)
+    assert "tz='dateutil/America/New_York'" in repr(ts)
 
     # a key that doesn't match the data is ignored; filename= is passed
     #  because _filename otherwise defaults to the key
     mislabeled = dateutil.tz.tzfile(
-        io.BytesIO(_tzdata_bytes("US/Eastern")),
+        io.BytesIO(_tzdata_bytes("America/New_York")),
         filename="mislabeled",
         key="Europe/Paris",
     )
     assert timezones.get_timezone(mislabeled) == "dateutil/mislabeled"
 
 
+@td.skip_if_no_zoneinfo_twin
 def test_zoneinfo_fast_path_detection():
     # GH#64379 is_fixed_offset needs the pure-python twin, so it shows which
     #  ZoneInfo objects keep the cached transition fast path.
@@ -789,15 +794,15 @@ def test_zoneinfo_from_file_timedelta_shift_onto_nat_sentinel():
     # GH#64379 a no-twin zone has no transition table, so a nonexistent
     #  shift that lands on the sentinel must stay on the tzinfo-API arm; the
     #  cached arm would bisect through a NULL pointer.
-    tz = _zoneinfo_from_file("US/Eastern")
-    val = pd.Timestamp("1918-03-31 02:30").value  # a US/Eastern gap
+    tz = _zoneinfo_from_file("America/New_York")
+    val = pd.Timestamp("1918-03-31 02:30").value  # an America/New_York gap
     # two values: at length one DatetimeIndex boxes the result and raises
     #  before we get to see what the shift returned
     dti = pd.DatetimeIndex(np.array([val, val], dtype="i8").view("M8[ns]"))
     result = dti.tz_localize(tz, nonexistent=pd.Timedelta(-(2**63) - val))
 
     # the sentinel is 1677-09-21 00:12:43.145224192 as a wall time, before
-    #  US/Eastern's first transition, so the stdlib gives it the LMT offset
+    #  America/New_York's first transition, so the stdlib gives it the LMT offset
     offset = datetime(1677, 9, 21, 0, 12, 43, 145224).replace(tzinfo=tz).utcoffset()
     expected = -(2**63) - int(offset.total_seconds()) * 10**9
     assert result.asi8.tolist() == [expected, expected]
@@ -843,6 +848,7 @@ def _write_big_bang_tzif(path):
     path.write_bytes(data)
 
 
+@td.skip_if_no_zoneinfo_twin
 def test_zoneinfo_big_bang_transition(tmp_path):
     # GH#67066 - the "big bang" transition wrapped into the middle of the cached
     # transition array, so 1883-1918 dates came out as LMT instead of EST.
@@ -867,11 +873,12 @@ def test_zoneinfo_big_bang_transition(tmp_path):
         zoneinfo.reset_tzpath()
 
 
+@td.skip_if_no_zoneinfo_twin
 def test_zoneinfo_posix_rule_transitions_cached():
     # GH#67826 - the POSIX-rule transitions must survive validation on 32-bit,
     # where the platform time_t overflows past 2038. A no-op on 64-bit.
-    tz = zoneinfo.ZoneInfo("US/Eastern")
+    tz = zoneinfo.ZoneInfo("America/New_York")
     pd.Timestamp("2020-01-01", tz=tz)
 
-    trans = timezones.dst_cache["zoneinfo/US/Eastern"][0]
+    trans = timezones.dst_cache["zoneinfo/America/New_York"][0]
     assert trans[-1] > pd.Timestamp("2038-01-01").value
