@@ -783,6 +783,22 @@ class TestReadHtml:
 
         tm.assert_frame_equal(result, expected)
 
+    def test_rows_inside_form(self, flavor_read_html):
+        # GH#58461 lxml keeps the form between the table and its rows
+        result = flavor_read_html(
+            StringIO("""
+                <table><form>
+                    <thead><tr><th>A</th></tr></thead>
+                    <tbody><tr><td>1</td></tr></tbody>
+                    <tfoot><tr><td>2</td></tr></tfoot>
+                </form></table>
+            """)
+        )[0]
+
+        expected = pd.DataFrame({"A": [1, 2]})
+
+        tm.assert_frame_equal(result, expected)
+
     def test_header_and_one_column(self, flavor_read_html):
         """
         Don't fail with bs4 when there is a header and only one column
