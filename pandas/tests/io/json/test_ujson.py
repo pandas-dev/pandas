@@ -1530,8 +1530,12 @@ def test_to_json_datetime64_scalar_frees_dtype():
 )
 def test_to_json_truncated_utf8_raises(value):
     # GH#73129
-    series = pd.Series([value])
+    objects = [
+        pd.Series([value]),
+        pd.DataFrame({"value": [value]}),
+    ]
 
     msg = "Unterminated UTF-8 sequence when encoding string"
-    with pytest.raises(OverflowError, match=msg):
-        series.to_json()
+    for obj in objects:
+        with pytest.raises(OverflowError, match=msg):
+            obj.to_json()
