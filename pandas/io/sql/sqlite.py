@@ -9,6 +9,7 @@ from datetime import (
     datetime,
     time,
 )
+from types import FunctionType
 from typing import (
     TYPE_CHECKING,
 )
@@ -77,23 +78,34 @@ class SQLiteTable(DBAPI2Table):
             # This is faster than strftime
             return f"{t.hour:02d}:{t.minute:02d}:{t.second:02d}.{t.microsecond:06d}"
 
-        # Also register adapters for date/datetime and co
-        # xref https://docs.python.org/3.12/library/sqlite3.html#adapter-and-converter-recipes
-        # Python 3.12+ doesn't auto-register adapters for us anymore
+        def needs_registration(handler: object) -> bool:
+            # GH 64337: replace sqlite3's deprecated defaults, but leave
+            # application-defined adapters and converters in place.
+            return handler is None or (
+                isinstance(handler, FunctionType)
+                and handler.__globals__ is vars(sqlite3.dbapi2)
+            )
 
         adapt_date_iso = lambda val: val.isoformat()
         adapt_datetime_iso = lambda val: val.isoformat(" ")
 
-        sqlite3.register_adapter(time, _adapt_time)
-
-        sqlite3.register_adapter(date, adapt_date_iso)
-        sqlite3.register_adapter(datetime, adapt_datetime_iso)
+        for typ, adapter in (
+            (time, _adapt_time),
+            (date, adapt_date_iso),
+            (datetime, adapt_datetime_iso),
+        ):
+            if needs_registration(sqlite3.adapters.get((typ, sqlite3.PrepareProtocol))):
+                sqlite3.register_adapter(typ, adapter)
 
         convert_date = lambda val: date.fromisoformat(val.decode())
         convert_timestamp = lambda val: datetime.fromisoformat(val.decode())
 
-        sqlite3.register_converter("date", convert_date)
-        sqlite3.register_converter("timestamp", convert_timestamp)
+        for name, converter in (
+            ("DATE", convert_date),
+            ("TIMESTAMP", convert_timestamp),
+        ):
+            if needs_registration(sqlite3.converters.get(name)):
+                sqlite3.register_converter(name, converter)
 
 
 class SQLiteDatabase(DBAPI2Database):

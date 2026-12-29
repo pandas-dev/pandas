@@ -4438,6 +4438,31 @@ def test_roundtripping_datetimes_detect_types(sqlite_builtin_detect_types):
 
 
 @pytest.mark.parametrize(
+    "value, sql_type",
+    [
+        (date(2023, 4, 5), "DATE"),
+        (datetime(2023, 4, 5, 12), "TIMESTAMP"),
+        (time(12), "TIME"),
+    ],
+)
+def test_to_sql_preserves_sqlite_adapters_and_converters(
+    sqlite_builtin_detect_types, monkeypatch, value, sql_type
+):
+    # GH 64337
+    conn = sqlite_builtin_detect_types
+    monkeypatch.setitem(
+        sqlite3.adapters, (type(value), sqlite3.PrepareProtocol), lambda x: "custom"
+    )
+    monkeypatch.setitem(sqlite3.converters, sql_type, bytes.upper)
+    conn.execute(f"CREATE TABLE dates (d {sql_type})")
+
+    pd.DataFrame({"n": [1]}).to_sql("unrelated", conn, index=False)
+
+    conn.execute("INSERT INTO dates VALUES (?)", (value,))
+    assert conn.execute("SELECT d FROM dates").fetchone() == (b"CUSTOM",)
+
+
+@pytest.mark.parametrize(
     "dtype_backend",
     [
         lib.no_default,
