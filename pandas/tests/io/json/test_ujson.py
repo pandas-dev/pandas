@@ -1518,3 +1518,19 @@ def test_to_json_datetime64_scalar_frees_dtype():
     grew = _traced_growth(lambda: ujson.ujson_dumps(payload, iso_dates=True), 20_000)
     # a leak here would be ~3.2 MiB over this loop
     assert grew < 1_000_000
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        b"\\xc2",
+        b"\\xe1\\x80",
+        b"\\xf1\\x80\\x80",
+    ],
+)
+def test_to_json_truncated_utf8_raises(value):
+    # GH#73129
+    series = pd.Series([value])
+
+    msg = "Unterminated UTF-8 sequence when encoding string"
+    with pytest.raises(OverflowError, match=msg):
+        series.to_json()
