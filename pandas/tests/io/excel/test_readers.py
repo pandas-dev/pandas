@@ -209,6 +209,7 @@ def test_read_excel_verbose_deprecated(datapath, verbose, capsys):
     assert ("Reading sheet 0" in capsys.readouterr().out) is verbose
 
 
+@td.skip_if_no("openpyxl")
 def test_read_excel_names_deprecated(tmp_path):
     # GH#72210
     path = tmp_path / "names.xlsx"
