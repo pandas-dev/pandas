@@ -1399,11 +1399,11 @@ class _MergeOperation:
                         key_col.name = name
                         idx_list = [
                             (
-                                result.index.get_level_values(level_name)
+                                result.index._get_level_values(j)
                                 if level_name != name
                                 else key_col
                             )
-                            for level_name in result.index.names
+                            for j, level_name in enumerate(result.index.names)
                         ]
 
                         index = ensure_index_from_sequences(
@@ -1451,7 +1451,7 @@ class _MergeOperation:
 
             if self.right_index:
                 # GH#41171 asof takes the left index even when left is empty
-                if len(self.left) > 0 or self.how == "asof":
+                if len(self.left) > 0 or self.how in ("inner", "asof"):
                     join_index = self._create_join_index(
                         left_ax,
                         right_ax,
@@ -1472,7 +1472,7 @@ class _MergeOperation:
                         how="left",
                     )
 
-                elif len(self.right) > 0:
+                elif len(self.right) > 0 or self.how == "inner":
                     join_index = self._create_join_index(
                         right_ax,
                         left_ax,
