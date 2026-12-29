@@ -155,6 +155,7 @@ from pandas.core.arrays.sparse import SparseFrameAccessor
 from pandas.core.arrays.string_ import StringDtype
 from pandas.core.computation.parsing import clean_column_name
 from pandas.core.construction import (
+    can_hold_masked_ints,
     ensure_wrapped_if_datetimelike,
     sanitize_array,
     sanitize_masked_array,
@@ -590,7 +591,8 @@ class DataFrame(NDFrame, OpsMixin):
                 )
 
             # a masked array
-            data = sanitize_masked_array(data)
+            if not can_hold_masked_ints(data, dtype):
+                data = sanitize_masked_array(data)
             mgr = ndarray_to_mgr(
                 data,
                 index,

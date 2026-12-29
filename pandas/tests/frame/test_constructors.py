@@ -1389,6 +1389,23 @@ class TestDataFrameConstructors:
         )
         tm.assert_frame_equal(result, expected)
 
+    def test_constructor_maskedarray_large_ints(self):
+        mat = ma.masked_array(
+            [[2**53 + 1, 1], [2, 2**63 - 1]], mask=[[False, True], [False, False]]
+        )
+        result = pd.DataFrame(mat, columns=["A", "B"], dtype="Int64")
+        expected = pd.DataFrame(
+            {"A": [2**53 + 1, 2], "B": [pd.NA, 2**63 - 1]}, dtype="Int64"
+        )
+        tm.assert_frame_equal(result, expected)
+
+    @pytest.mark.parametrize("mask, value", [(False, 7), (True, pd.NA)])
+    def test_constructor_maskedarray_length_one_repeats(self, mask, value):
+        data = ma.masked_array([7], mask=[mask])
+        result = pd.DataFrame({"a": data}, index=[0, 1], dtype="Int64")
+        expected = pd.DataFrame({"a": [value, value]}, dtype="Int64")
+        tm.assert_frame_equal(result, expected)
+
     def test_constructor_maskedrecarray_dtype(self):
         # Ensure constructor honors dtype
         data = np.ma.array(

@@ -19,6 +19,7 @@ from pandas.errors import (
     IntCastingNaNError,
     Pandas4Warning,
 )
+import pandas.util._test_decorators as td
 
 from pandas.core.dtypes.dtypes import CategoricalDtype
 
@@ -609,6 +610,29 @@ class TestSeriesConstructors:
         result = pd.Series(data)
         expected = pd.Series([np.nan, np.nan, np.nan])
         tm.assert_series_equal(result, expected)
+
+    @pytest.mark.parametrize(
+        "dtype",
+        [
+            "Int64",
+            "UInt64",
+            pytest.param("int64[pyarrow]", marks=td.skip_if_no("pyarrow")),
+        ],
+    )
+    @pytest.mark.parametrize("byteorder", ["=", "S"])
+    def test_constructor_maskedarray_large_ints(self, dtype, byteorder):
+        values = np.array([2**53 + 1, 1, 2**63 - 1], dtype="int64")
+        values = values.astype(values.dtype.newbyteorder(byteorder))
+        data = ma.masked_array(values, mask=[False, True, False])
+
+        result = pd.Series(data, dtype=dtype)
+        expected = pd.Series([2**53 + 1, pd.NA, 2**63 - 1], dtype=dtype)
+        tm.assert_series_equal(result, expected)
+
+    def test_constructor_maskedarray_int_overflow(self):
+        data = ma.masked_array([2**53 + 1, 1], mask=[False, True])
+        with pytest.raises(TypeError, match="cannot safely cast"):
+            pd.Series(data, dtype="Int32")
 
     def test_series_ctor_plus_datetimeindex(self):
         rng = pd.date_range("20090415", "20090519", freq="B")
