@@ -360,6 +360,24 @@ def __internal_pivot_table(
     if dropna and isinstance(agged, ABCDataFrame) and len(agged.columns):
         agged = agged.dropna(how="all")
 
+    # GH#29834: margins group by the first level of the pivoted columns.
+    # Keep each value label intact until the totals have been computed.
+    value_columns = None
+    if (
+        margins
+        and index
+        and isinstance(data.columns, MultiIndex)
+        and isinstance(agged, ABCDataFrame)
+    ):
+        from pandas import CategoricalIndex
+
+        # Preserve the MultiIndex order without comparing the tuples themselves.
+        if sort:
+            agged = agged.sort_index(axis=1)
+        value_columns = agged.columns
+        labels = value_columns.to_flat_index()
+        agged.columns = CategoricalIndex(labels, categories=labels, ordered=True)
+
     table = agged
 
     # GH17038, this check should only happen if index is defined (not None)
@@ -412,6 +430,18 @@ def __internal_pivot_table(
             fill_value=fill_value,
             dropna=dropna,
         )
+
+        if value_columns is not None:
+            if isinstance(table.columns, MultiIndex):
+                labels = table.columns._get_level_values(0)
+                expanded, _ = value_columns.reindex(labels)
+                table.columns = MultiIndex(
+                    levels=[*expanded.levels, *table.columns.levels[1:]],
+                    codes=[*expanded.codes, *table.columns.codes[1:]],
+                    names=[*expanded.names, *table.columns.names[1:]],
+                )
+            else:
+                table.columns, _ = value_columns.reindex(table.columns)
 
     # discard the top level
     if values_passed and not values_multi and table.columns.nlevels > 1:
@@ -497,7 +527,7 @@ def _add_margins(
 
     # populate grand margin
     for k in margin_keys:
-        if isinstance(k, str):
+        if isinstance(k, str) or not cols:
             row_margin[k] = grand_margin[k]
         else:
             row_margin[k] = grand_margin[k[0]]
@@ -649,6 +679,8 @@ def _generate_marginal_results(
             .groupby(cols, observed=observed, dropna=dropna)
             .agg(aggfunc, **kwargs)
         )
+        if isinstance(data.columns, MultiIndex):
+            row_margin.columns = row_margin.columns.to_flat_index()
         row_margin = row_margin.stack()
 
         # GH#26568. Use names instead of indices in case of numeric names
