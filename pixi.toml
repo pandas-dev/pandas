@@ -54,7 +54,7 @@ boto3 = ">=1.43.0"
 botocore = ">=1.43.0"
 
 [feature.test-clipboard]
-activation = { env = { QT_QPA_PLATFORM = "offscreen" } }
+activation = { env = { QT_QPA_PLATFORM = "offscreen", PYTEST_QT_API = "pyqt5" } }
 
 [feature.test-clipboard.dependencies]
 pytest-qt = ">=4.5.0"
