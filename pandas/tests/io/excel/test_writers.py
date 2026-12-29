@@ -1550,6 +1550,25 @@ class TestExcelWriter:
             buf = BytesIO()
             df.to_excel(buf)
 
+    @pytest.mark.parametrize(
+        "num_columns, expected_end_column",
+        [(26, "Z"), (27, "AA"), (52, "AZ"), (53, "BA")],
+    )
+    def test_autofilter_column_boundaries(
+        self, engine, num_columns, expected_end_column, tmp_excel
+    ):
+        # GH 73381
+        if engine == "odf":
+            pytest.skip("Autofilter is not supported with odf!")
+
+        df = pd.DataFrame([range(num_columns)])
+        df.to_excel(tmp_excel, engine=engine, autofilter=True, index=False)
+
+        openpyxl = pytest.importorskip("openpyxl")
+        with contextlib.closing(openpyxl.load_workbook(tmp_excel)) as wb:
+            ws = wb.active
+            assert ws.auto_filter.ref == f"A1:{expected_end_column}2"
+
     @pytest.mark.parametrize("with_index", [True, False])
     def test_autofilter(self, engine, with_index, tmp_excel):
         # GH 61194

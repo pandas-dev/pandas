@@ -956,9 +956,10 @@ class ExcelFormatter:
             raise ValueError(f"Index cannot be negative: {index}")
         column_name = ""
         # while loop in case column name needs to be longer than 1 character
-        while index > 0 or not column_name:
+        while index >= 0:
             index, remainder = divmod(index, 26)
             column_name = chr(65 + remainder) + column_name
+            index -= 1
         return column_name
 
     def write(
