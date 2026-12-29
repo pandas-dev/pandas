@@ -1522,8 +1522,37 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
                 new_sp_index = make_sparse_index(new_len, sp_index, self.kind)
                 return type(self)._simple_new(sp_vals, new_sp_index, self.dtype)
             else:
-                indices = np.arange(len(self), dtype=np.int32)[key]
-                return self.take(indices)
+                start, stop, step = key.indices(len(self))
+                size = len(range(start, stop, step))
+                if not size:
+                    return self.take([])
+
+                if size == 1:
+                    # The original step may exceed even int64.
+                    stop, step = start + 1, 1
+
+                # IntIndex lengths can exceed the range of stored coordinates.
+                sp_indices: npt.NDArray[np.int32] | npt.NDArray[np.int64]
+                if len(self) > np.iinfo(np.int32).max:
+                    sp_indices = self.sp_index.indices.astype(np.int64)
+                elif size < self.sp_index.npoints:
+                    return self.take(np.arange(start, stop, step, dtype=np.int32))
+                else:
+                    sp_indices = self.sp_index.indices
+
+                # A stored position i belongs to the slice iff i = start + j*step
+                # for an integer 0 <= j < size. Keep j in increasing order.
+                values = self.sp_values
+                if step < 0:
+                    sp_indices = sp_indices[::-1]
+                    values = values[::-1]
+                locs, rem = np.divmod(sp_indices - start, step)
+                keep = (rem == 0) & (locs >= 0) & (locs < size)
+                positions = locs[keep]
+                if positions.size and positions[-1] > np.iinfo(np.int32).max:
+                    raise OverflowError("sparse index exceeds int32 range")
+                index = make_sparse_index(size, positions, self.kind)
+                return type(self)._simple_new(values[keep], index, self.dtype)
 
         elif not is_list_like(key):
             # e.g. "foo" or 2.5
