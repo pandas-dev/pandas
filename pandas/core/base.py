@@ -332,8 +332,8 @@ class IndexOpsMixin(OpsMixin):
 
         Examples
         --------
-        >>> s = pd.Series(["Ant", "Bear", "Cow"])
-        >>> s.transpose()
+        >>> ser = pd.Series(["Ant", "Bear", "Cow"])
+        >>> ser.transpose()
         0     Ant
         1    Bear
         2     Cow
