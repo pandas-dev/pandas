@@ -197,7 +197,7 @@ class GroupByPlot(PandasObject):
             kwargs.setdefault("title", pprint_thing(key))
 
     @staticmethod
-    def _get_plot_accessor(group: NDFrame, kind: str):
+    def _get_plot_accessor(group: Series | DataFrame, kind: str) -> Any:
         plot = group.plot
         if group.ndim == 1 and kind == "box":
             from pandas.plotting import PlotAccessor
