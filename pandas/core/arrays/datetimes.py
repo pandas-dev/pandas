@@ -513,7 +513,7 @@ class DatetimeArray(dtl.TimelikeOps, dtl.DatelikeOps):
                 if end is not None:
                     end = end.tz_localize(tz, ambiguous, nonexistent)
         else:
-            # Create a linearly spaced date_range in local time
+            # Evenly spaced in absolute time, not wall time
             if start is NaT or end is NaT:
                 # from nonexistent/ambiguous="NaT"
                 raise ValueError("Neither `start` nor `end` can be NaT")
