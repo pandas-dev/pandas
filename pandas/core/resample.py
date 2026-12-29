@@ -43,7 +43,6 @@ from pandas.core.dtypes.generic import (
     ABCSeries,
 )
 
-import pandas.core.algorithms as algos
 from pandas.core.apply import ResamplerWindowApply
 from pandas.core.base import (
     PandasObject,
@@ -2343,10 +2342,8 @@ class PeriodIndexResampler(DatetimeIndexResampler):
         if method == "asfreq":
             method = None
         indexer = memb.get_indexer(new_index, method=method, limit=limit)
-        new_obj = _take_new_index(
-            obj,
-            indexer,
-            new_index,
+        new_obj = obj._reindex_with_indexers(
+            {0: (new_index, indexer)}, fill_value=fill_value
         )
         return self._wrap_result(new_obj)
 
@@ -2972,33 +2969,6 @@ class TimeGrouper(Grouper):
                 name=ax.name,
             )
         return obj, ax, indexer
-
-
-@overload
-def _take_new_index(
-    obj: DataFrame, indexer: npt.NDArray[np.intp], new_index: Index
-) -> DataFrame: ...
-
-
-@overload
-def _take_new_index(
-    obj: Series, indexer: npt.NDArray[np.intp], new_index: Index
-) -> Series: ...
-
-
-def _take_new_index(
-    obj: DataFrame | Series,
-    indexer: npt.NDArray[np.intp],
-    new_index: Index,
-) -> DataFrame | Series:
-    if isinstance(obj, ABCSeries):
-        new_values = algos.take_nd(obj._values, indexer)
-        return obj._constructor(new_values, index=new_index, name=obj.name)
-    elif isinstance(obj, ABCDataFrame):
-        new_mgr = obj._mgr.reindex_indexer(new_axis=new_index, indexer=indexer, axis=1)
-        return obj._constructor_from_mgr(new_mgr, axes=new_mgr.axes)
-    else:
-        raise ValueError("'obj' should be either a Series or a DataFrame")
 
 
 def _get_timestamp_range_edges(
