@@ -876,8 +876,12 @@ cdef datetime dateutil_parse(
 
 cdef object _reso_pattern = re.compile(r"\d:\d{2}:\d{2}\.(?P<frac>\d+)")
 
-# more than 6 fractional digits; any past the 9th are dropped
-cdef object _nanos_pattern = re.compile(r"\d[.,](?P<micros>\d{6})(?P<nanos>\d{1,3})")
+# more than 6 fractional digits, not of an hour or minute; any past the 9th are dropped
+cdef object _nanos_pattern = re.compile(
+    r"\d[.,](?P<micros>\d{6})(?P<nanos>\d{1,3})"
+    r"(?!\d*\s*(?:h|hours?|m|minutes?)(?![a-z]))",
+    re.IGNORECASE,
+)
 
 
 cdef str _find_subsecond_reso(str timestr, int microsecond, int64_t* nanos):
@@ -889,7 +893,6 @@ cdef str _find_subsecond_reso(str timestr, int microsecond, int64_t* nanos):
     if nanos is not NULL:
         # GH#64252
         for match in _nanos_pattern.finditer(timestr):
-            # an hour or minute can have a fraction too, e.g. "4.1234567m 5.5s"
             if int(match["micros"]) == microsecond:
                 nanos[0] = int(match["nanos"].ljust(3, "0"))
                 return "nanosecond"

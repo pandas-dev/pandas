@@ -146,11 +146,26 @@ def test_non_iso_string_keeps_nanoseconds(date_string, nanosecond):
 
 
 @pytest.mark.parametrize("second, micros", [("4", 0), ("4.5", 500000)])
-def test_non_iso_string_fractional_minute(second, micros):
+@pytest.mark.parametrize("fraction", ["1234567", "0000001", "5000001"])
+@pytest.mark.parametrize("label", ["m", "M", " minutes"])
+def test_non_iso_string_fractional_minute(second, micros, fraction, label):
     # GH#64252 digits of the minute are not nanoseconds
-    result = pd.Timestamp(f"Jan 1 2016 2h 3.1234567m {second}s")
+    result = pd.Timestamp(f"Jan 1 2016 2h 3.{fraction}{label} {second}s")
     assert result == datetime(2016, 1, 1, 2, 3, 4, micros)
     assert result.unit == "us"
+
+
+def test_non_iso_string_fractional_hour():
+    # GH#64252 digits of the hour are not nanoseconds
+    result = pd.Timestamp("Jan 1 2016 2.0000001h 4s")
+    assert result == datetime(2016, 1, 1, 2, 0, 4)
+    assert result.unit == "us"
+
+
+def test_non_iso_string_nanoseconds_before_month_name():
+    # GH#64252 the "M" of the month is not a minute label
+    result = pd.Timestamp("02:03:04.123456789 March 1 2016")
+    assert result == pd.Timestamp("2016-03-01 02:03:04.123456789")
 
 
 def test_non_iso_string_nanoseconds_to_microsecond_dtype():
