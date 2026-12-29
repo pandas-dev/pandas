@@ -91,7 +91,7 @@ def map_infer(
 ) -> ArrayLike: ...
 @overload
 def maybe_convert_objects(
-    objects: npt.NDArray[np.object_],
+    objects: npt.NDArray[np.object_] | list[Any],
     *,
     try_float: bool = ...,
     safe: bool = ...,
@@ -102,7 +102,7 @@ def maybe_convert_objects(
 ) -> npt.NDArray[np.object_ | np.number]: ...
 @overload
 def maybe_convert_objects(
-    objects: npt.NDArray[np.object_],
+    objects: npt.NDArray[np.object_] | list[Any],
     *,
     try_float: bool = ...,
     safe: bool = ...,
@@ -113,7 +113,7 @@ def maybe_convert_objects(
 ) -> ArrayLike: ...
 @overload
 def maybe_convert_objects(
-    objects: npt.NDArray[np.object_],
+    objects: npt.NDArray[np.object_] | list[Any],
     *,
     try_float: bool = ...,
     safe: bool = ...,

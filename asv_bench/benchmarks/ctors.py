@@ -86,6 +86,22 @@ class SeriesConstructors:
         Series(self.data, index=self.index)
 
 
+class SeriesFromStringList:
+    param_names = ["size", "with_na"]
+    params = [[10, 10_000, 100_000], [False, True]]
+
+    def setup(self, size, with_na):
+        self.data = ["foo"] * size
+        if with_na:
+            self.data[1::2] = [None] * (size // 2)
+
+    def time_constructor(self, size, with_na):
+        Series(self.data)
+
+    def peakmem_constructor(self, size, with_na):
+        Series(self.data)
+
+
 class SeriesDtypesConstructors:
     def setup(self):
         N = 10**4

@@ -777,7 +777,8 @@ def sanitize_array(
     else:
         _sanitize_non_ordered(data)
         # materialize e.g. generators, convert e.g. tuples, abc.ValueView
-        data = list(data)
+        if dtype is not None or type(data) is not list:
+            data = list(data)
 
         if len(data) == 0 and dtype is None:
             # We default to float64, matching numpy
@@ -787,9 +788,8 @@ def sanitize_array(
             subarr = _try_cast(data, dtype, copy)
 
         else:
-            subarr = construct_1d_object_array_from_listlike(data)
             subarr = lib.maybe_convert_objects(
-                subarr,
+                data,
                 convert_non_numeric=True,
                 dtype_if_all_nat=np.dtype("M8[s]"),
             )

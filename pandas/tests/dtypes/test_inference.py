@@ -835,6 +835,45 @@ class TestInference:
         )
         tm.assert_numpy_array_equal(result, expected)
 
+    @pytest.mark.parametrize(
+        "values",
+        [
+            ["a", "b"],
+            [None, "a", np.nan, pd.NA],
+            [None, pd.NA, np.nan],
+            ["a", pd.NaT],
+            ["a", b"b"],
+            ["a", 1],
+            [[1], [2]],
+        ],
+    )
+    @pytest.mark.parametrize("nullable", [True, False])
+    def test_maybe_convert_objects_list(self, values, nullable, string_storage):
+        # GH#64429
+        arr = np.fromiter(values, dtype=object, count=len(values))
+        with pd.option_context("mode.string_storage", string_storage):
+            result = lib.maybe_convert_objects(
+                values, convert_non_numeric=True, convert_to_nullable_dtype=nullable
+            )
+            expected = lib.maybe_convert_objects(
+                arr, convert_non_numeric=True, convert_to_nullable_dtype=nullable
+            )
+        tm.assert_equal(result, expected)
+
+    def test_maybe_convert_objects_list_nan_is_value(self, string_storage):
+        # GH#64429: a leading NaN stops inference when it is a numeric value.
+        values = [np.nan, "a"]
+        with pd.option_context(
+            "mode.string_storage", string_storage, "future.distinguish_nan_and_na", True
+        ):
+            result = lib.maybe_convert_objects(
+                values,
+                convert_numeric=False,
+                convert_non_numeric=True,
+                convert_to_nullable_dtype=True,
+            )
+        tm.assert_numpy_array_equal(result, np.array(values, dtype=object))
+
     @pytest.mark.parametrize("val", [None, np.nan, float("nan")])
     @pytest.mark.parametrize("dtype", ["M8[ns]", "m8[ns]"])
     def test_maybe_convert_objects_nat_inference(self, val, dtype):

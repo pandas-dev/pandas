@@ -2935,9 +2935,23 @@ def maybe_convert_numeric(
     return (ints, None)
 
 
+cdef bint is_string_list(list values):
+    """At least one string, with only nulls PyArrow recognizes alongside it."""
+    cdef bint seen_string = False
+
+    for val in values:
+        if isinstance(val, str):
+            seen_string = True
+        elif val is None or val is C_NA:
+            continue
+        elif not (isinstance(val, float) and util.is_nan(val)):
+            return False
+    return seen_string
+
+
 @cython.boundscheck(False)
 @cython.wraparound(False)
-def maybe_convert_objects(ndarray[object] objects,
+def maybe_convert_objects(objects,
                           *,
                           bint try_float=False,
                           bint safe=False,
@@ -2950,8 +2964,8 @@ def maybe_convert_objects(ndarray[object] objects,
 
     Parameters
     ----------
-    objects : ndarray[object]
-        Array of object elements to convert.
+    objects : ndarray[object] or list
+        Object elements to convert.
     try_float : bool, default False
         If an array-like object contains only float or NaN values is
         encountered, whether to convert and return an array of float dtype.
@@ -2975,6 +2989,7 @@ def maybe_convert_objects(ndarray[object] objects,
     """
     cdef:
         Py_ssize_t i, n, itemsize_max = 0
+        ndarray[object] arr
         ndarray[float64_t] floats
         ndarray[complex128_t] complexes
         ndarray[int64_t] ints
@@ -2996,17 +3011,38 @@ def maybe_convert_objects(ndarray[object] objects,
                 "Cannot specify 'dtype_if_all_nat' without convert_non_numeric=True"
             )
 
-    n = len(objects)
+    if isinstance(objects, list):
+        # GH#64429: infer strings before allocating the object array and
+        # the temporary numeric buffers. Arrow can consume the list directly.
+        if (
+            convert_numeric
+            and convert_non_numeric
+            and c_PYARROW_INSTALLED
+            and is_string_list(objects)
+            and (convert_to_nullable_dtype or using_string_dtype())
+        ):
+            from pandas.core.arrays.string_ import StringDtype
 
-    floats = cnp.PyArray_EMPTY(1, objects.shape, cnp.NPY_FLOAT64, 0)
-    complexes = cnp.PyArray_EMPTY(1, objects.shape, cnp.NPY_COMPLEX128, 0)
-    ints = cnp.PyArray_EMPTY(1, objects.shape, cnp.NPY_INT64, 0)
-    uints = cnp.PyArray_EMPTY(1, objects.shape, cnp.NPY_UINT64, 0)
-    bools = cnp.PyArray_EMPTY(1, objects.shape, cnp.NPY_UINT8, 0)
+            dtype = StringDtype(na_value=C_NA if convert_to_nullable_dtype else np.nan)
+            if dtype.storage == "pyarrow":
+                data = pa.array(objects, type=pa.large_string(), from_pandas=True)
+                return dtype.construct_array_type()(data, dtype=dtype)
+
+        # Keep nested sequences as individual objects.
+        objects = np.fromiter(objects, dtype=object, count=len(objects))
+
+    arr = objects
+    n = len(arr)
+
+    floats = cnp.PyArray_EMPTY(1, arr.shape, cnp.NPY_FLOAT64, 0)
+    complexes = cnp.PyArray_EMPTY(1, arr.shape, cnp.NPY_COMPLEX128, 0)
+    ints = cnp.PyArray_EMPTY(1, arr.shape, cnp.NPY_INT64, 0)
+    uints = cnp.PyArray_EMPTY(1, arr.shape, cnp.NPY_UINT64, 0)
+    bools = cnp.PyArray_EMPTY(1, arr.shape, cnp.NPY_UINT8, 0)
     mask = np.full(n, False)
 
     for i in range(n):
-        val = objects[i]
+        val = arr[i]
         if itemsize_max != -1:
             itemsize = get_itemsize(val)
             if itemsize > itemsize_max or itemsize == -1:

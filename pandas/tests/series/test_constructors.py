@@ -342,6 +342,15 @@ class TestSeriesConstructors:
         expected = pd.Series(input_vals).astype(string_dtype)
         tm.assert_series_equal(result, expected)
 
+    def test_infer_string_list_copy(self, string_storage):
+        # GH#64429
+        values = ["a", None, "b"]
+        with pd.option_context("mode.string_storage", string_storage):
+            result = pd.Series(values, copy=False)
+            expected = pd.Series(np.array(values, dtype=object))
+        values[0] = "changed"
+        tm.assert_series_equal(result, expected)
+
     def test_constructor_list_str_na(self, string_dtype):
         result = pd.Series([1.0, 2.0, np.nan], dtype=string_dtype)
         expected = pd.Series(["1.0", "2.0", np.nan], dtype=object)
