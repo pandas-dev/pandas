@@ -27,7 +27,6 @@ from pandas.compat import (
     WASM,
     is_platform_windows,
 )
-from pandas.compat.pyarrow import pa_version_under19p0
 import pandas.util._test_decorators as td
 
 import pandas as pd
@@ -167,9 +166,7 @@ Look,a snake,🐍"""
         s = StringIO(data)
         with icom.get_handle(s, "rb", is_text=False) as handles:
             df = pa_csv.read_csv(handles.handle).to_pandas()
-            if pa_version_under19p0:
-                expected = expected.astype("object")
-            elif not using_infer_string:
+            if not using_infer_string:
                 expected = expected.astype(pd.StringDtype(na_value=np.nan))
             tm.assert_frame_equal(df, expected)
             assert not s.closed

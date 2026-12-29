@@ -4,7 +4,6 @@
 
 from __future__ import annotations
 
-from functools import partial
 import io
 from os import PathLike
 from typing import (
@@ -604,9 +603,7 @@ class _LxmlFrameParser(_XMLFrameParser):
         xml_dicts: list[dict[str, str | None]] = (
             self._parse_nodes(elems)
             if self.iterparse is None
-            # lxml < 6.1 iterparse defaults to resolve_entities=True,
-            # which allows XXE (CVE-2026-41066)
-            else self._iterparse_nodes(partial(iterparse, resolve_entities="internal"))
+            else self._iterparse_nodes(iterparse)
         )
 
         return xml_dicts

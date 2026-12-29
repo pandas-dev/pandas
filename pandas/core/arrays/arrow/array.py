@@ -36,7 +36,6 @@ from pandas._libs.tslibs import (
 from pandas.compat import (
     HAS_PYARROW,
     PYARROW_MIN_VERSION,
-    pa_version_under18p0,
     pa_version_under21p0,
     pa_version_under25p0,
 )
@@ -501,13 +500,12 @@ def _copy_pyarrow_buffers(
             _copy_pyarrow_buffers(pa_array.dictionary),
             ordered=pa_array.type.ordered,
         )
-    if not pa_version_under18p0:
-        if pa.types.is_string_view(pa_array.type):
-            pa_array = pa_array.cast(pa.large_string()).cast(pa_array.type)
-        elif pa.types.is_binary_view(pa_array.type):
-            pa_array = pa_array.cast(pa.large_binary()).cast(pa_array.type)
-        elif _has_dictionary_or_view_child(pa_array.type):
-            return pa.concat_arrays([pa_array]).copy_to(pa.default_cpu_memory_manager())
+    if pa.types.is_string_view(pa_array.type):
+        pa_array = pa_array.cast(pa.large_string()).cast(pa_array.type)
+    elif pa.types.is_binary_view(pa_array.type):
+        pa_array = pa_array.cast(pa.large_binary()).cast(pa_array.type)
+    elif _has_dictionary_or_view_child(pa_array.type):
+        return pa.concat_arrays([pa_array]).copy_to(pa.default_cpu_memory_manager())
     return pa.concat_arrays([pa_array])
 
 

@@ -823,7 +823,7 @@ class DataFrame(NDFrame, OpsMixin):
         -------
         PyCapsule
         """
-        pa = import_optional_dependency("pyarrow", min_version="14.0.0")
+        pa = import_optional_dependency("pyarrow")
         if requested_schema is not None:
             requested_schema = pa.Schema._import_from_c_capsule(requested_schema)
         with suppress_pyarrow_values_warning():
@@ -1720,7 +1720,7 @@ class DataFrame(NDFrame, OpsMixin):
         1  2  y
         2  3  z
         """
-        pa = import_optional_dependency("pyarrow", min_version="14.0.0")
+        pa = import_optional_dependency("pyarrow")
         if not isinstance(data, pa.Table):
             if not (
                 hasattr(data, "__arrow_c_array__")

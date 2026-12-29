@@ -7,7 +7,6 @@ import zipfile
 import numpy as np
 import pytest
 
-from pandas.compat.pyarrow import pa_version_under17p0
 from pandas.errors import Pandas4Warning
 
 import pandas as pd
@@ -89,7 +88,6 @@ def test_to_read_gcs(gcs_buffer, format, monkeypatch, capsys, request):
 
         request.applymarker(
             pytest.mark.xfail(
-                not pa_version_under17p0,
                 raises=TypeError,
                 reason="pyarrow 17 broke the mocked filesystem",
             )

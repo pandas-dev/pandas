@@ -15,7 +15,6 @@ import numpy as np
 from pandas._libs import lib
 from pandas.compat import (
     HAS_PYARROW,
-    pa_version_under17p0,
     pa_version_under21p0,
 )
 
@@ -259,19 +258,10 @@ class ArrowStringArrayMixin:
         elif side == "right":
             pa_pad = pc.utf8_rpad
         elif side == "both":
-            if pa_version_under17p0:
-                # GH#59624 fall back to object dtype
-                from pandas import array
-
-                obj_arr = self.astype(object, copy=False)  # type: ignore[attr-defined]
-                obj = array(obj_arr, dtype=object)
-                result = obj._str_pad(width, side, fillchar)  # type: ignore[attr-defined]
-                return type(self)._from_sequence(result, dtype=self.dtype)  # type: ignore[attr-defined]
-            else:
-                # GH#54792
-                # https://github.com/apache/arrow/issues/15053#issuecomment-2317032347
-                lean_left = (width % 2) == 0
-                pa_pad = partial(pc.utf8_center, lean_left_on_odd_padding=lean_left)
+            # GH#54792
+            # https://github.com/apache/arrow/issues/15053#issuecomment-2317032347
+            lean_left = (width % 2) == 0
+            pa_pad = partial(pc.utf8_center, lean_left_on_odd_padding=lean_left)
         else:
             raise ValueError(
                 f"Invalid side: {side}. Side must be one of 'left', 'right', 'both'"

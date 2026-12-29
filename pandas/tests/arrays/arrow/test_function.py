@@ -12,11 +12,6 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from pandas.compat import (
-    pa_version_under18p0,
-    pa_version_under19p0,
-)
-
 from pandas.core.dtypes.dtypes import (
     ArrowDtype,
 )
@@ -161,14 +156,6 @@ def test_fillna_string_self_agrees_with_limit_path(limit):
         arr.fillna(np.array([1, 2]), limit=limit)
 
 
-under18_xfail = pytest.mark.xfail(
-    pa_version_under18p0,
-    reason="copying view types and nested dictionaries needs pyarrow 18",
-    raises=AssertionError,
-    strict=True,
-)
-
-
 def test_copy_owns_buffers(data):
     # GH#61930
     result = data.copy()
@@ -179,8 +166,8 @@ def test_copy_owns_buffers(data):
 @pytest.mark.parametrize(
     "values, pa_type",
     [
-        pytest.param(["a" * 20, None, "b"], pa.string_view(), marks=under18_xfail),
-        pytest.param([b"a" * 20, None, b"b"], pa.binary_view(), marks=under18_xfail),
+        (["a" * 20, None, "b"], pa.string_view()),
+        ([b"a" * 20, None, b"b"], pa.binary_view()),
         (["a", None, "b", "a"], pa.dictionary(pa.int32(), pa.string())),
     ],
 )
@@ -194,7 +181,6 @@ def test_copy_owns_buffers_special_layouts(values, pa_type):
     assert not tm.shares_memory(result, arr)
 
 
-@under18_xfail
 @pytest.mark.parametrize(
     "child",
     [
@@ -224,7 +210,6 @@ def test_copy_owns_nested_buffers(child, nested_type):
     assert result_child.buffers()[2].address != child.buffers()[2].address
 
 
-@pytest.mark.skipif(pa_version_under19p0, reason="pa.json_ needs pyarrow 19")
 @pytest.mark.parametrize("nested_type", [None, "list", "struct"])
 def test_copy_owns_extension_storage_buffers(nested_type):
     # GH#61930 the storage of an extension type can be a view type

@@ -8,7 +8,6 @@ from decimal import Decimal
 import numpy as np
 import pytest
 
-from pandas.compat.pyarrow import pa_version_under19p0
 from pandas.errors.messages import REDUCTION_MESSAGE
 
 from pandas.core.dtypes.common import is_dtype_equal
@@ -459,14 +458,9 @@ def test_arrow_from_string(using_infer_string):
     result = table.to_pandas()
 
     if not using_infer_string:
-        if pa_version_under19p0:
-            expected = pd.DataFrame({"a": ["a", "b", None]}, dtype="object")
-        else:
-            expected = pd.DataFrame(
-                {"a": ["a", "b", None]}, dtype=pd.StringDtype(na_value=np.nan)
-            )
-    elif pa_version_under19p0:
-        expected = pd.DataFrame({"a": ["a", "b", None]}, dtype="object")
+        expected = pd.DataFrame(
+            {"a": ["a", "b", None]}, dtype=pd.StringDtype(na_value=np.nan)
+        )
     else:
         expected = pd.DataFrame({"a": ["a", "b", None]}, dtype="str")
     tm.assert_frame_equal(result, expected)

@@ -3,7 +3,6 @@ import pytest
 
 import pandas as pd
 import pandas._testing as tm
-from pandas.util.version import Version
 
 xarray = pytest.importorskip("xarray")
 
@@ -29,8 +28,6 @@ class TestDataFrameToXArray:
         # MultiIndex is tested in test_to_xarray_with_multiindex
         if len(index) == 0:
             pytest.skip("Test doesn't make sense for empty index")
-        if Version(xarray.__version__) < Version("2025.9.0"):
-            pytest.skip("Xarray bug https://github.com/pydata/xarray/issues/9661")
 
         df.index = index[:4]
         df.index.name = "foo"

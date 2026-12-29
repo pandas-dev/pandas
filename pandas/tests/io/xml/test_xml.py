@@ -1717,7 +1717,7 @@ def test_internal_entity(parser, temp_file):
 
 @pytest.mark.parametrize("iterparse", [None, {"shape": ["name", "type"]}])
 def test_external_entity_not_resolved(parser, iterparse, tmp_path):
-    # CVE-2026-41066: lxml < 6.1 iterparse resolved external entities by default
+    # GH#64979, CVE-2026-41066
     secret = tmp_path / "secret.txt"
     secret.write_text("secret", encoding="utf-8")
     xml_file = tmp_path / "xxe.xml"

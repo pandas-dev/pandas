@@ -6,7 +6,6 @@ import numpy as np
 import pytest
 
 from pandas._libs import lib
-from pandas.compat import pa_version_under18p0
 
 from pandas.core.dtypes.dtypes import (
     ArrowDtype,
@@ -185,15 +184,7 @@ def test_from_sequence_of_strings_decimal(box):
     [
         pa.string(),
         pa.large_string(),
-        pytest.param(
-            pa.string_view(),
-            marks=pytest.mark.xfail(
-                pa_version_under18p0,
-                reason="string_view cast to string added in pyarrow 18",
-                raises=pa.ArrowNotImplementedError,
-                strict=True,
-            ),
-        ),
+        pa.string_view(),
         pa.binary(),
     ],
 )
@@ -308,7 +299,6 @@ def test_from_numpy_str_array_empty(kind):
     tm.assert_extension_array_equal(result, expected)
 
 
-@pytest.mark.skipif(pa_version_under18p0, reason="bool8 added in pyarrow 18")
 @pytest.mark.parametrize("kind", ["U", "S"])
 def test_from_numpy_str_array_to_extension_storage(kind):
     # GH#71827 bool8 converts through its primitive int8 storage
