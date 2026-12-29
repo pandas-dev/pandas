@@ -1434,6 +1434,18 @@ def test_setitem_2d_ndarray_into_mixed_dtype_row(indexer_li, key, dtype):
     tm.assert_frame_equal(df, expected)
 
 
+@pytest.mark.parametrize("value", [["a", "b"], [True, False]])
+def test_setitem_2d_ndarray_into_row_new_columns(value):
+    # GH#53565 each new column gets the element, not an array
+    df = pd.DataFrame({"a": [0, 0]})
+    msg = "Setting a 2-D value into a single row is deprecated"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        df.loc[0, ["x", "y"]] = np.array([value])
+    result = df.loc[0, ["x", "y"]].tolist()
+    assert result == value
+    assert not any(isinstance(item, np.ndarray) for item in result)
+
+
 @pytest.mark.parametrize(
     "dtypes, value",
     [
