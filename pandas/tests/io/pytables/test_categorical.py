@@ -421,6 +421,30 @@ def test_categorical_where_non_category_with_nan(temp_h5_path, where, mask):
     tm.assert_frame_equal(result, expected)
 
 
+@pytest.mark.parametrize(
+    "where, values, invert",
+    [
+        ("col in [None]", [None], False),
+        ("col in [np.nan]", [np.nan], False),
+        ("col in [pd.NA]", [pd.NA], False),
+        ('col in ["a", None]', ["a", None], False),
+        ('col in ["z", None]', ["z", None], False),
+        ("col in values", ["a", None], False),
+        ('col == ["a", None]', ["a", None], False),
+        ('col != ["a", None]', ["a", None], True),
+    ],
+)
+def test_categorical_where_membership_with_nan(temp_h5_path, where, values, invert):
+    # GH#67065
+    df = pd.DataFrame({"col": pd.Categorical(["a", "b", np.nan, "a"])})
+    df.to_hdf(temp_h5_path, key="df", format="table", data_columns=["col"])
+
+    result = pd.read_hdf(temp_h5_path, "df", where=where)
+    mask = df["col"].isin(values)
+    expected = df[~mask if invert else mask]
+    tm.assert_frame_equal(result, expected)
+
+
 @pytest.mark.parametrize("op", ["<", "<=", ">", ">="])
 def test_categorical_where_ordering_op_unordered_raises(temp_h5_path, op):
     # GH#68040 - in memory this raises, so the query must not answer it
