@@ -729,8 +729,14 @@ class ParserBase:
             )
             if self.dtype_backend == "pyarrow":
                 cast_type = self._get_requested_dtype(colspec, name_to_pos[colspec])
-                # dtype_backend does not override an explicit dtype the engine applied
-                if cast_type is None or result.dtype != pandas_dtype(cast_type):
+                if cast_type is not None:
+                    cast_type = pandas_dtype(cast_type)
+                # dtype_backend does not override an explicit datetime64 dtype
+                if (
+                    cast_type is None
+                    or cast_type.kind != "M"
+                    or isinstance(cast_type, ArrowDtype)
+                ):
                     result = self._maybe_box_dates(result)
             # error: Unsupported target for indexed assignment
             # ("Mapping[Hashable, ExtensionArray | ndarray[Any, Any]] | DataFrame")

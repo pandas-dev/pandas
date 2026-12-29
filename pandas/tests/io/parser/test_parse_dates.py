@@ -1390,6 +1390,21 @@ def test_parse_dates_dtype_backend_pyarrow_explicit_dtype(
     assert result["c"].tolist() == [pd.Timestamp("2020-01-02", tz="UTC")]
 
 
+@pytest.mark.parametrize("unit", ["us", "ns"])
+@pytest.mark.parametrize("value", ["2020-01-01 00:00Z", "01/01/2020 00:00Z"])
+def test_parse_dates_dtype_backend_pyarrow_datetime64_dtype(all_parsers, unit, value):
+    # GH#55422 the python engine does not apply the unit, but none returns pyarrow
+    pytest.importorskip("pyarrow")
+    result = all_parsers.read_csv(
+        StringIO(f"a,b\n{value},1\n"),
+        parse_dates=["a"],
+        dtype={"a": f"datetime64[{unit}, UTC]"},
+        dtype_backend="pyarrow",
+    )
+    assert isinstance(result["a"].dtype, pd.DatetimeTZDtype)
+    assert result["a"].tolist() == [pd.Timestamp("2020-01-01", tz="UTC")]
+
+
 @pytest.mark.parametrize(
     "dtype",
     [
