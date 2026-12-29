@@ -1104,6 +1104,37 @@ def test_join_empty(left_empty, how, exp):
     tm.assert_frame_equal(result, expected)
 
 
+@pytest.mark.parametrize("keys", [["a"], ["a", "b"]])
+@pytest.mark.parametrize("reverse", [False, True])
+def test_inner_join_empty_on_columns_preserves_index(keys, reverse):
+    # GH#26213
+    empty = pd.DataFrame({"a": [1], "b": [2]}, index=pd.Index(["x"], name="row"))
+    empty = empty.iloc[:0]
+    other = pd.DataFrame({"a": [1], "b": [2], "value": [3]}).set_index(keys)[["value"]]
+
+    if reverse:
+        result = other.merge(empty, left_index=True, right_on=keys, how="inner")
+    else:
+        result = empty.join(other, on=keys, how="inner")
+
+    tm.assert_index_equal(result.index, empty.index)
+    assert result.reset_index().columns.tolist() == ["row", *result.columns]
+
+
+@pytest.mark.parametrize("empty", [True, False])
+def test_inner_join_on_level_with_unnamed_levels(empty):
+    # GH#26213
+    index = pd.MultiIndex.from_tuples([(1, 2, 3)], names=[None, None, "k"])
+    left = pd.DataFrame({"v": [1]}, index=index)
+    if empty:
+        left = left.iloc[:0]
+    right = pd.DataFrame({"w": [4]}, index=pd.Index([3], name="k"))
+
+    result = left.join(right, on="k", how="inner")
+
+    tm.assert_index_equal(result.index, left.index)
+
+
 def test_join_empty_uncomparable_columns():
     # GH 57048
     df1 = pd.DataFrame()
