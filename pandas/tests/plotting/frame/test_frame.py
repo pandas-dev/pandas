@@ -2742,10 +2742,13 @@ class TestDataFramePlots:
     def test_grid_secondary_y_user_enabled(self):
         # GH#11076 the hidden left y-axis passes its gridlines to the right
         _, ax = mpl.pyplot.subplots()
-        ax.grid(True)
+        ax.grid(True, color="red", linestyle="--")
         right = pd.Series([1, 2, 3]).plot(ax=ax, secondary_y=True)
         assert self._drawn_gridlines(ax) == (True, False)
         assert self._drawn_gridlines(right) == (False, True)
+        for gridline in right.yaxis.get_gridlines():
+            assert gridline.get_color() == "red"
+            assert gridline.get_linestyle() == "--"
 
     @pytest.mark.parametrize("kind", ["scatter", "hexbin"])
     def test_grid_false_scatter_on_right(self, kind):

@@ -608,7 +608,12 @@ class MPLPlot(ABC):
                 whiches: list[Literal["major", "minor"]] = ["major", "minor"]
                 for which in whiches:
                     params = orig_ax.yaxis.get_tick_params(which=which)
-                    new_ax.yaxis.grid(params["gridOn"], which=which)
+                    grid_params = {
+                        key: val
+                        for key, val in params.items()
+                        if key.startswith("grid")
+                    }
+                    new_ax.yaxis.set_tick_params(which=which, **grid_params)
 
             if self.logy is True or self.loglog is True:
                 new_ax.set_yscale("log")
