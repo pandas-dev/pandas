@@ -70,6 +70,14 @@ def test_qcut_include_lowest():
     tm.assert_index_equal(ii.categories, ex_levels)
 
 
+def test_qcut_first_label_precision():
+    # GH#32127
+    arr = [0.020584494295802447, 0.05, 0.1, 0.2, 0.3]
+    result = pd.qcut(arr, 2, precision=6)
+    expected = pd.IntervalIndex.from_breaks([0.0205835, 0.1, 0.3])
+    tm.assert_index_equal(result.categories, expected)
+
+
 def test_qcut_nas():
     arr = np.random.default_rng(2).standard_normal(100)
     arr[:20] = np.nan

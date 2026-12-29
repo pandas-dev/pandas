@@ -680,7 +680,7 @@ def _format_labels(
     else:
         precision = _infer_precision(precision, bins)
         formatter = lambda x: _round_frac(x, precision)
-        adjust = lambda x: x - 10 ** (-precision)
+        adjust = lambda x: _drop_float_noise(x - 10 ** (-precision), bins[0], precision)
 
     breaks = [formatter(b) for b in bins]
     if right and include_lowest:
@@ -729,19 +729,35 @@ def _postprocess_for_cut(fac, bins, retbins: bool, original):
     return fac, bins
 
 
+def _round_digits(x, precision: int) -> int:
+    """
+    Number of decimals that _round_frac keeps for the given number
+    """
+    frac, whole = np.modf(x)
+    if whole == 0 and frac != 0:
+        return -int(np.floor(np.log10(abs(frac)))) - 1 + precision
+    return precision
+
+
 def _round_frac(x, precision: int):
     """
     Round the fractional part of the given number
     """
     if not np.isfinite(x) or x == 0:
         return x
-    else:
-        frac, whole = np.modf(x)
-        if whole == 0:
-            digits = -int(np.floor(np.log10(abs(frac)))) - 1 + precision
-        else:
-            digits = precision
-        return np.around(x, digits)
+    return np.around(x, _round_digits(x, precision))
+
+
+def _drop_float_noise(left, lowest, precision: int):
+    """
+    Round the lowered left edge of the first label to the decimals of the lowest bin
+    """
+    if is_integer(left):
+        return left
+    # np.around is inexact for many digits; type(left) keeps e.g. float32
+    rounded = type(left)(round(float(left), _round_digits(lowest, precision)))
+    # near the limit of float precision, rounding can exclude the lowest bin
+    return rounded if rounded < lowest else left
 
 
 def _infer_precision(base_precision: int, bins: Index) -> int:
