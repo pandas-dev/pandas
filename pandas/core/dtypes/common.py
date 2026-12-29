@@ -1649,15 +1649,15 @@ def is_extension_array_dtype(arr_or_dtype) -> bool:
         return True
     elif isinstance(dtype, np.dtype):
         return False
+    elif dtype is str:
+        return using_string_dtype()
     else:
+        # avoid pandas_dtype, which can issue warnings for classes and strings
         try:
-            if isinstance(dtype, type) and issubclass(dtype, ExtensionDtype):
-                # pandas_dtype(..) would issue a UserWarning for class input
+            dtype = registry.find(dtype)
+            if isinstance(dtype, type):
                 dtype = dtype()
-            else:
-                dtype = pandas_dtype(dtype)
         except (TypeError, ValueError):
-            # np.dtype(..) can raise ValueError
             return False
         return isinstance(dtype, ExtensionDtype)
 

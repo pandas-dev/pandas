@@ -703,6 +703,8 @@ def test_is_extension_array_dtype(check_scipy):
     assert com.is_extension_array_dtype(CategoricalDtype)
     # PeriodDtype cannot be instantiated without a freq
     assert not com.is_extension_array_dtype(PeriodDtype)
+    # "a" is a deprecated dtype alias in numpy 2.0-2.4
+    assert not com.is_extension_array_dtype("a")
     assert com.is_extension_array_dtype(SparseArray([1, 2, 3]))
     assert com.is_extension_array_dtype(
         pd.DatetimeIndex(["2000"], tz="America/New_York")
