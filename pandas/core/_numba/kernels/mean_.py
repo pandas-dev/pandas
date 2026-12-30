@@ -181,15 +181,13 @@ def grouped_mean(
         num_consecutive_same_value = consecutive_counts[lab]
         prev_value = prev_vals[lab]
         sum_x = output[lab]
-        if nobs >= min_periods:
+        if nobs >= min_periods and nobs > 0:
             if num_consecutive_same_value >= nobs:
-                result = prev_value * nobs
+                output[lab] = prev_value
             else:
-                result = sum_x
+                output[lab] = sum_x / nobs
         else:
-            result = np.nan
-        result /= nobs
-        output[lab] = result
+            output[lab] = np.nan
 
     # na_position is empty list since float64 can already hold nans
     # Do list comprehension, since numba cannot figure out that na_pos is

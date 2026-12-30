@@ -1359,6 +1359,20 @@ def is_monotonic(values: ArrayLike) -> tuple[bool, bool, bool]:
     TypeError
         If the dtype is not orderable by the underlying routine (e.g. complex).
     """
+    if (
+        isinstance(values, np.ndarray)
+        and values.dtype.kind == "f"
+        and values.dtype.itemsize > 8
+    ):
+        # _ensure_data casts longdouble to float64, which can create false ties
+        if len(values) == 1 and np.isnan(values[0]):
+            # match algos.is_monotonic
+            return False, False, True
+        left, right = values[:-1], values[1:]
+        inc = bool((left <= right).all())
+        dec = bool((left >= right).all())
+        return inc, dec, (inc or dec) and bool((left != right).all())
+
     timelike = needs_i8_conversion(values.dtype)
     values = _ensure_data(values)
     inc, dec, strict = algos.is_monotonic(values, timelike=timelike)
