@@ -13,7 +13,10 @@ from typing import (
 import warnings
 
 from pandas._libs import lib
-from pandas.compat._optional import import_optional_dependency
+from pandas.compat._optional import (
+    VERSIONS,
+    import_optional_dependency,
+)
 from pandas.errors import (
     AbstractMethodError,
     Pandas4Warning,
@@ -27,6 +30,8 @@ from pandas.util._exceptions import find_stack_level
 from pandas.util._validators import check_dtype_backend
 
 from pandas.core.dtypes.common import is_list_like
+
+from pandas.util.version import Version
 
 from pandas.io.common import (
     get_handle,
@@ -586,6 +591,7 @@ class _LxmlFrameParser(_XMLFrameParser):
         validate ``xpath``, names, optionally parse and run XSLT,
         and parse original or transformed XML and return specific nodes.
         """
+        import lxml
         from lxml.etree import iterparse
 
         elems: list[Any] = []
@@ -600,13 +606,18 @@ class _LxmlFrameParser(_XMLFrameParser):
 
         self._validate_names()
 
-        xml_dicts: list[dict[str, str | None]] = (
-            self._parse_nodes(elems)
-            if self.iterparse is None
-            else self._iterparse_nodes(iterparse)
-        )
-
-        return xml_dicts
+        if self.iterparse is None:
+            return self._parse_nodes(elems)
+        min_lxml_version = VERSIONS["lxml.etree"]
+        if Version(lxml.__version__) < Version(min_lxml_version):
+            raise ImportError(
+                f"Using 'iterparse' with engine='lxml' requires lxml >= "
+                f"{min_lxml_version} (found {lxml.__version__}) because "
+                "earlier versions resolve external entities by default "
+                f"(CVE-2026-41066). Upgrade lxml to {min_lxml_version} "
+                "or newer, or use engine='etree'."
+            )
+        return self._iterparse_nodes(iterparse)
 
     def _validate_path(self) -> list[Any]:
         msg = (
