@@ -781,19 +781,14 @@ class TestSeriesReductions:
         expected = np.array([1.0, 0.5])
         tm.assert_numpy_array_equal(result, expected)
 
-    def test_mean_nested_arrays_missing(self):
+    @pytest.mark.parametrize(
+        "skipna, expected", [(True, [2.0, 3.0]), (False, [np.nan, np.nan])]
+    )
+    def test_mean_nested_arrays_missing(self, skipna, expected):
         # GH#71476
         ser = pd.Series([np.array([1.0, 2.0]), np.nan, np.array([3.0, 4.0])])
-        result = ser.mean()
-        expected = np.array([2.0, 3.0])
-        tm.assert_numpy_array_equal(result, expected)
-
-    def test_mean_nested_arrays_skipna_false(self):
-        # GH#71476
-        ser = pd.Series([np.array([1.0, 2.0]), np.nan, np.array([3.0, 4.0])])
-        result = ser.mean(skipna=False)
-        expected = np.array([np.nan, np.nan])
-        tm.assert_numpy_array_equal(result, expected)
+        result = ser.mean(skipna=skipna)
+        tm.assert_numpy_array_equal(result, np.array(expected))
 
     def test_mean_nested_arrays_different_shapes(self):
         # GH#71476
