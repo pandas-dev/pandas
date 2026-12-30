@@ -761,3 +761,28 @@ class TestGetitemDeprecatedIndexers:
         ser = pd.Series([1, 2, 3])
         with pytest.raises(TypeError, match="as an indexer is not supported"):
             ser[key] = 1
+
+
+@pytest.mark.parametrize("assign", [False, True])
+@pytest.mark.parametrize("box", [list, pd.array])
+def test_na_in_list_key_missing_from_index(assign, box):
+    # GH#31948
+    ser = pd.Series(pd.array([1, 2, 3]))
+    key = box([0, 1, pd.NA])
+    msg = "Cannot index with an integer indexer containing NA values"
+    with pytest.raises(ValueError, match=msg):
+        if assign:
+            ser[key] = 9
+        else:
+            ser[key]
+
+
+@pytest.mark.parametrize("assign", [False, True])
+def test_na_in_list_key_is_a_real_label(assign):
+    # GH#31948
+    ser = pd.Series([10, 20, 30], index=pd.Index([0, 1, pd.NA], dtype="Int64"))
+    if assign:
+        ser[[0, pd.NA]] = 9
+        assert ser.tolist() == [9, 20, 9]
+    else:
+        assert ser[[0, pd.NA]].tolist() == [10, 30]
