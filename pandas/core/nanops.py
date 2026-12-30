@@ -641,6 +641,47 @@ def _ensure_numeric_input(func: F) -> F:
     return cast("F", new_func)
 
 
+def _allow_nested_arrays(func: F) -> F:
+    """
+    Reduce an object Series of same-shape numeric arrays elementwise.
+    """
+
+    @functools.wraps(func)
+    def new_func(values: np.ndarray, *, skipna: bool = True, **kwargs):
+        try:
+            return func(values, skipna=skipna, **kwargs)
+        except TypeError:
+            if values.dtype != object or values.ndim != 1:
+                raise
+            missing = isna(values)
+            stacked = _stack_numeric_arrays(values[~missing])
+            if stacked is None:
+                raise
+            result = stacked.mean(axis=0)
+            if missing.any() and not skipna:
+                return np.full_like(result, np.nan)
+            return result
+
+    return cast("F", new_func)
+
+
+def _stack_numeric_arrays(values: np.ndarray) -> np.ndarray | None:
+    """
+    Stack an object array of same-shape numeric arrays, or return None.
+    """
+    if len(values) == 0 or not isinstance(values[0], np.ndarray):
+        return None
+    shape = values[0].shape
+    for val in values:
+        if (
+            not isinstance(val, np.ndarray)
+            or val.dtype.kind not in "biufc"
+            or val.shape != shape
+        ):
+            return None
+    return np.stack(values)
+
+
 def dt64_any_all_msg(how: str) -> str:
     """
     Message for the GH#34479 removal of any/all on datetime64 data.
@@ -950,6 +991,7 @@ def _mask_datetimelike_result(
     return result
 
 
+@_allow_nested_arrays
 @_ensure_numeric_input
 @bottleneck_switch()
 @_datetimelike_compat

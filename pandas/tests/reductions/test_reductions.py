@@ -767,6 +767,34 @@ class TestSeriesReductions:
     #  were moved from a series-specific test file, _not_ that these tests are
     #  intended long-term to be series-specific
 
+    def test_mean_nested_arrays(self):
+        # GH#71476
+        ser = pd.Series([np.array([1, 2, 3]), np.array([4, 5, 6])])
+        result = ser.mean()
+        expected = np.array([2.5, 3.5, 4.5])
+        tm.assert_numpy_array_equal(result, expected)
+
+    def test_mean_nested_arrays_bool(self):
+        # GH#71476
+        ser = pd.Series([np.array([True, False]), np.array([True, True])])
+        result = ser.mean()
+        expected = np.array([1.0, 0.5])
+        tm.assert_numpy_array_equal(result, expected)
+
+    def test_mean_nested_arrays_missing(self):
+        # GH#71476
+        ser = pd.Series([np.array([1.0, 2.0]), np.nan, np.array([3.0, 4.0])])
+        result = ser.mean()
+        expected = np.array([2.0, 3.0])
+        tm.assert_numpy_array_equal(result, expected)
+
+    def test_mean_nested_arrays_skipna_false(self):
+        # GH#71476
+        ser = pd.Series([np.array([1.0, 2.0]), np.nan, np.array([3.0, 4.0])])
+        result = ser.mean(skipna=False)
+        expected = np.array([np.nan, np.nan])
+        tm.assert_numpy_array_equal(result, expected)
+
     def test_sum_inf(self):
         s = pd.Series(np.random.default_rng(2).standard_normal(10))
         s2 = s.copy()
