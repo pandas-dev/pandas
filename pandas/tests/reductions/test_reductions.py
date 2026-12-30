@@ -795,6 +795,12 @@ class TestSeriesReductions:
         expected = np.array([np.nan, np.nan])
         tm.assert_numpy_array_equal(result, expected)
 
+    def test_mean_nested_arrays_different_shapes(self):
+        # GH#71476
+        ser = pd.Series([np.array([1, 2]), np.array([1, 2, 3])])
+        with pytest.raises(TypeError, match="Could not convert"):
+            ser.mean()
+
     def test_sum_inf(self):
         s = pd.Series(np.random.default_rng(2).standard_normal(10))
         s2 = s.copy()
