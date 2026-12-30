@@ -2823,6 +2823,15 @@ class TimeGrouper(Grouper):
                 binner = binner[:-1]
         else:
             bin_edges = binner.asi8
+            if (
+                rule == "B"
+                and self.closed == "right"
+                and len(bin_edges) > 2
+                and bin_edges[-2] >= ax_values[-1]
+            ):
+                # The penultimate right edge already includes the last timestamp.
+                bin_edges = bin_edges[:-1]
+                binner = binner[:-1]
         return binner, bin_edges
 
     def _get_time_delta_bins(self, ax: TimedeltaIndex):

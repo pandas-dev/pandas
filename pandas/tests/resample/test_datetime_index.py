@@ -631,7 +631,7 @@ def test_resample_reresample(unit):
     s = pd.Series(np.random.default_rng(2).random(len(dti)), dti)
     bs = s.resample("B", closed="right", label="right").mean()
     result = bs.resample("8h").mean()
-    assert len(result) == 25
+    assert len(result) == 22
     assert isinstance(result.index.freq, offsets.BaseOffset)
     assert result.index.freq == offsets.Hour(8)
 
@@ -2220,6 +2220,19 @@ def test_resample_b_55282(unit):
     expected = pd.Series(
         [1.0, 2.5, 4.5, 6.0],
         index=exp_dti,
+    )
+    tm.assert_series_equal(result, expected)
+
+
+def test_resample_business_day_closed_right_no_empty_bin(unit):
+    # GH#59495
+    index = date_range("2024-08-09", periods=4, freq="D", unit=unit)
+    ser = pd.Series([1, 2, 3, 4], index=index)
+
+    result = ser.resample("B", closed="right", label="right").sum()
+
+    expected = pd.Series(
+        [1, 9], index=date_range("2024-08-09", periods=2, freq="B", unit=unit)
     )
     tm.assert_series_equal(result, expected)
 
