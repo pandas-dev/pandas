@@ -3,6 +3,8 @@ This module tests the functionality of StringArray and ArrowStringArray.
 Tests for the str accessors are in pandas/tests/strings/test_string_array.py
 """
 
+from decimal import Decimal
+
 import numpy as np
 import pytest
 
@@ -119,6 +121,8 @@ def test_setitem_validates(cls, dtype):
     msg = f"Invalid value for dtype '{dtype}'"
     with pytest.raises(TypeError, match=msg):
         arr[:] = np.array([1, 2])
+    with pytest.raises(TypeError, match=msg):
+        arr[:] = np.array([1.5, np.nan])
 
 
 def test_setitem_with_scalar_string(dtype):
@@ -141,6 +145,39 @@ def test_setitem_with_array_with_missing(dtype):
     expected = pd.array(["A", pd.NA, "c"], dtype=dtype)
     tm.assert_extension_array_equal(arr, expected)
     tm.assert_numpy_array_equal(value, value_orig)
+
+
+@pytest.mark.parametrize(
+    "value, first",
+    [
+        (np.array([np.nan, np.nan]), None),
+        (np.array(["NaT", "NaT"], dtype="M8[ns]"), None),
+        (pd.array([None, None], dtype="Float64"), None),
+        (pd.Series([np.nan, np.nan]), None),
+        (np.array(["A", pd.NaT], dtype=object), "A"),
+        (["A", Decimal("NaN")], "A"),
+    ],
+)
+def test_setitem_listlike_with_any_missing_value(dtype, value, first):
+    # GH#72634 missing values of any type are accepted, as for a scalar
+    if dtype.storage == "python":
+        pytest.skip("python storage rejects these")
+    arr = pd.array(["a", "b", "c"], dtype=dtype)
+    value_orig = value.copy()
+    arr[[0, 1]] = value
+    expected = pd.array([first, None, "c"], dtype=dtype)
+    tm.assert_extension_array_equal(arr, expected)
+    tm.assert_equal(value, value_orig)
+
+
+def test_where_with_missing_values_keeps_dtype(dtype):
+    # GH#72634
+    if dtype.storage == "python":
+        pytest.skip("python storage rejects these")
+    ser = pd.Series(["a", "b", "c"], dtype=dtype)
+    result = ser.where([True, False, False], np.array([np.nan] * 3))
+    expected = pd.Series(["a", None, None], dtype=dtype)
+    tm.assert_series_equal(result, expected)
 
 
 def test_astype_roundtrip(dtype):

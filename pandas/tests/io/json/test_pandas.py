@@ -3111,3 +3111,9 @@ def test_read_json_mixed_format_date_strings(infer_string):
         result = pd.read_json(StringIO(pd.DataFrame({"date": dates}).to_json()))
         expected = pd.DataFrame({"date": pd.to_datetime(dates, format="ISO8601")})
     tm.assert_frame_equal(result, expected)
+
+
+def test_read_json_container_key_raises():
+    msg = "Key name of object must be 'string' when decoding 'object'"
+    with pytest.raises(ValueError, match=re.escape(msg)):
+        pd.read_json(StringIO('{["k"]:"' + "A" * 100 + '"}'))
