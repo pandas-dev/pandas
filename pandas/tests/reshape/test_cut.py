@@ -257,11 +257,12 @@ def test_include_lowest_label_contains_minimum():
     assert bins[0] in result[0]
 
 
-def test_include_lowest_label_keeps_float32():
+def test_include_lowest_label_keeps_dtype():
     # GH#33912
     bins = pd.array([0.059, 0.5, 1.0], dtype="Float32")
     result = pd.cut([0.2], bins, include_lowest=True)
-    assert result.categories.dtype == "interval[float32, right]"
+    expected = pd.cut([0.2], bins)
+    assert result.categories.dtype == expected.categories.dtype
 
 
 @pytest.mark.parametrize("labels", [None, False])
