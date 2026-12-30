@@ -267,6 +267,16 @@ def test_validate_reduction_keyword_args():
         arr.all(keepdims=True)
 
 
+@pytest.mark.parametrize("name", ["skew", "kurt"])
+@pytest.mark.parametrize("bias", [None, "yes", 1])
+def test_skew_kurt_bias_not_bool_raises(name, bias):
+    # GH#54556
+    arr = NumpyExtensionArray(np.array([1.0, 2.0, 10.0]))
+    msg = 'For argument "bias" expected type bool'
+    with pytest.raises(ValueError, match=msg):
+        getattr(arr, name)(bias=bias)
+
+
 def test_np_max_nested_tuples():
     # case where checking in ufunc.nout works while checking for tuples
     #  does not

@@ -64,6 +64,15 @@ def test_tolist(data):
     tm.assert_equal(result, expected)
 
 
+@pytest.mark.parametrize("name", ["skew", "kurt"])
+@pytest.mark.parametrize("bias", [None, "yes", 1])
+def test_skew_kurt_bias_not_bool_raises(data, name, bias):
+    # GH#54556
+    msg = 'For argument "bias" expected type bool'
+    with pytest.raises(ValueError, match=msg):
+        getattr(data, name)(bias=bias)
+
+
 def test_to_numpy():
     # GH#56991
 

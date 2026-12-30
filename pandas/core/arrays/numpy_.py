@@ -17,7 +17,10 @@ from pandas.compat.numpy import function as nv
 from pandas.errors import LossySetitemError
 from pandas.errors.messages import INVALID_SETITEM_VALUE
 from pandas.util._decorators import set_module
-from pandas.util._validators import validate_min_count
+from pandas.util._validators import (
+    validate_bool_kwarg,
+    validate_min_count,
+)
 
 from pandas.core.dtypes.astype import (
     astype_array,
@@ -616,6 +619,7 @@ class NumpyExtensionArray(
         nv.validate_stat_ddof_func(
             (), {"dtype": dtype, "out": out, "keepdims": keepdims}, fname="kurt"
         )
+        validate_bool_kwarg(bias, "bias", none_allowed=False)
         result = nanops.nankurt(self._ndarray, axis=axis, skipna=skipna, bias=bias)
         return self._wrap_reduction_result(axis, result)
 
@@ -632,6 +636,7 @@ class NumpyExtensionArray(
         nv.validate_stat_ddof_func(
             (), {"dtype": dtype, "out": out, "keepdims": keepdims}, fname="skew"
         )
+        validate_bool_kwarg(bias, "bias", none_allowed=False)
         result = nanops.nanskew(self._ndarray, axis=axis, skipna=skipna, bias=bias)
         return self._wrap_reduction_result(axis, result)
 

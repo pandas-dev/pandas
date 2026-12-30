@@ -55,7 +55,10 @@ from pandas.util._decorators import (
     set_module,
 )
 from pandas.util._exceptions import find_stack_level
-from pandas.util._validators import validate_min_count
+from pandas.util._validators import (
+    validate_bool_kwarg,
+    validate_min_count,
+)
 
 from pandas.core.dtypes.cast import (
     can_hold_element,
@@ -3372,6 +3375,7 @@ class ArrowExtensionArray(
         **kwargs,
     ):
         nv.validate_stat_ddof_func((), kwargs, fname="skew")
+        validate_bool_kwarg(bias, "bias", none_allowed=False)
         return self._reduce("skew", skipna=skipna, axis=axis, bias=bias)
 
     def kurt(
@@ -3383,6 +3387,7 @@ class ArrowExtensionArray(
         **kwargs,
     ):
         nv.validate_stat_ddof_func((), kwargs, fname="kurt")
+        validate_bool_kwarg(bias, "bias", none_allowed=False)
         return self._reduce("kurt", skipna=skipna, axis=axis, bias=bias)
 
     def median(

@@ -106,6 +106,16 @@ def test_skew_kurt_bias_single_value(name, bias):
     assert getattr(arr, name)(bias=bias) is pd.NA
 
 
+@pytest.mark.parametrize("name", ["skew", "kurt"])
+@pytest.mark.parametrize("bias", [None, "yes", 1])
+def test_skew_kurt_bias_not_bool_raises(name, bias):
+    # GH#54556
+    arr = pd.array([1.0, 2.0, 10.0], dtype="float64[pyarrow]")
+    msg = 'For argument "bias" expected type bool'
+    with pytest.raises(ValueError, match=msg):
+        getattr(arr, name)(bias=bias)
+
+
 @pytest.mark.parametrize(
     "method",
     ["sum", "prod", "mean", "median", "std", "var", "sem", "skew", "min", "max"],
