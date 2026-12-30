@@ -455,8 +455,13 @@ class _HtmlFrameParser:
             # The table has no <thead>. Move the top all-<th> rows from
             # body_rows to header_rows. (This is a common case because many
             # tables in the wild have no <thead> or <tfoot>
-            while body_rows and row_is_all_th(body_rows[0]):
-                header_rows.append(body_rows.pop(0))
+            header_end = next(
+                (i for i, row in enumerate(body_rows) if not row_is_all_th(row)),
+                len(body_rows),
+            )
+            if header_end:
+                header_rows = body_rows[:header_end]
+                body_rows = body_rows[header_end:]
 
         header, rem = self._expand_colspan_rowspan(header_rows, section="header")
         body, rem = self._expand_colspan_rowspan(
