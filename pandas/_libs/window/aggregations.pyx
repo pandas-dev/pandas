@@ -1,6 +1,9 @@
 # cython: boundscheck=False, wraparound=False, cdivision=True
 
-from libc.math cimport fabs
+from libc.math cimport (
+    INFINITY,
+    fabs,
+)
 from libcpp.cmath cimport signbit
 from libcpp.deque cimport deque
 from libcpp.stack cimport stack
@@ -68,7 +71,8 @@ cdef:
     # squared deviations would overflow anyway, so there is nothing to gain.
     float64_t MaxOriginMagnitude = np.sqrt(np.finfo(np.float64).max)
 
-    # GH#68934 thresholds for moment_cancellation_suspected. PeakDevLimit fires
+    # GH#68934 thresholds for moment_cancellation_suspected; PeakDevLimit also
+    # serves cancellation_suspected (GH#73162). PeakDevLimit fires
     # once m2's own round-off, ~``EpsF64 * peak_dev ** 2``, exceeds InvCondTol
     # relative to m2. AnchorDriftLimit retires an anchor once the window's centre
     # is more than 4*sqrt(m2) from it; a fresh anchor is a window member, so it
@@ -831,6 +835,8 @@ cdef inline void track_peak_dev(
 
 
 cdef inline bint cancellation_suspected(
+    float64_t mean_x,
+    float64_t mean_y,
     float64_t ssqdm_xy,
     float64_t ssqdm_x,
     float64_t ssqdm_y,
@@ -838,14 +844,23 @@ cdef inline bint cancellation_suspected(
     float64_t peak_dev_y,
 ) noexcept nogil:
     """
-    Whether an accumulator has shrunk far enough to be mostly round-off.
+    Whether round-off may have become significant relative to an accumulator.
 
-    The ssqdm_x/ssqdm_y tests are the sensitive ones: a sum of squares collapses
-    to ~``eps * peak_dev ** 2`` of garbage as soon as the value that dominated it
-    leaves the window, which is 1e3 times below the threshold here, whereas
-    ssqdm_xy can stay well above it while already carrying a relative error near
-    the tolerance. cov therefore accumulates ssqdm_x/ssqdm_y purely to feed this
-    test, even though calc_cov never reads them.
+    The peak_dev tests on ssqdm_x/ssqdm_y are the sensitive ones. A single value
+    added or removed can leave ~``eps * peak_dev ** 2`` of round-off behind, and
+    that accumulates with every value processed (GH#73162), so they use
+    PeakDevLimit to recompute early. ssqdm_xy keeps the looser InvCondTol, because
+    it can legitimately stay near zero and would then recompute on every step. cov
+    therefore accumulates ssqdm_x/ssqdm_y purely to feed this function, even
+    though calc_cov never reads them.
+
+    The mean tests catch slow drift, which peak_dev cannot see (GH#73162). The
+    means are relative to the origin, so they grow as the window moves away from
+    it, and each update then rounds them by ~``eps * mean``. Recomputing moves the
+    origin to a value in the current window. That cannot help values too large to
+    get an origin (see add_cov), so a square that overflows is ignored.
+    PeakDevLimit is looser than the AnchorDriftLimit used for skew/kurt: it leaves
+    more round-off in long trends, but recomputes them less often.
 
     The non-abs comparisons for ssqdm_x/ssqdm_y also catch a negative result from
     cancellation, which would otherwise reach the square root in calc_corr and
@@ -858,8 +873,10 @@ cdef inline bint cancellation_suspected(
 
     return (
         peak_dev_x * peak_dev_y * InvCondTol > fabs(ssqdm_xy)
-        or peak_dev_x * peak_dev_x * InvCondTol > ssqdm_x
-        or peak_dev_y * peak_dev_y * InvCondTol > ssqdm_y
+        or peak_dev_x * peak_dev_x * PeakDevLimit > ssqdm_x
+        or peak_dev_y * peak_dev_y * PeakDevLimit > ssqdm_y
+        or ssqdm_x < mean_x * mean_x * PeakDevLimit < INFINITY
+        or ssqdm_y < mean_y * mean_y * PeakDevLimit < INFINITY
     )
 
 
@@ -909,8 +926,8 @@ cdef void add_cov(
     track_peak_dev(shifted_x, shifted_y, mean_x[0], mean_y[0],
                    peak_dev_x, peak_dev_y)
 
-    if cancellation_suspected(ssqdm_xy[0], ssqdm_x[0], ssqdm_y[0],
-                              peak_dev_x[0], peak_dev_y[0]):
+    if cancellation_suspected(mean_x[0], mean_y[0], ssqdm_xy[0], ssqdm_x[0],
+                              ssqdm_y[0], peak_dev_x[0], peak_dev_y[0]):
         # possible catastrophic cancellation
         numerically_unstable[0] = True
 
@@ -954,8 +971,8 @@ cdef void remove_cov(
         track_peak_dev(shifted_x, shifted_y, mean_x[0], mean_y[0],
                        peak_dev_x, peak_dev_y)
 
-        if cancellation_suspected(ssqdm_xy[0], ssqdm_x[0], ssqdm_y[0],
-                                  peak_dev_x[0], peak_dev_y[0]):
+        if cancellation_suspected(mean_x[0], mean_y[0], ssqdm_xy[0], ssqdm_x[0],
+                                  ssqdm_y[0], peak_dev_x[0], peak_dev_y[0]):
             # possible catastrophic cancellation
             numerically_unstable[0] = True
     else:
@@ -1103,8 +1120,8 @@ cdef void add_corr(
     track_peak_dev(shifted_x, shifted_y, mean_x[0], mean_y[0],
                    peak_dev_x, peak_dev_y)
 
-    if cancellation_suspected(ssqdm_xy[0], ssqdm_x[0], ssqdm_y[0],
-                              peak_dev_x[0], peak_dev_y[0]):
+    if cancellation_suspected(mean_x[0], mean_y[0], ssqdm_xy[0], ssqdm_x[0],
+                              ssqdm_y[0], peak_dev_x[0], peak_dev_y[0]):
         # possible catastrophic cancellation
         numerically_unstable[0] = True
 
@@ -1148,8 +1165,8 @@ cdef void remove_corr(
         track_peak_dev(shifted_x, shifted_y, mean_x[0], mean_y[0],
                        peak_dev_x, peak_dev_y)
 
-        if cancellation_suspected(ssqdm_xy[0], ssqdm_x[0], ssqdm_y[0],
-                                  peak_dev_x[0], peak_dev_y[0]):
+        if cancellation_suspected(mean_x[0], mean_y[0], ssqdm_xy[0], ssqdm_x[0],
+                                  ssqdm_y[0], peak_dev_x[0], peak_dev_y[0]):
             # possible catastrophic cancellation
             numerically_unstable[0] = True
     else:

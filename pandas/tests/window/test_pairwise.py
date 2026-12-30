@@ -197,6 +197,115 @@ def test_rolling_cov_corr_extreme_range_recovers(method):
         assert result.iloc[stop - 1] == pytest.approx(expected, rel=1e-12)
 
 
+@pytest.mark.parametrize("ddof, expected", [(0, 114.0), (1, 4218 / 36)])
+@pytest.mark.parametrize("history", [1e8, -1e8])
+def test_rolling_cov_independent_of_history(history, ddof, expected):
+    # GH#73162 the last window is 1..37 whatever came before it
+    window = 37
+    ser = pd.Series([history] * window + list(range(1, window + 1)), dtype="float64")
+    result = ser.rolling(window).cov(ser, ddof=ddof)
+    assert result.iloc[-1] == pytest.approx(expected, rel=1e-12)
+
+
+@pytest.mark.parametrize("method", ["cov", "corr"])
+@pytest.mark.parametrize("large_in", ["x", "y"])
+@pytest.mark.parametrize(
+    "window, history, other_scale", [(20, -1e7, 1.0), (37, -1e8, 1e6), (100, 1e8, 1e-6)]
+)
+def test_rolling_cov_corr_one_sided_history(
+    method, large_in, window, history, other_scale
+):
+    # GH#73162 large values in only one input must not affect later windows
+    steps = np.arange(window, dtype="float64")
+    affected = np.concatenate([np.full(window, history), steps])
+    other = other_scale * np.tile(steps + 3 * (steps % 3), 2)
+    other[::9] = np.nan
+    x, y = (affected, other) if large_in == "x" else (other, affected)
+
+    rolling = pd.Series(x).rolling(window, min_periods=2)
+    result = getattr(rolling, method)(pd.Series(y))
+
+    # NumPy computes the window on its own, so it has no history to remember
+    valid = ~np.isnan(other[window:])
+    pairwise = np.cov if method == "cov" else np.corrcoef
+    expected = pairwise(x[window:][valid], y[window:][valid])[0, 1]
+    assert result.iloc[-1] == pytest.approx(expected, rel=1e-12)
+
+
+@pytest.mark.parametrize("method", ["cov", "corr"])
+def test_rolling_cov_corr_history_before_near_constant(method):
+    # GH#73162 modest history is enough when the remaining spread is tiny
+    window = 37
+    steps = np.arange(window, dtype="float64")
+    near_constant = 5 + 1e-3 * (steps % 2)
+    other = steps + 3 * (steps % 3)
+    x = pd.Series(np.concatenate([np.full(window, 3e3), near_constant]))
+    y = pd.Series(np.tile(other, 2))
+    result = getattr(x.rolling(window), method)(y)
+
+    pairwise = np.cov if method == "cov" else np.corrcoef
+    expected = pairwise(near_constant, other)[0, 1]
+    assert result.iloc[-1] == pytest.approx(expected, rel=1e-12)
+
+
+@pytest.mark.parametrize(
+    "window, start, nrows, scale",
+    [
+        (3, -4e6, 100_000, 1e-6),
+        (10, 4e6, 100_000, 1.0),
+        (250, 1e6, 20_000, 1e6),
+        (1000, 4e7, 100_000, 1.0),
+    ],
+)
+def test_rolling_cov_corr_slow_drift(window, start, nrows, scale):
+    # GH#73162 no single value is far from its window here, but the running means
+    # lose precision as the window drifts away from the origin they are relative to
+    last = np.arange(1.0, window + 1)
+    drifting = pd.Series(scale * np.concatenate([np.linspace(start, 0, nrows), last]))
+    other = pd.Series(np.concatenate([np.zeros(nrows), last**2]))
+
+    # population variance of 1..n is (n**2 - 1) / 12
+    result = drifting.rolling(window).cov(drifting, ddof=0).iloc[-1]
+    expected = scale**2 * (window**2 - 1) / 12
+    assert result == pytest.approx(expected, rel=1e-9)
+
+    expected = np.corrcoef(last, last**2)[0, 1]
+    result = drifting.rolling(window).corr(other).iloc[-1]
+    assert result == pytest.approx(expected, rel=1e-9)
+    result = other.rolling(window).corr(drifting).iloc[-1]
+    assert result == pytest.approx(expected, rel=1e-9)
+
+
+def test_rolling_cov_near_zero_after_slow_drift():
+    # GH#73162 y is symmetric around the middle of the last window and x is a
+    # straight line there, so their covariance is exactly zero
+    window = 1000
+    last = np.arange(1.0, window + 1)
+    symmetric = (last - last.mean()) ** 2
+    x = pd.Series(np.concatenate([np.linspace(4e7, 0, 100 * window), last]))
+    y = pd.Series(np.tile(symmetric, 101))
+    scale = last.std() * symmetric.std()
+
+    assert abs(x.rolling(window).cov(y).iloc[-1]) < 1e-11 * scale
+    assert abs(y.rolling(window).cov(x).iloc[-1]) < 1e-11 * scale
+
+
+def test_rolling_corr_large_values_around_zero():
+    # GH#73162 the large values average out, so the window never drifts and only
+    # their size shows that a recompute is needed
+    window = 1000
+    last = np.arange(1.0, window + 1)
+    history = 6e5 * (-1.0) ** np.arange(window)
+    large = pd.Series(np.concatenate([[0.0], history, last]))
+    other = pd.Series(np.concatenate([np.zeros(window + 1), last**2]))
+
+    expected = np.corrcoef(last, last**2)[0, 1]
+    result = large.rolling(window).corr(other).iloc[-1]
+    assert result == pytest.approx(expected, rel=1e-11)
+    result = other.rolling(window).corr(large).iloc[-1]
+    assert result == pytest.approx(expected, rel=1e-11)
+
+
 def test_rolling_corr_bias_correction():
     # test for correct bias correction
     a = pd.Series(
