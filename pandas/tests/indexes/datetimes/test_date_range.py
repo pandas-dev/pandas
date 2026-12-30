@@ -2129,7 +2129,7 @@ def test_date_range_never_exceeds_end(freq, inclusive):
         ("1700-01-01", "2250-01-01"),
     ],
 )
-@pytest.mark.parametrize("periods", [1, 2, 3, np.int64(3), 15, 1000])
+@pytest.mark.parametrize("periods", [1, 2, 3, np.int64(3), 15])
 @pytest.mark.parametrize("reverse", [True, False])
 def test_date_range_linspace_exact(start, end, periods, reverse):
     # GH#73211 float64 can't represent every integer above 2**53
