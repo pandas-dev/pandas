@@ -500,21 +500,27 @@ class _FrequencyInferer:
         )
 
     def _get_wom_rule(self) -> str | None:
+        if len(self.mdiffs) > 1:
+            return None
+
+        # get_freq only checks the minimum gap for whole days.
+        if (self.deltas % periods_per_day(self._creso)).any():
+            return None
+
         weekdays = np.unique(self.index.day_of_week)
         if len(weekdays) > 1:
             return None
 
-        week_of_months = np.unique((self.index.day - 1) // 7)
+        week_of_months = np.unique((self.fields["D"] - 1) // 7)
         # Only attempt to infer up to WOM-4. See #9425
-        week_of_months = week_of_months[week_of_months < 4]
-        if len(week_of_months) == 0 or len(week_of_months) > 1:
+        if len(week_of_months) > 1 or week_of_months[0] >= 4:
             return None
 
         # get which week
         week = week_of_months[0] + 1
         wd = int_to_weekday[weekdays[0]]
 
-        return f"WOM-{week}{wd}"
+        return _maybe_add_count(f"WOM-{week}{wd}", self.mdiffs[0])
 
 
 class _TimedeltaFrequencyInferer(_FrequencyInferer):
