@@ -76,3 +76,20 @@ class TestEngine:
             res = gb.agg({"b": "first"})
         expected = gb.agg({"b": "first"})
         tm.assert_frame_equal(res, expected)
+
+
+@pytest.mark.parametrize("method", ["max", "min", "sum", "mean", "var", "std"])
+@pytest.mark.parametrize(
+    "values",
+    [
+        pd.Series([True, False]),
+        pd.Series(["a", "b"], dtype="str"),
+        pd.Series(pd.date_range("2026-01-01", periods=2, unit="us")),
+        pd.Series([], dtype=object),
+    ],
+)
+def test_reduction_unsupported_dtype_raises(values, method):
+    # GH#73333
+    gb = values.groupby(values.index)
+    with pytest.raises(NotImplementedError, match="does not support dtype"):
+        getattr(gb, method)(engine="numba")

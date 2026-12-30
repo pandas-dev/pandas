@@ -214,6 +214,10 @@ def generate_shared_aggregator(
         min_periods: int = 0,
         **kwargs: Any,
     ) -> np.ndarray:
+        if values.dtype not in dtype_mapping:
+            raise NotImplementedError(
+                f"engine='numba' does not support dtype {values.dtype}"
+            )
         result_dtype = dtype_mapping[values.dtype]
         column_looper = make_looper(
             func, result_dtype, is_grouped_kernel, nogil, parallel
