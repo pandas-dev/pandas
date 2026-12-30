@@ -9808,8 +9808,9 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
 
         Returns
         -------
-        pandas.api.typing.Resampler
-            :class:`~pandas.core.Resampler` object.
+        pandas.api.typing.DatetimeIndexResampler, pandas.api.typing.PeriodIndexResampler, or pandas.api.typing.TimedeltaIndexResampler
+            Resampler object for the type of the index (each is a subclass of
+            :class:`~pandas.api.typing.Resampler`).
 
         See Also
         --------

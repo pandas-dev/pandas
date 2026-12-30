@@ -10,8 +10,24 @@ Resampling
 .. note::
    For an overview, see :ref:`timeseries`.
 
-:class:`pandas.api.typing.Resampler` instances are returned by
-resample calls: :func:`pandas.DataFrame.resample`, :func:`pandas.Series.resample`.
+:class:`pandas.api.typing.Resampler` and its concrete subclasses are returned by
+resample calls: :func:`pandas.DataFrame.resample`, :func:`pandas.Series.resample`,
+:func:`pandas.api.typing.DataFrameGroupBy.resample`, and
+:func:`pandas.api.typing.SeriesGroupBy.resample`.
+
+Resampler classes
+~~~~~~~~~~~~~~~~~
+.. autosummary::
+   :toctree: api/
+   :template: autosummary/class_without_autosummary.rst
+
+   Resampler
+   DatetimeIndexResampler
+   PeriodIndexResampler
+   TimedeltaIndexResampler
+   DatetimeIndexResamplerGroupBy
+   PeriodIndexResamplerGroupBy
+   TimedeltaIndexResamplerGroupBy
 
 Indexing, iteration
 ~~~~~~~~~~~~~~~~~~~

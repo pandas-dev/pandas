@@ -120,22 +120,35 @@ if TYPE_CHECKING:
 class Resampler(BaseGroupBy[Any], PandasObject):
     """
     Class for resampling datetimelike data, a groupby-like operation.
-    See aggregate, transform, and apply functions on this object.
 
-    It's easiest to use obj.resample(...) to use Resampler.
+    Returned by :meth:`DataFrame.resample <pandas.DataFrame.resample>`,
+    :meth:`Series.resample <pandas.Series.resample>`,
+    :meth:`DataFrameGroupBy.resample <pandas.api.typing.DataFrameGroupBy.resample>`,
+    and :meth:`SeriesGroupBy.resample <pandas.api.typing.SeriesGroupBy.resample>`
+    via index-specific subclasses. This is not meant to be instantiated directly.
 
-    Parameters
-    ----------
-    obj : Series or DataFrame
-    groupby : TimeGrouper
+    See :ref:`api.resampling` for the available methods and :ref:`timeseries`
+    for the user guide.
 
-    Returns
-    -------
-    a Resampler of the appropriate type
+    See Also
+    --------
+    pandas.DataFrame.resample : Resample time-series DataFrame.
+    pandas.Series.resample : Resample time-series Series.
+    pandas.api.typing.DataFrameGroupBy.resample : Resample a grouped DataFrame.
+    pandas.api.typing.SeriesGroupBy.resample : Resample a grouped Series.
+    pandas.api.typing.DatetimeIndexResampler : Resampler for DatetimeIndex.
+    pandas.api.typing.PeriodIndexResampler : Resampler for PeriodIndex.
+    pandas.api.typing.TimedeltaIndexResampler : Resampler for TimedeltaIndex.
+    pandas.api.typing.DatetimeIndexResamplerGroupBy : Grouped resampler for DatetimeIndex.
+    pandas.api.typing.PeriodIndexResamplerGroupBy : Grouped resampler for PeriodIndex.
+    pandas.api.typing.TimedeltaIndexResamplerGroupBy : Grouped resampler for TimedeltaIndex.
 
-    Notes
-    -----
-    After resampling, see aggregate, apply, and transform functions.
+    Examples
+    --------
+    >>> idx = pd.date_range("2020-01-01", periods=4, freq="min")
+    >>> ser = pd.Series([1, 2, 3, 4], index=idx)
+    >>> isinstance(ser.resample("2min"), pd.api.typing.Resampler)
+    True
     """
 
     _grouper: BinGrouper
@@ -2143,7 +2156,32 @@ class _GroupByMixin(PandasObject, SelectionMixin[Any]):
         return new_rs
 
 
+@set_module("pandas.api.typing")
 class DatetimeIndexResampler(Resampler):
+    """
+    Resampler for DatetimeIndex objects.
+
+    Returned by :meth:`DataFrame.resample <pandas.DataFrame.resample>` and
+    :meth:`Series.resample <pandas.Series.resample>` when resampling on a
+    :class:`pandas.DatetimeIndex`. This is not meant to be instantiated directly.
+
+    See :ref:`api.resampling` for the available methods and :ref:`timeseries`
+    for the user guide.
+
+    See Also
+    --------
+    pandas.DataFrame.resample : Resample time-series DataFrame.
+    pandas.Series.resample : Resample time-series Series.
+    pandas.api.typing.Resampler : Base class for resampling datetimelike data.
+
+    Examples
+    --------
+    >>> idx = pd.date_range("2020-01-01", periods=4, freq="min")
+    >>> ser = pd.Series([1, 2, 3, 4], index=idx)
+    >>> type(ser.resample("2min")).__name__
+    'DatetimeIndexResampler'
+    """
+
     ax: DatetimeIndex
 
     @property
@@ -2258,7 +2296,29 @@ class DatetimeIndexResamplerGroupBy(  # type: ignore[misc]
     _GroupByMixin, DatetimeIndexResampler
 ):
     """
-    Provides a resample of a groupby implementation
+    Provides a resample of a groupby implementation for DatetimeIndex objects.
+
+    Returned by
+    :meth:`DataFrameGroupBy.resample <pandas.api.typing.DataFrameGroupBy.resample>`
+    and :meth:`SeriesGroupBy.resample <pandas.api.typing.SeriesGroupBy.resample>`
+    when resampling on a :class:`pandas.DatetimeIndex`. This is not meant to be
+    instantiated directly.
+
+    See :ref:`api.resampling` for the available methods and :ref:`timeseries`
+    for the user guide.
+
+    See Also
+    --------
+    pandas.api.typing.DataFrameGroupBy.resample : Resample a grouped DataFrame.
+    pandas.api.typing.SeriesGroupBy.resample : Resample a grouped Series.
+    pandas.api.typing.Resampler : Base class for resampling datetimelike data.
+
+    Examples
+    --------
+    >>> idx = pd.date_range("2020-01-01", periods=4, freq="min")
+    >>> df = pd.DataFrame({"a": [0, 0, 1, 1], "b": [1, 2, 3, 4]}, index=idx)
+    >>> type(df.groupby("a").resample("2min")).__name__
+    'DatetimeIndexResamplerGroupBy'
     """
 
     @property
@@ -2266,7 +2326,32 @@ class DatetimeIndexResamplerGroupBy(  # type: ignore[misc]
         return DatetimeIndexResampler
 
 
+@set_module("pandas.api.typing")
 class PeriodIndexResampler(DatetimeIndexResampler):
+    """
+    Resampler for PeriodIndex objects.
+
+    Returned by :meth:`DataFrame.resample <pandas.DataFrame.resample>` and
+    :meth:`Series.resample <pandas.Series.resample>` when resampling on a
+    :class:`pandas.PeriodIndex`. This is not meant to be instantiated directly.
+
+    See :ref:`api.resampling` for the available methods and :ref:`timeseries`
+    for the user guide.
+
+    See Also
+    --------
+    pandas.DataFrame.resample : Resample time-series DataFrame.
+    pandas.Series.resample : Resample time-series Series.
+    pandas.api.typing.Resampler : Base class for resampling datetimelike data.
+
+    Examples
+    --------
+    >>> idx = pd.period_range("2020-01-01", periods=4, freq="h")
+    >>> ser = pd.Series([1, 2, 3, 4], index=idx)
+    >>> type(ser.resample("2h")).__name__
+    'PeriodIndexResampler'
+    """
+
     # error: Incompatible types in assignment (expression has type "PeriodIndex", base
     # class "DatetimeIndexResampler" defined the type as "DatetimeIndex")
     ax: PeriodIndex  # type: ignore[assignment]
@@ -2358,7 +2443,29 @@ class PeriodIndexResamplerGroupBy(  # type: ignore[misc]
     _GroupByMixin, PeriodIndexResampler
 ):
     """
-    Provides a resample of a groupby implementation.
+    Provides a resample of a groupby implementation for PeriodIndex objects.
+
+    Returned by
+    :meth:`DataFrameGroupBy.resample <pandas.api.typing.DataFrameGroupBy.resample>`
+    and :meth:`SeriesGroupBy.resample <pandas.api.typing.SeriesGroupBy.resample>`
+    when resampling on a :class:`pandas.PeriodIndex`. This is not meant to be
+    instantiated directly.
+
+    See :ref:`api.resampling` for the available methods and :ref:`timeseries`
+    for the user guide.
+
+    See Also
+    --------
+    pandas.api.typing.DataFrameGroupBy.resample : Resample a grouped DataFrame.
+    pandas.api.typing.SeriesGroupBy.resample : Resample a grouped Series.
+    pandas.api.typing.Resampler : Base class for resampling datetimelike data.
+
+    Examples
+    --------
+    >>> idx = pd.period_range("2020-01-01", periods=4, freq="h")
+    >>> df = pd.DataFrame({"a": [0, 0, 1, 1], "b": [1, 2, 3, 4]}, index=idx)
+    >>> type(df.groupby("a").resample("2h")).__name__
+    'PeriodIndexResamplerGroupBy'
     """
 
     @property
@@ -2366,7 +2473,32 @@ class PeriodIndexResamplerGroupBy(  # type: ignore[misc]
         return PeriodIndexResampler
 
 
+@set_module("pandas.api.typing")
 class TimedeltaIndexResampler(DatetimeIndexResampler):
+    """
+    Resampler for TimedeltaIndex objects.
+
+    Returned by :meth:`DataFrame.resample <pandas.DataFrame.resample>` and
+    :meth:`Series.resample <pandas.Series.resample>` when resampling on a
+    :class:`pandas.TimedeltaIndex`. This is not meant to be instantiated directly.
+
+    See :ref:`api.resampling` for the available methods and :ref:`timeseries`
+    for the user guide.
+
+    See Also
+    --------
+    pandas.DataFrame.resample : Resample time-series DataFrame.
+    pandas.Series.resample : Resample time-series Series.
+    pandas.api.typing.Resampler : Base class for resampling datetimelike data.
+
+    Examples
+    --------
+    >>> idx = pd.timedelta_range("0s", periods=4, freq="1min")
+    >>> ser = pd.Series([1, 2, 3, 4], index=idx)
+    >>> type(ser.resample("2min")).__name__
+    'TimedeltaIndexResampler'
+    """
+
     # error: Incompatible types in assignment (expression has type "TimedeltaIndex",
     # base class "DatetimeIndexResampler" defined the type as "DatetimeIndex")
     ax: TimedeltaIndex  # type: ignore[assignment]
@@ -2395,7 +2527,29 @@ class TimedeltaIndexResamplerGroupBy(  # type: ignore[misc]
     _GroupByMixin, TimedeltaIndexResampler
 ):
     """
-    Provides a resample of a groupby implementation.
+    Provides a resample of a groupby implementation for TimedeltaIndex objects.
+
+    Returned by
+    :meth:`DataFrameGroupBy.resample <pandas.api.typing.DataFrameGroupBy.resample>`
+    and :meth:`SeriesGroupBy.resample <pandas.api.typing.SeriesGroupBy.resample>`
+    when resampling on a :class:`pandas.TimedeltaIndex`. This is not meant to be
+    instantiated directly.
+
+    See :ref:`api.resampling` for the available methods and :ref:`timeseries`
+    for the user guide.
+
+    See Also
+    --------
+    pandas.api.typing.DataFrameGroupBy.resample : Resample a grouped DataFrame.
+    pandas.api.typing.SeriesGroupBy.resample : Resample a grouped Series.
+    pandas.api.typing.Resampler : Base class for resampling datetimelike data.
+
+    Examples
+    --------
+    >>> idx = pd.timedelta_range("0s", periods=4, freq="1min")
+    >>> df = pd.DataFrame({"a": [0, 0, 1, 1], "b": [1, 2, 3, 4]}, index=idx)
+    >>> type(df.groupby("a").resample("2min")).__name__
+    'TimedeltaIndexResamplerGroupBy'
     """
 
     @property
