@@ -2741,6 +2741,36 @@ def test_merge_multiindex_columns():
     tm.assert_frame_equal(result, expected, check_dtype=False)
 
 
+@pytest.mark.parametrize("data_label", [("n", "a"), ("n", "a", "b")])
+def test_merge_multiindex_columns_missing_levels(data_label):
+    # GH#20769
+    left = pd.DataFrame(
+        [[10, 1], [20, 2]], columns=pd.MultiIndex.from_tuples([data_label, ("x",)])
+    )
+    right_label = ("m", *data_label[1:])
+    right = pd.DataFrame(
+        [[30, 2], [40, 3]], columns=pd.MultiIndex.from_tuples([right_label, ("x",)])
+    )
+
+    result = merge(left, right, how="outer", on="x")
+
+    expected = pd.DataFrame(
+        [[10, 1, np.nan], [20, 2, 30], [np.nan, 3, 40]],
+        columns=pd.MultiIndex.from_tuples([data_label, ("x",), right_label]),
+    )
+    tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize("labels", [[("x",), ("x", "a")], [("x", "a")]])
+def test_merge_multiindex_columns_partial_label_raises(labels):
+    # GH#20769
+    left = pd.DataFrame(columns=pd.MultiIndex.from_tuples(labels))
+    right = pd.DataFrame(columns=pd.MultiIndex.from_tuples([("x",), ("m", "a")]))
+
+    with pytest.raises(ValueError, match="The column label 'x' is not unique"):
+        merge(left, right, on="x")
+
+
 def test_merge_datetime_upcast_dtype():
     # https://github.com/pandas-dev/pandas/issues/31208
     df1 = pd.DataFrame({"x": ["a", "b", "c"], "y": ["1", "2", "4"]})

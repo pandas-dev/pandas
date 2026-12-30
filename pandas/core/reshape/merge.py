@@ -1887,6 +1887,20 @@ class _MergeOperation:
                 self.right = self.right.copy(deep=False)
                 self.right[name] = self.right[name].astype(typ)
 
+    def _maybe_expand_on(self, key: Hashable) -> Hashable:
+        # GH#20769: MultiIndex.from_tuples pads short labels with missing values.
+        if not lib.is_scalar(key):
+            return key
+
+        full_key = (key,) + (np.nan,) * (self.left.columns.nlevels - 1)
+        for frame in (self.left, self.right):
+            columns = frame.columns
+            if key in frame.index.names or full_key not in columns:
+                return key
+            if len(columns[columns.get_loc(key)]) != 1:
+                return key
+        return full_key
+
     def _validate_left_right_on(self, left_on, right_on):
         left_on = com.maybe_make_list(left_on)
         right_on = com.maybe_make_list(right_on)
@@ -1930,6 +1944,9 @@ class _MergeOperation:
                     'and "right_index", not a combination of both.'
                 )
             left_on = right_on = self.on
+            if self.left.columns.nlevels > 1:
+                keys = cast("Sequence[Hashable]", self.on)
+                left_on = right_on = [self._maybe_expand_on(key) for key in keys]
         elif left_on is not None:
             if self.left_index:
                 raise MergeError(
