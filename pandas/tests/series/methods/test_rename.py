@@ -181,6 +181,15 @@ class TestRename:
         with pytest.raises(KeyError, match=match):
             ser.rename({2: 9}, errors="raise")
 
+    @pytest.mark.parametrize("index", [{"missing": "b"}, "new_name"])
+    @pytest.mark.parametrize("errors", ["bogus", pd.NA])
+    def test_rename_invalid_errors(self, index, errors):
+        # GH#72530
+        ser = pd.Series([1], index=["a"])
+        msg = "The parameter errors must be either 'ignore' or 'raise'"
+        with pytest.raises(ValueError, match=msg):
+            ser.rename(index, errors=errors)
+
     def test_rename_copy_false(self):
         # GH 46889
         ser = pd.Series(["foo", "bar"])

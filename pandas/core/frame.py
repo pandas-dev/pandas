@@ -7455,6 +7455,8 @@ class DataFrame(NDFrame, OpsMixin):
         2  2  5
         4  3  6
         """
+        if not isinstance(errors, str) or errors not in ("ignore", "raise"):
+            raise ValueError("The parameter errors must be either 'ignore' or 'raise'")
         inplace = self._check_inplace_deprecation(inplace, "rename")
         self._check_copy_deprecation(copy)
 
