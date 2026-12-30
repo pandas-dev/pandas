@@ -518,12 +518,15 @@ class _HtmlFrameParser:
             next_remainder = []
 
             index = 0
+            rem_idx = 0
+            rem_len = len(remainder)
             tds = self._parse_td(tr)
             for td in tds:
                 # Append texts from previous rows with rowspan>1 that come
                 # before this <td>
-                while remainder and remainder[0][0] <= index:
-                    prev_i, prev_text, prev_rowspan = remainder.pop(0)
+                while rem_idx < rem_len and remainder[rem_idx][0] <= index:
+                    prev_i, prev_text, prev_rowspan = remainder[rem_idx]
+                    rem_idx += 1
                     texts.append(prev_text)
                     if prev_rowspan > 1:
                         next_remainder.append((prev_i, prev_text, prev_rowspan - 1))
@@ -544,7 +547,9 @@ class _HtmlFrameParser:
                     index += 1
 
             # Append texts from previous rows at the final position
-            for prev_i, prev_text, prev_rowspan in remainder:
+            while rem_idx < rem_len:
+                prev_i, prev_text, prev_rowspan = remainder[rem_idx]
+                rem_idx += 1
                 texts.append(prev_text)
                 if prev_rowspan > 1:
                     next_remainder.append((prev_i, prev_text, prev_rowspan - 1))
