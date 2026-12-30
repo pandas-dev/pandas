@@ -627,9 +627,24 @@ def warn_non_native_byteorder(arr: np.ndarray) -> None:
         )
 
 
-def sanitize_masked_array(data: ma.MaskedArray) -> np.ndarray:
+def sanitize_masked_array(
+    data: ma.MaskedArray, dtype: DtypeObj | None = None
+) -> ArrayLike:
     """
-    Convert numpy MaskedArray to a plain ndarray with the masked entries filled.
+    Convert numpy MaskedArray to a form the constructors can handle.
+
+    Parameters
+    ----------
+    data : np.ma.MaskedArray
+    dtype : np.dtype, ExtensionDtype or None, default None
+        The dtype requested from the constructor.
+
+    Returns
+    -------
+    np.ndarray or IntegerArray
+        An IntegerArray if integer data with masked entries is being converted
+        to a nullable integer dtype, otherwise a plain ndarray with the masked
+        entries filled.
     """
     if data.dtype.names is not None:
         # GH#49388
@@ -638,8 +653,21 @@ def sanitize_masked_array(data: ma.MaskedArray) -> np.ndarray:
         )
     mask = ma.getmaskarray(data)
     if mask.any():
-        dtype, fill_value = maybe_promote(data.dtype, np.nan)
-        data = ma.asarray(data.astype(dtype, copy=True))
+        if data.dtype.kind in "iu":
+            from pandas.core.arrays.integer import IntegerDtype
+
+            if isinstance(dtype, IntegerDtype):
+                # GH#60050 filling with NaN would go through float64, which
+                #  cannot represent all integers
+                values = np.array(data.data)
+                # values behind the mask are meaningless, so exclude them from
+                #  the lossiness check below
+                values[mask] = 1
+                values = dtype._safe_cast(values, dtype.numpy_dtype, copy=False)
+                return dtype.construct_array_type()(values, mask.copy())
+
+        fill_dtype, fill_value = maybe_promote(data.dtype, np.nan)
+        data = ma.asarray(data.astype(fill_dtype, copy=True))
         data.soften_mask()  # set hardmask False if it was True
         data[mask] = fill_value
     else:
@@ -674,7 +702,7 @@ def sanitize_array(
     """
     original_dtype = dtype
     if isinstance(data, ma.MaskedArray):
-        data = sanitize_masked_array(data)
+        data = sanitize_masked_array(data, dtype)
 
     if isinstance(dtype, NumpyEADtype):
         # Avoid ending up with a NumpyExtensionArray

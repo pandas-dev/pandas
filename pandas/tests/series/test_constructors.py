@@ -2371,3 +2371,54 @@ def test_constructor_from_dataframe_raises(ncols, index):
     df = pd.DataFrame(np.arange(3 * ncols).reshape(3, ncols))
     with pytest.raises(ValueError, match="Cannot construct a Series from a DataFrame"):
         pd.Series(df, index=index)
+
+
+@pytest.mark.parametrize(
+    "value, dtype",
+    [
+        (2**64 - 1, "UInt64"),
+        (2**63 - 1, "Int64"),
+        (2**53 + 1, "Int64"),
+    ],
+)
+@pytest.mark.parametrize("box", [pd.Series, pd.Index, pd.DataFrame])
+def test_constructor_masked_array_large_integer(box, value, dtype):
+    # GH#60050
+    data = np.ma.masked_array([0, value], mask=[True, False], dtype=dtype.lower())
+    result = box(data, dtype=dtype)
+
+    expected = box(pd.array([pd.NA, value], dtype=dtype))
+    tm.assert_equal(result, expected)
+
+
+def test_constructor_masked_array_large_integer_2d():
+    # GH#60050
+    value = 2**64 - 1
+    data = np.ma.masked_array(
+        [[0, value], [value, 0]], mask=[[True, False], [False, True]], dtype="uint64"
+    )
+    result = pd.DataFrame(data, dtype="UInt64")
+
+    expected = pd.DataFrame({0: [pd.NA, value], 1: [value, pd.NA]}, dtype="UInt64")
+    tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "value, from_dtype, to_dtype",
+    [(2**63 + 5, "uint64", "Int64"), (-1, "int64", "UInt64")],
+)
+def test_constructor_masked_array_integer_out_of_bounds(value, from_dtype, to_dtype):
+    # GH#60050
+    data = np.ma.masked_array([0, value], mask=[True, False], dtype=from_dtype)
+    with pytest.raises(TypeError, match="cannot safely cast"):
+        pd.Series(data, dtype=to_dtype)
+
+
+def test_constructor_masked_array_integer_does_not_share_data():
+    # GH#60050
+    data = np.ma.masked_array([0, 1], mask=[True, False], dtype="int64")
+    result = pd.Series(data, dtype="Int64", copy=False)
+    data[1] = 2
+
+    expected = pd.Series([pd.NA, 1], dtype="Int64")
+    tm.assert_series_equal(result, expected)

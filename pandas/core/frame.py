@@ -590,7 +590,9 @@ class DataFrame(NDFrame, OpsMixin):
                 )
 
             # a masked array
-            data = sanitize_masked_array(data)
+            data = sanitize_masked_array(
+                data, None if isinstance(dtype, abc.Mapping) else dtype
+            )
             mgr = ndarray_to_mgr(
                 data,
                 index,
