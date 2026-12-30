@@ -3769,7 +3769,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         0   2000-01-01 00:00:00  1
             2000-01-01 00:03:00  2
         5   2000-01-01 00:03:00  1
-        """
+        """  # noqa: E501
         from pandas.core.resample import get_resampler_for_grouping
 
         if include_groups:

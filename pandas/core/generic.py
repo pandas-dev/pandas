@@ -10103,7 +10103,7 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         2000-10-02 00:12:00    45
         2000-10-02 00:29:00    45
         Freq: 17min, dtype: int64
-        """
+        """  # noqa: E501
         from pandas.core.resample import get_resampler
 
         return get_resampler(

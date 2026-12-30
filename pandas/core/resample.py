@@ -139,9 +139,9 @@ class Resampler(BaseGroupBy[Any], PandasObject):
     pandas.api.typing.DatetimeIndexResampler : Resampler for DatetimeIndex.
     pandas.api.typing.PeriodIndexResampler : Resampler for PeriodIndex.
     pandas.api.typing.TimedeltaIndexResampler : Resampler for TimedeltaIndex.
-    pandas.api.typing.DatetimeIndexResamplerGroupBy : Grouped resampler for DatetimeIndex.
-    pandas.api.typing.PeriodIndexResamplerGroupBy : Grouped resampler for PeriodIndex.
-    pandas.api.typing.TimedeltaIndexResamplerGroupBy : Grouped resampler for TimedeltaIndex.
+    pandas.api.typing.DatetimeIndexResamplerGroupBy : Grouped DatetimeIndex resampler.
+    pandas.api.typing.PeriodIndexResamplerGroupBy : Grouped PeriodIndex resampler.
+    pandas.api.typing.TimedeltaIndexResamplerGroupBy : Grouped TimedeltaIndex resampler.
 
     Examples
     --------
