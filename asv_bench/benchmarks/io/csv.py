@@ -455,6 +455,20 @@ class ReadCSVEngine(StringIORewind):
         read_csv(self.data(self.BytesIO_input), engine=engine)
 
 
+class ReadCSVDuplicateColumnNames(StringIORewind):
+    params = ["c", "python", "pyarrow"]
+    param_names = ["engine"]
+
+    def setup(self, engine):
+        n = 10_000
+        header = ",".join(["a"] * n)
+        row = ",".join(["1"] * n)
+        self.StringIO_input = StringIO(f"{header}\n{row}\n")
+
+    def time_read_csv(self, engine):
+        read_csv(self.data(self.StringIO_input), engine=engine)
+
+
 class ReadCSVCategorical(BaseIO):
     fname = "__test__.csv"
     params = ["c", "python"]

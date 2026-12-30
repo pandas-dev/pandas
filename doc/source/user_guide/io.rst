@@ -4137,6 +4137,7 @@ Objects can be written to the file just like adding key-value pairs to a
 dict:
 
 .. ipython:: python
+   :okwarning:
 
    index = pd.date_range("1/1/2000", periods=8)
    s = pd.Series(np.random.randn(5), index=["a", "b", "c", "d", "e"])
@@ -4195,6 +4196,7 @@ Read/write API
 similar to how ``read_csv`` and ``to_csv`` work.
 
 .. ipython:: python
+   :okwarning:
 
    df_tl = pd.DataFrame({"A": list(range(5)), "B": list(range(5))})
    df_tl.to_hdf("store_tl.h5", key="table", format="table", append=True)
@@ -4229,6 +4231,7 @@ rows before writing, use :meth:`DataFrame.dropna` before calling
 
 
 .. ipython:: python
+   :okwarning:
 
    df_with_missing = pd.DataFrame(
        {
@@ -4271,6 +4274,7 @@ This format is specified by default when using ``put`` or ``to_hdf`` or by ``for
    A ``fixed`` format will raise a ``TypeError`` if you try to retrieve using a ``where``:
 
    .. ipython:: python
+      :okwarning:
       :okexcept:
 
       pd.DataFrame(np.random.randn(10, 2)).to_hdf("test_fixed.h5", key="df")
@@ -4304,6 +4308,7 @@ enable ``put/append/to_hdf`` to by default store in the ``table`` format.
    os.remove("store.h5")
 
 .. ipython:: python
+   :okwarning:
 
    store = pd.HDFStore("store.h5")
    df1 = df[0:4]
@@ -4344,6 +4349,7 @@ absolute (e.g. 'foo' refers to '/foo'). Removal operations can remove
 everything in the sub-store and **below**, so be *careful*.
 
 .. ipython:: python
+   :okwarning:
 
    store.put("foo/bar/bah", df, track_times=False)
    store.append("food/orange", df)
@@ -4414,6 +4420,7 @@ on disk for missing values (which converts to/from ``np.nan``); see
 :ref:`na_rep <io.hdf5-nan-rep>` below.
 
 .. ipython:: python
+    :okwarning:
 
     df_mixed = pd.DataFrame(
         {
@@ -4444,6 +4451,7 @@ Storing MultiIndex ``DataFrames`` as tables is very similar to
 storing/selecting from homogeneous index ``DataFrames``.
 
 .. ipython:: python
+   :okwarning:
 
    index = pd.MultiIndex(
       levels=[["foo", "bar", "baz", "qux"], ["one", "two", "three"]],
@@ -4559,6 +4567,7 @@ The right-hand side of the sub-expression (after a comparison operator) can be:
 Here are some examples:
 
 .. ipython:: python
+    :okwarning:
 
     dfq = pd.DataFrame(
         np.random.randn(10, 4),
@@ -4626,6 +4635,7 @@ specified in the format: ``<float>(<unit>)``, where float may be signed (and fra
 ``D,s,ms,us,ns`` for the timedelta. Here's an example:
 
 .. ipython:: python
+   :okwarning:
 
    from datetime import timedelta
 
@@ -4659,6 +4669,7 @@ If the ``MultiIndex`` levels names are ``None``, the levels are automatically ma
 the ``level_n`` keyword with ``n`` the level of the ``MultiIndex`` you want to select from.
 
 .. ipython:: python
+   :okwarning:
 
    index = pd.MultiIndex(
        levels=[["foo", "bar", "baz", "qux"], ["one", "two", "three"]],
@@ -4702,6 +4713,7 @@ indexed dimension as the ``where``.
 Oftentimes when appending large amounts of data to a store, it is useful to turn off index creation for each append, then recreate at the end.
 
 .. ipython:: python
+   :okwarning:
 
    df_1 = pd.DataFrame(np.random.randn(10, 2), columns=list("AB"))
    df_2 = pd.DataFrame(np.random.randn(10, 2), columns=list("AB"))
@@ -4741,6 +4753,7 @@ query. You can specify ``data_columns = True`` to force all columns to
 be ``data_columns``.
 
 .. ipython:: python
+   :okwarning:
 
    df_dc = df.copy()
    df_dc["string"] = "foo"
@@ -4800,6 +4813,7 @@ Here is a recipe for generating a query and using it to create equal sized retur
 chunks.
 
 .. ipython:: python
+   :okwarning:
 
    dfeq = pd.DataFrame({"number": np.arange(1, 11)})
    dfeq
@@ -4840,6 +4854,7 @@ Sometimes you want to get the coordinates (a.k.a the index locations) of your qu
 ``where`` operations.
 
 .. ipython:: python
+   :okwarning:
 
    df_coord = pd.DataFrame(
        np.random.randn(1000, 2), index=pd.date_range("20000101", periods=1000)
@@ -4859,6 +4874,7 @@ be a resulting ``index`` from an indexing operation. This example selects the mo
 a datetimeindex which are 5.
 
 .. ipython:: python
+   :okwarning:
 
    df_mask = pd.DataFrame(
        np.random.randn(1000, 2), index=pd.date_range("20000101", periods=1000)
@@ -4909,6 +4925,7 @@ and therefore ``select_as_multiple`` may not work or it may return unexpected
 results.
 
 .. ipython:: python
+   :okwarning:
 
    df_mt = pd.DataFrame(
        np.random.randn(8, 6),
@@ -5154,6 +5171,7 @@ value. However, the ``category`` dtyped data is stored in a more efficient
 manner.
 
 .. ipython:: python
+   :okwarning:
 
    dfcat = pd.DataFrame(
        {"A": pd.Series(list("aabbcdba")).astype("category"), "B": np.random.randn(8)}
@@ -5197,6 +5215,7 @@ Passing a ``min_itemsize`` dict will cause all passed columns to be created as *
    If you are not passing any ``data_columns``, then the ``min_itemsize`` will be the maximum of the length of any string passed
 
 .. ipython:: python
+   :okwarning:
 
    dfs = pd.DataFrame({"A": "foo", "B": "bar"}, index=list(range(5)))
    dfs
@@ -5219,6 +5238,7 @@ sentinel is chosen so it collides with no value in the column, so a literal
 ``"nan"`` and an actual missing value both round-trip.
 
 .. ipython:: python
+   :okwarning:
 
    dfss = pd.DataFrame({"A": ["foo", "bar", "nan", np.nan]})
    dfss
@@ -5232,6 +5252,7 @@ passed is then read back as a missing value, so pick one your data cannot
 contain.
 
 .. ipython:: python
+   :okwarning:
 
    store.append("dfss2", dfss, na_rep="nan")
    store.select("dfss2")
@@ -6470,10 +6491,10 @@ The top-level function :func:`read_sas` can read (but not write) SAS
 XPORT (.xpt) and SAS7BDAT (.sas7bdat) format files.
 
 SAS files only contain two value types: ASCII text and floating point
-values (usually 8 bytes but sometimes truncated).  For xport files,
-there is no automatic type conversion to integers, dates, or
-categoricals.  For SAS7BDAT files, the format codes may allow date
-variables to be automatically converted to dates.  By default the
+values (usually 8 bytes but sometimes truncated).  :func:`read_sas`
+converts numeric variables with a SAS date or datetime format (for
+example ``DATE9.`` or ``DATETIME20.``) to ``datetime64``.  There is no
+automatic conversion to integers or categoricals.  By default the
 whole file is read and returned as a ``DataFrame``.
 
 Specify a ``chunksize`` or use ``iterator=True`` to obtain reader
