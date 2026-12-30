@@ -3714,6 +3714,53 @@ def test_dtype(conn, request):
     assert isinstance(sqltypeb, TEXT)
 
 
+def test_to_sql_binary_column(sqlite_conn):
+    # GH#57660
+    from sqlalchemy import (
+        LargeBinary,
+        Text,
+        event,
+        inspect,
+        text,
+    )
+    from sqlalchemy.dialects import oracle
+    from sqlalchemy.sql.dml import Insert
+
+    df = pd.DataFrame(
+        {"payload": [b"\xe2\x00\xff", None, b""], "label": ["a", "b", "c"]}
+    )
+
+    # Oracle must bind the bytes as a BLOB, including when appending to an
+    # existing table. Compile the insert with the Oracle dialect without a server.
+    def check_insert(conn, clauseelement, multiparams, params, execution_options):
+        if isinstance(clauseelement, Insert):
+            assert isinstance(clauseelement.table.c.payload.type, LargeBinary)
+            assert (
+                clauseelement.table.c.payload.type.compile(dialect=oracle.dialect())
+                == "BLOB"
+            )
+            assert isinstance(clauseelement.table.c.label.type, Text)
+
+    event.listen(sqlite_conn, "before_execute", check_insert)
+    try:
+        assert df.to_sql("binary_test", sqlite_conn, index=False) == 3
+        assert (
+            df.to_sql("binary_test", sqlite_conn, index=False, if_exists="append") == 3
+        )
+    finally:
+        event.remove(sqlite_conn, "before_execute", check_insert)
+
+    columns = inspect(sqlite_conn).get_columns("binary_test")
+    assert isinstance(columns[0]["type"], LargeBinary)
+    assert isinstance(columns[1]["type"], Text)
+    result = (
+        sqlite_conn.execute(text("SELECT payload FROM binary_test ORDER BY label"))
+        .scalars()
+        .all()
+    )
+    assert result == [b"\xe2\x00\xff", b"\xe2\x00\xff", None, None, b"", b""]
+
+
 @pytest.mark.parametrize("conn", sqlalchemy_connectable)
 def test_notna_dtype(conn, request):
     if conn == "sqlite_str":
