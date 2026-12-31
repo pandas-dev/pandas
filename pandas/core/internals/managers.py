@@ -2362,8 +2362,14 @@ class SingleBlockManager(BaseBlockManager):
             #  dt64/td64, which do their own validation.
             value = np_can_hold_element(arr.dtype, value)
 
-        if isinstance(value, np.ndarray) and value.ndim == 1 and len(value) == 1:
+        if (
+            isinstance(value, np.ndarray)
+            and value.ndim == 1
+            and len(value) == 1
+            and arr.dtype != object
+        ):
             # NumPy 1.25 deprecation: https://github.com/numpy/numpy/pull/10615
+            # Not for object dtype, where a cell can hold the array. GH#53565
             value = value[0, ...]
 
         arr[indexer] = value
