@@ -553,6 +553,21 @@ class TestJSONNormalize:
         expected = pd.DataFrame({"i": 2}, index=range(1))
         tm.assert_equal(result, expected)
 
+    def test_nonetype_nested_record_path(self, nulls_fixture):
+        # GH#53719
+        result = pd.json_normalize(
+            [
+                {"state": "Texas", "info": nulls_fixture},
+                {"state": "Florida", "info": [{"counties": [{"i": 2}]}]},
+            ],
+            record_path=["info", "counties"],
+            meta=["state"],
+        )
+        expected = pd.DataFrame(
+            {"i": [2], "state": np.array(["Florida"], dtype=object)}
+        )
+        tm.assert_frame_equal(result, expected)
+
     @pytest.mark.parametrize("value", ["false", "true", "{}", "1", '"text"'])
     def test_non_list_record_path_errors(self, value):
         # see gh-30148, GH 26284

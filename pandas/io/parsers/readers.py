@@ -510,6 +510,8 @@ def _can_parallelize_csv(filepath_or_buffer, kwds: Mapping[str, Any]) -> bool:
       literal newline would be split mid-field.
     * ``parse_dates`` is unset - datetime format inference is per-chunk and may
       disagree with the serial whole-column inference.
+    * ``converters`` is unset or empty - user code may keep state, depend on
+      row order or the calling thread, or run much slower on worker threads.
     * ``low_memory`` is truthy - a falsy ``low_memory`` guarantees whole-file
       type inference, which per-chunk parallel reading cannot honour.
     * ``storage_options`` is ``None`` - it raises for local paths in the serial
@@ -623,6 +625,13 @@ def _can_parallelize_csv(filepath_or_buffer, kwds: Mapping[str, Any]) -> bool:
     # Datetime format inference is per-chunk and may disagree with the serial
     # whole-column inference.
     if kwds.get("parse_dates"):
+        return False
+
+    # Converters are user code: they may keep state, need the calling thread, or
+    # slow down sharply when run from worker threads (np.fromstring).  GH#72466
+    # A non-dict goes serial too, which raises the TypeError for it.
+    converters = kwds.get("converters")
+    if converters is not None and (not isinstance(converters, dict) or converters):
         return False
 
     # A falsy low_memory guarantees whole-file type inference, which per-chunk

@@ -1885,18 +1885,14 @@ class BlockManager(libinternals.BlockManager, BaseBlockManager):
         new_columns = unstacker.get_new_columns(self.items)
         new_index = unstacker.new_index
 
+        width = unstacker.full_shape[1]
+        if width == 0:
+            # The result has no columns, so it must not have any blocks.
+            return BlockManager([], [new_columns, new_index], verify_integrity=False)
+
         new_blocks: list[Block] = []
-
-        if len(self.items) == 0:
-            factor = 1
-        else:
-            fac = len(new_columns) / len(self.items)
-            assert fac == int(fac)
-            factor = int(fac)
-
         for blk in self.blocks:
-            mgr_locs = blk.mgr_locs
-            new_placement = mgr_locs.tile_for_unstack(factor)
+            new_placement = blk.mgr_locs.tile_for_unstack(width)
 
             blocks = blk._unstack(
                 unstacker,
@@ -2362,8 +2358,14 @@ class SingleBlockManager(BaseBlockManager):
             #  dt64/td64, which do their own validation.
             value = np_can_hold_element(arr.dtype, value)
 
-        if isinstance(value, np.ndarray) and value.ndim == 1 and len(value) == 1:
+        if (
+            isinstance(value, np.ndarray)
+            and value.ndim == 1
+            and len(value) == 1
+            and arr.dtype != object
+        ):
             # NumPy 1.25 deprecation: https://github.com/numpy/numpy/pull/10615
+            # Not for object dtype, where a cell can hold the array. GH#53565
             value = value[0, ...]
 
         arr[indexer] = value

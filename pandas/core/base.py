@@ -320,7 +320,8 @@ class IndexOpsMixin(OpsMixin):
 
         Returns
         -------
-        %(klass)s
+        Series or Index
+            The original object, unchanged.
         """
         nv.validate_transpose(args, kwargs)
         return self

@@ -386,12 +386,6 @@ def qcut(
         if q < 1:
             raise ValueError("`q` should be a positive integer.")
         quantiles = np.linspace(0, 1, q + 1)
-        # Round up rather than to nearest if not representable in base 2
-        np.putmask(
-            quantiles,
-            q * quantiles != np.arange(q + 1),
-            np.nextafter(quantiles, 1),
-        )
     elif is_list_like(q):
         quantiles = q
     else:
@@ -400,6 +394,14 @@ def qcut(
     ser = x_idx.to_series().dropna()
     with np.errstate(invalid="ignore"):
         bins = ser.quantile(quantiles)
+    # Where a quantile falls on an observation up to float rounding, use that
+    #  observation as the edge so that it is not put in the next bin GH#16585
+    position = np.asarray(quantiles, dtype=np.float64) * (len(ser) - 1)
+    error = np.abs(position - np.round(position))
+    inexact = (error > 0) & (error <= position * 2**-51)
+    if inexact.any():
+        nearest = ser.quantile(quantiles, interpolation="nearest")
+        bins = bins.where(~inexact, nearest)
     if not ser.empty and bins.isna().any():
         low = ser.quantile(quantiles, interpolation="lower")
         high = ser.quantile(quantiles, interpolation="higher")

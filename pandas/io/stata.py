@@ -383,7 +383,9 @@ def _datetime_to_stata_elapsed_vec(dates: Series, fmt: str) -> Series:
         conv_dates = d.delta // MS_PER_DAY
     elif fmt in ["%tw", "tw"]:
         d = parse_dates_safe(dates, year=True, days=True)
-        conv_dates = 52 * (d.year - stata_epoch.year) + d.days // 7
+        # Stata years have exactly 52 weeks; the last one has 8 or 9 days (GH#71280)
+        week = (d.days // 7).clip(upper=51)
+        conv_dates = 52 * (d.year - stata_epoch.year) + week
     elif fmt in ["%tm", "tm"]:
         d = parse_dates_safe(dates, year=True)
         conv_dates = 12 * (d.year - stata_epoch.year) + d.month - 1

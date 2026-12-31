@@ -2667,7 +2667,13 @@ class _iLocIndexer(_LocationIndexer):
             if not isinstance(value, ABCSeries):
                 # if not Series (in which case we need to align),
                 #  we can short-circuit
-                if isinstance(arr, np.ndarray) and arr.ndim == 1 and len(arr) == 1:
+                if (
+                    isinstance(arr, np.ndarray)
+                    and arr.ndim == 1
+                    and len(arr) == 1
+                    and empty_value.dtype != object
+                ):
+                    # Not for object dtype, where a cell can hold the array. GH#53565
                     arr = arr[0]
                 empty_value[indexer[0]] = arr
                 self.obj[key] = empty_value
@@ -2925,7 +2931,10 @@ class _iLocIndexer(_LocationIndexer):
                 value_col = [row[pos] for row in value]
             else:
                 value_col = value[:, pos]
-                if is_object_dtype(value_col.dtype):
+                if isinstance(value_col, np.ndarray) and _is_single_row_key(indexer):
+                    # an object cell would otherwise hold a length-1 array or list
+                    value_col = value_col[0]
+                elif is_object_dtype(value_col.dtype):
                     value_col = value_col.tolist()
             self._setitem_single_column(loc, value_col, pi)
 
