@@ -13,6 +13,7 @@ import numpy as np
 import pytest
 
 from pandas._libs.tslibs import timezones
+from pandas.compat.pyarrow import pa_version_under26p0
 from pandas.errors import (
     OutOfBoundsDatetime,
     OutOfBoundsTimedelta,
@@ -396,13 +397,6 @@ def test_dt_strftime_date(pa_type, fmt, exp, request):
     result = ser.dt.strftime(fmt)
     expected = pd.Series([exp, None], dtype=ArrowDtype(pa.string()))
     tm.assert_series_equal(result, expected)
-
-
-@pytest.mark.parametrize("fmt", ["%S", "%S.%f"])
-def test_dt_strftime_duration_raises(fmt):
-    ser = pd.Series([pd.Timedelta(1)], dtype=ArrowDtype(pa.duration("ns")))
-    with pytest.raises(pa.ArrowNotImplementedError, match=r"duration\[ns\]"):
-        ser.dt.strftime(fmt)
 
 
 @pytest.mark.parametrize("method", ["ceil", "floor", "round"])
@@ -918,16 +912,61 @@ def test_dt_timedelta_components_all_null():
         assert result[col].isna().all()
 
 
-@pytest.mark.parametrize("attr", ["days", "seconds", "microseconds", "nanoseconds"])
-def test_dt_duration_components_reject_timestamp(attr):
-    # GH 63470: the duration component accessors must not silently treat a
-    # timestamp's underlying int64 as a duration; they should raise like the
-    # NumPy-backed datetime accessors do.
-    ser = pd.Series(
-        pd.to_datetime(["2020-01-01 01:02:03"]), dtype="timestamp[ns][pyarrow]"
-    )
-    with pytest.raises(NotImplementedError, match=f"dt.{attr} is not supported"):
-        getattr(ser.dt, attr)
+@pytest.mark.parametrize(
+    "attr",
+    [
+        "days",
+        "seconds",
+        "microseconds",
+        "nanoseconds",
+        "components",
+        "total_seconds",
+        "to_pytimedelta",
+    ],
+)
+@pytest.mark.parametrize("pa_type", [pa.timestamp("ns"), pa.date32()])
+def test_dt_duration_attrs_absent_for_timestamp(attr, pa_type):
+    # GH 63470: duration-only accessors must not treat a timestamp's int64 as a
+    # duration; as with NumPy-backed datetimes, they are absent.
+    ser = pd.Series(pd.to_datetime(["2020-01-01 01:02:03"])).astype(ArrowDtype(pa_type))
+    assert not hasattr(ser.dt, attr)
+    assert attr not in dir(ser.dt)
+    assert not hasattr(ser.astype("datetime64[ns]").dt, attr)
+
+
+@pytest.mark.parametrize(
+    "attr",
+    [
+        "year",
+        "hour",
+        "day_of_week",
+        "is_leap_year",
+        "date",
+        "tz",
+        "day_name",
+        "strftime",
+        "tz_localize",
+        "to_pydatetime",
+        "isocalendar",
+    ],
+)
+def test_dt_datetime_attrs_absent_for_duration(attr):
+    ser = pd.Series([timedelta(1, 2, 3)], dtype=ArrowDtype(pa.duration("ns")))
+    assert not hasattr(ser.dt, attr)
+    assert attr not in dir(ser.dt)
+    assert not hasattr(ser.astype("timedelta64[ns]").dt, attr)
+
+
+def test_dt_normalize_duration():
+    # unlike NumPy-backed timedeltas, kept for backward compatibility
+    ser = pd.Series([timedelta(1, 2, 3), None], dtype=ArrowDtype(pa.duration("ns")))
+    assert "normalize" in dir(ser.dt)
+    if pa_version_under26p0:
+        with pytest.raises(pa.ArrowNotImplementedError, match="floor_temporal"):
+            ser.dt.normalize()
+    else:
+        expected = pd.Series([timedelta(1), None], dtype=ArrowDtype(pa.duration("ns")))
+        tm.assert_series_equal(ser.dt.normalize(), expected)
 
 
 def test_dt_to_pytimedelta():
@@ -935,7 +974,7 @@ def test_dt_to_pytimedelta():
     data = [timedelta(1, 2, 3), timedelta(1, 2, 4)]
     ser = pd.Series(data, dtype=ArrowDtype(pa.duration("ns")))
 
-    msg = "The behavior of ArrowTemporalProperties.to_pytimedelta is deprecated"
+    msg = "The behavior of ArrowTimedeltaProperties.to_pytimedelta is deprecated"
     with tm.assert_produces_warning(Pandas4Warning, match=msg):
         result = ser.dt.to_pytimedelta()
     expected = np.array(data, dtype=object)

@@ -218,3 +218,113 @@ def test_periodindex_quarterly_string_no_deprecation_warning():
     # GH#45580 an np.str_ bound must take the same no-warn path
     with tm.assert_produces_warning(None):
         pidx.slice_locs(np.str_("2000Q1"), np.str_("2000Q3"))
+
+
+@pytest.mark.parametrize("key_type", [pd.Timestamp, str])
+@pytest.mark.parametrize(
+    "freq, start, key",
+    [
+        ("5min", "2017-01-01", "2017-01-01 00:07"),
+        ("2D", "2017-01-01", "2017-01-04"),
+        ("3M", "2017-01", "2017-05"),
+        ("5min", "1960-01-01", "1960-01-01 00:07"),
+    ],
+)
+def test_multiplied_freq_label_inside_period(
+    freq, start, key, key_type, frame_or_series, indexer_sl
+):
+    # GH#15920
+    pi = pd.period_range(start, periods=3, freq=freq)
+    obj = frame_or_series(range(3), index=pi)
+    key = key_type(key)
+
+    assert key in pi
+    assert pi.get_loc(key) == 1
+    tm.assert_equal(indexer_sl(obj)[key:], obj.iloc[1:])
+    tm.assert_equal(indexer_sl(obj)[:key], obj.iloc[:2])
+    tm.assert_equal(indexer_sl(obj)[key:key], obj.iloc[1:2])
+
+    expected = obj.copy()
+    expected.iloc[1] = 99
+    obj.loc[key] = 99
+    tm.assert_equal(obj, expected)
+
+
+def test_multiplied_freq_label_inside_period_order_and_missing():
+    # GH#15920
+    pi = pd.period_range("2017-01-01", periods=3, freq="5min")
+    key = pd.Timestamp("2017-01-01 00:07:30")
+
+    ser = pd.Series(range(3), index=pi[::-1])
+    tm.assert_series_equal(ser.loc[key:], ser.iloc[1:])
+    tm.assert_series_equal(ser.loc[:key], ser.iloc[:2])
+    tm.assert_series_equal(ser.loc[: str(key)], ser.iloc[:2])
+
+    assert pi.take([1, 2, 0]).get_loc(key) == 0
+    assert pi.insert(0, pd.NaT).get_loc(key) == 2
+    assert pi.repeat(2).get_loc(key) == slice(2, 4)
+    result = pi.take([1, 0, 1, 2]).get_loc(key)
+    tm.assert_numpy_array_equal(result, np.array([True, False, True, False]))
+
+    with pytest.raises(TypeError, match="cannot do slice indexing"):
+        ser.loc[pd.NaT :]
+
+    # in the gap between two periods
+    ser = pd.Series(range(2), index=pi[::2])
+    with pytest.raises(KeyError, match="2017-01-01 00:07:30"):
+        ser.loc[key]
+    tm.assert_series_equal(ser.loc[key:], ser.iloc[1:])
+    for index in [pi[::2], pi[::-2]]:
+        # the first moment after a period ends
+        assert pd.Timestamp("2017-01-01 00:05") not in index
+
+    # a Period key must still match exactly
+    with pytest.raises(KeyError, match="2017-01-01 00:07"):
+        pi.get_loc(pd.Period("2017-01-01 00:07", freq="5min"))
+
+
+def test_multiplied_freq_label_overlapping_periods():
+    # GH#15920 an exact match wins, otherwise the label is ambiguous
+    pi = pd.PeriodIndex(["2017-01-01 00:00", "2017-01-01 00:01"], freq="5min")
+    assert pi.get_loc(pd.Timestamp("2017-01-01 00:01")) == 1
+    assert pi.get_loc(pd.Timestamp("2017-01-01 00:05")) == 1
+    with pytest.raises(KeyError, match="2017-01-01 00:03"):
+        pi.get_loc(pd.Timestamp("2017-01-01 00:03"))
+
+    # no period starts on the 31st, and more than one contains its start
+    pi = pd.PeriodIndex(["2016-12-30 06:00", "2016-12-30 15:00"], freq="36h")
+    for index in [pi, pi[::-1]]:
+        with pytest.raises(KeyError, match="2016-12-31"):
+            index.get_loc("2016-12-31")
+
+
+@pytest.mark.parametrize(
+    "freq, start, label",
+    [("2Y-JUN", "2000", "2001"), ("2Q-FEB", "2000Q1", "2000Q2")],
+)
+def test_multiplied_anchored_freq_string_inside_period(freq, start, label):
+    # GH#15920
+    ser = pd.Series(range(3), index=pd.period_range(start, periods=3, freq=freq))
+    assert ser.loc[label] == 0
+    tm.assert_series_equal(ser.loc[label:label], ser.iloc[:1])
+
+
+@pytest.mark.parametrize("order", [[0, 1, 2, 3], [3, 2, 1, 0], [1, 3, 0, 2]])
+def test_multiplied_freq_coarse_string_includes_straddling_period(order):
+    # GH#15920 the periods start at 18:00, 01:00, 08:00 and 15:00
+    pi = pd.period_range("2016-12-31 18:00", periods=4, freq="7h").take(order)
+    ser = pd.Series(order, index=pi)
+    tm.assert_series_equal(ser.loc["2017-01-01"], ser)
+    tm.assert_series_equal(ser.loc["2016"], ser[ser == 0])
+
+    if pi.is_monotonic_increasing:
+        tm.assert_series_equal(ser.loc["2017-01-01":"2017-01-01"], ser)
+
+
+def test_multiplied_freq_label_inside_period_multiindex_level():
+    # GH#15920
+    pi = pd.period_range("2017-01-01", periods=3, freq="5min")
+    key = pd.Timestamp("2017-01-01 00:07")
+    ser = pd.Series(range(6), index=pd.MultiIndex.from_product([pi, ["a", "b"]]))
+    assert ser.loc[(key, "b")] == 3
+    tm.assert_series_equal(ser.loc[key:], ser.iloc[2:])

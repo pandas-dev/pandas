@@ -576,7 +576,7 @@ step size of that instance's resolution:
 Because :class:`Timestamp` construction automatically picks a resolution wide
 enough to represent the input, a value outside the nanosecond range (such as
 ``"3000-06-10"``) is parsed using a coarser unit rather than raising
-:class:`OutOfBoundsDatetime`:
+:class:`OutOfBoundsDatetime`, unless it is a string with nanosecond precision:
 
 .. ipython:: python
 
