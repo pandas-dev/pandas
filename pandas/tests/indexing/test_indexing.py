@@ -1124,7 +1124,8 @@ def test_scalar_setitem_with_nested_value_length1(value):
     df = pd.DataFrame({"A": [1, 2, 3], "B": np.array([1, "a", "b"], dtype=object)})
     df.loc[0, "B"] = value
     if isinstance(value, np.ndarray):
-        assert (df.loc[0, "B"] == value).all()
+        # GH#53565 not unpacked to a 0-dim array
+        tm.assert_numpy_array_equal(df.loc[0, "B"], value)
     else:
         assert df.loc[0, "B"] == value
 
@@ -1151,7 +1152,8 @@ def test_scalar_setitem_series_with_nested_value_length1(value, indexer_sli):
     ser = pd.Series([1, "a", "b"], dtype=object)
     indexer_sli(ser)[0] = value
     if isinstance(value, np.ndarray):
-        assert (ser.loc[0] == value).all()
+        # GH#53565 not unpacked to a 0-dim array
+        tm.assert_numpy_array_equal(ser.loc[0], value)
     else:
         assert ser.loc[0] == value
 
@@ -1417,6 +1419,31 @@ def test_setitem_2d_value_into_row_deprecated(indexer, key, value, dtypes):
     with tm.assert_produces_warning(Pandas4Warning, match=msg):
         indexer(df)[key] = value
     tm.assert_frame_equal(df, expected)
+
+
+@pytest.mark.parametrize("key", [1, (1, [0, 1])])
+@pytest.mark.parametrize("dtype", ["int64", object])
+def test_setitem_2d_ndarray_into_mixed_dtype_row(indexer_li, key, dtype):
+    # GH#53565 the object column gets the element, not a length-1 array or list
+    df = pd.DataFrame({0: [1, 2], 1: np.array([None, None], dtype=object)})
+    msg = "Setting a 2-D value into a single row is deprecated"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        indexer_li(df)[key] = np.array([[10, 11]], dtype=dtype)
+    assert not isinstance(df.iloc[1, 1], (np.ndarray, list))
+    expected = pd.DataFrame({0: [1, 10], 1: np.array([None, 11], dtype=object)})
+    tm.assert_frame_equal(df, expected)
+
+
+@pytest.mark.parametrize("value", [["a", "b"], [True, False]])
+def test_setitem_2d_ndarray_into_row_new_columns(value):
+    # GH#53565 each new column gets the element, not an array
+    df = pd.DataFrame({"a": [0, 0]})
+    msg = "Setting a 2-D value into a single row is deprecated"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        df.loc[0, ["x", "y"]] = np.array([value])
+    result = df.loc[0, ["x", "y"]].tolist()
+    assert result == value
+    assert not any(isinstance(item, np.ndarray) for item in result)
 
 
 @pytest.mark.parametrize(
