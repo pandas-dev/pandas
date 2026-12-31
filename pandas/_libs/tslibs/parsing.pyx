@@ -381,13 +381,14 @@ def parse_datetime_string_with_reso(
         NPY_DATETIMEUNIT out_bestunit
         int out_local = 0
         int out_tzoffset
+        int64_t nanos = 0
         tzinfo tz
         bint is_quarter = 0
 
     if not _does_string_look_like_datetime(date_string):
         raise ValueError(f'Given date string "{date_string}" not likely a datetime')
 
-    # Try iso8601 first, as it handles nanoseconds
+    # Try iso8601 first
     if not dayfirst:  # GH 58859
         string_to_dts_failed = string_to_dts(
             date_string, &dts, &out_bestunit, &out_local,
@@ -449,7 +450,11 @@ def parse_datetime_string_with_reso(
 
     parsed = dateutil_parse(date_string, _DEFAULT_DATETIME,
                             dayfirst=dayfirst, yearfirst=yearfirst,
-                            ignoretz=False, out_bestunit=&out_bestunit, nanos=NULL)
+                            ignoretz=False, out_bestunit=&out_bestunit, nanos=&nanos)
+    if out_bestunit == NPY_DATETIMEUNIT.NPY_FR_ns:
+        # datetime cannot hold nanoseconds; match the iso8601 path above
+        from pandas import Timestamp
+        parsed = Timestamp(parsed, nanosecond=nanos).as_unit("ns")
     reso = npy_unit_to_attrname[out_bestunit]
     return parsed, reso
 
@@ -804,8 +809,11 @@ cdef datetime dateutil_parse(
     if reso is None:
         raise DateParseError(f"Unable to parse datetime string: {timestr}")
 
-    if reso == "microsecond" and repl["microsecond"] % 1000 == 0:
-        reso = _find_subsecond_reso(timestr, nanos=nanos)
+    if reso == "microsecond":
+        if "year" not in repl and default.year == 1:
+            # _DEFAULT_DATETIME is out of bounds for nanoseconds
+            nanos = NULL
+        reso = _find_subsecond_reso(timestr, repl["microsecond"], nanos=nanos)
 
     try:
         ret = default.replace(**repl)
@@ -868,34 +876,38 @@ cdef datetime dateutil_parse(
 
 cdef object _reso_pattern = re.compile(r"\d:\d{2}:\d{2}\.(?P<frac>\d+)")
 
-cdef _find_subsecond_reso(str timestr, int64_t* nanos):
+# more than 6 fractional digits, not of an hour or minute; any past the 9th are dropped
+cdef object _nanos_pattern = re.compile(
+    r"\d[.,](?P<micros>\d{6})(?P<nanos>\d{1,3})"
+    r"(?!\d*\s*(?:h|hours?|m|minutes?)(?![a-z]))",
+    re.IGNORECASE,
+)
+
+
+cdef str _find_subsecond_reso(str timestr, int microsecond, int64_t* nanos):
+    """
+    Get the resolution of a string that dateutil parsed as having a
+    microsecond, setting nanos to the digits that dateutil dropped. If nanos
+    is NULL, "microsecond" is the finest resolution returned.
+    """
+    if nanos is not NULL:
+        # GH#64252
+        for match in _nanos_pattern.finditer(timestr):
+            if int(match["micros"]) == microsecond:
+                nanos[0] = int(match["nanos"].ljust(3, "0"))
+                return "nanosecond"
+
+    if microsecond % 1000 != 0:
+        return "microsecond"
+
     # GH#55737
     # Check for trailing zeros in an H:M:S.f pattern
     match = _reso_pattern.search(timestr)
-    if not match:
-        reso = "second"
-    else:
-        frac = match.groupdict()["frac"]
-        if len(frac) <= 3:
-            reso = "millisecond"
-        elif len(frac) > 6:
-            if frac[6:] == "0" * len(frac[6:]):
-                # corner case where we haven't lost any data
-                reso = "nanosecond"
-            elif len(frac) <= 9:
-                reso = "nanosecond"
-                if nanos is not NULL:
-                    if len(frac) < 9:
-                        frac = frac + "0" * (9 - len(frac))
-                    nanos[0] = int(frac[6:])
-            else:
-                # TODO: should we warn/raise in higher-than-nano cases?
-                reso = "nanosecond"
-                if nanos is not NULL:
-                    nanos[0] = int(frac[6:9])
-        else:
-            reso = "microsecond"
-    return reso
+    if match is None:
+        return "second"
+    if len(match["frac"]) <= 3:
+        return "millisecond"
+    return "microsecond"
 
 
 # ----------------------------------------------------------------------
