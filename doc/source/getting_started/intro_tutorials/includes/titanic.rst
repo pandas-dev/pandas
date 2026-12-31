@@ -7,19 +7,19 @@
         <div class="card-body">
             <p class="card-text">
 
-This tutorial uses the Titanic data set, stored as CSV. The data
-consists of the following data columns:
+This tutorial uses the Titanic data set, stored as a CSV file. It has
+these columns:
 
--  PassengerId: Id of every passenger.
--  Survived: Indication whether passenger survived. ``0`` for no and ``1`` for yes.
--  Pclass: One out of the 3 ticket classes: Class ``1``, Class ``2`` and Class ``3``.
+-  PassengerId: ID of each passenger.
+-  Survived: Whether the passenger survived: ``0`` for no and ``1`` for yes.
+-  Pclass: Ticket class: ``1``, ``2``, or ``3``.
 -  Name: Name of passenger.
 -  Sex: Gender of passenger.
 -  Age: Age of passenger in years.
 -  SibSp: Number of siblings or spouses aboard.
 -  Parch: Number of parents or children aboard.
 -  Ticket: Ticket number of passenger.
--  Fare: Indicating the fare.
+-  Fare: Ticket price.
 -  Cabin: Cabin number of passenger.
 -  Embarked: Port of embarkation.
 

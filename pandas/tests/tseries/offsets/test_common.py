@@ -182,6 +182,8 @@ def test_apply_out_of_range(request, tz_naive_fixture, _offset):
         YearEnd(),
         SemiMonthBegin(),
         SemiMonthEnd(),
+        WeekOfMonth(),
+        LastWeekOfMonth(),
     ],
 )
 def test_apply_array_out_of_bounds_raises(offset):

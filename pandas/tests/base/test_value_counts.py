@@ -4,6 +4,8 @@ from datetime import timedelta
 import numpy as np
 import pytest
 
+from pandas.errors import Pandas4Warning
+
 import pandas as pd
 import pandas._testing as tm
 from pandas.tests.base.common import allow_na_ops
@@ -453,3 +455,13 @@ def test_value_counts_object_inference_deprecated():
 def test_value_counts_index_datetimelike(index, expected_index):
     vc = index.value_counts(sort=False, dropna=False)
     tm.assert_index_equal(vc.index, expected_index, check_freq=False)
+
+
+@pytest.mark.parametrize(
+    "obj", [pd.Series([1, 1, 2]), pd.Index([1, 1, 2]), pd.RangeIndex(3)]
+)
+def test_value_counts_non_keyword_deprecated(obj):
+    msg = rf"all arguments of {type(obj).__name__}\.value_counts will be keyword-only"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        result = obj.value_counts(True)
+    tm.assert_series_equal(result, obj.value_counts(normalize=True))

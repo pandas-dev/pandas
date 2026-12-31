@@ -4,16 +4,12 @@
 Duplicate Labels
 ****************
 
-:class:`Index` objects are not required to be unique; you can have duplicate row
-or column labels. This may be a bit confusing at first. If you're familiar with
-SQL, you know that row labels are similar to a primary key on a table, and you
-would never want duplicates in a SQL table. But one of pandas' roles is to clean
-messy, real-world data before it goes to some downstream system. And real-world
-data has duplicates, even in fields that are supposed to be unique.
+:class:`Index` objects do not have to be unique, so pandas allows duplicate row
+and column labels. This can be useful when cleaning real-world data, where even
+fields that should be unique may contain duplicates.
 
-This section describes how duplicate labels change the behavior of certain
-operations, and how prevent duplicates from arising during operations, or to
-detect them if they do.
+This section explains how duplicate labels affect some operations and how to
+detect or prevent them.
 
 .. ipython:: python
 
@@ -23,8 +19,8 @@ detect them if they do.
 Consequences of Duplicate Labels
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Some pandas methods (:meth:`Series.reindex` for example) just don't work with
-duplicates present. The output can't be determined, and so pandas raises.
+Some pandas methods, such as :meth:`Series.reindex`, cannot determine the
+correct result when labels are duplicated. These methods raise an error.
 
 .. ipython:: python
    :okexcept:
@@ -33,10 +29,11 @@ duplicates present. The output can't be determined, and so pandas raises.
    s1 = pd.Series([0, 1, 2], index=["a", "b", "b"])
    s1.reindex(["a", "b", "c"])
 
-Other methods, like indexing, can give very surprising results. Typically
-indexing with a scalar will *reduce dimensionality*. Slicing a ``DataFrame``
-with a scalar will return a ``Series``. Slicing a ``Series`` with a scalar will
-return a scalar. But with duplicates, this isn't the case.
+Other methods, such as indexing, may return a different type of result than
+expected. Selecting one label usually reduces the result's dimensionality: a
+scalar selection from a ``DataFrame`` returns a ``Series``, and a scalar
+selection from a ``Series`` returns a scalar. With duplicate labels, a
+selection may instead return multiple rows or columns.
 
 .. ipython:: python
 

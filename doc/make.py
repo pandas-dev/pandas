@@ -61,7 +61,7 @@ class DocBuilder:
             os.environ["SPHINX_PATTERN"] = "whatsnew"
 
         self.single_doc_html = None
-        if single_doc and single_doc.endswith(".rst"):
+        if single_doc and single_doc.endswith((".rst", ".ipynb")):
             self.single_doc_html = os.path.splitext(single_doc)[0] + ".html"
         elif single_doc:
             self.single_doc_html = f"reference/api/pandas.{single_doc}.html"

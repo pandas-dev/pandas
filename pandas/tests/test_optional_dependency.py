@@ -160,12 +160,12 @@ CUSTOM_MESSAGES = {
         pytest.param("pyreadstat", lambda: pd.read_spss("data.sav"), id="read_spss"),
         pytest.param(
             "html5lib",
-            lambda: pd.read_html(StringIO("<table></table>"), flavor="bs4"),
+            lambda: pd.read_html(StringIO("<table></table>"), engine="bs4"),
             id="read_html-bs4",
         ),
         pytest.param(
             "lxml",
-            lambda: pd.read_html(StringIO("<table></table>"), flavor="lxml"),
+            lambda: pd.read_html(StringIO("<table></table>"), engine="lxml"),
             id="read_html-lxml",
         ),
         pytest.param(

@@ -7,6 +7,7 @@ import pandas as pd
 import pandas._testing as tm
 from pandas.tests.plotting.common import (
     _check_axes_shape,
+    _check_colors,
     _check_legend_labels,
     _check_legend_marker,
 )
@@ -91,6 +92,17 @@ class TestDataFrameGroupByPlots:
         # check that a scatter plot is effectively plotted: the axes should
         # contain a PathCollection from the scatter plot (GH11805)
         assert len(res["a"].collections) == 1
+
+    def test_groupby_scatter_color_cycle(self):
+        # GH#59846
+        df = pd.DataFrame({"x": range(6), "y": range(6), "group": list("aabbcc")})
+        _, ax = mpl.pyplot.subplots()
+        colors = ["red", "green", "blue"]
+        ax.set_prop_cycle(color=colors)
+
+        df.groupby("group").plot(x="x", y="y", kind="scatter", ax=ax)
+
+        _check_colors(ax.collections, facecolors=colors)
 
     def test_plot_kwargs_scatter(self):
         df = pd.DataFrame(

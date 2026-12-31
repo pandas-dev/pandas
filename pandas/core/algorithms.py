@@ -18,6 +18,8 @@ import warnings
 
 import numpy as np
 
+from pandas._config import is_nan_na
+
 from pandas._libs import (
     algos,
     hashtable as htable,
@@ -1357,6 +1359,20 @@ def is_monotonic(values: ArrayLike) -> tuple[bool, bool, bool]:
     TypeError
         If the dtype is not orderable by the underlying routine (e.g. complex).
     """
+    if (
+        isinstance(values, np.ndarray)
+        and values.dtype.kind == "f"
+        and values.dtype.itemsize > 8
+    ):
+        # _ensure_data casts longdouble to float64, which can create false ties
+        if len(values) == 1 and np.isnan(values[0]):
+            # match algos.is_monotonic
+            return False, False, True
+        left, right = values[:-1], values[1:]
+        inc = bool((left <= right).all())
+        dec = bool((left >= right).all())
+        return inc, dec, (inc or dec) and bool((left != right).all())
+
     timelike = needs_i8_conversion(values.dtype)
     values = _ensure_data(values)
     inc, dec, strict = algos.is_monotonic(values, timelike=timelike)
@@ -1594,9 +1610,7 @@ def searchsorted(
         # and `value` is a pd.Timestamp, we may need to convert value
         arr = ensure_wrapped_if_datetimelike(arr)
 
-    # Argument 1 to "searchsorted" of "ndarray" has incompatible type
-    # "Union[NumpyValueArrayLike, ExtensionArray]"; expected "NumpyValueArrayLike"
-    return arr.searchsorted(value, side=side, sorter=sorter)  # type: ignore[arg-type]
+    return arr.searchsorted(value, side=side, sorter=sorter)
 
 
 # ---- #
@@ -2029,9 +2043,26 @@ def map_array(
             # If a dictionary subclass defines a default value method,
             # convert mapper to a lookup function (GH #15999).
             dict_with_default = mapper
-            mapper = lambda x: dict_with_default[
-                np.nan if isinstance(x, float) and np.isnan(x) else x
-            ]
+            # Plain dicts go through an Index lookup, which matches NA to a
+            # nan key for numeric dtypes when NaN and NA are interchangeable.
+            # Mirror that here so dict and defaultdict agree (GH #72094).
+            # Checked once up front, as __missing__ may insert keys during lookup.
+            keys = dict_with_default.keys()
+            na_matches_nan = (
+                is_nan_na()
+                and arr.dtype.kind in "iuf"
+                and NA not in keys
+                and np.nan in keys
+            )
+
+            def lookup(x):
+                if (isinstance(x, float) and np.isnan(x)) or (
+                    na_matches_nan and x is NA
+                ):
+                    x = np.nan
+                return dict_with_default[x]
+
+            mapper = lookup
         else:
             # Dictionary does not have a default. Thus it's safe to
             # convert to a Series for efficiency.
