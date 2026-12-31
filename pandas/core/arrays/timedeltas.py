@@ -618,7 +618,7 @@ class TimedeltaArray(dtl.TimelikeOps):
             return type(self)._simple_new(obj_result, dtype=obj_result.dtype)
 
         if other.dtype.kind in "iu":
-            if other.dtype == np.uint64 and (other > lib.i8max).any():
+            if other.dtype.type is np.uint64 and (other > lib.i8max).any():
                 raise OutOfBoundsTimedelta("Overflow in int64 multiplication")
             return self._mul_int_overflowsafe(other.astype("i8", copy=False))
 

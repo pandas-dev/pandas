@@ -1641,6 +1641,7 @@ class TestTimedeltaArraylikeMulDivOps:
         with pytest.raises(OutOfBoundsTimedelta, match=msg):
             tdi * np.array([2, 2], dtype="i8")
 
+    @pytest.mark.filterwarnings("ignore:Storing data with non-native byte order")
     def test_td64arr_mul_uint_overflow(self, box_with_array):
         # GH#43178: an unsigned multiplier above int64.max must not wrap to a
         #  negative int64 before the overflow check; it should raise instead.
@@ -1652,6 +1653,8 @@ class TestTimedeltaArraylikeMulDivOps:
             tdi * np.uint64(2**63 + 5)
         with pytest.raises(OutOfBoundsTimedelta, match=msg):
             tdi * np.array([2**63 + 5, 2**63 + 5], dtype="u8")
+        with pytest.raises(OutOfBoundsTimedelta, match=msg):
+            tdi * np.array([2**63 + 5, 2**63 + 5], dtype=np.dtype(">u8"))
         with pytest.raises(OutOfBoundsTimedelta, match=msg):
             tdi * (2**63 + 5)
         with pytest.raises(OutOfBoundsTimedelta, match=msg):
