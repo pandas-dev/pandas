@@ -1348,6 +1348,19 @@ class ArrowExtensionArray(
         if type(self) is ArrowExtensionArray:
             # Exclude ArrowStringArray
             return type(self)._from_sequence(result)
+        if (
+            isinstance(result, np.ndarray)
+            and result.ndim == 1
+            and "out" not in kwargs
+            and "where" not in kwargs
+        ):
+            # ArrowStringArray: infer the result dtype instead of
+            #  returning object dtype, e.g. int64[pyarrow] for a
+            #  length ufunc (GH#40800). Multi-dimensional results
+            #  (e.g. ufunc.outer) are returned as-is, as are out=
+            #  results (the caller's array, filled in place) and
+            #  where= results (masked-out slots are uninitialized).
+            return self._cast_pointwise_result(result)
         return result
 
     def __array__(

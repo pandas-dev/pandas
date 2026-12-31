@@ -705,12 +705,13 @@ def test_numpy_array_ufunc(dtype, box):
     str_len_ufunc = np.frompyfunc(lambda x: len(x), 1, 1)
     result = str_len_ufunc(arr)
     expected_cls = pd.Series if box is pd.Series else np.array
-    if dtype.storage == "python":
-        # GH#40800 result dtype is inferred for python-backed strings
-        expected = expected_cls([1, 2, 3], dtype="int64")
+    if dtype.storage == "pyarrow" and dtype.na_value is pd.NA:
+        # GH#40800 pyarrow-backed strings infer int64[pyarrow],
+        #  consistent with Series.map
+        expected = box([1, 2, 3], dtype="int64[pyarrow]")
     else:
-        # TODO we should infer int64 dtype here?
-        expected = expected_cls([1, 2, 3], dtype=object)
+        # GH#40800 result dtype is inferred instead of object
+        expected = expected_cls([1, 2, 3], dtype="int64")
     tm.assert_equal(result, expected)
 
     # Mixed object results cannot be inferred to a more specific dtype
@@ -723,15 +724,14 @@ def test_numpy_array_ufunc(dtype, box):
     str_multiply_ufunc = np.frompyfunc(lambda x: x * 2, 1, 1)
     result = str_multiply_ufunc(arr)
     expected = box(["aa", "bbbb", "cccccc"], dtype=dtype)
-    if dtype.storage == "pyarrow":
-        # TODO ArrowStringArray should also preserve the class / dtype
-        if box is pd.array:
-            expected = np.array(["aa", "bbbb", "cccccc"], dtype=object)
-        else:
-            # not specifying the dtype because the exact dtype is not yet preserved
-            expected = pd.Series(["aa", "bbbb", "cccccc"])
-
     tm.assert_equal(result, expected)
+
+    if box is pd.array:
+        # out= is filled in place and returned as-is, not inferred
+        out = np.empty(3, dtype=object)
+        result = str_len_ufunc(arr, out=out)
+        assert result is out
+        tm.assert_numpy_array_equal(out, np.array([1, 2, 3], dtype=object))
 
 
 def test_numpy_array_ufunc_outer(dtype):
