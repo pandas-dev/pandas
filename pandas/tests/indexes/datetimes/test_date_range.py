@@ -2120,6 +2120,75 @@ def test_date_range_never_exceeds_end(freq, inclusive):
     assert result[-1] <= end
 
 
+@pytest.mark.parametrize(
+    "start, end",
+    [
+        ("2020-01-01", "2021-01-01"),
+        ("2000-01-01", "2000-10-27 00:00:00.000000007"),
+        # end - start does not fit in int64
+        ("1700-01-01", "2250-01-01"),
+    ],
+)
+@pytest.mark.parametrize("periods", [1, 2, 3, np.int64(3), 15])
+@pytest.mark.parametrize("reverse", [True, False])
+def test_date_range_linspace_exact(start, end, periods, reverse):
+    # GH#73211 float64 can't represent every integer above 2**53
+    if reverse:
+        start, end = end, start
+    start = pd.Timestamp(start).as_unit("ns")
+    end = pd.Timestamp(end).as_unit("ns")
+    result = pd.date_range(start, end, periods=periods, unit="ns")
+
+    span = end._value - start._value
+    div = max(int(periods) - 1, 1)
+    expected = [start._value + span * i // div for i in range(periods)]
+    tm.assert_numpy_array_equal(result.asi8, np.array(expected, dtype=np.int64))
+
+
+def test_date_range_linspace_inclusive(inclusive_endpoints_fixture):
+    # GH#73211 the last value was rounded off end, so was not excluded
+    start = pd.Timestamp("2000-01-01").as_unit("ns")
+    end = start + pd.Timedelta("300D 7ns")
+    result = pd.date_range(
+        start, end, periods=2, inclusive=inclusive_endpoints_fixture, unit="ns"
+    )
+    expected = {
+        "both": [start, end],
+        "left": [start],
+        "right": [end],
+        "neither": [],
+    }[inclusive_endpoints_fixture]
+    tm.assert_index_equal(result, pd.DatetimeIndex(expected, dtype="M8[ns]"))
+
+
+@pytest.mark.parametrize(
+    "start, end",
+    [
+        ("2024-03-10 02:30", "2024-03-11"),
+        ("2024-03-09", "2024-03-10 02:30"),
+        ("2024-11-03 01:30", "2024-11-04"),
+        ("2024-11-02", "2024-11-03 01:30"),
+    ],
+)
+def test_date_range_linspace_nat_endpoint_raises(start, end):
+    # GH#73211 there is no way to space values evenly from or to NaT
+    msg = "Neither `start` nor `end` can be NaT"
+    with pytest.raises(ValueError, match=msg):
+        pd.date_range(
+            start,
+            end,
+            periods=3,
+            tz="US/Eastern",
+            ambiguous="NaT",
+            nonexistent="NaT",
+        )
+
+
+def test_date_range_linspace_negative_periods_raises():
+    with pytest.raises(ValueError, match="must be non-negative"):
+        pd.date_range("2020-01-01", "2021-01-01", periods=-1)
+
+
 class TestDateRangeUnitInference:
     def test_date_range_unit_inference_matching_unit(self, unit):
         start = pd.Timestamp("2025-11-25").as_unit(unit)

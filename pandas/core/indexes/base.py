@@ -73,7 +73,10 @@ from pandas.util._exceptions import (
     find_stack_level,
     rewrite_exception,
 )
-from pandas.util._validators import validate_min_count
+from pandas.util._validators import (
+    validate_min_count,
+    validate_scalar_ascending,
+)
 
 from pandas.core.dtypes.astype import (
     astype_array,
@@ -6366,6 +6369,8 @@ class Index(IndexOpsMixin, PandasObject):
         >>> idx.sort_values(ascending=False, return_indexer=True)
         (Index([1000, 100, 10, 1], dtype='int64'), array([3, 1, 0, 2]))
         """
+        ascending = validate_scalar_ascending(ascending, "Index")
+
         if key is None and (
             (ascending and self.is_monotonic_increasing)
             or (not ascending and self.is_monotonic_decreasing)
@@ -9203,7 +9208,10 @@ def _slice_bound_tzinfo(bound: str | datetime) -> tzinfo | None:
 
 def _validate_join_method(method: str) -> None:
     if method not in ["left", "right", "inner", "outer"]:
-        raise ValueError(f"do not recognize join method {method}")
+        raise ValueError(
+            f"do not recognize join method {method}, valid options are "
+            "'left', 'right', 'inner' and 'outer'"
+        )
 
 
 def maybe_extract_name(name: Hashable, obj: object, cls: type) -> Hashable:
