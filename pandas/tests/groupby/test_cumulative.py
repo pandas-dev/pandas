@@ -323,8 +323,9 @@ def test_numpy_compat(func):
 
     msg = "numpy operations are not valid with groupby"
 
-    with pytest.raises(UnsupportedFunctionCall, match=msg):
-        getattr(g, func)(1, 2, 3)
+    with tm.assert_produces_warning(Pandas4Warning, match="will be keyword-only"):
+        with pytest.raises(UnsupportedFunctionCall, match=msg):
+            getattr(g, func)(1, 2, 3)
     with pytest.raises(UnsupportedFunctionCall, match=msg):
         getattr(g, func)(foo=1)
 
