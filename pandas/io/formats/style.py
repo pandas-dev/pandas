@@ -22,13 +22,14 @@ from pandas.compat._optional import import_optional_dependency
 from pandas.errors import Pandas4Warning
 from pandas.util._decorators import deprecate_first_arg_keyword
 
+from pandas.core.dtypes.inference import is_list_like
+
 import pandas as pd
 from pandas import (
     IndexSlice,
     RangeIndex,
 )
 import pandas.core.common as com
-from pandas.core.dtypes.inference import is_list_like
 from pandas.core.frame import (
     DataFrame,
     Series,
