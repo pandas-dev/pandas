@@ -59,8 +59,8 @@ Now users can access your methods using the ``geo`` namespace:
       # plots data on a map
 
 This can be a convenient way to extend pandas objects without subclassing them.
-If you write a custom accessor, make a pull request adding it to our
-:doc:`ecosystem </community/ecosystem>` page.
+If you write a custom accessor that meets the requirements on our
+:doc:`ecosystem </community/ecosystem>` page, make a pull request adding it there.
 
 We highly recommend validating the data in your accessor's ``__init__``.
 In our ``GeoAccessor``, we validate that the data contains the expected columns,
