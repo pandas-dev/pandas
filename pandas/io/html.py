@@ -666,16 +666,16 @@ class _BeautifulSoupHtml5LibFrameParser(_HtmlFrameParser):
         return row.find_all(("td", "th"), recursive=False)
 
     def _parse_thead_tr(self, table):
-        return table.select(":scope thead tr")
+        return table.select(":scope > thead > tr")
 
     def _parse_tbody_tr(self, table):
-        from_tbody = table.select(":scope tbody tr")
+        from_tbody = table.select(":scope > tbody > tr")
         from_root = table.find_all("tr", recursive=False)
         # HTML spec: at most one of these lists has content
         return from_tbody + from_root
 
     def _parse_tfoot_tr(self, table):
-        return table.select(":scope tfoot tr")
+        return table.select(":scope > tfoot > tr")
 
     def _setup_build_doc(self):
         raw_text = _read(self.io, self.encoding, self.storage_options)
@@ -852,10 +852,15 @@ class _LxmlFrameParser(_HtmlFrameParser):
 
         return r
 
+    def _drop_nested(self, table, elements) -> list[Any]:
+        # lxml can leave other tags between a table and its rows, so compare the
+        # closest table instead of only looking at direct children
+        return [elem for elem in elements if next(elem.iterancestors("table")) is table]
+
     def _parse_thead_tr(self, table):
         rows = []
 
-        for thead in table.xpath(".//thead"):
+        for thead in self._drop_nested(table, table.xpath(".//thead")):
             rows.extend(thead.xpath("./tr"))
 
             # HACK: lxml does not clean up the clearly-erroneous
@@ -871,13 +876,13 @@ class _LxmlFrameParser(_HtmlFrameParser):
         return rows
 
     def _parse_tbody_tr(self, table):
-        from_tbody = table.xpath(".//tbody//tr")
+        from_tbody = self._drop_nested(table, table.xpath(".//tbody//tr"))
         from_root = table.xpath("./tr")
         # HTML spec: at most one of these lists has content
         return from_tbody + from_root
 
     def _parse_tfoot_tr(self, table):
-        return table.xpath(".//tfoot//tr")
+        return self._drop_nested(table, table.xpath(".//tfoot//tr"))
 
 
 def _expand_elements(body) -> None:
