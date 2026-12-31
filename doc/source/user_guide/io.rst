@@ -1678,9 +1678,8 @@ Writing out data
 Writing to CSV format
 +++++++++++++++++++++
 
-The ``Series`` and ``DataFrame`` objects have an instance method ``to_csv`` which
-allows storing the contents of the object as a comma-separated-values file. The
-function takes a number of arguments. Only the first is required.
+:meth:`Series.to_csv` and :meth:`DataFrame.to_csv` write comma-separated values
+to a file. If you omit ``destination``, they return the CSV data as a string.
 
 * ``destination``: A string path to the file to write or a file object.  If a file object it must be opened with ``newline=''``
 * ``sep`` : Field delimiter for the output file (default ",")
@@ -1703,6 +1702,21 @@ function takes a number of arguments. Only the first is required.
   appropriate (default None)
 * ``chunksize``: Number of rows to write at a time
 * ``date_format``: Format string for datetime objects
+
+The ``%f`` directive in ``date_format`` writes six fractional digits. Use ``%N``
+to preserve all nine digits of a timestamp with nanosecond precision.
+For example, these two timestamps differ by one nanosecond.
+
+.. ipython:: python
+
+   from io import StringIO
+
+   df = pd.DataFrame({"time": pd.to_datetime([0, 1], unit="ns")})
+   fmt = "%Y-%m-%dT%H:%M:%S.%N"
+   csv_text = df.to_csv(index=False, date_format=fmt)
+   print(csv_text, end="")
+   result = pd.read_csv(StringIO(csv_text), parse_dates=["time"], date_format=fmt)
+   result.equals(df)
 
 Writing a formatted string
 ++++++++++++++++++++++++++
