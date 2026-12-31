@@ -12,7 +12,10 @@ import warnings
 
 import numpy as np
 
-from pandas._libs import index as libindex
+from pandas._libs import (
+    index as libindex,
+    lib,
+)
 from pandas._libs.tslibs import (
     BaseOffset,
     Day,
@@ -84,8 +87,8 @@ class PeriodIndex(DatetimeIndexOpsMixin):
 
     Parameters
     ----------
-    data : array-like (1d int np.ndarray or PeriodArray), optional
-        Optional period-like data to construct index with.
+    data : array-like (1d int np.ndarray or PeriodArray)
+        Period-like data to construct index with.
     freq : str or period object, optional
         One of pandas period strings or corresponding objects.
     dtype : str or PeriodDtype, default None
@@ -287,11 +290,16 @@ class PeriodIndex(DatetimeIndexOpsMixin):
         result._freq = parr._to_timestamp_freq(arr, target_freq=freq, how=how)
         return result
 
-    def strftime(self, date_format: str) -> Index:
+    def strftime(
+        self,
+        format: str | lib.NoDefault | None = lib.no_default,
+        *,
+        date_format: str | lib.NoDefault | None = lib.no_default,
+    ) -> Index:
         """
-        Convert to Index using specified date_format.
+        Convert to Index using specified format.
 
-        Return an Index of formatted strings specified by date_format, which
+        Return an Index of formatted strings specified by format, which
         supports the same string format as the python standard library. Details
         of the string format can be found in `python string format
         doc <https://docs.python.org/3/library/datetime.html#strftime-and-strptime-behavior>`__.
@@ -300,8 +308,14 @@ class PeriodIndex(DatetimeIndexOpsMixin):
 
         Parameters
         ----------
-        date_format : str
+        format : str or None
+            Date format string (e.g. "%Y-%m-%d"). If ``None``, use the default
+            format.
+        date_format : str or None
             Date format string (e.g. "%Y-%m-%d").
+
+            .. deprecated:: 3.2.0
+               Use ``format`` instead.
 
         Returns
         -------
@@ -319,7 +333,7 @@ class PeriodIndex(DatetimeIndexOpsMixin):
         >>> idx.strftime("%B %d, %Y")
         Index(['January 31, 2023', 'February 28, 2023', 'March 31, 2023'], dtype='str')
         """
-        arr = self._data.strftime(date_format)
+        arr = self._data.strftime(format, date_format=date_format)
         return Index(arr, name=self.name, dtype=arr.dtype, copy=False)
 
     def _wrap_field(self, name: str) -> Index:
@@ -760,7 +774,7 @@ class PeriodIndex(DatetimeIndexOpsMixin):
 
     def __new__(
         cls,
-        data=None,
+        data,
         freq=None,
         dtype: Dtype | None = None,
         copy: bool | None = None,
@@ -1105,7 +1119,37 @@ class PeriodIndex(DatetimeIndexOpsMixin):
         except ValueError as err:
             # we cannot construct the Period
             raise KeyError(label) from err
-        return period
+        return self._get_containing_period(period)
+
+    def _get_containing_period(self, period: Period) -> Period:
+        """
+        With a multiplied freq, find the element whose span contains the start
+        of ``period``.
+
+        Returns ``period`` unchanged if it is itself an element, or if there is
+        no containing element or more than one distinct one.
+        """
+        mult = self.freq.n
+        if mult == 1 or not isinstance(period, Period):
+            # the latter is NaT
+            return period
+
+        try:
+            self._engine.get_loc(period)
+        except KeyError:
+            pass
+        else:
+            return period
+
+        ordinals = self.asi8
+        if self.is_monotonic_increasing:
+            left = ordinals.searchsorted(period.ordinal - mult, side="right")
+            right = ordinals.searchsorted(period.ordinal, side="left")
+            matches = self[left:right].unique()
+        else:
+            offsets = period.ordinal - ordinals
+            matches = self[(offsets > 0) & (offsets < mult)].unique()
+        return matches[0] if len(matches) == 1 else period
 
     def _maybe_cast_slice_bound(self, label, side: str):
         """
@@ -1131,35 +1175,44 @@ class PeriodIndex(DatetimeIndexOpsMixin):
 
     def _parsed_string_to_bounds(self, reso: Resolution, parsed: datetime):
         freq = OFFSET_TO_PERIOD_FREQSTR.get(reso.attr_abbrev, reso.attr_abbrev)
+        if (
+            self.freq.n > 1
+            and PeriodDtype(freq)._freq_group_code == self.dtype._freq_group_code
+        ):
+            # match get_loc; going through the calendar freq would lose the
+            #  anchor of e.g. "2Y-JUN"
+            point = self._cast_partial_indexing_scalar(parsed)
+            return point, point
+
         iv = Period(parsed, freq=freq)
-        return (iv.asfreq(self.freq, how="start"), iv.asfreq(self.freq, how="end"))
+        start = self._get_containing_period(iv.asfreq(self.freq, how="start"))
+        end = self._get_containing_period(iv.asfreq(self.freq, how="end"))
+        if end.ordinal < start.ordinal:
+            # overlapping periods, where only end could be resolved
+            end = start
+        return start, end
 
     def shift(self, periods: int = 1, freq=None) -> Self:
         """
         Shift index by desired number of time frequency increments.
 
-        This method is for shifting the values of datetime-like indexes
-        by a specified time increment a given number of times.
-
         Parameters
         ----------
         periods : int, default 1
             Number of periods (or increments) to shift by,
-            can be positive or negative.
-        freq : pandas.DateOffset, pandas.Timedelta or string, optional
-            Frequency increment to shift by.
-            If None, the index is shifted by its own `freq` attribute.
-            Offset aliases are valid strings, e.g., 'D', 'W', 'M' etc.
+            can be positive or negative. The index is shifted
+            by its own frequency.
+        freq : None
+            This parameter is not supported and must be None.
 
         Returns
         -------
-        pandas.DatetimeIndex
+        PeriodIndex
             Shifted index.
 
         See Also
         --------
         Index.shift : Shift values of Index.
-        PeriodIndex.shift : Shift values of PeriodIndex.
         """
         if freq is not None:
             raise TypeError(

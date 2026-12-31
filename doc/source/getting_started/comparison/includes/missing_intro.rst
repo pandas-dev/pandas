@@ -2,7 +2,7 @@ pandas represents missing data with the special float value ``NaN`` (not a numbe
 semantics are the same; for example missing data propagates through numeric operations, and is
 ignored by default for aggregations.
 
-.. ipython:: python
+.. code-block:: python
 
    outer_join
    outer_join["value_x"] + outer_join["value_y"]

@@ -71,7 +71,7 @@ class TestDataFrameValues:
         assert (result[:, 0] == expected.values).all()
 
     def test_frame_values_with_tz(self):
-        tz = "US/Central"
+        tz = "America/Chicago"
         df = pd.DataFrame({"A": pd.date_range("2000", periods=4, tz=tz)})
         result = df.values
         expected = np.array(
@@ -92,7 +92,7 @@ class TestDataFrameValues:
         tm.assert_numpy_array_equal(result, expected)
 
         # three columns, heterogeneous
-        est = "US/Eastern"
+        est = "America/New_York"
         df["C"] = df["A"].dt.tz_convert(est)
 
         new = np.array(
@@ -118,9 +118,9 @@ class TestDataFrameValues:
                     pd.Timestamp("2013-01-03 00:00:00"),
                 ],
                 [
-                    pd.Timestamp("2013-01-01 00:00:00-0500", tz="US/Eastern"),
+                    pd.Timestamp("2013-01-01 00:00:00-0500", tz="America/New_York"),
                     pd.NaT,
-                    pd.Timestamp("2013-01-03 00:00:00-0500", tz="US/Eastern"),
+                    pd.Timestamp("2013-01-03 00:00:00-0500", tz="America/New_York"),
                 ],
                 [
                     pd.Timestamp("2013-01-01 00:00:00+0100", tz="CET"),
@@ -143,9 +143,9 @@ class TestDataFrameValues:
                     pd.Timestamp("2013-01-03 00:00:00"),
                 ],
                 [
-                    pd.Timestamp("2013-01-01 00:00:00-0500", tz="US/Eastern"),
+                    pd.Timestamp("2013-01-01 00:00:00-0500", tz="America/New_York"),
                     pd.NaT,
-                    pd.Timestamp("2013-01-03 00:00:00-0500", tz="US/Eastern"),
+                    pd.Timestamp("2013-01-03 00:00:00-0500", tz="America/New_York"),
                 ],
                 [
                     pd.Timestamp("2013-01-01 00:00:00+0100", tz="CET"),
@@ -241,7 +241,9 @@ class TestDataFrameValues:
 
 class TestPrivateValues:
     def test_private_values_dt64tz(self):
-        dta = pd.date_range("2000", periods=4, tz="US/Central")._data.reshape(-1, 1)
+        dta = pd.date_range("2000", periods=4, tz="America/Chicago")._data.reshape(
+            -1, 1
+        )
 
         df = pd.DataFrame(dta, columns=["A"])
         tm.assert_equal(df._values, dta)
@@ -254,7 +256,9 @@ class TestPrivateValues:
         tm.assert_equal(df2._values, tda)
 
     def test_private_values_dt64tz_multicol(self):
-        dta = pd.date_range("2000", periods=8, tz="US/Central")._data.reshape(-1, 2)
+        dta = pd.date_range("2000", periods=8, tz="America/Chicago")._data.reshape(
+            -1, 2
+        )
 
         df = pd.DataFrame(dta, columns=["A", "B"])
         tm.assert_equal(df._values, dta)

@@ -39,7 +39,6 @@ from pandas.core.dtypes.common import (
     is_any_real_numeric_dtype,
     is_bool,
     is_bool_dtype,
-    is_float,
     is_float_dtype,
     is_hashable,
     is_integer,
@@ -749,7 +748,6 @@ class MPLPlot(ABC):
         # GH22799, exclude datetime-like type for boxplot
         exclude_type: list[type] = []
         if self._kind == "box":
-            # TODO: change after solving issue 27881
             include_type = [np.number]
             exclude_type = [np.timedelta64]
         elif self._kind == "hist":
@@ -1493,10 +1491,9 @@ class ScatterPlot(PlanePlot):
 
         # if a list of non-color strings is passed in as c, color points
         # by uniqueness of the strings, such same strings get same color
-        create_colors = not self._are_valid_colors(c_values)
-        if create_colors:
+        if c_values is not None and not self._are_valid_colors(c_values):
             color_mapping = self._get_color_mapping(c_values)
-            c_values = [color_mapping[s] for s in c_values]  # pyright: ignore[reportOptionalIterable]
+            c_values = [color_mapping[s] for s in c_values]
 
             # build legend for labeling custom colors
             ax.legend(
@@ -1540,7 +1537,11 @@ class ScatterPlot(PlanePlot):
         errors_y = self._get_errorbars(label=y, index=0, xerr=False)
         if len(errors_x) > 0 or len(errors_y) > 0:
             err_kwds = dict(errors_x, **errors_y)
-            err_kwds["ecolor"] = scatter.get_facecolor()[0]
+            colors = scatter.get_facecolor()
+            if len(colors) == 0:
+                colors = scatter.get_edgecolor()
+            if len(colors):
+                err_kwds["ecolor"] = colors[0]
             ax.errorbar(
                 np.asarray(data[x]._values),
                 np.asarray(data[y]._values),
@@ -1552,9 +1553,7 @@ class ScatterPlot(PlanePlot):
         c = self.c
         if c is not None and color is not None:
             raise TypeError("Specify exactly one of `c` and `color`")
-        if c is None and color is None:
-            c_values = mpl.rcParams["patch.facecolor"]
-        elif color is not None:
+        if c is None:
             c_values = color
         elif color_by_categorical:
             c_values = self.data[c].cat.codes
@@ -1904,13 +1903,12 @@ class LinePlot(MPLPlot):
             ax._stacker_neg_prior[stacking_id] += values  # type: ignore[attr-defined]
 
     def _post_plot_logic(self, ax: Axes, data) -> None:
-        def get_label(i):
-            if is_float(i) and i.is_integer():
-                i = int(i)
-            try:
-                return pprint_thing(data.index[i])
-            except Exception:
+        def get_label(tick):
+            # AutoLocator ticks carry float noise, e.g. 1.0000000000000002, GH#31548
+            pos = round(tick)
+            if abs(tick - pos) > 1e-6 or not 0 <= pos < len(data.index):
                 return ""
+            return pprint_thing(data.index[pos])
 
         if self._need_to_set_index:
             xticks = ax.get_xticks()

@@ -6,6 +6,7 @@ import pytest
 
 from pandas._libs.sparse import IntIndex
 from pandas.compat import PYPY
+from pandas.errors.messages import REDUCTION_MESSAGE
 
 import pandas as pd
 import pandas._testing as tm
@@ -597,7 +598,7 @@ def test_accumulate_datetime64():
     result = ser.cummax()
     tm.assert_series_equal(result.sparse.to_dense(), pd.Series(dti).cummax())
 
-    msg = "Accumulation cumsum not supported"
+    msg = REDUCTION_MESSAGE.format(dtype=".*", name="cumsum")
     with pytest.raises(TypeError, match=msg):
         ser.cumsum()
 
@@ -927,7 +928,7 @@ def test_tz_aware_fill_value_still_rejected():
     "fill_value",
     [
         pd.Timestamp("2016-01-01 00:00:00.000000001"),
-        pd.Timestamp("2016-01-01", tz="US/Pacific"),
+        pd.Timestamp("2016-01-01", tz="America/Los_Angeles"),
         pd.Timedelta(1, "ns"),
     ],
 )

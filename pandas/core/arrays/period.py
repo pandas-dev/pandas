@@ -1187,6 +1187,9 @@ class PeriodArray(dtl.DatelikeOps, libperiod.PeriodMixin):
         """
         actually format my specific types
         """
+        if isinstance(date_format, np.str_):
+            # GH#72491 the Cython formatter requires an exact str, not np.str_
+            date_format = str(date_format)
         return libperiod.period_array_strftime(
             self.asi8, self.dtype._dtype_code, na_rep, date_format
         )

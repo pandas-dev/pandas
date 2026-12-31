@@ -25,7 +25,7 @@ class TestDataFrameBlockInternals:
         # GH#24096 altering a datetime64tz column inplace doesn't propagate
         #  freq onto the original DatetimeIndex
 
-        dti = pd.date_range("20130101", periods=3, tz="US/Eastern")
+        dti = pd.date_range("20130101", periods=3, tz="America/New_York")
         ts = dti[1]
 
         df = pd.DataFrame({"B": dti})
@@ -282,13 +282,13 @@ class TestDataFrameBlockInternals:
 
         ser_starting = df.starting
         ser_starting.index = ser_starting.values
-        ser_starting = ser_starting.tz_localize("US/Eastern")
+        ser_starting = ser_starting.tz_localize("America/New_York")
         ser_starting = ser_starting.tz_convert("UTC")
         ser_starting.index.name = "starting"
 
         ser_ending = df.ending
         ser_ending.index = ser_ending.values
-        ser_ending = ser_ending.tz_localize("US/Eastern")
+        ser_ending = ser_ending.tz_localize("America/New_York")
         ser_ending = ser_ending.tz_convert("UTC")
         ser_ending.index.name = "ending"
 

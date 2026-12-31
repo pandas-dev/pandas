@@ -122,28 +122,30 @@ class TestSeriesDatetimeValues:
         assert isinstance(result, pd.Series)
         assert result.dtype == object
 
-        result = ser.dt.tz_localize("US/Eastern")
-        exp_values = pd.DatetimeIndex(ser.values).tz_localize("US/Eastern")
+        result = ser.dt.tz_localize("America/New_York")
+        exp_values = pd.DatetimeIndex(ser.values).tz_localize("America/New_York")
         expected = pd.Series(exp_values, index=ser.index, name="xxx")
         tm.assert_series_equal(result, expected)
 
         tz_result = result.dt.tz
-        assert str(tz_result) == "US/Eastern"
+        assert str(tz_result) == "America/New_York"
         msg = "A future version of pandas will return a BaseOffset"
         with tm.assert_produces_warning(Pandas4Warning, match=msg):
             freq_result = ser.dt.freq
         assert freq_result == pd.DatetimeIndex(ser.values, freq="infer").freq
 
         # let's localize, then convert
-        result = ser.dt.tz_localize("UTC").dt.tz_convert("US/Eastern")
+        result = ser.dt.tz_localize("UTC").dt.tz_convert("America/New_York")
         exp_values = (
-            pd.DatetimeIndex(ser.values).tz_localize("UTC").tz_convert("US/Eastern")
+            pd.DatetimeIndex(ser.values)
+            .tz_localize("UTC")
+            .tz_convert("America/New_York")
         )
         expected = pd.Series(exp_values, index=ser.index, name="xxx")
         tm.assert_series_equal(result, expected)
 
     @pytest.mark.parametrize("dtype", [None, "pyarrow"])
-    @pytest.mark.parametrize("tz", [None, "US/Eastern"])
+    @pytest.mark.parametrize("tz", [None, "America/New_York"])
     def test_to_pydatetime_preserves_index_and_name(self, dtype, tz):
         if dtype == "pyarrow":
             pytest.importorskip("pyarrow")
@@ -172,7 +174,7 @@ class TestSeriesDatetimeValues:
         # test .dt namespace accessor
 
         # datetimeindex with tz
-        dti = pd.date_range("20130101", periods=5, tz="US/Eastern")
+        dti = pd.date_range("20130101", periods=5, tz="America/New_York")
         ser = pd.Series(dti, name="xxx")
         for prop in ok_for_dt:
             # we test freq below; GH#46768 skip deprecated aliases
@@ -358,11 +360,13 @@ class TestSeriesDatetimeValues:
             ),
             name="xxx",
         )
-        result = ser.dt.tz_localize("UTC").dt.tz_convert("US/Eastern").dt.round("D")
+        result = (
+            ser.dt.tz_localize("UTC").dt.tz_convert("America/New_York").dt.round("D")
+        )
 
         exp_values = pd.to_datetime(
             ["2012-01-01", "2012-01-01", "2012-01-01"]
-        ).tz_localize("US/Eastern")
+        ).tz_localize("America/New_York")
         expected = pd.Series(exp_values, name="xxx")
         tm.assert_series_equal(result, expected)
 
@@ -624,7 +628,7 @@ class TestSeriesDatetimeValues:
             expected = expected.astype(pd.StringDtype(na_value=np.nan))
         tm.assert_index_equal(result, expected)
 
-    @pytest.mark.parametrize("tz", [None, "US/Eastern"])
+    @pytest.mark.parametrize("tz", [None, "America/New_York"])
     @pytest.mark.parametrize(
         "fmt, expected",
         [
@@ -788,8 +792,8 @@ class TestSeriesDatetimeValues:
         # directive-map path (Localizer is wired up only for that path)
         dti = pd.DatetimeIndex(
             [
-                pd.Timestamp("2019-05-18 15:17:08.132263123", tz="US/Eastern"),
-                pd.Timestamp("2019-05-18 15:17:08.000000123", tz="US/Eastern"),
+                pd.Timestamp("2019-05-18 15:17:08.132263123", tz="America/New_York"),
+                pd.Timestamp("2019-05-18 15:17:08.000000123", tz="America/New_York"),
             ]
         )
         result = dti.strftime("%Y-%m-%dT%H:%M:%S.%N")
@@ -959,7 +963,7 @@ class TestSeriesDatetimeValues:
         # GH11757
         rng = pd.DatetimeIndex(
             ["2014-04-04 23:56", "2014-07-18 21:24", "2015-11-22 22:14"],
-            tz="US/Eastern",
+            tz="America/New_York",
         )
         ser = pd.Series(rng)
         expected = pd.Series([date(2014, 4, 4), date(2014, 7, 18), date(2015, 11, 22)])
@@ -978,6 +982,16 @@ class TestSeriesDatetimeValues:
             [time(23, 56, tzinfo=tz), time(21, 24, tzinfo=tz), time(22, 14, tzinfo=tz)]
         )
         result = ser.dt.timetz
+        tm.assert_series_equal(result, expected)
+
+    def test_dt_fold_accessor(self):
+        # GH#47130
+        dti = pd.date_range(
+            "2020-11-01 05:00", periods=3, freq="h", tz="UTC"
+        ).tz_convert("America/New_York")
+        ser = pd.Series(dti.insert(3, pd.NaT), index=list("abcd"), name="x")
+        result = ser.dt.fold
+        expected = pd.Series([False, True, False, False], index=list("abcd"), name="x")
         tm.assert_series_equal(result, expected)
 
     @pytest.mark.parametrize(
@@ -1146,7 +1160,7 @@ def test_deprecated_aliases(ser):
     "values",
     [
         pd.date_range("2020-01-01", periods=3, freq="D"),
-        pd.date_range("2020-03-07", periods=3, freq="D", tz="US/Eastern"),
+        pd.date_range("2020-03-07", periods=3, freq="D", tz="America/New_York"),
         pd.date_range("2020-01-31", periods=3, freq="ME"),
         pd.timedelta_range("1 day", periods=3, freq="h"),
         pd.period_range("2020-01", periods=3, freq="M"),
@@ -1189,3 +1203,29 @@ def test_dt_shift_period_freq_raises():
     ser = pd.Series(pd.period_range("2020-01", periods=3, freq="M"))
     with pytest.raises(TypeError, match="not supported for Series.dt.shift"):
         ser.dt.shift(1, freq="M")
+
+
+@pytest.mark.parametrize(
+    "values",
+    [
+        pd.date_range("2020-01-01", periods=2, tz="America/New_York"),
+        pd.period_range("2020-01-01", periods=2, freq="D"),
+    ],
+)
+@pytest.mark.parametrize("box", [pd.Index, pd.array, pd.Series])
+def test_strftime_date_format_keyword_deprecated(values, box):
+    # GH#72542
+    obj = box(values)
+    if box is pd.Series:
+        obj = obj.dt
+    expected = obj.strftime("%Y-%m-%d")
+    msg = "The 'date_format' keyword in strftime is deprecated"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        result = obj.strftime(date_format="%Y-%m-%d")
+    tm.assert_equal(result, expected)
+    tm.assert_equal(obj.strftime(format="%Y-%m-%d"), expected)
+
+    with pytest.raises(TypeError, match="Cannot pass both 'format' and"):
+        obj.strftime("%Y", date_format="%Y")
+    with pytest.raises(TypeError, match="missing required argument: 'format'"):
+        obj.strftime()

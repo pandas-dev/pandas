@@ -28,7 +28,7 @@ class TestSlicing:
     def test_stringified_slice_with_tz(self):
         # GH#2658
         start = "2013-01-07"
-        idx = pd.date_range(start=start, freq="1D", periods=10, tz="US/Eastern")
+        idx = pd.date_range(start=start, freq="1D", periods=10, tz="America/New_York")
         df = pd.DataFrame(np.arange(10), index=idx)
         df["2013-01-14 23:44:34.437768-05:00":]  # no exception here
 
@@ -680,3 +680,16 @@ def test_slice_bounds_with_different_timezones(tz_aware_fixture, box):
     tm.assert_series_equal(ser.loc[start:end], expected)
     tm.assert_series_equal(ser.loc[str(start) : end], expected)
     tm.assert_series_equal(ser.iloc[::-1].loc[end:start], expected.iloc[::-1])
+
+
+def test_partial_slice_non_iso_string_nanoseconds():
+    # GH#64252
+    dti = pd.date_range(
+        "2016-01-01 10:00:00.123456788", periods=3, freq="ns", unit="ns"
+    )
+    ser = pd.Series(range(3), index=dti)
+    key = "Jan 1 2016 10:00:00.123456789"
+
+    assert ser.loc[key] == 1
+    tm.assert_series_equal(ser.loc[key:], ser.iloc[1:])
+    tm.assert_series_equal(ser.loc[:key], ser.iloc[:2])

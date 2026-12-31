@@ -39,7 +39,7 @@ class TestTimestampTZLocalize:
             f"Converting {pd.Timestamp.min.strftime('%Y-%m-%d %H:%M:%S')} "
             f"underflows past {pd.Timestamp.min}"
         )
-        pac = pd.Timestamp.min.tz_localize(pytz.timezone("US/Pacific"))
+        pac = pd.Timestamp.min.tz_localize(pytz.timezone("America/Los_Angeles"))
         assert pac._value > pd.Timestamp.min._value
         pac.tz_convert("Asia/Tokyo")  # tz_convert doesn't change value
         with pytest.raises(OutOfBoundsDatetime, match=msg):
@@ -52,9 +52,9 @@ class TestTimestampTZLocalize:
         )
         tokyo = pd.Timestamp.max.tz_localize(pytz.timezone("Asia/Tokyo"))
         assert tokyo._value < pd.Timestamp.max._value
-        tokyo.tz_convert("US/Pacific")  # tz_convert doesn't change value
+        tokyo.tz_convert("America/Los_Angeles")  # tz_convert doesn't change value
         with pytest.raises(OutOfBoundsDatetime, match=msg):
-            pd.Timestamp.max.tz_localize(pytz.timezone("US/Pacific"))
+            pd.Timestamp.max.tz_localize(pytz.timezone("America/Los_Angeles"))
 
     def test_tz_localize_shift_onto_nat_sentinel(self, unit):
         # GH#66550 Asia/Tokyo's pre-1888 LMT offset is +9:18:59, so this wall
@@ -110,7 +110,11 @@ class TestTimestampTZLocalize:
 
     @pytest.mark.parametrize(
         "tz",
-        [zoneinfo.ZoneInfo("US/Central"), "dateutil/US/Central", "pytz/US/Central"],
+        [
+            zoneinfo.ZoneInfo("America/Chicago"),
+            "dateutil/America/Chicago",
+            "pytz/America/Chicago",
+        ],
     )
     def test_tz_localize_ambiguous_bool(self, unit, tz):
         # make sure that we are correctly accepting bool values as ambiguous
@@ -137,8 +141,8 @@ class TestTimestampTZLocalize:
     @pytest.mark.parametrize("year", ["2014", "2200"])
     def test_tz_localize_ambiguous(self, year):
         ts = pd.Timestamp(f"{year}-11-02 01:00").as_unit("s")
-        ts_dst = ts.tz_localize("US/Eastern", ambiguous=True)
-        ts_no_dst = ts.tz_localize("US/Eastern", ambiguous=False)
+        ts_dst = ts.tz_localize("America/New_York", ambiguous=True)
+        ts_no_dst = ts.tz_localize("America/New_York", ambiguous=False)
 
         assert ts_no_dst._value - ts_dst._value == 3600
         msg = re.escape(
@@ -146,13 +150,13 @@ class TestTimestampTZLocalize:
             "True, False, 'NaT', 'raise' (default)"
         )
         with pytest.raises(ValueError, match=msg):
-            ts.tz_localize("US/Eastern", ambiguous="infer")
+            ts.tz_localize("America/New_York", ambiguous="infer")
 
     def test_tz_localize_invalid(self):
         # GH#8025
         msg = "Cannot localize tz-aware Timestamp, use tz_convert for conversions"
         with pytest.raises(TypeError, match=msg):
-            pd.Timestamp("2011-01-01", tz="US/Eastern").tz_localize("Asia/Tokyo")
+            pd.Timestamp("2011-01-01", tz="America/New_York").tz_localize("Asia/Tokyo")
 
         msg = "Cannot convert tz-naive Timestamp, use tz_localize to localize"
         with pytest.raises(TypeError, match=msg):
@@ -162,8 +166,8 @@ class TestTimestampTZLocalize:
     @pytest.mark.parametrize(
         "stamp, tz",
         [
-            ("2015-03-08 02:00", "US/Eastern"),
-            ("2015-03-08 02:30", "US/Pacific"),
+            ("2015-03-08 02:00", "America/New_York"),
+            ("2015-03-08 02:30", "America/Los_Angeles"),
             ("2015-03-29 02:00", "Europe/Paris"),
             ("2015-03-29 02:30", "Europe/Belgrade"),
         ],
@@ -222,7 +226,7 @@ class TestTimestampTZLocalize:
         ts = pd.Timestamp("2015-11-1 01:00")
         msg = "Cannot infer dst time from 2015-11-01 01:00:00,"
         with pytest.raises(ValueError, match=msg):
-            ts.tz_localize("US/Pacific", ambiguous="raise")
+            ts.tz_localize("America/Los_Angeles", ambiguous="raise")
 
     def test_tz_localize_nonexistent_invalid_arg(self, warsaw):
         # GH 22644
@@ -294,10 +298,10 @@ class TestTimestampTZLocalize:
     @pytest.mark.parametrize(
         "tz",
         [
-            "pytz/US/Eastern",
-            gettz("US/Eastern"),
-            zoneinfo.ZoneInfo("US/Eastern"),
-            "dateutil/US/Eastern",
+            "pytz/America/New_York",
+            gettz("America/New_York"),
+            zoneinfo.ZoneInfo("America/New_York"),
+            "dateutil/America/New_York",
         ],
     )
     def test_timestamp_tz_localize(self, tz):
@@ -334,22 +338,27 @@ class TestTimestampTZLocalize:
                 "2018-03-25 01:20:00",
                 timedelta(hours=-1),
             ],
-            ["2018-03-11 02:33:00", "US/Pacific", "2018-03-11 03:00:00", "forward"],
             [
                 "2018-03-11 02:33:00",
-                "US/Pacific",
+                "America/Los_Angeles",
+                "2018-03-11 03:00:00",
+                "forward",
+            ],
+            [
+                "2018-03-11 02:33:00",
+                "America/Los_Angeles",
                 "2018-03-11 01:59:59.999999999",
                 "backward",
             ],
             [
                 "2018-03-11 02:33:00",
-                "US/Pacific",
+                "America/Los_Angeles",
                 "2018-03-11 03:33:00",
                 timedelta(hours=1),
             ],
             [
                 "2018-03-11 02:33:00",
-                "US/Pacific",
+                "America/Los_Angeles",
                 "2018-03-11 01:33:00",
                 timedelta(hours=-1),
             ],
@@ -400,7 +409,7 @@ class TestTimestampTZLocalize:
         ts = pd.Timestamp("2011-03-13 02:30").as_unit("ns")
 
         with pytest.raises(OutOfBoundsDatetime, match="overflows past"):
-            ts.tz_localize("US/Eastern", nonexistent=pd.Timedelta.max)
+            ts.tz_localize("America/New_York", nonexistent=pd.Timedelta.max)
 
     @pytest.mark.parametrize("year", ["2015", "2201"])
     def test_timestamp_tz_localize_nonexistent_NaT(self, year, warsaw, unit):

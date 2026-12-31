@@ -10,7 +10,11 @@ from typing import (
     overload,
 )
 
-from pandas.util._decorators import set_module
+from pandas.errors import Pandas4Warning
+from pandas.util._decorators import (
+    deprecate_nonkeyword_arguments,
+    set_module,
+)
 
 from pandas.core.indexers.objects import (
     BaseIndexer,
@@ -214,6 +218,7 @@ class Expanding(RollingAndExpandingMixin):
 
     agg = aggregate
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def count(self, numeric_only: bool = False):
         """
         Calculate the expanding count of non NaN observations.
@@ -251,6 +256,7 @@ class Expanding(RollingAndExpandingMixin):
         """
         return super().count(numeric_only=numeric_only)
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "func"])
     def apply(
         self,
         func: Callable[..., Any],
@@ -409,7 +415,7 @@ class Expanding(RollingAndExpandingMixin):
 
         Notes
         -----
-        See more `here
+        See `piping function calls in the groupby guide
         <https://pandas.pydata.org/docs/user_guide/groupby.html#piping-function-calls>`_
 
         Examples
@@ -437,6 +443,7 @@ class Expanding(RollingAndExpandingMixin):
         """
         return super().pipe(func, *args, **kwargs)
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def sum(
         self,
         numeric_only: bool = False,
@@ -500,6 +507,7 @@ class Expanding(RollingAndExpandingMixin):
             engine_kwargs=engine_kwargs,
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def max(
         self,
         numeric_only: bool = False,
@@ -563,6 +571,7 @@ class Expanding(RollingAndExpandingMixin):
             engine_kwargs=engine_kwargs,
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def min(
         self,
         numeric_only: bool = False,
@@ -626,6 +635,7 @@ class Expanding(RollingAndExpandingMixin):
             engine_kwargs=engine_kwargs,
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def mean(
         self,
         numeric_only: bool = False,
@@ -689,6 +699,7 @@ class Expanding(RollingAndExpandingMixin):
             engine_kwargs=engine_kwargs,
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def median(
         self,
         numeric_only: bool = False,
@@ -752,6 +763,7 @@ class Expanding(RollingAndExpandingMixin):
             engine_kwargs=engine_kwargs,
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def std(
         self,
         ddof: int = 1,
@@ -806,7 +818,8 @@ class Expanding(RollingAndExpandingMixin):
         The default ``ddof`` of 1 used in :meth:`Series.std` is different
         than the default ``ddof`` of 0 in :func:`numpy.std`.
 
-        A minimum of one period is required for the rolling calculation.
+        A window needs at least ``ddof + 1`` observations to give a non-NaN
+        result.
 
         Examples
         --------
@@ -829,6 +842,7 @@ class Expanding(RollingAndExpandingMixin):
             engine_kwargs=engine_kwargs,
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def var(
         self,
         ddof: int = 1,
@@ -883,7 +897,8 @@ class Expanding(RollingAndExpandingMixin):
         The default ``ddof`` of 1 used in :meth:`Series.var` is different
         than the default ``ddof`` of 0 in :func:`numpy.var`.
 
-        A minimum of one period is required for the rolling calculation.
+        A window needs at least ``ddof + 1`` observations to give a non-NaN
+        result.
 
         Examples
         --------
@@ -906,6 +921,7 @@ class Expanding(RollingAndExpandingMixin):
             engine_kwargs=engine_kwargs,
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def sem(self, ddof: int = 1, numeric_only: bool = False):
         """
         Calculate the expanding standard error of mean.
@@ -936,7 +952,8 @@ class Expanding(RollingAndExpandingMixin):
 
         Notes
         -----
-        A minimum of one period is required for the calculation.
+        A window needs at least ``ddof + 1`` observations to give a non-NaN
+        result.
 
         Examples
         --------
@@ -951,6 +968,7 @@ class Expanding(RollingAndExpandingMixin):
         """
         return super().sem(ddof=ddof, numeric_only=numeric_only)
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def skew(self, numeric_only: bool = False):
         """
         Calculate the expanding unbiased skewness.
@@ -993,6 +1011,7 @@ class Expanding(RollingAndExpandingMixin):
         """
         return super().skew(numeric_only=numeric_only)
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def kurt(self, numeric_only: bool = False):
         """
         Calculate the expanding Fisher's definition of kurtosis without bias.
@@ -1044,6 +1063,7 @@ class Expanding(RollingAndExpandingMixin):
         """
         return super().kurt(numeric_only=numeric_only)
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def first(self, numeric_only: bool = False):
         """
         Calculate the expanding First (left-most) element of the window.
@@ -1082,6 +1102,7 @@ class Expanding(RollingAndExpandingMixin):
         """
         return super().first(numeric_only=numeric_only)
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def last(self, numeric_only: bool = False):
         """
         Calculate the expanding Last (right-most) element of the window.
@@ -1120,6 +1141,7 @@ class Expanding(RollingAndExpandingMixin):
         """
         return super().last(numeric_only=numeric_only)
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "q"])
     def quantile(
         self,
         q: float,
@@ -1182,6 +1204,7 @@ class Expanding(RollingAndExpandingMixin):
             numeric_only=numeric_only,
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def rank(
         self,
         method: WindowingRankType = "average",
@@ -1261,6 +1284,7 @@ class Expanding(RollingAndExpandingMixin):
             numeric_only=numeric_only,
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def nunique(
         self,
         numeric_only: bool = False,
@@ -1303,6 +1327,7 @@ class Expanding(RollingAndExpandingMixin):
             numeric_only=numeric_only,
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def cov(
         self,
         other: DataFrame | Series | None = None,
@@ -1365,6 +1390,7 @@ class Expanding(RollingAndExpandingMixin):
             numeric_only=numeric_only,
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def corr(
         self,
         other: DataFrame | Series | None = None,

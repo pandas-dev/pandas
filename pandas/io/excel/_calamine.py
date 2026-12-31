@@ -6,6 +6,7 @@ from datetime import (
     time,
     timedelta,
 )
+from importlib.metadata import version
 from typing import (
     TYPE_CHECKING,
     Any,
@@ -13,6 +14,8 @@ from typing import (
 )
 
 from pandas.compat._optional import import_optional_dependency
+
+from pandas.util.version import Version
 
 from pandas.io.excel._base import BaseExcelReader
 
@@ -53,13 +56,20 @@ class CalamineReader(BaseExcelReader["CalamineWorkbook"]):
             are forwarded to ``urllib.request.Request`` as header options. For other
             URLs (e.g. starting with "s3://", and "gcs://") the key-value pairs are
             forwarded to ``fsspec.open``. Please see ``fsspec`` and ``urllib`` for more
-            details, and for more examples on storage options refer `here
+            details, and for more examples on storage options refer to the
+            `remote file storage options guide
             <https://pandas.pydata.org/docs/user_guide/io.html?
             highlight=storage_options#reading-writing-remote-files>`_.
         engine_kwargs : dict, optional
             Arbitrary keyword arguments passed to excel engine.
         """
         import_optional_dependency("python_calamine")
+        # The merged ranges are unused, and relying on the default is deprecated.
+        # Remove the check once the minimum python-calamine version is 0.12.0.
+        self._sheet_kwargs: dict[str, Any] = {}
+        # python_calamine does not define __version__.
+        if Version(version("python-calamine")) >= Version("0.12.0"):
+            self._sheet_kwargs["load_merged_cells"] = False
         super().__init__(
             filepath_or_buffer,
             storage_options=storage_options,
@@ -94,11 +104,11 @@ class CalamineReader(BaseExcelReader["CalamineWorkbook"]):
 
     def get_sheet_by_name(self, name: str) -> CalamineSheet:
         self.raise_if_bad_sheet_by_name(name)
-        return self.book.get_sheet_by_name(name)
+        return self.book.get_sheet_by_name(name, **self._sheet_kwargs)
 
     def get_sheet_by_index(self, index: int) -> CalamineSheet:
         self.raise_if_bad_sheet_by_index(index)
-        return self.book.get_sheet_by_index(index)
+        return self.book.get_sheet_by_index(index, **self._sheet_kwargs)
 
     def get_sheet_data(
         self, sheet: CalamineSheet, file_rows_needed: int | None = None

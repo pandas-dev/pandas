@@ -83,7 +83,7 @@ to install pandas with the optional dependencies to read Excel files.
 The full list of extras that can be installed can be found in the :ref:`dependency section.<install.optional_dependencies>`
 
 Additionally, it is recommended to install and run pandas from a virtual environment, for example,
-using the Python standard library's `venv <https://docs.python.org/3/library/venv.html>`__
+using the Python standard library's :external+python:py:mod:`venv`
 
 .. _install.source:
 
@@ -263,7 +263,7 @@ top-level :func:`~pandas.read_html` function:
       `lxml`_ or `html5lib`_ or both.
       :func:`~pandas.read_html` will **not** work with *only*
       `BeautifulSoup4`_ installed.
-    * You are highly encouraged to read :ref:`HTML Table Parsing gotchas <io.html.gotchas>`.
+    * You are highly encouraged to read :ref:`io.html.gotchas`.
       It explains issues surrounding the installation and
       usage of the above three libraries.
 

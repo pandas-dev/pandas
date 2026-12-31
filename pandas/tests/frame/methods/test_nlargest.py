@@ -23,7 +23,7 @@ def df_main_dtypes():
             "category_string": pd.Series(list("abc")).astype("category"),
             "category_int": [7, 8, 9],
             "datetime": pd.date_range("20130101", periods=3),
-            "datetimetz": pd.date_range("20130101", periods=3, tz="US/Eastern"),
+            "datetimetz": pd.date_range("20130101", periods=3, tz="America/New_York"),
             "timedelta": pd.timedelta_range("1 s", periods=3, freq="s"),
         },
         columns=[
