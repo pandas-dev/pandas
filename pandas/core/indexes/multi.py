@@ -4604,7 +4604,7 @@ class MultiIndex(Index):
                                 raise KeyError(k) from None
                             wanted = np.zeros(len(level_index) + 1, dtype=bool)
                             wanted[k_codes] = True
-                            repeated = single_outer_level and (
+                            repeated = single_outer_level and bool(
                                 np.count_nonzero(wanted) < len(k_codes)
                             )
                         else:
