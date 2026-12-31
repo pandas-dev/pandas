@@ -777,7 +777,7 @@ class DatetimeTZDtype(PandasExtensionDtype):
         return NaT
 
     @cache_readonly
-    def base(self) -> DtypeObj:  # type: ignore[override]
+    def base(self) -> np.dtype:
         return np.dtype(f"M8[{self.unit}]")
 
     @property
