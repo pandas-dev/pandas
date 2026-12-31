@@ -443,7 +443,7 @@ Indexing
 - Bug in selecting, setting or dropping with a list of labels that are nested tuples, such as ``[(("a", "b"), ("c", "d"))]``, raising ``ValueError`` (:issue:`43780`)
 - Bug in setting a :class:`Series` with a boolean mask and a :class:`Series` value indexed like the selection, e.g. ``ser[mask] += 1``, losing precision for large integers or raising for :class:`IntervalDtype` (:issue:`18409`)
 - Bug in setting a length-1 :class:`numpy.ndarray` into a single cell of an ``object`` :class:`Series` or :class:`DataFrame` column storing a 0-dimensional array instead of the original array; setting a non-numeric, non-datetimelike array into a new column, e.g. ``df.loc[0, "new"] = np.array(["a"])``, now also stores the array instead of its element (:issue:`53565`)
-- Bug in :meth:`MultiIndex.get_locs` where a single list of repeated outer labels in a tuple dropped repeated matches in :attr:`DataFrame.loc` (:issue:`53995`)
+- Bug in :meth:`MultiIndex.get_locs` where a single list of recurring outer labels in a tuple excluded repeated matches in :attr:`DataFrame.loc` (:issue:`53995`)
 
 Missing
 ^^^^^^^
