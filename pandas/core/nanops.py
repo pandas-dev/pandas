@@ -675,6 +675,7 @@ def _stack_numeric_arrays(values: np.ndarray) -> np.ndarray | None:
     for val in values:
         if (
             not isinstance(val, np.ndarray)
+            or isinstance(val, np.ma.MaskedArray)
             or val.dtype.kind not in "biufc"
             or val.shape != shape
         ):

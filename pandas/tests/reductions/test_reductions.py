@@ -796,6 +796,13 @@ class TestSeriesReductions:
         with pytest.raises(TypeError, match="Could not convert"):
             ser.mean()
 
+    def test_mean_nested_masked_arrays_raises(self):
+        # GH#71476
+        arr = np.ma.array([1, 99], mask=[False, True])
+        ser = pd.Series([arr, arr])
+        with pytest.raises(TypeError, match="Could not convert"):
+            ser.mean()
+
     def test_sum_inf(self):
         s = pd.Series(np.random.default_rng(2).standard_normal(10))
         s2 = s.copy()
