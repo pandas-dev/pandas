@@ -1119,7 +1119,37 @@ class PeriodIndex(DatetimeIndexOpsMixin):
         except ValueError as err:
             # we cannot construct the Period
             raise KeyError(label) from err
-        return period
+        return self._get_containing_period(period)
+
+    def _get_containing_period(self, period: Period) -> Period:
+        """
+        With a multiplied freq, find the element whose span contains the start
+        of ``period``.
+
+        Returns ``period`` unchanged if it is itself an element, or if there is
+        no containing element or more than one distinct one.
+        """
+        mult = self.freq.n
+        if mult == 1 or not isinstance(period, Period):
+            # the latter is NaT
+            return period
+
+        try:
+            self._engine.get_loc(period)
+        except KeyError:
+            pass
+        else:
+            return period
+
+        ordinals = self.asi8
+        if self.is_monotonic_increasing:
+            left = ordinals.searchsorted(period.ordinal - mult, side="right")
+            right = ordinals.searchsorted(period.ordinal, side="left")
+            matches = self[left:right].unique()
+        else:
+            offsets = period.ordinal - ordinals
+            matches = self[(offsets > 0) & (offsets < mult)].unique()
+        return matches[0] if len(matches) == 1 else period
 
     def _maybe_cast_slice_bound(self, label, side: str):
         """
@@ -1145,8 +1175,22 @@ class PeriodIndex(DatetimeIndexOpsMixin):
 
     def _parsed_string_to_bounds(self, reso: Resolution, parsed: datetime):
         freq = OFFSET_TO_PERIOD_FREQSTR.get(reso.attr_abbrev, reso.attr_abbrev)
+        if (
+            self.freq.n > 1
+            and PeriodDtype(freq)._freq_group_code == self.dtype._freq_group_code
+        ):
+            # match get_loc; going through the calendar freq would lose the
+            #  anchor of e.g. "2Y-JUN"
+            point = self._cast_partial_indexing_scalar(parsed)
+            return point, point
+
         iv = Period(parsed, freq=freq)
-        return (iv.asfreq(self.freq, how="start"), iv.asfreq(self.freq, how="end"))
+        start = self._get_containing_period(iv.asfreq(self.freq, how="start"))
+        end = self._get_containing_period(iv.asfreq(self.freq, how="end"))
+        if end.ordinal < start.ordinal:
+            # overlapping periods, where only end could be resolved
+            end = start
+        return start, end
 
     def shift(self, periods: int = 1, freq=None) -> Self:
         """
