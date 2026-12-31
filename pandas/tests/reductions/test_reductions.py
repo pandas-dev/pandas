@@ -803,6 +803,19 @@ class TestSeriesReductions:
         with pytest.raises(TypeError, match="Could not convert"):
             ser.mean()
 
+    def test_mean_nested_arrays_float32(self):
+        # GH#71476 the sum doesn't fit in float32
+        arr = np.array([3e38, 1], dtype=np.float32)
+        ser = pd.Series([arr, arr])
+        result = ser.mean()
+        tm.assert_numpy_array_equal(result, arr.astype(np.float64))
+
+    def test_mean_nested_arrays_length_one(self):
+        # GH#71476 older NumPy can cast these to numbers
+        ser = pd.Series([np.array([1]), np.array([3])])
+        result = ser.mean()
+        tm.assert_numpy_array_equal(result, np.array([2.0]))
+
     def test_sum_inf(self):
         s = pd.Series(np.random.default_rng(2).standard_normal(10))
         s2 = s.copy()

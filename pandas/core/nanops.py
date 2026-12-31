@@ -21,6 +21,7 @@ from pandas._libs import (
     lib,
 )
 import pandas._libs.algos as libalgos
+import pandas._libs.missing as libmissing
 from pandas._libs.tslibs import OutOfBoundsTimedelta
 from pandas.compat._optional import import_optional_dependency
 from pandas.errors import Pandas4Warning
@@ -648,19 +649,23 @@ def _allow_nested_arrays(func: F) -> F:
 
     @functools.wraps(func)
     def new_func(values: np.ndarray, *, skipna: bool = True, **kwargs):
-        try:
-            return func(values, skipna=skipna, **kwargs)
-        except TypeError:
-            if values.dtype != object or values.ndim != 1:
-                raise
-            missing = isna(values)
-            stacked = _stack_numeric_arrays(values[~missing])
-            if stacked is None:
-                raise
-            result = stacked.mean(axis=0)
-            if missing.any() and not skipna:
-                return np.full_like(result, np.nan)
-            return result
+        if values.dtype == object and values.ndim == 1:
+            # GH#71476 only look further if the first non-missing cell is an array
+            first = next(
+                (val for val in values if not libmissing.checknull(val)), None
+            )
+            if isinstance(first, np.ndarray):
+                missing = isna(values)
+                stacked = _stack_numeric_arrays(values[~missing])
+                if stacked is not None:
+                    dtype = (
+                        np.complex128 if stacked.dtype.kind == "c" else np.float64
+                    )
+                    result = stacked.mean(axis=0, dtype=dtype)
+                    if missing.any() and not skipna:
+                        return result * np.nan
+                    return result
+        return func(values, skipna=skipna, **kwargs)
 
     return cast("F", new_func)
 
@@ -669,8 +674,6 @@ def _stack_numeric_arrays(values: np.ndarray) -> np.ndarray | None:
     """
     Stack an object array of same-shape numeric arrays, or return None.
     """
-    if len(values) == 0 or not isinstance(values[0], np.ndarray):
-        return None
     shape = values[0].shape
     for val in values:
         if (
