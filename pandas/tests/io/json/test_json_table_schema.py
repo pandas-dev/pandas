@@ -213,7 +213,7 @@ class TestTableSchemaType:
         [
             np.dtype("<M8[ns]"),
             PeriodDtype("D"),
-            DatetimeTZDtype("ns", tz="America/Chicago"),
+            DatetimeTZDtype("ns", "America/Chicago"),
         ],
     )
     def test_as_json_table_type_date_dtypes(self, date_dtype):

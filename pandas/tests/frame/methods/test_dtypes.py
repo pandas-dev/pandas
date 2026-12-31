@@ -48,8 +48,8 @@ class TestDataFrameDataTypes:
         expected = pd.Series(
             [
                 np.dtype("datetime64[ns]"),
-                DatetimeTZDtype("ns", tz="America/New_York"),
-                DatetimeTZDtype("ns", tz="CET"),
+                DatetimeTZDtype("ns", "America/New_York"),
+                DatetimeTZDtype("ns", "CET"),
             ],
             ["A", "B", "C"],
         )
