@@ -28,6 +28,7 @@ from pandas import (
     RangeIndex,
 )
 import pandas.core.common as com
+from pandas.core.dtypes.inference import is_list_like
 from pandas.core.frame import (
     DataFrame,
     Series,
@@ -2086,10 +2087,21 @@ class Styler(StylerRenderer):
                 result = DataFrame(result, index=data.index, columns=data.columns)
         else:
             axis = self.data._get_axis_number(axis)
+
+            def _apply_func(s: Series):
+                res = func(s, **kwargs)
+                if (
+                    not isinstance(res, (Series, dict))
+                    and is_list_like(res)
+                    and len(res) == len(s)
+                ):
+                    return Series(res, index=s.index)
+                return res
+
             if axis == 0:
-                result = data.apply(func, axis=0, **kwargs)
+                result = data.apply(_apply_func, axis=0)
             else:
-                result = data.T.apply(func, axis=0, **kwargs).T  # see GH 42005
+                result = data.T.apply(_apply_func, axis=0).T
 
         if isinstance(result, Series):
             raise ValueError(

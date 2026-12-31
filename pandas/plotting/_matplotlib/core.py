@@ -781,7 +781,9 @@ class MPLPlot(ABC):
         if is_empty:
             raise TypeError("no numeric data to plot")
 
-        self.data = numeric_data.apply(type(self)._convert_to_ndarray)
+        self.data = numeric_data.apply(type(self)._convert_to_ndarray).set_axis(
+            numeric_data.index
+        )
         self._validate_secondary_y()
 
     @final

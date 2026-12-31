@@ -109,7 +109,7 @@ def _create_sp_frame():
     }
 
     dates = pd.bdate_range("1/1/2011", periods=10)
-    return pd.DataFrame(data, index=dates).apply(SparseArray)
+    return pd.DataFrame(data, index=dates).apply(SparseArray).set_axis(dates)
 
 
 def create_pickle_data(test: bool = True):

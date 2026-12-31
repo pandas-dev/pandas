@@ -1247,9 +1247,7 @@ def test_apply_expand_dict_preserves_keys(axis):
         [[1, 2, 3], [4, 5, 6]], index=["r0", "r1"], columns=["c0", "c1", "c2"]
     )
     if axis == 0:
-        result = df.apply(
-            lambda x: {"k1": 10, "k2": 20}, axis=0, result_type="expand"
-        )
+        result = df.apply(lambda x: {"k1": 10, "k2": 20}, axis=0, result_type="expand")
         expected = pd.DataFrame(
             {"c0": [10, 20], "c1": [10, 20], "c2": [10, 20]}, index=["k1", "k2"]
         )
