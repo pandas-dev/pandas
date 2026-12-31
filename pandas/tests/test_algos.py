@@ -2113,6 +2113,15 @@ class TestIsMonotonic:
         assert algos.is_monotonic(values) == (True, False, True)
         assert algos.is_monotonic(values[::-1]) == (False, True, True)
 
+    @pytest.mark.parametrize(
+        "arr",
+        [[], [1], [np.nan], [1, 2, 3], [3, 2, 2], [5, 5], [1, 3, 2], [1, np.nan, 2]],
+    )
+    def test_longdouble_matches_float64(self, arr):
+        # GH#59092
+        result = algos.is_monotonic(np.array(arr, dtype=np.longdouble))
+        assert result == algos.is_monotonic(np.array(arr, dtype=np.float64))
+
     def test_bool(self):
         # https://github.com/pandas-dev/pandas/pull/65803
         assert algos.is_monotonic(np.array([False, True, True])) == (True, False, False)

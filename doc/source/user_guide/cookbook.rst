@@ -1452,6 +1452,7 @@ csv file and creating a store by chunks, with date parsing as well.
 Storing Attributes to a group node
 
 .. ipython:: python
+   :okwarning:
 
    df = pd.DataFrame(np.random.randn(8, 3))
    store = pd.HDFStore("test.h5")
@@ -1472,6 +1473,7 @@ parameter to PyTables. Changes are only written to disk when the HDFStore
 is closed.
 
 .. ipython:: python
+   :okwarning:
 
    store = pd.HDFStore("test.h5", "w", driver="H5FD_CORE")
 
