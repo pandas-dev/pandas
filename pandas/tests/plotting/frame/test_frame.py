@@ -2327,6 +2327,15 @@ class TestDataFramePlots:
         _check_has_errorbars(ax, xerr=0, yerr=1)
         _check_errorbar_color(ax.containers, "green", has_err="has_yerr")
 
+        ax = df.plot.scatter(
+            x="a", y="b", yerr="e", facecolors="none", edgecolors="red"
+        )
+        _check_has_errorbars(ax, xerr=0, yerr=1)
+        _check_errorbar_color(ax.containers, "red", has_err="has_yerr")
+
+        ax = df.plot.scatter(x="a", y="b", yerr="e", facecolors="none")
+        _check_has_errorbars(ax, xerr=0, yerr=1)
+
     def test_scatter_unknown_colormap(self):
         # GH#48726
         df = pd.DataFrame({"a": [1, 2, 3], "b": 4})
