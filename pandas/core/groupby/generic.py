@@ -71,6 +71,7 @@ from pandas.core.indexes.api import (
     all_indexes_same,
     default_index,
 )
+from pandas.core.methods.select import parse_select_args
 from pandas.core.series import Series
 from pandas.core.sorting import get_group_index
 from pandas.core.util.numba_ import maybe_use_numba
@@ -3090,7 +3091,7 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
             )
         return super().__getitem__(key)
 
-    def select(self, /, *args: Any) -> DataFrameGroupBy:
+    def select(self, /, *args: object) -> DataFrameGroupBy:
         """
         Select a subset of columns from the DataFrameGroupBy.
 
@@ -3152,8 +3153,6 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
         a    3  9
         b    3  6
         """
-        from pandas.core.methods.select import parse_select_args
-
         labels = parse_select_args(args)
         for label in labels:
             if isinstance(label, Expression):
