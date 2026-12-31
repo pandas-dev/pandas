@@ -627,6 +627,16 @@ def test_get_indexer_nested_empty_interval(closed):
 
 
 class TestSliceLocs:
+    @pytest.mark.parametrize("closed", ["left", "neither"])
+    def test_string_slice_start_inside_datetime_interval(self, closed):
+        # GH#72894
+        breaks = pd.date_range("2024-01-01", periods=4, freq="s", unit="s")
+        idx = pd.IntervalIndex.from_breaks(breaks, closed=closed)
+        ser = pd.Series(range(3), index=idx)
+
+        result = ser.loc["2024-01-01 00:00:00.5":]
+        tm.assert_series_equal(result, ser)
+
     def test_slice_locs_with_interval(self):
         # increasing monotonically
         index = pd.IntervalIndex.from_tuples([(0, 2), (1, 3), (2, 4)])

@@ -2317,7 +2317,7 @@ class DatetimeIndex(DatetimeTimedeltaMixin):
         except KeyError as err:
             raise KeyError(orig_key) from err
 
-    def _maybe_cast_slice_bound(self, label, side: str, *, by_value: bool = False):
+    def _maybe_cast_slice_bound(self, label, side: str):
         """
         This function should be overloaded in subclasses that allow non-trivial
         casting on label-slice bounds, e.g. datetime-like indices allowing
@@ -2327,8 +2327,6 @@ class DatetimeIndex(DatetimeTimedeltaMixin):
         ----------
         label : object
         side : {'left', 'right'}
-        by_value : bool, default False
-            Whether the bound is used for a value comparison instead of a position.
 
         Returns
         -------
@@ -2351,16 +2349,8 @@ class DatetimeIndex(DatetimeTimedeltaMixin):
                 stacklevel=find_stack_level(),
             )
 
-        string_start = isinstance(label, str) and side == "left"
         label = super()._maybe_cast_slice_bound(label, side)
         self._data._assert_tzawareness_compat(label)
-        if string_start:
-            # GH#72894: round lower bounds up after localization to cross DST gaps.
-            # On a descending positional slice the left bound is an upper bound.
-            start = label.as_unit(self.unit)
-            if start < label and (by_value or self.is_monotonic_increasing):
-                start += np.timedelta64(1, self.unit)
-            return start
         return Timestamp(label)
 
     def slice_indexer(self, start=None, end=None, step=None):
@@ -2404,9 +2394,14 @@ class DatetimeIndex(DatetimeTimedeltaMixin):
         mask = np.array(True)
         in_index = True
         if start is not None:
-            start_casted = self._maybe_cast_slice_bound(start, "left", by_value=True)
-            mask = start_casted <= self
-            in_index &= (start_casted == self).any()
+            start_casted = self._maybe_cast_slice_bound(start, "left")
+            # GH#72894: the first eligible tick may be after the string bound.
+            # Round in absolute time to cross DST transitions.
+            start_tick = start_casted.as_unit(self.unit)
+            if start_tick < start_casted:
+                start_tick += np.timedelta64(1, self.unit)
+            mask = start_tick <= self
+            in_index &= (start_tick == self).any()
 
         if end is not None:
             end_casted = self._maybe_cast_slice_bound(end, "right")
