@@ -1,3 +1,4 @@
+import numpy as np
 import pytest
 
 import pandas as pd
@@ -27,14 +28,18 @@ class TestCombine:
         )
         tm.assert_series_equal(result, expected)
 
-    def test_combine_series(self):
+    def test_combine_series(self, using_python_scalars):
         # GH#31899
         s1 = pd.Series([91, pd.NA, 94], dtype="Int8")
         s2 = pd.Series([91, pd.NA, 11], dtype="Int8")
         result = s1.combine(s2, lambda x, y: x + y)
-        expected = pd.Series(
-            [-74, pd.NA, 105], dtype="Int8"
-        )  # dtype should be preserved
+        if using_python_scalars:
+            # adding Python ints does not overflow
+            expected = pd.Series([182, pd.NA, 105], dtype="Int64")
+        else:
+            expected = pd.Series(
+                [-74, pd.NA, 105], dtype="Int8"
+            )  # dtype should be preserved
         tm.assert_series_equal(result, expected)
 
     def test_combine_non_unique_index(self):
@@ -145,3 +150,48 @@ class TestCombine:
         msg = "different numbers of levels: 3 and 2"
         with pytest.raises(ValueError, match=msg):
             right.combine(left, lambda x, y: x + y)
+
+    @pytest.mark.parametrize(
+        "dtype, python_type",
+        [
+            ("int64", int),
+            ("float64", float),
+            ("bool", bool),
+            ("Int64", int),
+            ("Sparse[int64]", int),
+            ("longdouble", np.longdouble),
+        ],
+    )
+    @pytest.mark.parametrize("other_is_series", [True, False])
+    def test_combine_python_scalars(
+        self, dtype, python_type, other_is_series, using_python_scalars
+    ):
+        # GH#64266
+        ser = pd.Series([1, 0], dtype=dtype)
+        other = ser if other_is_series else python_type(1)
+        args = []
+        result = ser.combine(other, lambda x, y: args.extend([x, y]) or x)
+        tm.assert_series_equal(result, ser)
+        if using_python_scalars:
+            assert [type(x) for x in args] == [python_type] * 4
+
+    def test_combine_python_scalars_default_fill_value(self, using_python_scalars):
+        # GH#64266
+        left = pd.Series(pd.to_datetime(["2020-01-01"]), index=[0])
+        right = pd.Series(pd.to_datetime(["2021-01-01"]), index=[1])
+        args = []
+        left.combine(right, lambda x, y: args.append((x, y)) or x)
+        if using_python_scalars:
+            assert args[0][1] is pd.NaT
+            assert args[1][0] is pd.NaT
+        else:
+            assert isinstance(args[0][1], np.datetime64)
+
+    def test_combine_object_dtype_preserves_numpy_scalars(self):
+        # GH#64266
+        val = np.int8(1)
+        ser = pd.Series([val], dtype=object)
+        args = []
+        ser.combine(ser, lambda x, y: args.extend([x, y]) or x)
+        ser.combine(2, lambda x, y: args.append(x) or x)
+        assert all(arg is val for arg in args)

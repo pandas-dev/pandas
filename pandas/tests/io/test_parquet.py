@@ -111,7 +111,7 @@ def df_cross_compat():
             "e": [True, False, True],
             "f": pd.date_range("20130101", periods=3),
             # 'g': pd.date_range('20130101', periods=3,
-            #                    tz='US/Eastern'),
+            #                    tz='America/New_York'),
             # 'h': pd.date_range('20130101', periods=3, freq='ns')
         }
     )
@@ -266,6 +266,15 @@ def test_engine_auto_deprecation(df_compat, pa, temp_file):
         check_stacklevel=False,
     ):
         read_parquet(path, engine="auto")
+
+
+def test_read_parquet_positional_args_deprecated(pa, temp_file):
+    df = pd.DataFrame({"a": [1, 2], "b": [3, 4]})
+    df.to_parquet(temp_file, engine=pa)
+    msg = "all arguments of read_parquet except for the argument 'source'"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        result = read_parquet(temp_file, pa, ["a"])
+    tm.assert_frame_equal(result, df[["a"]])
 
 
 def test_options_py(df_compat, pa, using_infer_string, temp_file):
@@ -1119,7 +1128,7 @@ class TestParquetPyArrow(Base):
         pytest.importorskip("pyarrow")
         df = pd.DataFrame({"a": list(range(3))})
         df.to_parquet(temp_file, engine=pa)
-        result = read_parquet(temp_file, pa, filters=[("a", "==", 0)])
+        result = read_parquet(temp_file, engine=pa, filters=[("a", "==", 0)])
         assert len(result) == 1
 
     def test_nested_list_compliant(self, pa, temp_file):
@@ -1481,7 +1490,7 @@ class TestParquetFastParquet(Base):
             )
         pytz = pytest.importorskip("pytz")
 
-        tz = pytz.timezone("US/Eastern")
+        tz = pytz.timezone("America/New_York")
         df = df_full
 
         dti = pd.date_range("20130101", periods=3, tz=tz)
@@ -1551,7 +1560,7 @@ class TestParquetFastParquet(Base):
         d = {"a": list(range(3))}
         df = pd.DataFrame(d)
         df.to_parquet(temp_file, engine=fp, compression=None, row_group_offsets=1)
-        result = read_parquet(temp_file, fp, filters=[("a", "==", 0)])
+        result = read_parquet(temp_file, engine=fp, filters=[("a", "==", 0)])
         assert len(result) == 1
 
     @pytest.mark.xfail(

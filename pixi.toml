@@ -124,6 +124,8 @@ pypi-dependencies = { numpy = { version = "*", index = "https://pypi.anaconda.or
 
 [environments.pyarrow-nightly]
 features = ["py315", "numpy", "test-base", "default-compiler"]
+# CI only runs this on linux-64
+platforms = ["linux-64"]
 pypi-dependencies = { pyarrow = { version = "*", index = "https://pypi.anaconda.org/scientific-python-nightly-wheels/simple" } }
 
 [environments.downstream]
@@ -252,6 +254,7 @@ args = [
   { arg = "numprocesses", default = "auto" },
   { arg = "pytest_target", default = "pandas" },
   { arg = "pandas_future", default = "default", choices = ["default", "legacy", "upcoming"] },
+  { arg = "coverage", default = "no-coverage", choices = ["coverage", "no-coverage"] },
 ]
 env = { PANDAS_FUTURE = "{{ pandas_future }}", PYTHONDEVMODE = "1", PYTHONWARNDEFAULTENCODING = "1", MESONPY_EDITABLE_VERBOSE = "1" }
 cmd = [
@@ -265,7 +268,7 @@ cmd = [
   "--numprocesses={{ numprocesses }}",
   "--dist=worksteal",
   "--capture=no",
-  "--cov=pandas",
+  "{% if coverage == 'coverage' %}--cov=pandas{% else %}--no-cov{% endif %}",
   "--cov-report=xml",
   "--cov-append",
   "{{ pytest_target }}",

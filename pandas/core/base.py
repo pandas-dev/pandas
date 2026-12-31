@@ -35,7 +35,10 @@ from pandas.errors import (
     AbstractMethodError,
     Pandas4Warning,
 )
-from pandas.util._decorators import cache_readonly
+from pandas.util._decorators import (
+    cache_readonly,
+    deprecate_nonkeyword_arguments,
+)
 from pandas.util._exceptions import find_stack_level
 
 from pandas.core.dtypes.cast import (
@@ -317,7 +320,8 @@ class IndexOpsMixin(OpsMixin):
 
         Returns
         -------
-        %(klass)s
+        Series or Index
+            The original object, unchanged.
         """
         nv.validate_transpose(args, kwargs)
         return self
@@ -609,6 +613,7 @@ class IndexOpsMixin(OpsMixin):
         """
         raise AbstractMethodError(self)
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "dtype"])
     def to_numpy(
         self,
         dtype: npt.DTypeLike | None = None,
@@ -1112,6 +1117,7 @@ class IndexOpsMixin(OpsMixin):
 
         return algorithms.map_array(arr, mapper, na_action=na_action)
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def value_counts(
         self,
         normalize: bool = False,

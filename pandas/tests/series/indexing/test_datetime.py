@@ -63,7 +63,7 @@ def test_getitem_setitem_datetime_tz(tz_source):
 
     N = 50
     # testing with timezone, GH #2785
-    rng = pd.date_range("1/1/1990", periods=N, freq="h", tz=tzget("US/Eastern"))
+    rng = pd.date_range("1/1/1990", periods=N, freq="h", tz=tzget("America/New_York"))
     ts = pd.Series(np.random.default_rng(2).standard_normal(N), index=rng)
 
     # also test Timestamp tz handling, GH #2789
@@ -84,7 +84,7 @@ def test_getitem_setitem_datetime_tz(tz_source):
     tm.assert_series_equal(result, ts)
 
     result = ts.copy()
-    dt = pd.Timestamp(1990, 1, 1, 3).tz_localize(tzget("US/Central"))
+    dt = pd.Timestamp(1990, 1, 1, 3).tz_localize(tzget("America/Chicago"))
     dt = dt.to_pydatetime()
     result[dt] = 0
     result[dt] = ts.iloc[4]
@@ -94,7 +94,9 @@ def test_getitem_setitem_datetime_tz(tz_source):
 def test_getitem_setitem_datetimeindex():
     N = 50
     # testing with timezone, GH #2785
-    rng = pd.date_range("1/1/1990", periods=N, freq="h", tz="US/Eastern", unit="ns")
+    rng = pd.date_range(
+        "1/1/1990", periods=N, freq="h", tz="America/New_York", unit="ns"
+    )
     ts = pd.Series(np.random.default_rng(2).standard_normal(N), index=rng)
 
     result = ts["1990-01-01 04:00:00"]
@@ -162,7 +164,10 @@ def test_getitem_setitem_datetimeindex():
 
     lb = naive
     rb = datetime(1990, 1, 1, 7)
-    msg = r"Invalid comparison between dtype=datetime64\[ns, US/Eastern\] and datetime"
+    msg = (
+        r"Invalid comparison between dtype=datetime64\[ns, America/New_York\] "
+        "and datetime"
+    )
     with pytest.raises(TypeError, match=msg):
         # tznaive vs tzaware comparison is invalid
         # see GH#18376, GH#18162
@@ -468,7 +473,7 @@ def test_getitem_str_second_with_datetimeindex():
         np.random.default_rng(2).random((5, 5)),
         columns=["open", "high", "low", "close", "volume"],
         index=pd.date_range(
-            "2012-01-02 18:01:00", periods=5, tz="US/Central", freq="s"
+            "2012-01-02 18:01:00", periods=5, tz="America/Chicago", freq="s"
         ),
     )
 
@@ -476,7 +481,7 @@ def test_getitem_str_second_with_datetimeindex():
     with pytest.raises(KeyError, match=r"^'2012-01-02 18:01:02'$"):
         df["2012-01-02 18:01:02"]
 
-    msg = r"Timestamp\('2012-01-02 18:01:02-0600', tz='US/Central'\)"
+    msg = r"Timestamp\('2012-01-02 18:01:02-0600', tz='America/Chicago'\)"
     with pytest.raises(KeyError, match=msg):
         df[df.index[2]]
 

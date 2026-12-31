@@ -792,11 +792,15 @@ def test_siunitx_basic_headers(styler):
     assert " & A & B & C \\\\" in styler.to_latex()  # default siunitx=False
 
 
+@pytest.mark.parametrize("env", [None, "longtable"])
 @pytest.mark.parametrize("axis", ["index", "columns"])
-def test_css_convert_apply_index(styler, axis):
+def test_css_convert_apply_index(styler, axis, env):
+    # GH 72977
     styler.map_index(lambda x: "font-weight: bold;", axis=axis)
+    result = styler.to_latex(convert_css=True, environment=env)
     for label in getattr(styler, axis):
-        assert f"\\bfseries {label}" in styler.to_latex(convert_css=True)
+        assert f"\\bfseries {label}" in result
+    assert "font-weight" not in result
 
 
 def test_hide_index_latex(styler):

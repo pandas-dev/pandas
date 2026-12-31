@@ -1555,7 +1555,7 @@ class IntervalIndex(ExtensionIndex):
     # --------------------------------------------------------------------
     # Set Operations
 
-    def _intersection(self, other, sort: bool = False):
+    def _intersection(self, other, sort: bool | None = False):
         """
         intersection specialized to the case with matching dtypes.
         """

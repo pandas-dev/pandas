@@ -146,8 +146,8 @@ class TestPeriodIndexAsType:
         pi = pd.PeriodIndex(["2011-01", "2011-02", "2011-03"], freq="M")
 
         exp = pd.DatetimeIndex(
-            ["2011-01-01", "2011-02-01", "2011-03-01"], tz="US/Eastern"
+            ["2011-01-01", "2011-02-01", "2011-03-01"], tz="America/New_York"
         ).as_unit(unit)
-        res = pi.astype(f"datetime64[{unit}, US/Eastern]")
+        res = pi.astype(f"datetime64[{unit}, America/New_York]")
         tm.assert_index_equal(res, exp)
         assert res.freq == exp.freq

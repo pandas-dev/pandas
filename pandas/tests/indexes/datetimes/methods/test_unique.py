@@ -39,11 +39,11 @@ def test_index_unique(rand_series_with_duplicate_datetimeindex):
     # GH#2563
     assert isinstance(uniques, pd.DatetimeIndex)
 
-    dups_local = index.tz_localize("US/Eastern")
+    dups_local = index.tz_localize("America/New_York")
     dups_local.name = "foo"
     result = dups_local.unique()
     expected = pd.DatetimeIndex(expected, name="foo")
-    expected = expected.tz_localize("US/Eastern")
+    expected = expected.tz_localize("America/New_York")
     assert result.tz is not None
     assert result.name == "foo"
     tm.assert_index_equal(result, expected)

@@ -39,10 +39,14 @@ class TestNormalize:
         tm.assert_index_equal(result, expected)
 
     def test_normalize_tz(self):
-        rng = pd.date_range("1/1/2000 9:30", periods=10, freq="D", tz="US/Eastern")
+        rng = pd.date_range(
+            "1/1/2000 9:30", periods=10, freq="D", tz="America/New_York"
+        )
 
         result = rng.normalize()  # does not preserve freq
-        expected = pd.date_range("1/1/2000", periods=10, freq="D", tz="US/Eastern")
+        expected = pd.date_range(
+            "1/1/2000", periods=10, freq="D", tz="America/New_York"
+        )
         tm.assert_index_equal(result, expected._with_freq(None), check_freq=False)
 
         assert result.is_normalized
@@ -72,8 +76,8 @@ class TestNormalize:
     @pytest.mark.parametrize(
         "timezone",
         [
-            "US/Pacific",
-            "US/Eastern",
+            "America/Los_Angeles",
+            "America/New_York",
             "UTC",
             "Asia/Kolkata",
             "Asia/Shanghai",

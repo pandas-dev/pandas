@@ -81,6 +81,7 @@ from pandas.core.dtypes.dtypes import (
 from pandas.core.arrays import datetimelike as dtl
 from pandas.core.arrays._ranges import (
     generate_daily_offset_range,
+    generate_linspace_range,
     generate_regular_range,
     trim_range_endpoints,
 )
@@ -512,19 +513,12 @@ class DatetimeArray(dtl.TimelikeOps, dtl.DatelikeOps):
                 if end is not None:
                     end = end.tz_localize(tz, ambiguous, nonexistent)
         else:
-            # Create a linearly spaced date_range in local time
-            # Nanosecond-granularity timestamps aren't always correctly
-            # representable with doubles, so we limit the range that we
-            # pass to np.linspace as much as possible
+            # Evenly spaced in absolute time, not wall time
+            if start is NaT or end is NaT:
+                # from nonexistent/ambiguous="NaT"
+                raise ValueError("Neither `start` nor `end` can be NaT")
             periods = cast("int", periods)
-            i8values = (
-                np.linspace(0, end._value - start._value, periods, dtype="int64")
-                + start._value
-            )
-            if i8values.dtype != "i8":
-                # 2022-01-09 I (brock) am not sure if it is possible for this
-                #  to overflow and cast to e.g. f8, but if it does we need to cast
-                i8values = i8values.astype("i8")
+            i8values = generate_linspace_range(start._value, end._value, periods)
 
         i8values = trim_range_endpoints(
             i8values,
@@ -915,11 +909,11 @@ class DatetimeArray(dtl.TimelikeOps, dtl.DatelikeOps):
         2   2014-08-01 11:00:00+02:00
         dtype: datetime64[us, Europe/Berlin]
 
-        >>> ser.dt.tz_convert("US/Central")
+        >>> ser.dt.tz_convert("America/Chicago")
         0   2014-08-01 02:00:00-05:00
         1   2014-08-01 03:00:00-05:00
         2   2014-08-01 04:00:00-05:00
-        dtype: datetime64[us, US/Central]
+        dtype: datetime64[us, America/Chicago]
 
         With ``tz=None``, we can remove the timezone after converting to UTC:
 
@@ -1020,14 +1014,14 @@ default 'raise'
         2   2018-03-03 09:00:00
         dtype: datetime64[us]
 
-        Localize in US/Eastern time zone:
+        Localize in America/New_York time zone:
 
-        >>> tz_aware = tz_naive.dt.tz_localize(tz='US/Eastern')
+        >>> tz_aware = tz_naive.dt.tz_localize(tz='America/New_York')
         >>> tz_aware
         0   2018-03-01 09:00:00-05:00
         1   2018-03-02 09:00:00-05:00
         2   2018-03-03 09:00:00-05:00
-        dtype: datetime64[us, US/Eastern]
+        dtype: datetime64[us, America/New_York]
 
         With ``tz=None`` we can remove the time zone information while
         preserving the wall time (no conversion to UTC):

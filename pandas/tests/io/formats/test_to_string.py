@@ -818,7 +818,7 @@ class TestDataFrameToString:
                 "td": pd.timedelta_range("1 day", periods=3),
                 "dt_tz": pd.to_datetime(
                     ["2021-01-01", pd.NaT, "2021-01-03"]
-                ).tz_localize("US/Eastern"),
+                ).tz_localize("America/New_York"),
             }
         )
         df.loc[1, "td"] = pd.NaT

@@ -154,6 +154,24 @@ def data_for_grouping(dtype):
 class TestMaskedArrays(base.ExtensionTests):
     _combine_le_expected_dtype = "boolean"
 
+    def _construct_for_combine_add(self, left, right):
+        if not pd.options.future.python_scalars:
+            return super()._construct_for_combine_add(left, right)
+
+        # Series.combine passes Python scalars, so as with pyarrow, the addition
+        # is not dtype-preserving when it overflows or adds booleans
+        dtype = left.dtype
+        if dtype.kind == "b" or (dtype == "Int8" and isinstance(right, type(left))):
+            dtype = Int64Dtype()
+
+        if isinstance(right, type(left)):
+            values = [
+                a + b for (a, b) in zip(left.tolist(), right.tolist(), strict=True)
+            ]
+        else:
+            values = [a + right for a in left.tolist()]
+        return pd.array(values, dtype=dtype)
+
     @pytest.fixture(autouse=True)
     def skip_if_doesnt_support_2d(self, dtype, request):
         # Override the fixture so that we run these tests.

@@ -248,8 +248,8 @@ class TestDataFrameSetItem:
             (pd.Period("2020-01"), PeriodDtype("M")),
             (pd.Interval(left=0, right=5), IntervalDtype("int64", "right")),
             (
-                pd.Timestamp("2011-01-01", tz="US/Eastern").as_unit("s"),
-                DatetimeTZDtype(unit="s", tz="US/Eastern"),
+                pd.Timestamp("2011-01-01", tz="America/New_York").as_unit("s"),
+                DatetimeTZDtype(unit="s", tz="America/New_York"),
             ),
         ],
     )
@@ -679,6 +679,23 @@ class TestDataFrameSetItem:
         df[columns] = box
         tm.assert_frame_equal(df, expected)
 
+    @pytest.mark.parametrize(
+        "key", [{"x": "a", "y": "b"}.values(), {"a": 0, "b": 0}.keys()]
+    )
+    def test_setitem_dict_view(self, key):
+        # GH#40846
+        df = pd.DataFrame({"a": [1, 2], "b": [3, 4], "c": [5, 6]})
+        df[key] = pd.DataFrame({"a": [7, 8], "b": [9, 10]})
+        expected = pd.DataFrame({"a": [7, 8], "b": [9, 10], "c": [5, 6]})
+        tm.assert_frame_equal(df, expected)
+
+    def test_setitem_dict_view_bool_labels(self):
+        # GH#40846 the labels are columns, not a row mask
+        df = pd.DataFrame({True: [1, 2], False: [3, 4]})
+        df[{True: "x", False: "y"}.keys()] = 0
+        expected = pd.DataFrame({True: [0, 0], False: [0, 0]})
+        tm.assert_frame_equal(df, expected)
+
     def test_setitem_list_of_tuples(self, float_frame):
         tuples = list(zip(float_frame["A"], float_frame["B"], strict=True))
         float_frame["tuples"] = tuples
@@ -888,7 +905,7 @@ class TestSetitemTZAwareValues:
     @pytest.fixture
     def idx(self):
         naive = pd.DatetimeIndex(["2013-1-1 13:00", "2013-1-2 14:00"], name="B")
-        idx = naive.tz_localize("US/Pacific")
+        idx = naive.tz_localize("America/Los_Angeles")
         return idx
 
     @pytest.fixture

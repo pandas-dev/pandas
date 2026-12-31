@@ -863,7 +863,7 @@ class TestRolling:
         result = (
             df.groupby([1, 2, 1, 2, 1, 2, 1, 2])
             .rolling(window=window, min_periods=min_periods, closed=closed)
-            .var(0)
+            .var(ddof=0)
         )
         expected_result = pd.DataFrame(
             np.array(expected, dtype="float64"),

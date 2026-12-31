@@ -75,24 +75,25 @@ What is the median age and ticket fare price of the Titanic passengers?
 
     titanic[["Age", "Fare"]].median()
 
-The statistic applied to multiple columns of a ``DataFrame`` (the selection of two columns
-returns a ``DataFrame``, see the :ref:`subset data tutorial <10min_tut_03_subset>`) is calculated for each numeric column.
+When you select multiple columns, pandas returns a ``DataFrame`` and calculates
+the statistic separately for each numeric column. See the
+:ref:`subset data tutorial <10min_tut_03_subset>` for more about selecting
+columns.
 
 .. raw:: html
 
         </li>
     </ul>
 
-The aggregating statistic can be calculated for multiple columns at the
-same time. Remember the ``describe`` function from the :ref:`first tutorial <10min_tut_01_tableoriented>`?
+You can calculate statistics for several columns at once. For example, use
+``describe`` from the :ref:`first tutorial <10min_tut_01_tableoriented>`:
 
 .. ipython:: python
 
     titanic[["Age", "Fare"]].describe()
 
-Instead of the predefined statistics, specific combinations of
-aggregating statistics for given columns can be defined using the
-:func:`DataFrame.agg` method:
+To choose which statistics to calculate for each column, use
+:func:`DataFrame.agg`:
 
 .. ipython:: python
 
@@ -108,7 +109,7 @@ aggregating statistics for given columns can be defined using the
     <div class="d-flex flex-row gs-torefguide">
         <span class="badge badge-info">To user guide</span>
 
-Details about descriptive statistics are provided in the user guide section on :ref:`descriptive statistics <basics.stats>`.
+For more, see :ref:`descriptive statistics <basics.stats>`.
 
 .. raw:: html
 
@@ -133,21 +134,18 @@ What is the average age for male versus female Titanic passengers?
 
     titanic[["Sex", "Age"]].groupby("Sex").mean()
 
-As our interest is the average age for each gender, a subselection on
-these two columns is made first: ``titanic[["Sex", "Age"]]``. Next, the
-:meth:`~DataFrame.groupby` method is applied on the ``Sex`` column to make a group per
-category. The average age *for each gender* is calculated and
-returned.
+First, select the ``Sex`` and ``Age`` columns. Then use
+:meth:`~DataFrame.groupby` to group the rows by ``Sex`` and calculate the
+average age in each group.
 
 .. raw:: html
 
         </li>
     </ul>
 
-Calculating a given statistic (e.g. ``mean`` age) *for each category in
-a column* (e.g. male/female in the ``Sex`` column) is a common pattern.
-The ``groupby`` method is used to support this type of operations. This
-fits in the more general ``split-apply-combine`` pattern:
+Calculating a statistic, such as the mean age, *for each category in a
+column*, such as male and female in ``Sex``, is common. The ``groupby``
+method does this. It follows the *split-apply-combine* pattern:
 
 -  **Split** the data into groups
 -  **Apply** a function to each group independently
@@ -155,18 +153,16 @@ fits in the more general ``split-apply-combine`` pattern:
 
 The apply and combine steps are typically done together in pandas.
 
-In the previous example, we explicitly selected the 2 columns first. If
-not, the ``mean`` method is applied to each column containing numerical
-columns by passing ``numeric_only=True``:
+The previous example selected two columns first. Without that selection,
+pass ``numeric_only=True`` to calculate the mean of every numeric column:
 
 .. ipython:: python
 
     titanic.groupby("Sex").mean(numeric_only=True)
 
-It does not make much sense to get the average value of the ``Pclass``.
-If we are only interested in the average age for each gender, the
-selection of columns (square brackets ``[]`` as usual) is supported
-on the grouped data as well:
+The average ``Pclass`` isn't meaningful. To get only the average age
+for each sex, select the column from the grouped data with square
+brackets ``[]``:
 
 .. ipython:: python
 
@@ -177,12 +173,10 @@ on the grouped data as well:
    :align: center
 
 .. note::
-    The ``Pclass`` column contains numerical data but actually
-    represents 3 categories (or factors) with respectively the labels ‘1’,
-    ‘2’ and ‘3’. Calculating statistics on these does not make much sense.
-    Therefore, pandas provides a ``Categorical`` data type to handle this
-    type of data. More information is provided in the user guide
-    :ref:`categorical` section.
+    The ``Pclass`` column contains numbers, but they represent 3
+    categories: ‘1’, ‘2’, and ‘3’. Statistics on these numbers aren't
+    meaningful. pandas has a ``Categorical`` data type for this kind of
+    data; see :ref:`categorical`.
 
 .. raw:: html
 
@@ -195,8 +189,8 @@ What is the mean ticket fare price for each of the sex and cabin class combinati
 
     titanic.groupby(["Sex", "Pclass"])["Fare"].mean()
 
-Grouping can be done by multiple columns at the same time. Provide the
-column names as a list to the :meth:`~DataFrame.groupby` method.
+To group by several columns at once, pass a list of column names to
+:meth:`~DataFrame.groupby`.
 
 .. raw:: html
 
@@ -208,7 +202,7 @@ column names as a list to the :meth:`~DataFrame.groupby` method.
     <div class="d-flex flex-row gs-torefguide">
         <span class="badge badge-info">To user guide</span>
 
-A full description on the split-apply-combine approach is provided in the user guide section on :ref:`groupby operations <groupby>`.
+For a full description of split-apply-combine, see :ref:`groupby operations <groupby>`.
 
 .. raw:: html
 
@@ -232,34 +226,32 @@ What is the number of passengers in each of the cabin classes?
 
     titanic["Pclass"].value_counts()
 
-The :meth:`~Series.value_counts` method counts the number of records for each
-category in a column.
+The :meth:`~Series.value_counts` method counts the rows in each category
+of a column.
 
 .. raw:: html
 
         </li>
     </ul>
 
-The function is a shortcut, it is actually a groupby operation in combination with counting the number of records
-within each group:
+It is a shortcut for grouping and then counting the rows in each group:
 
 .. ipython:: python
 
     titanic.groupby("Pclass")["Pclass"].count()
 
 .. note::
-    Both ``size`` and ``count`` can be used in combination with
-    ``groupby``. Whereas ``size`` includes ``NaN`` values and just provides
-    the number of rows (size of the table), ``count`` excludes the missing
-    values. In the ``value_counts`` method, use the ``dropna`` argument to
-    include or exclude the ``NaN`` values.
+    You can use either ``size`` or ``count`` with ``groupby``. ``size``
+    counts all rows, including missing values. ``count`` skips missing
+    values. In ``value_counts``, use the ``dropna`` argument to include or
+    exclude missing values.
 
 .. raw:: html
 
     <div class="d-flex flex-row gs-torefguide">
         <span class="badge badge-info">To user guide</span>
 
-The user guide has a dedicated section on ``value_counts`` , see the page on :ref:`discretization <basics.discretization>`.
+For more about ``value_counts``, see :ref:`discretization <basics.discretization>`.
 
 .. raw:: html
 
@@ -284,7 +276,7 @@ The user guide has a dedicated section on ``value_counts`` , see the page on :re
     <div class="d-flex flex-row gs-torefguide">
         <span class="badge badge-info">To user guide</span>
 
-A full description on the split-apply-combine approach is provided in the user guide pages about :ref:`groupby operations <groupby>`.
+For a full description of split-apply-combine, see :ref:`groupby operations <groupby>`.
 
 .. raw:: html
 

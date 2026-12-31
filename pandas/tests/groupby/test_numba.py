@@ -1,3 +1,4 @@
+import numpy as np
 import pytest
 
 from pandas.compat import is_platform_arm
@@ -76,3 +77,34 @@ class TestEngine:
             res = gb.agg({"b": "first"})
         expected = gb.agg({"b": "first"})
         tm.assert_frame_equal(res, expected)
+
+    @pytest.mark.parametrize("skipna", [True, False])
+    def test_mean_all_na_group(self, skipna):
+        # GH#73332
+        df = pd.DataFrame({"c0": [0.0, 1.0, np.nan]})
+        gb = df.groupby("c0", dropna=False)["c0"]
+        result = gb.mean(engine="numba", skipna=skipna)
+        expected = gb.mean(engine="cython", skipna=skipna)
+        tm.assert_series_equal(result, expected)
+
+        df_int_key = pd.DataFrame({"k": [0, 1, 2, 2], "v": [0.0, 1.0, np.nan, np.nan]})
+        gb_frame = df_int_key.groupby("k")
+        tm.assert_frame_equal(
+            gb_frame.mean(engine="numba", skipna=skipna),
+            gb_frame.mean(engine="cython", skipna=skipna),
+        )
+        tm.assert_series_equal(
+            gb_frame["v"].mean(engine="numba", skipna=skipna),
+            gb_frame["v"].mean(engine="cython", skipna=skipna),
+        )
+
+    def test_mean_empty_group_observed_false(self):
+        # GH#73332
+        df = pd.DataFrame(
+            {
+                "k": pd.Categorical(["a", "a"], categories=["a", "b"]),
+                "v": [1.0, 2.0],
+            }
+        )
+        gb = df.groupby("k", observed=False)
+        tm.assert_frame_equal(gb.mean(engine="numba"), gb.mean(engine="cython"))

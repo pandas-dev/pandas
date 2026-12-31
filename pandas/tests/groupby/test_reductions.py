@@ -356,7 +356,7 @@ def test_idxmin_idxmax_returns_int_types(func, values, numeric_only):
         }
     )
     df["c_date"] = pd.to_datetime(df["c_date"])
-    df["c_date_tz"] = df["c_date"].dt.tz_localize("US/Pacific")
+    df["c_date_tz"] = df["c_date"].dt.tz_localize("America/Los_Angeles")
     df["c_timedelta"] = df["c_date"] - df["c_date"].iloc[0]
     df["c_period"] = df["c_date"].dt.to_period("W")
     df["c_Integer"] = df["c_int"].astype("Int64")
@@ -1833,7 +1833,7 @@ def test_mean_numeric_only_validates_bool():
 
     msg = "numeric_only accepts only Boolean values"
     with pytest.raises(ValueError, match=msg):
-        df.groupby(["A"]).mean(["B"])
+        df.groupby(["A"]).mean(numeric_only=["B"])
 
     with pytest.raises(ValueError, match=msg):
         df.groupby(["A"]).mean(numeric_only="True")

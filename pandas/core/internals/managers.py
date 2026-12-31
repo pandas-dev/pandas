@@ -1462,6 +1462,11 @@ class BlockManager(libinternals.BlockManager, BaseBlockManager):
             else:
                 # unfit_val_locs contains BlockPlacement objects
                 unfit_val_items = unfit_val_locs[0].append(unfit_val_locs[1:])
+                if not libalgos.is_monotonic(unfit_idxr, False)[0]:
+                    # GH#72629 single-block fast paths assume sorted placement
+                    order = np.argsort(unfit_idxr)
+                    unfit_idxr = unfit_idxr[order]
+                    unfit_val_items = BlockPlacement(unfit_val_items.as_array[order])
 
                 new_blocks.append(
                     new_block_2d(
@@ -1880,33 +1885,19 @@ class BlockManager(libinternals.BlockManager, BaseBlockManager):
         new_columns = unstacker.get_new_columns(self.items)
         new_index = unstacker.new_index
 
-        if not unstacker.mask_all:
-            # calculating the full mask once and passing it to
-            #  ExtensionBlock._unstack is faster than calculating
-            #  it in each repeated call
-            new_mask2D = (~unstacker.mask).reshape(*unstacker.full_shape)
-            needs_masking = new_mask2D.any(axis=0)
-        else:
-            needs_masking = np.zeros(unstacker.full_shape[1], dtype=bool)
+        width = unstacker.full_shape[1]
+        if width == 0:
+            # The result has no columns, so it must not have any blocks.
+            return BlockManager([], [new_columns, new_index], verify_integrity=False)
 
         new_blocks: list[Block] = []
-
-        if len(self.items) == 0:
-            factor = 1
-        else:
-            fac = len(new_columns) / len(self.items)
-            assert fac == int(fac)
-            factor = int(fac)
-
         for blk in self.blocks:
-            mgr_locs = blk.mgr_locs
-            new_placement = mgr_locs.tile_for_unstack(factor)
+            new_placement = blk.mgr_locs.tile_for_unstack(width)
 
             blocks = blk._unstack(
                 unstacker,
                 fill_value,
                 new_placement=new_placement,
-                needs_masking=needs_masking,
             )
 
             new_blocks.extend(blocks)
@@ -2367,8 +2358,14 @@ class SingleBlockManager(BaseBlockManager):
             #  dt64/td64, which do their own validation.
             value = np_can_hold_element(arr.dtype, value)
 
-        if isinstance(value, np.ndarray) and value.ndim == 1 and len(value) == 1:
+        if (
+            isinstance(value, np.ndarray)
+            and value.ndim == 1
+            and len(value) == 1
+            and arr.dtype != object
+        ):
             # NumPy 1.25 deprecation: https://github.com/numpy/numpy/pull/10615
+            # Not for object dtype, where a cell can hold the array. GH#53565
             value = value[0, ...]
 
         arr[indexer] = value
