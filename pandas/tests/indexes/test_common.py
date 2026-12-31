@@ -462,6 +462,28 @@ def test_sort_values_invalid_na_position(index_with_missing_sortable, na_positio
         index_with_missing_sortable.sort_values(na_position=na_position)
 
 
+@pytest.mark.parametrize(
+    "index",
+    [pd.Index([2, 1, 3]), pd.RangeIndex(3), pd.MultiIndex.from_arrays([[2, 1]])],
+)
+def test_sort_values_ascending_list(index):
+    expected = index.sort_values(ascending=False, return_indexer=True)
+    result = index.sort_values(ascending=[False], return_indexer=True)
+    tm.assert_index_equal(result[0], expected[0])
+    tm.assert_numpy_array_equal(result[1], expected[1])
+
+    result = index.sort_values(ascending=np.bool_(False))
+    tm.assert_index_equal(result, expected[0])
+
+    msg = r"Length of ascending \(2\) must be 1 for Index"
+    with pytest.raises(ValueError, match=msg):
+        index.sort_values(ascending=[True, False])
+    with pytest.raises(ValueError, match="expected type bool"):
+        index.sort_values(ascending="a")
+    with pytest.raises(ValueError, match="expected type bool"):
+        index.sort_values(ascending=[[False]])
+
+
 @pytest.mark.parametrize("na_position", ["first", "last"])
 def test_sort_values_with_missing(index_with_missing_sortable, na_position):
     # GH 35584. Test that sort_values works with missing values,
