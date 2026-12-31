@@ -20,10 +20,10 @@ import pandas._testing as tm
                 pd.Timestamp("2011-01-02").as_unit("s"),
                 pd.Timestamp("2011-01-03").as_unit("s"),
             ],
-            "datetime64[s, US/Eastern]": [
-                pd.Timestamp("2011-01-01", tz="US/Eastern").as_unit("s"),
-                pd.Timestamp("2011-01-02", tz="US/Eastern").as_unit("s"),
-                pd.Timestamp("2011-01-03", tz="US/Eastern").as_unit("s"),
+            "datetime64[s, America/New_York]": [
+                pd.Timestamp("2011-01-01", tz="America/New_York").as_unit("s"),
+                pd.Timestamp("2011-01-02", tz="America/New_York").as_unit("s"),
+                pd.Timestamp("2011-01-03", tz="America/New_York").as_unit("s"),
             ],
             "timedelta64[us]": [
                 pd.Timedelta("1 days"),
@@ -181,8 +181,8 @@ class TestConcatAppendCommon:
             pytest.skip("categorical type tested elsewhere")
 
         # specify expected dtype
-        if typ1 in {"datetime64[ns, US/Eastern]", "timedelta64[ns]"} or typ2 in {
-            "datetime64[ns, US/Eastern]",
+        if typ1 in {"datetime64[ns, America/New_York]", "timedelta64[ns]"} or typ2 in {
+            "datetime64[ns, America/New_York]",
             "timedelta64[ns]",
         }:
             exp_index_dtype = object
@@ -279,7 +279,7 @@ class TestConcatAppendCommon:
         res = pd.concat([dts1, dts2])
         tm.assert_series_equal(res, pd.Series(exp, index=[0, 1, 0, 1]))
 
-    @pytest.mark.parametrize("tz", ["UTC", "US/Eastern", "Asia/Tokyo", "EST5EDT"])
+    @pytest.mark.parametrize("tz", ["UTC", "America/New_York", "Asia/Tokyo", "EST5EDT"])
     def test_concatlike_datetimetz_short(self, tz):
         # GH#7795
         ix1 = pd.date_range(
@@ -327,7 +327,7 @@ class TestConcatAppendCommon:
         tm.assert_series_equal(res, pd.Series(exp, index=[0, 1, 0, 1]))
 
         # different tz
-        tz_diff = zoneinfo.ZoneInfo("US/Hawaii")
+        tz_diff = zoneinfo.ZoneInfo("Pacific/Honolulu")
         dti3 = pd.DatetimeIndex(["2012-01-01", "2012-01-02"], tz=tz_diff)
 
         exp = pd.Index(

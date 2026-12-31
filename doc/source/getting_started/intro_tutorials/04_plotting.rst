@@ -33,9 +33,9 @@ How do I create plots in pandas?
     air_quality.head()
 
 .. note::
-    The ``index_col=0`` and ``parse_dates=True`` parameters passed to the ``read_csv`` function define
-    the first (0th) column as index of the resulting ``DataFrame`` and convert the dates in the column
-    to :class:`Timestamp`  objects, respectively.
+    ``index_col=0`` uses the first column as the ``DataFrame`` index.
+    ``parse_dates=True`` converts dates in that column to :class:`Timestamp`
+    objects.
 
 
 .. raw:: html
@@ -58,8 +58,8 @@ I want a quick visual check of the data.
     air_quality.plot()
     plt.show()
 
-With a ``DataFrame``, pandas creates by default one line plot for each of
-the columns with numeric data.
+By default, pandas draws a line for each numeric column of a
+``DataFrame``.
 
 .. raw:: html
 
@@ -88,10 +88,9 @@ I want to plot only the columns of the data table with the data from Paris.
     air_quality["station_paris"].plot()
     plt.show()
 
-To plot a specific column, use a selection method from the
-:ref:`subset data tutorial <10min_tut_03_subset>` in combination with the :meth:`~DataFrame.plot`
-method. Hence, the :meth:`~DataFrame.plot` method works on both ``Series`` and
-``DataFrame``.
+To plot one column, select it as shown in the :ref:`subset data tutorial
+<10min_tut_03_subset>`, then call :meth:`~DataFrame.plot`. You can call this
+method on either a ``Series`` or a ``DataFrame``.
 
 .. raw:: html
 
@@ -117,9 +116,8 @@ I want to visually compare the :math:`NO_2` values measured in London versus Par
         </li>
     </ul>
 
-Apart from the default ``line`` plot when using the ``plot`` function, a
-number of alternatives are available to plot data. Let’s use some
-standard Python to get an overview of the available plot methods:
+Besides the default line plot, pandas offers other kinds of plots. This
+code lists them:
 
 .. ipython:: python
 
@@ -130,13 +128,11 @@ standard Python to get an overview of the available plot methods:
     ]
 
 .. note::
-    In many development environments such as IPython and
-    Jupyter Notebook, use the TAB button to get an overview of the available
-    methods, for example ``air_quality.plot.`` + TAB.
+    In IPython, Jupyter, and many other editors, press TAB to list the
+    available methods. For example, type ``air_quality.plot.`` and press TAB.
 
-One of the options is :meth:`DataFrame.plot.box`, which refers to a
-`boxplot <https://en.wikipedia.org/wiki/Box_plot>`__. The ``box``
-method is applicable on the air quality example data:
+For example, :meth:`DataFrame.plot.box` draws a
+`box plot <https://en.wikipedia.org/wiki/Box_plot>`__:
 
 .. ipython:: python
    :okwarning:
@@ -150,7 +146,7 @@ method is applicable on the air quality example data:
     <div class="d-flex flex-row gs-torefguide">
         <span class="badge badge-info">To user guide</span>
 
-For an introduction to plots other than the default line plot, see the user guide section about :ref:`supported plot styles <visualization.other>`.
+For plots other than the default line plot, see :ref:`supported plot styles <visualization.other>`.
 
 .. raw:: html
 
@@ -170,9 +166,8 @@ I want each of the columns in a separate subplot.
     axs = air_quality.plot.area(figsize=(12, 4), subplots=True)
     plt.show()
 
-Separate subplots for each of the data columns are supported by the ``subplots`` argument
-of the ``plot`` functions. The builtin options available in each of the pandas plot
-functions are worth reviewing.
+The ``subplots`` argument draws each column in its own plot. The pandas
+plot functions have many other options worth exploring.
 
 .. raw:: html
 
@@ -184,7 +179,7 @@ functions are worth reviewing.
     <div class="d-flex flex-row gs-torefguide">
         <span class="badge badge-info">To user guide</span>
 
-Some more formatting options are explained in the user guide section on :ref:`plot formatting <visualization.formatting>`.
+For more formatting options, see :ref:`plot formatting <visualization.formatting>`.
 
 .. raw:: html
 
@@ -220,11 +215,10 @@ I want to further customize, extend or save the resulting plot.
         </li>
     </ul>
 
-Each of the plot objects created by pandas is a
-`Matplotlib <https://matplotlib.org/>`__ object. As Matplotlib provides
-plenty of options to customize plots, making the link between pandas and
-Matplotlib explicit enables all the power of Matplotlib to the plot.
-This strategy is applied in the previous example:
+Each plot that pandas creates is a `Matplotlib <https://matplotlib.org/>`__
+object. Matplotlib has many options to customize plots. To use them,
+customize the Matplotlib object pandas returns, or create a figure first
+and have pandas draw on it, as in the previous example:
 
 ::
 
@@ -239,9 +233,9 @@ This strategy is applied in the previous example:
     <div class="shadow gs-callout gs-callout-remember">
         <h4>REMEMBER</h4>
 
--  The ``.plot.*`` methods are applicable on both Series and DataFrames.
--  By default, each of the columns is plotted as a different element
-   (line, boxplot, …).
+-  The ``.plot.*`` methods work on both Series and DataFrames.
+-  By default, each column is plotted as a separate element
+   (line, box, …).
 -  Any plot created by pandas is a Matplotlib object.
 
 .. raw:: html

@@ -544,7 +544,7 @@ class TestPeriodConstruction:
         "value",
         [
             "2022-01-01 06:00+02:00",
-            pd.Timestamp("2022-01-01 06:00", tz="US/Pacific"),
+            pd.Timestamp("2022-01-01 06:00", tz="America/Los_Angeles"),
             datetime(2022, 1, 1, 6, tzinfo=UTC),
         ],
     )

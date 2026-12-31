@@ -6,8 +6,7 @@
 Group by: split-apply-combine
 *****************************
 
-By "group by" we are referring to a process involving one or more of the following
-steps:
+Grouping data involves one or more of these steps:
 
 * **Splitting** the data into groups based on some criteria.
 * **Applying** a function to each group independently.
@@ -34,15 +33,13 @@ might wish to do one of the following:
   * Discard data that belong to groups with only a few members.
   * Filter out data based on the group sum or mean.
 
-Many of these operations are defined on GroupBy objects. These operations are similar
-to those of the :ref:`aggregating API <basics.aggregate>`,
+GroupBy objects provide many of these operations, which are similar to those in the
+:ref:`aggregation API <basics.aggregate>`,
 :ref:`window API <window.overview>`, and :ref:`resample API <timeseries.aggregate>`.
 
-It is possible that a given operation does not fall into one of these categories or
-is some combination of them. In such a case, it may be possible to compute the
-operation using GroupBy's ``apply`` method. This method will examine the results of the
-apply step and try to sensibly combine them into a single result if it doesn't fit into either
-of the above three categories.
+Some operations do not fit neatly into one of these categories. You may be able
+to perform them with GroupBy's ``apply`` method, which combines the results
+from each group into a single result.
 
 .. note::
 
@@ -60,9 +57,8 @@ a SQL-based tool (or ``itertools``), in which you can write code like:
    FROM SomeTable
    GROUP BY Column1, Column2
 
-We aim to make operations like this natural and easy to express using
-pandas. We'll address each area of GroupBy functionality, then provide some
-non-trivial examples / use cases.
+pandas makes these operations easy to express. This guide covers the GroupBy
+features and then shows examples.
 
 See the :ref:`cookbook<cookbook.grouping>` for some advanced strategies.
 
@@ -632,7 +628,7 @@ Users can also provide their own User-Defined Functions (UDFs) for custom aggreg
 
     Aggregating with a UDF is often less performant than using
     the pandas built-in methods on GroupBy. Consider breaking up a complex operation
-    into a chain of operations that utilize the built-in methods.
+    into a chain of operations that use the built-in methods.
 
 .. ipython:: python
 
@@ -907,7 +903,7 @@ also accept User-Defined Functions (UDFs). The UDF must:
 
     Transforming by supplying ``transform`` with a UDF is
     often less performant than using the built-in methods on GroupBy.
-    Consider breaking up a complex operation into a chain of operations that utilize
+    Consider breaking up a complex operation into a chain of operations that use
     the built-in methods.
 
     All of the examples in this section can be made more performant by calling
@@ -1148,7 +1144,7 @@ The :class:`~DataFrameGroupBy.filter` method
 
     Filtering by supplying ``filter`` with a User-Defined Function (UDF) is
     often less performant than using the built-in methods on GroupBy.
-    Consider breaking up a complex operation into a chain of operations that utilize
+    Consider breaking up a complex operation into a chain of operations that use
     the built-in methods.
 
 The ``filter`` method takes a User-Defined Function (UDF) that, when applied to
@@ -1699,7 +1695,7 @@ GroupBy by indexer to 'resample' data
 
 Resampling produces new hypothetical samples (resamples) from already existing observed data or from a model that generates data. These new samples are similar to the pre-existing samples.
 
-In order for resample to work on indices that are non-datetimelike, the following procedure can be utilized.
+To resample data whose index isn't datetime-like, use the following approach.
 
 In the following examples, **df.index // 5** returns an integer array which is used to determine what gets selected for the groupby operation.
 

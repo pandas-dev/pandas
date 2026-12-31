@@ -86,7 +86,7 @@ or convert from existing pandas data:
    s2
    type(s2[0])
 
-However there are four distinct :class:`StringDtype` variants that may be utilized.
+However there are four distinct :class:`StringDtype` variants that may be used.
 See :ref:`text.four_string_variants` section below for details.
 
 .. _text.string_methods:
@@ -763,7 +763,7 @@ Python storage with ``np.nan`` values
    This is the same as ``dtype='str'`` *when PyArrow is not installed*.
 
 The implementation uses a NumPy object array, which directly stores the
-Python string objects, hence why the storage here is called ``'python'``.
+Python string objects, which is why the storage here is called ``'python'``.
 NA values in this array are represented and behave as ``np.nan``.
 
 .. ipython:: python
@@ -774,7 +774,7 @@ NA values in this array are represented and behave as ``np.nan``.
    )
 
 Notice that the last three values are all inferred by pandas as being
-NA values, and hence stored as ``np.nan``.
+NA values, so they are stored as ``np.nan``.
 
 PyArrow storage with ``np.nan`` values
 --------------------------------------
@@ -793,7 +793,7 @@ are represented and behave as ``np.nan``.
    )
 
 Notice that the last three values are all inferred by pandas as being
-NA values, and hence stored as ``np.nan``.
+NA values, so they are stored as ``np.nan``.
 
 Python storage with ``pd.NA`` values
 ------------------------------------
@@ -802,7 +802,7 @@ Python storage with ``pd.NA`` values
    This is the same as ``dtype='string'`` *when PyArrow is not installed*.
 
 The implementation uses a NumPy object array, which directly stores the
-Python string objects, hence why the storage here is called ``'python'``.
+Python string objects, which is why the storage here is called ``'python'``.
 NA values in this array are represented and behave as ``pd.NA``.
 
 .. ipython:: python
@@ -813,7 +813,7 @@ NA values in this array are represented and behave as ``pd.NA``.
    )
 
 Notice that the last three values are all inferred by pandas as
-being NA values, and hence stored as ``pd.NA``.
+being NA values, so they are stored as ``pd.NA``.
 
 PyArrow storage with ``pd.NA`` values
 -------------------------------------
@@ -832,7 +832,7 @@ represented and behave as ``pd.NA``.
    )
 
 Notice that the last three values are all inferred by pandas as being NA
-values, and hence stored as ``pd.NA``.
+values, so they are stored as ``pd.NA``.
 
 .. _text.storage_differences:
 

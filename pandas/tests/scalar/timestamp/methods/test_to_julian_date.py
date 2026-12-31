@@ -33,7 +33,7 @@ class TestTimestampToJulianDate:
         "tz, utc_hour",
         [
             ("UTC", 13),
-            ("US/Pacific", 20),  # PDT, UTC-7
+            ("America/Los_Angeles", 20),  # PDT, UTC-7
             ("Europe/London", 12),  # BST, UTC+1
         ],
     )
@@ -46,6 +46,6 @@ class TestTimestampToJulianDate:
 
     def test_tz_aware_matches_utc_conversion(self):
         # GH#54763 result must agree with manually converting to UTC first
-        ts = pd.Timestamp("2020-03-14T15:32:52", tz="US/Eastern")
+        ts = pd.Timestamp("2020-03-14T15:32:52", tz="America/New_York")
         expected = ts.tz_convert("UTC").tz_localize(None).to_julian_date()
         assert ts.to_julian_date() == expected

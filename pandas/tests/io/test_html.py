@@ -10,7 +10,6 @@ from pathlib import Path
 import re
 import sys
 import threading
-from urllib.error import URLError
 
 import numpy as np
 import pytest
@@ -18,6 +17,7 @@ import pytest
 from pandas.compat import (
     is_platform_windows,
 )
+from pandas.errors import Pandas4Warning
 import pandas.util._test_decorators as td
 
 import pandas as pd
@@ -89,7 +89,7 @@ def test_bs4_version_fails(monkeypatch, datapath):
 
     monkeypatch.setattr(bs4, "__version__", "4.2")
     with pytest.raises(ImportError, match="Pandas requires version"):
-        pd.read_html(datapath("io", "data", "html", "spam.html"), flavor="bs4")
+        pd.read_html(datapath("io", "data", "html", "spam.html"), engine="bs4")
 
 
 def test_default_flavor_falls_back_to_bs4_without_lxml(monkeypatch):
@@ -104,7 +104,7 @@ def test_default_flavor_falls_back_to_bs4_without_lxml(monkeypatch):
     assert_framelist_equal(result, expected)
 
     with pytest.raises(ImportError, match="lxml"):
-        pd.read_html(StringIO(html), flavor="lxml")
+        pd.read_html(StringIO(html), engine="lxml")
 
     monkeypatch.setitem(sys.modules, "html5lib", None)
     with pytest.raises(ImportError, match="lxml"):
@@ -114,10 +114,37 @@ def test_default_flavor_falls_back_to_bs4_without_lxml(monkeypatch):
 def test_invalid_flavor():
     url = "google.com"
     flavor = "invalid flavor"
-    msg = r"\{" + flavor + r"\} is not a valid set of flavors"
+    msg = r"\{" + flavor + r"\} is not a valid set of engines"
 
     with pytest.raises(ValueError, match=msg):
-        pd.read_html(StringIO(url), match="google", flavor=flavor)
+        pd.read_html(StringIO(url), match="google", engine=flavor)
+
+
+def test_flavor_deprecated():
+    # GH#72566
+    html = "<table><tr><td>1</td></tr></table>"
+    msg = "The 'flavor' keyword in read_html is deprecated"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        with pytest.raises(ValueError, match="not a valid set of engines"):
+            pd.read_html(StringIO(html), flavor="bad")
+
+    with pytest.raises(TypeError, match="Cannot specify both"):
+        pd.read_html(StringIO(html), engine="lxml", flavor="lxml")
+
+
+@td.skip_if_no("lxml")
+def test_flavor_deprecated_result_matches_engine():
+    # GH#72566
+    html = "<table><tr><td>1</td></tr></table>"
+    with tm.assert_produces_warning(Pandas4Warning, match="'flavor'"):
+        result = pd.read_html(StringIO(html), flavor=["lxml"])
+    expected = pd.read_html(StringIO(html), engine=["lxml"])
+    assert_framelist_equal(result, expected)
+
+    # explicit None is still the deprecated keyword
+    with tm.assert_produces_warning(Pandas4Warning, match="'flavor'"):
+        result = pd.read_html(StringIO(html), flavor=None)
+    assert_framelist_equal(result, expected)
 
 
 def test_same_ordering(datapath):
@@ -126,8 +153,8 @@ def test_same_ordering(datapath):
     pytest.importorskip("html5lib")
 
     filename = datapath("io", "data", "html", "valid_markup.html")
-    dfs_lxml = pd.read_html(filename, index_col=0, flavor=["lxml"])
-    dfs_bs4 = pd.read_html(filename, index_col=0, flavor=["bs4"])
+    dfs_lxml = pd.read_html(filename, index_col=0, engine=["lxml"])
+    dfs_bs4 = pd.read_html(filename, index_col=0, engine=["bs4"])
     assert_framelist_equal(dfs_lxml, dfs_bs4)
 
 
@@ -138,7 +165,7 @@ def test_same_ordering(datapath):
     ],
 )
 def flavor_read_html(request):
-    return partial(pd.read_html, flavor=request.param)
+    return partial(pd.read_html, engine=request.param)
 
 
 def test_duplicate_tables_are_returned(flavor_read_html):
@@ -450,16 +477,8 @@ class TestReadHtml:
     @pytest.mark.single_cpu
     def test_invalid_url(self, httpserver, flavor_read_html):
         httpserver.serve_content("Name or service not known", code=404)
-        try:
-            with pytest.raises(
-                (URLError, ValueError), match="HTTP Error 404: NOT FOUND"
-            ) as err:
-                flavor_read_html(httpserver.url, match=".*Water.*")
-        finally:
-            if isinstance(err.value, URLError):
-                # Has a file-like handle that we can close
-                # https://docs.python.org/3/library/urllib.error.html#urllib.error.HTTPError
-                err.value.close()
+        with tm.raises_http_error(match="HTTP Error 404: NOT FOUND"):
+            flavor_read_html(httpserver.url, match=".*Water.*")
 
     @pytest.mark.slow
     def test_file_url(self, banklist_data, flavor_read_html):
@@ -737,6 +756,46 @@ class TestReadHtml:
         result = tables[0]
 
         expected = pd.DataFrame(data=[[1, 2]], columns=["A", "B"])
+
+        tm.assert_frame_equal(result, expected)
+
+    def test_nested_table_rows_not_in_outer_table(self, flavor_read_html):
+        # GH#58461
+        nested = (
+            "<table><thead><tr><th>x</th></tr></thead>"
+            "<tbody><tr><td>y</td></tr></tbody>"
+            "<tfoot><tr><td>z</td></tr></tfoot></table>"
+        )
+        result = flavor_read_html(
+            StringIO(f"""
+                <table>
+                    <thead><tr><th>A</th><th>B</th></tr></thead>
+                    <tbody>
+                        <tr><td rowspan="2">1</td><td>{nested}</td></tr>
+                        <tr><td>2</td></tr>
+                    </tbody>
+                    <tfoot><tr><td>3</td><td>4</td></tr></tfoot>
+                </table>
+            """)
+        )[0]
+
+        expected = pd.DataFrame({"A": [1, 1, 3], "B": ["xyz", "2", "4"]})
+
+        tm.assert_frame_equal(result, expected)
+
+    def test_rows_inside_form(self, flavor_read_html):
+        # GH#58461 lxml keeps the form between the table and its rows
+        result = flavor_read_html(
+            StringIO("""
+                <table><form>
+                    <thead><tr><th>A</th></tr></thead>
+                    <tbody><tr><td>1</td></tr></tbody>
+                    <tfoot><tr><td>2</td></tr></tfoot>
+                </form></table>
+            """)
+        )[0]
+
+        expected = pd.DataFrame({"A": [1, 2]})
 
         tm.assert_frame_equal(result, expected)
 
@@ -1508,7 +1567,7 @@ class TestReadHtml:
     def test_fallback_success(self, datapath, flavor_read_html):
         banklist_data = datapath("io", "data", "html", "banklist.html")
 
-        flavor_read_html(banklist_data, match=".*Water.*", flavor=["lxml", "html5lib"])
+        flavor_read_html(banklist_data, match=".*Water.*", engine=["lxml", "html5lib"])
 
     def test_to_html_timestamp(self):
         rng = pd.date_range("2000-01-01", periods=10)
@@ -1661,7 +1720,7 @@ class TestReadHtml:
     def test_parse_failure_unseekable(self, flavor_read_html):
         # Issue #17975
 
-        if flavor_read_html.keywords.get("flavor") == "lxml":
+        if flavor_read_html.keywords.get("engine") == "lxml":
             pytest.skip("Not applicable for lxml")
 
         class UnseekableStringIO(StringIO):

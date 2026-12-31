@@ -27,7 +27,7 @@ from pandas.tests.extension import base
 
 @pytest.fixture
 def dtype():
-    return DatetimeTZDtype(unit="ns", tz="US/Central")
+    return DatetimeTZDtype(unit="ns", tz="America/Chicago")
 
 
 @pytest.fixture

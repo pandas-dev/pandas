@@ -402,7 +402,7 @@ class EtreeXMLFormatter(_BaseXMLFormatter):
 
         if self.stylesheet is not None:
             raise ValueError(
-                "To use stylesheet, you need lxml installed and selected as parser."
+                "To use stylesheet, you need lxml installed and selected as engine."
             )
 
         return self.out_xml

@@ -114,7 +114,7 @@ def read_excel(
     na_values=...,
     keep_default_na: bool = ...,
     na_filter: bool = ...,
-    verbose: bool = ...,
+    verbose: bool | lib.NoDefault = ...,
     parse_dates: list[Hashable] | bool = ...,
     date_format: dict[Hashable, str] | str | None = ...,
     thousands: str | None = ...,
@@ -154,7 +154,7 @@ def read_excel(
     na_values=...,
     keep_default_na: bool = ...,
     na_filter: bool = ...,
-    verbose: bool = ...,
+    verbose: bool | lib.NoDefault = ...,
     parse_dates: list[Hashable] | bool = ...,
     date_format: dict[Hashable, str] | str | None = ...,
     thousands: str | None = ...,
@@ -194,7 +194,7 @@ def read_excel(
     na_values=None,
     keep_default_na: bool = True,
     na_filter: bool = True,
-    verbose: bool = False,
+    verbose: bool | lib.NoDefault = lib.no_default,
     parse_dates: list[Hashable] | bool = False,
     date_format: dict[Hashable, str] | str | None = None,
     thousands: str | None = None,
@@ -380,6 +380,10 @@ def read_excel(
         performance of reading a large file.
     verbose : bool, default False
         Print the name of each sheet as it is read.
+
+        .. deprecated:: 3.2.0
+            The ``verbose`` argument will be removed in a future version.
+
     parse_dates : bool or list of Hashable, default False
         The behavior is as follows:
 
@@ -519,6 +523,16 @@ def read_excel(
     2     None    NaN
     """
     check_dtype_backend(dtype_backend)
+    if verbose is lib.no_default:
+        verbose = False
+    else:
+        # GH#73113
+        warnings.warn(
+            "The 'verbose' argument is deprecated and will be removed in a "
+            "future version.",
+            Pandas4Warning,
+            stacklevel=find_stack_level(),
+        )
     should_close = False
     if engine_kwargs is None:
         engine_kwargs = {}

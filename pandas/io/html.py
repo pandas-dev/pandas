@@ -17,6 +17,7 @@ from typing import (
     Literal,
     cast,
 )
+import warnings
 
 from pandas._libs import lib
 from pandas.compat._optional import import_optional_dependency
@@ -29,6 +30,7 @@ from pandas.util._decorators import (
     deprecate_first_arg_keyword,
     set_module,
 )
+from pandas.util._exceptions import find_stack_level
 from pandas.util._validators import check_dtype_backend
 
 from pandas.core.dtypes.common import is_list_like
@@ -67,7 +69,7 @@ if TYPE_CHECKING:
         DtypeArg,
         DtypeBackend,
         FilePath,
-        HTMLFlavors,
+        HTMLEngine,
         ReadBuffer,
         StorageOptions,
     )
@@ -664,16 +666,16 @@ class _BeautifulSoupHtml5LibFrameParser(_HtmlFrameParser):
         return row.find_all(("td", "th"), recursive=False)
 
     def _parse_thead_tr(self, table):
-        return table.select(":scope thead tr")
+        return table.select(":scope > thead > tr")
 
     def _parse_tbody_tr(self, table):
-        from_tbody = table.select(":scope tbody tr")
+        from_tbody = table.select(":scope > tbody > tr")
         from_root = table.find_all("tr", recursive=False)
         # HTML spec: at most one of these lists has content
         return from_tbody + from_root
 
     def _parse_tfoot_tr(self, table):
-        return table.select(":scope tfoot tr")
+        return table.select(":scope > tfoot > tr")
 
     def _setup_build_doc(self):
         raw_text = _read(self.io, self.encoding, self.storage_options)
@@ -850,10 +852,15 @@ class _LxmlFrameParser(_HtmlFrameParser):
 
         return r
 
+    def _drop_nested(self, table, elements) -> list[Any]:
+        # lxml can leave other tags between a table and its rows, so compare the
+        # closest table instead of only looking at direct children
+        return [elem for elem in elements if next(elem.iterancestors("table")) is table]
+
     def _parse_thead_tr(self, table):
         rows = []
 
-        for thead in table.xpath(".//thead"):
+        for thead in self._drop_nested(table, table.xpath(".//thead")):
             rows.extend(thead.xpath("./tr"))
 
             # HACK: lxml does not clean up the clearly-erroneous
@@ -869,13 +876,13 @@ class _LxmlFrameParser(_HtmlFrameParser):
         return rows
 
     def _parse_tbody_tr(self, table):
-        from_tbody = table.xpath(".//tbody//tr")
+        from_tbody = self._drop_nested(table, table.xpath(".//tbody//tr"))
         from_root = table.xpath("./tr")
         # HTML spec: at most one of these lists has content
         return from_tbody + from_root
 
     def _parse_tfoot_tr(self, table):
-        return table.xpath(".//tfoot//tr")
+        return self._drop_nested(table, table.xpath(".//tfoot//tr"))
 
 
 def _expand_elements(body) -> None:
@@ -952,7 +959,7 @@ _valid_parsers = {
 }
 
 
-def _parser_dispatch(flavor: HTMLFlavors | None) -> type[_HtmlFrameParser]:
+def _parser_dispatch(flavor: HTMLEngine | None) -> type[_HtmlFrameParser]:
     """
     Choose the parser based on the input flavor.
 
@@ -976,7 +983,7 @@ def _parser_dispatch(flavor: HTMLFlavors | None) -> type[_HtmlFrameParser]:
     valid_parsers = list(_valid_parsers.keys())
     if flavor not in valid_parsers:
         raise ValueError(
-            f"{flavor!r} is not a valid flavor, valid flavors are {valid_parsers}"
+            f"{flavor!r} is not a valid engine, valid engines are {valid_parsers}"
         )
 
     if flavor in ("bs4", "html5lib"):
@@ -1005,7 +1012,7 @@ def _validate_flavor(flavor):
             )
     else:
         msg = repr(flavor) if isinstance(flavor, str) else str(flavor)
-        msg += " is not a valid flavor"
+        msg += " is not a valid engine"
         raise ValueError(msg)
 
     flavor = tuple(flavor)
@@ -1014,8 +1021,8 @@ def _validate_flavor(flavor):
 
     if not flavor_set & valid_flavors:
         raise ValueError(
-            f"{_print_as_set(flavor_set)} is not a valid set of flavors, valid "
-            f"flavors are {_print_as_set(valid_flavors)}"
+            f"{_print_as_set(flavor_set)} is not a valid set of engines, valid "
+            f"engines are {_print_as_set(valid_flavors)}"
         )
     return flavor
 
@@ -1063,10 +1070,10 @@ def _parse(
             elif hasattr(io, "seekable") and not io.seekable():
                 # if we couldn't rewind it, let the user know
                 raise ValueError(
-                    f"The flavor {flav} failed to parse your input. "
+                    f"The engine {flav} failed to parse your input. "
                     "Since you passed a non-rewindable file "
                     "object, we can't rewind it to try "
-                    "another parser. Try read_html() with a different flavor."
+                    "another parser. Try read_html() with a different engine."
                 ) from caught
 
             retained = caught
@@ -1104,7 +1111,8 @@ def read_html(
     /,
     *,
     match: str | Pattern[str] = ".+",
-    flavor: HTMLFlavors | Sequence[HTMLFlavors] | None = None,
+    engine: HTMLEngine | Sequence[HTMLEngine] | None = None,
+    flavor: HTMLEngine | Sequence[HTMLEngine] | lib.NoDefault | None = lib.no_default,
     header: int | Sequence[int] | None = None,
     index_col: int | Sequence[int] | None = None,
     skiprows: int | Sequence[int] | slice | None = None,
@@ -1155,11 +1163,19 @@ def read_html(
         This value is converted to a regular expression so that there is
         consistent behavior between Beautiful Soup and lxml.
 
-    flavor : {"lxml", "html5lib", "bs4"} or list-like, optional
+    engine : {"lxml", "html5lib", "bs4"} or list-like, optional
         The parsing engine (or list of parsing engines) to use. 'bs4' and
         'html5lib' are synonymous with each other, they are both there for
         backwards compatibility. The default of ``None`` tries to use ``lxml``
         to parse and if that fails it falls back on ``bs4`` + ``html5lib``.
+
+        .. versionadded:: 3.2.0
+
+    flavor : {"lxml", "html5lib", "bs4"} or list-like, optional
+        Alias of ``engine``.
+
+        .. deprecated:: 3.2.0
+            Use ``engine`` instead.
 
     header : int or list-like, optional
         The row (or list of rows for a :class:`~pandas.MultiIndex`) to use to
@@ -1324,10 +1340,21 @@ def read_html(
     validate_header_arg(header)
     check_dtype_backend(dtype_backend)
 
+    if flavor is not lib.no_default:
+        if engine is not None:
+            raise TypeError("Cannot specify both 'engine' and 'flavor'.")
+        warnings.warn(
+            "The 'flavor' keyword in read_html is deprecated and will be removed "
+            "in a future version. Use 'engine' instead.",
+            Pandas4Warning,
+            stacklevel=find_stack_level(),
+        )
+        engine = flavor
+
     source = stringify_path(source)
 
     return _parse(
-        flavor=flavor,
+        flavor=engine,
         io=source,
         match=match,
         header=header,

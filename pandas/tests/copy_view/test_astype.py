@@ -172,7 +172,7 @@ def test_astype_different_timezones():
     df = pd.DataFrame(
         {
             "a": pd.date_range(
-                "2019-12-31", periods=5, freq="D", tz="US/Pacific", unit="ns"
+                "2019-12-31", periods=5, freq="D", tz="America/Los_Angeles", unit="ns"
             )
         }
     )
@@ -185,7 +185,7 @@ def test_astype_different_timezones_different_reso():
     df = pd.DataFrame(
         {
             "a": pd.date_range(
-                "2019-12-31", periods=5, freq="D", tz="US/Pacific", unit="ns"
+                "2019-12-31", periods=5, freq="D", tz="America/Los_Angeles", unit="ns"
             )
         }
     )

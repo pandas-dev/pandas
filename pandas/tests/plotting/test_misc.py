@@ -162,7 +162,7 @@ class TestSeriesPlots:
         #  deprecation from inside pandas and plotted in UTC rather than in the
         #  data's own timezone
         ser = pd.Series(
-            pd.date_range("2020-01-01", periods=10, tz="US/Pacific"), name="ts"
+            pd.date_range("2020-01-01", periods=10, tz="America/Los_Angeles"), name="ts"
         )
 
         with tm.assert_produces_warning(None):
@@ -452,7 +452,7 @@ class TestDataFramePlots:
         # GH#64613 parallel_coordinates read Series.values, so it raised the
         #  lossy-.values deprecation from inside pandas and plotted in UTC
         #  rather than in the data's own timezone
-        values = pd.date_range("2020-01-01", periods=4, tz="US/Pacific")
+        values = pd.date_range("2020-01-01", periods=4, tz="America/Los_Angeles")
         df = pd.DataFrame({"a": values, "b": values.shift(1), "kls": list("aabb")})
 
         with tm.assert_produces_warning(None):

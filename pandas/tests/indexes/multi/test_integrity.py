@@ -50,7 +50,7 @@ def test_values_multiindex_datetimeindex():
     ints = np.arange(10**18, 10**18 + 5)
     naive = pd.DatetimeIndex(ints)
 
-    aware = pd.DatetimeIndex(ints, tz="US/Central")
+    aware = pd.DatetimeIndex(ints, tz="America/Chicago")
 
     idx = pd.MultiIndex.from_arrays([naive, aware])
     result = idx.values
