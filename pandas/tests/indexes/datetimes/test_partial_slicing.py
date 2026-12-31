@@ -608,3 +608,16 @@ def test_slice_bounds_with_different_timezones(tz_aware_fixture, box):
     tm.assert_series_equal(ser.loc[start:end], expected)
     tm.assert_series_equal(ser.loc[str(start) : end], expected)
     tm.assert_series_equal(ser.iloc[::-1].loc[end:start], expected.iloc[::-1])
+
+
+def test_partial_slice_non_iso_string_nanoseconds():
+    # GH#64252
+    dti = pd.date_range(
+        "2016-01-01 10:00:00.123456788", periods=3, freq="ns", unit="ns"
+    )
+    ser = pd.Series(range(3), index=dti)
+    key = "Jan 1 2016 10:00:00.123456789"
+
+    assert ser.loc[key] == 1
+    tm.assert_series_equal(ser.loc[key:], ser.iloc[1:])
+    tm.assert_series_equal(ser.loc[:key], ser.iloc[:2])

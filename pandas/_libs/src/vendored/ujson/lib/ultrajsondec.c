@@ -1025,6 +1025,7 @@ JSOBJ FASTCALL_MSVC decode_array(struct DecoderState *ds) {
       ds->objDepth--;
       if (len == 0) {
         ds->start++;
+        ds->lastType = JT_ARRAY;
         return ds->dec->endArray(ds->prv, newObj);
       }
 
@@ -1050,6 +1051,7 @@ JSOBJ FASTCALL_MSVC decode_array(struct DecoderState *ds) {
     switch (*(ds->start++)) {
     case ']': {
       ds->objDepth--;
+      ds->lastType = JT_ARRAY;
       return ds->dec->endArray(ds->prv, newObj);
     }
     case ',':
@@ -1085,6 +1087,7 @@ JSOBJ FASTCALL_MSVC decode_object(struct DecoderState *ds) {
     if ((*ds->start) == '}') {
       ds->objDepth--;
       ds->start++;
+      ds->lastType = JT_OBJECT;
       return ds->dec->endObject(ds->prv, newObj);
     }
 
@@ -1123,8 +1126,6 @@ JSOBJ FASTCALL_MSVC decode_object(struct DecoderState *ds) {
 
     if (!ds->dec->objectAddKey(ds->prv, newObj, itemName, itemValue)) {
       ds->dec->releaseObject(ds->prv, newObj, ds->dec);
-      ds->dec->releaseObject(ds->prv, itemName, ds->dec);
-      ds->dec->releaseObject(ds->prv, itemValue, ds->dec);
       return NULL;
     }
 
@@ -1133,6 +1134,7 @@ JSOBJ FASTCALL_MSVC decode_object(struct DecoderState *ds) {
     switch (*(ds->start++)) {
     case '}': {
       ds->objDepth--;
+      ds->lastType = JT_OBJECT;
       return ds->dec->endObject(ds->prv, newObj);
     }
     case ',':

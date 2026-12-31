@@ -2622,6 +2622,29 @@ class TestLocSetitemWithExpansion:
         tm.assert_frame_equal(alt, expected)
 
     @pytest.mark.parametrize(
+        "value",
+        [
+            np.array([1], dtype=object),
+            np.array([[1, 2], None], dtype=object)[:1],
+            np.array(["a"]),
+            np.array([b"a"]),
+            np.array([True]),
+        ],
+    )
+    def test_loc_setitem_with_expansion_length1_ndarray_single_cell(self, value):
+        # GH#53565 matches setting into an existing object column
+        df = pd.DataFrame({"a": [0, 0]})
+        df.loc[0, "b"] = value
+        assert df["b"].dtype == object
+        tm.assert_numpy_array_equal(df.loc[0, "b"], value)
+
+        # a list-like row key sets the element
+        df = pd.DataFrame({"a": [0, 0]})
+        df.loc[[0], "b"] = value
+        expected = pd.Series([value[0], np.nan], name="b", dtype=object)
+        tm.assert_series_equal(df["b"].astype(object), expected)
+
+    @pytest.mark.parametrize(
         "scalar",
         [pd.Timestamp("2020", tz="UTC"), pd.Period("2020"), pd.Interval(0, 1)],
     )
