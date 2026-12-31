@@ -346,6 +346,29 @@ class TestCommon:
         # validate shallow copy
         assert result_dropped is not unique_idx
 
+    @pytest.mark.parametrize("keep", ["invalid", 0, None, pd.NA])
+    def test_drop_duplicates_invalid_keep(self, index_flat, keep):
+        index = index_flat.drop_duplicates()
+        msg = re.escape('keep must be either "first", "last" or False')
+
+        with pytest.raises(ValueError, match=msg):
+            index.duplicated(keep=keep)
+
+        with pytest.raises(ValueError, match=msg):
+            index.drop_duplicates(keep=keep)
+
+    def test_drop_duplicates_numpy_false_keep(self):
+        index = pd.Index(["a", "a"])
+
+        expected_duplicated = np.array([True, True])
+        tm.assert_numpy_array_equal(
+            index.duplicated(keep=np.False_), expected_duplicated
+        )
+
+        expected = pd.Index([], dtype=index.dtype)
+        result = index.drop_duplicates(keep=np.False_)
+        tm.assert_index_equal(result, expected)
+
     def test_drop_duplicates_inplace(self, index):
         msg = r"drop_duplicates\(\) got an unexpected keyword argument"
         with pytest.raises(TypeError, match=msg):
@@ -437,6 +460,28 @@ class TestCommon:
 def test_sort_values_invalid_na_position(index_with_missing_sortable, na_position):
     with pytest.raises(ValueError, match=f"invalid na_position: {na_position}"):
         index_with_missing_sortable.sort_values(na_position=na_position)
+
+
+@pytest.mark.parametrize(
+    "index",
+    [pd.Index([2, 1, 3]), pd.RangeIndex(3), pd.MultiIndex.from_arrays([[2, 1]])],
+)
+def test_sort_values_ascending_list(index):
+    expected = index.sort_values(ascending=False, return_indexer=True)
+    result = index.sort_values(ascending=[False], return_indexer=True)
+    tm.assert_index_equal(result[0], expected[0])
+    tm.assert_numpy_array_equal(result[1], expected[1])
+
+    result = index.sort_values(ascending=np.bool_(False))
+    tm.assert_index_equal(result, expected[0])
+
+    msg = r"Length of ascending \(2\) must be 1 for Index"
+    with pytest.raises(ValueError, match=msg):
+        index.sort_values(ascending=[True, False])
+    with pytest.raises(ValueError, match="expected type bool"):
+        index.sort_values(ascending="a")
+    with pytest.raises(ValueError, match="expected type bool"):
+        index.sort_values(ascending=[[False]])
 
 
 @pytest.mark.parametrize("na_position", ["first", "last"])
@@ -557,3 +602,14 @@ def test_fillna_incompatible_value_deprecated_ea_dtype(data, dtype):
     with tm.assert_produces_warning(None):
         result = idx.fillna(data[0])
     tm.assert_index_equal(result, pd.Index([data[0], data[0]], dtype=dtype))
+
+
+@pytest.mark.parametrize(
+    "idx",
+    [pd.Index([1, 1, 2]), pd.MultiIndex.from_arrays([[1, 1, 2], ["a", "a", "b"]])],
+)
+def test_duplicated_non_keyword_deprecated(idx):
+    msg = rf"all arguments of {type(idx).__name__}\.duplicated will be keyword-only"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        result = idx.duplicated("last")
+    tm.assert_numpy_array_equal(result, idx.duplicated(keep="last"))

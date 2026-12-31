@@ -785,3 +785,14 @@ class TestAsArray:
         result = np.asarray(ser, dtype="M8[ns]")
 
         tm.assert_numpy_array_equal(result, expected)
+
+
+def test_to_numpy_non_keyword_deprecated(index_or_series):
+    obj = index_or_series([1, 2])
+    msg = (
+        rf"all arguments of {index_or_series.__name__}\.to_numpy except for the "
+        "argument 'dtype' will be keyword-only"
+    )
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        result = obj.to_numpy("float64", True)
+    tm.assert_numpy_array_equal(result, np.array([1.0, 2.0]))

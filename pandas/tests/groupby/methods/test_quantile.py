@@ -521,3 +521,29 @@ def test_groupby_quantile_all_nat_group():
         name="val",
     )
     tm.assert_series_equal(result, expected)
+
+
+@pytest.mark.parametrize("keys", ["sorted", "unsorted", "unsorted_with_na"])
+@pytest.mark.parametrize("order", ["C", "F"])
+@pytest.mark.parametrize("dropna", [True, False])
+def test_groupby_quantile_matches_per_group(keys, order, dropna):
+    # GH#72293
+    rng = np.random.default_rng(2)
+    n = 100
+    key = rng.integers(0, 5, n).astype(float)
+    if keys == "sorted":
+        key = np.sort(key)
+    elif keys == "unsorted_with_na":
+        key[rng.random(n) < 0.2] = np.nan
+    arr = np.asarray(rng.standard_normal((n, 3)), order=order)
+    arr[rng.random((n, 3)) < 0.2] = np.nan
+    df = pd.DataFrame(arr, columns=["a", "b", "c"])
+    df["key"] = key
+    gb = df.groupby("key", dropna=dropna)
+
+    result = gb.quantile([0.25, 0.5])
+    expected = pd.concat(
+        {name: group[["a", "b", "c"]].quantile([0.25, 0.5]) for name, group in gb},
+        names=["key", None],
+    )
+    tm.assert_frame_equal(result, expected)

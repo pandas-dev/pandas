@@ -31,9 +31,11 @@ from pandas.compat.numpy import function as nv
 from pandas.errors import Pandas4Warning
 from pandas.util._decorators import (
     cache_readonly,
+    deprecate_nonkeyword_arguments,
     set_module,
 )
 from pandas.util._exceptions import find_stack_level
+from pandas.util._validators import validate_scalar_ascending
 
 from pandas.core.dtypes.base import ExtensionDtype
 from pandas.core.dtypes.cast import maybe_unbox_numpy_scalar
@@ -943,6 +945,7 @@ class RangeIndex(Index):
         na_position: NaPosition = "last",
         key: Callable[..., Any] | None = None,
     ) -> Self | tuple[Self, np.ndarray]:
+        ascending = validate_scalar_ascending(ascending, "Index")
         if key is not None:
             return super().sort_values(
                 return_indexer=return_indexer,
@@ -1684,6 +1687,7 @@ class RangeIndex(Index):
 
         return self._shallow_copy(taken, name=self.name)
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def value_counts(
         self,
         normalize: bool = False,

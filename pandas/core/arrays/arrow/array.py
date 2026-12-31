@@ -4329,7 +4329,7 @@ class ArrowExtensionArray(
         *,
         qs: npt.NDArray[np.float64],
         interpolation: Literal["linear", "lower", "higher", "nearest", "midpoint"],
-        ids: npt.NDArray[np.intp],
+        sort_idx: npt.NDArray[np.intp] | None,
         ngroups: int,
         starts: npt.NDArray[np.int64],
         ends: npt.NDArray[np.int64],
@@ -4353,7 +4353,7 @@ class ArrowExtensionArray(
         result = values._groupby_quantile(
             qs=qs,
             interpolation=interpolation,
-            ids=ids,
+            sort_idx=sort_idx,
             ngroups=ngroups,
             starts=starts,
             ends=ends,
@@ -4725,8 +4725,7 @@ class ArrowExtensionArray(
         Raises ``AttributeError`` for non-duration dtypes so the duration
         component accessors (``_dt_days``, ``_dt_seconds``, etc.) are rejected
         for e.g. ``timestamp[pyarrow]`` instead of silently treating the
-        underlying int64 as a duration. The ``dt`` dispatcher turns this into
-        the usual "dt.<name> is not supported for <dtype>" error.
+        underlying int64 as a duration.
         """
         pa_type = self._pa_array.type
         if not pa.types.is_duration(pa_type):

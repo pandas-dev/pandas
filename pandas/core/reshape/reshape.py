@@ -460,10 +460,6 @@ def _unstack_multiple(
     index = data.index
     index = cast("MultiIndex", index)  # caller is responsible for checking
 
-    # GH 19966 Make sure if MultiIndexed index has tuple name, they will be
-    # recognised as a whole
-    if clocs in index.names:
-        clocs = [clocs]
     clocs = [index._get_level_number(i) for i in clocs]
 
     rlocs = [i for i in range(index.nlevels) if i not in clocs]
@@ -564,7 +560,11 @@ def unstack(
 def unstack(
     obj: Series | DataFrame, level, fill_value=None, sort: bool = True
 ) -> Series | DataFrame:
-    if isinstance(level, (tuple, list)):
+    # GH 19966 Make sure if MultiIndexed index has tuple name, they will be
+    # recognised as a whole
+    if isinstance(level, list) or (
+        isinstance(level, tuple) and level not in obj.index.names
+    ):
         if len(level) != 1:
             # _unstack_multiple only handles MultiIndexes,
             # and isn't needed for a single level
@@ -580,6 +580,7 @@ def unstack(
         if isinstance(obj.index, MultiIndex):
             return _unstack_frame(obj, level, fill_value=fill_value, sort=sort)
         else:
+            obj.index._validate_index_level(level)
             return obj.T.stack()
     elif not isinstance(obj.index, MultiIndex):
         # GH 36113
