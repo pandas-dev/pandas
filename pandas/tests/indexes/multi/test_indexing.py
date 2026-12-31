@@ -1052,6 +1052,61 @@ def test_get_locs_reordering(keys, expected):
     tm.assert_numpy_array_equal(result, expected)
 
 
+@pytest.mark.parametrize(
+    "labels, expected",
+    [
+        ([1, 1], [0, 2, 0, 2]),
+        ([2, 1, 2], [1, 0, 2, 1]),
+        ([np.nan, 1, np.nan], [3, 0, 2, 3]),
+        ([pd.NA, 1, None], [3, 0, 2, 3]),
+    ],
+)
+def test_get_locs_repeated_outer_labels(labels, expected):
+    # GH#53995
+    idx = pd.MultiIndex.from_arrays([[1, 2, 1, np.nan], [1, 0, 1, 2]])
+    result = idx.get_locs((labels,))
+    tm.assert_numpy_array_equal(result, np.array(expected, dtype=np.intp))
+
+
+@pytest.mark.parametrize(
+    "level, labels",
+    [
+        (pd.date_range("2020-01-01", periods=2), ["2020-01", "2020-01"]),
+        ([2**53, 2**53 + 1], np.array([2**53, 2**53 + 1] * 2, dtype="uint64")),
+    ],
+)
+def test_get_locs_repeated_outer_labels_scalar_lookup(level, labels):
+    # GH#53995
+    idx = pd.MultiIndex.from_product([level, ["a"]])
+    result = idx.get_locs((labels,))
+    tm.assert_numpy_array_equal(result, np.array([0, 1, 0, 1], dtype=np.intp))
+
+
+def test_get_locs_repeated_datetime_na():
+    # GH#53995
+    idx = pd.MultiIndex.from_arrays([pd.to_datetime(["2020-01-01", None]), [0, 1]])
+    result = idx.get_locs(([pd.NaT, None],))
+    tm.assert_numpy_array_equal(result, np.array([1, 1], dtype=np.intp))
+
+
+def test_loc_repeated_outer_labels():
+    # GH#53995
+    idx = pd.MultiIndex.from_tuples([("a", 1), (2, 0), ("a", 0)])
+    df = pd.DataFrame({"v": [1, 2, 3]}, index=idx)
+    labels = ["a", 2, "a"]
+    tm.assert_frame_equal(df.loc[(labels,), :], df.loc[labels])
+
+
+@pytest.mark.parametrize("size", [2, 10])
+def test_get_locs_repeated_outer_labels_after_slice(size):
+    # GH#53995 A slice can retain a larger level than the number of rows.
+    idx = pd.MultiIndex.from_product([range(size), [3, 4]])[:2]
+    result = idx.get_locs(([0, 0],))
+    tm.assert_numpy_array_equal(result, np.array([0, 1, 0, 1], dtype=np.intp))
+    with pytest.raises(KeyError, match="1"):
+        idx.get_locs(([1, 1],))
+
+
 def test_get_locs_list_like_basic():
     # GH#55786 - vectorized path for list-like keys
     idx = pd.MultiIndex.from_product([["a", "b"], [1, 2, 3]])
