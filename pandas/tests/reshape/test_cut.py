@@ -1043,3 +1043,11 @@ def test_cut_int_bins_datetime_max_in_last_bin(right, tz):
 
     result = pd.cut(ser - ser[0], 3, labels=False, right=right)
     tm.assert_series_equal(result, expected)
+
+
+@pytest.mark.parametrize("values", [[-1e308, 1e308], [1.797e308]])
+@pytest.mark.parametrize("right", [True, False])
+def test_cut_extreme_finite_float64_no_overflow(values, right):
+    # GH#73420
+    result = pd.cut(values, bins=2, right=right)
+    assert not result.isna().any()
