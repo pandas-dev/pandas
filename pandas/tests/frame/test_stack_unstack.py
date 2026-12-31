@@ -3492,3 +3492,13 @@ def test_unstack_list_of_levels_numpy_integer_names():
         columns=pd.MultiIndex.from_tuples([(1, "a"), (2, "b")], names=[1, 2]),
     )
     tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize("dtype", ["int64", "datetime64[ns]"])
+def test_unstack_empty_then_stack(dtype):
+    # GH#73115 the result of unstack has no columns, so it must not keep the dtype
+    index = pd.MultiIndex.from_arrays([[], []], names=["i", "j"])
+    ser = pd.Series([], index=index, dtype=dtype)
+    result = ser.unstack().stack()
+    expected = pd.Series([], index=index, dtype="float64")
+    tm.assert_series_equal(result, expected)

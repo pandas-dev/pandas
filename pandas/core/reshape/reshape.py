@@ -178,8 +178,9 @@ class _Unstacker:
                 zip(self._col_levels, self._col_label_codes, strict=True)
             ):
                 used = unique(codes[codes != -1])
-                unused = np.setdiff1d(np.arange(len(level)), used)
-                order = np.concatenate([used, unused])
+                is_unused = np.ones(len(level), dtype=bool)
+                is_unused[used] = False
+                order = np.concatenate([used, np.flatnonzero(is_unused)])
                 # Indexing with -1 (NA) reads the extra last entry, which stays -1.
                 new_codes = np.full(len(level) + 1, -1, dtype=np.intp)
                 new_codes[order] = np.arange(len(level))
@@ -218,7 +219,9 @@ class _Unstacker:
         if not self._is_presorted:
             # Entries in strictly increasing result order cannot repeat; otherwise
             # count the result cells actually filled.
-            if np.count_nonzero(self.source_positions != -1) < n:
+            filled = np.zeros(length * width, dtype=bool)
+            filled[self._block_order] = True
+            if np.count_nonzero(filled) < n:
                 raise ValueError("Index contains duplicate entries, cannot reshape")
         self._has_missing = n < length * width
 

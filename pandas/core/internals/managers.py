@@ -1886,6 +1886,10 @@ class BlockManager(libinternals.BlockManager, BaseBlockManager):
         new_index = unstacker.new_index
 
         width = unstacker.full_shape[1]
+        if width == 0:
+            # The result has no columns, so it must not have any blocks.
+            return BlockManager([], [new_columns, new_index], verify_integrity=False)
+
         new_blocks: list[Block] = []
         for blk in self.blocks:
             new_placement = blk.mgr_locs.tile_for_unstack(width)
