@@ -756,6 +756,14 @@ def test_replace_max_replacements(any_string_dtype):
     tm.assert_series_equal(result, expected)
 
 
+@pytest.mark.parametrize("case, flags", [(True, 0), (False, 0), (True, re.IGNORECASE)])
+def test_replace_zero_literal_replacements(any_string_dtype, case, flags):
+    # GH 73397
+    ser = pd.Series(["aaa", "AaA", None], dtype=any_string_dtype)
+    result = ser.str.replace("a", "b", n=0, regex=False, case=case, flags=flags)
+    tm.assert_series_equal(result, ser)
+
+
 def test_replace_mixed_object():
     ser = pd.Series(
         ["aBAD", np.nan, "bBAD", True, datetime(2011, 1, 1), "fooBAD", None, 1, 2.0]
