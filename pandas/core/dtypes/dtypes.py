@@ -133,8 +133,11 @@ class PandasExtensionDtype(ExtensionDtype):
     itemsize = 8
     base: DtypeObj | None = None
     isbuiltin = 0
-    isnative: bool = False
     _cache_dtypes: dict[str_type, PandasExtensionDtype] = {}
+
+    @property
+    def isnative(self) -> bool:
+        return False
 
     def __repr__(self) -> str_type:
         """
