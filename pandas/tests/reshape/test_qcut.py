@@ -391,7 +391,9 @@ def test_qcut_edge_on_observation(ser, q):
 
     expected = pd.Series([0] + [i for i in range(11) for _ in range(9)], dtype=np.intp)
     tm.assert_series_equal(result, expected)
-    assert (bins == ser[::9].to_numpy()).all()
+    tm.assert_numpy_array_equal(
+        np.asarray(bins), ser[::9].to_numpy(), check_dtype=False
+    )
 
 
 @pytest.mark.parametrize("quantile", [0.29, 0.57, 0.58])
