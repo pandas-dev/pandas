@@ -23,7 +23,10 @@ from pandas.compat import (
     WASM,
     is_platform_windows,
 )
-from pandas.errors import Pandas4Warning
+from pandas.errors import (
+    OutOfBoundsDatetime,
+    Pandas4Warning,
+)
 
 # Usually we wouldn't want this import in this test file (which is targeted at
 #  tslibs.parsing), but it is convenient to test the Timestamp constructor at
@@ -49,7 +52,7 @@ def test_parsing_tzlocal_deprecated():
     )
     dtstr = "Jan 15 2004 03:00 EST"
 
-    with tm.set_timezone("US/Eastern"):
+    with tm.set_timezone("America/New_York"):
         with pytest.raises(ValueError, match=msg):
             parse_datetime_string_with_reso(dtstr)
 
@@ -65,7 +68,9 @@ def test_parsing_tzlocal_deprecated():
     reason="requires a working tzset to set the system timezone",
 )
 @pytest.mark.parametrize("tzname", ["UTC", "GMT", "Z", "z"])
-@pytest.mark.parametrize("system_tz", ["US/Eastern", "Europe/London", "Africa/Abidjan"])
+@pytest.mark.parametrize(
+    "system_tz", ["America/New_York", "Europe/London", "Africa/Abidjan"]
+)
 def test_parsing_utc_tzname_not_tzlocal(tzname, system_tz):
     # GH#66827 these all denote a zero offset regardless of the system
     #  timezone, so they must parse the same way even when they happen to
@@ -106,6 +111,117 @@ def test_parse_datetime_string_with_reso_nanosecond_reso():
     # GH#46811
     parsed, reso = parse_datetime_string_with_reso("2022-04-20 09:19:19.123456789")
     assert reso == "nanosecond"
+
+
+@pytest.mark.parametrize(
+    "date_string, nanosecond",
+    [
+        ("january 1, 2016 02:03:04.12345689", 890),
+        ("Jan 1 2016 02:03:04.123456789", 789),
+        ("Jan 1 2016 02:03:04,123456789", 789),
+        ("Jan 1 2016 02:03:04.1234567891", 789),
+        ("Jan 1 2016 02:03:04.123456000", 0),
+        ("Jan 1 2016 020304.123456789", 789),
+        ("january 1, 2016 2h03m04.12345678", 780),
+        ("Jan 1 2016 2h 3.7654321m 4.123456789s", 789),
+    ],
+)
+def test_non_iso_string_keeps_nanoseconds(date_string, nanosecond):
+    # GH#64252
+    expected = pd.Timestamp("2016-01-01 02:03:04.123456").as_unit("ns")
+    expected += pd.Timedelta(nanosecond)
+
+    result = pd.Timestamp(date_string)
+    assert result == expected
+    assert result.unit == "ns"
+
+    result = pd.to_datetime([date_string])
+    tm.assert_index_equal(result, pd.DatetimeIndex([expected]))
+
+    parsed, reso = parse_datetime_string_with_reso(date_string)
+    assert parsed == expected
+    assert reso == "nanosecond"
+
+    assert pd.Period(date_string) == pd.Period(expected, freq="ns")
+
+
+@pytest.mark.parametrize("second, micros", [("4", 0), ("4.5", 500000)])
+@pytest.mark.parametrize("fraction", ["1234567", "0000001", "5000001"])
+@pytest.mark.parametrize("label", ["m", "M", " minutes"])
+def test_non_iso_string_fractional_minute(second, micros, fraction, label):
+    # GH#64252 digits of the minute are not nanoseconds
+    result = pd.Timestamp(f"Jan 1 2016 2h 3.{fraction}{label} {second}s")
+    assert result == datetime(2016, 1, 1, 2, 3, 4, micros)
+    assert result.unit == "us"
+
+
+def test_non_iso_string_fractional_hour():
+    # GH#64252 digits of the hour are not nanoseconds
+    result = pd.Timestamp("Jan 1 2016 2.0000001h 4s")
+    assert result == datetime(2016, 1, 1, 2, 0, 4)
+    assert result.unit == "us"
+
+
+def test_non_iso_string_nanoseconds_before_month_name():
+    # GH#64252 the "M" of the month is not a minute label
+    result = pd.Timestamp("02:03:04.123456789 March 1 2016")
+    assert result == pd.Timestamp("2016-03-01 02:03:04.123456789")
+
+
+def test_non_iso_string_nanoseconds_to_microsecond_dtype():
+    # GH#64252 same as with an ISO 8601 string
+    ser = pd.Series(["Jan 1 2016 02:03:04.123456789"])
+    with pytest.raises(ValueError, match="Cannot losslessly convert units"):
+        ser.astype("M8[us]")
+
+
+@pytest.mark.parametrize("offset", ["", "+00:00"])
+def test_non_iso_string_nanosecond_lower_bound(offset):
+    # GH#64252 the bound rounded down to microseconds is out of bounds
+    date_string = f"Sep 21 1677 00:12:43.145224193{offset}"
+    expected = pd.Timestamp.min.tz_localize(UTC if offset else None)
+
+    assert pd.Timestamp(date_string) == expected
+    parsed, reso = parse_datetime_string_with_reso(date_string)
+    assert parsed == expected
+    assert reso == "nanosecond"
+
+
+def test_non_iso_string_nanoseconds_out_of_bounds():
+    # GH#64252 same as with an ISO 8601 string
+    date_string = "Jan 1 3000 10:00:00.123456789"
+    msg = "Out of bounds nanosecond timestamp"
+    with pytest.raises(OutOfBoundsDatetime, match=msg):
+        pd.Timestamp(date_string)
+    with pytest.raises(OutOfBoundsDatetime, match=msg):
+        parse_datetime_string_with_reso(date_string)
+
+
+@pytest.mark.parametrize(
+    "fraction, micros", [("123456789", 123456), ("123000000", 123000)]
+)
+def test_string_without_year_nanoseconds(fraction, micros):
+    # GH#64252 the default year is out of bounds for nanoseconds
+    expected = datetime(1, 1, 1, 10, 0, 0, micros)
+    parsed, reso = parse_datetime_string_with_reso(f"10:00:00.{fraction}")
+    assert parsed == expected
+    assert reso == "microsecond"
+
+    result = pd.Timestamp(f"Jan 1 10:00:00.{fraction}")
+    assert result == expected
+    assert result.unit == "us"
+
+    # Timestamp uses the current date for a string with only a time
+    result = pd.Timestamp(f"10:00:00.{fraction}")
+    assert result.nanosecond == int(fraction[6:])
+    assert result.unit == "ns"
+
+
+def test_non_iso_string_decimal_comma_microsecond_reso():
+    # GH#64252
+    parsed, reso = parse_datetime_string_with_reso("Jan 1 2016 02:03:04,123456")
+    assert parsed == datetime(2016, 1, 1, 2, 3, 4, 123456)
+    assert reso == "microsecond"
 
 
 def test_parse_datetime_string_with_reso_invalid_type():

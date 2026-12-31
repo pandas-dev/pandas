@@ -11,7 +11,7 @@ import pandas._testing as tm
 class TestTruncate:
     def test_truncate_datetimeindex_tz(self):
         # GH 9243
-        idx = pd.date_range("4/1/2005", "4/30/2005", freq="D", tz="US/Pacific")
+        idx = pd.date_range("4/1/2005", "4/30/2005", freq="D", tz="America/Los_Angeles")
         s = pd.Series(range(len(idx)), index=idx)
         with pytest.raises(TypeError, match="Cannot compare tz-naive"):
             # GH#36148 as of 2.0 we require tzawareness compat

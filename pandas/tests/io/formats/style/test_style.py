@@ -309,13 +309,14 @@ def test_copy(comprehensive, render, deepcopy, mi_styler, mi_styler_comp):
                 assert id(getattr(s2, attr)) != id(getattr(styler, attr))
 
 
+class CustomStyler(Styler):
+    pass
+
+
 @pytest.mark.parametrize("deepcopy", [True, False])
 def test_inherited_copy(mi_styler, deepcopy):
     # Ensure that the inherited class is preserved when a Styler object is copied.
     # GH 52728
-    class CustomStyler(Styler):
-        pass
-
     custom_styler = CustomStyler(mi_styler.data)
     custom_styler_copy = (
         copy.deepcopy(custom_styler) if deepcopy else copy.copy(custom_styler)

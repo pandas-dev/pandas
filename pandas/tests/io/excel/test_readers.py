@@ -193,6 +193,17 @@ def test_read_excel_default_engine_deprecated(datapath, ext):
             pd.read_excel(path)
 
 
+@td.skip_if_no("openpyxl")
+@pytest.mark.parametrize("verbose", [True, False])
+def test_read_excel_verbose_deprecated(datapath, verbose, capsys):
+    # GH#73113
+    path = datapath("io", "data", "excel", "test1.xlsx")
+    msg = "The 'verbose' argument is deprecated"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        pd.read_excel(path, engine="openpyxl", verbose=verbose)
+    assert ("Reading sheet 0" in capsys.readouterr().out) is verbose
+
+
 class TestReaders:
     @pytest.mark.parametrize("col", [[True, None, False], [True], [True, False]])
     def test_read_excel_type_check(self, col, tmp_excel, read_ext):
@@ -1166,14 +1177,6 @@ class TestReaders:
 
     def test_reader_seconds(self, request, engine, read_ext):
         xfail_datetimes_with_pyxlsb(engine, request)
-
-        # GH 55045
-        if engine == "calamine" and read_ext == ".ods":
-            request.applymarker(
-                pytest.mark.xfail(
-                    reason="ODS file contains bad datetime (seconds as text)"
-                )
-            )
 
         # Test reading times with and without milliseconds. GH5945.
         expected = pd.DataFrame.from_dict(

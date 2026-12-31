@@ -6,10 +6,10 @@
 Enhancing performance
 *********************
 
-In this part of the tutorial, we will investigate how to speed up certain
-functions operating on pandas :class:`DataFrame` using Cython, Numba and :func:`pandas.eval`.
-Generally, using Cython and Numba can offer a larger speedup than using :func:`pandas.eval`
-but will require a lot more code.
+This guide shows how to speed up some operations on pandas
+:class:`DataFrame` objects with Cython, Numba, and :func:`pandas.eval`.
+Cython and Numba can offer larger speedups than ``pandas.eval``, but usually
+require more code.
 
 .. note::
 
@@ -24,13 +24,12 @@ but will require a lot more code.
 Cython (writing C extensions for pandas)
 ----------------------------------------
 
-For many use cases writing pandas in pure Python and NumPy is sufficient. In some
-computationally heavy applications however, it can be possible to achieve sizable
-speed-ups by offloading work to `cython <https://cython.org/>`__.
+Pure Python and NumPy are fast enough for many tasks. For computationally
+intensive tasks, you may be able to speed up your code by using
+`Cython <https://cython.org/>`__.
 
-This tutorial assumes you have refactored as much as possible in Python, for example
-by trying to remove for-loops and making use of NumPy vectorization. It's always worth
-optimising in Python first.
+Before using Cython, first optimize your Python code. For example, remove
+unnecessary loops and use NumPy vectorization where possible.
 
 This tutorial walks through a "typical" process of cythonizing a slow computation.
 We use an `example from the Cython documentation <https://docs.cython.org/en/latest/src/quickstart/cythonize.html>`__
@@ -85,8 +84,8 @@ using the `prun ipython magic function <https://ipython.readthedocs.io/en/stable
    # most time consuming 4 calls
    %prun -l 4 df.apply(lambda x: integrate_f(x['a'], x['b'], x['N']), axis=1)
 
-By far the majority of time is spend inside either ``integrate_f`` or ``f``,
-hence we'll concentrate our efforts cythonizing these two functions.
+Most of the time is spent in ``integrate_f`` and ``f``, so we'll focus on
+cythonizing these two functions.
 
 .. _enhancingperf.plain:
 
@@ -200,7 +199,7 @@ of ``integrate_f_typed`` applied over each row. Looping over an ``ndarray`` is f
 in Cython than looping over a :class:`Series` object.
 
 Since ``apply_integrate_f`` is typed to accept an ``np.ndarray``, :meth:`Series.to_numpy`
-calls are needed to utilize this function.
+calls are needed to use this function.
 
 .. ipython:: python
 
@@ -746,6 +745,7 @@ computation. The two lines are two different engines.
     The eval-perf.png figure below was generated with /doc/scripts/eval_performance.py
 
 .. image:: ../_static/eval-perf.png
+   :alt: Line chart comparing pandas.eval execution time for Python and numexpr engines
 
 You will only see the performance benefits of using the ``numexpr`` engine with :func:`pandas.eval` if your :class:`~pandas.DataFrame`
 has more than approximately 100,000 rows. Even then, the benefit depends on expression complexity:

@@ -29,7 +29,11 @@ from pandas.errors import (
     Pandas4Warning,
     SpecificationError,
 )
-from pandas.util._decorators import set_module
+from pandas.errors.messages import REDUCTION_MESSAGE
+from pandas.util._decorators import (
+    deprecate_nonkeyword_arguments,
+    set_module,
+)
 from pandas.util._exceptions import find_stack_level
 
 from pandas.core.dtypes.cast import infer_dtype_from_scalar
@@ -792,7 +796,7 @@ class SeriesGroupBy(GroupBy[Series]):
             # rank's kwargs (e.g. ties_method) don't map onto Series.rank
             if how == "rank":
                 raise TypeError(
-                    f"{how} is not supported for {obj.dtype} dtype"
+                    REDUCTION_MESSAGE.format(dtype=obj.dtype, name=how)
                 ) from err
             # raises for numeric_only=True with a non-numeric dtype
             self._get_data_to_aggregate(numeric_only=numeric_only, name=how)
@@ -1037,6 +1041,7 @@ class SeriesGroupBy(GroupBy[Series]):
             percentiles=percentiles, include=include, exclude=exclude
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def value_counts(
         self,
         normalize: bool = False,
@@ -1367,6 +1372,7 @@ class SeriesGroupBy(GroupBy[Series]):
         result = self._op_via_apply("take", indices=indices, **kwargs)
         return result
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def skew(
         self,
         skipna: bool = True,
@@ -1447,6 +1453,7 @@ class SeriesGroupBy(GroupBy[Series]):
             "skew", alt=None, skipna=skipna, numeric_only=numeric_only, **kwargs
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def kurt(
         self,
         skipna: bool = True,
@@ -1523,7 +1530,7 @@ class SeriesGroupBy(GroupBy[Series]):
         def alt(obj):
             # This should not be reached since the cython path should raise
             #  TypeError and not NotImplementedError.
-            raise TypeError(f"'kurt' is not supported for dtype={obj.dtype}")
+            raise TypeError(REDUCTION_MESSAGE.format(dtype=obj.dtype, name="kurt"))
 
         return self._cython_agg_general(
             "kurt", alt=alt, skipna=skipna, numeric_only=numeric_only, **kwargs
@@ -1691,6 +1698,7 @@ class SeriesGroupBy(GroupBy[Series]):
         result = self._python_apply_general(f, data, not_indexed_same=True)
         return result
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def idxmin(self, skipna: bool = True) -> Series:
         """
         Return the row label of the minimum value.
@@ -1752,6 +1760,7 @@ class SeriesGroupBy(GroupBy[Series]):
         """
         return self._idxmax_idxmin("idxmin", skipna=skipna)
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def idxmax(self, skipna: bool = True) -> Series:
         """
         Return the row label of the maximum value.
@@ -2281,8 +2290,8 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
         - The keywords are the *output* column names
         - The values are tuples whose first element is the column to select
           and the second element is the aggregation to apply to that column.
-          Pandas provides the ``pandas.NamedAgg`` namedtuple with the fields
-          ``['column', 'aggfunc']`` to make it clearer what the arguments are.
+          pandas provides the ``pandas.NamedAgg`` dataclass with the fields
+          ``column`` and ``aggfunc`` to make it clearer what the arguments are.
           As usual, the aggregation can be a callable or a string alias.
 
         See :ref:`groupby.aggregate.named` for more.
@@ -2523,7 +2532,7 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
                 # rank's kwargs (e.g. ties_method) don't map onto Series.rank
                 if how == "rank":
                     raise TypeError(
-                        f"{how} is not supported for {bvalues.dtype} dtype"
+                        REDUCTION_MESSAGE.format(dtype=bvalues.dtype, name=how)
                     ) from err
                 return self._transform_py_fallback(how, bvalues, **kwargs)
 
@@ -3178,6 +3187,7 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
             res_df = self._insert_inaxis_grouper(res_df)
         return res_df
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def nunique(self, dropna: bool = True) -> DataFrame:
         """
         Return DataFrame with counts of unique elements in each position.
@@ -3235,6 +3245,7 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
         """
         return self._apply_to_column_groupbys(lambda sgb: sgb.nunique(dropna))
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def idxmax(
         self,
         skipna: bool = True,
@@ -3310,6 +3321,7 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
         """
         return self._idxmax_idxmin("idxmax", numeric_only=numeric_only, skipna=skipna)
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def idxmin(
         self,
         skipna: bool = True,
@@ -3464,6 +3476,7 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
             percentiles=percentiles, include=include, exclude=exclude
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "subset"])
     def value_counts(
         self,
         subset: Sequence[Hashable] | None = None,
@@ -3692,6 +3705,7 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
         result = self._op_via_apply("take", indices=indices, **kwargs)
         return result
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def skew(
         self,
         skipna: bool = True,
@@ -3771,12 +3785,13 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
         def alt(obj):
             # This should not be reached since the cython path should raise
             #  TypeError and not NotImplementedError.
-            raise TypeError(f"'skew' is not supported for dtype={obj.dtype}")
+            raise TypeError(REDUCTION_MESSAGE.format(dtype=obj.dtype, name="skew"))
 
         return self._cython_agg_general(
             "skew", alt=alt, skipna=skipna, numeric_only=numeric_only, **kwargs
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def kurt(
         self,
         skipna: bool = True,
@@ -4053,10 +4068,10 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
         See Also
         --------
         Series.cov : Compute covariance with another Series.
-        core.window.ewm.ExponentialMovingWindow.cov : Exponential weighted sample
+        api.typing.ExponentialMovingWindow.cov : Exponential weighted sample
             covariance.
-        core.window.expanding.Expanding.cov : Expanding sample covariance.
-        core.window.rolling.Rolling.cov : Rolling sample covariance.
+        api.typing.Expanding.cov : Expanding sample covariance.
+        api.typing.Rolling.cov : Rolling sample covariance.
 
         Notes
         -----
@@ -4344,6 +4359,7 @@ def _wrap_transform_general_frame(
         assert isinstance(res_frame, DataFrame)
         return res_frame
     elif isinstance(res, DataFrame) and not res.index.is_(group.index):
-        return res._align_frame(group)[0]
+        # columns are aligned after concatenating all groups
+        return res.reindex(index=group.index)
     else:
         return res

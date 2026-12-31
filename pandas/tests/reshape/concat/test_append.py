@@ -312,7 +312,9 @@ class TestAppend:
 
         # mismatched tz
         other = (
-            pd.Series({"a": pd.NaT}, dtype="datetime64[ns, US/Pacific]").to_frame().T
+            pd.Series({"a": pd.NaT}, dtype="datetime64[ns, America/Los_Angeles]")
+            .to_frame()
+            .T
         )
         result = pd.concat([df, other], ignore_index=True)
         expected = pd.DataFrame({"a": [pd.NaT]}).astype(object)

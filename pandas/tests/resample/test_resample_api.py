@@ -7,6 +7,7 @@ import pytest
 from pandas._libs import lib
 from pandas._libs.tslibs import Day
 from pandas.errors import Pandas4Warning
+from pandas.errors.messages import REDUCTION_MESSAGE
 
 import pandas as pd
 import pandas._testing as tm
@@ -215,6 +216,23 @@ def test_select_bad_cols(key, test_frame):
         g[key]
 
 
+@pytest.mark.parametrize("by", [None, "g"])
+def test_resample_column_named_cache(by):
+    # GH#73222 a column with this name used to cause a segfault
+    df = pd.DataFrame(
+        {"_cache": [1, 2, 3, 4], "g": [1, 1, 1, 1]},
+        index=date_range("2020-01-01", periods=4, freq="12h"),
+    )
+    obj = df if by is None else df.groupby(by)
+    result = obj.resample("D").sum()
+    index = date_range("2020-01-01", periods=2, freq="D")
+    expected = pd.DataFrame({"_cache": [3, 7], "g": [2, 2]}, index=index)
+    if by is not None:
+        expected = expected[["_cache"]]
+        expected.index = pd.MultiIndex.from_arrays([[1, 1], index], names=["g", None])
+    tm.assert_frame_equal(result, expected)
+
+
 def test_attribute_access(test_frame):
     r = test_frame.resample("h")
     tm.assert_series_equal(r.A.sum(), r["A"].sum())
@@ -247,7 +265,7 @@ def tests_raises_on_nuisance(test_frame, using_infer_string):
     expected = r[["A", "B", "C"]].mean()
     msg = re.escape("agg function failed [how->mean,dtype->")
     if using_infer_string:
-        msg = "dtype 'str' does not support operation 'mean'"
+        msg = REDUCTION_MESSAGE.format(dtype="str", name="mean")
     with pytest.raises(TypeError, match=msg):
         r.mean()
     result = r.mean(numeric_only=True)
@@ -345,6 +363,32 @@ def test_transform_frame(on):
     r = df.resample("20min", on=on)
     result = r.transform("mean")
     tm.assert_frame_equal(result, expected)
+
+
+def test_transform_arg_deprecated(_test_series):
+    # GH#40112
+    r = _test_series.resample("20min")
+    expected = r.transform(func="mean")
+    with tm.assert_produces_warning(
+        Pandas4Warning, match="`arg` has been renamed to `func`"
+    ):
+        result = r.transform(arg="mean")
+    tm.assert_series_equal(result, expected)
+
+
+def test_transform_arg_passed_to_func(_test_series):
+    # GH#40112 with func given, `arg` is a keyword for the UDF
+    r = _test_series.resample("20min")
+    result = r.transform(lambda x, arg: x + arg, arg=10)
+    tm.assert_series_equal(result, _test_series + 10)
+
+
+@pytest.mark.parametrize("kwargs", [{}, {"func": None}])
+def test_transform_func_required(_test_series, kwargs):
+    r = _test_series.resample("20min")
+    msg = "missing 1 required positional argument: 'func'"
+    with pytest.raises(TypeError, match=msg):
+        r.transform(**kwargs)
 
 
 @pytest.mark.parametrize(
@@ -890,9 +934,8 @@ def test_selection_api_validation():
     tm.assert_frame_equal(exp, result)
 
     exp.index.name = "d"
-    with pytest.raises(
-        TypeError, match="datetime64 type does not support operation 'sum'"
-    ):
+    msg = re.escape(REDUCTION_MESSAGE.format(dtype="datetime64[us]", name="sum"))
+    with pytest.raises(TypeError, match=msg):
         df.resample("2D", level="d").sum()
     result = df.resample("2D", level="d").sum(numeric_only=True)
     tm.assert_frame_equal(exp, result)
@@ -1084,10 +1127,10 @@ def test_frame_downsample_method(
             klass = TypeError
             msg = re.escape(f"agg function failed [how->{method},dtype->")
             if using_infer_string:
-                msg = f"dtype 'str' does not support operation '{method}'"
+                msg = REDUCTION_MESSAGE.format(dtype="str", name=method)
         elif method in ["sum", "std", "sem"] and using_infer_string:
             klass = TypeError
-            msg = f"dtype 'str' does not support operation '{method}'"
+            msg = REDUCTION_MESSAGE.format(dtype="str", name=method)
         else:
             klass = ValueError
             msg = expected_data
@@ -1141,7 +1184,7 @@ def test_series_downsample_method(
     elif method == "prod":
         msg = re.escape("agg function failed [how->prod,dtype->")
         if using_infer_string:
-            msg = "dtype 'str' does not support operation 'prod'"
+            msg = REDUCTION_MESSAGE.format(dtype="str", name="prod")
         with pytest.raises(TypeError, match=msg):
             func(**kwargs)
 
@@ -1228,3 +1271,37 @@ def test_resample_ohlc_numeric_only(periods):
     result = df.resample("D").ohlc(numeric_only=True)
     expected = df[["num"]].resample("D").ohlc()
     tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize("groupby", [True, False])
+@pytest.mark.parametrize(
+    "method, args",
+    [
+        ("sum", (False,)),
+        ("prod", (False,)),
+        ("min", (False,)),
+        ("max", (False,)),
+        ("first", (False,)),
+        ("last", (False,)),
+        ("median", (False,)),
+        ("mean", (False,)),
+        ("std", (1,)),
+        ("var", (1,)),
+        ("sem", (1,)),
+        ("ohlc", (False,)),
+        ("ffill", (None,)),
+        ("bfill", (None,)),
+        ("nearest", (None,)),
+    ],
+)
+def test_positional_args_deprecated(method, args, groupby):
+    index = date_range("2020-01-01", periods=4, freq="D")
+    df = pd.DataFrame({"a": [1, 1, 2, 2], "b": [1.0, 2.0, 3.0, 5.0]}, index=index)
+    if groupby:
+        rs = df.groupby("a")["b"].resample("12h")
+    else:
+        rs = df["b"].resample("12h")
+    msg = f"all arguments of {type(rs).__name__}.{method} "
+    with tm.assert_produces_warning(Pandas4Warning, match=msg) as record:
+        getattr(rs, method)(*args)
+    assert len(record) == 1

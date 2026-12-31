@@ -251,7 +251,7 @@ class TestArithmetic:
         # GH#13043
         ser = pd.Series(
             [
-                pd.Timestamp("2015-01-01", tz="US/Eastern"),
+                pd.Timestamp("2015-01-01", tz="America/New_York"),
                 pd.Timestamp("2015-01-01", tz="Asia/Tokyo"),
             ],
             name="xxx",
@@ -260,7 +260,7 @@ class TestArithmetic:
 
         exp = pd.Series(
             [
-                pd.Timestamp("2015-01-02", tz="US/Eastern"),
+                pd.Timestamp("2015-01-02", tz="America/New_York"),
                 pd.Timestamp("2015-01-02", tz="Asia/Tokyo"),
             ],
             name="xxx",
@@ -271,7 +271,7 @@ class TestArithmetic:
         # object series & object series
         ser2 = pd.Series(
             [
-                pd.Timestamp("2015-01-03", tz="US/Eastern"),
+                pd.Timestamp("2015-01-03", tz="America/New_York"),
                 pd.Timestamp("2015-01-05", tz="Asia/Tokyo"),
             ],
             name="xxx",

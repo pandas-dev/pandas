@@ -20,7 +20,7 @@ class TestDataFrameToXArray:
                 "e": [True, False, True, False],
                 "f": pd.Categorical(list("abcd")),
                 "g": pd.date_range("20130101", periods=4),
-                "h": pd.date_range("20130101", periods=4, tz="US/Eastern"),
+                "h": pd.date_range("20130101", periods=4, tz="America/New_York"),
             }
         )
 

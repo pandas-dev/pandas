@@ -4,6 +4,7 @@ import datetime
 from functools import partial
 from typing import (
     TYPE_CHECKING,
+    Literal,
     cast,
 )
 
@@ -11,7 +12,11 @@ import numpy as np
 
 from pandas._libs.tslibs import Timedelta
 import pandas._libs.window.aggregations as window_aggregations
-from pandas.util._decorators import set_module
+from pandas.errors import Pandas4Warning
+from pandas.util._decorators import (
+    deprecate_nonkeyword_arguments,
+    set_module,
+)
 
 from pandas.core.dtypes.common import (
     is_datetime64_dtype,
@@ -411,7 +416,9 @@ class ExponentialMovingWindow(BaseWindow):
         return ExponentialMovingWindowIndexer()
 
     def online(
-        self, engine: str = "numba", engine_kwargs=None
+        self,
+        engine: str = "numba",
+        engine_kwargs: dict[str, bool] | None = None,
     ) -> OnlineExponentialMovingWindow:
         """
         Return an ``OnlineExponentialMovingWindow`` object to calculate
@@ -533,11 +540,12 @@ class ExponentialMovingWindow(BaseWindow):
 
     agg = aggregate
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def mean(
         self,
         numeric_only: bool = False,
-        engine=None,
-        engine_kwargs=None,
+        engine: Literal["cython", "numba"] | None = None,
+        engine_kwargs: dict[str, bool] | None = None,
     ):
         """
         Calculate the ewm (exponential weighted moment) mean.
@@ -623,11 +631,12 @@ class ExponentialMovingWindow(BaseWindow):
         else:
             raise ValueError("engine must be either 'numba' or 'cython'")
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def sum(
         self,
         numeric_only: bool = False,
-        engine=None,
-        engine_kwargs=None,
+        engine: Literal["cython", "numba"] | None = None,
+        engine_kwargs: dict[str, bool] | None = None,
     ):
         """
         Calculate the ewm (exponential weighted moment) sum.
@@ -715,6 +724,7 @@ class ExponentialMovingWindow(BaseWindow):
         else:
             raise ValueError("engine must be either 'numba' or 'cython'")
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def std(self, bias: bool = False, numeric_only: bool = False):
         """
         Calculate the ewm (exponential weighted moment) standard deviation.
@@ -765,6 +775,7 @@ class ExponentialMovingWindow(BaseWindow):
             raise NotImplementedError("std is not implemented with times")
         return zsqrt(self.var(bias=bias, numeric_only=numeric_only))
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def var(self, bias: bool = False, numeric_only: bool = False):
         """
         Calculate the ewm (exponential weighted moment) variance.
@@ -818,6 +829,7 @@ class ExponentialMovingWindow(BaseWindow):
 
         return self._apply(var_func, name="var", numeric_only=numeric_only)
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def cov(
         self,
         other: DataFrame | Series | None = None,
@@ -914,6 +926,7 @@ class ExponentialMovingWindow(BaseWindow):
             self._selected_obj, other, pairwise, cov_func, numeric_only
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def corr(
         self,
         other: DataFrame | Series | None = None,

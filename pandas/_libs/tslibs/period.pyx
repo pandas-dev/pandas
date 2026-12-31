@@ -1364,6 +1364,9 @@ cdef str period_format(
         return _period_strftime(value, freq, prepared_fmt[0], prepared_fmt[1], dts)
 
 
+_no_input = object()
+
+
 cdef _warn_period_strftime_n_deprecated():
     import warnings
 
@@ -3278,7 +3281,7 @@ cdef class _Period(PeriodMixin):
         object_state = None, self._freq, self.ordinal
         return (Period, object_state)
 
-    def strftime(self, fmt: str | None) -> str:
+    def strftime(self, format=_no_input, *, fmt=_no_input) -> str:
         r"""
         Returns a formatted string representation of the :class:`Period`.
 
@@ -3286,7 +3289,7 @@ cdef class _Period(PeriodMixin):
             The ``%n`` directive for nanoseconds is deprecated; use ``%N`` instead.
             ``%n`` conflicts with the POSIX standard meaning of a newline character.
 
-        ``fmt`` must be ``None`` or a string containing one or several directives.
+        ``format`` must be ``None`` or a string containing one or several directives.
         When ``None``, the format will be determined from the frequency of the Period.
         The method recognizes the same directives as the :func:`time.strftime`
         function of the standard Python distribution, as well as the specific
@@ -3402,9 +3405,15 @@ cdef class _Period(PeriodMixin):
 
         Parameters
         ----------
+        format : str or None
+            String containing the desired format directives. If ``None``, the
+            format is determined based on the Period's frequency.
         fmt : str or None
             String containing the desired format directives. If ``None``, the
             format is determined based on the Period's frequency.
+
+            .. deprecated:: 3.2.0
+               Use ``format`` instead.
 
         See Also
         --------
@@ -3462,10 +3471,25 @@ cdef class _Period(PeriodMixin):
         >>> a.strftime('%b. %d, %Y was a %A')
         'Jan. 01, 2001 was a Monday'
         """
-        if isinstance(fmt, str) and "%n" in fmt.replace("%%", ""):
+        if fmt is not _no_input:
+            if format is not _no_input:
+                raise TypeError("Cannot pass both 'format' and 'fmt'.")
+            from pandas.errors import Pandas4Warning
+
+            warnings.warn(
+                "The 'fmt' keyword in Period.strftime is deprecated and will be "
+                "removed in a future version. Use 'format' instead.",
+                Pandas4Warning,
+                stacklevel=find_stack_level(),
+            )
+            format = fmt
+        elif format is _no_input:
+            raise TypeError("strftime() missing required argument: 'format'")
+
+        if isinstance(format, str) and "%n" in format.replace("%%", ""):
             _warn_period_strftime_n_deprecated()
         base = self._dtype._dtype_code
-        return period_format(self.ordinal, base, fmt)
+        return period_format(self.ordinal, base, format)
 
 
 @set_module("pandas")

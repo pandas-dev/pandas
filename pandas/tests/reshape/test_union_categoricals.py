@@ -25,9 +25,9 @@ class TestUnionCategoricals:
                 pd.date_range("2014-01-01", "2014-01-07"),
             ),
             (
-                pd.date_range("2014-01-01", "2014-01-05", tz="US/Central"),
-                pd.date_range("2014-01-06", "2014-01-07", tz="US/Central"),
-                pd.date_range("2014-01-01", "2014-01-07", tz="US/Central"),
+                pd.date_range("2014-01-01", "2014-01-05", tz="America/Chicago"),
+                pd.date_range("2014-01-06", "2014-01-07", tz="America/Chicago"),
+                pd.date_range("2014-01-01", "2014-01-07", tz="America/Chicago"),
             ),
             (
                 pd.period_range("2014-01-01", "2014-01-05"),

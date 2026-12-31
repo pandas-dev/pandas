@@ -241,12 +241,12 @@ class TestDatetimeTZDtype(Base):
         """
         Class level fixture of dtype for TestDatetimeTZDtype
         """
-        return DatetimeTZDtype("ns", "US/Eastern")
+        return DatetimeTZDtype("ns", "America/New_York")
 
     def test_alias_to_unit_raises(self):
         # 23990
         with pytest.raises(ValueError, match="Passing a dtype alias"):
-            DatetimeTZDtype("datetime64[ns, US/Central]")
+            DatetimeTZDtype("datetime64[ns, America/Chicago]")
 
     def test_alias_to_unit_bad_alias_raises(self):
         # 23990
@@ -262,7 +262,7 @@ class TestDatetimeTZDtype(Base):
 
     def test_hash_vs_equality(self, dtype):
         # make sure that we satisfy is semantics
-        dtype2 = DatetimeTZDtype("ns", "US/Eastern")
+        dtype2 = DatetimeTZDtype("ns", "America/New_York")
         dtype3 = DatetimeTZDtype(dtype2)
         assert dtype == dtype2
         assert dtype2 == dtype
@@ -270,25 +270,25 @@ class TestDatetimeTZDtype(Base):
         assert hash(dtype) == hash(dtype2)
         assert hash(dtype) == hash(dtype3)
 
-        dtype4 = DatetimeTZDtype("ns", "US/Central")
+        dtype4 = DatetimeTZDtype("ns", "America/Chicago")
         assert dtype2 != dtype4
         assert hash(dtype2) != hash(dtype4)
 
     def test_construction_non_nanosecond(self):
-        res = DatetimeTZDtype("ms", "US/Eastern")
+        res = DatetimeTZDtype("ms", "America/New_York")
         assert res.unit == "ms"
         assert res._creso == NpyDatetimeUnit.NPY_FR_ms.value
         assert res.str == "|M8[ms]"
-        assert str(res) == "datetime64[ms, US/Eastern]"
+        assert str(res) == "datetime64[ms, America/New_York]"
         assert res.base == np.dtype("M8[ms]")
 
     def test_day_not_supported(self):
         msg = "DatetimeTZDtype only supports s, ms, us, ns units"
         with pytest.raises(ValueError, match=msg):
-            DatetimeTZDtype("D", "US/Eastern")
+            DatetimeTZDtype("D", "America/New_York")
 
     def test_subclass(self):
-        a = DatetimeTZDtype.construct_from_string("datetime64[ns, US/Eastern]")
+        a = DatetimeTZDtype.construct_from_string("datetime64[ns, America/New_York]")
         b = DatetimeTZDtype.construct_from_string("datetime64[ns, CET]")
 
         assert issubclass(type(a), type(b))
@@ -297,16 +297,18 @@ class TestDatetimeTZDtype(Base):
         msg = "is_datetime64tz_dtype is deprecated"
         with tm.assert_produces_warning(Pandas4Warning, match=msg):
             assert is_datetime64tz_dtype(dtype)
-            assert is_datetime64tz_dtype("datetime64[ns, US/Eastern]")
+            assert is_datetime64tz_dtype("datetime64[ns, America/New_York]")
         assert is_datetime64_any_dtype(dtype)
-        assert is_datetime64_any_dtype("datetime64[ns, US/Eastern]")
+        assert is_datetime64_any_dtype("datetime64[ns, America/New_York]")
         assert is_datetime64_ns_dtype(dtype)
-        assert is_datetime64_ns_dtype("datetime64[ns, US/Eastern]")
+        assert is_datetime64_ns_dtype("datetime64[ns, America/New_York]")
         assert not is_datetime64_dtype(dtype)
-        assert not is_datetime64_dtype("datetime64[ns, US/Eastern]")
+        assert not is_datetime64_dtype("datetime64[ns, America/New_York]")
 
     def test_construction_from_string(self, dtype):
-        result = DatetimeTZDtype.construct_from_string("datetime64[ns, US/Eastern]")
+        result = DatetimeTZDtype.construct_from_string(
+            "datetime64[ns, America/New_York]"
+        )
         assert is_dtype_equal(dtype, result)
 
     @pytest.mark.parametrize(
@@ -333,33 +335,34 @@ class TestDatetimeTZDtype(Base):
     def test_is_dtype(self, dtype):
         assert not DatetimeTZDtype.is_dtype(None)
         assert DatetimeTZDtype.is_dtype(dtype)
-        assert DatetimeTZDtype.is_dtype("datetime64[ns, US/Eastern]")
-        assert DatetimeTZDtype.is_dtype("M8[ns, US/Eastern]")
+        assert DatetimeTZDtype.is_dtype("datetime64[ns, America/New_York]")
+        assert DatetimeTZDtype.is_dtype("M8[ns, America/New_York]")
         assert not DatetimeTZDtype.is_dtype("foo")
-        assert DatetimeTZDtype.is_dtype(DatetimeTZDtype("ns", "US/Pacific"))
+        assert DatetimeTZDtype.is_dtype(DatetimeTZDtype("ns", "America/Los_Angeles"))
         assert not DatetimeTZDtype.is_dtype(np.float64)
 
     def test_equality(self, dtype):
-        assert is_dtype_equal(dtype, "datetime64[ns, US/Eastern]")
-        assert is_dtype_equal(dtype, "M8[ns, US/Eastern]")
-        assert is_dtype_equal(dtype, DatetimeTZDtype("ns", "US/Eastern"))
+        assert is_dtype_equal(dtype, "datetime64[ns, America/New_York]")
+        assert is_dtype_equal(dtype, "M8[ns, America/New_York]")
+        assert is_dtype_equal(dtype, DatetimeTZDtype("ns", "America/New_York"))
         assert not is_dtype_equal(dtype, "foo")
         assert not is_dtype_equal(dtype, DatetimeTZDtype("ns", "CET"))
         assert not is_dtype_equal(
-            DatetimeTZDtype("ns", "US/Eastern"), DatetimeTZDtype("ns", "US/Pacific")
+            DatetimeTZDtype("ns", "America/New_York"),
+            DatetimeTZDtype("ns", "America/Los_Angeles"),
         )
 
         # numpy compat
         assert is_dtype_equal(np.dtype("M8[ns]"), "datetime64[ns]")
 
-        assert dtype == "M8[ns, US/Eastern]"
+        assert dtype == "M8[ns, America/New_York]"
 
     def test_basic(self, dtype):
         msg = "is_datetime64tz_dtype is deprecated"
         with tm.assert_produces_warning(DeprecationWarning, match=msg):
             assert is_datetime64tz_dtype(dtype)
 
-        dr = pd.date_range("20130101", periods=3, tz="US/Eastern")
+        dr = pd.date_range("20130101", periods=3, tz="America/New_York")
         s = pd.Series(dr, name="A")
 
         # dtypes
@@ -370,16 +373,16 @@ class TestDatetimeTZDtype(Base):
             assert not is_datetime64tz_dtype(1.0)
 
     def test_dst(self):
-        dr1 = pd.date_range("2013-01-01", periods=3, tz="US/Eastern")
+        dr1 = pd.date_range("2013-01-01", periods=3, tz="America/New_York")
         s1 = pd.Series(dr1, name="A")
         assert isinstance(s1.dtype, DatetimeTZDtype)
 
-        dr2 = pd.date_range("2013-08-01", periods=3, tz="US/Eastern")
+        dr2 = pd.date_range("2013-08-01", periods=3, tz="America/New_York")
         s2 = pd.Series(dr2, name="A")
         assert isinstance(s2.dtype, DatetimeTZDtype)
         assert s1.dtype == s2.dtype
 
-    @pytest.mark.parametrize("tz", ["UTC", "US/Eastern"])
+    @pytest.mark.parametrize("tz", ["UTC", "America/New_York"])
     @pytest.mark.parametrize("constructor", ["M8", "datetime64"])
     def test_parser(self, tz, constructor):
         # pr #11245
@@ -395,7 +398,7 @@ class TestDatetimeTZDtype(Base):
     def test_tz_standardize(self):
         # GH 24713
         pytz = pytest.importorskip("pytz")
-        tz = pytz.timezone("US/Eastern")
+        tz = pytz.timezone("America/New_York")
         dr = pd.date_range("2013-01-01", periods=3, tz=tz)
         dtype = DatetimeTZDtype("ns", dr.tz)
         assert dtype.tz == tz
@@ -496,7 +499,7 @@ class TestPeriodDtype(Base):
             "period[foo]",
             "foo[D]",
             "datetime64[ns]",
-            "datetime64[ns, US/Eastern]",
+            "datetime64[ns, America/New_York]",
         ],
     )
     def test_construct_dtype_from_string_invalid_raises(self, string):
@@ -761,7 +764,7 @@ class TestIntervalDtype(Base):
 
         # invalid subtype comparisons do not raise when directly compared
         dtype1 = IntervalDtype("float64", "left")
-        dtype2 = IntervalDtype("datetime64[ns, US/Eastern]", "left")
+        dtype2 = IntervalDtype("datetime64[ns, America/New_York]", "left")
         assert dtype1 != dtype2
         assert dtype2 != dtype1
 
@@ -1132,7 +1135,7 @@ def test_registry(dtype):
         ("interval[datetime64[ns], left]", IntervalDtype("datetime64[ns]", "left")),
         ("period[D]", PeriodDtype("D")),
         ("category", CategoricalDtype()),
-        ("datetime64[ns, US/Eastern]", DatetimeTZDtype("ns", "US/Eastern")),
+        ("datetime64[ns, America/New_York]", DatetimeTZDtype("ns", "America/New_York")),
     ],
 )
 def test_registry_find(dtype, expected):

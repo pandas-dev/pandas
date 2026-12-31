@@ -6,7 +6,8 @@ It has been extended and improved by Skipper Seabold from the Statsmodels
 project who also developed the StataWriter and was finally added to pandas in
 a once again improved version.
 
-You can find more information on http://presbrey.mit.edu/PyDTA and
+You can find more information on
+https://web.archive.org/web/20220817151054/http://presbrey.mit.edu/PyDTA and
 https://www.statsmodels.org/devel/
 """
 
@@ -24,7 +25,6 @@ import sys
 from typing import (
     IO,
     TYPE_CHECKING,
-    AnyStr,
     Final,
     Self,
 )
@@ -44,6 +44,7 @@ from pandas.errors import (
     ValueLabelTypeMismatch,
 )
 from pandas.util._decorators import (
+    deprecate_first_arg_keyword,
     set_module,
 )
 from pandas.util._exceptions import find_stack_level
@@ -382,7 +383,9 @@ def _datetime_to_stata_elapsed_vec(dates: Series, fmt: str) -> Series:
         conv_dates = d.delta // MS_PER_DAY
     elif fmt in ["%tw", "tw"]:
         d = parse_dates_safe(dates, year=True, days=True)
-        conv_dates = 52 * (d.year - stata_epoch.year) + d.days // 7
+        # Stata years have exactly 52 weeks; the last one has 8 or 9 days (GH#71280)
+        week = (d.days // 7).clip(upper=51)
+        conv_dates = 52 * (d.year - stata_epoch.year) + week
     elif fmt in ["%tm", "tm"]:
         d = parse_dates_safe(dates, year=True)
         conv_dates = 12 * (d.year - stata_epoch.year) + d.month - 1
@@ -1056,7 +1059,7 @@ class StataReader(StataParser, abc.Iterator[DataFrame]):
     preserve_dtypes : bool, default True
         Preserve Stata datatypes. If False, numeric data are upcast to pandas
         default types for foreign data (float64 or int64).
-    columns : list or None
+    columns : sequence of str or None
         Columns to retain.  Columns will be returned in the given order.  None
         returns all columns.
     order_categoricals : bool, default True
@@ -1087,7 +1090,8 @@ class StataReader(StataParser, abc.Iterator[DataFrame]):
         are forwarded to ``urllib.request.Request`` as header options. For other
         URLs (e.g. starting with "s3://", and "gcs://") the key-value pairs are
         forwarded to ``fsspec.open``. Please see ``fsspec`` and ``urllib`` for more
-        details, and for more examples on storage options refer `here
+        details, and for more examples on storage options refer to the
+        `remote file storage options guide
         <https://pandas.pydata.org/docs/user_guide/io.html?
         highlight=storage_options#reading-writing-remote-files>`_.
 
@@ -1737,7 +1741,7 @@ the string values returned are correct."""
         preserve_dtypes : bool, optional
             Preserve Stata datatypes. If False, numeric data are upcast to pandas
             default types for foreign data (float64 or int64).
-        columns : list, optional
+        columns : sequence of str, optional
             Columns to retain.  Columns will be returned in the given order.
         order_categoricals : bool, optional
             Flag indicating whether converted categorical data are ordered.
@@ -1977,6 +1981,8 @@ the string values returned are correct."""
     def _do_select_columns(
         self, data: DataFrame, columns: SequenceNotStr[str]
     ) -> DataFrame:
+        if isinstance(columns, str):
+            raise TypeError("columns must be a sequence of column names, not a string")
         if not self._column_selector_set:
             column_set = set(columns)
             if len(column_set) != len(columns):
@@ -2006,7 +2012,7 @@ the string values returned are correct."""
             self._lbllist = lbllist  # type: ignore[assignment]
             self._column_selector_set = True
 
-        return data[columns]
+        return data[list(columns) if isinstance(columns, tuple) else columns]
 
     def _do_convert_categoricals(
         self,
@@ -2236,8 +2242,10 @@ The repeated labels are:
 
 
 @set_module("pandas")
+@deprecate_first_arg_keyword(Pandas4Warning, "filepath_or_buffer")
 def read_stata(
-    filepath_or_buffer: FilePath | ReadBuffer[bytes],
+    source: FilePath | ReadBuffer[bytes],
+    /,
     *,
     convert_dates: bool = True,
     convert_categoricals: bool = True,
@@ -2260,7 +2268,7 @@ def read_stata(
 
     Parameters
     ----------
-    filepath_or_buffer : str, path object or file-like object
+    source : str, path object or file-like object
         Any valid string path is acceptable. The string could be a URL. Valid
         URL schemes include http, ftp, s3, and file. For file URLs, a host is
         expected. A local file could be: ``file://localhost/path/to/table.dta``.
@@ -2274,6 +2282,10 @@ def read_stata(
         By file-like object, we refer to objects with a ``read()`` method,
         such as a file handle (e.g. via builtin ``open`` function)
         or ``StringIO``.
+
+        .. versionchanged:: 3.2.0
+
+            Renamed from ``filepath_or_buffer``. Passing it by keyword is deprecated.
     convert_dates : bool, default True
         Convert date variables to DataFrame time values.
     convert_categoricals : bool, default True
@@ -2289,7 +2301,7 @@ def read_stata(
     preserve_dtypes : bool, default True
         Preserve Stata datatypes. If False, numeric data are upcast to pandas
         default types for foreign data (float64 or int64).
-    columns : list or None
+    columns : sequence of str or None
         Columns to retain.  Columns will be returned in the given order.  None
         returns all columns.
     order_categoricals : bool, default True
@@ -2301,7 +2313,7 @@ def read_stata(
         Return StataReader object.
     compression : str or dict, default 'infer'
         For on-the-fly decompression of on-disk data. If 'infer' and
-        'filepath_or_buffer' is path-like, then detect compression from the
+        'source' is path-like, then detect compression from the
         following extensions: '.gz', '.bz2', '.zip', '.xz', '.zst', '.tar',
         '.tar.gz', '.tar.xz' or '.tar.bz2' (otherwise no compression).
         If using 'zip' or 'tar', the ZIP file must contain only one
@@ -2321,7 +2333,8 @@ def read_stata(
         are forwarded to ``urllib.request.Request`` as header options. For other
         URLs (e.g. starting with "s3://", and "gcs://") the key-value pairs are
         forwarded to ``fsspec.open``. Please see ``fsspec`` and ``urllib`` for more
-        details, and for more examples on storage options refer `here
+        details, and for more examples on storage options refer to the
+        `remote file storage options guide
         <https://pandas.pydata.org/docs/user_guide/io.html?
         highlight=storage_options#reading-writing-remote-files>`_.
 
@@ -2373,7 +2386,7 @@ def read_stata(
     ...         pass  # doctest: +SKIP
     """
     reader = StataReader(
-        filepath_or_buffer,
+        source,
         convert_dates=convert_dates,
         convert_categoricals=convert_categoricals,
         index_col=index_col,
@@ -2402,7 +2415,7 @@ def _set_endianness(endianness: str) -> str:
         raise ValueError(f"Endianness {endianness} not understood")
 
 
-def _pad_bytes(name: AnyStr, length: int) -> AnyStr:
+def _pad_bytes[AnyStr: (bytes, str)](name: AnyStr, length: int) -> AnyStr:
     """
     Take a char string and pads it with null bytes until it's length chars.
     """
@@ -2587,7 +2600,8 @@ class StataWriter(StataParser):
         are forwarded to ``urllib.request.Request`` as header options. For other
         URLs (e.g. starting with "s3://", and "gcs://") the key-value pairs are
         forwarded to ``fsspec.open``. Please see ``fsspec`` and ``urllib`` for more
-        details, and for more examples on storage options refer `here
+        details, and for more examples on storage options refer to the
+        `remote file storage options guide
         <https://pandas.pydata.org/docs/user_guide/io.html?
         highlight=storage_options#reading-writing-remote-files>`_.
 

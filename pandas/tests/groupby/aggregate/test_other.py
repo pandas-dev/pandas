@@ -482,7 +482,7 @@ def test_agg_tzaware_non_datetime_result(as_period):
 
 def test_agg_timezone_round_trip():
     # GH 15426
-    ts = pd.Timestamp("2016-01-01 12:00:00", tz="US/Pacific")
+    ts = pd.Timestamp("2016-01-01 12:00:00", tz="America/Los_Angeles")
     df = pd.DataFrame(
         {"a": 1, "b": [ts + dt.timedelta(minutes=nn) for nn in range(10)]}
     )
@@ -496,7 +496,8 @@ def test_agg_timezone_round_trip():
     assert result3 == ts
 
     dates = [
-        pd.Timestamp(f"2016-01-0{i:d} 12:00:00", tz="US/Pacific") for i in range(1, 5)
+        pd.Timestamp(f"2016-01-0{i:d} 12:00:00", tz="America/Los_Angeles")
+        for i in range(1, 5)
     ]
     df = pd.DataFrame({"A": ["a", "b"] * 2, "B": dates})
     grouped = df.groupby("A")

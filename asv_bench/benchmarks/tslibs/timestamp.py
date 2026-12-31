@@ -116,7 +116,7 @@ class TimestampOps:
         self.ts = Timestamp("2017-08-25 08:16:14", tz=tz)
 
     def time_replace_tz(self, tz):
-        self.ts.replace(tzinfo=zoneinfo.ZoneInfo("US/Eastern"))
+        self.ts.replace(tzinfo=zoneinfo.ZoneInfo("America/New_York"))
 
     def time_replace_None(self, tz):
         self.ts.replace(tzinfo=None)

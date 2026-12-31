@@ -9,8 +9,8 @@ import pandas._testing as tm
 
 class TestDataFrameAlign:
     def test_frame_align_aware(self):
-        idx1 = pd.date_range("2001", periods=5, freq="h", tz="US/Eastern")
-        idx2 = pd.date_range("2001", periods=5, freq="2h", tz="US/Eastern")
+        idx1 = pd.date_range("2001", periods=5, freq="h", tz="America/New_York")
+        idx2 = pd.date_range("2001", periods=5, freq="2h", tz="America/New_York")
         df1 = pd.DataFrame(
             np.random.default_rng(2).standard_normal((len(idx1), 3)), idx1
         )
@@ -24,7 +24,7 @@ class TestDataFrameAlign:
         # different timezones convert to UTC
 
         # frame with frame
-        df1_central = df1.tz_convert("US/Central")
+        df1_central = df1.tz_convert("America/Chicago")
         new1, new2 = df1.align(df1_central)
         assert new1.index.tz is UTC
         assert new2.index.tz is UTC
@@ -336,3 +336,16 @@ class TestDataFrameAlign:
         tm.assert_series_equal(result2, ser)
         assert df is not result
         assert ser is not result2
+
+    @pytest.mark.parametrize("axis", [None, 0, 1])
+    @pytest.mark.parametrize("other_index", [[0], [1]])
+    def test_align_invalid_join_raises(self, axis, other_index):
+        # GH#72530
+        df = pd.DataFrame({"a": [1]}, index=[0])
+        other = pd.DataFrame({"a": [2]}, index=other_index)
+        msg = (
+            "do not recognize join method bogus, valid options are "
+            "'left', 'right', 'inner' and 'outer'"
+        )
+        with pytest.raises(ValueError, match=msg):
+            df.align(other, join="bogus", axis=axis)

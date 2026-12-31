@@ -287,13 +287,13 @@ Display changes
   the data was cut off.
 
   .. image:: ../_static/trunc_before.png
-      :alt: The previous look of truncate.
+      :alt: Previous truncated DataFrame display, with data cut off across dimensions
 
   In the current version, large DataFrames are centrally truncated,
   showing a preview of head and tail in both dimensions.
 
   .. image:: ../_static/trunc_after.png
-     :alt: The new look.
+     :alt: Updated truncated DataFrame display, with a preview of head and tail in both dimensions
 
 - allow option ``'truncate'`` for ``display.show_dimensions`` to only show the dimensions if the
   frame is truncated (:issue:`6547`).

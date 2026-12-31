@@ -43,22 +43,20 @@ Make all name characters lowercase.
 
     titanic["Name"].str.lower()
 
-To make each of the strings in the ``Name`` column lowercase, select the ``Name`` column
-(see the :ref:`tutorial on selection of data <10min_tut_03_subset>`), add the ``str`` accessor and
-apply the ``lower`` method. As such, each of the strings is converted element-wise.
+Select the ``Name`` column (see the :ref:`tutorial on selection of data
+<10min_tut_03_subset>`), then use the ``str`` accessor and ``lower`` method.
+pandas applies the method to each value in the column.
 
 .. raw:: html
 
         </li>
     </ul>
 
-Similar to datetime objects in the :ref:`time series tutorial <10min_tut_09_timeseries>`
-having a ``dt`` accessor, a number of
-specialized string methods are available when using the ``str``
-accessor. These methods have in general matching names with the
-equivalent built-in string methods for single elements, but are applied
-element-wise (remember :ref:`element-wise calculations <10min_tut_05_columns>`?)
-on each of the values of the columns.
+Just as datetime data has the ``dt`` accessor (see the
+:ref:`time series tutorial <10min_tut_09_timeseries>`), string data has the
+``str`` accessor. It provides string methods such as ``lower`` and
+``split``, which pandas applies to each value in the column, like the
+:ref:`element-wise calculations <10min_tut_05_columns>` in an earlier tutorial.
 
 .. raw:: html
 
@@ -71,19 +69,17 @@ Create a new column ``Surname`` that contains the surname of the passengers by e
 
     titanic["Name"].str.split(",")
 
-Using the :meth:`Series.str.split` method, each of the values is returned as a list of
-2 elements. The first element is the part before the comma and the
-second element is the part after the comma.
+The :meth:`Series.str.split` method splits each value into a list of two
+parts: the text before the comma and the text after it.
 
 .. ipython:: python
 
     titanic["Surname"] = titanic["Name"].str.split(",").str.get(0)
     titanic["Surname"]
 
-As we are only interested in the first part representing the surname
-(element 0), we can again use the ``str`` accessor and apply :meth:`Series.str.get` to
-extract the relevant part. Indeed, these string functions can be
-concatenated to combine multiple functions at once!
+The surname is the first part of each list (element 0). Use the ``str``
+accessor again with :meth:`Series.str.get` to extract it. You can chain string
+methods to apply several operations in one expression.
 
 .. raw:: html
 
@@ -95,7 +91,7 @@ concatenated to combine multiple functions at once!
     <div class="d-flex flex-row gs-torefguide">
         <span class="badge badge-info">To user guide</span>
 
-More information on extracting parts of strings is available in the user guide section on :ref:`splitting and replacing strings <text.split>`.
+For more about extracting parts of strings, see :ref:`splitting and replacing strings <text.split>`.
 
 .. raw:: html
 
@@ -106,7 +102,7 @@ More information on extracting parts of strings is available in the user guide s
     <ul class="task-bullet">
         <li>
 
-Extract the passenger data about the countesses on board of the Titanic.
+Find the countesses on board the Titanic.
 
 .. ipython:: python
 
@@ -118,13 +114,11 @@ Extract the passenger data about the countesses on board of the Titanic.
 
 (*Interested in her story? See* `Wikipedia <https://en.wikipedia.org/wiki/No%C3%ABl_Leslie,_Countess_of_Rothes>`__\ *!*)
 
-The string method :meth:`Series.str.contains` checks for each of the values in the
-column ``Name`` if the string contains the word ``Countess`` and returns
-for each of the values ``True`` (``Countess`` is part of the name) or
-``False`` (``Countess`` is not part of the name). This output can be used
-to subselect the data using conditional (boolean) indexing introduced in
-the :ref:`subsetting of data tutorial <10min_tut_03_subset>`. As there was
-only one countess on the Titanic, we get one row as a result.
+The :meth:`Series.str.contains` method returns ``True`` for each name that
+contains ``Countess`` and ``False`` for the others. Use these results as a
+boolean filter, as in the :ref:`subsetting of data tutorial
+<10min_tut_03_subset>`. Only one passenger's name contains ``Countess``, so
+the result has one row.
 
 .. raw:: html
 
@@ -132,17 +126,16 @@ only one countess on the Titanic, we get one row as a result.
     </ul>
 
 .. note::
-    More powerful extractions on strings are supported, as the
-    :meth:`Series.str.contains` and :meth:`Series.str.extract` methods accept `regular
-    expressions <https://docs.python.org/3/library/re.html>`__, but are out of
-    the scope of this tutorial.
+    :meth:`Series.str.contains` and :meth:`Series.str.extract` also accept
+    :external+python:py:mod:`regular expressions <re>` for more complex
+    matching. This tutorial doesn't cover them.
 
 .. raw:: html
 
     <div class="d-flex flex-row gs-torefguide">
         <span class="badge badge-info">To user guide</span>
 
-More information on extracting parts of strings is available in the user guide section on :ref:`string matching and extracting <text.extract>`.
+For more about matching strings, see :ref:`string matching and extracting <text.extract>`.
 
 .. raw:: html
 
@@ -159,27 +152,23 @@ Which passenger of the Titanic has the longest name?
 
     titanic["Name"].str.len()
 
-To get the longest name we first have to get the lengths of each of the
-names in the ``Name`` column. By using pandas string methods, the
-:meth:`Series.str.len` function is applied to each of the names individually
-(element-wise).
+First, get the length of each name in the ``Name`` column with
+:meth:`Series.str.len`.
 
 .. ipython:: python
 
     titanic["Name"].str.len().idxmax()
 
-Next, we need to get the corresponding location, preferably the index
-label, in the table for which the name length is the largest. The
-:meth:`~Series.idxmax` method does exactly that. It is not a string method and is
-applied to integers, so no ``str`` is used.
+Next, find the index label of the row with the longest name using
+:meth:`~Series.idxmax`. The lengths are integers, not strings, so this
+doesn't use ``str``.
 
 .. ipython:: python
 
     titanic.loc[titanic["Name"].str.len().idxmax(), "Name"]
 
-Based on the index name of the row (``307``) and the column (``Name``),
-we can do a selection using the ``loc`` operator, introduced in the
-:ref:`tutorial on subsetting <10min_tut_03_subset>`.
+With the row label (``307``) and the column name (``Name``), select the
+value using ``loc``, as in the :ref:`tutorial on subsetting <10min_tut_03_subset>`.
 
 .. raw:: html
 
@@ -198,9 +187,9 @@ In the "Sex" column, replace values of "male" by "M" and values of "female" by "
     titanic["Sex_short"] = titanic["Sex"].replace({"male": "M", "female": "F"})
     titanic["Sex_short"]
 
-Whereas :meth:`~Series.replace` is not a string method, it provides a convenient way
-to use mappings or vocabularies to translate certain values. It requires
-a ``dictionary`` to define the mapping ``{from: to}``.
+:meth:`~Series.replace` isn't a string method, but it is a convenient way
+to swap values. Pass a dictionary that maps each old value to its new
+value: ``{from: to}``.
 
 .. raw:: html
 
@@ -208,18 +197,16 @@ a ``dictionary`` to define the mapping ``{from: to}``.
     </ul>
 
 .. warning::
-    There is also a :meth:`~Series.str.replace` method available to replace a
-    specific set of characters. However, when having a mapping of multiple
-    values, this would become:
+    The :meth:`~Series.str.replace` method replaces characters within
+    strings. Using it to swap several values would look like this:
 
     ::
 
         titanic["Sex_short"] = titanic["Sex"].str.replace("female", "F")
         titanic["Sex_short"] = titanic["Sex_short"].str.replace("male", "M")
 
-    This would become cumbersome and easily lead to mistakes. Just think (or
-    try out yourself) what would happen if those two statements are applied
-    in the opposite order…
+    This is tedious and error-prone. Think about (or try) what happens if
+    you run these two lines in the opposite order.
 
 .. raw:: html
 
@@ -229,8 +216,7 @@ a ``dictionary`` to define the mapping ``{from: to}``.
 -  String methods are available using the ``str`` accessor.
 -  String methods work element-wise and can be used for conditional
    indexing.
--  The ``replace`` method is a convenient method to convert values
-   according to a given dictionary.
+-  Use the ``replace`` method to swap values using a dictionary.
 
 .. raw:: html
 
@@ -241,7 +227,7 @@ a ``dictionary`` to define the mapping ``{from: to}``.
     <div class="d-flex flex-row gs-torefguide">
         <span class="badge badge-info">To user guide</span>
 
-A full overview is provided in the user guide pages on :ref:`working with text data <text>`.
+For a full overview, see :ref:`working with text data <text>`.
 
 .. raw:: html
 

@@ -21,7 +21,7 @@ PyArrow will become a required dependency with pandas 3.0
 
 `PyArrow <https://arrow.apache.org/docs/python/index.html>`_ will become a required
 dependency of pandas starting with pandas 3.0. This decision was made based on
-`PDEP 10 <https://pandas.pydata.org/pdeps/0010-required-pyarrow-dependency.html>`_.
+:doc:`PDEP 10 </pdeps/0010-required-pyarrow-dependency>`.
 
 This will enable more changes that are hugely beneficial to pandas users, including
 but not limited to:
@@ -32,7 +32,7 @@ but not limited to:
   ``bytes``, ``structured data`` and more.
 - Better interoperability with other libraries that depend on Apache Arrow.
 
-We are collecting feedback on this decision `here <https://github.com/pandas-dev/pandas/issues/54466>`_.
+We are collecting feedback on this decision in :issue:`54466`.
 
 .. _whatsnew_210.enhancements.infer_strings:
 
@@ -406,7 +406,7 @@ If installed, we now require:
 | zstandard            | 0.17.0          |          |    X    |
 +----------------------+-----------------+----------+---------+
 
-For `optional libraries <https://pandas.pydata.org/docs/getting_started/install.html>`_ the general recommendation is to use the latest version.
+For :doc:`optional libraries </getting_started/install>` the general recommendation is to use the latest version.
 
 See :ref:`install.dependencies` and :ref:`install.optional_dependencies` for more.
 
@@ -425,7 +425,7 @@ Deprecations
 Deprecated silent upcasting in setitem-like Series operations
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-PDEP-6: https://pandas.pydata.org/pdeps/0006-ban-upcasting.html
+PDEP-6: :doc:`/pdeps/0006-ban-upcasting`
 
 Setitem-like operations on Series (or DataFrame columns) which silently upcast the dtype are
 deprecated and show a warning. Examples of affected operations are:
@@ -518,7 +518,7 @@ In the following, for example, we cast to ``float64``:
    2    3.0
    dtype: float64
 
-For further reading, please see https://pandas.pydata.org/pdeps/0006-ban-upcasting.html.
+For further reading, please see :doc:`/pdeps/0006-ban-upcasting`.
 
 Deprecated parsing datetimes with mixed time zones
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

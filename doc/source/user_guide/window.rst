@@ -6,18 +6,19 @@
 Windowing operations
 ********************
 
-pandas contains a compact set of APIs for performing windowing operations - an operation that performs
-an aggregation over a sliding partition of values. The API functions similarly to the ``groupby`` API
-in that :class:`Series` and :class:`DataFrame` call the windowing method with
-necessary parameters and then subsequently call the aggregation function.
+pandas provides APIs for window operations, which apply an aggregation to a
+moving subset of values. As with ``groupby``, call a window method on a
+:class:`Series` or :class:`DataFrame`, then call an aggregation method.
 
 .. ipython:: python
 
    s = pd.Series(range(5))
    s.rolling(window=2).sum()
 
-The windows are formed by looking back the length of the window from the current observation.
-The result above can be derived by taking the sum of the following windowed partitions of data:
+Each window ends at the current value and spans ``window`` observations.
+For an integer window like this one, a window with fewer values than that,
+such as the first one here, gives ``NaN`` by default (see ``min_periods``).
+The example above sums these windows:
 
 .. ipython:: python
 
@@ -80,7 +81,7 @@ which will first group the data by the specified keys and then perform a windowi
 Some windowing operations also support the ``method='table'`` option in the constructor which
 performs the windowing operation over an entire :class:`DataFrame` instead of a single column at a time.
 This can provide a useful performance benefit for a :class:`DataFrame` with many columns
-or the ability to utilize other columns during the windowing
+or the ability to use other columns during the windowing
 operation. The ``method='table'`` option can only be used if ``engine='numba'`` is specified
 in the corresponding method call.
 
@@ -275,7 +276,7 @@ and we want to use an expanding window where ``use_expanding`` is ``True`` other
 
    df.rolling(indexer).sum()
 
-You can view other examples of ``BaseIndexer`` subclasses `here <https://github.com/pandas-dev/pandas/blob/main/pandas/core/indexers/objects.py>`__
+`See more examples of BaseIndexer subclasses in pandas source code <https://github.com/pandas-dev/pandas/blob/main/pandas/core/indexers/objects.py>`__.
 
 One subclass of note within those examples is the ``VariableOffsetWindowIndexer`` that allows
 rolling operations over a non-fixed offset like a ``BusinessDay``.
@@ -438,7 +439,7 @@ Weighted window
 The ``win_type`` argument in ``.rolling`` generates a weighted window that is commonly used in filtering
 and spectral estimation. ``win_type`` must be a string that corresponds to a `scipy.signal window function
 <https://docs.scipy.org/doc/scipy/reference/signal.windows.html#module-scipy.signal.windows>`__.
-Scipy must be installed in order to use these windows, and supplementary arguments
+Scipy must be installed to use these windows, and supplementary arguments
 that the Scipy window methods take must be specified in the aggregation function.
 
 
@@ -552,7 +553,7 @@ Therefore, there is an assumption that :math:`x_0` is not an ordinary value
 but rather an exponentially weighted moment of the infinite series up to that
 point.
 
-One must have :math:`0 < \alpha \leq 1`, and while it is possible to pass
+:math:`\alpha` must satisfy :math:`0 < \alpha \leq 1`. While you can pass
 :math:`\alpha` directly, it's often easier to think about either the
 **span**, **center of mass (com)** or **half-life** of an EW moment:
 
