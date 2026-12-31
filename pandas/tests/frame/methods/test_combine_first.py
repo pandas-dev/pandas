@@ -103,7 +103,17 @@ class TestDataFrameCombineFirst:
         frame2 = pd.DataFrame({"col1": ser1, "col2": ser2, "col5": ser3})
 
         combined = frame1.combine_first(frame2)
-        assert len(combined.columns) == 5
+        expected = pd.DataFrame(
+            {
+                "col0": [5.0, -9.0, 4.0, 100.0, np.nan],
+                "col2": ["a", "b", "c", "e", "f"],
+                "col3": [12.0, 4.0, 5.0, 97.0, np.nan],
+                "col1": [5.0, -9.0, 4.0, np.nan, 100.0],
+                "col5": [12.0, 4.0, 5.0, np.nan, 97.0],
+            },
+            index=["a", "b", "c", "e", "f"],
+        )
+        tm.assert_frame_equal(combined, expected, check_exact=True)
 
     def test_combine_first_same_as_in_update(self):
         # gh 3016 (same as in update)
@@ -404,17 +414,71 @@ class TestDataFrameCombineFirst:
     @pytest.mark.parametrize(
         "wide_val, dtype",
         (
+            (1666880195890293744, "int64"),
+            (2**64 - 2, "uint64"),
             (1666880195890293744, "UInt64"),
             (-1666880195890293744, "Int64"),
         ),
     )
-    def test_combine_first_preserve_EA_precision(self, wide_val, dtype):
+    def test_combine_first_preserve_precision(self, wide_val, dtype):
         # GH#60128
         df1 = pd.DataFrame({"A": [wide_val, 5]}, dtype=dtype)
         df2 = pd.DataFrame({"A": [6, 7, wide_val]}, dtype=dtype)
         result = df1.combine_first(df2)
         expected = pd.DataFrame({"A": [wide_val, 5, wide_val]}, dtype=dtype)
         tm.assert_frame_equal(result, expected)
+
+    @pytest.mark.parametrize("dtype", ["int64", "uint64"])
+    def test_combine_first_shorter_other(self, dtype):
+        # GH#60128
+        df = pd.DataFrame({"A": [2**53, 2**53 + 1]}, dtype=dtype)
+        result = df.combine_first(df.iloc[:1])
+        tm.assert_frame_equal(result, df, check_exact=True)
+
+    def test_combine_first_wide_integer_on_right(self):
+        # GH#60128
+        n = 2**53
+        left = pd.DataFrame({"A": [20, 10]}, index=[2, 0], dtype="int32")
+        right = pd.DataFrame({"A": [n + 3, 99, n + 1]}, index=[3, 2, 1], dtype="int64")
+
+        result = left.combine_first(right)
+
+        expected = pd.DataFrame(
+            {"A": [10, n + 1, 20, n + 3]}, index=[0, 1, 2, 3], dtype="int64"
+        )
+        tm.assert_frame_equal(result, expected, check_exact=True)
+
+    def test_combine_first_integer_duplicate_index(self):
+        # GH#60128
+        df = pd.DataFrame(
+            {"A": [2**53 + 1, -(2**53 + 1)], "B": [1.0, np.nan]}, index=[1, 1]
+        )
+        other = pd.DataFrame({"A": [0, 2**63 - 1], "B": [2.0, 3.0]}, index=[1, 0])
+        result = df.combine_first(other)
+        expected = pd.DataFrame(
+            {"A": [2**63 - 1, 2**53 + 1, -(2**53 + 1)], "B": [3.0, 1.0, 2.0]},
+            index=[0, 1, 1],
+        )
+        tm.assert_frame_equal(result, expected, check_exact=True)
+
+    def test_combine_first_integer_disallow_duplicate_labels(self):
+        # GH#60128
+        df = pd.DataFrame({"A": [1, 2]}, index=[1, 1])
+        other = pd.DataFrame({"A": [3]}, index=[1]).set_flags(
+            allows_duplicate_labels=False
+        )
+        with pytest.raises(pd.errors.DuplicateLabelError, match="Index has duplicates"):
+            df.combine_first(other)
+
+    def test_combine_first_integer_duplicate_columns(self):
+        # GH#60128
+        df = pd.DataFrame({"A": [2**53 + 1]})
+        other = pd.DataFrame([[2**53 + 2, 2**53 + 3]], index=[1], columns=["A", "A"])
+        result = df.combine_first(other)
+        expected = pd.DataFrame(
+            [[2**53 + 1, 2**53 + 1], [2**53 + 2, 2**53 + 3]], columns=["A", "A"]
+        )
+        tm.assert_frame_equal(result, expected, check_exact=True)
 
     def test_combine_first_non_unique_columns(self):
         # GH#29135
