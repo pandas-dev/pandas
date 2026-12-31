@@ -384,7 +384,7 @@ Strings
 - Bug in :meth:`Series.str.contains`, :meth:`Series.str.replace` and :meth:`Series.str.split` silently treating a ``regex`` other than a bool or ``None`` as truthy or falsy instead of raising, and :meth:`Series.str.split` and :meth:`Series.str.replace` mishandling a NumPy bool ``regex`` (:issue:`73025`)
 - Bug in :meth:`Series.str.get_dummies` returning incorrect columns and indicator values for separators containing regular expression metacharacters with ``object``, Python-backed string, or categorical data (:issue:`70811`)
 - Bug in :meth:`Series.str.get_dummies` where using an extension ``dtype`` such as ``"Int8"`` dropped the original index (:issue:`72087`)
--
+- Bug in :meth:`Series.str.replace` replacing all matches with ``n=0`` and ``regex=False`` when passing ``case=False`` or ``flags=re.IGNORECASE`` (:issue:`73397`)
 
 Interval
 ^^^^^^^^
