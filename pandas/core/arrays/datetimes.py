@@ -81,6 +81,7 @@ from pandas.core.dtypes.dtypes import (
 from pandas.core.arrays import datetimelike as dtl
 from pandas.core.arrays._ranges import (
     generate_daily_offset_range,
+    generate_linspace_range,
     generate_regular_range,
     trim_range_endpoints,
 )
@@ -512,19 +513,12 @@ class DatetimeArray(dtl.TimelikeOps, dtl.DatelikeOps):
                 if end is not None:
                     end = end.tz_localize(tz, ambiguous, nonexistent)
         else:
-            # Create a linearly spaced date_range in local time
-            # Nanosecond-granularity timestamps aren't always correctly
-            # representable with doubles, so we limit the range that we
-            # pass to np.linspace as much as possible
+            # Evenly spaced in absolute time, not wall time
+            if start is NaT or end is NaT:
+                # from nonexistent/ambiguous="NaT"
+                raise ValueError("Neither `start` nor `end` can be NaT")
             periods = cast("int", periods)
-            i8values = (
-                np.linspace(0, end._value - start._value, periods, dtype="int64")
-                + start._value
-            )
-            if i8values.dtype != "i8":
-                # 2022-01-09 I (brock) am not sure if it is possible for this
-                #  to overflow and cast to e.g. f8, but if it does we need to cast
-                i8values = i8values.astype("i8")
+            i8values = generate_linspace_range(start._value, end._value, periods)
 
         i8values = trim_range_endpoints(
             i8values,

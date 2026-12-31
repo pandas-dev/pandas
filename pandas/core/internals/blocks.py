@@ -1237,8 +1237,14 @@ class Block(PandasObject, libinternals.Block):
 
             self = self._maybe_copy(inplace=True)
             values = cast("np.ndarray", self.values.T)
-            if isinstance(casted, np.ndarray) and casted.ndim == 1 and len(casted) == 1:
+            if (
+                isinstance(casted, np.ndarray)
+                and casted.ndim == 1
+                and len(casted) == 1
+                and self.dtype != _dtype_obj
+            ):
                 # NumPy 1.25 deprecation: https://github.com/numpy/numpy/pull/10615
+                # Not for object dtype, where a cell can hold the array. GH#53565
                 casted = casted[0, ...]
             try:
                 values[indexer] = casted
