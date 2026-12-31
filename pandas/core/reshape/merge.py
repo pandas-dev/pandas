@@ -2636,18 +2636,14 @@ class _AsOfMerge(_OrderedMerge):
     def _convert_values_for_libjoin(
         self, values: AnyArrayLike, side: str
     ) -> tuple[np.ndarray, npt.NDArray[np.intp] | None]:
-        # Missing keys break monotonicity but do not participate in the search.
+        # Missing keys do not participate in the search.
         positions = None
+        missing = isna(values)
+        if missing.any():
+            positions = np.flatnonzero(~missing)
+            values = values.take(positions)
         if not Index(values, copy=False).is_monotonic_increasing:
-            missing = isna(values)
-            if missing.any():
-                positions = np.flatnonzero(~missing)
-                values = values.take(positions)
-            if (
-                positions is None
-                or not Index(values, copy=False).is_monotonic_increasing
-            ):
-                raise ValueError(f"{side} keys must be sorted")
+            raise ValueError(f"{side} keys must be sorted")
 
         if isinstance(values, ArrowExtensionArray):
             values = values._maybe_convert_datelike_array()
@@ -2656,7 +2652,7 @@ class _AsOfMerge(_OrderedMerge):
             values = values.view("i8")
 
         elif isinstance(values, BaseMaskedArray):
-            # we've verified above that no nulls exist
+            # missing values were dropped above
             values = values._data
         elif isinstance(values, ExtensionArray):
             values = values.to_numpy()

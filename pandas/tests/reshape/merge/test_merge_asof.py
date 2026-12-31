@@ -3185,6 +3185,21 @@ class TestAsOfMerge:
         result = pd.merge_asof(left, right, on="a", by="g")
         tm.assert_frame_equal(result, left.assign(v=[10.0, np.nan, 10.0]))
 
+    @pytest.mark.parametrize(
+        "direction, values",
+        [("backward", [np.nan, np.nan, 20]), ("forward", [np.nan, 20, 40])],
+    )
+    def test_merge_on_categorical_leading_missing(self, direction, values):
+        # GH 59137
+        dtype = pd.CategoricalDtype([1.0, 2.0, 3.0, 4.0], ordered=True)
+        left = pd.DataFrame({"a": pd.Categorical([np.nan, 1.0, 3.0], dtype=dtype)})
+        right = pd.DataFrame(
+            {"a": pd.Categorical([np.nan, 2.0, 4.0], dtype=dtype), "v": [99, 20, 40]}
+        )
+
+        result = pd.merge_asof(left, right, on="a", direction=direction)
+        tm.assert_frame_equal(result, left.assign(v=values))
+
     @pytest.mark.parametrize("side", ["left", "right"])
     def test_merge_all_missing_index(self, side):
         # GH 59137
