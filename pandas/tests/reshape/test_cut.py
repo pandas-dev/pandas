@@ -1021,3 +1021,25 @@ def test_cut_int_bins_datetimelike_range_below_1000_units(
     tm.assert_numpy_array_equal(
         result.cat.codes.to_numpy(), np.array(expected_codes, dtype=np.int8)
     )
+
+
+@pytest.mark.parametrize("right", [True, False])
+@pytest.mark.parametrize("tz", [None, "US/Eastern"])
+def test_cut_int_bins_datetime_max_in_last_bin(right, tz):
+    # GH#73211 the last bin edge was rounded below the max, which became NaN
+    ser = pd.Series(
+        pd.DatetimeIndex(
+            [
+                "2018-03-01 09:15:00.123457",
+                "2020-07-04 18:00:00.500000",
+                "2023-11-20 07:45:12.654322",
+            ],
+            tz=tz,
+        ).as_unit("ns")
+    )
+    expected = pd.Series([0, 1, 2], dtype=np.intp)
+    result = pd.cut(ser, 3, labels=False, right=right)
+    tm.assert_series_equal(result, expected)
+
+    result = pd.cut(ser - ser[0], 3, labels=False, right=right)
+    tm.assert_series_equal(result, expected)

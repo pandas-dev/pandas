@@ -195,12 +195,37 @@ class TestTimedeltas:
     def test_timedelta_range_inclusive_linspace_rounding(
         self, start, end, inclusive, expected_len
     ):
-        # GH#40245 float64 rounding moves the first or last linspace value off
-        #  start/end, which must still be excluded
+        # GH#40245 an excluded endpoint must be dropped when end - start > 2**53
         result = pd.timedelta_range(
             start, end, periods=2, inclusive=inclusive, unit="ns"
         )
         assert len(result) == expected_len
+
+    def test_timedelta_range_linspace_exact_far_from_zero(self):
+        # GH#72490 values beyond 2**53 ns must not lose precision
+        start = pd.Timedelta(days=1000) + pd.Timedelta(1, unit="ns")
+        result = pd.timedelta_range(
+            start, start + pd.Timedelta(14, unit="ns"), periods=3, unit="ns"
+        )
+        expected = pd.TimedeltaIndex(
+            [start + pd.Timedelta(n, unit="ns") for n in [0, 7, 14]]
+        ).as_unit("ns")
+        tm.assert_index_equal(result, expected)
+
+    def test_timedelta_range_linspace_exact(self):
+        # GH#73211
+        result = pd.timedelta_range("0D", "366D", periods=15, unit="ns")
+        span = pd.Timedelta("366D").as_unit("ns")._value
+        expected = pd.to_timedelta([span * i // 14 for i in range(15)], unit="ns")
+        tm.assert_index_equal(result, expected)
+
+    @pytest.mark.parametrize("sign", [1, -1])
+    def test_timedelta_range_linspace_span_exceeds_int64(self, sign):
+        # end - start does not fit in int64
+        start = pd.Timedelta(days=-60000 * sign)
+        result = pd.timedelta_range(start, -start, periods=3, unit="ns")
+        expected = pd.TimedeltaIndex([start, pd.Timedelta(0), -start]).as_unit("ns")
+        tm.assert_index_equal(result, expected)
 
     @pytest.mark.parametrize(
         "closed, inclusive", [(None, "both"), ("left", "left"), ("right", "right")]
