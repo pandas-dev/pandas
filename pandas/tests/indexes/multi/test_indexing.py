@@ -1089,6 +1089,46 @@ def test_get_locs_repeated_datetime_na():
     tm.assert_numpy_array_equal(result, np.array([1, 1], dtype=np.intp))
 
 
+@pytest.mark.parametrize("trailing", [(slice(None),), (slice(None), slice(None))])
+def test_repeating_outer_labels_explicit_full_slice(trailing):
+    # GH#53995
+    idx = pd.MultiIndex.from_arrays([[1, 2, 1], [4, 5, 6], [0, 1, 0]])
+    df = pd.DataFrame({"v": [10, 20, 30]}, index=idx)
+    labels = [2, 1, 2]
+    key = (labels, *trailing)
+    expected = np.array([1, 0, 2, 1], dtype=np.intp)
+    tm.assert_numpy_array_equal(idx.get_locs(key), expected)
+    tm.assert_frame_equal(df.loc[key, :], df.iloc[expected])
+    tm.assert_frame_equal(df.T.loc[:, key], df.T.iloc[:, expected])
+
+
+def test_repeating_outer_labels_explicit_full_slice_does_not_bypass_real_filter():
+    # GH#53995
+    idx = pd.MultiIndex.from_arrays([[1, 2, 1], [4, 5, 6], [0, 1, 0]])
+    expected = np.array([0], dtype=np.intp)
+    result = idx.get_locs(([1, 1], [4], slice(None)))
+    tm.assert_numpy_array_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "key", [np.array([[0, 1], [0, 1]]), np.array([b"a", b"a"], dtype="V1")]
+)
+def test_get_locs_invalid_datetime_selector(key):
+    # GH#53995 Duplicate detection must preserve the original lookup error.
+    idx = pd.MultiIndex.from_product([pd.date_range("2024", periods=2), [0]])
+    with pytest.raises(InvalidIndexError):
+        idx.get_locs((key,))
+
+
+def test_repeated_outer_labels_reject_unhashable_arrow_selector():
+    # GH#53995
+    pa = pytest.importorskip("pyarrow")
+    idx = pd.MultiIndex.from_product([pd.date_range("2024", periods=2), [0]])
+    key = pd.array([[1], [1]], dtype=pd.ArrowDtype(pa.list_(pa.int64())))
+    with pytest.raises(InvalidIndexError):
+        idx.get_locs((key,))
+
+
 def test_loc_repeated_outer_labels():
     # GH#53995
     idx = pd.MultiIndex.from_tuples([("a", 1), (2, 0), ("a", 0)])
