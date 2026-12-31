@@ -2705,6 +2705,9 @@ class _AsOfMerge(_OrderedMerge):
             right_values, "right"
         )
 
+        left_by_values: npt.NDArray[np.int64] | None = None
+        right_by_values: npt.NDArray[np.int64] | None = None
+
         # a "by" parameter requires special handling
         if self.left_by is not None:
             # remove 'on' parameter from values if one existed
@@ -2755,8 +2758,6 @@ class _AsOfMerge(_OrderedMerge):
                 left_by_values = left_by_values.take(left_pos)
             if right_pos is not None:
                 right_by_values = right_by_values.take(right_pos)
-        else:
-            left_by_values = right_by_values = None
 
         func = _asof_by_function(self.direction)
         left_indexer, right_indexer = func(
