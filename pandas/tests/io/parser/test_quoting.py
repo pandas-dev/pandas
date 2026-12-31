@@ -4,6 +4,7 @@ during parsing for all of the parsers defined in parsers.py
 """
 
 import csv
+from functools import partial
 from io import StringIO
 
 import pytest
@@ -206,11 +207,23 @@ def test_unbalanced_quoting(all_parsers, balanced, request):
             parser.read_csv(StringIO(data))
 
 
-@pytest.mark.parametrize("nrows", [100_000, 250_000])
+@pytest.mark.parametrize(
+    "nrows, block_size",
+    [
+        (3, 24),  # gave corrupted values
+        (50, 64),  # raised
+    ],
+)
 @pytest.mark.parametrize("escaped", [False, True])
-def test_newlines_in_values_across_blocks_pyarrow(pyarrow_parser_only, nrows, escaped):
+def test_newlines_in_values_across_blocks_pyarrow(
+    pyarrow_parser_only, monkeypatch, nrows, block_size, escaped
+):
     # GH#59009 a newline inside a value straddling a pyarrow block boundary
-    #  gave corrupted values or raised
+    pa_csv = pytest.importorskip("pyarrow.csv")
+    # shrink the blocks from the default 1 MiB so that little data is needed
+    monkeypatch.setattr(
+        pa_csv, "ReadOptions", partial(pa_csv.ReadOptions, block_size=block_size)
+    )
     parser = pyarrow_parser_only
     expected = pd.DataFrame({"text": ["ab\ncd"] * nrows, "i": range(nrows)})
     if escaped:
