@@ -173,6 +173,39 @@ def generate_daily_offset_range(
     return i8values
 
 
+def generate_linspace_range(
+    start_i8: int, end_i8: int, periods: int
+) -> npt.NDArray[np.int64]:
+    """
+    Generate evenly spaced integers from start to end, both included.
+
+    Like ``np.linspace(start_i8, end_i8, periods, dtype="int64")``, including
+    rounding down, but exact, whereas np.linspace computes in float64.
+
+    Parameters
+    ----------
+    start_i8, end_i8 : int
+    periods : int
+
+    Returns
+    -------
+    np.ndarray[int64]
+    """
+    if periods < 0:
+        raise ValueError(f"Number of samples, {periods}, must be non-negative.")
+
+    div = max(int(periods) - 1, 1)
+    quot, rem = divmod(end_i8 - start_i8, div)
+
+    # The results fit in int64 but end - start may not, so rely on uint64
+    #  arithmetic wrapping around
+    steps = np.arange(periods, dtype=np.uint64)
+    result = steps * np.uint64(quot % 2**64)
+    result += steps * np.uint64(rem) // np.uint64(div)
+    result += np.uint64(start_i8 % 2**64)
+    return result.view(np.int64)
+
+
 def trim_range_endpoints(
     i8values: npt.NDArray[np.int64],
     start_i8: int | None,
