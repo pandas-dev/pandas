@@ -1206,7 +1206,7 @@ static const char *Dir_iterGetName(JSOBJ Py_UNUSED(obj), JSONTypeContext *tc,
 
 //=============================================================================
 // List iteration functions
-// itemValue is borrowed from object (which is list). No refcounting
+// itemValue and the container are strongly referenced across user callbacks
 //=============================================================================
 static void List_iterBegin(JSOBJ obj, JSONTypeContext *tc) {
   GET_TC(tc)->index = 0;
@@ -1220,16 +1220,27 @@ static int List_iterNext(JSOBJ obj, JSONTypeContext *tc) {
     return 0;
   }
 
-  if (GET_TC(tc)->index >= GET_TC(tc)->size) {
+  // A user callback (default_handler, toDict) may have mutated the list
+  // since iterBegin cached its size; re-check so we never read out of
+  // bounds on a shrunk (e.g. cleared) list.
+  if (GET_TC(tc)->index >= PyList_GET_SIZE((PyObject *)obj)) {
     return 0;
   }
 
+  // Hold a strong reference to the item while it is encoded: the user
+  // callback of a nested value may drop it from the list.
+  Py_XDECREF(GET_TC(tc)->itemValue);
   GET_TC(tc)->itemValue = PyList_GET_ITEM(obj, GET_TC(tc)->index);
+  Py_INCREF(GET_TC(tc)->itemValue);
   GET_TC(tc)->index++;
   return 1;
 }
 
-static void List_iterEnd(JSOBJ Py_UNUSED(obj), JSONTypeContext *Py_UNUSED(tc)) {
+static void List_iterEnd(JSOBJ obj, JSONTypeContext *tc) {
+  Py_XDECREF(GET_TC(tc)->itemValue);
+  GET_TC(tc)->itemValue = NULL;
+  // The container reference taken when the list was entered.
+  Py_DECREF((PyObject *)obj);
 }
 
 static JSOBJ List_iterGetValue(JSOBJ Py_UNUSED(obj), JSONTypeContext *tc) {
@@ -1422,7 +1433,7 @@ static const char *DataFrame_iterGetName(JSOBJ Py_UNUSED(obj),
 //=============================================================================
 // Dict iteration functions
 // itemName might converted to string (Python_Str). Do refCounting
-// itemValue is borrowed from object (which is dict). No refCounting
+// itemValue is strongly referenced; itemName and the container are owned
 //=============================================================================
 static void Dict_iterBegin(JSOBJ Py_UNUSED(obj), JSONTypeContext *tc) {
   GET_TC(tc)->index = 0;
@@ -1440,10 +1451,15 @@ static int Dict_iterNext(JSOBJ Py_UNUSED(obj), JSONTypeContext *tc) {
     GET_TC(tc)->itemName = NULL;
   }
 
+  // Hold a strong reference to the value while it is encoded: the user
+  // callback of a nested value may remove it from the dict.
+  Py_XDECREF(GET_TC(tc)->itemValue);
+  GET_TC(tc)->itemValue = NULL;
   if (!PyDict_Next((PyObject *)GET_TC(tc)->dictObj, &GET_TC(tc)->index,
                    &GET_TC(tc)->itemName, &GET_TC(tc)->itemValue)) {
     return 0;
   }
+  Py_INCREF(GET_TC(tc)->itemValue);
 
   if (PyUnicode_Check(GET_TC(tc)->itemName)) {
     GET_TC(tc)->itemName = PyUnicode_AsUTF8String(GET_TC(tc)->itemName);
@@ -1472,6 +1488,8 @@ static void Dict_iterEnd(JSOBJ Py_UNUSED(obj), JSONTypeContext *tc) {
     Py_DECREF(GET_TC(tc)->itemName);
     GET_TC(tc)->itemName = NULL;
   }
+  Py_XDECREF(GET_TC(tc)->itemValue);
+  GET_TC(tc)->itemValue = NULL;
   Py_DECREF(GET_TC(tc)->dictObj);
 }
 
@@ -2210,6 +2228,10 @@ ISITERABLE:
     pc->iterNext = List_iterNext;
     pc->iterGetValue = List_iterGetValue;
     pc->iterGetName = List_iterGetName;
+    // Hold a strong reference to the list while iterating: a user callback
+    // (default_handler, toDict) may drop the only other reference to it,
+    // which would leave the borrowed iteration pointers dangling.
+    Py_INCREF(obj);
     return;
   } else if (PyTuple_Check(obj)) {
     tc->type = JT_ARRAY;
