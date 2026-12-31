@@ -66,9 +66,9 @@ from pandas.util._exceptions import (
     find_stack_level,
 )
 from pandas.util._validators import (
-    validate_ascending,
     validate_bool_kwarg,
     validate_percentile,
+    validate_scalar_ascending,
 )
 
 from pandas.core.dtypes.astype import astype_is_view
@@ -4350,15 +4350,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         # Validate the axis parameter
         self._get_axis_number(axis)
 
-        if is_list_like(ascending):
-            ascending = cast("Sequence[bool]", ascending)
-            if len(ascending) != 1:
-                raise ValueError(
-                    f"Length of ascending ({len(ascending)}) must be 1 for Series"
-                )
-            ascending = ascending[0]
-
-        ascending = validate_ascending(ascending)
+        ascending = validate_scalar_ascending(ascending, "Series")
 
         if na_position not in ["first", "last"]:
             raise ValueError(f"invalid na_position: {na_position}")
