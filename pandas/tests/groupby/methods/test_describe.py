@@ -264,3 +264,15 @@ def test_groupby_empty_dataset(dtype, kwargs):
         expected = df.groupby("A").B.describe(**kwargs).reset_index(drop=True).iloc[:0]
     expected.index = pd.Index([], dtype=df.columns.dtype)
     tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize("keys", [("col0", "l0"), [("col0", "l0"), ("col2", "l0")]])
+def test_frame_describe_multiindex_columns_as_index_false(keys):
+    # GH#39103
+    columns = pd.MultiIndex.from_tuples(
+        [("col0", "l0"), ("col1", "l1"), ("col2", "l0")]
+    )
+    df = pd.DataFrame([[0, 1, 2], [0, 3, 2], [1, 5, 6]], columns=columns)
+    result = df.groupby(keys, as_index=False).describe()
+    expected = df.groupby(keys, as_index=True).describe().reset_index()
+    tm.assert_frame_equal(result, expected)

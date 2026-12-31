@@ -1055,8 +1055,9 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         def full_key(name: Hashable) -> Hashable:
             # GH#17024 expanding MultiIndex columns with a partial key is
             #  deprecated; pad the key to full length ourselves
-            if isinstance(result.columns, MultiIndex) and not isinstance(name, tuple):
-                return (name,) + ("",) * (result.columns.nlevels - 1)
+            if isinstance(result.columns, MultiIndex):
+                key = name if isinstance(name, tuple) else (name,)
+                return key + ("",) * (result.columns.nlevels - len(key))
             return name
 
         if qs is not None:
@@ -1081,18 +1082,17 @@ class GroupBy(BaseGroupBy[NDFrameT]):
                 else:
                     name = f"level_{n_groupings - level - 1}"
 
-            if self._raises_on_label_collision and name in result.columns:
-                raise ValueError(f"cannot insert {name}, already exists")
+            key = full_key(name)
+            if self._raises_on_label_collision and key in result.columns:
+                raise ValueError(f"cannot insert {key}, already exists")
             # GH #28549
             # When using .apply(-), name will be in columns already
-            if name not in result.columns:
+            if key not in result.columns:
                 # if in_axis:
                 if qs is None:
-                    result.insert(0, full_key(name), lev)
+                    result.insert(0, key, lev)
                 else:
-                    result.insert(
-                        0, full_key(name), Index(np.repeat(lev, len(qs)), copy=False)
-                    )
+                    result.insert(0, key, Index(np.repeat(lev, len(qs)), copy=False))
 
         return result
 

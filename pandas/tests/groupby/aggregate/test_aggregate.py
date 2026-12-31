@@ -1961,6 +1961,65 @@ def test_agg_with_as_index_false_with_list():
     tm.assert_frame_equal(result, expected)
 
 
+@pytest.mark.parametrize(
+    "keys, expected_key_cols, expected_key_data",
+    [
+        (("col0", "l0"), [("col0", "l0", "")], [[0], [1]]),
+        (
+            [("col0", "l0"), ("col2", "l0")],
+            [("col0", "l0", ""), ("col2", "l0", "")],
+            [[0, 2], [1, 6]],
+        ),
+    ],
+)
+@pytest.mark.parametrize(
+    "func, expected_agg_cols, expected_agg_data",
+    [
+        (
+            {("col1", "l1"): ["min", "max"]},
+            [("col1", "l1", "min"), ("col1", "l1", "max")],
+            [[1, 3], [5, 5]],
+        ),
+        (
+            {("col0", "l0"): ["min", "max"], ("col1", "l1"): ["min"]},
+            [("col0", "l0", "min"), ("col0", "l0", "max"), ("col1", "l1", "min")],
+            [[0, 0, 1], [1, 1, 5]],
+        ),
+    ],
+)
+def test_agg_multiindex_columns_as_index_false(
+    keys,
+    expected_key_cols,
+    expected_key_data,
+    func,
+    expected_agg_cols,
+    expected_agg_data,
+):
+    # GH#39103
+    columns = pd.MultiIndex.from_tuples(
+        [("col0", "l0"), ("col1", "l1"), ("col2", "l0")]
+    )
+    df = pd.DataFrame([[0, 1, 2], [0, 3, 2], [1, 5, 6]], columns=columns)
+    result = df.groupby(keys, as_index=False).agg(func)
+    expected = pd.DataFrame(
+        [k + a for k, a in zip(expected_key_data, expected_agg_data, strict=True)],
+        columns=pd.MultiIndex.from_tuples(expected_key_cols + expected_agg_cols),
+    )
+    tm.assert_frame_equal(result, expected)
+
+
+def test_agg_multiindex_columns_as_index_false_series_grouper():
+    # GH#39103
+    df = pd.DataFrame({("a", "x"): [0, 0, 1], ("b", "x"): [1, 2, 3]})
+    key = pd.Series([0, 0, 1], name="a")
+    result = df.groupby(key, as_index=False).agg(lambda s: s.iloc[0])
+    expected = pd.DataFrame(
+        [[0, 0, 1], [1, 1, 3]],
+        columns=pd.MultiIndex.from_tuples([("a", ""), ("a", "x"), ("b", "x")]),
+    )
+    tm.assert_frame_equal(result, expected)
+
+
 @pytest.mark.parametrize("spelling", ["dict", "named", "list"])
 def test_agg_many_columns_no_fragmentation_warning(spelling):
     # GH#61628 per-column agg results made inserting the keys warn

@@ -739,6 +739,32 @@ def test_series_groupby_as_index_false_name_collision(index, kwargs, method, arg
         getattr(ser.groupby(**kwargs), method)(*args).reset_index()
 
 
+def test_series_groupby_as_index_false_tuple_name():
+    # GH#39103 partial match on a tuple-named Series should not collide, while
+    #  an exact padded match should raise, and an unnamed grouper with level-0
+    #  "index" should disambiguate to "level_0" like reset_index
+    ser = pd.Series([1, 2, 3], name=("a", "x"))
+    key = pd.Series([0, 0, 1], name="a")
+    result = ser.groupby(key, as_index=False).sum()
+    expected = pd.DataFrame(
+        [[0, 3], [1, 3]],
+        columns=pd.MultiIndex.from_tuples([("a", ""), ("a", "x")]),
+    )
+    tm.assert_frame_equal(result, expected)
+
+    ser_collide = pd.Series([1, 2, 3], name=("a", ""))
+    msg = r"cannot insert \('a', ''\), already exists"
+    with pytest.raises(ValueError, match=msg):
+        ser_collide.groupby(key, as_index=False).sum()
+    with pytest.raises(ValueError, match=msg):
+        ser_collide.groupby(key).sum().reset_index()
+
+    ser_index = pd.Series([1, 2, 3], name=("index", "x"))
+    result_idx = ser_index.groupby([0, 0, 1], as_index=False).sum()
+    expected_idx = ser_index.groupby([0, 0, 1]).sum().reset_index()
+    tm.assert_frame_equal(result_idx, expected_idx)
+
+
 def test_groupby_multiple_key():
     df = pd.DataFrame(
         np.random.default_rng(2).standard_normal((10, 4)),
