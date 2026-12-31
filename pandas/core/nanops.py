@@ -651,16 +651,12 @@ def _allow_nested_arrays(func: F) -> F:
     def new_func(values: np.ndarray, *, skipna: bool = True, **kwargs):
         if values.dtype == object and values.ndim == 1:
             # GH#71476 only look further if the first non-missing cell is an array
-            first = next(
-                (val for val in values if not libmissing.checknull(val)), None
-            )
+            first = next((val for val in values if not libmissing.checknull(val)), None)
             if isinstance(first, np.ndarray) and first.ndim > 0:
                 missing = isna(values)
                 stacked = _stack_numeric_arrays(values[~missing])
                 if stacked is not None:
-                    dtype = (
-                        np.complex128 if stacked.dtype.kind == "c" else np.float64
-                    )
+                    dtype = np.complex128 if stacked.dtype.kind == "c" else np.float64
                     result = stacked.mean(axis=0, dtype=dtype)
                     if missing.any() and not skipna:
                         return result * np.nan
