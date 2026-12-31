@@ -31,9 +31,9 @@ dependencies:
   - beautifulsoup4>=4.14.3
   - bottleneck>=1.6.0
   - fastparquet>=2025.12.0
-  - fsspec>=2026.1.0
+  - fsspec>=2026.2.0
   - html5lib>=1.1
-  - gcsfs>=2026.1.0
+  - gcsfs>=2026.2.0
   - jinja2>=3.1.6
   - lxml>=6.1.0
   - matplotlib>=3.10.8
@@ -51,7 +51,7 @@ dependencies:
   - python-calamine>=0.6.1
   - pytz>=2020.1
   - pyxlsb>=1.0.10
-  - s3fs>=2026.1.0
+  - s3fs>=2026.2.0
   - scipy>=1.17.1
   - sqlalchemy>=2.0.46
   - tabulate>=0.10.0
