@@ -654,7 +654,7 @@ def _allow_nested_arrays(func: F) -> F:
             first = next(
                 (val for val in values if not libmissing.checknull(val)), None
             )
-            if isinstance(first, np.ndarray):
+            if isinstance(first, np.ndarray) and first.ndim > 0:
                 missing = isna(values)
                 stacked = _stack_numeric_arrays(values[~missing])
                 if stacked is not None:

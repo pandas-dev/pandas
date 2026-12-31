@@ -816,6 +816,11 @@ class TestSeriesReductions:
         result = ser.mean()
         tm.assert_numpy_array_equal(result, np.array([2.0]))
 
+    def test_mean_zero_dim_arrays_skipna(self):
+        # GH#71476 0-d arrays are treated as plain numbers
+        ser = pd.Series([np.array(1.0), np.array(np.nan), np.array(3.0)])
+        assert ser.mean() == 2.0
+
     def test_sum_inf(self):
         s = pd.Series(np.random.default_rng(2).standard_normal(10))
         s2 = s.copy()
