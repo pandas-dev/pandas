@@ -34,6 +34,7 @@ Indexing, iteration
    SeriesGroupBy.indices
    DataFrameGroupBy.get_group
    SeriesGroupBy.get_group
+   DataFrameGroupBy.select
 
 .. currentmodule:: pandas
 

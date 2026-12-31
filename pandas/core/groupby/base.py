@@ -112,6 +112,7 @@ groupby_other_methods = frozenset(
         "take",
         "transform",
         "sample",
+        "select",
         "value_counts",
     ]
 )
