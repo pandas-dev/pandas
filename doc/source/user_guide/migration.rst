@@ -1136,6 +1136,45 @@ The ``"c"`` engine keeps an escaped surrogate that is not part of a pair, such a
 keeps the others. When PyArrow is installed, ``str`` dtype cannot hold a lone
 surrogate, and reading a column of strings with one raises ``UnicodeEncodeError``.
 
+Rows of different types
+~~~~~~~~~~~~~~~~~~~~~~~
+
+The ``"c"`` engine reads an array of rows the same way for any order of the rows. The
+``"ujson"`` engine uses the first row to decide how to read the others, and raises for
+some orders.
+
+If the rows are all objects or all arrays, the ``"c"`` engine reads ``null`` as a row of
+missing values, also with ``orient="index"``.
+
+.. ipython:: python
+
+   text = '[null,{"a":1,"b":"x"}]'
+   pd.read_json(StringIO(text))
+   pd.read_json(StringIO(text), engine="c")
+
+For any other mix of rows with an object or an array, the result has a single column of
+``object`` dtype with the rows as Python objects. With ``orient="index"``, both engines
+raise or give a deprecation warning, depending on the first row.
+
+.. ipython:: python
+
+   pd.read_json(StringIO('[{"a":1},[1,2],5]'), engine="c")
+
+:class:`MultiIndex` with ``orient="split"``
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The ``"c"`` engine reads row labels that are arrays as a :class:`MultiIndex`. The
+``"ujson"`` engine raises for them.
+
+.. ipython:: python
+
+   index = pd.MultiIndex.from_tuples([("a", 1), ("b", 2)])
+   text = pd.DataFrame({"x": [1, 2]}, index=index).to_json(orient="split")
+   pd.read_json(StringIO(text), orient="split", engine="c")
+
+The names of the levels are not part of the JSON, and dates in a level are read as
+strings or numbers.
+
 ``NaN`` in ``object`` data
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
 

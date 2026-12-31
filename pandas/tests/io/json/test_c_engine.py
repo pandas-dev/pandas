@@ -8,6 +8,7 @@ latter. Where the engines differ on purpose, the expected result is written out.
 import datetime
 import decimal
 from io import StringIO
+import itertools
 import json
 import re
 
@@ -660,6 +661,7 @@ READER_TEXTS = {
     "columns_arrays": '{"a":[1,2],"b":[3.5,"x"]}',
     "index": '{"x":{"a":1,"b":"p"},"y":{"a":2}}',
     "split": '{"columns":["a","b"],"index":["x","y"],"data":[[1,"p"],[2,"q"]]}',
+    "split_rows_of_objects": '{"columns":["b","a"],"data":[{"a":1},{"c":2,"b":3}]}',
     "split_ragged": '{"columns":["a","b"],"index":[0,1],"data":[[1,2],[3]]}',
     "split_unknown_key": '{"columns":["a"],"data":[[1]],"other":1}',
     "columns_different_labels": '{"a":{"z":1,"y":2,"x":3},"b":{"z":4,"x":5}}',
@@ -674,7 +676,6 @@ READER_TEXTS = {
     "index_scalar_and_array": '{"r":1,"s":[2]}',
     "rows_of_values": '[1,[2],{"b":3},null]',
     "rows_ragged": "[[1,2],[3]]",
-    "rows_mixed": '[{"a":1},null]',
     "rows_without_columns": "[{},{}]",
     "split_duplicate_columns": '{"columns":["a","a"],"data":[[1,2]]}',
     "split_missing_index": '{"columns":["a"],"index":[0,1],"data":[[1]]}',
@@ -730,6 +731,158 @@ def test_read_json_matches_ujson(name, orient, kwargs):
             # differs, tested below
             result.index = expected.index
         tm.assert_equal(result, expected, check_exact=True)
+
+
+@pytest.mark.parametrize("engine", ["ujson", "c"])
+@pytest.mark.parametrize("freq", ["D", "Y", "h"])
+def test_table_period_round_trip(engine, freq):
+    # GH#31917
+    periods = pd.period_range("2011-01-03", freq=freq, periods=2)
+    expected = pd.DataFrame(
+        {"a": periods.insert(1, pd.NaT), "b": [1, 2, 3]},
+        index=pd.MultiIndex.from_product([["x"], periods.append(periods[-1:] + 1)]),
+    )
+    expected.index.names = ["i", "j"]
+    text = expected.to_json(orient="table", date_format="iso", engine=engine)
+    result = pd.read_json(StringIO(text), orient="table", engine=engine)
+    tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "labels",
+    [
+        # as many labels as levels
+        [("a", 1), ("b", 2)],
+        [("a", 1), ("a", 1), ("b", 2)],
+        [("a",), ("b",)],
+        [("a", 1.5), ("b", np.nan)],
+    ],
+)
+@pytest.mark.parametrize("value", [1, [1]], ids=["regular", "irregular"])
+def test_split_multiindex_round_trip(labels, value):
+    # GH#26692 the "ujson" engine raises
+    ser = _object_series([value] + [2] * (len(labels) - 1))
+    if value == 1:
+        ser = ser.astype("int64")
+    ser.index = pd.MultiIndex.from_tuples(labels)
+    kwargs = {"orient": "split", "engine": "c"}
+    result = pd.read_json(StringIO(ser.to_json(**kwargs)), typ="series", **kwargs)
+    tm.assert_series_equal(result, ser)
+    df = ser.to_frame("a")
+    result = pd.read_json(StringIO(df.to_json(**kwargs)), **kwargs)
+    tm.assert_frame_equal(result, df)
+
+
+def _read_rows(rows, how):
+    # the "ujson" engine decides from the first row how to read the others
+    text = json.dumps(rows)
+    kwargs = {"orient": how}
+    if how == "lines":
+        text = "\n".join(json.dumps(row) for row in rows)
+        kwargs = {"lines": True}
+    elif how == "index":
+        text = json.dumps(dict(enumerate(rows)))
+    elif how == "split":
+        text = f'{{"columns":["a","b"],"data":{text}}}'
+    elif how == "table":
+        fields = '[{"name":"a","type":"number"},{"name":"b","type":"string"}]'
+        text = f'{{"schema":{{"fields":{fields}}},"data":{text}}}'
+    return pd.read_json(StringIO(text), engine="c", **kwargs)
+
+
+@pytest.mark.parametrize(
+    "how", [None, "records", "values", "index", "split", "table", "lines"]
+)
+@pytest.mark.parametrize("order", list(itertools.permutations(range(3))))
+@pytest.mark.parametrize(
+    "rows",
+    [[{"a": 1.5, "b": "x"}, None, {"a": 2.5}], [[1.5, "x"], None, [2.5, None]]],
+    ids=["dicts", "lists"],
+)
+def test_read_json_null_row(rows, order, how):
+    # GH#14358
+    result = _read_rows([rows[i] for i in order], how)
+    expected = pd.DataFrame({"a": [1.5, np.nan, 2.5], "b": ["x", np.nan, np.nan]})
+    expected = expected.iloc[list(order)].reset_index(drop=True)
+    if isinstance(rows[0], list) and how not in ("split", "table"):
+        expected.columns = range(2)
+    if how == "index":
+        expected.index = pd.Index([0, 1, 2])
+    # the columns are in the order in which they appear in the JSON
+    tm.assert_frame_equal(result[expected.columns], expected)
+
+
+@pytest.mark.parametrize(
+    "text, expected",
+    [
+        # not a regular table, read as Python objects
+        ('[null,{"a":1,"a":2}]', pd.DataFrame({"a": [np.nan, 2]})),
+        ("[{},null]", pd.DataFrame(index=range(2))),
+        ("[null,[]]", pd.DataFrame(index=range(2))),
+        ("[null,null]", pd.DataFrame([np.nan, np.nan])),
+    ],
+)
+def test_read_json_null_row_irregular(text, expected):
+    # GH#14358
+    result = pd.read_json(StringIO(text), engine="c")
+    tm.assert_frame_equal(result, expected, check_column_type=False)
+
+
+@pytest.mark.parametrize("row", ['{"a":1,"a":2}', "[2]"])
+def test_read_json_null_row_index_labels(row):
+    # GH#14358 duplicate keys are not a regular table
+    label = "a" if "a" in row else 0
+    expected = pd.DataFrame({label: [2, np.nan]}, index=["x", "y"])
+    for text in (f'{{"x":{row},"y":null}}', f'{{"y":null,"x":{row}}}'):
+        result = pd.read_json(StringIO(text), orient="index", engine="c")
+        tm.assert_frame_equal(result, expected.loc[list(json.loads(text))])
+
+
+def test_read_json_null_row_ragged():
+    # GH#14358 only the short row is deprecated
+    with tm.assert_produces_warning(pd.errors.Pandas4Warning, match="mismatched"):
+        result = pd.read_json(StringIO("[[1,2],null,[3]]"), engine="c")
+    expected = pd.DataFrame([[1, 2], [np.nan, np.nan], [3, np.nan]])
+    tm.assert_frame_equal(result, expected)
+
+
+def test_read_json_null_row_dtype_backend():
+    # GH#14358 the integer is not exact as float64
+    text = f'[null,{{"a":{2**53 + 1}}}]'
+    result = pd.read_json(StringIO(text), engine="c", dtype_backend="numpy_nullable")
+    expected = pd.DataFrame({"a": pd.array([None, 2**53 + 1], dtype="Int64")})
+    tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize("how", [None, "records", "values", "lines"])
+@pytest.mark.parametrize(
+    "rows",
+    [
+        [{"a": 1}, 5],
+        [{"a": 1}, "xy"],
+        [{"a": 1}, [1, 2]],
+        [[1, 2], 5],
+        [[1, 2], "xy"],
+        [[1, 2], None, True],
+        [{"a": 1}, None, 5],
+    ],
+    ids=str,
+)
+def test_read_json_mixed_rows(rows, how):
+    # GH#14358
+    for order in itertools.permutations(rows):
+        result = _read_rows(order, how)
+        expected = pd.Series(order, dtype=object).to_frame()
+        tm.assert_frame_equal(result, expected)
+
+
+def test_read_json_mixed_rows_split():
+    # GH#14358
+    for data in ("[[1,2],5]", "[5,[1,2]]"):
+        text = f'{{"columns":["a"],"data":{data}}}'
+        result = pd.read_json(StringIO(text), orient="split", engine="c")
+        expected = pd.DataFrame({"a": pd.Series(json.loads(data), dtype=object)})
+        tm.assert_frame_equal(result, expected)
 
 
 @pytest.mark.parametrize("dtype_backend", ["numpy_nullable", "pyarrow"])

@@ -15,6 +15,8 @@ from typing import (
     Any,
 )
 
+import numpy as np
+
 from pandas._config import using_string_dtype
 
 from pandas._libs import json_reader
@@ -23,6 +25,7 @@ from pandas.compat._optional import import_optional_dependency
 from pandas import (
     DataFrame,
     Index,
+    MultiIndex,
     RangeIndex,
     Series,
 )
@@ -82,11 +85,22 @@ def _arrow_strings() -> bool:
     )
 
 
+def split_index(labels: list[Any]) -> list[Any] | MultiIndex:
+    """
+    The row labels for the value of "index" with ``orient="split"``.
+    """
+    if labels and all(isinstance(label, list) and label for label in labels):
+        # GH#26692 Index would read each list as a level instead of a label
+        return MultiIndex.from_tuples([tuple(label) for label in labels])
+    return labels
+
+
 def _to_index(labels: ArrayLike | None, nrows: int) -> Index:
     if labels is None:
         return RangeIndex(nrows)
-    # like the index argument of DataFrame for labels that are lists
-    return ensure_index(labels.tolist() if labels.dtype == object else labels)
+    if labels.dtype == object:
+        return ensure_index(split_index(labels.tolist()))
+    return ensure_index(labels)
 
 
 def split_columns(names: list[Any]) -> Index:
@@ -100,6 +114,33 @@ def split_columns(names: list[Any]) -> Index:
         dedup_names(names, is_potential_multi_index(names, None)),
         tupleize_cols=False,
     )
+
+
+def fill_null_rows(rows: list[Any]) -> list[Any]:
+    """
+    Replace None by a row of missing values if the others are all dicts or all lists.
+    """
+    kinds = set(map(type, rows))
+    if kinds == {dict, type(None)}:
+        return [{} if row is None else row for row in rows]
+    if kinds == {list, type(None)}:
+        width = max(len(row) for row in rows if row is not None)
+        return [[np.nan] * width if row is None else row for row in rows]
+    return rows
+
+
+def normalize_rows(rows: list[Any]) -> list[Any]:
+    """
+    Convert parsed rows to ones that ``DataFrame`` reads the same way in any order.
+
+    If the rows are all dicts or all lists, None is a row of missing values. If there
+    is any other mix with a dict or a list, each row is the value of a single column.
+    """
+    rows = fill_null_rows(rows)
+    kinds = set(map(type, rows))
+    if len(kinds) < 2 or kinds.isdisjoint({dict, list}):
+        return rows
+    return [[row] for row in rows]
 
 
 def read_frame(
@@ -119,7 +160,12 @@ def read_frame(
     header, names, labels, arrays, nrows = result
     index = _to_index(labels, nrows)
     if orient == "split":
-        if not isinstance(header, list) or len(header) != len(arrays):
+        if (
+            not isinstance(header, list)
+            or len(header) != len(arrays)
+            # the rows are objects, whose keys can differ from "columns"
+            or names is not None
+        ):
             return None
         return DataFrame._from_arrays(arrays, split_columns(header), index)
     columns = RangeIndex(len(arrays)) if names is None else Index(names)

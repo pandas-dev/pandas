@@ -87,10 +87,13 @@ from pandas.io.common import (
 from pandas.io.json._normalize import convert_to_line_delimits
 from pandas.io.json._reader import (
     LineBatches,
+    fill_null_rows,
+    normalize_rows,
     read_frame,
     read_series,
     read_table,
     split_columns,
+    split_index,
 )
 from pandas.io.json._table_schema import (
     build_table_schema,
@@ -513,11 +516,11 @@ class JSONTableWriter(FrameWriter):
         if not self.index:
             self.obj = obj.reset_index(drop=True)
         else:
-            # Convert PeriodIndex to datetimes before serializing
-            if isinstance(obj.index.dtype, PeriodDtype):
-                obj = obj.copy(deep=False)
-                obj.index = obj.index.to_timestamp()
             self.obj = obj.reset_index(drop=False)
+        # Convert periods to datetimes before serializing
+        for i, dtype in enumerate(self.obj.dtypes):
+            if isinstance(dtype, PeriodDtype):
+                self.obj.isetitem(i, self.obj.iloc[:, i].dt.to_timestamp())
         self.date_format = "iso"
         self.orient = "records"
         self.index = index
@@ -1622,6 +1625,10 @@ class Parser:
             # the "ujson" engine ignores dtype_backend for the index
             use_backend = axis_name == "index" and self._use_c_backend
             ax = obj._get_axis(axis_name)
+            if self.engine == "c" and isinstance(ax, MultiIndex):
+                # with the "ujson" engine the levels are wrong (GH#26692), and
+                # continuing raises for them
+                continue
             ser = Series(ax, dtype=ax.dtype, copy=False)
             # to_json writes an NA label as the key "<NA>"; orient="split" has no
             #  keys. If every label is "<NA>", nothing shows they are not strings.
@@ -1973,6 +1980,12 @@ class SeriesParser(Parser):
             if ser is not None:
                 return ser
             data = self._loads()
+            if (
+                self.orient == "split"
+                and isinstance(data, dict)
+                and isinstance(data.get("index"), list)
+            ):
+                data["index"] = split_index(data["index"])
         else:
             data = ujson_loads(self.json, precise_float=self.precise_float)
 
@@ -2007,6 +2020,16 @@ class FrameParser(Parser):
                 if df is not None:
                     return df
             data = self._loads()
+            if isinstance(data, list):
+                data = normalize_rows(data)
+            elif orient == "index" and isinstance(data, dict):
+                rows = fill_null_rows(list(data.values()))
+                data = dict(zip(data, rows, strict=True))
+            elif orient in ("split", "table") and isinstance(data, dict):
+                if isinstance(data.get("data"), list):
+                    data["data"] = normalize_rows(data["data"])
+                if orient == "split" and isinstance(data.get("index"), list):
+                    data["index"] = split_index(data["index"])
         else:
             data = ujson_loads(self.json, precise_float=self.precise_float)
 

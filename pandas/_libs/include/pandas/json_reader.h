@@ -280,8 +280,8 @@ public:
 
   // Returns false for invalid JSON, and for JSON that is not a regular table.
   // Rows have to be all objects, without duplicate keys, or all arrays of the
-  // same length. Columns have to be all arrays of the same length, or all
-  // objects with the same keys.
+  // same length. A row that is null has only absent values. Columns have to be
+  // all arrays of the same length, or all objects with the same keys.
   //
   // A Series is read as the values of a single column.
   //
@@ -330,7 +330,7 @@ public:
   }
 
 private:
-  // The first character of the first row
+  // The first character of the first row that is not null
   char row_type = '\0';
   // The position of each name in names
   std::unordered_map<std::string, size_t> positions;
@@ -409,21 +409,32 @@ private:
     }
   }
 
-  // {name: value, ...} or [value, ...]
+  // {name: value, ...}, [value, ...], or null
   simdjson_inline void append_row(ondemand::value row) {
     const char type = first_char(row.raw_json_token());
-    if (nrows == 0) {
+    bool is_first = false;
+    if (simdjson_unlikely(type != row_type)) {
+      if (type == 'n') {
+        read_null(row);
+        nrows++;
+        for (Column &column : columns) {
+          column.pad(nrows);
+        }
+        return;
+      }
+      if (row_type != '\0') {
+        not_a_table();
+      }
+      is_first = true;
       row_type = type;
-    } else if (type != row_type) {
-      not_a_table();
     }
     if (type == '{') {
       append_named(row.get_object());
     } else {
       size_t j = 0;
       for (ondemand::value value : row.get_array()) {
-        if (nrows == 0) {
-          columns.emplace_back();
+        if (is_first) {
+          columns.emplace_back().pad(nrows);
         } else if (j == columns.size()) {
           not_a_table();
         }
