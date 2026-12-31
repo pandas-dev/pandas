@@ -135,7 +135,7 @@ class TestAstype:
     def test_astype_str(self):
         # see GH#9757
         a = pd.Series(pd.date_range("2010-01-04", periods=5))
-        b = pd.Series(pd.date_range("3/6/2012 00:00", periods=5, tz="US/Eastern"))
+        b = pd.Series(pd.date_range("3/6/2012 00:00", periods=5, tz="America/New_York"))
         c = pd.Series([pd.Timedelta(x, unit="D") for x in range(5)])
         d = pd.Series(range(5))
         e = pd.Series([0.0, 0.2, 0.4, 0.6, 0.8])
@@ -426,7 +426,7 @@ class TestAstype:
 
     def test_astype_dict_equal_tz_dtypes_kept_apart(self):
         # GH#63433 equal timezone dtypes with different tz objects each keep theirs
-        dti = pd.date_range("2020", periods=2, tz="US/Pacific", unit="ns")
+        dti = pd.date_range("2020", periods=2, tz="America/Los_Angeles", unit="ns")
         df = pd.DataFrame({"a": dti, "b": dti})
         result = df.astype(
             {
@@ -745,9 +745,9 @@ class TestAstype:
                     pd.Timestamp("2013-01-03 00:00:00"),
                 ],
                 [
-                    pd.Timestamp("2013-01-01 00:00:00-0500", tz="US/Eastern"),
+                    pd.Timestamp("2013-01-01 00:00:00-0500", tz="America/New_York"),
                     pd.NaT,
-                    pd.Timestamp("2013-01-03 00:00:00-0500", tz="US/Eastern"),
+                    pd.Timestamp("2013-01-03 00:00:00-0500", tz="America/New_York"),
                 ],
                 [
                     pd.Timestamp("2013-01-01 00:00:00+0100", tz="CET"),
@@ -1060,7 +1060,7 @@ def test_astype_dict_mixed_block_types():
             "f": [1.5, 2.5, 3.5],
             "e": pd.array([1, None, 3], dtype="Int64"),
             "c": pd.Categorical(["a", "b", "a"]),
-            "t": pd.date_range("2020", periods=3, tz="US/Pacific"),
+            "t": pd.date_range("2020", periods=3, tz="America/Los_Angeles"),
             "s": ["x", "y", "z"],
             "i2": [4, 5, 6],
             "f2": [4.5, 5.5, 6.5],
@@ -1076,7 +1076,7 @@ def test_astype_dict_mixed_block_types():
             "f": np.array([1.5, 2.5, 3.5], dtype="float32"),
             "e": pd.array([1.0, None, 3.0], dtype="Float64"),
             "c": pd.Categorical(["a", "b", "a"]),
-            "t": pd.date_range("2020", periods=3, tz="US/Pacific"),
+            "t": pd.date_range("2020", periods=3, tz="America/Los_Angeles"),
             "s": pd.Categorical(["x", "y", "z"]),
             "i2": [4.0, 5.0, 6.0],
             "f2": [4.5, 5.5, 6.5],

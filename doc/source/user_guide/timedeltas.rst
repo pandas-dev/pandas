@@ -8,12 +8,12 @@
 Time deltas
 ***********
 
-Timedeltas are differences in times, expressed in difference units, e.g. days, hours, minutes,
-seconds. They can be both positive and negative.
+Timedeltas represent differences between times, in units such as days, hours,
+minutes, or seconds. They can be positive or negative.
 
-``Timedelta`` is a subclass of ``datetime.timedelta``, and behaves in a similar manner,
-but allows compatibility with ``np.timedelta64`` types as well as a host of custom representation,
-parsing, and attributes.
+``Timedelta`` is a subclass of ``datetime.timedelta`` and behaves like it.
+It also works with ``np.timedelta64`` and provides additional ways to
+represent, parse, and access time differences.
 
 Parsing
 -------
@@ -410,7 +410,7 @@ or ``np.timedelta64`` objects. Passing ``np.nan/pd.NaT/nat`` will represent miss
        ]
    )
 
-The string 'infer' can be passed in order to set the frequency of the index as the
+The string 'infer' can be passed to set the frequency of the index as the
 inferred frequency upon creation:
 
 .. ipython:: python

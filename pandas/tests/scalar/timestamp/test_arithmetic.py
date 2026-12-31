@@ -158,7 +158,7 @@ class TestTimestampArithmetic:
         assert result == Timedelta("0 days")
 
     def test_subtract_timestamp_from_different_timezone(self):
-        t1 = Timestamp("20130101").tz_localize("US/Eastern")
+        t1 = Timestamp("20130101").tz_localize("America/New_York")
         t2 = Timestamp("20130101").tz_localize("CET")
 
         result = t1 - t2
@@ -352,7 +352,7 @@ class TestTimestampArithmetic:
     @pytest.mark.parametrize("shape", [(6,), (2, 3)])
     def test_addsub_m8ndarray_tzaware(self, shape):
         # GH#33296
-        ts = Timestamp("2020-04-04 15:45", tz="US/Pacific")
+        ts = Timestamp("2020-04-04 15:45", tz="America/Los_Angeles")
 
         other = np.arange(6).astype("m8[h]").reshape(shape)
 
@@ -386,10 +386,10 @@ class TestTimestampArithmetic:
     @pytest.mark.parametrize(
         "tz",
         [
-            "pytz/US/Eastern",
-            gettz("US/Eastern"),
-            "US/Eastern",
-            "dateutil/US/Eastern",
+            "pytz/America/New_York",
+            gettz("America/New_York"),
+            "America/New_York",
+            "dateutil/America/New_York",
         ],
     )
     def test_timestamp_add_timedelta_push_over_dst_boundary(self, tz):

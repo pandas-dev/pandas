@@ -3,7 +3,6 @@ from cython cimport Py_ssize_t
 from numpy cimport (
     int64_t,
     ndarray,
-    uint8_t,
 )
 
 import numpy as np
@@ -13,46 +12,7 @@ from libc.math cimport NAN
 
 cnp.import_array()
 
-from pandas._libs.dtypes cimport numeric_object_complex_t
 from pandas._libs.lib cimport c_is_list_like
-
-
-@cython.wraparound(False)
-@cython.boundscheck(False)
-def unstack(const numeric_object_complex_t[:, :] values, const uint8_t[:] mask,
-            Py_ssize_t stride, Py_ssize_t length, Py_ssize_t width,
-            numeric_object_complex_t[:, :] new_values) -> None:
-    """
-    Transform long values to wide new_values.
-
-    Parameters
-    ----------
-    values : typed ndarray
-    mask : np.ndarray[bool]
-    stride : int
-    length : int
-    width : int
-    new_values : typed ndarray
-        result array
-    """
-    cdef:
-        Py_ssize_t i, j, w, nulls, s, offset
-
-    with nogil(numeric_object_complex_t is not object):
-        for i in range(stride):
-
-            nulls = 0
-            for j in range(length):
-
-                for w in range(width):
-
-                    offset = j * width + w
-
-                    if mask[offset]:
-                        s = i * width + w
-                        new_values[j, s] = values[offset - nulls, i]
-                    else:
-                        nulls += 1
 
 
 @cython.wraparound(False)

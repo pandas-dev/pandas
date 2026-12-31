@@ -131,7 +131,7 @@ class TestSeriesGetitemScalars:
         time_datetime = conversion.localize_pydatetime(dt, tz)
         assert ts[time_pandas] == ts[time_datetime]
 
-    @pytest.mark.parametrize("tz", ["US/Eastern", "dateutil/US/Eastern"])
+    @pytest.mark.parametrize("tz", ["America/New_York", "dateutil/America/New_York"])
     def test_string_index_alias_tz_aware(self, tz):
         rng = pd.date_range("1/1/2000", periods=10, tz=tz)
         ser = pd.Series(np.random.default_rng(2).standard_normal(len(rng)), index=rng)
@@ -467,7 +467,7 @@ class TestGetitemBooleanMask:
 
     def test_getitem_boolean_dt64_copies(self):
         # GH#36210
-        dti = pd.date_range("2016-01-01", periods=4, tz="US/Pacific")
+        dti = pd.date_range("2016-01-01", periods=4, tz="America/Los_Angeles")
         key = np.array([True, True, False, False])
 
         ser = pd.Series(dti._data)

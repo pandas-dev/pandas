@@ -21,7 +21,7 @@ class TestPickle:
         tm.assert_index_equal(idx, idx_p)
 
     def test_pickle_after_set_freq(self, temp_file):
-        dti = pd.date_range("20130101", periods=3, tz="US/Eastern", name="foo")
+        dti = pd.date_range("20130101", periods=3, tz="America/New_York", name="foo")
         dti = dti._with_freq(None)
 
         res = tm.round_trip_pickle(dti, temp_file)
@@ -30,7 +30,7 @@ class TestPickle:
     def test_roundtrip_pickle_with_tz(self, temp_file):
         # GH#8367
         # round-trip of timezone
-        index = pd.date_range("20130101", periods=3, tz="US/Eastern", name="foo")
+        index = pd.date_range("20130101", periods=3, tz="America/New_York", name="foo")
         unpickled = tm.round_trip_pickle(index, temp_file)
         tm.assert_index_equal(index, unpickled)
 

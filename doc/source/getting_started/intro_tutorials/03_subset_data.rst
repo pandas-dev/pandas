@@ -52,8 +52,7 @@ I’m interested in the age of the Titanic passengers.
     ages = titanic["Age"]
     ages.head()
 
-To select a single column, use square brackets ``[]`` with the column
-name of the column of interest.
+Select one column by putting its name in square brackets ``[]``.
 
 For more explanation, see `Brackets in Python and pandas <https://python-public-policy.afeld.me/en/columbia/brackets.html>`__.
 
@@ -76,10 +75,10 @@ And have a look at the ``shape`` of the output:
 
     titanic["Age"].shape
 
-:attr:`DataFrame.shape` is an attribute (remember :ref:`tutorial on reading and writing <10min_tut_02_read_write>`, do not use parentheses for attributes) of a
-pandas ``Series`` and ``DataFrame`` containing the number of rows and
-columns: *(nrows, ncolumns)*. A pandas Series is 1-dimensional and only
-the number of rows is returned.
+:attr:`DataFrame.shape` is an attribute that gives the number of rows and
+columns as *(nrows, ncolumns)*. A ``Series`` has one dimension, so its
+``shape`` contains only the number of rows. As with other attributes, do not
+add parentheses; see the :ref:`reading and writing tutorial <10min_tut_02_read_write>`.
 
 .. raw:: html
 
@@ -93,8 +92,8 @@ I’m interested in the age and sex of the Titanic passengers.
     age_sex = titanic[["Age", "Sex"]]
     age_sex.head()
 
-To select multiple columns, use a list of column names within the
-selection brackets ``[]``.
+To select multiple columns, put a list of their names inside the selection
+brackets ``[]``.
 
 .. raw:: html
 
@@ -103,9 +102,9 @@ selection brackets ``[]``.
 
 .. note::
     The inner square brackets define a
-    :ref:`Python list <python:tut-morelists>` with column names, whereas
-    the outer square brackets are used to select the data from a pandas
-    ``DataFrame`` as seen in the previous example.
+    :ref:`Python list <python:tut-morelists>` of column names. The outer
+    square brackets select data from the ``DataFrame``, as in the previous
+    example.
 
 The returned data type is a pandas DataFrame:
 
@@ -117,15 +116,15 @@ The returned data type is a pandas DataFrame:
 
     titanic[["Age", "Sex"]].shape
 
-The selection returned a ``DataFrame`` with 891 rows and 2 columns. Remember, a
-``DataFrame`` is 2-dimensional with both a row and column dimension.
+The selection returned a ``DataFrame`` with 891 rows and 2 columns. A
+``DataFrame`` has two dimensions: rows and columns.
 
 .. raw:: html
 
     <div class="d-flex flex-row gs-torefguide">
         <span class="badge badge-info">To user guide</span>
 
-For basic information on indexing, see the user guide section on :ref:`indexing and selecting data <indexing.basics>`.
+For the basics of indexing, see :ref:`indexing and selecting data <indexing.basics>`.
 
 .. raw:: html
 
@@ -150,34 +149,28 @@ I’m interested in the passengers older than 35 years.
     above_35 = titanic[titanic["Age"] > 35]
     above_35.head()
 
-To select rows based on a conditional expression, use a condition inside
-the selection brackets ``[]``.
+To select rows that meet a condition, put the condition inside the
+selection brackets ``[]``.
 
 .. raw:: html
 
         </li>
     </ul>
 
-The condition inside the selection
-brackets ``titanic["Age"] > 35`` checks for which rows the ``Age``
-column has a value larger than 35:
+The condition ``titanic["Age"] > 35`` checks which rows have an ``Age``
+greater than 35:
 
 .. ipython:: python
 
     titanic["Age"] > 35
 
-The output of the conditional expression (``>``, but also ``==``,
-``!=``, ``<``, ``<=``,… would work) is actually a pandas ``Series`` of
-boolean values (either ``True`` or ``False``) with the same number of
-rows as the original ``DataFrame``. Such a ``Series`` of boolean values
-can be used to filter the ``DataFrame`` by putting it in between the
-selection brackets ``[]``. Only rows for which the value is ``True``
-will be selected.
+The result is a ``Series`` of ``True`` and ``False`` values, one for each
+row of the original ``DataFrame``. Other comparisons, such as ``==``,
+``!=``, ``<``, and ``<=``, work the same way. Put this ``Series`` inside the
+selection brackets ``[]`` to keep only the rows where the value is ``True``.
 
-We know from before that the original Titanic ``DataFrame`` consists of
-891 rows. Let’s have a look at the number of rows which satisfy the
-condition by checking the ``shape`` attribute of the resulting
-``DataFrame`` ``above_35``:
+The original Titanic ``DataFrame`` has 891 rows. To see how many rows meet
+the condition, check the ``shape`` of ``above_35``:
 
 .. ipython:: python
 
@@ -195,21 +188,17 @@ I’m interested in the Titanic passengers from cabin class 2 and 3.
     class_23 = titanic[titanic["Pclass"].isin([2, 3])]
     class_23.head()
 
-Similar to the conditional expression, the :func:`~Series.isin` conditional function
-returns a ``True`` for each row the values are in the provided list. To
-filter the rows based on such a function, use the conditional function
-inside the selection brackets ``[]``. In this case, the condition inside
-the selection brackets ``titanic["Pclass"].isin([2, 3])`` checks for
-which rows the ``Pclass`` column is either 2 or 3.
+The :func:`~Series.isin` method returns ``True`` for each row whose value is
+in the given list. Here, ``titanic["Pclass"].isin([2, 3])`` checks which rows
+have a ``Pclass`` of 2 or 3. As with other conditions, put it inside the
+selection brackets ``[]`` to filter the rows.
 
 .. raw:: html
 
         </li>
     </ul>
 
-The above is equivalent to filtering by rows for which the class is
-either 2 or 3 and combining the two statements with an ``|`` (or)
-operator:
+This is the same as combining two conditions with the ``|`` (or) operator:
 
 .. ipython:: python
 
@@ -217,17 +206,16 @@ operator:
     class_23.head()
 
 .. note::
-    When combining multiple conditional statements, each condition
-    must be surrounded by parentheses ``()``. Moreover, you can not use
-    ``or``/``and`` but need to use the ``or`` operator ``|`` and the ``and``
-    operator ``&``.
+    When combining conditions, put each one in parentheses ``()``. Use
+    ``|`` for "or" and ``&`` for "and"; the Python keywords ``or`` and
+    ``and`` don't work here.
 
 .. raw:: html
 
     <div class="d-flex flex-row gs-torefguide">
         <span class="badge badge-info">To user guide</span>
 
-See the dedicated section in the user guide about :ref:`boolean indexing <indexing.boolean>` or about the :ref:`isin function <indexing.basics.indexing_isin>`.
+See :ref:`boolean indexing <indexing.boolean>` and the :ref:`isin function <indexing.basics.indexing_isin>`.
 
 .. raw:: html
 
@@ -245,17 +233,17 @@ I want to work with passenger data for which the age is known.
     age_no_na = titanic[titanic["Age"].notna()]
     age_no_na.head()
 
-The :meth:`~Series.notna` conditional function returns a ``True`` for each row the
-values are not a ``Null`` value. As such, this can be combined with the
-selection brackets ``[]`` to filter the data table.
+The :meth:`~Series.notna` method returns ``True`` for each row whose value
+is not missing. Put it inside the selection brackets ``[]`` to filter the
+table.
 
 .. raw:: html
 
         </li>
     </ul>
 
-You might wonder what actually changed, as the first 5 lines are still
-the same values. One way to verify is to check if the shape has changed:
+The first 5 rows look the same as before. To confirm that rows were removed,
+check whether the shape changed:
 
 .. ipython:: python
 
@@ -266,7 +254,7 @@ the same values. One way to verify is to check if the shape has changed:
     <div class="d-flex flex-row gs-torefguide">
         <span class="badge badge-info">To user guide</span>
 
-For more dedicated functions on missing values, see the user guide section about :ref:`handling missing data <missing_data>`.
+For more functions for missing values, see :ref:`handling missing data <missing_data>`.
 
 .. raw:: html
 
@@ -293,23 +281,19 @@ I’m interested in the names of the passengers older than 35 years.
     adult_names = titanic.loc[titanic["Age"] > 35, "Name"]
     adult_names.head()
 
-In this case, a subset of both rows and columns is made in one go and
-just using selection brackets ``[]`` is not sufficient anymore. The
-``loc``/``iloc`` operators are required in front of the selection
-brackets ``[]``. When using ``loc``/``iloc``, the part before the comma
-is the rows you want, and the part after the comma is the columns you
-want to select.
+To select rows and columns at the same time, brackets ``[]`` alone are not
+enough. Put ``loc`` or ``iloc`` in front of the brackets. Inside the
+brackets, the part before the comma selects rows, and the part after the
+comma selects columns.
 
 .. raw:: html
 
         </li>
     </ul>
 
-When using column names, row labels or a condition expression, use
-the ``loc`` operator in front of the selection brackets ``[]``. For both
-the part before and after the comma, you can use a single label, a list
-of labels, a slice of labels, a conditional expression or a colon. Using
-a colon specifies you want to select all rows or columns.
+Use ``loc`` to select by column names, row labels, or a condition. Before
+and after the comma, you can use a single label, a list of labels, a slice
+of labels, a condition, or a colon. A colon selects all rows or all columns.
 
 .. raw:: html
 
@@ -322,20 +306,16 @@ I’m interested in rows 10 till 25 and columns 3 to 5.
 
     titanic.iloc[9:25, 2:5]
 
-Again, a subset of both rows and columns is made in one go and just
-using selection brackets ``[]`` is not sufficient anymore. When
-specifically interested in certain rows and/or columns based on their
-position in the table, use the ``iloc`` operator in front of the
-selection brackets ``[]``.
+Use ``iloc`` to select rows and columns by their position in the table.
 
 .. raw:: html
 
         </li>
     </ul>
 
-When selecting specific rows and/or columns with ``loc`` or ``iloc``,
-new values can be assigned to the selected data. For example, to assign
-the name ``anonymous`` to the first 3 elements of the fourth column:
+You can also assign new values to a selection made with ``loc`` or
+``iloc``. For example, to set the first 3 values of the fourth column to
+``anonymous``:
 
 .. ipython:: python
 
@@ -347,7 +327,7 @@ the name ``anonymous`` to the first 3 elements of the fourth column:
     <div class="d-flex flex-row gs-torefguide">
         <span class="badge badge-info">To user guide</span>
 
-See the user guide section on :ref:`different choices for indexing <indexing.choice>` to get more insight into the usage of ``loc`` and ``iloc``.
+For more about ``loc`` and ``iloc``, see :ref:`different choices for indexing <indexing.choice>`.
 
 .. raw:: html
 
@@ -375,7 +355,7 @@ See the user guide section on :ref:`different choices for indexing <indexing.cho
     <div class="d-flex flex-row gs-torefguide">
         <span class="badge badge-info">To user guide</span>
 
-A full overview of indexing is provided in the user guide pages on :ref:`indexing and selecting data <indexing>`.
+For a full overview, see :ref:`indexing and selecting data <indexing>`.
 
 .. raw:: html
 

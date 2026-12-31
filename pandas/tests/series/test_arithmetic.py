@@ -631,7 +631,7 @@ class TestSeriesComparison:
         assert result.name == names[2]
 
         # datetime64tz dtype
-        dti = dti.tz_localize("US/Central")
+        dti = dti.tz_localize("America/Chicago")
         dti = pd.DatetimeIndex(dti, freq="infer")  # freq not preserved by tz_localize
         ser = pd.Series(dti).rename(names[1])
         result = op(ser, dti)
@@ -874,7 +874,7 @@ class TestTimeSeriesArithmetic:
         perm = np.random.default_rng(2).permutation(100)[:90]
         ser1 = pd.Series(
             np.random.default_rng(2).standard_normal(90),
-            index=rng.take(perm).tz_convert("US/Eastern"),
+            index=rng.take(perm).tz_convert("America/New_York"),
         )
 
         perm = np.random.default_rng(2).permutation(100)[:90]
@@ -1168,7 +1168,7 @@ def test_rmod_consistent_large_series():
     "index",
     [
         pd.date_range("2016-01-01", periods=3),
-        pd.date_range("2016-01-01", tz="US/Pacific", periods=3),
+        pd.date_range("2016-01-01", tz="America/Los_Angeles", periods=3),
         pd.timedelta_range("1 Day", periods=3),
     ],
 )
@@ -1288,7 +1288,7 @@ def test_cmp_categorical_positional_listlike_deprecated():
     "index",
     [
         pd.date_range("2016-01-01", periods=3),
-        pd.date_range("2016-01-01", tz="US/Pacific", periods=3),
+        pd.date_range("2016-01-01", tz="America/Los_Angeles", periods=3),
         pd.timedelta_range("1 Day", periods=3),
     ],
 )

@@ -658,7 +658,7 @@ class TestSeriesInterpolateData:
 
     def test_interp_pad_datetime64tz_values(self):
         # GH#27628 missing.interpolate_2d should handle datetimetz values
-        dti = pd.date_range("2015-04-05", periods=3, tz="US/Central")
+        dti = pd.date_range("2015-04-05", periods=3, tz="America/Chicago")
         ser = pd.Series(dti)
         ser[1] = pd.NaT
 
@@ -671,7 +671,7 @@ class TestSeriesInterpolateData:
         "start",
         [
             pd.Timestamp("2000-01-01").as_unit("ns"),
-            pd.Timestamp("1950-01-01", tz="US/Eastern").as_unit("ns"),
+            pd.Timestamp("1950-01-01", tz="America/New_York").as_unit("ns"),
             pd.Timedelta(10**18),
         ],
     )

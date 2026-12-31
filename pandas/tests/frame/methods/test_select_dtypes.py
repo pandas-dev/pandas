@@ -65,7 +65,7 @@ class TestSelectDtypes:
                 "e": [True, False, True],
                 "f": pd.Categorical(list("abc")),
                 "g": pd.date_range("20130101", periods=3),
-                "h": pd.date_range("20130101", periods=3, tz="US/Eastern"),
+                "h": pd.date_range("20130101", periods=3, tz="America/New_York"),
                 "i": pd.date_range("20130101", periods=3, tz="CET"),
                 "j": pd.period_range("2013-01", periods=3, freq="M"),
                 "k": pd.timedelta_range("1 day", periods=3),
@@ -183,7 +183,7 @@ class TestSelectDtypes:
                 "e": [True, False, True],
                 "f": pd.Categorical(list("abc")),
                 "g": pd.date_range("20130101", periods=3),
-                "h": pd.date_range("20130101", periods=3, tz="US/Eastern"),
+                "h": pd.date_range("20130101", periods=3, tz="America/New_York"),
                 "i": pd.date_range("20130101", periods=3, tz="CET"),
                 "j": pd.period_range("2013-01", periods=3, freq="M"),
                 "k": pd.timedelta_range("1 day", periods=3),
@@ -224,7 +224,7 @@ class TestSelectDtypes:
                 "e": [True, False, True],
                 "f": pd.Categorical(list("abc")),
                 "g": pd.date_range("20130101", periods=3),
-                "h": pd.date_range("20130101", periods=3, tz="US/Eastern"),
+                "h": pd.date_range("20130101", periods=3, tz="America/New_York"),
                 "i": pd.date_range("20130101", periods=3, tz="CET"),
                 "j": pd.period_range("2013-01", periods=3, freq="M"),
                 "k": pd.timedelta_range("1 day", periods=3),
@@ -252,7 +252,7 @@ class TestSelectDtypes:
                 "e": [True, False, True],
                 "f": pd.Categorical(list("abc")),
                 "g": pd.date_range("20130101", periods=3),
-                "h": pd.date_range("20130101", periods=3, tz="US/Eastern"),
+                "h": pd.date_range("20130101", periods=3, tz="America/New_York"),
                 "i": pd.date_range("20130101", periods=3, tz="CET"),
                 "j": pd.period_range("2013-01", periods=3, freq="M"),
                 "k": pd.timedelta_range("1 day", periods=3),
@@ -273,7 +273,7 @@ class TestSelectDtypes:
                 "e": [True, False, True],
                 "f": pd.Categorical(list("abc")),
                 "g": pd.date_range("20130101", periods=3),
-                "h": pd.date_range("20130101", periods=3, tz="US/Eastern"),
+                "h": pd.date_range("20130101", periods=3, tz="America/New_York"),
                 "i": pd.date_range("20130101", periods=3, tz="CET"),
                 "j": pd.period_range("2013-01", periods=3, freq="M"),
                 "k": pd.timedelta_range("1 day", periods=3),
@@ -415,7 +415,7 @@ class TestSelectDtypes:
     def test_select_dtypes_datetime_with_tz(self):
         df2 = pd.DataFrame(
             {
-                "A": pd.Timestamp("20130102", tz="US/Eastern"),
+                "A": pd.Timestamp("20130102", tz="America/New_York"),
                 "B": pd.Timestamp("20130603", tz="CET"),
             },
             index=range(5),
@@ -637,7 +637,9 @@ def test_select_dtypes_tz_instance_exact():
     # GH#40234
     df = pd.DataFrame(
         {
-            "a": pd.date_range("2016-01-01", periods=2, tz="US/Eastern", unit="ns"),
+            "a": pd.date_range(
+                "2016-01-01", periods=2, tz="America/New_York", unit="ns"
+            ),
             "b": pd.date_range("2016-01-01", periods=2, tz="UTC", unit="ns"),
             "c": pd.date_range("2016-01-01", periods=2, unit="ns"),
         }
@@ -929,7 +931,7 @@ def test_select_dtypes_ea_class_datetimetz():
     # GH#65366
     df = pd.DataFrame(
         {
-            "a": pd.date_range("2016-01-01", periods=2, tz="US/Pacific"),
+            "a": pd.date_range("2016-01-01", periods=2, tz="America/Los_Angeles"),
             "b": pd.date_range("2016-01-01", periods=2, tz="UTC"),
             "c": pd.date_range("2016-01-01", periods=2),
             "d": [1, 2],
@@ -946,7 +948,7 @@ def test_select_dtypes_datetimetz_string(spec, arg):
     # GH#24558
     df = pd.DataFrame(
         {
-            "a": pd.date_range("2016-01-01", periods=2, tz="US/Pacific"),
+            "a": pd.date_range("2016-01-01", periods=2, tz="America/Los_Angeles"),
             "b": pd.date_range("2016-01-01", periods=2),
         }
     )
@@ -1479,3 +1481,94 @@ def test_select_dtypes_sparse_na_fill_value():
     )
     tm.assert_frame_equal(df.select_dtypes(include="Sparse[float64]"), df[["a"]])
     tm.assert_frame_equal(df.select_dtypes(exclude="Sparse[float64]"), df[["b"]])
+
+
+@pytest.mark.parametrize("spec", ["number", "integer", "signedinteger"])
+@pytest.mark.parametrize(
+    "td_dtype", ["m8[ns]", "m8[s]", "Sparse[m8[ns]]", "duration[s][pyarrow]"]
+)
+def test_select_dtypes_numeric_str_spec_timedelta_deprecated(spec, td_dtype):
+    # GH#27881
+    if "pyarrow" in td_dtype:
+        pytest.importorskip("pyarrow")
+    td = pd.Series(pd.to_timedelta([1, 2], unit="s")).astype(td_dtype)
+    df = pd.DataFrame({"i": [1, 2], "td": td, "dt": pd.date_range("2016", periods=2)})
+
+    with tm.assert_produces_warning(Pandas4Warning, match="selects timedelta64"):
+        result = df.select_dtypes(include=spec)
+    tm.assert_frame_equal(result, df[["i", "td"]])
+    with tm.assert_produces_warning(Pandas4Warning, match="drops timedelta64"):
+        result = df.select_dtypes(exclude=spec)
+    tm.assert_frame_equal(result, df[["dt"]])
+
+    # naming timedelta explicitly gives the same result either way, so no warning
+    result = df.select_dtypes(include=[spec, "timedelta"])
+    tm.assert_frame_equal(result, df[["i", "td"]])
+    result = df.select_dtypes(include=spec, exclude="timedelta")
+    tm.assert_frame_equal(result, df[["i"]])
+    result = df.select_dtypes(exclude=[spec, "timedelta"])
+    tm.assert_frame_equal(result, df[["dt"]])
+
+
+@pytest.mark.parametrize("spec", [np.number, np.integer, np.signedinteger])
+def test_select_dtypes_numpy_class_spec_timedelta(spec):
+    # GH#27881: the numpy classes follow the numpy hierarchy, which puts
+    # timedelta64 under np.signedinteger, so they keep selecting it
+    df = pd.DataFrame(
+        {
+            "i": [1, 2],
+            "td": pd.to_timedelta([1, 2], unit="s"),
+            "dt": pd.date_range("2016", periods=2),
+        }
+    )
+    tm.assert_frame_equal(df.select_dtypes(include=spec), df[["i", "td"]])
+    tm.assert_frame_equal(df.select_dtypes(exclude=spec), df[["dt"]])
+    tm.assert_frame_equal(df.select_dtypes(include=["number", spec]), df[["i", "td"]])
+
+
+def test_select_dtypes_number_str_matches_numeric_only():
+    # GH#27881: 'number' selects what numeric_only keeps, minus bools (GH#46870)
+    pa = pytest.importorskip("pyarrow")
+    df = pd.DataFrame(
+        {
+            "i": [1, 2],
+            "f": pd.array([1.0, 2.0], dtype="Float64"),
+            "dec": pd.array(
+                [decimal.Decimal(1), decimal.Decimal(2)],
+                dtype=pd.ArrowDtype(pa.decimal128(5, 2)),
+            ),
+            "b": [True, False],
+            "pb": pd.array([True, False], dtype="bool[pyarrow]"),
+            "s": ["a", "b"],
+        }
+    )
+    result = df.select_dtypes(include="number")
+    tm.assert_frame_equal(result, df[["i", "f", "dec"]])
+    result = df.select_dtypes(exclude="number")
+    tm.assert_frame_equal(result, df[["b", "pb", "s"]])
+    # np.number is unchanged: a decimal column has no numpy number type
+    result = df.select_dtypes(include=np.number)
+    tm.assert_frame_equal(result, df[["i", "f"]])
+
+
+def test_select_dtypes_numeric_str_spec_timedelta_unit_spec():
+    # GH#27881: a unit-qualified spec covers only its own resolution, so the
+    # other timedelta64 column still relies on the deprecated match
+    df = pd.DataFrame(
+        {
+            "a": pd.to_timedelta([1, 2], unit="s").as_unit("s"),
+            "b": pd.to_timedelta([1, 2], unit="s").as_unit("ns"),
+        }
+    )
+    with tm.assert_produces_warning(Pandas4Warning, match="selects timedelta64"):
+        result = df.select_dtypes(include=["number", "timedelta64[s]"])
+    tm.assert_frame_equal(result, df)
+
+
+def test_select_dtypes_numeric_str_spec_timedelta_exclude_with_include_timedelta():
+    # GH#27881: advising exclude='timedelta' would raise the overlap error here
+    df = pd.DataFrame({"i": [1, 2], "td": pd.to_timedelta([1, 2], unit="s")})
+    msg = r"drops timedelta64 .* it will not\.$"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        result = df.select_dtypes(include="timedelta", exclude="number")
+    tm.assert_frame_equal(result, df[[]])

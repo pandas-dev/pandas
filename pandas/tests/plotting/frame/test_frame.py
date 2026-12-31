@@ -948,7 +948,7 @@ class TestDataFramePlots:
 
         _check_plot_works(df.plot.scatter, x=x, y=y)
 
-    @pytest.mark.parametrize("tz", [None, "US/Pacific"])
+    @pytest.mark.parametrize("tz", [None, "America/Los_Angeles"])
     def test_scatterplot_datetime_y_data(self, tz):
         # GH#64613 datetime y-column raised instead of plotting; the y axis
         #  should get the same datetime scaling a line plot gets
@@ -2326,6 +2326,15 @@ class TestDataFramePlots:
         ax = df.plot.scatter(x="a", y="b", yerr="e", color="green")
         _check_has_errorbars(ax, xerr=0, yerr=1)
         _check_errorbar_color(ax.containers, "green", has_err="has_yerr")
+
+        ax = df.plot.scatter(
+            x="a", y="b", yerr="e", facecolors="none", edgecolors="red"
+        )
+        _check_has_errorbars(ax, xerr=0, yerr=1)
+        _check_errorbar_color(ax.containers, "red", has_err="has_yerr")
+
+        ax = df.plot.scatter(x="a", y="b", yerr="e", facecolors="none")
+        _check_has_errorbars(ax, xerr=0, yerr=1)
 
     def test_scatter_unknown_colormap(self):
         # GH#48726

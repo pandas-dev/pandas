@@ -45,7 +45,7 @@ class TestDataFrameToRecords:
     def test_to_records_dt64tz_column(self):
         # GH#32535 dont less tz in to_records
         df = pd.DataFrame(
-            {"A": pd.date_range("2012-01-01", "2012-01-02", tz="US/Eastern")}
+            {"A": pd.date_range("2012-01-01", "2012-01-02", tz="America/New_York")}
         )
 
         result = df.to_records()
@@ -516,7 +516,7 @@ class TestDataFrameToRecords:
         )
         tm.assert_almost_equal(result, expected)
 
-    @pytest.mark.parametrize("tz", ["UTC", "GMT", "US/Eastern"])
+    @pytest.mark.parametrize("tz", ["UTC", "GMT", "America/New_York"])
     def test_to_records_datetimeindex_with_tz(self, tz):
         # GH#13937
         dr = pd.date_range("2016-01-01", periods=10, freq="s", tz=tz)

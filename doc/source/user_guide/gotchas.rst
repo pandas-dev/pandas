@@ -10,11 +10,9 @@ Frequently Asked Questions (FAQ)
 
 DataFrame memory usage
 ----------------------
-The memory usage of a :class:`DataFrame` (including the index) is shown when calling
-the :meth:`~DataFrame.info`. A configuration option, ``display.memory_usage``
-(see :ref:`the list of options <options.available>`), specifies if the
-:class:`DataFrame` memory usage will be displayed when invoking the :meth:`~DataFrame.info`
-method.
+The :meth:`~DataFrame.info` method displays a :class:`DataFrame`'s memory
+usage, including its index. The ``display.memory_usage`` option controls
+whether it appears; see :ref:`the list of options <options.available>`.
 
 For example, the memory usage of the :class:`DataFrame` below is shown
 when calling :meth:`~DataFrame.info`:
@@ -73,7 +71,7 @@ the ``index=False`` argument:
 
     df.memory_usage(index=False)
 
-The memory usage displayed by the :meth:`~DataFrame.info` method utilizes the
+The memory usage displayed by the :meth:`~DataFrame.info` method uses the
 :meth:`~DataFrame.memory_usage` method to determine the memory usage of a
 :class:`DataFrame` while also formatting the output in human-readable units (base-2
 representation; i.e. 1KB = 1024 bytes).
@@ -252,7 +250,7 @@ shown in :ref:`gotchas.intna`.
 
 When introducing NAs into an existing :class:`Series` or :class:`DataFrame` via
 :meth:`~Series.reindex` or some other means, boolean and integer types will be
-promoted to a different dtype in order to store the NAs. The promotions are
+promoted to a different dtype to store the NAs. The promotions are
 summarized in this table:
 
 .. csv-table::

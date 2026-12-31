@@ -7,7 +7,7 @@ import pandas._testing as tm
 
 
 class TestDatetimeIndexFillNA:
-    @pytest.mark.parametrize("tz", ["US/Eastern", "Asia/Tokyo"])
+    @pytest.mark.parametrize("tz", ["America/New_York", "Asia/Tokyo"])
     def test_fillna_datetime64(self, tz):
         # GH 11343
         idx = pd.DatetimeIndex(["2011-01-01 09:00", pd.NaT, "2011-01-01 11:00"])

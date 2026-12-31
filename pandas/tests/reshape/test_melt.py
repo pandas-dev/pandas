@@ -276,7 +276,7 @@ class TestMelt:
     @pytest.mark.parametrize(
         "col",
         [
-            pd.date_range("2010", periods=5, tz="US/Pacific"),
+            pd.date_range("2010", periods=5, tz="America/Los_Angeles"),
             pd.Categorical(["a", "b", "c", "a", "d"]),
             [0, 1, 0, 0, 0],
         ],

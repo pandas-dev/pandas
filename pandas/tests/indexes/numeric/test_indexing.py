@@ -324,6 +324,20 @@ class TestGetIndexer:
         tm.assert_numpy_array_equal(indexer, expected)
 
     @pytest.mark.parametrize(
+        "dtype", ["uint8", "uint16", "uint32", "UInt8", "uint8[pyarrow]"]
+    )
+    @pytest.mark.parametrize("method, expected", [(None, [-1, 1]), ("pad", [1, 1])])
+    def test_get_indexer_narrow_uint_out_of_range(self, dtype, method, expected):
+        # keys past the uint dtype's max must not wrap around, GH#72630
+        if dtype == "uint8[pyarrow]":
+            pytest.importorskip("pyarrow")
+        index = pd.Index([0, 1], dtype=dtype)
+        wrap = 2 ** (8 * index.dtype.itemsize)
+        target = pd.Index([wrap, 1], dtype=np.int64)
+        result = index.get_indexer(target, method=method)
+        tm.assert_numpy_array_equal(result, np.array(expected, dtype=np.intp))
+
+    @pytest.mark.parametrize(
         "uint_dtype",
         [
             "uint64",
@@ -532,7 +546,7 @@ class TestTake:
         with pytest.raises(ValueError, match=msg):
             idx.take(np.array([1, 0, -5]), fill_value=True)
 
-        msg = "index -5 is out of bounds for (axis 0 with )?size 3"
+        msg = "indices are out-of-bounds"
         with pytest.raises(IndexError, match=msg):
             idx.take(np.array([1, -5]))
 
@@ -560,7 +574,7 @@ class TestTake:
         with pytest.raises(ValueError, match=msg):
             idx.take(np.array([1, 0, -5]), fill_value=True)
 
-        msg = "index -5 is out of bounds for (axis 0 with )?size 3"
+        msg = "indices are out-of-bounds"
         with pytest.raises(IndexError, match=msg):
             idx.take(np.array([1, -5]))
 

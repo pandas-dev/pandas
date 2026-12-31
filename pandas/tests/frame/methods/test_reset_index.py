@@ -46,13 +46,14 @@ class TestResetIndex:
 
     def test_set_index_reset_index_dt64tz(self):
         idx = pd.Index(
-            pd.date_range("20130101", periods=3, tz="US/Eastern", unit="ns"), name="foo"
+            pd.date_range("20130101", periods=3, tz="America/New_York", unit="ns"),
+            name="foo",
         )
 
         # set/reset
         df = pd.DataFrame({"A": [0, 1, 2]}, index=idx)
         result = df.reset_index()
-        assert result["foo"].dtype == "datetime64[ns, US/Eastern]"
+        assert result["foo"].dtype == "datetime64[ns, America/New_York]"
 
         df = result.set_index("foo")
         tm.assert_index_equal(df.index, idx, check_freq=False)
@@ -75,7 +76,7 @@ class TestResetIndex:
         result = df.reset_index()
         tm.assert_frame_equal(result, expected)
 
-    @pytest.mark.parametrize("tz", ["US/Eastern", "dateutil/US/Eastern"])
+    @pytest.mark.parametrize("tz", ["America/New_York", "dateutil/America/New_York"])
     def test_frame_reset_index_tzaware_index(self, tz):
         dr = pd.date_range("2012-06-02", periods=10, tz=tz)
         df = pd.DataFrame(np.random.default_rng(2).standard_normal(len(dr)), dr)

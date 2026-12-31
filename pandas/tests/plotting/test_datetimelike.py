@@ -68,7 +68,7 @@ class TestTSPlot:
         # GH#64613 the ts path read Series.values, which both raised the
         #  lossy-.values deprecation from inside pandas and plotted tz-aware
         #  values one utc offset away from where the non-ts path puts them
-        values = date_range("2020-01-01", periods=10, tz="US/Pacific")
+        values = date_range("2020-01-01", periods=10, tz="America/Los_Angeles")
 
         _, (ax1, ax2) = mpl.pyplot.subplots(2)
         with tm.assert_produces_warning(None):
@@ -80,7 +80,7 @@ class TestTSPlot:
     def test_replot_tz_aware_values(self):
         # GH#64613 replotting onto an axes that already holds a coarser-freq
         #  series goes through _replot_ax, which dropped the timezone
-        values = date_range("2020-01-01", periods=3, tz="US/Pacific")
+        values = date_range("2020-01-01", periods=3, tz="America/Los_Angeles")
         _, ax = mpl.pyplot.subplots()
 
         with tm.assert_produces_warning(None):
@@ -2950,12 +2950,12 @@ def test_ts_plot_tz_aware_off_grid_onto_regular(freq):
     index = date_range("2015-02-23", periods=10, freq=freq)
     off_grid = index + pd.Timedelta(hours=22, minutes=30)
     _, ax = mpl.pyplot.subplots()
-    pd.DataFrame(np.arange(10), index=index.tz_localize("US/Eastern")).plot(ax=ax)
+    pd.DataFrame(np.arange(10), index=index.tz_localize("America/New_York")).plot(ax=ax)
 
     with tm.assert_produces_warning(None):
-        pd.DataFrame(np.arange(10), index=off_grid.tz_localize("US/Eastern")).plot(
-            ax=ax
-        )
+        pd.DataFrame(
+            np.arange(10), index=off_grid.tz_localize("America/New_York")
+        ).plot(ax=ax)
 
     result = ax.get_lines()[1].get_xdata(orig=False)
     if freq == "B":
@@ -2994,12 +2994,12 @@ def test_ts_plot_off_grid_onto_regular_exact(freq, shifted):
 @pytest.mark.parametrize("kind", ["line_y", "line_x", "scatter"])
 def test_plot_tz_aware_values_with_nat(kind, arrow):
     # GH#64613 regression: NaT in tz-aware values made the converter raise
-    values = pd.Series(date_range("2020-01-01 05:00", periods=3, tz="US/Eastern"))
+    values = pd.Series(date_range("2020-01-01 05:00", periods=3, tz="America/New_York"))
     values[1] = pd.NaT
     tz = values.dt.tz
     if arrow:
         pa = pytest.importorskip("pyarrow")
-        values = values.astype(pd.ArrowDtype(pa.timestamp("us", tz="US/Eastern")))
+        values = values.astype(pd.ArrowDtype(pa.timestamp("us", tz="America/New_York")))
     df = pd.DataFrame({"a": [1.0, 2.0, 3.0], "tz": values})
     df["naive"] = values.dt.tz_convert(None)
 

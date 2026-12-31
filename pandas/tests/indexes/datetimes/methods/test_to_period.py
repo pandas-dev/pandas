@@ -230,10 +230,10 @@ class TestToPeriod:
     @pytest.mark.parametrize(
         "tz",
         [
-            "US/Eastern",
+            "America/New_York",
             UTC,
             tzlocal(),
-            "dateutil/US/Eastern",
+            "dateutil/America/New_York",
             dateutil.tz.tzutc(),
         ],
     )

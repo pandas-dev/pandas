@@ -64,7 +64,10 @@ from pandas.errors import (
     Pandas4Warning,
 )
 from pandas.errors.messages import REDUCTION_MESSAGE
-from pandas.util._decorators import cache_readonly
+from pandas.util._decorators import (
+    cache_readonly,
+    deprecate_nonkeyword_arguments,
+)
 from pandas.util._exceptions import find_stack_level
 from pandas.util._validators import validate_min_count
 
@@ -1836,6 +1839,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         return self.obj._constructor
 
     @final
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def any(self, skipna: bool = True) -> NDFrameT:
         """
         Return True if any value in the group is truthful, else False.
@@ -1899,6 +1903,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         )
 
     @final
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def all(self, skipna: bool = True) -> NDFrameT:
         """
         Return True if all values in the group are truthful, else False.
@@ -2069,6 +2074,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         return result
 
     @final
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def mean(
         self,
         numeric_only: bool = False,
@@ -2175,6 +2181,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
             )
 
     @final
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def median(self, numeric_only: bool = False, skipna: bool = True) -> NDFrameT:
         """
         Compute median of groups, excluding missing values.
@@ -2274,6 +2281,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         )
 
     @final
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def std(
         self,
         ddof: int = 1,
@@ -2395,6 +2403,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
             )
 
     @final
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def var(
         self,
         ddof: int = 1,
@@ -2639,6 +2648,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         return result.__finalize__(self.obj, method="value_counts")
 
     @final
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def sem(
         self, ddof: int = 1, numeric_only: bool = False, skipna: bool = True
     ) -> NDFrameT:
@@ -2840,6 +2850,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         return result
 
     @final
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def sum(
         self,
         numeric_only: bool = False,
@@ -2960,6 +2971,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
             )
 
     @final
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def prod(
         self, numeric_only: bool = False, min_count: int = 0, skipna: bool = True
     ) -> NDFrameT:
@@ -3049,6 +3061,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         )
 
     @final
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def min(
         self,
         numeric_only: bool = False,
@@ -3173,6 +3186,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
             )
 
     @final
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def max(
         self,
         numeric_only: bool = False,
@@ -3295,6 +3309,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
             )
 
     @final
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def first(
         self, numeric_only: bool = False, min_count: int = 0, skipna: bool = True
     ) -> NDFrameT:
@@ -3383,6 +3398,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         )
 
     @final
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def last(
         self, numeric_only: bool = False, min_count: int = 0, skipna: bool = True
     ) -> NDFrameT:
@@ -3454,6 +3470,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         )
 
     @final
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def ohlc(self, numeric_only: bool = False) -> DataFrame:
         """
         Compute open, high, low and close values of a group, excluding missing values.
@@ -4226,6 +4243,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         return new_obj
 
     @final
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def ffill(self, limit: int | None = None):
         """
         Forward fill the values.
@@ -4321,6 +4339,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         return self._fill("ffill", limit=limit)
 
     @final
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def bfill(self, limit: int | None = None):
         """
         Backward fill the values.
@@ -4536,6 +4555,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         return grb.nth(n)
 
     @final
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "q"])
     def quantile(
         self,
         q: float | AnyArrayLike = 0.5,
@@ -4588,11 +4608,6 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         b    3.0
         """
         mgr = self._get_data_to_aggregate(numeric_only=numeric_only, name="quantile")
-        obj = self._wrap_agged_manager(mgr)
-        splitter = self._grouper._get_splitter(obj)
-        sdata = splitter._sorted_data
-
-        starts, ends = lib.generate_slices(splitter._slabels, splitter.ngroups)
 
         if is_scalar(q):
             qs = np.array([q], dtype=np.float64)
@@ -4601,16 +4616,26 @@ class GroupBy(BaseGroupBy[NDFrameT]):
             qs = np.asarray(q, dtype=np.float64)
             pass_qs = qs
 
-        ids = self._grouper.ids
-        ngroups = self._grouper.ngroups
-        if self.dropna:
-            # splitter drops NA groups, we need to do the same
-            ids = ids[ids >= 0]
+        # Group i is rows sort_idx[starts[i]:ends[i]], or rows starts[i]:ends[i]
+        # when sort_idx is None (the data is already in group order).
+        grouper = self._grouper
+        ids = grouper.ids
+        ngroups = grouper.ngroups
+        if grouper.has_dropped_na:
+            counts = np.bincount(ids + 1, minlength=ngroups + 1)[1:]
+        else:
+            counts = np.bincount(ids, minlength=ngroups)
+        ends = np.cumsum(counts, dtype=np.int64)
+        starts = ends - counts
+        result_ilocs = grouper.result_ilocs
+        sort_idx: npt.NDArray[np.intp] | None = (
+            None if lib.is_range_indexer(result_ilocs, len(ids)) else result_ilocs
+        )
         nqs = len(qs)
 
         func = partial(
             libgroupby.group_quantile,
-            labels=ids,
+            sort_idx=sort_idx,
             qs=qs,
             interpolation=interpolation,
             starts=starts,
@@ -4622,7 +4647,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
                 return values._groupby_quantile(
                     qs=qs,
                     interpolation=interpolation,
-                    ids=ids,
+                    sort_idx=sort_idx,
                     ngroups=ngroups,
                     starts=starts,
                     ends=ends,
@@ -4640,7 +4665,6 @@ class GroupBy(BaseGroupBy[NDFrameT]):
                     REDUCTION_MESSAGE.format(dtype=values.dtype, name="quantile")
                 )
 
-            mask = isna(values)
             inference: np.dtype | None = (
                 np.dtype(np.int64) if is_integer_dtype(values.dtype) else None
             )
@@ -4656,7 +4680,9 @@ class GroupBy(BaseGroupBy[NDFrameT]):
                 func(
                     out[0],
                     values=vals,
-                    mask=mask,  # type: ignore[arg-type]
+                    # The kernel treats float NaN as NA; other numpy dtypes
+                    # that reach here cannot hold NA.
+                    mask=None,
                     result_mask=None,
                     is_datetimelike=False,
                 )
@@ -4665,7 +4691,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
                     func(
                         out[i],
                         values=vals[i],
-                        mask=mask[i],
+                        mask=None,
                         result_mask=None,
                         is_datetimelike=False,
                     )
@@ -4683,12 +4709,13 @@ class GroupBy(BaseGroupBy[NDFrameT]):
 
             return out
 
-        res_mgr = sdata._mgr.grouped_reduce(blk_func)
+        res_mgr = mgr.grouped_reduce(blk_func)
 
         res = self._wrap_agged_manager(res_mgr)
         return self._wrap_aggregated_output(res, qs=pass_qs)
 
     @final
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def ngroup(self, ascending: bool = True):
         """
         Number each group from 0 to the number of groups - 1.
@@ -4772,6 +4799,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         return result
 
     @final
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def cumcount(self, ascending: bool = True):
         """
         Number each item in each group from 0 to the length of that group - 1.
@@ -4829,6 +4857,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         return self._obj_1d_constructor(cumcounts, index)
 
     @final
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def rank(
         self,
         method: RankMethod = "average",
@@ -4895,7 +4924,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         8     b      1
         9     b      5
         >>> for method in ["average", "min", "max", "dense", "first"]:
-        ...     df[f"{method}_rank"] = df.groupby("group")["value"].rank(method)
+        ...     df[f"{method}_rank"] = df.groupby("group")["value"].rank(method=method)
         >>> df
           group  value  average_rank  min_rank  max_rank  dense_rank  first_rank
         0     a      2           1.5       1.0       2.0         1.0         1.0
@@ -4933,6 +4962,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         )
 
     @final
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def cumprod(
         self,
         numeric_only: bool = False,
@@ -4948,11 +4978,6 @@ class GroupBy(BaseGroupBy[NDFrameT]):
 
         Parameters
         ----------
-        numeric_only : bool, default False
-            Include only float, int, boolean columns.
-        skipna : bool, default True
-            Exclude NA/null values. If an entire row/column is NA, the result
-            will be NA.
         *args : tuple
             Positional arguments to be passed to `func`.
 
@@ -4960,6 +4985,11 @@ class GroupBy(BaseGroupBy[NDFrameT]):
                 Passing ``*args`` to GroupBy.cumprod is deprecated
                 and will be removed in a future version of pandas.
 
+        numeric_only : bool, default False
+            Include only float, int, boolean columns.
+        skipna : bool, default True
+            Exclude NA/null values. If an entire row/column is NA, the result
+            will be NA.
         **kwargs : dict
             Additional keyword arguments to be passed to the function.
 
@@ -5024,6 +5054,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         return self._cython_transform("cumprod", numeric_only, skipna=skipna)
 
     @final
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def cumsum(
         self,
         numeric_only: bool = False,
@@ -5039,11 +5070,6 @@ class GroupBy(BaseGroupBy[NDFrameT]):
 
         Parameters
         ----------
-        numeric_only : bool, default False
-            Include only float, int, boolean columns.
-        skipna : bool, default True
-            Exclude NA/null values. If an entire row/column is NA, the result
-            will be NA.
         *args : tuple
             Positional arguments to be passed to `func`.
 
@@ -5051,6 +5077,11 @@ class GroupBy(BaseGroupBy[NDFrameT]):
                 Passing ``*args`` to GroupBy.cumsum is deprecated
                 and will be removed in a future version of pandas.
 
+        numeric_only : bool, default False
+            Include only float, int, boolean columns.
+        skipna : bool, default True
+            Exclude NA/null values. If an entire row/column is NA, the result
+            will be NA.
         **kwargs : dict
             Additional keyword arguments to be passed to the function.
 
@@ -5115,6 +5146,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         return self._cython_transform("cumsum", numeric_only, skipna=skipna)
 
     @final
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def cummin(
         self,
         numeric_only: bool = False,
@@ -5205,6 +5237,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         )
 
     @final
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def cummax(
         self,
         numeric_only: bool = False,
@@ -5296,6 +5329,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         )
 
     @final
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "periods"])
     def shift(
         self,
         periods: int | Sequence[int] = 1,
@@ -5398,30 +5432,15 @@ class GroupBy(BaseGroupBy[NDFrameT]):
                     f"Periods must be integer, but {period} is {type(period)}."
                 )
             if freq is not None:
-                f = lambda x: x.shift(
-                    period,
-                    freq,
-                    0,  # axis
-                    fill_value,
-                )
+                f = lambda x: x.shift(period, freq=freq, axis=0, fill_value=fill_value)
                 shifted = self._python_apply_general(
                     f, self._obj_with_exclusions, is_transform=True
                 )
             else:
                 if fill_value is lib.no_default:
                     fill_value = None
-                ids = self._grouper.ids
-                ngroups = self._grouper.ngroups
-                res_indexer = np.zeros(len(ids), dtype=np.int64)
-
-                libgroupby.group_shift_indexer(res_indexer, ids, ngroups, period)
-
-                obj = self._obj_with_exclusions
-
-                shifted = obj._reindex_with_indexers(
-                    {0: (obj.index, res_indexer)},
-                    fill_value=fill_value,
-                    allow_dups=True,
+                shifted = self._shift_obj(
+                    self._obj_with_exclusions, period, fill_value=fill_value
                 )
 
             if add_suffix:
@@ -5439,9 +5458,25 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         )
 
     @final
+    def _shift_obj(self, obj: NDFrameT, period: int, fill_value=None) -> NDFrameT:
+        """
+        Shift ``obj``, whose rows align with ``self._obj_with_exclusions``,
+        by ``period`` rows within each group.
+        """
+        ids = self._grouper.ids
+        res_indexer = np.zeros(len(ids), dtype=np.int64)
+        libgroupby.group_shift_indexer(res_indexer, ids, self._grouper.ngroups, period)
+        return obj._reindex_with_indexers(
+            {0: (obj.index, res_indexer)},
+            fill_value=fill_value,
+            allow_dups=True,
+        )
+
+    @final
     def diff(
         self,
         periods: int = 1,
+        numeric_only: bool = False,
     ) -> NDFrameT:
         """
         First discrete difference of element.
@@ -5453,6 +5488,10 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         ----------
         periods : int, default 1
             Periods to shift for calculating difference, accepts negative values.
+        numeric_only : bool, default False
+            Include only float, int, boolean columns.
+
+            .. versionadded:: 3.2.0
 
         Returns
         -------
@@ -5512,8 +5551,15 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         mouse  1.0 -2.0
         mouse -5.0 -1.0
         """
+        if not is_integer(periods):
+            raise TypeError(
+                f"Periods must be integer, but {periods} is {type(periods)}."
+            )
         obj = self._obj_with_exclusions
-        shifted = self.shift(periods=periods)
+        if numeric_only:
+            mgr = self._get_data_to_aggregate(numeric_only=True, name="diff")
+            obj = self._wrap_agged_manager(mgr).__finalize__(self.obj)
+        shifted = self._shift_obj(obj, periods)
 
         # GH45562 - to retain existing behavior and match behavior of Series.diff(),
         # int8 and int16 are coerced to float32 rather than float64.
@@ -5529,11 +5575,13 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         return obj - shifted
 
     @final
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "periods"])
     def pct_change(
         self,
         periods: int = 1,
         fill_method: None = None,
         freq=None,
+        numeric_only: bool = False,
     ):
         """
         Calculate pct_change of each value to previous entry in group.
@@ -5555,6 +5603,11 @@ class GroupBy(BaseGroupBy[NDFrameT]):
             The frequency increment for time series data (e.g., 'M' for month-end).
             If None, the frequency is inferred from the index. Relevant for time
             series data only.
+
+        numeric_only : bool, default False
+            Include only float, int, boolean columns.
+
+            .. versionadded:: 3.2.0
 
         Returns
         -------
@@ -5611,6 +5664,15 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         # GH#53491
         if fill_method is not None:
             raise ValueError(f"fill_method must be None; got {fill_method=}.")
+        if not is_integer(periods):
+            raise TypeError(
+                f"Periods must be integer, but {periods} is {type(periods)}."
+            )
+
+        obj = self._obj_with_exclusions
+        if numeric_only:
+            mgr = self._get_data_to_aggregate(numeric_only=True, name="pct_change")
+            obj = self._wrap_agged_manager(mgr).__finalize__(self.obj)
 
         # with freq, dividing by self.shift(freq=freq) would align labels
         #  across groups, so compute per group
@@ -5620,12 +5682,10 @@ class GroupBy(BaseGroupBy[NDFrameT]):
                 freq=freq,
                 axis=0,
             )
-            return self._python_apply_general(
-                f, self._obj_with_exclusions, is_transform=True
-            )
+            return self._python_apply_general(f, obj, is_transform=True)
 
-        shifted = self.shift(periods=periods)
-        return (self._obj_with_exclusions / shifted) - 1
+        shifted = self._shift_obj(obj, periods)
+        return (obj / shifted) - 1
 
     @final
     def head(self, n: int = 5) -> NDFrameT:

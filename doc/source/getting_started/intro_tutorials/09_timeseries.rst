@@ -24,13 +24,11 @@
                     <div class="card-body">
                         <p class="card-text">
 
-For this tutorial, air quality data about :math:`NO_2` and Particulate
-matter less than 2.5 micrometers is used, made available by
-`OpenAQ <https://openaq.org>`__ and downloaded using the
-`py-openaq <http://dhhagan.github.io/py-openaq/index.html>`__ package.
-The ``air_quality_no2_long.csv`` data set provides :math:`NO_2` values
-for the measurement stations *FR04014*, *BETR801* and *London
-Westminster* in respectively Paris, Antwerp and London.
+This tutorial uses air quality data from `OpenAQ <https://openaq.org>`__,
+downloaded with the `py-openaq <http://dhhagan.github.io/py-openaq/index.html>`__
+package. The ``air_quality_no2_long.csv`` file contains :math:`NO_2`
+measurements from stations *FR04014* (Paris), *BETR801* (Antwerp), and
+*London Westminster* (London).
 
 .. raw:: html
 
@@ -68,19 +66,19 @@ Using pandas datetime properties
     <ul class="task-bullet">
         <li>
 
-I want to work with the dates in the column ``datetime`` as datetime objects instead of plain text
+I want to work with the dates in the ``datetime`` column as datetime objects,
+not plain text.
 
 .. ipython:: python
 
     air_quality["datetime"] = pd.to_datetime(air_quality["datetime"])
     air_quality["datetime"]
 
-Initially, the values in ``datetime`` are character strings and do not
-provide any datetime operations (e.g. extract the year, day of the
-week, …). By applying the ``to_datetime`` function, pandas interprets the
-strings and convert these to datetime (i.e. ``datetime64[us, UTC]``)
-objects. In pandas we call these datetime objects that are similar to
-``datetime.datetime`` from the standard library as :class:`pandas.Timestamp`.
+The ``datetime`` values start as strings, so you can't use them for date
+operations such as extracting the year or day of the week. The
+``to_datetime`` function converts them to datetime objects
+(``datetime64[us, UTC]``). pandas calls these objects
+:class:`pandas.Timestamp`; they are similar to Python's ``datetime.datetime``.
 
 .. raw:: html
 
@@ -88,43 +86,39 @@ objects. In pandas we call these datetime objects that are similar to
     </ul>
 
 .. note::
-    As many data sets do contain datetime information in one of
-    the columns, pandas input function like :func:`pandas.read_csv` and :func:`pandas.read_json`
-    can do the transformation to dates when reading the data using the
-    ``parse_dates`` parameter with a list of the columns to read as
-    Timestamp:
+    Many data sets store dates in a column. You can convert that column to
+    timestamps while reading the file. With :func:`pandas.read_csv`, pass a
+    list of column names to the ``parse_dates`` parameter:
 
     ::
 
-        pd.read_csv("../data/air_quality_no2_long.csv", parse_dates=["datetime"])
+        pd.read_csv("../data/air_quality_no2_long.csv", parse_dates=["date.utc"])
 
-Why are these :class:`pandas.Timestamp` objects useful? Let’s illustrate the added
-value with some example cases.
+Why are :class:`pandas.Timestamp` objects useful? Here are some examples.
 
-   What is the start and end date of the time series data set we are working
-   with?
+   What are the start and end dates of the time series?
 
 .. ipython:: python
 
     air_quality["datetime"].min(), air_quality["datetime"].max()
 
-Using :class:`pandas.Timestamp` for datetimes enables us to calculate with date
-information and make them comparable. Hence, we can use this to get the
-length of our time series:
+You can compare and do arithmetic with :class:`pandas.Timestamp` objects.
+For example, subtract them to get the length of the time series:
 
 .. ipython:: python
 
     air_quality["datetime"].max() - air_quality["datetime"].min()
 
-The result is a :class:`pandas.Timedelta` object, similar to ``datetime.timedelta``
-from the standard Python library which defines a time duration.
+The result is a :class:`pandas.Timedelta` object, which represents a
+duration. It is similar to ``datetime.timedelta`` in Python's standard
+library.
 
 .. raw:: html
 
     <div class="d-flex flex-row gs-torefguide">
         <span class="badge badge-info">To user guide</span>
 
-The various time concepts supported by pandas are explained in the user guide section on :ref:`time related concepts <timeseries.overview>`.
+For the time concepts pandas supports, see :ref:`time related concepts <timeseries.overview>`.
 
 .. raw:: html
 
@@ -135,17 +129,16 @@ The various time concepts supported by pandas are explained in the user guide se
     <ul class="task-bullet">
         <li>
 
-I want to add a new column to the ``DataFrame`` containing only the month of the measurement
+I want to add a column with the month of each measurement.
 
 .. ipython:: python
 
     air_quality["month"] = air_quality["datetime"].dt.month
     air_quality.head()
 
-By using ``Timestamp`` objects for dates, a lot of time-related
-properties are provided by pandas. For example the ``month``, but also
-``year``, ``quarter``,… All of these properties are
-accessible by the ``dt`` accessor.
+``Timestamp`` objects have many time-related properties, such as
+``month``, ``year``, and ``quarter``. Use the ``dt`` accessor to get
+them.
 
 .. raw:: html
 
@@ -157,9 +150,9 @@ accessible by the ``dt`` accessor.
     <div class="d-flex flex-row gs-torefguide">
         <span class="badge badge-info">To user guide</span>
 
-An overview of the existing date properties is given in the
-:ref:`time and date components overview table <timeseries.components>`. More details about the ``dt`` accessor
-to return datetime like properties are explained in a dedicated section on the  :ref:`dt accessor <basics.dt_accessors>`.
+For a list of date properties, see the
+:ref:`time and date components table <timeseries.components>`. For more about the ``dt`` accessor,
+see :ref:`dt accessor <basics.dt_accessors>`.
 
 .. raw:: html
 
@@ -177,19 +170,16 @@ What is the average :math:`NO_2` concentration for each day of the week for each
     air_quality.groupby(
         [air_quality["datetime"].dt.day_of_week, "location"])["value"].mean()
 
-Remember the split-apply-combine pattern provided by ``groupby`` from the
-:ref:`tutorial on statistics calculation <10min_tut_06_stats>`?
-Here, we want to calculate a given statistic (e.g. mean :math:`NO_2`)
-**for each weekday** and **for each measurement location**. To group on
-weekdays, we use the datetime property ``day_of_week`` (with Monday=0 and
-Sunday=6) of pandas ``Timestamp``, which is also accessible by the
-``dt`` accessor. The grouping on both locations and weekdays can be done
-to split the calculation of the mean on each of these combinations.
+This uses the split-apply-combine pattern of ``groupby`` from the
+:ref:`tutorial on calculating statistics <10min_tut_06_stats>`. Here, we
+calculate the mean :math:`NO_2` **for each weekday** and **for each
+location**. To group by weekday, use the ``day_of_week`` property
+(Monday=0, Sunday=6) through the ``dt`` accessor. Grouping by both
+weekday and location calculates the mean for each combination.
 
 .. danger::
-    As we are working with a very short time series in these
-    examples, the analysis does not provide a long-term representative
-    result!
+    These examples use a very short time series, so the results don't
+    represent long-term patterns.
 
 .. raw:: html
 
@@ -201,7 +191,7 @@ to split the calculation of the mean on each of these combinations.
     <ul class="task-bullet">
         <li>
 
-Plot the typical :math:`NO_2` pattern during the day of our time series of all stations together. In other words, what is the average value for each hour of the day?
+Plot the typical daily :math:`NO_2` pattern across all stations. In other words, what is the average value for each hour of the day?
 
 .. ipython:: python
 
@@ -213,10 +203,9 @@ Plot the typical :math:`NO_2` pattern during the day of our time series of all s
     @savefig 09_bar_chart.svg
     plt.ylabel("$NO_2 (µg/m^3)$");
 
-Similar to the previous case, we want to calculate a given statistic
-(e.g. mean :math:`NO_2`) **for each hour of the day** and we can use the
-split-apply-combine approach again. For this case, we use the datetime property ``hour``
-of pandas ``Timestamp``, which is also accessible by the ``dt`` accessor.
+As in the previous example, use split-apply-combine to calculate the mean
+:math:`NO_2` **for each hour of the day**. This time, group by the
+``hour`` property through the ``dt`` accessor.
 
 .. raw:: html
 
@@ -226,9 +215,8 @@ of pandas ``Timestamp``, which is also accessible by the ``dt`` accessor.
 Datetime as index
 ~~~~~~~~~~~~~~~~~
 
-In the :ref:`tutorial on reshaping <10min_tut_07_reshape>`,
-:meth:`~pandas.pivot` was introduced to reshape the data table with each of the
-measurements locations as a separate column:
+The :ref:`tutorial on reshaping <10min_tut_07_reshape>` used
+:meth:`~pandas.pivot` to put each location in its own column:
 
 .. ipython:: python
 
@@ -236,28 +224,26 @@ measurements locations as a separate column:
     no_2.head()
 
 .. note::
-    By pivoting the data, the datetime information became the
-    index of the table. In general, setting a column as an index can be
-    achieved by the ``set_index`` function.
+    Pivoting made the dates the index of the table. To make any column
+    the index, use ``set_index``.
 
-Working with a datetime index (i.e. ``DatetimeIndex``) provides powerful
-functionalities. For example, we do not need the ``dt`` accessor to get
-the time series properties, but have these properties available on the
-index directly:
+A datetime index (``DatetimeIndex``) has useful features. For example,
+you can get date properties from the index directly, without the ``dt``
+accessor:
 
 .. ipython:: python
 
     no_2.index.year, no_2.index.day_of_week
 
-Some other advantages are the convenient subsetting of time period or
-the adapted time scale on plots. Let’s apply this on our data.
+It also makes it easy to select time periods, and plots use a time
+scale on the x-axis.
 
 .. raw:: html
 
     <ul class="task-bullet">
         <li>
 
-Create a plot of the :math:`NO_2` values in the different stations from May 20th till the end of May 21st.
+Plot the :math:`NO_2` values at each station from May 20th through the end of May 21st.
 
 .. ipython:: python
     :okwarning:
@@ -265,7 +251,7 @@ Create a plot of the :math:`NO_2` values in the different stations from May 20th
     @savefig 09_time_section.svg
     no_2["2019-05-20":"2019-05-21"].plot();
 
-By providing a **string that parses to a datetime**, a specific subset of the data can be selected on a ``DatetimeIndex``.
+To select a time period from a ``DatetimeIndex``, use **strings that pandas can read as dates**.
 
 .. raw:: html
 
@@ -277,7 +263,7 @@ By providing a **string that parses to a datetime**, a specific subset of the da
     <div class="d-flex flex-row gs-torefguide">
         <span class="badge badge-info">To user guide</span>
 
-More information on the ``DatetimeIndex`` and the slicing by using strings is provided in the section on :ref:`time series indexing <timeseries.datetimeindex>`.
+For more about ``DatetimeIndex`` and selecting with strings, see :ref:`time series indexing <timeseries.datetimeindex>`.
 
 .. raw:: html
 
@@ -291,16 +277,15 @@ Resample a time series to another frequency
     <ul class="task-bullet">
         <li>
 
-Aggregate the current hourly time series values to the monthly maximum value in each of the stations.
+Convert the hourly values to the monthly maximum at each station.
 
 .. ipython:: python
 
     monthly_max = no_2.resample("MS").max()
     monthly_max
 
-A very powerful method on time series data with a datetime index, is the
-ability to :meth:`~Series.resample` time series to another frequency (e.g.,
-converting secondly data into 5-minutely data).
+With a datetime index, you can :meth:`~Series.resample` a time series to
+another frequency, such as from every second to every 5 minutes.
 
 .. raw:: html
 
@@ -309,9 +294,9 @@ converting secondly data into 5-minutely data).
 
 The :meth:`~Series.resample` method is similar to a groupby operation:
 
--  it provides a time-based grouping, by using a string (e.g. ``M``,
-   ``5H``, …) that defines the target frequency
--  it requires an aggregation function such as ``mean``, ``max``,…
+-  It groups by time, using a string such as ``MS`` or ``5h`` for the
+   new frequency.
+-  It needs an aggregation function, such as ``mean`` or ``max``.
 
 .. raw:: html
 
@@ -324,8 +309,7 @@ An overview of the aliases used to define time series frequencies is given in th
 
     </div>
 
-When defined, the frequency of the time series is provided by the
-``freq`` attribute:
+If the time series has a frequency, the ``freq`` attribute shows it:
 
 .. ipython:: python
 
@@ -336,7 +320,7 @@ When defined, the frequency of the time series is provided by the
     <ul class="task-bullet">
         <li>
 
-Make a plot of the daily mean :math:`NO_2` value in each of the stations.
+Plot the daily mean :math:`NO_2` value at each station.
 
 .. ipython:: python
     :okwarning:
@@ -354,7 +338,7 @@ Make a plot of the daily mean :math:`NO_2` value in each of the stations.
     <div class="d-flex flex-row gs-torefguide">
         <span class="badge badge-info">To user guide</span>
 
-More details on the power of time series ``resampling`` is provided in the user guide section on :ref:`resampling <timeseries.resampling>`.
+For more about resampling, see :ref:`resampling <timeseries.resampling>`.
 
 .. raw:: html
 
@@ -365,14 +349,13 @@ More details on the power of time series ``resampling`` is provided in the user 
     <div class="shadow gs-callout gs-callout-remember">
         <h4>REMEMBER</h4>
 
--  Valid date strings can be converted to datetime objects using
-   ``to_datetime`` function or as part of read functions.
--  Datetime objects in pandas support calculations, logical operations
-   and convenient date-related properties using the ``dt`` accessor.
--  A ``DatetimeIndex`` contains these date-related properties and
-   supports convenient slicing.
--  ``Resample`` is a powerful method to change the frequency of a time
-   series.
+-  Convert date strings to datetime objects with ``to_datetime`` or
+   when reading a file.
+-  pandas datetime objects support arithmetic, comparisons, and date
+   properties through the ``dt`` accessor.
+-  A ``DatetimeIndex`` has these date properties and makes it easy to
+   select time periods.
+-  ``resample`` changes the frequency of a time series.
 
 .. raw:: html
 
@@ -383,7 +366,7 @@ More details on the power of time series ``resampling`` is provided in the user 
     <div class="d-flex flex-row gs-torefguide">
         <span class="badge badge-info">To user guide</span>
 
-A full overview on time series is given on the pages on :ref:`time series and date functionality <timeseries>`.
+For a full overview, see :ref:`time series and date functionality <timeseries>`.
 
 .. raw:: html
 
