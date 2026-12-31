@@ -228,7 +228,7 @@ def test_quote_nonnumeric_roundtrip_missing(all_parsers):
     #  column text
     parser = all_parsers
     df = pd.DataFrame({"a": ["01", np.nan], "b": [1.5, np.nan], "c": [1.0, 2.0]})
-    data = df.to_csv(index=False, quoting=csv.QUOTE_NONNUMERIC)
+    data = df.to_csv(index=False, quoting=csv.QUOTE_NONNUMERIC, lineterminator="\n")
     assert data == '"a","b","c"\n"01",1.5,1.0\n"","",2.0\n'
     result = parser.read_csv(StringIO(data), quoting=csv.QUOTE_NONNUMERIC)
     tm.assert_frame_equal(result, df)
