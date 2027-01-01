@@ -664,6 +664,47 @@ def test_rank_datetimelike_with_na_group_key(vals, na_option, expected_values):
     tm.assert_series_equal(result, expected)
 
 
+@pytest.mark.parametrize("pa_type", ["string", "large_string"])
+@pytest.mark.parametrize(
+    "kwargs,expected_values",
+    [
+        ({}, [1.0, 2.0, None, 2.0, 1.0]),
+        (
+            {"method": "first", "ascending": False, "na_option": "bottom"},
+            [2.0, 1.0, 3.0, 1.0, 2.0],
+        ),
+        ({"na_option": "top"}, [2.0, 3.0, 1.0, 2.0, 1.0]),
+        ({"pct": True}, [0.5, 1.0, None, 1.0, 0.5]),
+    ],
+)
+def test_rank_arrow_string(pa_type, kwargs, expected_values):
+    # GH#59088
+    pa = pytest.importorskip("pyarrow")
+    dtype = pd.ArrowDtype(getattr(pa, pa_type)())
+    ser = pd.Series(["x", "z", None, "y", "b"], dtype=dtype, name="val")
+
+    result = ser.groupby([1, 1, 1, 2, 2]).rank(**kwargs)
+    expected = pd.Series(expected_values, dtype=pd.ArrowDtype(pa.float64()), name="val")
+    tm.assert_series_equal(result, expected)
+
+
+def test_rank_arrow_string_frame_na_key():
+    # GH#59088
+    pa = pytest.importorskip("pyarrow")
+    df = pd.DataFrame(
+        {
+            "key": [1, np.nan, 1, 1],
+            "val": pd.Series(["b", "a", None, "a"], dtype=pd.ArrowDtype(pa.string())),
+        }
+    )
+
+    result = df.groupby("key").rank()
+    expected = pd.DataFrame(
+        {"val": [2.0, None, None, 1.0]}, dtype=pd.ArrowDtype(pa.float64())
+    )
+    tm.assert_frame_equal(result, expected)
+
+
 def test_rank_numeric_only():
     # GH#44438
     df = pd.DataFrame(
