@@ -537,6 +537,15 @@ def to_parquet(
         options refer to the
         `remote file storage options guide <https://pandas.pydata.org/docs/user_guide/io.html?
         highlight=storage_options#reading-writing-remote-files>`_.
+
+        .. note::
+
+           With the ``pyarrow`` engine and no ``storage_options``, paths such
+           as ``s3://`` are read with PyArrow's filesystem first. Passing
+           ``storage_options`` uses ``s3fs`` instead, which reads ahead, so
+           reading a few columns of a large file can download more data than
+           needed. Leave ``storage_options`` out unless you need it, or pass
+           a PyArrow filesystem with ``filesystem=``.
     filesystem : fsspec or pyarrow filesystem, default None
         Filesystem object to use when reading the parquet file. Only implemented
         for ``engine="pyarrow"``.

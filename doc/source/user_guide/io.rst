@@ -1605,6 +1605,28 @@ of header key value mappings to the ``storage_options`` keyword argument as show
 All URLs which are not local files or HTTP(s) are handled by
 `fsspec`_, if installed, and its various filesystem implementations
 (including Amazon S3, Google Cloud, SSH, FTP, webHDFS...).
+
+.. note::
+
+   For ``read_parquet`` with the ``pyarrow`` engine the order is reversed:
+   without ``storage_options``, PyArrow's own filesystem is tried first for
+   ``s3://`` paths. Passing ``storage_options`` routes the read through
+   ``s3fs`` instead, which reads ahead, so reading a few columns of a large
+   file can download far more data than needed. Leave ``storage_options``
+   out unless you need it. To give PyArrow credentials, a region, or an
+   endpoint, use ``filesystem`` with a path without ``s3://``:
+
+   .. code-block:: python
+
+      from pyarrow.fs import S3FileSystem
+
+      s3 = S3FileSystem(access_key="...", secret_key="...", region="eu-west-1")
+      pd.read_parquet("my-bucket/data.parquet", columns=["a", "b"], filesystem=s3)
+
+   For public data, use ``S3FileSystem(anonymous=True, region="...")`` with
+   the region of the bucket. ``s3fs`` can be faster for files with many small
+   row groups.
+
 Some of these implementations will require additional packages to be
 installed, for example
 S3 URLs require the `s3fs
