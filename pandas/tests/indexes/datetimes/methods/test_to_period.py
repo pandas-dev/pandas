@@ -291,3 +291,64 @@ class TestToPeriod:
         ts = pd.date_range("1/1/2012", periods=4, freq=freq)
         with pytest.raises(ValueError, match=msg):
             ts.to_period()
+
+    @pytest.mark.parametrize(
+        "offset, msg",
+        [
+            (
+                pd.offsets.MonthBegin(),
+                "<MonthBegin> is not supported as period frequency, "
+                "please use 'M' instead",
+            ),
+            (
+                pd.offsets.YearBegin(),
+                "<YearBegin: month=1> is not supported as period frequency, "
+                "please use 'Y-DEC' instead",
+            ),
+            (
+                pd.offsets.QuarterBegin(),
+                "<QuarterBegin: startingMonth=3> is not supported as period "
+                "frequency, please use 'Q-FEB' instead",
+            ),
+            (
+                pd.offsets.BYearBegin(),
+                "<BYearBegin: month=1> is not supported as period frequency, "
+                "please use 'Y-DEC' instead",
+            ),
+            (
+                pd.offsets.QuarterBegin(startingMonth=1),
+                "<QuarterBegin: startingMonth=1> is not supported as period "
+                "frequency, please use 'Q-DEC' instead",
+            ),
+            (
+                pd.offsets.YearBegin(month=4),
+                "<YearBegin: month=4> is not supported as period frequency, "
+                "please use 'Y-MAR' instead",
+            ),
+            (
+                pd.offsets.SemiMonthEnd(),
+                "<SemiMonthEnd: day_of_month=15> is not supported as period frequency",
+            ),
+            (
+                pd.offsets.SemiMonthBegin(),
+                "<SemiMonthBegin: day_of_month=15> is not supported as period "
+                "frequency",
+            ),
+            (
+                pd.offsets.DateOffset(months=2),
+                "<DateOffset: months=2> is not supported as period frequency",
+            ),
+        ],
+    )
+    def test_to_period_unsupported_offset_error_message(self, offset, msg):
+        # GH#60671
+        dti = pd.date_range("2020-01-01", periods=1)
+        ser = pd.Series(dti)
+        ts = dti[0]
+
+        with pytest.raises(ValueError, match=msg):
+            dti.to_period(offset)
+        with pytest.raises(ValueError, match=msg):
+            ser.dt.to_period(offset)
+        with pytest.raises(ValueError, match=msg):
+            ts.to_period(offset)

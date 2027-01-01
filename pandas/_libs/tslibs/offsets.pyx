@@ -8222,9 +8222,28 @@ cpdef to_offset(freq, bint is_period=False):
         if isinstance(freq, str):
             raise ValueError(f"{result.rule_code} is not supported as period frequency")
         else:
-            raise ValueError(f"{freq} is not supported as period frequency")
+            raise ValueError(_unsupported_period_offset_message(freq, result))
 
     return result
+
+
+def _unsupported_period_offset_message(freq, BaseOffset offset) -> str:
+    """
+    Error message for a DateOffset that cannot be used as a Period frequency.
+
+    When OFFSET_TO_PERIOD_FREQSTR maps the offset's rule_code to a period
+    alias, include that alias in the message (MonthBegin -> 'M').
+    """
+    msg = f"{freq} is not supported as period frequency"
+    try:
+        rule_code = offset.rule_code
+    except (AttributeError, NotImplementedError):
+        return msg
+
+    alias = c_OFFSET_TO_PERIOD_FREQSTR.get(rule_code)
+    if alias is not None and alias != rule_code:
+        return f"{msg}, please use '{alias}' instead"
+    return msg
 
 
 cpdef validate_floor_ceil_offset(BaseOffset offset):
