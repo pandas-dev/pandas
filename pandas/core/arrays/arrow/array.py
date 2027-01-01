@@ -3927,6 +3927,78 @@ class ArrowExtensionArray(
         result = np.where(cond, left, right)
         return pa.array(result, type=pa_type, from_pandas=is_nan_na())
 
+    def _replace_multiple(
+        self,
+        to_replace: list[Any],
+        replacements: list[Any],
+    ) -> Self | None:
+        """
+        Replace multiple integer values using a single Arrow operation.
+
+        Return None when the replacement is unsupported so pandas can
+        use its regular replacement implementation.
+        """
+        pa_type = self._pa_array.type
+
+        # Restrict the optimization to integer Arrow arrays.
+        if not pa.types.is_integer(pa_type):
+            return None
+
+        # Keep arrays containing missing values on the existing path.
+        if self._pa_array.null_count:
+            return None
+
+        if len(to_replace) < 2 or len(to_replace) != len(replacements):
+            return None
+
+        # Only optimize ordinary integer values, excluding booleans.
+        if any(
+            not isinstance(value, (int, np.integer))
+            or isinstance(value, (bool, np.bool_))
+            for value in to_replace + replacements
+        ):
+            return None
+
+        # Duplicate source values are not supported by this fast path.
+        if len(set(to_replace)) != len(to_replace):
+            return None
+
+        try:
+            keys = [self._validate_setitem_value(value) for value in to_replace]
+            values = [self._validate_setitem_value(value) for value in replacements]
+
+            key_array = pa.array(
+                [value.as_py() for value in keys],
+                type=pa_type,
+            )
+            replacement_array = pa.array(
+                [value.as_py() for value in values],
+                type=pa_type,
+            )
+
+            indices = pc.index_in(
+                self._pa_array,
+                value_set=key_array,
+            ).combine_chunks()
+            mask = pc.is_in(
+                self._pa_array,
+                value_set=key_array,
+            ).combine_chunks()
+
+            mapped = pc.take(replacement_array, indices)
+            selected = pc.filter(mapped, mask)
+
+            result = pc.replace_with_mask(
+                self._pa_array,
+                mask,
+                selected,
+            )
+
+        except (TypeError, ValueError, OverflowError, pa.ArrowException):
+            return None
+
+        return self._from_pyarrow_array(result)
+
     @classmethod
     def _replace_with_mask(
         cls,

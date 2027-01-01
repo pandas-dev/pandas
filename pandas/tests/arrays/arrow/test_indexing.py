@@ -259,6 +259,53 @@ def test_dictionary_replace_keeps_missing(
     ]
 
 
+def test_replace_multiple_values_preserves_original_and_dtype():
+    # GH#53711
+    ser = pd.Series([1, 2, 3, 1], dtype="int64[pyarrow]")
+    original = ser.copy()
+
+    result = ser.replace({1: 2, 2: 3})
+
+    expected = pd.Series([2, 3, 3, 2], dtype="int64[pyarrow]")
+
+    tm.assert_series_equal(result, expected)
+    tm.assert_series_equal(ser, original)
+
+
+def test_replace_multiple_values_inplace_copy_on_write():
+    # GH#53711
+    ser = pd.Series([1, 2, 3, 1], dtype="int64[pyarrow]")
+    other = ser.copy(deep=False)
+
+    ser.replace({1: 10, 2: 20}, inplace=True)
+
+    expected = pd.Series([10, 20, 3, 10], dtype="int64[pyarrow]")
+    original = pd.Series([1, 2, 3, 1], dtype="int64[pyarrow]")
+
+    tm.assert_series_equal(ser, expected)
+    tm.assert_series_equal(other, original)
+
+
+def test_replace_multiple_values_with_missing():
+    # GH#53711
+    ser = pd.Series([1, None, 2, None], dtype="int64[pyarrow]")
+
+    result = ser.replace({pd.NA: 0, 1: 10})
+
+    expected = pd.Series([10, 0, 2, 0], dtype="int64[pyarrow]")
+    tm.assert_series_equal(result, expected)
+
+
+def test_replace_multiple_values_with_none():
+    # GH#53711
+    ser = pd.Series([1, 2, 3, 1], dtype="int64[pyarrow]")
+
+    result = ser.replace({1: None, 2: 30})
+
+    expected = pd.Series([None, 30, 3, None], dtype=object)
+    tm.assert_series_equal(result, expected)
+
+
 @pytest.mark.parametrize("distinguish_nan_and_na", [False, True])
 @pytest.mark.parametrize("other", [np.nan, [np.nan, 9.5]])
 def test_dictionary_replace_with_mask_nan(other, distinguish_nan_and_na):
