@@ -668,7 +668,10 @@ def dict_to_mgr(
                     x.copy(deep=True)
                     if (
                         isinstance(x, Index)
-                        or (isinstance(x, ABCSeries) and is_1d_only_ea_dtype(x.dtype))
+                        or (
+                            isinstance(x, ABCSeries)
+                            and isinstance(x.dtype, ExtensionDtype)
+                        )
                     )
                     else x
                 )
