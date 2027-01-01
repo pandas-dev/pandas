@@ -2024,6 +2024,61 @@ class TestDataFramePlots:
         ax = _check_plot_works(df.plot, yerr=df_err, **kwargs)
         _check_has_errorbars(ax, xerr=0, yerr=2)
 
+    @pytest.mark.parametrize("kind", ["line", "bar"])
+    @pytest.mark.parametrize("err_box", [dict, pd.DataFrame])
+    @pytest.mark.parametrize(
+        "y, label, error_keys, expected",
+        [
+            ("a", "A", ["a", "b"], [0.25]),
+            (["b", "a"], ["B", "A"], ["a", "b"], [0.5, 0.25]),
+            (["a", "b"], ["A", "b"], ["A", "b"], [0.25, 0.5]),
+            (["a", "b"], ["b", "a"], ["a"], [0.25, None]),
+            (["a", "b"], ["A", "A"], ["a", "b"], [0.25, 0.5]),
+        ],
+    )
+    def test_errorbar_with_custom_legend_labels(
+        self, kind, err_box, y, label, error_keys, expected
+    ):
+        # GH#33369
+        df = pd.DataFrame({"a": [1.0, 2.0], "b": [3.0, 4.0]})
+        errors = dict(zip(error_keys, [[0.25, 0.25], [0.5, 0.5]], strict=False))
+        columns = [y] if isinstance(y, str) else y
+        expected_bars = [
+            (df[column].to_numpy(), error)
+            for column, error in zip(columns, expected, strict=True)
+            if error is not None
+        ]
+
+        ax = df.plot(y=y, label=label, yerr=err_box(errors), kind=kind)
+
+        _check_legend_labels(ax, labels=[label] if isinstance(label, str) else label)
+        _check_has_errorbars(ax, yerr=len(expected_bars))
+        errorbars = [bar for bar in ax.containers if getattr(bar, "has_yerr", False)]
+        for errorbar, (values, error) in zip(errorbars, expected_bars, strict=True):
+            segments = np.asarray(errorbar.lines[2][0].get_segments())
+            tm.assert_numpy_array_equal(segments[:, 0, 1], values - error)
+            tm.assert_numpy_array_equal(segments[:, 1, 1], values + error)
+
+    def test_errorbar_with_custom_label_and_nonnumeric_column(self):
+        # GH#33369
+        df = pd.DataFrame({"a": [1, 2], "note": ["x", "y"], "b": [3, 4]})
+        xerr = pd.DataFrame({"a": [0.5, 0.5], "b": [0.25, 0.25]})
+
+        ax = df.plot(y=["a", "note", "b"], label=["A", "Note", "B"], xerr=xerr)
+
+        _check_legend_labels(ax, labels=["A", "B"])
+        _check_has_errorbars(ax, xerr=2)
+
+    def test_errorbar_with_custom_label_and_named_error_column(self):
+        # GH#33369
+        df = pd.DataFrame({"a": [1, 2], "errs": [0.5, 0.5], "b": [3, 4]})
+        yerr = {"a": [0.25, 0.25], "b": [0.75, 0.75]}
+
+        ax = df.plot(y=["a", "errs", "b"], label=["A", "E", "B"], xerr="E", yerr=yerr)
+
+        _check_legend_labels(ax, labels=["A", "B"])
+        _check_has_errorbars(ax, xerr=2, yerr=2)
+
     @pytest.mark.slow
     def test_errorbar_plot_bar(self):
         d = {"x": np.arange(12), "y": np.arange(12, 0, -1)}
