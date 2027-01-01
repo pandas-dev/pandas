@@ -1536,9 +1536,8 @@ def read_csv(
         When inferred from the file contents, headers are kept distinct from
         each other by renaming duplicate names with a numeric suffix of the form
         ``".{count}"`` starting from 1, e.g. ``"foo"`` and ``"foo.1"``.
-        Empty headers are named ``"Unnamed: {i}"`` or ``
-        "Unnamed: {i}_level_{level}"``
-        in the case of MultiIndex columns.
+        Empty headers are named ``"Unnamed: {i}"``. With multiple header
+        rows, empty MultiIndex level values are kept as ``""``.
     names : Sequence of Hashable, optional
         Sequence of column labels to apply. If the file contains a header row,
         then you should explicitly pass ``header=0`` to override the column names.
@@ -2166,9 +2165,8 @@ def read_table(
         When inferred from the file contents, headers are kept distinct from
         each other by renaming duplicate names with a numeric suffix of the form
         ``".{count}"`` starting from 1, e.g. ``"foo"`` and ``"foo.1"``.
-        Empty headers are named
-        ``"Unnamed: {i}"`` or ``"Unnamed: {i}_level_{level}"``
-        in the case of MultiIndex columns.
+        Empty headers are named ``"Unnamed: {i}"``. With multiple header
+        rows, empty MultiIndex level values are kept as ``""``.
     names : Sequence of Hashable, optional
         Sequence of column labels to apply. If the file contains a header row,
         then you should explicitly pass ``header=0`` to override the column names.

@@ -879,7 +879,7 @@ cdef class TextReader:
         #   self.leading_cols
 
         cdef:
-            Py_ssize_t i, start, field_count, passed_count, unnamed_count, level
+            Py_ssize_t i, start, field_count, passed_count, unnamed_count
             const char *word
             str name
             uint64_t hr, data_line = 0
@@ -894,7 +894,7 @@ cdef class TextReader:
                 if self.parser.lines < hr + 1:
                     self._tokenize_rows(hr + 2)
 
-            for level, hr in enumerate(prelim_header):
+            for hr in prelim_header:
 
                 this_header = []
 
@@ -931,9 +931,10 @@ cdef class TextReader:
                         self.encoding_errors)
 
                     if name == "":
-                        if self.has_mi_columns:
-                            name = f"Unnamed: {i}_level_{level}"
-                        else:
+                        # MultiIndex columns keep empty level values as ""
+                        # (GH#59560); single-level headers still need unique
+                        # placeholders.
+                        if not self.has_mi_columns:
                             name = f"Unnamed: {i}"
 
                         unnamed_count += 1

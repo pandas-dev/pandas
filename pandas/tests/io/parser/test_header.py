@@ -654,19 +654,56 @@ def test_multi_index_unnamed(all_parsers, index_col, columns):
         return
 
     result = parser.read_csv(StringIO(data), header=header, index_col=index_col)
-    exp_columns = []
 
     if columns is None:
-        columns = ["", "", ""]
+        columns = ["", ""]
 
-    for i, col in enumerate(columns):
-        if not col:  # Unnamed.
-            col = f"Unnamed: {i if index_col is None else i + 1}_level_0"
+    expected_columns = pd.MultiIndex.from_tuples(zip(columns, ["0", "1"], strict=True))
+    expected = pd.DataFrame([[2, 3], [4, 5]], columns=expected_columns)
+    tm.assert_frame_equal(result, expected)
 
-        exp_columns.append(col)
 
-    columns = pd.MultiIndex.from_tuples(zip(exp_columns, ["0", "1"], strict=False))
-    expected = pd.DataFrame([[2, 3], [4, 5]], columns=columns)
+@skip_pyarrow  # Does not support a list of integers for header
+def test_multi_index_empty_levels_roundtrip(all_parsers, temp_file):
+    # GH#59560
+    parser = all_parsers
+    df = pd.DataFrame(
+        np.arange(6, dtype="int64").reshape((2, 3)),
+        columns=pd.MultiIndex.from_tuples((("a", ""), ("b", ""), ("b", "b2"))),
+        index=pd.MultiIndex.from_tuples((("i1", ""), ("i2", ""))),
+    )
+    df.to_csv(temp_file)
+
+    result = parser.read_csv(temp_file, header=[0, 1], index_col=[0, 1])
+    tm.assert_index_equal(result.columns, df.columns)
+
+    result = parser.read_csv(
+        temp_file, header=[0, 1], index_col=[0, 1], keep_default_na=False
+    )
+    tm.assert_frame_equal(result, df)
+
+
+@skip_pyarrow  # Does not support a list of integers for header
+@pytest.mark.parametrize(
+    "data, expected_tuples",
+    [
+        ("a,b\n,\n1,2\n", [("a", ""), ("b", "")]),
+        (",b\nx,y\n1,2\n", [("", "x"), ("b", "y")]),
+        ("a,a\n,b\n1,2\n", [("a", ""), ("a", "b")]),
+        (
+            "a,b,c\nUnnamed: 1_level_1,,z\n1,2,3\n",
+            [("a", "Unnamed: 1_level_1"), ("b", ""), ("c", "z")],
+        ),
+    ],
+)
+def test_multi_index_empty_level_values(all_parsers, data, expected_tuples):
+    # GH#59560
+    parser = all_parsers
+    result = parser.read_csv(StringIO(data), header=[0, 1])
+    expected = pd.DataFrame(
+        [list(range(1, len(expected_tuples) + 1))],
+        columns=pd.MultiIndex.from_tuples(expected_tuples),
+    )
     tm.assert_frame_equal(result, expected)
 
 
