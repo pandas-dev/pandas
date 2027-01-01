@@ -268,6 +268,30 @@ class TestGetIndexer:
         with pytest.raises(ValueError, match="Invalid fill method"):
             index.get_indexer(index, method="invalid")
 
+    @pytest.mark.parametrize(
+        "index",
+        [
+            pd.Index([1, 2, 3]),
+            pd.MultiIndex.from_tuples([(1, 2), (3, 4)]),
+            pd.date_range("2020-01-01", periods=2),
+            pd.Index([], dtype="int64"),
+        ],
+    )
+    def test_reindex_invalid_method_raises(self, index):
+        # GH#72530
+        msg = "Invalid fill method"
+        with pytest.raises(ValueError, match=msg):
+            index.reindex(index, method="bogus")
+
+    @pytest.mark.parametrize(
+        "method", [None, "pad", "ffill", "backfill", "bfill", "nearest"]
+    )
+    def test_reindex_valid_method_equal_target(self, method):
+        index = pd.Index([1, 2, 3])
+        result, indexer = index.reindex([1, 2, 3], method=method)
+        tm.assert_index_equal(result, index)
+        assert indexer is None
+
     def test_get_indexer_consistency(self, index):
         # See GH#16819
 
