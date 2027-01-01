@@ -4190,3 +4190,12 @@ def test_dtype_dict_interleaved_columns(box):
     result = pd.DataFrame(box(values), dtype=dtype)
     expected = pd.DataFrame(values).astype(dtype)
     tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize("shape", [(0, 0), (2, 0)])
+def test_empty_ndarray_preserves_dtype(shape):
+    # GH#55649
+    arr = np.empty(shape, dtype=np.int32)
+    df = pd.DataFrame(arr)
+
+    assert df.to_numpy().dtype == arr.dtype
