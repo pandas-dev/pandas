@@ -1908,7 +1908,7 @@ def _pivot_tuple_values(tuples):
                 pd.DataFrame.from_dict(
                     {(0, 1): [1], (3, 4): [2]}, orient="index"
                 ).index,
-                flat,
+                mi,
             ),
             id="from_dict-orient-index",
         ),
