@@ -2779,23 +2779,22 @@ def _get_multiindex_indexer(
     )
     zipped = zip(*mapped, strict=True)
     rcodes, lcodes, shape = (list(x) for x in zipped)
-    if sort:
-        rcodes = list(map(np.take, rcodes, index.codes))
-    else:
-        i8copy = lambda a: a.astype("i8", subok=False)
-        rcodes = list(map(i8copy, index.codes))
+    for i, codes in enumerate(index.codes):
+        if sort and len(rcodes[i]):
+            rcodes[i] = np.take(rcodes[i], codes)
+        else:
+            rcodes[i] = codes.astype("i8", subok=False)
 
-    # fix right labels if there were any nulls
-    for i, join_key in enumerate(join_keys):
-        mask = index.codes[i] == -1
+        mask = codes == -1
         if mask.any():
-            # check if there already was any nulls at this location
-            # if there was, it is factorized to `shape[i] - 1`
-            a = join_key[lcodes[i] == shape[i] - 1]
-            if a.size == 0 or not a[0] != a[0]:
+            # Missing values such as NaT can be factorized as integers,
+            # so their label is not necessarily the last one.
+            missing = isna(join_keys[i])
+            if missing.any():
+                rcodes[i][mask] = lcodes[i][missing.argmax()]
+            else:
+                rcodes[i][mask] = shape[i]
                 shape[i] += 1
-
-            rcodes[i][mask] = shape[i] - 1
 
     # get flat i8 join keys
     lkey, rkey = _get_join_keys(lcodes, rcodes, tuple(shape), sort)

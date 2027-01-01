@@ -21,6 +21,22 @@ def get_test_data(ngroups=8, n=50):
 
 
 class TestJoin:
+    @pytest.mark.parametrize("dtype", ["datetime64[ns]", "Int64"])
+    @pytest.mark.parametrize("sort", [True, False])
+    def test_join_multiindex_missing_key(self, dtype, sort):
+        # GH 73398
+        keys = ["customer", "end_date"]
+        left = pd.DataFrame(
+            {"customer": ["b", "a"], "end_date": pd.Series([None, 1], dtype=dtype)}
+        )
+        right = left.iloc[:1].assign(plan="pro").set_index(keys)
+
+        result = left.join(right, on=keys, how="left", sort=sort)
+        expected = left.assign(plan=["pro", np.nan])
+        if sort:
+            expected = expected.iloc[::-1]
+        tm.assert_frame_equal(result, expected)
+
     # aggregate multiple columns
     @pytest.fixture
     def df(self):
