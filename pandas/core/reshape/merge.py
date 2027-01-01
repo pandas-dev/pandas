@@ -1974,17 +1974,22 @@ class _MergeOperation:
         # Check uniqueness of each
         if self.left_index:
             left_join_index = self.orig_left.index
-            left_unique = left_join_index.is_unique
         else:
             left_join_index = MultiIndex.from_arrays(self.left_join_keys)
-            left_unique = left_join_index.is_unique
 
         if self.right_index:
             right_join_index = self.orig_right.index
-            right_unique = self.orig_right.index.is_unique
         else:
             right_join_index = MultiIndex.from_arrays(self.right_join_keys)
-            right_unique = right_join_index.is_unique
+
+        if self.left_index and self.right_index:
+            # GH#42272 only the levels the indexes have in common are joined on
+            left_join_index, right_join_index = _overlapping_index_levels(
+                left_join_index, right_join_index
+            )
+
+        left_unique = left_join_index.is_unique
+        right_unique = right_join_index.is_unique
 
         def left_error_msg(x: Index) -> str:
             name = self.left_on if not self.left_index else lib.no_default
@@ -2210,6 +2215,30 @@ def get_join_indexers_non_unique(
     elif how == "outer":
         lidx, ridx = libjoin.full_outer_join(lkey, rkey, count)
     return lidx, ridx
+
+
+def _overlapping_index_levels(left: Index, right: Index) -> tuple[Index, Index]:
+    """
+    Return the parts of the two indexes that Index.join actually joins on.
+
+    If the names differ and at least one index is a MultiIndex, the join is
+    done on the levels the two indexes have in common.
+    """
+    if left.names == right.names or not (left._is_multi or right._is_multi):
+        return left, right
+    overlap = set(left.names) & set(right.names)
+    if not overlap:
+        # nothing to join on, Index.join raises
+        return left, right
+
+    def keep_overlap(idx: Index) -> Index:
+        if idx._is_multi:
+            drop = [name for name in idx.names if name not in overlap]
+            if drop:
+                return idx.droplevel(drop)
+        return idx
+
+    return keep_overlap(left), keep_overlap(right)
 
 
 def restore_dropped_levels_multijoin(
