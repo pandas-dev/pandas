@@ -1533,6 +1533,7 @@ three engines:
    "``converters``","yes","yes","no"
    "``quoting``, ``dialect``","yes","yes","no"
    "``na_filter``","yes","yes","no"
+   "Rows narrower than the first row (ragged rows)","yes","yes","no"
 
 Where possible, pandas uses the C parser (specified as ``engine='c'``), but
 it may fall back to Python if C-unsupported options are specified: passing an
@@ -1540,6 +1541,16 @@ option only the python engine supports produces a ``ParserWarning`` unless
 the python engine is selected explicitly with ``engine='python'``. Selecting
 the C engine explicitly instead raises a ``ValueError``, as does passing an
 option unsupported by the pyarrow engine together with ``engine='pyarrow'``.
+
+The pyarrow engine takes the number of columns from the first row that it
+reads -- the header row when ``header`` is an integer -- and not from
+``names``. The C and python engines pad a row that has fewer fields than the
+expected width (taken from ``names`` if wider than the first row) with
+missing values and offer wider rows to ``on_bad_lines``,
+but pyarrow treats every row whose number of fields differs from that first
+row as a bad line, so rows cannot be padded. If ``names`` is wider than the
+first row, a ``ParserError`` is raised regardless of ``on_bad_lines``
+(:issue:`71034`).
 
 .. _io.csv.parallel:
 
