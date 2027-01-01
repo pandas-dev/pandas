@@ -595,6 +595,38 @@ class TestRank:
         tm.assert_frame_equal(result, expected)
 
 
+@pytest.mark.parametrize("axis", [0, 1])
+def test_rank_unordered_categorical_deprecated(axis):
+    # GH#33245
+    dtype = pd.CategoricalDtype(["c", "a", "b"])
+    df = pd.DataFrame({"x": ["a", "c"], "y": ["b", "a"]}, dtype=dtype)
+    with tm.assert_produces_warning(
+        Pandas4Warning, match="Ranking .*unordered Categorical"
+    ):
+        result = df.rank(axis=axis)
+    expected = df.astype(object).rank(axis=axis)
+    tm.assert_frame_equal(result, expected)
+
+
+def test_rank_axis_one_ordered_categorical_no_warning():
+    # GH#33245 only unordered categoricals are deprecated
+    dtype = pd.CategoricalDtype(["a", "b"], ordered=True)
+    df = pd.DataFrame({"x": ["a", "b"], "y": ["b", "a"]}, dtype=dtype)
+    with tm.assert_produces_warning(None):
+        result = df.rank(axis=1)
+    expected = pd.DataFrame({"x": [1.0, 2.0], "y": [2.0, 1.0]})
+    tm.assert_frame_equal(result, expected)
+
+
+def test_rank_axis_one_mixed_unordered_categorical_no_warning():
+    # GH#33245 the row is ranked in the common, non-categorical dtype
+    df = pd.DataFrame({"x": pd.Categorical([3, 1], categories=[3, 1]), "y": [2, 2]})
+    with tm.assert_produces_warning(None):
+        result = df.rank(axis=1)
+    expected = pd.DataFrame({"x": [2.0, 1.0], "y": [1.0, 2.0]})
+    tm.assert_frame_equal(result, expected)
+
+
 def test_rank_complex_raises(frame_or_series):
     # GH#43770 complex has no natural ordering
     obj = frame_or_series([1 + 2j, 3j])

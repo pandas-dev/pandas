@@ -80,6 +80,7 @@ from pandas.core.dtypes.astype import (
 )
 from pandas.core.dtypes.cast import (
     can_hold_element,
+    find_common_type,
     maybe_unbox_numpy_scalar,
 )
 from pandas.core.dtypes.common import (
@@ -10135,6 +10136,10 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         By default, equal values are assigned a rank that is the average of the
         ranks of those values.
 
+        .. deprecated:: 3.2.0
+            Ranking unordered categorical data is deprecated and will raise a
+            ``TypeError`` in a future version.
+
         Parameters
         ----------
         axis : {0 or 'index', 1 or 'columns'}, default 0
@@ -10279,6 +10284,18 @@ class NDFrame(PandasObject, indexing.IndexingMixin):
         else:
             # axis=1 needs all of a row's entries in one dtype, so it cannot go
             #  block by block
+            if data.ndim == 2 and data._mgr.any_extension_types:
+                common = find_common_type([blk.dtype for blk in data._mgr.blocks])
+                if isinstance(common, CategoricalDtype) and not common.ordered:
+                    # GH#33245 .values below loses the categorical dtype, so
+                    #  Categorical._rank does not get a chance to warn
+                    warnings.warn(
+                        "Ranking unordered Categorical data is deprecated and will "
+                        "raise a TypeError in a future version. Cast to a "
+                        "non-categorical dtype to rank by the values.",
+                        Pandas4Warning,
+                        stacklevel=find_stack_level(),
+                    )
             values = data.values if data.ndim == 2 else data._values
             ranks_obj = self._constructor(
                 rank_values(values, axis_int), **data._construct_axes_dict()
