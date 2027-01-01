@@ -5,6 +5,7 @@ Module for formatting output data into CSV files.
 from __future__ import annotations
 
 from collections.abc import (
+    Callable,
     Hashable,
     Iterable,
     Iterator,
@@ -24,16 +25,24 @@ from pandas._libs import (
     lib,
     writers as libwriters,
 )
+from pandas._libs.tslibs import get_resolution
 from pandas.util._decorators import cache_readonly
 
 from pandas.core.dtypes.generic import (
+    ABCCategoricalIndex,
     ABCDatetimeIndex,
     ABCIndex,
     ABCMultiIndex,
     ABCPeriodIndex,
+    ABCTimedeltaIndex,
 )
 from pandas.core.dtypes.missing import notna
 
+from pandas.core.arrays import (
+    Categorical,
+    DatetimeArray,
+    TimedeltaArray,
+)
 from pandas.core.indexes.api import Index
 
 from pandas.io.common import get_handle
@@ -41,6 +50,7 @@ from pandas.io.common import get_handle
 if TYPE_CHECKING:
     from pandas._libs.tslibs import Timestamp
     from pandas._typing import (
+        ArrayLike,
         Axes,
         CompressionOptions,
         FilePath,
@@ -56,6 +66,8 @@ if TYPE_CHECKING:
 
 
 _DEFAULT_CHUNKSIZE_CELLS = 100_000
+
+ChunkFormatter = Callable[[slice], "npt.NDArray[np.object_]"]
 
 
 def _is_blank(val: object) -> bool:
@@ -340,29 +352,100 @@ class CSVFormatter:
             num_blank += _is_blank(index_values[0])
         return len(res.columns) <= num_blank
 
+    def _get_chunk_formatter(self, values: ArrayLike) -> ChunkFormatter | None:
+        """
+        Return a callable formatting ``values[slicer]`` the way ``values`` as a whole
+        would be formatted, or None if per-chunk formatting already gives that result.
+
+        datetime64 and timedelta64 values choose their string format from the whole
+        array they are given, so formatting chunk by chunk can mix formats within a
+        column (GH#55481).
+        """
+        if isinstance(values, Categorical) and values.categories.dtype.kind in "Mm":
+            # the same values get_values_for_csv formats (GH#40754), NaT for missing
+            values = values.to_dense()
+
+        if isinstance(values, TimedeltaArray):
+            # date_format does not apply to timedelta64
+            from pandas.io.formats.format import get_format_timedelta64
+
+            # the format is fixed from the whole array here
+            formatter = np.frompyfunc(get_format_timedelta64(values, self.na_rep), 1, 1)
+            ndarray = values._ndarray
+            return lambda slicer: formatter(ndarray[slicer])
+
+        if not isinstance(values, DatetimeArray) or self.date_format is not None:
+            # an explicit date_format does not depend on the data
+            return None
+
+        # the default format depends only on the resolution of the values (and
+        #  whether they are tz-aware), so fix it from the whole column
+        resolution = get_resolution(values.asi8, tz=values.tz, reso=values._creso)
+        na_rep = self.na_rep
+        return lambda slicer: values[slicer]._format_native_types(
+            na_rep=na_rep, resolution=resolution
+        )
+
     def _save_body(self) -> None:
         nrows = len(self.data_index)
         chunks = (nrows // self.chunksize) + 1
+
+        # GH#55481: when writing in more than one chunk, fix the datetime64 and
+        #  timedelta64 formats from the whole column instead of each chunk
+        col_formatters: dict[int, ChunkFormatter] = {}
+        index_formatter = None
+        if nrows > self.chunksize:
+            for i, values in enumerate(self.obj._iter_column_arrays()):
+                formatter = self._get_chunk_formatter(values)
+                if formatter is not None:
+                    col_formatters[i] = formatter
+            if self.nlevels != 0 and isinstance(
+                self.data_index,
+                (ABCCategoricalIndex, ABCDatetimeIndex, ABCTimedeltaIndex),
+            ):
+                # other indexes do not need it, and a RangeIndex would be materialized
+                index_formatter = self._get_chunk_formatter(self.data_index._values)
+
         for i in range(chunks):
             start_i = i * self.chunksize
             end_i = min(start_i + self.chunksize, nrows)
             if start_i >= end_i:
                 break
-            self._save_chunk(start_i, end_i)
+            self._save_chunk(start_i, end_i, col_formatters, index_formatter)
 
-    def _save_chunk(self, start_i: int, end_i: int) -> None:
+    def _save_chunk(
+        self,
+        start_i: int,
+        end_i: int,
+        col_formatters: dict[int, ChunkFormatter] | None = None,
+        index_formatter: ChunkFormatter | None = None,
+    ) -> None:
         # create the data for a chunk
         slicer = slice(start_i, end_i)
-        df = self.obj.iloc[slicer]
 
-        res = df._get_values_for_csv(**self._number_format)
-        data = list(res._iter_column_arrays())
+        if col_formatters:
+            ncols = len(self.obj.columns)
+            others = [i for i in range(ncols) if i not in col_formatters]
+            res = self.obj.iloc[slicer, others]._get_values_for_csv(
+                **self._number_format
+            )
+            other_data = res._iter_column_arrays()
+            data = [
+                col_formatters[i](slicer) if i in col_formatters else next(other_data)
+                for i in range(ncols)
+            ]
+        else:
+            df = self.obj.iloc[slicer]
+            res = df._get_values_for_csv(**self._number_format)
+            data = list(res._iter_column_arrays())
 
-        ix = (
-            self.data_index[slicer]._get_values_for_csv(**self._number_format)
-            if self.nlevels != 0
-            else np.empty(end_i - start_i)
-        )
+        ix: np.ndarray
+        if index_formatter is not None:
+            ix = index_formatter(slicer)
+        elif self.nlevels != 0:
+            ix = self.data_index[slicer]._get_values_for_csv(**self._number_format)
+        else:
+            ix = np.empty(end_i - start_i)
         libwriters.write_csv_rows(
             data,
             ix,

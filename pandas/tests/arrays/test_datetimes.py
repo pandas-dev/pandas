@@ -11,7 +11,10 @@ from dateutil.tz import tzlocal
 import numpy as np
 import pytest
 
-from pandas._libs.tslibs import tz_compare
+from pandas._libs.tslibs import (
+    get_resolution,
+    tz_compare,
+)
 from pandas.compat import is_platform_windows
 from pandas.compat.numpy import (
     is_numpy_dev,
@@ -901,3 +904,27 @@ def test_factorize_sort_without_freq():
     tda = dta - dta[0]
     with pytest.raises(NotImplementedError, match=msg):
         tda.factorize(sort=True)
+
+
+@pytest.mark.parametrize("tz", [None, "UTC"])
+def test_format_native_types_resolution(unit, tz):
+    # GH#55481 a slice formatted with the resolution of the whole array is
+    #  formatted like the whole array
+    dta = pd.DatetimeIndex(["2016-01-01", "2016-01-01 00:00:01"], tz=tz).as_unit(unit)
+    dta = dta._data
+    resolution = get_resolution(dta.asi8, tz=dta.tz, reso=dta._creso)
+    whole = dta._format_native_types()
+
+    result = dta[:1]._format_native_types(resolution=resolution)
+    tm.assert_numpy_array_equal(result, whole[:1])
+    result = dta._format_native_types(resolution=resolution)
+    tm.assert_numpy_array_equal(result, whole)
+
+    # without resolution, the format is chosen from the slice itself
+    result = dta[:1]._format_native_types()
+    first = "2016-01-01" if tz is None else "2016-01-01 00:00:00+00:00"
+    tm.assert_numpy_array_equal(result, np.array([first], dtype=object))
+
+    # an explicit date_format does not depend on resolution
+    result = dta[:1]._format_native_types(date_format="%Y", resolution=resolution)
+    tm.assert_numpy_array_equal(result, np.array(["2016"], dtype=object))
