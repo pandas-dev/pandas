@@ -848,9 +848,11 @@ def wrap_object_columns(
     index: Index | None,
 ) -> Mapping[Hashable, AnyArrayLike]:
     """
-    Wrap the columns ``dtype_arg`` requests as object/str in a Series of that dtype.
+    Wrap columns ``dtype_arg`` requests as object/str or fixed-width bytes in a
+    Series so the DataFrame constructor preserves their dtype.
 
-    Otherwise the DataFrame constructor would infer them as str, see GH#56047.
+    Otherwise the DataFrame constructor would infer object columns as str
+    (GH#56047) or convert fixed-width bytes arrays to object (GH#51994).
     """
     if dtype_arg is None:
         return col_dict
@@ -858,6 +860,11 @@ def wrap_object_columns(
         requested = {key: dtype_arg.get(key) for key in col_dict}
     elif pandas_dtype(dtype_arg) in (np.str_, np.object_):
         requested = dict.fromkeys(col_dict, dtype_arg)
+    elif any(
+        isinstance(values, np.ndarray) and values.dtype.kind == "S"
+        for values in col_dict.values()
+    ):
+        requested = dict.fromkeys(col_dict, None)
     else:
         return col_dict
     return {
@@ -867,7 +874,11 @@ def wrap_object_columns(
             and pandas_dtype(requested[key]) in (np.str_, np.object_)
             # GH#57512 don't undo a parse_dates conversion
             and values.dtype.kind != "M"
-            else values
+            else (
+                Series(values, index=index, copy=False)
+                if isinstance(values, np.ndarray) and values.dtype.kind == "S"
+                else values
+            )
         )
         for key, values in col_dict.items()
     }

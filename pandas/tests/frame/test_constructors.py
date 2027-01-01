@@ -51,6 +51,7 @@ import pandas._testing as tm
 from pandas.arrays import (
     DatetimeArray,
     IntervalArray,
+    NumpyExtensionArray,
     PeriodArray,
     SparseArray,
     TimedeltaArray,
@@ -4190,3 +4191,143 @@ def test_dtype_dict_interleaved_columns(box):
     result = pd.DataFrame(box(values), dtype=dtype)
     expected = pd.DataFrame(values).astype(dtype)
     tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize("copy", [True, False])
+def test_constructor_numpy_bytes_ndarray_to_object(copy):
+    # GH#51994 fixed-width bytes arrays become object columns
+    arr = np.array([b"123", b"e23423"], dtype="S")
+    result = pd.DataFrame(arr, copy=copy)
+    tm.assert_frame_equal(result, pd.DataFrame(arr.astype(object)))
+    assert result.dtypes.tolist() == [object]
+    assert all(type(value) is bytes for value in result[0])
+
+    result.iloc[0, 0] = b"zzz"
+    assert arr[0] == b"123"
+
+    arr2d = np.array([[b"a", b"b"], [b"c", b"d"]], dtype="S1")
+    result = pd.DataFrame(arr2d, copy=copy)
+    tm.assert_frame_equal(result, pd.DataFrame(arr2d.astype(object)))
+    assert result.dtypes.tolist() == [object, object]
+    assert all(type(value) is bytes for value in result.to_numpy().ravel())
+
+    result.iloc[0, 0] = b"z"
+    assert arr2d[0, 0] == b"a"
+
+
+@pytest.mark.parametrize("copy", [True, False])
+def test_constructor_numpy_bytes_dict_nocopy_to_object(copy):
+    # GH#51994 fixed-width bytes arrays in a dict become object columns
+    arr = np.array([b"123", b"e23423"], dtype="S")
+    result = pd.DataFrame({"a": arr, "b": [1, 2]}, copy=copy)
+    expected = pd.DataFrame({"a": arr.astype(object), "b": [1, 2]})
+    tm.assert_frame_equal(result, expected)
+    assert result.dtypes.tolist() == [object, np.dtype("int64")]
+
+    result.loc[0, "a"] = b"zzz"
+    assert arr[0] == b"123"
+
+    result = pd.DataFrame(
+        {"a": np.array([b"a"], dtype="S1")}, index=[0, 1, 2], copy=copy
+    )
+    expected = pd.DataFrame(
+        {"a": np.array([b"a", b"a", b"a"], dtype=object)}, index=[0, 1, 2]
+    )
+    tm.assert_frame_equal(result, expected)
+    assert result["a"].dtype == object
+    assert all(type(value) is bytes for value in result["a"])
+
+
+@pytest.mark.parametrize("copy", [True, False])
+def test_constructor_numpy_bytes_ea_to_object(copy):
+    # GH#51994 fixed-width bytes NumpyExtensionArray becomes object columns
+    arr = np.array([b"123", b"e23423"], dtype="S")
+    expected = arr.astype(object)
+
+    result = pd.DataFrame(NumpyExtensionArray(arr), copy=copy)
+    tm.assert_frame_equal(result, pd.DataFrame(expected))
+    assert result.dtypes.tolist() == [object]
+    assert all(type(value) is bytes for value in result[0])
+    result.iloc[0, 0] = b"zzz"
+    assert arr[0] == b"123"
+
+    result = pd.DataFrame({"a": NumpyExtensionArray(arr)}, copy=copy)
+    tm.assert_frame_equal(result, pd.DataFrame({"a": expected}))
+    assert result.dtypes.tolist() == [object]
+    assert all(type(value) is bytes for value in result["a"])
+    result.loc[0, "a"] = b"zzz"
+    assert arr[0] == b"123"
+
+
+@pytest.mark.parametrize("copy", [True, False])
+@pytest.mark.filterwarnings("ignore:.*chararray.*:DeprecationWarning")
+def test_constructor_numpy_bytes_chararray_to_object(copy):
+    # GH#51994 fixed-width bytes chararrays become object columns
+    arr = np.array([b"123", b"e23423"], dtype="S")
+    ca = arr.view(np.char.chararray)
+    expected = arr.astype(object)
+
+    result = pd.DataFrame(ca, copy=copy)
+    tm.assert_frame_equal(result, pd.DataFrame(expected))
+    assert result.dtypes.tolist() == [object]
+    assert all(type(value) is bytes for value in result[0])
+
+    result = pd.DataFrame({"a": ca}, copy=copy)
+    tm.assert_frame_equal(result, pd.DataFrame({"a": expected}))
+    assert result.dtypes.tolist() == [object]
+    assert all(type(value) is bytes for value in result["a"])
+
+
+def test_constructor_numpy_bytes_empty_and_masked():
+    # GH#51994 empty and masked fixed-width bytes arrays become object columns
+    result = pd.DataFrame(np.array([], dtype="S3"))
+    assert result.shape == (0, 1)
+    assert result.dtypes.to_dict() == {0: np.dtype(object)}
+
+    result = pd.DataFrame(np.empty((0, 2), dtype="S3"))
+    assert result.shape == (0, 2)
+    assert result.dtypes.tolist() == [np.dtype(object), np.dtype(object)]
+
+    result = pd.DataFrame(np.empty((2, 0), dtype="S3"))
+    assert result.shape == (2, 0)
+    assert len(result.columns) == 0
+
+    masked = ma.masked_array(
+        np.array([b"123", b"e23423"], dtype="S"), mask=[False, False]
+    )
+    result = pd.DataFrame(masked)
+    assert result.shape == (2, 1)
+    assert result.dtypes.tolist() == [object]
+    tm.assert_frame_equal(
+        result, pd.DataFrame(np.array([b"123", b"e23423"], dtype=object))
+    )
+    assert all(type(value) is bytes for value in result[0])
+
+
+def test_constructor_numpy_bytes_explicit_dtype_preserved():
+    # GH#51994 an explicit fixed-width bytes dtype is not converted
+    arr = np.array([b"123", b"e23423"], dtype="S")
+    arr2d = np.array([[b"a", b"b"], [b"c", b"d"]], dtype="S1")
+
+    result = pd.DataFrame(arr, dtype="S6")
+    assert result.dtypes.tolist() == [np.dtype("S6")]
+
+    result = pd.DataFrame({"a": arr}, dtype="S6", copy=False)
+    assert result.dtypes.tolist() == [np.dtype("S6")]
+
+    result = pd.DataFrame(arr2d, dtype={0: "S6"})
+    assert result.dtypes.tolist() == [np.dtype("S6"), np.dtype(object)]
+    assert result[0].tolist() == [b"a", b"c"]
+    assert result[1].tolist() == [b"b", b"d"]
+    assert all(type(value) is bytes for value in result[1])
+
+
+def test_constructor_numpy_bytes_series_preserved():
+    # GH#51994 already-constructed Series keep their fixed-width bytes dtype
+    arr = np.array([b"123", b"e23423"], dtype="S")
+
+    result = pd.DataFrame(pd.Series(arr))
+    assert result.dtypes.tolist() == [np.dtype("S6")]
+
+    result = pd.DataFrame(pd.Series(arr, name="a"))
+    assert result.dtypes.tolist() == [np.dtype("S6")]

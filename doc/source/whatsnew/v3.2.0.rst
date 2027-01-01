@@ -361,6 +361,7 @@ Numeric
 Conversion
 ^^^^^^^^^^
 - Bug in :class:`DataFrame` constructor and :meth:`DataFrame.from_records` where a list of :class:`Series` with extension dtypes lost those dtypes (:issue:`56231`)
+- Bug in :class:`DataFrame` constructor storing a NumPy fixed-width bytes array (e.g. ``"S3"``) with that dtype instead of ``object`` when passed directly or in a dict with ``copy=False`` (:issue:`51994`)
 - Bug in :class:`DataFrame` constructor with an unnamed datetime-like :class:`Series` and a NumPy ``dtype`` such as ``"int64"`` or ``object`` raising ``IndexError`` (:issue:`71692`)
 - Bug in :class:`Series`, :class:`Index` and :class:`DataFrame` constructors with ``dtype="int64"`` and a ``datetime64`` or ``timedelta64`` NumPy array of unit ``"s"``, ``"ms"``, ``"us"`` or ``"ns"`` not matching the result for the equivalent :class:`arrays.DatetimeArray` or :class:`arrays.TimedeltaArray` (:issue:`55140`)
 - Bug in :class:`arrays.FloatingArray` construction where ``NaN`` was not converted to ``NA`` when initializing from a sequence containing strings (:issue:`71918`)
