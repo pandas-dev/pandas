@@ -3709,8 +3709,9 @@ class GroupBy(BaseGroupBy[NDFrameT]):
 
         Returns
         -------
-        DatetimeIndexResampler, PeriodIndexResampler or TimedeltaResampler
-            Resampler object for the type of the index.
+        pandas.api.typing.DatetimeIndexResamplerGroupBy, pandas.api.typing.PeriodIndexResamplerGroupBy, or pandas.api.typing.TimedeltaIndexResamplerGroupBy
+            Resampler object for the type of the index (each is a subclass of
+            :class:`~pandas.api.typing.Resampler`).
 
         See Also
         --------
@@ -3785,7 +3786,7 @@ class GroupBy(BaseGroupBy[NDFrameT]):
         0   2000-01-01 00:00:00  1
             2000-01-01 00:03:00  2
         5   2000-01-01 00:03:00  1
-        """
+        """  # noqa: E501
         from pandas.core.resample import get_resampler_for_grouping
 
         if include_groups:
