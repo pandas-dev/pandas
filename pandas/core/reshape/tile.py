@@ -770,6 +770,8 @@ def _round_frac(x, precision: int):
             digits = -int(np.floor(np.log10(abs(frac)))) - 1 + precision
         else:
             digits = precision
+        if frac == 0 and digits >= 0:
+            return x
         return np.around(x, digits)
 
 

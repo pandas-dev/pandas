@@ -334,6 +334,8 @@ def test_round_frac_just_works(x):
         (117.9998, 3, 118),
         (117.9998, 2, 118),
         (0.000123456, 2, 0.00012),
+        (-1.002e308, 3, -1.002e308),
+        (1.795203e308, 3, 1.795203e308),
     ],
 )
 def test_round_frac(val, precision, expected):
