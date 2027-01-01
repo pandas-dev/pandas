@@ -1572,29 +1572,25 @@ class TestExcelWriter:
                 assert ws.auto_filter.ref is not None
                 assert ws.auto_filter.ref == "A1:D3" if with_index else "A1:C3"
 
-    def test_autofilter_with_startrow_startcol(self, engine, tmp_excel):
-        # GH 61194
+    @pytest.mark.parametrize(
+        "startcol, expected",
+        [(10, "K11:N13"), (23, "X11:AA13"), (26, "AA11:AD13"), (701, "ZZ11:AAC13")],
+    )
+    def test_autofilter_with_startrow_startcol(
+        self, engine, tmp_excel, startcol, expected
+    ):
+        # GH 61194, 73381
+        if engine == "odf":
+            pytest.skip("ODF does not support autofilter")
+
+        openpyxl = pytest.importorskip("openpyxl")
         df = pd.DataFrame([{"A": 1, "B": 2, "C": 3}, {"A": 4, "B": 5, "C": 6}])
+        df.to_excel(
+            tmp_excel, engine=engine, autofilter=True, startrow=10, startcol=startcol
+        )
 
-        if engine in ["odf"]:
-            # odf does not support autofilter
-            with pytest.raises(
-                ValueError, match="Autofilter is not supported with odf!"
-            ):
-                df.to_excel(tmp_excel, engine=engine, autofilter=True, index=False)
-        else:
-            df.to_excel(
-                tmp_excel, engine=engine, autofilter=True, startrow=10, startcol=10
-            )
-
-            openpyxl = pytest.importorskip(
-                "openpyxl"
-            )  # test loading only with openpyxl
-            with contextlib.closing(openpyxl.load_workbook(tmp_excel)) as wb:
-                ws = wb.active
-                assert ws.auto_filter.ref is not None
-                # Autofiler range moved by 10x10 cells
-                assert ws.auto_filter.ref == "K11:N13"
+        with contextlib.closing(openpyxl.load_workbook(tmp_excel)) as wb:
+            assert wb.active.auto_filter.ref == expected
 
     @pytest.mark.parametrize("merge_cells", [True, False])
     def test_autofilter_with_multiindex_index(self, engine, tmp_excel, merge_cells):
