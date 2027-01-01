@@ -23,7 +23,6 @@ from pandas.core.dtypes.common import (
     is_string_dtype,
     pandas_dtype,
 )
-from pandas.core.dtypes.generic import ABCSeries
 
 from pandas.core.arrays.masked import (
     BaseMaskedArray,
@@ -313,9 +312,6 @@ class NumericArray(BaseMaskedArray):
         cls, value, *, dtype: DtypeObj, copy: bool = False
     ) -> tuple[np.ndarray, np.ndarray]:
         dtype_cls = cls._dtype_cls
-        if isinstance(value, ABCSeries):
-            # GH#62473: unpack so that coercion is purely positional
-            value = value._values
         values, mask = _coerce_to_data_and_mask(value, dtype, copy, dtype_cls)
         return values, mask
 
