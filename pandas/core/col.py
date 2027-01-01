@@ -5,6 +5,7 @@ from collections.abc import (
     Hashable,
     Sequence,
 )
+import operator
 from typing import (
     TYPE_CHECKING,
     Any,
@@ -128,19 +129,28 @@ class Expression:
         return self._func(df)
 
     def _with_op(
-        self, op: str, other: Any, repr_str: str, needs_parentheses: bool = True
+        self,
+        op: Callable[[Any, Any], Any],
+        other: Any,
+        repr_str: str,
+        needs_parentheses: bool = True,
+        reflected: bool = False,
     ) -> Expression:
+        # Call ``op`` (e.g. ``operator.sub``) rather than the left operand's dunder
+        # method, so Python falls back to the right operand's reflected method,
+        # e.g. Timestamp - Series (GH#72927).
+        func: Callable[[Any, Any], Any] = (
+            (lambda left, right: op(right, left)) if reflected else op
+        )
         if isinstance(other, Expression):
             return Expression(
-                lambda df: getattr(self._eval_expression(df), op)(
-                    other._eval_expression(df)
-                ),
+                lambda df: func(self._eval_expression(df), other._eval_expression(df)),
                 repr_str,
                 needs_parenthese=needs_parentheses,
             )
         else:
             return Expression(
-                lambda df: getattr(self._eval_expression(df), op)(other),
+                lambda df: func(self._eval_expression(df), other),
                 repr_str,
                 needs_parenthese=needs_parentheses,
             )
@@ -159,116 +169,138 @@ class Expression:
     # Binary ops
     def __add__(self, other: Any) -> Expression:
         self_repr, other_repr = self._maybe_wrap_parentheses(other)
-        return self._with_op("__add__", other, f"{self_repr} + {other_repr}")
+        return self._with_op(operator.add, other, f"{self_repr} + {other_repr}")
 
     def __radd__(self, other: Any) -> Expression:
         self_repr, other_repr = self._maybe_wrap_parentheses(other)
-        return self._with_op("__radd__", other, f"{other_repr} + {self_repr}")
+        return self._with_op(
+            operator.add, other, f"{other_repr} + {self_repr}", reflected=True
+        )
 
     def __sub__(self, other: Any) -> Expression:
         self_repr, other_repr = self._maybe_wrap_parentheses(other)
-        return self._with_op("__sub__", other, f"{self_repr} - {other_repr}")
+        return self._with_op(operator.sub, other, f"{self_repr} - {other_repr}")
 
     def __rsub__(self, other: Any) -> Expression:
         self_repr, other_repr = self._maybe_wrap_parentheses(other)
-        return self._with_op("__rsub__", other, f"{other_repr} - {self_repr}")
+        return self._with_op(
+            operator.sub, other, f"{other_repr} - {self_repr}", reflected=True
+        )
 
     def __mul__(self, other: Any) -> Expression:
         self_repr, other_repr = self._maybe_wrap_parentheses(other)
-        return self._with_op("__mul__", other, f"{self_repr} * {other_repr}")
+        return self._with_op(operator.mul, other, f"{self_repr} * {other_repr}")
 
     def __rmul__(self, other: Any) -> Expression:
         self_repr, other_repr = self._maybe_wrap_parentheses(other)
-        return self._with_op("__rmul__", other, f"{other_repr} * {self_repr}")
+        return self._with_op(
+            operator.mul, other, f"{other_repr} * {self_repr}", reflected=True
+        )
 
     def __matmul__(self, other: Any) -> Expression:
         self_repr, other_repr = self._maybe_wrap_parentheses(other)
-        return self._with_op("__matmul__", other, f"{self_repr} @ {other_repr}")
+        return self._with_op(operator.matmul, other, f"{self_repr} @ {other_repr}")
 
     def __rmatmul__(self, other: Any) -> Expression:
         self_repr, other_repr = self._maybe_wrap_parentheses(other)
-        return self._with_op("__rmatmul__", other, f"{other_repr} @ {self_repr}")
+        return self._with_op(
+            operator.matmul, other, f"{other_repr} @ {self_repr}", reflected=True
+        )
 
     def __pow__(self, other: Any) -> Expression:
         self_repr, other_repr = self._maybe_wrap_parentheses(other)
-        return self._with_op("__pow__", other, f"{self_repr} ** {other_repr}")
+        return self._with_op(operator.pow, other, f"{self_repr} ** {other_repr}")
 
     def __rpow__(self, other: Any) -> Expression:
         self_repr, other_repr = self._maybe_wrap_parentheses(other)
-        return self._with_op("__rpow__", other, f"{other_repr} ** {self_repr}")
+        return self._with_op(
+            operator.pow, other, f"{other_repr} ** {self_repr}", reflected=True
+        )
 
     def __truediv__(self, other: Any) -> Expression:
         self_repr, other_repr = self._maybe_wrap_parentheses(other)
-        return self._with_op("__truediv__", other, f"{self_repr} / {other_repr}")
+        return self._with_op(operator.truediv, other, f"{self_repr} / {other_repr}")
 
     def __rtruediv__(self, other: Any) -> Expression:
         self_repr, other_repr = self._maybe_wrap_parentheses(other)
-        return self._with_op("__rtruediv__", other, f"{other_repr} / {self_repr}")
+        return self._with_op(
+            operator.truediv, other, f"{other_repr} / {self_repr}", reflected=True
+        )
 
     def __floordiv__(self, other: Any) -> Expression:
         self_repr, other_repr = self._maybe_wrap_parentheses(other)
-        return self._with_op("__floordiv__", other, f"{self_repr} // {other_repr}")
+        return self._with_op(operator.floordiv, other, f"{self_repr} // {other_repr}")
 
     def __rfloordiv__(self, other: Any) -> Expression:
         self_repr, other_repr = self._maybe_wrap_parentheses(other)
-        return self._with_op("__rfloordiv__", other, f"{other_repr} // {self_repr}")
+        return self._with_op(
+            operator.floordiv, other, f"{other_repr} // {self_repr}", reflected=True
+        )
 
     def __ge__(self, other: Any) -> Expression:
         self_repr, other_repr = self._maybe_wrap_parentheses(other)
-        return self._with_op("__ge__", other, f"{self_repr} >= {other_repr}")
+        return self._with_op(operator.ge, other, f"{self_repr} >= {other_repr}")
 
     def __gt__(self, other: Any) -> Expression:
         self_repr, other_repr = self._maybe_wrap_parentheses(other)
-        return self._with_op("__gt__", other, f"{self_repr} > {other_repr}")
+        return self._with_op(operator.gt, other, f"{self_repr} > {other_repr}")
 
     def __le__(self, other: Any) -> Expression:
         self_repr, other_repr = self._maybe_wrap_parentheses(other)
-        return self._with_op("__le__", other, f"{self_repr} <= {other_repr}")
+        return self._with_op(operator.le, other, f"{self_repr} <= {other_repr}")
 
     def __lt__(self, other: Any) -> Expression:
         self_repr, other_repr = self._maybe_wrap_parentheses(other)
-        return self._with_op("__lt__", other, f"{self_repr} < {other_repr}")
+        return self._with_op(operator.lt, other, f"{self_repr} < {other_repr}")
 
     def __eq__(self, other: object) -> Expression:  # type: ignore[override]
         self_repr, other_repr = self._maybe_wrap_parentheses(other)
-        return self._with_op("__eq__", other, f"{self_repr} == {other_repr}")
+        return self._with_op(operator.eq, other, f"{self_repr} == {other_repr}")
 
     def __ne__(self, other: object) -> Expression:  # type: ignore[override]
         self_repr, other_repr = self._maybe_wrap_parentheses(other)
-        return self._with_op("__ne__", other, f"{self_repr} != {other_repr}")
+        return self._with_op(operator.ne, other, f"{self_repr} != {other_repr}")
 
     def __mod__(self, other: Any) -> Expression:
         self_repr, other_repr = self._maybe_wrap_parentheses(other)
-        return self._with_op("__mod__", other, f"{self_repr} % {other_repr}")
+        return self._with_op(operator.mod, other, f"{self_repr} % {other_repr}")
 
     def __rmod__(self, other: Any) -> Expression:
         self_repr, other_repr = self._maybe_wrap_parentheses(other)
-        return self._with_op("__rmod__", other, f"{other_repr} % {self_repr}")
+        return self._with_op(
+            operator.mod, other, f"{other_repr} % {self_repr}", reflected=True
+        )
 
     # Logical ops
     def __and__(self, other: Any) -> Expression:
         self_repr, other_repr = self._maybe_wrap_parentheses(other)
-        return self._with_op("__and__", other, f"{self_repr} & {other_repr}")
+        return self._with_op(operator.and_, other, f"{self_repr} & {other_repr}")
 
     def __rand__(self, other: Any) -> Expression:
         self_repr, other_repr = self._maybe_wrap_parentheses(other)
-        return self._with_op("__rand__", other, f"{other_repr} & {self_repr}")
+        return self._with_op(
+            operator.and_, other, f"{other_repr} & {self_repr}", reflected=True
+        )
 
     def __or__(self, other: Any) -> Expression:
         self_repr, other_repr = self._maybe_wrap_parentheses(other)
-        return self._with_op("__or__", other, f"{self_repr} | {other_repr}")
+        return self._with_op(operator.or_, other, f"{self_repr} | {other_repr}")
 
     def __ror__(self, other: Any) -> Expression:
         self_repr, other_repr = self._maybe_wrap_parentheses(other)
-        return self._with_op("__ror__", other, f"{other_repr} | {self_repr}")
+        return self._with_op(
+            operator.or_, other, f"{other_repr} | {self_repr}", reflected=True
+        )
 
     def __xor__(self, other: Any) -> Expression:
         self_repr, other_repr = self._maybe_wrap_parentheses(other)
-        return self._with_op("__xor__", other, f"{self_repr} ^ {other_repr}")
+        return self._with_op(operator.xor, other, f"{self_repr} ^ {other_repr}")
 
     def __rxor__(self, other: Any) -> Expression:
         self_repr, other_repr = self._maybe_wrap_parentheses(other)
-        return self._with_op("__rxor__", other, f"{other_repr} ^ {self_repr}")
+        return self._with_op(
+            operator.xor, other, f"{other_repr} ^ {self_repr}", reflected=True
+        )
 
     def __invert__(self) -> Expression:
         return Expression(
@@ -321,7 +353,7 @@ class Expression:
 
     def __getitem__(self, item: Any) -> Expression:
         return self._with_op(
-            "__getitem__", item, f"{self!r}[{item!r}]", needs_parentheses=True
+            operator.getitem, item, f"{self!r}[{item!r}]", needs_parentheses=True
         )
 
     def _call_with_func(self, func: Callable[..., Any], **kwargs: Any) -> Expression:
