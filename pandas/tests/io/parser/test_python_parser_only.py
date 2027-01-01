@@ -759,6 +759,9 @@ a b
         parser.read_csv(StringIO(tbl), delimiter=" ", skiprows=0, engine="python")
 
 
+@pytest.mark.filterwarnings(
+    "ignore:The 'memory_map' argument is deprecated:pandas.errors.Pandas4Warning"
+)
 def test_memory_map_multichar_sep(python_parser_only, tmp_path):
     # GH#34577 - memory_map with multi-character separator should not raise
     # TypeError about mixing string patterns and bytes-like objects

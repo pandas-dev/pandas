@@ -306,6 +306,9 @@ def test_parse_encoded_special_characters(encoding):
     tm.assert_frame_equal(result, expected)
 
 
+@pytest.mark.filterwarnings(
+    "ignore:The 'memory_map' argument is deprecated:pandas.errors.Pandas4Warning"
+)
 @pytest.mark.parametrize("encoding", ["utf-8", None, "utf-16", "cp1255", "latin-1"])
 def test_encoding_memory_map(all_parsers, encoding, temp_file):
     # GH40986
@@ -329,6 +332,9 @@ def test_encoding_memory_map(all_parsers, encoding, temp_file):
     tm.assert_frame_equal(df, expected)
 
 
+@pytest.mark.filterwarnings(
+    "ignore:The 'memory_map' argument is deprecated:pandas.errors.Pandas4Warning"
+)
 def test_chunk_splits_multibyte_char(all_parsers, temp_file):
     """
     Chunk splits a multibyte character with memory_map=True
@@ -354,6 +360,9 @@ def test_chunk_splits_multibyte_char(all_parsers, temp_file):
     tm.assert_frame_equal(dfr, df)
 
 
+@pytest.mark.filterwarnings(
+    "ignore:The 'memory_map' argument is deprecated:pandas.errors.Pandas4Warning"
+)
 def test_readcsv_memmap_utf8(all_parsers, temp_file):
     """
     GH 43787
