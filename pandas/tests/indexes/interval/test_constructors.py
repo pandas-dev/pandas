@@ -295,6 +295,13 @@ class TestFromBreaks(ConstructorTests):
         with pytest.raises(TypeError, match=msg):
             pd.IntervalIndex.from_breaks(data)
 
+    def test_dtype_error_message_preserves_user_input(self):
+        # GH#72949: rewriting "IntervalArray" -> "IntervalIndex" should not
+        # modify the value the user passed that is echoed in the message
+        msg = "data type 'IntervalArray' not understood"
+        with pytest.raises(TypeError, match=msg):
+            pd.IntervalIndex.from_breaks([0, 1], dtype="IntervalArray")
+
     def test_length_one(self):
         """breaks of length one produce an empty IntervalIndex"""
         breaks = [0]
@@ -351,6 +358,13 @@ class TestFromTuples(ConstructorTests):
         tuples = [(0, 1), (2, 3, 4), (5, 6)]
         with pytest.raises(ValueError, match=msg.format(t=tuples)):
             pd.IntervalIndex.from_tuples(tuples)
+
+    def test_error_message_preserves_user_input(self):
+        # GH#72949: the pandas-generated prefix is rewritten to
+        # "IntervalIndex", the value the user passed is echoed unchanged
+        msg = "IntervalIndex.from_tuples requires tuples of length 2, got IntervalArray"
+        with pytest.raises(ValueError, match=re.escape(msg)):
+            pd.IntervalIndex.from_tuples(["IntervalArray"])
 
     def test_na_tuples(self):
         # tuple (NA, NA) evaluates the same as NA as an element

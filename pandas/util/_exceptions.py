@@ -19,6 +19,10 @@ if TYPE_CHECKING:
 def rewrite_exception(old_name: str, new_name: str) -> Generator[None]:
     """
     Rewrite the message of an exception.
+
+    Only the first unquoted occurrence of old_name is replaced with new_name.
+    Quoted occurrences and later occurrences (which may echo user-provided
+    values) are left unchanged. GH#72949.
     """
     try:
         yield
@@ -26,7 +30,8 @@ def rewrite_exception(old_name: str, new_name: str) -> Generator[None]:
         if not err.args:
             raise
         msg = str(err.args[0])
-        msg = msg.replace(old_name, new_name)
+        pattern = re.compile(rf"(?<!['\"]){re.escape(old_name)}(?!['\"])")
+        msg = pattern.sub(new_name, msg, count=1)
         args: tuple[Any, ...] = (msg,)
         if len(err.args) > 1:
             args = args + err.args[1:]
