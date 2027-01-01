@@ -16,6 +16,70 @@ import pandas._testing as tm
 
 
 class TestSliceLocs:
+    @pytest.mark.parametrize("as_datetime", [False, True])
+    def test_slice_locs_unordered_unused_level_values(self, as_datetime):
+        # GH#53114: both bounds must agree with the labels, not level codes.
+        level = pd.Index([3, 1, 5, 2, 4])
+        below, between, above = 1, 3, 5
+        if as_datetime:
+            level = pd.to_datetime(level, unit="D", origin="2019-12-30")
+            below, between, above = level[1], level[0], level[2]
+        index = pd.MultiIndex(levels=[level], codes=[[3, 3, 4]], names=["key"])
+        ser = pd.Series([10, 20, 30], index=index)
+
+        tm.assert_series_equal(ser.loc[:below], ser.iloc[:0])
+        tm.assert_series_equal(ser.loc[:between], ser.iloc[:2])
+        tm.assert_series_equal(ser.loc[between:], ser.iloc[2:])
+        tm.assert_series_equal(ser.loc[:above], ser)
+
+    def test_slice_locs_unordered_unused_second_level(self):
+        index = pd.MultiIndex(
+            levels=[["a", "b"], [20, 10, 30]],
+            codes=[[0, 0, 1], [1, 0, 1]],
+        )
+        ser = pd.Series([11, 12, 13], index=index)
+        tm.assert_series_equal(ser.loc[: ("a", 15)], ser.iloc[:1])
+        tm.assert_series_equal(ser.loc[("a", 29) :], ser.iloc[2:])
+
+    def test_slice_locs_value_unsorted_with_sorted_codes(self):
+        index = pd.MultiIndex(levels=[[3, 1, 2]], codes=[[0, 1, 2]])
+        assert index.slice_locs(1, 2) == (1, 3)
+
+    def test_slice_locs_declared_sortorder_with_unordered_level(self):
+        index = pd.MultiIndex(levels=[[3, 1, 2]], codes=[[0, 1, 2]], sortorder=1)
+        assert index.slice_locs(1, 2) == (1, 3)
+        assert index.sortorder == 1
+
+    def test_truncate_with_unordered_unused_level_values(self):
+        index = pd.MultiIndex(
+            levels=[[3, 1, 5, 2, 4], ["z", "y", "x"]],
+            codes=[[3, 3, 4], [1, 0, 2]],
+        )
+        result = index.truncate(before=1, after=3)
+        tm.assert_index_equal(result, index[:2])
+        tm.assert_index_equal(result.levels[1], index.levels[1])
+
+    def test_unordered_level_with_missing_values_last(self):
+        # GH#53114, GH#17931
+        index = pd.MultiIndex(
+            levels=[[3, 1, 2], ["a"]],
+            codes=[[1, 2, 0, -1], [0, 0, 0, 0]],
+        )
+        assert index.slice_locs(2, 3) == (1, 3)
+        assert index.slice_locs(np.nan, np.nan) == (3, 4)
+        tm.assert_index_equal(index.truncate(before=2), index[1:])
+
+    def test_exact_prefix_lookup_with_unordered_level_values(self):
+        index = pd.MultiIndex(
+            levels=[["c", "a", "b"], [1, 2], ["x", "y"]],
+            codes=[[0, 1, 2], [0, 1, 0], [0, 0, 1]],
+        )
+        with pd.option_context("future.python_scalars", True):
+            result = index.get_loc(("c", 1))
+        assert result == slice(0, 1)
+        assert type(result.start) is int
+        assert type(result.stop) is int
+
     def test_slice_locs_partial(self, idx):
         sorted_idx, _ = idx.sortlevel(0)
 
@@ -1654,3 +1718,17 @@ def test_get_loc_namedtuple_behaves_like_tuple():
         assert idx.get_loc(("i1", "i2")) == 0
         assert idx.get_loc(("i3", "i4")) == 1
         assert idx.get_loc(("i5", "i6")) == 2
+
+
+def test_slice_locs_ordered_prefix_does_not_reorder_unused_level(monkeypatch):
+    index = pd.MultiIndex(
+        levels=[[1, 2], ["c", "a", "b"]],
+        codes=[[0, 1], [1, 1]],
+    )
+
+    def forbid_normalization(self):
+        raise AssertionError("Range slice reordered a level outside the prefix")
+
+    monkeypatch.setattr(pd.MultiIndex, "_sort_levels_monotonic", forbid_normalization)
+    assert index.slice_locs(2, 2) == (1, 2)
+    assert index.truncate(before=2, after=2).tolist() == [(2, "a")]
