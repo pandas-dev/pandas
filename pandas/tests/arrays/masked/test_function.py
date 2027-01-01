@@ -338,3 +338,12 @@ class TestReductions2D:
         assert isinstance(result, BaseMaskedArray)
         assert not pd.isna(result[0])
         assert pd.isna(result[1])
+
+
+@pytest.mark.parametrize("box", [pd.array, pd.Series, pd.Index])
+def test_isin_integer_values_with_na_no_precision_loss(box):
+    # GH#73321: a missing value in values must not cast the others to float64
+    arr = pd.array([2**53, 2**53 + 1], dtype="Int64")
+    result = arr.isin(box([2**53 + 1, None], dtype="Int64"))
+    expected = pd.array([False, True], dtype="boolean")
+    tm.assert_extension_array_equal(result, expected)

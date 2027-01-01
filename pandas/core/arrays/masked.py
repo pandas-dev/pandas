@@ -1321,12 +1321,13 @@ class BaseMaskedArray(OpsMixin, ExtensionArray):
     def isin(self, values: ArrayLike) -> BooleanArray:  # type: ignore[override]
         from pandas.core.arrays import BooleanArray
 
-        # algorithms.isin will eventually convert values to an ndarray, so no extra
-        # cost to doing it here first
-        values_arr = np.asarray(values)
-        result = isin(self._data, values_arr)
+        values = extract_array(values, extract_numpy=True)
+        if not isinstance(values, ExtensionArray):
+            values = np.asarray(values)
+        result = isin(self._data, values)
 
         if self._hasna:
+            values_arr = np.asarray(values)
             values_have_NA = values_arr.dtype == object and any(
                 val is self.dtype.na_value for val in values_arr
             )
