@@ -503,6 +503,7 @@ cdef class TextReader:
         object converters
         object na_values  # dict[hashable, set[str]] | list[str]
         list header  # list[list[non-negative integers]]
+        dict blank_header_labels
         object index_col
         object skiprows
         object dtype
@@ -879,7 +880,7 @@ cdef class TextReader:
         #   self.leading_cols
 
         cdef:
-            Py_ssize_t i, start, field_count, passed_count, unnamed_count, level
+            Py_ssize_t i, start, field_count, passed_count, unnamed_count
             const char *word
             str name
             uint64_t hr, data_line = 0
@@ -894,7 +895,7 @@ cdef class TextReader:
                 if self.parser.lines < hr + 1:
                     self._tokenize_rows(hr + 2)
 
-            for level, hr in enumerate(prelim_header):
+            for hr in prelim_header:
 
                 this_header = []
 
@@ -931,9 +932,7 @@ cdef class TextReader:
                         self.encoding_errors)
 
                     if name == "":
-                        if self.has_mi_columns:
-                            name = f"Unnamed: {i}_level_{level}"
-                        else:
+                        if not self.has_mi_columns:
                             name = f"Unnamed: {i}"
 
                         unnamed_count += 1
@@ -2263,7 +2262,8 @@ cdef class TextReader:
         return entry[1]
 
     cdef _get_column_name(self, Py_ssize_t i, Py_ssize_t nused):
-        cdef int64_t j
+        cdef int64_t j, header_width
+        cdef tuple raw_name
         if self.has_usecols and self.names is not None:
             if (not callable(self.usecols) and
                     len(self.names) == len(self.usecols)):
@@ -2273,13 +2273,29 @@ cdef class TextReader:
         else:
             if self.header is not None:
                 j = i - self.leading_cols
+                header_width = len(self.header[0])
                 # generate extra (bogus) headers if there are more columns than headers
                 # These should be strings, not integers, because otherwise we might get
                 # issues with callables as usecols GH#46997
-                if j >= len(self.header[0]):
+                if j >= header_width:
                     return str(j)
                 elif self.has_mi_columns:
-                    return tuple(header_row[j] for header_row in self.header)
+                    raw_name = tuple(row[j] for row in self.header)
+                    # Index positions are physical; placeholders use header offsets.
+                    if self.index_col is not None and (
+                        i in self.index_col
+                        or (
+                            self.leading_cols == 0
+                            and i - self.table_width in self.index_col
+                        )
+                    ):
+                        return tuple(
+                            f"Unnamed: {j}_level_{level}" if label == "" else label
+                            for level, label in enumerate(raw_name)
+                        )
+                    if self.blank_header_labels is not None:
+                        return self.blank_header_labels.get(j, raw_name)
+                    return raw_name
                 else:
                     return self.header[0][j]
             else:
