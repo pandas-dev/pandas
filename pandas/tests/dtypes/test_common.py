@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from typing import Any
+import warnings
 
 import numpy as np
 import pytest
@@ -699,6 +700,11 @@ def test_is_extension_array_dtype(check_scipy):
     cat = pd.Categorical([1, 2, 3])
     assert com.is_extension_array_dtype(cat)
     assert com.is_extension_array_dtype(pd.Series(cat))
+    assert com.is_extension_array_dtype(CategoricalDtype)
+    # PeriodDtype cannot be instantiated without a freq
+    assert not com.is_extension_array_dtype(PeriodDtype)
+    # "a" is a deprecated dtype alias in numpy 2.0-2.4
+    assert not com.is_extension_array_dtype("a")
     assert com.is_extension_array_dtype(SparseArray([1, 2, 3]))
     assert com.is_extension_array_dtype(
         pd.DatetimeIndex(["2000"], tz="America/New_York")
@@ -851,6 +857,8 @@ def test_pandas_dtype_numpy_warning():
     if Version(np.__version__) < Version("2.3.0.dev0"):
         ctx = tm.assert_produces_warning(
             DeprecationWarning,
+            # the warning should be shown even when hidden by the user's filters
+            filter_level="ignore",
             check_stacklevel=False,
             match=(
                 "Converting `np.integer` or `np.signedinteger` to a dtype is deprecated"
@@ -861,6 +869,27 @@ def test_pandas_dtype_numpy_warning():
 
     with ctx:
         pandas_dtype(np.integer)
+
+
+@pytest.mark.parametrize(
+    "func",
+    [
+        pd.DataFrame,
+        lambda: pd.DataFrame({"A": [0, 1], "B": [2, 3]})[["A"]],
+        lambda: pd.DataFrame({"A": [0, 1]}).astype("float64"),
+        lambda: pandas_dtype(np.float64),
+        lambda: com.is_extension_array_dtype(CategoricalDtype),
+    ],
+    ids=["constructor", "getitem", "astype", "pandas_dtype", "is_ea_dtype"],
+)
+def test_dtype_check_preserves_shown_warnings(func):
+    # GH#55801, GH#57054 a warning shown once per location should not be repeated
+    with warnings.catch_warnings(record=True) as record:
+        warnings.simplefilter("default")
+        for _ in range(3):
+            warnings.warn("some message", UserWarning, stacklevel=1)
+            func()
+    assert [str(warning.message) for warning in record] == ["some message"]
 
 
 def test_pandas_dtype_ea_not_instance():

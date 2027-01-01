@@ -21,6 +21,7 @@ from pandas._libs import (
     lib,
 )
 from pandas._libs.tslibs import conversion
+from pandas.compat.numpy import np_version_gt2_3
 from pandas.errors import Pandas4Warning
 from pandas.util._decorators import set_module
 from pandas.util._exceptions import find_stack_level
@@ -74,6 +75,22 @@ if TYPE_CHECKING:
 DT64NS_DTYPE = conversion.DT64NS_DTYPE
 TD64NS_DTYPE = conversion.TD64NS_DTYPE
 INT64_DTYPE = np.dtype(np.int64)
+
+# np.dtype(cls) is deprecated for these in numpy<2.3 and raises in later versions
+_abstract_numpy_types = frozenset(
+    {
+        np.generic,
+        np.number,
+        np.integer,
+        np.signedinteger,
+        np.unsignedinteger,
+        np.inexact,
+        np.floating,
+        np.complexfloating,
+        np.flexible,
+        np.character,
+    }
+)
 
 # oh the troubles to reduce import time
 _is_scipy_sparse: Callable[[ArrayLike], bool] | None = None
@@ -1632,14 +1649,15 @@ def is_extension_array_dtype(arr_or_dtype) -> bool:
         return True
     elif isinstance(dtype, np.dtype):
         return False
+    elif dtype is str:
+        return using_string_dtype()
     else:
+        # avoid pandas_dtype, which can issue warnings for classes and strings
         try:
-            with warnings.catch_warnings():
-                # pandas_dtype(..) can raise UserWarning for class input
-                warnings.simplefilter("ignore", UserWarning)
-                dtype = pandas_dtype(dtype)
+            dtype = registry.find(dtype)
+            if isinstance(dtype, type):
+                dtype = dtype()
         except (TypeError, ValueError):
-            # np.dtype(..) can raise ValueError
             return False
         return isinstance(dtype, ExtensionDtype)
 
@@ -1889,13 +1907,18 @@ def pandas_dtype(dtype) -> DtypeObj:
     # try a numpy dtype
     # raise a consistent TypeError if failed
     try:
-        with warnings.catch_warnings():
-            # TODO: warnings.catch_warnings can be removed when numpy>2.3.0
-            # is the minimum version
-            # GH#51523 - Series.astype(np.integer) doesn't show
-            # numpy deprecation warning of np.integer
-            # Hence enabling DeprecationWarning
-            warnings.simplefilter("always", DeprecationWarning)
+        if (
+            not np_version_gt2_3
+            and isinstance(dtype, type)
+            and dtype in _abstract_numpy_types
+        ):
+            # TODO: remove, with _abstract_numpy_types, when numpy 2.3 is the minimum
+            # GH#51523 show numpy's DeprecationWarning, which is hidden by default.
+            # GH#55801 only for these types: catch_warnings makes shown warnings repeat.
+            with warnings.catch_warnings():
+                warnings.simplefilter("always", DeprecationWarning)
+                npdtype = np.dtype(dtype)
+        else:
             npdtype = np.dtype(dtype)
     except TypeError:
         raise
