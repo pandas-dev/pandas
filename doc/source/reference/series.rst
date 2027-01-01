@@ -293,6 +293,10 @@ to specific data types.
     DataFrame.sparse
     Index.str
 
+.. autosummary::
+
+   Series.list
+   Series.struct
 
 =========================== =================================
 Data Type                   Accessor
