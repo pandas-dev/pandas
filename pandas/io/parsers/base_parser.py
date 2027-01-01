@@ -369,7 +369,17 @@ class ParserBase:
 
         for col, v in mapping.items():
             if isinstance(col, int) and col not in self.orig_names:
-                col = self.orig_names[col]
+                try:
+                    col = self.orig_names[col]
+                except IndexError as err:
+                    # GH#57944
+                    n_cols = len(self.orig_names)
+                    col_word = "column" if n_cols == 1 else "columns"
+                    raise IndexError(
+                        f"Column index {col} is out of bounds for "
+                        f"{n_cols} {col_word}. Use string keys for column "
+                        "names if columns are not indexed by position."
+                    ) from err
             clean[col] = v
         if isinstance(mapping, defaultdict):
             remaining_cols = set(self.orig_names) - set(clean.keys())
