@@ -52,10 +52,7 @@ from pandas.compat import (
     CHAINED_WARNING_DISABLED,
     is_dict_or_frozendict,
 )
-from pandas.compat._constants import (
-    REF_COUNT,
-    REF_COUNT_METHOD,
-)
+from pandas.compat._constants import REF_COUNT
 from pandas.compat._optional import import_optional_dependency
 from pandas.compat.numpy import function as nv
 from pandas.errors import (
@@ -13849,9 +13846,7 @@ class DataFrame(NDFrame, OpsMixin):
         2  3    6.0
         """
         if not CHAINED_WARNING_DISABLED:
-            if sys.getrefcount(
-                self
-            ) <= REF_COUNT_METHOD and not com.is_local_in_caller_frame(self):
+            if com.is_chained_method_call(sys.getrefcount(self), self):
                 warnings.warn(
                     _chained_assignment_method_update_msg,
                     ChainedAssignmentError,
