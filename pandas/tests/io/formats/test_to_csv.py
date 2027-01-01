@@ -495,6 +495,15 @@ $1$,$2$
         rows = ['"i","j","a"', '1,"x",1', '"","",2', '3,"z",3']
         assert result == tm.convert_rows_list_to_csv_str(rows)
 
+    @pytest.mark.parametrize("value, expected", [((1, 2), '"(1, 2)"'), (b"a", "b'a'")])
+    def test_to_csv_multiindex_missing_object(self, value, expected):
+        # GH#35713 written the same as in a level without missing values
+        level = pd.Index([value, None], tupleize_cols=False)
+        index = pd.MultiIndex.from_arrays([level, ["x", "y"]], names=["i", "j"])
+        result = pd.DataFrame({"a": [1, 2]}, index=index).to_csv()
+        rows = ["i,j,a", f"{expected},x,1", ",y,2"]
+        assert result == tm.convert_rows_list_to_csv_str(rows)
+
     @pytest.mark.parametrize(
         "dtype",
         [

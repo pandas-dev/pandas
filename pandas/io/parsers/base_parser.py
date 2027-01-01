@@ -73,6 +73,7 @@ from pandas.io.common import is_potential_multi_index
 if TYPE_CHECKING:
     from collections.abc import (
         Callable,
+        Container,
         Iterable,
         Mapping,
         Sequence,
@@ -557,14 +558,19 @@ class ParserBase:
 
         return noconvert_columns
 
-    def _replace_quoted_separators(self, values, dtype, has_converter: bool = False):
+    def _replace_quoted_separators(
+        self,
+        values: ArrayLike,
+        dtype: DtypeArg | None,
+        has_converter: bool = False,
+    ) -> ArrayLike:
         """
         Hook for the python engine, which does not replace them while parsing.
         """
         return values
 
     @final
-    def _has_text(self, values, na_values) -> bool:
+    def _has_text(self, values: ArrayLike, na_values: Container[Any]) -> bool:
         """
         Whether quoting=csv.QUOTE_NONNUMERIC makes this column text (GH#35713).
 

@@ -74,6 +74,7 @@ if TYPE_CHECKING:
 
     from pandas._typing import (
         ArrayLike,
+        DtypeArg,
         DtypeObj,
         ReadCsvBuffer,
         Scalar,
@@ -433,8 +434,11 @@ class PythonParser(ParserBase):
 
             if conv_f is not None:
                 # conv_f applied to data before inference
-                values = self._replace_quoted_separators(
-                    values, cast_type, has_converter=True
+                values = cast(
+                    "np.ndarray",
+                    self._replace_quoted_separators(
+                        values, cast_type, has_converter=True
+                    ),
                 )
                 if cast_type is not None:
                     warnings.warn(
@@ -1149,7 +1153,12 @@ class PythonParser(ParserBase):
             ret.append(rl)
         return ret
 
-    def _replace_quoted_separators(self, values, dtype, has_converter: bool = False):
+    def _replace_quoted_separators(
+        self,
+        values: ArrayLike,
+        dtype: DtypeArg | None,
+        has_converter: bool = False,
+    ) -> ArrayLike:
         """
         Apply thousands and decimal to quoted values that are not kept as text.
 

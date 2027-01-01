@@ -478,8 +478,6 @@ cdef class TextReader:
         object _buffer_ref  # keeps pre-loaded bytes alive during parse
         bint low_memory_chunking
         dict deferred_cat_cols  # dict[int, CategoricalDtype]
-        # the deferred_cat_cols whose categories stay text; see _has_quoted_value
-        set deferred_text_cat_cols  # set[int]
         str _pa_target  # cached _string_convert target; None = unresolved
         # Let the pyarrow string fast path return raw _PendingStringColumn
         # handles instead of ExtensionArrays; the c_parser_wrapper layer
@@ -1058,7 +1056,6 @@ cdef class TextReader:
         self.low_memory_chunking = True
         self.quoted_cols = set()
         self.deferred_cat_cols = {}
-        self.deferred_text_cat_cols = set()
 
         if self.datetime_cols:
             # Per-chunk fastpath state keyed by column; see _DatetimeChunkState.
@@ -1159,7 +1156,7 @@ cdef class TextReader:
         for i, dtype in self.deferred_cat_cols.items():
             cat = data[i]
             array_type = dtype.construct_array_type()
-            is_text = i in self.deferred_text_cat_cols
+            is_text = i in self.quoted_cols
             converted = array_type._maybe_convert_categories(
                 cat.categories, true_values=true_values,
                 false_values=false_values,
@@ -1175,7 +1172,6 @@ cdef class TextReader:
             data[i] = array_type._from_converted_categories(
                 converted, cat._codes, ordered=dtype.ordered)
         self.deferred_cat_cols = {}
-        self.deferred_text_cat_cols = set()
 
     cdef _tokenize_rows(self, uint64_t nrows):
         cdef:
@@ -1375,12 +1371,11 @@ cdef class TextReader:
             # GH#35713 quoted values are text, so only true_values and
             #  false_values can convert the column
             is_text = False
-            if (i not in self.noconvert
-                    and (col_dtype is None or col_dtype.kind in "OU")
+            if ((col_dtype is None or col_dtype.kind in "OU")
                     and _has_quoted_value(self.parser, i, start, end,
                                           na_filter, na_hashset)):
                 self.quoted_cols.add(i)
-                is_text = col_dtype is None
+                is_text = col_dtype is None and i not in self.noconvert
 
             if (numeric_ok and col_dtype is None and not is_text
                     and i not in self.noconvert):
@@ -1768,8 +1763,7 @@ cdef class TextReader:
                 self.encoding_errors)
 
             array_type = dtype.construct_array_type()
-            is_text = dtype.categories is None and _has_quoted_value(
-                self.parser, i, start, end, na_filter, na_hashset)
+            is_text = i in self.quoted_cols
             if self.low_memory_chunking and dtype.categories is None:
                 # GH#56044 chunks could each infer a different category dtype,
                 #  breaking union_categoricals; defer inference to
@@ -1780,8 +1774,6 @@ cdef class TextReader:
                 #  categories arrive in the observation order the non-chunked
                 #  path sees, rather than a per-chunk sorted one.
                 self.deferred_cat_cols[i] = dtype
-                if is_text:
-                    self.deferred_text_cat_cols.add(i)
                 cat = array_type._from_inferred_categories(
                     cats, codes, None, sort_categories=False)
                 return cat, na_count, None
