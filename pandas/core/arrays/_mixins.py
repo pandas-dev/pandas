@@ -629,8 +629,6 @@ class NDArrayBackedExtensionArray(NDArrayBacked, ExtensionArray):
         qs: npt.NDArray[np.float64],
         interpolation: str,
     ) -> Self:
-        # TODO: disable for Categorical if not ordered?
-
         mask = np.asarray(self.isna())
         arr = self._ndarray
         fill_value = self._internal_fill_value
