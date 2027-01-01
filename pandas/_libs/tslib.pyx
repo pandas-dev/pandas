@@ -38,7 +38,9 @@ from pandas._libs.tslibs.dtypes cimport (
 )
 from pandas._libs.tslibs.np_datetime cimport (
     NPY_DATETIMEUNIT,
+    NPY_FR_ms,
     NPY_FR_ns,
+    NPY_FR_us,
     get_datetime64_unit,
     get_datetime64_unit_count,
     import_pandas_datetime,
@@ -85,10 +87,6 @@ from pandas._libs.tslibs.nattype cimport (
 )
 from pandas._libs.tslibs.timestamps cimport _Timestamp
 
-from pandas._libs.tslibs import (
-    Resolution,
-    get_resolution,
-)
 from pandas._libs.tslibs.timestamps import Timestamp
 
 # Note: this is the only non-tslibs intra-pandas dependency here
@@ -246,10 +244,9 @@ def format_array_from_datetime(
         # if we don't have a format, then choose one based on precision
         # (GH#62111: tz-aware data does the same)
         basic_format = True
-        reso_obj = get_resolution(values, tz=tz, reso=reso)
-        show_ns = reso_obj == Resolution.RESO_NS
-        show_us = reso_obj == Resolution.RESO_US
-        show_ms = reso_obj == Resolution.RESO_MS
+        show_ns = reso == NPY_FR_ns
+        show_us = reso == NPY_FR_us
+        show_ms = reso == NPY_FR_ms
 
     elif tz is None:
         if format == "%Y-%m-%d %H:%M:%S":

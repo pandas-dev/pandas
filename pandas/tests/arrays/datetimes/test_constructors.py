@@ -192,3 +192,25 @@ def test_from_arrow_from_integers():
 
     result = dtype.__from_arrow__(pa.chunked_array([arr]))
     tm.assert_extension_array_equal(result, expected)
+
+
+def test_datetime64_ms_formatting_keeps_ms_for_whole_seconds():
+    # GH#69011: datetime64[ms] formatting dropped milliseconds for values
+    # that land on whole seconds (e.g. 1000 ms -> 1 second).
+    result = pd.Series([1000], dtype="datetime64[ms]").astype(str)
+    expected = pd.Series(["1970-01-01 00:00:01.000"])
+    tm.assert_series_equal(result, expected)
+
+    # Non-whole-second values still show milliseconds
+    result = pd.Series([1], dtype="datetime64[ms]").astype(str)
+    expected = pd.Series(["1970-01-01 00:00:00.001"])
+    tm.assert_series_equal(result, expected)
+
+    # microseconds and nanoseconds are unaffected
+    result = pd.Series([1], dtype="datetime64[us]").astype(str)
+    expected = pd.Series(["1970-01-01 00:00:00.000001"])
+    tm.assert_series_equal(result, expected)
+
+    result = pd.Series([1], dtype="datetime64[ns]").astype(str)
+    expected = pd.Series(["1970-01-01 00:00:00.000000001"])
+    tm.assert_series_equal(result, expected)
