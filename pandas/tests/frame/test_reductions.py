@@ -909,7 +909,8 @@ class TestDataFrameAnalytics:
         dense = pd.DataFrame({"A": [0.0, 1.0, 2.0], "B": [3.0, 0.0, np.nan]})
         df = dense.astype(dtype)
         arrays = [df["A"].array, df["B"].array]
-        with pytest.raises(NotImplementedError, match="does not implement row-wise"):
+        msg = f"does not implement {method} with axis=1"
+        with pytest.raises(NotImplementedError, match=msg):
             type(arrays[0])._reduce_axis1(method, arrays, skipna=True)
 
         result = getattr(df, method)(axis=1)

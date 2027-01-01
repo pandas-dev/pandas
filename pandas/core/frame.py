@@ -17200,7 +17200,7 @@ class DataFrame(NDFrame, OpsMixin):
                         "list[ExtensionArray]", list(df._iter_column_arrays())
                     )
                     try:
-                        # GH#28487: an EA may reduce its columns row-wise
+                        # GH#28487: an EA may reduce its columns along axis=1
                         # without concatenating them, e.g. SparseArray sum
                         res_values = type(arrays[0])._reduce_axis1(
                             name, arrays, skipna=skipna, **kwds

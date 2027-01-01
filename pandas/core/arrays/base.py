@@ -2593,7 +2593,7 @@ class ExtensionArray:
         **kwargs,
     ) -> ArrayLike:
         """
-        Row-wise reduction across the column arrays of a DataFrame.
+        Reduce the column arrays of a DataFrame along ``axis=1``.
 
         This is used by ``DataFrame._reduce`` with ``axis=1`` when all columns
         share this array's dtype, before falling back to concatenating the
@@ -2613,7 +2613,8 @@ class ExtensionArray:
         Returns
         -------
         np.ndarray or ExtensionArray
-            The reduction of each row, of length ``n``.
+            The result of length ``n``, with one value for each row of the
+            DataFrame.
 
         Raises
         ------
@@ -2621,7 +2622,9 @@ class ExtensionArray:
             If the reduction is not implemented for these arrays, in which
             case the caller falls back to the generic path.
         """
-        raise NotImplementedError(f"{cls.__name__} does not implement row-wise {name}")
+        raise NotImplementedError(
+            f"{cls.__name__} does not implement {name} with axis=1"
+        )
 
     def count(self):
         """

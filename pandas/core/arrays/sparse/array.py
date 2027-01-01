@@ -2087,7 +2087,7 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
     ) -> np.ndarray:
         if name != "sum":
             raise NotImplementedError(
-                f"{cls.__name__} does not implement row-wise {name}"
+                f"{cls.__name__} does not implement {name} with axis=1"
             )
         dtype = arrays[0].dtype
         # Numeric values with a fill value of 0 or NA, or without gaps. The dense
@@ -2101,7 +2101,7 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
             npdtype, fill_value = maybe_promote(npdtype, fill_value)
         if npdtype.kind not in "iuf" or (has_gaps and not na_fill and fill_value != 0):
             raise NotImplementedError(
-                f"{cls.__name__} does not implement row-wise sum for {dtype}"
+                f"{cls.__name__} does not implement sum with axis=1 for {dtype}"
             )
 
         # GH#28487: the row of a stored value is its index in the column, so
