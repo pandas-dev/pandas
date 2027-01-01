@@ -54,6 +54,7 @@ from pandas.errors import (
 from pandas.util._decorators import (
     cache_readonly,
     deprecate_first_arg_keyword,
+    deprecate_nonkeyword_arguments,
     set_module,
 )
 from pandas.util._exceptions import find_stack_level
@@ -382,6 +383,7 @@ def to_hdf(
 
 @set_module("pandas")
 @deprecate_first_arg_keyword(Pandas4Warning, "path_or_buf")
+@deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["source", "key"])
 def read_hdf(
     source: FilePath | HDFStore,
     /,
@@ -498,10 +500,10 @@ def read_hdf(
             f"mode {mode} is not allowed while performing a read. "
             f"Allowed modes are r, r+ and a."
         )
-    # grab the scope; 2 skips the deprecate_first_arg_keyword wrapper (back to 1
-    # once that deprecation is enforced)
+    # grab the scope; 3 skips the two deprecation wrappers (back to 1 once
+    # those deprecations are enforced)
     if where is not None:
-        where = _ensure_term(where, scope_level=2)
+        where = _ensure_term(where, scope_level=3)
 
     if isinstance(source, HDFStore):
         if not source.is_open:

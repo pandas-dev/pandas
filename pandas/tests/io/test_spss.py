@@ -3,6 +3,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from pandas.errors import Pandas4Warning
+
 import pandas as pd
 import pandas._testing as tm
 
@@ -124,6 +126,15 @@ def test_invalid_dtype_backend():
     )
     with pytest.raises(ValueError, match=msg):
         pd.read_spss("test", dtype_backend="numpy")
+
+
+def test_read_spss_positional_args_deprecated(datapath):
+    fname = datapath("io", "data", "spss", "labelled-num.sav")
+    expected = pd.read_spss(fname, usecols=["VAR00002"])
+    msg = "all arguments of read_spss except for the argument 'source'"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        result = pd.read_spss(fname, ["VAR00002"])
+    tm.assert_frame_equal(result, expected)
 
 
 def test_spss_metadata(datapath):

@@ -13,6 +13,7 @@ from pandas.compat._optional import import_optional_dependency
 from pandas.errors import Pandas4Warning
 from pandas.util._decorators import (
     deprecate_first_arg_keyword,
+    deprecate_nonkeyword_arguments,
     set_module,
 )
 from pandas.util._validators import check_dtype_backend
@@ -89,6 +90,7 @@ def to_feather(
 
 @set_module("pandas")
 @deprecate_first_arg_keyword(Pandas4Warning, "path")
+@deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["source"])
 def read_feather(
     source: FilePath | ReadBuffer[bytes],
     /,

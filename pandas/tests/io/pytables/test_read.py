@@ -5,6 +5,7 @@ import numpy as np
 import pytest
 
 from pandas.compat import is_platform_windows
+from pandas.errors import Pandas4Warning
 
 import pandas as pd
 import pandas._testing as tm
@@ -319,6 +320,19 @@ def test_read_infer_string(temp_h5_path):
     df = pd.DataFrame({"a": ["a", "b", np.nan]})
     df.to_hdf(temp_h5_path, key="data", format="table")
     result = pd.read_hdf(temp_h5_path, key="data", mode="r")
+    tm.assert_frame_equal(result, df)
+
+
+def test_read_hdf_positional_args_deprecated(temp_h5_path):
+    df = pd.DataFrame({"a": [1, 2]})
+    df.to_hdf(temp_h5_path, key="df")
+    with tm.assert_produces_warning(None):
+        result = pd.read_hdf(temp_h5_path, "df")
+    tm.assert_frame_equal(result, df)
+
+    msg = "all arguments of read_hdf except for the arguments 'source' and 'key'"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        result = pd.read_hdf(temp_h5_path, "df", "r")
     tm.assert_frame_equal(result, df)
 
 

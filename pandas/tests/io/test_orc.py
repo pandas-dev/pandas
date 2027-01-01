@@ -9,6 +9,7 @@ import numpy as np
 import pytest
 
 from pandas.compat import WASM
+from pandas.errors import Pandas4Warning
 
 import pandas as pd
 import pandas._testing as tm
@@ -456,6 +457,19 @@ def test_invalid_dtype_backend(temp_file):
     df.to_orc(temp_file)
     with pytest.raises(ValueError, match=msg):
         pd.read_orc(temp_file, dtype_backend="numpy")
+
+
+def test_read_orc_positional_args_deprecated(temp_file):
+    df = pd.DataFrame({"a": [1, 2], "b": [3, 4]})
+    df.to_orc(temp_file)
+    msg = "all arguments of read_orc except for the argument 'source'"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        result = pd.read_orc(temp_file, ["a"])
+    tm.assert_frame_equal(result, df[["a"]])
+
+    with tm.assert_produces_warning(None):
+        result = pd.read_orc(temp_file, columns=["a"])
+    tm.assert_frame_equal(result, df[["a"]])
 
 
 def test_string_inference(temp_file):
