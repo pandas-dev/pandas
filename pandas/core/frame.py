@@ -4455,7 +4455,12 @@ class DataFrame(NDFrame, OpsMixin):
             yield self._get_column_array(i)
 
     def __getitem__(self, key):
-        check_dict_or_set_indexers(key)
+        # A hashable dict subclass can be a column label (GH#55308).
+        is_dict_label = (
+            isinstance(key, dict) and is_hashable(key) and key in self.columns
+        )
+        if not is_dict_label:
+            check_dict_or_set_indexers(key)
         key = lib.item_from_zerodim(key)
         key = com.apply_if_callable(key, self)
 
@@ -4496,7 +4501,7 @@ class DataFrame(NDFrame, OpsMixin):
 
         # We are left with two options: a single key, and a collection of keys,
         # We interpret tuples as collections only for non-MultiIndex
-        is_single_key = isinstance(key, tuple) or not is_list_like(key)
+        is_single_key = is_dict_label or isinstance(key, tuple) or not is_list_like(key)
 
         if is_single_key:
             if self.columns.nlevels > 1:

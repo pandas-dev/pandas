@@ -47,6 +47,24 @@ class TestGetitem:
         expected = df.iloc[:, 0]
         tm.assert_series_equal(result, expected)
 
+    def test_getitem_hashable_dict_column(self):
+        # GH#55308
+        class HashableDict(dict):
+            def __hash__(self) -> int:  # type: ignore[override]
+                return hash(frozenset(self.items()))
+
+        key = HashableDict(x=3)
+        df = pd.DataFrame({key: [1, 2], "x": [3, 4]})
+        result = df[key]
+        expected = pd.Series([1, 2], name=key)
+        tm.assert_series_equal(result, expected)
+
+        with pytest.raises(TypeError, match="Passing a dict as an indexer"):
+            df[HashableDict(x=4)]
+
+        df = pd.DataFrame([[1, 2, 3]], columns=[key, "x", key])
+        tm.assert_frame_equal(df[df.columns[0]], df.iloc[:, [0, 2]])
+
     def test_getitem_list_of_labels_categoricalindex_cols(self):
         # GH#16115
         cats = pd.Categorical([pd.Timestamp("12-31-1999"), pd.Timestamp("12-31-2000")])
