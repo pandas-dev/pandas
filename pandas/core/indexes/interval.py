@@ -600,6 +600,9 @@ class IntervalIndex(ExtensionIndex):
     ) -> Self:
         name = maybe_extract_name(name, data, cls)
 
+        if dtype is not None:
+            dtype = pandas_dtype(dtype)
+
         # GH#63388
         data, copy = cls._maybe_copy_array_input(data, copy, dtype)
 
@@ -660,11 +663,15 @@ class IntervalIndex(ExtensionIndex):
         IntervalIndex([(0, 1], (1, 2], (2, 3]],
                       dtype='interval[int64, right]')
         """
+        if dtype is not None:
+            dtype = pandas_dtype(dtype)
+
         with rewrite_exception("IntervalArray", cls.__name__):
-            array = IntervalArray.from_breaks(
+            arr = IntervalArray.from_breaks(
                 breaks, closed=closed, copy=copy, dtype=dtype
             )
-        return cls._simple_new(array, name=name)
+
+        return cls._simple_new(arr, name=name)
 
     @classmethod
     def from_arrays(
@@ -732,10 +739,14 @@ class IntervalIndex(ExtensionIndex):
         IntervalIndex([(0, 1], (1, 2], (2, 3]],
                       dtype='interval[int64, right]')
         """
+        if dtype is not None:
+            dtype = pandas_dtype(dtype)
+
         with rewrite_exception("IntervalArray", cls.__name__):
             array = IntervalArray.from_arrays(
-                left, right, closed, copy=copy, dtype=dtype
+                left, right, closed=closed, copy=copy, dtype=dtype
             )
+
         return cls._simple_new(array, name=name)
 
     @classmethod
@@ -785,8 +796,25 @@ class IntervalIndex(ExtensionIndex):
         IntervalIndex([(0, 1], (1, 2]],
                        dtype='interval[int64, right]')
         """
-        with rewrite_exception("IntervalArray", cls.__name__):
+        if dtype is not None:
+            dtype = pandas_dtype(dtype)
+        try:
             arr = IntervalArray.from_tuples(data, closed=closed, copy=copy, dtype=dtype)
+        except Exception as err:
+            if (
+                err.args
+                and isinstance(err.args[0], str)
+                and err.args[0].startswith("IntervalArray.from_tuples ")
+            ):
+                msg = err.args[0]
+                prefix = "IntervalArray.from_tuples "
+                msg = f"{cls.__name__}.from_tuples " + msg[len(prefix) :]
+                err.args = (msg, *err.args[1:])
+                raise
+
+            with rewrite_exception("IntervalArray", cls.__name__):
+                raise
+
         return cls._simple_new(arr, name=name)
 
     # --------------------------------------------------------------------

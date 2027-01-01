@@ -230,6 +230,11 @@ class TestFromArrays(ConstructorTests):
         with pytest.raises(ValueError, match=msg):
             pd.IntervalIndex.from_arrays(left, right)
 
+    def test_constructor_error_preserves_dtype_name(self):
+        msg = "data type 'IntervalArray' not understood"
+        with pytest.raises(TypeError, match=re.escape(msg)):
+            pd.IntervalIndex.from_arrays([0], [1], dtype="IntervalArray")
+
     @pytest.mark.parametrize(
         "left_subtype, right_subtype", [(np.int64, np.float64), (np.float64, np.int64)]
     )
@@ -295,6 +300,11 @@ class TestFromBreaks(ConstructorTests):
         with pytest.raises(TypeError, match=msg):
             pd.IntervalIndex.from_breaks(data)
 
+    def test_constructor_error_preserves_dtype_name(self):
+        msg = "data type 'IntervalArray' not understood"
+        with pytest.raises(TypeError, match=re.escape(msg)):
+            pd.IntervalIndex.from_breaks([0, 1], dtype="IntervalArray")
+
     def test_length_one(self):
         """breaks of length one produce an empty IntervalIndex"""
         breaks = [0]
@@ -351,6 +361,21 @@ class TestFromTuples(ConstructorTests):
         tuples = [(0, 1), (2, 3, 4), (5, 6)]
         with pytest.raises(ValueError, match=msg.format(t=tuples)):
             pd.IntervalIndex.from_tuples(tuples)
+
+    def test_constructor_error_preserves_input_name(self):
+        msg = "IntervalIndex.from_tuples requires tuples of length 2, got IntervalArray"
+        with pytest.raises(ValueError, match=re.escape(msg)):
+            pd.IntervalIndex.from_tuples(["IntervalArray"])
+
+    def test_constructor_error_preserves_invalid_item(self):
+        msg = "IntervalIndex.from_tuples received an invalid item, 1"
+        with pytest.raises(TypeError, match=re.escape(msg)):
+            pd.IntervalIndex.from_tuples([1])
+
+    def test_constructor_error_preserves_dtype_name(self):
+        msg = "data type 'IntervalArray' not understood"
+        with pytest.raises(TypeError, match=re.escape(msg)):
+            pd.IntervalIndex.from_tuples([(0, 1)], dtype="IntervalArray")
 
     def test_na_tuples(self):
         # tuple (NA, NA) evaluates the same as NA as an element
@@ -426,6 +451,11 @@ class TestClassConstructors(ConstructorTests):
         msg = "type <class 'numpy.int(32|64)'> with value 0 is not an interval"
         with pytest.raises(TypeError, match=msg):
             klass([0, 1])
+
+    def test_constructor_error_preserves_dtype_name(self):
+        msg = "data type 'IntervalArray' not understood"
+        with pytest.raises(TypeError, match=re.escape(msg)):
+            pd.IntervalIndex([pd.Interval(0, 1)], dtype="IntervalArray")
 
     @pytest.mark.parametrize(
         "data, closed",
