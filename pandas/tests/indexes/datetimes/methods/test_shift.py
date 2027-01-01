@@ -151,7 +151,7 @@ class TestDatetimeIndexShift:
         assert shifted[0] == rng[0]
         assert shifted.freq == rng.freq
 
-    def test_shift_bmonth(self, performance_warning, unit):
+    def test_shift_bmonth(self, unit):
         rng = pd.date_range(
             datetime(2009, 1, 1),
             datetime(2010, 1, 1),
@@ -167,10 +167,8 @@ class TestDatetimeIndexShift:
             freq=pd.offsets.BMonthEnd(),
             unit=unit,
         )
-        msg = "Non-vectorized DateOffset being applied to Series or DatetimeIndex"
-        with tm.assert_produces_warning(performance_warning, match=msg):
-            shifted = rng.shift(1, freq=pd.offsets.CDay())
-            assert shifted[0] == rng[0] + pd.offsets.CDay()
+        shifted = rng.shift(1, freq=pd.offsets.CDay())
+        assert shifted[0] == rng[0] + pd.offsets.CDay()
 
     def test_shift_empty(self, unit):
         # GH#14811
