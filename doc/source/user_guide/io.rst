@@ -347,6 +347,10 @@ dialect : str or :class:`python:csv.Dialect` instance, default ``None``
   override values, a ParserWarning will be issued. See :class:`python:csv.Dialect`
   documentation for more details.
 
+  .. deprecated:: 3.2.0
+     The ``dialect`` argument will be removed in a future version. Pass the
+     six parameters above as keywords instead.
+
 Error handling
 ++++++++++++++
 
@@ -1172,9 +1176,10 @@ fields are filled with ``NaN``.
 Dialect
 '''''''
 
-The ``dialect`` keyword gives greater flexibility in specifying the file format.
-By default it uses the Excel dialect but you can specify either the dialect name
-or a :class:`python:csv.Dialect` instance.
+.. deprecated:: 3.2.0
+   The ``dialect`` keyword is deprecated; pass its ``delimiter``,
+   ``quotechar``, ``quoting``, ``doublequote``, ``escapechar`` and
+   ``skipinitialspace`` as keywords instead.
 
 Suppose you had data with unenclosed quotes:
 
@@ -1183,22 +1188,17 @@ Suppose you had data with unenclosed quotes:
    data = "label1,label2,label3\n" 'index1,"a,c,e\n' "index2,b,d,f"
    print(data)
 
-By default, ``read_csv`` uses the Excel dialect and treats the double quote as
-the quote character, which causes it to fail when it finds a newline before it
-finds the closing double quote.
-
-We can get around this using ``dialect``:
+By default, ``read_csv`` treats the double quote as the quote character, which
+causes it to fail when it finds a newline before it finds the closing double
+quote. We can get around this using ``quoting``:
 
 .. ipython:: python
-   :okwarning:
 
    import csv
 
-   dia = csv.excel()
-   dia.quoting = csv.QUOTE_NONE
-   pd.read_csv(StringIO(data), dialect=dia)
+   pd.read_csv(StringIO(data), quoting=csv.QUOTE_NONE)
 
-All of the dialect options can be specified separately by keyword arguments:
+Other format options are also keyword arguments:
 
 .. ipython:: python
 

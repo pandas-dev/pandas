@@ -8,10 +8,27 @@ from io import StringIO
 
 import pytest
 
-from pandas.errors import ParserWarning
+from pandas.errors import (
+    Pandas4Warning,
+    ParserWarning,
+)
 
 import pandas as pd
 import pandas._testing as tm
+
+DEPR_MSG = "The 'dialect' argument is deprecated"
+
+pytestmark = pytest.mark.filterwarnings(
+    f"ignore:{DEPR_MSG}:pandas.errors.Pandas4Warning"
+)
+
+
+def _with_depr(warning_klass, match):
+    # GH#72483 read_csv_check_warnings records every warning, so add the
+    # deprecation to the one the test expects
+    if warning_klass is None:
+        return Pandas4Warning, DEPR_MSG
+    return (Pandas4Warning, warning_klass), (DEPR_MSG, match)
 
 
 @pytest.fixture
@@ -26,6 +43,13 @@ def custom_dialect():
         "quoting": 3,
     }
     return dialect_name, dialect_kwargs
+
+
+@pytest.mark.parametrize("reader", [pd.read_csv, pd.read_table, pd.read_fwf])
+def test_dialect_deprecated(reader):
+    # GH#72483
+    with tm.assert_produces_warning(Pandas4Warning, match=DEPR_MSG):
+        reader(StringIO("a\tb\n1\t2\n"), dialect="excel-tab")
 
 
 def test_dialect(all_parsers):
@@ -136,18 +160,18 @@ def test_dialect_conflict_except_delimiter(all_parsers, custom_dialect, arg, val
             msg = "The 'dialect' option is not supported with the 'pyarrow' engine"
             with pytest.raises(ValueError, match=msg):
                 parser.read_csv_check_warnings(
-                    # No warning bc we raise
-                    None,
-                    "Conflicting values for",
+                    Pandas4Warning,
+                    DEPR_MSG,
                     StringIO(data),
                     dialect=dialect_name,
                     **kwds,
                 )
             return
 
+        warn, match = _with_depr(warning_klass, "Conflicting values for")
         result = parser.read_csv_check_warnings(
-            warning_klass,
-            "Conflicting values for",
+            warn,
+            match,
             StringIO(data),
             dialect=dialect_name,
             **kwds,
@@ -212,17 +236,17 @@ def test_dialect_conflict_delimiter(all_parsers, custom_dialect, kwargs, warning
             msg = "The 'dialect' option is not supported with the 'pyarrow' engine"
             with pytest.raises(ValueError, match=msg):
                 parser.read_csv_check_warnings(
-                    # no warning bc we raise
-                    None,
-                    "Conflicting values for 'delimiter'",
+                    Pandas4Warning,
+                    DEPR_MSG,
                     StringIO(data),
                     dialect=dialect_name,
                     **kwargs,
                 )
             return
+        warn, match = _with_depr(warning_klass, "Conflicting values for 'delimiter'")
         result = parser.read_csv_check_warnings(
-            warning_klass,
-            "Conflicting values for 'delimiter'",
+            warn,
+            match,
             StringIO(data),
             dialect=dialect_name,
             **kwargs,
