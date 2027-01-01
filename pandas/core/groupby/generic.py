@@ -60,6 +60,7 @@ from pandas.core.apply import (
     reconstruct_func,
     validate_func_kwargs,
 )
+from pandas.core.col import Expression
 import pandas.core.common as com
 from pandas.core.frame import DataFrame
 from pandas.core.groupby import base
@@ -73,6 +74,7 @@ from pandas.core.indexes.api import (
     all_indexes_same,
     default_index,
 )
+from pandas.core.methods.select import parse_select_args
 from pandas.core.series import Series
 from pandas.core.sorting import get_group_index
 from pandas.core.util.numba_ import maybe_use_numba
@@ -3096,6 +3098,93 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
                 "Use a list instead."
             )
         return super().__getitem__(key)
+
+    def select(self, /, *args: object) -> DataFrameGroupBy:
+        """
+        Select a subset of columns from the DataFrameGroupBy.
+
+        Return a new DataFrameGroupBy with the same groups, where subsequent
+        operations act on the specified columns. Unlike :meth:`DataFrame.select`,
+        only existing columns can be selected; computing columns is not supported.
+
+        .. versionadded:: 3.2.0
+
+        Parameters
+        ----------
+        *args : hashable or a single list of hashables
+            Column labels to select. If a single list or other non-tuple sequence
+            (e.g. an ``Index`` or array) is provided, its elements are the
+            labels to select; a sequence cannot be mixed with further positional
+            arguments.
+
+        Returns
+        -------
+        DataFrameGroupBy
+            A new DataFrameGroupBy with the selected columns.
+
+        Raises
+        ------
+        NotImplementedError
+            If an expression, e.g. ``pd.col("a")``, is provided.
+
+        See Also
+        --------
+        DataFrame.select : Select a subset of columns from a DataFrame.
+        DataFrame.assign : Add new columns to a DataFrame.
+
+        Notes
+        -----
+        A DataFrameGroupBy is always returned, even when a single column is
+        selected. Use ``gb[label]`` to obtain a SeriesGroupBy.
+
+        Examples
+        --------
+        >>> df = pd.DataFrame(
+        ...     {
+        ...         "key": ["a", "a", "b"],
+        ...         "x": [1, 2, 3],
+        ...         "y": [4, 5, 6],
+        ...         "z": [7, 8, 9],
+        ...     }
+        ... )
+        >>> df.groupby("key").select("x", "y").sum()
+             x  y
+        key
+        a    3  9
+        b    3  6
+
+        A single list can also be used to specify the columns:
+
+        >>> df.groupby("key").select(["x", "y"]).sum()
+             x  y
+        key
+        a    3  9
+        b    3  6
+        """
+        labels = parse_select_args(args)
+        for label in labels:
+            if isinstance(label, Expression):
+                raise NotImplementedError(
+                    "DataFrameGroupBy.select only supports column labels, got the "
+                    f"expression {label!r}. Compute columns with DataFrame.assign "
+                    "before grouping instead."
+                )
+
+        obj = self.obj if self._selection is None else self._obj_with_exclusions
+        # The selected columns become the entire object, rather than using
+        # ``exclusions`` and ``selection``, since with MultiIndex columns the
+        # labels can be a mix of first-level labels and tuples.
+        return DataFrameGroupBy(
+            obj.select(labels),
+            self.keys,
+            level=self.level,
+            grouper=self._grouper,
+            as_index=self.as_index,
+            sort=self.sort,
+            group_keys=self.group_keys,
+            observed=self.observed,
+            dropna=self.dropna,
+        )
 
     def _gotitem(self, key, ndim: int, subset=None):
         """

@@ -412,6 +412,15 @@ You can also include the grouping columns if you want to operate on them.
 
    grouped[["A", "B"]].sum()
 
+Columns can also be selected with :meth:`~.DataFrameGroupBy.select`, which can be
+used within a chain of method calls:
+
+.. ipython:: python
+
+   df.groupby("A").select("C", "D").sum()
+
+Unlike :meth:`DataFrame.select`, only existing columns can be selected.
+
 .. note::
 
    The ``groupby`` operation in pandas drops the ``name`` field of the columns Index object

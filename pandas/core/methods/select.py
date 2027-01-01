@@ -26,7 +26,7 @@ if TYPE_CHECKING:
     from pandas import DataFrame
 
 
-def _parse_select_args(args: tuple[Any, ...]) -> list[Any]:
+def parse_select_args(args: tuple[Any, ...]) -> list[Any]:
     """
     Parse the positional arguments of DataFrame.select.
 
@@ -65,7 +65,7 @@ def select(
     """
     from pandas.core.reshape.concat import concat
 
-    items = _parse_select_args(select_args)
+    items = parse_select_args(select_args)
     nlevels = df.columns.nlevels
 
     # Items are resolved in order against ``data``. Computed columns are
