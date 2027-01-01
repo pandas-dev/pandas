@@ -378,6 +378,50 @@ def test_union(idx, sort):
         assert result.equals(idx)
 
 
+def test_union_multiindex_other_nlevels(sort):
+    # the tuples are unioned as a flat Index, rather than the deeper index
+    #  being truncated by append
+    mi2 = pd.MultiIndex.from_tuples([("a", 1), ("b", 2)])
+    mi3 = pd.MultiIndex.from_tuples([("a", 1, "x")])
+    result = mi2.union(mi3, sort=sort)
+    labels = [("a", 1), ("b", 2), ("a", 1, "x")]
+    if sort is not False:
+        labels = sorted(labels)
+    tm.assert_index_equal(result, pd.Index(labels, tupleize_cols=False))
+
+
+@pytest.mark.parametrize("result_name", [None, ["p", "q"]])
+def test_symmetric_difference_multiindex_other_nlevels(result_name):
+    # ("a", 1) used to be dropped as a prefix of ("a", 1, "x")
+    mi2 = pd.MultiIndex.from_tuples([("a", 1), ("b", 2)], names=["p", "q"])
+    mi3 = pd.MultiIndex.from_tuples([("a", 1, "x"), ("c", 3, "y")])
+    expected = pd.Index(
+        [("a", 1), ("a", 1, "x"), ("b", 2), ("c", 3, "y")], tupleize_cols=False
+    )
+    result = mi2.symmetric_difference(mi3, result_name=result_name)
+    tm.assert_index_equal(result, expected)
+    tm.assert_index_equal(mi3.symmetric_difference(mi2), expected)
+
+
+@pytest.mark.parametrize("swap", [False, True])
+def test_intersection_difference_multiindex_other_nlevels(swap):
+    # GH#50293 tuples of different lengths never match; these used to raise or
+    #  match on a prefix
+    mi2 = pd.MultiIndex.from_tuples([("a", 1), ("b", 2)], names=["x", "y"])
+    mi3 = pd.MultiIndex.from_tuples(
+        [("a", 1, "x"), ("c", 3, "y")], names=["x", "w", "z"]
+    )
+    left, right = (mi3, mi2) if swap else (mi2, mi3)
+    expected = left.rename(["x"] + [None] * (left.nlevels - 1))
+
+    tm.assert_index_equal(left.intersection(right), expected[:0])
+    tm.assert_index_equal(left.difference(right), expected)
+    tm.assert_index_equal(left.intersection(right[:0]), expected[:0])
+    tm.assert_index_equal(left[:0].intersection(right), expected[:0])
+    tm.assert_index_equal(left.difference(right[:0]), expected)
+    tm.assert_index_equal(left.symmetric_difference(right[:0]), expected)
+
+
 @pytest.mark.parametrize("tz", [None, "UTC"])
 def test_union_mixed_date_timestamp(tz):
     # GH#61807, GH#68577 the combined level keeps object dtype instead of raising

@@ -564,3 +564,25 @@ def test_where_mask_masked_other_same_dtype(method, dtype):
     else:
         expected = make([None, None, 3, None])
     tm.assert_series_equal(result, expected)
+
+
+@pytest.mark.parametrize("method", ["where", "mask"])
+@pytest.mark.parametrize("inplace", [False, True])
+@pytest.mark.parametrize(
+    "index",
+    [
+        pd.MultiIndex.from_tuples([("a", "b"), ("b", "c")], names=["x", "y"]),
+        pd.Index(["a", "b"], name="x"),
+    ],
+)
+def test_where_cond_multiindex_more_levels(method, inplace, index):
+    # GH#72649 a flat index used to ignore cond
+    cond_mi = pd.MultiIndex.from_tuples(
+        [("a", "b", "c"), ("b", "c", "a")], names=["x", "y", "z"]
+    )
+    ser = pd.Series([1.0, 2.0], index=index)
+    cond = pd.Series([False, True], index=cond_mi)
+    msg = f"Cannot align cond: its index has 3 levels, expected {index.nlevels}"
+    with pytest.raises(ValueError, match=msg):
+        getattr(ser, method)(cond, inplace=inplace)
+    tm.assert_series_equal(ser, pd.Series([1.0, 2.0], index=index))

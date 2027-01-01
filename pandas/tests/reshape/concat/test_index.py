@@ -235,6 +235,26 @@ class TestMultiIndexConcat:
         exp = df.iloc[[2, 3, 4, 5], :]
         tm.assert_frame_equal(res, exp)
 
+    def test_concat_axis1_multiindex_other_nlevels(self):
+        # used to raise AssertionError
+        ser2 = pd.Series([1, 2], index=pd.MultiIndex.from_tuples([("a", 1), ("b", 2)]))
+        ser3 = pd.Series(
+            [10, 20], index=pd.MultiIndex.from_tuples([("a", 1, "x"), ("c", 3, "y")])
+        )
+        result = pd.concat([ser2, ser3], axis=1)
+        index = pd.Index(
+            [("a", 1), ("b", 2), ("a", 1, "x"), ("c", 3, "y")], tupleize_cols=False
+        )
+        expected = pd.DataFrame(
+            {0: [1, 2, np.nan, np.nan], 1: [np.nan, np.nan, 10, 20]}, index=index
+        )
+        tm.assert_frame_equal(result, expected)
+
+        result = pd.concat([ser3, ser2], axis=1)
+        tm.assert_frame_equal(
+            result, expected.iloc[[2, 3, 0, 1], ::-1].set_axis([0, 1], axis=1)
+        )
+
     def test_concat_multiindex_dfs_with_deepcopy(self):
         # GH 9967
         example_multiindex1 = pd.MultiIndex.from_product([["a"], ["b"]])

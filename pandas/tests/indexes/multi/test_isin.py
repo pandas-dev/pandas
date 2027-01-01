@@ -147,3 +147,21 @@ def test_isin_dataframe_values_deprecated():
     with tm.assert_produces_warning(Pandas4Warning, match=msg):
         result = midx.isin(df)
     tm.assert_numpy_array_equal(result, np.array([True, True, False]))
+
+
+def test_isin_multiindex_values_fewer_levels():
+    # shallower values match on the leading levels
+    midx = pd.MultiIndex.from_product([["a", "b"], [1, 2], ["p", "q"]])
+    values = pd.MultiIndex.from_tuples([("a", 1), ("b", 2)])
+    result = midx.isin(values)
+    expected = np.array([True, True, False, False, False, False, True, True])
+    tm.assert_numpy_array_equal(result, expected)
+
+
+def test_isin_multiindex_values_more_levels_raises():
+    # GH#50293 used to raise AssertionError
+    midx = pd.MultiIndex.from_product([["foo", "bar"], ["one", "two"], ["A", "B"]])
+    values = pd.MultiIndex.from_tuples([("foo", "one", "B", "x")])
+    msg = "MultiIndex.isin expects a MultiIndex with at most 3 levels; got nlevels=4"
+    with pytest.raises(ValueError, match=msg):
+        midx.isin(values)

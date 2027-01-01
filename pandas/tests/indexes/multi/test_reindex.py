@@ -153,6 +153,22 @@ def test_reindex_tuples_of_other_lengths():
     tm.assert_numpy_array_equal(indexer, expected)
 
 
+@pytest.mark.parametrize(
+    "keys, expected",
+    [
+        # a deeper target broadcasts over its extra levels, GH#54875
+        ([("a", "b", "z"), ("c", "d", "z"), ("c", "x", "z")], [1, 2, np.nan]),
+        # a shallower one used to raise AssertionError, GH#50293
+        ([("a",), ("c",)], [np.nan, np.nan]),
+    ],
+)
+def test_reindex_multiindex_target_other_nlevels(keys, expected):
+    ser = pd.Series([1, 2], index=pd.MultiIndex.from_tuples([("a", "b"), ("c", "d")]))
+    target = pd.MultiIndex.from_tuples(keys)
+    result = ser.reindex(target)
+    tm.assert_series_equal(result, pd.Series(expected, index=target))
+
+
 def test_reindex_limit_arg_with_multiindex():
     # GH21247
 
