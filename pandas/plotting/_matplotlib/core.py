@@ -253,8 +253,9 @@ class MPLPlot(ABC):
 
         # Axes.grid ignores the axes.grid.axis/which rcParams, see GH#17725
         self._grid_kwargs: dict[str, Any] = {}
+        self._grid_is_default = grid is None
         if grid is None:
-            grid = False if secondary_y else mpl.rcParams["axes.grid"]
+            grid = mpl.rcParams["axes.grid"]
             if grid:
                 self._grid_kwargs = {
                     "axis": mpl.rcParams["axes.grid.axis"],
@@ -262,6 +263,8 @@ class MPLPlot(ABC):
                 }
 
         self.grid = grid
+        # the axes this call drew on
+        self._drawn_axes: set[Axes] = set()
         self.legend = legend
         self.legend_handles: list[Artist] = []
         self.legend_labels: list[Hashable] = []
@@ -601,6 +604,16 @@ class MPLPlot(ABC):
 
             if not self._has_plotted_object(orig_ax):  # no data on left y
                 orig_ax.get_yaxis().set_visible(False)
+                # which hides its gridlines, so draw them on the right instead
+                whiches: list[Literal["major", "minor"]] = ["major", "minor"]
+                for which in whiches:
+                    params = orig_ax.yaxis.get_tick_params(which=which)
+                    grid_params = {
+                        key: val
+                        for key, val in params.items()
+                        if key.startswith("grid")
+                    }
+                    new_ax.yaxis.set_tick_params(which=which, **grid_params)
 
             if self.logy is True or self.loglog is True:
                 new_ax.set_yscale("log")
@@ -906,7 +919,7 @@ class MPLPlot(ABC):
             if self.ylabel is not None:
                 ax.set_ylabel(pprint_thing(self.ylabel))
 
-            ax.grid(self.grid, **self._grid_kwargs)
+            self._set_grid(ax)
 
         if self.title:
             if self.subplots:
@@ -1172,7 +1185,36 @@ class MPLPlot(ABC):
             ax = self._maybe_right_yaxis(ax, i)
 
         ax.get_yaxis().set_visible(True)
+        self._drawn_axes.add(ax)
         return ax
+
+    @final
+    def _set_grid(self, ax: Axes) -> None:
+        """Apply ``grid`` to ``ax`` and its twin, if it has one."""
+        left = self._get_ax_layer(ax)
+        right = self._get_ax_layer(ax, primary=False)
+        if left is right:
+            ax.grid(self.grid, **self._grid_kwargs)
+            return
+
+        # GH#11076 lines on the right axes are drawn over the left axes' data, so
+        # only put them there if the left y-axis is hidden or on explicit request
+        left_visible = left.yaxis.get_visible()
+        only_right = right in self._drawn_axes and left not in self._drawn_axes
+        if self._grid_is_default:
+            # keep the left gridlines from rcParams, the user, or an earlier call
+            if left_visible:
+                right.grid(False, which="both")
+        elif left_visible and not only_right:
+            left.grid(self.grid)
+            right.grid(False, which="both")
+        else:
+            right.grid(self.grid)
+            # twinx hides the right x-axis, so vertical lines go on the left
+            if not left_visible:
+                left.grid(self.grid)
+            elif self.grid:
+                left.grid(True, axis="x")
 
     @final
     def on_right(self, i: int) -> bool:
@@ -1459,6 +1501,7 @@ class ScatterPlot(PlanePlot):
     def _make_plot(self, fig: Figure) -> None:
         x, y, c, data = self.x, self.y, self.c, self.data
         ax = self.axes[0]
+        self._drawn_axes.add(ax)
 
         from pandas import Series
 
@@ -1644,6 +1687,7 @@ class HexBinPlot(PlanePlot):
     def _make_plot(self, fig: Figure) -> None:
         x, y, data, C = self.x, self.y, self.data, self.C
         ax = self.axes[0]
+        self._drawn_axes.add(ax)
         # pandas uses colormap, matplotlib uses cmap.
         cmap = mpl.colormaps.get_cmap(self.colormap) if self.colormap else None
         cb = self.colorbar

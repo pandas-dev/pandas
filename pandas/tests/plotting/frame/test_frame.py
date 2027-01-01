@@ -2658,6 +2658,147 @@ class TestDataFramePlots:
         )
         assert result == expected
 
+    @staticmethod
+    def _drawn_gridlines(ax):
+        # twinx hides the x-axis of the right axes, along with its gridlines
+        return tuple(
+            axis.get_visible()
+            and any(
+                tick.gridline.get_visible()
+                for tick in axis.get_major_ticks() + axis.get_minor_ticks()
+            )
+            for axis in [ax.xaxis, ax.yaxis]
+        )
+
+    @pytest.mark.parametrize("kind", ["line", "bar", "hist"])
+    @pytest.mark.parametrize("rc_grid", [True, False])
+    @pytest.mark.parametrize("grid", [True, False, None])
+    @pytest.mark.parametrize(
+        "secondary_y", [["a"], ["b"], np.array(["b", "c"]), True], ids=str
+    )
+    def test_grid_secondary_y(self, kind, rc_grid, grid, secondary_y):
+        # GH#11076
+        df = pd.DataFrame({"a": [1, 2, 3], "b": [20, 30, 40], "c": [3, 1, 2]})
+        with mpl.rc_context({"axes.grid": rc_grid}):
+            ax = df.plot(kind=kind, secondary_y=secondary_y, grid=grid)
+        left = getattr(ax, "left_ax", ax)
+        expected = rc_grid if grid is None else grid
+        on_left = secondary_y is not True
+        assert self._drawn_gridlines(left) == (expected, expected and on_left)
+        assert self._drawn_gridlines(left.right_ax) == (
+            False,
+            expected and not on_left,
+        )
+
+    @pytest.mark.parametrize("grid", [True, False, None])
+    def test_grid_secondary_y_subplots(self, grid):
+        # GH#11076
+        df = pd.DataFrame({"a": [1, 2, 3], "b": [20, 30, 40]})
+        with mpl.rc_context({"axes.grid": True}):
+            axes = df.plot(subplots=True, secondary_y=["b"], grid=grid)
+        expected = grid is not False
+        assert self._drawn_gridlines(axes[0]) == (expected, expected)
+        assert self._drawn_gridlines(axes[1].left_ax) == (expected, False)
+        assert self._drawn_gridlines(axes[1]) == (False, expected)
+
+    @pytest.mark.parametrize(
+        "first, second, left, right",
+        [
+            # only grid=True on the second call affects the left axes
+            (True, None, (True, True), (False, False)),
+            (True, False, (True, True), (False, False)),
+            (None, True, (True, False), (False, True)),
+        ],
+    )
+    def test_grid_secondary_y_overlay(self, first, second, left, right):
+        # GH#11076
+        ax = pd.Series([1, 2, 3]).plot(grid=first)
+        pd.Series([20, 30, 40]).plot(ax=ax, secondary_y=True, grid=second)
+        assert self._drawn_gridlines(ax) == left
+        assert self._drawn_gridlines(ax.right_ax) == right
+
+    @pytest.mark.parametrize("first, second", [(True, None), (None, True)])
+    def test_grid_primary_after_secondary_y(self, first, second):
+        # GH#11076
+        ax = pd.Series([20, 30, 40]).plot(secondary_y=True, grid=first)
+        pd.Series([1, 2, 3]).plot(ax=ax.left_ax, grid=second)
+        assert self._drawn_gridlines(ax.left_ax) == (True, True)
+        assert self._drawn_gridlines(ax) == (False, False)
+
+    @pytest.mark.parametrize("kind", ["scatter", "hexbin"])
+    @pytest.mark.parametrize("grid", [True, None])
+    @pytest.mark.parametrize("layer", ["left_ax", "right_ax"])
+    def test_grid_scatter_over_secondary_y(self, kind, grid, layer):
+        # GH#11076 the left y-axis is hidden, so y gridlines belong on the right
+        df = pd.DataFrame({"a": [1, 2, 3], "b": [20, 30, 40]})
+        with mpl.rc_context({"axes.grid": grid is None}):
+            ax = df["b"].plot(secondary_y=True)
+            df.plot(kind=kind, x="a", y="b", ax=getattr(ax, layer, ax), grid=grid)
+        assert self._drawn_gridlines(ax.left_ax) == (True, False)
+        assert self._drawn_gridlines(ax) == (False, True)
+
+    @pytest.mark.parametrize("secondary_y", [["b"], True])
+    def test_grid_secondary_y_user_disabled(self, secondary_y):
+        # GH#11076 the default keeps the user's choice for the axes
+        df = pd.DataFrame({"a": [1, 20, 300], "b": [20, 300, 4000]})
+        with mpl.rc_context({"axes.grid": True, "axes.grid.which": "both"}):
+            _, ax = mpl.pyplot.subplots()
+            ax.grid(False, which="both")
+            df.plot(ax=ax, secondary_y=secondary_y, logy=True)
+        assert self._drawn_gridlines(ax) == (False, False)
+        assert self._drawn_gridlines(ax.right_ax) == (False, False)
+
+    def test_grid_secondary_y_user_enabled(self):
+        # GH#11076 the hidden left y-axis passes its gridlines to the right
+        _, ax = mpl.pyplot.subplots()
+        ax.grid(True, color="red", linestyle="--")
+        right = pd.Series([1, 2, 3]).plot(ax=ax, secondary_y=True)
+        assert self._drawn_gridlines(ax) == (True, False)
+        assert self._drawn_gridlines(right) == (False, True)
+        for gridline in right.yaxis.get_gridlines():
+            assert gridline.get_color() == "red"
+            assert gridline.get_linestyle() == "--"
+
+    @pytest.mark.parametrize("kind", ["scatter", "hexbin"])
+    def test_grid_false_scatter_on_right(self, kind):
+        # GH#11076 only the axes that was drawn on loses its gridlines
+        df = pd.DataFrame({"a": [1, 2, 3], "b": [20, 30, 40]})
+        ax = df["a"].plot(grid=True)
+        right = df["b"].plot(ax=ax, secondary_y=True)
+        df.plot(kind=kind, x="a", y="b", ax=right, grid=False)
+        assert self._drawn_gridlines(ax) == (True, True)
+        assert self._drawn_gridlines(right) == (False, False)
+
+    def test_grid_secondary_y_replot(self):
+        # GH#11076 clear() restores the right axes' gridlines from rcParams
+        first, second = pd.Series([1, 2, 3]), pd.Series([20, 30, 40])
+        with mpl.rc_context({"axes.grid": True}):
+            ax = first.plot()
+            right = second.plot(ax=ax, secondary_y=True)
+            right.clear()
+            second.plot(ax=ax, secondary_y=True)
+        assert self._drawn_gridlines(ax) == (True, True)
+        assert self._drawn_gridlines(right) == (False, False)
+
+    @pytest.mark.parametrize("secondary_y", [["b"], True])
+    @pytest.mark.parametrize("grid", [True, None])
+    def test_grid_secondary_y_minor(self, secondary_y, grid):
+        # GH#11076
+        df = pd.DataFrame({"a": [1, 20, 300], "b": [20, 300, 4000]})
+        with mpl.rc_context({"axes.grid": True, "axes.grid.which": "both"}):
+            ax = df.plot(secondary_y=secondary_y, logy=True, grid=grid)
+        left = getattr(ax, "left_ax", ax)
+        for axes, expected in [
+            (left, secondary_y is not True),
+            (left.right_ax, secondary_y is True),
+        ]:
+            axis = axes.yaxis
+            for ticks in [axis.get_major_ticks(), axis.get_minor_ticks()]:
+                result = axis.get_visible() and any(
+                    tick.gridline.get_visible() for tick in ticks
+                )
+                assert result == expected
+
     def test_plain_axes(self):
         # supplied ax itself is a SubplotAxes, but figure contains also
         # a plain Axes object (GH11556)
