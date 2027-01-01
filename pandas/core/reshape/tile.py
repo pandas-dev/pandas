@@ -459,17 +459,17 @@ def _nbins_to_bins(x_idx: Index, nbins: int, right: bool) -> Index:
             )
         else:
             fmax = np.finfo(float).max
-            mn_finite = isinstance(mn, (float, np.floating)) and np.isfinite(mn)
-            mx_finite = isinstance(mx, (float, np.floating)) and np.isfinite(mx)
-            mn -= 0.001 * abs(mn) if mn != 0 else 0.001  # type: ignore[operator, arg-type]
-            mx += 0.001 * abs(mx) if mx != 0 else 0.001  # type: ignore[operator, arg-type]
-            if mn_finite and not np.isfinite(mn):
-                mn = -fmax
-            if mx_finite and not np.isfinite(mx):
-                mx = fmax
+            if isinstance(mn, (float, np.floating)) and np.isfinite(mn):
+                delta = 0.001 * abs(mn) if mn != 0 else 0.001
+                mn = -fmax if mn < -fmax + delta else mn - delta
+                mx = fmax if mx > fmax - delta else mx + delta
+            else:
+                mn -= 0.001 * abs(mn) if mn != 0 else 0.001  # type: ignore[operator, arg-type]
+                mx += 0.001 * abs(mx) if mx != 0 else 0.001  # type: ignore[operator, arg-type]
 
             bins = np.linspace(mn, mx, nbins + 1, endpoint=True)
     else:  # adjust end points after binning
+        fmax = np.finfo(float).max
         if _is_dt_or_td(x_idx.dtype):
             # Use DatetimeArray/TimedeltaArray method instead of linspace
 
@@ -492,37 +492,34 @@ def _nbins_to_bins(x_idx: Index, nbins: int, right: bool) -> Index:
                 and isinstance(mx, (float, np.floating))
                 and np.isfinite(mn)
                 and np.isfinite(mx)
-                and not np.isfinite(mx - mn)
+                and (mx / 2 - mn / 2) > fmax / 2
             ):
                 bins = np.linspace(mn / 2, mx / 2, nbins + 1, endpoint=True) * 2
+                adj = mx * 0.001 - mn * 0.001  # type: ignore[operator]
             else:
                 bins = np.linspace(mn, mx, nbins + 1, endpoint=True)  # type: ignore[call-overload]
-            adj = mx * 0.001 - mn * 0.001  # type: ignore[operator]  # 0.1% of the range
+                adj = (mx - mn) * 0.001  # type: ignore[operator]  # 0.1% of the range
         if right:
             edge = bins[0]
-            new_edge = edge - adj
-            if (
-                isinstance(edge, (float, np.floating))
-                and np.isfinite(edge)
-                and not np.isfinite(new_edge)
-            ):
-                new_edge = -np.finfo(float).max
-            bins[0] = new_edge
-            if bins[0] == edge and np.isfinite(np.nextafter(edge, -np.inf)):
-                # adj is smaller than the float spacing at this magnitude
-                bins[0] = np.nextafter(edge, -np.inf)
+            if isinstance(edge, (float, np.floating)) and np.isfinite(edge):
+                bins[0] = -fmax if edge < -fmax + adj else edge - adj
+                if bins[0] == edge and edge > -fmax:
+                    # adj is smaller than the float spacing at this magnitude
+                    bins[0] = np.nextafter(edge, -np.inf)
+            else:
+                bins[0] -= adj
+                if bins[0] == edge:
+                    bins[0] = np.nextafter(edge, -np.inf)
         else:
             edge = bins[-1]
-            new_edge = edge + adj
-            if (
-                isinstance(edge, (float, np.floating))
-                and np.isfinite(edge)
-                and not np.isfinite(new_edge)
-            ):
-                new_edge = np.finfo(float).max
-            bins[-1] = new_edge
-            if bins[-1] == edge and np.isfinite(np.nextafter(edge, np.inf)):
-                bins[-1] = np.nextafter(edge, np.inf)
+            if isinstance(edge, (float, np.floating)) and np.isfinite(edge):
+                bins[-1] = fmax if edge > fmax - adj else edge + adj
+                if bins[-1] == edge and edge < fmax:
+                    bins[-1] = np.nextafter(edge, np.inf)
+            else:
+                bins[-1] += adj
+                if bins[-1] == edge:
+                    bins[-1] = np.nextafter(edge, np.inf)
 
     return Index(bins, copy=False)
 
