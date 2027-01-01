@@ -6,6 +6,7 @@ import re
 import numpy as np
 import pytest
 
+from pandas.compat import pa_version_under26p0
 from pandas.errors import (
     Pandas4Warning,
 )
@@ -661,6 +662,90 @@ def test_arrow_integral_floordiv_large_values(pa_type):
     b = pd.Series([1], dtype=dtype)
     result = a // b
     tm.assert_series_equal(result, a)
+
+
+requires_pyarrow26_modulo = pytest.mark.skipif(
+    pa_version_under26p0, reason="pc.modulo is only available on pyarrow>=26"
+)
+
+
+@requires_pyarrow26_modulo
+def test_arrow_mod():
+    # GH 46901
+    a = pd.Series([-7, 7, None], dtype="int64[pyarrow]")
+    b = pd.Series([4, -4, 4], dtype="int64[pyarrow]")
+    expected = pd.Series([1, -1, None], dtype="int64[pyarrow]")
+    tm.assert_series_equal(a % b, expected)
+    tm.assert_series_equal(b % a, pd.Series([-3, 3, None], dtype="int64[pyarrow]"))
+
+
+@requires_pyarrow26_modulo
+def test_arrow_mod_float():
+    # GH 46901
+    a = pd.Series([7.5, -7.5, None], dtype="float64[pyarrow]")
+    b = pd.Series([2.0, -2.0, 2.0], dtype="float64[pyarrow]")
+    expected = pd.Series([1.5, -1.5, None], dtype="float64[pyarrow]")
+    tm.assert_series_equal(a % b, expected)
+
+
+@requires_pyarrow26_modulo
+def test_arrow_mod_scalar_and_rmod():
+    # GH 46901
+    a = pd.Series([7, -7], dtype="int64[pyarrow]")
+    tm.assert_series_equal(a % 3, pd.Series([1, 2], dtype="int64[pyarrow]"))
+    tm.assert_series_equal(3 % a, pd.Series([3, -4], dtype="int64[pyarrow]"))
+
+
+@requires_pyarrow26_modulo
+@pytest.mark.parametrize("pa_type", tm.SIGNED_INT_PYARROW_DTYPES)
+def test_arrow_mod_integral_invalid(pa_type):
+    # GH 46901 - integer division by zero, matching floordiv behavior
+    dtype = ArrowDtype(pa_type)
+    a = pd.Series([1], dtype=dtype)
+    with pytest.raises(pa.lib.ArrowInvalid, match="divide by zero"):
+        a % 0
+    b = pd.Series([0], dtype=dtype)
+    with pytest.raises(pa.lib.ArrowInvalid, match="divide by zero"):
+        a % b
+
+
+@requires_pyarrow26_modulo
+def test_arrow_mod_float_0_divisor():
+    # GH 46901 - float modulo by zero gives NaN, which becomes NA
+    a = pd.Series([2.0], dtype="float64[pyarrow]")
+    result = a % 0
+    expected = pd.Series([None], dtype="float64[pyarrow]")
+    tm.assert_series_equal(result, expected)
+
+
+@requires_pyarrow26_modulo
+def test_arrow_mod_bool_int():
+    # GH 46901 - bool is cast to the numeric operand type, matching numpy
+    a = pd.Series([True, False, None], dtype="bool[pyarrow]")
+    result = a % 2
+    expected = pd.Series([1, 0, None], dtype="int64[pyarrow]")
+    tm.assert_series_equal(result, expected)
+
+
+@requires_pyarrow26_modulo
+@pytest.mark.parametrize(
+    "pa_type",
+    [
+        pytest.param(
+            pa.decimal128(7, 3),
+            id="decimal",
+        ),
+        pytest.param(pa.duration("s"), id="duration"),
+    ],
+)
+def test_arrow_mod_unsupported_dtypes(pa_type):
+    # GH 46901 - decimal: pyarrow's modulo uses floor semantics, which does not
+    #  match Python Decimal's truncated semantics; duration: no kernel
+    dtype = ArrowDtype(pa_type)
+    a = pd.Series([1], dtype=dtype)
+    exc = NotImplementedError if pa.types.is_decimal(pa_type) else TypeError
+    with pytest.raises(exc):
+        a % 2
 
 
 @pytest.mark.parametrize("dtype", ["int64[pyarrow]", "uint64[pyarrow]"])

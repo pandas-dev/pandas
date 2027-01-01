@@ -165,6 +165,7 @@ Other API changes
 - :meth:`DataFrame.unstack` and :meth:`Series.unstack` with ``sort=True`` and multiple levels now order the columns by the levels instead of by first appearance (:issue:`9514`)
 - :meth:`DataFrame.unstack` with multiple levels on a :class:`DataFrame` with :class:`MultiIndex` columns now gives only the combinations of values that are in the index, in order of first appearance when ``sort=False``, instead of every combination of the values of the levels (:issue:`73115`)
 - Arithmetic with ``bool[pyarrow]`` data now matches the NumPy ``bool`` and nullable ``boolean`` dtypes instead of raising ``TypeError``: ``+``/``*`` between booleans act as logical or/and, ``/``, ``//`` and ``**`` raise ``NotImplementedError``, and booleans combined with integer or float data act as numbers (:issue:`63064`)
+- :class:`ArrowDtype` integer and floating point data now supports the ``%`` (modulo) operator, wired to the ``pyarrow>=26`` ``modulo`` kernel with Python floor semantics; decimal, temporal and boolean dtypes keep raising ``NotImplementedError`` or ``TypeError`` as before (:issue:`46901`)
 - The signatures of :class:`Index`, :class:`DatetimeIndex`, :class:`TimedeltaIndex`, :class:`PeriodIndex`, and :class:`CategoricalIndex` now mark ``data`` as required, matching their behavior when called without data (:issue:`72743`)
 - ``range`` values are now displayed as ``range(0, 3)`` rather than as the tuple ``(0, 1, 2)``, matching :class:`.Styler` (:issue:`44799`)
 
