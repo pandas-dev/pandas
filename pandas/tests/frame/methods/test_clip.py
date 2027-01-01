@@ -258,6 +258,48 @@ class TestDataFrameClip:
         )
         tm.assert_frame_equal(result, expected)
 
+    def test_clip_datetime_with_nat_bounds(self):
+        # GH#44785
+        df = pd.DataFrame(
+            {
+                "a": pd.to_datetime(["2020-01-01", "2020-01-05", "2020-01-10"]),
+                "b": pd.to_datetime(["2020-01-03", "2020-01-04", "2020-01-08"]),
+            }
+        )
+        lower_row = pd.Series(
+            [pd.Timestamp("2020-01-02"), pd.NaT, pd.Timestamp("2020-01-09")]
+        )
+        expected_row = pd.DataFrame(
+            {
+                "a": pd.to_datetime(["2020-01-02", "2020-01-05", "2020-01-10"]),
+                "b": pd.to_datetime(["2020-01-03", "2020-01-04", "2020-01-09"]),
+            }
+        )
+        tm.assert_frame_equal(df.clip(lower=lower_row, axis=0), expected_row)
+
+        upper_col = pd.Series({"a": pd.NaT, "b": pd.Timestamp("2020-01-05")})
+        expected_col = pd.DataFrame(
+            {
+                "a": pd.to_datetime(["2020-01-01", "2020-01-05", "2020-01-10"]),
+                "b": pd.to_datetime(["2020-01-03", "2020-01-04", "2020-01-05"]),
+            }
+        )
+        tm.assert_frame_equal(df.clip(upper=upper_col, axis=1), expected_col)
+
+        lower_df = pd.DataFrame(
+            {
+                "a": [pd.NaT, pd.Timestamp("2020-01-06"), pd.NaT],
+                "b": [pd.Timestamp("2020-01-04"), pd.NaT, pd.Timestamp("2020-01-09")],
+            }
+        )
+        expected_df = pd.DataFrame(
+            {
+                "a": pd.to_datetime(["2020-01-01", "2020-01-06", "2020-01-10"]),
+                "b": pd.to_datetime(["2020-01-04", "2020-01-04", "2020-01-09"]),
+            }
+        )
+        tm.assert_frame_equal(df.clip(lower=lower_df), expected_df)
+
 
 @pytest.mark.parametrize(
     "kwargs",
