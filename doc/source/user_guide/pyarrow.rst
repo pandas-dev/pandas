@@ -112,7 +112,15 @@ To convert a :external+pyarrow:py:class:`pyarrow.Table` to a :class:`DataFrame`,
    df
    df.dtypes
 
+By default, calling ``to_pandas()`` on a PyArrow array converts it
+to pandas' NumPy-backed types. Integer arrays containing nulls
+are converted to ``float64``.
 
+.. ipython:: python
+
+   arr = pa.array([1, 2, None])
+   arr.to_pandas()
+   
 Operations
 ----------
 
