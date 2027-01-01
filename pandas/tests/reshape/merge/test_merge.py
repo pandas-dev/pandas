@@ -3184,7 +3184,7 @@ def test_merge_multiindex_single_level():
     tm.assert_frame_equal(result, expected)
 
 
-def test_merge_multiindex_reset_index_mixed():
+def test_merge_multiindex_reset_index_mixed(performance_warning):
     # GH#62150
     df = pd.DataFrame(
         {("column_1", ""): [1, 1], ("column_2", ""): [2, 2]},
@@ -3200,7 +3200,7 @@ def test_merge_multiindex_reset_index_mixed():
     )
 
     msg = "dropping on a non-lexsorted multi-index without a level parameter"
-    with tm.assert_produces_warning(pd.errors.PerformanceWarning, match=msg):
+    with tm.assert_produces_warning(performance_warning, match=msg):
         result = df.reset_index().merge(df2.reset_index(), on="index")
 
     expected = pd.DataFrame(

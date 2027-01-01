@@ -654,9 +654,9 @@ they have a ``MultiIndex``:
 
    df.T.sort_index(level=1, axis=1)
 
-Indexing will work even if the data are not sorted, but will be rather
-inefficient (and show a ``PerformanceWarning``). It will also
-return a copy of the data rather than a view:
+Indexing unsorted data can be inefficient and will show a ``PerformanceWarning``
+if ``mode.performance_warnings`` is enabled. It will also return a copy of the
+data rather than a view:
 
 .. ipython:: python
    :okwarning:

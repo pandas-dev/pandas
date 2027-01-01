@@ -1184,6 +1184,7 @@ used exactly like a ``Timedelta`` - see the
 Note that some offsets (such as ``BQuarterEnd``) do not have a
 vectorized implementation.  They can still be used but may
 calculate significantly slower and will show a ``PerformanceWarning``
+if ``mode.performance_warnings`` is enabled.
 
 .. ipython:: python
    :okwarning:

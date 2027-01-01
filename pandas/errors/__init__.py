@@ -65,6 +65,8 @@ class PerformanceWarning(Warning):
     """
     Warning raised when there is a possible performance impact.
 
+    Set ``pd.options.mode.performance_warnings = True`` to enable these warnings.
+
     This warning is typically raised when an operation may be slower than
     expected due to the data structure or access pattern being used.
 

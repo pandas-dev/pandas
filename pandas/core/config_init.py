@@ -454,13 +454,13 @@ with cf.config_prefix("mode"):
 
 performance_warnings = """
 : boolean
-    Whether to show or hide PerformanceWarnings.
+    Whether to show performance warnings. Disabled by default.
 """
 
 with cf.config_prefix("mode"):
     cf.register_option(
         "performance_warnings",
-        True,
+        False,
         performance_warnings,
         validator=is_bool,
     )
