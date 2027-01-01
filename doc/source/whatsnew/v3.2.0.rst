@@ -14,10 +14,26 @@ including other versions of pandas.
 Enhancements
 ~~~~~~~~~~~~
 
-.. _whatsnew_320.enhancements.enhancement1:
+.. _whatsnew_320.enhancements.json_c_engine:
 
-enhancement1
-^^^^^^^^^^^^
+New ``"c"`` engine for JSON IO
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+:func:`read_json`, :meth:`DataFrame.to_json`, and :meth:`Series.to_json` now
+accept ``engine="c"``, pandas' own JSON reader and writer. Compared to the default
+``"ujson"`` engine, it is typically 2 to 5 times faster at writing a
+:class:`DataFrame`, and 2 to 4 times faster at reading one (:issue:`62464`).
+
+.. code-block:: python
+
+   df.to_json(engine="c")
+   pd.read_json(path, engine="c")
+
+For most data the result is the same as with the ``"ujson"`` engine with
+``double_precision=None``. The ``"c"`` engine is stricter: it raises for
+invalid JSON and for objects that have no JSON representation, and it does not
+support an integer ``double_precision`` or ``precise_float=False``. See
+:ref:`json_engine_migration_guide` for all differences.
 
 .. _whatsnew_320.enhancements.enhancement2:
 
@@ -570,13 +586,16 @@ I/O
 - Bug in :func:`read_excel` with ``dtype_backend="numpy_nullable"`` converting mixed-type columns and ``datetime.time`` columns to string dtype; such columns now preserve object dtype and the original Python types (:issue:`63830`)
 - Bug in :func:`read_excel` with ``dtype_backend="pyarrow"`` raising ``pyarrow.ArrowInvalid`` for columns with mixed types (e.g. integers and strings); such columns now fall back to object dtype, matching the default behaviour without ``dtype_backend="pyarrow"`` (:issue:`63830`)
 - Bug in :func:`read_json` accepting invalid ``orient`` values instead of raising ``ValueError`` (:issue:`72530`)
+- Bug in :func:`read_json` reading all index or column labels as strings when one of them was written by :meth:`DataFrame.to_json` or :meth:`Series.to_json` as ``"<NA>"``, such as for an ``Int64`` index with missing values; when the other labels are numbers it is now read as :attr:`NA` in an ``object`` dtype :class:`Index`, and when they are dates as ``NaT`` (:issue:`62464`)
 - Bug in :func:`read_json` with ``orient="table"`` raising for a tz-naive ``datetime`` field whose values carry a UTC offset, such as files written by pandas before 1.5; the values are now converted to UTC (:issue:`52595`)
+- Bug in :func:`read_json` with ``orient="table"`` returning all-NaN values or raising ``IntCastingNaNError`` for a column whose label is missing, such as ``NaN`` (:issue:`62464`)
 - Bug in :func:`read_json` with ``typ="series"`` returning ``datetime64`` dtype for all-null data instead of ``float64``, matching ``DataFrame`` columns (:issue:`35464`)
 - Bug in :func:`read_sas` raising ``IndexError`` or reading the wrong format or label for SAS7BDAT files with columns renamed or relabeled after the file was written (:issue:`60809`)
 - Bug in :func:`read_sql_query` and :func:`read_sql_table` with a SQLAlchemy connection returning column labels that require ``sqlalchemy`` to unpickle (:issue:`52816`)
 - Bug in :func:`read_sql` and :func:`read_sql_query` raising or altering a query containing an unescaped ``%`` and no ``params`` when using a SQLAlchemy connection to a database driver such as ``pymysql`` or ``psycopg2`` (:issue:`49561`)
 - Bug in :meth:`DataFrame.to_json` and :meth:`Series.to_json` accepting invalid ``date_format`` values instead of raising ``ValueError`` (:issue:`72530`)
 - Bug in :meth:`DataFrame.to_json` and :meth:`Series.to_json` with ``orient="table"`` declaring complex data as a ``"number"`` field that :func:`read_json` then failed to read with ``TypeError``; it now round-trips (:issue:`50782`)
+- Bug in :meth:`DataFrame.to_json` and :meth:`Series.to_json` with ``orient="table"`` raising for data with :class:`PeriodDtype` (:issue:`31917`)
 - Bug in :meth:`DataFrame.to_json` and :meth:`Series.to_json` writing floats near the largest ``float64`` value in a form that reads back as ``inf`` (:issue:`21454`)
 - Bug in :meth:`HDFStore.append` raising ``ValueError: Buffer dtype mismatch`` instead of the "different categories" error when appending a categorical whose categories have a different dtype than the existing ones (:issue:`71128`)
 - Bug in :meth:`HDFStore.remove` deleting unselected rows when passing unsorted row coordinates (:issue:`71276`)

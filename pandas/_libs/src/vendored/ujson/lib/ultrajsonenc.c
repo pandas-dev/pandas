@@ -941,98 +941,7 @@ static void Buffer_AppendDoubleDecimals(JSONObjectEncoder *enc, double value) {
 }
 
 // Defined in dragonbox_wrappers.cpp
-void dragonbox_to_decimal(double value, uint64_t *significand, int *exponent);
-void dragonbox_to_decimal_float(float value, uint64_t *significand,
-                                int *exponent);
-
-/*
-Write the shortest representation of a finite value that round-trips exactly,
-laid out the same way as orjson: positional notation when the decimal exponent
-is in [-5, 16) ([-6, 13) for float32), and scientific notation otherwise. When
-isFloat32 is true, value must hold a float32 value, and the result is the
-shortest representation that round-trips to that float32 value. */
-static void Buffer_AppendDoubleShortest(JSONObjectEncoder *enc, double value,
-                                        int isFloat32) {
-  char *wstr = enc->offset;
-  if (signbit(value)) {
-    *wstr++ = '-';
-    value = -value;
-  }
-
-  // Integers below 2**53 (2**24 for float32) are exact, so their shortest
-  // representation is their digits
-  const double exactIntegerLimit = isFloat32 ? 16777216.0 : 9007199254740992.0;
-  if (value < exactIntegerLimit && value == (double)(uint64_t)value) {
-    uint64_t whole = (uint64_t)value;
-    char *start = wstr;
-    do {
-      *wstr++ = (char)('0' + whole % 10);
-      whole /= 10;
-    } while (whole > 0);
-    strreverse(start, wstr - 1);
-    *wstr++ = '.';
-    *wstr++ = '0';
-    enc->offset = wstr;
-    return;
-  }
-
-  uint64_t significand;
-  int significandExponent;
-  if (isFloat32) {
-    dragonbox_to_decimal_float((float)value, &significand,
-                               &significandExponent);
-  } else {
-    dragonbox_to_decimal(value, &significand, &significandExponent);
-  }
-
-  // value is digits[0].digits[1:] * 10**exponent
-  char reversed[20];
-  int ndigits = 0;
-  while (significand > 0) {
-    reversed[ndigits++] = (char)('0' + significand % 10);
-    significand /= 10;
-  }
-  char digits[20];
-  for (int k = 0; k < ndigits; k++) {
-    digits[k] = reversed[ndigits - 1 - k];
-  }
-  const int exponent = significandExponent + ndigits - 1;
-
-  const int minPositionalExponent = isFloat32 ? -6 : -5;
-  const int maxPositionalExponent = isFloat32 ? 12 : 15;
-  if (exponent >= 0 && exponent <= maxPositionalExponent) {
-    for (int k = 0; k <= exponent; k++) {
-      *wstr++ = k < ndigits ? digits[k] : '0';
-    }
-    *wstr++ = '.';
-    if (ndigits > exponent + 1) {
-      for (int k = exponent + 1; k < ndigits; k++) {
-        *wstr++ = digits[k];
-      }
-    } else {
-      *wstr++ = '0';
-    }
-  } else if (exponent < 0 && exponent >= minPositionalExponent) {
-    *wstr++ = '0';
-    *wstr++ = '.';
-    for (int k = 0; k < -exponent - 1; k++) {
-      *wstr++ = '0';
-    }
-    for (int k = 0; k < ndigits; k++) {
-      *wstr++ = digits[k];
-    }
-  } else {
-    *wstr++ = digits[0];
-    if (ndigits > 1) {
-      *wstr++ = '.';
-      for (int k = 1; k < ndigits; k++) {
-        *wstr++ = digits[k];
-      }
-    }
-    wstr += snprintf(wstr, 6, "e%+d", exponent);
-  }
-  enc->offset = wstr;
-}
+char *pandas_write_double_shortest(double value, int isFloat32, char *out);
 
 int Buffer_AppendDoubleUnchecked(JSOBJ obj, JSONObjectEncoder *enc,
                                  double value, int isFloat32) {
@@ -1047,7 +956,7 @@ int Buffer_AppendDoubleUnchecked(JSOBJ obj, JSONObjectEncoder *enc,
   }
 
   if (enc->doublePrecision == JSON_DOUBLE_SHORTEST) {
-    Buffer_AppendDoubleShortest(enc, value, isFloat32);
+    enc->offset = pandas_write_double_shortest(value, isFloat32, enc->offset);
     return TRUE;
   }
 

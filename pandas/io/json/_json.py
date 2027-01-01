@@ -13,6 +13,7 @@ from typing import (
     Literal,
     Self,
     TypeVar,
+    cast,
     final,
     overload,
 )
@@ -20,9 +21,15 @@ import warnings
 
 import numpy as np
 
-from pandas._config import option_context
+from pandas._config import (
+    is_nan_na,
+    option_context,
+)
 
-from pandas._libs import lib
+from pandas._libs import (
+    json_reader,
+    lib,
+)
 from pandas._libs._ujson import (
     ujson_dumps,
     ujson_loads,
@@ -53,38 +60,54 @@ from pandas.core.dtypes.dtypes import (
 )
 
 from pandas import (
+    NA,
     ArrowDtype,
     DataFrame,
     Index,
     MultiIndex,
+    RangeIndex,
     Series,
     isna,
     notna,
     to_datetime,
+)
+from pandas.core.arrays import (
+    ArrowExtensionArray,
+    FloatingArray,
 )
 from pandas.core.reshape.concat import concat
 
 from pandas.io._util import arrow_table_to_pandas
 from pandas.io.common import (
     IOHandles,
-    dedup_names,
     get_handle,
-    is_potential_multi_index,
     stringify_path,
     warn_unused_compression,
 )
 from pandas.io.json._normalize import convert_to_line_delimits
+from pandas.io.json._reader import (
+    LineBatches,
+    fill_null_rows,
+    normalize_rows,
+    read_frame,
+    read_series,
+    read_table,
+    split_columns,
+    split_index,
+)
 from pandas.io.json._table_schema import (
     build_table_schema,
     parse_table_schema,
     set_default_names,
 )
+from pandas.io.json._writer import dumps
 from pandas.io.parsers.readers import validate_integer
 
 if TYPE_CHECKING:
     from collections.abc import (
         Callable,
         Hashable,
+        Iterable,
         Mapping,
     )
     from types import TracebackType
@@ -130,7 +153,7 @@ def to_json(
     obj: NDFrame,
     orient: str | None = ...,
     date_format: str = ...,
-    double_precision: int | None = ...,
+    double_precision: int | lib.NoDefault | None = ...,
     force_ascii: bool = ...,
     date_unit: str = ...,
     default_handler: Callable[[Any], JSONSerializable] | None = ...,
@@ -140,6 +163,7 @@ def to_json(
     indent: int = ...,
     storage_options: StorageOptions = ...,
     mode: Literal["a", "w"] = ...,
+    engine: Literal["ujson", "c"] = ...,
 ) -> None: ...
 
 
@@ -149,7 +173,7 @@ def to_json(
     obj: NDFrame,
     orient: str | None = ...,
     date_format: str = ...,
-    double_precision: int | None = ...,
+    double_precision: int | lib.NoDefault | None = ...,
     force_ascii: bool = ...,
     date_unit: str = ...,
     default_handler: Callable[[Any], JSONSerializable] | None = ...,
@@ -159,6 +183,7 @@ def to_json(
     indent: int = ...,
     storage_options: StorageOptions = ...,
     mode: Literal["a", "w"] = ...,
+    engine: Literal["ujson", "c"] = ...,
 ) -> str: ...
 
 
@@ -167,7 +192,7 @@ def to_json(
     obj: NDFrame,
     orient: str | None = None,
     date_format: str = "epoch",
-    double_precision: int | None = 10,
+    double_precision: int | lib.NoDefault | None = lib.no_default,
     force_ascii: bool = True,
     date_unit: str = "ms",
     default_handler: Callable[[Any], JSONSerializable] | None = None,
@@ -177,7 +202,11 @@ def to_json(
     indent: int = 0,
     storage_options: StorageOptions | None = None,
     mode: Literal["a", "w"] = "w",
+    engine: Literal["ujson", "c"] = "ujson",
 ) -> str | None:
+    if engine not in ("ujson", "c"):
+        raise ValueError(f"engine must be 'ujson' or 'c', got {engine!r}")
+
     if orient in ["records", "values"] and index is True:
         raise ValueError(
             "'index=True' is only valid when 'orient' is 'split', 'table', "
@@ -213,7 +242,7 @@ def to_json(
         # GH#19129 only a None name is a missing name; 0 and False are labels
         obj = obj.to_frame(name="values" if obj.name is None else obj.name)
 
-    if date_format == "epoch":
+    if date_format == "epoch" and engine == "ujson":
         # for epoch (numeric) format, convert datetime-likes to the desired
         # unit up front, such that the C ObjToJSON code can simply write out
         # the integer values without worrying about conversion
@@ -245,6 +274,15 @@ def to_json(
                 obj = obj.copy(deep=False)
                 obj.index = Series(obj.index).dt.as_unit(date_unit)
 
+    if double_precision is lib.no_default:
+        double_precision = 10 if engine == "ujson" else None
+    elif engine == "c" and double_precision is not None:
+        raise ValueError(
+            "An integer 'double_precision' is not supported with the 'c' engine"
+        )
+    if engine == "c" and lines and indent:
+        raise ValueError("'indent' is not supported with lines=True")
+
     writer: type[Writer]
     if orient == "table" and isinstance(obj, DataFrame):
         writer = JSONTableWriter
@@ -265,9 +303,11 @@ def to_json(
         default_handler=default_handler,
         index=index,
         indent=indent,
+        lines=lines,
+        engine=engine,
     ).write()
 
-    if lines:
+    if lines and engine == "ujson":
         s = convert_to_line_delimits(s)
 
     if path_or_buf is not None:
@@ -284,6 +324,8 @@ def to_json(
 
 class Writer(ABC):
     _default_orient: str
+    # The Table Schema for orient="table"
+    schema: dict[str, JSONSerializable] | None = None
 
     def __init__(
         self,
@@ -296,6 +338,8 @@ class Writer(ABC):
         index: bool,
         default_handler: Callable[[Any], JSONSerializable] | None = None,
         indent: int = 0,
+        lines: bool = False,
+        engine: Literal["ujson", "c"] = "ujson",
     ) -> None:
         self.obj = obj
 
@@ -310,6 +354,8 @@ class Writer(ABC):
         self.default_handler = default_handler
         self.index = index
         self.indent = indent
+        self.lines = lines
+        self.engine = engine
         self._format_axes()
 
     def _format_axes(self) -> None:
@@ -317,6 +363,19 @@ class Writer(ABC):
 
     def write(self) -> str:
         iso_dates = self.date_format == "iso"
+        if self.engine == "c":
+            return dumps(
+                cast("DataFrame | Series", self.obj),
+                self.orient,
+                index=self.index,
+                schema=self.schema,
+                lines=self.lines,
+                iso_dates=iso_dates,
+                date_unit=self.date_unit,
+                force_ascii=self.ensure_ascii,
+                default_handler=self.default_handler,
+                indent=self.indent,
+            )
         try:
             return ujson_dumps(
                 self.obj_to_write,
@@ -404,6 +463,8 @@ class JSONTableWriter(FrameWriter):
         index: bool,
         default_handler: Callable[[Any], JSONSerializable] | None = None,
         indent: int = 0,
+        lines: bool = False,
+        engine: Literal["ujson", "c"] = "ujson",
     ) -> None:
         """
         Adds a `schema` attribute with the Table Schema, resets
@@ -421,6 +482,8 @@ class JSONTableWriter(FrameWriter):
             index,
             default_handler=default_handler,
             indent=indent,
+            lines=lines,
+            engine=engine,
         )
 
         if date_format != "iso":
@@ -441,37 +504,35 @@ class JSONTableWriter(FrameWriter):
                 "orient='table' is not supported for MultiIndex columns"
             )
 
-        # TODO: Do this timedelta properly in objToJSON.c See GH #15137
         if ((obj.ndim == 1) and (obj.name in set(obj.index.names))) or len(
             obj.columns.intersection(obj.index.names)
         ):
             msg = "Overlapping names between the index and columns"
             raise ValueError(msg)
 
-        timedeltas = obj.select_dtypes(include=["timedelta"]).columns
-        copied = False
-        if len(timedeltas):
-            obj = obj.copy()
-            copied = True
-            obj[timedeltas] = obj[timedeltas].map(lambda x: x.isoformat())
+        self._timedeltas = obj.select_dtypes(include=["timedelta"]).columns
 
         # exclude index from obj if index=False
         if not self.index:
             self.obj = obj.reset_index(drop=True)
         else:
-            # Convert PeriodIndex to datetimes before serializing
-            if isinstance(obj.index.dtype, PeriodDtype):
-                if not copied:
-                    obj = obj.copy(deep=False)
-                obj.index = obj.index.to_timestamp()
             self.obj = obj.reset_index(drop=False)
+        # Convert periods to datetimes before serializing
+        for i, dtype in enumerate(self.obj.dtypes):
+            if isinstance(dtype, PeriodDtype):
+                self.obj.isetitem(i, self.obj.iloc[:, i].dt.to_timestamp())
         self.date_format = "iso"
         self.orient = "records"
         self.index = index
 
     @property
     def obj_to_write(self) -> NDFrame | Mapping[IndexLabel, Any]:
-        return {"schema": self.schema, "data": self.obj}
+        obj = self.obj
+        # TODO: Do this timedelta properly in objToJSON.c See GH #15137
+        if len(self._timedeltas):
+            obj = obj.copy()
+            obj[self._timedeltas] = obj[self._timedeltas].map(lambda x: x.isoformat())
+        return {"schema": self.schema, "data": obj}
 
 
 def _validate_pyarrow_engine_options(
@@ -865,16 +926,27 @@ def read_json(
         * ``"pyarrow"``: returns pyarrow-backed nullable
           :class:`ArrowDtype` :class:`DataFrame`
 
+        With ``engine="c"``, this also applies to the index.
+
         .. versionadded:: 2.0
 
-    engine : {"ujson", "pyarrow"}, default "ujson"
+    engine : {"ujson", "pyarrow", "c"}, default "ujson"
         Parser engine to use. The ``"pyarrow"`` engine is only available when
         ``lines=True``, and only supports ``typ="frame"`` with default parsing
         options; passing an option it cannot apply (for example ``convert_dates``,
         ``date_unit``, ``precise_float``, ``encoding``, or a non-``ArrowDtype``
         ``dtype``) raises ``ValueError``.
 
+        The ``"c"`` engine is faster than ``"ujson"``. It raises ``ValueError``
+        for invalid JSON that ``"ujson"`` accepts, such as numbers with leading zeros,
+        but reads ``NaN``, ``Infinity``, and ``-Infinity``. It does not support
+        ``precise_float=False``. See :ref:`json_engine_migration_guide` for all
+        differences from ``"ujson"``.
+
         .. versionadded:: 2.0
+
+        .. versionchanged:: 3.2.0
+            Added the ``"c"`` engine.
 
     Returns
     -------
@@ -1118,9 +1190,9 @@ class JsonReader(abc.Iterator[DataFrame | Series], Generic[FrameSeriesStrT]):
         Back-end data type applied to the resultant :class:`DataFrame`
         (still experimental). See :func:`~pandas.read_json` for more
         details.
-    engine : {"ujson", "pyarrow"}, default "ujson"
+    engine : {"ujson", "pyarrow", "c"}, default "ujson"
         Parser engine to use. See :func:`~pandas.read_json` for the
-        restrictions on the ``"pyarrow"`` engine.
+        restrictions on the ``"pyarrow"`` and ``"c"`` engines.
 
     See Also
     --------
@@ -1184,10 +1256,12 @@ class JsonReader(abc.Iterator[DataFrame | Series], Generic[FrameSeriesStrT]):
         self.handles: IOHandles[str] | None = None
         self.dtype_backend = dtype_backend
 
-        if self.engine not in {"pyarrow", "ujson"}:
+        if self.engine not in {"pyarrow", "ujson", "c"}:
             raise ValueError(
                 f"The engine type {self.engine} is currently not supported."
             )
+        if self.engine == "c" and not self.precise_float:
+            raise ValueError("precise_float=False is not supported with the 'c' engine")
         if self.chunksize is not None:
             self.chunksize = validate_integer("chunksize", self.chunksize, 1)
             if not self.lines:
@@ -1211,7 +1285,7 @@ class JsonReader(abc.Iterator[DataFrame | Series], Generic[FrameSeriesStrT]):
                     "the line-delimited JSON format"
                 )
             self.data = filepath_or_buffer
-        elif self.engine == "ujson":
+        else:
             data = self._get_data_from_filepath(filepath_or_buffer)
             # If self.chunksize, we prepare the data for the `__next__` method.
             # Otherwise, we read it into memory for the `read` method.
@@ -1239,10 +1313,15 @@ class JsonReader(abc.Iterator[DataFrame | Series], Generic[FrameSeriesStrT]):
         filepath_or_buffer = self.handles.handle
         return filepath_or_buffer
 
-    def _combine_lines(self, lines) -> str:
+    def _combine_lines(self, lines) -> str | LineBatches:
         """
         Combines a list of JSON objects into one JSON object.
+
+        With the "c" engine, the result is split into several JSON arrays, since the
+        size of one is limited.
         """
+        if self.engine == "c":
+            return LineBatches(lines)
         return (
             f"[{','.join([line for line in (line.strip() for line in lines) if line])}]"
         )
@@ -1292,8 +1371,8 @@ class JsonReader(abc.Iterator[DataFrame | Series], Generic[FrameSeriesStrT]):
         with self:
             if self.engine == "pyarrow":
                 obj = self._read_pyarrow()
-            elif self.engine == "ujson":
-                obj = self._read_ujson()
+            else:
+                obj = self._read_text()
 
         return obj
 
@@ -1322,9 +1401,9 @@ class JsonReader(abc.Iterator[DataFrame | Series], Generic[FrameSeriesStrT]):
 
         return df
 
-    def _read_ujson(self) -> DataFrame | Series:
+    def _read_text(self) -> DataFrame | Series:
         """
-        Read JSON using the ujson engine.
+        Read JSON using the ujson or c engine.
         """
         obj: DataFrame | Series
         if self.lines:
@@ -1350,7 +1429,7 @@ class JsonReader(abc.Iterator[DataFrame | Series], Generic[FrameSeriesStrT]):
         else:
             return obj
 
-    def _get_object_parser(self, json: str) -> DataFrame | Series:
+    def _get_object_parser(self, json: str | LineBatches) -> DataFrame | Series:
         """
         Parses a json document into a pandas object.
         """
@@ -1365,6 +1444,7 @@ class JsonReader(abc.Iterator[DataFrame | Series], Generic[FrameSeriesStrT]):
             "precise_float": self.precise_float,
             "date_unit": self.date_unit,
             "dtype_backend": self.dtype_backend,
+            "engine": self.engine,
         }
         if typ == "frame":
             return FrameParser(json, **kwargs).parse()
@@ -1474,11 +1554,11 @@ class Parser:
         "us": 31536000000000,
         "ns": 31536000000000000,
     }
-    json: str
+    json: str | LineBatches
 
     def __init__(
         self,
-        json: str,
+        json: str | LineBatches,
         orient,
         dtype: DtypeArg | None = None,
         convert_axes: bool = True,
@@ -1487,8 +1567,10 @@ class Parser:
         precise_float: bool = True,
         date_unit=None,
         dtype_backend: DtypeBackend | lib.NoDefault = lib.no_default,
+        engine: JSONEngine = "ujson",
     ) -> None:
         self.json = json
+        self.engine = engine
 
         if orient is None:
             orient = self._default_orient
@@ -1540,8 +1622,31 @@ class Parser:
         Try to convert axes.
         """
         for axis_name in obj._AXIS_ORDERS:
+            # the "ujson" engine ignores dtype_backend for the index
+            use_backend = axis_name == "index" and self._use_c_backend
             ax = obj._get_axis(axis_name)
+            if self.engine == "c" and isinstance(ax, MultiIndex):
+                # with the "ujson" engine the levels are wrong (GH#26692), and
+                # continuing raises for them
+                continue
             ser = Series(ax, dtype=ax.dtype, copy=False)
+            # to_json writes an NA label as the key "<NA>"; orient="split" has no
+            #  keys. If every label is "<NA>", nothing shows they are not strings.
+            if self.orient != "split" and is_string_dtype(ser.dtype):
+                is_na = ser == "<NA>"
+                if is_na.any() and not is_na.all():
+                    ser = ser.mask(is_na)
+                    # the date conversion below would read "2020" as a date
+                    numeric = self._labels_to_numeric(ser)
+                    if numeric is not None:
+                        if use_backend:
+                            numeric = self._convert_index_dtype(numeric, is_na)
+                        else:
+                            # float64 would lose NA and round large integers
+                            numeric = numeric.astype(object)
+                            numeric[is_na] = NA
+                        setattr(obj, axis_name, Index(numeric, copy=False))
+                        continue
             new_ser, result = self._try_convert_data(
                 name=axis_name,
                 data=ser,
@@ -1549,10 +1654,86 @@ class Parser:
                 convert_dates=True,
                 is_axis=True,
             )
+            if not result:
+                new_ser = Series(ax, dtype=ax.dtype, copy=False)
+            if use_backend and not isinstance(ax, RangeIndex):
+                new_ser = self._convert_index_dtype(new_ser)
+                result = True
             if result:
                 new_axis = Index(new_ser, dtype=new_ser.dtype, copy=False)
                 setattr(obj, axis_name, new_axis)
         return obj
+
+    @property
+    def _texts(self) -> Iterable[str]:
+        """
+        The JSON for the ``"c"`` engine, more than one text for JSON Lines.
+        """
+        if isinstance(self.json, LineBatches):
+            return self.json
+        return [ensure_str(self.json)]
+
+    def _loads(self) -> Any:
+        """
+        Parse the JSON into Python objects with the ``"c"`` engine.
+        """
+        if isinstance(self.json, LineBatches):
+            return self.json.loads()
+        return json_reader.loads(ensure_str(self.json))
+
+    @property
+    def _use_c_backend(self) -> bool:
+        """
+        Whether ``dtype_backend`` is used with the ``"c"`` engine, which applies it
+        to the index and keeps integers with missing values exact.
+        """
+        return self.engine == "c" and self.dtype_backend is not lib.no_default
+
+    @staticmethod
+    def _labels_to_numeric(labels: Series) -> Series | None:
+        """
+        Convert string labels, some of them missing, to numbers.
+
+        Integers are returned as ``Int64`` or ``UInt64``, other numbers as
+        ``float64``. Returns None if a label is not a number.
+        """
+        for dtype, masked_dtype in [("int64", "Int64"), ("uint64", "UInt64")]:
+            try:
+                ints = labels.dropna().astype(dtype)
+            except (TypeError, ValueError, OverflowError):
+                continue
+            return ints.astype(masked_dtype).reindex(labels.index)
+        try:
+            return labels.astype("float64")
+        except (TypeError, ValueError):
+            return None
+
+    def _convert_index_dtype(
+        self, labels: Series, is_na: Series | None = None
+    ) -> Series:
+        """
+        Convert index labels to ``dtype_backend``.
+
+        ``is_na`` is where the key is ``"<NA>"``, None if there is no such key.
+        """
+        if labels.dtype != "float64":
+            with option_context("future.distinguish_nan_and_na", False):
+                return labels.convert_dtypes(dtype_backend=self.dtype_backend)
+
+        # convert_dtypes would turn whole numbers into integers
+        values = labels.to_numpy(copy=True)
+        if is_nan_na() or self.orient == "split":
+            # orient="split" writes both NaN and NA as null
+            mask = np.isnan(values)
+        elif is_na is not None:
+            mask = is_na.to_numpy(dtype=bool)
+        else:
+            mask = np.zeros(len(values), dtype=bool)
+        if self.dtype_backend == "pyarrow":
+            import pyarrow as pa
+
+            return Series(ArrowExtensionArray(pa.array(values, mask=mask)))
+        return Series(FloatingArray(values, mask))
 
     def _try_convert_types(self, obj):
         raise AbstractMethodError(self)
@@ -1644,7 +1825,7 @@ class Parser:
                 pass
 
         # if we have an index, we want to preserve dtypes
-        if name == "index" and len(data):
+        if isinstance(name, str) and name == "index" and len(data):
             if self.orient == "split":
                 return data, False
 
@@ -1794,14 +1975,25 @@ class SeriesParser(Parser):
     _split_keys = ("name", "index", "data")
 
     def _parse(self) -> Series:
-        data = ujson_loads(self.json, precise_float=self.precise_float)
+        if self.engine == "c":
+            ser = read_series(self._texts, self.orient, self._use_c_backend)
+            if ser is not None:
+                return ser
+            data = self._loads()
+            if (
+                self.orient == "split"
+                and isinstance(data, dict)
+                and isinstance(data.get("index"), list)
+            ):
+                data["index"] = split_index(data["index"])
+        else:
+            data = ujson_loads(self.json, precise_float=self.precise_float)
 
         if self.orient == "split":
             decoded = {str(k): v for k, v in data.items()}
             self.check_keys_split(decoded)
             return Series(**decoded)
-        else:
-            return Series(data)
+        return Series(data)
 
     def _try_convert_types(self, obj: Series) -> Series:
         # unlike frame columns, there is no name to suggest dates, and
@@ -1816,39 +2008,45 @@ class FrameParser(Parser):
     _split_keys = ("columns", "index", "data")
 
     def _parse(self) -> DataFrame:
-        json = self.json
         orient = self.orient
 
+        if self.engine == "c":
+            if orient == "table":
+                table = read_table(self._texts)
+                if table is not None:
+                    return parse_table_schema(*table, self.precise_float)
+            else:
+                df = read_frame(self._texts, orient, self._use_c_backend)
+                if df is not None:
+                    return df
+            data = self._loads()
+            if isinstance(data, list):
+                data = normalize_rows(data)
+            elif orient == "index" and isinstance(data, dict):
+                rows = fill_null_rows(list(data.values()))
+                data = dict(zip(data, rows, strict=True))
+            elif orient in ("split", "table") and isinstance(data, dict):
+                if isinstance(data.get("data"), list):
+                    data["data"] = normalize_rows(data["data"])
+                if orient == "split" and isinstance(data.get("index"), list):
+                    data["index"] = split_index(data["index"])
+        else:
+            data = ujson_loads(self.json, precise_float=self.precise_float)
+
         if orient == "split":
-            decoded = {
-                str(k): v
-                for k, v in ujson_loads(json, precise_float=self.precise_float).items()
-            }
+            decoded = {str(k): v for k, v in data.items()}
             self.check_keys_split(decoded)
-            orig_names = [
-                (tuple(col) if isinstance(col, list) else col)
-                for col in decoded["columns"]
-            ]
-            # TODO(GH#18484): drop tupleize_cols=False when the deprecation is
-            #  enforced, which also fixes GH#50456
-            decoded["columns"] = Index(
-                dedup_names(orig_names, is_potential_multi_index(orig_names, None)),
-                tupleize_cols=False,
-            )
+            decoded["columns"] = split_columns(decoded["columns"])
             return DataFrame(dtype=None, **decoded)
         elif orient == "index":
-            return DataFrame.from_dict(
-                ujson_loads(json, precise_float=self.precise_float),
-                dtype=None,
-                orient="index",
-            )
+            return DataFrame.from_dict(data, dtype=None, orient="index")
         elif orient == "table":
-            return parse_table_schema(json, precise_float=self.precise_float)
+            return parse_table_schema(
+                data["schema"], DataFrame(data["data"]), self.precise_float
+            )
         else:
             # includes orient == "columns"
-            return DataFrame(
-                ujson_loads(json, precise_float=self.precise_float), dtype=None
-            )
+            return DataFrame(data, dtype=None)
 
     def _try_convert_types(self, obj: DataFrame) -> DataFrame:
         arrays = []

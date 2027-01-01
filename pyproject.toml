@@ -119,6 +119,7 @@ parentdir_prefix = "pandas-"
 
 [tool.meson-python.args]
 dist = ['--include-subprojects']
+install = ['--skip-subprojects=simdjson']
 
 [tool.cibuildwheel]
 build-verbosity = 1

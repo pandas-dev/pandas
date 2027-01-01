@@ -1779,6 +1779,7 @@ with optional parameters:
 * ``default_handler`` : The handler to call if an object cannot otherwise be converted to a suitable format for JSON. Takes a single argument, which is the object to convert, and returns a serializable object.
 * ``lines`` : If ``records`` orient, then will write each record per line as json.
 * ``mode`` : string, writer mode when writing to path. 'w' for write, 'a' for append. Default 'w'
+* ``engine`` : The encoder to use, either ``"ujson"``, the default, or ``"c"``, pandas' own encoder. See :ref:`json_engine_migration_guide` for how they differ.
 
 Note ``NaN``'s, ``NaT``'s and ``None`` will be converted to ``null`` and ``datetime`` objects will be converted based on the ``date_format`` and ``date_unit`` parameters.
 
@@ -1981,8 +1982,8 @@ is ``None``. To explicitly force ``Series`` parsing, pass ``typ=series``
 * ``lines`` : reads file as one json object per line.
 * ``encoding`` : The encoding to use to decode py3 bytes.
 * ``chunksize`` : when used in combination with ``lines=True``, return a ``pandas.api.typing.JsonReader`` which reads in ``chunksize`` lines per iteration.
-* ``engine``: Either ``"ujson"``, the built-in JSON parser, or ``"pyarrow"`` which dispatches to pyarrow's ``pyarrow.json.read_json``.
-  The ``"pyarrow"`` is only available when ``lines=True``
+* ``engine``: One of ``"ujson"``, the default, ``"c"``, pandas' own parser, or ``"pyarrow"``, which dispatches to pyarrow's ``pyarrow.json.read_json``.
+  The ``"pyarrow"`` engine is only available when ``lines=True``. See :ref:`json_engine_migration_guide` for how ``"c"`` differs from ``"ujson"``.
 
 The parser will raise one of ``ValueError/TypeError/AssertionError`` if the JSON is not parseable.
 

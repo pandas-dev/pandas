@@ -881,3 +881,366 @@ to do so without change.
 
 The migration guide above applies to code that is currently (< 3.0) using object
 dtype for string data.
+
+.. _json_engine_migration_guide:
+
+******************************
+The ``"c"`` engine for JSON IO
+******************************
+
+pandas 3.2 adds ``engine="c"`` to :func:`read_json`, :meth:`DataFrame.to_json`,
+and :meth:`Series.to_json`. The ``"c"`` engine is pandas' own JSON reader and
+writer and does not use the ``ujson`` code that pandas includes. The ``"ujson"``
+engine is still the default.
+
+The ``"c"`` engine is typically 2 to 5 times faster at writing a
+:class:`DataFrame`, and 2 to 4 times faster at reading one. Reading a
+:class:`Series` is 1.2 to 2.5 times faster.
+
+For most data the two engines give the same result. With ``engine="c"``,
+:meth:`~DataFrame.to_json` writes the same text as the ``"ujson"`` engine with
+``double_precision=None``, and :func:`read_json` returns the same
+:class:`DataFrame` or :class:`Series` as the ``"ujson"`` engine. This section
+lists where they differ and how to get the same result with either engine.
+
+.. ipython:: python
+   :suppress:
+
+   # show only the message of an exception
+   %xmode Minimal
+
+.. _json_engine_migration_guide-writing:
+
+Writing JSON
+------------
+
+Floating point values
+~~~~~~~~~~~~~~~~~~~~~
+
+The ``"c"`` engine writes floating point values with the shortest
+representation that reads back as the same value, like the ``"ujson"`` engine
+with ``double_precision=None``. It does not support an integer
+``double_precision`` and raises ``ValueError`` for one. The ``"ujson"``
+engine rounds to ``double_precision`` decimal places, 10 by default.
+
+.. ipython:: python
+
+   df = pd.DataFrame({"a": [1 / 3]})
+   df.to_json()
+   df.to_json(engine="c")
+
+To round values, call :meth:`DataFrame.round` before writing.
+
+This also applies to ``float32`` index and column labels. The ``"c"``
+engine writes the label ``np.float32(0.1)`` as ``"0.1"``, while the
+``"ujson"`` engine writes ``"0.10000000149011612"``.
+
+Objects without a JSON representation
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+For an object that has no JSON representation, the ``"c"`` engine raises
+``TypeError`` unless ``default_handler`` is given. The ``"ujson"`` engine
+raises for some such objects, but writes others as a JSON object of their
+attributes, which is rarely what you want.
+
+.. ipython:: python
+
+   import uuid
+
+   ser = pd.Series([uuid.UUID("12345678-1234-5678-1234-567812345678")])
+   ser.to_json(orient="records")
+   ser.to_json(orient="records", engine="c", default_handler=str)
+
+.. ipython:: python
+   :okexcept:
+
+   ser.to_json(orient="records", engine="c")
+
+An :class:`Interval` is written as an object with the keys ``"left"``, ``"right"``,
+and ``"closed"``. The ``"ujson"`` engine writes ten of its attributes.
+
+.. ipython:: python
+
+   ser = pd.Series([pd.Interval(0, 1)], dtype=object)
+   ser.to_json(orient="records")
+   ser.to_json(orient="records", engine="c")
+
+Related differences:
+
+- For some objects, such as :class:`Period`, ``pathlib.Path``, and
+  ``fractions.Fraction``, the ``"ujson"`` engine raises ``ValueError`` instead of
+  ``TypeError``. Code that catches ``ValueError`` needs to catch ``TypeError`` for the
+  ``"c"`` engine.
+- A ``default_handler`` that returns an object which is not supported either, such as
+  its argument, raises ``ValueError``. The ``"ujson"`` engine can crash the Python
+  process.
+- An object whose ``toDict`` method returns something other than a dict raises
+  ``TypeError``. The ``"ujson"`` engine writes ``null``.
+- NumPy ``float16``, ``longdouble``, and ``complex64`` scalars are written. The
+  ``"ujson"`` engine raises for them.
+- Integer categorical values with missing values are written as integers. The
+  ``"ujson"`` engine writes them as floats, which loses precision above
+  ``2**53``.
+- ``bytes`` that are not valid UTF-8 raise ``UnicodeDecodeError``. The
+  ``"ujson"`` engine reads past the end of the ``bytes`` object and writes
+  whatever it finds there (:issue:`73129`).
+
+Missing labels and labels with the same key
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+JSON object keys are strings, so :meth:`~DataFrame.to_json` converts index and
+column labels to strings when ``orient`` uses them as keys. The ``"c"`` engine
+writes a missing label as its string form: ``"nan"`` for ``NaN``, ``"<NA>"`` for
+:attr:`NA`, and ``"NaT"`` for ``NaT``. This differs from the ``"ujson"`` engine in
+the following two cases.
+
+The ``"c"`` engine writes a missing datetime, timedelta, or period label as
+``"NaT"``, or as ``"<NA>"`` for a pyarrow dtype, instead of ``"null"``.
+
+.. ipython:: python
+
+   ser = pd.Series([1, 2], index=pd.DatetimeIndex(["2020-01-01", None]))
+   ujson_text = ser.to_json(date_format="iso")
+   ujson_text
+   c_text = ser.to_json(date_format="iso", engine="c")
+   c_text
+
+A datetime index with a missing label therefore round-trips with
+``date_format="iso"``. :func:`read_json` does not recognize ``"null"`` as a missing
+label, and reads all labels of such an index as strings.
+
+.. ipython:: python
+
+   from io import StringIO
+
+   pd.read_json(StringIO(ujson_text), typ="series").index
+   pd.read_json(StringIO(c_text), typ="series").index
+
+The ``"c"`` engine writes :attr:`NA` in a ``Float64`` or pyarrow float index, or in
+a categorical index with nullable integer or float categories, as ``"<NA>"``
+instead of ``"nan"``. The keys for :attr:`NA` and ``NaN`` are therefore different.
+
+.. ipython:: python
+
+   ser = pd.Series([1, 2], index=pd.Index([1.5, None], dtype="Float64"))
+   ser.to_json()
+   ser.to_json(engine="c")
+
+When two labels are converted to the same key, such as ``1`` and ``"1"``, or
+two timestamps that differ by less than ``date_unit``, the ``"c"`` engine
+raises ``ValueError``. The ``"ujson"`` engine writes the key twice, and a
+JSON reader then keeps only one of the values.
+
+To write such data, make the labels unique first, or use an ``orient`` that
+does not write labels as keys, such as ``"split"`` or ``"values"``.
+
+Dates and times
+~~~~~~~~~~~~~~~
+
+``np.datetime64`` and ``np.timedelta64`` objects in ``object`` data are
+written like the :class:`Timestamp` or :class:`Timedelta` they convert to. The
+``"ujson"`` engine writes the integer stored in a ``np.timedelta64`` without
+regard to its unit, ``date_format``, or ``date_unit``, and raises for
+``np.datetime64`` with ``date_format="epoch"``.
+
+.. ipython:: python
+
+   ser = pd.Series([np.timedelta64(5, "D"), np.datetime64("2020")], dtype=object)
+   ser.to_json(orient="records", date_format="iso")
+   ser.to_json(orient="records", date_format="iso", engine="c")
+
+The ``"c"`` engine raises ``ValueError`` for units that :class:`Timestamp` and
+:class:`Timedelta` do not support, such as a ``np.timedelta64`` in months or years, or
+units with a multiplier like ``"10s"``. This does not depend on
+``default_handler``. A ``np.timedelta64`` without a unit is written as nanoseconds.
+
+Other differences in dates and times:
+
+- ``NaT`` values in ``object`` data are written as ``null``. The ``"ujson"``
+  engine writes ``-9223372036854775808``.
+- ``datetime.timedelta`` objects are written exactly, including ones outside the
+  range of ``timedelta64[ns]``. The ``"ujson"`` engine converts them through
+  a float, which can change the last digits, and writes ``null`` for ones
+  outside that range. With ``date_format="epoch"``, negative values are rounded
+  down. The ``"ujson"`` engine rounds them towards zero.
+- ``datetime.date`` labels outside the range of ``datetime64[ns]`` are written
+  with ``date_format="iso"``. The ``"ujson"`` engine raises.
+- With ``date_format="epoch"``, a ``datetime.date`` or ``datetime.datetime`` object that
+  does not fit in ``date_unit`` raises :class:`~pandas.errors.OutOfBoundsDatetime`. The
+  ``"ujson"`` engine raises ``OverflowError``.
+- With ``date_format="epoch"``, the ``"ujson"`` engine converts every datetime
+  column, index, and column labels to ``date_unit`` before writing, including an
+  index that ``orient`` does not write, such as with ``orient="records"``. It
+  raises when a value does not fit in ``date_unit``, even if that value is not
+  written. The ``"c"`` engine converts only the values it writes.
+- With ``orient="table"``, timedelta values are written with milliseconds,
+  such as ``"P0DT0H0M1.500S"``, and missing values as ``null``. The
+  ``"ujson"`` engine writes ``"P0DT0H0M1.5S"`` and ``"NaT"``.
+- :meth:`Series.to_json` with ``orient="split"`` and ``index=False`` writes
+  timezone-aware values with the ``"Z"`` suffix, and supports extension
+  dtypes. The ``"ujson"`` engine drops the suffix and raises for extension
+  dtypes.
+
+Other differences
+~~~~~~~~~~~~~~~~~
+
+- A :class:`DataFrame` with rows but no columns is written with one empty row
+  per row, such as ``[{},{}]`` with ``orient="records"``. The ``"ujson"``
+  engine writes no rows.
+- ``lines=True`` with ``indent`` raises ``ValueError``, since the JSON Lines
+  format requires each row on one line. The ``"ujson"`` engine writes each row
+  over several lines, and :func:`read_json` with ``lines=True`` cannot read the
+  result.
+
+.. _json_engine_migration_guide-reading:
+
+Reading JSON
+------------
+
+Invalid JSON
+~~~~~~~~~~~~
+
+The ``"c"`` engine raises ``ValueError`` for text that is not valid JSON. The
+``"ujson"`` engine accepts some invalid text:
+
+- numbers with leading zeros, such as ``007`` or ``01.5``
+- numbers without digits after the decimal point or the exponent, such as
+  ``1.`` or ``1e``, and a ``-`` without digits
+- trailing commas, such as ``{"a":1,}``
+- control characters in strings, such as an unescaped tab
+
+Both engines read the non-standard values ``NaN``, ``Infinity``, and
+``-Infinity``. The ``"c"`` engine skips a byte order mark at the start of the text, for
+which the ``"ujson"`` engine raises.
+
+The error message says what is wrong with the text, and where:
+
+.. ipython:: python
+   :okexcept:
+
+   pd.read_json(StringIO('[{"a":1 "b":2}]'), engine="c")
+
+JSON larger than 4 GB
+~~~~~~~~~~~~~~~~~~~~~
+
+The ``"c"`` engine reads a single JSON document larger than 4 GB with Python's
+:mod:`json` module, which is slower and needs much more memory. This does not apply to
+files in the JSON Lines format read with ``lines=True``, unless a single line is larger
+than 4 GB.
+
+Lone surrogates
+~~~~~~~~~~~~~~~
+
+The ``"c"`` engine keeps an escaped surrogate that is not part of a pair, such as
+``"\ud800"``. The ``"ujson"`` engine drops one from ``"\ud800"`` to ``"\udbff"``, and
+keeps the others. When PyArrow is installed, ``str`` dtype cannot hold a lone
+surrogate, and reading a column of strings with one raises ``UnicodeEncodeError``.
+
+Rows of different types
+~~~~~~~~~~~~~~~~~~~~~~~
+
+The ``"c"`` engine reads an array of rows the same way for any order of the rows. The
+``"ujson"`` engine uses the first row to decide how to read the others, and raises for
+some orders.
+
+If the rows are all objects or all arrays, the ``"c"`` engine reads ``null`` as a row of
+missing values, also with ``orient="index"``.
+
+.. ipython:: python
+
+   text = '[null,{"a":1,"b":"x"}]'
+   pd.read_json(StringIO(text))
+   pd.read_json(StringIO(text), engine="c")
+
+For any other mix of rows with an object or an array, the result has a single column of
+``object`` dtype with the rows as Python objects. With ``orient="index"``, both engines
+raise or give a deprecation warning, depending on the first row.
+
+.. ipython:: python
+
+   pd.read_json(StringIO('[{"a":1},[1,2],5]'), engine="c")
+
+:class:`MultiIndex` with ``orient="split"``
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The ``"c"`` engine reads row labels that are arrays as a :class:`MultiIndex`. The
+``"ujson"`` engine raises for them.
+
+.. ipython:: python
+
+   index = pd.MultiIndex.from_tuples([("a", 1), ("b", 2)])
+   text = pd.DataFrame({"x": [1, 2]}, index=index).to_json(orient="split")
+   pd.read_json(StringIO(text), orient="split", engine="c")
+
+The names of the levels are not part of the JSON, and dates in a level are read as
+strings or numbers.
+
+``NaN`` in ``object`` data
+~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+In a column read as ``object`` dtype, such as one with both numbers and strings
+or with lists, the ``"c"`` engine reads ``NaN`` as ``np.nan``, including inside
+lists and dicts. The ``"ujson"`` engine reads it as ``None``. Both engines read
+``null`` as ``None``.
+
+.. ipython:: python
+
+   text = '{"a":[NaN,null,1,"x"],"b":[[NaN],[null],[1],[2]]}'
+   pd.read_json(StringIO(text)).to_dict("list")
+   pd.read_json(StringIO(text), engine="c").to_dict("list")
+
+``dtype_backend``
+~~~~~~~~~~~~~~~~~
+
+The ``"c"`` engine applies ``dtype_backend`` to the index as well as to the
+columns, like :func:`read_csv`. The ``"ujson"`` engine applies it only to the
+columns.
+
+.. ipython:: python
+
+   index = pd.Index([1, 2, None], dtype="Int64")
+   text = pd.DataFrame({"a": [1, 2, 3]}, index=index).to_json()
+   pd.read_json(StringIO(text), dtype_backend="numpy_nullable").index
+   pd.read_json(StringIO(text), dtype_backend="numpy_nullable", engine="c").index
+
+When the other labels are numbers, :func:`read_json` reads the keys ``"nan"`` and
+``"<NA>"`` as missing labels. Without ``dtype_backend``, ``"<NA>"`` is read as
+:attr:`NA`, and the index has ``object`` dtype. If there is no ``"<NA>"``, the index
+has ``float64`` dtype. A ``Float64`` index with :attr:`NA` is therefore read as
+``object`` dtype when written by the ``"c"`` engine, and as ``float64`` dtype when
+written by the ``"ujson"`` engine. Use ``dtype_backend`` to read it as ``Float64``.
+
+With ``dtype_backend``, the ``"c"`` engine follows the
+``future.distinguish_nan_and_na`` option. By default both are :attr:`NA`. If the
+option is enabled, ``"nan"`` is ``NaN``, so an index with both values round-trips.
+This does not apply to ``orient="split"``, which writes both as ``null``.
+
+.. ipython:: python
+
+   with pd.option_context("future.distinguish_nan_and_na", True):
+       index = pd.Index([1.5, np.nan, pd.NA], dtype="Float64")
+       text = pd.DataFrame({"a": [1, 2, 3]}, index=index).to_json(engine="c")
+       result = pd.read_json(
+           StringIO(text), dtype_backend="numpy_nullable", engine="c"
+       )
+   text
+   result.index
+
+The ``"c"`` engine also reads integers in data with missing values exactly when
+``dtype_backend`` is given, or for ``orient="table"`` when the schema has a nullable
+integer dtype. The ``"ujson"`` engine converts them through a float, which is not
+exact above ``2**53``. The ``"c"`` engine also converts them through a float if the
+columns have different labels, such as ``{"a":{"x":1},"b":{"y":2}}``, or if the rows
+have different lengths, such as ``[[1,2],[3]]``.
+
+``precise_float``
+~~~~~~~~~~~~~~~~~
+
+The ``"c"`` engine always parses floating point values to the closest
+representable value, the default ``precise_float=True``. It raises
+``ValueError`` for ``precise_float=False``.
+
+.. ipython:: python
+   :suppress:
+
+   %xmode Context
