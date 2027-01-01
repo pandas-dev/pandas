@@ -192,8 +192,10 @@ def to_json(
         # will be ignored for orient='records' and 'values'
         index = True
 
-    if lines and orient != "records":
-        raise ValueError("'lines' keyword only valid when 'orient' is records")
+    if lines and orient not in ["records", "values"]:
+        raise ValueError(
+            "'lines' keyword only valid when 'orient' is 'records' or 'values'"
+        )
 
     if mode not in ["a", "w"]:
         msg = (

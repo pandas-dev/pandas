@@ -81,19 +81,21 @@ def write_csv_rows(
 def convert_json_to_lines(arr: str) -> str:
     """
     replace comma separated json with line feeds, paying special attention
-    to quotes & brackets
+    to quotes, braces & brackets
     """
     cdef:
         Py_ssize_t i = 0, num_open_brackets_seen = 0, length
         bint in_quotes = False, is_escaping = False
         ndarray[uint8_t, ndim=1] narr
-        unsigned char val, newline, comma, left_bracket, right_bracket, quote
-        unsigned char backslash
+        unsigned char val, newline, comma, left_brace, right_brace, quote
+        unsigned char left_bracket, right_bracket, backslash
 
     newline = ord("\n")
     comma = ord(",")
-    left_bracket = ord("{")
-    right_bracket = ord("}")
+    left_brace = ord("{")
+    right_brace = ord("}")
+    left_bracket = ord("[")
+    right_bracket = ord("]")
     quote = ord('"')
     backslash = ord("\\")
 
@@ -101,17 +103,17 @@ def convert_json_to_lines(arr: str) -> str:
     length = narr.shape[0]
     for i in range(length):
         val = narr[i]
-        if val == quote and i > 0 and not is_escaping:
+        if val == quote and not is_escaping:
             in_quotes = ~in_quotes
         if val == backslash or is_escaping:
             is_escaping = ~is_escaping
         if val == comma:  # commas that should be \n
             if num_open_brackets_seen == 0 and not in_quotes:
                 narr[i] = newline
-        elif val == left_bracket:
+        elif val == left_brace or val == left_bracket:
             if not in_quotes:
                 num_open_brackets_seen += 1
-        elif val == right_bracket:
+        elif val == right_brace or val == right_bracket:
             if not in_quotes:
                 num_open_brackets_seen -= 1
 

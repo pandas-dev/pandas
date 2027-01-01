@@ -110,6 +110,37 @@ def test_to_jsonl():
     tm.assert_frame_equal(pd.read_json(StringIO(result), lines=True), df)
 
 
+@pytest.mark.parametrize(
+    "obj, expected",
+    [
+        (pd.DataFrame([["a", True], ["b", False]]), '["a",true]\n["b",false]\n'),
+        (
+            pd.DataFrame([["[,{", [1, 2]], ['\\"],', {"c": [3, 4]}]]),
+            '["[,{",[1,2]]\n["\\\\\\"],",{"c":[3,4]}]\n',
+        ),
+        (pd.DataFrame(), "\n"),
+        (pd.Series(["a,b", "c"]), '"a,b"\n"c"\n'),
+        (pd.Series([[1, 2], [3, 4]]), "[1,2]\n[3,4]\n"),
+        (pd.Series([1, None]), "1.0\nnull\n"),
+    ],
+)
+def test_to_jsonl_orient_values(obj, expected):
+    # GH#56304
+    assert obj.to_json(orient="values", lines=True) == expected
+
+
+@pytest.mark.parametrize(
+    "values, expected",
+    [
+        (["a,b", "c"], '"a,b"\n"c"\n'),
+        ([[1, 2], [3, 4]], "[1,2]\n[3,4]\n"),
+    ],
+)
+def test_to_jsonl_series_records_nested_commas(values, expected):
+    # GH#56304
+    assert pd.Series(values).to_json(orient="records", lines=True) == expected
+
+
 def test_to_jsonl_count_new_lines():
     # GH36888
     df = pd.DataFrame([[1, 2], [1, 2]], columns=["a", "b"])
