@@ -4392,6 +4392,8 @@ class MultiIndex(Index):
             )
 
         n = len(self)
+        # An explicit null slice is equivalent to an omitted level.
+        single_outer_level = all(com.is_null_slice(key) for key in materialized[1:])
 
         def _to_bool_indexer(indexer) -> npt.NDArray[np.bool_]:
             if isinstance(indexer, slice):
@@ -4523,6 +4525,37 @@ class MultiIndex(Index):
                         #  can map one label to several level entries. The
                         #  exact-match vectorized path below cannot express
                         #  either, so resolve each label individually.
+                        repeated = False
+                        if (
+                            single_outer_level
+                            and getattr(k, "ndim", 1) == 1
+                            and not has_slice
+                            and not has_unhashable
+                            and len(k) > 1
+                        ):
+                            try:
+                                repeated = (
+                                    len(set(k)) < len(k)
+                                    or _key_isna(k, len(k)).sum() > 1
+                                )
+                            except TypeError:
+                                # Typed keys can still hold unhashable labels
+                                # (e.g. Arrow lists or NumPy void scalars).
+                                # Let _resolve_each preserve lookup errors.
+                                pass
+                        if repeated:
+                            # GH#53995 Keep the matches for each request, even
+                            # when one label picks a range (e.g. a week).
+                            parts: list[npt.NDArray[np.intp]] = []
+                            for label in k:
+                                loc = self._get_level_indexer(label, level=i)
+                                if isinstance(loc, slice):
+                                    parts.append(
+                                        np.arange(*loc.indices(n), dtype=np.intp)
+                                    )
+                                else:
+                                    parts.append(loc.nonzero()[0])
+                            return np.concatenate(parts)
                         lvl_indexer = _resolve_each(k, i, indexer, err)
                     elif len(k):
                         # GH#55786 Vectorized path: use the level's hashtable to
@@ -4554,6 +4587,7 @@ class MultiIndex(Index):
                         #  never by a code: get_indexer may have matched one to
                         #  an NA entry of the level, but the scalar path always
                         #  resolves NA to -1, so drop them to agree with it.
+                        requested = k_codes
                         k_codes = k_codes[~k_isna]
                         # GH#64807 A label can be present in the level but unused
                         #  by any code, in which case it is still a missing key.
@@ -4570,11 +4604,27 @@ class MultiIndex(Index):
                                 raise KeyError(k) from None
                             wanted = np.zeros(len(level_index) + 1, dtype=bool)
                             wanted[k_codes] = True
-                            vec_indexer = wanted[level_codes]
+                            repeated = single_outer_level and bool(
+                                np.count_nonzero(wanted) < len(k_codes)
+                            )
                         else:
+                            wanted = None
                             if not algos.isin(k_codes, level_codes).all():
                                 raise KeyError(k) from None
+                            repeated = single_outer_level and bool(
+                                duplicated(k_codes).any()
+                            )
+                        # GH#53995 A mask loses duplicate requests and their order.
+                        # Use positional indexing to preserve both, including NA labels.
+                        if single_outer_level and (repeated or na_count > 1):
+                            if na_count:
+                                requested[k_isna] = -1
+                            codes = Index(level_codes)
+                            return codes.get_indexer_non_unique(requested)[0]
+                        if wanted is None:
                             vec_indexer = algos.isin(level_codes, k_codes)
+                        else:
+                            vec_indexer = wanted[level_codes]
                         if na_count:
                             vec_indexer = vec_indexer | (level_codes == -1)
                         lvl_indexer = vec_indexer
