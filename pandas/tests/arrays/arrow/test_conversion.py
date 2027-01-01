@@ -423,6 +423,19 @@ def test_to_numpy_with_defaults(data, using_nan_is_na):
     tm.assert_numpy_array_equal(result, expected)
 
 
+@pytest.mark.parametrize(
+    "pa_type, value", [(pa.string_view(), "foo"), (pa.binary_view(), b"foo")]
+)
+def test_to_numpy_view_with_na(pa_type, value):
+    # GH#59883
+    arr = pd.array([value, None], dtype=ArrowDtype(pa_type))
+
+    result = arr.to_numpy()
+
+    expected = np.array([value, pd.NA], dtype=object)
+    tm.assert_numpy_array_equal(result, expected)
+
+
 def test_to_numpy_int_with_na(using_nan_is_na):
     # GH51227: ensure to_numpy does not convert int to float
     data = [1, None]
