@@ -598,8 +598,8 @@ class RangeIndex(Index):
             given label.
         RangeIndex.get_indexer : Computes indexer and mask for new index given
             the current index.
-        RangeIndex.get_non_unique : Returns indexer and masks for new index given
-            the current index.
+        RangeIndex.get_indexer_non_unique : Returns indexer and masks for new index
+            given the current index.
         RangeIndex.get_indexer_for : Returns an indexer even when non-unique.
 
         Examples
