@@ -42,6 +42,7 @@ from pandas.core.dtypes.common import (
     is_string_dtype,
     pandas_dtype,
 )
+from pandas.core.dtypes.dtypes import ArrowDtype
 from pandas.core.dtypes.missing import isna
 
 from pandas import (
@@ -644,11 +645,45 @@ class ParserBase:
 
         return result, na_count
 
+    @final
+    def _maybe_box_dates(self, values):
+        """
+        Convert the datetimes from ``date_converter`` to the pyarrow backend if used.
+        """
+        if (
+            self.dtype_backend == "pyarrow"
+            and values.dtype.kind == "M"
+            and not isinstance(values.dtype, ArrowDtype)
+        ):
+            return ArrowExtensionArray._from_sequence(values, dtype=values.dtype)
+        return values
+
+    @property
+    def _engine_dtype(self) -> DtypeArg | None:
+        """
+        The ``dtype`` argument, with any keys the engine added.
+        """
+        return self.dtype
+
+    @final
+    def _get_requested_dtype(self, name: Hashable, position: int) -> Dtype | None:
+        """
+        Find the ``dtype`` passed for a column, by label or else by position.
+        """
+        dtype = self._engine_dtype
+        if not isinstance(dtype, dict):
+            return cast("Dtype | None", dtype)
+        for key in (name, position):
+            if key in dtype:
+                return dtype[key]
+        return None
+
     @overload
     def _do_date_conversions(
         self,
         names: Index,
         data: DataFrame,
+        positions: Sequence[int] | None = ...,
     ) -> DataFrame: ...
 
     @overload
@@ -656,6 +691,7 @@ class ParserBase:
         self,
         names: Sequence[Hashable],
         data: Mapping[Hashable, ArrayLike],
+        positions: Sequence[int] | None = ...,
     ) -> Mapping[Hashable, ArrayLike]: ...
 
     @final
@@ -663,9 +699,20 @@ class ParserBase:
         self,
         names: Sequence[Hashable] | Index,
         data: Mapping[Hashable, ArrayLike] | DataFrame,
+        positions: Sequence[int] | None = None,
     ) -> Mapping[Hashable, ArrayLike] | DataFrame:
+        """
+        Parse the ``parse_dates`` columns of ``data``, skipping index columns.
+
+        ``positions`` gives the position in the file of each of ``names``, where
+        that differs from its position in ``names``, e.g. with ``usecols``.
+        """
         if not isinstance(self.parse_dates, list):
             return data
+        if self.dtype_backend == "pyarrow":
+            if positions is None:
+                positions = range(len(names))
+            name_to_pos = dict(zip(names, positions, strict=False))
         for colspec in self.parse_dates:
             if isinstance(colspec, int) and colspec not in data:
                 colspec = names[colspec]
@@ -680,6 +727,17 @@ class ParserBase:
                 cache_dates=self.cache_dates,
                 date_format=self.date_format,
             )
+            if self.dtype_backend == "pyarrow":
+                cast_type = self._get_requested_dtype(colspec, name_to_pos[colspec])
+                if cast_type is not None:
+                    cast_type = pandas_dtype(cast_type)
+                # dtype_backend does not override an explicit datetime64 dtype
+                if (
+                    cast_type is None
+                    or cast_type.kind != "M"
+                    or isinstance(cast_type, ArrowDtype)
+                ):
+                    result = self._maybe_box_dates(result)
             # error: Unsupported target for indexed assignment
             # ("Mapping[Hashable, ExtensionArray | ndarray[Any, Any]] | DataFrame")
             data[colspec] = result  # type: ignore[index]

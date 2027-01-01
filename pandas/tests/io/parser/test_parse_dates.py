@@ -3,6 +3,7 @@ Tests date parsing functionality for all of the
 parsers defined in parsers.py
 """
 
+from collections import defaultdict
 from datetime import (
     datetime,
     timedelta,
@@ -1330,3 +1331,191 @@ def test_parse_dates_low_memory_iso8601_reso_bump_across_chunks():
     expected = read_csv(StringIO(data), low_memory=False, **kwargs)["a"]
     tm.assert_series_equal(result, expected)
     assert result.dtype == "M8[ns]"
+
+
+@pytest.mark.parametrize(
+    "values, kwargs",
+    [
+        (["2023-12-31 12:34:56", "2000-01-01 01:23:45"], {}),
+        (["2023-12-31 12:34:56", ""], {}),
+        (["2023-12-31 12:34:56Z", "2000-01-01 01:23:45Z"], {}),
+        (["12/31/2023", "01/02/2000"], {}),
+        (["31|12|2023", "02|01|2000"], {"date_format": "%d|%m|%Y"}),
+        # the date parsing wins over a non-datetime dtype, see GH#57512
+        (["12/31/2023", "01/02/2000"], {"dtype": {"a": "str"}}),
+    ],
+)
+@pytest.mark.parametrize("column", ["a", 0])
+def test_parse_dates_dtype_backend_pyarrow(all_parsers, values, kwargs, column):
+    # GH#55422
+    pytest.importorskip("pyarrow")
+    parser = all_parsers
+    data = "a,b\n" + "".join(f"{value},1\n" for value in values)
+    result = parser.read_csv(
+        StringIO(data), parse_dates=[column], dtype_backend="pyarrow", **kwargs
+    )
+    expected = parser.read_csv(StringIO(data), parse_dates=[column], **kwargs)
+    assert expected["a"].dtype.kind == "M"
+    expected = expected.convert_dtypes(dtype_backend="pyarrow")
+    tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "dtype",
+    [
+        {"b": "datetime64[ns, UTC]"},
+        {1: "datetime64[ns, UTC]"},
+        defaultdict(
+            lambda: "datetime64[ns, UTC]", {"c": "timestamp[us, UTC][pyarrow]"}
+        ),
+    ],
+)
+@pytest.mark.parametrize("usecols", [None, [1, 2]])
+def test_parse_dates_dtype_backend_pyarrow_explicit_dtype(
+    c_parser_only, dtype, usecols
+):
+    # GH#55422 an explicit datetime dtype takes precedence over dtype_backend
+    pytest.importorskip("pyarrow")
+    data = "a,b,c\n2020-01-03 00:00Z,2020-01-01 00:00Z,2020-01-02 00:00Z\n"
+    result = c_parser_only.read_csv(
+        StringIO(data),
+        parse_dates=["b", "c"],
+        dtype=dtype,
+        dtype_backend="pyarrow",
+        usecols=usecols,
+    )
+    assert result["b"].dtype == "datetime64[ns, UTC]"
+    assert result["c"].dtype == "timestamp[us, tz=UTC][pyarrow]"
+    assert result["b"].tolist() == [pd.Timestamp("2020-01-01", tz="UTC")]
+    assert result["c"].tolist() == [pd.Timestamp("2020-01-02", tz="UTC")]
+
+
+@pytest.mark.parametrize("unit", ["us", "ns"])
+@pytest.mark.parametrize("value", ["2020-01-01 00:00Z", "01/01/2020 00:00Z"])
+def test_parse_dates_dtype_backend_pyarrow_datetime64_dtype(all_parsers, unit, value):
+    # GH#55422 the python engine does not apply the unit, but none returns pyarrow
+    pytest.importorskip("pyarrow")
+    result = all_parsers.read_csv(
+        StringIO(f"a,b\n{value},1\n"),
+        parse_dates=["a"],
+        dtype={"a": f"datetime64[{unit}, UTC]"},
+        dtype_backend="pyarrow",
+    )
+    assert isinstance(result["a"].dtype, pd.DatetimeTZDtype)
+    assert result["a"].tolist() == [pd.Timestamp("2020-01-01", tz="UTC")]
+
+
+@pytest.mark.parametrize(
+    "dtype",
+    [
+        {"a": "timestamp[ms][pyarrow]"},
+        {0: "timestamp[ms][pyarrow]"},
+        "timestamp[ms][pyarrow]",
+    ],
+)
+def test_parse_dates_dtype_backend_pyarrow_arrow_dtype(all_parsers, dtype):
+    # GH#55422 not every engine applies the unit, but none returns datetime64
+    pytest.importorskip("pyarrow")
+    result = all_parsers.read_csv(
+        StringIO("a\n12/31/2023\n01/02/2000\n"),
+        parse_dates=["a"],
+        dtype=dtype,
+        dtype_backend="pyarrow",
+    )
+    expected = pd.DataFrame(
+        {"a": pd.to_datetime(["2023-12-31", "2000-01-02"])},
+        dtype=result["a"].dtype,
+    )
+    assert isinstance(result["a"].dtype, pd.ArrowDtype)
+    tm.assert_frame_equal(result, expected)
+
+
+def test_parse_dates_dtype_backend_pyarrow_duplicate_names(c_parser_only):
+    # GH#55422 the dtype given for "a" also applies to the renamed "a.1"
+    pytest.importorskip("pyarrow")
+    result = c_parser_only.read_csv(
+        StringIO("a,a\n2020-01-01 00:00Z,2020-01-02 00:00Z\n"),
+        parse_dates=["a", "a.1"],
+        dtype={"a": "datetime64[ns, UTC]"},
+        dtype_backend="pyarrow",
+    )
+    expected = pd.DataFrame(
+        {
+            "a": pd.to_datetime(["2020-01-01"], utc=True),
+            "a.1": pd.to_datetime(["2020-01-02"], utc=True),
+        },
+        dtype="datetime64[ns, UTC]",
+    )
+    tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize("index_col", ["a", 0])
+@pytest.mark.parametrize("parse_dates", [["a"], True])
+@pytest.mark.parametrize(
+    "offset, dtype",
+    [
+        ("", "timestamp[us][pyarrow]"),
+        (" 00:00+05:00", "timestamp[us, tz=+05:00][pyarrow]"),
+    ],
+)
+def test_parse_dates_index_dtype_backend_pyarrow(
+    all_parsers, index_col, parse_dates, offset, dtype
+):
+    # GH#55422
+    pytest.importorskip("pyarrow")
+    result = all_parsers.read_csv(
+        StringIO(f"a,b\n12/31/2023{offset},1\n01/02/2000{offset},2\n"),
+        index_col=index_col,
+        parse_dates=parse_dates,
+        dtype_backend="pyarrow",
+    )
+    expected = pd.Index(
+        pd.to_datetime([f"2023-12-31{offset}", f"2000-01-02{offset}"]),
+        dtype=dtype,
+        name="a",
+    )
+    tm.assert_index_equal(result.index, expected)
+
+
+@skip_pyarrow  # rows longer than the header are not supported
+def test_parse_dates_implicit_index_dtype_backend_pyarrow(all_parsers):
+    # GH#55422
+    pytest.importorskip("pyarrow")
+    result = all_parsers.read_csv(
+        StringIO("b\n2023-12-31,1\n2000-01-02,2\n"),
+        parse_dates=True,
+        dtype_backend="pyarrow",
+    )
+    expected = pd.Index(
+        pd.to_datetime(["2023-12-31", "2000-01-02"]), dtype="timestamp[us][pyarrow]"
+    )
+    tm.assert_index_equal(result.index, expected)
+
+
+@pytest.mark.parametrize("dtype", ["datetime64[ns, UTC]", {0: "datetime64[ns, UTC]"}])
+def test_parse_dates_implicit_index_explicit_dtype(c_parser_only, dtype):
+    # GH#55422 an explicit datetime dtype takes precedence over dtype_backend
+    pytest.importorskip("pyarrow")
+    result = c_parser_only.read_csv(
+        StringIO("b\n2020-01-01 10:00Z,2020-01-01 10:00Z\n"),
+        parse_dates=True,
+        dtype=dtype,
+        dtype_backend="pyarrow",
+    )
+    expected = pd.DatetimeIndex(["2020-01-01 10:00"], dtype="datetime64[ns, UTC]")
+    tm.assert_index_equal(result.index, expected)
+
+
+def test_parse_dates_dtype_position_out_of_range(c_parser_only):
+    # GH#55422 looking up the dtype of a parse_dates column ignores other keys
+    pytest.importorskip("pyarrow")
+    result = c_parser_only.read_csv(
+        StringIO("a,b\n2020-01-01,1\n"),
+        parse_dates=["a"],
+        dtype={7: "str"},
+        dtype_backend="pyarrow",
+    )
+    expected = pd.Series(
+        [pd.Timestamp("2020-01-01")], dtype="timestamp[us][pyarrow]", name="a"
+    )
+    tm.assert_series_equal(result["a"], expected)
