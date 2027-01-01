@@ -419,6 +419,25 @@ def test_single_bin_edge_adjustment(values, threshold):
 
 
 @pytest.mark.parametrize(
+    "data, dtype",
+    [
+        ([-100, -20, 0, 35, 100], "int8"),
+        ([-128, -128], "int8"),
+        ([-20_000, 0, 20_000], "int16"),
+        ([-2_000_000_000, 0, 2_000_000_000], "int32"),
+        ([-(2**62) - 2**61, 0, 2**62 + 2**61], "int64"),
+    ],
+)
+@pytest.mark.parametrize("right", [True, False])
+def test_cut_integer_bins_range_overflows_dtype(data, dtype, right):
+    # GH#73128 the edge adjustment overflowed in the data's integer dtype
+    ser = pd.Series(data, dtype=dtype)
+    result = pd.cut(ser, 3, right=right)
+    expected = pd.cut(ser.astype("float64"), 3, right=right)
+    tm.assert_series_equal(result, expected)
+
+
+@pytest.mark.parametrize(
     "array_1_writeable,array_2_writeable", [(True, True), (True, False), (False, False)]
 )
 def test_cut_read_only(array_1_writeable, array_2_writeable):
