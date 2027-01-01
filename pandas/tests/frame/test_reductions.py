@@ -3527,3 +3527,144 @@ def test_complex_min_max_axis1_multiblock_deprecated(func):
     msg = "deprecated on complex data"
     with tm.assert_produces_warning(Pandas4Warning, match=msg):
         getattr(df, func)(axis=1)
+
+
+@pytest.mark.parametrize("method", ["var", "std", "sem"])
+@pytest.mark.parametrize("skipna", [True, False])
+@pytest.mark.parametrize("ddof", [0, 1, 2, 3])
+def test_reduce_axis1_var_std_sem_mixed_bool_numeric(method, skipna, ddof):
+    # GH#55194: mixed bool/int/float blocks used to transpose to object dtype
+    df = pd.DataFrame(
+        {
+            "a": [1, 2, 3],
+            "b": [1.5, np.nan, 3.5],
+            "c": [True, False, True],
+        }
+    )
+    assert len(df._mgr.blocks) == 3
+
+    expected_df = df.astype("float64")._consolidate()
+    assert len(expected_df._mgr.blocks) == 1
+
+    result = getattr(df, method)(axis=1, skipna=skipna, ddof=ddof)
+    expected = getattr(expected_df, method)(axis=1, skipna=skipna, ddof=ddof)
+    assert result.dtype == np.float64
+    tm.assert_series_equal(result, expected)
+
+
+@pytest.mark.parametrize("method", ["var", "std", "sem"])
+@pytest.mark.parametrize(
+    "data, common_dtype",
+    [
+        (
+            {
+                "a": np.array([1.0, 2.0, np.nan], dtype="float32"),
+                "b": [True, False, True],
+            },
+            "float32",
+        ),
+        (
+            {
+                "a": np.array([1.0, 2.0, np.nan], dtype="float32"),
+                "b": np.array([1, 2, 3], dtype="int8"),
+            },
+            "float32",
+        ),
+        (
+            {
+                "a": np.array([1e4, 2e4], dtype="float16"),
+                "b": np.array([2e4, 1e4], dtype="float16"),
+                "c": [True, False],
+            },
+            "float16",
+        ),
+        (
+            {
+                "a": np.array([1 + 2j, complex(1, np.nan), 3 + 4j], dtype="complex64"),
+                "b": [True, False, True],
+            },
+            "complex64",
+        ),
+        (
+            {
+                "a": np.array(
+                    [1 + 2j, complex(np.inf, 1), complex(1, np.inf), np.nan],
+                    dtype="complex128",
+                ),
+                "b": [1, 2, 3, 4],
+                "c": [True, False, True, False],
+            },
+            "complex128",
+        ),
+        (
+            {
+                "a": np.array([1, 4], dtype="uint64"),
+                "b": np.array([2, 5], dtype="int64"),
+                "c": [3.0, 6.0],
+            },
+            "float64",
+        ),
+    ],
+)
+def test_reduce_axis1_var_std_sem_dtypes(method, data, common_dtype):
+    # GH#55194
+    df = pd.DataFrame(data)
+    assert len(df._mgr.blocks) > 1
+
+    expected_df = df.astype(common_dtype)._consolidate()
+    assert len(expected_df._mgr.blocks) == 1
+
+    result = getattr(df, method)(axis=1)
+    expected = getattr(expected_df, method)(axis=1)
+    tm.assert_series_equal(result, expected)
+
+
+@pytest.mark.parametrize("method", ["var", "std", "sem"])
+@pytest.mark.parametrize("skipna", [True, False])
+def test_reduce_axis1_var_std_sem_multiblock_inf_and_nan(method, skipna):
+    # GH#55194: cover both multi-column and single-column blocks with inf/NaN/all-NaN
+    df = pd.DataFrame(
+        {
+            "f1": [np.inf, -np.inf, np.nan, 1.0, np.nan],
+            "f2": [1.0, np.inf, np.nan, 3.0, np.nan],
+            "f32": np.array([2.0, 1.0, np.nan, np.nan, 5.0], dtype="float32"),
+            "b1": [True, False, True, False, True],
+            "b2": [False, True, False, True, False],
+        }
+    )
+    assert len(df._mgr.blocks) == 3
+    expected_df = df.astype("float64")._consolidate()
+    assert len(expected_df._mgr.blocks) == 1
+
+    result = getattr(df, method)(axis=1, skipna=skipna)
+    expected = getattr(expected_df, method)(axis=1, skipna=skipna)
+    tm.assert_series_equal(result, expected)
+
+    # All-NaN rows across multiple float blocks
+    df_all_nan = pd.DataFrame(
+        {
+            "f64_1": [np.nan, 1.0],
+            "f64_2": [np.nan, 2.0],
+            "f32": np.array([np.nan, 3.0], dtype="float32"),
+        }
+    )
+    assert len(df_all_nan._mgr.blocks) == 2
+    expected_nan_df = df_all_nan.astype("float64")._consolidate()
+    assert len(expected_nan_df._mgr.blocks) == 1
+
+    res_nan = getattr(df_all_nan, method)(axis=1, skipna=skipna)
+    exp_nan = getattr(expected_nan_df, method)(axis=1, skipna=skipna)
+    tm.assert_series_equal(res_nan, exp_nan)
+
+
+@pytest.mark.parametrize("method", ["var", "std", "sem"])
+def test_reduce_axis1_var_std_sem_numeric_only(method):
+    # GH#55194
+    df = pd.DataFrame({"s": ["x", "y"], "i": [1, 2], "b": [True, False]})
+    expected_df = df[["i", "b"]].astype("float64")._consolidate()
+    assert len(expected_df._mgr.blocks) == 1
+
+    result = getattr(df, method)(axis=1, numeric_only=True)
+    expected = getattr(expected_df, method)(axis=1)
+    assert result.dtype == np.float64
+    tm.assert_series_equal(result, expected)

@@ -17487,6 +17487,35 @@ class DataFrame(NDFrame, OpsMixin):
                         skipna=skipna,
                         min_count=kwds.get("min_count", 0),
                     )
+                if (
+                    name in ("var", "std", "sem")
+                    and len(blocks) > 1
+                    and all(
+                        isinstance(block.values, np.ndarray)
+                        and block.values.dtype.kind in "biufc"
+                        for block in blocks
+                    )
+                ):
+                    # GH#55194: stack numeric/bool blocks into a single
+                    # F-contiguous array in their common dtype so mixed
+                    # bool/numeric frames don't transpose to object dtype,
+                    # and delegate to op for exact nanops/libalgos semantics.
+                    dtypes = [block.dtype for block in blocks]
+                    common_dtype = np.result_type(*dtypes)  # type: ignore[arg-type]
+                    if common_dtype.kind in "biu" or common_dtype == np.float16:
+                        common_dtype = np.dtype(np.float64)
+                    stacked = np.empty(
+                        (df.shape[1], len(df)), dtype=common_dtype, order="F"
+                    )
+                    pos = 0
+                    for block in blocks:
+                        bvalues = block.values
+                        assert isinstance(bvalues, np.ndarray)
+                        ncols = bvalues.shape[0]
+                        stacked[pos : pos + ncols] = bvalues
+                        pos += ncols
+                    result = op(stacked, axis=0, skipna=skipna, **kwds)
+                    return df._constructor_sliced(result, index=df.index, copy=False)
                 dtype = find_common_type(df._blk_dtypes)
                 if isinstance(dtype, ExtensionDtype):
                     # GH#54341: fastpath for EA-backed axis=1 reductions.
