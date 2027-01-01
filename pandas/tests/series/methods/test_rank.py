@@ -8,6 +8,7 @@ from pandas._libs.algos import (
     Infinity,
     NegInfinity,
 )
+from pandas.errors import Pandas4Warning
 import pandas.util._test_decorators as td
 
 import pandas as pd
@@ -190,14 +191,17 @@ class TestSeriesRank:
             )
         )
         exp_unordered = pd.Series([2.0, 4.0, 6.0, 3.0, 1.0, 5.0])
-        res = unordered.rank()
+        msg = "Ranking an unordered Categorical is deprecated"
+        with tm.assert_produces_warning(Pandas4Warning, match=msg):
+            res = unordered.rank()
         tm.assert_series_equal(res, exp_unordered)
 
         unordered1 = pd.Series([1, 2, 3, 4, 5, 6]).astype(
             CategoricalDtype([1, 2, 3, 4, 5, 6], False)
         )
         exp_unordered1 = pd.Series([1.0, 2.0, 3.0, 4.0, 5.0, 6.0])
-        res1 = unordered1.rank()
+        with tm.assert_produces_warning(Pandas4Warning, match=msg):
+            res1 = unordered1.rank()
         tm.assert_series_equal(res1, exp_unordered1)
 
         # Test na_option for rank data

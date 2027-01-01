@@ -2378,6 +2378,17 @@ class Categorical(NDArrayBackedExtensionArray, PandasObject, ObjectStringArrayMi
         """
         if axis != 0:
             raise NotImplementedError
+        if not self.ordered:
+            # GH#33245 once enforced, raise here and defer to super()._rank;
+            #  _values_for_rank can then be removed
+            warnings.warn(
+                "Ranking an unordered Categorical is deprecated and will raise a "
+                "TypeError in a future version. Use .cat.as_ordered() to rank by "
+                "the order of the categories, or cast to a non-categorical dtype "
+                "to rank by the values.",
+                Pandas4Warning,
+                stacklevel=find_stack_level(),
+            )
         vff = self._values_for_rank()
         return algorithms.rank(
             vff,
