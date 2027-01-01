@@ -133,8 +133,11 @@ class PandasExtensionDtype(ExtensionDtype):
     itemsize = 8
     base: DtypeObj | None = None
     isbuiltin = 0
-    isnative = 0
     _cache_dtypes: dict[str_type, PandasExtensionDtype] = {}
+
+    @property
+    def isnative(self) -> bool:
+        return False
 
     def __repr__(self) -> str_type:
         """
@@ -777,8 +780,12 @@ class DatetimeTZDtype(PandasExtensionDtype):
         return NaT
 
     @cache_readonly
-    def base(self) -> DtypeObj:  # type: ignore[override]
+    def base(self) -> np.dtype:  # type: ignore[override]
         return np.dtype(f"M8[{self.unit}]")
+
+    @property
+    def isnative(self) -> bool:
+        return self.base.isnative
 
     # error: Signature of "str" incompatible with supertype "PandasExtensionDtype"
     @cache_readonly

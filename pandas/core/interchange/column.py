@@ -162,7 +162,7 @@ class PandasColumn(Column):
         if isinstance(dtype, ArrowDtype):
             byteorder = dtype.numpy_dtype.byteorder
         elif isinstance(dtype, DatetimeTZDtype):
-            byteorder = dtype.base.byteorder  # type: ignore[union-attr]
+            byteorder = dtype.base.byteorder
         elif isinstance(dtype, BaseMaskedDtype):
             byteorder = dtype.numpy_dtype.byteorder
         else:
