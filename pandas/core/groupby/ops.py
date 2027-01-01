@@ -1307,9 +1307,11 @@ class BinGrouper(BaseGrouper):
     bins : the split index of binlabels to group the item of axis
     binlabels : the label list
     indexer : np.ndarray[np.intp], optional
-        the indexer created by Grouper
-        some groupers (TimeGrouper) will sort its axis and its
-        group_info is also sorted, so need the indexer to reorder
+        Sorter for resampling sorted data. Only codes_info needs to
+        restore the original order.
+    groupby_indexer : np.ndarray[np.intp], optional
+        Sorter used to compute bins when grouping the original data.
+        Restore input order in ids so all operations use the same positions.
 
     Examples
     --------
@@ -1337,10 +1339,13 @@ class BinGrouper(BaseGrouper):
         bins,
         binlabels,
         indexer=None,
+        *,
+        groupby_indexer: npt.NDArray[np.intp] | None = None,
     ) -> None:
         self.bins = ensure_int64(bins)
         self.binlabels = ensure_index(binlabels)
         self.indexer = indexer
+        self._groupby_indexer = groupby_indexer
 
         # These lengths must match, otherwise we could call agg_series
         #  with empty self.bins, which would raise later.
@@ -1381,6 +1386,10 @@ class BinGrouper(BaseGrouper):
         Generator yielding sequence of (name, subsetted object)
         for each group
         """
+        if self._groupby_indexer is not None:
+            yield from super().get_iterator(data)
+            return
+
         slicer = lambda start, edge: data.iloc[start:edge]
 
         start: np.int64 | int = 0
@@ -1396,11 +1405,18 @@ class BinGrouper(BaseGrouper):
     def indices(self):
         indices = collections.defaultdict(list)
 
+        # result_ilocs excludes the leading NaT bin.
+        offset: np.int64 | int = 0
         i: np.int64 | int = 0
         for label, bin in zip(self.binlabels, self.bins, strict=True):
             if i < bin:
-                if label is not NaT:
+                if label is NaT:
+                    offset = bin
+                elif self._groupby_indexer is None:
                     indices[label] = list(range(i, bin))
+                else:
+                    locs = self.result_ilocs[i - offset : bin - offset]
+                    indices[label] = locs.tolist()
                 i = bin
         return indices
 
@@ -1423,6 +1439,12 @@ class BinGrouper(BaseGrouper):
         else:
             ids = np.repeat(np.r_[-1, np.arange(ngroups)], rep)
         ids = ensure_platform_int(ids)
+
+        if self._groupby_indexer is not None:
+            # Map contiguous bins back to input positions, including NaT (-1).
+            original_ids = np.empty_like(ids)
+            original_ids[self._groupby_indexer] = ids
+            ids = original_ids
 
         return result_index, ids
 
