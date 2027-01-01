@@ -13581,11 +13581,46 @@ class DataFrame(NDFrame, OpsMixin):
         1  3.0  1.0 0.0
         2  3.0  1.0 NaN
         """
+        return self._combine(other, func, fill_value, overwrite)
+
+    def _combine(
+        self,
+        other: DataFrame,
+        func: Callable[[Series, Series], Series | Hashable],
+        fill_value: Scalar | None,
+        overwrite: bool,
+        *,
+        combine_first: bool = False,
+    ) -> DataFrame:
         other_idxlen = len(other.index)  # save for compare
         other_columns = other.columns
 
-        this, other = self.align(other)
-        new_index = this.index
+        take_indexer = None
+        indexers = None
+        if (
+            combine_first
+            and not self.empty
+            and any(
+                lib.is_np_dtype(dt, "iu") and dt.itemsize == 8
+                for dt in self._blk_dtypes + other._blk_dtypes
+            )
+            and (
+                self.index.dtype != other.index.dtype
+                or not self.index.equals(other.index)
+            )
+        ):
+            this, other = self.align(other, axis=1)
+            # Align row positions instead of inserting NaNs into integer data.
+            left = DataFrame(np.arange(len(self), dtype=np.intp), index=self.index)
+            right = DataFrame(np.arange(len(other), dtype=np.intp), index=other.index)
+            left.flags.allows_duplicate_labels = self.flags.allows_duplicate_labels
+            right.flags.allows_duplicate_labels = other.flags.allows_duplicate_labels
+            left, right = left.align(right, fill_value=-1)
+            new_index = left.index
+            indexers = left[0].to_numpy(), right[0].to_numpy()
+        else:
+            this, other = self.align(other)
+            new_index = this.index
 
         if other.empty and len(new_index) == len(self.index):
             return self.copy()
@@ -13599,10 +13634,34 @@ class DataFrame(NDFrame, OpsMixin):
         other = other.reindex(new_columns, axis=1)
 
         do_fill = fill_value is not None
-        result = {}
+        result: dict[int, AnyArrayLike | Hashable] = {}
         for i in range(this.shape[1]):
             series = this.iloc[:, i]
             other_series = other.iloc[:, i]
+
+            if indexers is not None:
+                lidx, ridx = indexers
+                if (
+                    lib.is_np_dtype(series.dtype, "iu")
+                    and lib.is_np_dtype(other_series.dtype, "iu")
+                    and max(series.dtype.itemsize, other_series.dtype.itemsize) == 8
+                    and np.result_type(series.dtype, other_series.dtype).kind in "iu"
+                ):
+                    # GH#60128 Neither column can contain NAs. Take from
+                    # the right only for rows absent on the left, without
+                    # introducing NaNs that would cast integers to float.
+                    if take_indexer is None:
+                        take_indexer = np.where(lidx == -1, len(self) + ridx, lidx)
+                    values = np.concatenate([series._values, other_series._values])
+                    result[i] = values.take(take_indexer)
+                    continue
+
+                series = series._reindex_with_indexers(
+                    {0: [new_index, lidx]}, allow_dups=True
+                )
+                other_series = other_series._reindex_with_indexers(
+                    {0: [new_index, ridx]}, allow_dups=True
+                )
 
             this_dtype = series.dtype
             other_dtype = other_series.dtype
@@ -13711,7 +13770,9 @@ class DataFrame(NDFrame, OpsMixin):
             )
             combined = combined.astype(other.dtypes)
         else:
-            combined = self.combine(other, combiner, overwrite=False)
+            combined = self._combine(
+                other, combiner, fill_value=None, overwrite=False, combine_first=True
+            )
 
         dtypes = {
             # Check for isinstance(..., (np.dtype, ExtensionDtype))
