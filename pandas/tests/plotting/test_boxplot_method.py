@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import itertools
+import operator
 import string
 
 import numpy as np
@@ -13,6 +14,7 @@ import pandas._testing as tm
 from pandas.tests.plotting.common import (
     _check_axes_shape,
     _check_box_return_type,
+    _check_colors,
     _check_plot_works,
     _check_ticks_props,
     _check_visible,
@@ -22,6 +24,24 @@ from pandas.io.formats.printing import pprint_thing
 
 mpl = pytest.importorskip("matplotlib")
 plt = pytest.importorskip("matplotlib.pyplot")
+
+
+# GH#57709
+BOXPLOT_RC = {
+    "boxplot.boxprops.color": "red",
+    "boxplot.whiskerprops.color": "green",
+    "boxplot.medianprops.color": "cyan",
+    "boxplot.capprops.color": "orange",
+    "patch.facecolor": "grey",
+}
+
+
+def _check_bp_colors(bp, boxes, whiskers, medians, caps, fill=None):
+    expected = {"boxes": boxes, "whiskers": whiskers, "medians": medians, "caps": caps}
+    for key, color in expected.items():
+        _check_colors(bp[key], linecolors=[color] * len(bp[key]))
+    if fill is not None:
+        _check_colors(bp["boxes"], facecolors=[fill] * len(bp["boxes"]))
 
 
 def _check_ax_limits(col, ax):
@@ -262,10 +282,10 @@ class TestDataFramePlots:
             (
                 "dark_background",
                 {
-                    "boxes": "#8dd3c7",
-                    "whiskers": "#8dd3c7",
+                    "boxes": "white",
+                    "whiskers": "white",
                     "medians": "#bfbbd9",
-                    "caps": "#8dd3c7",
+                    "caps": "white",
                 },
             ),
             (
@@ -280,12 +300,82 @@ class TestDataFramePlots:
         ],
     )
     def test_colors_in_theme(self, scheme, expected):
-        # GH: 40769
+        # GH: 40769, GH#57709
         df = pd.DataFrame(np.random.default_rng(2).random((10, 2)))
         plt.style.use(scheme)
         result = df.plot.box(return_type="dict")
         for k, v in expected.items():
             assert mpl.colors.same_color(result[k][0].get_color(), v)
+
+    @pytest.mark.parametrize("method", ["plot.box", "boxplot"])
+    @pytest.mark.parametrize("patch_artist, fill", [(False, None), (True, "grey")])
+    def test_colors_rcparams(self, method, patch_artist, fill):
+        # GH#57709
+        df = pd.DataFrame(np.random.default_rng(2).random((10, 2)))
+        mpl.rcParams.update(BOXPLOT_RC)
+        result = operator.attrgetter(method)(df)(
+            return_type="dict", patch_artist=patch_artist
+        )
+        _check_bp_colors(result, "red", "green", "cyan", "orange", fill)
+
+    @pytest.mark.parametrize("method, caps", [("plot.box", "blue"), ("boxplot", "k")])
+    @pytest.mark.parametrize(
+        "rc, edge, fill",
+        [
+            ({}, "blue", "blue"),
+            ({"boxplot.boxprops.color": "red"}, "red", "blue"),
+            ({"patch.facecolor": "grey"}, "blue", "grey"),
+            ({"patch.facecolor": (1.0, 0.0, 0.0, 0.5)}, "blue", (1.0, 0.0, 0.0, 0.5)),
+        ],
+    )
+    def test_colors_rcparams_default(self, method, caps, rc, edge, fill):
+        # GH#57709 rcParams left at Matplotlib's default keep the pandas colors
+        df = pd.DataFrame(np.random.default_rng(2).random((10, 2)))
+        mpl.rcParams["axes.prop_cycle"] = mpl.cycler(color=["blue", "red", "green"])
+        mpl.rcParams.update(rc)
+        result = operator.attrgetter(method)(df)(return_type="dict", patch_artist=True)
+        _check_bp_colors(result, edge, "blue", "green", caps, fill)
+
+    @pytest.mark.parametrize("method", ["plot.box", "boxplot"])
+    @pytest.mark.parametrize(
+        "color, expected",
+        [
+            ("blue", ["blue", "blue", "blue", "blue", "blue"]),
+            ({"boxes": "blue"}, ["blue", "green", "cyan", "orange", "blue"]),
+            ({"caps": "blue"}, ["red", "green", "cyan", "blue", "grey"]),
+        ],
+    )
+    def test_color_kwd_overrides_rcparams(self, method, color, expected):
+        # GH#57709
+        df = pd.DataFrame(np.random.default_rng(2).random((10, 2)))
+        mpl.rcParams.update(BOXPLOT_RC)
+        result = operator.attrgetter(method)(df)(
+            return_type="dict", patch_artist=True, color=color
+        )
+        _check_bp_colors(result, *expected)
+
+    @pytest.mark.parametrize("method", ["plot.box", "boxplot"])
+    def test_props_kwd_overrides_rcparams(self, method):
+        # GH#57709
+        df = pd.DataFrame(np.random.default_rng(2).random((10, 2)))
+        mpl.rcParams.update(BOXPLOT_RC)
+        result = operator.attrgetter(method)(df)(
+            return_type="dict",
+            patch_artist=True,
+            boxprops={"edgecolor": "blue", "facecolor": "yellow"},
+            whiskerprops={"color": "blue"},
+            medianprops={"color": "blue"},
+            capprops={"color": "blue"},
+        )
+        _check_bp_colors(result, "blue", "blue", "blue", "blue", "yellow")
+
+    def test_colormap_overrides_rcparams(self):
+        # GH#57709
+        df = pd.DataFrame(np.random.default_rng(2).random((10, 2)))
+        mpl.rcParams.update(BOXPLOT_RC)
+        result = df.plot.box(return_type="dict", patch_artist=True, colormap="jet")
+        first, _, last = mpl.colormaps["jet"](np.linspace(0, 1, 3))
+        _check_bp_colors(result, first, first, last, first, first)
 
     @pytest.mark.parametrize(
         "dict_colors, msg",

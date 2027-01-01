@@ -4,6 +4,7 @@ during parsing for all of the parsers defined in parsers.py
 """
 
 import csv
+from functools import partial
 from io import StringIO
 
 import pytest
@@ -204,3 +205,44 @@ def test_unbalanced_quoting(all_parsers, balanced, request):
 
         with pytest.raises(ParserError, match=msg):
             parser.read_csv(StringIO(data))
+
+
+@pytest.mark.parametrize(
+    "nrows, block_size",
+    [
+        (3, 24),  # gave corrupted values
+        (50, 64),  # raised
+    ],
+)
+@pytest.mark.parametrize("escaped", [False, True])
+def test_newlines_in_values_across_blocks_pyarrow(
+    pyarrow_parser_only, monkeypatch, nrows, block_size, escaped
+):
+    # GH#59009 a newline inside a value straddling a pyarrow block boundary
+    pa_csv = pytest.importorskip("pyarrow.csv")
+    # shrink the blocks from the default 1 MiB so that little data is needed
+    monkeypatch.setattr(
+        pa_csv, "ReadOptions", partial(pa_csv.ReadOptions, block_size=block_size)
+    )
+    parser = pyarrow_parser_only
+    expected = pd.DataFrame({"text": ["ab\ncd"] * nrows, "i": range(nrows)})
+    if escaped:
+        data = "text,i\n" + "".join(f"ab\\\ncd,{i}\n" for i in range(nrows))
+        kwargs = {"escapechar": "\\"}
+    else:
+        data = expected.to_csv(index=False)
+        kwargs = {}
+
+    result = parser.read_csv(StringIO(data), **kwargs)
+    tm.assert_frame_equal(result, expected)
+
+
+def test_quoted_newline_in_skipped_header_pyarrow(pyarrow_parser_only):
+    # GH#59009 the header row replaced by names was skipped only up to its
+    #  quoted newline, leaking the rest into the data
+    parser = pyarrow_parser_only
+    data = '"a\nb",c\n1,2\n3,4\n'
+
+    result = parser.read_csv(StringIO(data), names=["x", "y"], header=0)
+    expected = pd.DataFrame({"x": [1, 3], "y": [2, 4]})
+    tm.assert_frame_equal(result, expected)
