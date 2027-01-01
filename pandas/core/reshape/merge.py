@@ -92,6 +92,7 @@ from pandas.core.indexes.base import maybe_sequence_to_range
 from pandas.core.sorting import (
     get_group_index,
     is_int64_overflow_possible,
+    lexsort_indexer,
 )
 
 if TYPE_CHECKING:
@@ -1436,6 +1437,17 @@ class _MergeOperation:
             join_index, left_indexer, right_indexer = left_ax.join(
                 right_ax, how=self.how, return_indexers=True, sort=self.sort
             )
+            sort = self.sort or self.how == "outer"
+            if left_ax._is_multi and not right_ax._is_multi:
+                if self.how in ("right", "outer"):
+                    join_index, left_indexer, right_indexer = _append_unmatched_keys(
+                        join_index, left_indexer, right_indexer, right_ax, sort
+                    )
+            elif right_ax._is_multi and not left_ax._is_multi:
+                if self.how in ("left", "outer"):
+                    join_index, right_indexer, left_indexer = _append_unmatched_keys(
+                        join_index, right_indexer, left_indexer, left_ax, sort
+                    )
 
         elif self.right_index and self.how == "left":
             join_index, left_indexer, right_indexer = _left_join_on_index(
@@ -2210,6 +2222,89 @@ def get_join_indexers_non_unique(
     elif how == "outer":
         lidx, ridx = libjoin.full_outer_join(lkey, rkey, count)
     return lidx, ridx
+
+
+def _append_unmatched_keys(
+    join_index: Index,
+    multi_indexer: npt.NDArray[np.intp] | None,
+    flat_indexer: npt.NDArray[np.intp] | None,
+    flat: Index,
+    sort: bool,
+) -> tuple[Index, npt.NDArray[np.intp] | None, npt.NDArray[np.intp] | None]:
+    """
+    Add the entries of ``flat`` that a join with a MultiIndex left out.
+
+    ``Index.join`` between a flat Index and a MultiIndex only aligns the flat
+    Index to a level of the MultiIndex, so entries of ``flat`` that are not in
+    that level are missing from the result. They are added here, with missing
+    values in the other levels.
+
+    Parameters
+    ----------
+    join_index : Index
+        Result of joining ``flat`` and the MultiIndex.
+    multi_indexer : np.ndarray[np.intp] or None
+        Positions of ``join_index`` in the MultiIndex.
+    flat_indexer : np.ndarray[np.intp] or None
+        Positions of ``join_index`` in ``flat``.
+    flat : Index
+        The flat Index, whose entries all have to be in the result.
+    sort : bool
+        Whether to sort by the joined level after adding entries.
+
+    Returns
+    -------
+    join_index : Index
+    multi_indexer : np.ndarray[np.intp] or None
+    flat_indexer : np.ndarray[np.intp] or None
+    """
+    if flat_indexer is None:
+        return join_index, multi_indexer, flat_indexer
+
+    unmatched = np.ones(len(flat), dtype=bool)
+    unmatched[flat_indexer[flat_indexer != -1]] = False
+    if not unmatched.any():
+        return join_index, multi_indexer, flat_indexer
+
+    assert isinstance(join_index, MultiIndex)
+    if multi_indexer is None:
+        multi_indexer = np.arange(len(join_index), dtype=np.intp)
+    if len({len(multi_indexer), len(flat_indexer), *map(len, join_index.codes)}) > 1:
+        # GH#60908 Index.join misaligned the rows, do not add to them
+        raise ValueError(
+            "Cannot join an Index with a MultiIndex that has missing values "
+            "in the joined level"
+        )
+    positions = unmatched.nonzero()[0]
+    keys = flat.take(positions)
+    missing = np.full(len(keys), -1, dtype=np.intp)
+
+    # The joined level already has the unmatched keys, only their codes are missing
+    joined_level = join_index.names.index(flat.name)
+    key_codes = join_index.levels[joined_level].get_indexer_for(keys)
+    key_codes[isna(keys)] = -1
+    codes = [
+        np.concatenate([level_codes, key_codes if i == joined_level else missing])
+        for i, level_codes in enumerate(join_index.codes)
+    ]
+
+    result = MultiIndex(
+        levels=join_index.levels,
+        codes=codes,
+        names=join_index.names,
+        verify_integrity=False,
+    )
+    multi_indexer = np.concatenate([multi_indexer, missing])
+    flat_indexer = np.concatenate([flat_indexer, positions])
+    if sort:
+        result = result._sort_levels_monotonic()
+        order = lexsort_indexer(
+            [result.codes[joined_level]], na_position="last", codes_given=True
+        )
+        result = result.take(order)
+        multi_indexer = multi_indexer.take(order)
+        flat_indexer = flat_indexer.take(order)
+    return result, multi_indexer, flat_indexer
 
 
 def restore_dropped_levels_multijoin(
