@@ -135,6 +135,21 @@ class CParserWrapper(ParserBase):
         if self._reader.header is None:
             self.names = None
         else:
+            # index_col counts positions within usecols, but the header rows
+            # cover every column of the file
+            file_index_col = None
+            if (
+                len(self._reader.header) > 1
+                and self.usecols_dtype == "integer"
+                and self.index_col is not None
+            ):
+                used = sorted(self.usecols)
+                if (
+                    used[0] >= 0
+                    and used[-1] < len(self._reader.header[0])
+                    and all(ic < len(used) for ic in self.index_col)
+                ):
+                    file_index_col = [used[ic] for ic in self.index_col]
             (
                 self.names,
                 self.index_names,
@@ -144,6 +159,7 @@ class CParserWrapper(ParserBase):
                 self._reader.header,
                 self.index_names,
                 passed_names,
+                index_col=file_index_col,
             )
 
         if self.names is None:

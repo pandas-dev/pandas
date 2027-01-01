@@ -143,10 +143,6 @@ class ParserBase:
         # validate header options for mi
         self.header = kwds.get("header")
         if is_list_like(self.header, allow_sets=False):
-            if kwds.get("usecols"):
-                raise ValueError(
-                    "cannot specify usecols when specifying a multi-index header"
-                )
             if kwds.get("names"):
                 raise ValueError(
                     "cannot specify names when specifying a multi-index header"
@@ -171,6 +167,15 @@ class ParserBase:
         self._first_chunk = True
 
         self.usecols, self.usecols_dtype = _validate_usecols_arg(kwds["usecols"])
+        if (
+            is_list_like(self.header, allow_sets=False)
+            and self.usecols is not None
+            and self.usecols_dtype not in ("integer", "empty")
+        ):
+            raise ValueError(
+                "usecols must only contain integers of column positions "
+                "when specifying a multi-index header"
+            )
 
         # Fallback to error to pass a sketchy test(test_override_set_noconvert_columns)
         # Normally, this arg would get pre-processed earlier on
@@ -248,6 +253,7 @@ class ParserBase:
         header,
         index_names: Sequence[Hashable] | None,
         passed_names: bool = False,
+        index_col: list[int] | None = None,
     ) -> tuple[
         Sequence[Hashable], Sequence[Hashable] | None, Sequence[Hashable] | None, bool
     ]:
@@ -263,6 +269,9 @@ class ParserBase:
             The names of the future index
         passed_names: bool, default False
             A flag specifying if names where passed
+        index_col: list of int, optional
+            Positions of the index columns in the header rows, if they differ
+            from ``self.index_col`` (e.g. when ``usecols`` is given)
 
         """
         if len(header) < 2:
@@ -271,7 +280,9 @@ class ParserBase:
         # the names are the tuples of the header that are not the index cols
         # 0 is the name of the index, assuming index_col is a list of column
         # numbers
-        ic = self.index_col
+        if index_col is None:
+            index_col = self.index_col
+        ic = index_col
         if ic is None:
             ic = []
 
@@ -281,7 +292,7 @@ class ParserBase:
 
         # clean the index_names
         index_names = header.pop(-1)
-        index_names, _, _ = self._clean_index_names(index_names, self.index_col)
+        index_names, _, _ = self._clean_index_names(index_names, index_col)
 
         # extract the columns
         field_count = len(header[0])
