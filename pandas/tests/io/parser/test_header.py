@@ -9,10 +9,18 @@ from io import StringIO
 import numpy as np
 import pytest
 
-from pandas.errors import ParserError
+from pandas.errors import (
+    Pandas4Warning,
+    ParserError,
+)
 
 import pandas as pd
 import pandas._testing as tm
+
+# GH#72210 these tests still exercise the deprecated 'names' argument
+pytestmark = pytest.mark.filterwarnings(
+    "ignore:The 'names' argument is deprecated:pandas.errors.Pandas4Warning"
+)
 
 xfail_pyarrow = pytest.mark.usefixtures("pyarrow_xfail")
 skip_pyarrow = pytest.mark.usefixtures("pyarrow_skip")
@@ -838,12 +846,113 @@ b,j,y
     tm.assert_frame_equal(result, expected)
 
 
+def test_names_deprecated(all_parsers):
+    # GH#72210
+    parser = all_parsers
+    msg = "The 'names' argument is deprecated.*'Handling \"bad\" lines' in the IO"
+    expected = pd.DataFrame({"a": [1], "b": [2]})
+
+    result = parser.read_csv_check_warnings(
+        Pandas4Warning, msg, StringIO("1,2"), names=["a", "b"]
+    )
+    tm.assert_frame_equal(result, expected)
+
+    result = parser.read_table_check_warnings(
+        Pandas4Warning, msg, StringIO("1\t2"), names=["a", "b"]
+    )
+    tm.assert_frame_equal(result, expected)
+
+    result = parser.read_csv_check_warnings(
+        Pandas4Warning, msg, StringIO("1,2"), names=["a", "b"], header=None
+    )
+    tm.assert_frame_equal(result, expected)
+
+    with tm.assert_produces_warning(None):
+        result = parser.read_csv(StringIO("a,b\n1,2"), names=None)
+    tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "data, kwargs, advised, msg",
+    [
+        (
+            "1,2\n3,4",
+            {"dtype": {"a": str}},
+            {"header": None, "dtype": {0: str}},
+            r"Pass header=None and set the labels.*by column position\. ",
+        ),
+        (
+            "1,2\n3,4",
+            {"header": None, "dtype": {"a": str}},
+            {"header": None, "dtype": {0: str}},
+            r"version\. Set the labels.*by column position\. ",
+        ),
+        (
+            "x,y\n1,2\n3,4",
+            {"header": 0, "dtype": {"a": str}},
+            {"header": 0, "dtype": {0: str}},
+            r"version\. Set the labels.*own header labels\.",
+        ),
+        (
+            "x,y\n1,2\n3,4",
+            {"header": 0, "dtype": {"a": str}},
+            {"header": 0, "dtype": {"x": str}},
+            r"version\. Set the labels.*own header labels\.",
+        ),
+    ],
+)
+def test_names_deprecated_recipe(all_parsers, data, kwargs, advised, msg, request):
+    # GH#72210 following the warning's advice gives the same result
+    parser = all_parsers
+    if parser.engine == "pyarrow" and advised == {"header": 0, "dtype": {0: str}}:
+        request.applymarker(
+            pytest.mark.xfail(
+                reason="pyarrow ignores positional dtype keys", strict=True
+            )
+        )
+    expected = parser.read_csv_check_warnings(
+        Pandas4Warning, msg, StringIO(data), names=["a", "b"], **kwargs
+    )
+    result = parser.read_csv(StringIO(data), **advised)
+    result.columns = ["a", "b"]
+    tm.assert_frame_equal(result, expected)
+
+
+def test_names_deprecated_recipe_index_col(all_parsers):
+    # GH#72210 names also labels the index, so the recipe sets index.names
+    parser = all_parsers
+    data = "i,1,2\nj,3,4"
+    expected = parser.read_csv_check_warnings(
+        Pandas4Warning,
+        "The 'names' argument is deprecated",
+        StringIO(data),
+        names=["idx", "a", "b"],
+        index_col=0,
+    )
+    result = parser.read_csv(StringIO(data), header=None, index_col=0)
+    result.index.names = ["idx"]
+    result.columns = ["a", "b"]
+    tm.assert_frame_equal(result, expected)
+
+
+def test_read_fwf_names_deprecated():
+    # GH#72210
+    # the bad-lines section pads csv rows, which does not apply to fixed widths
+    msg = r"The 'names' argument is deprecated.*by column position\.$"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        result = pd.read_fwf(StringIO("1 2"), names=["a", "b"])
+    tm.assert_frame_equal(result, pd.DataFrame({"a": [1], "b": [2]}))
+
+
 def test_tuple_names_no_warning_pyarrow(pyarrow_parser_only):
     # GH#18484 names= is user-passed but becomes a MultiIndex already
     parser = pyarrow_parser_only
     tuples = [(0, 1), (3, 4)]
-    with tm.assert_produces_warning(None):
-        result = parser.read_csv(
-            StringIO("1,2\n3,4"), names=tuples, dtype={(0, 1): float}
-        )
+    result = parser.read_csv_check_warnings(
+        Pandas4Warning,
+        "The 'names' argument is deprecated",
+        StringIO("1,2\n3,4"),
+        names=tuples,
+        dtype={(0, 1): float},
+    )
     tm.assert_index_equal(result.columns, pd.MultiIndex.from_tuples(tuples))
