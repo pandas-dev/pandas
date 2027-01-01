@@ -61,6 +61,7 @@ from pandas.core.dtypes.common import (
     is_float,
     is_integer,
     is_list_like,
+    is_string_dtype,
     pandas_dtype,
 )
 from pandas.core.dtypes.dtypes import ArrowDtype
@@ -974,6 +975,7 @@ def _read_csv_chunks(
             index_engine._str_is_text
             and dtype is not None
             and not isinstance(dtype, dict)
+            and is_string_dtype(dtype)
         ):
             # only the workers know which index values were quoted
             return None
@@ -1760,9 +1762,10 @@ def read_csv(
         in ``quotechar``, ``delimiter``,
         or ``lineterminator``.
         With ``csv.QUOTE_NONNUMERIC``, quoted values are read as text unless
-        ``dtype``, ``converters``, ``true_values`` or ``false_values`` says
-        otherwise. Quoted missing values are still read as ``NaN``. With the C
-        engine, one quoted value makes the whole column text.
+        ``dtype``, ``converters``, ``true_values``, ``false_values`` or, for an
+        index, ``parse_dates`` says otherwise. Quoted missing values are still
+        read as ``NaN``. With the C engine, one quoted value makes the whole
+        column text.
     doublequote : bool, default True
         When ``quotechar`` is specified and ``quoting`` is not ``QUOTE_NONE``, indicate
         whether or not to interpret two consecutive ``quotechar`` elements INSIDE a
@@ -2390,9 +2393,10 @@ def read_table(
         in ``quotechar``, ``delimiter``,
         or ``lineterminator``.
         With ``csv.QUOTE_NONNUMERIC``, quoted values are read as text unless
-        ``dtype``, ``converters``, ``true_values`` or ``false_values`` says
-        otherwise. Quoted missing values are still read as ``NaN``. With the C
-        engine, one quoted value makes the whole column text.
+        ``dtype``, ``converters``, ``true_values``, ``false_values`` or, for an
+        index, ``parse_dates`` says otherwise. Quoted missing values are still
+        read as ``NaN``. With the C engine, one quoted value makes the whole
+        column text.
     doublequote : bool, default True
        When ``quotechar`` is specified and ``quoting`` is not ``QUOTE_NONE``, indicate
        whether or not to interpret two consecutive ``quotechar`` elements INSIDE a

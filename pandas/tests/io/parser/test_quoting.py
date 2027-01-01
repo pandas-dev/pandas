@@ -235,6 +235,21 @@ def test_quote_nonnumeric_roundtrip_missing(all_parsers):
 
 
 @xfail_pyarrow  # ValueError: The 'quoting' option is not supported
+def test_quote_nonnumeric_roundtrip_missing_multiindex(all_parsers):
+    # GH#35713
+    parser = all_parsers
+    index = pd.MultiIndex.from_arrays(
+        [[1.5, np.nan, 2.0], ["01", "02", np.nan]], names=["i", "j"]
+    )
+    df = pd.DataFrame({"a": [1.0, 2.0, 3.0]}, index=index)
+    data = df.to_csv(quoting=csv.QUOTE_NONNUMERIC)
+    result = parser.read_csv(
+        StringIO(data), quoting=csv.QUOTE_NONNUMERIC, index_col=["i", "j"]
+    )
+    tm.assert_frame_equal(result, df)
+
+
+@xfail_pyarrow  # ValueError: The 'quoting' option is not supported
 @pytest.mark.parametrize("dtype", ["int64", "float64", "Int64", {"a": "int64"}])
 def test_quote_nonnumeric_explicit_dtype(all_parsers, dtype):
     # GH#35713 an explicit dtype still converts quoted values
@@ -386,6 +401,21 @@ def test_quote_nonnumeric_index_text_dtype(all_parsers, dtype, index_col):
     )
     expected = pd.DataFrame({"i": ["01", "02"], "j": ["03", "04"]})
     expected = expected.set_index(index_col).index
+    tm.assert_index_equal(result.index, expected)
+
+
+@xfail_pyarrow  # ValueError: The 'quoting' option is not supported
+def test_quote_nonnumeric_index_category_dtype(all_parsers):
+    # GH#35713
+    parser = all_parsers
+    data = '"i","a"\n"007",1\n"010",2'
+    result = parser.read_csv(
+        StringIO(data),
+        quoting=csv.QUOTE_NONNUMERIC,
+        index_col="i",
+        dtype={"i": "category"},
+    )
+    expected = pd.CategoricalIndex(["007", "010"], name="i")
     tm.assert_index_equal(result.index, expected)
 
 

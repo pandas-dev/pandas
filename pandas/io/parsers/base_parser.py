@@ -42,6 +42,7 @@ from pandas.core.dtypes.common import (
     is_string_dtype,
     pandas_dtype,
 )
+from pandas.core.dtypes.dtypes import CategoricalDtype
 from pandas.core.dtypes.missing import isna
 
 from pandas import (
@@ -173,8 +174,8 @@ class ParserBase:
         # Set by the engines when a str they produced was quoted in the file and
         # so is text whatever it looks like (quoting=csv.QUOTE_NONNUMERIC).
         self._str_is_text = False
-        # The index levels where that also holds if dtype is str or object; None
-        # means all.  The C engine then returns unquoted values as str too.
+        # The index levels where that also holds if a dtype is given; None means
+        # all.  With dtype=object the C engine returns unquoted values as str too.
         self._quoted_levels: set[int] | None = None
 
         self.usecols, self.usecols_dtype = _validate_usecols_arg(kwds["usecols"])
@@ -459,15 +460,18 @@ class ParserBase:
             index_dtype = cast_type
             if cast_type is None and not isinstance(self.dtype, dict):
                 index_dtype = self.dtype
+            dtype_allows_text = index_dtype is None
+            if index_dtype is not None and (
+                self._quoted_levels is None or i in self._quoted_levels
+            ):
+                index_dtype = pandas_dtype(index_dtype)
+                dtype_allows_text = is_string_dtype(index_dtype) or (
+                    isinstance(index_dtype, CategoricalDtype)
+                    and index_dtype.categories is None
+                )
             # date_converter returns str for unquoted values that are not dates
             is_text = (
-                (
-                    index_dtype is None
-                    or (
-                        is_string_dtype(index_dtype)
-                        and (self._quoted_levels is None or i in self._quoted_levels)
-                    )
-                )
+                dtype_allows_text
                 and not index_converter
                 and not self._should_parse_dates(i)
                 and is_object_dtype(arr.dtype)
