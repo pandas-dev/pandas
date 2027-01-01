@@ -63,6 +63,20 @@ class NumericOps:
         assert arr.searchsorted(np.nan, side="left") == 10
         assert arr.searchsorted(np.nan, side="right") == 10
 
+    def test_searchsorted_integer_precision(self, dtype):
+        # GH#73214: integer values above 2**53 were promoted to float64 by
+        # numpy, which rounds and gives wrong insertion points
+        if dtype not in ("Int64", "UInt64"):
+            # float64 cannot represent values above 2**53 exactly
+            pytest.skip("not an integer dtype")
+
+        v = 2**53 + 1
+        arr = pd.array([2**53, v, 2**53 + 2], dtype=dtype)
+
+        assert arr.searchsorted(v) == 1
+        exp = np.array([1], dtype=np.intp)
+        tm.assert_numpy_array_equal(arr.searchsorted([v]), exp)
+
     def test_no_shared_mask(self, data):
         result = data + 1
         assert not tm.shares_memory(result, data)

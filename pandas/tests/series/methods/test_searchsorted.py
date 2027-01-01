@@ -34,6 +34,21 @@ class TestSeriesSearchSorted:
         exp = np.array([3, 4], dtype=np.intp)
         tm.assert_numpy_array_equal(res, exp)
 
+    @pytest.mark.parametrize("dtype", ["uint64", "UInt64", "Int64"])
+    def test_searchsorted_integer_precision(self, dtype):
+        # GH#73214: values above 2**53 were promoted to float64 by numpy,
+        # which rounds and gives wrong insertion points
+        v = 2**53 + 1
+        ser = pd.Series([2**53, v, 2**53 + 2], dtype=dtype)
+
+        res = ser.searchsorted(v)
+        assert is_scalar(res)
+        assert res == 1
+
+        res = ser.searchsorted([v])
+        exp = np.array([1], dtype=np.intp)
+        tm.assert_numpy_array_equal(res, exp)
+
     def test_searchsorted_datetime64_scalar(self):
         ser = pd.Series(pd.date_range("20120101", periods=10, freq="2D"))
         val = pd.Timestamp("20120102")
