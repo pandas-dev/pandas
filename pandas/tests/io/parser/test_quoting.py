@@ -371,6 +371,25 @@ def test_quote_nonnumeric_index_dtype(all_parsers, dtype):
 
 
 @xfail_pyarrow  # ValueError: The 'quoting' option is not supported
+@pytest.mark.parametrize("dtype", [str, object])
+@pytest.mark.parametrize("index_col", ["i", ["i", "j"]])
+def test_quote_nonnumeric_index_text_dtype(all_parsers, dtype, index_col):
+    # GH#35713 asking for text does not convert a quoted index either
+    parser = all_parsers
+    data = '"x","i","j","a"\n0,"01","03","b"\n0,"02","04","c"'
+    result = parser.read_csv(
+        StringIO(data),
+        quoting=csv.QUOTE_NONNUMERIC,
+        usecols=["i", "j", "a"],
+        index_col=index_col,
+        dtype=dtype,
+    )
+    expected = pd.DataFrame({"i": ["01", "02"], "j": ["03", "04"]})
+    expected = expected.set_index(index_col).index
+    tm.assert_index_equal(result.index, expected)
+
+
+@xfail_pyarrow  # ValueError: The 'quoting' option is not supported
 def test_quote_nonnumeric_unquoted_index_object_dtype(all_parsers):
     # GH#35713 the C engine returns str for every value with dtype=object, which
     #  does not mean that they were quoted

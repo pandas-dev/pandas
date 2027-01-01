@@ -173,6 +173,9 @@ class ParserBase:
         # Set by the engines when a str they produced was quoted in the file and
         # so is text whatever it looks like (quoting=csv.QUOTE_NONNUMERIC).
         self._str_is_text = False
+        # The index levels where that also holds if dtype is str or object; None
+        # means all.  The C engine then returns unquoted values as str too.
+        self._quoted_levels: set[int] | None = None
 
         self.usecols, self.usecols_dtype = _validate_usecols_arg(kwds["usecols"])
 
@@ -458,7 +461,13 @@ class ParserBase:
                 index_dtype = self.dtype
             # date_converter returns str for unquoted values that are not dates
             is_text = (
-                index_dtype is None
+                (
+                    index_dtype is None
+                    or (
+                        is_string_dtype(index_dtype)
+                        and (self._quoted_levels is None or i in self._quoted_levels)
+                    )
+                )
                 and not index_converter
                 and not self._should_parse_dates(i)
                 and is_object_dtype(arr.dtype)

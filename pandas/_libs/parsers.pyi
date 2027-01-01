@@ -37,6 +37,7 @@ class _PendingStringColumn:
 
 class TextReader:
     unnamed_cols: set[str]
+    quoted_cols: set[int]
     table_width: int  # int64_t
     leading_cols: int  # int64_t
     header: list[list[int]]  # non-negative integers

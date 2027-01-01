@@ -325,6 +325,8 @@ quoting : int or ``csv.QUOTE_*`` instance, default ``0``
   ``QUOTE_NONE`` (3).
   With ``QUOTE_NONNUMERIC``, quoted values are read as text unless
   ``dtype``, ``converters``, ``true_values`` or ``false_values`` says otherwise.
+  Quoted missing values are still read as ``NaN``. With the C engine, one quoted
+  value makes the whole column text.
 doublequote : boolean, default ``True``
    When ``quotechar`` is specified and ``quoting`` is not ``QUOTE_NONE``,
    indicate whether or not to interpret two consecutive ``quotechar`` elements

@@ -2537,3 +2537,18 @@ def test_quote_nonnumeric_parallel(tmp_path, monkeypatch, threads):
     expected = df.astype({col: "float64" for col in df.columns if col[0] == "i"})
     expected["i0"] = df["i0"].astype(str)
     tm.assert_frame_equal(result, expected)
+
+
+def test_quote_nonnumeric_parallel_index(tmp_path, monkeypatch):
+    # GH#35713 dtype=object does not turn a quoted index into numbers
+    df = _blocked_frame()
+    df["i0"] = df["i0"].astype(str)
+    path = tmp_path / "quoted.csv"
+    df.to_csv(path, index=False, quoting=csv.QUOTE_NONNUMERIC)
+    monkeypatch.setattr(_readers, "_PARALLEL_READ_MIN_BYTES", 1)
+
+    with pd.option_context("mode.max_threads", 6):
+        result = pd.read_csv(
+            path, quoting=csv.QUOTE_NONNUMERIC, index_col="i0", dtype=object
+        )
+    tm.assert_index_equal(result.index, pd.Index(df["i0"]))

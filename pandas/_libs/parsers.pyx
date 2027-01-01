@@ -513,6 +513,8 @@ cdef class TextReader:
         object dtype
         object usecols
         set unnamed_cols  # set[str]
+        # columns of the last read that hold a quoted value; see _has_quoted_value
+        set quoted_cols  # set[int]
         str dtype_backend
 
     def __cinit__(self, source,
@@ -676,6 +678,7 @@ cdef class TextReader:
         self.warning_sink = warning_sink
         self.na_left_literal = False
         self.convert_only = None
+        self.quoted_cols = set()
 
         # None by identity, not in the tuple; see tzconversion.pyx (GH#66939)
         if float_precision is None or float_precision in (
@@ -1035,6 +1038,7 @@ cdef class TextReader:
         self._check_not_closed()
         # Don't care about memory usage
         self.low_memory_chunking = False
+        self.quoted_cols = set()
         columns = self._read_rows(rows, self.trim_after_read)
 
         return columns
@@ -1052,6 +1056,7 @@ cdef class TextReader:
 
         self._check_not_closed()
         self.low_memory_chunking = True
+        self.quoted_cols = set()
         self.deferred_cat_cols = {}
         self.deferred_text_cat_cols = set()
 
@@ -1369,12 +1374,13 @@ cdef class TextReader:
 
             # GH#35713 quoted values are text, so only true_values and
             #  false_values can convert the column
-            is_text = (
-                col_dtype is None
-                and i not in self.noconvert
-                and _has_quoted_value(self.parser, i, start, end,
-                                      na_filter, na_hashset)
-            )
+            is_text = False
+            if (i not in self.noconvert
+                    and (col_dtype is None or col_dtype.kind in "OU")
+                    and _has_quoted_value(self.parser, i, start, end,
+                                          na_filter, na_hashset)):
+                self.quoted_cols.add(i)
+                is_text = col_dtype is None
 
             if (numeric_ok and col_dtype is None and not is_text
                     and i not in self.noconvert):

@@ -1129,6 +1129,38 @@ def test_chunksize_quote_nonnumeric(c_parser_only):
     tm.assert_frame_equal(chunks[2], pd.DataFrame({"a": ["5", "6"], "b": [5.0, 6.0]}))
 
 
+@pytest.mark.parametrize("quoted_row", [0, 39])
+def test_low_memory_quote_nonnumeric_index(c_parser_only, monkeypatch, quoted_row):
+    # GH#35713 with dtype=object the values do not show which of them were quoted
+    parser = c_parser_only
+    values = [str(i) for i in range(40)]
+    rows = values.copy()
+    rows[quoted_row] = f'"{rows[quoted_row]}"'
+    data = '"i","a"\n' + "".join(f"{row},1\n" for row in rows)
+    with monkeypatch.context() as m:
+        m.setattr(libparsers, "DEFAULT_BUFFER_HEURISTIC", 2**3)
+        result = parser.read_csv(
+            StringIO(data), quoting=csv.QUOTE_NONNUMERIC, index_col="i", dtype=object
+        )
+    tm.assert_index_equal(result.index, pd.Index(values, name="i"))
+
+
+def test_chunksize_quote_nonnumeric_index(c_parser_only):
+    # GH#35713 a quoted value only makes the index of its own chunk text
+    parser = c_parser_only
+    data = '"i","a"\n"1",1\n"2",2\n3,3\n4,4\n'
+    with parser.read_csv(
+        StringIO(data),
+        quoting=csv.QUOTE_NONNUMERIC,
+        index_col="i",
+        dtype=object,
+        chunksize=2,
+    ) as reader:
+        first, second = reader
+    tm.assert_index_equal(first.index, pd.Index(["1", "2"], name="i"))
+    tm.assert_index_equal(second.index, pd.Index([3, 4], name="i"), exact="equiv")
+
+
 @pytest.mark.parametrize("kwargs", [{}, {"dtype_backend": "pyarrow"}])
 @pytest.mark.filterwarnings(
     "ignore:The 'future.infer_string' option:pandas.errors.Pandas4Warning"
