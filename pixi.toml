@@ -9,9 +9,9 @@ requires-pixi = ">=0.85.0"
 # Build dependencies
 versioneer = ">=0.29"
 cython = ">=3.2.4,<4.0.0a0"
-meson = ">=1.7.0,<2"
+meson = ">=1.10.1,<2"
 meson-python = ">=0.19.0,<1"
-pip = ">=26"
+pip = ">=26.2.2"
 # https://github.com/mesonbuild/meson/issues/15740#issuecomment-5406526307
 # maybe removeable once issue is closed
 pkg-config = "*"
@@ -24,7 +24,7 @@ c-compiler = "*"
 cxx-compiler = "*"
 
 [feature.numpy.dependencies]
-numpy = ">=2.0.2,<3"
+numpy = ">=2.2.0,<3"
 
 [target.win.dependencies]
 tzdata = ">=2023.3"
@@ -42,64 +42,64 @@ python = "3.14.*"
 python = "3.15.*"
 
 [feature.test-base.dependencies]
-pytest = ">=8.3.4"
-pytest-xdist = ">=3.6.1"
-pytest-cov = ">=7.0.0"
+pytest = ">=9.0.3"
+pytest-xdist = ">=3.8.0"
+pytest-cov = ">=7.1.0"
 # Exercises the tests behind the `ip` fixture in pandas/conftest.py
 ipython = "*"
 
 [feature.test-network.dependencies]
-pytest-localserver = ">=0.9.0"
-boto3 = ">=1.40.46"
-botocore = ">=1.40.46"
+pytest-localserver = ">=0.10.0"
+boto3 = ">=1.43.0"
+botocore = ">=1.43.0"
 
 [feature.test-clipboard]
-activation = { env = { QT_QPA_PLATFORM = "offscreen" } }
+activation = { env = { QT_QPA_PLATFORM = "offscreen", PYTEST_QT_API = "pyqt5" } }
 
 [feature.test-clipboard.dependencies]
-pytest-qt = ">=4.4.0"
+pytest-qt = ">=4.5.0"
 pyqt = ">=5.15.11"
 qtpy = ">=2.4.3"
 
 [feature.pyarrow.dependencies]
-pyarrow = ">=16.0.0"
+pyarrow = ">=20.0.0"
 
 [feature.optional-dependencies.dependencies]
-adbc-driver-postgresql = ">=1.7.0"
-adbc-driver-sqlite = ">=1.7.0"
-beautifulsoup4 = ">=4.13.4"
+adbc-driver-postgresql = ">=1.10.0"
+adbc-driver-sqlite = ">=1.10.0"
+beautifulsoup4 = ">=4.14.3"
 blosc = ">=1.21.3"
-bottleneck = ">=1.5.0"
-fsspec = ">=2025.7.0"
+bottleneck = ">=1.6.0"
+fsspec = ">=2026.2.0"
 html5lib = ">=1.1"
-gcsfs = ">=2025.7.0"
+gcsfs = ">=2026.2.0"
 jinja2 = ">=3.1.6"
-lxml = ">=6.0.0"
-matplotlib = ">=3.10.5"
-numba = ">=0.61.2"
+lxml = ">=6.1.0"
+matplotlib = ">=3.10.8"
+numba = ">=0.63.1"
 numexpr = ">=2.14.2"
 odfpy = ">=1.4.1"
 openpyxl = ">=3.1.5"
-psycopg2 = ">=2.9.10"
-pymysql = ">=1.1.1"
-pyreadstat = ">=1.3.0"
-pytables = ">=3.10.2"
-python-calamine = ">=0.4.0"
+psycopg2 = ">=2.9.11"
+pymysql = ">=1.1.2"
+pyreadstat = ">=1.3.3"
+pytables = ">=3.11.1"
+python-calamine = ">=0.6.1"
 pytz = ">=2020.1"
 pyxlsb = ">=1.0.10"
-s3fs = ">=2025.7.0"
-scipy = ">=1.16.1"
-sqlalchemy = ">=2.0.42"
+s3fs = ">=2026.2.0"
+scipy = ">=1.17.1"
+sqlalchemy = ">=2.0.46"
 tabulate = ">=0.10.0"
-xarray = ">=2025.7.1"
+xarray = ">=2026.1.0"
 xlrd = ">=2.0.2"
 xlsxwriter = ">=3.2.5"
-zstandard = ">=0.23.0"
+zstandard = ">=0.25.0"
 
 # TODO: Move these back to optional-dependencies once these packages support Python 3.15
 [feature.optional-dependencies-no-py315.dependencies]
-fastparquet = ">=2024.11.0"
-pyiceberg = ">=0.9.1"
+fastparquet = ">=2025.12.0"
+pyiceberg = ">=0.11.1"
 
 # Test latest N releases of pyarrow and numpy across the tested Python versions
 # The latest Python release should test the latest pyarrow and numpy version (unpinned)
@@ -139,7 +139,7 @@ scikit-learn = "*"
 statsmodels = "*"
 pandas-datareader = "*"
 pyyaml = "*"
-xarray = ">=2025.7.1"
+xarray = ">=2026.1.0"
 
 [environments.asv]
 features = ["py315", "numpy", "pyarrow", "optional-dependencies", "default-compiler"]
@@ -163,7 +163,7 @@ features = ["py313", "numpy", "test-base", "optional-dependencies", "optional-de
 [environments.typing.dependencies]
 # To avoid pyarrow=24 for typing
 pyarrow = "25.*"
-pre-commit = ">=4.2.0"
+pre-commit = ">=4.5.1"
 ipython = "*"
 mypy = "==2.4.0"
 scipy-stubs = "*"
@@ -179,7 +179,7 @@ features = ["py315", "numpy", "pyarrow", "optional-dependencies", "default-compi
 gitpython = "*" # obtain contributors from git for whatsnew
 ipykernel = "*" # used in doc/source/user_guide/style.ipynb
 ipywidgets = "*" # used in doc/source/user_guide/style.ipynb
-nbconvert = ">=7.11.0"
+nbconvert = ">=7.17.0"
 nbformat = "*" # used in doc/source/user_guide/style.ipynb
 nbsphinx = "*"
 numpydoc = "*"

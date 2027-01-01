@@ -11,12 +11,10 @@ from pandas.compat import (
     HAS_PYARROW,
     IS64,
     PYPY,
-    is_platform_arm,
 )
 
 import pandas as pd
 import pandas._testing as tm
-from pandas.util.version import Version
 
 
 @pytest.fixture
@@ -549,9 +547,7 @@ def test_memory_usage_empty_no_warning(using_infer_string):
 @pytest.mark.single_cpu
 def test_info_compute_numba():
     # GH#51922
-    numba = pytest.importorskip("numba")
-    if Version(numba.__version__) == Version("0.61") and is_platform_arm():
-        pytest.skip(f"Segfaults on ARM platforms with numba {numba.__version__}")
+    pytest.importorskip("numba")
     df = pd.DataFrame([[1, 2], [3, 4]])
 
     with pd.option_context("compute.use_numba", True):

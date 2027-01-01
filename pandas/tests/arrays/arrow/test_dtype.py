@@ -4,9 +4,6 @@ import numpy as np
 import pytest
 
 from pandas._libs import lib
-from pandas.compat import (
-    pa_version_under19p0,
-)
 
 from pandas.core.dtypes.dtypes import (
     ArrowDtype,
@@ -141,9 +138,6 @@ def test_fixed_size_list():
     assert result == list
 
 
-@pytest.mark.skipif(
-    pa_version_under19p0, reason="pa.json_ was introduced in pyarrow v19.0"
-)
 def test_arrow_json_type():
     # GH 60958
     dtype = ArrowDtype(pa.json_(pa.string()))

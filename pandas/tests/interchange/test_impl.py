@@ -51,7 +51,7 @@ def test_categorical_dtype(data):
 
 def test_categorical_pyarrow():
     # GH 49889
-    pa = pytest.importorskip("pyarrow", "11.0.0")
+    pa = pytest.importorskip("pyarrow")
 
     arr = ["Mon", "Tue", "Mon", "Wed", "Mon", "Thu", "Fri", "Sat", "Sun"]
     table = pa.table({"weekday": pa.array(arr).dictionary_encode()})
@@ -67,7 +67,7 @@ def test_categorical_pyarrow():
 
 def test_empty_categorical_pyarrow():
     # https://github.com/pandas-dev/pandas/issues/53077
-    pa = pytest.importorskip("pyarrow", "11.0.0")
+    pa = pytest.importorskip("pyarrow")
 
     arr = [None]
     table = pa.table({"arr": pa.array(arr, "float64").dictionary_encode()})
@@ -80,7 +80,7 @@ def test_empty_categorical_pyarrow():
 
 def test_large_string_pyarrow():
     # GH 52795
-    pa = pytest.importorskip("pyarrow", "11.0.0")
+    pa = pytest.importorskip("pyarrow")
 
     arr = ["Mon", "Tue"]
     table = pa.table({"weekday": pa.array(arr, "large_string")})
@@ -111,7 +111,7 @@ def test_large_string_pyarrow():
 )
 def test_bitmasks_pyarrow(offset, length, expected_values):
     # GH 52795
-    pa = pytest.importorskip("pyarrow", "11.0.0")
+    pa = pytest.importorskip("pyarrow")
 
     arr = [3.3, None, 2.1]
     table = pa.table({"arr": arr}).slice(offset, length)
@@ -297,7 +297,7 @@ def test_categorical_to_numpy_dlpack():
 @pytest.mark.parametrize("data", [{}, {"a": []}])
 def test_empty_pyarrow(data):
     # GH 53155
-    pytest.importorskip("pyarrow", "14.0.0")
+    pytest.importorskip("pyarrow")
     from pyarrow.interchange import from_dataframe as pa_from_dataframe
 
     expected = pd.DataFrame(data)
@@ -311,7 +311,7 @@ def test_empty_pyarrow(data):
 
 
 def test_multi_chunk_pyarrow() -> None:
-    pa = pytest.importorskip("pyarrow", "14.0.0")
+    pa = pytest.importorskip("pyarrow")
     n_legs = pa.chunked_array([[2, 2, 4], [4, 5, 100]])
     names = ["n_legs"]
     table = pa.table([n_legs], names=names)
@@ -329,7 +329,7 @@ def test_multi_chunk_pyarrow() -> None:
 )
 def test_from_dataframe_pyarrow_zero_copy(obj_func) -> None:
     # GH#71189
-    pa = pytest.importorskip("pyarrow", "14.0.0")
+    pa = pytest.importorskip("pyarrow")
     table = pa.table({"x": [1, 2, 3], "y": [4.0, 5.5, 6.8]})
     obj = obj_func(table)
     result = pd.api.interchange.from_dataframe(obj, allow_copy=False)
@@ -351,14 +351,14 @@ def test_from_dataframe_pyarrow_zero_copy(obj_func) -> None:
 )
 def test_from_dataframe_pyarrow_zero_copy_impossible(data, msg) -> None:
     # GH#71189
-    pa = pytest.importorskip("pyarrow", "14.0.0")
+    pa = pytest.importorskip("pyarrow")
     table = pa.table({"a": data})
     with pytest.raises(RuntimeError, match=msg):
         pd.api.interchange.from_dataframe(table, allow_copy=False)
 
 
 def test_multi_chunk_column() -> None:
-    pytest.importorskip("pyarrow", "11.0.0")
+    pytest.importorskip("pyarrow")
     ser = pd.Series([1, 2, None], dtype="Int64[pyarrow]")
     df = pd.concat([ser, ser], ignore_index=True).to_frame("a")
     df_orig = df.copy()
@@ -384,7 +384,7 @@ def test_multi_chunk_column() -> None:
 
 def test_timestamp_ns_pyarrow():
     # GH 56712
-    pytest.importorskip("pyarrow", "11.0.0")
+    pytest.importorskip("pyarrow")
     timestamp_args = {
         "year": 2000,
         "month": 1,
@@ -420,7 +420,7 @@ def test_datetimetzdtype(tz, unit):
 
 def test_interchange_from_non_pandas_tz_aware(request):
     # GH 54239, 54287
-    pa = pytest.importorskip("pyarrow", "11.0.0")
+    pa = pytest.importorskip("pyarrow")
     import pyarrow.compute as pc
 
     if is_platform_windows() and pa_version_under22p0:
@@ -569,7 +569,7 @@ def test_pandas_nullable_with_missing_values(
 ) -> None:
     # https://github.com/pandas-dev/pandas/issues/57643
     # https://github.com/pandas-dev/pandas/issues/57664
-    pa = pytest.importorskip("pyarrow", "14.0.0")
+    pa = pytest.importorskip("pyarrow")
     import pyarrow.interchange as pai
 
     if expected_dtype == "timestamp[us, tz=Asia/Kathmandu]":
@@ -636,7 +636,7 @@ def test_pandas_nullable_without_missing_values(
     data: list[Any], dtype: str, expected_dtype: str
 ) -> None:
     # https://github.com/pandas-dev/pandas/issues/57643
-    pa = pytest.importorskip("pyarrow", "14.0.0")
+    pa = pytest.importorskip("pyarrow")
     import pyarrow.interchange as pai
 
     if expected_dtype == "timestamp[us, tz=Asia/Kathmandu]":
@@ -653,7 +653,7 @@ def test_pandas_nullable_without_missing_values(
 
 def test_string_validity_buffer() -> None:
     # https://github.com/pandas-dev/pandas/issues/57761
-    pytest.importorskip("pyarrow", "11.0.0")
+    pytest.importorskip("pyarrow")
     df = pd.DataFrame({"a": ["x"]}, dtype="large_string[pyarrow]")
     with tm.assert_produces_warning(Pandas4Warning, match="Interchange"):
         result = df.__dataframe__().get_column_by_name("a").get_buffers()["validity"]
@@ -662,7 +662,7 @@ def test_string_validity_buffer() -> None:
 
 def test_string_validity_buffer_no_missing() -> None:
     # https://github.com/pandas-dev/pandas/issues/57762
-    pytest.importorskip("pyarrow", "11.0.0")
+    pytest.importorskip("pyarrow")
     df = pd.DataFrame({"a": ["x", None]}, dtype="large_string[pyarrow]")
     with tm.assert_produces_warning(Pandas4Warning, match="Interchange"):
         validity = df.__dataframe__().get_column_by_name("a").get_buffers()["validity"]
@@ -730,7 +730,7 @@ def test_buffer_dtype_categorical(
 
 
 def test_from_dataframe_list_dtype():
-    pa = pytest.importorskip("pyarrow", "14.0.0")
+    pa = pytest.importorskip("pyarrow")
     data = {"a": [[1, 2], [4, 5, 6]]}
     tbl = pa.table(data)
     result = from_dataframe(tbl)

@@ -602,16 +602,9 @@ class TimedeltaArray(dtl.TimelikeOps):
             return type(self)._simple_new(obj_result, dtype=obj_result.dtype)
 
         if other.dtype.kind in "iu":
-            # GH#43178: detect int64 overflow rather than silently wrapping.
-            #  Cast to int64 first: an unsigned multiplier above int64.max wraps
-            #  to negative, which we detect by sign. We check the sign rather
-            #  than ``other > i8max`` because comparing a broadcast unsigned
-            #  array to a Python int segfaults on numpy < 2.2 (hit via the
-            #  DataFrame blockwise path).
-            i8_other = other.astype("i8", copy=False)
-            if other.dtype.kind == "u" and (i8_other < 0).any():
+            if other.dtype.type is np.uint64 and (other > lib.i8max).any():
                 raise OutOfBoundsTimedelta("Overflow in int64 multiplication")
-            return self._mul_int_overflowsafe(i8_other)
+            return self._mul_int_overflowsafe(other.astype("i8", copy=False))
 
         if other.dtype.kind == "f":
             return self._mul_float_overflowsafe(other)

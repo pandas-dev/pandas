@@ -14,10 +14,6 @@ import pytest
 from pandas._config import using_string_dtype
 
 from pandas.compat.pyarrow import (
-    pa_version_under17p0,
-    pa_version_under18p0,
-    pa_version_under19p0,
-    pa_version_under20p0,
     pa_version_under26p0,
 )
 from pandas.errors import Pandas4Warning
@@ -279,7 +275,7 @@ def test_read_parquet_positional_args_deprecated(pa, temp_file):
 
 def test_options_py(df_compat, pa, using_infer_string, temp_file):
     # use the set option
-    if using_infer_string and not pa_version_under19p0:
+    if using_infer_string:
         df_compat.columns = df_compat.columns.astype("str")
 
     with pd.option_context("io.parquet.engine", "pyarrow"):
@@ -521,11 +517,6 @@ class TestBasic(Base):
         df.index = index
         check_round_trip(df, temp_file, engine)
 
-    @pytest.mark.xfail(
-        using_string_dtype() and pa_version_under19p0,
-        reason="With pyarrow<19 we pass a types_mapper to Table.to_pandas, which "
-        "makes pyarrow drop the extension dtype of MultiIndex levels",
-    )
     @pytest.mark.parametrize("freq", ["D", "M"])
     def test_write_multiindex_period_level(self, pa, temp_file, freq):
         # GH#49641 a PeriodIndex level of a MultiIndex round-tripped as the
@@ -784,8 +775,6 @@ class TestBasic(Base):
             df = read_parquet(httpserver.url, engine=engine)
 
         expected = df_compat
-        if pa_version_under19p0:
-            expected.columns = expected.columns.astype(object)
         tm.assert_frame_equal(df, expected)
 
 
@@ -888,9 +877,6 @@ class TestParquetPyArrow(Base):
         expected["a"] = expected["a"].cat.set_categories(cats.astype("str"))
         check_round_trip(df, temp_file, pa, expected=expected)
 
-    @pytest.mark.skipif(
-        pa_version_under20p0, reason="pyarrow<20 reads dictionary indices as int32"
-    )
     @pytest.mark.parametrize("n_categories, index_type", [(3, "int8"), (300, "int16")])
     def test_read_dtype_backend_pyarrow_category_index_type(
         self, pa, temp_file, n_categories, index_type
@@ -987,7 +973,7 @@ class TestParquetPyArrow(Base):
         buffer = BytesIO()
         df_compat.to_parquet(buffer)
         df_from_buf = read_parquet(buffer)
-        if using_infer_string and not pa_version_under19p0:
+        if using_infer_string:
             df_compat.columns = df_compat.columns.astype("str")
         tm.assert_frame_equal(df_compat, df_from_buf)
 
@@ -1046,7 +1032,7 @@ class TestParquetPyArrow(Base):
             df, temp_file, pa, write_kwargs={"schema": schema}, expected=out_df
         )
 
-    def test_additional_extension_arrays(self, pa, using_infer_string, temp_file):
+    def test_additional_extension_arrays(self, pa, temp_file):
         # test additional ExtensionArrays that are supported through the
         # __arrow_array__ protocol
         pytest.importorskip("pyarrow")
@@ -1057,10 +1043,7 @@ class TestParquetPyArrow(Base):
                 "c": pd.Series(["a", None, "c"], dtype="string"),
             }
         )
-        if using_infer_string and pa_version_under19p0:
-            check_round_trip(df, temp_file, pa, expected=df.astype({"c": "str"}))
-        else:
-            check_round_trip(df, temp_file, pa)
+        check_round_trip(df, temp_file, pa)
 
         df = pd.DataFrame({"a": pd.Series([1, 2, 3, None], dtype="Int64")})
         check_round_trip(df, temp_file, pa)
@@ -1072,14 +1055,9 @@ class TestParquetPyArrow(Base):
         pytest.importorskip("pyarrow")
         df = pd.DataFrame({"a": pd.Series(["a", None, "c"], dtype="string[pyarrow]")})
         with pd.option_context("string_storage", string_storage):
+            expected = df.astype(f"string[{string_storage}]")
             if using_infer_string:
-                if pa_version_under19p0:
-                    expected = df.astype("str")
-                else:
-                    expected = df.astype(f"string[{string_storage}]")
                 expected.columns = expected.columns.astype("str")
-            else:
-                expected = df.astype(f"string[{string_storage}]")
             check_round_trip(df, temp_file, pa, expected=expected)
 
     def test_additional_extension_types(self, pa, temp_file):
@@ -1188,24 +1166,11 @@ class TestParquetPyArrow(Base):
         "columns",
         [
             [0, 1],
-            pytest.param(
-                [b"foo", b"bar"],
-                marks=pytest.mark.xfail(
-                    pa_version_under20p0,
-                    raises=TypeError,
-                    reason="https://github.com/apache/arrow/pull/44171",
-                ),
-            ),
-            pytest.param(
-                [
-                    datetime.datetime(2011, 1, 1, 0, 0),
-                    datetime.datetime(2011, 1, 1, 1, 1),
-                ],
-                marks=pytest.mark.xfail(
-                    pa_version_under17p0,
-                    reason="pa.pandas_compat passes 'datetime64' to .astype",
-                ),
-            ),
+            [b"foo", b"bar"],
+            [
+                datetime.datetime(2011, 1, 1, 0, 0),
+                datetime.datetime(2011, 1, 1, 1, 1),
+            ],
         ],
     )
     def test_columns_dtypes_not_invalid(self, pa, columns, temp_file):
@@ -1235,15 +1200,12 @@ class TestParquetPyArrow(Base):
         new_df = read_parquet(temp_file, engine=pa)
         assert new_df.attrs == df.attrs
 
-    def test_string_inference(self, temp_file, pa, using_infer_string):
+    def test_string_inference(self, temp_file, pa):
         # GH#54431
         df = pd.DataFrame(data={"a": ["x", "y"]}, index=["a", "b"])
         df.to_parquet(temp_file, engine=pa)
         result = read_parquet(temp_file, engine=pa)
-        expected = df.copy()
-        if pa_version_under19p0 and not using_infer_string:
-            expected.columns = expected.columns.astype(object)
-        tm.assert_frame_equal(result, expected)
+        tm.assert_frame_equal(result, df)
 
     def test_roundtrip_decimal(self, temp_file, pa):
         # GH#54768
@@ -1252,10 +1214,7 @@ class TestParquetPyArrow(Base):
         df = pd.DataFrame({"a": [Decimal("123.00")]}, dtype="string[pyarrow]")
         df.to_parquet(temp_file, schema=pa.schema([("a", pa.decimal128(5))]))
         result = read_parquet(temp_file)
-        if pa_version_under19p0:
-            expected = pd.DataFrame({"a": ["123"]}, dtype="string")
-        else:
-            expected = pd.DataFrame({"a": [Decimal("123.00")]}, dtype="object")
+        expected = pd.DataFrame({"a": [Decimal("123.00")]}, dtype="object")
         tm.assert_frame_equal(result, expected)
 
     def test_infer_string_large_string_type(self, temp_file, pa):
@@ -1296,9 +1255,6 @@ class TestParquetPyArrow(Base):
         )
         tm.assert_frame_equal(result, expected)
 
-    @pytest.mark.skipif(
-        pa_version_under18p0, reason="pyarrow < 18 writes unit-less datetime64 metadata"
-    )
     def test_datetime64_column_index_roundtrip(self, pa, temp_file):
         # GH#55118
         df = pd.DataFrame([1, 2, 3])
@@ -1439,8 +1395,7 @@ class TestParquetPyArrow(Base):
         assert collector[0].num_rows == 3
 
     def test_to_parquet_encryption_properties(self, pa, temp_file):
-        # GH#45815 the kwarg validation must not use up encryption_properties,
-        # which pyarrow<20 rejects on a second write
+        # GH#45815
         pe = pytest.importorskip("pyarrow.parquet.encryption")
 
         class InMemoryKmsClient(pe.KmsClient):

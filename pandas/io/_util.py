@@ -16,11 +16,7 @@ from pandas._config import using_string_dtype
 
 from pandas._libs import lib
 from pandas._libs.tslibs import timezones
-from pandas.compat import (
-    pa_version_under18p0,
-    pa_version_under19p0,
-    pa_version_under25p0,
-)
+from pandas.compat import pa_version_under25p0
 from pandas.compat._optional import import_optional_dependency
 from pandas.errors import Pandas4Warning
 
@@ -98,19 +94,6 @@ def suppress_pyarrow_values_warning() -> Generator[None]:
         yield
 
 
-def _arrow_string_types_mapper() -> Callable[[pyarrow.DataType], ExtensionDtype | None]:
-    pa = import_optional_dependency("pyarrow")
-
-    mapping = {
-        pa.string(): StringDtype(na_value=np.nan),
-        pa.large_string(): StringDtype(na_value=np.nan),
-    }
-    if not pa_version_under18p0:
-        mapping[pa.string_view()] = StringDtype(na_value=np.nan)
-
-    return mapping.get
-
-
 def arrow_table_to_pandas(
     table: pyarrow.Table,
     dtype_backend: DtypeBackend | lib.NoDefault = lib.no_default,
@@ -135,20 +118,6 @@ def arrow_table_to_pandas(
         types_mapper = mapping.get
     elif dtype_backend == "pyarrow":
         types_mapper = ArrowDtype
-    elif using_string_dtype():
-        if pa_version_under19p0:
-            types_mapper = _arrow_string_types_mapper()
-        elif dtype is not None:
-            # GH#56136 Avoid lossy conversion to float64
-            # We'll convert to numpy below if
-            types_mapper = {
-                pa.int8(): Int8Dtype(),
-                pa.int16(): Int16Dtype(),
-                pa.int32(): Int32Dtype(),
-                pa.int64(): Int64Dtype(),
-            }.get
-        else:
-            types_mapper = None
     elif dtype_backend is lib.no_default:
         if dtype is not None:
             # GH#56136 Avoid lossy conversion to float64

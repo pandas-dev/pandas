@@ -11,7 +11,7 @@ project(
         check: true,
     ).stdout().strip(),
     license: 'BSD-3-Clause',
-    meson_version: '>=1.7.0',
+    meson_version: '>=1.10.1',
     default_options: [
         'buildtype=release',
         'c_std=c17',

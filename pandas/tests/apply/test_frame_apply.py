@@ -4,7 +4,6 @@ import warnings
 import numpy as np
 import pytest
 
-from pandas.compat import is_platform_arm
 from pandas.errors import Pandas4Warning
 from pandas.errors.messages import REDUCTION_MESSAGE
 
@@ -14,7 +13,6 @@ import pandas as pd
 import pandas._testing as tm
 from pandas.tests.apply.conftest import MockEngineDecorator
 from pandas.tests.frame.common import zip_frames
-from pandas.util.version import Version
 
 
 @pytest.fixture
@@ -69,13 +67,6 @@ def test_apply(float_frame, engine, request):
 @pytest.mark.parametrize("axis", [0, 1])
 @pytest.mark.parametrize("raw", [True, False])
 def test_apply_args(float_frame, axis, raw, engine):
-    numba = pytest.importorskip("numba")
-    if (
-        engine == "numba"
-        and Version(numba.__version__) == Version("0.61")
-        and is_platform_arm()
-    ):
-        pytest.skip(f"Segfaults on ARM platforms with numba {numba.__version__}")
     result = float_frame.apply(
         lambda x, y: x + y,
         axis,

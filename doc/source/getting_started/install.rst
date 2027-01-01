@@ -145,7 +145,7 @@ pandas requires the following dependencies.
 ================================================================ ==========================
 Package                                                          Minimum supported version
 ================================================================ ==========================
-`NumPy <https://numpy.org>`__                                    2.0.2
+`NumPy <https://numpy.org>`__                                    2.2.0
 `python-dateutil <https://dateutil.readthedocs.io/en/stable/>`__ 2.9.0
  `tzdata <https://pypi.org/project/tzdata/>`__ \*                /
 ================================================================ ==========================
@@ -188,8 +188,8 @@ Installable with ``pip install "pandas[performance]"``
 Dependency                                            Minimum Version    pip extra          Notes
 ===================================================== ================== ================== ===================================================================================================================================================================================
 `numexpr <https://github.com/pydata/numexpr>`__       2.14.2             performance        Accelerates certain numerical operations by using multiple cores as well as smart chunking and caching to achieve large speedups
-`bottleneck <https://github.com/pydata/bottleneck>`__ 1.5.0              performance        Accelerates certain types of ``nan`` by using specialized cython routines to achieve large speedup.
-`numba <https://github.com/numba/numba>`__            0.61.2             performance        Alternative execution engine for operations that accept ``engine="numba"`` using a JIT compiler that translates Python functions to optimized machine code using the LLVM compiler.
+`bottleneck <https://github.com/pydata/bottleneck>`__ 1.6.0              performance        Accelerates certain types of ``nan`` by using specialized cython routines to achieve large speedup.
+`numba <https://github.com/numba/numba>`__            0.63.1             performance        Alternative execution engine for operations that accept ``engine="numba"`` using a JIT compiler that translates Python functions to optimized machine code using the LLVM compiler.
 ===================================================== ================== ================== ===================================================================================================================================================================================
 
 Visualization
@@ -200,7 +200,7 @@ Installable with ``pip install "pandas[plot, output-formatting]"``.
 ========================================================== ================== ================== =======================================================
 Dependency                                                 Minimum Version    pip extra          Notes
 ========================================================== ================== ================== =======================================================
-`matplotlib <https://github.com/matplotlib/matplotlib>`__  3.10.5             plot               Plotting library
+`matplotlib <https://github.com/matplotlib/matplotlib>`__  3.10.8             plot               Plotting library
 `Jinja2 <https://github.com/pallets/jinja>`__              3.1.6              output-formatting  Conditional formatting with DataFrame.style
 `tabulate <https://github.com/astanin/python-tabulate>`__  0.10.0             output-formatting  Printing in Markdown-friendly format (see `tabulate`_)
 ========================================================== ================== ================== =======================================================
@@ -213,8 +213,8 @@ Installable with ``pip install "pandas[computation]"``.
 ============================================== ================== =============== =======================================
 Dependency                                     Minimum Version    pip extra       Notes
 ============================================== ================== =============== =======================================
-`SciPy <https://github.com/scipy/scipy>`__     1.16.1             computation     Miscellaneous statistical functions
-`xarray <https://github.com/pydata/xarray>`__  2025.7.1           computation     pandas-like API for N-dimensional data
+`SciPy <https://github.com/scipy/scipy>`__     1.17.1             computation     Miscellaneous statistical functions
+`xarray <https://github.com/pydata/xarray>`__  2026.1.0           computation     pandas-like API for N-dimensional data
 ============================================== ================== =============== =======================================
 
 .. _install.excel_dependencies:
@@ -231,7 +231,7 @@ Dependency                                                         Minimum Versi
 `xlsxwriter <https://github.com/jmcnamara/XlsxWriter>`__           3.2.5              excel           Writing for xlsx files
 `openpyxl <https://openpyxl.readthedocs.io/en/stable/>`__          3.1.5              excel           Reading / writing for Excel 2010 xlsx/xlsm/xltx/xltm files
 `pyxlsb <https://github.com/willtrnr/pyxlsb>`__                    1.0.10             excel           Reading for xlsb files (deprecated; use python-calamine)
-`python-calamine <https://github.com/dimastbk/python-calamine>`__  0.4.0              excel           Reading for xls/xlsx/xlsm/xlsb/xla/xlam/ods files
+`python-calamine <https://github.com/dimastbk/python-calamine>`__  0.6.1              excel           Reading for xls/xlsx/xlsm/xlsb/xla/xlam/ods files
 `odfpy <https://github.com/eea/odfpy>`__                           1.4.1              excel           Reading / writing for OpenDocument 1.2 files
 ================================================================== ================== =============== =============================================================
 
@@ -243,9 +243,9 @@ Installable with ``pip install "pandas[html]"``.
 =============================================================== ================== =============== ==========================
 Dependency                                                      Minimum Version    pip extra       Notes
 =============================================================== ================== =============== ==========================
-`BeautifulSoup4 <https://github.com/wention/BeautifulSoup4>`__  4.13.4             html            HTML parser for read_html
+`BeautifulSoup4 <https://github.com/wention/BeautifulSoup4>`__  4.14.3             html            HTML parser for read_html
 `html5lib <https://github.com/html5lib/html5lib-python>`__      1.1                html            HTML parser for read_html
-`lxml <https://github.com/lxml/lxml>`__                         6.0.0              html            HTML parser for read_html
+`lxml <https://github.com/lxml/lxml>`__                         6.1.0              html            HTML parser for read_html
 =============================================================== ================== =============== ==========================
 
 One of the following combinations of libraries is needed to use the
@@ -280,7 +280,7 @@ Installable with ``pip install "pandas[xml]"``.
 ======================================== ================== =============== ====================================================
 Dependency                               Minimum Version    pip extra       Notes
 ======================================== ================== =============== ====================================================
-`lxml <https://github.com/lxml/lxml>`__  6.0.0              xml             XML parser for read_xml and tree builder for to_xml
+`lxml <https://github.com/lxml/lxml>`__  6.1.0              xml             XML parser for read_xml and tree builder for to_xml
 ======================================== ================== =============== ====================================================
 
 SQL databases
@@ -291,13 +291,13 @@ Traditional drivers are installable with ``pip install "pandas[postgresql, mysql
 ================================================================== ================== =============== ============================================
 Dependency                                                         Minimum Version    pip extra       Notes
 ================================================================== ================== =============== ============================================
-`SQLAlchemy <https://github.com/sqlalchemy/sqlalchemy>`__          2.0.42             postgresql,     SQL support for databases other than sqlite
+`SQLAlchemy <https://github.com/sqlalchemy/sqlalchemy>`__          2.0.46             postgresql,     SQL support for databases other than sqlite
                                                                                       mysql,
                                                                                       sql-other
-`psycopg2 <https://github.com/psycopg/psycopg2>`__                 2.9.10             postgresql      PostgreSQL engine for sqlalchemy
-`pymysql <https://github.com/PyMySQL/PyMySQL>`__                   1.1.1              mysql           MySQL engine for sqlalchemy
-`adbc-driver-postgresql <https://github.com/apache/arrow-adbc>`__  1.7.0              postgresql      ADBC Driver for PostgreSQL
-`adbc-driver-sqlite <https://github.com/apache/arrow-adbc>`__      1.7.0              sql-other       ADBC Driver for SQLite
+`psycopg2 <https://github.com/psycopg/psycopg2>`__                 2.9.11             postgresql      PostgreSQL engine for sqlalchemy
+`pymysql <https://github.com/PyMySQL/PyMySQL>`__                   1.1.2              mysql           MySQL engine for sqlalchemy
+`adbc-driver-postgresql <https://github.com/apache/arrow-adbc>`__  1.10.0             postgresql      ADBC Driver for PostgreSQL
+`adbc-driver-sqlite <https://github.com/apache/arrow-adbc>`__      1.10.0             sql-other       ADBC Driver for SQLite
 ================================================================== ================== =============== ============================================
 
 Other data sources
@@ -308,12 +308,12 @@ Installable with ``pip install "pandas[hdf5, parquet, iceberg, feather, spss, ex
 ====================================================== ================== ================ ==========================================================
 Dependency                                             Minimum Version    pip extra        Notes
 ====================================================== ================== ================ ==========================================================
-`PyTables <https://github.com/PyTables/PyTables>`__    3.10.2             hdf5             HDF5-based reading / writing
+`PyTables <https://github.com/PyTables/PyTables>`__    3.11.1             hdf5             HDF5-based reading / writing
 `zlib <https://github.com/madler/zlib>`__                                 hdf5             Compression for HDF5
-`fastparquet <https://github.com/dask/fastparquet>`__  2024.11.0          -                Parquet reading / writing (pyarrow is default)
-`pyarrow <https://github.com/apache/arrow>`__          16.0.0             parquet, feather Parquet, ORC, and feather reading / writing
-`PyIceberg <https://py.iceberg.apache.org/>`__         0.9.1              iceberg          Apache Iceberg reading / writing
-`pyreadstat <https://github.com/Roche/pyreadstat>`__   1.3.0              spss             SPSS files (.sav) reading
+`fastparquet <https://github.com/dask/fastparquet>`__  2025.12.0          -                Parquet reading / writing (pyarrow is default)
+`pyarrow <https://github.com/apache/arrow>`__          20.0.0             parquet, feather Parquet, ORC, and feather reading / writing
+`PyIceberg <https://py.iceberg.apache.org/>`__         0.11.1             iceberg          Apache Iceberg reading / writing
+`pyreadstat <https://github.com/Roche/pyreadstat>`__   1.3.3              spss             SPSS files (.sav) reading
 `odfpy <https://github.com/eea/odfpy>`__               1.4.1              excel            Open document format (.odf, .ods, .odt) reading / writing
 ====================================================== ================== ================ ==========================================================
 
@@ -333,10 +333,10 @@ Installable with ``pip install "pandas[fss, aws, gcp]"``
 ============================================ ================== =============== ==========================================================
 Dependency                                   Minimum Version    pip extra       Notes
 ============================================ ================== =============== ==========================================================
-`fsspec <https://github.com/fsspec>`__       2025.7.0           fss, gcp, aws   Handling files aside from simple local and HTTP (required
+`fsspec <https://github.com/fsspec>`__       2026.2.0           fss, gcp, aws   Handling files aside from simple local and HTTP (required
                                                                                 dependency of s3fs, gcsfs).
-`gcsfs <https://github.com/fsspec/gcsfs>`__  2025.7.0           gcp             Google Cloud Storage access
-`s3fs <https://github.com/fsspec/s3fs>`__    2025.7.0           aws             Amazon S3 access
+`gcsfs <https://github.com/fsspec/gcsfs>`__  2026.2.0           gcp             Google Cloud Storage access
+`s3fs <https://github.com/fsspec/s3fs>`__    2026.2.0           aws             Amazon S3 access
 ============================================ ================== =============== ==========================================================
 
 Clipboard
@@ -365,7 +365,7 @@ Installable with ``pip install "pandas[compression]"``
 ================================================= ================== =============== ======================
 Dependency                                        Minimum Version    pip extra       Notes
 ================================================= ================== =============== ======================
-`Zstandard <https://github.com/facebook/zstd>`__  0.23.0             compression     Zstandard compression
+`Zstandard <https://github.com/facebook/zstd>`__  0.25.0             compression     Zstandard compression
 ================================================= ================== =============== ======================
 
 Timezone

@@ -7,15 +7,11 @@ from typing import Any
 
 from pandas.util.version import Version
 
-PYARROW_MIN_VERSION = "16.0.0"
+PYARROW_MIN_VERSION = "20.0.0"
 try:
     import pyarrow as pa
 
     _palv = Version(Version(pa.__version__).base_version)
-    pa_version_under17p0 = _palv < Version("17.0.0")
-    pa_version_under18p0 = _palv < Version("18.0.0")
-    pa_version_under19p0 = _palv < Version("19.0.0")
-    pa_version_under20p0 = _palv < Version("20.0.0")
     pa_version_under21p0 = _palv < Version("21.0.0")
     pa_version_under22p0 = _palv < Version("22.0.0")
     pa_version_under23p0 = _palv < Version("23.0.0")
@@ -24,10 +20,6 @@ try:
     PYARROW_INSTALLED = True
     HAS_PYARROW = _palv >= Version(PYARROW_MIN_VERSION)
 except ImportError:
-    pa_version_under17p0 = True
-    pa_version_under18p0 = True
-    pa_version_under19p0 = True
-    pa_version_under20p0 = True
     pa_version_under21p0 = True
     pa_version_under22p0 = True
     pa_version_under23p0 = True

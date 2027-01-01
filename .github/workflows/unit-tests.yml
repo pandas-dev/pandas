@@ -289,7 +289,7 @@ jobs:
           . ~/virtualenvs/pandas-dev/bin/activate
           python -m pip install --no-cache-dir -U pip wheel meson[ninja] meson-python
           python -m pip install numpy -Csetup-args="-Dallow-noblas=true"
-          python -m pip install --no-cache-dir versioneer[toml] cython python-dateutil "pytest>=8.3.4" pytest-xdist>=3.6.1
+          python -m pip install --no-cache-dir versioneer[toml] cython python-dateutil "pytest>=9.0.3" pytest-xdist>=3.8.0
           python -m pip install --no-cache-dir --no-build-isolation -e . -Csetup-args="--werror" -Csetup-args=-Dc_args="-Wno-overflow -Wno-type-limits -Wno-shift-count-overflow -Wno-sign-compare"
           python -m pip list --no-cache-dir
 
@@ -332,7 +332,7 @@ jobs:
           /opt/python/cp315-cp315/bin/python -m venv ~/virtualenvs/pandas-dev
           . ~/virtualenvs/pandas-dev/bin/activate
           python -m pip install --no-cache-dir -U pip wheel meson-python meson[ninja]
-          python -m pip install --no-cache-dir versioneer[toml] cython numpy python-dateutil "pytest>=8.3.4" pytest-xdist>=3.6.1
+          python -m pip install --no-cache-dir versioneer[toml] cython numpy python-dateutil "pytest>=9.0.3" pytest-xdist>=3.8.0
           python -m pip install --no-cache-dir --no-build-isolation -e . -Csetup-args="--werror"
           python -m pip list --no-cache-dir
       - name: Run Tests
@@ -450,7 +450,7 @@ jobs:
           # system zoneinfo, including legacy names, for tests that set TZ
           apt-get update -q && apt-get install -y -q --no-install-recommends tzdata tzdata-legacy
           python -m pip install --no-cache-dir -U pip wheel "meson[ninja]" meson-python "versioneer[toml]" cython
-          python -m pip install --no-cache-dir numpy python-dateutil tzdata "pytest>=8.3.4" "pytest-xdist>=3.6.1" hypothesis
+          python -m pip install --no-cache-dir numpy python-dateutil tzdata "pytest>=9.0.3" "pytest-xdist>=3.8.0" hypothesis
           python -m pip list
 
       - name: Build pandas
@@ -557,7 +557,7 @@ jobs:
           python --version
           python -m pip install --upgrade pip wheel meson[ninja] meson-python
           python -m pip install --pre --extra-index-url https://pypi.anaconda.org/scientific-python-nightly-wheels/simple numpy
-          python -m pip install versioneer[toml] python-dateutil tzdata cython "pytest>=8.3.4" pytest-xdist>=3.6.1
+          python -m pip install versioneer[toml] python-dateutil tzdata cython "pytest>=9.0.3" pytest-xdist>=3.8.0
           python -m pip install -ve . --no-build-isolation --no-index --no-deps \
             -Csetup-args="--werror" \
             ${{ matrix.os != 'windows-2025-vs2026' && '-Csetup-args=-Dcpp_args="-Wno-missing-field-initializers"' || '' }} \

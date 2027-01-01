@@ -617,7 +617,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         -------
         PyCapsule
         """
-        pa = import_optional_dependency("pyarrow", min_version="16.0.0")
+        pa = import_optional_dependency("pyarrow")
         type = (
             pa.DataType._import_from_c_capsule(requested_schema)
             if requested_schema is not None
@@ -2183,7 +2183,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         2    3
         dtype: int64
         """
-        pa = import_optional_dependency("pyarrow", min_version="14.0.0")
+        pa = import_optional_dependency("pyarrow")
         if not isinstance(data, (pa.Array, pa.ChunkedArray)):
             if not (
                 hasattr(data, "__arrow_c_array__")

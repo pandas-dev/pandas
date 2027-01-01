@@ -12,6 +12,7 @@ import numpy as np
 
 from pandas._config import using_string_dtype
 
+from pandas.compat import PYARROW_MIN_VERSION
 from pandas.compat._optional import import_optional_dependency
 from pandas.errors import Pandas4Warning
 from pandas.util._decorators import set_module
@@ -105,14 +106,14 @@ def from_dataframe(df, allow_copy: bool = True) -> pd.DataFrame:
 
     if hasattr(df, "__arrow_c_stream__"):
         try:
-            pa = import_optional_dependency("pyarrow", min_version="14.0.0")
+            pa = import_optional_dependency("pyarrow")
         except ImportError:
             # fallback to _from_dataframe
             warnings.warn(
                 "Conversion using Arrow PyCapsule Interface failed due to "
-                "missing PyArrow>=14 dependency, falling back to (deprecated) "
-                "interchange protocol. We recommend that you install "
-                "PyArrow>=14.0.0.",
+                f"missing PyArrow>={PYARROW_MIN_VERSION} dependency, falling back to "
+                "(deprecated) interchange protocol. We recommend that you install "
+                f"PyArrow>={PYARROW_MIN_VERSION}.",
                 UserWarning,
                 stacklevel=find_stack_level(),
             )

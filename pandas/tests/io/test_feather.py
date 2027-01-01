@@ -7,10 +7,6 @@ import zoneinfo
 import numpy as np
 import pytest
 
-from pandas.compat.pyarrow import (
-    pa_version_under18p0,
-)
-
 import pandas as pd
 import pandas._testing as tm
 
@@ -261,7 +257,6 @@ class TestFeather:
         assert result["a"].cat.categories.dtype == np.dtype(object)
         tm.assert_frame_equal(result, df)
 
-    @pytest.mark.skipif(pa_version_under18p0, reason="not supported before 18.0")
     def test_string_inference_string_view_type(self, temp_file):
         # GH#54798
         import pyarrow as pa
