@@ -1521,15 +1521,17 @@ def test_get_locs_list_like_na_in_object_container():
         levels=[pd.Index(["a", "b"]), pd.Index([1.1, 2.2])],
         codes=[[1, 1, 0], [0, -1, 0]],
     )
-    # the key order puts the 1.1 rows ahead of the NA row
+    # GH#63187 the key orders the rows within each run of first-level labels,
+    #  so the NA row of "b" stays ahead of the 1.1 row of "a"
     result = idx.get_locs((slice(None), [1.1, pd.NA]))
-    tm.assert_numpy_array_equal(result, np.array([0, 2, 1], dtype=np.intp))
+    tm.assert_numpy_array_equal(result, np.array([0, 1, 2], dtype=np.intp))
 
 
 @pytest.mark.parametrize(
     "level_codes, key, expected",
     [
-        ([-1, 0, 0], [1.1, pd.NA], [1, 2, 0]),
+        # GH#63187 the key orders the rows within the "a" run
+        ([-1, 0, 0], [1.1, pd.NA], [1, 0, 2]),
         ([-1, 0, 0], [pd.NA, 1.1], [0, 1, 2]),
         ([0, -1, 0], [1.1, pd.NA], [0, 1, 2]),
     ],
