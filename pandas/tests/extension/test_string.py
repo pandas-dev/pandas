@@ -203,10 +203,7 @@ class TestStringArray(base.ExtensionTests):
         return None
 
     def _supports_reduction(self, ser: pd.Series, op_name: str) -> bool:
-        # Item "dtype[Any]" of "dtype[Any] | ExtensionDtype" has no attribute "na_value"
-        return op_name in ["min", "max", "sum", "count"] or (
-            op_name in ("any", "all") and ser.dtype.na_value is np.nan  # type: ignore[union-attr]
-        )
+        return op_name in ["min", "max", "sum", "count", "any", "all"]
 
     def _supports_accumulation(self, ser: pd.Series, op_name: str) -> bool:
         assert isinstance(ser.dtype, StorageExtensionDtype)

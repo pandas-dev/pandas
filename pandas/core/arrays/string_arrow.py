@@ -673,6 +673,16 @@ class ArrowStringArray(ObjectStringArrayMixin, ArrowExtensionArray, BaseStringAr
                 # ArrowExtensionArray will return a length-1 bool[pyarrow] array
                 return result.astype(np.bool_)
             return result
+        elif name in ["any", "all"]:
+            # empty strings are falsy, other strings truthy; pd.NA is handled
+            #  with Kleene logic like in the masked boolean array
+            arr = pc.not_equal(self._pa_array, "")
+            result = ArrowExtensionArray(arr)._reduce(
+                name, skipna=skipna, keepdims=keepdims, **kwargs
+            )
+            if keepdims:
+                return BooleanDtype().__from_arrow__(result._pa_array)
+            return result
 
         if name in ("count", "min", "max", "sum", "argmin", "argmax"):
             result = self._reduce_calc(name, skipna=skipna, keepdims=keepdims, **kwargs)
