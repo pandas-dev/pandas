@@ -739,6 +739,7 @@ class SQLTable(PandasObject):
             DateTime,
             Float,
             Integer,
+            LargeBinary,
             SmallInteger,
             Text,
             Time,
@@ -794,6 +795,8 @@ class SQLTable(PandasObject):
             return Time().with_variant(mysql.TIME(fsp=6), *mysql_dialects)
         elif col_type == "complex":
             raise ValueError("Complex datatypes not supported")
+        elif col_type == "bytes":
+            return LargeBinary
 
         return Text
 
