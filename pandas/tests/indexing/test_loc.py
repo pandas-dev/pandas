@@ -1875,6 +1875,33 @@ class TestLocBaseIndependent:
         ser.loc[key] += 1
         tm.assert_series_equal(ser, pd.Series([8, 2, 9], index=idx, name="x"))
 
+    def test_loc_frozenset_label(self):
+        # GH#41238 a frozenset label is one label, not a list
+        key, other = frozenset([1]), frozenset([2, 3])
+        idx = pd.Index([key, other], dtype=object)
+        df = pd.DataFrame({"x": [1, 2], "y": [3, 4]}, index=idx)
+
+        tm.assert_series_equal(df.loc[key], df.iloc[0])
+        assert df.loc[other, "y"] == 4
+        assert df["x"].loc[key] == 1
+        tm.assert_series_equal(df.T.loc[:, key], df.T.iloc[:, 0])
+        tm.assert_frame_equal(df.loc[[key]], df.iloc[[0]])
+
+        df.loc[key] = 10
+        df.loc[other, "y"] = 20
+        expected = pd.DataFrame({"x": [10, 2], "y": [10, 20]}, index=idx)
+        tm.assert_frame_equal(df, expected)
+
+        df = pd.DataFrame([[1, 2], [3, 4]], columns=idx)
+        df.loc[:, key] = 9
+        expected = pd.DataFrame([[9, 2], [9, 4]], columns=idx)
+        tm.assert_frame_equal(df, expected)
+
+    def test_loc_frozenset_of_labels(self):
+        # GH#41238 a frozenset that is not a label is still a collection of labels
+        df = pd.DataFrame({"x": [1, 2, 3]})
+        tm.assert_frame_equal(df.loc[frozenset([1])], df.iloc[[1]])
+
     def test_loc_setitem_single_column_mixed(self, using_infer_string):
         df = pd.DataFrame(
             np.random.default_rng(2).standard_normal((5, 3)),
