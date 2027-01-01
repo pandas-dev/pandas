@@ -400,6 +400,17 @@ def ndarray_to_mgr(
             for i, data in enumerate(obj_columns)
         ]
 
+    elif (
+        dtype is None
+        and infer_object
+        and isinstance(values, np.ndarray)
+        and values.dtype.kind == "S"
+    ):
+        # GH#51994 match dict_to_mgr (_form_blocks), which casts bytes to object
+        bp = BlockPlacement(slice(len(columns)))
+        nb = new_block_2d(np.asarray(values, dtype=object), placement=bp)
+        block_values = [nb]
+
     else:
         bp = BlockPlacement(slice(len(columns)))
         nb = new_block_2d(values, placement=bp, refs=refs)
@@ -838,8 +849,16 @@ def _homogenize(
                 # consolidating copies the input if it stays a numpy array, but
                 #  inference can wrap it, e.g. object strings as python-storage str
                 arr = arr.copy()
+            com.require_length_match(arr, index)
+            if (
+                val_dtype is None
+                and isinstance(arr, np.ndarray)
+                and arr.dtype.kind == "S"
+            ):
+                # GH#51994 match consolidated _form_blocks, which casts bytes to object;
+                # asarray also handles np.char.chararray safely
+                arr = np.asarray(arr, dtype=object)
             val = arr
-            com.require_length_match(val, index)
             refs.append(None)
 
         homogenized.append(val)

@@ -1053,6 +1053,29 @@ def test_parallel_object_dtype_dict_matches_serial(tmp_path, monkeypatch):
     assert result.dtypes["a"] == object
 
 
+@pytest.mark.parametrize("dtype", ["S5", "S5,i4", {"a": "S5"}])
+def test_parallel_bytes_dtype_matches_serial(tmp_path, monkeypatch, dtype):
+    # GH#51994 an explicit fixed-width bytes dtype is preserved identically
+    # across parallel, serial, and nrows=0 reads
+    raw = b"a,b\n" + b"".join(f"x{i},{i}\n".encode() for i in range(500))
+    path = tmp_path / "bytes.csv"
+    path.write_bytes(raw)
+
+    result = _read_forced_parallel(path, monkeypatch, dtype=dtype)
+    expected = pd.read_csv(io.BytesIO(raw), dtype=dtype)
+    tm.assert_frame_equal(result, expected)
+    assert result["a"].dtype == np.dtype("S5")
+    if dtype != "S5,i4":
+        empty = pd.read_csv(io.BytesIO(raw), dtype=dtype, nrows=0)
+        if isinstance(dtype, dict):
+            # nrows=0 cannot infer dtypes for columns absent from the dict
+            tm.assert_series_equal(
+                result[list(dtype)].dtypes, empty[list(dtype)].dtypes
+            )
+        else:
+            tm.assert_series_equal(result.dtypes, empty.dtypes)
+
+
 def test_parallel_comment_before_header_matches_serial(tmp_path, monkeypatch):
     # A full-line comment above the header shifts the preamble byte offset;
     # the header row must not be ingested as data (GH#64347).
