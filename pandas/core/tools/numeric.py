@@ -225,7 +225,13 @@ def to_numeric(
         else:
             values = arg.values
     elif isinstance(arg, (list, tuple)):
-        values = np.array(arg, dtype="O")
+        idx = None
+        if arg and isinstance(arg[0], (datetime, np.datetime64)):
+            idx = Index(arg)
+        if idx is not None and needs_i8_conversion(idx.dtype) and not idx.hasnans:
+            values = idx.view("i8")
+        else:
+            values = np.array(arg, dtype="O")
     elif is_scalar(arg):
         # np.timedelta64 subclasses np.integer, so this must precede is_number
         if isinstance(arg, (datetime, np.datetime64, timedelta, np.timedelta64)):
