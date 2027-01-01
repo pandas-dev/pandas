@@ -11,8 +11,8 @@ Chart visualization
 
    The examples below assume that you're using `Jupyter <https://jupyter.org/>`_.
 
-This section demonstrates visualization through charting. For information on
-visualization of tabular data please see the section on `Table Visualization <style.ipynb>`_.
+This section covers charts. For visualizing tabular data, see
+`Table Visualization <style.ipynb>`_.
 
 We use the standard convention for referencing the matplotlib API:
 
@@ -22,9 +22,8 @@ We use the standard convention for referencing the matplotlib API:
 
    plt.close("all")
 
-We provide the basics in pandas to easily create decent looking plots.
-See `the ecosystem page <https://pandas.pydata.org/community/ecosystem.html>`_ for visualization
-libraries that go beyond the basics documented here.
+This guide covers the basic plots you can create with pandas. For more
+visualization libraries, see :doc:`the ecosystem page </community/ecosystem>`.
 
 .. note::
 
@@ -35,8 +34,8 @@ libraries that go beyond the basics documented here.
 Basic plotting: ``plot``
 ------------------------
 
-We will demonstrate the basics, see the :ref:`cookbook<cookbook.plotting>` for
-some advanced strategies.
+This section covers the basics. See the :ref:`cookbook<cookbook.plotting>` for
+more advanced strategies.
 
 The ``plot`` method on Series and DataFrame is just a simple wrapper around
 :meth:`plt.plot() <matplotlib.axes.Axes.plot>`:
@@ -144,13 +143,13 @@ Finally, there are several :ref:`plotting functions <visualization.tools>` in ``
 that take a :class:`Series` or :class:`DataFrame` as an argument. These
 include:
 
-* :ref:`Scatter Matrix <visualization.scatter_matrix>`
-* :ref:`Andrews Curves <visualization.andrews_curves>`
-* :ref:`Parallel Coordinates <visualization.parallel_coordinates>`
-* :ref:`Lag Plot <visualization.lag>`
-* :ref:`Autocorrelation Plot <visualization.autocorrelation>`
-* :ref:`Bootstrap Plot <visualization.bootstrap>`
-* :ref:`RadViz <visualization.radviz>`
+* :ref:`Scatter matrix <visualization.scatter_matrix>`
+* :ref:`visualization.andrews_curves`
+* :ref:`visualization.parallel_coordinates`
+* :ref:`visualization.lag`
+* :ref:`visualization.autocorrelation`
+* :ref:`visualization.bootstrap`
+* :ref:`visualization.radviz`
 
 Plots may also be adorned with :ref:`errorbars <visualization.errorbars>`
 or :ref:`tables <visualization.table>`.
@@ -950,10 +949,10 @@ Andrews curves allow one to plot multivariate data as a large number
 of curves that are created using the attributes of samples as coefficients
 for Fourier series, see the `Wikipedia entry <https://en.wikipedia.org/wiki/Andrews_plot>`__
 for more information. By coloring these curves differently for each class
-it is possible to visualize data clustering. Curves belonging to samples
+you can see clusters in the data. Curves belonging to samples
 of the same class will usually be closer together and form larger structures.
 
-**Note**: The "Iris" dataset is available `here <https://raw.githubusercontent.com/pandas-dev/pandas/main/pandas/tests/io/data/csv/iris.csv>`__.
+**Note**: `The Iris dataset is available as a CSV <https://raw.githubusercontent.com/pandas-dev/pandas/main/pandas/tests/io/data/csv/iris.csv>`__.
 
 .. ipython:: python
 
@@ -1071,9 +1070,9 @@ Bootstrap plot
 ~~~~~~~~~~~~~~
 
 Bootstrap plots are used to visually assess the uncertainty of a statistic, such
-as mean, median, midrange, etc. A random subset of a specified size is selected
-from a data set, the statistic in question is computed for this subset and the
-process is repeated a specified number of times. Resulting plots and histograms
+as mean, median, midrange, etc. A random sample of a specified size is drawn,
+with replacement, from a data set, the statistic in question is computed for this
+sample and the process is repeated a specified number of times. Resulting plots and histograms
 are what constitutes the bootstrap plot.
 
 .. ipython:: python
@@ -1115,7 +1114,7 @@ be colored differently.
 See the R package `Radviz <https://cran.r-project.org/web/packages/Radviz/index.html>`__
 for more information.
 
-**Note**: The "Iris" dataset is available `here <https://raw.githubusercontent.com/pandas-dev/pandas/main/pandas/tests/io/data/csv/iris.csv>`__.
+**Note**: `The Iris dataset is available as a CSV <https://raw.githubusercontent.com/pandas-dev/pandas/main/pandas/tests/io/data/csv/iris.csv>`__.
 
 .. ipython:: python
 
@@ -1641,7 +1640,8 @@ difficult to distinguish some series due to repetition in the default colors. To
 remedy this, ``DataFrame`` plotting supports the use of the ``colormap`` argument,
 which accepts either a Matplotlib `colormap <https://matplotlib.org/api/cm_api.html>`__
 or a string that is a name of a colormap registered with Matplotlib. A
-visualization of the default matplotlib colormaps is available `here
+visualization of the default matplotlib colormaps is available in
+`Matplotlib's colormap reference gallery
 <https://matplotlib.org/stable/gallery/color/colormap_reference.html>`__.
 
 As matplotlib does not directly support colormaps for line-based plots, the
@@ -1804,6 +1804,6 @@ This would be more or less equivalent to:
 
 The backend module can then use other visualization tools (Bokeh, Altair, hvplot,...)
 to generate the plots. Some libraries implementing a backend for pandas are
-listed on `the ecosystem page <https://pandas.pydata.org/community/ecosystem.html#plotting-backends>`_.
+listed on `the ecosystem page </community/ecosystem.html#plotting-backends>`_.
 
 See :ref:`extending.plotting-backends` for the developers guide.

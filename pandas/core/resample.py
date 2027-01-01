@@ -30,7 +30,10 @@ from pandas.errors import (
     AbstractMethodError,
     Pandas4Warning,
 )
-from pandas.util._decorators import set_module
+from pandas.util._decorators import (
+    deprecate_nonkeyword_arguments,
+    set_module,
+)
 from pandas.util._exceptions import find_stack_level
 from pandas.util._validators import validate_min_count
 
@@ -142,7 +145,7 @@ class Resampler(BaseGroupBy[Any], PandasObject):
     _timegrouper: TimeGrouper
     binner: DatetimeIndex | TimedeltaIndex | PeriodIndex  # depends on subclass
     exclusions: frozenset[Hashable] = frozenset()  # for SelectionMixin compat
-    _internal_names_set = set({"obj", "ax", "_indexer"})
+    _internal_names_set = {"obj", "ax", "_indexer"} | SelectionMixin._internal_names_set
 
     # to the groupby descriptor
     _attributes = [
@@ -318,7 +321,7 @@ class Resampler(BaseGroupBy[Any], PandasObject):
 
         Notes
         -----
-        See more `here
+        See `piping function calls in the groupby guide
         <https://pandas.pydata.org/docs/user_guide/groupby.html#piping-function-calls>`_
 
         Examples
@@ -456,7 +459,7 @@ class Resampler(BaseGroupBy[Any], PandasObject):
     apply = aggregate
 
     @final
-    def transform(self, arg, *args, **kwargs):
+    def transform(self, func=None, *args, **kwargs):
         """
         Call function producing a like-indexed Series on each group.
 
@@ -464,7 +467,7 @@ class Resampler(BaseGroupBy[Any], PandasObject):
 
         Parameters
         ----------
-        arg : function
+        func : function
             To apply to each group. Should return a Series with the same index.
         *args, **kwargs
             Additional arguments and keywords.
@@ -495,8 +498,20 @@ class Resampler(BaseGroupBy[Any], PandasObject):
         2018-01-01 01:00:00   NaN
         Freq: h, dtype: float64
         """
+        if func is None and "arg" in kwargs:
+            func = kwargs.pop("arg")
+            warnings.warn(
+                "The parameter `arg` has been renamed to `func`, and it "
+                "will stop being supported in a future version of pandas.",
+                Pandas4Warning,
+                stacklevel=find_stack_level(),
+            )
+        if func is None:
+            raise TypeError(
+                "Resampler.transform() missing 1 required positional argument: 'func'"
+            )
         return self._selected_obj.groupby(self._timegrouper).transform(
-            arg, *args, **kwargs
+            func, *args, **kwargs
         )
 
     def _downsample(self, how, **kwargs):
@@ -612,6 +627,7 @@ class Resampler(BaseGroupBy[Any], PandasObject):
         return result
 
     @final
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def ffill(self, limit: int | None = None):
         """
         Forward fill the values.
@@ -691,6 +707,7 @@ class Resampler(BaseGroupBy[Any], PandasObject):
         return self._upsample("ffill", limit=limit)
 
     @final
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def nearest(self, limit: int | None = None):
         """
         Resample by using the nearest value.
@@ -749,6 +766,7 @@ class Resampler(BaseGroupBy[Any], PandasObject):
         return self._upsample("nearest", limit=limit)
 
     @final
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def bfill(self, limit: int | None = None):
         """
         Backward fill the new missing values in the resampled data.
@@ -895,7 +913,7 @@ class Resampler(BaseGroupBy[Any], PandasObject):
             * 'from_derivatives': Refers to
               `scipy.interpolate.BPoly.from_derivatives`.
 
-        axis : {0 or 'index', 1 or 'columns', None}, default None
+        axis : {0 or 'index', 1 or 'columns'}, default 0
             Axis to interpolate along. For `Series` this parameter is unused
             and defaults to 0.
         limit : int, optional
@@ -1107,6 +1125,7 @@ class Resampler(BaseGroupBy[Any], PandasObject):
         return self._upsample("asfreq", fill_value=fill_value)
 
     @final
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def sum(
         self,
         numeric_only: bool = False,
@@ -1168,6 +1187,7 @@ class Resampler(BaseGroupBy[Any], PandasObject):
         return self._downsample("sum", numeric_only=numeric_only, min_count=min_count)
 
     @final
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def prod(
         self,
         numeric_only: bool = False,
@@ -1227,6 +1247,7 @@ class Resampler(BaseGroupBy[Any], PandasObject):
         return self._downsample("prod", numeric_only=numeric_only, min_count=min_count)
 
     @final
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def min(
         self,
         numeric_only: bool = False,
@@ -1285,6 +1306,7 @@ class Resampler(BaseGroupBy[Any], PandasObject):
         return self._downsample("min", numeric_only=numeric_only, min_count=min_count)
 
     @final
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def max(
         self,
         numeric_only: bool = False,
@@ -1343,6 +1365,7 @@ class Resampler(BaseGroupBy[Any], PandasObject):
         return self._downsample("max", numeric_only=numeric_only, min_count=min_count)
 
     @final
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def first(
         self,
         numeric_only: bool = False,
@@ -1400,6 +1423,7 @@ class Resampler(BaseGroupBy[Any], PandasObject):
         )
 
     @final
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def last(
         self,
         numeric_only: bool = False,
@@ -1457,6 +1481,7 @@ class Resampler(BaseGroupBy[Any], PandasObject):
         )
 
     @final
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def median(self, numeric_only: bool = False):
         """
         Compute median of groups, excluding missing values.
@@ -1507,6 +1532,7 @@ class Resampler(BaseGroupBy[Any], PandasObject):
         return self._downsample("median", numeric_only=numeric_only)
 
     @final
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def mean(
         self,
         numeric_only: bool = False,
@@ -1564,6 +1590,7 @@ class Resampler(BaseGroupBy[Any], PandasObject):
         return self._downsample("mean", numeric_only=numeric_only)
 
     @final
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def std(
         self,
         ddof: int = 1,
@@ -1628,6 +1655,7 @@ class Resampler(BaseGroupBy[Any], PandasObject):
         return self._downsample("std", ddof=ddof, numeric_only=numeric_only)
 
     @final
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def var(
         self,
         ddof: int = 1,
@@ -1693,6 +1721,7 @@ class Resampler(BaseGroupBy[Any], PandasObject):
         return self._downsample("var", ddof=ddof, numeric_only=numeric_only)
 
     @final
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def sem(
         self,
         ddof: int = 1,
@@ -1749,6 +1778,7 @@ class Resampler(BaseGroupBy[Any], PandasObject):
         return self._downsample("sem", ddof=ddof, numeric_only=numeric_only)
 
     @final
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def ohlc(self, numeric_only: bool = False):
         """
         Compute open, high, low and close values of a group, excluding missing values.
@@ -2511,6 +2541,10 @@ class TimeGrouper(Grouper):
                     stacklevel=find_stack_level(),
                 )
 
+        # set when the "right" defaults come only from origin; see _get_resampler
+        closed_from_origin = False
+        label_from_origin = False
+
         end_types = {"ME", "YE", "QE", "BME", "BYE", "BQE", "W"}
         rule = _rule_code(freq)
         if rule in end_types or ("-" in rule and rule[: rule.find("-")] in end_types):
@@ -2524,11 +2558,15 @@ class TimeGrouper(Grouper):
         # specific ``Timestamp`` index stands for the resample result from
         # the current ``Timestamp`` minus ``freq`` to the current
         # ``Timestamp`` with a right close.
-        elif origin in ["end", "end_day"]:
+        # GH#47653: not when origin is ignored; for Day that depends on the
+        # axis, so _get_resampler revisits it.
+        elif origin in ["end", "end_day"] and isinstance(freq, (Tick, Day)):
             if closed is None:
                 closed = "right"
+                closed_from_origin = True
             if label is None:
                 label = "right"
+                label_from_origin = True
         else:
             if closed is None:
                 closed = "left"
@@ -2537,6 +2575,8 @@ class TimeGrouper(Grouper):
 
         self.closed = closed
         self.label = label
+        self._closed_from_origin = closed_from_origin
+        self._label_from_origin = label_from_origin
         self.convention = convention if convention is not None else "e"
         self.how = how
         self.fill_method = fill_method
@@ -2600,9 +2640,10 @@ class TimeGrouper(Grouper):
         # GH#44996: with a Day freq, origin/offset take effect only on a
         # tz-naive DatetimeIndex (where Day is equivalent to 24h), except
         # that offset also takes effect in _get_time_delta_bins.
-        if isinstance(self.freq, Day) and not (
+        origin_inert = isinstance(self.freq, Day) and not (
             isinstance(ax, DatetimeIndex) and ax.tz is None
-        ):
+        )
+        if origin_inert:
             if self.offset is not None and not isinstance(ax, TimedeltaIndex):
                 warnings.warn(
                     "The 'offset' keyword does not take effect when resampling "
@@ -2619,6 +2660,15 @@ class TimeGrouper(Grouper):
                     RuntimeWarning,
                     stacklevel=find_stack_level(),
                 )
+
+        # GH#47653: where origin is ignored, don't let it flip the defaults.
+        # Re-resolved per call since a Grouper may be reused on another axis;
+        # a TimedeltaIndex keeps "right" so "D" matches "24h" (GH#44996).
+        use_left = origin_inert and not isinstance(ax, TimedeltaIndex)
+        if self._closed_from_origin:
+            self.closed = "left" if use_left else "right"
+        if self._label_from_origin:
+            self.label = "left" if use_left else "right"
 
         if isinstance(ax, DatetimeIndex):
             return DatetimeIndexResampler(

@@ -48,6 +48,7 @@ from pandas.errors import (
     ParserWarning,
 )
 from pandas.util._decorators import (
+    deprecate_first_arg_keyword,
     set_module,
 )
 from pandas.util._exceptions import find_stack_level
@@ -95,6 +96,7 @@ from pandas.io.parsers.base_parser import (
     evaluate_callable_usecols,
     is_index_col,
     parser_defaults,
+    sniff_delimiter,
     wrap_object_columns,
 )
 from pandas.io.parsers.c_parser_wrapper import (
@@ -508,6 +510,8 @@ def _can_parallelize_csv(filepath_or_buffer, kwds: Mapping[str, Any]) -> bool:
       literal newline would be split mid-field.
     * ``parse_dates`` is unset - datetime format inference is per-chunk and may
       disagree with the serial whole-column inference.
+    * ``converters`` is unset or empty - user code may keep state, depend on
+      row order or the calling thread, or run much slower on worker threads.
     * ``low_memory`` is truthy - a falsy ``low_memory`` guarantees whole-file
       type inference, which per-chunk parallel reading cannot honour.
     * ``storage_options`` is ``None`` - it raises for local paths in the serial
@@ -621,6 +625,13 @@ def _can_parallelize_csv(filepath_or_buffer, kwds: Mapping[str, Any]) -> bool:
     # Datetime format inference is per-chunk and may disagree with the serial
     # whole-column inference.
     if kwds.get("parse_dates"):
+        return False
+
+    # Converters are user code: they may keep state, need the calling thread, or
+    # slow down sharply when run from worker threads (np.fromstring).  GH#72466
+    # A non-dict goes serial too, which raises the TypeError for it.
+    converters = kwds.get("converters")
+    if converters is not None and (not isinstance(converters, dict) or converters):
         return False
 
     # A falsy low_memory guarantees whole-file type inference, which per-chunk
@@ -1355,7 +1366,8 @@ def _read_csv_chunks(
 
 @overload
 def read_csv(
-    filepath_or_buffer: FilePath | ReadCsvBuffer[bytes] | ReadCsvBuffer[str],
+    source: FilePath | ReadCsvBuffer[bytes] | ReadCsvBuffer[str],
+    /,
     *,
     iterator: Literal[True],
     chunksize: int | None = ...,
@@ -1365,7 +1377,8 @@ def read_csv(
 
 @overload
 def read_csv(
-    filepath_or_buffer: FilePath | ReadCsvBuffer[bytes] | ReadCsvBuffer[str],
+    source: FilePath | ReadCsvBuffer[bytes] | ReadCsvBuffer[str],
+    /,
     *,
     iterator: bool = ...,
     chunksize: int,
@@ -1375,7 +1388,8 @@ def read_csv(
 
 @overload
 def read_csv(
-    filepath_or_buffer: FilePath | ReadCsvBuffer[bytes] | ReadCsvBuffer[str],
+    source: FilePath | ReadCsvBuffer[bytes] | ReadCsvBuffer[str],
+    /,
     *,
     iterator: Literal[False] = ...,
     chunksize: None = ...,
@@ -1385,7 +1399,8 @@ def read_csv(
 
 @overload
 def read_csv(
-    filepath_or_buffer: FilePath | ReadCsvBuffer[bytes] | ReadCsvBuffer[str],
+    source: FilePath | ReadCsvBuffer[bytes] | ReadCsvBuffer[str],
+    /,
     *,
     iterator: bool = ...,
     chunksize: int | None = ...,
@@ -1394,8 +1409,10 @@ def read_csv(
 
 
 @set_module("pandas")
+@deprecate_first_arg_keyword(Pandas4Warning, "filepath_or_buffer")
 def read_csv(
-    filepath_or_buffer: FilePath | ReadCsvBuffer[bytes] | ReadCsvBuffer[str],
+    source: FilePath | ReadCsvBuffer[bytes] | ReadCsvBuffer[str],
+    /,
     *,
     sep: str | lib.NoDefault | None = lib.no_default,
     delimiter: str | lib.NoDefault | None = lib.no_default,
@@ -1462,7 +1479,7 @@ def read_csv(
 
     Parameters
     ----------
-    filepath_or_buffer : str, path object or file-like object
+    source : str, path object or file-like object
         Any valid string path is acceptable. The string could be a URL. Valid
         URL schemes include http, ftp, s3, gs, and file. For file URLs, a host is
         expected. A local file could be: file://localhost/path/to/table.csv.
@@ -1476,10 +1493,16 @@ def read_csv(
         By file-like object, we refer to objects with a ``read()`` method that
         accepts an optional size argument, such as a file handle (e.g. via
         builtin ``open`` function) or ``StringIO``.
+
+        .. versionchanged:: 3.2.0
+
+            Renamed from ``filepath_or_buffer``. Passing it by keyword is deprecated.
     sep : str, default ','
         Character or regex pattern to treat as the delimiter. ``sep=None`` detects
         the separator from the first valid row of the file with Python's builtin
-        sniffer tool, ``csv.Sniffer``; the pyarrow engine does not support it.
+        sniffer tool, ``csv.Sniffer``, never picking a letter, digit or quote and
+        reading a single column if no separator is found; the pyarrow engine
+        does not support it.
         In addition, separators longer than 1 character and different from
         ``'\\s+'`` will be interpreted as regular expressions and will force
         the use of the Python parsing engine. Note that regex delimiters are prone
@@ -1609,7 +1632,7 @@ def read_csv(
           ``read_csv(..., nrows=999999)``
 
         * To read rows 1,000,000 through 1,999,999:
-          ``read_csv(..., skiprows=1000000, nrows=999999)``
+          ``read_csv(..., skiprows=range(1, 1000000), nrows=1000000)``
 
         When reading from an open file handle, the handle may be advanced past
         the last row returned, so its position afterwards is unspecified. To read
@@ -1700,7 +1723,7 @@ def read_csv(
 
     compression : str or dict, default 'infer'
         For on-the-fly decompression of on-disk data.
-        If 'infer' and 'filepath_or_buffer' is
+        If 'infer' and 'source' is
         path-like, then detect compression from the following extensions: '.gz',
         '.bz2', '.zip', '.xz', '.zst', '.tar', '.tar.gz', '.tar.xz' or '.tar.bz2'
         (otherwise no compression).
@@ -1813,7 +1836,7 @@ def read_csv(
         parameter to return the data in
         chunks. (Only valid with C parser).
     memory_map : bool, default False
-        If a filepath is provided for ``filepath_or_buffer``, map the file object
+        If a filepath is provided for ``source``, map the file object
         directly onto memory and access the data directly from there. Using this
         option can improve performance because there is no longer any I/O overhead.
     float_precision : {'high', 'legacy', 'round_trip'}, optional
@@ -1832,7 +1855,8 @@ def read_csv(
         are forwarded to ``urllib.request.Request`` as header options. For other
         URLs (e.g. starting with "s3://", and "gcs://") the key-value pairs are
         forwarded to ``fsspec.open``. Please see ``fsspec`` and ``urllib`` for more
-        details, and for more examples on storage options refer `here
+        details, and for more examples on storage options refer to the
+        `remote file storage options guide
         <https://pandas.pydata.org/docs/user_guide/io.html?
         highlight=storage_options#reading-writing-remote-files>`_.
 
@@ -1951,7 +1975,7 @@ def read_csv(
     """
     # locals() should never be modified
     kwds = locals().copy()
-    del kwds["filepath_or_buffer"]
+    del kwds["source"]
     del kwds["sep"]
 
     kwds_defaults = _refine_defaults_read(
@@ -1967,12 +1991,13 @@ def read_csv(
     )
     kwds.update(kwds_defaults)
 
-    return _read(filepath_or_buffer, kwds)
+    return _read(source, kwds)
 
 
 @overload
 def read_table(
-    filepath_or_buffer: FilePath | ReadCsvBuffer[bytes] | ReadCsvBuffer[str],
+    source: FilePath | ReadCsvBuffer[bytes] | ReadCsvBuffer[str],
+    /,
     *,
     iterator: Literal[True],
     chunksize: int | None = ...,
@@ -1982,7 +2007,8 @@ def read_table(
 
 @overload
 def read_table(
-    filepath_or_buffer: FilePath | ReadCsvBuffer[bytes] | ReadCsvBuffer[str],
+    source: FilePath | ReadCsvBuffer[bytes] | ReadCsvBuffer[str],
+    /,
     *,
     iterator: bool = ...,
     chunksize: int,
@@ -1992,7 +2018,8 @@ def read_table(
 
 @overload
 def read_table(
-    filepath_or_buffer: FilePath | ReadCsvBuffer[bytes] | ReadCsvBuffer[str],
+    source: FilePath | ReadCsvBuffer[bytes] | ReadCsvBuffer[str],
+    /,
     *,
     iterator: Literal[False] = ...,
     chunksize: None = ...,
@@ -2002,7 +2029,8 @@ def read_table(
 
 @overload
 def read_table(
-    filepath_or_buffer: FilePath | ReadCsvBuffer[bytes] | ReadCsvBuffer[str],
+    source: FilePath | ReadCsvBuffer[bytes] | ReadCsvBuffer[str],
+    /,
     *,
     iterator: bool = ...,
     chunksize: int | None = ...,
@@ -2011,8 +2039,10 @@ def read_table(
 
 
 @set_module("pandas")
+@deprecate_first_arg_keyword(Pandas4Warning, "filepath_or_buffer")
 def read_table(
-    filepath_or_buffer: FilePath | ReadCsvBuffer[bytes] | ReadCsvBuffer[str],
+    source: FilePath | ReadCsvBuffer[bytes] | ReadCsvBuffer[str],
+    /,
     *,
     sep: str | lib.NoDefault | None = lib.no_default,
     delimiter: str | lib.NoDefault | None = lib.no_default,
@@ -2079,7 +2109,7 @@ def read_table(
 
     Parameters
     ----------
-    filepath_or_buffer : str, path object or file-like object
+    source : str, path object or file-like object
         Any valid string path is acceptable. The string could be a URL. Valid
         URL schemes include http, ftp, s3, gs, and file. For file URLs, a host is
         expected. A local file could be: file://localhost/path/to/table.csv.
@@ -2093,10 +2123,16 @@ def read_table(
         By file-like object, we refer to objects with a ``read()`` method that
         accepts an optional size argument, such as a file handle (e.g. via
         builtin ``open`` function) or ``StringIO``.
+
+        .. versionchanged:: 3.2.0
+
+            Renamed from ``filepath_or_buffer``. Passing it by keyword is deprecated.
     sep : str, default '\\t' (tab-stop)
         Character or regex pattern to treat as the delimiter. ``sep=None`` detects
         the separator from the first valid row of the file with Python's builtin
-        sniffer tool, ``csv.Sniffer``; the pyarrow engine does not support it.
+        sniffer tool, ``csv.Sniffer``, never picking a letter, digit or quote and
+        reading a single column if no separator is found; the pyarrow engine
+        does not support it.
         In addition, separators longer than 1 character and different from
         ``'\\s+'`` will be interpreted as regular expressions and will force
         the use of the Python parsing engine. Note that regex delimiters are prone
@@ -2223,7 +2259,7 @@ def read_table(
           ``read_csv(..., nrows=999999)``
 
         * To read rows 1,000,000 through 1,999,999:
-          ``read_csv(..., skiprows=1000000, nrows=999999)``
+          ``read_csv(..., skiprows=range(1, 1000000), nrows=1000000)``
 
         When reading from an open file handle, the handle may be advanced past
         the last row returned, so its position afterwards is unspecified. To read
@@ -2313,7 +2349,7 @@ def read_table(
 
     compression : str or dict, default 'infer'
         For on-the-fly decompression of on-disk data. If 'infer'
-        and 'filepath_or_buffer' is
+        and 'source' is
         path-like, then detect compression from the following extensions: '.gz',
         '.bz2', '.zip', '.xz', '.zst', '.tar', '.tar.gz', '.tar.xz' or '.tar.bz2'
         (otherwise no compression).
@@ -2426,7 +2462,7 @@ def read_table(
         to return the data in
         chunks. (Only valid with C parser).
     memory_map : bool, default False
-        If a filepath is provided for ``filepath_or_buffer``, map the file object
+        If a filepath is provided for ``source``, map the file object
         directly onto memory and access the data directly from there. Using this
         option can improve performance because there is no longer any I/O overhead.
     float_precision : {'high', 'legacy', 'round_trip'}, optional
@@ -2445,7 +2481,8 @@ def read_table(
         are forwarded to ``urllib.request.Request`` as header options. For other
         URLs (e.g. starting with "s3://", and "gcs://") the key-value pairs are
         forwarded to ``fsspec.open``. Please see ``fsspec`` and ``urllib`` for more
-        details, and for more examples on storage options refer `here
+        details, and for more examples on storage options refer to the
+        `remote file storage options guide
         <https://pandas.pydata.org/docs/user_guide/io.html?
         highlight=storage_options#reading-writing-remote-files>`_.
 
@@ -2560,7 +2597,7 @@ def read_table(
     """
     # locals() should never be modified
     kwds = locals().copy()
-    del kwds["filepath_or_buffer"]
+    del kwds["source"]
     del kwds["sep"]
 
     kwds_defaults = _refine_defaults_read(
@@ -2576,16 +2613,21 @@ def read_table(
     )
     kwds.update(kwds_defaults)
 
-    return _read(filepath_or_buffer, kwds)
+    return _read(source, kwds)
 
 
 # keywords read_fwf may forward via **kwds, see GH#34953
-_READ_CSV_KWARGS = frozenset(inspect.signature(read_csv).parameters)
+_READ_CSV_KWARGS = frozenset(
+    name
+    for name, param in inspect.signature(read_csv).parameters.items()
+    if param.kind is not inspect.Parameter.POSITIONAL_ONLY
+)
 
 
 @overload
 def read_fwf(
-    filepath_or_buffer: FilePath | ReadCsvBuffer[bytes] | ReadCsvBuffer[str],
+    source: FilePath | ReadCsvBuffer[bytes] | ReadCsvBuffer[str],
+    /,
     *,
     colspecs: Sequence[tuple[int, int]] | str | None = ...,
     widths: Sequence[int] | None = ...,
@@ -2598,7 +2640,8 @@ def read_fwf(
 
 @overload
 def read_fwf(
-    filepath_or_buffer: FilePath | ReadCsvBuffer[bytes] | ReadCsvBuffer[str],
+    source: FilePath | ReadCsvBuffer[bytes] | ReadCsvBuffer[str],
+    /,
     *,
     colspecs: Sequence[tuple[int, int]] | str | None = ...,
     widths: Sequence[int] | None = ...,
@@ -2611,7 +2654,8 @@ def read_fwf(
 
 @overload
 def read_fwf(
-    filepath_or_buffer: FilePath | ReadCsvBuffer[bytes] | ReadCsvBuffer[str],
+    source: FilePath | ReadCsvBuffer[bytes] | ReadCsvBuffer[str],
+    /,
     *,
     colspecs: Sequence[tuple[int, int]] | str | None = ...,
     widths: Sequence[int] | None = ...,
@@ -2623,8 +2667,10 @@ def read_fwf(
 
 
 @set_module("pandas")
+@deprecate_first_arg_keyword(Pandas4Warning, "filepath_or_buffer")
 def read_fwf(
-    filepath_or_buffer: FilePath | ReadCsvBuffer[bytes] | ReadCsvBuffer[str],
+    source: FilePath | ReadCsvBuffer[bytes] | ReadCsvBuffer[str],
+    /,
     *,
     colspecs: Sequence[tuple[int, int]] | str | None = "infer",
     widths: Sequence[int] | None = None,
@@ -2644,7 +2690,7 @@ def read_fwf(
 
     Parameters
     ----------
-    filepath_or_buffer : str, path object, or file-like object
+    source : str, path object, or file-like object
         Any valid string path is acceptable. The string could be a URL. Valid
         URL schemes include http, ftp, s3, and file. For file URLs, a host is
         expected. A local file could be: ``file://localhost/path/to/table.csv``.
@@ -2658,6 +2704,10 @@ def read_fwf(
         By file-like object, we refer to objects with a ``read()`` method that
         accepts an optional size argument, such as a file handle (e.g. via
         builtin ``open`` function) or ``StringIO``.
+
+        .. versionchanged:: 3.2.0
+
+            Renamed from ``filepath_or_buffer``. Passing it by keyword is deprecated.
     colspecs : list of tuple (int, int) or 'infer'. optional
         A list of tuples giving the extents of the fixed-width
         fields of each line as half-open intervals (i.e.,  [from, to] ).
@@ -2740,7 +2790,7 @@ def read_fwf(
 
     check_dtype_backend(kwds.setdefault("dtype_backend", lib.no_default))
     return _read(
-        filepath_or_buffer,
+        source,
         kwds
         | {
             "colspecs": colspecs,
@@ -3191,7 +3241,7 @@ class TextFileReader(abc.Iterator[DataFrame]):
                 line = line[: line.find(comment)]
                 if not line:
                     continue
-            delimiter = csv.Sniffer().sniff(line).delimiter
+            delimiter = sniff_delimiter(line)
             break
 
         if delimiter is None:

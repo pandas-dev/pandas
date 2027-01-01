@@ -125,11 +125,9 @@ class TestTake:
     def test_take_raises_index_error(self):
         idx = pd.RangeIndex(1, 4, name="xxx")
 
-        msg = "index -5 is out of bounds for (axis 0 with )?size 3"
+        msg = "indices are out-of-bounds"
         with pytest.raises(IndexError, match=msg):
             idx.take(np.array([1, -5]))
-
-        msg = "index -4 is out of bounds for (axis 0 with )?size 3"
         with pytest.raises(IndexError, match=msg):
             idx.take(np.array([1, -4]))
 

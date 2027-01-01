@@ -501,6 +501,35 @@ class TestSeriesFlexComparison:
         expected = pd.Series(values, index=list("abcd"))
         tm.assert_series_equal(result, expected)
 
+    @pytest.mark.parametrize("na_value", [None, pd.NA])
+    @pytest.mark.parametrize(
+        "opname, equal, missing",
+        [
+            ("eq", True, False),
+            ("ne", False, True),
+            ("lt", False, False),
+            ("le", True, False),
+            ("gt", False, False),
+            ("ge", True, False),
+        ],
+    )
+    def test_comparison_flex_object_na(self, opname, equal, missing, na_value):
+        # GH#20442 match the operators, which treat None and NA as missing
+        left = pd.Series([1, na_value, 3], dtype=object)
+        right = pd.Series([1, na_value, na_value], dtype=object)
+        expected = pd.Series([equal, missing, missing])
+
+        result = getattr(left, opname)(right)
+        tm.assert_series_equal(result, expected)
+        tm.assert_series_equal(getattr(operator, opname)(left, right), expected)
+
+        result = getattr(left, opname)(right.to_numpy())
+        tm.assert_series_equal(result, expected)
+
+        # fill_value fills only positions missing on one side
+        result = getattr(left, opname)(right, fill_value=3)
+        tm.assert_series_equal(result, pd.Series([equal, missing, equal]))
+
     def test_eq_objects(self) -> None:
         # GH#62191 Test eq with Enum and List elements
 
@@ -602,7 +631,7 @@ class TestSeriesComparison:
         assert result.name == names[2]
 
         # datetime64tz dtype
-        dti = dti.tz_localize("US/Central")
+        dti = dti.tz_localize("America/Chicago")
         dti = pd.DatetimeIndex(dti, freq="infer")  # freq not preserved by tz_localize
         ser = pd.Series(dti).rename(names[1])
         result = op(ser, dti)
@@ -845,7 +874,7 @@ class TestTimeSeriesArithmetic:
         perm = np.random.default_rng(2).permutation(100)[:90]
         ser1 = pd.Series(
             np.random.default_rng(2).standard_normal(90),
-            index=rng.take(perm).tz_convert("US/Eastern"),
+            index=rng.take(perm).tz_convert("America/New_York"),
         )
 
         perm = np.random.default_rng(2).permutation(100)[:90]
@@ -1139,7 +1168,7 @@ def test_rmod_consistent_large_series():
     "index",
     [
         pd.date_range("2016-01-01", periods=3),
-        pd.date_range("2016-01-01", tz="US/Pacific", periods=3),
+        pd.date_range("2016-01-01", tz="America/Los_Angeles", periods=3),
         pd.timedelta_range("1 Day", periods=3),
     ],
 )
@@ -1259,7 +1288,7 @@ def test_cmp_categorical_positional_listlike_deprecated():
     "index",
     [
         pd.date_range("2016-01-01", periods=3),
-        pd.date_range("2016-01-01", tz="US/Pacific", periods=3),
+        pd.date_range("2016-01-01", tz="America/Los_Angeles", periods=3),
         pd.timedelta_range("1 Day", periods=3),
     ],
 )

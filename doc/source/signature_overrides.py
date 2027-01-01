@@ -110,9 +110,15 @@ _OFFSET_PARAMETERS = {
         inspect.Parameter.POSITIONAL_OR_KEYWORD,
         default=0,
     ),
+    "kwds": inspect.Parameter("kwds", inspect.Parameter.VAR_KEYWORD),
 }
 
 _OFFSET_SIGNATURES = {
+    pd.tseries.offsets.DateOffset: (
+        "n",
+        "normalize",
+        "kwds",
+    ),
     pd.tseries.offsets.BusinessDay: (
         "n",
         "normalize",
@@ -203,6 +209,10 @@ _OFFSET_SIGNATURES = {
         "normalize",
     ),
     pd.tseries.offsets.MonthBegin: (
+        "n",
+        "normalize",
+    ),
+    pd.tseries.offsets.Tick: (
         "n",
         "normalize",
     ),
@@ -318,8 +328,16 @@ def apply_signature_overrides() -> None:
             parameters=[_OFFSET_PARAMETERS[name] for name in parameter_names]
         )
 
-        assert offset_class() == offset_class(
-            **{name: param.default for name, param in signature.parameters.items()}
+        # compare _params because a bare Tick() cannot be compared with ==
+        assert (
+            offset_class()._params
+            == offset_class(
+                **{
+                    name: param.default
+                    for name, param in signature.parameters.items()
+                    if param.kind is not inspect.Parameter.VAR_KEYWORD
+                }
+            )._params
         )
 
         offset_class.__signature__ = signature

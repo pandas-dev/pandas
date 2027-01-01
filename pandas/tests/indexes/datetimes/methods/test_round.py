@@ -16,9 +16,9 @@ class TestDatetimeIndexRound:
         expected = pd.date_range("20130101", periods=5)
         tm.assert_index_equal(result, expected, check_freq=False)
 
-        dti = dti.tz_localize("UTC").tz_convert("US/Eastern")
+        dti = dti.tz_localize("UTC").tz_convert("America/New_York")
         result = dti.round("D")
-        expected = pd.date_range("20130101", periods=5).tz_localize("US/Eastern")
+        expected = pd.date_range("20130101", periods=5).tz_localize("America/New_York")
         tm.assert_index_equal(result, expected, check_freq=False)
 
         result = dti.round("s")
@@ -34,7 +34,7 @@ class TestDatetimeIndexRound:
     )
     def test_round_invalid(self, freq, error_msg):
         dti = pd.date_range("20130101 09:10:11", periods=5)
-        dti = dti.tz_localize("UTC").tz_convert("US/Eastern")
+        dti = dti.tz_localize("UTC").tz_convert("America/New_York")
         with pytest.raises(ValueError, match=error_msg):
             dti.round(freq)
 

@@ -1,6 +1,6 @@
 The following tables will be used in the merge examples:
 
-.. ipython:: python
+.. code-block:: python
 
    df1 = pd.DataFrame({"key": ["A", "B", "C", "D"], "value": np.random.randn(4)})
    df1

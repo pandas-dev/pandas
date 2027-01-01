@@ -119,6 +119,14 @@ class TestTimeConversionFormats:
         expected = pd.Timestamp(expected)
         assert result == expected
 
+    @pytest.mark.parametrize("fmt", ["%Y-%m-%d", "ISO8601"])
+    @pytest.mark.parametrize("arg", ["2020-01-01", ["2020-01-01", "2021-03-04"]])
+    def test_to_datetime_format_np_str(self, cache, arg, fmt):
+        # GH#72491
+        result = pd.to_datetime(arg, format=np.str_(fmt), cache=cache)
+        expected = pd.to_datetime(arg, format=fmt, cache=cache)
+        tm.assert_equal(result, expected)
+
     def test_to_datetime_format_YYYYMMDD(self, cache):
         ser = pd.Series([19801222, 19801222] + [19810105] * 5)
         expected = pd.Series([pd.Timestamp(x) for x in ser.apply(str)])
@@ -486,12 +494,12 @@ class TestTimeConversionFormats:
                 [
                     "2010-01-01 12:00:00 UTC",
                     "2010-01-01 12:00:00 GMT",
-                    "2010-01-01 12:00:00 US/Pacific",
+                    "2010-01-01 12:00:00 America/Los_Angeles",
                 ],
                 [
                     pd.Timestamp("2010-01-01 12:00:00", tz="UTC"),
                     pd.Timestamp("2010-01-01 12:00:00", tz="GMT"),
-                    pd.Timestamp("2010-01-01 12:00:00", tz="US/Pacific"),
+                    pd.Timestamp("2010-01-01 12:00:00", tz="America/Los_Angeles"),
                 ],
             ],
             [
@@ -1044,7 +1052,7 @@ class TestToDatetime:
         with pytest.raises(ValueError, match=msg):
             pd.to_datetime(s, format=_format, errors=errors)
 
-    @pytest.mark.parametrize("tz", [None, "US/Central"])
+    @pytest.mark.parametrize("tz", [None, "America/Chicago"])
     def test_to_datetime_dtarr(self, tz):
         # DatetimeArray
         dti = pd.date_range("1965-04-03", periods=19, freq="2W", tz=tz)
@@ -1056,7 +1064,7 @@ class TestToDatetime:
     # Doesn't work on Windows since tzpath not set correctly
     @td.skip_if_windows
     @pytest.mark.parametrize("utc", [True, False])
-    @pytest.mark.parametrize("tz", [None, "US/Central"])
+    @pytest.mark.parametrize("tz", [None, "America/Chicago"])
     def test_to_datetime_arrow(self, tz, utc, index_or_series):
         pa = pytest.importorskip("pyarrow")
 
@@ -1090,7 +1098,7 @@ class TestToDatetime:
     @pytest.mark.skipif(WASM, reason="tzset is not available on WASM")
     def test_to_datetime_now(self):
         # See GH#18666
-        with tm.set_timezone("US/Eastern"):
+        with tm.set_timezone("America/New_York"):
             # GH#18705
             now = pd.Timestamp("now")  # current-time-ok
             pdnow = pd.to_datetime("now")  # current-time-ok
@@ -1106,7 +1114,7 @@ class TestToDatetime:
 
     @td.skip_if_windows  # `tm.set_timezone` does not work on Windows
     @pytest.mark.skipif(WASM, reason="tzset is not available on WASM")
-    @pytest.mark.parametrize("tz", ["Pacific/Auckland", "US/Samoa"])
+    @pytest.mark.parametrize("tz", ["Pacific/Auckland", "Pacific/Pago_Pago"])
     def test_to_datetime_today(self, tz):
         # See GH#18666
         # Test with one timezone far ahead of UTC and another far behind, so
@@ -1241,12 +1249,12 @@ class TestToDatetime:
         # xref 8260
         # uniform returns a DatetimeIndex
         arr = [
-            pd.Timestamp("2013-01-01 13:00:00-0800", tz="US/Pacific"),
-            pd.Timestamp("2013-01-02 14:00:00-0800", tz="US/Pacific"),
+            pd.Timestamp("2013-01-01 13:00:00-0800", tz="America/Los_Angeles"),
+            pd.Timestamp("2013-01-02 14:00:00-0800", tz="America/Los_Angeles"),
         ]
         result = pd.to_datetime(arr, cache=cache)
         expected = pd.DatetimeIndex(
-            ["2013-01-01 13:00:00", "2013-01-02 14:00:00"], tz="US/Pacific"
+            ["2013-01-01 13:00:00", "2013-01-02 14:00:00"], tz="America/Los_Angeles"
         )
         tm.assert_index_equal(result, expected)
 
@@ -1254,8 +1262,8 @@ class TestToDatetime:
         # mixed tzs will raise if errors='raise'
         # https://github.com/pandas-dev/pandas/issues/50585
         arr = [
-            pd.Timestamp("2013-01-01 13:00:00", tz="US/Pacific"),
-            pd.Timestamp("2013-01-02 14:00:00", tz="US/Eastern"),
+            pd.Timestamp("2013-01-01 13:00:00", tz="America/Los_Angeles"),
+            pd.Timestamp("2013-01-02 14:00:00", tz="America/New_York"),
         ]
         msg = (
             "Tz-aware datetime.datetime cannot be "
@@ -1266,7 +1274,8 @@ class TestToDatetime:
 
         result = pd.to_datetime(arr, cache=cache, errors="coerce")
         expected = pd.DatetimeIndex(
-            ["2013-01-01 13:00:00-08:00", "NaT"], dtype="datetime64[us, US/Pacific]"
+            ["2013-01-01 13:00:00-08:00", "NaT"],
+            dtype="datetime64[us, America/Los_Angeles]",
         )
         tm.assert_index_equal(result, expected)
 
@@ -1284,7 +1293,7 @@ class TestToDatetime:
     def test_to_datetime_tz_pytz(self, cache):
         # see gh-8260
         pytz = pytest.importorskip("pytz")
-        us_eastern = pytz.timezone("US/Eastern")
+        us_eastern = pytz.timezone("America/New_York")
         arr = np.array(
             [
                 us_eastern.localize(
@@ -1783,7 +1792,7 @@ class TestToDatetime:
         [
             (pd.Timestamp("2018-01-01"), pd.Timestamp("2018-01-01", tz="UTC")),
             (
-                pd.Timestamp("2018-01-01", tz="US/Pacific"),
+                pd.Timestamp("2018-01-01", tz="America/Los_Angeles"),
                 pd.Timestamp("2018-01-01 08:00", tz="UTC"),
             ),
         ],
@@ -1825,7 +1834,10 @@ class TestToDatetime:
         "date",
         [
             ["2020-10-26 00:00:00+06:00", "2020-10-26 00:00:00+01:00"],
-            ["2020-10-26 00:00:00+06:00", pd.Timestamp("2018-01-01", tz="US/Pacific")],
+            [
+                "2020-10-26 00:00:00+06:00",
+                pd.Timestamp("2018-01-01", tz="America/Los_Angeles"),
+            ],
             [
                 "2020-10-26 00:00:00+06:00",
                 datetime(2020, 1, 1, 18).astimezone(
@@ -4194,7 +4206,9 @@ class TestShouldCacheEarlyBail:
             ),
             # arg.dtype is DatetimeTZDtype
             (
-                pd.date_range("2020-01-01", periods=100, freq="s", tz="US/Eastern"),
+                pd.date_range(
+                    "2020-01-01", periods=100, freq="s", tz="America/New_York"
+                ),
                 {},
             ),
             # ISO 8601 format, handled by the vectorized C parser
@@ -4332,6 +4346,44 @@ def test_to_datetime_unit_dayfirst_yearfirst_mixed_numeric(kwargs, parsed, cache
 
     expected = pd.DatetimeIndex([parsed, "1970-01-01 00:00:01"], dtype="datetime64[us]")
     tm.assert_index_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "values, msg",
+    [
+        (["2025-01-01T00:00:00.000000", "2025-01-01T01:00:00"], "2025-01-01T01:00:00"),
+        (["01/02/2025", None, "13/02/2025"], "13/02/2025"),
+    ],
+)
+@pytest.mark.parametrize(
+    "box",
+    [
+        list,
+        np.array,
+        lambda x: np.array(x, dtype=object),
+        deque,
+        pd.Series,
+        pd.array,
+        pd.Categorical,
+    ],
+)
+def test_to_datetime_unit_strings_infer_format(values, msg, box):
+    # GH#63472 inconsistent string formats raised without 'unit' but were
+    #  parsed element-by-element with it
+    arg = box(values)
+    with pytest.raises(ValueError, match=f'time data "{msg}" doesn\'t match format'):
+        pd.to_datetime(arg, unit="s")
+
+    result = pd.to_datetime(arg, unit="s", errors="coerce")
+    expected = pd.to_datetime(arg, errors="coerce")
+    tm.assert_equal(result, expected)
+    assert pd.isna(np.asarray(result)[-1])
+
+
+def test_to_datetime_unit_strings_invalid_unit():
+    # GH#63472 strings ignore the unit, but it is still validated
+    with pytest.raises(ValueError, match="Unrecognized unit xx"):
+        pd.to_datetime(["2020-01-01"], unit="xx")
 
 
 def test_to_datetime_monotonic_increasing_index(cache):
@@ -4577,7 +4629,7 @@ def test_to_datetime_with_empty_str_utc_false_offsets_and_format_mixed():
 def test_to_datetime_mixed_tzs_mixed_types():
     # GH#55793, GH#55693 mismatched tzs but one is str and other is
     #  datetime object
-    ts = pd.Timestamp("2016-01-02 03:04:05", tz="US/Pacific")
+    ts = pd.Timestamp("2016-01-02 03:04:05", tz="America/Los_Angeles")
     dtstr = "2023-10-30 15:06+01"
     arr = [ts, dtstr]
 
@@ -4958,7 +5010,7 @@ def test_to_datetime_quarterly_string_warns_once_tzaware():
     with tm.assert_produces_warning(
         Pandas4Warning, match="quarterly string is deprecated"
     ) as record:
-        pd.DatetimeIndex(values, tz="US/Pacific")
+        pd.DatetimeIndex(values, tz="America/Los_Angeles")
 
     quarter_warnings = [
         rec for rec in record if "quarterly string is deprecated" in str(rec.message)

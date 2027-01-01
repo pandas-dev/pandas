@@ -25,6 +25,7 @@ from pandas.core.dtypes.generic import (
     ABCSeries,
 )
 
+import pandas.core.algorithms as algos
 import pandas.core.common as com
 from pandas.core.groupby import Grouper
 from pandas.core.indexes.api import (
@@ -375,7 +376,7 @@ def __internal_pivot_table(
                 to_unstack.append(i)
             else:
                 to_unstack.append(name)
-        table = agged.unstack(to_unstack, fill_value=fill_value)
+        table = agged.unstack(to_unstack, fill_value=fill_value, sort=sort)
 
     if not dropna:
         if isinstance(table.index, MultiIndex):
@@ -963,14 +964,36 @@ def pivot(
         if is_list_like(values) and not isinstance(values, tuple):
             # Exclude tuple because it is seen as a single column name
             # GH#43547
-            indexed = data[values].set_axis(multiindex, axis=0).set_axis(values, axis=1)
+            # GH#18484 values are column labels, not a passed axis
+            value_labels = Index(values, tupleize_cols=False)
+            indexed = (
+                data[values].set_axis(multiindex, axis=0).set_axis(value_labels, axis=1)
+            )
         else:
             indexed = data._constructor_sliced(data[values]._values, index=multiindex)
     # error: Argument 1 to "unstack" of "DataFrame" has incompatible type "Union
     # [List[Any], ExtensionArray, ndarray[Any, Any], Index, Series]"; expected
     # "Hashable"
     # unstack with a MultiIndex returns a DataFrame
-    result = cast("DataFrame", indexed.unstack(columns_listlike))  # type: ignore[arg-type]
+    if len(columns_listlike) > 1:
+        # Multiple column levels are in order of first appearance, while the rows
+        # are ordered by the codes of the row levels, with NA first.
+        result = cast(
+            "DataFrame",
+            indexed.unstack(columns_listlike, sort=False),  # type: ignore[arg-type]
+        )
+        if len(columns_listlike) < indexed.index.nlevels:
+            # Without row levels (index=[]), the result is instead a Series
+            # labelled by the column levels, which must not be sorted.
+            row_index = result.index
+            if isinstance(row_index, MultiIndex):
+                row_codes = list(row_index.codes)
+            else:
+                source_index = cast("MultiIndex", indexed.index)
+                row_codes = [algos.unique(source_index.codes[0])]
+            result = result.take(np.lexsort(row_codes[::-1]))
+    else:
+        result = cast("DataFrame", indexed.unstack(columns_listlike))  # type: ignore[arg-type]
     result.index.names = [
         name if name is not lib.no_default else None for name in result.index.names
     ]

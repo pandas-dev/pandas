@@ -371,6 +371,11 @@ def test_where_dups():
     expected = pd.Series([5, 11, 2, 5, 11, 2], index=[0, 1, 2, 0, 1, 2])
     tm.assert_series_equal(comb, expected)
 
+    # another dtype skips the positional path, reaching the duplicate-label fallback
+    comb[comb == 2] = (comb[comb == 2] + 10).astype("int32")
+    expected = pd.Series([5, 11, 12, 5, 11, 12], index=[0, 1, 2, 0, 1, 2])
+    tm.assert_series_equal(comb, expected)
+
 
 def test_where_other_with_duplicate_labels_raises():
     # GH#27672

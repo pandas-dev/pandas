@@ -984,6 +984,40 @@ def test_replace_compiled_regex_unicode(any_string_dtype):
     tm.assert_series_equal(result, expected)
 
 
+@pytest.mark.parametrize("regex", ["x", 1])
+@pytest.mark.parametrize(
+    "method, args",
+    [("contains", (".",)), ("replace", (".", "")), ("split", (".",))],
+)
+def test_str_regex_not_bool_raises(any_string_dtype, method, args, regex):
+    ser = pd.Series(["a.b", "c"], dtype=any_string_dtype)
+    msg = 'For argument "regex" expected type bool'
+    with pytest.raises(ValueError, match=msg):
+        getattr(ser.str, method)(*args, regex=regex)
+
+
+def test_str_replace_regex_numpy_false(any_string_dtype):
+    ser = pd.Series(["a.b", "c"], dtype=any_string_dtype)
+    result = ser.str.replace(".", "", regex=np.bool_(False), case=False)
+    expected = pd.Series(["ab", "c"], dtype=any_string_dtype)
+    tm.assert_series_equal(result, expected)
+
+
+def test_str_split_regex_numpy_true(any_string_dtype):
+    ser = pd.Series(["a.b"], dtype=any_string_dtype)
+    result = ser.str.split(".", regex=np.bool_(True))
+    expected = ser.str.split(".", regex=True)
+    tm.assert_series_equal(result, expected)
+    assert result.iloc[0] == ["", "", "", ""]
+
+
+def test_str_split_compiled_regex_numpy_false_raises(any_string_dtype):
+    ser = pd.Series(["a.b", "c"], dtype=any_string_dtype)
+    msg = "Cannot use a compiled regex as replacement pattern with regex=False"
+    with pytest.raises(ValueError, match=msg):
+        ser.str.split(re.compile(r"\."), regex=np.bool_(False))
+
+
 def test_replace_compiled_regex_raises(any_string_dtype):
     # case and flags provided to str.replace will have no effect
     # and will produce warnings

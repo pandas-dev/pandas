@@ -184,8 +184,8 @@ class ODSWriter(ExcelWriter["OpenDocumentSpreadsheet"]):
         if style_name is not None:
             attributes["stylename"] = style_name
         if cell.mergestart is not None and cell.mergeend is not None:
-            attributes["numberrowsspanned"] = max(1, cell.mergestart)
-            attributes["numbercolumnsspanned"] = cell.mergeend
+            attributes["numberrowsspanned"] = cell.mergestart - cell.row + 1
+            attributes["numbercolumnsspanned"] = cell.mergeend - cell.col + 1
         return attributes
 
     def _make_table_cell(self, cell: ExcelCell) -> tuple[object, Any]:

@@ -329,7 +329,7 @@ cdef ismember_{{dtype}}(const {{dtype}}_t[:] arr, const {{dtype}}_t[:] values):
     try:
         # construct the table
         n = len(values)
-        if kh_resize_{{set_ttype}}(table, n) < 0:
+        if kh_resize_{{set_ttype}}(table, kh_needed_n_buckets(n)) < 0:
             raise MemoryError()
 
         {{if dtype == 'object'}}

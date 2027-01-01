@@ -29,7 +29,11 @@ from pandas.errors import (
     Pandas4Warning,
     SpecificationError,
 )
-from pandas.util._decorators import set_module
+from pandas.errors.messages import REDUCTION_MESSAGE
+from pandas.util._decorators import (
+    deprecate_nonkeyword_arguments,
+    set_module,
+)
 from pandas.util._exceptions import find_stack_level
 
 from pandas.core.dtypes.cast import infer_dtype_from_scalar
@@ -286,10 +290,6 @@ class SeriesGroupBy(GroupBy[Series]):
         behavior or errors and are not supported. See :ref:`gotchas.udf-mutation`
         for more details.
 
-        Each group passed to ``func`` has a ``name`` attribute set to the group
-        key (the value of the grouping for that group). This is useful for
-        identifying the current group, as in the examples below.
-
         Examples
         --------
         >>> s = pd.Series([0, 1, 2], index="a a b".split())
@@ -307,18 +307,18 @@ class SeriesGroupBy(GroupBy[Series]):
 
         The resulting dtype will reflect the return value of the passed ``func``.
 
-        >>> g1.apply(lambda x: x * 2 if x.name == "a" else x / 2)
+        >>> g1.apply(lambda x: x / x.sum())
         a    0.0
-        a    2.0
+        a    1.0
         b    1.0
         dtype: float64
 
         In the above, the groups are not part of the index. We can have them included
         by using ``g2`` where ``group_keys=True``:
 
-        >>> g2.apply(lambda x: x * 2 if x.name == "a" else x / 2)
+        >>> g2.apply(lambda x: x / x.sum())
         a  a    0.0
-           a    2.0
+           a    1.0
         b  b    1.0
         dtype: float64
 
@@ -708,9 +708,6 @@ class SeriesGroupBy(GroupBy[Series]):
         -----
         See :ref:`groupby.transform` in the User Guide for more details and examples.
 
-        Each group is endowed the attribute 'name' in case you need to know
-        which group you are working on.
-
         ``func`` is passed each group as a whole :class:`Series`. The current
         implementation imposes two requirements on ``func``:
 
@@ -799,7 +796,7 @@ class SeriesGroupBy(GroupBy[Series]):
             # rank's kwargs (e.g. ties_method) don't map onto Series.rank
             if how == "rank":
                 raise TypeError(
-                    f"{how} is not supported for {obj.dtype} dtype"
+                    REDUCTION_MESSAGE.format(dtype=obj.dtype, name=how)
                 ) from err
             # raises for numeric_only=True with a non-numeric dtype
             self._get_data_to_aggregate(numeric_only=numeric_only, name=how)
@@ -826,8 +823,8 @@ class SeriesGroupBy(GroupBy[Series]):
         for name, group in self._grouper.get_iterator(
             self._obj_with_exclusions,
         ):
-            # this setattr is needed for test_transform_lambda_with_datetimetz
-            object.__setattr__(group, "name", name)
+            # GH#41090 - user access of the pinned name will warn
+            group._pin_deprecated_group_name(name)
             res = func(group, *args, **kwargs)
 
             results.append(klass(res, index=group.index))
@@ -1044,6 +1041,7 @@ class SeriesGroupBy(GroupBy[Series]):
             percentiles=percentiles, include=include, exclude=exclude
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def value_counts(
         self,
         normalize: bool = False,
@@ -1374,6 +1372,7 @@ class SeriesGroupBy(GroupBy[Series]):
         result = self._op_via_apply("take", indices=indices, **kwargs)
         return result
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def skew(
         self,
         skipna: bool = True,
@@ -1454,6 +1453,7 @@ class SeriesGroupBy(GroupBy[Series]):
             "skew", alt=None, skipna=skipna, numeric_only=numeric_only, **kwargs
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def kurt(
         self,
         skipna: bool = True,
@@ -1530,7 +1530,7 @@ class SeriesGroupBy(GroupBy[Series]):
         def alt(obj):
             # This should not be reached since the cython path should raise
             #  TypeError and not NotImplementedError.
-            raise TypeError(f"'kurt' is not supported for dtype={obj.dtype}")
+            raise TypeError(REDUCTION_MESSAGE.format(dtype=obj.dtype, name="kurt"))
 
         return self._cython_agg_general(
             "kurt", alt=alt, skipna=skipna, numeric_only=numeric_only, **kwargs
@@ -1698,6 +1698,7 @@ class SeriesGroupBy(GroupBy[Series]):
         result = self._python_apply_general(f, data, not_indexed_same=True)
         return result
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def idxmin(self, skipna: bool = True) -> Series:
         """
         Return the row label of the minimum value.
@@ -1759,6 +1760,7 @@ class SeriesGroupBy(GroupBy[Series]):
         """
         return self._idxmax_idxmin("idxmin", skipna=skipna)
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def idxmax(self, skipna: bool = True) -> Series:
         """
         Return the row label of the maximum value.
@@ -2288,8 +2290,8 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
         - The keywords are the *output* column names
         - The values are tuples whose first element is the column to select
           and the second element is the aggregation to apply to that column.
-          Pandas provides the ``pandas.NamedAgg`` namedtuple with the fields
-          ``['column', 'aggfunc']`` to make it clearer what the arguments are.
+          pandas provides the ``pandas.NamedAgg`` dataclass with the fields
+          ``column`` and ``aggfunc`` to make it clearer what the arguments are.
           As usual, the aggregation can be a callable or a string alias.
 
         See :ref:`groupby.aggregate.named` for more.
@@ -2530,7 +2532,7 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
                 # rank's kwargs (e.g. ties_method) don't map onto Series.rank
                 if how == "rank":
                     raise TypeError(
-                        f"{how} is not supported for {bvalues.dtype} dtype"
+                        REDUCTION_MESSAGE.format(dtype=bvalues.dtype, name=how)
                     ) from err
                 return self._transform_py_fallback(how, bvalues, **kwargs)
 
@@ -2559,8 +2561,8 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
         except StopIteration:
             pass
         else:
-            # 2023-02-27 No tests broken by disabling this pinning
-            object.__setattr__(group, "name", name)
+            # GH#41090 - user access of the pinned name will warn
+            group._pin_deprecated_group_name(name)
             try:
                 path, res = self._choose_path(fast_path, slow_path, group)
             except ValueError as err:
@@ -2575,8 +2577,7 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
         for name, group in gen:
             if group.size == 0:
                 continue
-            # 2023-02-27 No tests broken by disabling this pinning
-            object.__setattr__(group, "name", name)
+            group._pin_deprecated_group_name(name)
             res = path(group)
 
             res = _wrap_transform_general_frame(self.obj, group, res)
@@ -2667,9 +2668,6 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
         Notes
         -----
         See :ref:`groupby.transform` in the User Guide for more details and examples.
-
-        Each group is endowed the attribute 'name' in case you need to know
-        which group you are working on.
 
         The current implementation imposes three requirements on ``func``:
 
@@ -2978,7 +2976,13 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
 
         # if we make it here, test if we can use the fast path
         try:
-            res_fast = fast_path(group)
+            with warnings.catch_warnings():
+                # GH#41090 - the output never depends on this probe's use of the
+                #  pinned key; if the fast path is chosen, later groups still warn
+                warnings.filterwarnings(
+                    "ignore", "Pinning the group key", Pandas4Warning
+                )
+                res_fast = fast_path(group)
         except AssertionError:
             raise  # pragma: no cover
         except Exception:
@@ -3034,9 +3038,6 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
 
         Notes
         -----
-        Each subframe is endowed the attribute 'name' in case you need to know
-        which group you are working on.
-
         Functions that mutate the passed object can produce unexpected
         behavior or errors and are not supported. See :ref:`gotchas.udf-mutation`
         for more details.
@@ -3063,10 +3064,8 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
         gen = self._grouper.get_iterator(obj)
 
         for name, group in gen:
-            # 2023-02-27 no tests are broken this pinning, but it is documented in the
-            #  docstring above.
-            object.__setattr__(group, "name", name)
-
+            # GH#41090 - user access of the pinned name will warn
+            group._pin_deprecated_group_name(name)
             res = func(group, *args, **kwargs)
 
             try:
@@ -3188,6 +3187,7 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
             res_df = self._insert_inaxis_grouper(res_df)
         return res_df
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def nunique(self, dropna: bool = True) -> DataFrame:
         """
         Return DataFrame with counts of unique elements in each position.
@@ -3245,6 +3245,7 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
         """
         return self._apply_to_column_groupbys(lambda sgb: sgb.nunique(dropna))
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def idxmax(
         self,
         skipna: bool = True,
@@ -3320,6 +3321,7 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
         """
         return self._idxmax_idxmin("idxmax", numeric_only=numeric_only, skipna=skipna)
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def idxmin(
         self,
         skipna: bool = True,
@@ -3474,6 +3476,7 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
             percentiles=percentiles, include=include, exclude=exclude
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "subset"])
     def value_counts(
         self,
         subset: Sequence[Hashable] | None = None,
@@ -3702,6 +3705,7 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
         result = self._op_via_apply("take", indices=indices, **kwargs)
         return result
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def skew(
         self,
         skipna: bool = True,
@@ -3781,12 +3785,13 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
         def alt(obj):
             # This should not be reached since the cython path should raise
             #  TypeError and not NotImplementedError.
-            raise TypeError(f"'skew' is not supported for dtype={obj.dtype}")
+            raise TypeError(REDUCTION_MESSAGE.format(dtype=obj.dtype, name="skew"))
 
         return self._cython_agg_general(
             "skew", alt=alt, skipna=skipna, numeric_only=numeric_only, **kwargs
         )
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def kurt(
         self,
         skipna: bool = True,
@@ -4063,10 +4068,10 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
         See Also
         --------
         Series.cov : Compute covariance with another Series.
-        core.window.ewm.ExponentialMovingWindow.cov : Exponential weighted sample
+        api.typing.ExponentialMovingWindow.cov : Exponential weighted sample
             covariance.
-        core.window.expanding.Expanding.cov : Expanding sample covariance.
-        core.window.rolling.Rolling.cov : Rolling sample covariance.
+        api.typing.Expanding.cov : Expanding sample covariance.
+        api.typing.Rolling.cov : Rolling sample covariance.
 
         Notes
         -----
@@ -4166,10 +4171,9 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
             y labels rotated 90 degrees clockwise.
         ax : Matplotlib axes object, default None
             The axes to plot the histogram on.
-        sharex : bool, default True if ax is None else False
+        sharex : bool, default False
             In case subplots=True, share x axis and set some x axis labels to
-            invisible; defaults to True if ax is None otherwise False if an ax
-            is passed in.
+            invisible.
             Note that passing in both an ax and sharex=True will alter all x axis
             labels for all subplots in a figure.
         sharey : bool, default False
@@ -4355,6 +4359,7 @@ def _wrap_transform_general_frame(
         assert isinstance(res_frame, DataFrame)
         return res_frame
     elif isinstance(res, DataFrame) and not res.index.is_(group.index):
-        return res._align_frame(group)[0]
+        # columns are aligned after concatenating all groups
+        return res.reindex(index=group.index)
     else:
         return res

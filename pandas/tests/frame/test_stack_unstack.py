@@ -299,7 +299,7 @@ class TestDataFrameReshape:
     def test_unstack_tuplename_in_multiindex(self):
         # GH 19966
         idx = pd.MultiIndex.from_product(
-            [["a", "b", "c"], [1, 2, 3]], names=[("A", "a"), ("B", "b")]
+            [["c", "a", "b"], [1, 2, 3]], names=[("A", "a"), ("B", "b")]
         )
         df = pd.DataFrame({"d": [1] * 9, "e": [2] * 9}, index=idx)
         result = df.unstack(("A", "a"))
@@ -730,6 +730,14 @@ class TestDataFrameReshape:
         with pytest.raises(ValueError, match=msg):
             df.T.stack("c1", future_stack=future_stack)
 
+    @pytest.mark.parametrize("level", [[0, 0], ["a", "a"], ["a", 0], [0, 1, 0]])
+    def test_unstack_duplicate_levels(self, level):
+        # GH#73115
+        mi = pd.MultiIndex.from_tuples([("x", 2), ("x", 1)], names=["a", "b"])
+        df = pd.DataFrame({"v": [1, 2]}, index=mi)
+        with pytest.raises(ValueError, match="same level more than once"):
+            df.unstack(level)
+
     def test_unstack_unused_levels(self):
         # GH 17845: unused codes in index make unstack() cast int to float
         idx = pd.MultiIndex.from_product([["a"], ["A", "B", "C", "D"]])[:-1]
@@ -757,8 +765,8 @@ class TestDataFrameReshape:
     @pytest.mark.parametrize(
         "level, idces, col_level, idx_level",
         (
-            (0, [13, 16, 6, 9, 2, 5, 8, 11], [np.nan, "a", 2], [np.nan, 5, 1]),
-            (1, [8, 11, 1, 4, 12, 15, 13, 16], [np.nan, 5, 1], [np.nan, "a", 2]),
+            (0, [7, 10, 12, 15, 2, 5, 14, 17], [np.nan, "a", 2], [np.nan, 1, 5]),
+            (1, [7, 10, 2, 5, 12, 15, 14, 17], [np.nan, 1, 5], [np.nan, "a", 2]),
         ),
     )
     def test_unstack_unused_levels_mixed_with_nan(
@@ -847,7 +855,19 @@ class TestDataFrameReshape:
             ),
         )
         result = df.unstack(["i3", "i2"])
-        expected = df.unstack(["i3"]).unstack(["i2"])
+        expected = pd.DataFrame(
+            [[3, 1, 4, 2], [-3, -1, -4, -2]],
+            index=pd.Index(["m1", "m2"], name="i1"),
+            columns=pd.MultiIndex.from_tuples(
+                [
+                    ("a", "b", "c", 111, "A5"),
+                    ("a", "b", "c", 222, "P3"),
+                    ("d", "e", "f", 111, "A5"),
+                    ("d", "e", "f", 222, "P3"),
+                ],
+                names=[None, None, None, "i3", "i2"],
+            ),
+        )
         tm.assert_frame_equal(result, expected)
 
     @pytest.mark.parametrize("idx", [("jim", "joe"), ("joe", "jim")])
@@ -1471,8 +1491,7 @@ def test_unstack_sort_false_nan_series(levels2):
 
 def test_unstack_sort_false_unsorted_with_gaps():
     # Unsorted MI with missing combinations, unstacking non-last level
-    # with sort=False. Exercises the identity=False, mask_all=False,
-    # sort=False path through _Unstacker.get_new_values.
+    # with sort=False.
     index = pd.MultiIndex.from_tuples([("b", 1), ("a", 2), ("b", 2)], names=["x", "y"])
     ser = pd.Series([10, 20, 30], index=index)
     result = ser.unstack(level=0, sort=False)
@@ -1649,7 +1668,8 @@ def test_unstack_level_with_unused_entry(sort, dtype, level, level_codes):
         codes = [-1, x_pos, -1, x_pos]
         values = [[np.nan, 1.0, np.nan, 3.0], [2.0, np.nan, 4.0, np.nan]]
     else:
-        col_level = ["x"]
+        # values are in order of first appearance, with the unused entry last
+        col_level = ["x", np.nan]
         codes = [0, -1, 0, -1]
         values = [[1.0, np.nan, 3.0, np.nan], [np.nan, 2.0, np.nan, 4.0]]
     expected = pd.DataFrame(
@@ -1690,6 +1710,38 @@ def test_unstack_unused_entry_from_nan_in_other_level(sort):
         columns=pd.Index(["a", "b"], name="j"),
     )
     tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize("dtype", ["float64", "Int64"])
+@pytest.mark.parametrize(
+    "level_codes, labels, values",
+    [
+        ([2, 0, 2, 0], ["z", "x"], [[1, 2], [3, 4]]),
+        ([2, -1, 2, 0], ["z", np.nan, "x"], [[1, 2, None], [3, None, 4]]),
+    ],
+)
+def test_unstack_sort_false_unused_level_value(dtype, level_codes, labels, values):
+    # GH#66673 a level value that no row uses shifted the column labels of a
+    #  DataFrame (or EA-backed Series) unstacked with sort=False
+    index = pd.MultiIndex(
+        levels=[["a", "b"], ["x", "y", "z"]],
+        codes=[[0, 0, 1, 1], level_codes],
+        names=["r", "c"],
+    )
+    df = pd.DataFrame({"v": [1, 2, 3, 4]}, index=index, dtype=dtype)
+
+    result = df.unstack(sort=False)
+
+    expected = pd.DataFrame(
+        values,
+        index=pd.Index(["a", "b"], name="r"),
+        columns=pd.MultiIndex.from_product([["v"], labels], names=[None, "c"]),
+        dtype=dtype,
+    )
+    tm.assert_frame_equal(result, expected)
+
+    result = df["v"].unstack(sort=False)
+    tm.assert_frame_equal(result, expected["v"])
 
 
 @pytest.mark.parametrize("dtype", ["complex64", "complex128"])
@@ -1866,6 +1918,25 @@ def test_unstack_single_index_series():
     msg = r"index must be a MultiIndex to unstack.*"
     with pytest.raises(ValueError, match=msg):
         pd.Series(dtype=np.int64).unstack()
+
+
+@pytest.mark.parametrize("level", [1, 5, -2, [5]])
+def test_unstack_flat_index_invalid_integer_level_raises(level):
+    # GH#73217
+    df = pd.DataFrame({"v": [1, 2]})
+    with pytest.raises(IndexError, match="Too many levels: Index has only 1 level"):
+        df.unstack(level)
+
+
+@pytest.mark.parametrize("level", [0, -1, 5])
+def test_unstack_flat_index_valid_integer_level(level):
+    # GH#73217 - 5 is the name of the level, not its position
+    df = pd.DataFrame({"v": [1, 2]}, index=pd.Index([0, 1], name=5))
+    result = df.unstack(level)
+    expected = pd.Series(
+        [1, 2], index=pd.MultiIndex.from_product([["v"], [0, 1]], names=[None, 5])
+    )
+    tm.assert_series_equal(result, expected)
 
 
 def test_unstacking_multi_index_df():
@@ -2551,12 +2622,14 @@ class TestStackUnstackMultiLevel:
 
     def test_unstack_multiple_hierarchical(self, future_stack):
         df = pd.DataFrame(
-            index=[
-                [0, 0, 0, 0, 1, 1, 1, 1],
-                [0, 0, 1, 1, 0, 0, 1, 1],
-                [0, 1, 0, 1, 0, 1, 0, 1],
-            ],
-            columns=[[0, 0, 1, 1], [0, 1, 0, 1]],
+            index=pd.MultiIndex.from_arrays(
+                [
+                    [0, 0, 0, 0, 1, 1, 1, 1],
+                    [0, 0, 1, 1, 0, 0, 1, 1],
+                    [0, 1, 0, 1, 0, 1, 0, 1],
+                ]
+            ),
+            columns=pd.MultiIndex.from_arrays([[0, 0, 1, 1], [0, 1, 0, 1]]),
         )
 
         df.index.names = ["a", "b", "c"]
@@ -2611,7 +2684,7 @@ class TestStackUnstackMultiLevel:
         # GH#26314: Change ValueError to PerformanceWarning
         df = pd.DataFrame(
             np.zeros((2**16, 1)),
-            index=[np.arange(2**16), np.arange(2**16)],
+            index=pd.MultiIndex.from_arrays([np.arange(2**16), np.arange(2**16)]),
         )
         msg = f"may generate {2**32} cells"
         with tm.assert_produces_warning(performance_warning, match=msg):
@@ -2766,6 +2839,10 @@ class TestStackUnstackMultiLevel:
                 [("a", "x"), ("b", "x")], names=["first", "second"]
             ),
         )
+        if future_stack:
+            # stack keeps the "first" level as ["b", "a"], and unstack sorts by
+            #  the codes of the level
+            expected = expected.iloc[:, ::-1]
         tm.assert_frame_equal(result, expected)
 
     def test_unstack_preserve_types(
@@ -3089,7 +3166,8 @@ class TestStackUnstackMultiLevel:
 def test_stack_tuple_columns(future_stack):
     # GH#54948 - test stack when the input has a non-MultiIndex with tuples
     df = pd.DataFrame(
-        [[1, 2, 3], [4, 5, 6], [7, 8, 9]], columns=[("a", 1), ("a", 2), ("b", 1)]
+        [[1, 2, 3], [4, 5, 6], [7, 8, 9]],
+        columns=pd.Index([("a", 1), ("a", 2), ("b", 1)], tupleize_cols=False),
     )
     result = df.stack(future_stack=future_stack)
     expected = pd.Series(
@@ -3162,3 +3240,265 @@ def test_stack_na_label_lookup(na_in, labels):
     # like any MultiIndex, unstack puts the -1 coded label first
     unstacked = result.unstack(level=0 if na_in == "index" else 1)
     tm.assert_index_equal(unstacked.columns, labels.take([1, 0, 2]))
+
+
+def test_stack_mixed_extension_dtypes():
+    # GH#72640 the result has the common dtype of the columns, not object
+    df = pd.DataFrame(
+        {
+            "a": pd.array([1, 2], dtype="Int64"),
+            "b": pd.array([1.5, None], dtype="Float64"),
+        }
+    )
+    result = df.stack()
+    expected = pd.Series(
+        pd.array([1.0, 1.5, 2.0, None], dtype="Float64"),
+        index=pd.MultiIndex.from_product([[0, 1], ["a", "b"]]),
+    )
+    tm.assert_series_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "dtype", ["int64", "Int64", "category", "datetime64[ns, UTC]", "str"]
+)
+def test_stack_empty_frame_keeps_dtype(dtype):
+    # GH#72640 no rows, so nothing is missing and the dtype stays
+    columns = pd.MultiIndex.from_tuples([("A", "x"), ("B", "x"), ("B", "y")])
+    df = pd.DataFrame({col: pd.Series([], dtype=dtype) for col in columns})
+    result = df.stack(0)
+    expected = pd.DataFrame(
+        {"x": pd.Series([], dtype=dtype), "y": pd.Series([], dtype=dtype)},
+        index=pd.MultiIndex(
+            levels=[pd.RangeIndex(0), pd.Index(["A", "B"])], codes=[[], []]
+        ),
+    )
+    tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize("other", [1, 1.5])
+def test_stack_bool_with_numeric(other):
+    # GH#72640 bool values are not converted to numbers
+    columns = pd.MultiIndex.from_tuples([("A", "x"), ("B", "x")])
+    df = pd.DataFrame([[other, True]], columns=columns)
+    result = df.stack(0)
+    expected = pd.DataFrame(
+        {"x": np.array([other, True], dtype=object)},
+        index=pd.MultiIndex.from_tuples([(0, "A"), (0, "B")]),
+    )
+    tm.assert_frame_equal(result, expected)
+
+
+def test_unstack_sort_unused_level_values():
+    # GH#61245 sort=True orders rows and columns by level order even when the
+    #  levels have values that no row uses
+    mi = pd.MultiIndex(
+        levels=[[1, 3, 5, 7], [1, 3, 5, 7]], codes=[[2, 2, 0], [2, 0, 2]]
+    )
+    ser = pd.Series([10, 20, 30], index=mi)
+    result = ser.unstack()
+    expected = pd.DataFrame(
+        [[np.nan, 30.0], [20.0, 10.0]],
+        index=pd.Index([1, 5]),
+        columns=pd.Index([1, 5]),
+    )
+    tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize("dtype", ["Int64", "int64[pyarrow]"])
+@pytest.mark.parametrize("ncols", [1, 2])
+def test_stack_nullable_int_lossless(dtype, ncols):
+    # GH#72178 large ints next to NA must not round-trip through float64
+    if "pyarrow" in dtype:
+        pytest.importorskip("pyarrow")
+    df = pd.DataFrame(
+        {
+            "a": pd.array([2**53 + 1, None], dtype=dtype),
+            "b": pd.array([1, 2], dtype=dtype),
+        }
+    ).iloc[:, :ncols]
+    result = df.stack()
+    values = [2**53 + 1, None] if ncols == 1 else [2**53 + 1, 1, None, 2]
+    expected = pd.Series(
+        pd.array(values, dtype=dtype),
+        index=pd.MultiIndex.from_product([[0, 1], df.columns]),
+    )
+    tm.assert_series_equal(result, expected)
+
+
+def test_unstack_datetime_fill_value_cannot_be_held():
+    # GH#72941
+    mi = pd.MultiIndex.from_tuples([("x", "a"), ("x", "b"), ("y", "a")])
+    ser = pd.Series(pd.date_range("2020-01-01", periods=3), index=mi)
+    with pytest.raises(TypeError, match="Invalid value '0' for dtype 'datetime64"):
+        ser.unstack(fill_value=0)
+
+
+@pytest.mark.parametrize("fill_unit", ["s", "us", "ns"])
+@pytest.mark.parametrize("unit", ["s", "us", "ns"])
+@pytest.mark.parametrize(
+    "values, fill_value",
+    [
+        (pd.date_range("2020-01-01", periods=3), pd.Timestamp("2020-01-05")),
+        (
+            pd.date_range("2020-01-01", periods=3, tz="UTC"),
+            pd.Timestamp("2020-01-05", tz="UTC"),
+        ),
+        (pd.timedelta_range("1 day", periods=3), pd.Timedelta("5 days")),
+    ],
+)
+def test_unstack_datetimelike_fill_value_different_unit(
+    values, fill_value, unit, fill_unit
+):
+    # GH#72941
+    mi = pd.MultiIndex.from_tuples([("x", "a"), ("x", "b"), ("y", "a")])
+    values = values.as_unit(unit)
+    fill_value = fill_value.as_unit(fill_unit)
+    ser = pd.Series(values, index=mi)
+    result = ser.unstack(fill_value=fill_value)
+    expected = pd.DataFrame(
+        {"a": values[[0, 2]], "b": [values[1], fill_value.as_unit(unit)]},
+        index=["x", "y"],
+    )
+    tm.assert_frame_equal(result, expected)
+
+    result = ser.to_frame("v").unstack(fill_value=fill_value)
+    expected.columns = pd.MultiIndex.from_product([["v"], ["a", "b"]])
+    tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "values, fill_value",
+    [
+        (
+            pd.date_range("2020-01-01", periods=3, unit="s"),
+            pd.Timestamp("2020-01-05 00:00:00.5"),
+        ),
+        (
+            pd.timedelta_range("1 day", periods=3, unit="s"),
+            pd.Timedelta("5 days 00:00:00.5"),
+        ),
+    ],
+)
+def test_unstack_datetimelike_fill_value_lossy_unit_raises(values, fill_value):
+    # GH#72941
+    mi = pd.MultiIndex.from_tuples([("x", "a"), ("x", "b"), ("y", "a")])
+    ser = pd.Series(values, index=mi)
+    with pytest.raises(ValueError, match="Cannot losslessly convert units"):
+        ser.unstack(fill_value=fill_value)
+
+
+def test_unstack_unused_fill_value_keeps_dtype():
+    # GH#72941 no cell is missing, so fill_value does not affect the dtype
+    mi = pd.MultiIndex.from_tuples([("x", "b"), ("x", "a")])
+    dti = pd.date_range("2020-01-01", periods=2)
+    df = pd.DataFrame({"v": dti}, index=mi)
+    result = df.unstack(fill_value=0)
+    expected = pd.DataFrame(
+        [[dti[1], dti[0]]],
+        index=["x"],
+        columns=pd.MultiIndex.from_tuples([("v", "a"), ("v", "b")]),
+    )
+    tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize("level", [["i", "j", "k"], ["k", "j", "i"], ["j", "k", "i"]])
+@pytest.mark.parametrize("columns", [["v"], [("v", "w")]])
+def test_unstack_all_levels_order(level, columns):
+    # GH#73115
+    index = pd.MultiIndex.from_tuples(
+        [("x", 2, "b"), ("x", 1, "a"), ("y", 2, "b")], names=["i", "j", "k"]
+    )
+    df = pd.DataFrame([[1], [2], [3]], index=index, columns=pd.Index(columns))
+
+    result = df.unstack(level)
+
+    prefix = columns[0] if isinstance(columns[0], tuple) else (columns[0],)
+    labels = index.reorder_levels(level)
+    expected = pd.Series(
+        [1, 2, 3],
+        index=pd.MultiIndex.from_tuples(
+            [prefix + label for label in labels], names=[None] * len(prefix) + level
+        ),
+    )
+    tm.assert_series_equal(result, expected)
+
+
+def test_unstack_sort_false_slice_columns():
+    # GH#73115 the unstacked level is in order of first appearance, so that the
+    # columns are lexsorted and can be sliced
+    index = pd.MultiIndex.from_product([["x", "y"], ["c", "a", "b"]])
+    df = pd.DataFrame({"v": range(6)}, index=index)
+    result = df.unstack(sort=False).loc[:, ("v", slice("c", "a"))]
+    expected = pd.DataFrame(
+        [[0, 1], [3, 4]],
+        index=["x", "y"],
+        columns=pd.MultiIndex.from_tuples([("v", "c"), ("v", "a")]),
+    )
+    tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize("columns", [["v"], [("v", "w")]])
+def test_unstack_multiple_levels_column_order(sort, columns):
+    # GH#9514, GH#73115
+    index = pd.MultiIndex.from_tuples(
+        [("x", 2, "b"), ("x", 1, "a"), ("y", 2, "b")], names=["i", "j", "k"]
+    )
+    df = pd.DataFrame([[1], [2], [3]], index=index, columns=pd.Index(columns))
+
+    result = df.unstack(["j", "k"], sort=sort)
+
+    prefix = columns[0] if isinstance(columns[0], tuple) else (columns[0],)
+    names = [None] * len(prefix) + ["j", "k"]
+    # only the combinations of j and k that are in the index get a column
+    if sort:
+        labels = [(1, "a"), (2, "b")]
+        values = [[2.0, 1.0], [np.nan, 3.0]]
+    else:
+        labels = [(2, "b"), (1, "a")]
+        values = [[1.0, 2.0], [3.0, np.nan]]
+    expected = pd.DataFrame(
+        values,
+        index=pd.Index(["x", "y"], name="i"),
+        columns=pd.MultiIndex.from_tuples(
+            [prefix + label for label in labels], names=names
+        ),
+    )
+    tm.assert_frame_equal(result, expected)
+
+
+def test_unstack_overlapping_intervals_unused(sort):
+    # GH#73115
+    intervals = pd.IntervalIndex.from_tuples([(0, 2), (1, 3), (2, 4)])
+    index = pd.MultiIndex(levels=[["a"], intervals], codes=[[0, 0], [0, 2]])
+    df = pd.DataFrame({"v": [1, 2]}, index=index)
+    result = df.unstack(sort=sort)
+    expected = pd.DataFrame(
+        [[1, 2]],
+        index=["a"],
+        columns=pd.MultiIndex.from_arrays([["v", "v"], intervals[[0, 2]]]),
+    )
+    tm.assert_frame_equal(result, expected)
+
+
+def test_unstack_list_of_levels_numpy_integer_names():
+    # GH#73115
+    mi = pd.MultiIndex.from_tuples(
+        [("x", 2, "b"), ("x", 1, "a"), ("y", 2, "b")], names=np.arange(3)
+    )
+    result = pd.Series([1, 2, 3], index=mi).unstack([1, 2])
+    expected = pd.DataFrame(
+        [[2.0, 1.0], [np.nan, 3.0]],
+        index=pd.Index(["x", "y"], name=0),
+        columns=pd.MultiIndex.from_tuples([(1, "a"), (2, "b")], names=[1, 2]),
+    )
+    tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize("dtype", ["int64", "datetime64[ns]"])
+def test_unstack_empty_then_stack(dtype):
+    # GH#73115 the result of unstack has no columns, so it must not keep the dtype
+    index = pd.MultiIndex.from_arrays([[], []], names=["i", "j"])
+    ser = pd.Series([], index=index, dtype=dtype)
+    result = ser.unstack().stack()
+    expected = pd.Series([], index=index, dtype="float64")
+    tm.assert_series_equal(result, expected)

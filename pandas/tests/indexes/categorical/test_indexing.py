@@ -63,7 +63,7 @@ class TestTake:
         with pytest.raises(ValueError, match=msg):
             idx.take(np.array([1, 0, -5]), fill_value=np.nan)
 
-        msg = "index -5 is out of bounds for (axis 0 with )?size 3"
+        msg = "indices are out-of-bounds"
         with pytest.raises(IndexError, match=msg):
             idx.take(np.array([1, -5]))
 
@@ -99,7 +99,7 @@ class TestTake:
         with pytest.raises(ValueError, match=msg):
             idx.take(np.array([1, 0, -5]), fill_value=pd.NaT)
 
-        msg = "index -5 is out of bounds for (axis 0 with )?size 3"
+        msg = "indices are out-of-bounds"
         with pytest.raises(IndexError, match=msg):
             idx.take(np.array([1, -5]))
 

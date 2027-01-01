@@ -8,7 +8,6 @@ from datetime import (
 from typing import (
     TYPE_CHECKING,
     Self,
-    TypeVar,
     cast,
     overload,
 )
@@ -55,7 +54,7 @@ from pandas._libs.tslibs.offsets import (
     RelativeDeltaOffset,
     validate_floor_ceil_offset,
 )
-from pandas.compat.pyarrow import HAS_PYARROW
+from pandas._libs.tslibs.vectorized import get_fold
 from pandas.errors import (
     Pandas4Warning,
     PerformanceWarning,
@@ -82,9 +81,14 @@ from pandas.core.dtypes.dtypes import (
 from pandas.core.arrays import datetimelike as dtl
 from pandas.core.arrays._ranges import (
     generate_daily_offset_range,
+    generate_linspace_range,
+    generate_multiples_range,
     generate_regular_range,
+    supports_multiples_range,
     trim_range_endpoints,
 )
+from pandas.core.arrays._utils import warn_unitless_to_numpy_dtype
+from pandas.core.arrays.string_ import StringDtype
 import pandas.core.common as com
 
 from pandas.tseries.frequencies import get_period_alias
@@ -115,9 +119,6 @@ if TYPE_CHECKING:
     from pandas import DataFrame
     from pandas.core.arrays import PeriodArray
     from pandas.core.arrays.string_arrow import ArrowStringArray
-
-    _TimestampNoneT1 = TypeVar("_TimestampNoneT1", Timestamp, None)
-    _TimestampNoneT2 = TypeVar("_TimestampNoneT2", Timestamp, None)
 
 
 @overload
@@ -260,7 +261,7 @@ class DatetimeArray(dtl.TimelikeOps, dtl.DatelikeOps):
         "microsecond",
         "nanosecond",
     ]
-    _other_ops: list[str] = ["date", "time", "timetz"]
+    _other_ops: list[str] = ["date", "time", "timetz", "fold"]
     _datetimelike_ops: list[str] = _field_ops + _bool_ops + _other_ops + ["unit", "tz"]
     _datetimelike_methods: list[str] = [
         "to_period",
@@ -462,6 +463,7 @@ class DatetimeArray(dtl.TimelikeOps, dtl.DatelikeOps):
                 if end is not None and end.tz is not None:
                     end = end.tz_localize(None)
 
+            i8values: npt.NDArray[np.int64] | None = None
             if isinstance(freq, (Tick, Day)):
                 i8values = generate_regular_range(start, end, periods, freq, unit=unit)
             elif freq.n >= 1 and freq._supports_daily_offset_mask:
@@ -474,15 +476,17 @@ class DatetimeArray(dtl.TimelikeOps, dtl.DatelikeOps):
                 except (OutOfBoundsDatetime, OutOfBoundsTimedelta, OverflowError):
                     # Near Timestamp bounds with periods; the iterative
                     # path handles this by stopping before overflow.
-                    xdr = _generate_range(
-                        start=start,
-                        end=end,
-                        periods=periods,
-                        offset=freq,
-                        unit=unit,
+                    pass
+            elif supports_multiples_range(freq):
+                first, last = _range_endpoints(start, end, periods, freq, unit=unit)
+                try:
+                    i8values = generate_multiples_range(
+                        first, last, periods, freq, unit=unit
                     )
-                    i8values = np.array([x._value for x in xdr], dtype=np.int64)
-            else:
+                except (OutOfBoundsDatetime, OverflowError):
+                    # Likewise near Timestamp bounds
+                    pass
+            if i8values is None:
                 xdr = _generate_range(
                     start=start,
                     end=end,
@@ -514,19 +518,12 @@ class DatetimeArray(dtl.TimelikeOps, dtl.DatelikeOps):
                 if end is not None:
                     end = end.tz_localize(tz, ambiguous, nonexistent)
         else:
-            # Create a linearly spaced date_range in local time
-            # Nanosecond-granularity timestamps aren't always correctly
-            # representable with doubles, so we limit the range that we
-            # pass to np.linspace as much as possible
+            # Evenly spaced in absolute time, not wall time
+            if start is NaT or end is NaT:
+                # from nonexistent/ambiguous="NaT"
+                raise ValueError("Neither `start` nor `end` can be NaT")
             periods = cast("int", periods)
-            i8values = (
-                np.linspace(0, end._value - start._value, periods, dtype="int64")
-                + start._value
-            )
-            if i8values.dtype != "i8":
-                # 2022-01-09 I (brock) am not sure if it is possible for this
-                #  to overflow and cast to e.g. f8, but if it does we need to cast
-                i8values = i8values.astype("i8")
+            i8values = generate_linspace_range(start._value, end._value, periods)
 
         i8values = trim_range_endpoints(
             i8values,
@@ -664,6 +661,18 @@ class DatetimeArray(dtl.TimelikeOps, dtl.DatelikeOps):
     # ----------------------------------------------------------------
     # Array-Like / EA-Interface Methods
 
+    def to_numpy(
+        self,
+        dtype: npt.DTypeLike | None = None,
+        copy: bool = False,
+        na_value: object = lib.no_default,
+    ) -> np.ndarray:
+        if warn_unitless_to_numpy_dtype(dtype):
+            # numpy passes dtype=None to __array__ for a unit-less request, which for
+            # tz-aware data means converting via Timestamp objects, GH#59772
+            dtype = np.dtype(f"{np.dtype(dtype).kind}8[{self.unit}]")
+        return super().to_numpy(dtype=dtype, copy=copy, na_value=na_value)
+
     def __array__(self, dtype=None, copy=None) -> np.ndarray:
         if dtype is None and self.tz:
             # The default for tz-aware is object, to preserve tz info
@@ -749,6 +758,9 @@ class DatetimeArray(dtl.TimelikeOps, dtl.DatelikeOps):
     def _format_native_types(
         self, *, na_rep: str | float = "NaT", date_format=None, **kwargs
     ) -> npt.NDArray[np.object_]:
+        if isinstance(date_format, np.str_):
+            # GH#72491 the Cython formatter requires an exact str, not np.str_
+            date_format = str(date_format)
         if date_format is None and self._is_dates_only:
             # Only dates and no timezone: provide a default format
             date_format = "%Y-%m-%d"
@@ -902,11 +914,11 @@ class DatetimeArray(dtl.TimelikeOps, dtl.DatelikeOps):
         2   2014-08-01 11:00:00+02:00
         dtype: datetime64[us, Europe/Berlin]
 
-        >>> ser.dt.tz_convert("US/Central")
+        >>> ser.dt.tz_convert("America/Chicago")
         0   2014-08-01 02:00:00-05:00
         1   2014-08-01 03:00:00-05:00
         2   2014-08-01 04:00:00-05:00
-        dtype: datetime64[us, US/Central]
+        dtype: datetime64[us, America/Chicago]
 
         With ``tz=None``, we can remove the timezone after converting to UTC:
 
@@ -1007,14 +1019,14 @@ default 'raise'
         2   2018-03-03 09:00:00
         dtype: datetime64[us]
 
-        Localize in US/Eastern time zone:
+        Localize in America/New_York time zone:
 
-        >>> tz_aware = tz_naive.dt.tz_localize(tz='US/Eastern')
+        >>> tz_aware = tz_naive.dt.tz_localize(tz='America/New_York')
         >>> tz_aware
         0   2018-03-01 09:00:00-05:00
         1   2018-03-02 09:00:00-05:00
         2   2018-03-03 09:00:00-05:00
-        dtype: datetime64[us, US/Eastern]
+        dtype: datetime64[us, America/New_York]
 
         With ``tz=None`` we can remove the time zone information while
         preserving the wall time (no conversion to UTC):
@@ -1363,7 +1375,7 @@ default 'raise'
         >>> idx.month_name(locale="pt_BR.utf8")  # doctest: +SKIP
         Index(['Janeiro', 'Fevereiro', 'Março'], dtype='str')
         """
-        if locale is None and HAS_PYARROW and using_string_dtype():
+        if self._use_arrow_names(locale):
             return self._month_name_arrow()  # type: ignore[return-value]
 
         values = self._local_timestamps()
@@ -1447,7 +1459,7 @@ default 'raise'
         >>> idx.day_name(locale="pt_BR.utf8")  # doctest: +SKIP
         Index(['Segunda', 'Terça', 'Quarta'], dtype='str')
         """
-        if locale is None and HAS_PYARROW and using_string_dtype():
+        if self._use_arrow_names(locale):
             return self._day_name_arrow()  # type: ignore[return-value]
 
         values = self._local_timestamps()
@@ -1483,10 +1495,16 @@ default 'raise'
         return pa.array(values, mask=mask, type=pa.timestamp(self.unit))
 
     @staticmethod
+    def _use_arrow_names(locale) -> bool:
+        """Whether month_name/day_name can build their result with pyarrow."""
+        if locale is not None or not using_string_dtype():
+            return False
+        # the result must honor mode.string_storage="python"
+        return StringDtype(na_value=np.nan).storage == "pyarrow"
+
+    @staticmethod
     def _wrap_pa_str_result(pa_arr: pa.Array) -> ArrowStringArray:
         """Wrap a pyarrow StringArray in an ArrowStringArray with StringDtype."""
-        from pandas.core.arrays.string_ import StringDtype
-
         dtype = StringDtype(na_value=np.nan)
         cls = dtype.construct_array_type()
         return cls(pa_arr, dtype=dtype)  # type: ignore[call-arg, return-value]
@@ -1570,6 +1588,52 @@ default 'raise'
         datetime.time(11, 0, tzinfo=datetime.timezone.utc)], dtype=object)
         """
         return ints_to_pydatetime(self.asi8, self.tz, box="time", reso=self._creso)
+
+    @property
+    def fold(self) -> npt.NDArray[np.bool_]:
+        """
+        Indicate whether each wall time is the second occurrence of a repeated time.
+
+        When clocks are set back, e.g. at the end of daylight saving time, a span
+        of wall times occurs twice. The elementwise :attr:`Timestamp.fold`, as bool;
+        False for NaT and tz-naive data.
+
+        .. versionadded:: 3.2.0
+
+        Returns
+        -------
+        numpy.ndarray[bool]
+
+        See Also
+        --------
+        Timestamp.fold : The fold of a single Timestamp.
+        DatetimeIndex.tz_localize : Accepts ``~fold`` as ``ambiguous``.
+
+        Examples
+        --------
+        For Series:
+
+        >>> s = pd.Series(
+        ...     pd.date_range("2020-11-01 05:00", periods=3, freq="h", tz="UTC")
+        ... ).dt.tz_convert("America/New_York")
+        >>> s
+        0   2020-11-01 01:00:00-04:00
+        1   2020-11-01 01:00:00-05:00
+        2   2020-11-01 02:00:00-05:00
+        dtype: datetime64[us, America/New_York]
+        >>> s.dt.fold
+        0    False
+        1     True
+        2    False
+        dtype: bool
+
+        For DatetimeIndex:
+
+        >>> idx = pd.DatetimeIndex(s)
+        >>> idx.fold
+        array([False,  True, False])
+        """
+        return get_fold(self.asi8, self.tz, reso=self._creso)
 
     @property
     def date(self) -> npt.NDArray[np.object_]:
@@ -2498,7 +2562,7 @@ default 'raise'
             # GH#54763 JD is absolute-time, so use the UTC instant
             return self.tz_convert("UTC").tz_localize(None).to_julian_date()
 
-        # http://mysite.verizon.net/aesir_research/date/jdalg2.htm
+        # https://web.archive.org/web/20140910060908/http://mysite.verizon.net/aesir_research/date/jdalg2.htm
         year = np.asarray(self.year)
         month = np.asarray(self.month)
         day = np.asarray(self.day)
@@ -3095,9 +3159,12 @@ def _infer_tz_from_endpoints(
     return tz
 
 
-def _maybe_normalize_endpoints(
-    start: _TimestampNoneT1, end: _TimestampNoneT2, normalize: bool
-) -> tuple[_TimestampNoneT1, _TimestampNoneT2]:
+def _maybe_normalize_endpoints[
+    TimestampNoneT1: (Timestamp, None),
+    TimestampNoneT2: (Timestamp, None),
+](
+    start: TimestampNoneT1, end: TimestampNoneT2, normalize: bool
+) -> tuple[TimestampNoneT1, TimestampNoneT2]:
     if normalize:
         if start is not None:
             start = start.normalize()
@@ -3141,18 +3208,16 @@ def _maybe_localize_point(
     return ts
 
 
-def _generate_range(
+def _range_endpoints(
     start: Timestamp | None,
     end: Timestamp | None,
     periods: int | None,
     offset: BaseOffset,
     *,
     unit: TimeUnit,
-) -> Generator[Timestamp]:
+) -> tuple[Timestamp, Timestamp]:
     """
-    Generates a sequence of dates corresponding to the specified time
-    offset. Similar to dateutil.rrule except uses pandas DateOffset
-    objects to represent time increments.
+    Resolve the first and last dates of a range generated by stepping ``offset``.
 
     Parameters
     ----------
@@ -3164,17 +3229,14 @@ def _generate_range(
 
     Notes
     -----
-    * This method is faster for generating weekdays than dateutil.rrule
     * At least two of (start, end, periods) must be specified.
-    * If both start and end are specified, the returned dates will
-    satisfy start <= date <= end.
+    * Neither date is necessarily in the range: ``start`` is past ``end``
+      when the range is empty.
 
     Returns
     -------
-    dates : generator object
+    tuple of Timestamp
     """
-    offset = to_offset(offset)
-
     start_ts = Timestamp(start)
     start = start_ts.as_unit(unit) if isinstance(start_ts, Timestamp) else None
 
@@ -3226,6 +3288,43 @@ def _generate_range(
 
     start = cast("Timestamp", start)
     end = cast("Timestamp", end)
+    return start, end
+
+
+def _generate_range(
+    start: Timestamp | None,
+    end: Timestamp | None,
+    periods: int | None,
+    offset: BaseOffset,
+    *,
+    unit: TimeUnit,
+) -> Generator[Timestamp]:
+    """
+    Generates a sequence of dates corresponding to the specified time
+    offset. Similar to dateutil.rrule except uses pandas DateOffset
+    objects to represent time increments.
+
+    Parameters
+    ----------
+    start : Timestamp or None
+    end : Timestamp or None
+    periods : int or None
+    offset : DateOffset
+    unit : str
+
+    Notes
+    -----
+    * This method is faster for generating weekdays than dateutil.rrule
+    * At least two of (start, end, periods) must be specified.
+    * If both start and end are specified, the returned dates will
+    satisfy start <= date <= end.
+
+    Returns
+    -------
+    dates : generator object
+    """
+    offset = to_offset(offset)
+    start, end = _range_endpoints(start, end, periods, offset, unit=unit)
 
     cur = start
     if offset.n >= 0:

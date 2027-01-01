@@ -916,7 +916,10 @@ class TestDataFrameFormatting:
             ["bar", "bar", "baz", "baz", "foo", "foo", "qux", "qux"],
             ["one", "two", "one", "two", "one", "two", "one", "two"],
         ]
-        df = pd.DataFrame(index=arrays, columns=arrays)
+        df = pd.DataFrame(
+            index=pd.MultiIndex.from_arrays(arrays),
+            columns=pd.MultiIndex.from_arrays(arrays),
+        )
         with pd.option_context("display.max_rows", 7, "display.max_columns", 7):
             assert has_doubly_truncated_repr(df)
 
@@ -982,7 +985,7 @@ class TestDataFrameFormatting:
             assert "..." in result
             assert "[6 rows x 1 columns]" in result
 
-        dts = [pd.Timestamp("2011-01-01", tz="US/Eastern")] * 5 + [pd.NaT] * 5
+        dts = [pd.Timestamp("2011-01-01", tz="America/New_York")] * 5 + [pd.NaT] * 5
         df = pd.DataFrame({"dt": dts, "x": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]})
         with pd.option_context("display.max_rows", 5):
             expected = (
@@ -996,7 +999,7 @@ class TestDataFrameFormatting:
             )
             assert repr(df) == expected
 
-        dts = [pd.NaT] * 5 + [pd.Timestamp("2011-01-01", tz="US/Eastern")] * 5
+        dts = [pd.NaT] * 5 + [pd.Timestamp("2011-01-01", tz="America/New_York")] * 5
         df = pd.DataFrame({"dt": dts, "x": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]})
         with pd.option_context("display.max_rows", 5):
             expected = (
@@ -1011,7 +1014,7 @@ class TestDataFrameFormatting:
             assert repr(df) == expected
 
         dts = [pd.Timestamp("2011-01-01", tz="Asia/Tokyo")] * 5 + [
-            pd.Timestamp("2011-01-01", tz="US/Eastern")
+            pd.Timestamp("2011-01-01", tz="America/New_York")
         ] * 5
         df = pd.DataFrame({"dt": dts, "x": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]})
         with pd.option_context("display.max_rows", 5):
@@ -2379,7 +2382,7 @@ class TestDatetime64Formatter:
             pd.Series(
                 np.array(["2999-01-01", "2999-01-02", "NaT"], dtype="datetime64[ms]")
             )
-            .dt.tz_localize("US/Pacific")
+            .dt.tz_localize("America/Los_Angeles")
             ._values
         )
         result = fmt._Datetime64Formatter(x).get_result()
@@ -2472,13 +2475,13 @@ def test_filepath_or_buffer_arg(
         with pytest.raises(
             ValueError, match="buf is not a file name and encoding is specified."
         ):
-            getattr(df, method)(buf=filepath_or_buffer, encoding=encoding)
+            getattr(df, method)(filepath_or_buffer, encoding=encoding)
     elif encoding == "foo":
         with pytest.raises(LookupError, match="unknown encoding"):
-            getattr(df, method)(buf=filepath_or_buffer, encoding=encoding)
+            getattr(df, method)(filepath_or_buffer, encoding=encoding)
     else:
         expected = getattr(df, method)()
-        getattr(df, method)(buf=filepath_or_buffer, encoding=encoding)
+        getattr(df, method)(filepath_or_buffer, encoding=encoding)
         encoding = encoding or "utf-8"
         if filepath_or_buffer_id == "string":
             with open(filepath_or_buffer, encoding=encoding) as f:
@@ -2498,4 +2501,4 @@ def test_filepath_or_buffer_bad_arg_raises(float_frame, method):
         pytest.importorskip("jinja2")
     msg = "buf is not a file name and it has no write method"
     with pytest.raises(TypeError, match=msg):
-        getattr(float_frame, method)(buf=object())
+        getattr(float_frame, method)(object())

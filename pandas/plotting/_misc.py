@@ -475,8 +475,7 @@ def bootstrap_plot(
         If given, it will use the `fig` reference for plotting instead of
         creating a new one with default parameters.
     size : int, default 50
-        Number of data points to consider during each sampling. It must be
-        less than or equal to the length of the `series`.
+        Number of data points to consider during each sampling.
     samples : int, default 500
         Number of times the bootstrap procedure is performed.
     **kwds

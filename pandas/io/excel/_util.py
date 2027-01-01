@@ -176,14 +176,16 @@ def maybe_convert_usecols(usecols: list[str]) -> list[str]: ...
 
 
 @overload
-def maybe_convert_usecols(usecols: usecols_func) -> usecols_func: ...
+def maybe_convert_usecols[usecols_func: Callable[[Hashable], object]](
+    usecols: usecols_func,
+) -> usecols_func: ...
 
 
 @overload
 def maybe_convert_usecols(usecols: None) -> None: ...
 
 
-def maybe_convert_usecols(
+def maybe_convert_usecols[usecols_func: Callable[[Hashable], object]](
     usecols: str | list[int] | list[str] | usecols_func | None,
 ) -> list[int] | list[str] | usecols_func | None:
     """

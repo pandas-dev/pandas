@@ -33,27 +33,27 @@ class TestTimestampToPyDatetime:
             assert result == expected
 
     def test_timestamp_to_datetime(self):
-        stamp = pd.Timestamp("20090415", tz="US/Eastern")
+        stamp = pd.Timestamp("20090415", tz="America/New_York")
         dtval = stamp.to_pydatetime()
         assert stamp == dtval
         assert stamp.tzinfo == dtval.tzinfo
 
     def test_timestamp_to_pydatetime_dateutil(self):
-        stamp = pd.Timestamp("20090415", tz="dateutil/US/Eastern")
+        stamp = pd.Timestamp("20090415", tz="dateutil/America/New_York")
         dtval = stamp.to_pydatetime()
         assert stamp == dtval
         assert stamp.tzinfo == dtval.tzinfo
 
     def test_timestamp_to_pydatetime_explicit_pytz(self):
         pytz = pytest.importorskip("pytz")
-        stamp = pd.Timestamp("20090415", tz=pytz.timezone("US/Eastern"))
+        stamp = pd.Timestamp("20090415", tz=pytz.timezone("America/New_York"))
         dtval = stamp.to_pydatetime()
         assert stamp == dtval
         assert stamp.tzinfo == dtval.tzinfo
 
     @td.skip_if_windows
     def test_timestamp_to_pydatetime_explicit_dateutil(self):
-        stamp = pd.Timestamp("20090415", tz=gettz("US/Eastern"))
+        stamp = pd.Timestamp("20090415", tz=gettz("America/New_York"))
         dtval = stamp.to_pydatetime()
         assert stamp == dtval
         assert stamp.tzinfo == dtval.tzinfo
