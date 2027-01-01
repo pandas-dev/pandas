@@ -704,6 +704,62 @@ class TestRollingTS:
         expected = pd.DataFrame({"column": [3.0, 3.0, 4.0, 4.0, 6.0]}, index=index)
         tm.assert_frame_equal(result, expected)
 
+    @pytest.mark.parametrize("center", [True, False])
+    @pytest.mark.parametrize("window", ["500ms", "1500ms", "2500ms", "1000001us"])
+    def test_rolling_window_finer_than_index_unit(self, window, center, closed, unit):
+        # GH#73323 the window was truncated to the resolution of the index
+        index = pd.DatetimeIndex(
+            [
+                "2024-01-01 00:00:00",
+                "2024-01-01 00:00:01",
+                "2024-01-01 00:00:02",
+                "2024-01-01 00:00:02",
+                "2024-01-01 00:00:05",
+            ]
+        )
+        ser = pd.Series(range(5), index=index.as_unit(unit))
+        result = ser.rolling(window, center=center, closed=closed).sum()
+
+        expected = ser.set_axis(index.as_unit("ns"))
+        expected = expected.rolling(window, center=center, closed=closed).sum()
+        expected.index = ser.index
+        tm.assert_series_equal(result, expected)
+
+    def test_rolling_window_finer_than_index_unit_out_of_ns_bounds(self):
+        # GH#73323
+        index = pd.DatetimeIndex(
+            ["2024-01-01", "2024-01-01 00:00:01", "9999-12-31"]
+        ).as_unit("us")
+        ser = pd.Series([1.0, 2.0, 3.0], index=index)
+        result = ser.rolling("1000000001ns").sum()
+        expected = pd.Series([1.0, 3.0, 3.0], index=index)
+        tm.assert_series_equal(result, expected)
+
+    def test_rolling_window_finer_than_timedelta_index_unit(self):
+        # GH#73323
+        index = pd.to_timedelta([0, 1, 2], unit="s").as_unit("s")
+        ser = pd.Series([1.0, 2.0, 3.0], index=index)
+        result = ser.rolling("1500ms").sum()
+        expected = pd.Series([1.0, 3.0, 5.0], index=index)
+        tm.assert_series_equal(result, expected)
+
+    def test_groupby_rolling_window_finer_than_index_unit(self):
+        # GH#73323
+        df = pd.DataFrame(
+            {
+                "key": [0, 0, 0, 1, 1],
+                "on": pd.to_datetime([0, 1, 2, 0, 1], unit="s").as_unit("s"),
+                "val": [1.0, 2.0, 3.0, 4.0, 5.0],
+            }
+        )
+        result = df.groupby("key").rolling("1500ms", on="on")["val"].sum()
+        expected = pd.Series(
+            [1.0, 3.0, 5.0, 4.0, 9.0],
+            index=pd.MultiIndex.from_frame(df[["key", "on"]]),
+            name="val",
+        )
+        tm.assert_series_equal(result, expected)
+
     def test_rolling_on_empty(self):
         # GH-32385
         df = pd.DataFrame({"column": []}, index=[])
@@ -743,4 +799,15 @@ def test_arrow_datetime_axis():
         ),
     )
     result = expected.rolling("1D").sum()
+    tm.assert_series_equal(result, expected)
+
+
+@td.skip_if_no("pyarrow")
+@pytest.mark.parametrize("dtype", ["timestamp[s]", "timestamp[s, UTC]", "duration[s]"])
+def test_arrow_window_finer_than_index_unit(dtype):
+    # GH#73323
+    index = pd.Index([0, 1, 2], dtype="int64[pyarrow]").astype(f"{dtype}[pyarrow]")
+    ser = pd.Series([1.0, 2.0, 3.0], index=index)
+    result = ser.rolling("1500ms").sum()
+    expected = pd.Series([1.0, 3.0, 5.0], index=index)
     tm.assert_series_equal(result, expected)
