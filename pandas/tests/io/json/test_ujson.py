@@ -298,6 +298,19 @@ class TestUltraJSONTests:
         assert enc == json.dumps(four_bytes_input)
         assert dec == json.loads(enc)
 
+    @pytest.mark.parametrize(
+        "value",
+        [
+            b"\xc2",
+            b"\xe1\x80",
+            b"\xf1\x80\x80",
+        ],
+    )
+    def test_encode_truncated_utf8_raises(self, value):
+        msg = "Unterminated UTF-8 sequence when encoding string"
+        with pytest.raises(OverflowError, match=msg):
+            ujson.ujson_dumps(value)
+
     def test_encode_unicode_error(self):
         string = "'\udac0'"
         msg = (
@@ -1514,3 +1527,24 @@ def test_to_json_datetime64_scalar_frees_dtype():
     grew = _traced_growth(lambda: ujson.ujson_dumps(payload, iso_dates=True), 20_000)
     # a leak here would be ~3.2 MiB over this loop
     assert grew < 1_000_000
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        b"\xc2",
+        b"\xe1\x80",
+        b"\xf1\x80\x80",
+    ],
+)
+def test_to_json_truncated_utf8_raises(value):
+    # GH#73129
+    objects = [
+        pd.Series([value]),
+        pd.DataFrame({"value": [value]}),
+    ]
+
+    msg = "Unterminated UTF-8 sequence when encoding string"
+    for obj in objects:
+        with pytest.raises(OverflowError, match=msg):
+            obj.to_json()

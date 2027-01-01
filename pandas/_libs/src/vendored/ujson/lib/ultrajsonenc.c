@@ -549,7 +549,7 @@ int Buffer_EscapeStringValidated(JSOBJ obj, JSONObjectEncoder *enc,
       JSUTF32 in;
       JSUTF16 in16;
 
-      if (end - io < 1) {
+      if (end - io < 2) {
         enc->offset += (of - enc->offset);
         SetError(obj, enc, "Unterminated UTF-8 sequence when encoding string");
         return FALSE;
@@ -581,7 +581,7 @@ int Buffer_EscapeStringValidated(JSOBJ obj, JSONObjectEncoder *enc,
       JSUTF16 in16;
       JSUINT8 in8;
 
-      if (end - io < 2) {
+      if (end - io < 3) {
         enc->offset += (of - enc->offset);
         SetError(obj, enc, "Unterminated UTF-8 sequence when encoding string");
         return FALSE;
@@ -614,7 +614,7 @@ int Buffer_EscapeStringValidated(JSOBJ obj, JSONObjectEncoder *enc,
     case 4: {
       JSUTF32 in;
 
-      if (end - io < 3) {
+      if (end - io < 4) {
         enc->offset += (of - enc->offset);
         SetError(obj, enc, "Unterminated UTF-8 sequence when encoding string");
         return FALSE;
