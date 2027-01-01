@@ -60,11 +60,18 @@ class TestSeriesAccessor:
             ),
         ],
     )
+    @pytest.mark.parametrize(
+        "sparse_array, expected_type",
+        [
+            (False, "coo_matrix"),
+            (True, "coo_array"),
+       ],
+    )
     def test_to_coo(
-        self, sort_labels, expected_rows, expected_cols, expected_values_pos
+        self, sort_labels, expected_rows, expected_cols,
+        expected_values_pos, sparse_array, expected_type
     ):
         sp_sparse = pytest.importorskip("scipy.sparse")
-
         values = SparseArray([0, np.nan, 1, 0, None, 3], fill_value=0)
         index = pd.MultiIndex.from_tuples(
             [
@@ -83,9 +90,12 @@ class TestSeriesAccessor:
             expected_A[row, col] = value
 
         A, rows, cols = ss.sparse.to_coo(
-            row_levels=(0, 1), column_levels=(2, 3), sort_labels=sort_labels
+            row_levels=(0, 1),
+            column_levels=(2, 3),
+            sort_labels=sort_labels,
+            sparse_array=sparse_array,
         )
-        assert isinstance(A, sp_sparse.coo_matrix)
+        assert isinstance(A, getattr(sp_sparse, expected_type))
         tm.assert_numpy_array_equal(A.toarray(), expected_A)
         assert rows == expected_rows
         assert cols == expected_cols
