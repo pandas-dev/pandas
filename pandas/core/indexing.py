@@ -1028,7 +1028,7 @@ class _LocationIndexer(_NDFrameIndexerBase):
             and is_list_like_indexer(key)
             and not com.is_bool_indexer(key)
             and all(is_hashable(k) for k in key)
-            and not _is_flat_tuple_label(key, self.obj.columns)
+            and not _is_flat_collection_label(key, self.obj.columns)
         ):
             # GH#38148
             keys = self.obj.columns.union(key, sort=False)
@@ -1862,7 +1862,7 @@ class _LocIndexer(_LocationIndexer):
 
         for i, k in enumerate(key):
             ax = self.obj.axes[i]
-            if not (is_scalar(k) or _is_flat_tuple_label(k, ax)):
+            if not (is_scalar(k) or _is_flat_collection_label(k, ax)):
                 return False
 
             if isinstance(ax, MultiIndex):
@@ -1965,7 +1965,7 @@ class _LocIndexer(_LocationIndexer):
         if (
             self.axis is None
             and len(tup) > self.ndim
-            and _is_flat_tuple_label(tup, self.obj.index)
+            and _is_flat_collection_label(tup, self.obj.index)
         ):
             return self._get_label(tup, axis=0)
 
@@ -2017,7 +2017,7 @@ class _LocIndexer(_LocationIndexer):
             return self._get_slice_axis(key, axis=axis)
         elif com.is_bool_indexer(key):
             return self._getbool_axis(key, axis=axis)
-        elif _is_flat_tuple_label(key, labels):
+        elif _is_flat_collection_label(key, labels):
             return self._get_label(key, axis=axis)
         elif is_list_like_indexer(key):
             # an iterable multi-selection
@@ -2109,7 +2109,7 @@ class _LocIndexer(_LocationIndexer):
         if isinstance(key, slice):
             return labels._convert_slice_indexer(key, kind="loc")
 
-        if _is_flat_tuple_label(key, labels):
+        if _is_flat_collection_label(key, labels):
             return labels.get_loc(key)
 
         if (
@@ -4013,14 +4013,15 @@ def maybe_convert_ix(*args):
     return np.ix_(*args)
 
 
-def _is_flat_tuple_label(key, labels: Index) -> bool:
+def _is_flat_collection_label(key, labels: Index) -> bool:
     """
-    Whether ``key`` is a tuple that is itself a label of a non-MultiIndex axis,
-    and so should be looked up as one label rather than as a list of labels.
+    Whether ``key`` is a tuple or frozenset that is itself a label of a
+    non-MultiIndex axis, and so should be looked up as one label rather than as
+    a list of labels.
     """
-    # GH#21574
+    # GH#21574, GH#41238
     return (
-        isinstance(key, tuple)
+        isinstance(key, (tuple, frozenset))
         and not isinstance(labels, MultiIndex)
         and is_hashable(key, allow_slice=False)
         and key in labels
