@@ -396,6 +396,8 @@ class SQLTable(PandasObject):
     def insert_data(self) -> tuple[list[str], list[np.ndarray]]:
         if self.index is not None:
             temp = self.frame.copy(deep=False)
+            # Keep reset_index from padding index labels to match MultiIndex columns.
+            temp.columns = temp.columns.to_flat_index()
             temp.index.names = self.index
             try:
                 temp = temp.reset_index()

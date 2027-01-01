@@ -2137,6 +2137,17 @@ def test_api_complex_raises(conn, request):
         assert df.to_sql("test_complex", con=conn) is None
 
 
+def test_to_sql_multiindex_columns(sqlite_conn):
+    # GH 59111
+    df = pd.DataFrame({("A", "X"): [10, 20], ("B", "Y"): [30, 40]}, index=[1, 2])
+    df.to_sql("test_multiindex_columns", sqlite_conn)
+
+    result = sqlite_conn.exec_driver_sql(
+        'SELECT * FROM test_multiindex_columns ORDER BY "index"'
+    )
+    assert result.fetchall() == [(1, 10, 30), (2, 20, 40)]
+
+
 @pytest.mark.parametrize("conn", all_connectable)
 @pytest.mark.parametrize(
     "index_name,index_label,expected",
