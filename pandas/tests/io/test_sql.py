@@ -15,6 +15,9 @@ import json
 import os
 from pathlib import Path
 import sqlite3
+import subprocess
+import sys
+import textwrap
 from types import SimpleNamespace
 from typing import (
     TYPE_CHECKING,
@@ -4435,6 +4438,137 @@ def test_roundtripping_datetimes_detect_types(sqlite_builtin_detect_types):
     df.to_sql("test", conn, if_exists="replace", index=False)
     result = pd.read_sql("select * from test", conn).iloc[0, 0]
     assert result == pd.Timestamp("2020-12-31 12:00:00.000000")
+
+
+@pytest.fixture
+def sqlite_date_connection(sqlite_builtin_detect_types):
+    # Both registries are shared by all sqlite3 connections.
+    adapters = sqlite3.adapters.copy()
+    converters = sqlite3.converters.copy()
+    try:
+        for typ in (date, datetime, time):
+            sqlite3.adapters.pop((typ, sqlite3.PrepareProtocol), None)
+        for name in ("DATE", "TIMESTAMP", "TIME"):
+            sqlite3.converters.pop(name, None)
+        yield sqlite_builtin_detect_types
+    finally:
+        sqlite3.adapters.clear()
+        sqlite3.adapters.update(adapters)
+        sqlite3.converters.clear()
+        sqlite3.converters.update(converters)
+
+
+@pytest.mark.parametrize("register_after_write", [False, True])
+@pytest.mark.parametrize(
+    "value, sql_type",
+    [
+        (date(2023, 4, 5), "DATE"),
+        (datetime(2023, 4, 5, 12), "TIMESTAMP"),
+        (time(12), "TIME"),
+    ],
+)
+def test_to_sql_preserves_sqlite_adapters_and_converters(
+    sqlite_date_connection, register_after_write, value, sql_type
+):
+    # GH 64337
+    conn = sqlite_date_connection
+    df = pd.DataFrame({"n": [1]})
+    if register_after_write:
+        df.to_sql("first", conn, index=False)
+
+    sqlite3.register_adapter(type(value), lambda x: "custom")
+    sqlite3.register_converter(sql_type, bytes.upper)
+    conn.execute(f"CREATE TABLE dates (d {sql_type})")
+    conn.execute("INSERT INTO dates VALUES (?)", (value,))
+
+    df.to_sql("unrelated", conn, index=False)
+    assert conn.execute("SELECT d FROM dates").fetchone() == (b"CUSTOM",)
+
+    pd.DataFrame({"d": [value]}).to_sql("dates", conn, index=False, if_exists="append")
+    assert conn.execute("SELECT d FROM dates").fetchall() == [(b"CUSTOM",)] * 2
+
+
+@pytest.mark.parametrize(
+    "value, sql_type",
+    [(date(2023, 4, 5), "DATE"), (datetime(2023, 4, 5, 12), "TIMESTAMP")],
+)
+def test_to_sql_sqlite_adapter_only(sqlite_date_connection, value, sql_type):
+    # GH 64337: a custom adapter need not produce ISO strings.
+    conn = sqlite_date_connection
+    sqlite3.register_adapter(type(value), lambda x: 42)
+    pd.DataFrame({"d": [value]}).to_sql("dates", conn, index=False)
+    assert sql_type not in sqlite3.converters
+    assert conn.execute("SELECT d FROM dates").fetchone() == (42,)
+
+
+def test_to_sql_sqlite_converter_only(sqlite_date_connection):
+    # GH 64337
+    conn = sqlite_date_connection
+    sqlite3.register_converter("TIMESTAMP", bytes.decode)
+    df = pd.DataFrame({"d": [date(2023, 4, 5)], "ts": [datetime(2023, 4, 5, 12)]})
+    df.to_sql("dates", conn, index=False)
+    assert conn.execute("SELECT * FROM dates").fetchone() == (
+        date(2023, 4, 5),
+        "2023-04-05 12:00:00",
+    )
+
+
+def test_to_sql_sqlite_default_converters():
+    # GH 64337: start with sqlite3's own converters, before any to_sql call.
+    code = textwrap.dedent(
+        """
+        from contextlib import closing
+        from datetime import date, datetime, timezone
+        import sqlite3
+        from weakref import proxy
+
+        import pandas as pd
+
+        timestamp_converter = sqlite3.converters["TIMESTAMP"]
+        date_adapter = sqlite3.adapters[date, sqlite3.PrepareProtocol]
+        sqlite3.register_adapter(datetime, lambda ts: ts.isoformat(" "))
+        ts = datetime(2023, 4, 5, 12, tzinfo=timezone.utc)
+        stamps = [ts, ts.replace(microsecond=123456)]
+        conn = sqlite3.connect(":memory:", detect_types=sqlite3.PARSE_DECLTYPES)
+        with closing(conn) as db:
+            df = pd.DataFrame({"ts": stamps})
+            df.to_sql("stamps", db, index=False)
+            sqlite3.register_adapter(
+                datetime,
+                lambda t: f"{t.year}-{t.month}-{t.day} {t.timetz().isoformat()}",
+            )
+            df.to_sql("stamps", db, index=False, if_exists="append")
+            sqlite3.register_adapter(
+                datetime, lambda t: t.strftime("%Y-%m-%d %H:%M:%S.%fz")
+            )
+            df.to_sql("stamps", db, index=False, if_exists="append")
+            rows = db.execute("SELECT ts FROM stamps ORDER BY rowid").fetchall()
+            assert rows == [(t,) for t in stamps] * 3
+
+            sqlite3.register_adapter(date, lambda d: f"{d.year}-{d.month}-{d.day}")
+            day = date(2023, 4, 5)
+            pd.DataFrame({"d": [day]}).to_sql("dates", db, index=False)
+            db.execute("INSERT INTO dates VALUES ('2023-04- 5')")
+            assert db.execute("SELECT d FROM dates").fetchall() == [(day,)] * 2
+
+            db.execute("INSERT INTO stamps VALUES ('2023-4-5 5:6:7.')")
+            last = db.execute("SELECT ts FROM stamps ORDER BY rowid DESC LIMIT 1")
+            assert last.fetchone() == (datetime(2023, 4, 5, 5, 6, 7),)
+
+            # Reusing a default for another type is an explicit user choice.
+            sqlite3.register_adapter(datetime, date_adapter)
+            sqlite3.register_converter("DATE", timestamp_converter)
+            wrapped = proxy(timestamp_converter)
+            sqlite3.register_converter("TIMESTAMP", wrapped)
+            pd.DataFrame({"n": [1]}).to_sql("again", db, index=False)
+            assert sqlite3.adapters[datetime, sqlite3.PrepareProtocol] is date_adapter
+            assert sqlite3.converters["DATE"] is timestamp_converter
+            assert sqlite3.converters["TIMESTAMP"] is wrapped
+        """
+    )
+    subprocess.run(
+        [sys.executable, "-W", "error::DeprecationWarning", "-c", code], check=True
+    )
 
 
 @pytest.mark.parametrize(

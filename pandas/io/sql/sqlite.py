@@ -9,6 +9,8 @@ from datetime import (
     datetime,
     time,
 )
+import re
+from types import FunctionType
 from typing import (
     TYPE_CHECKING,
 )
@@ -77,23 +79,58 @@ class SQLiteTable(DBAPI2Table):
             # This is faster than strftime
             return f"{t.hour:02d}:{t.minute:02d}:{t.second:02d}.{t.microsecond:06d}"
 
-        # Also register adapters for date/datetime and co
-        # xref https://docs.python.org/3.12/library/sqlite3.html#adapter-and-converter-recipes
-        # Python 3.12+ doesn't auto-register adapters for us anymore
+        def needs_registration(handler: object, default_name: str) -> bool:
+            # GH 64337: only replace sqlite3's deprecated defaults on their
+            # original keys. Applications may reuse them for other types.
+            return handler is None or (
+                type(handler) is FunctionType
+                and handler.__globals__ is vars(sqlite3.dbapi2)
+                and handler.__name__ == default_name
+            )
 
-        adapt_date_iso = lambda val: val.isoformat()
-        adapt_datetime_iso = lambda val: val.isoformat(" ")
+        if (time, sqlite3.PrepareProtocol) not in sqlite3.adapters:
+            sqlite3.register_adapter(time, _adapt_time)
 
-        sqlite3.register_adapter(time, _adapt_time)
+        def register_date_type(typ: type[date], name: str) -> None:
+            adapter = sqlite3.adapters.get((typ, sqlite3.PrepareProtocol))
+            converter = sqlite3.converters.get(name)
+            if needs_registration(adapter, f"adapt_{typ.__name__}"):
+                sqlite3.register_adapter(typ, str)
+            elif converter is None:
+                # A custom adapter may store raw values, e.g. integer ordinals.
+                return
 
-        sqlite3.register_adapter(date, adapt_date_iso)
-        sqlite3.register_adapter(datetime, adapt_datetime_iso)
+            if not needs_registration(converter, f"convert_{name.lower()}"):
+                return
 
-        convert_date = lambda val: date.fromisoformat(val.decode())
-        convert_timestamp = lambda val: datetime.fromisoformat(val.decode())
+            def convert(value: bytes) -> date:
+                text = value.decode().strip()
+                try:
+                    return typ.fromisoformat(text)
+                except ValueError:
+                    # sqlite3 accepts space-padded and unpadded date fields.
+                    if typ is date:
+                        year, month, day = map(int, text.split("-"))
+                        return date(year, month, day)
 
-        sqlite3.register_converter("date", convert_date)
-        sqlite3.register_converter("timestamp", convert_timestamp)
+                    # Normalize the clock without losing fractions or offsets.
+                    match = re.fullmatch(r"(.+?)[ T](\d+):(\d+)(?::(\d+))?(.*)", text)
+                    if match is None:
+                        raise
+                    stamp, hour, minute, second, suffix = match.groups("0")
+                    year, month, day = map(int, stamp.split("-"))
+                    normalized = f"{int(hour):02d}:{int(minute):02d}:{int(second):02d}"
+                    if suffix != ".":
+                        # SQLite accepts lowercase z and spaces before the zone.
+                        normalized += re.sub(r"^([.,]\d+)?\s+", r"\1", suffix.upper())
+                    return datetime.combine(
+                        date(year, month, day), time.fromisoformat(normalized)
+                    )
+
+            sqlite3.register_converter(name, convert)
+
+        register_date_type(date, "DATE")
+        register_date_type(datetime, "TIMESTAMP")
 
 
 class SQLiteDatabase(DBAPI2Database):
