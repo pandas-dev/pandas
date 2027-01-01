@@ -1996,6 +1996,7 @@ class DataFrame(NDFrame, OpsMixin):
         *,
         into: type[MutableMappingT] | MutableMappingT,
         index: bool = ...,
+        na: object = ...,
     ) -> MutableMappingT: ...
 
     @overload
@@ -2005,6 +2006,7 @@ class DataFrame(NDFrame, OpsMixin):
         *,
         into: type[MutableMappingT] | MutableMappingT,
         index: bool = ...,
+        na: object = ...,
     ) -> list[MutableMappingT]: ...
 
     @overload
@@ -2014,6 +2016,7 @@ class DataFrame(NDFrame, OpsMixin):
         *,
         into: type[dict[Any, Any]] = ...,
         index: bool = ...,
+        na: object = ...,
     ) -> dict[Any, Any]: ...
 
     @overload
@@ -2023,6 +2026,7 @@ class DataFrame(NDFrame, OpsMixin):
         *,
         into: type[dict[Any, Any]] = ...,
         index: bool = ...,
+        na: object = ...,
     ) -> list[dict[Any, Any]]: ...
 
     # error: Incompatible default for argument "into" (default has type "type
@@ -2035,6 +2039,7 @@ class DataFrame(NDFrame, OpsMixin):
         *,
         into: type[MutableMappingT] | MutableMappingT = dict,  # type: ignore[assignment]
         index: bool = True,
+        na: object = lib.no_default,
     ) -> MutableMappingT | list[MutableMappingT]:
         """
         Convert the DataFrame to a dictionary.
@@ -2073,6 +2078,12 @@ class DataFrame(NDFrame, OpsMixin):
             not included).
 
             .. versionadded:: 2.0.0
+
+        na : object, optional
+            Value used for every missing value in the output. If not given, the
+            value written for a missing value depends on the column's dtype.
+
+            .. versionadded:: 3.2.0
 
         Returns
         -------
@@ -2138,7 +2149,7 @@ class DataFrame(NDFrame, OpsMixin):
         """
         from pandas.core.methods.to_dict import to_dict
 
-        return to_dict(self, orient, into=into, index=index)
+        return to_dict(self, orient, into=into, index=index, na=na)
 
     @classmethod
     def from_records(
