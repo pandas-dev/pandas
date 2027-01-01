@@ -489,7 +489,20 @@ def test_loc_getitem_duplicates_multiindex_missing_indexers(indexer, pos):
         tm.assert_series_equal(result, expected)
 
 
-@pytest.mark.parametrize("columns_indexer", [([], slice(None)), (["foo"], [])])
+@pytest.mark.parametrize("key", [3, [3]])
+@pytest.mark.parametrize("empty_first", [True, False])
+def test_loc_multiindex_empty_list_missing_label(key, empty_first):
+    # GH 54009
+    idx = pd.MultiIndex.from_product([[1, 2], [1, 2]])
+    df = pd.DataFrame({"a": range(4)}, index=idx)
+    indexer = ([], key) if empty_first else (key, [])
+    with pytest.raises(KeyError, match="3"):
+        df.loc[indexer, :]
+
+
+@pytest.mark.parametrize(
+    "columns_indexer", [([], slice(None)), (["foo"], []), ([], ["alpha"])]
+)
 def test_loc_getitem_duplicates_multiindex_empty_indexer(columns_indexer):
     # GH 8737
     # empty indexer
