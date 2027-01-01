@@ -23,11 +23,14 @@ from pandas.core.dtypes.common import (
     is_string_dtype,
     pandas_dtype,
 )
+from pandas.core.dtypes.dtypes import ArrowDtype
 
+from pandas.core.arrays.base import ExtensionArray
 from pandas.core.arrays.masked import (
     BaseMaskedArray,
     BaseMaskedDtype,
 )
+from pandas.core.construction import extract_array
 
 if TYPE_CHECKING:
     from collections.abc import (
@@ -167,7 +170,19 @@ def _coerce_to_data_and_mask(values, dtype, copy: bool, dtype_cls: type[NumericD
         return values, mask
 
     original = values
-    if not copy:
+    # values can be a Series here, e.g. in ser.iloc[:] = values
+    arr = extract_array(values)
+    if (
+        default_dtype.kind == "i"
+        and isinstance(arr, ExtensionArray)
+        and isinstance(arr.dtype, ArrowDtype)
+        and arr.dtype.kind in "iu"
+        and arr._hasna
+    ):
+        # np.asarray would go through float64, which loses large integers
+        mask = np.asarray(arr.isna())
+        values = arr.to_numpy(dtype=arr.dtype.numpy_dtype, na_value=1)
+    elif not copy:
         values = np.asarray(values)
     else:
         values = np.array(values, copy=copy)

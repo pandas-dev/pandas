@@ -632,3 +632,17 @@ def test_decimal_parse_succeeds():
     result = ser.astype(dtype)
     expected = pd.Series([Decimal("1.2345")], dtype=dtype)
     tm.assert_series_equal(result, expected)
+
+
+@pytest.mark.parametrize("dtype", ["Int64", "UInt64"])
+def test_large_integers_with_null_to_masked(dtype):
+    # GH#73322: the null made the conversion go through float64, and only the
+    #  largest value was checked for a loss of precision
+    values = [2**53 + 1, 2**60, None]
+    ser = pd.Series(values, dtype=f"{dtype.lower()}[pyarrow]")
+    expected = pd.Series(values, dtype=dtype)
+    tm.assert_series_equal(ser.astype(dtype), expected)
+
+    result = pd.Series([1, 2, 3], dtype=dtype)
+    result.iloc[:] = ser.set_axis([5, 6, 7])
+    tm.assert_series_equal(result, expected)
