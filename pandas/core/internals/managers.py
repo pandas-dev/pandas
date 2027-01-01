@@ -26,6 +26,7 @@ from pandas._libs.internals import (
     BlockPlacement,
     BlockValuesRefs,
 )
+from pandas._libs.missing import NA
 from pandas._libs.tslibs import Timestamp
 from pandas.errors import (
     AbstractMethodError,
@@ -1004,6 +1005,15 @@ class BaseBlockManager(PandasObject):
                 # If we've got here, fill_value was not lib.no_default
 
                 dtype, _ = infer_dtype_from_scalar(fill_value)
+                if fill_value is NA:
+                    common_dtype = interleaved_dtype([blk.dtype for blk in self.blocks])
+                    if (
+                        isinstance(common_dtype, ExtensionDtype)
+                        and common_dtype.na_value is NA
+                    ):
+                        # Inferring from NA alone loses the extension dtype.
+                        dtype = common_dtype
+
                 if is_1d_only_ea_dtype(dtype) and len(mgr_locs) > 1:
                     # Handle 1D-only extension dtypes by creating separate blocks
                     # (GH#63993)
@@ -1014,6 +1024,7 @@ class BaseBlockManager(PandasObject):
                 for placement in placements:
                     yield self._make_na_block(
                         placement=placement,
+                        dtype=dtype,
                         fill_value=fill_value,
                         use_na_proxy=use_na_proxy,
                     )
@@ -1056,7 +1067,11 @@ class BaseBlockManager(PandasObject):
                         yield nb
 
     def _make_na_block(
-        self, placement: BlockPlacement, fill_value=None, use_na_proxy: bool = False
+        self,
+        placement: BlockPlacement,
+        dtype: DtypeObj,
+        fill_value=None,
+        use_na_proxy: bool = False,
     ) -> Block:
         # Note: we only get here with self.ndim == 2
 
@@ -1070,13 +1085,14 @@ class BaseBlockManager(PandasObject):
         if fill_value is None or fill_value is np.nan:
             fill_value = np.nan
             # GH45857 avoid unnecessary upcasting
-            dtype = interleaved_dtype([blk.dtype for blk in self.blocks])
-            if dtype is not None and np.issubdtype(dtype.type, np.floating):
-                fill_value = dtype.type(fill_value)
+            common_dtype = interleaved_dtype([blk.dtype for blk in self.blocks])
+            if common_dtype is not None and np.issubdtype(common_dtype.type, np.floating):
+                fill_value = common_dtype.type(fill_value)
+
+        if fill_value is not NA:
+            dtype, fill_value = infer_dtype_from_scalar(fill_value)
 
         shape = (len(placement), self.shape[1])
-
-        dtype, fill_value = infer_dtype_from_scalar(fill_value)
         block_values = make_na_array(dtype, shape, fill_value)
         return new_block_2d(block_values, placement=placement)
 
