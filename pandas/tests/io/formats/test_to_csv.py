@@ -29,6 +29,31 @@ skip_if_bare_cr_unquoted = pytest.mark.skipif(
 
 
 class TestToCSV:
+    @pytest.mark.parametrize("index", [True, False])
+    @pytest.mark.parametrize("lineterminator", ["\n", "\r\n"])
+    def test_to_csv_integer_and_string_chunks(self, index, lineterminator):
+        # GH#53618 A late quoted value must not duplicate an earlier batch.
+        pytest.importorskip("pyarrow")
+        region = pd.array(["東京", None, ""] * 1000, dtype="string[pyarrow]")
+        region[-1] = 'north, "west"'
+        df = pd.DataFrame({"id": np.arange(3000), "region": region})
+        buf = io.BytesIO()
+        df.to_csv(buf, index=index, chunksize=1500, lineterminator=lineterminator)
+
+        expected = io.StringIO()
+        writer = csv.writer(expected, lineterminator=lineterminator)
+        writer.writerow(["", "id", "region"] if index else ["id", "region"])
+        for i in range(len(df)):
+            value = region[i] if pd.notna(region[i]) else ""
+            writer.writerow([i, i, value] if index else [i, value])
+        assert buf.getvalue() == expected.getvalue().encode()
+
+    def test_to_csv_non_string_na_rep(self):
+        # GH#53618
+        df = pd.DataFrame({"id": range(1000), "name": [None] * 1000})
+        result = df.to_csv(index=False, na_rep=pd.NA, lineterminator="\n")
+        assert result == "id,name\n" + "".join(f"{i},<NA>\n" for i in range(1000))
+
     def test_to_csv_with_single_column(self, temp_file):
         # see gh-18676, https://bugs.python.org/issue32255
         #

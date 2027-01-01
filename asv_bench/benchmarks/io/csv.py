@@ -53,6 +53,18 @@ class ToCSV(BaseIO):
         self.df.to_csv(self.fname)
 
 
+class ToCSVIntegers(BaseIO):
+    fname = "__test__.csv"
+    params = [True, False]
+    param_names = ["index"]
+
+    def setup(self, index):
+        self.df = DataFrame(np.arange(800_000).reshape(100_000, 8))
+
+    def time_frame(self, index):
+        self.df.to_csv(self.fname, index=index)
+
+
 class ToCSVFloatFormatVariants(BaseIO):
     fname = "__test__.csv"
 
