@@ -832,3 +832,27 @@ def test_bool_float16_arith_raises():
     msg = "operation 'add' not supported for dtype 'bool[pyarrow]'"
     with pytest.raises(TypeError, match=re.escape(msg)):
         arr + other
+
+
+@pytest.mark.parametrize("op", [operator.add, operator.mul, operator.truediv])
+def test_arith_single_element_array_broadcasts(op):
+    # GH#60073 a length-1 array operand broadcasts like a scalar, matching
+    #  numpy-backed and masked dtypes; pyarrow itself does not broadcast
+    #  a length-1 array against a longer array
+    arr = pd.array([1.0, 2.0, 3.0], dtype="float64[pyarrow]")
+    other = np.array([2.0])
+    result = op(arr, other)
+    expected = op(arr, 2.0)
+    tm.assert_extension_array_equal(result, expected)
+
+    result = op(other, arr)
+    expected = op(2.0, arr)
+    tm.assert_extension_array_equal(result, expected)
+
+
+def test_arith_series_single_element_array_broadcasts():
+    # GH#60073
+    ser = pd.Series([1.0, 2.0, 3.0], dtype="float64[pyarrow]")
+    result = ser / np.array([2.0])
+    expected = ser / 2.0
+    tm.assert_series_equal(result, expected)
