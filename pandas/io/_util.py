@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import contextlib
 import datetime as dt
+import json
 from typing import (
     TYPE_CHECKING,
     Any,
@@ -111,6 +112,41 @@ def _arrow_string_types_mapper() -> Callable[[pyarrow.DataType], ExtensionDtype 
     return mapping.get
 
 
+def _normalize_arrow_timedelta_columns(table: pyarrow.Table) -> pyarrow.Table:
+    """
+    Restore the timedelta precision in Arrow column-index metadata.
+    """
+    metadata = table.schema.metadata
+
+    if metadata is None or b"pandas" not in metadata:
+        return table
+
+    pandas_metadata = json.loads(metadata[b"pandas"])
+    changed = False
+
+    for column_index in pandas_metadata.get("column_indexes", []):
+        if column_index.get("pandas_type") != "timedelta64":
+            continue
+
+        numpy_type = column_index.get("numpy_type")
+
+        if numpy_type in (
+            "timedelta64[s]",
+            "timedelta64[ms]",
+            "timedelta64[us]",
+            "timedelta64[ns]",
+        ):
+            column_index["pandas_type"] = numpy_type
+            changed = True
+
+    if not changed:
+        return table
+
+    return table.replace_schema_metadata(
+        {**metadata, b"pandas": json.dumps(pandas_metadata).encode("utf-8")}
+    )
+
+
 def arrow_table_to_pandas(
     table: pyarrow.Table,
     dtype_backend: DtypeBackend | lib.NoDefault = lib.no_default,
@@ -163,6 +199,11 @@ def arrow_table_to_pandas(
             types_mapper = None
     else:
         raise NotImplementedError
+
+    # GH#59692
+    # PyArrow requires unit-bearing timedelta column-index metadata.
+    if not to_pandas_kwargs.get("ignore_metadata", False):
+        table = _normalize_arrow_timedelta_columns(table)
 
     df = table.to_pandas(types_mapper=types_mapper, **to_pandas_kwargs)
     df = _post_convert_dtypes(df, dtype_backend, dtype, names)

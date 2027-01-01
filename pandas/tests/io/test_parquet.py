@@ -840,6 +840,23 @@ class TestParquetPyArrow(Base):
         df = pd.DataFrame({"a": pd.timedelta_range("1 day", periods=3)})
         check_round_trip(df, temp_file, pa)
 
+    @pytest.mark.parametrize("unit", ["s", "ms", "us", "ns"])
+    @pytest.mark.parametrize("multiindex", [False, True])
+    def test_timedelta_column_index_roundtrip(self, pa, temp_file, unit, multiindex):
+        # GH#59692
+        columns = pd.to_timedelta([-1, 0, 2], unit=unit).as_unit(unit)
+        columns = columns.rename("duration")
+
+        if multiindex:
+            columns = pd.MultiIndex.from_arrays(
+                [["a", "a", "b"], columns],
+                names=["group", "duration"],
+            )
+
+        df = pd.DataFrame([[1, 2, 3]], columns=columns)
+
+        check_round_trip(df, temp_file, pa)
+
     def test_unsupported(self, pa, temp_file):
         # mixed python objects
         df = pd.DataFrame({"a": ["a", 1, 2.0]})
