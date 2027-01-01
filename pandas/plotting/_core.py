@@ -376,6 +376,14 @@ def boxplot(
     of the lines after plotting. In this case a dict containing the Lines
     making up the boxes, caps, fliers, medians, and whiskers is returned.
 
+    Colors set in ``matplotlib.rcParams``, e.g. by a style sheet, are used for
+    the elements whose color is not passed explicitly:
+    ``boxplot.boxprops.color``, ``boxplot.whiskerprops.color``,
+    ``boxplot.medianprops.color``, ``boxplot.capprops.color`` and, for the fill
+    with ``patch_artist=True``, ``patch.facecolor``. A value equal to the one in
+    ``matplotlib.rcParamsDefault`` is treated as not set, so the pandas default
+    color is used instead.
+
     Examples
     --------
 
@@ -569,6 +577,14 @@ def boxplot_frame(
     Use ``return_type='dict'`` when you want to tweak the appearance
     of the lines after plotting. In this case a dict containing the Lines
     making up the boxes, caps, fliers, medians, and whiskers is returned.
+
+    Colors set in ``matplotlib.rcParams``, e.g. by a style sheet, are used for
+    the elements whose color is not passed explicitly:
+    ``boxplot.boxprops.color``, ``boxplot.whiskerprops.color``,
+    ``boxplot.medianprops.color``, ``boxplot.capprops.color`` and, for the fill
+    with ``patch_artist=True``, ``patch.facecolor``. A value equal to the one in
+    ``matplotlib.rcParamsDefault`` is treated as not set, so the pandas default
+    color is used instead.
 
     Examples
     --------
@@ -1895,6 +1911,16 @@ class PlotAccessor(PandasObject):
         DataFrame.boxplot : Another method to draw a box plot.
         Series.plot.box : Draw a box plot from a Series object.
         matplotlib.pyplot.boxplot : Draw a box plot in matplotlib.
+
+        Notes
+        -----
+        Colors set in ``matplotlib.rcParams``, e.g. by a style sheet, are used for
+        the elements whose color is not passed explicitly, unless ``colormap`` is
+        given: ``boxplot.boxprops.color``, ``boxplot.whiskerprops.color``,
+        ``boxplot.medianprops.color``, ``boxplot.capprops.color`` and, for the fill
+        with ``patch_artist=True``, ``patch.facecolor``. A value equal to the one in
+        ``matplotlib.rcParamsDefault`` is treated as not set, so the pandas default
+        color is used instead.
 
         Examples
         --------
