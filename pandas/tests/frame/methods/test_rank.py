@@ -609,3 +609,27 @@ def test_rank_non_keyword_deprecated(frame_or_series):
     with tm.assert_produces_warning(Pandas4Warning, match=msg):
         result = obj.rank(0)
     tm.assert_equal(result, obj.rank(axis=0))
+
+
+@pytest.mark.parametrize("method", ["average", "min", "max", "dense"])
+def test_rank_object_propagates_comparison_error(frame_or_series, method):
+    # GH#71768: an exception raised while comparing two object-dtype elements
+    # (here: from Truth.__bool__ inside Item.__ne__) used to be swallowed by the
+    # rank kernel, silently returning wrong ranks; it must propagate instead.
+    class Truth:
+        def __bool__(self):
+            raise RuntimeError("Truth.__bool__")
+
+    class Item:
+        def __init__(self, v):
+            self.v = v
+
+        def __lt__(self, other):
+            return self.v < other.v
+
+        def __ne__(self, other):
+            return Truth()
+
+    obj = frame_or_series([Item(1), Item(2), Item(2)])
+    with pytest.raises(RuntimeError, match="Truth.__bool__"):
+        obj.rank(method=method)
