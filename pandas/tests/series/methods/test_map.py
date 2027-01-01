@@ -408,6 +408,69 @@ def test_map_defaultdict_na_does_not_match_inserted_nan_key(values):
     tm.assert_series_equal(result, expected)
 
 
+@pytest.mark.parametrize(
+    "data, dtype",
+    [
+        ([1.0, None], "float64"),
+        ([1, None], "Int64"),
+        ([1.0, None], "Float64"),
+        ([True, None], "boolean"),
+        (["a", None], "str"),
+        (["a", None], "string"),
+        (["a", None], object),
+        (["a", None], "category"),
+        ([pd.Timestamp("2020-01-01"), None], "datetime64[ns]"),
+        ([pd.Timedelta(1, "D"), None], "timedelta64[ns]"),
+        pytest.param([1, None], "int64[pyarrow]", marks=td.skip_if_no("pyarrow")),
+        pytest.param([1.0, None], "double[pyarrow]", marks=td.skip_if_no("pyarrow")),
+        pytest.param(["a", None], "string[pyarrow]", marks=td.skip_if_no("pyarrow")),
+        pytest.param(
+            [pd.Timestamp("2020-01-01"), None],
+            "timestamp[ns][pyarrow]",
+            marks=td.skip_if_no("pyarrow"),
+        ),
+    ],
+)
+def test_map_defaultdict_matches_missing_keys_like_dict(data, dtype, nulls_fixture):
+    # GH#72244 dict and defaultdict should match the same missing-value keys
+    ser = pd.Series(data, dtype=dtype)
+    mapping = {data[0]: 1, nulls_fixture: 2}
+    expected = ser.map(mapping)
+    result = ser.map(defaultdict(lambda: np.nan, mapping))
+    tm.assert_series_equal(result, expected)
+
+
+def test_map_defaultdict_finds_exact_key_dict_misses():
+    # GH#72244 the keys' Index is inferred as float, so a plain dict misses the
+    # None key; the per-element lookup of a defaultdict still finds it
+    ser = pd.Series([1, None], dtype=object)
+    mapping = {1: 10, None: -1}
+
+    result = ser.map(defaultdict(lambda: 0, mapping))
+    expected = pd.Series([10, -1])
+    tm.assert_series_equal(result, expected)
+
+    result = ser.map(mapping)
+    expected = pd.Series([10.0, np.nan])
+    tm.assert_series_equal(result, expected)
+
+
+def test_map_dict_subclass_with_missing_uses_custom_getitem():
+    # GH#72244 keys that match must still go through a custom __getitem__
+    class WrappingDict(dict):
+        def __getitem__(self, key):
+            if key in self:
+                return f"hit:{super().__getitem__(key)}"
+            return self.__missing__(key)
+
+        def __missing__(self, key):
+            return "miss"
+
+    result = pd.Series([1, 2]).map(WrappingDict({1: "one"}))
+    expected = pd.Series(["hit:one", "miss"])
+    tm.assert_series_equal(result, expected)
+
+
 @pytest.mark.parametrize("arg_func", [dict, pd.Series])
 def test_map_dict_ignore_na(arg_func):
     # GH#47527
