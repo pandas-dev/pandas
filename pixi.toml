@@ -232,15 +232,34 @@ cmd = "python -m pip uninstall -y pandas || true"
 [tasks.build-pandas]
 description = "Build pandas in editable mode into the selected environment"
 args = [{ arg = "werror", default = "true", choices = ["true", "false"] }]
+# Meson keeps the werror setting of an existing build directory, so pass it either way
 # py314-freethreading: GCC reports -Werror=stringop-overflow in the
 #   pyatomic_gcc.h atomics that free-threaded Py_INCREF inlines
 cmd = """\
 python -m pip install --verbose --editable . --no-build-isolation --no-deps \
 --config-settings build-dir=build/$PIXI_ENVIRONMENT_NAME \
-{% if werror == 'true' and pixi.environment.name != 'py314-freethreading' %}-Csetup-args=--werror{% endif %} \
+{% if werror == 'true' and pixi.environment.name != 'py314-freethreading' %}-Csetup-args=--werror{% else %}-Csetup-args=-Dwerror=false{% endif %} \
 {% if pixi.is_win and pixi.environment.name != 'mingw' %}-Csetup-args=--vsenv{% endif %} \
 {% if pixi.environment.name == 'py315' and not pixi.is_win %}-Csetup-args=-Dcpp_args=-Wno-missing-field-initializers{% endif %}"""
 depends-on = ["uninstall-pandas"]
+
+[tasks.ensure-pandas]
+description = "Build pandas into the environment, only if it can't be imported there"
+cmd = [
+  "python",
+  "-c",
+  "import pandas",
+  "2>/dev/null",
+  "||",
+  # not "pixi", which may not be on PATH. Quoted, since the path can contain spaces.
+  '"$PIXI_EXE"',
+  "run",
+  "--environment",
+  "$PIXI_ENVIRONMENT_NAME",
+  "build-pandas",
+  # no -Werror, so that a contributor's compiler can't stop the build
+  "false",
+]
 
 [tasks.ci-test-pandas]
 description = "Run the pandas test suite as CI does"
@@ -277,6 +296,7 @@ cmd = [
 [tasks.ci-doctests]
 description = "Run the docstring examples as doctests"
 # Avoids NumPy scalar reprs in docstrings.
+depends-on = [{ task = "ensure-pandas", environment = "doctests" }]
 env = { PANDAS_FUTURE_PYTHON_SCALARS = "1" }
 cmd = [
   "python",
@@ -349,6 +369,7 @@ default-environment = "asv"
 
 [tasks.ci-test-single-page-doc]
 description = "Build one documentation page with warnings as errors"
+depends-on = [{ task = "ensure-pandas", environment = "docs" }]
 args = [
   { "arg" = "page_to_build" }
 ]
@@ -368,6 +389,7 @@ default-environment = "docs"
 
 [tasks.ci-test-nbconvert-doc-notebooks]
 description = "Execute the notebooks in the documentation"
+depends-on = [{ task = "ensure-pandas", environment = "docs" }]
 cmd = [
   "python",
   "-m",
@@ -385,6 +407,7 @@ default-environment = "docs"
 
 [tasks.ci-build-documentation]
 description = "Build the documentation with warnings as errors"
+depends-on = [{ task = "ensure-pandas", environment = "docs" }]
 args = [
   { "arg" = "doc_type", "choices" = ["html", "zip_html"] }
 ]
