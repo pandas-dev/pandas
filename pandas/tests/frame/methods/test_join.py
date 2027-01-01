@@ -611,6 +611,119 @@ class TestDataFrameJoin:
         tm.assert_frame_equal(df1.join(df2, how="right"), exp)
         tm.assert_frame_equal(df2.join(df1, how="left"), exp[["value2", "value1"]])
 
+    @pytest.mark.parametrize("how", ["left", "right", "inner", "outer"])
+    @pytest.mark.parametrize("names", [["key", "num"], ["num", "key"]])
+    def test_join_multiindex_unmatched_flat_key(self, how, names):
+        # GH#20042, GH#34292 rows of the flat frame were dropped for every how
+        multi = pd.DataFrame(
+            {"key": ["a", "b", "b"], "num": [1, 2, 3], "x": [10, 20, 30]}
+        ).set_index(names)
+        flat = pd.DataFrame(
+            {"y": [4, 5, 6]}, index=pd.Index(["d", "b", "c"], name="key")
+        )
+        both = [("b", 2, 20, 5), ("b", 3, 30, 5)]
+        only_multi = [("a", 1, 10, np.nan)]
+        only_flat = [("d", np.nan, np.nan, 4), ("c", np.nan, np.nan, 6)]
+        rows = {
+            "left": only_multi + both,
+            "right": both + only_flat,
+            "inner": both,
+            "outer": only_multi + both + only_flat[::-1],
+        }[how]
+        expected = pd.DataFrame(rows, columns=["key", "num", "x", "y"])
+        expected = expected.set_index(names)
+
+        result = multi.join(flat, how=how)
+        tm.assert_frame_equal(result, expected, check_index_type=False)
+        # the level keeps its dtype even though it has missing values
+        assert result.index.levels[names.index("num")].dtype == np.int64
+
+        flipped = {"left": "right", "right": "left"}.get(how, how)
+        result = flat.join(multi, how=flipped)
+        tm.assert_frame_equal(result, expected[["y", "x"]], check_index_type=False)
+
+    def test_merge_multiindex_antijoin_unmatched_flat_key(self):
+        # GH#20042
+        multi = pd.DataFrame(
+            {"x": [1]}, index=pd.MultiIndex.from_tuples([("a", 1)], names=["key", "n"])
+        )
+        flat = pd.DataFrame({"y": [2, 3]}, index=pd.Index(["a", "b"], name="key"))
+        result = flat.merge(multi, left_index=True, right_index=True, how="left_anti")
+        expected = pd.DataFrame(
+            {"y": [3], "x": [np.nan]},
+            index=pd.MultiIndex.from_arrays([["b"], [np.nan]], names=["key", "n"]),
+        )
+        tm.assert_frame_equal(result, expected, check_index_type=False)
+
+    def test_join_multiindex_missing_in_joined_level_raises(self):
+        # GH#60908 raise rather than attach values to the wrong key
+        multi = pd.DataFrame(
+            {"x": [10, 20, 30]},
+            index=pd.MultiIndex.from_arrays(
+                [[1, 2, 3], ["a", None, "b"]], names=["n", "key"]
+            ),
+        )
+        flat = pd.DataFrame({"y": [1, 2]}, index=pd.Index(["b", "c"], name="key"))
+        with pytest.raises(ValueError, match="missing values in the joined level"):
+            multi.join(flat, how="outer")
+
+    @pytest.mark.parametrize("how, sort", [("outer", False), ("right", True)])
+    def test_join_multiindex_unmatched_flat_key_sorted(self, how, sort):
+        # GH#20042 unmatched keys are sorted in, so the result can be sliced
+        multi = pd.DataFrame(
+            {"x": [10, 20]},
+            index=pd.MultiIndex.from_tuples([("b", 1), ("d", 2)], names=["key", "n"]),
+        )
+        flat = pd.DataFrame(
+            {"y": [4, 5, 6, 7]}, index=pd.Index(["e", "d", "b", "a"], name="key")
+        )
+        result = multi.join(flat, how=how, sort=sort)
+        expected = pd.DataFrame(
+            {"x": [np.nan, 10, 20, np.nan], "y": [7, 6, 5, 4]},
+            index=pd.MultiIndex.from_arrays(
+                [["a", "b", "d", "e"], [np.nan, 1, 2, np.nan]], names=["key", "n"]
+            ),
+        )
+        tm.assert_frame_equal(result, expected, check_index_type=False)
+        tm.assert_frame_equal(
+            result.loc["b":"d"], expected.iloc[1:3], check_index_type=False
+        )
+
+    def test_join_multiindex_unmatched_overlapping_intervals(self):
+        # GH#20042
+        intervals = pd.IntervalIndex.from_tuples([(0, 2), (1, 3), (5, 6)], name="key")
+        multi = pd.DataFrame(
+            {"x": [1, 2]},
+            index=pd.MultiIndex.from_arrays([intervals[:2], [1, 2]]),
+        ).rename_axis(["key", "n"])
+        flat = pd.DataFrame({"y": [1, 2, 3]}, index=intervals)
+        result = flat.join(multi, how="left")
+        expected = pd.DataFrame(
+            {"y": [1, 2, 3], "x": [1, 2, np.nan]},
+            index=pd.MultiIndex.from_arrays(
+                [intervals, [1, 2, np.nan]], names=["key", "n"]
+            ),
+        )
+        tm.assert_frame_equal(result, expected, check_index_type=False)
+
+    def test_join_multiindex_no_matching_flat_key(self):
+        # GH#34292
+        multi = pd.DataFrame(
+            {"x": [1]}, index=pd.MultiIndex.from_tuples([("a", 1)], names=["key", "n"])
+        )
+        flat = pd.DataFrame({"y": [2, 3]}, index=pd.Index(["b", None], name="key"))
+        expected = pd.DataFrame(
+            {"y": [2, 3], "x": [np.nan, np.nan]},
+            index=pd.MultiIndex.from_arrays(
+                [["b", None], [np.nan, np.nan]], names=["key", "n"]
+            ),
+        )
+        for right in [multi, multi.iloc[:0]]:
+            result = flat.join(right, how="left")
+            tm.assert_frame_equal(
+                result, expected, check_index_type=False, check_dtype=False
+            )
+
     def test_join_multiindex_dates(self):
         # GH 33692
         date = pd.Timestamp(2000, 1, 1).date()
