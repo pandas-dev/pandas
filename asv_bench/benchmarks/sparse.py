@@ -203,6 +203,12 @@ class GetItem:
     def time_slice(self):
         self.sp_arr[1:]
 
+    def time_slice_strided(self):
+        self.sp_arr[::2]
+
+    def time_slice_reverse(self):
+        self.sp_arr[::-1]
+
 
 class GetItemMask:
     params = [True, False, np.nan]

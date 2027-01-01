@@ -61,6 +61,41 @@ class TestGetitem:
 
         tm.assert_sp_array_equal(result, expected)
 
+    @pytest.mark.parametrize("kind", ["integer", "block"])
+    @pytest.mark.parametrize(
+        "slc",
+        [
+            slice(1, -2, 3),
+            slice(-2, 0, -3),
+            slice(None, None, -1),
+            slice(10, 3, 2),
+            slice(4, None, 10**30),
+            slice(7, 3, -2),
+        ],
+    )
+    def test_getslice_stored_fill(self, kind, slc):
+        # Slicing must retain explicitly stored fill values and index kind.
+        arr = SparseArray.from_indices(
+            [2, 0, 5, 7], indices=[1, 4, 7, 16], length=21, fill_value=0, kind=kind
+        )
+        result = arr[slc]
+        expected = arr.take(np.arange(len(arr), dtype=np.int32)[slc])
+        tm.assert_sp_array_equal(result, expected)
+
+    @pytest.mark.skipif(np.intp(0).itemsize < 8, reason="requires 64-bit lengths")
+    def test_strided_large_length(self):
+        arr = SparseArray.from_indices([7], indices=[0], length=2**31 + 1, fill_value=0)
+        result = arr[::-2]
+        assert len(result) == 2**30 + 1
+        tm.assert_numpy_array_equal(
+            result.sp_index.indices, np.array([2**30], dtype=np.int32)
+        )
+        tm.assert_numpy_array_equal(result.sp_values, arr.sp_values)
+        assert arr[:: -(10**30)].tolist() == [0]
+        assert arr[:: 2**31].tolist() == [7, 0]
+        with pytest.raises(OverflowError, match="sparse index exceeds int32 range"):
+            arr[::-1]
+
     def test_getslice_tuple(self):
         dense = np.array([np.nan, 0, 3, 4, 0, 5, np.nan, np.nan, 0])
 
