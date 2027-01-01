@@ -1001,6 +1001,78 @@ class TestPivotTable:
         expected_total_margins = data[values_col].mean()
         assert grand_total_margins == expected_total_margins
 
+    @pytest.mark.parametrize("names", [[None, None], [1, 0]])
+    def test_margins_multiindex_columns(self, names, dropna):
+        # GH#29834
+        df = pd.DataFrame(
+            {
+                ("key", "row"): pd.Categorical(["a", "a", "b", "b"]),
+                ("key", "col"): ["x", "y", "x", "y"],
+                ("value", "one"): [1, 2, 3, 4],
+                ("value", "two"): [5, 6, 7, 8],
+            }
+        )
+        df.columns.names = names
+        result = df.pivot_table(
+            index=[("key", "row")],
+            columns=[("key", "col")],
+            values=[("value", "one"), ("value", "two")],
+            aggfunc="sum",
+            margins=True,
+            dropna=dropna,
+        )
+        expected = pd.DataFrame(
+            [[1, 2, 3, 5, 6, 11], [3, 4, 7, 7, 8, 15], [4, 6, 10, 12, 14, 26]],
+            index=pd.Index(["a", "b", "All"], name=("key", "row")),
+            columns=pd.MultiIndex.from_product(
+                [["value"], ["one", "two"], ["x", "y", "All"]],
+                names=[*names, ("key", "col")],
+            ),
+        )
+        tm.assert_frame_equal(result, expected)
+
+    @pytest.mark.parametrize("sort", [True, False])
+    def test_margins_multiindex_columns_order(self, sort):
+        # GH#29834
+        df = pd.DataFrame([["a", "x", 1, 5], ["b", "x", 2, 7]])
+        df.columns = pd.MultiIndex.from_arrays(
+            [
+                ["row", "col", "value", "value"],
+                pd.Categorical(
+                    ["", "", "one", "two"], categories=["", "two", "one"], ordered=True
+                ),
+            ]
+        )
+        result = df.pivot_table(
+            index=[("row", "")],
+            columns=[("col", "")],
+            aggfunc="sum",
+            sort=sort,
+            margins=True,
+        )
+        order = ["two", "one"] if sort else ["one", "two"]
+        assert list(result.columns) == [
+            ("value", name, label) for name in order for label in ("x", "All")
+        ]
+        assert result.loc["All", ("value", "one", "All")] == 3
+        assert result.loc["All", ("value", "two", "All")] == 12
+
+    def test_margins_multiindex_columns_no_column_grouper(self):
+        # GH#29834
+        df = pd.DataFrame(
+            {
+                ("key", "row"): ["a", "b", "a"],
+                ("value", 1): [1, 2, 3],
+                ("value", "two"): [4, 5, 6],
+            }
+        )
+        result = df.pivot_table(index=[("key", "row")], aggfunc="sum", margins=True)
+        expected = pd.DataFrame(
+            {("value", 1): [4, 2, 6], ("value", "two"): [10, 5, 15]},
+            index=pd.Index(["a", "b", "All"], name=("key", "row")),
+        )
+        tm.assert_frame_equal(result, expected)
+
     def test_margins(self, data):
         # column specified
         result = data.pivot_table(
