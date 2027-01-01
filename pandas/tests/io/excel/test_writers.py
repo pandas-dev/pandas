@@ -859,6 +859,15 @@ class TestExcelWriter:
             recons = pd.read_excel(reader, sheet_name="test1", index_col=0)
         tm.assert_frame_equal(expected, recons)
 
+    def test_to_excel_period_in_object_index(self, tmp_excel):
+        # GH#15392 Periods in a flat object index are written as strings
+        index = pd.Index([pd.Period("2000-01", freq="M"), "Total"], dtype=object)
+        df = pd.DataFrame({"a": [1, 1]}, index=index)
+        df.to_excel(tmp_excel)
+        with ExcelFile(tmp_excel) as reader:
+            result = pd.read_excel(reader, index_col=0)
+        assert list(result.index) == ["2000-01", "Total"]
+
     def test_to_excel_periodindex(self, tmp_excel):
         # xp has a PeriodIndex
         df = pd.DataFrame(

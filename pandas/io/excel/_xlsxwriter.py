@@ -274,7 +274,22 @@ class XlsxWriter(ExcelWriter["Workbook"]):
                 style = self.book.add_format(_XlsxStyler.convert(cell.style, fmt))
                 style_dict[stylekey] = style
 
-            if cell.mergestart is not None and cell.mergeend is not None:
+            if cell.mergestart is None or cell.mergeend is None:
+                wks.write(startrow + cell.row, startcol + cell.col, val, style)
+            elif self.book.constant_memory and cell.mergestart > cell.row:
+                # GH#15392 merge_range writes to every row it spans, after which
+                #  the rest of the first row can no longer be written. The other
+                #  cells of the merge are left without a format.
+                wks.write(startrow + cell.row, startcol + cell.col, val, style)
+                wks.merge.append(
+                    [
+                        startrow + cell.row,
+                        startcol + cell.col,
+                        startrow + cell.mergestart,
+                        startcol + cell.mergeend,
+                    ]
+                )
+            else:
                 wks.merge_range(
                     startrow + cell.row,
                     startcol + cell.col,
@@ -283,8 +298,6 @@ class XlsxWriter(ExcelWriter["Workbook"]):
                     val,
                     style,
                 )
-            else:
-                wks.write(startrow + cell.row, startcol + cell.col, val, style)
 
         if autofilter_range:
             wks.autofilter(autofilter_range)

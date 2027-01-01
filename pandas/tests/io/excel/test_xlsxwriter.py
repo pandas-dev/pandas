@@ -102,3 +102,34 @@ def test_book_and_sheets_consistent(tmp_excel):
         assert writer.sheets == {}
         sheet = writer.book.add_worksheet("test_name")
         assert writer.sheets == {"test_name": sheet}
+
+
+@pytest.mark.parametrize("merge_cells", [True, False, "columns"])
+@pytest.mark.parametrize("index_nlevels", [1, 2])
+@pytest.mark.parametrize("columns_nlevels", [1, 2])
+def test_constant_memory(tmp_excel, merge_cells, index_nlevels, columns_nlevels):
+    # GH#15392 most cells were silently dropped
+    pytest.importorskip("openpyxl")
+    df = pd.DataFrame({"a": [1, 2, 3], "b": ["x", "y", "z"], "c": [0.5, 1.5, 2.5]})
+    if index_nlevels == 2:
+        df.index = pd.MultiIndex.from_tuples(
+            [("p", 1), ("p", 2), ("q", 1)], names=["i0", "i1"]
+        )
+    if columns_nlevels == 2:
+        df.columns = pd.MultiIndex.from_tuples(
+            [("A", "a"), ("A", "b"), ("B", "c")], names=["c0", "c1"]
+        )
+
+    engine_kwargs = {"options": {"constant_memory": True}}
+    with ExcelWriter(
+        tmp_excel, engine="xlsxwriter", engine_kwargs=engine_kwargs
+    ) as writer:
+        df.to_excel(writer, merge_cells=merge_cells)
+
+    result = pd.read_excel(
+        tmp_excel,
+        engine="openpyxl",
+        index_col=list(range(index_nlevels)),
+        header=list(range(columns_nlevels)),
+    )
+    tm.assert_frame_equal(result, df)
