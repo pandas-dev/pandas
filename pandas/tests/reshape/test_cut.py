@@ -235,6 +235,36 @@ def test_label_precision():
     tm.assert_index_equal(result.categories, ex_levels)
 
 
+@pytest.mark.parametrize(
+    "bins, precision, left",
+    [
+        ([0.059, 0.5, 1.0], 3, 0.058),
+        ([0, 5, 9], 12, -1e-12),
+        ([2**60 + 300, 2**61], 0, 2**60 + 299),
+    ],
+)
+def test_include_lowest_label_precision(bins, precision, left):
+    # GH#33912
+    result = pd.cut(bins, bins, precision=precision, include_lowest=True)
+    expected = pd.IntervalIndex.from_breaks([left, *bins[1:]])
+    tm.assert_index_equal(result.categories, expected)
+
+
+def test_include_lowest_label_contains_minimum():
+    # GH#33912 rounding the first edge must not undo its adjustment
+    bins = [-4.27, 0.0, 5.0]
+    result = pd.cut(bins, bins, precision=15, include_lowest=True)
+    assert bins[0] in result[0]
+
+
+def test_include_lowest_label_keeps_dtype():
+    # GH#33912
+    bins = pd.array([0.059, 0.5, 1.0], dtype="Float32")
+    result = pd.cut([0.2], bins, include_lowest=True)
+    expected = pd.cut([0.2], bins)
+    assert result.categories.dtype == expected.categories.dtype
+
+
 @pytest.mark.parametrize("labels", [None, False])
 def test_na_handling(labels):
     arr = np.arange(0, 0.75, 0.01)
