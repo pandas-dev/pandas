@@ -28,6 +28,7 @@ from pandas.core.dtypes.dtypes import (
     BaseMaskedDtype,
     CategoricalDtype,
 )
+from pandas.core.dtypes.missing import isna
 
 from pandas.core import algorithms
 from pandas.core.indexes.api import default_index
@@ -282,7 +283,8 @@ class SelectNFrame(SelectN[DataFrame]):
             # Now find all values which are equal to
             # the (nsmallest: largest)/(nlargest: smallest)
             # from our series.
-            border_value = values == values[values.index[-1]]
+            border = values.iloc[-1]
+            border_value = values.isna() if isna(border) else values == border
 
             # Some of these values are among the top-n
             # some aren't.
