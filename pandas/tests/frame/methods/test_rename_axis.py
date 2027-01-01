@@ -121,6 +121,15 @@ class TestDataFrameRenameAxis:
         expected = pd.DataFrame(data, expected_index, expected_columns)
         tm.assert_frame_equal(result, expected)
 
+    def test_rename_axis_tuple_name_after_reset_index(self):
+        # GH#66656
+        name = (1, 2, 3)
+        df = pd.DataFrame([1], index=pd.Index([1], name=name))
+
+        result = df.reset_index().rename_axis(df.index.name)
+
+        assert result.index.name == name
+
 
 def test_rename_axis_inplace_depr():
     msg = "The inplace keyword in DataFrame.rename_axis is deprecated"
