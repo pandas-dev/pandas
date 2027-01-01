@@ -576,6 +576,22 @@ def test_datetimeindex_quarterly_slice_still_warns():
 
 
 @pytest.mark.parametrize(
+    "freq, key",
+    [("QS", "2014-Q1"), ("BQS-MAR", "2015-Q1")],
+)
+def test_partial_slice_quarter_start_freq(freq, key):
+    # GH#58255
+    index = pd.date_range("2014-01-01", periods=4, freq=freq)
+    ser = pd.Series(range(4), index=index)
+
+    with tm.assert_produces_warning(
+        Pandas4Warning, match="quarterly string is deprecated"
+    ):
+        result = ser.loc[key]
+    tm.assert_series_equal(result, ser.iloc[:1])
+
+
+@pytest.mark.parametrize(
     "offset, reverse",
     [(pd.DateOffset(days=1, hours=-2), False), (pd.DateOffset(days=1, hours=2), True)],
 )
