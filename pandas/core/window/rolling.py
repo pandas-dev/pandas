@@ -24,7 +24,6 @@ import numpy as np
 
 from pandas._libs.tslibs import (
     BaseOffset,
-    Timedelta,
     to_offset,
 )
 import pandas._libs.window.aggregations as window_aggregations
@@ -60,6 +59,7 @@ from pandas.core.apply import (
     reconstruct_func,
 )
 from pandas.core.arrays import ExtensionArray
+from pandas.core.arrays.datetimelike import dtype_to_unit
 from pandas.core.base import SelectionMixin
 import pandas.core.common as com
 from pandas.core.indexers.objects import (
@@ -117,7 +117,43 @@ if TYPE_CHECKING:
     from pandas.core.generic import NDFrame
     from pandas.core.groupby.ops import BaseGrouper
 
-from pandas.core.arrays.datetimelike import dtype_to_unit
+
+_NANOS_PER_TIME_UNIT: dict[str, int] = {
+    "s": 1_000_000_000,
+    "ms": 1_000_000,
+    "us": 1_000,
+    "ns": 1,
+}
+
+
+def _window_size_from_time_offset(
+    window_nanos: int,
+    unit_nanos: int,
+    *,
+    center: bool | None,
+    closed: str | None,
+) -> int:
+    """
+    Convert a time-based window to an integer number of index units.
+
+    Fractional windows are rounded to an integer window size that preserves
+    the exact window bounds for integer-valued index data.
+    """
+    window_size, remainder = divmod(window_nanos, unit_nanos)
+    if remainder == 0:
+        return window_size
+    if center:
+        # Boundaries lie at +/- window/2 and cannot coincide with index
+        # values, so both sides are symmetric and inclusive. An odd
+        # window_size triggers the symmetric inclusive behavior in the
+        # variable window indexer.
+        return 2 * (window_size // 2) + 1
+    if closed in ("left", "both"):
+        # Left-closed bounds include values at distance <= window.
+        return window_size
+    # Left-open bounds include values at distance < window, which for
+    # integer distances is equivalent to distance < ceil(window).
+    return window_size + 1
 
 
 class BaseWindow(SelectionMixin["NDFrame"]):
@@ -2035,10 +2071,12 @@ class Rolling(RollingAndExpandingMixin):
                     "compatible with a datetimelike index"
                 ) from err
             if isinstance(self._on, PeriodIndex):
-                # error: Incompatible types in assignment (expression has type
-                # "float", variable has type "Optional[int]")
-                self._win_freq_i8 = freq.nanos / (  # type: ignore[assignment]
-                    self._on.freq.nanos / self._on.freq.n
+                base_nanos = self._on.freq.nanos // self._on.freq.n
+                self._win_freq_i8 = _window_size_from_time_offset(
+                    freq.nanos,
+                    base_nanos,
+                    center=self.center,
+                    closed=self.closed,
                 )
             else:
                 try:
@@ -2047,7 +2085,12 @@ class Rolling(RollingAndExpandingMixin):
                     # if not a datetime dtype, eg for empty dataframes
                     unit = "ns"
                 unit = cast("TimeUnit", unit)
-                self._win_freq_i8 = Timedelta(freq.nanos).as_unit(unit)._value
+                self._win_freq_i8 = _window_size_from_time_offset(
+                    freq.nanos,
+                    _NANOS_PER_TIME_UNIT[unit],
+                    center=self.center,
+                    closed=self.closed,
+                )
 
             # min_periods must be an integer
             if self.min_periods is None:

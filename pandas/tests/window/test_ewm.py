@@ -118,6 +118,42 @@ def test_ewma_with_times_variable_spacing(tz_aware_fixture, unit, adjust):
     tm.assert_frame_equal(result, expected)
 
 
+@pytest.mark.parametrize(
+    "unit, freq, halflife",
+    [
+        ("s", "s", "1500ms"),
+        ("ms", "ms", "1500us"),
+        ("us", "us", "1500ns"),
+        ("ns", "s", "1500ms"),
+    ],
+)
+def test_ewm_fractional_halflife(unit, freq, halflife):
+    # GH#73323
+    times = pd.date_range("2024-01-01", periods=3, freq=freq).as_unit(unit)
+    ser = pd.Series([1.0, 2.0, 3.0], index=times)
+    result = ser.ewm(halflife=halflife, times=times).mean()
+    expected = pd.Series([1.0, 1.6135117904356906, 2.297585616080685], index=times)
+    tm.assert_series_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "unit, freq, halflife",
+    [
+        ("s", "s", "500ms"),
+        ("ms", "ms", "500us"),
+        ("us", "us", "500ns"),
+        ("ns", "s", "500ms"),
+    ],
+)
+def test_ewm_subunit_halflife(unit, freq, halflife):
+    # GH#73323
+    times = pd.date_range("2024-01-01", periods=3, freq=freq).as_unit(unit)
+    ser = pd.Series([1.0, 2.0, 3.0], index=times)
+    result = ser.ewm(halflife=halflife, times=times).mean()
+    expected = pd.Series([1.0, 1.8, 2.7142857142857144], index=times)
+    tm.assert_series_equal(result, expected)
+
+
 def test_ewm_with_nat_raises(halflife_with_times):
     # GH#38535
     ser = pd.Series(range(1))

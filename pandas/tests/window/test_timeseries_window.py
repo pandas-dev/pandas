@@ -726,6 +726,57 @@ class TestRollingTS:
         tm.assert_frame_equal(result, expected)
 
 
+@pytest.mark.parametrize(
+    "unit, freq, window",
+    [
+        ("s", "s", "1500ms"),
+        ("ms", "ms", "1500us"),
+        ("us", "us", "1500ns"),
+        ("ns", "s", "1500ms"),
+    ],
+)
+def test_rolling_fractional_window(unit, freq, window):
+    # GH#73323
+    times = pd.date_range("2024-01-01", periods=3, freq=freq).as_unit(unit)
+    ser = pd.Series([1.0, 2.0, 3.0], index=times)
+    result = ser.rolling(window).sum()
+    expected = pd.Series([1.0, 3.0, 5.0], index=times)
+    tm.assert_series_equal(result, expected)
+
+
+@pytest.mark.parametrize("window", ["1500ms", "2500ms"])
+@pytest.mark.parametrize("closed", [None, "right", "left", "both", "neither"])
+@pytest.mark.parametrize("center", [False, True])
+def test_rolling_fractional_window_closed_center(window, closed, center):
+    # GH#73323
+    dti = pd.DatetimeIndex(
+        [
+            "2024-01-01 00:00:00",
+            "2024-01-01 00:00:01",
+            "2024-01-01 00:00:02",
+            "2024-01-01 00:00:04",
+            "2024-01-01 00:00:05",
+        ]
+    )
+    values = [1.0, 2.0, 3.0, 4.0, 5.0]
+    ser_ns = pd.Series(values, index=dti.as_unit("ns"))
+    expected = ser_ns.rolling(window, closed=closed, center=center).sum()
+    expected.index = expected.index.as_unit("s")
+
+    ser_s = pd.Series(values, index=dti.as_unit("s"))
+    result = ser_s.rolling(window, closed=closed, center=center).sum()
+    tm.assert_series_equal(result, expected)
+
+
+def test_rolling_fractional_window_period_index():
+    # GH#73323
+    idx = pd.period_range("2024-01-01", periods=4, freq="s")
+    ser = pd.Series([1.0, 2.0, 3.0, 4.0], index=idx)
+    result = ser.rolling("1500ms").sum()
+    expected = pd.Series([1.0, 3.0, 5.0, 7.0], index=idx)
+    tm.assert_series_equal(result, expected)
+
+
 def test_nat_axis_error():
     idx = [pd.Timestamp("2020"), pd.NaT]
     df = pd.DataFrame(np.eye(2), index=idx)
