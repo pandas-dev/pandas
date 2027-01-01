@@ -44,6 +44,7 @@ from pandas.core.dtypes.common import (
     pandas_dtype,
 )
 from pandas.core.dtypes.dtypes import (
+    ArrowDtype,
     BaseMaskedDtype,
     NumpyEADtype,
 )
@@ -647,6 +648,17 @@ def sanitize_masked_array(data: ma.MaskedArray) -> np.ndarray:
     return np.asarray(data)
 
 
+def can_hold_masked_ints(data: ma.MaskedArray, dtype: object) -> bool:
+    """
+    Whether dtype can hold the integers and the missing values of a masked array.
+    """
+    return (
+        data.dtype.kind in "iu"
+        and isinstance(dtype, (ArrowDtype, BaseMaskedDtype))
+        and dtype.kind in "iu"
+    )
+
+
 def sanitize_array(
     data,
     index: Index | None,
@@ -674,7 +686,11 @@ def sanitize_array(
     """
     original_dtype = dtype
     if isinstance(data, ma.MaskedArray):
-        data = sanitize_masked_array(data)
+        if data.ndim == 1 and can_hold_masked_ints(data, dtype):
+            data = data.astype(data.dtype.newbyteorder("="))
+            data = array(data, dtype=dtype, copy=False)
+        else:
+            data = sanitize_masked_array(data)
 
     if isinstance(dtype, NumpyEADtype):
         # Avoid ending up with a NumpyExtensionArray
