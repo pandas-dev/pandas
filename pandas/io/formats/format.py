@@ -66,6 +66,7 @@ from pandas.core.dtypes.common import (
     is_scalar,
 )
 from pandas.core.dtypes.dtypes import (
+    ArrowDtype,
     CategoricalDtype,
     DatetimeTZDtype,
     ExtensionDtype,
@@ -77,6 +78,7 @@ from pandas.core.dtypes.missing import (
 )
 
 from pandas.core.arrays import (
+    ArrowExtensionArray,
     Categorical,
     DatetimeArray,
     ExtensionArray,
@@ -1173,6 +1175,14 @@ def format_array(
     -------
     List[str]
     """
+    if formatter is None and isinstance(values, ArrowExtensionArray):
+        # GH#49767 match the formatting of datetime64 and timedelta64
+        converted = values._maybe_convert_datelike_array()
+        if converted is not values:
+            values = converted
+            if na_rep is lib.no_default:
+                na_rep = str(NA)
+
     fmt_klass: type[_GenericArrayFormatter]
     if lib.is_np_dtype(values.dtype, "M") or isinstance(values.dtype, DatetimeTZDtype):
         fmt_klass = _Datetime64Formatter
@@ -1652,6 +1662,13 @@ class _ExtensionArrayFormatter(_GenericArrayFormatter):
         if isinstance(values, Categorical):
             # Categorical is special for now, so that we can preserve tzinfo
             array = values._internal_get_values()
+            if (
+                formatter is not None
+                and isinstance(values.categories.dtype, ArrowDtype)
+                and array.dtype.kind in "mM"
+            ):
+                # GH#49767 formatters are not called on missing pyarrow values
+                array = np.asarray(array, dtype=object)
         else:
             array = np.asarray(values, dtype=object)
 

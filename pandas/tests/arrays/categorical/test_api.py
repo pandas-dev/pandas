@@ -493,3 +493,21 @@ class TestPrivateCategoricalAPI:
         new = pd.Index(expected)
         result = recode_for_categories(codes, old, new, copy=True)
         tm.assert_numpy_array_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "dtype, value",
+    [
+        ("timestamp[ns][pyarrow]", 1),
+        ("duration[ns][pyarrow]", 1),
+        # year 11983, not representable by datetime.datetime
+        ("timestamp[s][pyarrow]", 316_000_000_000),
+        ("timestamp[s, tz=UTC][pyarrow]", 316_000_000_000),
+    ],
+)
+def test_iter_pyarrow_datetimelike_categories(dtype, value):
+    # GH#49767
+    pytest.importorskip("pyarrow")
+    ser = pd.Series([value, None], dtype=dtype)
+    result = list(ser.astype("category").array)
+    assert result == [ser.array._maybe_convert_datelike_array()[0], pd.NaT]

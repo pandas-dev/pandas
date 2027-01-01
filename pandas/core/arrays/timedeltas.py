@@ -480,9 +480,9 @@ class TimedeltaArray(dtl.TimelikeOps):
 
         # Relies on TimeDelta._repr_base
         formatter = get_format_timedelta64(self, na_rep)
-        # equiv: np.array([formatter(x) for x in self._ndarray])
-        #  but independent of dimension
-        return np.frompyfunc(formatter, 1, 1)(self._ndarray)
+        # equiv: np.array([formatter(x) for x in self]), but independent of dimension
+        # astype(object) because frompyfunc would pass large m8[s]/m8[ms] values as ints
+        return np.frompyfunc(formatter, 1, 1)(self.astype(object))
 
     # ----------------------------------------------------------------
     # Arithmetic Methods

@@ -9342,6 +9342,17 @@ def get_values_for_csv(
             ensure_platform_int(values._codes),
         )
 
+    if isinstance(values, ArrowExtensionArray):
+        # GH#49767 match the formatting of datetime64 and timedelta64
+        values = values._maybe_convert_datelike_array()  # type: ignore[no-untyped-call]
+        if (
+            date_format is None
+            and isinstance(values, DatetimeArray)
+            and values._is_dates_only
+        ):
+            # GH#55481 keep the time, other to_csv chunks may have non-midnight times
+            date_format = "%Y-%m-%d %H:%M:%S"
+
     values = ensure_wrapped_if_datetimelike(values)  # type: ignore[no-untyped-call]
 
     if isinstance(values, (DatetimeArray, TimedeltaArray, PeriodArray)):

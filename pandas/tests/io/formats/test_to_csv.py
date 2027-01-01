@@ -1251,3 +1251,75 @@ def test_to_csv_columns_datetimeindex_date_format():
     df = pd.DataFrame([[1, 2, 3]], columns=dti)
     result = df.to_csv(columns=dti[:2], date_format="%Y-%m")
     assert result == tm.convert_rows_list_to_csv_str([",2020-01,2020-01", "0,1,2"])
+
+
+@pytest.mark.parametrize(
+    "date_format, expected_values",
+    [
+        (None, ["2020-01-01 01:01:01.000001", "1999-01-01 00:00:00.000000", "NULL"]),
+        ("%d-%m-%Y", ["01-01-2020", "01-01-1999", "NULL"]),
+    ],
+)
+@pytest.mark.parametrize("as_index", [True, False])
+@pytest.mark.parametrize("as_category", [True, False])
+def test_to_csv_pyarrow_timestamp(date_format, expected_values, as_index, as_category):
+    # GH#49767
+    pytest.importorskip("pyarrow")
+    ser = pd.Series(
+        [datetime(2020, 1, 1, 1, 1, 1, 1), datetime(1999, 1, 1), None],
+        dtype="timestamp[us][pyarrow]",
+        name="a",
+    )
+    if as_category:
+        ser = ser.astype("category")
+    df = ser.to_frame()
+    if as_index:
+        df = pd.DataFrame(index=pd.Index(ser))
+    result = df.to_csv(index=as_index, date_format=date_format, na_rep="NULL")
+    assert result == tm.convert_rows_list_to_csv_str(["a", *expected_values])
+
+
+@pytest.mark.parametrize(
+    "values, expected_values",
+    [
+        (
+            [pd.Timedelta(1, "us"), pd.Timedelta(1, "D"), None],
+            ["0 days 00:00:00.000001", "1 days 00:00:00.000000", "NULL"],
+        ),
+        ([pd.Timedelta(1, "D"), None], ["1 days", "NULL"]),
+    ],
+)
+def test_to_csv_pyarrow_duration(values, expected_values):
+    # GH#49767
+    pytest.importorskip("pyarrow")
+    ser = pd.Series(values, dtype="duration[us][pyarrow]", name="a")
+    result = ser.to_csv(index=False, na_rep="NULL")
+    assert result == tm.convert_rows_list_to_csv_str(["a", *expected_values])
+
+
+def test_to_csv_pyarrow_timestamp_midnight_chunk():
+    # GH#49767 a chunk with only midnights keeps the time, like the other chunks
+    pytest.importorskip("pyarrow")
+    ser = pd.Series(
+        [datetime(2020, 1, 1, 1), datetime(2020, 1, 2)],
+        dtype="timestamp[us][pyarrow]",
+        name="a",
+    )
+    result = ser.to_csv(index=False, chunksize=1)
+    expected_rows = ["a", "2020-01-01 01:00:00", "2020-01-02 00:00:00"]
+    assert result == tm.convert_rows_list_to_csv_str(expected_rows)
+
+
+@pytest.mark.parametrize("unit", ["s", "ms"])
+@pytest.mark.parametrize(
+    "as_pyarrow", [pytest.param(True, marks=td.skip_if_no("pyarrow")), False]
+)
+def test_to_csv_timedelta_beyond_pytimedelta(unit, as_pyarrow):
+    # GH#49767 values too large for datetime.timedelta
+    days = 2_000_000_000
+    values = np.array([days, "NaT"], dtype="m8[D]").astype(f"m8[{unit}]")
+    ser = pd.Series(values, name="a")
+    if as_pyarrow:
+        ser = ser.astype(f"duration[{unit}][pyarrow]")
+    result = ser.to_csv(index=False, na_rep="NULL")
+    assert result == tm.convert_rows_list_to_csv_str(["a", f"{days} days", "NULL"])
