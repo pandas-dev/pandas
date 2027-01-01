@@ -140,6 +140,7 @@ if TYPE_CHECKING:
     )
 
     from pandas.core.api import Index
+    from pandas.core.arrays.arrow.array import ArrowExtensionArray
 
 # comparison is faster than is_object_dtype
 _dtype_obj = np.dtype("object")
@@ -854,14 +855,15 @@ class Block(PandasObject, libinternals.Block):
         if not pairs:
             return [self.copy(deep=False)]
         if not regex and isinstance(self.dtype, ArrowDtype) and len(pairs) > 1:
-            result = values._replace_multiple(
+            arrow_values = cast("ArrowExtensionArray", values)
+            arrow_result = arrow_values._replace_multiple(
                 [src for src, _ in pairs],
                 [dest for _, dest in pairs],
             )
 
-            if result is not None:
+            if arrow_result is not None:
                 _, refs = self._get_refs_and_copy(inplace)
-                return [self.make_block_same_class(result, refs=refs)]
+                return [self.make_block_same_class(arrow_result, refs=refs)]
 
         src_len = len(pairs) - 1
 
