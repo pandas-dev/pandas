@@ -810,6 +810,25 @@ class TestKeyErrorsWithMultiIndex:
         with pytest.raises(KeyError, match=r"\(0, 3\)"):
             ser.loc[0, 3]
 
+    @pytest.mark.parametrize(
+        "nrows, key, missing",
+        [
+            (4, (slice(None), ["a", "q"]), "'q'"),
+            (4, (slice(None), ["q", "r"]), "'q'"),
+            (4, (slice(None), ["a", np.nan]), "nan"),
+            # "y" is still in the level but no longer used by the codes
+            (2, (["x", "y"], slice(None)), "'y'"),
+            (1, (["x", "y"], slice(None)), "'y'"),
+        ],
+    )
+    def test_list_key_names_missing_label(self, nrows, key, missing):
+        # GH#72712 the KeyError names the missing label, not the whole list
+        mi = pd.MultiIndex.from_product([["x", "y"], ["a", "b"]])
+        ser = pd.Series(range(4), index=mi).iloc[:nrows]
+
+        with pytest.raises(KeyError, match=rf"^{missing}$"):
+            ser.loc[key]
+
     def test_missing_key_combination(self):
         # GH: 19556
         mi = pd.MultiIndex.from_arrays(
