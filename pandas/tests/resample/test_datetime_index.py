@@ -1226,6 +1226,23 @@ def test_resample_anchored_monthstart(simple_date_range_series, freq, unit):
     ts.resample(freq).mean()
 
 
+@pytest.mark.parametrize(
+    "start, exp_start, periods",
+    [("1950-01-01", "1949-09-01", 3), ("1950-03-01", "1950-03-01", 2)],
+)
+def test_resample_anchored_half_year_phase(start, exp_start, periods, unit):
+    # GH#29576 bins stay on March/September wherever the data starts
+    ser = pd.Series(
+        np.zeros(365),
+        index=date_range(start, periods=365, freq="D", unit=unit),
+    )
+    result = ser.resample("HYS-MAR").mean()
+    expected = pd.Series(
+        0.0, index=date_range(exp_start, periods=periods, freq="HYS-MAR", unit=unit)
+    )
+    tm.assert_series_equal(result, expected)
+
+
 @pytest.mark.parametrize("label, sec", [[None, 2.0], ["right", "4.2"]])
 def test_resample_anchored_multiday(label, sec):
     # When resampling a range spanning multiple days, ensure that the
