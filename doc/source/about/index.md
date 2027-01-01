@@ -3,17 +3,16 @@
 ## History of development
 
 In 2008, _pandas_ development began at [AQR Capital Management](https://www.aqr.com).
-By the end of 2009 it had been [open sourced](https://en.wikipedia.org/wiki/Open_source),
-and is actively supported today by a community of like-minded individuals around the world who
-contribute their valuable time and energy to help make open source _pandas_
-possible. Thank you to [all of our contributors](team.html).
+By the end of 2009, it was [open source](https://en.wikipedia.org/wiki/Open_source).
+Today, a community of like-minded people around the world actively supports it,
+giving their valuable time and energy to make open source _pandas_ possible. Thank you to [all of our contributors](team.html).
 
-Since 2015, _pandas_ is a [NumFOCUS sponsored project](https://numfocus.org/sponsored-projects).
-This will help ensure the success of development of _pandas_ as a world-class open-source project.
+Since 2015, _pandas_ has been a [NumFOCUS sponsored project](https://numfocus.org/sponsored-projects).
+This helps ensure the success of _pandas_ as a world-class open-source project.
 
 ### Timeline
 
-- **2008**:  Development of _pandas_ started
+- **2008**: Development of _pandas_ started
 - **2009**: _pandas_ becomes open source
 - **2012**: First edition of _Python for Data Analysis_ is published
 - **2015**: _pandas_ becomes a [NumFOCUS sponsored project](https://numfocus.org/sponsored-projects)
@@ -44,8 +43,8 @@ A world where data analytics and manipulation software is:
 
 ## Values
 
-Is in the core of _pandas_ to be respectful and welcoming with everybody,
-users, contributors and the broader community. Regardless of level of experience,
+It is core to _pandas_ to be respectful and welcoming to everybody, including
+users, contributors, and the broader community, regardless of level of experience,
 gender, gender identity and expression, sexual orientation, disability,
 personal appearance, body size, race, ethnicity, age, religion, or nationality.
 

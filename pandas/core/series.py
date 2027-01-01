@@ -231,15 +231,14 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
     """
     One-dimensional ndarray with axis labels (including time series).
 
-    Labels need not be unique but must be a hashable type. The object
-    supports both integer- and label-based indexing and provides a host of
-    methods for performing operations involving the index. Statistical
-    methods from ndarray have been overridden to automatically exclude
+    Labels don't need to be unique, but they must be hashable. You can select
+    values by position or by label, and many methods work with the index.
+    pandas overrides the statistical methods from ndarray so that they skip
     missing data (currently represented as NaN).
 
-    Operations between Series (+, -, /, \\*, \\*\\*) align values based on their
-    associated index values-- they need not be the same length. The result
-    index will be the sorted union of the two indexes.
+    Operations between Series (+, -, /, \\*, \\*\\*) align values by their
+    index labels, so the Series don't need to be the same length. The result's
+    index is the sorted union of the two indexes.
 
     Parameters
     ----------
@@ -284,7 +283,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
 
     Examples
     --------
-    Constructing Series from a dictionary with an Index specified
+    Create a Series from a dictionary, with an index.
 
     >>> d = {"a": 1, "b": 2, "c": 3}
     >>> ser = pd.Series(data=d, index=["a", "b", "c"])
@@ -294,8 +293,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
     c   3
     dtype: int64
 
-    The keys of the dictionary match with the Index values, hence the Index
-    values have no effect.
+    The dictionary keys match the index values, so the index has no effect.
 
     >>> d = {"a": 1, "b": 2, "c": 3}
     >>> ser = pd.Series(data=d, index=["x", "y", "z"])
@@ -305,11 +303,11 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
     z   NaN
     dtype: float64
 
-    Note that the Index is first built with the keys from the dictionary.
-    After this the Series is reindexed with the given Index values, hence we
-    get all NaN as a result.
+    pandas first builds the index from the dictionary keys. It then reindexes
+    the Series with the given index values. None of them match, so every value
+    is NaN.
 
-    Constructing Series from a list with `copy=False`.
+    Create a Series from a list with `copy=False`.
 
     >>> r = [1, 2]
     >>> ser = pd.Series(r, copy=False)
@@ -321,11 +319,10 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
     1      2
     dtype: int64
 
-    Due to input data type the Series has a `copy` of
-    the original data even though `copy=False`, so
-    the data is unchanged.
+    Because the input is a list, the Series has a `copy` of the original data
+    even though `copy=False`, so the data is unchanged.
 
-    Constructing Series from a 1d ndarray with `copy=False`.
+    Create a Series from a 1D ndarray with `copy=False`.
 
     >>> r = np.array([1, 2])
     >>> ser = pd.Series(r, copy=False)
@@ -337,9 +334,8 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
     1      2
     dtype: int64
 
-    Due to input data type the Series has a `view` on
-    the original data, so
-    the data is changed as well.
+    Because the input is an ndarray, the Series has a `view` on the original
+    data, so the data changes as well.
     """
 
     _typ = "series"
@@ -5601,8 +5597,8 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         """
         Invoke function on values of Series.
 
-        Can be ufunc (a NumPy function that applies to the entire Series)
-        or a Python function that only works on single values.
+        The function can be a NumPy ufunc, which applies to the entire Series,
+        or a Python function that works on one value at a time.
 
         Parameters
         ----------
