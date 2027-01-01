@@ -1119,6 +1119,36 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         return out.__finalize__(self)
 
     def __getitem__(self, key):
+        """
+        Retrieve value(s) from the Series using a label, position, or mask.
+
+        Parameters
+        ----------
+        key : hashable, list-like, slice, or boolean array-like
+            The key used to select data from the Series.
+
+        Returns
+        -------
+        scalar or Series
+            The selected value or subset corresponding to ``key``.
+
+        See Also
+        --------
+        Series.loc : Access a group of rows by label(s) or a boolean array.
+        Series.iloc : Purely integer-location based indexing.
+        Series.at : Access a single value for a row label.
+        Series.iat : Access a single value by integer position.
+
+        Examples
+        --------
+        >>> s = pd.Series([10, 20, 30], index=["a", "b", "c"])
+        >>> s["b"]
+        20
+        >>> s[["a", "c"]]
+        a    10
+        c    30
+        dtype: int64
+        """
         check_dict_or_set_indexers(key)
         key = com.apply_if_callable(key, self)
 
