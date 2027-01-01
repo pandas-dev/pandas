@@ -81,7 +81,7 @@ class TestBase:
         with pytest.raises(NotImplementedError, match=msg):
             idx.shift(1)
         with pytest.raises(NotImplementedError, match=msg):
-            idx.shift(1, 2)
+            idx.shift(1, freq=2)
 
     def test_constructor_name_unhashable(self, simple_index):
         # GH#29069 check that name is hashable

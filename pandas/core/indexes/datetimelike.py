@@ -50,6 +50,7 @@ from pandas.errors import (
 )
 from pandas.util._decorators import (
     cache_readonly,
+    deprecate_nonkeyword_arguments,
 )
 from pandas.util._exceptions import find_stack_level
 
@@ -1108,6 +1109,7 @@ class DatetimeTimedeltaMixin(DatetimeIndexOpsMixin, ABC):
         data.flags.writeable = False
         return data
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "periods"])
     def shift(self, periods: int = 1, freq=None) -> Self:
         """
         Shift index by desired number of time frequency increments.
@@ -1680,6 +1682,9 @@ class DatetimeTimedeltaMixin(DatetimeIndexOpsMixin, ABC):
     # --------------------------------------------------------------------
     # NDArray-Like Methods
 
+    @deprecate_nonkeyword_arguments(
+        Pandas4Warning, allowed_args=["self", "indices", "axis"]
+    )
     def take(
         self,
         indices,
@@ -1739,7 +1744,12 @@ class DatetimeTimedeltaMixin(DatetimeIndexOpsMixin, ABC):
         indices = np.asarray(indices, dtype=np.intp)
 
         result = NDArrayBackedExtensionIndex.take(
-            self, indices, axis, allow_fill, fill_value, **kwargs
+            self,
+            indices,
+            axis=axis,
+            allow_fill=allow_fill,
+            fill_value=fill_value,
+            **kwargs,
         )
 
         maybe_slice = lib.maybe_indices_to_slice(indices, len(self))

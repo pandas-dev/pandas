@@ -141,7 +141,7 @@ class Properties(PandasDelegate, PandasObject, NoNewAttributesMixin):
             result, index=self._parent.index, name=self.name, copy=False
         ).__finalize__(self._parent)
 
-    def shift(self, periods: int = 1, freq: Frequency | None = None) -> Series:
+    def shift(self, periods: int = 1, *, freq: Frequency | None = None) -> Series:
         """
         Shift the values by desired number of time frequency increments.
 
@@ -204,7 +204,7 @@ class Properties(PandasDelegate, PandasObject, NoNewAttributesMixin):
             values = PeriodIndex(values, copy=False)
         elif freq is None:
             freq = values._inferred_freq_str
-        result = values.shift(periods, freq)
+        result = values.shift(periods, freq=freq)
         return Series(
             result._values, index=self._parent.index, name=self.name
         ).__finalize__(self._parent)

@@ -1633,6 +1633,9 @@ class RangeIndex(Index):
 
     # error: Return type "Index" of "take" incompatible with return type
     # "RangeIndex" in supertype "Index"
+    @deprecate_nonkeyword_arguments(
+        Pandas4Warning, allowed_args=["self", "indices", "axis"]
+    )
     def take(  # type: ignore[override]
         self,
         indices: Sequence[int] | np.ndarray,

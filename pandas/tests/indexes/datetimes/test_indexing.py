@@ -568,16 +568,18 @@ class TestGetIndexer:
 
         target = idx[0] + pd.to_timedelta(["-1 hour", "12 hours", "1 day 1 hour"])
         tm.assert_numpy_array_equal(
-            idx.get_indexer(target, "pad"), np.array([-1, 0, 1], dtype=np.intp)
+            idx.get_indexer(target, method="pad"), np.array([-1, 0, 1], dtype=np.intp)
         )
         tm.assert_numpy_array_equal(
-            idx.get_indexer(target, "backfill"), np.array([0, 1, 2], dtype=np.intp)
+            idx.get_indexer(target, method="backfill"),
+            np.array([0, 1, 2], dtype=np.intp),
         )
         tm.assert_numpy_array_equal(
-            idx.get_indexer(target, "nearest"), np.array([0, 1, 1], dtype=np.intp)
+            idx.get_indexer(target, method="nearest"),
+            np.array([0, 1, 1], dtype=np.intp),
         )
         tm.assert_numpy_array_equal(
-            idx.get_indexer(target, "nearest", tolerance=pd.Timedelta("1 hour")),
+            idx.get_indexer(target, method="nearest", tolerance=pd.Timedelta("1 hour")),
             np.array([0, -1, 1], dtype=np.intp),
         )
         tol_raw = [
@@ -587,7 +589,7 @@ class TestGetIndexer:
         ]
         tm.assert_numpy_array_equal(
             idx.get_indexer(
-                target, "nearest", tolerance=[np.timedelta64(x) for x in tol_raw]
+                target, method="nearest", tolerance=[np.timedelta64(x) for x in tol_raw]
             ),
             np.array([0, -1, 1], dtype=np.intp),
         )
@@ -598,7 +600,7 @@ class TestGetIndexer:
         ]
         msg = "Could not convert 'foo' to NumPy timedelta"
         with pytest.raises(ValueError, match=msg):
-            idx.get_indexer(target, "nearest", tolerance=tol_bad)
+            idx.get_indexer(target, method="nearest", tolerance=tol_bad)
         with pytest.raises(ValueError, match="abbreviation w/o a number"):
             idx.get_indexer(idx[[0]], method="nearest", tolerance="foo")
 

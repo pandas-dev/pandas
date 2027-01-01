@@ -94,7 +94,7 @@ class TestDatetimeIndexShift:
         dr = pd.date_range("2011/1/1", "2012/1/1", freq="W-FRI", unit=unit)
         dr_tz = dr.tz_localize(tzstr)
 
-        result = dr_tz.shift(1, "10min")
+        result = dr_tz.shift(1, freq="10min")
         assert result.tz == dr_tz.tz
 
     def test_dti_shift_across_dst(self, unit):

@@ -7,7 +7,10 @@ import re
 import numpy as np
 import pytest
 
-from pandas.errors import InvalidIndexError
+from pandas.errors import (
+    InvalidIndexError,
+    Pandas4Warning,
+)
 
 import pandas as pd
 import pandas._testing as tm
@@ -133,6 +136,65 @@ def test_ravel(index):
     # GH#19956 ravel returning ndarray is deprecated, in 2.0 returns a view on self
     res = index.ravel()
     tm.assert_index_equal(res, index)
+
+
+def test_take_positional_deprecated(index):
+    indices = [0] if len(index) else []
+    expected = index.take(indices, axis=0)
+    msg = r"\.take except for the arguments 'indices' and 'axis' will be keyword-only"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        result = index.take(indices, 0, False)
+    tm.assert_index_equal(result, expected)
+
+    # axis may still be passed positionally
+    with tm.assert_produces_warning(None):
+        result = index.take(indices, 0)
+    tm.assert_index_equal(result, expected)
+
+    # numpy passes keywords through to Index.take
+    with tm.assert_produces_warning(None):
+        result = np.take(index, indices)
+    tm.assert_index_equal(result, expected)
+
+
+def test_get_indexer_positional_deprecated(index):
+    index = index.unique()
+    expected = index.get_indexer(index, method=None)
+    msg = r"\.get_indexer except for the argument 'target' will be keyword-only"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        result = index.get_indexer(index, None)
+    tm.assert_numpy_array_equal(result, expected)
+
+
+def test_reindex_positional_deprecated(index):
+    index = index.unique()
+    expected = index.reindex(index, method=None)
+    msg = r"\.reindex except for the argument 'target' will be keyword-only"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        result = index.reindex(index, None)
+    tm.assert_index_equal(result[0], expected[0])
+    tm.assert_equal(result[1], expected[1])
+
+
+def test_shift_positional_deprecated(index):
+    msg = r"\.shift except for the argument 'periods' will be keyword-only"
+    if isinstance(index, (pd.DatetimeIndex, pd.TimedeltaIndex, pd.PeriodIndex)):
+        expected = index.shift(1, freq=None)
+        with tm.assert_produces_warning(Pandas4Warning, match=msg):
+            result = index.shift(1, None)
+        tm.assert_index_equal(result, expected)
+    else:
+        with tm.assert_produces_warning(Pandas4Warning, match=msg):
+            with pytest.raises(NotImplementedError, match="only implemented"):
+                index.shift(1, None)
+
+
+def test_duplicated_positional_deprecated(index):
+    expected = index.duplicated(keep="last")
+    msg = r"all arguments of \w+\.duplicated will be keyword-only"
+    with tm.assert_produces_warning(Pandas4Warning, match=msg):
+        result = index.duplicated("last")
+    tm.assert_numpy_array_equal(result, expected)
 
 
 class TestConversion:

@@ -11,7 +11,11 @@ from typing import (
 import numpy as np
 
 from pandas._libs import index as libindex
-from pandas.util._decorators import set_module
+from pandas.errors import Pandas4Warning
+from pandas.util._decorators import (
+    deprecate_nonkeyword_arguments,
+    set_module,
+)
 
 from pandas.core.dtypes.common import is_scalar
 from pandas.core.dtypes.dtypes import CategoricalDtype
@@ -939,6 +943,7 @@ class CategoricalIndex(NDArrayBackedExtensionIndex):
             container = self._engine
         return contains(self, key, container=container)
 
+    @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "target"])
     def reindex(
         self,
         target: Axes,
