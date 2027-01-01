@@ -1,8 +1,9 @@
 from __future__ import annotations
 
-from collections import defaultdict
 import datetime
+from itertools import product
 import json
+import operator
 from typing import (
     TYPE_CHECKING,
     Any,
@@ -16,6 +17,7 @@ from pandas.io.excel._util import (
 )
 
 if TYPE_CHECKING:
+    from odf.element import Element
     from odf.opendocument import OpenDocumentSpreadsheet
 
     from pandas._typing import (
@@ -125,29 +127,43 @@ class ODSWriter(ExcelWriter["OpenDocumentSpreadsheet"]):
             wks = Table(name=sheet_name)
             self.book.spreadsheet.addElement(wks)
 
+        rows = wks.getElementsByType(TableRow)
+        existing_rows = len(rows)
+        startrow = max(operator.index(startrow), 0)
+        startcol = max(operator.index(startcol), 0)
+        cells = sorted(cells, key=lambda cell: (cell.row, cell.col))
+        if rows:
+            self._check_merge_overlap(rows, cells, startrow, startcol)
+
         if validate_freeze_panes(freeze_panes):
             self._create_freeze_panes(sheet_name, freeze_panes)
 
-        for _ in range(startrow):
-            wks.addElement(TableRow())
+        for cell in cells:
+            row_idx = startrow + cell.row
+            col_idx = startcol + cell.col
+            while len(rows) <= row_idx:
+                rows.append(TableRow())
 
-        rows: defaultdict[int, TableRow] = defaultdict(TableRow)
-        col_count: defaultdict[int, int] = defaultdict(int)
-
-        for cell in sorted(cells, key=lambda cell: (cell.row, cell.col)):
-            # only add empty cells if the row is still empty
-            if not col_count[cell.row]:
-                for _ in range(startcol):
-                    rows[cell.row].addElement(TableCell())
-
-            # fill with empty cells if needed
-            for _ in range(cell.col - col_count[cell.row]):
-                rows[cell.row].addElement(TableCell())
-                col_count[cell.row] += 1
+            row = rows[row_idx]
+            while len(row.childNodes) < col_idx:
+                row.addElement(TableCell())
 
             pvalue, tc = self._make_table_cell(cell)
-            rows[cell.row].addElement(tc)
-            col_count[cell.row] += 1
+            if col_idx == len(row.childNodes):
+                row.addElement(tc)
+            else:
+                existing = row.childNodes[col_idx]
+                self._clear_cell_value(existing)
+                existing.attributes.update(tc.attributes)
+                tc = existing
+
+            # The formatter emits only the top-left cell of a merged range.
+            if cell.mergestart is not None and cell.mergeend is not None:
+                for r in rows[row_idx : startrow + cell.mergestart + 1]:
+                    for covered in r.childNodes[col_idx : startcol + cell.mergeend + 1]:
+                        if covered is not tc:
+                            self._clear_cell_value(covered, covered=True)
+
             if isinstance(pvalue, str) and "\n" in pvalue:
                 # GH#55728: a newline inside the paragraph text is collapsed to
                 # a space by ODF consumers, so each line break is written as a
@@ -161,10 +177,52 @@ class ODSWriter(ExcelWriter["OpenDocumentSpreadsheet"]):
                 p = P(text=pvalue)
             tc.addElement(p)
 
-        # add all rows to the sheet
-        if len(rows) > 0:
-            for row_nr in range(max(rows.keys()) + 1):
-                wks.addElement(rows[row_nr])
+        for row in rows[existing_rows:]:
+            wks.addElement(row)
+
+    @staticmethod
+    def _check_merge_overlap(
+        rows: list[Element], cells: list[ExcelCell], startrow: int, startcol: int
+    ) -> None:
+        from odf.namespaces import TABLENS
+
+        incoming = {}
+        for cell in cells:
+            if cell.mergestart is not None and cell.mergeend is not None:
+                for pos in product(
+                    range(startrow + cell.row, startrow + cell.mergestart + 1),
+                    range(startcol + cell.col, startcol + cell.mergeend + 1),
+                ):
+                    incoming[pos] = cell
+
+        if not incoming:
+            return
+
+        # An existing merge must be left intact or covered by one new merge.
+        for i, row in enumerate(rows):
+            for j, existing in enumerate(row.childNodes):
+                attrs = existing.attributes
+                if (TABLENS, "number-rows-spanned") not in attrs:
+                    continue
+                height = int(attrs[TABLENS, "number-rows-spanned"])
+                width = int(attrs[TABLENS, "number-columns-spanned"])
+                anchor = incoming.get((i, j))
+                for pos in product(range(i, i + height), range(j, j + width)):
+                    if incoming.get(pos) is not anchor:
+                        raise ValueError("Cannot partially overlap merged cells in ODS")
+
+    @staticmethod
+    def _clear_cell_value(cell: Element, *, covered: bool = False) -> None:
+        from odf.namespaces import OFFICENS
+
+        # Keep styles and any merge anchored at the cell being updated.
+        for namespace, name in list(cell.attributes):
+            if namespace == OFFICENS or (
+                covered and name in {"number-rows-spanned", "number-columns-spanned"}
+            ):
+                cell.removeAttrNS(namespace, name)
+        for child in list(cell.childNodes):
+            cell.removeChild(child)
 
     def _make_table_cell_attributes(self, cell: ExcelCell) -> dict[str, int | str]:
         """Convert cell attributes to OpenDocument attributes

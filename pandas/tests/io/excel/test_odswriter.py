@@ -5,6 +5,7 @@ from datetime import (
 import re
 import uuid
 
+import numpy as np
 import pytest
 
 import pandas as pd
@@ -25,6 +26,41 @@ def tmp_excel(ext, tmp_path):
     tmp = tmp_path / f"{uuid.uuid4()}{ext}"
     tmp.touch()
     return str(tmp)
+
+
+def test_write_columns_separately(tmp_excel):
+    # GH 40289
+    df = pd.DataFrame({"A": [0, 1], "B": [10, 11]})
+
+    with ExcelWriter(tmp_excel) as writer:
+        df.to_excel(writer, columns=["A"], index=False)
+        df.to_excel(writer, sheet_name="other", columns=["B"], index=False)
+        df.to_excel(writer, columns=["B"], startcol=1, index=False)
+
+    result = pd.read_excel(tmp_excel, sheet_name=None)
+    tm.assert_frame_equal(result["Sheet1"], df)
+    tm.assert_frame_equal(result["other"], df[["B"]])
+
+
+@pytest.mark.parametrize(
+    "startrow, startcol, expected",
+    [
+        (2, 0, [[1, 2], [3, 4], [5, 6]]),
+        (1, 1, [[1, 2, None], [3, 5, 6]]),
+        (3, 1, [[1, 2, None], [3, 4, None], [None, None, None], [None, 5, 6]]),
+    ],
+)
+def test_write_at_offset(tmp_excel, startrow, startcol, expected):
+    # GH 40289
+    df = pd.DataFrame([[1, 2], [3, 4]])
+    with ExcelWriter(tmp_excel) as writer:
+        df.to_excel(writer, header=False, index=False)
+        pd.DataFrame([[5, 6]]).to_excel(
+            writer, startrow=startrow, startcol=startcol, header=False, index=False
+        )
+
+    result = pd.read_excel(tmp_excel, header=None)
+    tm.assert_frame_equal(result, pd.DataFrame(expected))
 
 
 def test_write_append_mode_raises(tmp_excel):
@@ -176,6 +212,70 @@ def _get_spanned_cells(
                     spanned[(row_idx, col_idx)] = (rows_spanned, cols_spanned)
                 col_idx += repeat
     return spanned
+
+
+def test_numpy_integer_offsets(tmp_excel):
+    # GH 40289
+    df = pd.DataFrame({"A": [1], "B": [2]})
+    df.to_excel(tmp_excel, index=False, startrow=np.int8(127), startcol=np.int8(127))
+
+    result = pd.read_excel(tmp_excel, skiprows=127, usecols=[127, 128])
+    tm.assert_frame_equal(result, df)
+
+
+@pytest.mark.parametrize("startrow, startcol", [(0, 2), (2, 0)])
+@pytest.mark.parametrize("reverse", [False, True])
+def test_partially_overlapping_merges(tmp_excel, startrow, startcol, reverse):
+    # GH 40289
+    columns = pd.MultiIndex.from_product([["group"], ["a", "b", "c"]])
+    df = pd.DataFrame([[1, 2, 3]], columns=columns)
+    if startrow:
+        df = df.T
+    first, second = (0, 0), (startrow, startcol)
+    if reverse:
+        first, second = second, first
+
+    with ExcelWriter(tmp_excel) as writer:
+        df.to_excel(writer, startrow=first[0], startcol=first[1])
+        with pytest.raises(ValueError, match="overlap"):
+            df.to_excel(writer, startrow=second[0], startcol=second[1])
+
+    if startrow:
+        assert _get_spanned_cells(tmp_excel) == {(first[0] + 1, 0): ("3", "1")}
+    else:
+        assert _get_spanned_cells(tmp_excel) == {(0, first[1] + 1): ("1", "3")}
+
+
+def test_merge_over_existing_cells(tmp_excel):
+    # GH 40289
+    index = pd.MultiIndex.from_tuples([("row", 1), ("row", 2)])
+    columns = pd.MultiIndex.from_tuples([("col", "A"), ("col", "B")])
+    df = pd.DataFrame([[1, 2], [3, 4]], index=index, columns=columns)
+    old = pd.DataFrame([["old"]])
+
+    with ExcelWriter(tmp_excel) as writer:
+        old.to_excel(writer, startcol=3, header=False, index=False)
+        old.to_excel(writer, startrow=4, header=False, index=False)
+        df.to_excel(writer)
+
+    result = pd.read_excel(tmp_excel, header=[0, 1], index_col=[0, 1])
+    tm.assert_frame_equal(result, df)
+
+
+def test_overwrite_merged_cell(tmp_excel):
+    # GH 40289
+    columns = pd.MultiIndex.from_tuples([("old", "A"), ("old", "B")])
+    df = pd.DataFrame([[1, 2]], columns=columns)
+    replacement = pd.DataFrame([["new\nlabel"]])
+
+    with ExcelWriter(tmp_excel) as writer:
+        df.to_excel(writer)
+        replacement.to_excel(writer, startcol=1, header=False, index=False)
+
+    assert _get_spanned_cells(tmp_excel) == {(0, 1): ("1", "2")}
+    result = pd.read_excel(tmp_excel, header=[0, 1], index_col=0)
+    expected = df.rename(columns={"old": "new\nlabel"}, level=0)
+    tm.assert_frame_equal(result, expected)
 
 
 def test_merge_cells_multiindex_rows(tmp_excel):
