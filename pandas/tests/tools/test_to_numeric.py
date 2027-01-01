@@ -1143,3 +1143,52 @@ def test_to_numeric_downcast_with_nan(dtype_backend):
     expected_dtype = "Int8" if dtype_backend == "numpy_nullable" else "int8[pyarrow]"
     expected = pd.Series([1, pd.NA], dtype=expected_dtype)
     tm.assert_series_equal(result, expected)
+
+
+@pytest.mark.parametrize("downcast", [None, "integer"])
+@pytest.mark.parametrize(
+    "values, dtype",
+    [
+        ([1111111111111111111], "int64"),
+        ([1, 2**53 + 1], "int64"),
+        ([-(2**63) + 1, 2**63 - 1], "int64"),
+        ([1, 2**64 - 1], "uint64"),
+    ],
+)
+def test_to_numeric_decimal_large_integers(values, dtype, downcast):
+    # GH#57213
+    ser = pd.Series([decimal.Decimal(val) for val in values])
+    result = pd.to_numeric(ser, downcast=downcast)
+    expected = pd.Series(values, dtype=dtype)
+    tm.assert_series_equal(result, expected)
+
+
+def test_to_numeric_decimal_large_integers_dtype_backend(dtype_backend):
+    # GH#57213
+    ser = pd.Series([decimal.Decimal(2**53 + 1), None], dtype=object)
+    result = pd.to_numeric(ser, dtype_backend=dtype_backend)
+    expected_dtype = "Int64" if dtype_backend == "numpy_nullable" else "int64[pyarrow]"
+    expected = pd.Series([2**53 + 1, pd.NA], dtype=expected_dtype)
+    tm.assert_series_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "values",
+    [
+        # float64 is exact
+        ["1.00", "2"],
+        [2**60],
+        # no integer dtype can hold every value
+        [2**53 + 1, "1.5"],
+        [2**64 - 1, -1],
+        [2**64 + 1],
+        [2**53 + 1, "NaN"],
+        [2**53 + 1, "1e400000000"],
+    ],
+)
+def test_to_numeric_decimal_stays_float(values):
+    # GH#57213
+    ser = pd.Series([decimal.Decimal(val) for val in values], dtype=object)
+    result = pd.to_numeric(ser)
+    expected = pd.Series([float(decimal.Decimal(val)) for val in values])
+    tm.assert_series_equal(result, expected)
