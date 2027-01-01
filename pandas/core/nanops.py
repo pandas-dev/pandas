@@ -21,6 +21,7 @@ from pandas._libs import (
     lib,
 )
 import pandas._libs.algos as libalgos
+import pandas._libs.missing as libmissing
 from pandas._libs.tslibs import OutOfBoundsTimedelta
 from pandas.compat._optional import import_optional_dependency
 from pandas.errors import Pandas4Warning
@@ -641,6 +642,46 @@ def _ensure_numeric_input(func: F) -> F:
     return cast("F", new_func)
 
 
+def _allow_nested_arrays(func: F) -> F:
+    """
+    Reduce an object Series of same-shape numeric arrays elementwise.
+    """
+
+    @functools.wraps(func)
+    def new_func(values: np.ndarray, *, skipna: bool = True, **kwargs):
+        if values.dtype == object and values.ndim == 1:
+            # GH#71476 only look further if the first non-missing cell is an array
+            first = next((val for val in values if not libmissing.checknull(val)), None)
+            if isinstance(first, np.ndarray) and first.ndim > 0:
+                missing = isna(values)
+                stacked = _stack_numeric_arrays(values[~missing])
+                if stacked is not None:
+                    dtype = np.complex128 if stacked.dtype.kind == "c" else np.float64
+                    result = stacked.mean(axis=0, dtype=dtype)
+                    if missing.any() and not skipna:
+                        return result * np.nan
+                    return result
+        return func(values, skipna=skipna, **kwargs)
+
+    return cast("F", new_func)
+
+
+def _stack_numeric_arrays(values: np.ndarray) -> np.ndarray | None:
+    """
+    Stack an object array of same-shape numeric arrays, or return None.
+    """
+    shape = values[0].shape
+    for val in values:
+        if (
+            not isinstance(val, np.ndarray)
+            or isinstance(val, np.ma.MaskedArray)
+            or val.dtype.kind not in "biufc"
+            or val.shape != shape
+        ):
+            return None
+    return np.stack(values)
+
+
 def dt64_any_all_msg(how: str) -> str:
     """
     Message for the GH#34479 removal of any/all on datetime64 data.
@@ -950,6 +991,7 @@ def _mask_datetimelike_result(
     return result
 
 
+@_allow_nested_arrays
 @_ensure_numeric_input
 @bottleneck_switch()
 @_datetimelike_compat

@@ -767,6 +767,60 @@ class TestSeriesReductions:
     #  were moved from a series-specific test file, _not_ that these tests are
     #  intended long-term to be series-specific
 
+    def test_mean_nested_arrays(self):
+        # GH#71476
+        ser = pd.Series([np.array([1, 2, 3]), np.array([4, 5, 6])])
+        result = ser.mean()
+        expected = np.array([2.5, 3.5, 4.5])
+        tm.assert_numpy_array_equal(result, expected)
+
+    def test_mean_nested_arrays_bool(self):
+        # GH#71476
+        ser = pd.Series([np.array([True, False]), np.array([True, True])])
+        result = ser.mean()
+        expected = np.array([1.0, 0.5])
+        tm.assert_numpy_array_equal(result, expected)
+
+    @pytest.mark.parametrize(
+        "skipna, expected", [(True, [2.0, 3.0]), (False, [np.nan, np.nan])]
+    )
+    def test_mean_nested_arrays_missing(self, skipna, expected):
+        # GH#71476
+        ser = pd.Series([np.array([1.0, 2.0]), np.nan, np.array([3.0, 4.0])])
+        result = ser.mean(skipna=skipna)
+        tm.assert_numpy_array_equal(result, np.array(expected))
+
+    def test_mean_nested_arrays_different_shapes(self):
+        # GH#71476
+        ser = pd.Series([np.array([1, 2]), np.array([1, 2, 3])])
+        with pytest.raises(TypeError, match="Could not convert"):
+            ser.mean()
+
+    def test_mean_nested_masked_arrays_raises(self):
+        # GH#71476
+        arr = np.ma.array([1, 99], mask=[False, True])
+        ser = pd.Series([arr, arr])
+        with pytest.raises(TypeError, match="Could not convert"):
+            ser.mean()
+
+    def test_mean_nested_arrays_float32(self):
+        # GH#71476 the sum doesn't fit in float32
+        arr = np.array([3e38, 1], dtype=np.float32)
+        ser = pd.Series([arr, arr])
+        result = ser.mean()
+        tm.assert_numpy_array_equal(result, arr.astype(np.float64))
+
+    def test_mean_nested_arrays_length_one(self):
+        # GH#71476 older NumPy can cast these to numbers
+        ser = pd.Series([np.array([1]), np.array([3])])
+        result = ser.mean()
+        tm.assert_numpy_array_equal(result, np.array([2.0]))
+
+    def test_mean_zero_dim_arrays_skipna(self):
+        # GH#71476 0-d arrays are treated as plain numbers
+        ser = pd.Series([np.array(1.0), np.array(np.nan), np.array(3.0)])
+        assert ser.mean() == 2.0
+
     def test_sum_inf(self):
         s = pd.Series(np.random.default_rng(2).standard_normal(10))
         s2 = s.copy()
