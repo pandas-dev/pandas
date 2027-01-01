@@ -325,6 +325,31 @@ class TestRangeIndexSetOps:
         expected = pd.Index([0, 1, 4, 5, 8, 9, 12, 13, 16, 17])
         tm.assert_index_equal(result, expected, exact=True)
 
+    @pytest.mark.parametrize(
+        "base",
+        [0, 10**18, 10**18 + 124],
+    )
+    @pytest.mark.parametrize("periods, step", [(6, 1), (5, 1), (6, 2)])
+    @pytest.mark.parametrize("reverse", [False, True])
+    @pytest.mark.parametrize("sort", [None, True, False])
+    def test_union_interleaved_large_values(self, base, periods, step, reverse, sort):
+        # GH#73151 float64 precision loss when computing half-step / stop
+        # for values > 2**53 caused empty, truncated, or over-expanded results
+        full = pd.RangeIndex(base, base + periods * step, step)
+        if reverse:
+            left = full[::-2]
+            right = full[-2::-2]
+        else:
+            left = full[::2]
+            right = full[1::2]
+
+        result = left.union(right, sort=sort)
+        if sort is False:
+            expected = pd.Index(left.tolist() + right.tolist(), dtype="int64")
+        else:
+            expected = full
+        tm.assert_index_equal(result, expected, exact=True)
+
     def test_difference(self):
         # GH#12034 Cases where we operate against another RangeIndex and may
         #  get back another RangeIndex
