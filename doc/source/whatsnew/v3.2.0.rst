@@ -605,6 +605,7 @@ Plotting
 - Bug in :func:`plotting.table` ignoring ``rowLabels`` and ``colLabels`` or raising a ``TypeError`` when they were passed (:issue:`37811`)
 - Bug in :meth:`.DataFrameGroupBy.plot` and :meth:`.DataFrameGroupBy.hist` plotting the grouping columns in every group, which could raise for ``kind="kde"`` or ``kind="pie"``; they are now left out unless the call refers to columns (e.g. ``x``, ``y`` or ``column``) (:issue:`22069`)
 - Bug in :meth:`.DataFrameGroupBy.plot` using the same color for all groups when plotting with ``kind="scatter"`` on shared axes without an explicit color (:issue:`59846`)
+- Bug in :meth:`.SeriesGroupBy.plot` with ``kind="box"`` drawing all groups on top of one another when no axes were supplied; each group now gets its own figure, as with DataFrame groups (:issue:`33059`)
 - Bug in :meth:`DataFrame.boxplot` with ``column`` raising or putting an array's repr in the axis label and title when ``by`` was array-like, a :class:`Grouper` or a non-string column label; the grouping key's name is now used (:issue:`23007`)
 - Bug in :meth:`DataFrame.boxplot`, :meth:`DataFrame.plot.box` and :meth:`Series.plot.box` ignoring box, whisker, median and cap colors set in Matplotlib's ``rcParams``, e.g. by a style sheet, and ``patch.facecolor`` with ``patch_artist=True`` (:issue:`57709`)
 - Bug in :meth:`DataFrame.hist` and :meth:`Series.hist` raising ``ValueError`` when passing ``weights`` together with ``by`` (:issue:`9540`)

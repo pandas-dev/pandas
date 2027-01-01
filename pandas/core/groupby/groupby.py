@@ -195,9 +195,20 @@ class GroupByPlot(PandasObject):
         kwargs: dict[str, Any], group: NDFrame, key: Hashable
     ) -> None:
         # GH#12452: without ax, each DataFrame group gets its own figure; Series
-        #  groups share one axes, so a title there would just be overwritten
+        #  groups normally share one axes, so a title there would be overwritten
         if group.ndim == 2 and kwargs.get("ax") is None:
             kwargs.setdefault("title", pprint_thing(key))
+
+    @staticmethod
+    def _get_plot_accessor(group: Series | DataFrame, kind: str) -> Any:
+        plot = group.plot
+        if group.ndim == 1 and kind == "box":
+            from pandas.plotting import PlotAccessor
+
+            # GH#33059: preserve custom plotting accessors.
+            if type(plot) is PlotAccessor:
+                return PlotAccessor(group, reuse_plot=False)
+        return plot
 
     def __call__(self, *args, **kwargs):
         def f(self, key):
@@ -205,7 +216,9 @@ class GroupByPlot(PandasObject):
             # ax and title can also be passed positionally after x, y, kind
             if len(args) <= 3:
                 GroupByPlot._set_default_title(local_kwargs, self, key)
-            return self.plot(*args, **local_kwargs)
+            kind = local_kwargs.get("kind", "line")
+            plot = GroupByPlot._get_plot_accessor(self, kind)
+            return plot(*args, **local_kwargs)
 
         f.__name__ = "plot"
 
@@ -220,7 +233,8 @@ class GroupByPlot(PandasObject):
                 if name == "scatter" and kwargs.get("legend"):
                     local_kwargs.setdefault("label", key)
 
-                return getattr(self.plot, name)(*args, **local_kwargs)
+                plot = GroupByPlot._get_plot_accessor(self, name)
+                return getattr(plot, name)(*args, **local_kwargs)
 
             return self._groupby._python_apply_plot(f, args, kwargs)
 

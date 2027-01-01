@@ -171,6 +171,54 @@ class TestDataFrameGroupByPlots:
         axes = df.groupby("c")["a"].plot(legend=True)
         _check_legend_labels(axes.iloc[0], ["1", "2"])
 
+    @pytest.mark.parametrize(
+        "method, args, kwargs",
+        [
+            ("box", (), {}),
+            ("__call__", (), {"kind": "box"}),
+        ],
+    )
+    @pytest.mark.parametrize("explicit_ax", [False, True])
+    def test_groupby_plot_series_box(self, method, args, kwargs, explicit_ax):
+        # GH#33059
+        ser = pd.Series([1, 2, 3, 4, 5, 6], index=[1, 1, 2, 2, 3, 3])
+        _, ax = mpl.pyplot.subplots()
+        kwds = dict(kwargs, ax=ax) if explicit_ax else kwargs
+        result = getattr(ser.groupby(level=0).plot, method)(*args, **kwds)
+
+        if explicit_ax:
+            assert all(group_ax is ax for group_ax in result)
+        else:
+            assert len({group_ax.figure for group_ax in result}) == 3
+            assert all(group_ax is not ax for group_ax in result)
+            assert [a.get_xticklabels()[0].get_text() for a in result] == [
+                "1",
+                "2",
+                "3",
+            ]
+
+    @pytest.mark.parametrize("method", ["box", "__call__"])
+    def test_groupby_plot_series_custom_accessor(self, method):
+        # GH#33059
+        class CustomPlot:
+            def __init__(self, obj):
+                self.obj = obj
+
+            def box(self):
+                return self.obj.sum()
+
+            def __call__(self, *, kind):
+                return self.box()
+
+        class CustomSeries(pd.Series):
+            _constructor = property(lambda self: CustomSeries)
+            plot = pd.api.extensions.Accessor("plot", CustomPlot)
+
+        ser = CustomSeries([1, 2, 3, 4])
+        plot = ser.groupby([0, 0, 1, 1]).plot
+        result = plot.box() if method == "box" else plot(kind="box")
+        assert result.tolist() == [3, 7]
+
     def test_groupby_plot_series_legend_markers(self):
         # GH#9920 - every group's legend entry keeps its marker
         df = pd.DataFrame({"x": [2, 3, 2, 3, 2, 3], "key": [1, 2, 1, 2, 1, 2]})
