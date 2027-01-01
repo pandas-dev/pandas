@@ -181,7 +181,10 @@ class ObjectStringArrayMixin:
         flags: int = 0,
         regex: bool = True,
     ):
-        if case is False:
+        if not regex and n == 0:
+            # Use str.replace since re.sub treats count=0 as unlimited.
+            flags = 0
+        elif case is False:
             # add case flag, if provided
             flags |= re.IGNORECASE
 
