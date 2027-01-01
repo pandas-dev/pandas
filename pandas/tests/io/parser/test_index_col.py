@@ -358,7 +358,7 @@ def test_specify_dtype_for_index_col(all_parsers, dtype, val):
 
 
 @pytest.mark.parametrize("dtype", [str, object])
-def test_scalar_dtype_for_index_col(all_parsers, dtype, using_infer_string, request):
+def test_scalar_dtype_for_index_col(all_parsers, dtype, using_infer_string):
     # GH#45801 a scalar dtype applies to the index column too, like the c
     #  engine, except when it resolves to object (dtype=object always;
     #  dtype=str with infer_string disabled), in which case index columns
@@ -366,12 +366,6 @@ def test_scalar_dtype_for_index_col(all_parsers, dtype, using_infer_string, requ
     parser = all_parsers
     data = "a,b\n1,x\n2,y"
     apply_to_index = dtype is str and using_infer_string
-    if parser.engine == "python" and apply_to_index:
-        request.applymarker(
-            pytest.mark.xfail(
-                reason="python engine does not apply scalar dtype to index_col"
-            )
-        )
     result = parser.read_csv(StringIO(data), index_col="a", dtype=dtype)
     if apply_to_index:
         expected_index = pd.Index(["1", "2"], name="a", dtype=dtype)
@@ -382,22 +376,36 @@ def test_scalar_dtype_for_index_col(all_parsers, dtype, using_infer_string, requ
 
 
 @pytest.mark.parametrize("dtype", ["float64", "Int64"])
-def test_scalar_numeric_dtype_for_index_col(all_parsers, dtype, request):
+def test_scalar_numeric_dtype_for_index_col(all_parsers, dtype):
     # GH#45801 a scalar dtype applies to the index column too, like the c
     #  engine
     parser = all_parsers
     data = "a,b\n1,2\n3,4"
-    if parser.engine == "python":
-        request.applymarker(
-            pytest.mark.xfail(
-                reason="python engine does not apply scalar dtype to index_col"
-            )
-        )
     result = parser.read_csv(StringIO(data), index_col="a", dtype=dtype)
     expected = pd.DataFrame(
         {"b": [2, 4]}, index=pd.Index([1, 3], name="a"), dtype=dtype
     )
     expected.index = expected.index.astype(dtype)
+    tm.assert_frame_equal(result, expected)
+
+
+def test_scalar_bool_dtype_keeps_index_labels(python_parser_only):
+    # GH#35816 text labels must not be cast to True
+    parser = python_parser_only
+    data = "a,b\nx,True\ny,False"
+    result = parser.read_csv(StringIO(data), index_col="a", dtype=bool)
+    expected = pd.DataFrame({"b": [True, False]}, index=pd.Index(["x", "y"], name="a"))
+    tm.assert_frame_equal(result, expected)
+
+
+def test_scalar_dtype_for_multiindex_index_col(all_parsers):
+    # GH#35816
+    parser = all_parsers
+    data = "a,b,c\n01,02,03\n04,05,06"
+    result = parser.read_csv(StringIO(data), index_col=["a", "b"], dtype="string")
+    expected = pd.DataFrame(
+        {"a": ["01", "04"], "b": ["02", "05"], "c": ["03", "06"]}, dtype="string"
+    ).set_index(["a", "b"])
     tm.assert_frame_equal(result, expected)
 
 
