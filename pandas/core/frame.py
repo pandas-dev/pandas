@@ -9612,44 +9612,33 @@ class DataFrame(NDFrame, OpsMixin):
                 f"Length of ascending ({len(ascending)})"  # type: ignore[arg-type]
                 f" != length of by ({len(by)})"
             )
-        if len(by) > 1:
-            keys = (self._get_label_or_level_values(x, axis=axis) for x in by)
+        if not by:
+            if inplace:
+                return self._update_inplace(self)
+            return self.copy(deep=False)
 
-            # need to rewrap columns in Series to apply key function
-            if key is not None:
-                keys_data = [
-                    Series(k, name=name) for (k, name) in zip(keys, by, strict=True)
-                ]
-            else:
-                # error: Argument 1 to "list" has incompatible type
-                # "Generator[ExtensionArray | ndarray[Any, Any], None, None]";
-                # expected "Iterable[Series]"
-                keys_data = list(keys)  # type: ignore[arg-type]
+        keys: list[AnyArrayLike] = [
+            self._get_label_or_level_values(x, axis=axis) for x in by
+        ]
+        if key is not None:
+            # Preserve column names for user-provided transformations.
+            keys = [Series(k, name=name) for k, name in zip(keys, by, strict=True)]
 
+        if len(keys) > 1:
             indexer = lexsort_indexer(
-                keys_data, orders=ascending, na_position=na_position, key=key
+                keys, orders=ascending, na_position=na_position, key=key
             )
-        elif by:
-            # len(by) == 1
-
-            k = self._get_label_or_level_values(by[0], axis=axis)
-
-            # need to rewrap column in Series to apply key function
-            if key is not None:
-                # error: Incompatible types in assignment (expression has type
-                # "Series", variable has type "ndarray")
-                k = Series(k, name=by[0])  # type: ignore[assignment]
-
+        else:
             if isinstance(ascending, (tuple, list)):
                 ascending = ascending[0]
-
             indexer = nargsort(
-                k, kind=kind, ascending=ascending, na_position=na_position, key=key
+                keys[0],
+                kind=kind,
+                ascending=ascending,
+                na_position=na_position,
+                key=key,
+                sort_mixed=True,
             )
-        elif inplace:
-            return self._update_inplace(self)
-        else:
-            return self.copy(deep=False)
 
         if is_range_indexer(indexer, len(indexer)):
             result = self.copy(deep=False)

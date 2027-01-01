@@ -1,3 +1,8 @@
+from datetime import (
+    date,
+    datetime,
+)
+
 import numpy as np
 import pytest
 
@@ -80,6 +85,131 @@ class TestDataFrameSortValues:
         msg = r"Length of ascending \(5\) != length of by \(2\)"
         with pytest.raises(ValueError, match=msg):
             frame.sort_values(by=["A", "B"], axis=0, ascending=[True] * 5)
+
+    @pytest.mark.parametrize(
+        "value", [date(2024, 2, 1), 1, np.int64(1), 1.5, np.float32(1.5)]
+    )
+    @pytest.mark.parametrize(
+        "ascending, na_position, indexer",
+        [
+            (True, "last", [1, 3, 2, 0, 4, 5, 6]),
+            (True, "first", [4, 5, 6, 1, 3, 2, 0]),
+            (False, "first", [4, 5, 6, 0, 2, 1, 3]),
+            (False, "last", [0, 2, 1, 3, 4, 5, 6]),
+        ],
+    )
+    def test_sort_values_mixed_string_key(self, value, ascending, na_position, indexer):
+        # GH#57312
+        df = pd.DataFrame({"a": ["b", value, "", value, None, pd.NA, np.nan], "b": 0})
+        expected = df.iloc[indexer]
+        for by in ["a", ["a", "b"], ["a", "a"]]:
+            result = df.sort_values(
+                by, ascending=ascending, na_position=na_position, kind="stable"
+            )
+            tm.assert_frame_equal(result, expected)
+
+    def test_sort_values_mixed_integer_types(self):
+        # GH#57312
+        values = [np.str_("b"), np.uint64(3), None, 1, np.int64(2)]
+        df = pd.DataFrame({"a": pd.Series(values, dtype=object)})
+        result = df.sort_values("a")
+        tm.assert_frame_equal(result, df.iloc[[3, 4, 1, 0, 2]])
+
+    def test_sort_values_mixed_numeric_and_string_key(self):
+        # GH#57312: equal integers and floats tie, and infinities are valid keys.
+        values = ["z", 1, np.inf, -1.5, np.float32(1), -np.inf, "", np.nan]
+        df = pd.DataFrame({"a": values, "b": 0})
+        expected = df.iloc[[5, 3, 1, 4, 2, 6, 0, 7]]
+        for by in ["a", ["a", "b"]]:
+            result = df.sort_values(by, kind="stable")
+            tm.assert_frame_equal(result, expected)
+
+    @pytest.mark.parametrize("na_position", ["first", "last"])
+    def test_sort_values_mixed_key_all_missing(self, na_position):
+        # GH#57312: the mask belongs to the mapped key, not the source column.
+        df = pd.DataFrame({"a": [3, 1, 2]})
+        missing = pd.Series([None, pd.NA, np.nan], dtype=object)
+        result = df.sort_values("a", key=lambda x: missing, na_position=na_position)
+        tm.assert_frame_equal(result, df)
+
+    @pytest.mark.parametrize(
+        "na_position, indexer", [("first", [1, 0, 2]), ("last", [0, 2, 1])]
+    )
+    def test_sort_values_mixed_key_partially_missing(self, na_position, indexer):
+        # GH#57312: only the mapped key contains a missing value.
+        df = pd.DataFrame({"a": [3, 1, 2]})
+        mapped = pd.Series([1.5, None, "b"], dtype=object)
+        result = df.sort_values("a", key=lambda x: mapped, na_position=na_position)
+        tm.assert_frame_equal(result, df.iloc[indexer])
+
+    def test_sort_values_mixed_string_key_mapped(self):
+        # GH#57312
+        df = pd.DataFrame({"a": [1, 2, 3]})
+        result = df.sort_values("a", key=lambda x: x.replace({1: ""}))
+        expected = df.iloc[[1, 2, 0]]
+        tm.assert_frame_equal(result, expected)
+
+    @pytest.mark.parametrize(
+        "values",
+        [
+            ["", date(2024, 2, 1), 1],
+            ["", 1, date(2024, 2, 1)],
+            ["", date(2024, 2, 1), 2.5],
+            ["", 2.5, date(2024, 2, 1)],
+            ["", True],
+            ["", 1.5, False],
+            ["", 1 + 2j],
+            ["", datetime(2024, 2, 1)],
+        ],
+    )
+    def test_sort_values_unsupported_mixed_string_key(self, values):
+        # GH#57312
+        df = pd.DataFrame({"a": pd.Series(values, dtype=object)})
+        with pytest.raises(TypeError, match="not supported"):
+            df.sort_values("a")
+
+    def test_sort_values_comparable_integer_subclass(self):
+        # GH#57312: a comparable object need not support factorization.
+        class Token(np.int64):
+            __hash__ = None
+
+            def __lt__(self, other):
+                return str(self) < str(other)
+
+            def __gt__(self, other):
+                return str(self) > str(other)
+
+        class Meta(type):
+            __hash__ = type.__hash__
+
+            def __eq__(cls, other):
+                raise AssertionError("unexpected type comparison")
+
+        class CustomToken(Token, metaclass=Meta):
+            pass
+
+        for token in [Token(1), CustomToken(1)]:
+            df = pd.DataFrame({"a": pd.Series([token, "0"], dtype=object)})
+            result = df.sort_values("a", kind="stable")
+            tm.assert_frame_equal(result, df.iloc[[1, 0]])
+
+    @pytest.mark.parametrize(
+        "by, indexer", [(["a"], [1, 2, 0, 3]), (["a", "b"], [2, 1, 0, 3])]
+    )
+    def test_sort_values_mixed_key_called_once(self, by, indexer):
+        # GH#57312: map each named key once, before encoding.
+        df = pd.DataFrame({"a": [0, 1, 2, 3], "b": [0, 2, 1, 0]})
+        calls = []
+
+        def key(col):
+            calls.append(col.name)
+            if col.name == "a":
+                return pd.Series(["z", 1, 1, None], dtype=object)
+            return col
+
+        result = df.sort_values(by, kind="stable", key=key)
+        tm.assert_frame_equal(result, df.iloc[indexer])
+        assert sorted(calls) == by
 
     def test_sort_values_by_empty_list(self):
         # https://github.com/pandas-dev/pandas/issues/40258
