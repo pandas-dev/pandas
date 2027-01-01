@@ -138,12 +138,16 @@ def test_web_preprocessor_blog_posts_from_front_matter(tmp_path: pathlib.Path) -
     assert post["summary"].strip() == "Some text in the post."
 
 
-def test_website_root_copies_static_images(tmp_path: pathlib.Path, monkeypatch) -> None:
+def test_build_site_root(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     source = tmp_path / "source"
     root = tmp_path / "root"
     build = tmp_path / "build"
     (source / "_static" / "img").mkdir(parents=True)
     (source / "_static" / "img" / "pandas.svg").write_bytes(b"logo")
+    (source / "about").mkdir()
+    (source / "about" / "team.md").touch()
     root.mkdir()
     (root / "versions.json").write_text("{}", encoding="utf-8")
     (build / "html").mkdir(parents=True)
@@ -153,9 +157,13 @@ def test_website_root_copies_static_images(tmp_path: pathlib.Path, monkeypatch) 
     monkeypatch.setattr(make, "ROOT_PATH", str(root))
     monkeypatch.setattr(make, "BUILD_PATH", str(build))
 
-    make.DocBuilder._build_site_root()
+    make.build_site_root()
 
     assert (build / "root" / "static" / "img" / "pandas.svg").read_bytes() == b"logo"
+    redirect = (build / "redirects" / "about" / "team.html").read_text(encoding="utf-8")
+    assert 'location.replace("/docs/about/team.html"' in redirect
+    for name in ("versions.json", "maintainers.json", "releases.json", "pdeps.json"):
+        assert (build / "root" / name).exists()
 
 
 def test_copy_static(tmp_path: pathlib.Path) -> None:

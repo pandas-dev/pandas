@@ -347,22 +347,95 @@ cmd = [
 ]
 default-environment = "asv"
 
-[tasks.ci-test-single-page-doc]
-description = "Build one documentation page with warnings as errors"
+[tasks.docs-html]
+description = "Build HTML documentation"
 args = [
-  { "arg" = "page_to_build" }
+  { arg = "warnings_as_errors", default = "no-warnings-as-errors", choices = ["warnings-as-errors", "no-warnings-as-errors"] },
+  { arg = "jobs", default = "auto" },
 ]
+cwd = "doc"
+env = { LC_ALL = "C", MPLBACKEND = "module://matplotlib.backends.backend_agg", PYTHONPATH = ".." }
+cmd = [
+  "sphinx-build",
+  "-M",
+  "html",
+  "source",
+  "build",
+  "--jobs={{ jobs }}",
+  # --keep-going does nothing since Sphinx 8.1. It's here because an empty argument would crash Sphinx.
+  "{% if warnings_as_errors == 'warnings-as-errors' %}--fail-on-warning{% else %}--keep-going{% endif %}",
+]
+default-environment = "docs"
+
+[tasks.docs-single-page-html]
+description = "Build only the pages you name (source files or pandas objects), without a full build first"
+cwd = "doc"
+env = { LC_ALL = "C", MPLBACKEND = "module://matplotlib.backends.backend_agg", PYTHONPATH = ".." }
+# Pixi appends the page names, and an optional warnings-as-errors, to the command
+cmd = [
+  "python",
+  "sphinxext/partial_build.py",
+]
+default-environment = "docs"
+
+[tasks.docs-clean]
+description = "Remove documentation build output and generated API sources"
+cwd = "doc"
+cmd = [
+  "sphinx-build",
+  "-M",
+  "clean",
+  "source",
+  "build",
+  "&&",
+  # autosummary generates these next to the sources, so Sphinx's clean leaves them behind
+  "rm",
+  "-rf",
+  "source/reference/api",
+]
+default-environment = "docs"
+
+[tasks.docs-linkcheck]
+description = "Check documentation links using Sphinx"
+cwd = "doc"
+env = { LC_ALL = "C", MPLBACKEND = "module://matplotlib.backends.backend_agg", PYTHONPATH = ".." }
+cmd = [
+  "sphinx-build",
+  "-M",
+  "linkcheck",
+  "source",
+  "build",
+  "--jobs=auto",
+]
+default-environment = "docs"
+
+[tasks.docs-zip]
+description = "Archive the HTML documentation"
+cwd = "doc/build/html"
+cmd = [
+  # so that the old archive doesn't end up inside the new one
+  "rm",
+  "-f",
+  "pandas.zip",
+  "&&",
+  "python",
+  "-m",
+  "zipfile",
+  "-c",
+  "../pandas.zip",
+  ".",
+  "&&",
+  "mv",
+  "../pandas.zip",
+  "pandas.zip",
+]
+default-environment = "docs"
+
+[tasks.docs-site-root]
+description = "Assemble site root files after a full HTML build"
 cmd = [
   "python",
   "doc/make.py",
-  "--warnings-are-errors",
-  "--no-browser",
-  "--single",
-  "{{ page_to_build }}",
-  "&&",
-  "python",
-  "doc/make.py",
-  "clean",
 ]
 default-environment = "docs"
 
@@ -380,19 +453,6 @@ cmd = [
   "--stdout",
   ">",
   "/dev/null",
-]
-default-environment = "docs"
-
-[tasks.ci-build-documentation]
-description = "Build the documentation with warnings as errors"
-args = [
-  { "arg" = "doc_type", "choices" = ["html", "zip_html"] }
-]
-cmd = [
-  "python",
-  "doc/make.py",
-  "--warnings-are-errors",
-  "{{ doc_type }}",
 ]
 default-environment = "docs"
 

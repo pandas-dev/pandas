@@ -55,7 +55,7 @@ Guides
 -------
 
 .. If you update this toctree, also update the manual toctree in the
-   main index.rst.template
+   main index.rst
 
 .. toctree::
     :maxdepth: 2

@@ -101,13 +101,9 @@ documentation build via ``numpydoc_validation_checks`` in ``doc/source/conf.py``
 Updating a pandas docstring
 -----------------------------
 
-When improving a single function or method's docstring, it is not necessarily
-needed to build the full documentation (see next section).
-You can validate a single docstring — including both standard numpydoc checks and
-pandas-specific conventions (GL04, PD01, SA05, EX04) — by building a single-page
-doc::
+You can check a docstring's standard numpydoc and pandas-specific validation warnings (GL04, PD01, SA05, EX04) by building its generated API page::
 
-    python doc/make.py --warnings-are-errors --no-browser --single pandas.DataFrame.mean
+    pixi run docs-single-page-html pandas.DataFrame.mean
 
 Check the :ref:`pandas docstring guide <docstring>` for a detailed guide
 on how to format the docstring.
@@ -135,64 +131,38 @@ Requirements
 
 First, you need to have a development environment to be able to build pandas
 (see the docs on :ref:`creating a development environment <contributing_environment>`).
+Then build pandas in the Pixi docs environment::
+
+    pixi run -e docs build-pandas
 
 Building the documentation
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-So how do you build the docs? Navigate to your local
-``doc/`` directory in the console and run::
+Build the documentation using the Pixi docs environment::
 
-    python make.py html
+    pixi run docs-html
 
-Then you can find the HTML output in the folder ``doc/build/html/``.
+The HTML is written to ``doc/build/html/``.
 
-The first time you build the docs, it will take quite a while because it has to run
-all the code examples and build all the generated docstring pages. In subsequent
-evocations, sphinx will try to only build the pages that have been modified.
+A first full build can take quite a while because it runs all the code examples and builds all the generated docstring pages. Subsequent builds reuse Sphinx's environment and generally rebuild only modified pages.
 
 If you want to do a full clean build, do::
 
-    python make.py clean
-    python make.py html
+    pixi run docs-clean
+    pixi run docs-html
 
 .. tip::
-  If ``python make.py html`` exits with an error status,
-  try running the command ``python make.py html --num-jobs=1``
+  If ``pixi run docs-html`` exits with an error status,
+  try running ``pixi run docs-html no-warnings-as-errors 1``
   to identify the cause of the error.
 
-You can tell ``make.py`` to compile only a single section of the docs, greatly
-reducing the turn-around time for checking your changes.
+To fail on warnings, as CI does, run ``pixi run docs-html warnings-as-errors``. Use ``pixi run docs-linkcheck`` to check external links.
 
-::
+You can build only the pages you are working on, without a full build first. Name source files or pandas objects::
 
-    # omit autosummary and API section
-    python make.py clean
-    python make.py --no-api
+    pixi run docs-single-page-html doc/source/development/contributing_documentation.rst pandas.DataFrame.mean
 
-    # compile the docs with only a single section, relative to the "source" folder.
-    # For example, compiling only this guide (doc/source/development/contributing.rst)
-    python make.py clean
-    python make.py --single development/contributing.rst
-
-    # compile the reference docs for a single function
-    python make.py clean
-    python make.py --single pandas.DataFrame.join
-
-    # compile whatsnew and API section (to resolve links in the whatsnew)
-    python make.py clean
-    python make.py --whatsnew
-
-For comparison, a full documentation build may take 15 minutes, but a single
-section may take 15 seconds. Subsequent builds, which only process portions
-you have changed, will be faster.
-
-The build will automatically use the number of cores available on your machine
-to speed up the documentation build. You can override this::
-
-    python make.py html --num-jobs 4
-
-Open the following file in a web browser to see the full documentation you
-just built ``doc/build/html/index.html``.
+These pages are written to ``doc/build/single/html/``. Add ``warnings-as-errors`` to fail on warnings, which needs a network connection. Links to pages that weren't built are broken, and aren't checked.
 
 And you'll have the satisfaction of seeing your new and improved documentation!
 

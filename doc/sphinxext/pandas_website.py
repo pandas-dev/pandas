@@ -9,9 +9,8 @@ used to render them the data in the ``pandas_website_data`` config value, enrich
 by the context preprocessors (for example, to fetch the latest releases from
 GitHub).
 
-Fetching the context requires network access, so it's skipped when the
-``pandas_website_context`` config value is false (e.g. when building a single
-page); the pages using it are excluded from those builds.
+Fetching the context requires network access. It can be skipped by setting the
+``pandas_website_context`` config value to false when pages do not need it.
 """
 
 from __future__ import annotations
