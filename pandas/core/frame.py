@@ -15955,7 +15955,9 @@ class DataFrame(NDFrame, OpsMixin):
         def infer(x):
             return x._map_values(func, na_action=na_action)
 
-        return self.apply(infer).__finalize__(self, "map")
+        result = self.apply(infer).__finalize__(self, "map")
+        result.index = self.index
+        return result
 
     # ----------------------------------------------------------------------
     # Merging / joining methods

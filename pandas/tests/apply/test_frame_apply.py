@@ -564,7 +564,9 @@ def test_apply_with_args_kwds_subtract_and_divide(float_frame):
 
 def test_apply_yield_list(float_frame):
     result = float_frame.apply(list)
-    tm.assert_frame_equal(result, float_frame)
+    expected = float_frame.copy()
+    expected.index = range(len(float_frame))
+    tm.assert_frame_equal(result, expected)
 
 
 def test_apply_reduce_Series(float_frame):
@@ -706,7 +708,6 @@ def test_apply_attach_name_non_reduction(float_frame):
     result = float_frame.apply(lambda x: np.repeat(x.name, len(x)))
     expected = pd.DataFrame(
         np.tile(float_frame.columns, (len(float_frame.index), 1)),
-        index=float_frame.index,
         columns=float_frame.columns,
     )
     tm.assert_frame_equal(result, expected)
@@ -1217,6 +1218,58 @@ def test_result_type_shorter_list(int_frame_const_col):
     result = df.apply(lambda x: [1, 2], axis=1, result_type="expand")
     expected = df[["A", "B"]].copy()
     expected.columns = range(2)
+    tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize("axis", [0, 1])
+def test_apply_expand_list_like_uses_range_index(axis):
+    # GH#42005
+    df = pd.DataFrame(
+        [[1, 2, 3], [4, 5, 6]], index=["r0", "r1"], columns=["c0", "c1", "c2"]
+    )
+    vals = [10, 20] if axis == 0 else [10, 20, 30]
+    result = df.apply(lambda x: vals, axis=axis, result_type="expand")
+    if axis == 0:
+        expected = pd.DataFrame(
+            {"c0": [10, 20], "c1": [10, 20], "c2": [10, 20]}, index=range(2)
+        )
+    else:
+        expected = pd.DataFrame(
+            {0: [10, 10], 1: [20, 20], 2: [30, 30]}, index=["r0", "r1"]
+        )
+    tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize("axis", [0, 1])
+def test_apply_expand_dict_preserves_keys(axis):
+    # GH#42005
+    df = pd.DataFrame(
+        [[1, 2, 3], [4, 5, 6]], index=["r0", "r1"], columns=["c0", "c1", "c2"]
+    )
+    if axis == 0:
+        result = df.apply(lambda x: {"k1": 10, "k2": 20}, axis=0, result_type="expand")
+        expected = pd.DataFrame(
+            {"c0": [10, 20], "c1": [10, 20], "c2": [10, 20]}, index=["k1", "k2"]
+        )
+    else:
+        result = df.apply(
+            lambda x: {"k1": 10, "k2": 20, "k3": 30}, axis=1, result_type="expand"
+        )
+        expected = pd.DataFrame(
+            {"k1": [10, 10], "k2": [20, 20], "k3": [30, 30]}, index=["r0", "r1"]
+        )
+    tm.assert_frame_equal(result, expected)
+
+
+def test_apply_axis0_list_uses_range_index_default_result_type():
+    # GH#42005
+    df = pd.DataFrame(
+        [[1, 2, 3], [4, 5, 6]], index=["r0", "r1"], columns=["c0", "c1", "c2"]
+    )
+    result = df.apply(lambda x: [10, 20], axis=0)
+    expected = pd.DataFrame(
+        {"c0": [10, 20], "c1": [10, 20], "c2": [10, 20]}, index=range(2)
+    )
     tm.assert_frame_equal(result, expected)
 
 
