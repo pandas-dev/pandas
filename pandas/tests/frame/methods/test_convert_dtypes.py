@@ -297,6 +297,22 @@ class TestConvertDtypes:
         tm.assert_frame_equal(result, expected)
 
     @pytest.mark.parametrize(
+        "dtype_backend, expected_dtype",
+        [("numpy_nullable", "Float64"), ("pyarrow", "double[pyarrow]")],
+    )
+    def test_convert_dtypes_int64_bounds_with_na_no_warning(
+        self, dtype_backend, expected_dtype
+    ):
+        # GH#58485 int64 min/max with a missing value must not emit a RuntimeWarning
+        if dtype_backend == "pyarrow":
+            pytest.importorskip("pyarrow")
+        df = pd.DataFrame({"a": [-(2**63), 2**62, 2**63 - 1, None]})
+        with tm.assert_produces_warning(None):
+            result = df.convert_dtypes(dtype_backend=dtype_backend)
+        expected = df.astype(expected_dtype)
+        tm.assert_frame_equal(result, expected)
+
+    @pytest.mark.parametrize(
         "kwarg",
         [
             "infer_objects",
