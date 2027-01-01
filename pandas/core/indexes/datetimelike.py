@@ -1483,7 +1483,7 @@ class DatetimeTimedeltaMixin(DatetimeIndexOpsMixin, ABC):
             # GH#63262, GH#72894: between ticks, both bounds fall just after
             # the earlier tick in ascending order (before it in reverse).
             tick = label.as_unit(self.unit)
-            if tick < label:
+            if tick != label:
                 side = "right" if self.is_monotonic_increasing else "left"
             label = tick
 
