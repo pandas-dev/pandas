@@ -1,0 +1,160 @@
+name: Pull request benchmarks
+# "/benchmark cancel" finds the runs of a pull request by this name
+run-name: >-
+  ${{ github.event_name == 'schedule' && 'Benchmark machine cleanup'
+  || format('Benchmarks for #{0}', github.event.issue.number) }}
+
+# A maintainer comments on a pull request:
+#   /benchmark                    times the benchmarks that run the changed code
+#   /benchmark rolling.Methods    times the benchmarks that match a pattern
+#   /benchmark cancel             stops the runs of this pull request
+#
+# Pull request code runs only on an Azure machine that has no credentials. No job
+# in this file may check it out. See scripts/pr_benchmarks/README.md.
+on:
+  # Safe because no job here runs pull request code
+  issue_comment:  # zizmor: ignore[dangerous-triggers]
+    types: [created]
+  schedule:
+    # Delete machines that a cancelled run left behind
+    - cron: "23 */3 * * *"
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash -euo pipefail {0}
+
+jobs:
+  check:
+    name: Check the request
+    runs-on: ubuntu-26.04
+    if: >-
+      vars.PR_BENCHMARKS == 'on' &&
+      github.event_name == 'issue_comment' &&
+      github.event.issue.pull_request &&
+      startsWith(github.event.comment.body, '/benchmark')
+    permissions:
+      actions: write  # To cancel runs
+      contents: read
+      pull-requests: write
+    outputs:
+      allowed: ${{ steps.check.outputs.allowed }}
+      base: ${{ steps.check.outputs.base }}
+      head: ${{ steps.check.outputs.head }}
+      pattern: ${{ steps.check.outputs.pattern }}
+    steps:
+      # The default branch, not the pull request
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: scripts
+          persist-credentials: false
+      # Only people with write access to the repository get past this
+      - name: Check who asks, and for what
+        id: check
+        run: python3 scripts/pr_benchmarks/check.py
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  run:
+    name: Run on Azure
+    needs: check
+    if: needs.check.outputs.allowed == 'yes'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 210
+    # Azure trusts only this environment, and it accepts only the main branch.
+    environment: azure-benchmarks
+    concurrency:
+      group: pr-benchmarks-${{ github.event.issue.number }}
+      # Otherwise a third request would cancel the second
+      queue: max
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run the benchmarks
+        id: benchmarks
+        run: scripts/pr_benchmarks/azure/run.sh
+        env:
+          REPOSITORY: ${{ github.repository }}
+          BASE: ${{ needs.check.outputs.base }}
+          HEAD: ${{ needs.check.outputs.head }}
+          PATTERN: ${{ needs.check.outputs.pattern }}
+          TOOLS: ${{ github.sha }}
+          RUN_NAME: ${{ github.run_id }}-${{ github.run_attempt }}
+          MACHINE_SIZE: ${{ vars.MACHINE_SIZE }}
+          AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+          AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+          AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+          AZURE_STORAGE_ACCOUNT: ${{ vars.AZURE_STORAGE_ACCOUNT }}
+      - name: Delete the machine
+        if: always()
+        run: scripts/pr_benchmarks/azure/delete.sh
+        env:
+          RUN_NAME: ${{ github.run_id }}-${{ github.run_attempt }}
+          AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+          AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+          AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always() && steps.benchmarks.outcome == 'success'
+        with:
+          name: benchmark-results
+          path: results.json
+
+  report:
+    name: Post the result
+    needs: [check, run]
+    # Also after a failed run, but not after a cancelled one
+    if: ${{ !cancelled() && needs.check.outputs.allowed == 'yes' }}
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        # A run that failed has no results, and the comment then says so.
+        continue-on-error: true
+        with:
+          name: benchmark-results
+          path: received
+      - name: Post the comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ needs.check.outputs.base }}
+          HEAD: ${{ needs.check.outputs.head }}
+          PATTERN: ${{ needs.check.outputs.pattern }}
+          PULL_REQUEST: ${{ github.event.issue.number }}
+          URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          python3 scripts/pr_benchmarks/report.py received/results.json \
+            --base "$BASE" --head "$HEAD" --url "$URL" --pattern="$PATTERN" > comment.md
+          cat comment.md >> "$GITHUB_STEP_SUMMARY"
+          gh pr comment "$PULL_REQUEST" --repo "$GITHUB_REPOSITORY" --body-file comment.md
+
+  cleanup:
+    name: Delete machines left behind
+    # Also when it is "off", so that turning it off leaves no machine running
+    if: vars.PR_BENCHMARKS != '' && github.event_name == 'schedule'
+    runs-on: ubuntu-26.04
+    environment: azure-benchmarks
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: scripts/pr_benchmarks/azure/cleanup.sh
+        env:
+          AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+          AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+          AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
