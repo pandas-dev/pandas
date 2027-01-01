@@ -243,6 +243,7 @@ Performance improvements
 - Performance improvement in :class:`DataFrame` reductions such as :meth:`DataFrame.sum`, :meth:`DataFrame.mean`, :meth:`DataFrame.std`, :meth:`DataFrame.any` and :meth:`DataFrame.idxmax` with ``axis=1`` for nullable and PyArrow-backed numeric and boolean data (:issue:`71321`)
 - Performance improvement in :meth:`.SeriesGroupBy.resample`, and in :meth:`.DataFrameGroupBy.resample` when aggregating individual columns, e.g. with a ``dict`` (:issue:`54065`)
 - Performance improvement in :meth:`DataFrame.apply` with ``raw=True`` (:issue:`66203`)
+- Performance improvement in :meth:`DataFrame.assign` when adding many columns from arrays, lists or scalars (:issue:`60075`)
 - Performance improvement in :meth:`DataFrame.explode` when exploding multiple columns (:issue:`53967`)
 - Performance improvement in :meth:`DataFrame.to_csv` when formatting a :class:`DatetimeIndex` with certain numeric ``date_format`` strings, including ``%Y-%m-%d %H:%M:%S`` (:issue:`71843`)
 - Performance improvement in :meth:`Series.isin`, :meth:`DataFrame.isin` and :meth:`Index.isin` for some lengths of ``values`` (:issue:`73417`)
