@@ -54,6 +54,7 @@ UnitChoices: TypeAlias = Literal[
     "microseconds",
     "microsecond",
     "µs",
+    "μs",
     "micro",
     "micros",
     "ns",
