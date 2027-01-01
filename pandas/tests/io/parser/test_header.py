@@ -477,21 +477,43 @@ q,r,s,t,u,v
     tm.assert_frame_equal(expected, result)
 
 
-def test_header_multi_index_blank_line(all_parsers):
-    # GH 40442
+@pytest.mark.parametrize("row, kwargs", [(",", {}), ("", {"skip_blank_lines": False})])
+def test_header_multi_index_blank_line(all_parsers, row, kwargs):
+    # GH#40442, GH#73364
     parser = all_parsers
     data = [[None, None], [1, 2], [3, 4]]
     columns = pd.MultiIndex.from_tuples([("a", "A"), ("b", "B")])
     expected = pd.DataFrame(data, columns=columns)
-    data = "a,b\nA,B\n,\n1,2\n3,4"
+    data = f"a,b\nA,B\n{row}\n1,2\n3,4"
 
     if parser.engine == "pyarrow":
         with pytest.raises(ValueError, match="does not support a list of integers"):
-            parser.read_csv(StringIO(data), header=[0, 1])
+            parser.read_csv(StringIO(data), header=[0, 1], **kwargs)
         return
 
-    result = parser.read_csv(StringIO(data), header=[0, 1])
+    result = parser.read_csv(StringIO(data), header=[0, 1], **kwargs)
     tm.assert_frame_equal(expected, result)
+
+
+@skip_pyarrow  # does not support a list of integers for header
+@pytest.mark.parametrize(
+    "rows, index, values",
+    [
+        ("x,1\ny,2,3\nz,4,5\n", ["x", "y", "z"], [[1, np.nan], [2, 3], [4, 5]]),
+        # two short rows
+        ("x,1\ny,2\nz,4,5\n", ["x", "y", "z"], [[1, np.nan], [2, np.nan], [4, 5]]),
+        # short row of index names
+        ("idx\nx,1\ny,2,3\n", pd.Index(["x", "y"], name="idx"), [[1, np.nan], [2, 3]]),
+    ],
+)
+def test_header_multi_index_short_first_row(all_parsers, rows, index, values):
+    # GH#73364
+    parser = all_parsers
+    data = "i,a,b\n,c,d\n" + rows
+    result = parser.read_csv(StringIO(data), header=[0, 1], index_col=0)
+    columns = pd.MultiIndex.from_tuples([("a", "c"), ("b", "d")], names=["i", None])
+    expected = pd.DataFrame(values, index=index, columns=columns)
+    tm.assert_frame_equal(result, expected)
 
 
 @pytest.mark.parametrize(
