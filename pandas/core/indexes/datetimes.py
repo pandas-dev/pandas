@@ -2221,7 +2221,6 @@ class DatetimeIndex(DatetimeTimedeltaMixin):
         # Can't use end_time here bc that will subtract a microsecond
         #  instead of a nanosecond
         end = (per + 1).start_time - np.timedelta64(1, "ns")
-        start = start.as_unit(self.unit)
         end = end.as_unit(self.unit)
 
         # GH 24076
@@ -2396,8 +2395,13 @@ class DatetimeIndex(DatetimeTimedeltaMixin):
         in_index = True
         if start is not None:
             start_casted = self._maybe_cast_slice_bound(start, "left")
-            mask = start_casted <= self
-            in_index &= (start_casted == self).any()
+            # GH#72894: the first eligible tick may be after the string bound.
+            # Round in absolute time to cross DST transitions.
+            start_tick = start_casted.as_unit(self.unit)
+            if start_tick < start_casted:
+                start_tick += np.timedelta64(1, self.unit)
+            mask = start_tick <= self
+            in_index &= (start_tick == self).any()
 
         if end is not None:
             end_casted = self._maybe_cast_slice_bound(end, "right")

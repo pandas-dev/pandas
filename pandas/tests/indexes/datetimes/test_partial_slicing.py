@@ -610,6 +610,44 @@ def test_slice_bounds_with_different_timezones(tz_aware_fixture, box):
     tm.assert_series_equal(ser.iloc[::-1].loc[end:start], expected.iloc[::-1])
 
 
+@pytest.mark.parametrize(
+    "unit, fraction", [("s", "5"), ("ms", "0005"), ("us", "0000005")]
+)
+def test_string_slice_start_between_ticks(unit, fraction):
+    # GH#72894
+    idx = pd.date_range("2024-01-01", periods=3, freq=unit, unit=unit)
+    ser = pd.Series(range(3), index=idx)
+    key = f"2024-01-01 00:00:00.{fraction}"
+
+    tm.assert_series_equal(ser.loc[key:], ser.iloc[1:])
+    tm.assert_series_equal(ser.loc[:key], ser.iloc[:1])
+
+    unsorted = ser.iloc[[2, 0, 1]]
+    tm.assert_series_equal(unsorted.loc[key:], unsorted.iloc[[0, 2]])
+
+
+def test_string_slice_start_decreasing():
+    # GH#72894
+    idx = pd.date_range("2024-01-01", periods=3, freq="s", unit="s")[::-1]
+    ser = pd.Series(range(3), index=idx)
+    key = "2024-01-01 00:00:01.5"
+
+    # String-only slices filter by value, mixed bounds slice by position.
+    tm.assert_series_equal(ser.loc[key:], ser.iloc[:1])
+    tm.assert_series_equal(ser.loc[key : idx[-1]], ser.iloc[1:])
+
+
+def test_string_slice_start_before_dst_gap():
+    # GH#72894
+    idx = pd.date_range(
+        "2024-03-10 01:59:59", periods=3, freq="s", unit="s", tz="America/New_York"
+    )
+    ser = pd.Series(range(3), index=idx)
+
+    result = ser.loc["2024-03-10 01:59:59.5":]
+    tm.assert_series_equal(result, ser.iloc[1:])
+
+
 def test_partial_slice_non_iso_string_nanoseconds():
     # GH#64252
     dti = pd.date_range(
