@@ -631,7 +631,7 @@ def test_resample_reresample(unit):
     s = pd.Series(np.random.default_rng(2).random(len(dti)), dti)
     bs = s.resample("B", closed="right", label="right").mean()
     result = bs.resample("8h").mean()
-    assert len(result) == 25
+    assert len(result) == 22
     assert isinstance(result.index.freq, offsets.BaseOffset)
     assert result.index.freq == offsets.Hour(8)
 
@@ -2221,6 +2221,82 @@ def test_resample_b_55282(unit):
         [1.0, 2.5, 4.5, 6.0],
         index=exp_dti,
     )
+    tm.assert_series_equal(result, expected)
+
+
+@pytest.mark.parametrize("label", ["left", "right"])
+def test_resample_business_day_closed_right_labels(unit, label):
+    # GH#59495
+    index = date_range("2024-08-09", periods=4, freq="D", unit=unit)
+    ser = pd.Series([1, 2, 3, 4], index=index)
+
+    result = ser.resample("B", closed="right", label=label).sum()
+
+    exp_start = "2024-08-09" if label == "right" else "2024-08-08"
+    expected = pd.Series(
+        [1, 9], index=date_range(exp_start, periods=2, freq="B", unit=unit)
+    )
+    tm.assert_series_equal(result, expected)
+
+
+def test_resample_business_day_closed_right_single_and_nat(unit):
+    # GH#59495
+    idx_single = DatetimeIndex(["2024-08-12"], dtype=f"datetime64[{unit}]")
+    res_single = (
+        pd.Series([5], index=idx_single)
+        .resample("B", closed="right", label="right")
+        .last()
+    )
+    exp_single = pd.Series(
+        [5], index=date_range("2024-08-12", periods=1, freq="B", unit=unit)
+    )
+    tm.assert_series_equal(res_single, exp_single)
+
+    idx_nat = DatetimeIndex([pd.NaT, "2024-08-09", "2024-08-12", pd.NaT]).as_unit(unit)
+    res_nat = (
+        pd.Series([1, 2, 3, 4], index=idx_nat)
+        .resample("B", closed="right", label="right")
+        .last()
+    )
+    exp_nat = pd.Series(
+        [2, 3],
+        index=DatetimeIndex(["2024-08-09", "2024-08-12"], dtype=f"datetime64[{unit}]"),
+    )
+    tm.assert_series_equal(res_nat, exp_nat)
+
+
+def test_resample_multistep_business_day_closed_right(unit):
+    # GH#59495
+    index = date_range("2024-08-05", periods=3, freq="D", unit=unit)
+    ser = pd.Series([1, 2, 3], index=index)
+
+    result = ser.resample("2B", closed="right", label="right").last()
+
+    expected = pd.Series(
+        [1, 3], index=date_range("2024-08-05", periods=2, freq="2B", unit=unit)
+    )
+    tm.assert_series_equal(result, expected)
+
+
+def test_resample_business_day_closed_right_dst_gap(unit):
+    # GH#59495 / GH#62601: 2024-04-26 midnight does not exist in Africa/Cairo
+    tz = "Africa/Cairo"
+    index = (
+        DatetimeIndex(["2024-04-25", "2024-04-26 01:00"]).tz_localize(tz).as_unit(unit)
+    )
+    ser = pd.Series([1, 2], index=index)
+
+    result = ser.resample("B", closed="right", label="right").last()
+
+    expected_index = date_range(
+        "2024-04-25",
+        periods=2,
+        freq="B",
+        tz=tz,
+        nonexistent="shift_forward",
+        unit=unit,
+    )
+    expected = pd.Series([1, 2], index=expected_index)
     tm.assert_series_equal(result, expected)
 
 
