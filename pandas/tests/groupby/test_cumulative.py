@@ -78,6 +78,42 @@ def test_groupby_cumprod_overflow():
     tm.assert_series_equal(actual, numpy_result)
 
 
+@pytest.mark.parametrize(
+    "dtype",
+    [
+        "float64",
+        "float32",
+        "Float64",
+        pytest.param("double[pyarrow]", marks=td.skip_if_no("pyarrow")),
+    ],
+)
+def test_groupby_cumsum_infinity(dtype):
+    # GH#73117 a group's cumulative sum stays infinite after reaching infinity
+    big = float(np.finfo(np.float32 if dtype == "float32" else np.float64).max)
+    values = [np.inf, -np.inf, big, 1.0, 2.0, big, 3.0, 4.0, 5.0, -np.inf, np.inf, 6.0]
+    keys = [0, 1, 2, 0, 1, 2, 0, 1, 2, 3, 3, 3]
+    ser = pd.Series(values, dtype=dtype)
+    result = ser.groupby(keys).cumsum()
+    inf, nan = np.inf, np.nan
+    expected = pd.Series(
+        [inf, -inf, big, inf, -inf, inf, inf, -inf, inf, -inf, nan, nan],
+        dtype=dtype,
+    )
+    tm.assert_series_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "skipna, expected",
+    [(True, [np.inf, np.nan, np.inf]), (False, [np.inf, np.nan, np.nan])],
+)
+def test_groupby_cumsum_infinity_skipna(skipna, expected):
+    # GH#73117 with skipna=True, a missing value doesn't reset an infinite sum
+    ser = pd.Series([np.inf, np.nan, 1.0])
+    result = ser.groupby([0, 0, 0]).cumsum(skipna=skipna)
+    tm.assert_series_equal(result, pd.Series(expected))
+    tm.assert_series_equal(result, ser.cumsum(skipna=skipna))
+
+
 def test_groupby_cumprod_nan_influences_other_columns():
     # GH#48064
     df = pd.DataFrame(
