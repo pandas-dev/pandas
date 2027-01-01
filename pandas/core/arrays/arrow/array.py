@@ -967,6 +967,14 @@ class ArrowExtensionArray(
                     value = value.as_unit(pa_type.unit)
                 value = value._value
 
+            if (
+                pa_type is not None
+                and pa.types.is_boolean(pa_type)
+                and isinstance(value, (int, np.integer))
+            ):
+                # NumPy-compatible coercion: 0/1 integers are valid booleans
+                value = bool(value)
+
             pa_scalar = pa.scalar(value, type=pa_type)
 
         if pa_type is not None and pa_scalar.type != pa_type:
