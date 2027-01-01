@@ -667,8 +667,9 @@ def merge_asof(
     Perform a merge by key distance.
 
     This is similar to a left-join except that we match on nearest
-    key rather than equal keys. Both DataFrames must be first sorted by
-    the merge key in ascending order before calling this function.
+    key rather than equal keys. The non-missing merge keys in each DataFrame
+    must be sorted in ascending order. Rows with missing merge keys on the
+    left are retained without a match. Those on the right are ignored.
     Sorting by any additional 'by' grouping columns is not required.
 
     For each row in the left DataFrame:
@@ -692,8 +693,7 @@ def merge_asof(
         Second pandas object to merge.
     on : label
         Field name to join on. Must be found in both DataFrames.
-        The data MUST be in ascending order. Furthermore this must be
-        a numeric column, such as datetimelike, integer, or float. ``on``
+        This must be a numeric column, such as datetimelike, integer, or float. ``on``
         or ``left_on`` / ``right_on`` must be given.
     left_on : label or array-like
         Field name to join on in left DataFrame. Can also be an array of the
@@ -710,8 +710,8 @@ def merge_asof(
     right_index : bool
         Use the index of the right DataFrame as the join key.
     by : column name or list of column names
-        Match on these columns before performing merge operation. It is not required
-        to sort by these columns.
+        Match on these columns before performing the merge. Missing values in
+        these columns match each other. It is not required to sort by these columns.
     left_by : column name
         Field names to match on in the left DataFrame.
     right_by : column name
@@ -2414,7 +2414,7 @@ class _OrderedMerge(_MergeOperation):
 
 def _asof_by_function(direction: str):
     name = f"asof_join_{direction}_on_X_by_Y"
-    return getattr(libjoin, name, None)
+    return getattr(libjoin, name)
 
 
 class _AsOfMerge(_OrderedMerge):
@@ -2635,11 +2635,14 @@ class _AsOfMerge(_OrderedMerge):
 
     def _convert_values_for_libjoin(
         self, values: AnyArrayLike, side: str
-    ) -> np.ndarray:
-        # we require sortedness and non-null values in the join keys
+    ) -> tuple[np.ndarray, npt.NDArray[np.intp] | None]:
+        # Missing keys do not participate in the search.
+        positions = None
+        missing = isna(values)
+        if missing.any():
+            positions = np.flatnonzero(~missing)
+            values = values.take(positions)
         if not Index(values, copy=False).is_monotonic_increasing:
-            if isna(values).any():
-                raise ValueError(f"Merge keys contain null values on {side} side")
             raise ValueError(f"{side} keys must be sorted")
 
         if isinstance(values, ArrowExtensionArray):
@@ -2649,15 +2652,12 @@ class _AsOfMerge(_OrderedMerge):
             values = values.view("i8")
 
         elif isinstance(values, BaseMaskedArray):
-            # we've verified above that no nulls exist
+            # missing values were dropped above
             values = values._data
         elif isinstance(values, ExtensionArray):
             values = values.to_numpy()
 
-        # error: Incompatible return value type (got "Union[ExtensionArray,
-        # Any, ndarray[Any, Any], ndarray[Any, dtype[Any]], Index, Series]",
-        # expected "ndarray[Any, Any]")
-        return values  # type: ignore[return-value]
+        return np.asarray(values), positions
 
     def _get_join_indexers(self) -> tuple[npt.NDArray[np.intp], npt.NDArray[np.intp]]:
         """return the join indexers"""
@@ -2696,8 +2696,13 @@ class _AsOfMerge(_OrderedMerge):
                 tolerance = tolerance._value
 
         # initial type conversion as needed
-        left_values = self._convert_values_for_libjoin(left_values, "left")
-        right_values = self._convert_values_for_libjoin(right_values, "right")
+        left_values, left_pos = self._convert_values_for_libjoin(left_values, "left")
+        right_values, right_pos = self._convert_values_for_libjoin(
+            right_values, "right"
+        )
+
+        left_by_values: npt.NDArray[np.int64] | None = None
+        right_by_values: npt.NDArray[np.int64] | None = None
 
         # a "by" parameter requires special handling
         if self.left_by is not None:
@@ -2745,28 +2750,31 @@ class _AsOfMerge(_OrderedMerge):
             left_by_values = ensure_int64(left_by_values)
             right_by_values = ensure_int64(right_by_values)
 
-            # choose appropriate function by type
-            func = _asof_by_function(self.direction)
-            return func(  # pyright: ignore[reportOptionalCall]
-                left_values,
-                right_values,
-                left_by_values,
-                right_by_values,
-                self.allow_exact_matches,
-                tolerance,
-            )
-        else:
-            # choose appropriate function by type
-            func = _asof_by_function(self.direction)
-            return func(  # pyright: ignore[reportOptionalCall]
-                left_values,
-                right_values,
-                None,
-                None,
-                self.allow_exact_matches,
-                tolerance,
-                False,
-            )
+            if left_pos is not None:
+                left_by_values = left_by_values.take(left_pos)
+            if right_pos is not None:
+                right_by_values = right_by_values.take(right_pos)
+
+        func = _asof_by_function(self.direction)
+        left_indexer, right_indexer = func(
+            left_values,
+            right_values,
+            left_by_values,
+            right_by_values,
+            self.allow_exact_matches,
+            tolerance,
+            self.left_by is not None,
+        )
+
+        # Map matches back to the original rows, preserving -1 for unmatched keys.
+        if right_pos is not None:
+            right_indexer = algos.take_nd(right_pos, right_indexer, fill_value=-1)
+        if left_pos is not None:
+            left_indexer = np.arange(len(self.left), dtype=np.intp)
+            matches = np.full(len(self.left), -1, dtype=np.intp)
+            matches[left_pos] = right_indexer
+            right_indexer = matches
+        return left_indexer, right_indexer
 
 
 def _get_multiindex_indexer(

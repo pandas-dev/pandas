@@ -3159,20 +3159,67 @@ class TestAsOfMerge:
     @pytest.mark.parametrize(
         "func", [lambda x: x, pd.to_datetime], ids=["numeric", "datetime"]
     )
-    @pytest.mark.parametrize("side", ["left", "right"])
-    def test_merge_on_nans(self, func, side):
-        # GH 23189
-        msg = f"Merge keys contain null values on {side} side"
-        nulls = func([1.0, 5.0, np.nan])
-        non_nulls = func([1.0, 5.0, 10.0])
-        df_null = pd.DataFrame({"a": nulls, "left_val": ["a", "b", "c"]})
-        df = pd.DataFrame({"a": non_nulls, "right_val": [1, 6, 11]})
+    @pytest.mark.parametrize(
+        "direction, values",
+        [
+            ("backward", [np.nan, np.nan, 10, 40]),
+            ("forward", [10, np.nan, 40, np.nan]),
+            ("nearest", [10, np.nan, 10, 40]),
+        ],
+    )
+    def test_merge_on_nans(self, func, direction, values):
+        # GH 59137
+        left = pd.DataFrame({"a": func([0.0, np.nan, 2.0, 5.0])})
+        right = pd.DataFrame({"a": func([1.0, np.nan, 4.0]), "v": [10, 99, 40]})
 
-        with pytest.raises(ValueError, match=msg):
-            if side == "left":
-                pd.merge_asof(df_null, df, on="a")
-            else:
-                pd.merge_asof(df, df_null, on="a")
+        result = pd.merge_asof(left, right, on="a", direction=direction)
+        tm.assert_frame_equal(result, left.assign(v=values))
+
+    def test_merge_missing_on_and_by(self):
+        # GH 59137
+        left = pd.DataFrame({"a": [1.0, np.nan, 3.0], "g": [None, "x", None]})
+        right = pd.DataFrame(
+            {"a": [np.nan, 1.0, 2.0], "g": ["x", None, "x"], "v": [99, 10, 20]}
+        )
+
+        result = pd.merge_asof(left, right, on="a", by="g")
+        tm.assert_frame_equal(result, left.assign(v=[10.0, np.nan, 10.0]))
+
+    @pytest.mark.parametrize(
+        "direction, values",
+        [("backward", [np.nan, np.nan, 20]), ("forward", [np.nan, 20, 40])],
+    )
+    def test_merge_on_categorical_leading_missing(self, direction, values):
+        # GH 59137
+        dtype = pd.CategoricalDtype([1.0, 2.0, 3.0, 4.0], ordered=True)
+        left = pd.DataFrame({"a": pd.Categorical([np.nan, 1.0, 3.0], dtype=dtype)})
+        right = pd.DataFrame(
+            {"a": pd.Categorical([np.nan, 2.0, 4.0], dtype=dtype), "v": [99, 20, 40]}
+        )
+
+        result = pd.merge_asof(left, right, on="a", direction=direction)
+        tm.assert_frame_equal(result, left.assign(v=values))
+
+    @pytest.mark.parametrize("side", ["left", "right"])
+    def test_merge_all_missing_index(self, side):
+        # GH 59137
+        valid = pd.Index([1, 2], dtype="Int64")
+        missing = pd.Index([pd.NA], dtype="Int64")
+        left = pd.DataFrame(index=missing if side == "left" else valid)
+        right = pd.DataFrame({"v": 1}, index=missing if side == "right" else valid)
+
+        result = pd.merge_asof(left, right, left_index=True, right_index=True)
+        tm.assert_frame_equal(result, left.assign(v=np.nan))
+
+    @pytest.mark.parametrize("side", ["left", "right"])
+    def test_merge_unsorted_with_missing(self, side):
+        # GH 59137
+        valid = pd.DataFrame({"a": [1.0, 2.0]})
+        unsorted = pd.DataFrame({"a": [2.0, np.nan, 1.0]})
+        left, right = (unsorted, valid) if side == "left" else (valid, unsorted)
+
+        with pytest.raises(ValueError, match=f"{side} keys must be sorted"):
+            pd.merge_asof(left, right, on="a")
 
     def test_by_nullable(self, any_numeric_ea_dtype, using_infer_string):
         # Note: this test passes if instead of using pd.array we use
