@@ -2044,7 +2044,14 @@ class MultiIndex(Index):
         ibase.validate_keep(keep)
 
         shape = tuple(len(lev) for lev in self.levels)
-        ids = get_group_index(self.codes, shape, sort=False, xnull=False)
+        # NA can be coded -1 or by an NA level entry, see GH#60642
+        codes = [
+            np.where(lev.isna()[level_codes], -1, level_codes)
+            if lev.hasnans
+            else level_codes
+            for lev, level_codes in zip(self.levels, self.codes, strict=True)
+        ]
+        ids = get_group_index(codes, shape, sort=False, xnull=False)
 
         return duplicated(ids, keep)
 

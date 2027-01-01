@@ -414,3 +414,40 @@ def test_midx_unique_ea_dtype():
     exp_vals_b = np.array([1, 2, 3])
     expected = pd.MultiIndex.from_arrays([exp_vals_a, exp_vals_b], names=["a", "b"])
     tm.assert_index_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "keep, expected",
+    [
+        ("first", [False, False, True]),
+        ("last", [False, True, False]),
+        (False, [False, True, True]),
+    ],
+)
+def test_duplicated_mixed_na_codes(keep, expected):
+    # GH#60642 groupby(dropna=False) codes NA by its level position, not -1
+    mi = pd.MultiIndex.from_arrays([[1.0, np.nan], ["a", "a"]], names=["x", "y"])
+    df = pd.DataFrame({"v": [1, 2]}, index=mi).reset_index()
+    gb_mi = df.groupby(["x", "y"], dropna=False).sum().index
+    idx = gb_mi.append(mi[1:])
+    # check that both NA codings are present
+    assert idx.codes[0].tolist() == [0, 1, -1]
+
+    expected = np.array(expected)
+    tm.assert_numpy_array_equal(idx.duplicated(keep=keep), expected)
+
+    result = idx.drop_duplicates(keep=keep)
+    tm.assert_index_equal(result, idx[~expected])
+    assert result.is_unique
+
+
+def test_unique_mixed_na_codes():
+    # GH#60642
+    idx = pd.MultiIndex(
+        levels=[[1.0, np.nan], ["a"]],
+        codes=[[0, 1, -1], [0, 0, 0]],
+        verify_integrity=False,
+    )
+    result = idx.unique()
+    tm.assert_index_equal(result, idx[:2])
+    assert result.is_unique
