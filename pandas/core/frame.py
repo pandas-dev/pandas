@@ -18218,13 +18218,10 @@ class DataFrame(NDFrame, OpsMixin):
             Axis for the function to be applied on.
             For `Series` this parameter is unused and defaults to 0.
 
-            .. warning::
+            For DataFrames, specifying ``axis=None`` will apply the aggregation
+            across both axes.
 
-                The behavior of DataFrame.sum with ``axis=None`` is deprecated,
-                in a future version this will reduce over both axes and return a scalar
-                To retain the old behavior, pass axis=0 (or do not pass axis).
-
-            .. versionadded:: 2.0.0
+            .. versionchanged:: 3.0.0
 
         skipna : bool, default True
             Exclude NA/null values when computing the result.
@@ -18323,13 +18320,10 @@ class DataFrame(NDFrame, OpsMixin):
             Axis for the function to be applied on.
             For `Series` this parameter is unused and defaults to 0.
 
-            .. warning::
+            For DataFrames, specifying ``axis=None`` will apply the aggregation
+            across both axes.
 
-                The behavior of DataFrame.prod with ``axis=None`` is deprecated,
-                in a future version this will reduce over both axes and return a scalar
-                To retain the old behavior, pass axis=0 (or do not pass axis).
-
-            .. versionadded:: 2.0.0
+            .. versionchanged:: 3.0.0
 
         skipna : bool, default True
             Exclude NA/null values when computing the result.
@@ -18693,11 +18687,10 @@ class DataFrame(NDFrame, OpsMixin):
             Axis for the function to be applied on.
             For `Series` this parameter is unused and defaults to 0.
 
-            .. warning::
+            For DataFrames, specifying ``axis=None`` will apply the aggregation
+            across both axes.
 
-                The behavior of DataFrame.sem with ``axis=None`` is deprecated,
-                in a future version this will reduce over both axes and return a scalar
-                To retain the old behavior, pass axis=0 (or do not pass axis).
+            .. versionchanged:: 3.0.0
 
         skipna : bool, default True
             Exclude NA/null values. If an entire row/column is NA, the result
@@ -18814,11 +18807,10 @@ class DataFrame(NDFrame, OpsMixin):
             Axis for the function to be applied on.
             For `Series` this parameter is unused and defaults to 0.
 
-            .. warning::
+            For DataFrames, specifying ``axis=None`` will apply the aggregation
+            across both axes.
 
-                The behavior of DataFrame.var with ``axis=None`` is deprecated,
-                in a future version this will reduce over both axes and return a scalar
-                To retain the old behavior, pass axis=0 (or do not pass axis).
+            .. versionchanged:: 3.0.0
 
         skipna : bool, default True
             Exclude NA/null values. If an entire row/column is NA, the result
@@ -18934,11 +18926,10 @@ class DataFrame(NDFrame, OpsMixin):
             Axis for the function to be applied on.
             For `Series` this parameter is unused and defaults to 0.
 
-            .. warning::
+            For DataFrames, specifying ``axis=None`` will apply the aggregation
+            across both axes.
 
-                The behavior of DataFrame.std with ``axis=None`` is deprecated,
-                in a future version this will reduce over both axes and return a scalar
-                To retain the old behavior, pass axis=0 (or do not pass axis).
+            .. versionchanged:: 3.0.0
 
         skipna : bool, default True
             Exclude NA/null values. If an entire row/column is NA, the result
