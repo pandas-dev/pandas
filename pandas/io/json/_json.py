@@ -62,6 +62,7 @@ from pandas import (
     notna,
     to_datetime,
 )
+from pandas.core.arrays.floating import NUMPY_FLOAT_TO_DTYPE
 from pandas.core.reshape.concat import concat
 
 from pandas.io._util import arrow_table_to_pandas
@@ -749,7 +750,10 @@ def read_json(
 
     dtype : bool or dict, default None
         If True, infer dtypes; if a dict of column to dtype, then use those;
-        if False, then don't infer dtypes at all, applies only to the data.
+        if False, skip additional dtype inference for the parsed data. In particular,
+        for unchunked reads, floating-point columns without missing values are
+        not converted to integers, including when ``dtype_backend`` is specified.
+        Columns with missing values still undergo backend dtype inference.
 
         For all ``orient`` values except ``'table'``, default is True.
 
@@ -1365,6 +1369,7 @@ class JsonReader(abc.Iterator[DataFrame | Series], Generic[FrameSeriesStrT]):
             "precise_float": self.precise_float,
             "date_unit": self.date_unit,
             "dtype_backend": self.dtype_backend,
+            "preserve_float_dtype": self.chunksize is None,
         }
         if typ == "frame":
             return FrameParser(json, **kwargs).parse()
@@ -1480,13 +1485,14 @@ class Parser:
         self,
         json: str,
         orient,
-        dtype: DtypeArg | None = None,
+        dtype: DtypeArg | bool | None = None,
         convert_axes: bool = True,
         convert_dates: bool | list[str] = True,
         keep_default_dates: bool = False,
         precise_float: bool = True,
         date_unit=None,
         dtype_backend: DtypeBackend | lib.NoDefault = lib.no_default,
+        preserve_float_dtype: bool = False,
     ) -> None:
         self.json = json
 
@@ -1511,6 +1517,7 @@ class Parser:
         self.date_unit = date_unit
         self.keep_default_dates = keep_default_dates
         self.dtype_backend = dtype_backend
+        self.preserve_float_dtype = preserve_float_dtype
 
     @final
     def check_keys_split(self, decoded: dict[str, Any]) -> None:
@@ -1575,16 +1582,23 @@ class Parser:
             if not self.dtype:
                 # fillna would discard the non-NaN part of a complex value
                 if data.dtype.kind == "c" or all(notna(data)):
+                    if (
+                        self.dtype is False
+                        and self.preserve_float_dtype
+                        and self.dtype_backend is not lib.no_default
+                        and isinstance(data.dtype, np.dtype)
+                    ):
+                        nullable_dtype = NUMPY_FLOAT_TO_DTYPE.get(data.dtype)
+                        if nullable_dtype is not None:
+                            # Preserve floats through convert_dtypes. With missing
+                            # values, a float column may have originated from ints.
+                            return data.astype(nullable_dtype), True
                     return data, False
 
                 filled = data.fillna(np.nan)
 
                 return filled, True
-            # error: Non-overlapping identity check (left operand type: "ExtensionDtype
-            # | str | dtype[Any] | type[object] | Mapping[Hashable, ExtensionDtype
-            # | str | dtype[Any] | type[str] | type[complex] | type[bool]
-            # | type[object]]", right operand type: "Literal[True]")
-            elif self.dtype is True:  # type: ignore[comparison-overlap]
+            elif self.dtype is True:
                 pass
             elif not _should_convert_dates(
                 convert_dates, self.keep_default_dates, name
