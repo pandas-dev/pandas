@@ -9658,14 +9658,6 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             Axis for the function to be applied on.
             For `Series` this parameter is unused and defaults to 0.
 
-            .. warning::
-
-                The behavior of DataFrame.sum with ``axis=None`` is deprecated,
-                in a future version this will reduce over both axes and return a scalar
-                To retain the old behavior, pass axis=0 (or do not pass axis).
-
-            .. versionadded:: 2.0.0
-
         skipna : bool, default True
             Exclude NA/null values when computing the result.
         numeric_only : bool, default False
@@ -9761,12 +9753,6 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             Axis for the function to be applied on.
             For `Series` this parameter is unused and defaults to 0.
 
-            .. warning::
-                The behavior of DataFrame.prod with ``axis=None`` is deprecated,
-                in a future version this will reduce over both axes and return a scalar
-                To retain the old behavior, pass axis=0 (or do not pass axis).
-
-            .. versionadded:: 2.0.0
         skipna : bool, default True
             Exclude NA/null values when computing the result.
         numeric_only : bool, default False
@@ -10046,12 +10032,6 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         ----------
         axis : {index (0)}
             For `Series` this parameter is unused and defaults to 0.
-
-            .. warning::
-
-                The behavior of DataFrame.var with ``axis=None`` is deprecated,
-                in a future version this will reduce over both axes and return a scalar
-                To retain the old behavior, pass axis=0 (or do not pass axis).
 
         skipna : bool, default True
             Exclude NA/null values. If an entire row/column is NA, the result
