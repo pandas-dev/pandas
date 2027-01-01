@@ -637,6 +637,7 @@ Plotting
 
 Groupby/resample/rolling
 ^^^^^^^^^^^^^^^^^^^^^^^^
+- Bug in :meth:`.DataFrameGroupBy.agg` and :meth:`.DataFrameGroupBy.describe` with ``as_index=False`` raising ``ValueError`` when a :class:`MultiIndex` column is used as the grouping key; the grouping key is now padded with empty-string levels to match the ``as_index=True`` behavior (:issue:`39103`)
 - Bug in :meth:`.DataFrameGroupBy.agg` and :meth:`.Resampler.agg` with a list of functions raising ``TypeError`` with ``numeric_only=True`` instead of excluding non-numeric columns, and raising ``ValueError`` when there are no columns to aggregate (:issue:`53839`)
 - Bug in :meth:`.DataFrameGroupBy.apply` and :meth:`.SeriesGroupBy.apply` with ``group_keys=False`` not preserving the order of the rows of the input when the index has duplicates (:issue:`57906`)
 - Bug in :meth:`.DataFrameGroupBy.cumsum`, :meth:`.DataFrameGroupBy.cummin`, :meth:`.DataFrameGroupBy.cummax`, and :meth:`.DataFrameGroupBy.rank` (and Series variants) on ``datetime64``, ``timedelta64``, and :class:`PeriodDtype` data treating ``NaT`` as a regular value and losing precision when the group key contains ``NA`` (:issue:`69923`)
@@ -662,6 +663,7 @@ Groupby/resample/rolling
 - Bug in :meth:`.SeriesGroupBy.value_counts` returning counts attached to the wrong interval when the passed ``bins`` resulted in empty counts (:issue:`32471`)
 - Bug in :meth:`DataFrame.agg`, :meth:`.DataFrameGroupBy.agg`, and resample/rolling ``agg`` with a dict, list, or named aggregation over more than 100 columns emitting a spurious ``PerformanceWarning`` with ``as_index=False`` or on a later :meth:`DataFrame.reset_index` (:issue:`61628`)
 - Bug in :meth:`DataFrame.groupby` and :meth:`Series.groupby` with ``sort=True`` and ``dropna=False`` placing the ``NaN`` group in the middle of the result instead of last for object-dtype keys; :meth:`Index.union` had the same misordering (:issue:`70216`)
+- Bug in :meth:`DataFrame.groupby` with ``as_index=False`` omitting the grouping key, and in :meth:`Series.groupby` with ``as_index=False`` raising ``ValueError``, when the grouping key partially matched a :class:`MultiIndex` column label or tuple :attr:`Series.name` (:issue:`39103`)
 - Bug in :meth:`DataFrame.groupby`, :meth:`DataFrame.resample`, :meth:`DataFrame.rolling`, :meth:`DataFrame.expanding`, and :meth:`DataFrame.ewm` raising ``TypeError`` when selecting :class:`MultiIndex` columns with a tuple key (:issue:`13914`)
 - Bug in :meth:`DataFrame.resample` and :meth:`.DataFrameGroupBy.resample` causing a segmentation fault when the object had a column named ``"_cache"`` (:issue:`73222`)
 - Bug in :meth:`DataFrame.resample`, :meth:`Series.resample`, and :class:`Grouper` raising ``NotImplementedError`` when ``rule`` or ``freq`` is a generic :class:`DateOffset` (e.g. ``DateOffset(months=1)``) (:issue:`31697`)
