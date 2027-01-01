@@ -1,3 +1,5 @@
+import re
+
 import numpy as np
 import pytest
 
@@ -945,3 +947,24 @@ def test_sort_values_inplace_depr():
     with tm.assert_produces_warning(Pandas4Warning, match=msg):
         df.sort_values(by="a", inplace=True)
     tm.assert_frame_equal(df, expected)
+
+
+@pytest.mark.parametrize("by", ["a", ["a", "b"], []])
+def test_sort_values_invalid_kind(by):
+    # GH#72530
+    df = pd.DataFrame({"a": [2, 1, 2], "b": [3, 4, 1]})
+    msg = re.escape(
+        "kind must be one of ('quicksort', 'mergesort', 'heapsort', 'stable'), "
+        "got 'bogus'"
+    )
+    with pytest.raises(ValueError, match=msg):
+        df.sort_values(by=by, kind="bogus")
+
+
+@pytest.mark.parametrize("kind", ["quicksort", "mergesort", "heapsort", "stable"])
+def test_sort_values_valid_kind_multi_column(kind):
+    # GH#72530
+    df = pd.DataFrame({"a": [2, 1, 2], "b": [3, 4, 1]})
+    result = df.sort_values(by=["a", "b"], kind=kind)
+    expected = pd.DataFrame({"a": [1, 2, 2], "b": [4, 1, 3]}, index=[1, 2, 0])
+    tm.assert_frame_equal(result, expected)

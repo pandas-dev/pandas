@@ -9599,6 +9599,9 @@ class DataFrame(NDFrame, OpsMixin):
         inplace = validate_bool_kwarg(inplace, "inplace")
         axis = self._get_axis_number(axis)
         ascending = validate_ascending(ascending)
+        valid_kinds = ("quicksort", "mergesort", "heapsort", "stable")
+        if kind not in valid_kinds:
+            raise ValueError(f"kind must be one of {valid_kinds}, got {kind!r}")
         if not isinstance(by, list):
             by = [by]
         # error: Argument 1 to "len" has incompatible type "Union[bool, List[bool]]";
