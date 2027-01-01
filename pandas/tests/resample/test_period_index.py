@@ -73,6 +73,24 @@ class TestPeriodIndex:
         result = obj.resample(freq).asfreq().to_timestamp().to_period()
         tm.assert_almost_equal(result, expected)
 
+    @pytest.mark.parametrize(
+        "freq, values",
+        [
+            ("M", [1.0, 0.0, np.nan]),
+            ("Q", [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, np.nan, 0.0, 0.0]),
+        ],
+    )
+    def test_asfreq_period_fill_value(self, frame_or_series, freq, values):
+        # GH 72215
+        index = period_range("2020-01", periods=3, freq=freq, name="date")[::2]
+        obj = frame_or_series(pd.Series([1.0, np.nan], index=index, name="value"))
+
+        result = obj.resample("M").asfreq(fill_value=0.0)
+
+        new_index = period_range("2020-01", periods=len(values), freq="M", name="date")
+        expected = frame_or_series(pd.Series(values, index=new_index, name="value"))
+        tm.assert_equal(result, expected)
+
     def test_asfreq_fill_value(self):
         # test for fill value during resampling, issue 3715
 
