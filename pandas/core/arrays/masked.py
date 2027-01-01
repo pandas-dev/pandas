@@ -484,6 +484,8 @@ class BaseMaskedArray(OpsMixin, ExtensionArray):
         TypeError
             If `value` cannot be losslessly stored in self.dtype.
         """
+        # GH#62473: unpack so that coercion is purely positional
+        value = extract_array(value)
         kind = self.dtype.kind
 
         if hasattr(value, "dtype"):
