@@ -720,6 +720,44 @@ class TestUltraJSONTests:
             ujson.ujson_dumps(obj_list, default_handler=str)
         )
 
+    def test_default_handler_mutating_containers(self):
+        # GH#72653: a default_handler that mutates the dict or list being
+        # encoded must not corrupt the output (freelist-recycled lists) or
+        # crash on a shrunk list
+        d = {}
+        holder = []
+
+        class Trigger:
+            pass
+
+        def default_fn(_):
+            d.clear()
+            for _ in range(16):
+                holder.append(["PD_RECYCLED_1", "PD_RECYCLED_2", "PD_RECYCLED_3"])
+            return 0
+
+        d["k"] = [Trigger(), "orig_1", "orig_2"]
+        result = pd.Series([d]).to_json(default_handler=default_fn)
+        expected = '{"0":{"k":[0,"orig_1","orig_2"]}}'
+        assert result == expected
+
+    def test_default_handler_clearing_list(self):
+        # GH#72653: clearing the list itself while its items are encoded
+        # must not read out of bounds
+        d = {}
+
+        class Trigger:
+            pass
+
+        def default_fn(_):
+            d["k"].clear()
+            return 0
+
+        d["k"] = [Trigger(), "a", "b"]
+        result = pd.Series([d]).to_json(default_handler=default_fn)
+        expected = '{"0":{"k":[0]}}'
+        assert result == expected
+
     def test_encode_object(self):
         class _TestObject:
             def __init__(self, a, b, _c, d) -> None:
