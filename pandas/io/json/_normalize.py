@@ -702,6 +702,10 @@ def json_normalize(
     def _recursive_extract(data, path, seen_meta, level: int = 0) -> None:
         if isinstance(data, dict):
             data = [data]
+        elif is_scalar(data) and pd.isna(data):
+            # GH#53719 a null partway along record_path holds no records,
+            # like a null at its end (GH#30148)
+            return
         if len(path) > 1:
             for obj in data:
                 for val, key, meta_level in zip(
