@@ -230,11 +230,11 @@ def test_merge_antijoin_extension_dtype(dtype):
 
 
 def test_merge_antijoin_empty_dataframe():
-    left = pd.DataFrame({"A": [], "B": []})
-    right = pd.DataFrame({"C": [], "D": []})
+    left = pd.DataFrame({"A": [], "B": []}, dtype="float64")
+    right = pd.DataFrame({"C": [], "D": []}, dtype="float64")
 
     result = merge(left, right, how="left_anti", left_on="A", right_on="C")
-    expected = pd.DataFrame({"A": [], "B": [], "C": [], "D": []})
+    expected = pd.DataFrame({"A": [], "B": [], "C": [], "D": []}, dtype="float64")
     tm.assert_frame_equal(result, expected)
 
     result = merge(left, right, how="right_anti", left_on="A", right_on="C")

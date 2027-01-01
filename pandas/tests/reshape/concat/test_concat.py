@@ -599,7 +599,7 @@ def test_concat_will_upcast(frame_or_series, any_signed_int_numpy_dtype):
 def test_concat_empty_and_non_empty_frame_regression():
     # GH 18178 regression test
     df1 = pd.DataFrame({"foo": [1]})
-    df2 = pd.DataFrame({"foo": []})
+    df2 = pd.DataFrame({"foo": []}, dtype="float64")
     expected = pd.DataFrame({"foo": [1.0]})
     result = pd.concat([df1, df2])
     tm.assert_frame_equal(result, expected)

@@ -550,7 +550,7 @@ class TestRolling:
 
     def test_groupby_rolling_empty_frame(self):
         # GH 36197
-        expected = pd.DataFrame({"s1": []})
+        expected = pd.DataFrame({"s1": []}, dtype="float64")
         result = expected.groupby("s1").rolling(window=1).sum()
         # GH 32262
         expected = expected.drop(columns="s1")
@@ -562,7 +562,7 @@ class TestRolling:
         )
         tm.assert_frame_equal(result, expected)
 
-        expected = pd.DataFrame({"s1": [], "s2": []})
+        expected = pd.DataFrame({"s1": [], "s2": []}, dtype="float64")
         result = expected.groupby(["s1", "s2"]).rolling(window=1).sum()
         # GH 32262
         expected = expected.drop(columns=["s1", "s2"])

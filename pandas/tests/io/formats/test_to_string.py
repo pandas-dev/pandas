@@ -886,7 +886,7 @@ class TestDataFrameToString:
             repr(df)
 
     def test_to_string_unicode_two(self):
-        dm = pd.DataFrame({"c/\u03c3": []})
+        dm = pd.DataFrame({"c/\u03c3": []}, dtype="float64")
         buf = StringIO()
         dm.to_string(buf)
 

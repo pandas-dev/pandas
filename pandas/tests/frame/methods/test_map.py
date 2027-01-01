@@ -80,7 +80,7 @@ def test_map_datetimelike(col, val):
         pd.DataFrame(),
         pd.DataFrame(columns=list("ABC")),
         pd.DataFrame(index=list("ABC")),
-        pd.DataFrame({"A": [], "B": [], "C": []}),
+        pd.DataFrame({"A": [], "B": [], "C": []}, dtype="float64"),
     ],
 )
 @pytest.mark.parametrize("func", [round, lambda x: x])

@@ -1159,7 +1159,7 @@ def test_where_nullable_invalid_na(frame_or_series, any_numeric_ea_dtype):
         [1.5, None, 3.0],
         [None, None, None],
         ["a", None, "c"],
-        [],
+        np.array([], dtype="float64"),
         [{"a": 1}, None, {"b": 2}],
         [[1, 2], None, [3]],
     ],

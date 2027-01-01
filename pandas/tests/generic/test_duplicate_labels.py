@@ -400,6 +400,8 @@ def test_pickle(temp_file):
     b = tm.round_trip_pickle(a, temp_file)
     tm.assert_series_equal(a, b)
 
-    a = pd.DataFrame({"A": []}).set_flags(allows_duplicate_labels=False)
+    a = pd.DataFrame({"A": []}, dtype="float64").set_flags(
+        allows_duplicate_labels=False
+    )
     b = tm.round_trip_pickle(a, temp_file)
     tm.assert_frame_equal(a, b)

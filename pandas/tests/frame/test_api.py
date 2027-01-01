@@ -115,7 +115,7 @@ class TestDataFrameMisc:
     def test_column_name_contains_unicode_surrogate(self):
         # GH 25509
         colname = "\ud83d"
-        df = pd.DataFrame({colname: []})
+        df = pd.DataFrame({colname: []}, dtype="float64")
         # this should not crash
         assert colname not in dir(df)
         assert df.columns[0] == colname
@@ -197,7 +197,7 @@ class TestDataFrameMisc:
             pd.DataFrame(),
             pd.DataFrame(index=[1]),
             pd.DataFrame(columns=[1]),
-            pd.DataFrame({1: []}),
+            pd.DataFrame({1: []}, dtype="float64"),
         ],
     )
     def test_empty_like(self, df):

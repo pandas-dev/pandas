@@ -817,7 +817,7 @@ class TestGrouping:
         # test transform'ing empty groups
         # (not testing other agg fns, because they return
         # different index objects.
-        df = pd.DataFrame({1: [], 2: []})
+        df = pd.DataFrame({1: [], 2: []}, dtype="float64")
         g = df.groupby(1, group_keys=True)
         result = getattr(g[2], func)(lambda x: x)
         tm.assert_series_equal(result, expected)
@@ -827,10 +827,10 @@ class TestGrouping:
         # test apply'ing empty groups with group_keys False
         # (not testing other agg fns, because they return
         # different index objects.
-        df = pd.DataFrame({"A": [], "B": [], "C": []})
+        df = pd.DataFrame({"A": [], "B": [], "C": []}, dtype="float64")
         g = df.groupby("A", group_keys=False)
         result = g.apply(lambda x: x / x.sum())
-        expected = pd.DataFrame({"B": [], "C": []}, index=None)
+        expected = pd.DataFrame({"B": [], "C": []}, index=None, dtype="float64")
         tm.assert_frame_equal(result, expected)
 
     def test_groupby_empty(self):

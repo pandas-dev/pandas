@@ -181,7 +181,7 @@ class TestDataFrameIsIn:
         # GH#15473
         df1_ts = pd.DataFrame({"date": pd.to_datetime(["2014-01-01", "2014-01-02"])})
         df1_td = pd.DataFrame({"date": [pd.Timedelta(1, "s"), pd.Timedelta(2, "s")]})
-        df2 = pd.DataFrame({"date": []})
+        df2 = pd.DataFrame({"date": []}, dtype="float64")
         df3 = pd.DataFrame()
 
         expected = pd.DataFrame({"date": [False, False]})

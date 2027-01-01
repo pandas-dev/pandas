@@ -142,7 +142,7 @@ def test_groupby_sample_with_selections():
 
 def test_groupby_sample_with_empty_inputs():
     # GH48459
-    df = pd.DataFrame({"a": [], "b": []})
+    df = pd.DataFrame({"a": [], "b": []}, dtype="float64")
     groupby_df = df.groupby("a")
 
     result = groupby_df.sample()
