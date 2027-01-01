@@ -16,7 +16,10 @@ import warnings
 
 import numpy as np
 
-from pandas._libs.lib import is_list_like
+from pandas._libs.lib import (
+    is_list_like,
+    no_default,
+)
 from pandas.util._exceptions import find_stack_level
 
 from pandas.core.dtypes import missing
@@ -676,8 +679,11 @@ class ExcelFormatter:
 
         columns = self.columns
         merge_columns = self.merge_cells in {True, "columns"}
-        level_strs = columns._format_multi(sparsify=merge_columns, include_names=False)
-        level_lengths = get_level_lengths(level_strs)
+        # GH#45865 use no_default so empty string labels are not treated as merged
+        level_strs = columns._format_multi(
+            sparsify=no_default if merge_columns else False, include_names=False
+        )
+        level_lengths = get_level_lengths(level_strs, no_default)
         coloffset = 0
         lnum = 0
 
@@ -847,10 +853,11 @@ class ExcelFormatter:
 
             if self.merge_cells and self.merge_cells != "columns":
                 # Format hierarchical rows as merged cells.
+                # GH#45865 use no_default sentinel so empty strings do not merge
                 level_strs = self.df.index._format_multi(
-                    sparsify=True, include_names=False
+                    sparsify=no_default, include_names=False
                 )
-                level_lengths = get_level_lengths(level_strs)
+                level_lengths = get_level_lengths(level_strs, no_default)
 
                 for spans, levels, level_codes in zip(
                     level_lengths,
