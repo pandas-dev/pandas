@@ -653,3 +653,20 @@ class TestMinMaxNumba:
             ValueError, match="Start/End ordering requirement is violated at index 3"
         ):
             r.max(engine="numba")
+
+
+@pytest.mark.parametrize(
+    "method_name, expected", [("var", 3.84), ("std", np.sqrt(3.84))]
+)
+def test_rolling_numba_recomputes_after_cancellation(method_name, expected):
+    # GH#72627
+    # The large level shift leaves the final window with a small spread.
+    base = 2**32
+    values = [3, -1, 3, -1, 3] + [base + 3, base - 1, base + 3, base - 1, base + 3] * 2
+    rolling = pd.Series(values, dtype="float64").rolling(5)
+    method = getattr(rolling, method_name)
+    result = method(engine="numba", ddof=0).iloc[-1]
+    reference = method(engine="cython", ddof=0).iloc[-1]
+
+    tm.assert_almost_equal(result, expected, rtol=1.0e-5)
+    tm.assert_almost_equal(result, reference, rtol=1.0e-5)
