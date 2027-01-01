@@ -658,7 +658,7 @@ class BaseWindow(SelectionMixin["NDFrame"]):
             out = obj._constructor(result, index=index, columns=columns)
             return self._resolve_output(out, obj)
 
-    def aggregate(self, func=None, *args, **kwargs):
+    def aggregate(self, /, func=None, *args, **kwargs):
         relabeling, func, columns, order = reconstruct_func(func, **kwargs)
         if relabeling:
             kwargs = {}
@@ -1236,7 +1236,7 @@ class Window(BaseWindow):
             :: self.step
         ]
 
-    def aggregate(self, func=None, *args, **kwargs):
+    def aggregate(self, /, func=None, *args, **kwargs):
         """
         Aggregate using one or more operations over the specified axis.
 
@@ -2080,7 +2080,7 @@ class Rolling(RollingAndExpandingMixin):
             on = "index"
         raise ValueError(f"{on} {msg}")
 
-    def aggregate(self, func=None, *args, **kwargs):
+    def aggregate(self, /, func=None, *args, **kwargs):
         """
         Aggregate using one or more operations over the specified axis.
 

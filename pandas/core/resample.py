@@ -347,7 +347,7 @@ class Resampler(BaseGroupBy[Any], PandasObject):
         return super().pipe(func, *args, **kwargs)
 
     @final
-    def aggregate(self, func=None, *args, **kwargs):
+    def aggregate(self, /, func=None, *args, **kwargs):
         """
         Aggregate using one or more operations over the specified axis.
 
@@ -548,7 +548,7 @@ class Resampler(BaseGroupBy[Any], PandasObject):
         )
         return grouped
 
-    def _groupby_and_aggregate(self, how, *args, **kwargs):
+    def _groupby_and_aggregate(self, /, how, *args, **kwargs):
         """
         Re-evaluate the obj with a groupby aggregation.
         """

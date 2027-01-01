@@ -466,6 +466,19 @@ def test_rolling_max_min_periods(step):
         pd.Series([1, 2, 3]).rolling(window=3, min_periods=5, step=step).max()
 
 
+@pytest.mark.parametrize("window", ["rolling", "expanding", "ewm"])
+def test_window_agg_self_column(window):
+    df = pd.DataFrame({"A": [1, 2, 3]})
+    if window == "rolling":
+        obj = df.rolling(2)
+    elif window == "expanding":
+        obj = df.expanding()
+    else:
+        obj = df.ewm(alpha=0.5)
+    result = obj.agg(self=("A", "sum"))
+    assert result.columns.tolist() == ["self"]
+
+
 @pytest.mark.parametrize("method", ["min", "max"])
 def test_rolling_min_max_unexpected_keyword_raises(method):
     # GH#47836

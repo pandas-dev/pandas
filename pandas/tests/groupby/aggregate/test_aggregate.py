@@ -747,6 +747,12 @@ def test_agg_split_object_part_datetime():
 
 
 class TestNamedAggregationSeries:
+    def test_series_named_agg_self_column(self):
+        ser = pd.Series([1, 2, 3, 4])
+        result = ser.groupby([0, 0, 1, 1]).agg(self="sum")
+        expected = pd.DataFrame({"self": [3, 7]}, index=np.array([0, 1]))
+        tm.assert_frame_equal(result, expected)
+
     def test_series_named_agg(self):
         df = pd.Series([1, 2, 3, 4])
         gr = df.groupby([0, 0, 1, 1])
@@ -800,6 +806,14 @@ class TestNamedAggregationSeries:
 
 
 class TestNamedAggregationDataFrame:
+    def test_agg_self_column(self):
+        df = pd.DataFrame({"group": ["a", "a", "b", "b"], "A": [1, 2, 3, 4]})
+        result = df.groupby("group").agg(self=("A", "sum"))
+        expected = pd.DataFrame(
+            {"self": [3, 7]}, index=pd.Index(["a", "b"], name="group")
+        )
+        tm.assert_frame_equal(result, expected)
+
     def test_agg_relabel(self):
         df = pd.DataFrame(
             {"group": ["a", "a", "b", "b"], "A": [0, 1, 2, 3], "B": [5, 6, 7, 8]}
