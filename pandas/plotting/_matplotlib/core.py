@@ -1440,8 +1440,14 @@ class ScatterPlot(PlanePlot):
         **kwargs,
     ) -> None:
         if s is None:
-            # hide the matplotlib default for size, in case we want to change
-            # the handling of this argument later
+            warnings.warn(
+                "The default marker size of 20 is deprecated. "
+                "In pandas 4.0, the default will be determined by "
+                "matplotlib's 'lines.markersize' setting squared. "
+                "Pass s=20 to retain the current behavior.",
+                Pandas4Warning,
+                stacklevel=find_stack_level(),
+            )
             s = 20
         elif is_hashable(s) and s in data.columns:
             s = data[s]

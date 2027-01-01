@@ -555,7 +555,7 @@ class TestSeriesPlots:
         s = pd.Series(np.random.default_rng(2).standard_normal(10), name="x")
 
         _, ax = mpl.pyplot.subplots()
-        df.plot.scatter(x="x", y="y", ax=ax)
+        df.plot.scatter(x="x", y="y", ax=ax, s=20)
         s.plot(secondary_y=True, ax=ax)
         assert ax.get_yaxis().get_visible()
         assert ax.right_ax.get_yaxis().get_visible()

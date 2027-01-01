@@ -1363,7 +1363,7 @@ class TestTSPlot:
         _, ax = mpl.pyplot.subplots()
         mser.plot(ax=ax)
         expected = ax.get_lines()[0].get_xdata().copy()
-        df.plot.scatter(x="x", y="y", ax=ax)
+        df.plot.scatter(x="x", y="y", ax=ax, s=20)
         assert ax.freq == "M"
         tm.assert_numpy_array_equal(ax.get_lines()[0].get_xdata(), expected)
 
@@ -1533,7 +1533,7 @@ class TestTSPlot:
         df = pd.DataFrame({"t": dti, "y": [1.0, 2.0, 3.0]})
         _, ax = mpl.pyplot.subplots()
         daily.plot(ax=ax)
-        df.plot.scatter(x="t", y="y", ax=ax)
+        df.plot.scatter(x="t", y="y", ax=ax, s=20)
         expected = dti.to_period("D").asi8.astype(np.float64)
         offsets = np.asarray(ax.collections[0].get_offsets())
         tm.assert_numpy_array_equal(offsets[:, 0], expected)
@@ -1620,7 +1620,7 @@ class TestTSPlot:
         df = pd.DataFrame({"x": dti, "y": [1, 2]})
         _, (ax1, ax2) = mpl.pyplot.subplots(nrows=2, sharex=True)
         s1.plot(ax=ax1)
-        df.plot.scatter(x="x", y="y", ax=ax2)
+        df.plot.scatter(x="x", y="y", ax=ax2, s=20)
 
         expected = _exact_x(dti, "h")
         offsets = np.asarray(ax2.collections[0].get_offsets())
@@ -3017,8 +3017,8 @@ def test_plot_tz_aware_values_with_nat(kind, arrow):
         expected = ax2.get_lines()[0].get_xdata(orig=False)
         axis = ax1.xaxis
     else:
-        df.plot.scatter(x="tz", y="a", ax=ax1)
-        df.plot.scatter(x="naive", y="a", ax=ax2)
+        df.plot.scatter(x="tz", y="a", ax=ax1, s=20)
+        df.plot.scatter(x="naive", y="a", ax=ax2, s=20)
         result = ax1.collections[0].get_offsets()
         expected = ax2.collections[0].get_offsets()
         axis = ax1.xaxis

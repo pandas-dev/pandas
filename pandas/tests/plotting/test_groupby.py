@@ -75,7 +75,7 @@ class TestDataFrameGroupByPlots:
         df = pd.DataFrame(
             {"x": [1, 2, 3, 4, 5], "y": [1, 2, 3, 2, 1], "z": list("ababa")}
         )
-        df.groupby("z").plot.scatter("x", "y")
+        df.groupby("z").plot.scatter("x", "y", s=20)
 
     def test_plot_submethod_works_line(self):
         df = pd.DataFrame(
@@ -88,7 +88,7 @@ class TestDataFrameGroupByPlots:
             {"x": [1, 2, 3, 4, 5], "y": [1, 2, 3, 2, 1], "z": list("ababa")}
         )
 
-        res = df.groupby("z").plot(kind="scatter", x="x", y="y")
+        res = df.groupby("z").plot(kind="scatter", x="x", y="y", s=20)
         # check that a scatter plot is effectively plotted: the axes should
         # contain a PathCollection from the scatter plot (GH11805)
         assert len(res["a"].collections) == 1
@@ -108,7 +108,7 @@ class TestDataFrameGroupByPlots:
         df = pd.DataFrame(
             {"x": [1, 2, 3, 4, 5], "y": [1, 2, 3, 2, 1], "z": list("ababa")}
         )
-        res = df.groupby("z").plot.scatter(x="x", y="y")
+        res = df.groupby("z").plot.scatter(x="x", y="y", s=20)
         assert len(res["a"].collections) == 1
 
     @pytest.mark.parametrize("column, expected_axes_num", [(None, 2), ("b", 1)])
@@ -228,6 +228,7 @@ class TestDataFrameGroupByPlots:
             x="x",
             y="y",
             legend=True,
+            s=20,
         )
 
         _check_legend_labels(res["a"], ["a"])
@@ -247,6 +248,7 @@ class TestDataFrameGroupByPlots:
             x="x",
             y="y",
             legend=False,
+            s=20,
         )
 
         assert res["a"].get_legend() is None
@@ -258,7 +260,7 @@ class TestDataFrameGroupByPlots:
             ("__call__", (), {}),
             ("__call__", ("x", "y"), {"kind": "bar"}),
             ("line", (), {}),
-            ("scatter", ("x", "y"), {"legend": True}),
+            ("scatter", ("x", "y"), {"legend": True, "s": 20}),
         ],
     )
     def test_groupby_plot_frame_title_is_group_key(self, method, args, kwargs):

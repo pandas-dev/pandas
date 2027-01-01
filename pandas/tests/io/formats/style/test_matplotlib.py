@@ -308,4 +308,6 @@ def test_pass_colormap_instance(df, plot_method):
     kwargs = {"x": "A", "y": "B", "c": "c", "colormap": cmap}
     if plot_method == "hexbin":
         kwargs["C"] = kwargs.pop("c")
+    else:
+        kwargs["s"] = 20
     getattr(df.plot, plot_method)(**kwargs)

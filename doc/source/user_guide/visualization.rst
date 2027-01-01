@@ -594,7 +594,9 @@ Scatter plot
 
 Scatter plot can be drawn by using the :meth:`DataFrame.plot.scatter` method.
 Scatter plot requires numeric columns for the x and y axes.
-These can be specified by the ``x`` and ``y`` keywords.
+These can be specified by the ``x`` and ``y`` keywords. Specify ``s`` to set the
+marker area in points squared. To retain the deprecated default marker area,
+pass ``s=20``.
 
 .. ipython:: python
    :suppress:
@@ -611,7 +613,7 @@ These can be specified by the ``x`` and ``y`` keywords.
    )
 
    @savefig scatter_plot.svg
-   df.plot.scatter(x="a", y="b");
+   df.plot.scatter(x="a", y="b", s=20);
 
 To plot multiple column groups in a single axes, repeat ``plot`` method specifying target ``ax``.
 It is recommended to specify ``color`` and ``label`` keywords to distinguish each groups.
@@ -619,9 +621,9 @@ It is recommended to specify ``color`` and ``label`` keywords to distinguish eac
 .. ipython:: python
    :okwarning:
 
-   ax = df.plot.scatter(x="a", y="b", color="DarkBlue", label="Group 1")
+   ax = df.plot.scatter(x="a", y="b", color="DarkBlue", label="Group 1", s=20)
    @savefig scatter_plot_repeated.svg
-   df.plot.scatter(x="c", y="d", color="DarkGreen", label="Group 2", ax=ax);
+   df.plot.scatter(x="c", y="d", color="DarkGreen", label="Group 2", ax=ax, s=20);
 
 .. ipython:: python
    :suppress:
