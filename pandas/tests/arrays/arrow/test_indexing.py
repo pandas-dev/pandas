@@ -11,6 +11,7 @@ import re
 import numpy as np
 import pytest
 
+from pandas._libs import index as libindex
 from pandas.errors import Pandas4Warning
 
 from pandas.core.dtypes.dtypes import (
@@ -24,6 +25,13 @@ pa = pytest.importorskip("pyarrow")
 pc = pytest.importorskip("pyarrow.compute")
 
 from pandas.core.arrays.arrow.array import ArrowExtensionArray
+
+
+def test_bool_index_uses_masked_engine():
+    # GH#71106
+    idx = pd.Index(pd.array([True, False, None], dtype="bool[pyarrow]"))
+    assert isinstance(idx._engine, libindex.MaskedBoolEngine)
+    assert idx.get_loc(False) == 1
 
 
 def test_setitem_null_slice(data):
