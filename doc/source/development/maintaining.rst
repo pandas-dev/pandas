@@ -294,7 +294,7 @@ The required steps for adding a maintainer are:
 If adding to ``pandas-core``, there are two additional steps:
 
 3. Add the contributor to the pandas Google group.
-4. Create a pull request to add the contributor's GitHub handle to ``pandas_website_data`` in ``pandas-dev/pandas/doc/source/conf.py``.
+4. Create a pull request to add the contributor's GitHub handle to the maintainers in ``doc/github_data.json``, and run ``scripts/update_website_data.py`` (with ``GITHUB_TOKEN`` set) to add their profile.
 
 The current list of core-team members is on the :doc:`team page </about/team>`.
 
@@ -477,25 +477,30 @@ Post-Release
    there should be a commit "Update site for pandas X.X"), and that the stable documentation
    points to the correct version.
 
-2. If releasing a major or minor release, open a PR in our source code to update
+2. For releases from 3.2 onwards, add the release to the website (earlier branches don't include the website pages). The docs built from the tag don't list it yet, since they were built before the GitHub release was published.
+
+   - Run the "Update website data" workflow, and merge the pull request it opens.
+   - Re-run the tag's doc build, which takes ``doc/github_data.json`` from ``main``.
+
+3. If releasing a major or minor release, open a PR in our source code to update
    ``doc/root/versions.json``, to have the desired versions in the documentation
    dropdown menu.
 
-3. Close the milestone and the issue for the released version.
+4. Close the milestone and the issue for the released version.
 
-4. Create a new issue for the next release, with the estimated date of release.
+5. Create a new issue for the next release, with the estimated date of release.
 
-5. Open a PR with the placeholder for the release notes of the next version. See
+6. Open a PR with the placeholder for the release notes of the next version. See
    for example `the PR for 1.5.3 <https://github.com/pandas-dev/pandas/pull/49843/files>`_.
    Note that the template to use depends on whether it is a major, minor or patch release.
 
-6. Announce the new release in the official channels (use previous announcements
+7. Announce the new release in the official channels (use previous announcements
    for reference):
 
    - The pandas-dev and pydata mailing lists
    - X, Mastodon, Telegram and LinkedIn
 
-7. Update this release instructions to fix anything incorrect and to update about any
+8. Update this release instructions to fix anything incorrect and to update about any
    change since the last release.
 
 .. _list of permissions: https://docs.github.com/en/organizations/managing-access-to-your-organizations-repositories/repository-roles-for-an-organization

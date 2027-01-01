@@ -195,11 +195,9 @@ jinja2 = "*"
 jupyterlite-core = "*"
 jupyterlite-pyodide-kernel = "*"
 myst-parser = "*"
-packaging = "*"
 pygments = "*" # Code highlighting
 pytest = "*"
 pyyaml = "*"
-requests = "*"
 sphinxext-rediraffe = "*"
 
 [environments.mingw]

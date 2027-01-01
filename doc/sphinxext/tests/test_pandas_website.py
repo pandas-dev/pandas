@@ -1,16 +1,12 @@
 import datetime
+import json
 import pathlib
 import sys
 import time
 from types import SimpleNamespace
-from unittest.mock import (  # noqa: TID251
-    mock_open,
-    patch,
-)
 
 import feedparser
 import pytest
-import requests
 
 sys.path.insert(0, str(pathlib.Path(__file__).parents[1]))
 sys.path.insert(0, str(pathlib.Path(__file__).parents[2]))
@@ -18,92 +14,90 @@ import make
 from pandas_website import (
     Preprocessors,
     copy_static,
+    note_data_dependency,
 )
 
 
-class MockResponse:
-    def __init__(self, status_code: int, response: dict) -> None:
-        self.status_code = status_code
-        self._resp = response
-
-    def json(self):
-        return self._resp
-
-    @staticmethod
-    def raise_for_status() -> None:
-        return
+def write_github_data(tmp_path: pathlib.Path, **data) -> dict:
+    """Write ``doc/github_data.json`` next to ``tmp_path / "source"``."""
+    (tmp_path / "github_data.json").write_text(json.dumps(data), encoding="utf-8")
+    return {"source_path": tmp_path / "source"}
 
 
-@pytest.fixture
-def context() -> dict:
-    return {
-        "main": {"github_repo_url": "pandas-dev/pandas"},
-        "target_path": "test_target_path",
+def test_web_preprocessor_adds_latest_release(tmp_path: pathlib.Path) -> None:
+    latest_release = {
+        "tag_name": "v3.1.2",
+        "published_at": "2026-01-19T03:34:05Z",
+        "browser_download_url": "https://example.com/pandas.tar.gz",
+    }
+    context = write_github_data(tmp_path, latest_release=latest_release)
+    context = Preprocessors.home_add_latest_release(context)
+    assert context["latest_release"] == {
+        "name": "3.1.2",
+        "published": datetime.datetime(2026, 1, 19, 3, 34, 5),
+        "url": "https://example.com/pandas.tar.gz",
     }
 
 
-@pytest.fixture
-def mock_response(monkeypatch, request) -> None:
-    def mocked_resp(*args, **kwargs):
-        status_code, response = request.param
-        return MockResponse(status_code, response)
-
-    monkeypatch.setattr(requests, "get", mocked_resp)
-
-
-_releases_list = [
-    {
-        "prerelease": False,
-        "published_at": "2024-01-19T03:34:05Z",
-        "tag_name": "v1.5.6",
-        "assets": None,
-    },
-    {
-        "prerelease": False,
-        "published_at": "2023-11-10T19:07:37Z",
-        "tag_name": "v2.1.3",
-        "assets": None,
-    },
-    {
-        "prerelease": False,
-        "published_at": "2023-08-30T13:24:32Z",
-        "tag_name": "v2.1.0",
-        "assets": None,
-    },
-    {
-        "prerelease": False,
-        "published_at": "2023-04-30T13:24:32Z",
-        "tag_name": "v2.0.0",
-        "assets": None,
-    },
-    {
-        "prerelease": True,
-        "published_at": "2023-01-19T03:34:05Z",
-        "tag_name": "v1.5.3xd",
-        "assets": None,
-    },
-    {
-        "prerelease": False,
-        "published_at": "2027-01-19T03:34:05Z",
-        "tag_name": "v10.0.1",
-        "assets": None,
-    },
-]
+def test_web_preprocessor_reads_maintainers(tmp_path: pathlib.Path) -> None:
+    maintainers = {
+        "active": ["mroeschke"],
+        "inactive": [],
+        "pandasstubs": [],
+        "github_info": {"mroeschke": {"name": "Matthew Roeschke"}},
+    }
+    context = write_github_data(tmp_path, maintainers=maintainers)
+    context = Preprocessors.maintainers_add_info(context)
+    assert context["maintainers"] == maintainers
 
 
-@pytest.mark.parametrize("mock_response", [(200, _releases_list)], indirect=True)
-def test_web_preprocessor_creates_releases(mock_response, context) -> None:
-    m = mock_open()
-    with patch("builtins.open", m):
-        context = Preprocessors.home_add_releases(context)
-        release_versions = [release["name"] for release in context["releases"]]
-        assert release_versions == [
-            "10.0.1",
-            "2.1.3",
-            "2.1.0",
-            "2.0.0",
-            "1.5.6",
-        ]
+def test_web_preprocessor_requires_maintainer_profiles(
+    tmp_path: pathlib.Path,
+) -> None:
+    maintainers = {
+        "active": [],
+        "inactive": ["hand-added"],
+        "pandasstubs": [],
+        "github_info": {},
+    }
+    context = write_github_data(tmp_path, maintainers=maintainers)
+    with pytest.raises(ValueError, match="hand-added"):
+        Preprocessors.maintainers_add_info(context)
+
+
+def test_web_preprocessor_rejects_active_and_inactive_maintainers(
+    tmp_path: pathlib.Path,
+) -> None:
+    maintainers = {
+        "active": ["both"],
+        "inactive": ["both"],
+        "pandasstubs": [],
+        "github_info": {"both": {}},
+    }
+    context = write_github_data(tmp_path, maintainers=maintainers)
+    with pytest.raises(ValueError, match="both active and inactive"):
+        Preprocessors.maintainers_add_info(context)
+
+
+def test_web_preprocessor_adds_open_pdeps(tmp_path: pathlib.Path) -> None:
+    (tmp_path / "source" / "pdeps").mkdir(parents=True)
+    pdeps = [
+        {
+            "title": "PDEP-16: Consistent missing value handling",
+            "html_url": "https://github.com/pandas-dev/pandas/pull/58988",
+        }
+    ]
+    context = write_github_data(tmp_path, pdeps=pdeps)
+    context["roadmap"] = {"pdeps_path": "pdeps"}
+
+    context = Preprocessors.roadmap_pdeps(context)
+
+    assert context["pdeps"]["Under discussion"] == [
+        {
+            "title": "PDEP-16: Consistent missing value handling",
+            "url": "https://github.com/pandas-dev/pandas/pull/58988",
+        }
+    ]
 
 
 def test_web_preprocessor_blog_posts_from_front_matter(tmp_path: pathlib.Path) -> None:
@@ -146,9 +140,6 @@ def test_website_root_copies_static_images(tmp_path: pathlib.Path, monkeypatch) 
     (source / "_static" / "img" / "pandas.svg").write_bytes(b"logo")
     root.mkdir()
     (root / "versions.json").write_text("{}", encoding="utf-8")
-    (build / "html").mkdir(parents=True)
-    for name in ("maintainers.json", "releases.json", "pdeps.json"):
-        (build / "html" / name).touch()
     monkeypatch.setattr(make, "SOURCE_PATH", str(source))
     monkeypatch.setattr(make, "ROOT_PATH", str(root))
     monkeypatch.setattr(make, "BUILD_PATH", str(build))
@@ -156,6 +147,23 @@ def test_website_root_copies_static_images(tmp_path: pathlib.Path, monkeypatch) 
     make.DocBuilder._build_site_root()
 
     assert (build / "root" / "static" / "img" / "pandas.svg").read_bytes() == b"logo"
+
+
+@pytest.mark.parametrize("suffix, depends", [(".md", True), (".rst", False)])
+def test_website_pages_depend_on_github_data(
+    tmp_path: pathlib.Path, suffix: str, depends: bool
+) -> None:
+    dependencies: list[pathlib.Path] = []
+    env = SimpleNamespace(
+        docname="page",
+        doc2path=lambda docname: pathlib.Path(docname + suffix),
+        note_dependency=dependencies.append,
+    )
+    app = SimpleNamespace(env=env, srcdir=tmp_path / "source")
+
+    note_data_dependency(app, None)
+
+    assert dependencies == ([tmp_path / "github_data.json"] if depends else [])
 
 
 def test_copy_static(tmp_path: pathlib.Path) -> None:

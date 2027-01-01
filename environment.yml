@@ -114,7 +114,6 @@ dependencies:
   - myst-parser
   - feedparser
   - pyyaml
-  - requests
 
   # documentation: interactive REPL
   # see the following links for more context:
