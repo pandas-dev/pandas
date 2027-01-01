@@ -98,7 +98,7 @@ cpdef assert_almost_equal(a, b,
         double diff = 0.0
         Py_ssize_t i, na, nb
         double fa, fb
-        bint is_unequal = False, a_is_ndarray, b_is_ndarray
+        bint is_unequal = False, a_is_ndarray, b_is_ndarray, a_is_multidim = False
         str first_diff = ""
 
     if lobj is None:
@@ -119,6 +119,7 @@ cpdef assert_almost_equal(a, b,
 
     a_is_ndarray = is_array(a)
     b_is_ndarray = is_array(b)
+    a_is_multidim = a_is_ndarray and a.ndim != 1
 
     if obj is None:
         if a_is_ndarray or b_is_ndarray:
@@ -205,6 +206,7 @@ cpdef assert_almost_equal(a, b,
 
             raise_assert_detail(obj, f"{obj} length are different", na, nb, r)
 
+        diff_pos = []
         for i in range(len(a)):
             try:
                 assert_almost_equal(
@@ -213,6 +215,8 @@ cpdef assert_almost_equal(a, b,
             except AssertionError:
                 is_unequal = True
                 diff += 1
+                if index_values is not None and len(diff_pos) <= 10:
+                    diff_pos.append(i)
                 if not first_diff:
                     first_diff = (
                         f"At positional index {i}, first diff: "
@@ -224,8 +228,29 @@ cpdef assert_almost_equal(a, b,
             from pandas._testing import raise_assert_detail
             msg = (f"{obj} values are different "
                    f"({np.round(diff * 100.0 / na, 5)} %)")
+            diff_index = None
+            if (
+                index_values is not None
+                and diff_pos
+                and not a_is_multidim
+                and (not is_array(lobj) or lobj.ndim == 1)
+            ):
+                from pandas.core.indexes.base import Index
+
+                if (
+                    isinstance(index_values, (Index, np.ndarray))
+                    and index_values.ndim == 1
+                    and len(index_values) == na
+                ):
+                    diff_index = np.asarray(index_values)[diff_pos]
             raise_assert_detail(
-                obj, msg, lobj, robj, first_diff=first_diff, index_values=index_values
+                obj,
+                msg,
+                lobj,
+                robj,
+                first_diff=first_diff,
+                index_values=index_values,
+                diff_index=diff_index,
             )
 
         return True
