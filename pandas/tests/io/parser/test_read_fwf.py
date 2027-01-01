@@ -463,6 +463,14 @@ def test_multi_index_header_not_increasing():
     tm.assert_frame_equal(result, expected)
 
 
+def test_na_values_dict_inferred_index():
+    # GH#73365
+    data = "x  1  2\ny  -  4\n"
+    result = read_fwf(StringIO(data), names=["a", "b"], na_values={"a": ["-"]})
+    expected = pd.DataFrame({"a": [1.0, np.nan], "b": [2, 4]}, index=["x", "y"])
+    tm.assert_frame_equal(result, expected)
+
+
 def test_full_file():
     # File with all values.
     test = """index                             A    B    C

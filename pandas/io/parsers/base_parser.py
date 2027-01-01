@@ -400,22 +400,16 @@ class ParserBase:
                 )
                 parsed_dates = arr.dtype.kind == "M"
 
-            if self.na_filter:
-                col_na_values = self.na_values
-                col_na_fvalues = self.na_fvalues
-            else:
+            col_na_fvalues: set[float] = set()
+            if not self.na_filter:
                 col_na_values = set()
-                col_na_fvalues = set()
-
-            if isinstance(self.na_values, dict):
-                assert self.index_names is not None
-                col_name = self.index_names[i]
-                if col_name is not None:
-                    col_na_values, col_na_fvalues = get_na_values(
-                        col_name, self.na_values, self.na_fvalues, self.keep_default_na
-                    )
-                else:
-                    col_na_values, col_na_fvalues = set(), set()
+            elif name is None and isinstance(self.na_values, dict):
+                # GH#57547 a None key is ignored, as in the C engine
+                col_na_values = STR_NA_VALUES if self.keep_default_na else set()
+            else:
+                col_na_values, col_na_fvalues = get_na_values(
+                    name, self.na_values, self.na_fvalues, self.keep_default_na
+                )
 
             cast_type = None
             index_converter = False
