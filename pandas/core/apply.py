@@ -30,6 +30,7 @@ from pandas.util._decorators import (
 from pandas.util._exceptions import find_stack_level
 
 from pandas.core.dtypes.cast import (
+    construct_1d_object_array_from_listlike,
     find_common_type,
     is_nested_object,
 )
@@ -1452,27 +1453,45 @@ class FrameApply(NDFrameApply):
         The scalar results cast back to the frame's extension dtype, or None if
         there is no dtype to retain and they should be inferred as before.
 
-        Only a frame with a single extension dtype qualifies: every value handed
-        to the function then had that dtype, so one result dtype is well-defined
-        for either axis.
+        For rows, the results are cast with the columns' common dtype, which each
+        row has. For columns, they take the common dtype of each column's result
+        cast with that column's dtype, as ``DataFrame.mean(axis=0)`` does.
         """
         dtypes = self.obj._mgr.get_dtypes()
-        if not isinstance(dtypes[0], ExtensionDtype):
+        if not any(isinstance(dtype, ExtensionDtype) for dtype in dtypes):
             return None
-        if isinstance(dtypes[0], SparseDtype):
+        results_list = list(results.values())
+        if self.axis == 0 and any(dtype != dtypes[0] for dtype in dtypes[1:]):
+            # the columns' common dtype can be narrower than a result, e.g.
+            #  Float32 for an Int16 column's mean, see GH#63317
+            try:
+                dtype = self._common_result_dtype(dtypes, results_list)
+                if not isinstance(dtype, ExtensionDtype):
+                    return None
+                cls = dtype.construct_array_type()
+                return cls._from_sequence(results_list, dtype=dtype)
+            except Exception:
+                # as below, retaining a dtype must not make a working apply raise
+                return None
+        dtype = find_common_type(list(dtypes))
+        if not isinstance(dtype, ExtensionDtype):
+            return None
+        if isinstance(dtype, SparseDtype):
             # sparsity is a storage layout rather than a result dtype, and
             #  SparseArray's cast drops a tz, see test_apply_sparse_not_retained
             return None
-        if isinstance(dtypes[0], CategoricalDtype):
+        if isinstance(dtype, CategoricalDtype):
             # the cast keeps category only if every result is a category, so the
             #  dtype would depend on the values, see test_apply_categorical_not_retained
             return None
-        if any(dtype != dtypes[0] for dtype in dtypes[1:]):
-            return None
-        # cast: a single ExtensionDtype implies an ExtensionArray
-        arr = cast("ExtensionArray", self.obj._get_column_array(0))
         try:
-            values = arr._cast_pointwise_result(list(results.values()))
+            loc = next((i for i, dt in enumerate(dtypes) if dt == dtype), None)
+            if loc is None:
+                arr = dtype.construct_array_type()._from_sequence([], dtype=dtype)
+            else:
+                # cast: an ExtensionDtype implies an ExtensionArray
+                arr = cast("ExtensionArray", self.obj._get_column_array(loc))
+            values = arr._cast_pointwise_result(results_list)
         except Exception:
             # Deliberately broad: retaining a dtype must not make a working
             #  apply raise, see test_apply_ea_dtype_falls_back_when_cast_raises
@@ -1482,6 +1501,31 @@ class FrameApply(NDFrameApply):
             #  a frame with nothing to retain behaves exactly as before
             return None
         return values
+
+    def _common_result_dtype(self, dtypes: np.ndarray, results: list[Any]) -> DtypeObj:
+        """
+        The common dtype of each column's results cast with that column's dtype.
+
+        Results from a NumPy, sparse or categorical column are inferred.
+        """
+        locs_by_dtype: dict[DtypeObj, list[int]] = {}
+        for loc, dtype in enumerate(dtypes):
+            locs_by_dtype.setdefault(dtype, []).append(loc)
+        result_dtypes = []
+        for dtype, locs in locs_by_dtype.items():
+            group = [results[loc] for loc in locs]
+            if isinstance(dtype, ExtensionDtype) and not isinstance(
+                dtype, (SparseDtype, CategoricalDtype)
+            ):
+                arr = cast("ExtensionArray", self.obj._get_column_array(locs[0]))
+                res = arr._cast_pointwise_result(group)
+            else:
+                res = lib.maybe_convert_objects(
+                    construct_1d_object_array_from_listlike(group),
+                    convert_non_numeric=True,
+                )
+            result_dtypes.append(res.dtype)
+        return find_common_type(result_dtypes)
 
     def apply_str(self) -> DataFrame | Series:
         # Caller is responsible for checking isinstance(self.func, str)
