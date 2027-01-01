@@ -1454,7 +1454,6 @@ class _MergeOperation:
                 if len(self.left) > 0 or self.how == "asof":
                     join_index = self._create_join_index(
                         left_ax,
-                        right_ax,
                         left_indexer,
                         how="right",
                     )
@@ -1467,7 +1466,6 @@ class _MergeOperation:
                     # GH#33463 asof should always behave like a left merge
                     join_index = self._create_join_index(
                         left_ax,
-                        right_ax,
                         left_indexer,
                         how="left",
                     )
@@ -1475,7 +1473,6 @@ class _MergeOperation:
                 elif len(self.right) > 0:
                     join_index = self._create_join_index(
                         right_ax,
-                        left_ax,
                         right_indexer,
                         how="left",
                     )
@@ -1498,7 +1495,6 @@ class _MergeOperation:
     def _create_join_index(
         self,
         index: Index,
-        other_index: Index,
         indexer: npt.NDArray[np.intp] | None,
         how: JoinHow = "left",
     ) -> Index:
@@ -1509,12 +1505,10 @@ class _MergeOperation:
         ----------
         index : Index
             index being rearranged
-        other_index : Index
-            used to supply values not found in index
         indexer : np.ndarray[np.intp] or None
             how to rearrange index
         how : str
-            Replacement is only necessary if indexer based on other_index.
+            Filling is only necessary if indexer is based on the other index.
 
         Returns
         -------
@@ -1522,7 +1516,7 @@ class _MergeOperation:
         """
         if indexer is None:
             return index.copy()
-        if self.how in (how, "outer") and not isinstance(other_index, MultiIndex):
+        if self.how in (how, "outer"):
             fill_value = na_value_for_dtype(index.dtype, compat=False)
             return index.take(indexer, allow_fill=True, fill_value=fill_value)
         return index.take(indexer)
