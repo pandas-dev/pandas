@@ -268,6 +268,31 @@ class TestDataFrameCorr:
                 df.corr(meth, numeric_only=numeric_only)
 
     @pytest.mark.parametrize("method", ["kendall", "spearman"])
+    def test_corr_ordered_categorical(self, method):
+        # GH#60306
+        cat = pd.Categorical([3, 2, 1], categories=[3, 2, 1], ordered=True)
+        df = pd.DataFrame({"a": [3, 2, 1], "b": cat})
+        df.columns = ["a", "a"]
+
+        result = df.corr(method=method)
+        expected = pd.DataFrame(
+            [[1.0, -1.0], [-1.0, 1.0]], index=df.columns, columns=df.columns
+        )
+        tm.assert_frame_equal(result, expected)
+
+    @pytest.mark.parametrize("method", ["kendall", "spearman"])
+    def test_corr_ordered_categorical_with_na(self, method):
+        # GH#60306
+        cat = pd.Categorical(
+            ["low", "low", None, "high"], categories=["low", "high"], ordered=True
+        )
+        df = pd.DataFrame({"a": [1, 1, 2, 3], "b": cat})
+
+        result = df.corr(method=method)
+        expected = pd.DataFrame(1.0, index=df.columns, columns=df.columns)
+        tm.assert_frame_equal(result, expected)
+
+    @pytest.mark.parametrize("method", ["kendall", "spearman"])
     @pytest.mark.parametrize("size", [20, 65, 129])
     def test_rank_corr_with_duplicates(self, method, size):
         # GH#43401
@@ -294,6 +319,44 @@ class TestDataFrameCorr:
 
 
 class TestDataFrameCorrWith:
+    @pytest.mark.parametrize("method", ["kendall", "spearman"])
+    @pytest.mark.parametrize("axis", [0, 1])
+    def test_corrwith_ordered_categorical(self, method, axis):
+        # GH#60306
+        pytest.importorskip("scipy")
+        dtype = pd.CategoricalDtype(["low", "mid", "high"], ordered=True)
+        left = pd.DataFrame({"a": pd.array(["low", None, "high", "mid"], dtype=dtype)})
+        right = pd.DataFrame({"a": [1, 4, 3, 2]})
+        if axis == 1:
+            left, right = left.T, right.T
+
+        result = left.corrwith(right, method=method, axis=axis)
+        tm.assert_series_equal(result, pd.Series([1.0], index=["a"]))
+        result = right.corrwith(left, method=method, axis=axis)
+        tm.assert_series_equal(result, pd.Series([1.0], index=["a"]))
+
+    @pytest.mark.parametrize("method", ["kendall", "spearman"])
+    def test_corrwith_mixed_rows(self, method):
+        # GH#60306 - no shared category order across the row
+        dtype = pd.CategoricalDtype(["low", "mid", "high"], ordered=True)
+        left = pd.DataFrame({"a": pd.array(["low", "mid"], dtype=dtype), "b": [1, 2]})
+        right = pd.DataFrame({"a": pd.array(["mid", "high"], dtype=dtype), "b": [3, 1]})
+        with pytest.raises(TypeError, match="Could not convert"):
+            left.corrwith(right, axis=1, method=method)
+
+    def test_corrwith_callable_ordered_categorical(self):
+        # GH#60306 - a callable should see the labels, not their codes
+        cat = pd.Categorical([30, 20, 10], categories=[30, 20, 10], ordered=True)
+        df = pd.DataFrame({"a": cat, "b": cat})
+
+        def mean(x, y):
+            return x.mean()
+
+        result = df.corrwith(df, method=mean)
+        tm.assert_series_equal(result, pd.Series([20.0, 20.0], index=["a", "b"]))
+        assert df.corr(method=mean).iat[0, 1] == 20.0
+        assert df["a"].corr(df["b"], method=mean) == 20.0
+
     @pytest.mark.parametrize(
         "dtype",
         [

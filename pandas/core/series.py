@@ -3178,6 +3178,8 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         Notes
         -----
         Pearson, Kendall and Spearman correlation are currently computed using pairwise complete observations.
+        For ordered categoricals, Kendall and Spearman correlation use the
+        category order.
 
         * `Pearson correlation coefficient <https://en.wikipedia.org/wiki/Pearson_correlation_coefficient>`_
         * `Kendall rank correlation coefficient <https://en.wikipedia.org/wiki/Kendall_rank_correlation_coefficient>`_
@@ -3214,8 +3216,10 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         if len(this) == 0:
             return np.nan
 
-        this_values = this.to_numpy(dtype=float, na_value=np.nan, copy=False)
-        other_values = other.to_numpy(dtype=float, na_value=np.nan, copy=False)
+        from pandas.core.methods.corr import get_corr_values
+
+        this_values = get_corr_values(this, method)
+        other_values = get_corr_values(other, method)
 
         if method in ["pearson", "spearman", "kendall"] or callable(method):
             result = nanops.nancorr(

@@ -51,6 +51,17 @@ class TestSeriesCov:
 
 
 class TestSeriesCorr:
+    @pytest.mark.parametrize("method", ["kendall", "spearman"])
+    def test_corr_ordered_categorical(self, method):
+        # GH#60306
+        pytest.importorskip("scipy")
+        cat = pd.Categorical([3, None, 1, 2], categories=[3, 2, 1], ordered=True)
+        left = pd.Series(cat)
+        right = pd.Series([2, 3, 4, 1], index=[3, 2, 1, 0])
+        assert left.corr(right, method=method) == pytest.approx(1.0)
+        assert right.corr(left, method=method) == pytest.approx(1.0)
+        assert np.isnan(left.corr(right, method=method, min_periods=4))
+
     def test_corr(self, datetime_series, any_float_dtype):
         stats = pytest.importorskip("scipy.stats")
 
