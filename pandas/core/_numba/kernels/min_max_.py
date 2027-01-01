@@ -141,13 +141,14 @@ def grouped_min_max(
 ) -> tuple[np.ndarray, list[int]]:
     N = len(labels)
     nobs = np.zeros(ngroups, dtype=np.int64)
+    has_na = np.zeros(ngroups, dtype=np.bool_)
     na_pos = []
     output = np.empty(ngroups, dtype=result_dtype)
 
     for i in range(N):
         lab = labels[i]
         val = values[i]
-        if lab < 0 or (not skipna and nobs[lab] >= 1 and np.isnan(output[lab])):
+        if lab < 0 or (not skipna and has_na[lab]):
             continue
 
         if values.dtype.kind == "i" or not np.isnan(val):
@@ -156,7 +157,7 @@ def grouped_min_max(
             if not skipna:
                 # If skipna is False and we encounter a NaN,
                 # both min and max of the group will be NaN
-                output[lab] = np.nan
+                has_na[lab] = True
             continue
 
         if nobs[lab] == 1:
@@ -172,7 +173,7 @@ def grouped_min_max(
 
     # Set labels that don't satisfy min_periods as np.nan
     for lab, count in enumerate(nobs):
-        if count < min_periods:
+        if count == 0 or count < min_periods or has_na[lab]:
             na_pos.append(lab)
 
     return output, na_pos

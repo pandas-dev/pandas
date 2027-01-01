@@ -440,3 +440,47 @@ def test_multilabel_udf_numba_vs_cython():
     result = gb.agg(lambda values, index: values.min(), engine="numba")
     expected = gb.agg(lambda x: x.min(), engine="cython")
     tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize("method", ["min", "max"])
+@pytest.mark.parametrize("dtype", ["int64", "float64"])
+def test_groupby_min_max_numba_empty_groups(method, dtype):
+    values = pd.Series([10, 20, 30], dtype=dtype)
+    keys = pd.Categorical(["S", "S", "L"], categories=["S", "M", "L"])
+    grouped = values.groupby(keys, observed=False)
+
+    result = getattr(grouped, method)(engine="numba")
+    expected = getattr(grouped, method)(engine="cython")
+
+    tm.assert_series_equal(result, expected)
+
+
+@pytest.mark.parametrize("method", ["min", "max"])
+@pytest.mark.parametrize("skipna", [True, False])
+def test_groupby_min_max_numba_all_nan_groups(method, skipna):
+    values = pd.Series([1.0, np.nan, np.nan])
+    grouped = values.groupby(["A", "A", "B"])
+
+    result = getattr(grouped, method)(engine="numba", skipna=skipna)
+    expected = getattr(grouped, method)(engine="cython", skipna=skipna)
+
+    tm.assert_series_equal(result, expected)
+
+
+@pytest.mark.parametrize("method", ["min", "max"])
+@pytest.mark.parametrize(
+    "values",
+    [
+        [np.nan, 10.0, 20.0],
+        [10.0, np.nan, 20.0],
+        [10.0, 20.0, np.nan],
+    ],
+    ids=["nan-first", "nan-middle", "nan-last"],
+)
+def test_groupby_min_max_numba_skipna_false_nan_order(method, values):
+    grouped = pd.Series(values).groupby(["A", "A", "A"])
+
+    result = getattr(grouped, method)(engine="numba", skipna=False)
+    expected = getattr(grouped, method)(skipna=False)
+
+    tm.assert_series_equal(result, expected)
