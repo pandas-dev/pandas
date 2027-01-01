@@ -107,6 +107,39 @@ values, and for integers above ``2**53`` in a frame whose common dtype was
     In [3]: df.rank()["a"].tolist()
     Out[3]: [2.0, 3.5, 1.0, 3.5]
 
+.. _whatsnew_320.notable_bug_fixes.read_csv_quote_nonnumeric:
+
+:func:`read_csv` with ``quoting=csv.QUOTE_NONNUMERIC`` keeps quoted values as text
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+:func:`read_csv` with ``quoting=csv.QUOTE_NONNUMERIC`` converted quoted values to
+numbers or booleans, so text such as ``"007"`` lost its leading zeros. Quoted values
+are now read as text unless ``dtype``, ``converters``, ``parse_dates``,
+``true_values`` or ``false_values`` says otherwise. This includes numbers that
+:meth:`DataFrame.to_csv` quotes because ``float_format`` or ``decimal`` is given (:issue:`35713`).
+
+.. code-block:: ipython
+
+    In [1]: data = '"code","value"\n"007",1.5'
+
+*Previous behavior*:
+
+.. code-block:: ipython
+
+    In [2]: pd.read_csv(StringIO(data), quoting=csv.QUOTE_NONNUMERIC)
+    Out[2]:
+       code  value
+    0   7.0    1.5
+
+*New behavior*:
+
+.. code-block:: ipython
+
+    In [2]: pd.read_csv(StringIO(data), quoting=csv.QUOTE_NONNUMERIC)
+    Out[2]:
+      code  value
+    0  007    1.5
+
 .. ---------------------------------------------------------------------------
 .. _whatsnew_320.api_breaking:
 
@@ -535,6 +568,7 @@ I/O
 - Bug in :meth:`DataFrame.to_csv` and :meth:`Series.to_csv` with ``path_or_buf=None`` and a binary ``mode`` such as ``"wb"`` raising an unclear ``TypeError``; this now raises a ``ValueError`` (:issue:`44409`)
 - Bug in :meth:`DataFrame.to_csv` raising ``KeyError`` or writing the wrong columns when ``columns`` is an :class:`Index` whose formatted labels differ from its labels, such as a float :class:`Index`, one containing ``NaN``, or a :class:`DatetimeIndex` with ``date_format`` (:issue:`72199`)
 - Bug in :meth:`DataFrame.to_csv` with :class:`MultiIndex` columns and an unnamed index or ``index_label=False`` where a first row of missing values was read back by :func:`read_csv` as the index names and dropped; an empty index-names line is now written in this case (:issue:`21995`)
+- Bug in :meth:`DataFrame.to_csv` with a :class:`MultiIndex` level that has missing values quoting its numbers with ``quoting=csv.QUOTE_NONNUMERIC``, raising ``ValueError`` for tuples, and writing bytes as ``a`` instead of ``b'a'`` as in other levels (:issue:`35713`)
 - Bug in :meth:`DataFrame.to_csv`, :meth:`DataFrame.to_json`, :meth:`DataFrame.to_pickle` and similar writers where writing to a ``file://`` URL raised for a new file and silently left an existing file unchanged; writing to other URLs such as ``http://`` now raises instead of silently discarding the data (:issue:`55828`)
 - Bug in :meth:`DataFrame.to_excel` where a ``NaN`` label in :class:`MultiIndex` columns was written as the last value of that level instead of an empty cell (:issue:`62340`)
 - Bug in :meth:`DataFrame.to_excel` with ``engine="odf"`` where merged :class:`MultiIndex` cells were written with incorrect row and column spans (:issue:`49779`)

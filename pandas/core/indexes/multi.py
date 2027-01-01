@@ -1688,8 +1688,6 @@ class MultiIndex(Index):
             mask = level_codes == -1
             if mask.any():
                 nan_index = len(level_strs)
-                # numpy 1.21 deprecated implicit string casting
-                level_strs = level_strs.astype(str)
                 level_strs = np.append(level_strs, na_rep)
                 assert not level_codes.flags.writeable  # i.e. copy is needed
                 level_codes = level_codes.copy()  # make writeable

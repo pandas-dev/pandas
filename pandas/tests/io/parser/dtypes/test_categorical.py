@@ -410,6 +410,18 @@ def test_categorical_dtype_quote_nonnumeric(all_parsers):
     tm.assert_frame_equal(result, expected)
 
 
+@xfail_pyarrow  # ValueError: The 'quoting' option is not supported
+def test_categorical_dtype_quote_nonnumeric_quoted(all_parsers):
+    # GH#35713 quoted values stay text
+    parser = all_parsers
+    data = '"a"\n"01"\n"1"\n"NA"'
+    result = parser.read_csv(
+        StringIO(data), dtype="category", quoting=csv.QUOTE_NONNUMERIC
+    )
+    expected = pd.DataFrame({"a": pd.Categorical(["01", "1", np.nan])})
+    tm.assert_frame_equal(result, expected)
+
+
 def test_categorical_dtype_low_memory_mixed_numeric_chunks(all_parsers, monkeypatch):
     # GH#56044 in low-memory mode chunks can disagree on the inferred category
     #  dtype (int64 until "1.5" appears, then float64), which used to break

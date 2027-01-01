@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
+import csv
 from typing import (
     TYPE_CHECKING,
     Any,
@@ -17,7 +18,10 @@ from pandas.compat._optional import import_optional_dependency
 from pandas.errors import DtypeWarning
 from pandas.util._exceptions import find_stack_level
 
-from pandas.core.dtypes.common import pandas_dtype
+from pandas.core.dtypes.common import (
+    is_integer,
+    pandas_dtype,
+)
 from pandas.core.dtypes.concat import (
     concat_compat,
     union_categoricals,
@@ -81,6 +85,8 @@ class CParserWrapper(ParserBase):
         super().__init__(kwds)
         self.kwds = kwds
         kwds = kwds.copy()
+
+        self._str_is_text = kwds.get("quoting") == csv.QUOTE_NONNUMERIC
 
         self.low_memory = kwds.pop("low_memory", False)
         self._exhausted = False
@@ -485,6 +491,12 @@ class CParserWrapper(ParserBase):
             data = {k: v for k, (i, v) in zip(names, data_tups, strict=False)}
 
             date_data = self._do_date_conversions(names, data)
+            if self._str_is_text and isinstance(self.index_col, list):
+                self._quoted_levels = {
+                    level
+                    for level, pos in enumerate(self.index_col)
+                    if is_integer(pos) and data_tups[pos][0] in self._reader.quoted_cols
+                }
             index, column_names = self._make_index(alldata, names)
 
         return index, column_names, date_data

@@ -112,6 +112,11 @@ typedef struct parser_t {
   uint64_t words_cap;
   uint64_t max_words_needed; // most word slots any reservation needed
 
+  // Whether each word opened with a quotechar.  Only allocated (non-NULL)
+  // under QUOTE_NONNUMERIC, the one mode where quotes carry type information.
+  uint8_t *word_quoted;
+  uint64_t word_quoted_cap;
+
   int64_t word_start; // position start of current field
 
   int64_t *line_start;  // position in words for start of line
